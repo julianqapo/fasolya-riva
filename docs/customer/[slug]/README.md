@@ -35,6 +35,7 @@ As drawn in the studio (Fresh):
 | A dish / − + | Adds one, or changes how many. − and + are 32px with a 48px touch under a finger (they were 26px with none: a thumb missed them). |
 | Add note (under a dish in the order) | Opens the note window for that dish: one line for the kitchen ("no onions"), at most 200 characters as on the staff Bill, and Save; saved empty, the dish has no note. Once written, the note itself shows there in grey, and a tap opens it again. One note covers all of that dish ("2 burgers, one without onions" is written in the note). The note is kept on the device with the basket, and leaves when its dish leaves the order. Why: a customer allergic to onions had no way to say so (the database, the staff's Online orders, the Kitchen and the ticket already showed notes). |
 | Phone / Address (Delivery, signed in) | Two rows under the dishes, each showing "Choose…" until the customer taps it and chooses. Each opens its window: the saved phones (or addresses) to tap, the chosen one tinted, and under them the same form as Account's to add a new one, which this order then uses. Place order stays off until both are chosen. Nothing is chosen for the customer, not even when only one is saved, and nothing is remembered for next time (owner, 2026-12-01: "the app should not pick anything, the user must choose the number"). Why: the app used to pick the first saved ones, so Lana's lunch order went to her home address while she was at work. A visitor who is not signed in sees "Choose a phone and an address"; Place order sends them to sign in, then back to choose. The form is shared with Account (`app/contact-parts.tsx`, `app/contact.logic.ts`). |
+| How you order, after signing in | A visitor who chose Delivery and then signs in comes back to Delivery (2026-12-03; kept on the device only while the login is open), and a choice made by hand is never changed by a later read. Why: it came back as Takeaway, so the food waited at the place. |
 | View order (phone) | Opens the order. |
 | Place order | Sends the order (`checkout` through the cloud API) with each dish's note; it waits for the place to approve it (SHOWN PRICE RULE). If an earlier try reached the place but its reply was lost, and the order then changed before this tap, the database refuses it (`REQUEST_KEY_REUSED`): the app says "Your order was already sent", empties the order and opens Orders, so nothing is ordered twice. Why: before, it said "Something went wrong" with the order still full, and the customer ordered again. |
 | Star | Pins or unpins the place. |
@@ -46,6 +47,10 @@ default; a link reader never says whose phone the card shows on), and Fasolya's 
 yet). The server reads the place as a visitor (`readPlace`), at most 3 seconds; a link to no place, a closed place or a
 slow read shows Fasolya's plain card. The browser tab shows the place's name too. Why: every card said only "Fasolya",
 so a shared link gave no reason to tap it. Tested on the development project's real place (`[slug].preview.test.ts`).
+
+**The place or its menu could not be read (2026-12-03):** the page says why, with Try again, and reads again by itself when the
+internet is back; "no place has this link" is said only when the cloud answered it. While the place takes no orders from the
+app, the line under its name says so (`NotTaking`, the same on the table page's Menu tab), since its dishes have no +.
 
 Logic: `usePlacePage()` (`[slug].logic.ts`) with `useOrder()` (`app/order.logic.ts`, notes: `app/order.notes.ts`), `useNow()` for the seat.
 Reads `get_business`, `get_menu`, `get_my_seat`; writes `checkout`.

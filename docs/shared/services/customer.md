@@ -6,13 +6,13 @@ implementation in `apps/customer/services.container.ts`; logic hooks get it with
 
 | Service | Calls | Notes |
 |---|---|---|
-| `auth` | Supabase Auth email code (`supabase/email-code.ts`, shared with the staff app's owner login), `get_my_profile`, `register_customer` | `current()` gives the email and the account (null until the name step). |
+| `auth` | Supabase Auth email code (`supabase/email-code.ts`, shared with the staff app's owner login), `get_my_profile`, `register_customer` | `current()` gives the email and the account (null until the name step); with no internet it fails (OFFLINE, TIMEOUT), never "nobody". `signOut()` ends this device's login only and never fails, also offline; deleting the account ends it on every device. |
 | `profile` | `update_my_profile`, `set_my_customer_language` (`setLanguage`) | Name, nickname, the look (light, dark or automatic) and the app language: both follow the customer to any device (0199). |
 | `places` | `search_businesses`, `add_favourite_business`, `remove_favourite_business` | 30 a page; pinned first. |
 | `profile` (photo) | `set_my_photo`, Storage bucket `customer-photos` | The default illustration, the customer's own photo, or none (CUSTOMER PHOTO RULE). |
 | `place` | `get_business`, `get_menu`, `get_my_seat`, `checkout` | A place's page and the table it sits at; checkout keeps the price shown (SHOWN PRICE RULE) and sends each dish's note for the kitchen. |
 | `readPlace` (not a service: a function) | `get_business` as a visitor | Read on the customer app's server for a shared link's preview (`[slug]/layout.tsx`); no session kept, gives up after 3 seconds. Why a function: it runs on the server, where no customer is signed in. |
-| `orders` | `list_my_orders`, `list_my_visits`, `cancel_pending_order`, `restore_cancelled_order` | Orders on their way, History's past bills. The customer who cancelled can send that order back to waiting. |
+| `orders` | `list_my_orders`, `list_my_visits`, `cancel_pending_order`, `restore_cancelled_order` | Orders on their way, History's past bills. The customer who cancelled can send that order back to waiting. An accepted order says which waiting one it was (`group`, 0215). |
 | `account` | `add_contact`, `remove_contact`, `add_location`, `remove_location`, `list_my_debts`, `answer_debt`, `list_my_blocks`, `unblock_customer`, `set_enable_chat` (`setChat`), `delete_customer_account` | Account's rows and the bell's debts; `setChat` also from the table page's Chat tab. |
 | `table` | `join_reservation`, `get_my_bill`, `ask_for_bill`, `leave_table`, `list_gift_wishes`, `create_gift_wish`, `gift_wish`, `list_people_here`, `list_my_chats`, `request_chat`, `answer_chat`, `send_chat_message`, `block_customer`, Realtime | The table page and the bell's chat cards; `watch()` follows chat changes live while seated, and calls again once a lost connection is back, so a message sent while the phone was offline shows at once (`supabase/live.ts`: `onReturn`). |
 

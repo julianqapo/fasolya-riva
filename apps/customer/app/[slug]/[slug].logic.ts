@@ -10,6 +10,7 @@ import { useCustomerServices } from "@fasolya/services/customer-services";
 import { errorCode } from "@fasolya/services/errors";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { orderErrorKey, useOrder } from "../order.logic.ts";
+import { useSession } from "../session.tsx";
 import { typeOf } from "../../business-types/index.ts";
 import { useStored } from "@fasolya/ui/stored";
 import { OPENED_PLACE } from "../customer-shell.tsx";
@@ -31,21 +32,31 @@ export function usePlacePage(slug: string, t: (k: string, v?: Record<string, str
       .then((r) => setPinned(!!r.results.find((p) => p.slug === slug)?.pinned), () => {});
   }, [places, slug, o.place, o.signedIn]);
 
+  const { ready, failed, retry } = useSession();
+  /** True once someone is signed in; a visitor is sent to the login, and back here. A sign-in not read yet, or that could not
+   *  be, sends nobody away: a customer who is signed in is never asked for their email again. */
+  const signedIn = useCallback(() => {
+    if (o.signedIn) return true;
+    if (!ready) { toast(t(failed ?? "loading"), failed ? "danger" : undefined); if (failed) retry(); return false; }
+    o.keepKind();
+    router.push(`/login?next=/${slug}`);
+    return false;
+  }, [o, ready, failed, retry, router, slug, toast, t]);
+
   const pin = useCallback(async () => {
-    if (!o.place) return;
-    if (!o.signedIn) { router.push(`/login?next=/${slug}`); return; }
+    if (!o.place || !signedIn()) return;
     const on = !pinned;
     setPinned(on);
     try { await places.pin(o.place.id, on); toast(t(on ? "pinned" : "unpinned", { name: o.place.name })); }
     catch (e) { setPinned(!on); toast(t(orderErrorKey(errorCode(e))), "danger"); }   // the same refusals a place answers to an order
-  }, [o.place, o.signedIn, pinned, places, router, slug, toast, t]);
+  }, [o.place, signedIn, pinned, places, toast, t]);
 
   const placeOrder = useCallback(async () => {
-    if (!o.signedIn) { router.push(`/login?next=/${slug}`); return; }
+    if (!signedIn()) return;
     const name = o.place?.name ?? "";
     const sent = await o.send();   // "already": an earlier try went through (its reply was lost); it is in Orders
     if (sent) { setOrderOpen(false); toast(t(sent === "already" ? "order_already_sent" : "order_sent", { name })); router.push("/orders"); }
-  }, [o, router, slug, toast, t]);
+  }, [o, signedIn, router, toast, t]);
 
   return { o, pinned, pin, orderOpen, openOrder: () => setOrderOpen(true), closeOrder: () => setOrderOpen(false), placeOrder,
     supported: !!o.place && !!typeOf(o.place.type), back: () => router.push("/") };

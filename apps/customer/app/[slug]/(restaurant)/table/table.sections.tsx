@@ -15,10 +15,12 @@ import { Modal } from "@fasolya/ui/components/Modal";
 import { QrCode } from "@fasolya/ui/components/QrCode";
 import type { Language } from "@fasolya/ui/i18n";
 import type { Person } from "@fasolya/services/customer";
-import { Empty, Loading, PageFailure } from "../../../ui.tsx";
+import { Empty, Failure, Loading, PageFailure } from "../../../ui.tsx";
+import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { clock, money, word } from "../../../format.ts";
 import type { T } from "../../../customer-shell.tsx";
-import { TABS, type Tab, type TableState } from "./table.logic.ts";
+import { TABS, type Tab } from "./table.address.ts";
+import type { TableState } from "./table.logic.ts";
 import ui from "../../../ui.module.css";
 import styles from "./table.module.css";
 
@@ -48,9 +50,11 @@ export function head({ t, lang, s }: P) {
   };
 }
 
-/** Not seated here (or still loading): what to do instead. */
+/** Not seated here (or still loading, or not read): what to do instead. A place or a seat that could not be read says so:
+ *  "You are not at a table" is said only when the cloud answered it. */
 export function NotHere({ t, s }: { t: T; s: TableState }) {
   if (s.error && s.seat === undefined) return <PageFailure text={t(s.error)} onRetry={() => void s.retry()} t={t} />;
+  if (s.o.loadError && s.o.place === undefined) return <PageFailure text={t(s.o.loadError)} onRetry={() => void s.retry()} t={t} />;
   if (s.seat === undefined || s.o.place === undefined) return <Loading t={t} />;
   return <Empty icon={Armchair} title={t("not_here.title")} line={t("not_here.line")} />;
 }
@@ -90,22 +94,24 @@ export function Waiting({ t, lang, s }: P) {
 /** Large screens: the head of the card beside the list, as designed (the bill's total, or your gift). */
 export function SideHead({ t, lang, s, of }: P & { of: "bill" | "gifts" }) {
   return of === "bill"
-    ? <div className={ui.head}><div className={ui.sub}>{s.seat?.place ? t("total_head", { n: s.seat.place }) : t("total_head_nt")}</div><b className={ui.amt}>{money(s.bill?.total ?? 0, money0(s), lang)}</b></div>
+    ? <div className={ui.head}><div className={ui.sub}>{s.seat?.place ? t("total_head", { n: s.seat.place }) : t("total_head_nt")}</div><b className={ui.amt}>{s.bill ? money(s.bill.total, money0(s), lang) : <Skeleton width={96} height={18} radius={6} />}</b></div>
     : <div className={ui.head}><div className={ui.sub}>{t("at_place", { name: s.o.place?.name ?? "" })}</div><b>{t("your_gift")}</b></div>;
 }
 
 export function BillLines({ t, lang, s, withRows }: P & { withRows: boolean }) {
   const b = s.bill;
+  // not read yet, or could not be read: never an empty bill with a total of 0
+  if (!b) return <><h2 className={ui.area}>{t("your_bill")}</h2>{s.error ? <Failure text={t(s.error)} onRetry={() => void s.retry()} t={t} /> : <Loading t={t} count={2} />}</>;
   return (
     <>
       <h2 className={ui.area}>{t("your_bill")}</h2>
       {/* the dishes scroll inside the card; the total and Ask for the bill stay in view */}
       <div className={`${ui.inset} ${ui.stack}`}>
-        {(b?.lines ?? []).length > 0 && <div className={`${ui.list} ${styles.billLines}`}>{(b?.lines ?? []).map((l, n) => (
+        {b.lines.length > 0 && <div className={`${ui.list} ${styles.billLines}`}>{b.lines.map((l, n) => (
           <div key={n} className={ui.row}><span className={ui.qty}>{l.quantity}</span><span className={ui.grow}>{dishName(s, l.idProduct, lang)}</span>
             <span className={ui.amt}>{money(l.quantity * l.price, money0(s), lang)}</span></div>
         ))}</div>}
-        <div className={ui.row}><b className={ui.grow}>{t("total_so_far")}</b><b className={ui.amt}>{money(b?.total ?? 0, money0(s), lang)}</b></div>
+        <div className={ui.row}><b className={ui.grow}>{t("total_so_far")}</b><b className={ui.amt}>{money(b.total, money0(s), lang)}</b></div>
         {withRows && <AskRow t={t} lang={lang} s={s} />}
       </div>
     </>
@@ -247,7 +253,7 @@ export function ChatPane({ t, lang, s }: P) {
   // the newest message is always in view: on opening the chat, on a message that arrives, and on one the customer sends
   // (owner, 2026-11-29); a smooth glide unless the person asked for less motion
   const box = useRef<HTMLDivElement>(null);
-  const last = s.messages.at(-1)?.id;
+  const last = s.messages?.at(-1)?.id;
   const calm = useReduceMotion();
   useEffect(() => {
     box.current?.scrollTo({ top: box.current.scrollHeight, behavior: calm ? "auto" : "smooth" });
@@ -263,7 +269,8 @@ export function ChatPane({ t, lang, s }: P) {
         <Button data-help="block" onClick={() => void s.block(c)}>{t("block")}</Button>
       </div>
       <div className={styles.msgs} ref={box}>
-        {s.messages.length ? s.messages.map((m) => (
+        {!s.messages ? (s.chatError ? <Failure text={t(s.chatError)} onRetry={() => void s.retryChat()} t={t} /> : <Loading t={t} count={2} />)
+          : s.messages.length ? s.messages.map((m) => (
           <div key={m.id} className={`${styles.bub} ${m.mine ? styles.me : styles.them}`}><span>{m.body}</span><em>{clock(m.at, lang)}</em></div>
         )) : <p className={ui.sub}>{t("say_hello", { name: c.nickname })}</p>}
       </div>

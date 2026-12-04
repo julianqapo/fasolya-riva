@@ -2,7 +2,7 @@
 // the last day with its reason, approved takeaways and deliveries until they are done; never a gift wish.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { itemsOf } from "./orders.items.ts";
+import { itemsOf, pick } from "./orders.items.ts";
 import type { MyOrders } from "../../../../shared/services/customer.ts";
 
 const NOW = Date.parse("2026-11-27T20:00:00Z");
@@ -17,8 +17,8 @@ test("waiting, refused today, and on its way show; old, finished and wishes do n
     { idBusiness: 1, group: "c", type: "takeaway", lines: [line], status: "rejected", rejectedReason: null, isGiftWish: false, createdAt: "2026-11-25T10:00:00Z", ids: [3], gifted: false, gifterTable: null },
     { idBusiness: 1, group: "d", type: "on_site", lines: [line], status: "pending", rejectedReason: null, isGiftWish: true, createdAt: "2026-11-27T19:00:00Z", ids: [4], gifted: false, gifterTable: null },
   ], tracking: [
-    { idBusiness: 1, id: 9, idReservation: 5, type: "delivery", status: "shipping", createdAt: "2026-11-27T19:00:00Z", total: 3000, lines: [line] },
-    { idBusiness: 1, id: 8, idReservation: 4, type: "takeaway", status: "picked_up", createdAt: "2026-11-27T18:00:00Z", total: 3000, lines: [line] },
+    { idBusiness: 1, id: 9, idReservation: 5, group: null, type: "delivery", status: "shipping", createdAt: "2026-11-27T19:00:00Z", total: 3000, lines: [line] },
+    { idBusiness: 1, id: 8, idReservation: 4, group: null, type: "takeaway", status: "picked_up", createdAt: "2026-11-27T18:00:00Z", total: 3000, lines: [line] },
   ] };
   const items = itemsOf(m, NOW);
   assert.deepEqual(items.map((i) => i.key), ["wa", "wz", "t9", "wb"]);
@@ -35,4 +35,26 @@ test("waiting, refused today, and on its way show; old, finished and wishes do n
   assert.equal(items[3].restore, null, "a refused order cannot be sent again");
   assert.equal(items[3].reason, "Closed early");
   assert.equal(items[0].total, 3000);
+});
+
+test("the open order stays the open one: approved, joined by a newer one, or done", () => {
+  const w = (group: string, status: "pending" | "approved" | "rejected", at: string) => ({ idBusiness: 1, group, type: "takeaway" as const, lines: [line], status, rejectedReason: null,
+    isGiftWish: false, createdAt: at, ids: [1], gifted: false, gifterTable: null });
+  const tr = (group: string | null, at: string) => ({ idBusiness: 1, id: 3, idReservation: 7, group, type: "takeaway" as const, status: "preparing" as const, createdAt: at, total: 3000, lines: [line] });
+  const open = itemsOf({ places: [place], waiting: [w("a", "pending", "2026-11-27T19:50:00Z")], tracking: [] }, NOW)[0].key;
+  const later = w("b", "pending", "2026-11-27T19:55:00Z");
+  // the place approves it, and she sent a second one meanwhile: what she has open is still her first, and it has no Cancel
+  const now = itemsOf({ places: [place], waiting: [w("a", "approved", "2026-11-27T19:50:00Z"), later], tracking: [tr("a", "2026-11-27T19:56:00Z")] }, NOW);
+  assert.deepEqual([pick(now, open)?.step, pick(now, open)?.cancel], [2, null]);
+  // done: it is gone, and no other order takes its place under her finger
+  assert.equal(pick(itemsOf({ places: [place], waiting: [later], tracking: [] }, NOW), open), null);
+  assert.equal(pick(now, null)?.key, now[0].key, "nothing chosen yet: the newest");
+  assert.equal(pick([], null), null);
+  // the approval seen on one table before the other: one card, already approved
+  const half = itemsOf({ places: [place], waiting: [w("a", "pending", "2026-11-27T19:50:00Z")], tracking: [tr("a", "2026-11-27T19:56:00Z")] }, NOW);
+  assert.deepEqual(half.map((i) => [i.key, i.step]), [[open, 2]]);
+  // refused in part: both parts show, each with its own key
+  const part = itemsOf({ places: [place], waiting: [w("a", "rejected", "2026-11-27T19:50:00Z")], tracking: [tr("a", "2026-11-27T19:56:00Z")] }, NOW);
+  assert.equal(new Set(part.map((i) => i.key)).size, 2);
+  assert.equal(pick(part, open)?.ended, null);
 });

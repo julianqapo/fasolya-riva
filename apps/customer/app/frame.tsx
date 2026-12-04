@@ -20,6 +20,7 @@ import { useAlerts, type Alert } from "./alerts.logic.ts";
 import { money, word, clock } from "./format.ts";
 import { useSession } from "./session.tsx";
 import { PageTitle, type T } from "./customer-shell.tsx";
+import { openCamera } from "./camera.ts";
 import styles from "./frame.module.css";
 
 export function Frame({ t }: { t: T }) {
@@ -47,13 +48,13 @@ function Scan({ t }: { t: T }) {
   const router = useRouter();
   useEffect(() => {
     if (!open) return;
-    let stream: MediaStream | null = null, live = true, timer: ReturnType<typeof setTimeout> | undefined;
+    let live = true, timer: ReturnType<typeof setTimeout> | undefined;
     const D = (globalThis as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector;
     if (!D) { setProblem("scan.no_reader"); return; }
     const detector = new D({ formats: ["qr_code"] });
-    navigator.mediaDevices?.getUserMedia({ video: { facingMode: "environment" } }).then(async (s) => {
-      stream = s;
-      if (!live || !video.current) return;
+    const camera = navigator.mediaDevices as MediaDevices | undefined;   // none on a page without https
+    const close = openCamera(camera && (() => camera.getUserMedia({ video: { facingMode: "environment" } })), async (s) => {
+      if (!video.current) return;
       video.current.srcObject = s; await video.current.play().catch(() => {});
       const look = async () => {
         if (!live || !video.current) return;
@@ -65,7 +66,7 @@ function Scan({ t }: { t: T }) {
       };
       void look();
     }, () => setProblem("scan.blocked"));
-    return () => { live = false; clearTimeout(timer); stream?.getTracks().forEach((x) => x.stop()); };
+    return () => { live = false; clearTimeout(timer); close(); };
   }, [open, router]);
   return (
     <>

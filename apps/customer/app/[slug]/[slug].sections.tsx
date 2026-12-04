@@ -12,7 +12,7 @@ export type ViewProps = { t: T; rtl: boolean; lang: Language; s: PlacePageState;
 /** null when the menu can show; else the message in its place. */
 export function Status({ t, s }: { t: T; s: PlacePageState }) {
   const p = s.o.place;
-  if (s.o.error && !p) return <PageFailure text={t(s.o.error)} onRetry={s.o.retry} t={t} />;
+  if (s.o.loadError && !p) return <PageFailure text={t(s.o.loadError)} onRetry={s.o.retry} t={t} />;
   if (p === undefined) return <Loading t={t} />;
   if (p === null) return <Empty icon={Store} title={t("none.title")} line={t("none.line")} />;
   if (p.isClosed) return <Empty icon={Store} title={t("closed.title")} line={t("closed.line")} />;

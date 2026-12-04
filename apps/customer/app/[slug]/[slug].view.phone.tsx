@@ -4,7 +4,7 @@
 import { CustomerShell } from "../customer-shell.tsx";
 import { Frame } from "../frame.tsx";
 import { SeatCard } from "../live-parts.tsx";
-import { KindSwitch, MenuList, OrderBar, OrderCard, SectionChips, whereLine } from "../menu-parts.tsx";
+import { KindSwitch, MenuList, NotTaking, OrderBar, OrderCard, SectionChips, whereLine } from "../menu-parts.tsx";
 import { word } from "../format.ts";
 import { placeHelp } from "./[slug].help.ts";
 import { Star, Status, type ViewProps } from "./[slug].sections.tsx";
@@ -20,7 +20,7 @@ export function PlacePhone({ t, rtl, lang, s, seat }: ViewProps) {
       subtitle={p ? [t(`kind_of.${p.type}`), p.city ? word(p.city, lang) : null].filter(Boolean).join(" · ") : ""}
       back={{ label: t("back_places"), onBack: s.back }} titleAfter={ready ? <span className={styles.star}><Star t={t} s={s} /></span> : undefined}
       phoneTools={ready ? <div className={styles.tools}>
-        {!p.takesOrders && <p className={menu.closed}>{t("not_taking", { name: p.name })}</p>}
+        <NotTaking t={t} o={o} />
         <KindSwitch t={t} o={o} /><span className={menu.where}>{whereLine({ t, lang, o })}</span>
         <div className={ui.hrow}><SectionChips t={t} lang={lang} o={o} /></div>
       </div> : undefined}

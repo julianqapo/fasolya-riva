@@ -16,6 +16,8 @@ import { useSession } from "./session.tsx";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { notesFor, NOTE_MAX, type Basket, type Notes } from "./order.notes.ts";
 import { useNewContact } from "./contact.logic.ts";
+import { useWhenOnline } from "./online.ts";
+import { typeOf } from "../business-types/index.ts";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_FOUND", "BUSINESS_CLOSED", "NOT_SEATED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INVALID_VALUE",
   "TOO_MANY_ITEMS", "QUANTITY_DECIMALS", "NO_PERMISSION", "CUSTOMER_INACTIVE", "NO_DELIVERY_DETAILS", "PHONE_REQUIRED", "ADDRESS_REQUIRED",
@@ -29,6 +31,7 @@ export type DeliverWindow = null | "phone" | "address";
 
 const basketKey = (slug: string) => `fasolya:basket:${slug}`;
 const notesKey = (slug: string) => `fasolya:notes:${slug}`;
+const kindKey = (slug: string) => `fasolya:kind:${slug}`;   // only while the login is open (keepKind)
 
 export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   const { place: svc, account } = useCustomerServices();
@@ -53,14 +56,16 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   const fresh = useNewContact(deliverWin === "address");
   const [kind, setKindValue] = useState<OrderType>(opts.atTable ? "on_site" : "takeaway");
   const [section, setSection] = useState(0);   // 0 = All
-  const [error, setError] = useState<string | null>(null);
+  const chose = useRef(false);   // the customer picked how they order: a later read never changes it
+  const [error, setError] = useState<string | null>(null);   // why the order was not sent
+  const [loadError, setLoadError] = useState<string | null>(null);   // why the place or its menu could not be read
   const [sending, setSending] = useState(false);
   const key = useRef<string>(newRequestKey());
   const busy = useRef(false);
   const signedIn = !!session?.profile;
 
   const load = useCallback(async () => {
-    setError(null);
+    setLoadError(null);
     try {
       const p = await svc.get(slug);
       setPlace(p);
@@ -72,25 +77,31 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
       if (signedIn) {
         const [s, c, a] = await Promise.all([svc.seat(), account.contacts(), account.addresses()]);
         setSeat(s); setContacts(c); setAddresses(a);
-        if (s?.idBusiness === p.id && !opts.atTable) setKindValue("on_site");
+        if (s?.idBusiness === p.id && !opts.atTable && !chose.current) setKindValue("on_site");
       }
       await shots;
-    } catch (e) { setError(orderErrorKey(errorCode(e))); if (place === undefined) setPlace(null); }
-  }, [svc, account, slug, signedIn, opts.atTable]);   // eslint-disable-line react-hooks/exhaustive-deps
+    } catch (e) { setLoadError(orderErrorKey(errorCode(e))); }   // a place not read stays undefined: null means nobody has this link
+  }, [svc, account, slug, signedIn, opts.atTable]);
   useEffect(() => { void load(); }, [load]);
+  useWhenOnline(!!loadError, load);
 
   // the basket is kept on this device for this place, so a refresh or a look at another page keeps it
   useEffect(() => {
     try { setBasket(JSON.parse(sessionStorage.getItem(basketKey(slug)) ?? "{}")); } catch { /* none */ }
     try { setNotes(JSON.parse(sessionStorage.getItem(notesKey(slug)) ?? "{}")); } catch { /* none */ }
-  }, [slug]);
+    try {   // back from the login: Delivery chosen before it is still Delivery
+      const k = sessionStorage.getItem(kindKey(slug));
+      sessionStorage.removeItem(kindKey(slug));
+      if (!opts.atTable && (k === "on_site" || k === "takeaway" || k === "delivery")) { chose.current = true; setKindValue(k); }
+    } catch { /* none */ }
+  }, [slug, opts.atTable]);
   const keep = (k: string, v: unknown) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch { /* full or private */ } };
   /** The basket and its notes change together, so a dish taken out of the order takes its note with it. */
   const save = (b: Basket, n: Notes = notes) => { const kept = notesFor(b, n); setBasket(b); setNotes(kept); keep(basketKey(slug), b); keep(notesKey(slug), kept); };
 
   const seatedHere = !!place && seat?.idBusiness === place.id;
   // a restaurant always offers "At my table" (as designed); it sends only once the customer sits here (scanned its QR code)
-  const kinds: OrderType[] = opts.atTable ? ["on_site"] : [...(place?.type === "restaurant" ? ["on_site" as const] : []), "takeaway", "delivery"];
+  const kinds: OrderType[] = opts.atTable ? ["on_site"] : [...((place && typeOf(place.type)?.orderTypes) ?? [])];
   const atTable = !!opts.atTable || seatedHere;
   const lines = useMemo(() => dishes.filter((d) => basket[d.id] > 0).map((d) => ({ dish: d, quantity: basket[d.id] })), [dishes, basket]);
   const count = lines.reduce((a, l) => a + l.quantity, 0);
@@ -128,8 +139,12 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
 
   return {
     place, dishes, photos, sections, section, setSection, seat, seatedHere, atTable, signedIn,
-    basket, notes, count, total, lines, kinds, kind, setKind: (k: OrderType) => { setKindValue(k); setError(null); },
-    contacts, addresses, contact, address, canOrder, sending, error, retry: load, send,
+    basket, notes, count, total, lines, kinds, kind, setKind: (k: OrderType) => { chose.current = true; setKindValue(k); setError(null); },
+    /** Just before the login opens: how they order is kept for the way back. Without it, Delivery came back as Takeaway. */
+    keepKind: () => { if (chose.current) try { sessionStorage.setItem(kindKey(slug), kind); } catch { /* private */ } },
+    contacts, addresses, contact, address, canOrder, sending, send, loadError, retry: load,
+    /** Over Place order: why it was not sent, or why a later read failed while the menu shows. */
+    error: error ?? (dishes.length ? loadError : null),
     /** The windows that choose this delivery's phone and address: tap a saved one, or add a new one, which this order then
      *  uses (the customer typed it here for it). A failed add shows in the window and keeps what was typed. */
     deliverWin, deliverError, adding, fresh,

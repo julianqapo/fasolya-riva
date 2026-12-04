@@ -4,7 +4,7 @@
 // Gifts (your gift card, the wishes here), Chat (the people here; an open chat full screen with Back). Props in, callbacks out.
 import { CustomerShell } from "../../../customer-shell.tsx";
 import { Frame } from "../../../frame.tsx";
-import { MenuList, OrderBar, OrderCard, SectionChips } from "../../../menu-parts.tsx";
+import { MenuList, NotTaking, OrderBar, OrderCard, SectionChips } from "../../../menu-parts.tsx";
 import { tableHelp } from "./table.help.ts";
 import { BillLines, ChatPane, GiftCard, LeaveRow, NotHere, head, People, TableWindows, Tabs, Waiting, Wishes, type ViewProps } from "./table.sections.tsx";
 import ui from "../../../ui.module.css";
@@ -21,7 +21,7 @@ export function TablePhone({ t, rtl, lang, s }: ViewProps) {
   return (
     <CustomerShell t={t} rtl={rtl} layout="phone" help={tableHelp} title={title} subtitle={subtitle} buttons={<Frame t={t} />} back={back}
       contentKey={s.tab} detail={detail} phoneDetail={phoneDetail}
-      phoneTools={<><Tabs t={t} s={s} />{s.tab === "menu" && <div className={ui.hrow}><SectionChips t={t} lang={lang} o={s.o} /></div>}</>}
+      phoneTools={<><Tabs t={t} s={s} />{s.tab === "menu" && <NotTaking t={t} o={s.o} />}{s.tab === "menu" && <div className={ui.hrow}><SectionChips t={t} lang={lang} o={s.o} /></div>}</>}
       phoneBar={s.tab === "menu" ? <OrderBar t={t} lang={lang} o={s.o} onOpen={s.openOrder} /> : undefined}>
       {s.tab === "menu" && <><Waiting {...P} /><MenuList t={t} lang={lang} o={s.o} /></>}
       {s.tab === "bill" && <><Waiting {...P} /><BillLines {...P} withRows /><LeaveRow t={t} s={s} /></>}

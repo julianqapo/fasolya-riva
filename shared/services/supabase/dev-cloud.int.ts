@@ -198,21 +198,21 @@ export async function startDevCloud(): Promise<DevCloud> {
         return;
       }
       if (path.startsWith("/rest/v1/")) {
-        if (bearer && !claims) { json(res, 401, { code: "PGRST301", message: "JWT expired", details: null, hint: null }); return; }
+        if (bearer && bearer !== PUBLISHABLE && !claims) { json(res, 401, { code: "PGRST301", message: "JWT expired", details: null, hint: null }); return; }
         const role: Role = claims ? "authenticated" : "anon", rest = decodeURIComponent(path.slice("/rest/v1/".length));
         if (rest.startsWith("rpc/")) {
           const name = rest.slice(4), candidates = catalog.functions.get(name);
           if (!candidates?.length) { json(res, 404, { code: "PGRST202", message: `no function "${name}"`, details: null, hint: null }); return; }
           const body = (await readBody(req)) ?? {};
           const c = buildCall(pickFunction(candidates, body), body);
-          const out = await asLogin(role, claims ?? {}, async (q) => (await q.query(c.sql, c.params)).rows[0]?.body as string | undefined, originOf(req));
+          const out = await asLogin(role, claims ?? { role: "anon" }, async (q) => (await q.query(c.sql, c.params)).rows[0]?.body as string | undefined, originOf(req));
           if (c.shape === "void") { res.writeHead(204).end(); return; }
           json(res, 200, out ?? "null");
           return;
         }
         if (req.method !== "GET" && req.method !== "HEAD") { json(res, 405, { code: "RPC_ONLY", message: "tables are changed only through functions" }); return; }
         const r = buildRead(catalog, rest, url.searchParams, /count=/.test(String(req.headers.prefer ?? "")));
-        const { body, total } = await asLogin(role, claims ?? {}, async (q) => ({ body: (await q.query(r.sql, r.params)).rows[0].body as string,
+        const { body, total } = await asLogin(role, claims ?? { role: "anon" }, async (q) => ({ body: (await q.query(r.sql, r.params)).rows[0].body as string,
           total: r.countSql ? Number((await q.query(r.countSql, r.params)).rows[0].n) : null }));
         const rows = JSON.parse(body) as unknown[];
         res.setHeader("Content-Range", `${rows.length ? `${r.offset}-${r.offset + rows.length - 1}` : "*"}/${total ?? "*"}`);

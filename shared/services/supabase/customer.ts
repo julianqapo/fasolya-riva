@@ -2,7 +2,7 @@
 // database as the customer's own login (its RLS and functions decide what they see); every write goes through the
 // customer cloud API (cloud/functions/customer-api), which runs it as the same login and logs a failure for the
 // developer (WHO LOGS A FAILED ACTION). Both give up after 10 seconds (TIMEOUT) and answer with the database's own code.
-import { createClient, type SupabaseClient, type Session } from "@supabase/supabase-js";
+import { createClient, isAuthRetryableFetchError, type SupabaseClient, type Session } from "@supabase/supabase-js";
 import type { AccountService, Chat, Currency, CustomerAuth, CustomerServices, CustomerSession, Dish, Line, MyOrders, OrdersService, Place, PlaceInfo, PlacePageService, PlaceRef,
   PlacesService, Profile, ProfileService, TableService, Visit } from "../customer.ts";
 import { DbError, withTimeout } from "../errors.ts";
@@ -18,9 +18,18 @@ import { supabasePush } from "./push.ts";
 /** Runs one customer write through the cloud API, as the signed-in customer. */
 export type Api = <R = Record<string, unknown>>(fn: string, args?: Record<string, unknown>) => Promise<R>;
 
+/** The login kept on this device, or null when there is none. A login that could not be renewed because the internet is gone
+ *  is OFFLINE, never "no login": the library answers no session then, and a customer opening the app after an hour with a
+ *  weak signal was taken for signed out. */
+async function deviceLogin(client: SupabaseClient): Promise<Session | null> {
+  const { data, error } = await withTimeout(client.auth.getSession());
+  if (error && isAuthRetryableFetchError(error)) throw new DbError("OFFLINE", error.message);
+  return data.session;
+}
+
 export function customerApi(client: SupabaseClient, functionsUrl: string, publishableKey: string): Api {
   return async (fn, args = {}) => {
-    const token = (await client.auth.getSession()).data.session?.access_token;
+    const token = (await deviceLogin(client))?.access_token;
     if (!token) throw new DbError("LOGIN_AGAIN");
     let res: Response;
     try {
@@ -60,7 +69,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
   };
 
   const auth: CustomerAuth = {
-    async current() { return read((await client.auth.getSession()).data.session); },
+    async current() { return read(await deviceLogin(client)); },
     async sendCode(email) {
       await sendEmailCode(client, email, typeof window === "undefined" ? undefined : `${window.location.origin}/login`);
     },
@@ -77,7 +86,9 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       tell(s);
       return s.profile;
     },
-    async signOut() { await client.auth.signOut(); tell(null); },
+    // this device only, also with no internet: the library removes the login here first, then tells the cloud (its default, every
+    // device, keeps the login when the cloud cannot be reached)
+    async signOut() { await withTimeout(client.auth.signOut({ scope: "local" })).catch(() => undefined); tell(null); },
     onChange(listener) {
       listeners.add(listener);
       const { data } = client.auth.onAuthStateChange((event) => { if (event === "SIGNED_OUT") listener(null); });
@@ -206,7 +217,11 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       const { data } = await client.storage.from("customer-photos").createSignedUrl(path, 3600);
       return data?.signedUrl ?? null;
     },
-    async deleteAccount() { await api("delete_customer_account"); await client.auth.signOut(); tell(null); },
+    async deleteAccount() {
+      await api("delete_customer_account");
+      await withTimeout(client.auth.signOut()).catch(() => undefined);   // every device: the account is gone
+      await auth.signOut();   // and this one even when the cloud did not answer
+    },
   };
 
   const table: TableService = {
@@ -278,6 +293,7 @@ export function myOrdersFrom(r: Record<string, unknown> | null): MyOrders {
   return {
     waiting: [...groups.values()],
     tracking: ((r?.tracking as Record<string, unknown>[]) ?? []).map((t) => ({ idBusiness: Number(t.id_business), id: Number(t.id),
+      group: (t.order_group as string | null) ?? null,
       idReservation: Number(t.id_reservation), type: t.order_type as "takeaway", status: t.status as "preparing", createdAt: String(t.created_at),
       total: Number(t.final_total ?? 0), lines: ((t.lines as Record<string, unknown>[]) ?? []).map((l) => ({ product: words(l.product),
         quantity: Number(l.quantity), price: Number(l.price ?? 0), note: (l.note as string | null) ?? null })) })),

@@ -1,5 +1,5 @@
 // apps/customer/app/places/places.logic.ts — Places, the customer app's home (go.fasolya.com): every place on Fasolya,
-// pinned first (search_businesses), searched by name, filtered by type, or nearest first ("Near me": the phone's own
+// pinned first (search_businesses), searched by name, link name or city, filtered by type, or nearest first ("Near me": the phone's own
 // point, used for this search only, never saved: BUSINESS DIRECTORY RULE). 30 a page, the next 30 when the list's end
 // comes into view. Pinning is saved at once. Data only through useCustomerServices().
 "use client";
@@ -30,17 +30,18 @@ export function usePlaces(t: (k: string) => string) {
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [moreError, setMoreError] = useState<string | null>(null);   // the next 30 did not come: said at the end of the list, under the ones shown
   const asked = useRef(0);   // only the newest search's answer is shown (typing fast sends several)
 
   const load = useCallback(async (offset: number) => {
     const n = ++asked.current;
-    setLoading(true); setError(null);
+    setLoading(true); setError(null); setMoreError(null);
     try {
       const r = await places.search({ text, type, near, offset });
       if (n !== asked.current) return;
       setList((old) => (offset ? [...old, ...r.results] : r.results));
       setHasMore(r.hasMore);
-    } catch (e) { if (n === asked.current) setError(placesErrorKey(errorCode(e))); }
+    } catch (e) { if (n === asked.current) (offset ? setMoreError : setError)(placesErrorKey(errorCode(e))); }
     finally { if (n === asked.current) setLoading(false); }
   }, [places, text, type, near]);
 
@@ -61,7 +62,8 @@ export function usePlaces(t: (k: string) => string) {
       () => setError(placesErrorKey("NO_LOCATION")), { timeout: 10_000, maximumAge: 300_000 });
   }, [near]);
 
-  return { text, setText, type, setType, near: !!near, toggleNear, list, hasMore, loading, error,
+  return { text, setText, type, setType, near: !!near, toggleNear, list, hasMore, loading, error, moreError,
+    /** The next 30: by itself at the end of the list, or Try again there after it failed. */
     more: () => { if (hasMore && !loading) void load(list.length); }, retry: () => void load(0), pin, clear: () => setText("") };
 }
 export type PlacesState = ReturnType<typeof usePlaces>;

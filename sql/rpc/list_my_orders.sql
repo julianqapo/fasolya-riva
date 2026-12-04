@@ -9,8 +9,10 @@
 --                       rejected_reason, is_gift_wish, gifted, gifter_table, created_at}],
 --            (gifted: someone gave the wish, waiting for staff or approved; gifter_table: the giver's table number, null
 --             when their bill has no table. The table only, never who: GIFT WISH RULE step 4, 0152)
---             tracking: [{id_business, id, id_reservation, order_type, status, created_at, final_total, lines: [{product,
+--             tracking: [{id_business, id, id_reservation, order_group, order_type, status, created_at, final_total, lines: [{product,
 --                        quantity, price, note}]}],
+--             (order_group: the waiting order it was, so the app keeps showing the same order once the place accepts it; null
+--              when the bill did not start as an app order; 0215)
 --             (a dish with two notes, or with and without one, is two lines: "2 Burger" and "1 Burger, no onions"; 0189)
 --             businesses: [{id, slug, name, currency}]}   (product names, prices, lines and places: 0147, for the Orders page)
 -- TABLES:    reservation_order_pending, customer_order_tracking, reservation (read: a delivery counts from its bill's time),
@@ -47,6 +49,10 @@ BEGIN
        WHERE o.id_customer = v_me AND o.created_at > pg_catalog.now() - interval '30 days' AND o.created_at >= v_since), '[]'::jsonb),
     'tracking', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_business', t.id_business, 'id', t.id, 'order_type', t.order_type,
        'status', t.status, 'id_reservation', t.id_reservation, 'created_at', r.created_at, 'final_total', r.final_total,
+       -- the waiting order it was (0215): the app follows one order through its approval by it. Only the customer's own.
+       'order_group', (SELECT w.order_group FROM public.reservation_order x
+                         JOIN public.reservation_order_pending w ON w.id_business = x.id_business AND w.id = x.id_reservation_order_pending
+                        WHERE x.id_business = r.id_business AND x.id_reservation = r.id AND w.id_customer = v_me ORDER BY x.id LIMIT 1),
        -- each dish with its note for the kitchen (0189): the customer still sees "no onions" once the place accepted the order
        'lines', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('product', p.name, 'quantity', x.q, 'price', x.price_sell, 'note', x.note))
           FROM (SELECT id_product, price_sell, note, SUM(quantity) q FROM public.reservation_order

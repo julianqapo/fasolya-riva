@@ -413,7 +413,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [set_business_location](rpc/set_business_location.sql) — (cloud) the owner sets where the business is: city from the list, street, unit, directions, map point; both modes (BUSINESS DIRECTORY RULE)
 - [fn_business_location_json](rpc/fn_business_location_json.sql) — (cloud) where one business is, with city and country names, as the customer app shows it (internal)
 - [fn_distance_km](rpc/fn_distance_km.sql) — (cloud) the straight-line distance in km between two map points; the one formula for near me and the 50 km check (internal)
-- [search_businesses](rpc/search_businesses.sql) — (cloud) signed-in customers find open businesses by name, type, city and near me; pinned first; 30 a page (BUSINESS DIRECTORY RULE)
+- [search_businesses](rpc/search_businesses.sql) — (cloud) signed-in customers find open businesses by name or city (typed, in any of the four languages), type and near me; pinned first; 30 a page (BUSINESS DIRECTORY RULE)
 - [add_favourite_business](rpc/add_favourite_business.sql) — (cloud) the customer pins a business (a second pin changes nothing)
 - [remove_favourite_business](rpc/remove_favourite_business.sql) — (cloud) the customer unpins a business (hard delete on the SOFT-DELETE RULE's list)
 - [get_menu](rpc/get_menu.sql) — (cloud) a business's menu for customers: active products with their section, name, unit, price and uploaded photos; a visitor who is not signed in may call it (0119)
@@ -835,3 +835,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0211_server_login_closed_business](migrations/0211_server_login_closed_business.sql) — cloud: a closed business's shop PC is refused everywhere (CLOSED BUSINESS RULE)
 - [0212_one_business_per_shop_pc](migrations/0212_one_business_per_shop_pc.sql) — both: one shop PC is the active server of at most one business (SHOP PC SECRET RULE)
 - [0213_shop_pc_secret](migrations/0213_shop_pc_secret.sql) — cloud: fn_shop_pc_id; request_local_server and check_local_server take the PC's secret, never its id; approve_local_server: SERVER_ELSEWHERE (SHOP PC SECRET RULE)
+- [0214_search_finds_cities](migrations/0214_search_finds_cities.sql) — cloud: search_businesses also finds a business by its city's name in any language, and أ إ آ / ا, ة / ه, ى / ي count as the same letter (BUSINESS DIRECTORY RULE)
+- [0215_my_orders_keep_group](migrations/0215_my_orders_keep_group.sql) — cloud: list_my_orders says which waiting order each accepted one was (order_group), so the customer app keeps it open

@@ -14,7 +14,7 @@ import type { Language } from "@fasolya/ui/i18n";
 import type { OrderType } from "@fasolya/services/customer";
 import type { OrderState } from "./order.logic.ts";
 import { money, word } from "./format.ts";
-import { Empty, Logo } from "./ui.tsx";
+import { Empty, Logo, PageFailure } from "./ui.tsx";
 import { MapPin, MessageSquareText, Phone, ShoppingBag } from "lucide-react";
 import { AddressFields, PhoneFields } from "./contact-parts.tsx";
 import type { Address } from "@fasolya/services/customer";
@@ -44,6 +44,11 @@ export function KindSwitch({ t, o }: { t: T; o: OrderState }) {
     options={o.kinds.map((k) => ({ id: k, label: t(`kind.${k}`) }))} />;
 }
 
+/** Under the place's name, or the table page's tabs, while the place takes no orders from the app: why its dishes have no +. */
+export function NotTaking({ t, o }: { t: T; o: OrderState }) {
+  return o.place && !o.place.takesOrders ? <p className={styles.closed}>{t("not_taking", { name: o.place.name })}</p> : null;
+}
+
 /** Large screens: the place's band over the menu: its logo and name (the pin star after it), what it is, how you order. */
 export function Cover({ t, lang, o, star }: P & { star?: React.ReactNode }) {
   const p = o.place!;
@@ -57,7 +62,7 @@ export function Cover({ t, lang, o, star }: P & { star?: React.ReactNode }) {
         </div>
         <div className={styles.how}><KindSwitch t={t} o={o} /><span className={styles.where}>{whereLine({ t, lang, o })}</span></div>
       </div>
-      {!p.takesOrders && <p className={styles.closed}>{t("not_taking", { name: p.name })}</p>}
+      <NotTaking t={t} o={o} />
     </>
   );
 }
@@ -88,9 +93,11 @@ export function SectionRail({ t, lang, o }: P) {
 
 /** Every section with its dishes (only the chosen one, when one is chosen). A tap on a dish adds one; the count shows on
  *  its photo. A dish with no photo shows its first letter on a plain grey tile, so it never looks like a photo that
- *  failed to load. A place not taking orders shows its menu, and a tap says why. */
+ *  failed to load. A place not taking orders shows its menu without the +, and
+ *  NotTaking says why. A menu that could not be read says so, with Try again. */
 export function MenuList({ t, lang, o }: P) {
   const p = o.place!;
+  if (o.loadError && !o.dishes.length) return <PageFailure text={t(o.loadError)} onRetry={() => void o.retry()} t={t} />;
   const shown = o.sections.filter((s) => !o.section || s.id === o.section);
   return (
     <div className={`${ui.list} ${ui.cards}`}>

@@ -4,7 +4,7 @@
 // wishes here, beside them your own gift card; Chat = the people here, beside them the open chat. Props in, callbacks out.
 import { CustomerShell } from "../../../customer-shell.tsx";
 import { Frame } from "../../../frame.tsx";
-import { MenuList, OrderCard, SectionRail } from "../../../menu-parts.tsx";
+import { MenuList, NotTaking, OrderCard, SectionRail } from "../../../menu-parts.tsx";
 import { tableHelp } from "./table.help.ts";
 import { AskRow, BillLines, ChatPane, GiftCard, LeaveRow, NotHere, head, People, SideHead, TableWindows, Tabs, Waiting, Wishes, type ViewProps } from "./table.sections.tsx";
 import menu from "../../../menu.module.css";
@@ -22,7 +22,7 @@ export function TableLarge({ t, rtl, lang, s, layout }: ViewProps & { layout: "t
     : <ChatPane {...P} />;
   return (
     <CustomerShell t={t} rtl={rtl} layout={layout} help={tableHelp} title={title} subtitle={subtitle} buttons={<Frame t={t} />} back={back}
-      top={<Tabs t={t} s={s} />} contentKey={s.tab} detail={side}>
+      top={<><Tabs t={t} s={s} />{s.tab === "menu" && <NotTaking t={t} o={s.o} />}</>} contentKey={s.tab} detail={side}>
       {s.tab === "menu" && <Waiting {...P} />}
       {s.tab === "menu" && <div className={menu.split}><SectionRail t={t} lang={lang} o={s.o} /><div className={menu.pane}><MenuList t={t} lang={lang} o={s.o} /></div></div>}
       {/* the bill tab on a wide page: your orders waiting beside the bill, not one under the other across the width */}

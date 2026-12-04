@@ -48,6 +48,10 @@ SELECT is((SELECT l ->> 'note' FROM jsonb_array_elements(atk.val(atk.cust(atk.c(
             WHERE (l ->> 'quantity')::numeric = 2), 'no onions', 'N27 allowed: the accepted dish still shows "no onions"');
 SELECT is(jsonb_array_length(atk.val(atk.cust(atk.c(5)), 'SELECT public.list_my_orders()') -> 'tracking' -> 0 -> 'lines'), 2,
   'N27 the plain dish stays its own line, never merged into the noted one');
+-- (0215) the accepted order says which waiting order it was, so the app keeps showing the same one. Fails on 0214.
+SELECT is((atk.val(atk.cust(atk.c(5)), 'SELECT public.list_my_orders()') -> 'tracking' -> 0 ->> 'order_group')::uuid,
+  (SELECT order_group FROM public.reservation_order_pending WHERE id_customer = atk.c(5) AND id_business = 901 ORDER BY id DESC LIMIT 1),
+  'N27 allowed: the accepted order names the waiting order it was');
 SELECT is(jsonb_array_length(atk.val(atk.cust(atk.c(2)), 'SELECT public.list_my_orders()') -> 'tracking'), 0, 'N27 c2 never sees c5''s accepted order');
 SELECT is(jsonb_array_length(atk.val(atk.cust(atk.c(3)), 'SELECT public.list_my_orders()') -> 'tracking'), 0, 'N27 nor does c3 at another business');
 

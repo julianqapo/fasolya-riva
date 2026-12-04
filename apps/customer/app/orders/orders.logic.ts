@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { errorCode } from "@fasolya/services/errors";
 import type { MyOrders } from "@fasolya/services/customer";
-import { itemsOf } from "./orders.items.ts";
+import { itemsOf, pick } from "./orders.items.ts";
 export type { OrderItem } from "./orders.items.ts";
 import { useRouter } from "next/navigation";
 import { useToast } from "@fasolya/ui/components/Toast";
@@ -34,7 +34,8 @@ export function useOrders(t: (k: string) => string) {
   useEffect(() => { const k = new URLSearchParams(window.location.search).get("order"); if (k) { setChosen(k); setOpen(true); } }, []);
 
   const items = useMemo(() => (data ? itemsOf(data) : []), [data]);
-  const item = items.find((i) => i.key === chosen) ?? items[0] ?? null;
+  const item = pick(items, chosen);
+  useEffect(() => { if (chosen === null && items[0]) setChosen(items[0].key); }, [chosen, items]);   // shown = chosen: a newer order never takes its place
 
   const cancel = useCallback(async () => {
     if (!item?.cancel || busy) return;

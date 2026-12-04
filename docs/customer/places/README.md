@@ -16,7 +16,7 @@ As drawn in the studio (Fresh):
 
 | Button | What it does |
 |---|---|
-| Search | Name or link name; a request 250ms after the last key, only the newest answer shown. |
+| Search | Name, link name or city, in any of the four languages ("Erbil", "اربيل" without its hamza too, 0214); a request 250ms after the last key, only the newest answer shown. Why the city: the box says "Search places or cities", and Erbil found nothing. |
 | Type chips | One kind of place. |
 | Near me | The phone's own point, used for this search only and never saved; nearest first. Blocked location → its own message. |
 | A place | Opens go.fasolya.com/<slug>. |
@@ -25,6 +25,9 @@ As drawn in the studio (Fresh):
 | Order again | Opens that place's menu. |
 | Star | Pins or unpins at once (`add_favourite_business` / `remove_favourite_business` through the cloud API); undone on failure. |
 
-30 places a page (`search_businesses`), the next 30 when the list's end comes into view.
+30 places a page (`search_businesses`), the next 30 when the list's end comes into view. When those do
+not come, the line saying why, with Try again, is at the list's end, where the customer is looking, and nothing is asked again
+until they tap it. Why: on a weak signal the list asked over and over, and the message stood at the top, out of view
+(`places.test.ts`).
 Logic: `usePlaces()` (`places.logic.ts`) → `places` (`shared/services/customer.ts`).
 The greeting follows the device's hour (morning before 12, afternoon before 18, evening after).

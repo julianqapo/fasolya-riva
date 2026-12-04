@@ -93,6 +93,20 @@ page with the tab's title, "Sign in to see …", and Sign in (back to the same p
 who tapped a tab was thrown onto the login with no word of why. Their words are in `app/i18n/`, their help `signedOutHelp`
 (`frame-help.ts`).
 
+**The sign-in could not be read (2026-12-03, `session.check.ts`, `gate.tsx`):** when the cloud does not answer (no internet, a
+timeout), the app does not know whether someone is signed in, and says so: "Your sign-in could not be checked", why, and Try
+again; it also reads again by itself when the internet is back (`online.ts`, used by every page that could not load). Only an
+answer ("nobody", or a login the cloud refuses) counts as signed out. On a place's page, Place order and the star say the same
+instead of opening the login. Why: Lana opens the app in a lift; she was signed in, but one failed read asked for her email and
+a code. Its help is `notCheckedHelp`. Guard: `session.check.test.ts`.
+
+**What a type sees** is asked only from `business-types/<type>.ts` (how you order, whether it has tables), never by the type's
+name in a page; guard: `business-type.test.ts`.
+
+**Scan (`frame.tsx`, `camera.ts`):** the camera is off as soon as the window closes, also when the phone gives it only after
+that; a browser with no camera says so. Why: a customer closed Scan while the phone still asked "Allow camera?", then allowed
+it, and the camera stayed on (`camera.test.ts`).
+
 **A page that crashes (`app/error.tsx`, `app/global-error.tsx`, 2026-12-02; CLAUDE.md section 9):** a page that crashes is
 replaced by "Something went wrong" in the customer frame, its tabs still there, with "This page did not load", "Try
 again, or open another page" and Try again, which draws the page again; the crash is logged in the console for the
@@ -123,7 +137,8 @@ the same; drawn three times, one would drift.
 
 **Push notifications (CLAUDE.md section 8):** `public/sw.js`, started by `providers.tsx`, shows the cloud push sender's
 notifications (an order ready or cancelled, a debt to confirm) and opens their page on a tap; `customer-push.ts` is the
-switch in Account; `session.tsx` makes the cloud forget the device on Log out. The install state (`InstallProvider`,
+switch in Account; `session.tsx` makes the cloud forget the device on Log out (with no internet, the phone
+itself gives up its notifications, so the next person on it never gets the last one's). The install state (`InstallProvider`,
 audience customer) and its one install window sit in `providers.tsx`.
 
 **Install banner (CLAUDE.md section 6, Install guide):** the shared `InstallBanner` under the top bar of every page, once

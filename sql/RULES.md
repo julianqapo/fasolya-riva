@@ -1730,7 +1730,10 @@ and "near me", pin their favourites, and may look at a business before they sign
      - get_business shows it on the business's page; every staff member of the business may read it (it is public).
   2. SEARCH (0119): search_businesses, for signed-in customers only. go.fasolya.com is the customer's login page and the
      place to install the app; once signed in, the home list is every open business of every type, and the customer
-     filters it by any mix of part of the name (or link name), business type, city, and "near me".
+     filters it by any mix of typed text, business type, city, and "near me".
+     - The typed text finds part of the name, the link name, or the city's name in any of the four languages (0214). The Arabic
+       letters people type either way count as one: أ إ آ as ا, ة as ه, ى as ي. Why: the search box says "places or cities";
+       Lana typed "اربيل" (most people leave out the hamza of أربيل) and was told nothing is there, although Riva is in Erbil.
      - "Near me" sends the phone's own point for that one search; it is never saved. It shows only businesses with a
        map point, nearest first, with the distance in km.
      - Order: the customer's pinned businesses first, then the nearest ("near me") or by name. 30 a page.

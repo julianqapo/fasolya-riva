@@ -28,7 +28,7 @@ export type Profile = {
 export type CustomerSession = { email: string; profile: Profile | null };
 
 export interface CustomerAuth {
-  /** The person signed in on this device, or null. */
+  /** The person signed in on this device, or null. Errors: OFFLINE, TIMEOUT (not known yet: never the same as signed out). */
   current(): Promise<CustomerSession | null>;
   /** Sends a 6-digit code; an email with no account gets one (sign-up and log-in are the same step). Errors:
    *  CODE_TOO_SOON, EMAIL_LIMIT, SIGNUPS_CLOSED, INVALID_VALUE, OFFLINE, TIMEOUT. */
@@ -37,6 +37,7 @@ export interface CustomerAuth {
   verifyCode(email: string, code: string): Promise<CustomerSession>;
   /** Makes the signed-in email's customer account (register_customer). Errors: INVALID_VALUE, NO_PERMISSION, OFFLINE, TIMEOUT. */
   register(name: string, nickname: string): Promise<Profile>;
+  /** This device only; never fails, also with no internet. */
   signOut(): Promise<void>;
   /** Called when the person signs in or out on this device. Returns the way to stop. */
   onChange(listener: (session: CustomerSession | null) => void): () => void;
@@ -112,8 +113,8 @@ export type WaitingOrder = { idBusiness: number; group: string; type: OrderType;
   rejectedReason: string | null; isGiftWish: boolean; createdAt: string; ids: number[];
   /** A wish: someone gave it (waiting for staff or approved), and the giver's table, null when their bill has none (0152). */
   gifted: boolean; gifterTable: string | null };
-/** An approved takeaway or delivery order, followed to the door (customer_order_tracking). */
-export type TrackedOrder = { idBusiness: number; id: number; idReservation: number; type: OrderType;
+/** An approved takeaway or delivery order, followed to the door (customer_order_tracking). group: the waiting order it was. */
+export type TrackedOrder = { idBusiness: number; id: number; idReservation: number; group: string | null; type: OrderType;
   status: "preparing" | "done" | "shipping" | "delivered" | "picked_up" | "cancelled"; createdAt: string; total: number; lines: Line[] };
 export type PlaceRef = { id: number; slug: string; name: string; currency: Currency };
 export type MyOrders = { waiting: WaitingOrder[]; tracking: TrackedOrder[]; places: PlaceRef[] };

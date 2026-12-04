@@ -3,11 +3,12 @@
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   The customer app's home list and search (BUSINESS DIRECTORY RULE): every open business of every type, filtered
---            by any mix of name, business type, city and "near me". The caller's pinned businesses always come first;
+--            by any mix of typed name or city, business type, chosen city and "near me". The caller's pinned businesses always come first;
 --            then the nearest first ("near me"), otherwise by name. With no filter at all it is the home list. Closed
 --            businesses never appear; an unpaid one appears with takes_orders false ("not taking orders right now",
 --            SUBSCRIPTION RULE). 30 results a page.
--- INPUTS:    p_text       part of the business's name or link name (may be empty; at most 100 characters)
+-- INPUTS:    p_text       part of the business's name or link name, or of its city's name in any of the four languages
+--                         (0214; may be empty; at most 100 characters)
 --            p_type       a business type: 'restaurant', 'hotel', 'retailer', 'clinic' (may be empty)
 --            p_id_city    a city from the city list (may be empty)
 --            p_latitude, p_longitude  the phone's own point, for "near me" (both or neither); used for this search only,
@@ -51,11 +52,13 @@ BEGIN
   IF p_id_city IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.city WHERE id = p_id_city) THEN
     PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('city %s is not on the list', p_id_city), 'city', p_id_city);
   END IF;
-  -- the typed text matches anywhere in the name; % and _ in it are plain characters, not wildcards
-  -- shortcut: no Arabic letter folding (أ/إ/ا, ة/ه, ى/ي) and no index (a plain scan of open businesses); add both when
-  -- customers report misses or the business count makes search slow
+  -- the typed text matches anywhere in the name, the link name or the city's name in any language (0214); % and _ in it are
+  -- plain characters, not wildcards. Arabic letters people type either way are the same letter here (أ إ آ = ا, ة = ه, ى = ي):
+  -- most people type "اربيل" for أربيل
+  -- shortcut: no index (a plain scan of open businesses); add one when the business count makes search slow
   IF pg_catalog.btrim(COALESCE(p_text, '')) <> '' THEN
     v_pat := '%' || pg_catalog.replace(pg_catalog.replace(pg_catalog.replace(pg_catalog.btrim(p_text), '\', '\\'), '%', '\%'), '_', '\_') || '%';
+    v_pat := pg_catalog.translate(v_pat, 'أإآةى', 'اااهي');
   END IF;
 
   WITH found AS (
@@ -66,9 +69,11 @@ BEGIN
       FROM public.business b
       JOIN public.business_type t ON t.id = b.id_business_type
       LEFT JOIN public.business_location l ON l.id_business = b.id
+      LEFT JOIN public.city c ON c.id = l.id_city
       LEFT JOIN public.customer_favourite_business f ON f.id_customer = v_me AND f.id_business = b.id
      WHERE b.closed_at IS NULL
-       AND (v_pat IS NULL OR b.name ILIKE v_pat OR b.organization_slug ILIKE v_pat)
+       AND (v_pat IS NULL OR pg_catalog.translate(pg_catalog.concat_ws(E'\n', b.name, b.organization_slug,
+              c.name_en, c.name_ar, c.name_syr, c.name_ku), 'أإآةى', 'اااهي') ILIKE v_pat)
        AND (v_type IS NULL OR b.id_business_type = v_type)
        AND (p_id_city IS NULL OR l.id_city = p_id_city)
        AND (p_latitude IS NULL OR l.latitude IS NOT NULL)

@@ -8,7 +8,9 @@ Its title is the table ("Table 1"), under it "At <place> · since <time>", and B
 screens the card beside the Bill tab starts with the total so far, the Gifts tab's with "Your gift".
 
 Four tabs, each showing one thing (owner, 2026-11-27: everything at once was too much). `?tab=menu|bill|gifts|chat`
-opens one directly (the bell's cards use it), `&chat=<id>` opens a chat.
+opens one directly (the bell's cards use it), `&chat=<id>` opens a chat. The address is the only place the open tab and chat
+are kept (`table.address.ts`, 2026-12-03). Why: "Open chat" in the bell changes the address; read only when the page first
+opened, it did nothing for a customer already sitting on the page.
 
 | Tab | Large screens | Phone |
 |---|---|---|
@@ -40,7 +42,17 @@ the customer did not see it.
 | Ask to chat / ✓ / × | `request_chat`, `answer_chat`; every chat starts with a request (CUSTOMER CHAT RULE). Asking needs your own nickname: without one it says "Set a nickname in Account first" (`NICKNAME_REQUIRED`, 0151). Why: the other person sees only people with a nickname, so the request would wait unseen. A customer who turned chat off (Open to chat, here or in Account → Chats) is not in the list and gets "Your chat is off" if they ask (`CHAT_OFF`, 0153); asking someone whose chat is off gets the same words as a block (`CHAT_UNAVAILABLE`). |
 | Open / Send / Block | The chat, a message (`send_chat_message`), blocking (`block_customer`). |
 
-Reads every 20 seconds (bill, wishes, people, chats) and live through Realtime while seated (chat changes, messages); once a lost connection is back it reads the chat again.
+**Each chat keeps its own messages and half-written text (2026-12-03):** switching from Lana to Sara shows Sara's, or
+placeholders until they are read, never Lana's. A sent message leaves the box at the tap; if it did not go out it comes back,
+before anything typed since, and nothing typed meanwhile is wiped. Why: Lana's messages stood under Sara's name for a moment,
+and what was written to Lana could be sent to Sara.
+
+**Never a wrong answer while something is not known (2026-12-03):** "You are not at a table" and a bill's total show only once
+the cloud answered; a failure says why, with Try again, and reads again by itself when the internet is back; the bill shows
+placeholders while it loads, never 0. While the restaurant takes no orders from the app, the Menu tab says so. Why: one failed
+read left a seated customer on "You are not at a table" until they closed the app. Guard: `table.test.ts`.
+
+Reads every 20 seconds (bill, wishes, people, chats), the chats also at once when the address names a chat (one just accepted in the bell), and live through Realtime while seated (chat changes, messages); once a lost connection is back it reads the chat again.
 Every refusal has its own message (`tableErrorKey`). Logic: `useTable()` (`table.logic.ts`) → `place`, `table`, `orders`, `account` (the switch; the profile from `useSession()`)
 (`shared/services/customer.ts`).
 

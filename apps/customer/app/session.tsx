@@ -1,6 +1,8 @@
 "use client";
 // apps/customer/app/session.tsx — who is signed in on this device, for every customer page: the email and, once made,
 // the customer's account (get_my_profile), kept current when they sign in or out. Pages read it with useSession().
+// When that cannot be read (no internet), nobody is taken for signed out: `failed` says why, `retry` reads again, and it is
+// read again by itself when the internet is back (session.check.ts).
 // Saving choices: the theme goes on the account too (update_my_profile: color_mode), so it follows the person
 // to any device (CLAUDE.md section 6, Themes), and the language too (set_my_customer_language, 0199).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -9,12 +11,18 @@ import type { CustomerSession, Profile } from "@fasolya/services/customer";
 import { choiceFor, savedMode, useAppearance, type AppearanceChoice } from "@fasolya/ui/appearance";
 import { useLanguage } from "@fasolya/ui/language";
 import themes from "../themes/index.ts";
+import { checkSignIn } from "./session.check.ts";
+import { useWhenOnline } from "./online.ts";
 
 type Value = {
   session: CustomerSession | null;
   /** A link to the customer's own photo (signed for an hour: the bucket is private), when they chose one. */
   photoUrl: string | null;
+  /** Known whether someone is signed in. */
   ready: boolean;
+  /** Not known: the message to show, with Try again (retry). */
+  failed: string | null;
+  retry: () => void;
   signOut: () => Promise<void>;
   /** After the name step or a profile change: the account as it is now. */
   setProfile: (p: Profile) => void;
@@ -26,12 +34,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<CustomerSession | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let live = true;
-    auth.current().then((s) => { if (live) { setSession(s); setReady(true); } }, () => { if (live) setReady(true); });
-    const stop = auth.onChange((s) => { setSession(s); setReady(true); });
-    return () => { live = false; stop(); };
+  const [failed, setFailed] = useState<string | null>(null);
+  const asked = useRef(0);   // only the newest answer counts: a slow read never undoes a sign-in or a log out made meanwhile
+  const retry = useCallback(() => {
+    const n = ++asked.current;
+    setFailed(null);
+    void checkSignIn(() => auth.current()).then((r) => {
+      if (n !== asked.current) return;
+      setFailed(r.failed);
+      if (!r.failed) { setSession(r.session); setReady(true); }
+    });
   }, [auth]);
+  useEffect(() => {
+    const stop = auth.onChange((s) => { asked.current++; setFailed(null); setSession(s); setReady(true); });
+    retry();
+    return () => { asked.current++; stop(); };
+  }, [auth, retry]);
+  useWhenOnline(!!failed, retry);
   const path = session?.profile?.photoChoice === "own" ? session.profile.photoPath : null;
   useEffect(() => {
     if (!path) { setPhotoUrl(null); return; }
@@ -41,8 +60,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [account, path]);
   const setProfile = useCallback((p: Profile) => setSession((s) => (s ? { ...s, profile: p } : s)), []);
   // signing out: the cloud forgets this device first, so the next person on this phone never gets the last one's notifications
-  const value = useMemo<Value>(() => ({ session, photoUrl, ready, signOut: async () => { await push.forget(); await auth.signOut(); }, setProfile }),
-    [session, photoUrl, ready, auth, push, setProfile]);
+  const value = useMemo<Value>(() => ({ session, photoUrl, ready, failed, retry, signOut: async () => { await push.forget(); await auth.signOut(); }, setProfile }),
+    [session, photoUrl, ready, failed, retry, auth, push, setProfile]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

@@ -156,6 +156,16 @@ SELECT ok((atk.val(atk.cust(:'c1'), 'SELECT public.search_businesses(NULL, NULL,
 SELECT is(pg_temp.names(atk.cust(:'c1'), $$SELECT public.search_businesses('riva', 'restaurant', NULL, NULL, NULL, 0)$$), 'Riva Grill',
   'D05 filters combine');
 
+-- D16 (0214): the typed text also finds a city, in any language. Fails on 0213, where "erbil" found nothing.
+SELECT is(pg_temp.names(atk.cust(:'c1'), format('SELECT public.search_businesses(%L, NULL, NULL, NULL, NULL, 0)', v.typed)), v.found, 'D16 typed ' || v.typed)
+  FROM (VALUES ('erbil', 'Riva Grill'), ('Duh', 'Riva Clinic'), ('toronto', 'Lake Hotel'),
+    ((SELECT name_ar FROM public.city WHERE id = :erbil), 'Riva Grill'), ((SELECT name_ku FROM public.city WHERE id = :erbil), 'Riva Grill'),
+    ('اربيل', 'Riva Grill')) v(typed, found);   -- the last one without the hamza of أربيل, as most people type it
+SELECT is(pg_temp.names(atk.cust(:'c1'), $$SELECT public.search_businesses('erbil', 'clinic', NULL, NULL, NULL, 0)$$), NULL, 'D16 with a type: no clinic in Erbil');
+UPDATE public.business SET name = 'مطعم الأمل' WHERE id = 901;
+SELECT is(pg_temp.names(atk.cust(:'c1'), $$SELECT public.search_businesses('الامل', NULL, NULL, NULL, NULL, 0)$$), 'مطعم الأمل', 'D16 a name typed without its hamza is found');
+UPDATE public.business SET name = 'Riva Grill' WHERE id = 901;
+
 -- D06: pins come first, for that customer only
 SELECT atk.allowed(atk.cust(:'c1'), 'SELECT public.add_favourite_business(904)', 'D06 allowed: c1 pins Lake Hotel');
 SELECT atk.allowed(atk.cust(:'c1'), 'SELECT public.add_favourite_business(904)', 'D06 pinning it again (a double tap) is fine');

@@ -80,6 +80,36 @@ test("sign-up: a wrong code is refused; the right one signs in without an accoun
   assert.equal((await c.auth.current())?.profile?.name, "Mona Karim");
 });
 
+test("no internet: a kept login is \"not known\", never \"signed out\"; logging out still leaves this phone, and only this phone", { skip }, async () => {
+  const phone = supabaseCustomerServices(cloud.url, cloud.publishableKey), email = `sara.${stamp}@test.io`;
+  await phone.auth.sendCode(email);
+  await phone.auth.verifyCode(email, cloud.codeFor(email)!);
+  const realFetch = globalThis.fetch, now = Date.now, asked: string[] = [];
+  const offline = () => { globalThis.fetch = () => Promise.reject(new TypeError("fetch failed")); };
+  const online = () => { globalThis.fetch = (u, o) => { asked.push(String(u)); return realFetch(u, o); }; };
+  try {
+    offline();
+    assert.equal(await code(phone.auth.current()), "OFFLINE", "the profile could not be read");
+    Date.now = () => now() + 2 * 3600_000;   // she opens it two hours later: the login must be renewed, and cannot be
+    const [read, write] = await Promise.all([code(phone.auth.current()), code(phone.profile.setLanguage("ar"))]);
+    assert.ok(["OFFLINE", "TIMEOUT"].includes(read), `not signed out: not known (${read})`);
+    assert.ok(["OFFLINE", "TIMEOUT"].includes(write), `a write says the same, never "log in again" (${write})`);
+    online();
+    assert.equal((await phone.auth.current())?.profile?.name, "Sara Ali", "the internet is back: she never logged in again");
+    Date.now = now;
+    offline();
+    await phone.auth.signOut();
+    online();
+    assert.equal(await phone.auth.current(), null, "logged out with no internet, and it stays so when it is back");
+    await phone.auth.sendCode(email);
+    await phone.auth.verifyCode(email, cloud.codeFor(email)!);
+    await phone.auth.signOut();
+    assert.ok(asked.some((u) => u.includes("/logout?scope=local")), "the cloud is told to end this device's login");
+    assert.equal(asked.some((u) => u.includes("/logout?scope=global")), false, "and never the login on her other devices");
+    assert.equal((await sara.auth.current())?.profile?.name, "Sara Ali");
+  } finally { globalThis.fetch = realFetch; Date.now = now; }
+});
+
 test("profile: name, nickname, theme and light or dark are saved; a nickname too long is refused and nothing changes", { skip }, async () => {
   await lana.profile.update({ name: "Lana A.", nickname: "Lana", colorMode: "dark" });
   const p = (await lana.auth.current())!.profile!;
@@ -193,6 +223,8 @@ test("leaving the table ends the chat for both; a takeaway on its way stops her 
   const group = await lana.place.checkout(newRequestKey(), RIVA, [{ idProduct: BURGER, quantity: 1 }], "takeaway");
   const { idReservation } = await staff.approve(group, []);
   opened.push(idReservation!);
+  assert.equal((await lana.orders.mine()).tracking.find((x) => x.idReservation === idReservation)?.group, group,
+    "approved, it is still the order she placed, so the page she has open stays on it");
   assert.equal(await code(lana.account.deleteAccount()), "ORDER_ACTIVE");
   const o = (await staff.approved({ sort: "bill", descending: true, offset: 0 })).rows.find((r) => r.idBill === idReservation)!;
   await staff.setStep(o.id, nextStep(o));

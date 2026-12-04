@@ -103,6 +103,18 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-04 (customer app, the faults found by the review): the built pages on the development copy of the cloud database, signed in
+with a new account at a table, two others at other tables, every order, chat and approval made through the real functions; calls
+cut one at a time to see each failure. All 13 sizes of section 3, Arabic and English, dark theme: the table page (Menu not taking
+orders, Bill, Chat, an open chat; its menu, its bill and its place not read), the place page (not taking orders, its menu and itself
+not read), Orders, and "Your sign-in could not be checked"; the table's Gifts, Account, History and Places in English. `scripts/ui-sweep.js` found
+the rows of Account's lists (they touch as built) and the empty room lists keep for a card's shadow. Done on screen: Accept in the
+bell opens that chat, also with another one open; each chat keeps its own messages and half-written text; a message that did not go
+out comes back into the box; Try again on each failure; search by city in English and Arabic; Scan with the camera blocked, and
+allowed only after it was closed; log out with no internet. Fixed: "Open to chat" lost 8px at 360×600; Orders on a large screen
+wrote "SentWaiting for…" with no break. Not checked: light theme (one look at the place page at 1280×800), Kurdish and Syriac, a
+real phone and its camera, live updates (the copy has none), "More" on Places failing (it needs over 30 places).
+
 2026-12-03 (staff app, the setup page when the new version cannot be saved): the plain staff dev server, the PC's answers set in the
 test browser (UPDATE_NOT_SAVED, the longest words), in the four languages, dark: 360×600, 375×667, 1280×800, 1366×600, and before
 the "Looking…" line was taken away (so with more on the page) 390×844, 820×1180, 1024×768. `scripts/ui-sweep.js` found nothing but the

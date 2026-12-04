@@ -17,6 +17,7 @@ const alertErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` 
 import type { Chat, Debt, Seat } from "@fasolya/services/customer";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "./session.tsx";
+import { typeOf } from "../business-types/index.ts";
 
 export type Alert =
   | { kind: "debt"; key: string; debt: Debt }
@@ -45,7 +46,7 @@ export function useAlerts(t: (k: string, v?: Record<string, string | number>) =>
     if (!signedIn) { setAlerts([]); return; }
     try {
       const [debts, seat, mine] = await Promise.all([account.debts(), place.seat(), orders.mine()]);
-      const chats = seat && seat.type === "restaurant" ? await table.chats(seat.idBusiness).catch(() => [] as Chat[]) : [];
+      const chats = seat && typeOf(seat.type)?.table ? await table.chats(seat.idBusiness).catch(() => [] as Chat[]) : [];
       const done = seen();
       const slugOf = (id: number) => mine.places.find((p) => p.id === id)?.slug ?? seat?.slug ?? "";
       setAlerts([
@@ -66,7 +67,7 @@ export function useAlerts(t: (k: string, v?: Record<string, string | number>) =>
   useEffect(() => {
     if (!signedIn) return;
     let stop = () => {};
-    void place.seat().then((s) => { if (s && s.type === "restaurant") { seatId.current = s.idBusiness; stop = table.watch(s.idBusiness, () => void load()); } }, () => {});
+    void place.seat().then((s) => { if (s && typeOf(s.type)?.table) { seatId.current = s.idBusiness; stop = table.watch(s.idBusiness, () => void load()); } }, () => {});
     return () => stop();
   }, [signedIn, place, table, load]);
 

@@ -60,8 +60,9 @@ export function PlaceList({ t, lang, s }: { t: T; lang: Language; s: PlacesState
         ))}
       </div>
       <Reveal show={s.loading}><p className={ui.note}>{t("loading")}</p></Reveal>
-      {/* the next 30 load when the end of the list comes into view */}
-      {s.hasMore && <MoreWhenSeen onSeen={s.more} />}
+      <Reveal show={!!s.moreError}>{s.moreError && <Failure text={t(s.moreError)} onRetry={s.more} t={t} />}</Reveal>
+      {/* the next 30 load when the end of the list comes into view; once they failed, only Try again asks for them */}
+      {s.hasMore && !s.moreError && <MoreWhenSeen onSeen={s.more} />}
       </div>
     </div>
   );
@@ -72,6 +73,7 @@ function MoreWhenSeen({ onSeen }: { onSeen: () => void }) {
     if (!el) return;
     const io = new IntersectionObserver((e) => { if (e[0]?.isIntersecting) { io.disconnect(); onSeen(); } });
     io.observe(el);
+    return () => io.disconnect();   // the one before stops watching, so the end of the list asks once, not once per draw
   }} />;
 }
 

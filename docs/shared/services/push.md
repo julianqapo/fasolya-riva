@@ -12,7 +12,8 @@ says whether this device gets them and turns them on or off.
 - `turnOff()` — `remove_push_subscription`, then the browser's subscription goes.
 - `refresh(language)` — while push is on, each sign-in and each language change saves the device again for that person.
   Why: a shared tablet changes hands at the shift change; the notifications follow whoever is signed in.
-- `forget()` — signing out makes the cloud forget this device (the browser keeps its permission). Why: a signed-out
+- `forget()` — signing out makes the cloud forget this device (the browser keeps its permission). When the cloud
+  cannot be reached, a customer's phone gives up its notifications itself (a shared staff tablet keeps its own). Why: a signed-out
   tablet must get nobody's notifications. A login the database refused signs out without it (the database would refuse
   the removal too); the device then gets nothing either, because its next saved person is the next one to sign in.
 - Implementation: `supabase/push.ts` (the browser and the cloud). Tested on real rows in `supabase/push.int.test.ts`, on

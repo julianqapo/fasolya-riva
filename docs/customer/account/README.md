@@ -32,6 +32,8 @@ heights and looked unplanned; a third card under one column left a hole beside i
   customer who wants a quiet evening keeps their nickname for gift wishes and is still left alone. Rows as designed: icons as tall as the words, small grey values and arrows,
   Theme with the sun icon, Delete my account in red, Log out with no icon. The card at the top opens Your photo as
   designed (the photo, Remove photo, Choose photo); its name row opens Your name (name and nickname, Back to the photo).
-- **Your data:** delete my account (cannot be undone: CUSTOMER ACCOUNT DELETION RULE), log out.
+- **Your data:** delete my account (cannot be undone: CUSTOMER ACCOUNT DELETION RULE), log out. Log out ends the
+  login on this device only, also with no internet (2026-12-03). Why: without internet it did nothing, and the next person
+  with the phone was still inside the account; with internet it also logged out the customer's tablet.
 
 Every write goes through the cloud API. Logic: `useAccount()` → `profile`, `account` (`shared/services/customer.ts`).

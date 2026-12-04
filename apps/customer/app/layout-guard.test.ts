@@ -13,6 +13,7 @@ const views = globSync("apps/customer/app/**/*.tsx").map((f) => ({ f, src: readF
 test("a scrolling list never shrinks the cards inside it", () => {
   const css = readFileSync("apps/customer/app/ui.module.css", "utf8");
   assert.match(css, /\.list > \* \{ flex-shrink: 0; \}/, "ui.module.css must keep .list > * { flex-shrink: 0 }");
+  assert.match(css, /^\.inset \{[^}]*flex-shrink: 0;/m, "nor a card in the page's column: .inset keeps flex-shrink: 0");
 });
 
 test("no error line pops in: each one is inside a Reveal", () => {

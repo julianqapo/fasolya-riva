@@ -59,7 +59,9 @@ export function supabasePush(client: SupabaseClient, app: "staff" | "customer", 
     async forget() {
       if (!supported()) return;
       const sub = await current().catch(() => null);
-      if (sub) await remove(sub.endpoint).catch(() => undefined);   // signing out never fails because of this
+      // signing out never fails because of this. A customer logging out with no internet: the phone itself gives up its
+      // notifications, so whoever holds it next never gets the last person's (a shared staff tablet keeps its own)
+      if (sub) await remove(sub.endpoint).catch(() => (app === "customer" ? sub.unsubscribe().catch(() => false) : undefined));
     },
   };
 }

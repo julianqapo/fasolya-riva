@@ -5,6 +5,8 @@
 //   - Places (go.fasolya.com, the login's own address) sends a visitor to the login page, which sends them back (?next=);
 //   - Orders, History and Account (given `tab`) show their own page saying to sign in, with Sign in, so a visitor who
 //     taps a tab from a place's page sees where they are instead of being thrown onto the login.
+//   - when the sign-in could not be read (no internet, no answer), every one of them says so with Try again, and reads it
+//     again by itself when the internet is back: a customer who is signed in is never asked for their email again.
 // A session without the name step done counts as signed out; the login page finishes that step.
 // A place's own page (go.fasolya.com/<slug>) never needs it: anyone may look at a business; an account is needed only to
 // order (CLAUDE.md section 1, Web addresses).
@@ -19,21 +21,22 @@ import { LANGUAGES } from "@fasolya/ui/i18n";
 import { duration, easing } from "@fasolya/ui/motion";
 import { useSession } from "./session.tsx";
 import { CustomerShell } from "./customer-shell.tsx";
-import { Button, Empty } from "./ui.tsx";
-import { signedOutHelp } from "./frame-help.ts";
+import { Button, Empty, PageFailure } from "./ui.tsx";
+import { notCheckedHelp, signedOutHelp } from "./frame-help.ts";
 import { withFrame } from "./frame.ts";
 import ui from "./ui.module.css";
 
 type Tab = "orders" | "history" | "account";
 
 export function SignedIn({ children, tab }: { children: ReactNode; tab?: Tab }) {
-  const { session, ready } = useSession();
+  const { session, ready, failed, retry } = useSession();
   const router = useRouter();
   const path = usePathname();
   const ok = !!session?.profile;
   useEffect(() => { if (ready && !ok && !tab) router.replace(`/login?next=${encodeURIComponent(path)}`); }, [ready, ok, tab, router, path]);
   if (ok) return <>{children}</>;
   if (ready && tab) return <SignedOutPage tab={tab} next={path} />;
+  if (failed) return <NotCheckedPage tab={tab} error={failed} onRetry={retry} />;
   return <Splash />;   // still reading the sign-in, or on its way to the login page
 }
 
@@ -61,6 +64,19 @@ function SignedOutPage({ tab, next }: { tab: Tab; next: string }) {
       subtitle={t("signed_out.sub")}>
       <Empty icon={ICONS[tab]} title={t(`signed_out.${tab}`)} line={t("signed_out.line")}
         action={<Button touch variant="primary" data-help="sign-in" onClick={() => router.push(`/login?next=${encodeURIComponent(next)}`)}>{t("sign_in")}</Button>} />
+    </CustomerShell>
+  );
+}
+
+/** The sign-in could not be read: the tab's own title, what happened, and Try again. */
+function NotCheckedPage({ tab, error, onRetry }: { tab?: Tab; error: string; onRetry: () => void }) {
+  const layout = useLayoutClass();
+  const { language } = useLanguage();
+  const t = useT(WORDS);
+  return (
+    <CustomerShell t={t} rtl={LANGUAGES[language].dir === "rtl"} layout={layout} help={notCheckedHelp} title={t(`tab.${tab ?? "places"}`)}
+      subtitle={t("not_checked.sub")}>
+      <PageFailure text={t(error)} onRetry={onRetry} t={t} />
     </CustomerShell>
   );
 }

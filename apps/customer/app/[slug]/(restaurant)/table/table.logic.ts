@@ -7,23 +7,24 @@
 //   Chat: "Open to chat" (set_enable_chat, the same switch as Account's: off = nobody here sees or asks them), the people
 //   here (list_people_here) and each one's state (list_my_chats), asking to chat, answering, the chat itself (messages
 //   live), Block.
+// The open tab and chat are the page's address (table.address.ts); messages and half-written ones are kept per chat.
 // Changes at this place arrive live (chats) and every 20 seconds (bill, wishes). Data only through useCustomerServices().
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { DbError, errorCode } from "@fasolya/services/errors";
 import type { Chat, Message, MyBill, MyOrders, Person, Seat, Wish } from "@fasolya/services/customer";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useOrder } from "../../../order.logic.ts";
+import { useWhenOnline } from "../../../online.ts";
 import { useSession } from "../../../session.tsx";
+import { addressOf, putBack, readAddress, type Tab } from "./table.address.ts";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_SEATED", "BILL_CLOSED", "NICKNAME_REQUIRED", "PRODUCT_UNAVAILABLE", "WISH_EXISTS", "WISH_MONTH_USED",
   "PRICE_MISSING", "WISH_TAKEN", "WISH_ALREADY_GIFTED", "ORDER_NOT_PENDING", "CHAT_EXISTS", "CHAT_UNAVAILABLE", "CHAT_OFF", "NOT_FOUND", "INVALID_VALUE",
   "NO_PERMISSION", "CUSTOMER_INACTIVE", "BUSINESS_CLOSED"];
 export const tableErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
-export const TABS = ["menu", "bill", "gifts", "chat"] as const;
-export type Tab = (typeof TABS)[number];
 export type Win = null | "leave" | "wish" | "invite" | { gift: Wish };
 
 export function useTable(slug: string, t: (k: string, v?: Record<string, string | number>) => string) {
@@ -34,16 +35,22 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
   const router = useRouter();
   const params = useSearchParams();
   const toast = useToast();
-  const [tab, setTabValue] = useState<Tab>((TABS as readonly string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as Tab) : "menu");
+  const path = usePathname();
+  const { tab, chat: chatId } = readAddress(params);
+  /** Opens a tab, or a chat on its tab. Not once the customer left this page: an answer that comes late never moves them. */
+  const go = useCallback((to: Tab, chat: number | null = null) => {
+    if (window.location.pathname === path) window.history.replaceState(null, "", addressOf(to, chat));
+  }, [path]);
   const [seat, setSeat] = useState<Seat | null | undefined>(undefined);
   const [bill, setBill] = useState<MyBill | null>(null);
   const [mine, setMine] = useState<MyOrders | null>(null);
   const [wishes, setWishes] = useState<Wish[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [chats, setChats] = useState<Chat[]>([]);
-  const [chatId, setChatId] = useState<number | null>(Number(params.get("chat")) || null);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [draft, setDraft] = useState("");
+  // per chat, so what was written to Lana never shows, or goes, to Sara; a chat not read yet has no entry
+  const [messages, setMessages] = useState<Record<number, Message[]>>({});
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
+  const [chatError, setChatError] = useState<{ chat: number; key: string } | null>(null);
   const [win, setWin] = useState<Win>(null);
   const [wishPick, setWishPick] = useState<number | null>(null);
   const [orderOpen, setOrderOpen] = useState(false);
@@ -61,18 +68,23 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     try {
       const s = await placeSvc.seat();
       setSeat(s);
-      if (!s || id === null || s.idBusiness !== id) return;
+      if (!s || id === null || s.idBusiness !== id) { setError(null); return; }
       const [b, m, w, p, c] = await Promise.all([table.bill(id), orders.mine(), table.wishes(id), table.people(id), table.chats(id)]);
       setBill(b); setMine(m); setWishes(w); setPeople(p); setChats(c); setError(null);
     } catch (e) { setError(tableErrorKey(errorCode(e))); }
   }, [placeSvc, table, orders, id]);
   useEffect(() => { void load(); const h = setInterval(() => void load(), 20_000); return () => clearInterval(h); }, [load]);
+  useWhenOnline(!!error, load);
 
   const loadMessages = useCallback(async () => {
-    if (!chatId) { setMessages([]); return; }
-    try { setMessages(await table.messages(chatId)); } catch { /* the chat may have ended: the list says so */ }
+    if (!chatId) return;
+    try { const m = await table.messages(chatId); setMessages((all) => ({ ...all, [chatId]: m })); setChatError(null); }
+    catch (e) { setChatError({ chat: chatId, key: tableErrorKey(errorCode(e)) }); }   // shown only while nothing was read yet
   }, [table, chatId]);
   useEffect(() => { void loadMessages(); }, [loadMessages]);
+  useEffect(() => {   // a chat just accepted in the bell is not in the list read before it: without this it opened up to 20 seconds later
+    if (chatId && id !== null) void table.chats(id).then(setChats, () => {});
+  }, [chatId, id, table]);
   useEffect(() => {   // live: a message or a chat change at this place
     if (!here || id === null) return;
     return table.watch(id, () => { void loadMessages(); void table.chats(id).then(setChats, () => {}); });
@@ -102,15 +114,22 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
   const inviteLink = bill && typeof window !== "undefined" ? `${window.location.origin}/${slug}/join/${bill.idReservation}/${bill.joinToken}` : null;
   const chatOf = (idJoin: number) => chats.find((c) => c.idJoin === idJoin) ?? null;
   const chat = chats.find((c) => c.id === chatId) ?? null;
+  const draft = chat ? drafts[chat.id] ?? "" : "";
+  const write = (c: number, text: string | ((was: string | undefined) => string)) =>
+    setDrafts((all) => ({ ...all, [c]: typeof text === "string" ? text : text(all[c]) }));
+  useEffect(() => { setOrderOpen(false); }, [tab]);   // another tab: the phone's order screen is closed
 
   return {
-    o, seat, here, tab, setTab: (x: Tab) => { setTabValue(x); setOrderOpen(false); setChatId(x === "chat" ? chatId : null); },
+    o, seat, here, tab, setTab: (x: Tab) => go(x, x === tab ? chatId : null),
     // giftReady: my orders are loaded, so the gift card can tell unused, wished, gifted and used apart (before, it said
     // "unused" with Make a wish for a moment while loading)
-    giftReady: mine !== null, bill, inviteLink, waiting, wishes, myWish, giftThisMonth, people, chats, chatOf, chat, messages, draft, setDraft,
-    win, wishPick, setWishPick, error, winError, busy, orderOpen, retry: load, back: () => router.push("/"),
+    giftReady: mine !== null, bill, inviteLink, waiting, wishes, myWish, giftThisMonth, people, chats, chatOf, chat, draft, setDraft: (text: string) => { if (chat) write(chat.id, text); },
+    /** The open chat's messages; undefined until they are read (chatError: why they could not be). */
+    messages: chat ? messages[chat.id] : undefined, chatError: chat && chatError?.chat === chat.id ? chatError.key : null, retryChat: loadMessages,
+    win, wishPick, setWishPick, error, winError, busy, orderOpen,
+    retry: () => { if (o.loadError) void o.retry(); void load(); }, back: () => router.push("/"),
     openOrder: () => setOrderOpen(true), closeOrder: () => setOrderOpen(false),
-    openChat: (c: Chat) => { setChatId(c.id); setTabValue("chat"); }, closeChat: () => setChatId(null),
+    openChat: (c: Chat) => go("chat", c.id), closeChat: () => go("chat"),
     openWin: (w: Win) => { setWinError(null); setWishPick(null); setWin(w); }, closeWin: () => { setWin(null); setWinError(null); },
     copyInvite: async () => {
       if (!inviteLink) return;
@@ -132,12 +151,17 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     setChat: (on: boolean) => me && run(async () => { await account.setChat(on); setProfile({ ...me, enableChat: on }); },
       on ? "chat_turned_on" : "chat_turned_off"),
     ask: (p: Person) => id !== null && run(() => table.askToChat(id, p.idJoin), "request_sent"),
-    answer: (c: Chat, yes: boolean) => id !== null && run(async () => { await table.answerChat(id, c.id, yes); if (yes) setChatId(c.id); }, yes ? undefined : "declined"),
-    block: (c: Chat) => id !== null && run(async () => { await table.block(id, null, c.id); setChatId(null); }, "blocked"),
+    answer: (c: Chat, yes: boolean) => id !== null && run(async () => { await table.answerChat(id, c.id, yes); if (yes) go("chat", c.id); }, yes ? undefined : "declined"),
+    block: (c: Chat) => id !== null && run(async () => { await table.block(id, null, c.id); go("chat"); }, "blocked"),
     send: async () => {
       const body = draft.trim();
-      if (!body || !chat || id === null) return;
-      if (await run(() => table.send(id, chat.id, body))) { setDraft(""); void loadMessages(); }
+      if (!body || !chat || id === null || sending.current) return;
+      const c = chat.id;
+      write(c, "");   // gone from the box on the tap, so a word typed while it is sent is never wiped; a failure puts it back
+      await run(async () => {
+        try { await table.send(id, c, body); } catch (e) { write(c, (typed) => putBack(body, typed)); throw e; }
+        await loadMessages();
+      });
     },
   };
 }

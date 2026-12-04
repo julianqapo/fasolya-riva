@@ -24,6 +24,11 @@ she could not tell whether the note was lost. The same dish with and without a n
 | Order again | Opens that place's menu. |
 | History | Opens History. |
 
+**The open order stays the open one (2026-12-03):** an order has one key from the moment it is sent until it is done (its
+order group; `list_my_orders` says which waiting order each accepted one was, 0215), and the order first shown counts as
+chosen. When it is done, its detail closes; another order never takes its place (`pick`, `orders.test.ts`). Why: Sara had her
+burger open and tapped Cancel just as Riva accepted it; the page had moved to her pizza, and the pizza was cancelled.
+
 Logic: `useOrders()` → `orders.mine()` (`list_my_orders`) every 20 seconds. The card itself is `LiveCard`
 (`app/live-parts.tsx`), shared with Places.
 

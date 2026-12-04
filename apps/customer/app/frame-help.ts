@@ -26,6 +26,19 @@ export const signedOutHelp: PageHelp = {
   ],
 };
 
+/** Any page whose sign-in could not be read (gate.tsx): the frame's buttons it draws, and Try again. */
+export const notCheckedHelp: PageHelp = {
+  page: "not-checked",
+  title: "help.not_checked.title",
+  purpose: "help.not_checked.purpose",
+  steps: ["help.not_checked.step.1", "help.not_checked.step.2"],
+  notes: [],
+  buttons: [
+    { id: "retry", title: "try_again", summary: "help.not_checked_retry.summary", steps: ["help.crashed_retry.step.1"] },
+    ...frameHelp.filter((b) => ["tabs", "sidebar", "brand"].includes(b.id)),
+  ],
+};
+
 /** A page that stopped (error.tsx): the frame's buttons it draws, and Try again. */
 export const crashedHelp: PageHelp = {
   page: "crashed",
