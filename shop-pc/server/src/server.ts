@@ -396,11 +396,11 @@ export function createHandler(deps: Deps) {
   /** What this PC says about itself to the setup page and every staff screen. A wrong clock is named as the reason when the
    *  cloud cannot be reached: a clock years off breaks the secure connection, and "check the internet" would send people to
    *  the router. */
-  function setupStatus() {
+  function setupStatus(here: boolean) {
     const s = deps.setup!.status(), next = deps.updates?.status().available, clockWrong = deps.clockWrong?.() ?? false;
     return { ...s, problem: clockWrong && (!s.problem || s.problem === "CLOUD_UNREACHABLE") ? "CLOCK_WRONG" : s.problem,
       emergency: deps.emergency?.() ?? null, network: deps.network?.status() ?? null, clock_wrong: clockWrong,
-      update: next?.ready ? { version: next.version, back: next.back } : null };
+      update: next?.ready ? { version: next.version, back: next.back } : null, update_here: here && !deps.identity().ready };
   }
 
   /** Whether the login is the owner's: from this PC's staff, or, when the business works on the cloud, from the cloud (the
@@ -422,11 +422,14 @@ export function createHandler(deps: Deps) {
    *  the cloud. On this computer (the installer page at localhost) it stays open, since nobody has a login yet. On the plain
    *  emergency door, while that door is open, it stays open too: staff see whose PC it is before they log in again. */
   async function setupCall(req: IncomingMessage, res: ServerResponse, path: string) {
-    // this PC's version: any staff login reads it (Settings shows it); Update now is the owner's (CLAUDE.md section 2)
+    const here = ["127.0.0.1", "::1"].includes(tabletAddress(req));   // asked on this computer itself
+    // this PC's version: any staff login reads it (Settings shows it); Update now is the owner's (CLAUDE.md section 2). While this
+    // PC does not work yet, whoever sits at it: nobody can log in. Example: Riva's new PC was set up with last month's Setup, so
+    // its copy stopped (PC_OLDER); the new version was downloaded and nobody could install it, and her restaurant stood still
     if (path === "/setup/v1/updates" || path === "/setup/v1/update-now") {
       if (path === "/setup/v1/updates" && req.method === "GET") { await staff(req); json(res, 200, deps.updates?.status() ?? null); return; }
       if (path === "/setup/v1/update-now" && req.method === "POST") {
-        if (!(await isOwner(req))) { json(res, 403, appError("OWNER_ONLY", "only the owner updates the shop PC")); return; }
+        if (!(here && !deps.identity().ready) && !(await isOwner(req))) { json(res, 403, appError("OWNER_ONLY", "only the owner updates the shop PC")); return; }
         const started = deps.updates?.updateNow();
         if (!started) { json(res, 409, appError("NO_UPDATE", "no new version is ready")); return; }
         json(res, 200, { updating: true });
@@ -434,10 +437,9 @@ export function createHandler(deps: Deps) {
       }
     }
     if (path === "/setup/v1/status" && req.method === "GET") {
-      const here = ["127.0.0.1", "::1"].includes(tabletAddress(req));
       if (!here && !deps.door && !(await mayReadStatus(req))) { json(res, 401, appError("LOGIN_AGAIN", "log in to see this PC")); return; }
       if (!deps.setup) { json(res, 200, { stage: deps.identity().ready ? "ready" : "unpaired", slug: deps.identity().slug }); return; }
-      json(res, 200, setupStatus()); return;
+      json(res, 200, setupStatus(here)); return;
     }
     if (!deps.setup) { json(res, 200, { stage: deps.identity().ready ? "ready" : "unpaired", slug: deps.identity().slug }); return; }
     // the network card tablets reach this PC on: whoever sits at this PC (the installer opens the page at localhost, where
@@ -446,26 +448,25 @@ export function createHandler(deps: Deps) {
     // the PC has now.
     if (path === "/setup/v1/network" && req.method === "POST") {
       if (!deps.network) { json(res, 404, appError("NOT_FOUND", "no such setup call")); return; }
-      const here = ["127.0.0.1", "::1"].includes(tabletAddress(req));
       if (!here && !(await isOwner(req))) { json(res, 403, appError("OWNER_ONLY", "only the owner chooses the network")); return; }
       const raw = await readBody(req);
       const card = raw && typeof raw === "object" ? (raw as Record<string, unknown>).card : undefined;
       if (typeof card !== "string" || !card || card.length > 200 || !deps.network.choose(card)) {
         json(res, 400, appError("INVALID_VALUE", "no such network card on this PC now")); return;
       }
-      json(res, 200, setupStatus());
+      json(res, 200, setupStatus(here));
       return;
     }
     if (path === "/setup/v1/ask" && req.method === "POST") {
       const input = readInput(await readBody(req));
       if (!input) { json(res, 400, appError("INVALID_VALUE", "link name, username and password")); return; }
       await deps.setup.ask(input.slug, input.username, input.password);
-      json(res, 200, setupStatus());
+      json(res, 200, setupStatus(here));
       return;
     }
     // Check now: asks the cloud at once whether the owner switched to this PC. No login: it only asks, one at a time
-    if (path === "/setup/v1/check" && req.method === "POST") { await deps.setup.check(); json(res, 200, setupStatus()); return; }
-    if (path === "/setup/v1/start-over" && req.method === "POST") { deps.setup.startOver(); json(res, 200, setupStatus()); return; }
+    if (path === "/setup/v1/check" && req.method === "POST") { await deps.setup.check(); json(res, 200, setupStatus(here)); return; }
+    if (path === "/setup/v1/start-over" && req.method === "POST") { deps.setup.startOver(); json(res, 200, setupStatus(here)); return; }
     // TRYING HYBRID AGAIN: the owner's own username and password (checked by the cloud) empty this PC; `confirm` once the
     // owner was told what never reached the cloud
     if (path === "/setup/v1/start-again" && req.method === "POST") {
@@ -476,7 +477,7 @@ export function createHandler(deps: Deps) {
         json(res, 400, appError("INVALID_VALUE", "username and password")); return;
       }
       await deps.setup.startAgain(b.username, b.password, b.confirm === true);
-      json(res, 200, setupStatus());
+      json(res, 200, setupStatus(here));
       return;
     }
     json(res, 404, appError("NOT_FOUND", "no such setup call"));

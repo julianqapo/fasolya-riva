@@ -17,6 +17,8 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
   `chooseNetwork(card)` (the network card the tablets are on: no login at the PC itself; from a tablet the owner's login,
   OWNER_ONLY for a waiter, LOGIN_AGAIN with none, INVALID_VALUE for a card the PC does not have, CLOUD_UNREACHABLE as for
   `updateNow()` below),
+  `updateThisPc()` (Update now on the setup page, at a PC that does not work yet, e.g. PC_OLDER: no login, only on the PC
+  itself, where the status says `updateHere`; OWNER_ONLY from anywhere else, NO_UPDATE when none is ready. Why: nobody can log in there),
   `startAgain(username, password, confirm)` (TRYING HYBRID AGAIN: the owner empties a switched-off or moved-back PC; its
   status's `startAgain` says it may, with how many changes never reached the cloud), answered by the PC program
   at `/setup/v1/` (never a database). `setupStatus().move` is the move back to the cloud on this PC (moving, locked, moved,

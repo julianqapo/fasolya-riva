@@ -164,7 +164,7 @@ export function startUpdates(opts: {
     check,
     status: (): UpdateStatus => ({ version: opts.version, problem: problem ?? postgresProblem(),
       available: target ? { version: target.version, ready, back: compareVersions(target.version, opts.version) < 0 } : null }),
-    /** Update now (the owner): hands the downloaded version to the launcher and stops this program, after its printing. Refused
+    /** Update now (the owner; on a PC that does not work yet, whoever sits at it): hands the downloaded version to the launcher and stops this program, after its printing. Refused
      *  when none is ready: it never downloads first. Why: that takes minutes, and the PC would then stop by itself at a moment
      *  nobody chose. */
     updateNow(): boolean {

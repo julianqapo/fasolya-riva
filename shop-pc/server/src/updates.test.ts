@@ -204,6 +204,30 @@ test("every screen is told of a version only once it is downloaded, and whether 
   assert.deepEqual(await ask({ version: "0.9.0", ready: true, back: true }), { version: "0.9.0", back: true });
 });
 
+// before: 403 for everybody, since nobody can log in on a PC that does not work yet, so a PC too old to copy the business
+// (PC_OLDER) kept its downloaded version for good and the restaurant stood still
+test("Update now on a PC that does not work yet: whoever sits at it, never from a tablet; once it works, only the owner", async () => {
+  const ask = (method: string, path: string, from: string, ready: boolean, waits = true) => new Promise<{ status: number; body: { code?: string; update_here?: boolean } }>((resolve) => {
+    const handler = createHandler({ db: {} as never, catalog: {} as never, key: "k", appDir: "/nonexistent", setup: { status: () => ({ stage: "preparing", problem: "PC_OLDER" }) } as never,
+      updates: { status: () => ({ version: "1.0.0", available: null, problem: null }) as never, updateNow: () => waits && !!started.push(from) }, identity: () => ({ slug: "riva", type: "restaurant", ready }) });
+    const req = Object.assign(Readable.from([]), { method, url: `/setup/v1/${path}`, headers: { host: "localhost:3400" }, socket: { remoteAddress: from } });
+    let status = 0;
+    const res = { writeHead: (s: number) => { status = s; return res; }, setHeader: () => res, end: (b: string) => resolve({ status, body: JSON.parse(b) }) };
+    void handler(req as never, res as never);
+  });
+  const started: string[] = [], PC = "127.0.0.1", TABLET = "192.168.1.50";
+  assert.equal((await ask("POST", "update-now", PC, false)).status, 200);
+  assert.deepEqual(started.splice(0), [PC], "installed, with no login");
+  assert.equal((await ask("POST", "update-now", PC, false, false)).body.code, "NO_UPDATE", "none is ready");
+  for (const [from, ready] of [[TABLET, false], [PC, true], [TABLET, true]] as const) {
+    const a = await ask("POST", "update-now", from, ready);
+    assert.ok([401, 403].includes(a.status), `${from}, ready ${ready}: ${a.status}`);
+  }
+  assert.deepEqual(started, [], "nothing installed by anyone else");
+  assert.equal((await ask("GET", "status", PC, false)).body.update_here, true, "the setup page shows the button");
+  assert.equal((await ask("GET", "status", PC, true)).body.update_here, false, "a working PC's setup page does not");
+});
+
 test("GUARD: nothing in the program installs or restarts by a clock: only the owner's Update now starts a version, and PostgreSQL's fixes follow it", () => {
   const here = new URL("./", import.meta.url), all = readdirSync(here).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
   const uses = (word: RegExp) => all.flatMap((f) => readFileSync(new URL(f, here), "utf8").split("\n").filter((l) => word.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l)).map((l) => `${f}: ${l.trim()}`));

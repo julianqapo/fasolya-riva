@@ -3,7 +3,7 @@
 // business); a staff member asking for it with their own login; asking again after the owner said no; and, once ready,
 // the way to the login; on a PC switched off (or whose business moved back to the cloud), starting it again with the owner's
 // login (TRYING HYBRID AGAIN), after being told what never reached the cloud; and, on a PC with several network cards, which
-// one the tablets reach it on (the owner chooses, from a tablet; at the PC itself no login is needed:
+// one the tablets reach it on; and, on a PC whose program is too old to copy the business, Update now at the PC (the owner chooses, from a tablet; at the PC itself no login is needed:
 // shop-pc/server/src/network.ts). Data only through useServices(). No JSX.
 "use client";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -15,7 +15,7 @@ import { useStored } from "@fasolya/ui/stored";
 /** Codes this page has its own words for; anything else shows error.UNKNOWN. */
 const KNOWN = ["WRONG_LOGIN", "LOGIN_BLOCKED", "STAFF_INACTIVE", "BUSINESS_CLOSED", "LOGIN_UNAVAILABLE", "INVALID_VALUE", "ALREADY_PAIRED",
   "SERVER_REPLACED", "LOCAL_NOT_EMPTY", "CLOUD_UNREACHABLE", "CLOCK_WRONG", "CLOUD_LOGIN_REFUSED", "FIELDS_REQUIRED", "OFFLINE", "TIMEOUT", "OWNER_ONLY",
-  "UNSENT_CHANGES", "PC_OLDER", "LOGIN_AGAIN"];
+  "UNSENT_CHANGES", "PC_OLDER", "NO_UPDATE", "LOGIN_AGAIN"];
 export const setupErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 /** While one of these, the page reads the PC again every 3 seconds: something is on its way. */
 const MOVING: SetupStatus["stage"][] = ["waiting", "approved", "preparing"];
@@ -114,6 +114,23 @@ export function useSetup() {
     finally { sending.current = false; setBusy(false); }
   }, [db]);
 
+  // Update now on a PC too old to copy the business: `updating` until the PC answers without that version waiting (it started
+  // it, or the version did not start and the one before is back)
+  const [updating, setUpdating] = useState(false);
+  const waits = !!status?.update;
+  useEffect(() => { if (!waits) setUpdating(false); }, [waits]);
+  const update = useCallback(async () => {
+    if (sending.current) return;
+    sending.current = true; setUpdating(true); setError(null);
+    try { await db.shopPc.updateThisPc(); }
+    catch (x) {
+      setUpdating(false);
+      const code = errorCode(x);
+      if (code !== "OWNER_ONLY") setError(setupErrorKey(code));   // OWNER_ONLY: the PC works by now, and the page shows that
+      void load();
+    } finally { sending.current = false; }
+  }, [db, load]);
+
   const startOver = useCallback(async () => {
     setBusy(true); setError(null);
     try { setStatus(await withTimeout(db.shopPc.startOver())); }
@@ -124,7 +141,7 @@ export function useSetup() {
   return {
     status, loadError, retry: () => void load(), slug, setSlug: (v: string) => { setSlug(v); setError(null); },
     username, setUsername: (v: string) => { setUsername(v); setError(null); }, password, setPassword: (v: string) => { setPassword(v); setError(null); },
-    showPassword, toggleShow: () => setShowPassword((v) => !v), busy, error, blockedMinutes, ask, startOver, check, notYet,
+    showPassword, toggleShow: () => setShowPassword((v) => !v), busy, error, blockedMinutes, ask, startOver, check, notYet, update, updating,
     againOpen, openAgain: () => { setAgainOpen(true); setError(null); }, startAgain,
     netError, netBusy, chooseNetwork, netOpen, openNetwork: () => { setNetOpen(true); setNetError(null); },
   };

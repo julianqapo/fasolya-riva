@@ -66,7 +66,24 @@ export function Stage({ t, language, s, touch }: P) {
       {/* not asked yet: only what keeps this PC from knowing its business. Example: the router is slower than the PC after a power
           cut, and without the line the login looks as if the PC had forgotten the shop */}
       <Problem t={t} error={st.problem && (st.stage !== "unpaired" || st.problem === "CLOCK_WRONG" || (st.problem === "CLOUD_UNREACHABLE" && !s.error)) && !(s.againOpen && st.problem === "LOCAL_NOT_EMPTY") ? setupErrorKey(st.problem) : null} />
+      <Reveal show={st.problem === "PC_OLDER"}><Older t={t} s={s} touch={touch} /></Reveal>
     </m.div>
+  );
+}
+
+/** This PC's program is too old to copy the business: the new version downloads by itself, and whoever sits at the PC installs it
+ *  (nobody can log in yet); on a tablet it says where. A version to go back to (withdrawn) would not help, so it is not offered. */
+function Older({ t, s, touch }: Omit<P, "language">) {
+  const st = s.status!, next = st.update && !st.update.back ? st.update.version : null;
+  return (
+    <div className={styles.form}>
+      <p className={styles.hint} role="status">{!next ? t("older.looking") : s.updating ? t("older.updating")
+        : t(st.updateHere ? "older.ready" : "older.elsewhere", { v: next })}</p>
+      <Reveal show={!!next && st.updateHere}>
+        <div className={styles.actions}><Button variant="primary" touch={touch} loading={s.updating} data-help="setup-update" onClick={() => void s.update()}>{t("older.update")}</Button></div>
+      </Reveal>
+      <Problem t={t} error={s.error} />
+    </div>
   );
 }
 
@@ -131,13 +148,17 @@ function Gone({ t, s, touch }: Omit<P, "language">) {
  *  second as the page asks again (ProgressBar). A cloud that does not say the total counts the tables done of all instead. */
 function Copying({ t, language, s }: Omit<P, "touch">) {
   const p = s.status!.progress;
+  // stopped until this PC is updated (Older): a bar with "time left" would say it goes on
+  const stopped = s.status!.problem === "PC_OLDER";
   return (
     <>
       <Lines icon={Download} tone="wait" title={t("copying.title")} lines={[t("copying.line")]} />
-      {p ? <ProgressBar label={t("copying.title")} done={p.total !== null ? p.rows : p.tablesDone} total={p.total ?? p.tables}
-          detail={p.total !== null ? t("copying.of", { done: formatNumber(p.rows, language), total: formatNumber(p.total, language) })
-            : t("copying.count", { n: formatNumber(p.rows, language) })} />
-        : <p className={styles.count}>{t("copying.start")}</p>}
+      <Reveal show={!stopped}>
+        {p ? <ProgressBar label={t("copying.title")} done={p.total !== null ? p.rows : p.tablesDone} total={p.total ?? p.tables}
+            detail={p.total !== null ? t("copying.of", { done: formatNumber(p.rows, language), total: formatNumber(p.total, language) })
+              : t("copying.count", { n: formatNumber(p.rows, language) })} />
+          : <p className={styles.count}>{t("copying.start")}</p>}
+      </Reveal>
     </>
   );
 }

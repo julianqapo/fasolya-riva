@@ -56,8 +56,8 @@ granted to staff logins.
    (`download.ts`, `download_rows`, LOCAL START RULE). The old change history follows in the background. The copy runs as the
    database's owner, the installer's login, the only one that may turn the triggers off; a copy cut off (internet, restart)
    goes on where it stopped, asking each table only from the rows it already holds. A field the cloud has and this PC's table
-   does not stops the copy (PC_OLDER) and saves that page nothing: the insert would drop it and still say the copy worked,
-   so the owner updates this PC and switches again. A PC holding another business, or an
+   does not, or a whole table it lacks, stops the copy (PC_OLDER) and saves that page nothing: the insert would drop it and still
+   say the copy worked. The PC looks for the new version at once, its setup page offers Update now (Updates, below), and the copy goes on after it. A PC holding another business, or an
    older copy under another PC id, is refused (LOCAL_NOT_EMPTY): the owner empties it with "Start again on this PC". Its progress ("46% · 1,380 of 3,000 records") shows on the setup page and, through report_local_server every
    2 seconds, on the owner's Shop PC card on the cloud.
 5. **Ready.** Logins and orders on the PC; the sync worker sends every change to the cloud in order, 200 at a time, woken by
@@ -330,7 +330,9 @@ signature, the package's SHA-256, never an older version unless its own is withd
 Update now, never by itself (owner, 2026-12-03; going back from a withdrawn version too). `GET /setup/v1/status` names it as
 `update` once it is downloaded, which the staff app shows the owner on every screen. Update now: it writes `versions/next` and stops with code 75, and the launcher
 starts that version, going back if it stops before it said it works (`versions/works`, 2 minutes after it fully started). The staff app reads it at `GET /setup/v1/updates` (any staff
-login) and installs at `POST /setup/v1/update-now` (the owner only: OWNER_ONLY, or CLOUD_UNREACHABLE in cloud mode without internet; NO_UPDATE when none is ready); Settings →
+login) and installs at `POST /setup/v1/update-now` (the owner only: OWNER_ONLY, or CLOUD_UNREACHABLE in cloud mode without internet; NO_UPDATE when none is ready. While the PC does
+not work yet, whoever sits at it, with no login, never from a tablet: nobody can log in there, and a PC set up with an old Setup file could
+otherwise never be updated); Settings →
 Business shows it as "This shop PC". Each version brings the Node.js it runs on and, on Windows, PostgreSQL's program
 files, which it moves the database to when it starts (`postgres-windows.ts`); on Linux it asks for PostgreSQL's fixes
 2 minutes after an update. The whole flow: shop-pc/installer/README.md (Node.js and PostgreSQL updates). `FASOLYA_PLATFORM` (e.g. linux-x64)

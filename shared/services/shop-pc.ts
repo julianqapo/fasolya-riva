@@ -85,6 +85,8 @@ export type SetupStatus = {
   clockWrong: boolean;
   /** a version downloaded and ready for the owner's Update now (`back`: this one was withdrawn, the ready one is before it) */
   update: { version: string; back: boolean } | null;
+  /** this page is open on the PC itself and the PC does not work yet: whoever sits there may install it (`updateThisPc`) */
+  updateHere: boolean;
 };
 
 /** UNSENT CHANGES (a switched-off shop PC): one action never sent to the cloud, as the change history holds it, with its
@@ -131,6 +133,9 @@ export interface ShopPcDb {
    *  show "server offline" for a few seconds. Errors: OWNER_ONLY, NO_UPDATE (none is ready), CLOUD_ONLY (on the cloud),
    *  CLOUD_UNREACHABLE (a business on the cloud: the PC asks the cloud who the owner is). */
   updateNow(): Promise<void>;
+  /** Update now on the setup page, at a PC that does not work yet (nobody can log in there): no login, only on the PC itself.
+   *  Errors: OWNER_ONLY (from another device, or the PC works by now), NO_UPDATE (none is ready). */
+  updateThisPc(): Promise<void>;
   /** On the shop PC's setup page: the network card tablets reach it on (no login at the PC itself; from a tablet the
    *  owner's login). Errors: LOGIN_AGAIN (log in on this PC first), OWNER_ONLY (a waiter), INVALID_VALUE (that card is not
    *  on the PC now), CLOUD_UNREACHABLE (as updateNow). */

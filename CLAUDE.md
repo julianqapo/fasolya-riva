@@ -785,6 +785,8 @@ owner row, and her sign-up fails.
   restarts only our server program (the computer keeps running): it finishes the tickets it is printing,
   runs the new migrations, and starts the new version, usually in a few seconds. Tablets show "server offline" for
   those seconds and reconnect by themselves.
+  A new PC that does not work yet (its program too old to copy the business) has nobody who can log in: "Update now" is then on
+  its setup page, for whoever sits at that PC, never from a tablet. Example: Riva sets up a PC with last month's Setup file.
   Why a person: only they know when the shop is quiet; the same seconds at 9 pm on a Friday stop the kitchen's tickets.
   The cost, told to the owner: a shop that never taps stays on its old version, also without its security fixes.
   (Replaced 2026-12-03: it installed by itself at 4 am in the business's time zone. Example: a bar open until 5 am was

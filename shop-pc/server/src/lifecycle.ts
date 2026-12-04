@@ -45,6 +45,8 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   photos?: PhotoStore;
   /** cloud mode: a change the cloud reported, for the tablets' live updates (live.ts deliver) */
   onCloudChange?: (c: { id_business: number; table: string | null; op: "INSERT" | "UPDATE" | "DELETE" }) => void;
+  /** the copy just stopped because this PC's program is older than the cloud: the new version is looked for now, not at the next hour */
+  onOlder?: () => void;
   /** the first copy (download.ts); a test passes its own so the steps around it can be tried without a database */
   download?: typeof downloadBusiness }) {
   const say = opts.log ?? ((m: string) => console.log(`shop PC: ${m}`));
@@ -137,7 +139,10 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       say(`ready: ${done.rows} rows copied`);
       startWork();
     } catch (e) {
+      const before = problem;
       problem = e instanceof DownloadError || e instanceof CloudError ? e.code : "UNKNOWN";
+      // not at every try (one each 15 seconds); told again after the internet was away
+      if (problem === "PC_OLDER" && before !== problem) opts.onOlder?.();
       if (problem === "SERVER_REPLACED") p.markReplaced();
       say(`copy failed (${problem}): ${(e as Error).message}; trying again`);
     } finally {

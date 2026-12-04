@@ -103,6 +103,14 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-03 (staff app, the setup page's Update now on a PC too old to copy the business): the real PC program with the built app, a
+test database, the development cloud one column ahead and a stand-in release site with a signed version. "Version 1.4.0 is ready"
+with its button: all 13 sizes of section 3, Arabic and English, plus Kurdish and Syriac at 360×600, 390×844, 820×1180, 1280×800 and
+1366×600; the tablet's words: 360×600, 820×1180 and 1366×600 in the four languages; dark. `scripts/ui-sweep.js` found nothing but the
+appearance switch's segments, which touch as built; at 360×600 the card scrolls up to 14px inside itself. Tapped on screen: the PC
+restarted, the copy went on and the page said Ready. Fixed: the stopped copy still said "Working out the time left…". Not checked:
+light theme, a refused tap (NO_UPDATE) on screen, the launcher itself (a stand-in started the version), a real PC.
+
 2026-12-03 (staff app, the setup page's asking form with "no internet"): the real PC program with the built app and no cloud to
 reach. All 13 sizes of section 3, Arabic and English, dark theme. `scripts/ui-sweep.js` found only the three parts of the theme
 switch, which touch by design. Fixed: at 1366×600 and on the two shortest phones the message was below the fold. At 360×600 in

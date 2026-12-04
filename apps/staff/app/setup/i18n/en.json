@@ -54,7 +54,7 @@
   "error.OFFLINE": "This PC's program does not answer. Check that it is running.",
   "error.TIMEOUT": "No answer in time. Try again.",
   "error.UNKNOWN": "Something went wrong. Try again.",
-  "error.PC_OLDER": "This PC's program is older than the cloud. Update it, then try again.",
+  "error.PC_OLDER": "This PC's program is older than the cloud. It must be updated to copy the business.",
   "error.LOGIN_AGAIN": "Log in to see this PC.",
   "help.title": "Set up this shop PC",
   "help.purpose": "Makes this computer the business's server, so it works even without internet.",
@@ -113,5 +113,13 @@
   "check": "Check now",
   "check.not_yet": "Checked: the owner has not switched to this PC yet.",
   "help.check.summary": "Asks the cloud whether the owner switched to this PC.",
-  "help.check.step.1": "Tap it when the copy does not start by itself."
+  "help.check.step.1": "Tap it when the copy does not start by itself.",
+  "older.looking": "Looking for the new version. Update now appears here by itself.",
+  "older.ready": "Version {v} is ready.",
+  "older.elsewhere": "Version {v} is ready. Tap Update now on the PC itself.",
+  "older.updating": "Starting the new version. This page comes back by itself.",
+  "older.update": "Update now",
+  "error.NO_UPDATE": "That version is not ready any more. It downloads again by itself.",
+  "help.update.summary": "Installs the new version, then the copy goes on by itself.",
+  "help.update.step.1": "Only on this PC, when its program is older than the cloud."
 }

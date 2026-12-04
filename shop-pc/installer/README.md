@@ -70,7 +70,8 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
    printing go on meanwhile. It then waits for the owner's **Update now** (Settings → Business, on the shop PC's own address), at
    any hour and for as long as it takes: nothing installs by itself (owner, 2026-12-03). A line on every screen tells the owner
    it is downloaded (`apps/staff/app/update-notice.tsx`); the card shows this PC's version and the next one. A newer version
-   replaces one nobody installed, so downloads never pile up. (Replaced 2026-12-03: it installed by itself at 4 am.)
+   replaces one nobody installed, so downloads never pile up. A new PC whose program is too old to copy the business (PC_OLDER) has no
+   owner's login yet: its setup page shows Update now to whoever sits at it (docs/staff/setup/README.md). (Replaced 2026-12-03: it installed by itself at 4 am.)
 4. To install, it writes `versions/next` and stops with exit code 75. The launcher starts the new version; the new
    version runs its migrations at start. Fully started and 2 minutes on, the program writes its number in `versions/works`
    (`updates.ts: markWorks`). If it stops before that (a failed migration, a crash), the launcher goes back to the version
@@ -173,7 +174,7 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it wi
 cleaning up runtime pieces),
 `first-run.int.test.ts` (the database, its login and config.env, run twice; needs `FASOLYA_TEST_ADMIN_URL`),
 `shop-pc/server/src/releases.test.ts`, `updates.test.ts` (signature, package check, a week in which nothing installs by itself,
-Update now, withdrawn, a bad version skipped, downloads not piling up, the Node.js a version names, unpacking without holding the program up), `postgres-windows.test.ts` (switched, put back,
+Update now, also on a PC that does not work yet, withdrawn, a bad version skipped, downloads not piling up, the Node.js a version names, unpacking without holding the program up), `postgres-windows.test.ts` (switched, put back,
 skipped for 20 hours, never a big version), `scripts/release/publish.test.ts`, `inputs-kept.test.ts`.
 Tried by hand on a Mac (2026-12-02): an installed layout with the launcher running 0.9.0, a signed list with 0.9.1 served
 locally; the updater downloaded and unpacked 0.9.1, the Settings card showed it, Update now started

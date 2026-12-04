@@ -139,6 +139,7 @@ const printers = createPrinters();
 if (pairing && cloud && syncCloud) {
   lifecycle = startLifecycle({ db, dbUrl: config.dbUrl, adminUrl: config.adminDbUrl, migrationsDir: config.migrationsDir, pairing, cloud, syncCloud,
     send: printers.send, zone, photos: photoStore, onCloudChange: (c) => live.deliver(c),
+    onOlder: () => void updates?.check(),
     onReady: () => { if (!stopOrders && orders) stopOrders = keepHybridWork(); },
     // moved back to the cloud: the cloud approves the app orders itself now
     onMoved: () => { stopOrders?.(); stopOrders = null; } });

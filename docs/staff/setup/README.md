@@ -70,6 +70,15 @@ Who uses it: any active staff member (or the owner with their POS login), standi
 - **Business closed**: the PC takes no more orders.
 - What went wrong while the PC works on its own (no internet, a copy tried again) shows under the stage.
 
+## Update now on a PC too old to copy the business (PC_OLDER; owner, 2026-12-03)
+The copy stops and its progress bar goes away. The PC looks for the new version at once and the page says so. Once it is
+downloaded, the page says "Version 1.4 is ready" with **Update now**: the PC starts it and goes on with the copy by itself, with no
+login. Only on the PC itself, and only until it works (a tablet is told to tap it there); from then on Update now is the
+owner's, in Settings. A version to go back to (withdrawn) is not offered here: it would be older still.
+Why: nobody can log in on a PC that has not copied its business, and nothing installs by itself. Example: Riva sets up a new PC
+with last month's Setup file and switches to it; the copy stops at a new column, the cloud waits frozen, and before, the new
+version lay downloaded on that PC with nobody able to install it, so her restaurant could take no order.
+
 ## Every failure (CLEAR ERRORS)
 WRONG_LOGIN, LOGIN_BLOCKED (with the minutes left), STAFF_INACTIVE, BUSINESS_CLOSED, LOGIN_UNAVAILABLE, FIELDS_REQUIRED;
 INVALID_VALUE (the PC is already the server); ALREADY_PAIRED; SERVER_REPLACED; LOCAL_NOT_EMPTY (this PC's database holds
@@ -77,8 +86,8 @@ another business, or an older copy: the owner empties it with "Start again on th
 error, it goes on where it stopped); CLOUD_UNREACHABLE (the page tries again by itself); CLOUD_LOGIN_REFUSED (its login ran
 out; it asks for a new one every minute); CLOCK_WRONG (this PC's clock is more than 5 minutes off the cloud's: "Set the date and
 time on it"; shown instead of CLOUD_UNREACHABLE, since a wrong date is what keeps the cloud from answering, and gone once the
-clock is right); PC_OLDER (the cloud has a field this PC's program does not: update this PC, then switch again; the copy
-saves nothing of that page); OFFLINE (the PC's
+clock is right); PC_OLDER (the cloud has a field or a table this PC's program does not; the copy saves nothing of that page; **Update now**,
+below); NO_UPDATE (Update now, and that version is not ready any more: it downloads again by itself); OFFLINE (the PC's
 program does not answer) and TIMEOUT with **Try again**.
 The status from another device needs a staff login of this PC (LOGIN_AGAIN); on this computer it stays open, so the
 installer page works before anyone has logged in. The staff screens send that login with the poll. The plain emergency

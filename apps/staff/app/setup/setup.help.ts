@@ -20,6 +20,7 @@ export const setupHelp: PageHelp = {
     { id: "setup-network", title: "network.label", summary: "help.network.summary", steps: ["help.network.step.1"] },
     { id: "setup-network-change", title: "network.change", summary: "help.network_change.summary", steps: ["help.network_change.step.1"] },
     { id: "setup-network-login", title: "network.login", summary: "help.network_login.summary", steps: ["help.network_login.step.1"] },
+    { id: "setup-update", title: "older.update", summary: "help.update.summary", steps: ["help.update.step.1"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
   ],
 };

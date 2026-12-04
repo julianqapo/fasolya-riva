@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startLifecycle } from "./lifecycle.ts";
+import { DownloadError } from "./download.ts";
 import { Readable } from "node:stream";
 import { createHandler } from "./server.ts";
 import { createPairing, PairingError, pcId, pcSecret, type OwnCopy, type Pairing } from "./pairing.ts";
@@ -26,7 +27,7 @@ function pretend(unsent: number) {
   return { db, cloud, watched, rpcs };
 }
 
-function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }> } = {}) {
+function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }>; onOlder?: () => void } = {}) {
   const calls: string[] = [];
   const pairing = {
     stage: () => stage, state: () => ({ switch_requested_to: more.switchTo ?? null, sync_type: syncType, id_local_server: "pc" }),
@@ -37,7 +38,7 @@ function setup(stage: string, unsent: number, syncType = "hybrid", more: { switc
   const { db, cloud, watched, rpcs } = pretend(unsent);
   const life = startLifecycle({ send: async () => undefined, db, dbUrl: "", adminUrl: "postgres://nobody@127.0.0.1:1/none", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined,
     zone: async () => "Asia/Baghdad",
-    download: more.download as never });
+    onOlder: more.onOlder, download: more.download as never });
   return { life, calls, watched, rpcs };
 }
 /** This PC's own database: it holds Riva's copy at that stage, or nothing. */
@@ -106,12 +107,28 @@ test("the move: the cloud already has 'I have started' (its answer was lost): th
 
 test("the move: a PC holding another business's data may be emptied by the owner (Start again on this PC)", async () => {
   const { life, calls } = setup("preparing", 0, "hybrid", { switchTo: "hybrid",
-    download: async () => { const { DownloadError } = await import("./download.ts"); throw new DownloadError("LOCAL_NOT_EMPTY", "another business"); } });
+    download: async () => { throw new DownloadError("LOCAL_NOT_EMPTY", "another business"); } });
   await settle();
   assert.equal(life.status().problem, "LOCAL_NOT_EMPTY");
   assert.ok(life.status().start_again, "the setup page offers Start again on this PC");
   assert.equal(await code(life.startAgain("owner", "Right#2026", false)), "ok");
   assert.ok(calls.includes("owner"), "emptied with the owner's login");
+  await life.stop();
+});
+
+test("the program is older than the cloud: the new version is looked for at once, and once, not at every try", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settled = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
+  let tries = 0, looked = 0;
+  const { life } = setup("preparing", 0, "hybrid", { switchTo: "hybrid", onOlder: () => { looked++; },
+    download: async () => { tries++; throw new DownloadError("PC_OLDER", "business.brand_new"); } });
+  await settled();
+  assert.equal(life.status().problem, "PC_OLDER");
+  assert.equal(looked, 1);
+  for (let i = 0; i < 3; i++) { t.mock.timers.tick(60_000); await settled(); }
+  assert.ok(tries > 1, `the copy is tried again (${tries})`);
+  assert.equal(looked, 1);
+  t.mock.timers.reset();
   await life.stop();
 });
 

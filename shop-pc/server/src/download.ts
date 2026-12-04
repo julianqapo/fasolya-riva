@@ -10,7 +10,8 @@
 //      always known as this PC's own, and as 'cloud' until the PC opens (pairing.ts: markReady), so a restart never takes
 //      a half copy for a whole one. (Replaced: one transaction, refused with LOCAL_NOT_EMPTY on any retry; when the
 //      cloud's answer to 'hybrid_started' was lost, the PC refused its own copy for good while the cloud stayed frozen.)
-//      A field the cloud's row has and this PC's table does not stops the copy (PC_OLDER) and saves that page nothing:
+//      A field the cloud's row has and this PC's table does not, or a whole table it lacks, stops the copy (PC_OLDER: the setup
+//      page then offers Update now at the PC) and saves that page nothing:
 //      the insert would otherwise drop the field and still say the copy worked. Why: the cloud is updated first, so a PC
 //      still on the older program meets a new column. Example: a switch before this PC's update drops a new stock column,
 //      the copy says it worked, and the kitchen's count is wrong from the first day.
@@ -87,7 +88,7 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
       let cols = known.get(table);
       if (!cols) { cols = await columnsOf(client, table); known.set(table, cols); }
       const extra = fieldThisPcLacks(table, got.rows, cols);
-      if (extra) throw new DownloadError("PC_OLDER", `the cloud has ${extra}, which this PC's program does not: update this PC, then switch again`);
+      if (extra) throw new DownloadError("PC_OLDER", `the cloud has ${extra}, which this PC's program does not: update this PC`);
       await client.query(`INSERT INTO public.${table} SELECT * FROM pg_catalog.jsonb_populate_recordset(NULL::public.${table}, $1) ON CONFLICT DO NOTHING`,
         [JSON.stringify(got.rows)]);
     }
@@ -113,7 +114,7 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
     }
     for (const [i, table] of tables.entries()) {
       if ((await client.query("SELECT pg_catalog.to_regclass($1) AS r", [`public.${table}`])).rows[0].r === null) {
-        throw new DownloadError("UNKNOWN", `the table ${table} is missing on this PC: its program is older than the cloud`);
+        throw new DownloadError("PC_OLDER", `the table ${table} is missing on this PC: its program is older than the cloud`);
       }
       // the rows already here are the table's first rows (key order, frozen cloud): go on after them
       let offset = Number((await client.query(`SELECT count(*) AS n FROM public.${table} WHERE ${table === "business" ? "id" : "id_business"} = $1`,
@@ -165,7 +166,7 @@ export async function downloadLog(opts: { adminUrl: string; cloud: Cloud; idBusi
       const page = await opts.cloud.rpc<{ rows: { id: number }[] }>("download_rows", { p_table: "log", p_offset: offset }, {});
       if (page.rows.length) {
         const extra = fieldThisPcLacks("log", page.rows, logColumns);
-        if (extra) throw new DownloadError("PC_OLDER", `the cloud has ${extra}, which this PC's program does not: update this PC, then switch again`);
+        if (extra) throw new DownloadError("PC_OLDER", `the cloud has ${extra}, which this PC's program does not: update this PC`);
         await client.query("BEGIN");
         await client.query("SET LOCAL session_replication_role = replica");
         await client.query(`INSERT INTO public.log SELECT * FROM pg_catalog.jsonb_populate_recordset(NULL::public.log, $1) ON CONFLICT DO NOTHING`,

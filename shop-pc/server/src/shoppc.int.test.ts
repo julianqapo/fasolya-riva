@@ -162,6 +162,12 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
   await assert.rejects(downloadBusiness({ adminUrl: shopAdmin, cloud: extra, idBusiness: 1, idLocalServer: PC, freeze: false }),
     (e: unknown) => e instanceof DownloadError && e.code === "PC_OLDER" && /business\.brand_new/.test((e as Error).message));
   assert.equal(await count(shop, "business"), 0, "a refused copy saves nothing");
+  // a whole table this PC lacks is the same cause, so it gets the same way out (Update now); before: "Something went wrong"
+  const newTable: Cloud = { ...fakeCloud, rpc: async <T>(name: string, body: Record<string, unknown>) =>
+    (name === "download_rows" && body.p_table === null ? { tables: ["brand_new_table"], log_max_id: 0 } as T : fakeCloud.rpc<T>(name, body)) };
+  await assert.rejects(downloadBusiness({ adminUrl: shopAdmin, cloud: newTable, idBusiness: 1, idLocalServer: PC, freeze: false }),
+    (e: unknown) => e instanceof DownloadError && e.code === "PC_OLDER" && /brand_new_table/.test((e as Error).message));
+  await shop.query("TRUNCATE public.business CASCADE");
   cloudState.pages.length = 0;
   cloudState.steps.length = 0;
   // the internet drops at the 6th page: what was copied stays, and the next try goes on after it (owner, 2026-12-02).
