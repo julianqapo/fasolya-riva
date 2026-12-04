@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { signJwt, verifyJwt } from "./jwt.ts";
 import { autoTime, startClock } from "./clock.ts";
+import { createPairing } from "./pairing.ts";
 
 const KEY = "k".repeat(64), MIN = 60_000, REAL = Date.parse("2026-12-02T12:00:00Z"), Y2020 = Date.parse("2020-01-01T00:00:00Z");
 
@@ -123,9 +124,32 @@ test("staff logins: a wrong clock never blocks them; the last right time is know
   assert.equal(pc(REAL, { file, internet: false }).loginNow(), REAL);
 });
 
-test("GUARD: everything that makes or checks a staff login uses loginNow", () => {
+// before, the end was compared with the PC's own clock: 2 days behind, a 24-hour login was renewed after 60 hours
+test("the PC's own cloud logins: renewed before they end, with a clock 2 days behind or ahead", async () => {
+  for (const off of [-2, 2]) {
+    const p = pc(REAL + off * 24 * 60 * MIN);
+    await p.settle();
+    let asked = 0, ends = 0;
+    const pairing = await createPairing({ own: { read: async () => ({ built: "1", copy: null }), open: async () => undefined }, key: KEY, cloudUrl: "https://cloud.test", cloudKey: "k",
+      now: () => Math.floor(p.loginNow() / 1000), fetch: (async () => {
+        asked++;
+        ends = Math.floor(p.s.real / 1000) + 24 * 3600;
+        return new Response(JSON.stringify({ server_token: "a", sync_token: "b", expires_at: ends, id_business: 1, slug: "riva", type: "restaurant", sync_type: "hybrid", switch_requested_to: null }));
+      }) as unknown as typeof fetch });
+    await pairing.renew();
+    // three days, a look every half hour (lifecycle.ts)
+    for (let i = 0; i < 3 * 48; i++) {
+      await p.pass(30 * MIN);
+      await pairing.renew();
+      assert.ok(ends > p.s.real / 1000, `clock ${off} days off: the login had ended after ${i / 2} hours`);
+    }
+    assert.ok(asked <= 7, `asked ${asked} times: about every 12 hours, not at every look`);
+  }
+});
+
+test("GUARD: everything that makes or checks a login uses loginNow", () => {
   const main = readFileSync(new URL("main.ts", import.meta.url), "utf8");
-  for (const part of [/createStaffNow\(\{[^\n]*now: loginNow/, /createLive\(\{[^\n]*now: loginNow/, /handlerDeps[^\n]*now: loginNow/, /startClock\(\{[^\n]*file: join\(config\.dataDir/]) assert.match(main, part);
+  for (const part of [/createPairing\(\{[^;]*now: \(\) => loginNow\(\)/, /createStaffNow\(\{[^\n]*now: loginNow/, /createLive\(\{[^\n]*now: loginNow/, /handlerDeps[^\n]*now: loginNow/, /startClock\(\{[^\n]*file: join\(config\.dataDir/]) assert.match(main, part);
 });
 
 test("a PC with no business yet (or a database that refuses): the log row is tried again the next minute, not a day later", async () => {

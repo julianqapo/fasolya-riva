@@ -102,7 +102,8 @@ const catalog = await readCatalog(db.catalog);
 const key = loadLocalKey(config.keyFile);
 
 // which business this PC serves: its own database or the cloud says it, no file (pairing.ts); a PC set up by hand skips it
-const pairing = config.slug ? null : await createPairing({ own: ownDatabase(config.adminDbUrl), key, cloudUrl: config.cloudUrl, cloudKey: config.cloudKey });
+const pairing = config.slug ? null : await createPairing({ own: ownDatabase(config.adminDbUrl), key, cloudUrl: config.cloudUrl, cloudKey: config.cloudKey,
+  now: () => loginNow() });   // the right time also while the clock is wrong (clock.ts, point 5); asked later: the clock starts below
 // the files older versions kept it in, cloud logins among them
 if (pairing) for (const f of ["pairing.json", "cloud-token", "sync-token"]) rmSync(join(config.dataDir, f), { force: true });
 
@@ -120,8 +121,8 @@ let lifecycle: Lifecycle | null = null;
 const clock = config.cloudUrl ? startClock({ cloudUrl: config.cloudUrl, file: join(config.dataDir, "last-time"), onChange: () => lifecycle?.clockChanged(),
   correct: installed && process.platform === "win32" ? () => runCommand("w32tm.exe", ["/resync", "/rediscover"]) : undefined,
   warn: async (here, real) => { const id = pairing?.identity(); if (id) await logClockDrift(db, id.id_business, here, real); return !!id; } }) : null;
-/** The time staff logins are made and checked with, in seconds: right also while the PC's clock is not (clock.ts, point 5). */
-const loginNow = () => Math.floor((clock?.loginNow() ?? Date.now()) / 1000);
+/** The time staff logins and this PC's own cloud logins are judged with, in seconds: right also while the PC's clock is not (clock.ts, point 5). */
+const loginNow = (): number => Math.floor((clock?.loginNow() ?? Date.now()) / 1000);
 // cloud mode: staff log in through the cloud, so the PC also checks the cloud's own logins (its public keys: jwt.ts says when
 // they are read)
 // only this PC's own business's logins: the cloud signs every business's (jwt.ts)

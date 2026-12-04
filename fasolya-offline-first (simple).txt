@@ -170,6 +170,9 @@ MODE A — HYBRID (local server is source of truth)
       internet; every login had "ended" 6 years ago, and no tablet could log in all evening.
       A clock that jumped ahead while the cloud never answered since the start is believed;
       once the cloud answers, everybody logs in once more.
+      The PC's own logins to the cloud are renewed by the same time (2026-12-04). Why: they
+      end by the cloud's time. Example: a clock 2 days behind renewed a 24-hour login after 60
+      hours; for 36 hours no app order came in and nothing was synced.
       (Replaced: compared on every sync push. Why: a PC years off is refused by the cloud's
       certificate and never gets to push, so the worst case was the one nobody was told about.)
     - Bills already saved with a wrong date are not changed: nobody can know their real time.

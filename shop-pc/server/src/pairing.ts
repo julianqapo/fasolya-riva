@@ -94,7 +94,9 @@ export class PairingError extends Error {
 
 const RENEW_BEFORE_S = 12 * 3600;   // logins last 24 hours; renewed once fewer than 12 are left, so a day offline loses nothing
 
-export async function createPairing(opts: { own: OwnDatabase; key: string; cloudUrl: string; cloudKey: string; fetch?: typeof fetch; now?: () => number }) {
+export async function createPairing(opts: { own: OwnDatabase; key: string; cloudUrl: string; cloudKey: string; fetch?: typeof fetch;
+  /** the time in seconds; the program gives the one corrected by the cloud (clock.ts: loginNow), never the PC's clock alone */
+  now?: () => number }) {
   const doFetch = opts.fetch ?? fetch;
   const now = opts.now ?? (() => Math.floor(Date.now() / 1000));
   const base = opts.cloudUrl.replace(/\/+$/, "");
