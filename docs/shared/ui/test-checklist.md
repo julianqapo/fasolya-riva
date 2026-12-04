@@ -103,6 +103,11 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-03 (staff app, the setup page when the answer to its request is lost): the real PC program with the built app, a test
+database, the development cloud behind a connection cut for 20 seconds just after the request was saved, the owner approving
+meanwhile. The page said the cloud can't be reached and went on to "Approved" by itself after 61 seconds; what was typed stayed
+while the page reads the PC every 3 seconds. Nothing drawn changed, so the sizes of the asking form are those of the run below.
+
 2026-12-03 (staff app, the setup page's Update now on a PC too old to copy the business): the real PC program with the built app, a
 test database, the development cloud one column ahead and a stand-in release site with a signed version. "Version 1.4.0 is ready"
 with its button: all 13 sizes of section 3, Arabic and English, plus Kurdish and Syriac at 360×600, 390×844, 820×1180, 1280×800 and

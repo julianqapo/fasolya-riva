@@ -12,7 +12,7 @@ import { createPairing, PairingError, pcId, pcSecret, type OwnCopy } from "./pai
 let server: Server, url = "";
 /** The pretend cloud: the business "riva" (id 7) and the PC ids it knows; it makes a PC's id from the secret it sends, as the
  *  database does (fn_shop_pc_id). */
-const cloud = { active: null as string | null, pending: null as string | null, closed: false, calls: [] as { path: string; body: Record<string, unknown>; auth?: string }[] };
+const cloud = { active: null as string | null, pending: null as string | null, closed: false, lose: null as "answer" | "half" | null, calls: [] as { path: string; body: Record<string, unknown>; auth?: string }[] };
 
 before(async () => {
   server = createServer((req, res) => {
@@ -38,7 +38,11 @@ before(async () => {
       }
       if (req.url === "/rest/v1/rpc/request_local_server") {
         if (req.headers.authorization !== "Bearer staff.token.x") return send(401, { code: "PGRST301", message: "JWT" });
+        if (pcId(String(body.p_secret)) === cloud.active) return send(400, { message: "x", details: JSON.stringify({ code: "INVALID_VALUE" }) });
         cloud.pending = pcId(String(body.p_secret));
+        // saved, but the connection is cut before its answer, or in the middle of it
+        if (cloud.lose === "half") { res.writeHead(200, { "content-type": "application/json", "content-length": "500" }); res.write("{"); setTimeout(() => res.destroy(), 20); return; }
+        if (cloud.lose) return res.destroy();
         return send(200, { pending_local_server: cloud.pending });
       }
       send(404, {});
@@ -58,7 +62,7 @@ const machine = (over: { key?: string; built?: string; copy?: OwnCopy | null } =
   return { ...m, start: (at = url) => createPairing({ key: m.key, cloudUrl: at, cloudKey: "k",
     own: { read: async () => ({ built: m.built, copy: m.copy }), open: async (id) => { m.opened.push(id); } } }), set: (o: Partial<typeof m>) => Object.assign(m, o), m };
 };
-const forget = () => Object.assign(cloud, { active: null, pending: null, closed: false, calls: [] });
+const forget = () => Object.assign(cloud, { active: null, pending: null, closed: false, lose: null, calls: [] });
 const copyOf = (pc: string, over: Partial<OwnCopy> = {}): OwnCopy => ({ id_business: 7, slug: "riva", type: "restaurant", pc, replaced: false, stage: "ready", ...over });
 
 test("ask, wait for the owner, then hold both logins; a restart saves nothing and asks the cloud", async () => {
@@ -92,6 +96,46 @@ test("ask, wait for the owner, then hold both logins; a restart saves nothing an
   assert.equal(again.login("server"), null, "its logins were only in memory");
   assert.equal(await code(again.ask("riva", "ali", "Right#2026")), "ALREADY_PAIRED", "a login typed before the cloud answered changes nothing");
   assert.deepEqual([again.stage(), again.identity()?.slug, again.login("server")], ["approved", "riva", "s.t.1"], "the cloud said which business it serves");
+});
+
+// before: the PC never asked the cloud again and refused every new try (INVALID_VALUE) until it was restarted
+test("the request was saved but its answer was lost: the PC asks the cloud where it stands until it knows", async () => {
+  for (const lose of ["answer", "half"] as const) {
+    forget();
+    const p = await machine().start(), id = p.state().id_local_server;
+    await p.renew();   // just started: the cloud knows no such PC
+    cloud.lose = lose;
+    assert.equal(await code(p.ask("riva", "ali", "Right#2026")), "CLOUD_UNREACHABLE", lose);
+    assert.deepEqual([cloud.pending, p.stage()], [id, "unpaired"], "the cloud has it, the PC does not know");
+    cloud.lose = null;
+    await p.renew();   // the next look, within a minute
+    assert.deepEqual([p.stage(), p.state().asked_by], ["waiting", "ali"], "with nothing typed again");
+    cloud.active = id; cloud.pending = null;
+    await p.renew();
+    assert.equal(p.stage(), "approved");
+  }
+});
+
+test("the answer was lost and the owner approved meanwhile: asked again or not, the PC goes on; a request never saved is asked about until then", async () => {
+  forget();
+  const p = await machine().start(), id = p.state().id_local_server;
+  await p.renew();
+  cloud.lose = "answer";
+  await code(p.ask("riva", "ali", "Right#2026"));
+  cloud.lose = null;
+  const late = cloud.pending; cloud.pending = null;   // the cloud saves it only after the PC's next look
+  await p.renew();
+  assert.equal(p.stage(), "unpaired");
+  cloud.pending = late;
+  await p.renew();
+  assert.equal(p.stage(), "waiting", "one look too early is not the last one");
+  const q = await machine().start();
+  await forget(); await q.renew();
+  cloud.lose = "answer";
+  await code(q.ask("riva", "ali", "Right#2026"));
+  Object.assign(cloud, { lose: null, pending: null, active: id });   // the owner approved it
+  assert.equal(await code(q.ask("riva", "ali", "Right#2026")), "ALREADY_PAIRED", "Sara types her login again");
+  assert.deepEqual([q.stage(), q.identity()?.slug], ["approved", "riva"], "and the page shows the PC set up");
 });
 
 test("a hybrid PC knows its business from its own database, also without internet", async () => {
@@ -217,4 +261,10 @@ test("starting again: only the owner's own login empties the PC; then it is a ne
   assert.equal(p.stage(), "waiting", "and waits for the owner's approval");
   assert.equal(p.state().paired, false);
   assert.deepEqual([p.login("server"), p.login("sync")], [null, null], "the old cloud logins are gone");
+  cloud.active = p.state().id_local_server; cloud.pending = null;
+  await p.renew(true);
+  cloud.lose = "answer";
+  assert.equal(await code(p.startAgain("owner", "Right#2026", async () => { pc.set({ built: "20261203190000000003" }); })), "CLOUD_UNREACHABLE");
+  await p.renew();
+  assert.equal(p.stage(), "waiting", "emptied, and the answer to its request lost: the cloud tells it");
 });

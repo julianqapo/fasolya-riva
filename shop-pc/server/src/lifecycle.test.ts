@@ -116,6 +116,29 @@ test("the move: a PC holding another business's data may be emptied by the owner
   await life.stop();
 });
 
+test("the answer to the request was lost: the PC looks at the cloud at once and the setup page goes on by itself", async (t) => {
+  const st = { pending: false, lose: true };
+  const pairing = await createPairing({ own: own(null), key: "key", cloudUrl: "http://cloud.test", cloudKey: "k", fetch: (async (url: string, o: { body: string }) => {
+    if (String(url).includes("request_local_server")) { st.pending = true; throw new TypeError("fetch failed"); }
+    if (!o.body.includes('"server"')) return new Response(JSON.stringify({ token: "staff.x" }), { status: 200 });
+    if (st.pending && st.lose) { st.lose = false; throw new TypeError("fetch failed"); }   // still no Wi-Fi at the first look
+    return new Response(JSON.stringify(st.pending ? { code: "SERVER_NOT_APPROVED", slug: "riva", asked_by: "sara", asked_at: "2026-12-03T09:10:00+00:00" } : { code: "SERVER_NOT_ACTIVE" }), { status: 403 });
+  }) as never });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settled = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
+  const { db, cloud } = pretend(0);
+  const life = startLifecycle({ send: async () => undefined, db, dbUrl: "", adminUrl: "", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined, zone: async () => null });
+  await settled();
+  assert.equal(life.status().stage, "unpaired");
+  assert.equal(await code(life.ask("riva", "sara", "Right#2026")), "CLOUD_UNREACHABLE");
+  await settled();
+  assert.deepEqual([life.status().stage, life.status().problem], ["unpaired", "CLOUD_UNREACHABLE"], "looked at once, still no internet");
+  t.mock.timers.tick(60_000); await settled();
+  assert.deepEqual([life.status().stage, life.status().asked_by, life.status().problem], ["waiting", "sara", null], "a minute later");
+  t.mock.timers.reset();
+  await life.stop();
+});
+
 // before, it was tried once at each start: one lost connection on the first evening, and the business could not move back to
 // the cloud (sync_barrier_lock: LOG) until the PC was restarted
 test("the old change history: a try that fails is made again every 5 minutes, from where it stopped, until it is done", async (t) => {

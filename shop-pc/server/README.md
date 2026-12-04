@@ -40,6 +40,8 @@ granted to staff logins.
    started without internet shows the login and "no internet" until the cloud answers. (Replaced 2026-12-03, owner:
    `pairing.json`, `cloud-token` and `sync-token` in the data folder; left-over ones are deleted at start.)
 2. **A staff member asks** on the setup page. The PC only waits; the business's current PC keeps working (SERVER APPROVAL RULE).
+   A request whose answer never came may have been saved: the PC asks the cloud where it stands at once and then every minute until
+   the cloud names it (`pairing.ts`). Why: the owner may have approved it already, while the PC still shows the login form.
 3. **The owner approves** it from anywhere: Settings → Business → Shop PC. From then on the cloud's signing function gives the
    PC its device token (reads and answers on the cloud) and its sync token (sends its changes), each for 24 hours, kept in
    memory only; the PC asks at every start and when fewer than 12 are left (`pairing.ts`, `check_local_server`). A try that fails is made again within a

@@ -16,6 +16,11 @@ Who uses it: any active staff member (or the owner with their POS login), standi
   The password is never kept. Why one's own login: the owner sees who asked, and an outsider's laptop gets nothing.
   A PC of a business that works on the cloud shows this stage too while it is started without internet, with "no internet"
   under the form: it keeps no file about its business and the cloud tells it again as soon as it answers, with nothing to type.
+  **The answer was lost** (the connection dropped just as the cloud saved the request): the form says the cloud can't be reached,
+  and the PC asks the cloud at once, then every minute, where it stands; the page, read every 3 seconds here too, goes on by itself to
+  "Waiting for the owner", or to "Approved" when the owner was quicker. Why: the PC once took "no answer" for "nobody asked".
+  Example: the Wi-Fi dropped for two seconds as Sara asked, Riva approved the PC from home, and it showed the login form and
+  refused Sara's every new try until someone restarted it.
 - **Waiting for the owner:** who asked, for which business and when, and where the owner answers (Settings → Business →
   Shop PC). The page reads the PC again every 3 seconds (every second while it copies).
 - **Not approved:** the owner said no, or another PC asked after this one. **Ask again** starts over (it is still the same PC).

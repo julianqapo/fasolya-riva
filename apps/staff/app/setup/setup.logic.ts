@@ -17,8 +17,9 @@ const KNOWN = ["WRONG_LOGIN", "LOGIN_BLOCKED", "STAFF_INACTIVE", "BUSINESS_CLOSE
   "SERVER_REPLACED", "LOCAL_NOT_EMPTY", "CLOUD_UNREACHABLE", "CLOCK_WRONG", "CLOUD_LOGIN_REFUSED", "FIELDS_REQUIRED", "OFFLINE", "TIMEOUT", "OWNER_ONLY",
   "UNSENT_CHANGES", "PC_OLDER", "NO_UPDATE", "LOGIN_AGAIN"];
 export const setupErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
-/** While one of these, the page reads the PC again every 3 seconds: something is on its way. */
-const MOVING: SetupStatus["stage"][] = ["waiting", "approved", "preparing"];
+/** While one of these, the page reads the PC again every 3 seconds: something is on its way. Not asked yet, too: a request whose
+ *  answer was lost, or a PC started before the internet, is told by the cloud later where it stands. */
+const MOVING: SetupStatus["stage"][] = ["unpaired", "waiting", "approved", "preparing"];
 
 export function useSetup() {
   const { db } = useServices();
@@ -47,6 +48,8 @@ export function useSetup() {
   useEffect(() => { void load(); }, [load]);
   const stage = status?.stage;
   const offerAgain = !!status?.startAgain;
+  // the asking form's error and password go with the form, also when the page goes on by itself
+  useEffect(() => { if (stage && stage !== "unpaired") { setError(null); setPassword(""); } }, [stage]);
   useEffect(() => {
     // a PC that may start again is read every 3 seconds too: its count of changes never sent comes in the background; a
     // ready PC too: its photos follow the tables, with their own bar (IMAGE SYNC RULE), and the emergency door's state

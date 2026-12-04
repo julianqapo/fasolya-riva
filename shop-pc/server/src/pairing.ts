@@ -100,6 +100,10 @@ export async function createPairing(opts: { own: OwnDatabase; key: string; cloud
   const base = opts.cloudUrl.replace(/\/+$/, "");
   let secret = "", state: PairingState, logins: { server: string; sync: string } | null = null;
   let answered = false;   // the cloud said where this PC stands, since the start
+  // a request whose answer never came (or the cloud knows this PC already): it may have been saved, so the cloud is asked again
+  // until it names this PC. Example: the Wi-Fi dropped for two seconds as Sara asked; Riva approved the PC, and it showed the
+  // login form until someone restarted it
+  let unsure = false;
 
   /** Where the PC stands by its own database alone. */
   async function look() {
@@ -118,13 +122,13 @@ export async function createPairing(opts: { own: OwnDatabase; key: string; cloud
   await look();
 
   async function post(path: string, body: unknown, token?: string): Promise<{ status: number; body: Record<string, unknown> }> {
-    let r: Response;
+    let r: Response, text: string;
     try {
       r = await doFetch(base + path, { method: "POST", signal: AbortSignal.timeout(10_000),
         headers: { "content-type": "application/json", apikey: opts.cloudKey, ...(token ? { authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify(body) });
+      text = await r.text();   // cut off halfway is no answer either
     } catch { throw new PairingError(502, "CLOUD_UNREACHABLE"); }
-    const text = await r.text();
     let parsed: Record<string, unknown> = {};
     try { parsed = text ? JSON.parse(text) : {}; } catch { /* a proxy's page */ }
     if (r.status >= 500 && !parsed.code) throw new PairingError(502, "CLOUD_UNREACHABLE");
@@ -134,6 +138,15 @@ export async function createPairing(opts: { own: OwnDatabase; key: string; cloud
   const dbCode = (b: Record<string, unknown>) => {
     try { return (JSON.parse(String(b.details)) as { code?: string }).code ?? null; } catch { return null; }
   };
+
+  /** Asks, as that person, that this PC becomes the business's server. */
+  async function request(token: string, slug: string, username: string) {
+    unsure = true;
+    const asked = await post("/rest/v1/rpc/request_local_server", { p_secret: secret }, token);
+    if (asked.status !== 200) throw new PairingError(asked.status === 401 ? 401 : 400, dbCode(asked.body) ?? "UNKNOWN");
+    unsure = false;
+    Object.assign(state, { slug, asked_by: username.trim().toLowerCase(), asked_at: new Date(now() * 1000).toISOString(), answer: "SERVER_NOT_APPROVED" });
+  }
 
   function stage(): Stage {
     if (state.replaced) return "replaced";
@@ -160,24 +173,21 @@ export async function createPairing(opts: { own: OwnDatabase; key: string; cloud
     /** Step 2: a staff member's login, checked by the cloud, asks for this PC. Refused once the PC is paired (a PC switched
      *  off is reinstalled first: its database must start empty, LOCAL START RULE). */
     async ask(slug: string, username: string, password: string) {
-      if (!answered) await this.renew();   // just started: the cloud may know this PC already
+      if (!answered || unsure) await this.renew();   // just started, or an answer lost: the cloud may know this PC already
       if (state.paired) throw new PairingError(409, state.replaced ? "SERVER_REPLACED" : "ALREADY_PAIRED");
       const login = await post("/functions/v1/staff-login", { slug, username, password });
       if (login.status !== 200 || typeof login.body.token !== "string") {
         throw new PairingError(login.status === 401 ? 401 : 400, String(login.body.code ?? "WRONG_LOGIN"),
           typeof login.body.retry_after === "string" ? login.body.retry_after : null);
       }
-      const asked = await post("/rest/v1/rpc/request_local_server", { p_secret: secret }, login.body.token);
-      if (asked.status !== 200) throw new PairingError(asked.status === 401 ? 401 : 400, dbCode(asked.body) ?? "UNKNOWN");
-      Object.assign(state, { slug: slug.trim().toLowerCase(), asked_by: username.trim().toLowerCase(), asked_at: new Date(now() * 1000).toISOString(),
-        answer: "SERVER_NOT_APPROVED" });
+      await request(login.body.token, slug.trim().toLowerCase(), username);
     },
 
     /** Asks the signing function, with this PC's secret, which business it serves: "waiting" until the owner approves, then fresh
      *  logins each day and the business's mode with them. Returns whether anything changed. */
     async renew(force = false): Promise<boolean> {
       if (state.replaced || state.closed) return false;
-      if (!state.slug && answered) return false;   // nobody asked from this PC yet
+      if (!state.slug && answered && !unsure) return false;   // nobody asked from this PC yet
       if (logins && !force && state.expires_at !== null && state.expires_at - now() > RENEW_BEFORE_S) return false;
       const r = await post("/functions/v1/staff-login", { kind: "server", secret });
       const before = JSON.stringify(state);
@@ -204,6 +214,7 @@ export async function createPairing(opts: { own: OwnDatabase; key: string; cloud
     /** Asked again from the setup page after the owner said no: forgets the old request. */
     startOver() {
       if (state.paired) throw new PairingError(409, state.replaced ? "SERVER_REPLACED" : "ALREADY_PAIRED");
+      unsure = false;
       Object.assign(state, { slug: null, asked_by: null, asked_at: null, answer: null });
     },
 
@@ -222,10 +233,8 @@ export async function createPairing(opts: { own: OwnDatabase; key: string; cloud
       if (login.body.is_admin !== true) throw new PairingError(403, "OWNER_ONLY");
       await empty();
       await look();
-      const asked = await post("/rest/v1/rpc/request_local_server", { p_secret: secret }, login.body.token);
       // emptied already: a refusal here leaves an empty, unpaired PC whose setup page asks again
-      if (asked.status !== 200) throw new PairingError(asked.status === 401 ? 401 : 400, dbCode(asked.body) ?? "UNKNOWN");
-      Object.assign(state, { slug, asked_by: username.trim().toLowerCase(), asked_at: new Date(now() * 1000).toISOString(), answer: "SERVER_NOT_APPROVED" });
+      await request(login.body.token, slug, username);
     },
 
     /** The business was copied here (download.ts) and the cloud knows: the PC now takes logins and orders. Its mode is 'hybrid' from

@@ -263,9 +263,10 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
         problem, move: p.stage() === "approved" && p.state().moved ? { stage: "moved", sent: 0, total: 0 } : sync?.move() ?? null, photos: photoWork?.progress() ?? null,
         start_again: mayStartAgain() ? (countUnsent(), { unsent }) : null };
     },
-    /** A staff member asks from the setup page; the answer is fetched at once. */
+    /** A staff member asks from the setup page; the answer is fetched at once. Refused or no reply: where the PC stands is looked at
+     *  now, then every minute (pairing.ts `unsure`), and the page shows it by itself. */
     async ask(slug: string, username: string, password: string) {
-      await p.ask(slug, username, password);
+      try { await p.ask(slug, username, password); } catch (e) { void look(); throw e; }
       if (timer) clearTimeout(timer);
       await tick();
     },
@@ -286,7 +287,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
         opts.photos?.clear();   // the new copy fetches its photos again
         await migrate(opts.adminUrl, opts.migrationsDir);
         say("emptied for a fresh start; waiting for the owner's approval");
-      });
+      }).catch((e) => { void look(); throw e; });   // emptied, but the request's answer was lost: as in ask()
       progress = null; problem = null; unsent = null;
       if (timer) clearTimeout(timer);
       await tick();
