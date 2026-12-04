@@ -7,7 +7,11 @@ import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { openDatabase, type Database } from "./db.ts";
+import { DatabaseAway, openDatabase, type Database } from "./db.ts";
+import { logProgramError } from "./errorlog.ts";
+import { reportTo } from "./guard.ts";
+import { toDbError } from "../../../shared/services/supabase/errors.ts";
+import { connect } from "node:net";
 import { readCatalog } from "./schema.ts";
 import { createHandler } from "./server.ts";
 import { readFileSync } from "node:fs";
@@ -294,7 +298,8 @@ test("the database connection is cut in the middle of a request: that request fa
     const running = q("SELECT pg_catalog.pg_sleep(5)");
     await Promise.all([running, admin.query("SELECT pg_catalog.pg_terminate_backend($1)", [pid])]);
   });
-  await assert.rejects(cut, /terminat/i, "the request fails as usual");
+  await assert.rejects(cut, (e: Error) => e instanceof DatabaseAway && /terminat/i.test(e.message), "the request fails as usual, as a database that went away");
+  await assert.rejects(own.asLogin("authenticated", {}, (q) => q("SELECT 1 / 0")), (e: { code?: string }) => e.code === "22012", "the database's own refusal stays what it is");
   await new Promise((r) => setTimeout(r, 200));   // the lost connection's own 'error' event comes a moment later
   const next = await own.asLogin("authenticated", {}, async (q) => (await q("SELECT 1 AS ok")).rows[0].ok);
   assert.equal(next, 1, "the next request gets a fresh connection");
@@ -363,6 +368,78 @@ async function anotherPc(deps: Partial<Parameters<typeof createHandler>[0]>) {
   await new Promise<void>((r) => pc.listen(0, "127.0.0.1", r));
   return { url: `http://127.0.0.1:${(pc.address() as { port: number }).port}`, close: () => { pc.closeAllConnections(); pc.close(); } };
 }
+
+// before, these were one line in a file on the shop's computer: waiters saw "Something went wrong" all evening and the developer
+// heard nothing (NOTHING STOPS THE PROGRAM)
+test("a request that fails in a way nobody foresaw: in the developer's error log, once; what the request itself did wrong is not", { skip }, async (t) => {
+  reportTo(async (what, e, at) => { await logProgramError(db, 1, what, e, at); return true; });
+  t.after(() => reportTo(null));
+  const said = t.mock.method(console, "error", () => undefined);
+  const mark = `atk-${randomUUID().slice(0, 8)}`, tok = await token();
+  let broken = false;
+  // the real database, whose disk cannot be read once `broken`: PostgreSQL's own failure for it
+  const damaged: Database = { ...db, asLogin: (role, claims, run) => db.asLogin(role, claims, async (q) => {
+    if (broken && role === "authenticated") await q(`DO $$ BEGIN RAISE EXCEPTION 'could not read block: ${mark} read' USING ERRCODE = 'XX001'; END $$`);
+    return run(q);
+  }) };
+  const pc = await anotherPc({ db: damaged, printers: { found: async () => { throw Object.assign(new Error(`EPIPE: ${mark} \0 found`), { code: "EPIPE" }); }, send: async () => undefined } });
+  const ask = (path: string, body?: unknown) => fetch(pc.url + path, { method: body ? "POST" : "GET",
+    headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const start = Number((await admin.query("SELECT coalesce(max(id), 0) AS n FROM public.system_error_log WHERE id_business = 1")).rows[0].n);
+  const rows = async (n: number) => {
+    for (let i = 0; ; i++) {
+      const r = (await admin.query("SELECT error_code AS c, severity::text AS s, error_message AS m, error_details ->> 'reason' AS d FROM public.system_error_log WHERE id_business = 1 AND id > $1 ORDER BY id", [start])).rows;
+      if (r.length >= n || i > 40) return r;
+      await new Promise((x) => setTimeout(x, 25));
+    }
+  };
+  for (let i = 0; i < 3; i++) {
+    const r = await ask("/printers/v1/found");
+    assert.deepEqual([r.status, (await r.json()).code], [500, "UNKNOWN"], "a file's or network's own code is never shown as a database answer");
+  }
+  broken = true;
+  assert.equal((await ask("/rest/v1/place?select=id")).status, 400);
+  broken = false;
+  const net = { c: "PROGRAM_ERROR", s: "critical", m: "a request failed on the shop PC; the program went on" };
+  const both = [{ ...net, d: `EPIPE: ${mark}  found` }, { ...net, d: `could not read block: ${mark} read` }];
+  assert.deepEqual(await rows(2), both, "each cause once, not once per tap");
+
+  // the request's own mistakes, and a refused call that is in the log already, are not told by the net
+  assert.equal((await ask("/rest/v1/place?select=id&id=eq.abc")).status, 400);
+  assert.equal((await ask("/rest/v1/nothing?select=id")).status, 404);
+  assert.equal((await ask("/rest/v1/rpc/add_staff", { p_username: mark, p_password: "Secret#2026x" })).status, 400);
+  // a tablet whose Wi-Fi drops while it sends
+  await new Promise<void>((done) => {
+    const s = connect(Number(new URL(pc.url).port), "127.0.0.1", () => {
+      s.write(`POST /rest/v1/rpc/open_bill HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer ${tok}\r\nContent-Length: 500\r\n\r\n{`);
+      setTimeout(() => s.destroy(), 100);
+    }).on("close", () => setTimeout(done, 150));
+  });
+  assert.deepEqual((await rows(3)).map((r) => r.c), ["PROGRAM_ERROR", "PROGRAM_ERROR", "NO_PERMISSION"], "nothing more");
+  assert.equal(said.mock.callCount(), 0, "nothing in this PC's text log");
+  pc.close();
+});
+
+test("the database does not answer: the tablet is told exactly that, and the next try works once it does", { skip }, async (t) => {
+  const told: string[] = [];
+  reportTo(async (what, e) => { told.push(`${what}: ${(e as { code?: string }).code}`); return true; });
+  t.after(() => reportTo(null));
+  const gone = openDatabase("postgres://nobody@127.0.0.1:1/none"), tok = await token();
+  let away = true;
+  const pc = await anotherPc({ db: { ...db, asLogin: (role, claims, run) => (away ? gone : db).asLogin(role, claims, run) } });
+  const headers = { authorization: `Bearer ${tok}`, "content-type": "application/json" };
+  const login = () => fetch(`${pc.url}/functions/v1/staff-login`, { method: "POST", headers, body: JSON.stringify({ slug: "riva", username: "waiter", password: "Waiter#2026" }) });
+  const read = () => fetch(`${pc.url}/rest/v1/place?select=id`, { headers });
+  const call = () => fetch(`${pc.url}/rest/v1/rpc/add_staff`, { method: "POST", headers, body: "{\"p_username\":\"x\",\"p_password\":\"Secret#2026x\"}" });
+  for (const ask of [read, call, login]) {
+    const r = await ask(), body = await r.json();
+    assert.deepEqual([r.status, body.code, toDbError(body).code], [500, "DATABASE_AWAY", "DATABASE_AWAY"], ask.name);
+  }
+  assert.deepEqual(told, ["a request: DATABASE_AWAY"], "the developer hears it once");
+  away = false;
+  assert.deepEqual([(await read()).status, (await login()).status], [200, 200]);
+  pc.close(); await gone.close();
+});
 
 test("a debt on a customer with the app: the PC asks the cloud who joined the bill; not joined or no internet saves nothing", { skip }, async (t) => {
   const sara = randomUUID(), other = randomUUID(), asked: number[] = [];

@@ -1687,7 +1687,8 @@ know without watching the screen.
   - **Every background job** (a timer, a worker, a listener): a round that fails is logged and the next round comes; a job
     never ends by itself, and never ends the program.
   - **A net under all of it:** what nobody foresaw refuses only that one caller, the program goes on for everyone else, and
-    the developer hears it (PROGRAM_ERROR in `system_error_log`, once an hour per cause), so it gets its own check. The net
+    the developer hears it (PROGRAM_ERROR in `system_error_log`, once an hour per cause, sent to the cloud, never only a line in a
+    file on the shop's computer: owner, 2026-12-03), so it gets its own check. The net
     never replaces the checks. On the shop PC it is `guarded()` (shop-pc/server/src/guard.ts); in the apps, each page's error
     boundary (below). Only a failure while the program starts may end it: the launcher then starts it again or goes back.
   - **Tested with garbage:** every new door gets a test that sends it what no real app sends, then checks that a real

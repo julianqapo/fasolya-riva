@@ -14,6 +14,13 @@ const SET_ROLE: Record<LoginRole, string> = {
   fasolya_local_server: "SET LOCAL ROLE fasolya_local_server",
 };
 
+/** PostgreSQL did not answer, or went away in the middle: it restarts for its fixes, crashed, or takes no more connections. The tablet
+ *  gets its own message (DATABASE_AWAY, server.ts); what went wrong is in `message`. */
+export class DatabaseAway extends Error {
+  readonly code = "DATABASE_AWAY";
+  constructor(cause: unknown) { super(cause instanceof Error && cause.message ? cause.message : String((cause as { code?: unknown } | null)?.code ?? cause)); }
+}
+
 export type Database = {
   asLogin<T>(role: LoginRole, claims: object, run: (query: Query) => Promise<T>): Promise<T>;
   /** Catalog reads at start (pg_catalog is readable by every login). */
@@ -40,7 +47,7 @@ export function openDatabase(url: string): Database {
   pool.on("error", () => undefined);   // the pool repeats the loss of a waiting one: already said above
   return {
     async asLogin(role, claims, run) {
-      const client = await pool.connect();
+      const client = await pool.connect().catch((e: unknown) => { throw new DatabaseAway(e); });
       try {
         await client.query("BEGIN");
         // the role is one of three fixed names, never a request value
@@ -51,8 +58,10 @@ export function openDatabase(url: string): Database {
         await client.query("COMMIT");
         return result;
       } catch (e) {
-        await client.query("ROLLBACK").catch(() => undefined);
-        throw e;
+        // not even the undo is answered: the connection itself is gone, so PostgreSQL undid the work (or, lost at the very end, kept it:
+        // the same request key then saves nothing twice)
+        const answers = await client.query("ROLLBACK").then(() => true, () => false);
+        throw answers ? e : new DatabaseAway(e);
       } finally {
         client.release();
       }

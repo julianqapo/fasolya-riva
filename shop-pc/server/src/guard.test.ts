@@ -8,6 +8,7 @@ import { connect, type AddressInfo } from "node:net";
 import { readdirSync, readFileSync } from "node:fs";
 import WebSocket from "ws";
 import { dropRequest, dropSocket, failed, guarded, pathOf, reportTo } from "./guard.ts";
+import { DatabaseAway } from "./db.ts";
 import { createHandler } from "./server.ts";
 import { createLive } from "./live.ts";
 import { startEmergency } from "./emergency.ts";
@@ -87,7 +88,7 @@ test("garbage at every door: each is refused, and the program still answers a re
 
 test("a failure nobody foresaw: only that caller is refused, and the developer is told once, not once per try", async () => {
   const told: string[] = [];
-  reportTo(async (what, e) => { told.push(`${what}: ${e.message}`); });
+  reportTo(async (what, e) => { told.push(`${what}: ${e.message}`); return true; });
   const refused: number[] = [];
   const f = guarded("a test door", (n: number) => { if (n === 1) throw new Error("now"); return Promise.reject(new Error("later")); }, (n) => { refused.push(n); throw new Error("already gone"); });
   f(1); f(1); f(2);
@@ -100,6 +101,37 @@ test("a failure nobody foresaw: only that caller is refused, and the developer i
   reportTo(null);
   assert.equal(pathOf({ url: "//" } as never), null);
   assert.equal(pathOf({ url: "/a?b" } as never), "/a");
+});
+
+// before, every failure was a line in a file on the shop's computer, and a request's was only that (owner, 2026-12-03)
+test("a failure goes to the error log and not to this PC's text log; a database that is away gets it once it answers, with its moment", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_800_000_000_000 });
+  const said = t.mock.method(console, "error", () => undefined), lines = () => said.mock.callCount();
+  const settled = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
+  const log: string[] = [];
+  let answer: () => boolean = () => true;
+  reportTo(async (what, e, at) => { const ok = answer(); if (ok) log.push(`${what}: ${e.message} ${at.getTime() - 1_800_000_000_000}`); return ok; });
+  failed("a request", new Error("the disk")); await settled();
+  assert.deepEqual([log, lines()], [["a request: the disk 0"], 0], "in the error log, nothing in the text log");
+  answer = () => false;
+  failed("a job", new Error("too early")); await settled();
+  assert.equal(lines(), 1, "no business known yet: the text log is all there is");
+  answer = () => { throw new DatabaseAway(new Error("connect ECONNREFUSED")); };
+  t.mock.timers.tick(1_000);
+  failed("a request", new Error("one")); failed("a request", new Error("two")); await settled();
+  t.mock.timers.tick(30_000); await settled();
+  assert.equal(log.length, 1, "still away");
+  answer = () => true;
+  t.mock.timers.tick(30_000); await settled();
+  assert.deepEqual(log.slice(1), ["a request: one 1000", "a request: two 1000"], "each once, with the moment it happened");
+  t.mock.timers.tick(120_000); await settled();
+  assert.equal(log.length, 3, "and never again");
+  answer = () => { throw new Error("the log refuses it"); };
+  failed("a request", new Error("three")); await settled();
+  answer = () => true;
+  t.mock.timers.tick(60_000); await settled();
+  assert.equal(log.length, 3, "a row the log itself refuses is not tried for ever");
+  reportTo(null);
 });
 
 // the rule that keeps itself: a door opened without guarded() refuses the commit

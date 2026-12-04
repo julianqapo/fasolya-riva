@@ -6,6 +6,7 @@ import { createReadStream, statSync } from "node:fs";
 import { extname, join, normalize, sep } from "node:path";
 import { pipeline } from "node:stream";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { failed } from "./guard.ts";
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -46,6 +47,6 @@ export function serveApp(appDir: string, type: string, req: IncomingMessage, res
   res.writeHead(notFound ? 404 : 200, headers);
   if (req.method === "HEAD") { res.end(); return; }
   // a file that cannot be read now (an update replacing it, a broken disk) cuts off this one answer, and a tablet gone
-  // halfway lets the file go; with pipe() the first ended the whole program
-  pipeline(createReadStream(send), res, () => undefined);
+  // halfway lets the file go; with pipe() the first ended the whole program. Only the first is told to the developer
+  pipeline(createReadStream(send), res, (e) => { if (e && !/^(ECONNRESET|EPIPE|ERR_STREAM_|ECANCELED)/.test(e.code ?? "")) failed("reading a file of the app", e); });
 }

@@ -101,7 +101,7 @@ if (pairing) for (const f of ["pairing.json", "cloud-token", "sync-token"]) rmSy
 // NOTHING STOPS THE PROGRAM (guard.ts): from here on a background job that fails is logged for the developer and the rest
 // goes on; every loop has its own next round. A failure before this line (no database, a failed migration) does end it: the
 // launcher then starts it again or goes back to the version before
-reportTo(async (what, e) => { const id = pairing?.identity(); if (id) await logProgramError(db, id.id_business, what, e); });
+reportTo(async (what, e, at) => { const id = pairing?.identity(); if (id) await logProgramError(db, id.id_business, what, e, at); return !!id; });
 process.on("unhandledRejection", (e) => failed("a background job", e));
 
 // live updates: the tablets' WebSocket on the same address, fed by one LISTEN connection (live.ts); the same wake-up tells

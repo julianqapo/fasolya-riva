@@ -15,7 +15,7 @@
 // RULE: a database error's detail carries {"code": …}).
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
-import type { Database } from "./db.ts";
+import { DatabaseAway, type Database } from "./db.ts";
 import type { Catalog } from "./schema.ts";
 import { fitsDoor, signJwt, verifyJwt, type Claims, type Door } from "./jwt.ts";
 import { buildRead, joinedOverCap, overCap, READ_CAP, RequestError } from "./rest.ts";
@@ -33,7 +33,8 @@ import type { NetworkStatus } from "./network.ts";
 import type { Lifecycle } from "./lifecycle.ts";
 import { serveApp } from "./static.ts";
 import { pathOf } from "./guard.ts";
-import { logFailedCall, type DbFailure } from "./errorlog.ts";
+import { logFailedCall, logged, type DbFailure } from "./errorlog.ts";
+import { failed } from "./guard.ts";
 import { isWebp, MAX_PHOTO, type PhotoLinks, type PhotoStore } from "./photos.ts";
 import type { PushRelay } from "./push.ts";
 import type { Updates } from "./updates.ts";
@@ -126,6 +127,18 @@ const storageError = (res: ServerResponse, status: number, error: string, messag
  *  point 6). An IPv4 address seen through IPv6 (::ffff:192.168.1.7) is written as plain IPv4. */
 const tabletAddress = (req: IncomingMessage) => (req.socket.remoteAddress ?? "").replace(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/, "$1");
 
+/** PostgreSQL's five-letter code of a failure, else null. A digit is in every one of them, and in no file or network error ("EPIPE"). */
+const sqlState = (e: unknown): string | null => {
+  const c = (e as { code?: unknown } | null)?.code;
+  return typeof c === "string" && /^(?=.*\d)[0-9A-Z]{5}$/.test(c) ? c : null;
+};
+/** A failure nobody foresaw, so the developer must hear it (guard.ts): not a refusal with its own code, not one already in the error
+ *  log as a failed call, and not what the request itself asked wrong (a value or a right the database refuses: classes 22, 23, 42501). */
+function unforeseen(e: unknown): boolean {
+  if (e instanceof RequestError || e instanceof OrderError || e instanceof CloudError || e instanceof PairingError) return false;
+  return !(e instanceof Object && logged.has(e)) && !/^(22|23|42501)/.test(sqlState(e) ?? "");
+}
+
 /** A database error as Supabase's reader answers it: its SQLSTATE, message, detail and hint. */
 function dbError(res: ServerResponse, e: unknown) {
   const err = e as { code?: string; message?: string; detail?: string; hint?: string };
@@ -133,12 +146,9 @@ function dbError(res: ServerResponse, e: unknown) {
   if (e instanceof OrderError) { json(res, e.status, { ...appError(e.code, e.message), details: JSON.stringify({ code: e.code, ...e.extra }) }); return; }
   if (e instanceof CloudError) { json(res, e.status, appError(e.code, e.message)); return; }
   if (e instanceof PairingError) { json(res, e.status, { ...appError(e.code, e.message), retry_after: e.retryAfter }); return; }
-  if (typeof err.code !== "string" || err.code.length !== 5) {
-    console.error("request failed:", err.message);
-    json(res, 500, appError("UNKNOWN", "the shop PC could not answer"));
-    return;
-  }
-  json(res, err.code === "42501" ? 403 : 400, { code: err.code, message: err.message ?? "", details: err.detail ?? null, hint: err.hint ?? null });
+  if (e instanceof DatabaseAway) { json(res, 500, appError(e.code, "the shop PC's database does not answer")); return; }
+  if (!sqlState(e)) { json(res, 500, appError("UNKNOWN", "the shop PC could not answer")); return; }
+  json(res, err.code === "42501" ? 403 : 400, { code: err.code!, message: err.message ?? "", details: err.detail ?? null, hint: err.hint ?? null });
 }
 
 /** The bill whose joins the database needs before it saves a debt on a customer with the app; null for any other failure. */
@@ -309,8 +319,7 @@ export function createHandler(deps: Deps) {
       });
     } catch (e) {
       // the database undid the call; now it is logged in a transaction of its own (WHO LOGS A FAILED ACTION)
-      const err = e as { code?: unknown };
-      if (typeof err.code === "string" && err.code.length === 5) await logFailedCall(deps.db, name, body, claims, e as DbFailure);
+      if (sqlState(e)) await logFailedCall(deps.db, name, body, claims, e as DbFailure);
       throw e;
     }
     if (c.shape === "void") { res.writeHead(204, { "Cache-Control": "no-store" }).end(); return; }
@@ -360,8 +369,8 @@ export function createHandler(deps: Deps) {
       let bytes = raw;
       if (type.startsWith("multipart/form-data")) {
         // the browser's storage client sends a Blob as a form, its file under an empty name
-        const form = await new Response(new Uint8Array(raw), { headers: { "content-type": type } }).formData();
-        const file = [...form.values()].find((v): v is File => typeof v !== "string");
+        const form = await new Response(new Uint8Array(raw), { headers: { "content-type": type } }).formData().catch(() => null);   // not a form: not a photo
+        const file = [...(form?.values() ?? [])].find((v): v is File => typeof v !== "string");
         bytes = file ? Buffer.from(await file.arrayBuffer()) : Buffer.alloc(0);
       }
       if (!isWebp(bytes)) { storageError(res, 415, "invalid_mime_type", "a photo is a WebP of 1 MB at most"); return; }
@@ -570,6 +579,8 @@ export function createHandler(deps: Deps) {
       // shortcut: before the owner's approval the PC does not know its business type, so it shows the restaurant's icons
       serveApp(deps.appDir, me.type ?? "restaurant", req, res, path);
     } catch (e) {
+      if (e === req.errored) return;   // the tablet itself went away while it was sending: nobody to answer, and nothing failed here
+      if (unforeseen(e)) failed("a request", e);
       if (!res.headersSent) dbError(res, e);
       else res.destroy();
     }

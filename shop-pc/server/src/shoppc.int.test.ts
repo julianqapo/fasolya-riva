@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { migrate } from "./migrate.ts";
-import { openDatabase, type Database } from "./db.ts";
+import { DatabaseAway, openDatabase, type Database } from "./db.ts";
 import { downloadBusiness, downloadLog, DownloadError, type Progress } from "./download.ts";
 import { startSync } from "./sync.ts";
 import { logCertificateNotRenewed, logClockDrift, logPortBusy, logProgramError } from "./errorlog.ts";
@@ -331,15 +331,20 @@ test("the log worker sends this PC's error rows to the cloud, oldest first, and 
   assert.deepEqual((await shop.query("SELECT severity, error_details AS d FROM public.system_error_log WHERE id_business = 1 AND error_code = 'PORT_BUSY'")).rows,
     [{ severity: "warning", d: { port: 3400, reason: "EADDRINUSE" } }]);
   // a failure nobody foresaw, caught by the net under every door (guard.ts)
-  await logProgramError(db, 1, "a live message", new Error("not foreseen"));
+  const at = new Date("2026-12-03T20:00:00Z");
+  await logProgramError(db, 1, "a live message", new Error("not foreseen"), at);
   const net = (await shop.query("SELECT severity, error_message AS m, error_details AS d FROM public.system_error_log WHERE id_business = 1 AND error_code = 'PROGRAM_ERROR'")).rows;
-  assert.deepEqual([net.length, net[0].severity, net[0].m, net[0].d.reason], [1, "critical", "a live message failed on the shop PC; the program went on", "not foreseen"]);
-  assert.ok((await unsent()) >= 7);
+  assert.deepEqual([net.length, net[0].severity, net[0].m, net[0].d.reason, net[0].d.at], [1, "critical", "a live message failed on the shop PC; the program went on", "not foreseen", at.toISOString()]);
+  // the database was away, and answers again (guard.ts): a warning with its own code, since it restarts for its fixes too
+  await logProgramError(db, 1, "a request", new DatabaseAway(new Error("connect ECONNREFUSED")), at);
+  assert.deepEqual((await shop.query("SELECT severity, error_message AS m, error_details ->> 'at' AS at FROM public.system_error_log WHERE id_business = 1 AND error_code = 'DATABASE_AWAY'")).rows,
+    [{ severity: "warning", m: "a request failed on the shop PC: its database did not answer", at: at.toISOString() }]);
+  assert.ok((await unsent()) >= 8);
   const logs = startLogPush({ db, cloud: fakeCloud, idBusiness: 1, log: () => undefined, sleepMs: 100 });
   for (let i = 0; i < 100 && (await unsent()) > 0; i++) await new Promise((r) => setTimeout(r, 50));
   await logs.stop();
   assert.equal(await unsent(), 0, "every row marked sent");
-  assert.deepEqual(pushedErrors.slice(-7).map((r) => r.error_code), ["SYNC_STUCK_ROWS", "UNKNOWN", "CERTIFICATE_NOT_RENEWED", "CERTIFICATE_NOT_RENEWED", "SYNC_CLOCK_DRIFT", "PORT_BUSY", "PROGRAM_ERROR"], "in the order they were written");
+  assert.deepEqual(pushedErrors.slice(-8).map((r) => r.error_code), ["SYNC_STUCK_ROWS", "UNKNOWN", "CERTIFICATE_NOT_RENEWED", "CERTIFICATE_NOT_RENEWED", "SYNC_CLOCK_DRIFT", "PORT_BUSY", "PROGRAM_ERROR", "DATABASE_AWAY"], "in the order they were written");
 });
 
 test("the daily comparison: once the queue is empty, each synced table against the cloud; a table that differs is logged once", { skip }, async () => {

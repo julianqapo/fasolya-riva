@@ -73,6 +73,9 @@
 --       PROGRAM_ERROR            (a failure nobody foresaw, in a request, a live message or a background job:
 --                                 that one was refused and the program went on; once an hour per cause,
 --                                 'critical'; shop-pc/server/src/guard.ts)
+--       DATABASE_AWAY            (the PC's own database did not answer: it restarted for its fixes, or crashed;
+--                                 once an hour per cause, 'warning', written once it answers again, with the moment in
+--                                 error_details.at; shop-pc/server/src/db.ts, guard.ts)
 --   -error_code (varchar(50), e.g., SQLSTATE or custom error code)
 --     The DETAIL code (e.g. OVERPAY) of a guard error, else the SQLSTATE.
 --   -error_message (text, human-readable description)

@@ -221,6 +221,12 @@ granted to staff logins.
   connections and their messages, the emergency door, names on the Wi-Fi, changes from the cloud) goes through `guarded()`:
   a failure nobody foresaw refuses that one caller, is logged for the developer (PROGRAM_ERROR, once an hour per cause), and
   everyone else goes on. A background job that fails is logged too, and its next round still comes.
+  - Logged means `system_error_log`, which the log worker sends to the cloud, never a file on the PC (owner, 2026-12-03). The PC's own
+    text log gets a failure only when that table cannot: no business known yet, or a database that does not answer; the last is
+    kept and written once it answers (tried every 30 seconds), with the moment it happened.
+  - A request's failure is told unless it has its own code, is in the log already as a refused call, or is the request's own mistake
+    (`server.ts`: unforeseen); a tablet that went away while it was sending is none.
+  - A database that does not answer is DATABASE_AWAY ("wait a few seconds and try again"), never "Something went wrong" (`db.ts`).
   - Why: in Node one failure nobody catches ends the whole program.
   - Example: a login whose first part was empty, or the address `//`, sent by any phone on the Wi-Fi without a login, took
     every tablet down until 2026-12-03.

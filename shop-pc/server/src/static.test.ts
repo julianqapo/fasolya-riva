@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { reportTo } from "./guard.ts";
 import { resolveAppFile, serveApp } from "./static.ts";
 
 const root = mkdtempSync(join(tmpdir(), "fasolya-app-"));
@@ -36,11 +37,23 @@ test("never outside the app folder, and nothing for a missing file", () => {
 test("a file that cannot be read now cuts off that one answer; the next file still comes", async () => {
   writeFileSync(join(app, "locked.js"), "x");
   chmodSync(join(app, "locked.js"), 0o000);
+  const told: string[] = [];
+  reportTo(async (what, e) => { told.push(`${what}: ${(e as { code?: string }).code}`); return true; });
   const server = createServer((req, res) => serveApp(app, "restaurant", req, res, req.url!));
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   // an administrator reads it anyway (some build machines): then there is nothing to check here
   if (process.getuid?.() !== 0 && process.platform !== "win32") await assert.rejects(fetch(`${at}/locked.js`).then((r) => r.text()), "cut off, never a half file");
+  if (process.getuid?.() !== 0 && process.platform !== "win32") assert.deepEqual(told, ["reading a file of the app: EACCES"], "the developer hears it");
+  told.length = 0;
   assert.equal(await (await fetch(`${at}/_next/static/a.js`)).text(), "x");
+  // a tablet gone halfway through a file is not a failure
+  writeFileSync(join(app, "big.js"), Buffer.alloc(20_000_000));
+  const leave = new AbortController();
+  const big = await fetch(`${at}/big.js`, { signal: leave.signal });
+  await big.body!.getReader().read(); leave.abort();
+  await new Promise((r) => setTimeout(r, 200));
+  assert.deepEqual(told, []);
+  reportTo(null);
   server.close(); server.closeAllConnections();
 });

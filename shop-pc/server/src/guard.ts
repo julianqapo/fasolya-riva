@@ -7,25 +7,49 @@
 // guard.test.ts refuses a door opened without it.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
+import { DatabaseAway } from "./db.ts";
 
-type Report = (what: string, e: Error) => Promise<unknown>;
+/** Writes one failure into the developer's error log; false: this PC knows no business yet, so there is no log to write it in. */
+type Report = (what: string, e: Error, at: Date) => Promise<boolean>;
+type Told = { what: string; e: Error; at: Date };
 let report: Report | null = null;
 const told = new Map<string, number>();
-const AGAIN_MS = 3_600_000;
+const AGAIN_MS = 3_600_000, RETRY_MS = 30_000, KEPT = 200;
+let kept: Told[] = [], retry: NodeJS.Timeout | null = null;
 
-/** Where failures go besides this PC's own log: the developer's error log (main.ts: logProgramError). */
-export function reportTo(fn: Report | null) { report = fn; told.clear(); }
+/** Where failures go: the developer's error log (main.ts: logProgramError), which the log worker sends to the cloud. */
+export function reportTo(fn: Report | null) { report = fn; told.clear(); kept = []; if (retry) clearTimeout(retry); retry = null; }
 
-/** A failure that reached the net: said once an hour per cause. Why: the same garbage sent 1,000 times a minute must not
- *  fill the disk or the developer's log. */
+/** A failure that reached the net: told once an hour per cause. Why: the same garbage sent 1,000 times a minute must not
+ *  fill the disk or the developer's log. It goes to the error log only (owner, 2026-12-03); this PC's own text log gets just what
+ *  the error log cannot take: no business known yet, or a database that does not answer. Why: nobody opens a file on a shop's
+ *  PC. Example: a screen failed all Friday evening, and the only trace was a line on Riva's computer. */
 export function failed(what: string, thrown: unknown) {
   const e = thrown instanceof Error ? thrown : new Error(String(thrown));
   const cause = `${what}: ${e.message}`.slice(0, 300), now = Date.now();
   if (now - (told.get(cause) ?? -Infinity) < AGAIN_MS) return;
   if (told.size >= 200) told.clear();
   told.set(cause, now);
-  console.error(`${what} failed (the program goes on):`, e.stack ?? e.message);
-  void report?.(what, e).catch((x) => console.error("could not write the error log:", (x as Error).message));
+  void tell({ what, e, at: new Date(now) });
+}
+
+async function tell(x: Told) {
+  let why: unknown = null;
+  try { if (await report?.(x.what, x.e, x.at)) return; } catch (r) { why = r; }
+  console.error(`${x.what} failed (the program goes on):`, x.e.stack ?? x.e.message);
+  if (!why) return;
+  console.error("could not write the error log:", (why as Error).message);
+  if (why instanceof DatabaseAway && kept.length < KEPT) { kept.push(x); retry ??= setTimeout(again, RETRY_MS).unref(); }
+}
+
+/** The database was away: what waits is written once it answers, each with the moment it happened. */
+async function again() {
+  const mine = retry;   // reportTo() meanwhile: nothing here is ours any more
+  while (kept.length && retry === mine) {
+    try { await report?.(kept[0].what, kept[0].e, kept[0].at); } catch (r) { if (r instanceof DatabaseAway) break; }
+    if (retry === mine) kept.shift();
+  }
+  if (retry === mine) retry = kept.length ? setTimeout(again, RETRY_MS).unref() : null;
 }
 
 /** The same function, whose failure (at once or later) is logged and ends only this call; `refuse` answers the caller. */

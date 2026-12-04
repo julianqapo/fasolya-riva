@@ -3,7 +3,8 @@
 // (fasolya_local_server, 0155). The business and the staff member come from the login, never from the request. The
 // inputs are kept so the developer can see what was sent, without passwords, hashes, tokens, chat text, phones, emails
 // or addresses, and without what was typed in a search.
-import type { Database } from "./db.ts";
+import { DatabaseAway, type Database } from "./db.ts";
+import { failed } from "./guard.ts";
 import type { Claims } from "./jwt.ts";
 
 /** Hidden by what it is, under any name. Why not exact names: only delivery_phone was listed, so a refused booking sent the
@@ -59,20 +60,29 @@ export async function logPortBusy(db: Database, idBusiness: number, port: number
     [idBusiness, `another program on the shop PC uses port ${port}: its setup page does not open on the PC itself`, JSON.stringify({ port, reason })]));
 }
 
-/** A failure nobody foresaw, caught by the net under every door and background job (guard.ts); at most once an hour per cause. */
-export async function logProgramError(db: Database, idBusiness: number, what: string, e: Error): Promise<void> {
+/** A failure nobody foresaw, caught by the net under every door and background job (guard.ts); at most once an hour per cause.
+ *  A database that did not answer has its own code and is only a warning: it restarts for its fixes too, and this is written once
+ *  it answers again. `at`: when it happened. */
+export async function logProgramError(db: Database, idBusiness: number, what: string, e: Error, at: Date): Promise<void> {
+  const away = e instanceof DatabaseAway;
   await db.asLogin("fasolya_local_server", {}, (query) => query(
-    "SELECT public.log_system_error($1, 'cron_job', 'PROGRAM_ERROR', $2, $3::jsonb, 'critical')",
-    [idBusiness, `${what} failed on the shop PC; the program went on`, JSON.stringify({ reason: e.message.slice(0, 500), where: (e.stack ?? "").split("\n").slice(1, 4).map((l) => l.trim()) })]));
+    "SELECT public.log_system_error($1, 'cron_job', $2, $3, $4::jsonb, $5::public.error_severity)",
+    [idBusiness, away ? e.code : "PROGRAM_ERROR", `${what} failed on the shop PC${away ? ": its database did not answer" : "; the program went on"}`,
+      // PostgreSQL stores no zero character, and garbage may hold one
+      JSON.stringify({ reason: e.message.replaceAll("\0", "").slice(0, 500), at: at.toISOString(), where: (e.stack ?? "").split("\n").slice(1, 4).map((l) => l.trim().replaceAll("\0", "")) }),
+      away ? "warning" : "critical"]));
 }
+/** The failures already in the error log as a failed call: the net does not tell them a second time (server.ts). */
+export const logged = new WeakSet<object>();
 
-/** Writes the row; a failure to log is reported on the console and never changes the answer the tablet gets. */
+/** Writes the row; a failure to log is told like any other (guard.ts) and never changes the answer the tablet gets. */
 export async function logFailedCall(db: Database, fn: string, inputs: unknown, claims: Claims, err: DbFailure): Promise<void> {
+  logged.add(err);
   try {
     await db.asLogin("fasolya_local_server", {}, (query) => query(
       "SELECT public.log_system_error($1, $2::public.error_source, $3, $4, $5::jsonb, $6::public.error_severity, $7, $8, $9)",
       errorEntry(fn, inputs, claims, err)));
   } catch (e) {
-    console.error("could not write the error log:", (e as Error).message);
+    failed(`logging the refused call ${fn} (${err.code})`, e);
   }
 }

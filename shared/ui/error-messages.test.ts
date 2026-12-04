@@ -47,6 +47,13 @@ for (const p of pages.filter((x) => x.codes.length)) {
   });
 }
 
+// any staff page can be open on the shop PC's address when its database restarts: "Something went wrong" would say nothing
+test("every staff page that explains a lost connection explains a shop PC whose database does not answer", () => {
+  const files = globSync("apps/staff/app/**/*.{ts,tsx}").map((f) => [f, readFileSync(f, "utf8").match(/const KNOWN = \[([^\]]*)\]/)?.[1] ?? ""]);
+  assert.ok(files.filter(([, k]) => k.includes('"OFFLINE"')).length >= 15, "the pages are found");
+  assert.deepEqual(files.filter(([, k]) => k.includes('"OFFLINE"') && !k.includes('"DATABASE_AWAY"')).map(([f]) => f), []);
+});
+
 test("every code the services and cloud functions answer has a message somewhere", () => {
   const handled = new Set(pages.flatMap((p) => p.codes));
   const missing = [...serviceCodes].filter((c) => c !== "UNKNOWN" && !handled.has(c) && !(`error.${c}` in SHARED.en));
