@@ -1,5 +1,6 @@
 // shop-pc/server/src/live.test.ts — live updates (live.ts) without a database: the protocol the staff app speaks, a change
-// reaching only its own business, and every login or subscription the PC does not serve refused.
+// reaching only its own business, and every login or subscription the PC does not serve refused; what a
+// stranger on the Wi-Fi may hold open (no login, silent, too many from one device); the app's own client reads again once reconnected.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
@@ -7,6 +8,8 @@ import WebSocket from "ws";
 import { createLive, readChange } from "./live.ts";
 import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
 import { signJwt } from "./jwt.ts";
+import { createClient } from "@supabase/supabase-js";
+import { supabaseBills } from "../../../shared/services/supabase/bills.ts";
 
 const KEY = "live-test-key-".padEnd(48, "z");
 let server: Server, live: ReturnType<typeof createLive>, url = "";
@@ -149,4 +152,89 @@ test("the emergency door: its logins only through the door, and only while it is
   assert.equal(((await atDoor.next()) as unknown[])[3], "phx_close", "its channel closes: it hears nothing more");
   for (const t of [onNormal, atDoor, normalAtDoor]) t.ws.close();
   door.close();
+});
+
+/** A shop PC of its own for the limits; the device's address comes from the test (?from=), since all its tablets are this computer. */
+async function shopPc() {
+  const here = createLive({ key: KEY });
+  const s = createServer((_, res) => res.writeHead(404).end());
+  const sockets = new Set<import("node:stream").Duplex>();
+  s.on("upgrade", (req, socket, head) => {
+    sockets.add(socket);
+    Object.defineProperty(req.socket, "remoteAddress", { value: new URL(req.url!, "http://pc").searchParams.get("from") ?? "192.168.1.50", configurable: true });
+    here.upgrade(req, socket, head);
+  });
+  await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
+  const base = `127.0.0.1:${(s.address() as { port: number }).port}`;
+  return { at: (from: string) => `ws://${base}/realtime/v1/websocket?vsn=2.0.0&from=${from}`, http: `http://${base}`, live: here,
+    drop: () => { for (const x of sockets) x.destroy(); },
+    end: () => { here.close(); s.closeAllConnections(); s.close(); } };
+}
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+test("a connection nobody logs in on is closed after 30 seconds, whatever it sends; a silent one after 90; a tablet at work stays all evening", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const pc = await shopPc();
+  const [stranger, joiner, forger, worker, asleep] = await Promise.all(["1", "2", "3", "4", "5"].map((n) => tablet(pc.at(`192.168.1.${n}`))));
+  const beat = (x: typeof worker) => { if (x!.ws.readyState === WebSocket.OPEN) x!.send([null, "9", "phoenix", "heartbeat", {}]); };
+  const join = async (x: typeof worker, login?: string) => { x!.send(["1", "1", "realtime:x", "phx_join", { config: { postgres_changes: bills }, ...(login ? { access_token: login } : {}) }]); await x!.next(); };
+  await join(joiner);                                  // joined, and never sends a login
+  await join(forger, (await token(1)).slice(0, -3) + "abc");
+  await join(worker, await token(1));
+  await join(asleep, await token(1));
+  const pass = async () => { for (const x of [stranger, joiner, forger, worker]) beat(x); await pause(15); t.mock.timers.tick(10_000); await pause(15); };
+  const open = () => [stranger, joiner, forger, worker, asleep].map((x) => x!.ws.readyState === WebSocket.OPEN);
+  await pass(); await pass();
+  assert.deepEqual(open(), [true, true, true, true, true], "20 seconds: time to log in");
+  await pass();
+  assert.deepEqual(open(), [false, false, false, true, true], "30 seconds without a login: closed, also while it says it is there");
+  for (let i = 0; i < 5; i++) await pass();
+  assert.deepEqual(open().slice(3), [true, true], "80 seconds: a hidden browser page speaks only once a minute");
+  await pass();
+  assert.deepEqual(open().slice(3), [true, false], "90 seconds silent: the tablet is gone");
+  for (let i = 0; i < 30; i++) await pass();
+  assert.equal(open()[3], true, "the tablet at work is never cut off");
+  for (let x = await worker!.next(50); x; x = await worker!.next(50)) { /* its heartbeats' answers */ }
+  pc.live.deliver({ id_business: 1, table: "reservation", op: "UPDATE" });
+  assert.equal(((await worker!.next()) as unknown[])[3], "postgres_changes", "and it still hears its shop");
+  t.mock.timers.reset();
+  worker!.ws.terminate();
+  pc.end();
+});
+
+test("at most 50 connections from one device; the other tablets still come in, and a closed one gives its place back", async () => {
+  const pc = await shopPc();
+  const attempt = (from: string) => new Promise<WebSocket | null>((r) => { const ws = new WebSocket(pc.at(from)); ws.on("open", () => r(ws)); ws.on("error", () => r(null)); });
+  const stranger = [];
+  for (let i = 0; i < 50; i++) stranger.push(await attempt("192.168.1.99"));
+  assert.ok(stranger.every(Boolean), "fifty");
+  assert.equal(await attempt("192.168.1.99"), null, "not one more");
+  const waiter = await attempt("192.168.1.20");
+  assert.ok(waiter, "the waiter's tablet comes in");
+  stranger[0]!.terminate();
+  await pause(50);
+  assert.ok(await attempt("192.168.1.99"), "one closed, one may open");
+  pc.end();
+});
+
+test("the staff app's own client: cut off, it comes back by itself and the screen reads again, once", async () => {
+  const pc = await shopPc();
+  const login = await token(1);
+  const client = createClient(pc.http, "shop-pc", { accessToken: async () => login });
+  let reads = 0;
+  const stop = supabaseBills(client, () => {}).watch(() => { reads++; });
+  const until = async (ok: () => boolean) => { for (let i = 0; i < 200 && !ok(); i++) await pause(25); };
+  const heard = async () => { const n = reads; await until(() => { pc.live.deliver({ id_business: 1, table: "reservation", op: "UPDATE" }); return reads > n; }); };
+  await pause(300);
+  assert.equal(reads, 0, "joining the first time reads nothing twice");
+  await heard();
+  assert.ok(reads > 0, "it hears its shop");
+  await pause(100);
+  const before = reads;
+  pc.drop();                                    // the Wi-Fi was gone, or the PC closed a tablet that slept
+  await until(() => reads > before);
+  await pause(200);
+  assert.equal(reads, before + 1, "back: the screen reads what it missed, with no new change needed");
+  stop(); client.realtime.disconnect();
+  pc.end();
 });

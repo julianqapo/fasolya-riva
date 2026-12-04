@@ -20,13 +20,23 @@ type Binding = { id: number; event: string; schema: string; table: string };
  *  is accepted ("access_token"); until then the channel hears nothing. */
 type Channel = { joinRef: string | null; claims: Claims | null; token?: string; bindings: Binding[] };
 /** door: set for a tablet that came in through the emergency door (emergency.ts); its logins follow the door's rule. */
-type Client = { ws: WebSocket; channels: Map<string, Channel>; door?: Door };
+type Client = { ws: WebSocket; channels: Map<string, Channel>; door?: Door;
+  /** the device's address; whether anyone logged in on it yet; looks since it opened, and since its last message (LOOK_MS) */
+  from: string; loggedIn: boolean; age: number; silent: number };
 
 const NAME = /^[a-z_][a-z0-9_]*$/;
 const EVENTS = new Set(["*", "INSERT", "UPDATE", "DELETE"]);
 const MAX_CHANNELS = 50;   // a screen opens a few; more is a broken or hostile tablet
 const STILL_ACTIVE_MS = 5 * 60_000;   // every open connection's person is asked again this often
 const LOGIN_WAIT_MS = 10_000;   // a channel that has not logged in by then is closed
+// The connections themselves. Why: anyone on the Wi-Fi may open one before logging in, and it stayed forever; thousands of them
+// used up the PC's memory, and every tablet showed "server offline".
+const LOOK_MS = 10_000;         // how often every connection is looked at
+const NO_LOGIN_LOOKS = 3;       // 30 seconds without any login: closed
+const SILENT_LOOKS = 9;         // 90 seconds without a message: closed. The app says "I'm here" every 25 seconds (a browser slows it to a minute while hidden)
+const MAX_PER_DEVICE = 50;      // a tablet opens one or two. Per device: with one limit for all, a stranger could take every place
+
+const deviceOf = (req: IncomingMessage) => req.socket.remoteAddress ?? "";
 
 /** Reads one wake-up: {"id_business", "table", "op"}; null when it is not one (never trusted further than that). */
 export function readChange(payload: string): Change | null {
@@ -49,7 +59,9 @@ export function createLive(opts: { key: string; now?: () => number; verify?: (to
    *  (fitsDoor: an emergency login only at the open door, the door no other login). */
   const check = (c: Client, token: string) => {
     const claims = verifyJwt(token, opts.key, now()) ?? opts.verify?.(token, now()) ?? null;
-    return claims && fitsDoor(claims, c.door) ? claims : null;
+    if (!claims || !fitsDoor(claims, c.door)) return null;
+    c.loggedIn = true;
+    return claims;
   };
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   const clients = new Set<Client>();
@@ -77,6 +89,10 @@ export function createLive(opts: { key: string; now?: () => number; verify?: (to
   }
   const asking = setInterval(guarded("the live connections' logins", () => askAgain(null)), STILL_ACTIVE_MS);
   asking.unref();
+  const looking = setInterval(guarded("the live connections' limits", () => {
+    for (const c of clients) if ((++c.age >= NO_LOGIN_LOOKS && !c.loggedIn) || ++c.silent >= SILENT_LOOKS) c.ws.terminate();   // a real tablet connects again by itself
+  }), LOOK_MS);
+  looking.unref();
   const askOne = (c: Client, topic: string, ch: Channel) => {
     if (opts.active && ch.claims && ch.token) void opts.active(ch.token, ch.claims).then((ok) => { if (!ok) shut(c, topic, ch); }, () => undefined);
   };
@@ -108,6 +124,7 @@ export function createLive(opts: { key: string; now?: () => number; verify?: (to
   }
 
   function onMessage(c: Client, raw: string) {
+    c.silent = 0;
     let msg: unknown;
     try { msg = JSON.parse(raw); } catch { return; }
     if (!Array.isArray(msg) || msg.length !== 5 || typeof msg[2] !== "string" || typeof msg[3] !== "string") return;
@@ -150,8 +167,8 @@ export function createLive(opts: { key: string; now?: () => number; verify?: (to
     }
   }
 
-  wss.on("connection", guarded("a live connection", (ws: WebSocket, _req: IncomingMessage, door?: Door) => {
-    const c: Client = { ws, channels: new Map(), door };
+  wss.on("connection", guarded("a live connection", (ws: WebSocket, req: IncomingMessage, door?: Door) => {
+    const c: Client = { ws, channels: new Map(), door, from: deviceOf(req), loggedIn: false, age: 0, silent: 0 };
     clients.add(c);
     // a message that fails in a way nobody foresaw ends only its own connection (guard.ts); a real tablet connects again
     ws.on("message", guarded("a live message", (data: RawData, isBinary: boolean) => { if (!isBinary) onMessage(c, data.toString()); }, () => ws.terminate()));
@@ -165,6 +182,10 @@ export function createLive(opts: { key: string; now?: () => number; verify?: (to
      *  passes it, so its tablets' logins follow the door's rule (fitsDoor). */
     upgrade(req: IncomingMessage, socket: Duplex, head: Buffer, door?: Door) {
       if (pathOf(req) !== "/realtime/v1/websocket") { socket.destroy(); return; }
+      const from = deviceOf(req);
+      let open = 0;
+      for (const c of clients) if (c.from === from) open++;
+      if (open >= MAX_PER_DEVICE) { socket.destroy(); return; }
       wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req, door));
     },
     /** After the database connection was lost, any table may have changed: every screen reads again (Resync). */
@@ -173,7 +194,7 @@ export function createLive(opts: { key: string; now?: () => number; verify?: (to
       for (const c of clients) for (const ch of c.channels.values()) if (ch.claims) ids.add(ch.claims.id_business);
       for (const id of ids) deliver({ id_business: id, table: null, op: "UPDATE" });
     },
-    close() { clearInterval(asking); for (const c of clients) c.ws.terminate(); wss.close(); },
+    close() { clearInterval(asking); clearInterval(looking); for (const c of clients) c.ws.terminate(); wss.close(); },
   };
 }
 

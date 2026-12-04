@@ -4,6 +4,7 @@ What it is for: what the Floor, Bill and Kitchen pages need from the database, a
 
 - Reads: the places and open bills (`floor`), one bill with its items, discount and money rows (`bill`), the items
   still to cook (`kitchen`), and live changes (`watch`, Realtime on reservation and reservation_order).
+  After a lost connection comes back it calls `onChange` once, so the screen reads what it missed (Resync, CLAUDE.md section 2).
   Every live connection of the staff app goes through `supabase/live.ts` (`watchTables`), which sends the login first and only
   then listens. Why: opened right after the login, the cloud kept the tablet as a stranger and told it about every business's
   changes. Example: Adam's restaurant sold a burger and Sara's tablet at Riva read its bills again (`live.test.ts`).
