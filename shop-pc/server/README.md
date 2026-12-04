@@ -212,6 +212,9 @@ granted to staff logins.
    (jwt.ts: fitsDoor, for the web handler and the live updates alike: once the door shuts, an emergency login's live
    channel closes too). Once the name works again the door stays open 5 minutes ("Internet is back"), then shuts and sends pages
    to the https address. The setup page shows the address and a QR code; tablets keep the link while the PC answers.
+   Every data door here is `/<word>/v1/…`: the app's offline worker leaves exactly those to the network, and keeps the rest (the
+   app's files) for when this PC is off (`apps/staff/app/sw.test.ts` reads the doors from server.ts). Why: a door with another
+   shape would be kept on the tablets, which then show old tables as if they were now.
    The door has everything the normal address has, the owner's Update now too (main.ts makes both from one whole list; nothing is
    added to it later). Why: the updates were added after the door took its copy. Example: Adam's router always blocks the normal name,
    so his shop works on the emergency page every day; he was never told of version 1.9, and Update now said there was none.

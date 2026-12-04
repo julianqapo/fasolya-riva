@@ -904,6 +904,9 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
      reach the shop PC, its "server offline" screen shows "Internet is down: keep working here" with the `.local`
      link, and under it the saved address, for a tablet that does not understand `.local` names (some older Android).
      Cloud businesses never see it: without internet there is nothing to reach.
+     The app's offline worker keeps only the app's own files on the tablet, never the shop PC's answers (`apps/staff/public/sw.js`;
+     its test tries every door of the shop PC). Why: the shop PC answers on the app's own address, so a kept copy spoke in its
+     place. Example: the PC is off at 9 pm; the tablet shows the tables of 8 pm as if they were now, and this screen never comes.
    - **The shop PC's own screen** (its page, after any staff login) shows its current address and a QR code that
      opens it: the way in when both links fail, e.g. a tablet that never saved them.
    - **The emergency page** shows the business's name in big letters and "Emergency mode", so staff see they reached
