@@ -2,12 +2,12 @@
 // administrator (CLAUDE.md section 2, Installation and pairing): Setup.exe on Windows (fasolya.nsi), the .deb's postinst on
 // Linux. It may run again (a repair, or the installer run a second time): every step checks what is there first and keeps
 // the database, its passwords and the business's data.
-//   1. PostgreSQL: on Windows the bundled one, its data in the data folder, a Windows service on port 54320 that answers this
-//      computer only; on Linux the system's own (the .deb depends on it). An administrator login with a password made here
-//      (never typed by anyone, never shown).
-//   2. The database "fasolya": every local migration (migrate.ts), the program's own login fasolya_server (setup.ts).
-//   3. config.env in the data folder: the two database addresses, the cloud's address and publishable key (from the build:
-//      install.env), readable by the program alone. Why a file: no password on a service's command line.
+//   1. config.env in the data folder: the two database addresses with their passwords (made here, never typed by anyone, never
+//      shown), the cloud's address and publishable key (from the build: install.env), readable by the program alone. First, so a
+//      setup that stops anywhere after it goes on when it is run again. Why a file: no password on a service's command line.
+//   2. PostgreSQL: on Windows the bundled one, its data in the data folder, a Windows service on port 54320 that answers this
+//      computer only; on Linux the system's own (the .deb depends on it). Both with an administrator login.
+//   3. The database "fasolya": every local migration (migrate.ts), the program's own login fasolya_server (setup.ts).
 //   4. The first version's folder (versions/<version>) and versions/current: the launcher (run.mjs) runs it.
 //   5. Windows only: the program as the Windows service "Fasolya" (WinSW), after PostgreSQL, restarted on failure; and a
 //      firewall rule letting the shop's tablets reach the program (ports 80 and 443, and the Wi-Fi name, mDNS).
@@ -16,7 +16,7 @@
 // Why a program and not the installer's own script: the same steps on both systems, written once and tested.
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chownSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
 import { migrate } from "../server/src/migrate.ts";
@@ -27,16 +27,26 @@ import { launcherState, readEnvFile } from "./run.mjs";
 /** A password nobody types: 32 letters and digits (no quote or symbol a connection address would have to escape). */
 export const secret = () => randomBytes(32).toString("base64").replace(/[^A-Za-z0-9]/g, "").slice(0, 32).padEnd(32, "x");
 
-/** config.env as KEY=VALUE lines, readable by its owner only (on Windows the data folder's own rights hold it). */
+/** config.env as KEY=VALUE lines, readable by its owner only (on Windows the data folder's own rights hold it). Written beside the
+ *  old one, forced to the disk, then swapped in. Why: it holds the only copy of the passwords. Example: the power goes out while
+ *  Setup repairs a working PC; half a file, and nobody can open the shop's database again. */
 export function writeConfig(file: string, values: Record<string, string>) {
   const text = "# the shop PC's settings, written by first-run.ts; the passwords here are this PC's own\n"
     + Object.entries(values).map(([k, v]) => `${k}=${v}`).join("\n") + "\n";
-  writeFileSync(file, text, { mode: 0o600 });
-  if (process.platform !== "win32") chmodSync(file, 0o600);
+  rmSync(`${file}.new`, { force: true });   // a left one may have other rights
+  writeFileSync(`${file}.new`, text, { mode: 0o600, flush: true });
+  if (process.platform !== "win32" && existsSync(file)) {   // Linux: still the program's own file, also when this setup stops later
+    const had = statSync(file);
+    chownSync(`${file}.new`, had.uid, had.gid);
+  }
+  renameSync(`${file}.new`, file);
 }
 
+/** The password inside a saved database address, or null. */
+const passwordIn = (url: string | undefined, login: string) => new RegExp(`^postgres://${login}:([A-Za-z0-9]+)@`).exec(url ?? "")?.[1] ?? null;
+
 /** The database: made if missing (as a local database: app.origin 'local', clock in UTC), migrated, and the program's
- *  own login made or given a new password. The business's data is never touched. */
+ *  own login made or given this password. The business's data is never touched. */
 export async function prepareDatabase(adminServerUrl: string, dbName: string, migrationsDir: string, serverPassword: string): Promise<string> {
   const c = new pg.Client({ connectionString: `${adminServerUrl}/postgres` });
   await c.connect();
@@ -52,60 +62,52 @@ export async function prepareDatabase(adminServerUrl: string, dbName: string, mi
   return adminUrl;
 }
 
-/** Waits until PostgreSQL answers (it starts as a service), at most 90 seconds. */
-async function reachable(url: string) {
-  for (let i = 0; i < 90; i++) {
+/** Waits until PostgreSQL answers (it starts as a service). */
+async function reachable(url: string, seconds: number) {
+  for (let i = 0; i < seconds; i++) {
     const c = new pg.Client({ connectionString: `${url}/postgres` });
     try { await c.connect(); await c.end(); return; } catch { await new Promise((r) => setTimeout(r, 1000)); }
   }
-  throw new Error("PostgreSQL did not start: see the PostgreSQL log in the data folder");
+  throw new Error("PostgreSQL did not start: run Setup again; if it fails again, see the PostgreSQL log in the data folder");
 }
 
-const run = (cmd: string, args: string[], opts: { input?: string } = {}) =>
-  execFileSync(cmd, args, { stdio: ["pipe", "inherit", "inherit"], input: opts.input });
+type Run = (cmd: string, args: string[], opts?: { input?: string }) => unknown;
+const command: Run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: ["pipe", "inherit", "inherit"], input: opts.input });
 
-/** Windows: the bundled PostgreSQL in the data folder, as its own service; returns the administrator's address. */
-async function windowsPostgres(pgDir: string, dataDir: string, saved: Record<string, string>): Promise<string> {
-  const pgData = join(dataDir, "pgdata");
-  const port = "54320";
-  let password = /^postgres:\/\/fasolya_admin:([A-Za-z0-9]+)@/.exec(saved.FASOLYA_ADMIN_DB_URL ?? "")?.[1] ?? null;
-  if (!existsSync(join(pgData, "PG_VERSION"))) {
-    password = secret();
+/** Windows: the bundled PostgreSQL in the data folder, as its own service. A new one is made whole in pgdata.new and only then named
+ *  pgdata. Why: a setup stopped halfway left a pgdata that looked finished. Example: stopped before its port was written, it
+ *  started on PostgreSQL's usual port, and Setup never found it. */
+async function windowsPostgres(pgDir: string, dataDir: string, password: string, port: string, run: Run) {
+  const pgData = join(dataDir, "pgdata"), making = `${pgData}.new`;
+  if (!existsSync(pgData)) {
     const pw = join(dataDir, "pw.tmp");
+    rmSync(making, { recursive: true, force: true });
     writeFileSync(pw, password);
-    try { run(join(pgDir, "bin", "initdb.exe"), ["-D", pgData, "-U", "fasolya_admin", "-A", "scram-sha-256", `--pwfile=${pw}`, "-E", "UTF8", "--locale=C"]); }
+    try { run(join(pgDir, "bin", "initdb.exe"), ["-D", making, "-U", "fasolya_admin", "-A", "scram-sha-256", `--pwfile=${pw}`, "-E", "UTF8", "--locale=C"]); }
     finally { rmSync(pw, { force: true }); }
-    // this computer only, on its own port (another PostgreSQL on 5432 stays untouched)
-    writeFileSync(join(pgData, "postgresql.auto.conf"), `port = ${port}\nlisten_addresses = 'localhost'\n`, { flag: "a" });
+    // this computer only, on its own port (another PostgreSQL on 5432 stays untouched); on the disk before the folder gets its name, as initdb's own files
+    writeFileSync(join(making, "postgresql.auto.conf"), `port = ${port}\nlisten_addresses = 'localhost'\n`, { flag: "a", flush: true });
     // the data folder answers SYSTEM and administrators only (fasolya.nsi); the PostgreSQL service runs as NetworkService
-    run("icacls", [pgData, "/grant", "NT AUTHORITY\\NetworkService:(OI)(CI)F", "/T", "/Q"]);
+    run("icacls", [making, "/grant", "NT AUTHORITY\\NetworkService:(OI)(CI)F", "/T", "/Q"]);
+    for (let i = 0; ; i++) {   // an antivirus may hold the new files for a moment
+      try { renameSync(making, pgData); break; } catch (e) { if (i >= 60) throw e; await new Promise((r) => setTimeout(r, 1000)); }
+    }
   }
-  if (!password) throw new Error("this PC's database exists but config.env lost its password: reinstall to start again");
   try { run(join(pgDir, "bin", "pg_ctl.exe"), ["register", "-N", "FasolyaPostgreSQL", "-D", pgData, "-S", "auto", "-U", "NT AUTHORITY\\NetworkService"]); }
   catch { /* registered already (a repair) */ }
   try { run("net", ["start", "FasolyaPostgreSQL"]); } catch { /* running already */ }
-  const url = `postgres://fasolya_admin:${password}@127.0.0.1:${port}`;
-  await reachable(url);
-  return url;
 }
 
-/** Linux: the system's PostgreSQL (the .deb depends on it): an administrator login made through its own peer login. */
-async function linuxPostgres(saved: Record<string, string>): Promise<string> {
-  let password = /^postgres:\/\/fasolya_admin:([A-Za-z0-9]+)@/.exec(saved.FASOLYA_ADMIN_DB_URL ?? "")?.[1] ?? null;
-  if (!password) {
-    password = secret();
-    // the password goes on psql's standard input, never on a command line other users can read
-    run("runuser", ["-u", "postgres", "--", "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-d", "postgres"], { input:
-      `DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'fasolya_admin') THEN ALTER ROLE fasolya_admin SUPERUSER LOGIN PASSWORD '${password}';
-       ELSE CREATE ROLE fasolya_admin SUPERUSER LOGIN PASSWORD '${password}'; END IF; END $$;\n` });
-  }
-  const url = `postgres://fasolya_admin:${password}@127.0.0.1:5432`;
-  await reachable(url);
-  return url;
+/** Linux: the system's PostgreSQL (the .deb depends on it): an administrator login with this password, made through its own peer login. */
+function linuxPostgres(password: string, run: Run) {
+  // the password goes on psql's standard input, never on a command line other users can read
+  run("runuser", ["-u", "postgres", "--", "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-d", "postgres"], { input:
+    `DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'fasolya_admin') THEN ALTER ROLE fasolya_admin SUPERUSER LOGIN PASSWORD '${password}';
+     ELSE CREATE ROLE fasolya_admin SUPERUSER LOGIN PASSWORD '${password}'; END IF; END $$;\n` });
 }
 
 /** Windows: the program as the service "Fasolya" (WinSW), started after PostgreSQL; and the firewall rule. */
-function windowsService(installDir: string, dataDir: string) {
+function windowsService(installDir: string, dataDir: string, run: Run) {
   const exe = join(installDir, "FasolyaService.exe");
   writeFileSync(join(installDir, "FasolyaService.xml"), `<service>
   <id>Fasolya</id>
@@ -138,18 +140,27 @@ function windowsService(installDir: string, dataDir: string) {
     "enable=yes", "profile=any"]);
 }
 
-/** The whole first run: node first-run.ts <windows|linux> <installDir> <dataDir> <version> */
-export async function firstRun(system: "windows" | "linux", installDir: string, dataDir: string, version: string) {
+/** The whole first run: node first-run.ts <windows|linux> <installDir> <dataDir> <version>. `on`: the system's commands, PostgreSQL's
+ *  port and how long its start may take (the tests run Setup's own steps on their own PostgreSQL). */
+export async function firstRun(system: "windows" | "linux", installDir: string, dataDir: string, version: string,
+  on: { run?: Run; port?: string; startSeconds?: number } = {}) {
+  const run = on.run ?? command, port = on.port ?? (system === "windows" ? "54320" : "5432");
   mkdirSync(join(dataDir, "versions"), { recursive: true });
   mkdirSync(join(dataDir, "logs"), { recursive: true });
   const configFile = join(dataDir, "config.env");
   const saved = existsSync(configFile) ? readEnvFile(readFileSync(configFile, "utf8")) as Record<string, string> : {};
   const build = readEnvFile(readFileSync(join(installDir, "install.env"), "utf8")) as Record<string, string>;
   const versionDir = join(dataDir, "versions", version);
-  const adminServer = system === "windows" ? await windowsPostgres(join(installDir, "pgsql"), dataDir, saved) : await linuxPostgres(saved);
-  const serverPassword = secret();
-  await prepareDatabase(adminServer, "fasolya", join(versionDir, "sql", "migrations"), serverPassword);
-  const port = adminServer.split(":").pop()!;
+  // the passwords this PC has are kept; new ones are saved before anything is made with them. Why: they were saved last. Example: on
+  // Adam's slow PC the first start took two minutes and Setup stopped; run again as it said, it found a database nobody had the
+  // password of, every time
+  let admin = passwordIn(saved.FASOLYA_ADMIN_DB_URL, "fasolya_admin");
+  if (!admin && system === "windows" && existsSync(join(dataDir, "pgdata"))) {
+    throw new Error("this PC's database exists but config.env lost its password: contact support@fasolya.com");
+  }
+  admin ??= secret();
+  const serverPassword = passwordIn(saved.FASOLYA_DB_URL, "fasolya_server") ?? secret();
+  const adminServer = `postgres://fasolya_admin:${admin}@127.0.0.1:${port}`;
   writeConfig(configFile, {
     FASOLYA_DB_URL: `postgres://fasolya_server:${serverPassword}@127.0.0.1:${port}/fasolya`,
     FASOLYA_ADMIN_DB_URL: `${adminServer}/fasolya`,
@@ -157,6 +168,10 @@ export async function firstRun(system: "windows" | "linux", installDir: string, 
     FASOLYA_CLOUD_KEY: build.FASOLYA_CLOUD_KEY ?? "",
     FASOLYA_PORT: "3400",
   });
+  if (system === "windows") await windowsPostgres(join(installDir, "pgsql"), dataDir, admin, port, run);
+  else linuxPostgres(admin, run);
+  await reachable(adminServer, on.startSeconds ?? 90);
+  await prepareDatabase(adminServer, "fasolya", join(versionDir, "sql", "migrations"), serverPassword);
   // the launcher runs this version from now on (an update later moves it on); installing a newer installer moves it on too,
   // keeping the one before to go back to; a repair with an older installer keeps the newer one already running
   const notes = launcherState(join(dataDir, "versions"));
@@ -165,7 +180,7 @@ export async function firstRun(system: "windows" | "linux", installDir: string, 
     if (running) notes.previous = running;
     notes.current = version;
   }
-  if (system === "windows") windowsService(installDir, dataDir);
+  if (system === "windows") windowsService(installDir, dataDir, run);
 }
 
 if (process.argv[1]?.endsWith("first-run.ts")) {

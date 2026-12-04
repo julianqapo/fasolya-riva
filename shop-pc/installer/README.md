@@ -42,6 +42,11 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
   message with Windows' code, and a shop PC that already works was not stopped. Why: Example: Riva runs Setup on a new mini-PC;
   `VCRUNTIME140.dll` is missing, the database cannot be made, and Setup fails every time she runs it. Uninstalling Fasolya
   leaves them: other programs use them too.
+- **A Setup that stopped goes on when it is run again (2026-12-03):** the passwords are made and saved in `config.env` first, before
+  anything uses them; Windows' database is made in `pgdata.new` and only named `pgdata` once it is whole; and `config.env` is written
+  beside the old one, forced to the disk and swapped in, so a power cut never leaves half of it. Why: the password was saved last.
+  Example: on Adam's slow PC the first start took two minutes and Setup stopped; run again, as its message said, it found a database
+  nobody had the password of, every time.
 - Running Setup again repairs: the database, its passwords and the business's data stay. Uninstalling removes the program
   and its services and asks before deleting the data (changes that never reached the cloud would be lost).
 
@@ -183,7 +188,8 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it wi
 `run.test.ts` (the launcher: swap, going back, deleting only once the new one works, restarts, ending with the program when the computer shuts down, a power cut at every step of an update, a full disk, each version's Node.js,
 cleaning up runtime pieces),
 `setup.test.ts` (Setup's script: the Visual C++ files before everything else, its words in Arabic and English),
-`first-run.int.test.ts` (the database, its login and config.env, run twice; needs `FASOLYA_TEST_ADMIN_URL`),
+`first-run.int.test.ts` (the database, its login and config.env, run twice; the whole Windows setup on a real PostgreSQL of its own,
+stopped at every step and run again, with stand-ins for Windows' own commands; needs `FASOLYA_TEST_ADMIN_URL`),
 `shop-pc/server/src/releases.test.ts`, `updates.test.ts` (signature, package check, slow internet, a week in which nothing installs by itself,
 Update now, also on a PC that does not work yet, withdrawn, a bad version skipped, downloads not piling up, the Node.js a version names, unpacking without holding the program up), `postgres-windows.test.ts` (switched, put back,
 skipped for 20 hours, never a big version), `scripts/release/publish.test.ts`, `inputs-kept.test.ts`.
