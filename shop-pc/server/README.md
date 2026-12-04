@@ -194,7 +194,8 @@ granted to staff logins.
    its Linux tools' 172.20.48.1 first, and every tablet showed "server offline"; now the page asks, recommending Wi-Fi.
 **Emergency mode** (emergency.ts; hybrid PCs at work only; CLAUDE.md section 2, Local address and HTTPS, step 5): the PC
    announces `<slug>-fasolya.local` on the Wi-Fi (multicast DNS; the next free `-2`, `-3` when taken; if another program holds the name port, it logs it and tries again every minute, never stopping the program) and asks the router
-   for its own normal name every minute. A missing address (several cards, the route not known yet) is not that failure:
+   for its own normal name every minute: the router the PC uses now, also after the shop changed it (else the plain door
+   stayed open on normal days until a restart). A missing address (several cards, the route not known yet) is not that failure:
    the door stays shut until a card is known. While that name cannot be found (or points elsewhere), its plain door on
    FASOLYA_EMERGENCY_PORT (80; 0 turns emergency mode off, as while developing; a port another program holds is tried again
    every minute) serves the staff app at the announced name

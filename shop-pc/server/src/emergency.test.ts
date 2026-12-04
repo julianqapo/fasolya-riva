@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { nameWorks, nextState, startEmergency } from "./emergency.ts";
 import { createSocket } from "node:dgram";
 import { createServer } from "node:http";
+import { promises as dns } from "node:dns";
 
 test("open while the name fails; back for 5 minutes once it works again; then shut", () => {
   let s = nextState("closed", false, null, 0);
@@ -23,6 +24,21 @@ test("the name works only when the router answers this PC's own address", async 
   assert.equal(await nameWorks("riva.local.fasolya.com", "192.168.1.20", async () => ["192.168.1.99"]), false, "another address (a router's block, an old record)");
   assert.equal(await nameWorks("riva.local.fasolya.com", "192.168.1.20", async () => { throw new Error("ENOTFOUND"); }), false, "no internet");
   assert.equal(await nameWorks("riva.local.fasolya.com", null, async () => ["192.168.1.20"]), false);
+});
+
+test("the shop's router is changed while the program runs: each look asks the one the PC uses now", async (t) => {
+  const before = dns.getServers(), asked: string[][] = [];
+  // the answer comes from whichever router is asked: only the PC's own one now, never the one remembered from the start
+  t.mock.method(dns.Resolver.prototype, "resolve4", async function (this: InstanceType<typeof dns.Resolver>) {
+    asked.push(this.getServers());
+    if (this.getServers().includes("127.0.0.1:1")) throw new Error("ETIMEOUT");
+    return ["192.168.0.20"];
+  });
+  dns.setServers(["127.0.0.1:1"]);   // the old router, as the program's shared lookup remembers it: nobody is there any more
+  try {
+    for (let i = 0; i < 2; i++) assert.equal(await nameWorks("riva.local.fasolya.com", "192.168.0.20"), true);
+    assert.equal(asked.length, 2);
+  } finally { dns.setServers(before); }
 });
 
 test("no address yet: the door stays shut, and opens once the card is known and the name fails", async () => {

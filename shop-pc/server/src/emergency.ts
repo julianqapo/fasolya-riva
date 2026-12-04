@@ -37,8 +37,10 @@ export function nextState(state: EmergencyState, nameWorks: boolean, backSince: 
   return { state: "closed", backSince: null };
 }
 
-/** Whether the shop's router turns the normal name into this PC's address. */
-export async function nameWorks(host: string, address: string | null, resolve: (h: string) => Promise<string[]> = (h) => dns.resolve4(h)): Promise<boolean> {
+/** Whether the shop's router turns the normal name into this PC's address. A new Resolver each time, never dns.resolve4: that one
+ *  keeps the router it found when the program started. Example: Riva's new router has another address; every look asked the old
+ *  one, and the unprotected door stayed open on normal days until the next restart. */
+export async function nameWorks(host: string, address: string | null, resolve: (h: string) => Promise<string[]> = (h) => new dns.Resolver().resolve4(h)): Promise<boolean> {
   if (!address) return false;
   try { return (await resolve(host)).includes(address); } catch { return false; }
 }
