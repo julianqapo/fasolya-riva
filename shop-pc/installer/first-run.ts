@@ -67,8 +67,16 @@ async function reachable(url: string, seconds: number) {
   throw new Error("PostgreSQL did not start: run Setup again; if it fails again, see the PostgreSQL log in the data folder");
 }
 
-type Run = (cmd: string, args: string[], opts?: { input?: string }) => unknown;
-const command: Run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: ["pipe", "inherit", "inherit"], input: opts.input });
+/** `read`: its answer comes back as text; otherwise what it prints goes to Setup's own log. */
+type Run = (cmd: string, args: string[], opts?: { input?: string; cwd?: string; read?: boolean }) => unknown;
+const command: Run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: ["pipe", opts.read ? "pipe" : "inherit", "inherit"], input: opts.input, cwd: opts.cwd, encoding: "utf8" });
+
+/** Who runs Setup, as Windows' own id (S-1-5-…): names are translated, ids never. Windows' own whoami, not one another program put first. */
+function windowsUser(run: Run): string {
+  const id = /"(S-1-[0-9-]+)"/.exec(String(run(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "whoami.exe"), ["/user", "/fo", "csv", "/nh"], { read: true })))?.[1];
+  if (!id) throw new Error("Windows did not say who runs Setup");
+  return `*${id}`;
+}
 
 /** Windows: the bundled PostgreSQL in the data folder, as its own service. A new one is made whole in pgdata.new and only then named
  *  pgdata. Why: a setup stopped halfway left a pgdata that looked finished. Example: stopped before its port was written, it
@@ -78,13 +86,26 @@ async function windowsPostgres(pgDir: string, dataDir: string, password: string,
   if (!existsSync(pgData)) {
     const pw = join(dataDir, "pw.tmp");
     rmSync(making, { recursive: true, force: true });
-    writeFileSync(pw, password);
-    try { run(join(pgDir, "bin", "initdb.exe"), ["-D", making, "-U", "fasolya_admin", "-A", "scram-sha-256", `--pwfile=${pw}`, "-E", "UTF8", "--locale=C"]); }
-    finally { rmSync(pw, { force: true }); }
+    // initdb gives up its administrator's rights before it starts, and the data folder answers only SYSTEM and administrators
+    // (fasolya.nsi): the person running Setup gets this one folder while it is filled, and the password's file; never the data
+    // folder itself, whose config.env holds every password. Why: without it initdb was refused its own folder ("Permission
+    // denied"), and Setup failed on every Windows PC. From the program's folder: where Setup stands is closed to it too
+    const me = windowsUser(run);
+    mkdirSync(making);
+    try {
+      writeFileSync(pw, password);
+      run("icacls", [pw, "/grant", `${me}:R`, "/Q"]);
+      run("icacls", [making, "/grant", `${me}:(OI)(CI)F`, "/Q"]);
+      run(join(pgDir, "bin", "initdb.exe"), ["-D", making, "-U", "fasolya_admin", "-A", "scram-sha-256", `--pwfile=${pw}`, "-E", "UTF8", "--locale=C"], { cwd: pgDir });
+    } finally { rmSync(pw, { force: true }); }
     // this computer only, on its own port (another PostgreSQL on 5432 stays untouched); on the disk before the folder gets its name, as initdb's own files
     writeFileSync(join(making, "postgresql.auto.conf"), `port = ${port}\nlisten_addresses = 'localhost'\n`, { flag: "a", flush: true });
     // the data folder answers SYSTEM and administrators only (fasolya.nsi); the PostgreSQL service runs as NetworkService
-    run("icacls", [making, "/grant", "NT AUTHORITY\\NetworkService:(OI)(CI)F", "/T", "/Q"]);
+    // (*S-1-5-20: its name is another one on a German or French Windows)
+    run("icacls", [making, "/grant", "*S-1-5-20:(OI)(CI)F", "/T", "/Q"]);
+    // and the person's own right goes again, also as the owner of the files: no program they open later reads the shop's database
+    run("icacls", [making, "/setowner", "*S-1-5-32-544", "/T", "/Q"]);
+    run("icacls", [making, "/remove:g", me, "/T", "/Q"]);
     await renameWhenFree(making, pgData);   // an antivirus may hold the new files for a moment
   }
   try { run(join(pgDir, "bin", "pg_ctl.exe"), ["register", "-N", "FasolyaPostgreSQL", "-D", pgData, "-S", "auto", "-U", "NT AUTHORITY\\NetworkService"]); }

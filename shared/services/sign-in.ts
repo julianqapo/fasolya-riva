@@ -4,8 +4,8 @@
 import { errorCode } from "./errors.ts";
 
 /** Answers that say nothing about the person: no internet, no answer in time, a server that failed, a shop PC whose database
- *  or cloud does not answer. Any other refusal (a login the database no longer accepts) means nobody is signed in here. */
-const NOT_KNOWN = ["OFFLINE", "TIMEOUT", "UNKNOWN", "DATABASE_AWAY", "CLOUD_UNREACHABLE"];
+ *  or cloud does not answer, or whose emergency door closed. Any other refusal (a login the database no longer accepts) means nobody is signed in here. */
+const NOT_KNOWN = ["OFFLINE", "TIMEOUT", "UNKNOWN", "DATABASE_AWAY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 
 /** failed: the message to show with Try again while it is not known whether someone is signed in. */
 export type SignIn<Session> = { session: Session | null; failed: string | null };

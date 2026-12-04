@@ -8,6 +8,7 @@
 // again; a bill that is closed or no longer here is marked taken, since nothing is left to light.
 import type { Database } from "./db.ts";
 import type { Cloud } from "./cloud.ts";
+import { jobFailed } from "./guard.ts";
 
 type Ask = { id: number; id_reservation: number; requested_at: string };
 
@@ -27,7 +28,7 @@ export function keepBillRequests(opts: { db: Database; cloud: Cloud; everyMs?: n
           [biz, a.id_reservation, a.requested_at]));
         taken.push({ id: a.id, requested_at: a.requested_at });
       } catch (e) {
-        say(`bill #${a.id_reservation}'s ask waits: ${(e as Error).message}`);
+        jobFailed(say, "a customer's ask for the bill", e);
       }
     }
     if (taken.length) await opts.cloud.rpc("mark_bill_requests_sent", { p_items: taken });
@@ -40,7 +41,7 @@ export function keepBillRequests(opts: { db: Database; cloud: Cloud; everyMs?: n
       try {
         do { again = false; await once(); } while (again);
       } catch (e) {
-        say(`waiting: ${(e as Error).message}`);
+        jobFailed(say, "the customers' asks for the bill", e);
       } finally { running = null; }
     })();
     return running;

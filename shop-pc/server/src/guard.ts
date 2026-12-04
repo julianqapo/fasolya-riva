@@ -7,7 +7,7 @@
 // guard.test.ts refuses a door opened without it.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
-import { DatabaseAway } from "./db.ts";
+import { asAway, DatabaseAway } from "./db.ts";
 
 /** Writes one failure into the developer's error log; false: this PC knows no business yet, so there is no log to write it in. */
 type Report = (what: string, e: Error, at: Date) => Promise<boolean>;
@@ -31,6 +31,28 @@ export function failed(what: string, thrown: unknown) {
   if (told.size >= 200) told.clear();
   told.set(cause, now);
   void tell({ what, e, at: new Date(now) });
+}
+
+/** Not faults: the internet or the cloud is away, this PC was switched off, its business closed or not paid, or a move between the
+ *  cloud and this PC is under way. Each is shown to the people it concerns on its own screen. */
+const WAITS = new Set(["CLOUD_UNREACHABLE", "CLOUD_LOGIN_REFUSED", "CLOUD_NOT_PAIRED", "SERVER_REPLACED", "BUSINESS_CLOSED", "SUBSCRIPTION_EXPIRED",
+  "SYNC_LOCKDOWN", "SWITCH_BUSY"]);
+
+/** Why it failed, as a code: our own (the cloud's answer, the database's guard, its detail), else PostgreSQL's or the system's. */
+function codeOf(e: unknown): string {
+  const x = e as { code?: unknown; detail?: unknown } | null;
+  try { const d = JSON.parse(String(x?.detail)) as { code?: unknown } | null; if (typeof d?.code === "string") return d.code; } catch { /* a detail that is not ours */ }
+  return typeof x?.code === "string" ? x.code : "";
+}
+
+/** A background job's failure, whose next round tries again: what waits by itself is only said in this PC's text log, anything else
+ *  reaches the developer. Every job's catch goes through it (guard.test.ts). Why: each said it to a file nobody opens. Example:
+ *  a fault in one function left every photo of Riva's new menu unsent for a month, and the only trace was on her computer. */
+export function jobFailed(say: (message: string) => void, what: string, e: unknown) {
+  if (WAITS.has(codeOf(e))) { say(`${what} waits: ${e instanceof Error ? e.message : String(e)}`); return; }
+  // one cause, whichever job met it first: a database that restarts for its fixes is one line, not one for every job
+  const away = asAway(e);
+  failed(away ? "a background job" : what, away ?? e);
 }
 
 async function tell(x: Told) {

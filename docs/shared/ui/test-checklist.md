@@ -103,6 +103,14 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-04 (staff app, Settings: "Go back to the cloud"; the setup page with a full disk): the staff dev server on the development copy of
+the cloud database, a new owner signed up by email code, a PC approved and the switch going on, all through the real functions (the page
+view only). All 13 sizes of section 3, English light and Arabic dark: the Business part, the new window, and the window with an error.
+`scripts/ui-sweep.js` found nothing. Done on screen: a login over 10 minutes old (sign in again); going back, after which the card says "The
+cloud" and the page is no longer view only; pressed after another device had already stopped the switch. The setup page, its answer set in
+the test browser (a full disk, the copy at 40%): 360×600, 390×844, 820×1180, 1280×800, 1366×600, English, Arabic and Kurdish, nothing
+scrolls. Not checked: the window in Kurdish and Syriac by eye, a real tablet, a real shop PC with a full disk.
+
 2026-12-04 (customer app: six faults of the review fixed): the dev server on a local copy of the cloud database, three customers signed
 up by email code, two seated at tables A5 and B5, every row made through the real functions, calls slowed or cut one at a time. All 13
 sizes of section 3, Arabic and English: a place with no dishes, the menu on its way, the table page's logo while its place is read,

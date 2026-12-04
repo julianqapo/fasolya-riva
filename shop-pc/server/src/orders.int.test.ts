@@ -7,6 +7,9 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import pg from "pg";
 import { openDatabase, type Database } from "./db.ts";
 import { readCatalog } from "./schema.ts";
@@ -62,6 +65,9 @@ const fakeCloud: Cloud = {
   fn: async () => { throw new Error("no cloud functions in this test"); },
 };
 
+const folder = mkdtempSync(join(tmpdir(), "orders-")), refusalsFile = join(folder, "app-order-refusals.json");
+/** The same shop PC after a restart: only its database and its file are left. */
+const afterRestart = () => createOrders({ db, cloud: fakeCloud, refusalsFile });
 let db: Database, server: Server, base = "", admin: pg.Client, orders: Orders, owner = "", waiter = "", adam = "";
 
 before(async () => {
@@ -70,7 +76,7 @@ before(async () => {
   admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
   const catalog = await readCatalog(db.catalog);
-  orders = createOrders({ db, cloud: fakeCloud });
+  orders = afterRestart();
   server = createServer(createHandler({ db, catalog, key: KEY, identity: () => ({ slug: "riva", type: "restaurant", ready: true }), appDir: "/nonexistent", orders }));
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
@@ -84,7 +90,7 @@ before(async () => {
     p_source: "purchase", p_id_invoice: 1000 }, owner);
   assert.equal(stocked.status, 200, await stocked.text());
 });
-after(async () => { if (skip) return; server.close(); await db.close(); await admin.end(); });
+after(async () => { rmSync(folder, { recursive: true, force: true }); if (skip) return; server.close(); await db.close(); await admin.end(); });
 
 const post = (path: string, body: unknown, token: string) => fetch(base + path, { method: "POST",
   headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
@@ -227,12 +233,93 @@ test("APPROVAL CHECK: an order cancelled on the cloud after it went on a bill co
   assert.equal((await post("/orders/v1/conflicts/keep", { id_pending: o.rows[0].id }, owner)).status, 405, "staff cannot keep a cancelled order");
   // the customer sends it back to waiting: the message goes, the old line stays off the bill
   o.rows[0].status = "pending";
-  const restarted = createOrders({ db, cloud: fakeCloud });
+  const restarted = afterRestart();
   await restarted.check();
   assert.equal(restarted.disagreements().some((d) => d.id_pending === o.rows[0].id), false, "a restart reads the cloud, not a file");
   assert.equal((await linesOn([o.rows[0].id]))[0].is_deleted, true, "the old line stays off the bill");
   cloudState.down = true;
   await assert.rejects(orders.check(), /CLOUD_UNREACHABLE/, "no internet: the check waits for the next reconnection");
+});
+
+test("ORDER SENT AGAIN: cancelled, taken off the bill, sent again by the customer and accepted again: it is cooked", { skip }, async () => {
+  const cooked = async (id: number) => (await linesOn([id])).filter((l) => !l.is_deleted);
+  const steps = async (bill: number) => (await admin.query(`SELECT t.status::text FROM public.customer_order_tracking t WHERE t.id_business = 1 AND t.id_reservation = $1`, [bill])).rows.map((r) => r.status);
+  // a takeaway: its bill had nothing left and was cancelled, so the order gets a new bill and is "preparing" again
+  reset();
+  const o = order();
+  cloudState.downOnSet = true;
+  const first = (await (await approve(o.group)).json()).id_reservation;
+  cloudState.downOnSet = false;
+  o.rows[0].status = "cancelled";
+  await orders.check();
+  assert.deepEqual([(await cooked(o.rows[0].id)).length, await steps(first)], [0, ["cancelled"]]);
+  o.rows[0].status = "pending";
+  const again = await approve(o.group);
+  assert.equal(again.status, 200, await again.clone().text());
+  const second = (await again.json()).id_reservation;
+  assert.notEqual(second, first);
+  assert.deepEqual([(await cooked(o.rows[0].id)).map((l) => Number(l.id_reservation)), await steps(second), o.rows[0].status], [[second], ["preparing"], "approved"]);
+  // a repeated approval still adds nothing
+  o.rows[0].status = "pending";
+  assert.equal((await (await approve(o.group)).json()).id_reservation, second);
+  assert.equal((await cooked(o.rows[0].id)).length, 1);
+  // cancelled once more: one message for one order, about the newest bill
+  o.rows[0].status = "cancelled";
+  await orders.check();
+  assert.deepEqual(orders.disagreements().filter((d) => d.id_pending === o.rows[0].id).map((d) => d.id_reservation), [second]);
+
+  // cancelled at the very second of the approval: its bill is empty but still "preparing", so it goes back on that one
+  reset();
+  const p = order();
+  cloudState.beforeSet = () => { p.rows[0].status = "cancelled"; };
+  assert.equal(await codeOf(await approve(p.group)), "CUSTOMER_CANCELLED");
+  const empty = Number((await linesOn([p.rows[0].id]))[0].id_reservation);
+  reset();
+  p.rows[0].status = "pending";
+  assert.equal((await (await approve(p.group)).json()).id_reservation, empty);
+  assert.equal((await cooked(p.rows[0].id)).length, 1);
+
+  // at a table: on the table's bill, both times
+  const table = (await (await post("/rest/v1/rpc/open_bill", { p_request_key: randomUUID(), p_id_place: null, p_order_type: "takeaway" }, owner)).json()).id_reservation;
+  const t = order([{}], { order_type: "on_site", id_reservation: table });
+  cloudState.downOnSet = true;
+  await approve(t.group);
+  reset();
+  t.rows[0].status = "cancelled";
+  await orders.check();
+  t.rows[0].status = "pending";
+  assert.equal((await approve(t.group)).status, 200);
+  assert.deepEqual((await cooked(t.rows[0].id)).map((l) => Number(l.id_reservation)), [Number(table)]);
+});
+
+test("a dish refused while the internet drops: the cloud hears it later, also after a restart; never for an order that did not go on a bill", { skip }, async () => {
+  reset();
+  const o = order([{}, { id_product: 1001, price_shown: 15000 }]);
+  cloudState.downOnSet = true;
+  assert.equal((await approve(o.group, [{ id: o.rows[1].id, reason: "out of burgers" }])).status, 200);
+  await orders.check().catch(() => undefined);   // still no internet: nothing is forgotten
+  cloudState.downOnSet = false;
+  assert.deepEqual(o.rows.map((r) => r.status), ["pending", "pending"], "the cloud heard nothing yet");
+  await afterRestart().check();
+  assert.deepEqual(o.rows.map((r) => [r.status, r.rejected_reason]), [["approved", null], ["rejected", "out of burgers"]]);
+  o.rows[1].status = "pending";   // only to see that it is sent once
+  await afterRestart().check();
+  assert.equal(o.rows[1].status, "pending", "told once, then forgotten");
+
+  // the second time staff tick it after all: the old refusal is gone
+  const p = order([{}, {}]);
+  cloudState.downOnSet = true;
+  await approve(p.group, [{ id: p.rows[1].id, reason: "out of colas" }]);
+  await approve(p.group);
+  cloudState.downOnSet = false;
+  await afterRestart().check();
+  assert.deepEqual(p.rows.map((r) => r.status), ["approved", "approved"]);
+
+  // refused by this PC's own database (the price changed): no bill, so the cloud is told nothing
+  const q = order([{ price_shown: 1 }, {}]);
+  assert.equal(await codeOf(await approve(q.group, [{ id: q.rows[1].id, reason: "no ice" }])), "PRICE_CHANGED");
+  await afterRestart().check();
+  assert.deepEqual(q.rows.map((r) => r.status), ["pending", "pending"], "still waiting whole, so staff can answer it");
 });
 
 test("the order's own bill is already closed here: refused, and the order ends at once on the cloud", { skip }, async () => {

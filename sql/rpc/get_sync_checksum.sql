@@ -5,7 +5,10 @@
 --            shop PC named (the columns both servers have: the PC sends its own list, so a column the cloud already has and
 --            the PC not yet, right after an update, is left out). The shop PC compares it with its own
 --            (finish_sync_comparison) and writes SYNC_CHECKSUM_MISMATCH to the developer's log when they differ.
---            One table a call, so a big business never runs into the cloud's time limit for one call.
+--            One table a call, and up to 55 seconds for it (0220, statement_timeout, which Supabase's API takes over from the
+--            function; its own limit of 8 seconds a call holds for everything else). Why: one table of a busy year takes longer
+--            than 8 seconds; the daily comparison then never finished, nor did the move back to the cloud. Example: Riva's
+--            110,000 order lines of one year.
 -- INPUTS:    the table (one of the synced tables: those with the SYNC LOCK GUARD) and its columns
 -- OUTPUT:    {"checksum": "<row count>:<md5>"} (fn_sync_checksum)
 -- TABLES:    that table (read), business (read)
@@ -23,6 +26,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
+SET statement_timeout = '55s'
 AS $$
 DECLARE v_biz bigint := public.fn_server_login();
 BEGIN

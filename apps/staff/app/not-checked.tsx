@@ -30,8 +30,7 @@ export function NotChecked({ reason }: { reason: string }) {
       headerActions={<HelpButton help={notCheckedHelp} t={t} rtl={LANGUAGES[language].dir === "rtl"} />}>
       <div className={styles.box} role="alert">
         <span className={styles.icon}><Icon icon={WifiOff} size={26} /></span>
-        {/* the shared words of CLOUD_UNREACHABLE speak of app orders */}
-        <p className={styles.line}>{t(reason === "error.CLOUD_UNREACHABLE" ? "signin_check.CLOUD_UNREACHABLE" : reason)}</p>
+        <p className={styles.line}>{t(reason)}</p>
         <div className={styles.actions}>
           <Button touch={touch} data-help="signin-again" loading={busy === "login"} disabled={!!busy} onClick={() => run("login", signOut)}>{t("move.moved.login")}</Button>
           <Button touch={touch} variant="primary" data-help="signin-retry" loading={busy === "retry"} disabled={!!busy} onClick={() => run("retry", retry)}>{t("try_again")}</Button>

@@ -7,7 +7,8 @@ import { createServer, get, type Server } from "node:http";
 import { connect, type AddressInfo } from "node:net";
 import { readdirSync, readFileSync } from "node:fs";
 import WebSocket from "ws";
-import { dropRequest, dropSocket, failed, guarded, pathOf, reportTo } from "./guard.ts";
+import { dropRequest, dropSocket, failed, guarded, jobFailed, pathOf, reportTo } from "./guard.ts";
+import { CloudError } from "./cloud.ts";
 import { DatabaseAway } from "./db.ts";
 import { createHandler } from "./server.ts";
 import { createLive } from "./live.ts";
@@ -132,6 +133,38 @@ test("a failure goes to the error log and not to this PC's text log; a database 
   t.mock.timers.tick(60_000); await settled();
   assert.equal(log.length, 3, "a row the log itself refuses is not tried for ever");
   reportTo(null);
+});
+
+// before, the sync, the photos, the printing and the app orders said their failures only to a text file on the shop's computer
+test("a background job's failure reaches the developer, unless it only waits for the internet, a move or a payment", async () => {
+  const told: string[] = [], said: string[] = [];
+  reportTo(async (what, e) => { told.push(`${what}: ${e.message}`); return true; });
+  const say = (m: string) => { said.push(m); };
+  for (const code of ["CLOUD_UNREACHABLE", "CLOUD_LOGIN_REFUSED", "SERVER_REPLACED", "SUBSCRIPTION_EXPIRED"]) jobFailed(say, "a photo", new CloudError(code, 502));
+  jobFailed(say, "printing", Object.assign(new Error("locked"), { code: "23514", detail: '{"code":"SYNC_LOCKDOWN"}' }));   // the database's own refusal
+  assert.deepEqual([told, said.length], [[], 5], "each only said here");
+  jobFailed(say, "a photo", new CloudError("UNKNOWN", 400, "new row violates row-level security policy"));
+  jobFailed(say, "printing", Object.assign(new Error("function does not exist"), { code: "42883" }));
+  jobFailed(say, "the photos", "not even an Error");
+  for (const job of ["the photos", "printing", "the sync"]) jobFailed(say, job, new DatabaseAway(new Error("connect ECONNREFUSED")));
+  await new Promise((r) => setTimeout(r, 10));
+  reportTo(null);
+  assert.deepEqual(told, ["a photo: new row violates row-level security policy", "printing: function does not exist", "the photos: not even an Error",
+    "a background job: connect ECONNREFUSED"], "each once; a database that restarts is one line, whichever jobs met it");
+  assert.equal(said.length, 5);
+});
+
+// the rule that keeps itself: a failure said only to this PC's text log refuses the commit
+test("no background job says a failure only to this PC's text log", () => {
+  const ALLOWED = [/did not take the ticket/,   // a printer off or out of paper: staff see "Printer problem" (PRINT TICKET RULE)
+    /copy failed \(/, /change history copy: again/];   // the next line tells the developer, or the setup page has its own words
+  const bad: string[] = [];
+  for (const f of ["sync", "orders", "print", "photos", "bill-requests", "hourly", "logs", "lifecycle"]) {
+    readFileSync(new URL(`${f}.ts`, import.meta.url), "utf8").split("\n").forEach((line, i) => {
+      if (/\b(say|console\.\w+)\(.*\(?\b[ex]\b( as Error\))?\.message/.test(line) && !line.includes("jobFailed(") && !line.includes("lost the database connection") && !ALLOWED.some((a) => a.test(line))) bad.push(`${f}.ts:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, [], "use jobFailed(say, what, e)");
 });
 
 // the rule that keeps itself: a door opened without guarded() refuses the commit

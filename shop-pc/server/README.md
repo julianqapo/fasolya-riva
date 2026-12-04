@@ -87,7 +87,8 @@ granted to staff logins.
    (sync_barrier_compare, get_sync_checksum), sends a table that differs again once (sync_barrier_requeue), and only then
    lets the cloud take over (switch_step 'finish_to_cloud') and locks this PC's own copy for good (sync_barrier_end); still different,
    it unlocks and refuses (SYNC_CHECKSUM_MISMATCH); no progress for 5 minutes unlocks too (sync_barrier_progress), also without
-   internet while changes still wait (with none left it stays locked: the cloud may already have taken over). Its
+   internet and when the comparison keeps failing at the same table (only once the cloud may have taken over, its answer
+   lost, does it stay locked until the cloud answers). Its
    progress goes to the owner's card (report_local_server) and to the staff screens here (the setup status's `move`).
    Moved, the PC carries on by itself in cloud mode (`lifecycle.ts`: carryOnForTheCloud; `pairing.ts`: `moved`): the work
    on its own copy stops first, then it prints from the cloud and passes requests on, at the same address. A ticket the
@@ -120,10 +121,14 @@ granted to staff logins.
    which every receipt printer takes (printers.ts: a network printer on port 9100, or a Linux USB device), then marks the
    lines. The time on a ticket is in the business's own time zone (`zone.ts`: this PC's copy of the
    business, else the cloud), never the computer's setting: a mini-PC set to US time printed 09:05 on an order sent at 20:05.
-   Each printer has 10 seconds to take a ticket (a USB device is written without blocking: a printer out of paper
-   once held a write forever; a network printer has them for each 16 KB, and what it says back, such as "paper low", is read
-   and thrown away: unread, a ticket already on paper counted as failed and printed again every round), and each works through
-   its own tickets at the same time as the others; one that fails is not tried again until the next round. Why: one after another, the kitchen's tickets waited behind a broken bar
+   Each printer has 10 seconds for each piece of a ticket (a USB device is written without blocking: a printer out of paper
+   once held a write forever; and it counts as printed only once the last piece was really taken, since closing earlier cut off
+   the last dish's note). A network printer is asked first whether it is ready (DLE EOT 1; up to half a second): out of paper
+   or its cover open, nothing is sent, since a ticket waiting on its way came out once for every try when the paper was
+   refilled. After the ticket it is asked to answer once it got that far (GS r 1), and its answer counts as printed, as does
+   closing the connection: some printers never close it, and printed the same order again every round.
+   Each printer works through its own 20 oldest tickets a round at the same time as the others, and one that fails is not tried
+   again until the next round; a bill is marked as soon as its own printers took it, never at the end of the round. Why: one after another, the kitchen's tickets waited behind a broken bar
    printer's, 10 seconds a ticket. A printer is known by its factory number (`net:00:11:62:aa:bb:cc`, `usb:04b8:0202:X5ZK001`; a USB printer without a serial
    number by its port, `usb:0416:5011-1-1.3`, always, so a second identical one changes nothing), never by its address: the
    number is checked at the address before every ticket, and a printer that moved is looked for on the whole network again, at
@@ -139,6 +144,8 @@ granted to staff logins.
 **Ask for the bill** (bill-requests.ts, 0184, 0185; hybrid): a customer's ask in the app is kept on their seat on the
    cloud; the PC takes the asks (list_bill_requests: on a seat change, after each reconnection and every minute), lights
    each bill here (apply_bill_request) and marks them taken (mark_bill_requests_sent).
+**Refused while the internet was gone** (orders.ts; hybrid): the dishes staff unticked in an order they accepted are kept in
+   `<data>/app-order-refusals.json` until the cloud heard them (sql/RULES.md, Approval order).
 **Cancelled after approval** (orders.ts; hybrid): the APPROVAL CHECK takes the dish off the bill
    (remove_app_line_after_cancel) when the cloud row is cancelled, rejected or expired. The Online orders page shows
    that (GET /orders/v1/conflicts, staff with online_orders) from list_removed_app_order_lines. Staff cannot undo a
@@ -149,7 +156,8 @@ granted to staff logins.
    in its data folder (`photos/`); it removes a file only for the owner or staff with manage_menu, once its row is gone. A photo is forced to the disk before it gets its name, so a power cut never leaves an empty one. The photo worker starts once the tables are in (the business works first). Every 30
    seconds it sends each new photo to the cloud once its row is there, then marks it sent; fetches the photos it does not
    have (a new or emptied PC: 4 at a time, round after round until done); marks a photo lost whose file never came (10
-   minutes); removes files whose photo was removed, here and, once an hour, in the cloud, and here the half-saved ones a power cut or a full disk left (after 10 minutes). Its progress (one bar, both ways,
+   minutes); removes files whose photo was removed, here and, once an hour, in the cloud, and here the half-saved ones a power cut or a full disk left (after 10 minutes, counted from before the
+   round read its rows: a photo added while a long round runs is not among them, and was once deleted). Its progress (one bar, both ways,
    with the time left) shows on the setup page and, every 5 seconds, on the owner's card (report_local_server).
 **Cloud mode with a shop PC** (proxy.ts; lifecycle.ts: cloudMode): approved for a business that works on the cloud, the PC
    serves at once. The staff app on its address sends its database reads and calls, the owner's email login, photos and
@@ -161,7 +169,7 @@ granted to staff logins.
    and pages (keys read at start, every minute while it has none, every hour, and on a login with a key it does not know), and takes only its own business's: the cloud signs every business's staff logins, so a waiter of another
    business on the shop's Wi-Fi is refused (a PC not paired yet takes none); one cloud subscription per table (bills, order lines, app orders) feeds every tablet, each joined with the PC's own login (cloud.ts: `watch` gives the login before it subscribes; joined in the same instant, the cloud kept the PC as a stranger and sent it an empty message for every business's change); the print worker reads
    list_print_jobs_cloud when the cloud says an order line changed, when that live connection comes back, and once a minute in
-   case a message was lost (every 5 seconds only while something waits to print: a ticket that failed, or more than the 20 bills it gets at a time), and marks with mark_lines_printed_cloud. Why not every 5
+   case a message was lost (every 5 seconds only while something waits to print: a ticket that failed, or more than the 20 tickets each printer takes at a time), and marks with mark_lines_printed_cloud. Why not every 5
    seconds always: a shop closed all night still sent 518,000 requests a month for nothing. What only the owner may do on the PC (Update now, the
    network card from a tablet) asks the cloud, with the person's own login, whether they are the owner (proxy.ts:
    ownerOnCloud): LOGIN_AGAIN when the cloud does not take the login, CLOUD_UNREACHABLE without internet. Why not this PC's
@@ -228,7 +236,13 @@ granted to staff logins.
 - **Nothing stops the program** (NOTHING STOPS THE PROGRAM, CLAUDE.md section 9; `guard.ts`). Every door (requests, live
   connections and their messages, the emergency door, names on the Wi-Fi, changes from the cloud) goes through `guarded()`:
   a failure nobody foresaw refuses that one caller, is logged for the developer (PROGRAM_ERROR, once an hour per cause), and
-  everyone else goes on. A background job that fails is logged too, and its next round still comes.
+  everyone else goes on. A background job that fails goes through `jobFailed()`: it is logged too, and its next round still comes.
+  - Only what waits by itself stays in the PC's text log: the internet or the cloud away, this PC not paired or switched off, the
+    business closed or not paid, a move between the cloud and this PC under way. The people it concerns see it on their screens.
+    Why: each job wrote its failures to a file nobody opens. Example: a fault left every photo of a new menu unsent for a month.
+    `guard.test.ts` refuses a job that only says its failure.
+  - The error log goes to the cloud from the first copy on (`lifecycle.ts`), not only once the PC works. Why: a copy that failed at
+    every try told nobody why. On the setup page a full disk is DISK_FULL and a database that does not answer DATABASE_AWAY.
   - Logged means `system_error_log`, which the log worker sends to the cloud, never a file on the PC (owner, 2026-12-03). The PC's own
     text log gets a failure only when that table cannot: no business known yet, or a database that does not answer; the last is
     kept and written once it answers (tried every 30 seconds), with the moment it happened.
@@ -283,6 +297,10 @@ granted to staff logins.
   - Why: a waiter who could send the values could bill any dish to any customer.
   - Example: a forged "approve" with Sara's name and a 1,000 price is refused; the body may hold only the order and the
     unticked lines.
+  - A live channel the cloud closed itself (a login renewed a moment late) is joined again after 5 seconds. Why: the library joins
+    again only after a lost connection. Example: no app order and no ticket came by itself until the PC restarted.
+  - In cloud mode, while the cloud's keys were never read (no internet since the start), a cloud login is answered
+    CLOUD_UNREACHABLE, never LOGIN_AGAIN: nobody can check it, which says nothing about the person.
   - A cloud error never reaches the tablet as LOGIN_AGAIN, which would sign the waiter out: the PC's own login problems
     have their own codes (CLOUD_NOT_PAIRED, CLOUD_LOGIN_REFUSED, CLOUD_UNREACHABLE).
   - One login does end: after the move back to the cloud, a login this PC signed before it is answered LOGIN_AGAIN here and
@@ -334,7 +352,7 @@ FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@12
 | `FASOLYA_DB_URL` | the server's own database login (required) |
 | `FASOLYA_SLUG`, `FASOLYA_TYPE` | a PC set up by hand: its one business and type (no pairing, no cloud). Empty on a real PC: its own database or the cloud says them |
 | `FASOLYA_ADMIN_DB_URL` | the database owner's login: missing migrations run at start, and pairing copies the business with it (required to pair) |
-| `FASOLYA_DATA_DIR` | the PC's own files: its local key, its certificate, the network card chosen for it, its photos; default `shop-pc/server/.data` (never in the repo) |
+| `FASOLYA_DATA_DIR` | the PC's own files: its local key, its certificate, the network card chosen for it, its last right time, the refusals the cloud has not heard, its photos; default `shop-pc/server/.data` (never in the repo) |
 | `FASOLYA_PORT` | default 3400, the setup page on this computer only (`127.0.0.1`; the Wi-Fi cannot open it). Tablets use port 443, and port 80 when the internet is down. Held by another program: tablets, printing and sync work on, it is tried again every minute and the developer's log gets PORT_BUSY; only the setup page does not open on the PC itself meanwhile. Held by another Fasolya: this copy stops, or every ticket would print twice (port.ts) |
 | `FASOLYA_APP_DIR` | the staff app's built files; default `apps/staff/out` |
 | `FASOLYA_KEY_FILE` | the local key; default `<data>/local-key` (made on first start). It signs the staff's logins here and makes the PC's secret: lost, the PC is a new one and the owner approves it again |
@@ -349,7 +367,10 @@ FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@12
 the `Date` line of the cloud's answer: at start, every 10 minutes, every minute while it is wrong. More than 5 minutes apart:
 `GET /setup/v1/status` says `clock_wrong` (the owner's line on every screen, CLOCK_WRONG on the setup page; from another
 device the poll sends the staff login), and
-SYNC_CLOCK_DRIFT goes to the developer's log once a day. When the clock jumps, the PC looks at its cloud logins at once.
+SYNC_CLOCK_DRIFT goes to the developer's log once a day. Staff logins never go by a wrong clock (`loginNow`): the cloud's time while it
+is wrong; with no answer since the start, never earlier than the last right time (`<data>/last-time`, written every minute once the cloud
+confirmed it, counted on from there). Why: a login carries the time it was made. Example: the PC woke up in 2020 with no internet, and no tablet
+could log in all evening. When the clock jumps, the PC looks at its cloud logins at once.
 A clock years off refuses the cloud's certificate by its dates; only then is the same address asked without it, and only its time is read, for the
 warning. Why: otherwise the PC with the worst clock would say "no internet" and nobody would look at its date.
 

@@ -28,6 +28,7 @@ import { join } from "node:path";
 import { createPairing, ownDatabase, pcId, pcSecret } from "./pairing.ts";
 import { startLifecycle } from "./lifecycle.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
+import { reportTo } from "./guard.ts";
 import { signJwt } from "./jwt.ts";
 import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
 
@@ -440,12 +441,15 @@ test("the sync lock: a lost connection (PostgreSQL restarting) never stops the p
 });
 
 test("the sync lock: a database that does not answer yet is waited for, never given up", { skip }, async () => {
-  const said: string[] = [];
-  const sync = startSync({ db, dbUrl: swap(DEV_URL!, "fasolya_no_such_database"), cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined,
-    log: (m) => said.push(m), relockMs: 50 });
-  for (let i = 0; i < 100 && said.length < 3; i++) await new Promise((r) => setTimeout(r, 50));
-  await sync.stop();
-  assert.ok(said.length >= 3 && said.every((m) => m.startsWith("waiting for the database")), "it keeps trying, and says why");
+  const told: string[] = [];
+  let tries = 0;
+  reportTo(async (what, e) => { told.push(`${what}: ${e.message}`); return true; });
+  const sync = startSync({ db, get dbUrl() { tries++; return swap(DEV_URL!, "fasolya_no_such_database"); }, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined,
+    log: () => undefined, relockMs: 50 });
+  for (let i = 0; i < 100 && tries < 3; i++) await new Promise((r) => setTimeout(r, 50));
+  await sync.stop(); reportTo(null);
+  assert.ok(tries >= 3, "it keeps trying");
+  assert.deepEqual(told, ['the sync lock: database "fasolya_no_such_database" does not exist'], "and the developer is told why, once an hour");
 });
 
 test("printing: a waiter's send prints one ticket on a pretend network printer, then the lines are marked printed", { skip }, async () => {
@@ -477,8 +481,8 @@ test("printing: a waiter's send prints one ticket on a pretend network printer, 
   await new Promise<void>((r) => printer.close(() => r()));
   assert.equal(await unprinted(), 0, "the lines are marked printed");
   assert.equal(tickets.length, 1, "one ticket for the bill");
-  assert.deepEqual([...tickets[0].subarray(0, 6)], [0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00], "an ESC/POS picture ticket");
-  assert.equal(tickets[0].readUInt16LE(6), 48, "as wide as this printer's own 58 mm paper");
+  assert.deepEqual([...tickets[0].subarray(0, 9)], [0x10, 0x04, 0x01, 0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00], "asked whether it is ready, then an ESC/POS picture ticket");
+  assert.equal(tickets[0].readUInt16LE(9), 48, "as wide as this printer's own 58 mm paper");
   await shop.query("DELETE FROM public.menu_printer WHERE id_business = 1");
   await shop.query("DELETE FROM public.printer WHERE id_business = 1");
 });
@@ -528,7 +532,7 @@ test("every hour: the recount, October's figures, old tickets, the old queue and
   const hourly = startHourly({ adminUrl: shopAdmin, db, cloud, idBusiness: 1, log: (m) => said.push(m), everyMs: 100 });
   try {
     await until(() => said.length > 0);
-    assert.match(said[0], /deleted customers waits for the next hour: CLOUD_UNREACHABLE/);
+    assert.match(said[0], /deleted customers waits: CLOUD_UNREACHABLE/);
     assert.equal((await stock()).n, right, "the wrong stock number is right again");
     assert.equal(await months(), 2, "both finished months have their figures");
     assert.equal(await printed(paid), true, "the closed bill's old ticket never prints");
@@ -559,6 +563,25 @@ test("every hour: the recount, October's figures, old tickets, the old queue and
   assert.ok(Date.now() - t0 < 1_000, "a restart or a move never waits for it");
   await holder.end();
   assert.equal(await errors(), before);
+});
+
+// before, a round that failed at its first question never came to the check for old changes
+test("the cloud refuses the PC's first question at every round: changes 40 minutes old still reach the developer's log", { skip }, async () => {
+  cloudState.replaced = false;
+  await shop.query("UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false WHERE id_business = 1");
+  await shop.query("UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE id_business = 1 AND status <> 'completed'");   // the tests before
+  await open();
+  const id = Number((await shop.query("SELECT min(id) AS m FROM public.sync_queue WHERE id_business = 1 AND status <> 'completed'")).rows[0].m);
+  await shop.query("UPDATE public.sync_queue SET created_at = now() - interval '40 minutes', updated_at = now() - interval '40 minutes' WHERE id = $1", [id]);
+  const told: string[] = [];
+  reportTo(async (what, e) => { told.push(`${what}: ${e.message}`); return true; });
+  const broken = { ...fakeCloud, rpc: async () => { throw new CloudError("UNKNOWN", 400, "get_sync_position is broken"); } } as unknown as Cloud;
+  const sync = startSync({ db, dbUrl: shopUrl, cloud: broken, idBusiness: 1, onReplaced: () => undefined, log: () => undefined, sleepMs: 50 });
+  const stuck = async () => Number((await shop.query("SELECT count(*) AS n FROM public.system_error_log WHERE error_code = 'SYNC_STUCK_ROWS' AND record_id = $1", [id])).rows[0].n);
+  for (let i = 0; i < 60 && !(await stuck()); i++) await new Promise((r) => setTimeout(r, 50));
+  await sync.stop(); reportTo(null);
+  assert.equal(await stuck(), 1, "once");
+  assert.deepEqual(told, ["the sync: get_sync_position is broken"], "and the refusal itself, once an hour");
 });
 
 test("the owner's new password set on the cloud: on the owner's row here, once, then the cloud forgets it", { skip }, async () => {
@@ -725,6 +748,40 @@ test("the internet drops in the middle of the move: orders go on after 5 minutes
   assert.equal(moved, true, "the internet is back: finished");
   assert.deepEqual((await shop.query("SELECT b.sync_type, s.is_lockdown_mode FROM public.business b JOIN public.business_sync s ON s.id_business = b.id WHERE b.id = 1")).rows[0],
     { sync_type: "cloud", is_lockdown_mode: true }, "locked for good, also after more than 5 minutes");
+
+  // 3. everything was sent, but one table's comparison never gets an answer (too big for the cloud's time, or the internet gone
+  // then): each try once started the 5 minutes again, and the shop stayed locked for good
+  for (const internet of [true, false]) {
+    await ready();
+    let asked = 0;
+    const slow: Cloud = { ...fakeCloud, async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
+      if (name === "get_sync_checksum" && body.p_table === "reservation") { asked++; if (!internet) online = false; throw new CloudError("UNKNOWN", 500, "canceling statement due to statement timeout"); }
+      if (!online) { asked++; throw lost(); }
+      return fakeCloud.rpc<T>(name, body);
+    } };
+    online = true; moved = false;
+    sync = startSync({ db, dbUrl: shopUrl, cloud: slow, idBusiness: 1, onReplaced: () => undefined, onMoved: () => { moved = true; }, log: () => undefined,
+      sleepMs: 50, reportMs: 3_600_000, compareMs: 3_600_000, barrierMs: 20 });
+    await until(() => asked > 1);
+    assert.equal(await locked(), true, "under 5 minutes: still locked");
+    await sixMinutes();
+    await until(async () => !(await locked()));
+    assert.equal(await locked(), false, "5 minutes without getting further: unlocked");
+    assert.ok(await open(), "the restaurant takes orders again");
+    await sync.stop();
+    assert.equal(moved, false);
+  }
+
+  // 4. nobody asks for the move any more while it is locked: unlocked too
+  await ready();
+  assert.equal((await shop.query("SELECT public.sync_barrier_lock(1, now()) ->> 'state' AS s")).rows[0].s, "locked");
+  Object.assign(cloudState, { switchTo: null, switchAt: null });
+  online = true;
+  sync = start(() => undefined, () => undefined);
+  // the bill just opened is sent first, which counts as progress, so the 5 minutes are over again at each look
+  await until(async () => { await sixMinutes(); return !(await locked()); });
+  await sync.stop();
+  assert.equal(await locked(), false);
   await shop.query("DELETE FROM public.system_error_log WHERE error_code = 'SYNC_BARRIER_TIMEOUT'");
 });
 

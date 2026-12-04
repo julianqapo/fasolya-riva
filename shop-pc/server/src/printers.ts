@@ -129,30 +129,74 @@ const apart = (list: Seen[]): Seen[] => list.map((p) => (list.some((o) => o !== 
 /** The printer with this id; also the one told apart by its place, when the other one with its number is off now. */
 const pick = (list: Seen[], id: string) => list.find((p) => p.id === id) ?? list.find((p) => `${p.id}-${p.place}` === id) ?? null;
 
-/** Writes the bytes to a USB printer's device file within `ms`. Why not a plain write: a USB printer out of paper, off or
- *  with its cover open makes a plain write wait forever, holding one of Node's few file workers. Opened without blocking,
- *  the write takes what the printer accepts now; the rest is tried again every 50 ms until the time is up.
+/** Writes the bytes to a USB printer's device file; it has `ms` to take each piece. Why not a plain write: a USB printer out
+ *  of paper, off or with its cover open makes a plain write wait forever, holding one of Node's few file workers. Opened
+ *  without blocking, the write takes what the printer accepts now; the rest is tried again every 50 ms.
  *  Example: the cashier's printer runs out of paper at 9 pm; its ticket fails after 10 seconds and prints on a later round. */
 export async function writeDevice(path: string, bytes: Buffer, ms = SEND_MS): Promise<void> {
-  const end = Date.now() + ms;
   const f = await open(path, constants.O_WRONLY | constants.O_NONBLOCK);
-  try {
-    for (let at = 0; at < bytes.length;) {
-      try { at += (await f.write(bytes, at, bytes.length - at)).bytesWritten; continue; }
-      catch (e) { if ((e as { code?: string }).code !== "EAGAIN") throw e; }
-      if (Date.now() >= end) throw new Error("the printer did not take the ticket (paper out, off or its cover open)");
-      await new Promise((r) => setTimeout(r, 50));
-    }
-  } finally { await f.close().catch(() => undefined); }
+  try { await writeAll(f, bytes, ms); } finally { await f.close().catch(() => undefined); }
 }
 
-/** Sends the bytes on an open connection; resolves once the printer took them all and the connection closed. The
- *  printer has `ms` for each 16 KB and for closing, counted here and not by the socket. Why: the socket's own limit starts again
- *  with every word the printer says, so one out of paper that keeps saying so would never fail. */
-function deliver(s: Socket, bytes: Buffer, ms: number): Promise<void> {
+/** The write itself (apart from the opening, for the tests). It ends with a write of nothing, which Linux refuses (EAGAIN) until
+ *  the printer really took the last piece. Why: closing cancels a piece still on its way, so the last dish's note and the cut
+ *  were missing from a ticket that counted as printed. The empty write names the real buffer: Node skips an empty one. */
+export async function writeAll(f: { write(b: Buffer, offset: number, length: number): Promise<{ bytesWritten: number }> }, bytes: Buffer, ms: number): Promise<void> {
+  let end = Date.now() + ms;
+  for (let at = 0; ;) {
+    try {
+      const n = (await f.write(bytes, at, bytes.length - at)).bytesWritten;
+      if (at === bytes.length) return;
+      if (n) { at += n; end = Date.now() + ms; continue; }
+    } catch (e) { if ((e as { code?: string }).code !== "EAGAIN") throw e; }
+    if (Date.now() >= end) throw new Error("the printer did not take the ticket (paper out, off or its cover open)");
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+/** The two questions an ESC/POS printer answers on its own connection. "Are you ready" (DLE EOT 1) is answered at once, also
+ *  by one out of paper. "How is your paper" (GS r 1) waits its turn behind the ticket, so its answer means the whole ticket was
+ *  taken. */
+const ASK_READY = Buffer.from([0x10, 0x04, 0x01]), ASK_DONE = Buffer.from([0x1d, 0x72, 0x01]);
+
+/** Reads what a printer says, told apart by their fixed bits: 4 bytes it sends by itself ("paper low") are skipped whole; one
+ *  byte answers "are you ready" or "how is your paper". Anything else is skipped. */
+export function printerSays(on: { ready?: (yes: boolean) => void; done?: () => void }): (b: Buffer) => void {
+  let skip = 0;
+  return (b) => {
+    for (const x of b) {
+      if (skip) skip--;
+      else if ((x & 0x93) === 0x10) skip = 3;
+      else if ((x & 0x93) === 0x12) on.ready?.((x & 0x08) === 0);
+      else if ([0x00, 0x03, 0x0c, 0x0f].includes(x)) on.done?.();
+    }
+  };
+}
+
+/** Asks the printer whether it can print, before a ticket is sent: true, false (paper out, cover open), or null when it says
+ *  nothing within `ms`. Why before: a ticket sent to a printer out of paper waits on its way and comes out once it is refilled;
+ *  sent again every few seconds meanwhile, the kitchen then got the same order up to five times. */
+function askReady(s: Socket, ms: number): Promise<boolean | null> {
+  return new Promise((resolve) => {
+    const done = (a: boolean | null) => { clearTimeout(late); s.off("data", read); s.off("close", gone); resolve(a); };
+    const read = guarded("a printer's answer", printerSays({ ready: done }), () => done(null)), gone = () => done(null);
+    const late = setTimeout(() => done(null), ms);
+    s.on("data", read); s.once("close", gone);
+    s.write(ASK_READY);
+  });
+}
+
+/** Sends the ticket on an open connection, then asks whether it was taken; resolves once the printer says so, or took it all
+ *  and closed the connection. The printer has `ms` for each 16 KB and for the end, counted here and not by the socket. Why: the
+ *  socket's own limit starts again with every word the printer says, so one out of paper that keeps saying so would never fail.
+ *  Why the answer counts and not only the closing: a printer that keeps its connection open had its ticket printed again and
+ *  again. Why not simply all bytes sent: the system takes them for a printer that is stuck, and the ticket would be lost. */
+function deliver(s: Socket, ticket: Buffer, ms: number): Promise<void> {
+  const bytes = Buffer.concat([ticket, ASK_DONE]);
   return new Promise((resolve, reject) => {
     if (s.destroyed) { reject(new Error("the printer closed the connection")); return; }   // its "close" already passed
     let late: NodeJS.Timeout | undefined, at = 0;
+    s.on("data", guarded("a printer's answer", printerSays({ done: () => { if (at >= bytes.length) { resolve(); s.destroy(); } } }), () => undefined));
     s.once("error", reject);
     s.once("close", (failed) => { clearTimeout(late); if (failed || at < bytes.length) reject(new Error("the printer stopped")); else resolve(); });
     const next = () => {
@@ -171,6 +215,7 @@ export function createPrinters(opts: { addresses?: () => { host: string; port: n
   model?: (host: string) => Promise<string | null>; usb?: () => Seen[]; lookAgainMs?: number; sendMs?: number } = {}) {
   const number = opts.numberAt ?? numberAt, model = opts.model ?? askModel, usb = () => apart((opts.usb ?? usbPrinters)());
   let last: { at: number; list: Promise<Seen[]> } | null = null;
+  const answers = new Set<string>();   // the printers that ever said whether they are ready: from one of them, silence is "no"
 
   /** Every network printer: 64 addresses at a time, 400 ms each; a few seconds in all. */
   async function scan(): Promise<Seen[]> {
@@ -217,7 +262,13 @@ export function createPrinters(opts: { addresses?: () => { host: string; port: n
       }
       const s = await at(pick(await look(Infinity), id)) ?? await at(pick(await look(opts.lookAgainMs ?? LOOK_AGAIN_MS), id));
       if (!s) throw new Error("the printer was not found on the network");
-      return deliver(s, bytes, opts.sendMs ?? SEND_MS);
+      const ms = opts.sendMs ?? SEND_MS, ready = await askReady(s, Math.min(500, ms));
+      if (ready !== null) answers.add(id);
+      if (ready === false || (ready === null && !s.destroyed && answers.has(id))) {
+        s.destroy();
+        throw new Error("the printer is not ready (paper out, its cover open, or still busy)");
+      }
+      return deliver(s, bytes, ms);
     },
   };
 }

@@ -60,7 +60,7 @@ export function verifyJwt(token: string, key: string, nowSeconds: number): Claim
  *  updating by themselves and the PC's own pages refused staff (owner, 2026-12-02). */
 export function createCloudVerifier(cloudUrl: string, business: () => number | null, fetchJwks: () => Promise<{ keys: Record<string, unknown>[] }> =
   async () => (await fetch(`${cloudUrl.replace(/\/+$/, "")}/auth/v1/.well-known/jwks.json`, { signal: AbortSignal.timeout(10_000) })).json(),
-  clockMs: () => number = Date.now) {
+  clockMs: () => number = () => performance.now()) {   // a counter, not the clock: set back, the clock would keep the keys unread for years
   let keys = new Map<string, KeyObject>();
   let lastTry = -Infinity, lastRead = -Infinity;
   async function refresh() {
@@ -74,6 +74,8 @@ export function createCloudVerifier(cloudUrl: string, business: () => number | n
   }
   const tryNow = () => void refresh().catch(() => undefined);
   return {
+    /** False while no key was ever read: no cloud login can be checked, which says nothing about the person. */
+    ready: () => keys.size > 0,
     /** Reads the cloud's public keys again now. */
     refresh,
     /** Called every minute: reads them when it has none (once a minute) or when the last read is an hour old. */
@@ -94,7 +96,7 @@ export function createCloudVerifier(cloudUrl: string, business: () => number | n
       const ok = cryptoVerify("sha256", Buffer.from(`${parts[0]}.${parts[1]}`), { key, dsaEncoding: "ieee-p1363" }, Buffer.from(parts[2], "base64url"));
       if (!ok) return null;
       const { iat, exp, id_business, id_staff, role, sub } = claims;
-      if (typeof iat !== "number" || typeof exp !== "number" || exp <= nowSeconds || iat > nowSeconds + 60 || exp - iat > HOURS * 3600) return null;
+      if (typeof iat !== "number" || typeof exp !== "number" || exp <= nowSeconds || exp - iat > HOURS * 3600) return null;   // made by the cloud's clock: a PC a little behind takes it too
       if (!Number.isSafeInteger(id_business) || !Number.isSafeInteger(id_staff) || role !== "authenticated" || typeof sub !== "string") return null;
       if (id_business !== business()) return null;   // another business's login, signed by the same cloud
       return claims as Claims;

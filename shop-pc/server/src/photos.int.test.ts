@@ -158,7 +158,8 @@ test("the worker: sends a photo after its row, marks it; fetches what it lacks; 
   let clock = Date.now();
   const puts: string[] = [], removed: string[][] = [];
   const cloudFiles = new Map<string, Buffer>();
-  const cloud = { putPhoto: async (path: string, b: Buffer) => { puts.push(path); cloudFiles.set(path, b); },
+  let during: (() => void) | null = null;   // happens once, while a photo is being sent
+  const cloud = { putPhoto: async (path: string, b: Buffer) => { during?.(); during = null; puts.push(path); cloudFiles.set(path, b); },
     getPhoto: async (path: string) => cloudFiles.get(path) ?? null,
     removePhotos: async (paths: string[]) => { removed.push(paths); },
     rpc: async (name: string) => (name === "list_orphan_product_images" ? ["1/products/1001/888888.webp"] : null) } as unknown as Cloud;
@@ -216,6 +217,20 @@ test("the worker: sends a photo after its row, marks it; fetches what it lacks; 
     assert.equal(store.has(left), false, "a removed photo's file: gone");
     assert.equal(store.has(fresh), true, "a file just written: kept");
     assert.equal(store.has(a.cloud_path), true, "a photo's own file: kept");
+    // weak internet: one round takes 15 minutes, and a photo added in its second minute is not among the rows it read
+    const slow = await addPhoto();
+    store.write(slow.cloud_path, webp());
+    await sent(slow.id);
+    const meanwhile = "1/products/1001/777780.webp";
+    during = () => {
+      store.write(meanwhile, webp());
+      utimesSync(join(dir, "products/1001/777780.webp"), clock / 1000 + 60, clock / 1000 + 60);
+      clock += 15 * 60_000;
+    };
+    const n = rounds;
+    worker.wake();
+    while (rounds === n || during) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(store.has(meanwhile), true, "a photo added during a long round: kept");
   } finally {
     await worker.stop();
   }

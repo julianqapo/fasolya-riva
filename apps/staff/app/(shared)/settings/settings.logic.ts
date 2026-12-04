@@ -13,25 +13,27 @@ import type { BusinessSettings, City, CurrencyPage, CurrencySort, RateDirection,
 import type { PcVersion, ShopPcStatus } from "@fasolya/services/shop-pc";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { useToast } from "@fasolya/ui/components/Toast";
+import { useSession } from "../../session.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
 const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "LOCATION_TOO_FAR", "BUSINESS_CLOSED", "WEAK_PASSWORD", "USERNAME_TAKEN", "CITY_REQUIRED",
   "STREET_REQUIRED", "NAME_REQUIRED", "PASSWORD_REQUIRED", "NOTE_REQUIRED", "GPS_DENIED", "GPS_FAILED", "CURRENCY_LOCKED", "BASE_CURRENCY_DELETE", "CURRENCY_IN_USE", "REAUTH_NEEDED", "LOGIN_AGAIN",
-  "RATE_REQUIRED", "CODE_REQUIRED", "CONFIRM_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY",
-  "SERVER_NOT_PENDING", "SERVER_ELSEWHERE", "CLOUD_ONLY", "OWNER_ONLY", "NO_UPDATE", "CLOUD_UNREACHABLE", "UPDATE_BAD_SIGNATURE", "UPDATE_BAD_PACKAGE", "UPDATE_POSTGRES_FAILED",
+  "RATE_REQUIRED", "CODE_REQUIRED", "CONFIRM_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "EMERGENCY_CLOSED",
+  "SERVER_NOT_PENDING", "SERVER_ELSEWHERE", "SWITCH_FINISHED", "SWITCH_BUSY", "CLOUD_ONLY", "OWNER_ONLY", "NO_UPDATE", "CLOUD_UNREACHABLE", "UPDATE_BAD_SIGNATURE", "UPDATE_BAD_PACKAGE", "UPDATE_POSTGRES_FAILED",
   "UPDATE_NOT_FOUND", "UPDATE_DISK_FULL", "UPDATE_NOT_SAVED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 type Win = { kind: "currency"; currency: SettingsCurrency | null } | { kind: "remove"; currency: SettingsCurrency }
   | { kind: "rate"; currency: SettingsCurrency } | { kind: "close" } | { kind: "location" } | { kind: "pos" } | { kind: "note" }
-  | { kind: "approve_pc" } | { kind: "switch_pc" } | { kind: "move_pc" } | { kind: "pos_reset" } | { kind: "update_pc" };
+  | { kind: "approve_pc" } | { kind: "switch_pc" } | { kind: "move_pc" } | { kind: "back_pc" } | { kind: "pos_reset" } | { kind: "update_pc" };
 /** The three parts of Settings, a switch in the top bar (as designed in parked/apple-design/studio.html). */
 export type Part = "currencies" | "business" | "notes";
 
 export function useSettings(t: T) {
   const { db } = useServices();
+  const { retry: readSession } = useSession();
   const toast = useToast();
   const [page, setPage] = useState<CurrencyPage | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -127,7 +129,7 @@ export function useSettings(t: T) {
     const id = setTimeout(() => { void withTimeout(db.settings.cities(loc.search)).then(setCities, () => setCities([])); }, 250);
     return () => clearTimeout(id);
   }, [db, win?.kind, loc.search, loc.city]);
-  const openBiz = useCallback((kind: "location" | "pos" | "pos_reset" | "note" | "approve_pc" | "switch_pc" | "move_pc" | "update_pc", from: DOMRect | null) => {
+  const openBiz = useCallback((kind: "location" | "pos" | "pos_reset" | "note" | "approve_pc" | "switch_pc" | "move_pc" | "back_pc" | "update_pc", from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin({ kind });
     const l = biz?.location;
     if (kind === "location") { setLoc({ search: "", city: l?.city ?? null, street: l?.street ?? "", unit: l?.unit ?? "", directions: l?.directions ?? "",
@@ -208,6 +210,11 @@ export function useSettings(t: T) {
     await runBiz(() => db.shopPc.moveToCloud(), t("toast.pc_move"));
     void loadPc();
   }, [runBiz, db, t, loadPc]);
+  // GO BACK TO CLOUD: the switch is stopped; who is signed in is read again, so this screen is not view only any more
+  const backPc = useCallback(async () => {
+    await runBiz(() => db.shopPc.goBackToCloud(), t("toast.pc_back"));
+    void loadPc(); void readSession();
+  }, [runBiz, db, t, loadPc, readSession]);
   // Update now (the owner, on the shop PC): the PC finishes its printing and starts the new version; this screen loses the
   // PC for a few seconds ("server offline") and comes back by itself
   const updatePc = useCallback(async () => {
@@ -260,7 +267,7 @@ export function useSettings(t: T) {
     loc, setLoc: <K extends keyof typeof loc>(k: K, v: (typeof loc)[K]) => { setLoc((l) => ({ ...l, [k]: v })); setProblem(null); }, cities, locate, saveLocation,
     pos, posChecks: passwordChecks(pos.password), setPos: <K extends keyof typeof pos>(k: K, v: (typeof pos)[K]) => { setPos((p) => ({ ...p, [k]: v })); setProblem(null); }, savePos, savePosReset,
     noteText, setNoteText: (v: string) => { setNoteText(v); setProblem(null); }, saveNote, removeNote, removing,
-    pc, pcError, approvePc, rejectPc, switchPc, movePc, pcVer, updatePc,
+    pc, pcError, approvePc, rejectPc, switchPc, movePc, backPc, pcVer, updatePc,
   };
 }
 export type SettingsState = ReturnType<typeof useSettings>;

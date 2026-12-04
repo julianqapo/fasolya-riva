@@ -7,6 +7,7 @@
 // answers the highest it has ("last"), the unsent rows are numbered after it, and they go at the next round.
 import type { Database } from "./db.ts";
 import type { Cloud } from "./cloud.ts";
+import { jobFailed } from "./guard.ts";
 
 type LogRow = { id: number };
 const BATCH = 200;
@@ -40,7 +41,7 @@ export function startLogPush(opts: { db: Database; cloud: Cloud; idBusiness: num
   const done = (async () => {
     while (!stopped) {
       let more = false;
-      try { more = await once(); } catch (e) { say(`waiting: ${(e as Error).message}`); }
+      try { more = await once(); } catch (e) { jobFailed(say, "sending the error log", e); }
       if (!more && !stopped) await sleep(opts.sleepMs ?? SLEEP_MS);
     }
   })();

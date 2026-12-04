@@ -47,6 +47,13 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
   beside the old one, forced to the disk and swapped in, so a power cut never leaves half of it. Why: the password was saved last.
   Example: on Adam's slow PC the first start took two minutes and Setup stopped; run again, as its message said, it found a database
   nobody had the password of, every time.
+- **On Windows the database is made with the rights of the person running Setup, for that moment only (2026-12-04):** PostgreSQL's
+  `initdb` gives up its administrator's rights before it starts, and the data folder answers only SYSTEM and administrators. So
+  `first-run.ts` gives that person `pgdata.new` and the password's file only, never the data folder itself (`config.env` holds every
+  password); afterwards the password's file is deleted, the folder goes to the database service's account, and the person's right is
+  taken away again. People and accounts are named by Windows' own ids (`S-1-5-20`), since their names are translated.
+  Why: without it `initdb` was refused its own folder, and Setup failed on every Windows PC. Example: Riva runs Setup on a new
+  mini-PC; "Permission denied", every time, also when run again.
 - **On Linux, root writes nothing in the program's folder and runs nothing from it (2026-12-03):** `/var/lib/fasolya` belongs to the
   program's own user, so the package's install and the PostgreSQL helper write there as that user (`runuser`; `first-run.ts`: goOnAs),
   and the setup runs from `/usr/lib/fasolya`, which only root can change. Why: whoever breaks into the program must not get the
@@ -192,6 +199,9 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it wi
 - On a new install, another program holding port 3400 keeps the setup page from opening until that program is closed (a PC
   already paired works on: shop-pc/server/README.md, `FASOLYA_PORT`).
 - Setup on a clean Windows (no Visual C++ files yet) was built on a Mac and not run: the first install on a new PC shows it.
+- The database made by Setup's person (rights above) was tested with stand-ins for Windows' `icacls` and `whoami` and a real
+  PostgreSQL on a Mac: the first install on a real Windows PC shows it. Run Setup there as an ordinary person who types an
+  administrator's password, too: then Windows runs it as the administrator.
 - Not tried on a real Windows PC or Linux mini-PC: the PostgreSQL switch was tested with a stand-in for the Windows service
   manager, the Linux package's scripts with stand-ins for the system's commands.
 - PostgreSQL started again was tried with a real PostgreSQL ended by force on a Mac, not with Windows' service manager or

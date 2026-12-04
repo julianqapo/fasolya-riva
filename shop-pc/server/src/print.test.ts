@@ -12,12 +12,14 @@ import { drawTicket, escpos } from "./ticket.ts";
 import { createHandler } from "./server.ts";
 import { signJwt } from "./jwt.ts";
 import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
-import { createPrinters, readModel, readNeighbourTable, usbPrinters, writeDevice } from "./printers.ts";
+import { createPrinters, readModel, readNeighbourTable, printerSays, usbPrinters, writeAll, writeDevice } from "./printers.ts";
 import { execFileSync } from "node:child_process";
 import { closeSync, constants, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, Socket, type Server } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { open as openFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 
 const line = (id: number, names: string[], over: object = {}) => ({ id, product: { ar: "شاورما" }, quantity: 1, note: null, customer_number: null,
   gift_place: null, waiter: "sara", cancelled: false, created_at: "2026-12-01T19:30:00Z", printers: names.map((n) => ({ hardware_id: n, name: n, paper_mm: 80 })), ...over });
@@ -66,7 +68,7 @@ test("a long pause: no request while all is well; a failed ticket, a lost answer
   works = true; await pass(5_000);
   assert.deepEqual([looks, printed, waiting.length], [5, 1, 0], "paper in: printed within 5 seconds");
   await pass(5_000);
-  assert.equal(looks, 6, "one more look: the cloud gives only 20 bills at a time");
+  assert.equal(looks, 6, "one more look: each printer prints at most 20 tickets a round");
   await pass(50_000);
   assert.equal(looks, 6, "and quiet again");
 
@@ -139,6 +141,57 @@ test("a printer that fails slowly never holds back the others; it is not tried a
   assert.equal(barTries, 1, "the bar failed once; its other tickets wait for the next round, not 10 seconds each");
 });
 
+test("a bill is marked as soon as its own printers took it, not once every printer is done; a slow mark never holds up the next ticket", async () => {
+  const waiting = [1, 2, 3].map((n) => ({ id_reservation: 400 + n, place: n, order_type: "on_site", lines: [line(n, ["kitchen"])] }));
+  waiting.push({ id_reservation: 404, place: 4, order_type: "on_site", lines: [line(4, ["bar"])] });
+  const marked: number[] = [];
+  let kitchen = 0, barFailed = false;
+  const p = startPrinting({ zone: async () => null, sleepMs: 10_000, log: () => undefined,
+    source: { jobs: async () => waiting, mark: async (ids) => { await new Promise((r) => setTimeout(r, 60)); marked.push(...ids); } },
+    send: async (printer) => { if (printer === "bar") { await new Promise((r) => setTimeout(r, 600)); barFailed = true; throw new Error("paper out"); } kitchen++; } });
+  await new Promise((r) => setTimeout(r, 55));
+  assert.equal(kitchen, 3, "printed without waiting for the marks");
+  await new Promise((r) => setTimeout(r, 250));
+  assert.deepEqual([marked.sort(), barFailed], [[1, 2, 3], false], "marked while the bar's printer is still being tried: a power cut now prints nothing twice");
+  await p.stop();
+  assert.deepEqual(marked, [1, 2, 3], "each marked once");
+});
+
+test("a mark that failed is tried again and the ticket is never printed again", async () => {
+  const job = { id_reservation: 1, place: 1, order_type: "on_site", lines: [line(1, ["kitchen"])] };
+  let sent = 0, tries = 0, waiting = [job];
+  const p = startPrinting({ zone: async () => null, sleepMs: 10, log: () => undefined, send: async () => { sent++; },
+    source: { jobs: async () => waiting, mark: async () => { if (++tries < 4) throw new Error("no answer"); waiting = []; } } });
+  for (let i = 0; i < 100 && waiting.length; i++) await new Promise((r) => setTimeout(r, 10));
+  await p.stop();
+  assert.deepEqual([sent, tries], [1, 4]);
+});
+
+test("stopped in the middle of a long list: the ticket under way ends and is marked, the others wait for the restart", async () => {
+  const waiting = [1, 2, 3].map((n) => ({ id_reservation: n, place: n, order_type: "on_site", lines: [line(n, ["kitchen"])] }));
+  const marked: number[] = [];
+  let sent = 0;
+  const p = startPrinting({ zone: async () => null, sleepMs: 10_000, log: () => undefined, source: { jobs: async () => waiting, mark: async (ids) => { marked.push(...ids); } },
+    send: async () => { sent++; await new Promise((r) => setTimeout(r, 100)); } });
+  await new Promise((r) => setTimeout(r, 50));
+  await p.stop();
+  assert.deepEqual([sent, marked], [1, [1]]);
+});
+
+test("one printer out of paper with many bills never holds back the others' later bills, also where a section prints on both", async () => {
+  // 30 bills with a drink (the bar's printer is off), each with a starter that prints in the kitchen AND at the bar; then table 31's grill
+  const waiting = Array.from({ length: 30 }, (_, n) => ({ id_reservation: n + 1, place: n + 1, order_type: "on_site", lines: [line(100 + n, ["bar"]), line(200 + n, ["kitchen", "bar"])] }));
+  waiting.push({ id_reservation: 31, place: 31, order_type: "on_site", lines: [line(999, ["kitchen"])] });
+  const marked: number[] = [];
+  let kitchen = 0, round = 0;
+  const p = startPrinting({ zone: async () => null, sleepMs: 10, log: () => undefined,
+    source: { jobs: async () => { round++; return waiting; }, mark: async (ids) => { marked.push(...ids); for (const j of waiting) j.lines = j.lines.filter((l) => !ids.includes(l.id)); } },
+    send: async (printer) => { if (printer === "bar") throw new Error("paper out"); kitchen++; if (round === 1) assert.ok(kitchen <= 20, "20 a round"); } });
+  for (let i = 0; i < 200 && !marked.length; i++) await new Promise((r) => setTimeout(r, 10));
+  await p.stop();
+  assert.deepEqual([marked, kitchen], [[999], 31], "table 31's grill printed in the second round; nothing twice");
+});
+
 test("a USB printer that takes nothing fails within its time, instead of waiting forever; one that reads gets every byte", async () => {
   // a named pipe stands in for /dev/usb/lp0: a reader that never reads is a printer out of paper
   const dir = mkdtempSync(join(tmpdir(), "fasolya-usb-"));
@@ -163,6 +216,33 @@ test("a USB printer that takes nothing fails within its time, instead of waiting
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("a USB ticket is done only once the printer took its last piece; its time starts again with each piece", async () => {
+  // Linux's printer driver (drivers/usb/class/usblp.c): one piece on its way at a time, reported as written at once; the next write
+  // waits for it (EAGAIN), an empty one too; closing drops the piece still on its way
+  const printer = (pieceMs: number) => {
+    let onWay: number | null = null, until = 0, paper = 0;
+    const land = () => { if (onWay !== null && Date.now() >= until) { paper += onWay; onWay = null; } };
+    return { close: () => { land(); onWay = null; return paper; },
+      write: async (_b: Buffer, _at: number, length: number) => {
+        land();
+        if (onWay !== null) throw Object.assign(new Error("try again"), { code: "EAGAIN" });
+        const n = Math.min(length, 8192);
+        if (n) { onWay = n; until = Date.now() + pieceMs; }
+        return { bytesWritten: n };
+      } };
+  };
+  const ticket = Buffer.alloc(36_889, 0x41), works = printer(8);
+  await writeAll(works, ticket, 1_000);
+  assert.equal(works.close(), ticket.length, "the last dish and the cut are on paper");
+  const slow = printer(120);
+  await writeAll(slow, ticket, 300);                       // 5 pieces, 600 ms in all: longer than its time, never stuck
+  assert.equal(slow.close(), ticket.length, "a long ticket on a slow printer");
+  await assert.rejects(writeAll(printer(60_000), ticket, 200), /did not take the ticket/, "stuck");
+  // the last, empty write really reaches the system (Node skips an empty buffer): a file opened only to read refuses it
+  const f = await openFile(fileURLToPath(import.meta.url), "r");
+  try { await assert.rejects(f.write(ticket, ticket.length, 0), { code: "EBADF" }); } finally { await f.close(); }
+});
+
 test("each printer gets its ticket as wide as its own paper", async () => {
   const job = { id_reservation: 412, place: 5, order_type: "on_site", lines: [line(1, [], { printers: [
     { hardware_id: "net:kitchen", name: "Kitchen", paper_mm: 80 }, { hardware_id: "usb:cashier", name: "Cashier", paper_mm: 58 }] })] };
@@ -176,12 +256,15 @@ test("each printer gets its ticket as wide as its own paper", async () => {
   assert.equal(bytesAcross(sent.get("usb:cashier")), 48, "58 mm: 384 dots");
 });
 
+/** What comes out on paper: all that was sent but the program's two questions (printers.ts: are you ready, did you take it all). */
+const onPaper = (sent: string) => sent.replace("\x10\x04\x01", "").replace("\x1dr\x01", "");
+
 /** Pretend printers on this computer: each on a port of its own (its "address"), with the factory number the shop's network
  *  would show there. `move` gives them other addresses, as a router does. */
 async function shop(n: number) {
   const got = new Map<number, string[]>(), servers: Server[] = [], ports: number[] = [];
   for (let i = 0; i < n; i++) {
-    const s = createServer((sock) => { let text = ""; sock.on("data", (d) => { text += d; }); sock.on("error", () => undefined); sock.on("end", () => { if (text) got.get(port)!.push(text); }); });
+    const s = createServer((sock) => { let text = ""; sock.on("data", (d) => { text += d; }); sock.on("error", () => undefined); sock.on("end", () => { text = onPaper(text); if (text) got.get(port)!.push(text); }); });
     await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
     const port = (s.address() as { port: number }).port;
     got.set(port, []); servers.push(s); ports.push(port);
@@ -230,7 +313,7 @@ test("a printer that talks back prints its ticket once; one that only talks and 
   let got = 0, stuck = false;
   const talker = createServer((sock) => {
     sock.on("error", () => undefined); sock.on("data", (d) => { got += d.length; });
-    const talk = setInterval(() => { if (sock.writable) sock.write("\x1d\x0c\x00\x00"); }, 5);   // "paper low", as automatic status does
+    const talk = setInterval(() => { if (sock.writable) sock.write("\x1c\x0c\x00\x00"); }, 5);   // "paper low", as automatic status does
     sock.write("\x14\x00\x00\x0f");
     sock.on("close", () => clearInterval(talk));
     if (stuck) sock.pause();
@@ -241,15 +324,70 @@ test("a printer that talks back prints its ticket once; one that only talks and 
   const ticket = Buffer.alloc(8 * 1024 * 1024, 0x41);   // more than this computer keeps for a printer that does not read
   try {
     await printers.send(`net:${KITCHEN}`, Buffer.from("grill"));
-    for (let i = 0; i < 100 && got < 5; i++) await new Promise((r) => setTimeout(r, 10));
-    assert.equal(got, 5);
+    const ASKED = 6;   // the two questions, 3 bytes each
+    for (let i = 0; i < 100 && got < 5 + ASKED; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(got, 5 + ASKED);
+    got = 0;
     await printers.send(`net:${KITCHEN}`, ticket);
-    for (let i = 0; i < 100 && got < 5 + ticket.length; i++) await new Promise((r) => setTimeout(r, 10));
-    assert.equal(got, 5 + ticket.length, "a long ticket arrives whole");
+    for (let i = 0; i < 100 && got < ticket.length + ASKED; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(got, ticket.length + ASKED, "a long ticket arrives whole");
     stuck = true;   // out of paper: it takes nothing more and says so again and again
     const late = new Promise((_, no) => setTimeout(() => no(new Error("still waiting")), 3_000).unref());
     await assert.rejects(Promise.race([printers.send(`net:${KITCHEN}`, ticket), late]), /did not answer/, "its talking never keeps the worker waiting");
   } finally { await new Promise((r) => { talker.close(r); }); }
+});
+
+/** A pretend ESC/POS printer that answers both questions as the real ones do. `is` changes while it runs. */
+async function talking(is: { ready: boolean; silent?: boolean; hangsUp?: boolean }) {
+  const papers: string[] = [], open: Socket[] = [];
+  let asked = 0;
+  const server = createServer({ allowHalfOpen: true }, (sock) => {
+    let text = "";
+    open.push(sock);
+    sock.on("error", () => undefined);
+    sock.on("data", (d) => {
+      if (d.includes("\x10\x04\x01")) { asked++; if (!is.silent) sock.write(Buffer.from([is.ready ? 0x12 : 0x1a])); }
+      text += onPaper(d.toString("latin1"));
+      if (d.includes("\x1dr\x01")) { if (text) papers.push(text); sock.write(Buffer.from([0x14, 0x00, 0x00, 0x0f, 0x00])); }   // first a word of its own, then the answer
+    });
+    sock.on("end", () => { if (is.hangsUp) sock.end(); });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const port = (server.address() as { port: number }).port, id = "net:00:11:62:aa:bb:01";
+  const printers = createPrinters({ usb: () => [], lookAgainMs: 60_000, sendMs: 300, model: async () => null, addresses: () => [{ host: "127.0.0.1", port }], numberAt: async () => id.slice(4) });
+  return { papers, asked: () => asked, send: (t: string) => printers.send(id, Buffer.from(t)), close: () => new Promise((r) => { server.close(r); for (const x of open) x.destroy(); }) };
+}
+
+test("a printer that takes the ticket but never hangs up prints it once: its own answer counts", async () => {
+  const p = await talking({ ready: true });
+  try { await p.send("grill"); assert.deepEqual(p.papers, ["grill"]); } finally { await p.close(); }
+});
+
+test("a printer out of paper is sent nothing, however often it is tried; refilled, it prints the ticket once", async () => {
+  const is = { ready: false, silent: false, hangsUp: true }, p = await talking(is);
+  try {
+    for (let i = 0; i < 4; i++) await assert.rejects(p.send("grill"), /not ready/);
+    assert.deepEqual([p.papers, p.asked()], [[], 4], "asked each time, nothing sent");
+    is.silent = true;   // still busy with another connection: one that answered before and is silent now is not ready either
+    await assert.rejects(p.send("grill"), /not ready/);
+    Object.assign(is, { ready: true, silent: false });
+    await p.send("grill");
+    assert.deepEqual(p.papers, ["grill"]);
+  } finally { await p.close(); }
+});
+
+test("a printer that never answers questions still gets its tickets", async () => {
+  const p = await talking({ ready: true, silent: true, hangsUp: true });
+  try { await p.send("grill"); assert.deepEqual(p.papers, ["grill"]); } finally { await p.close(); }
+});
+
+test("what a printer says: answers told apart from its own words, also cut in two; garbage is no answer", () => {
+  const heard = (...parts: number[][]) => { const out: string[] = []; const read = printerSays({ ready: (y) => out.push(y ? "ready" : "not ready"), done: () => out.push("done") }); for (const x of parts) read(Buffer.from(x)); return out; };
+  assert.deepEqual(heard([0x12], [0x16]), ["ready", "ready"]);
+  assert.deepEqual(heard([0x1a]), ["not ready"]);
+  assert.deepEqual(heard([0x00], [0x03], [0x0c]), ["done", "done", "done"]);
+  assert.deepEqual(heard([0x1c, 0x0c, 0x00, 0x00, 0x14, 0x00], [0x00, 0x0f]), [], "its own 4-byte words are never an answer");
+  assert.deepEqual(heard([0xff, 0x80, 0x41, 0x0a, 0x11, 0x13], []), [], "garbage");
 });
 
 test("a printer that says it is busy and hangs up never counts as having taken the ticket", async () => {

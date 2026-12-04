@@ -162,6 +162,14 @@ MODE A — HYBRID (local server is source of truth)
       SYNC_CLOCK_DRIFT to system_error_log (severity 'warning', both times in
       error_details, once a day while it lasts) and the owner sees a line at the top of every
       screen on the shop PC's address until the clock is right. It never blocks work.
+    - Staff logins do not go by a wrong clock (2026-12-04): the PC makes and checks them with the
+      cloud's time while its clock is wrong, and without an answer since its start never with a
+      time before the last right one (kept in <data>/last-time every minute, counted on). A
+      tablet counts the 12 hours on its own clock from the moment it logs in.
+      Why: a login carries the time it was made. Example: the PC woke up in 2020 without
+      internet; every login had "ended" 6 years ago, and no tablet could log in all evening.
+      A clock that jumped ahead while the cloud never answered since the start is believed;
+      once the cloud answers, everybody logs in once more.
       (Replaced: compared on every sync push. Why: a PC years off is refused by the cloud's
       certificate and never gets to push, so the worst case was the one nobody was told about.)
     - Bills already saved with a wrong date are not changed: nobody can know their real time.

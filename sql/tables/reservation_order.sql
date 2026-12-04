@@ -174,9 +174,11 @@
 --   Bill, product, quantity, prices and batch never change after saving (LINE_LOCKED).
 --   #activate realtime table
 --
---   UNIQUE (id_business, id_reservation_order_pending)
+--   UNIQUE INDEX (id_business, id_reservation_order_pending) WHERE NOT is_deleted
 --     Why: guarantees one bill line per online order line even if two waiters approve the
---     same order at the same moment. Because approve_online_order places all lines of an
+--     same order at the same moment. Cancelled lines do not count (0218, ORDER SENT AGAIN RULE): an order the customer
+--     cancelled, and sent again, goes on a bill a second time, and its cancelled line stays as it was. Example: Sara's
+--     pizza was cancelled while the shop was offline and taken off the bill; she sends it again, and it must be cooked. Because approve_online_order places all lines of an
 --     order in one transaction, it also guarantees one bill per order (see that function). NULLs do not conflict, so staff-added lines and
 --     split children are not affected.
 --
@@ -355,7 +357,6 @@ CREATE TABLE public.reservation_order (
   created_at                   timestamptz   NOT NULL DEFAULT pg_catalog.now(),
   updated_at                   timestamptz   NOT NULL DEFAULT pg_catalog.now(),
   CONSTRAINT reservation_order_pkey PRIMARY KEY (id_business, id),
-  CONSTRAINT reservation_order_pending_key UNIQUE (id_business, id_reservation_order_pending),
   CONSTRAINT reservation_order_bill_fkey FOREIGN KEY (id_business, id_reservation)
     REFERENCES public.reservation (id_business, id) ON DELETE RESTRICT,
   CONSTRAINT reservation_order_product_fkey FOREIGN KEY (id_business, id_product)
@@ -388,5 +389,8 @@ CREATE TABLE public.reservation_order (
 
 CREATE INDEX reservation_order_bill_idx ON public.reservation_order (id_business, id_reservation);
 CREATE INDEX reservation_order_parent_idx ON public.reservation_order (id_business, parent_order_id);
+-- 0218: one line per app order among the lines not cancelled (it was a UNIQUE constraint over all of them)
+CREATE UNIQUE INDEX reservation_order_pending_key ON public.reservation_order (id_business, id_reservation_order_pending)
+  WHERE NOT is_deleted;
 CREATE INDEX reservation_order_unprinted_idx ON public.reservation_order (id_business, created_at)
   WHERE NOT is_printed;

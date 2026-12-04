@@ -33,7 +33,7 @@ type T = ReturnType<typeof useT>;
 const when = (d: Date, language: Language) => formatDateTime(d, language, businessZone(),
   { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 /** The codes the shared words explain; anything else is "Something went wrong" (and the console says which). */
-const KNOWN = ["NO_PERMISSION", "STAFF_INACTIVE", "OFFLINE", "DATABASE_AWAY", "TIMEOUT", "SERVER_REPLACED"];
+const KNOWN = ["NO_PERMISSION", "STAFF_INACTIVE", "OFFLINE", "DATABASE_AWAY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED", "TIMEOUT", "SERVER_REPLACED"];
 const fade = { initial: { opacity: 0 }, animate: { opacity: 1, transition: { duration: duration.base / 1000, ease: easing.out } },
   exit: { opacity: 0, transition: { duration: duration.fast / 1000, ease: easing.in } } };
 

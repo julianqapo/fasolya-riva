@@ -31,7 +31,7 @@ test("the error page's words and every help text exist in every language", () =>
   for (const lang of ["en", "ar", "syr", "ku"]) {
     const words = JSON.parse(readFileSync(`shared/ui/i18n/${lang}.json`, "utf8")) as Record<string, string>;
     for (const key of ["crashed.title", "crashed.sub", "crashed.line", "try_again", ...helpKeys(crashedHelp),
-      "signin_check.title", "signin_check.sub", "signin_check.CLOUD_UNREACHABLE", "error.OFFLINE", "error.TIMEOUT", "error.UNKNOWN", "error.DATABASE_AWAY",
+      "signin_check.title", "signin_check.sub", "error.CLOUD_UNREACHABLE", "error.EMERGENCY_CLOSED", "error.OFFLINE", "error.TIMEOUT", "error.UNKNOWN", "error.DATABASE_AWAY",
       ...helpKeys(notCheckedHelp)])
       assert.ok(words[key], `shared/ui/i18n/${lang}.json has no "${key}"`);
   }

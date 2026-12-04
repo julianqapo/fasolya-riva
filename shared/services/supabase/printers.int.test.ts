@@ -94,7 +94,7 @@ test("at the shop: the printers and the test print are the shop PC's, with the s
   });
   await new Promise<void>((done) => pc.listen(0, "127.0.0.1", done));
   const base = `http://127.0.0.1:${(pc.address() as AddressInfo).port}`;
-  const shop = supabasePrinters(null as never, (c) => { gone = c; }, { base, token: () => "a-login" });
+  const shop = supabasePrinters(null as never, (c) => { gone = c; }, { base, token: async () => "a-login" });
   const one = { hardwareId: HARDWARE, name: "Printer 2", text: "Find this name", paperMm: 58 } as const;
   try {
     answer = [200, JSON.stringify([{ id: HARDWARE, connection: "network", model: "EPSON TM-T20" }])];

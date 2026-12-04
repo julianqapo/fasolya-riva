@@ -54,6 +54,12 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     POS login is set. Example: Ali sets up the new mini-PC at 09:10; Riva, at home, sees "Ali asked 09:10", approves, then
     switches; ten minutes later the restaurant works on the PC even with the internet down. On the shop PC's own address the
     card says to do this on the cloud address (CLOUD_ONLY).
+    While that switch is still going on, **Go back to the cloud** opens its window (red): the switch stops and the cloud takes
+    orders again at once; what was ordered on the PC since then is lost and entered again here, and the PC must be approved
+    again for another try (go_back_to_cloud, the fresh email sign-in; GO BACK TO CLOUD). It stays open on the view-only cloud
+    address, and the page is no longer view only right after. Pressed once the switch is over: SWITCH_FINISHED; the cloud busy
+    for a moment: SWITCH_BUSY. Why: until the copy is done nobody can take an order anywhere. Example: the new PC's disk breaks
+    at 40% at 11:00; Riva goes back to the cloud, and lunch is served.
     On a business working on its shop PC, **Move back to the cloud** opens its window (red: from then
     on the shop needs the internet to take orders): the PC sends every change still waiting, then both copies are checked; orders pause for a few minutes at the end;
     then staff log in again at the same address and the PC keeps printing (request_mode_switch('cloud'), the fresh email

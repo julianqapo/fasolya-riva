@@ -8,7 +8,8 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
   (the owner's new shop PC password still waiting for the PC), `unsent`,
   `lastSyncedAt`, `pcSeenAt` and `syncProblem` OUT_OF_TOUCH / STUCK / SWITCH_REFUSED), `approve(id)`
   (`approve_local_server`, exactly the PC shown; REAUTH_NEEDED without a fresh email login, SERVER_NOT_PENDING when another PC
-  asked since, SERVER_ELSEWHERE for a PC that is another business's server), `reject()` (`reject_local_server`), `switchToShopPc()` (`request_mode_switch('hybrid')`), `moveToCloud()` (`request_mode_switch('cloud')`, SYNC BARRIER;
+  asked since, SERVER_ELSEWHERE for a PC that is another business's server), `reject()` (`reject_local_server`), `switchToShopPc()` (`request_mode_switch('hybrid')`), `goBackToCloud()` (`go_back_to_cloud`, only while that
+  switch is still going on, GO BACK TO CLOUD; SWITCH_FINISHED when it is over, SWITCH_BUSY: try again), `moveToCloud()` (`request_mode_switch('cloud')`, SYNC BARRIER;
   INVALID_VALUE when the business is not on its shop PC). On the shop PC's
   own address these answer CLOUD_ONLY: the owner pairs from the cloud address.
 - On the shop PC, its setup page: `setupStatus()` (from another device the PC asks for a staff login, LOGIN_AGAIN; on this
@@ -34,10 +35,10 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
 - On the shop PC's own address, Settings' **This shop PC** card (built 2026-12-01): `pcVersion()` (`GET /setup/v1/updates`,
   any staff login: this PC's version, the next one (`ready` once downloaded; `back` for a withdrawn version) and its
   problem code; null on the cloud address and on a PC that was not installed, which has no updates) and `updateNow()`
-  (`POST /setup/v1/update-now`, the owner: OWNER_ONLY for anyone else, NO_UPDATE when none is ready, UPDATE_DISK_FULL or UPDATE_NOT_SAVED when the PC cannot save it; CLOUD_ONLY on the cloud
+  (both with the login this device holds, also an owner's email login; `POST /setup/v1/update-now`, the owner: OWNER_ONLY for anyone else, NO_UPDATE when none is ready, UPDATE_DISK_FULL or UPDATE_NOT_SAVED when the PC cannot save it; CLOUD_ONLY on the cloud
   address). For a business that works on the cloud the PC asks the cloud who the owner is: CLOUD_UNREACHABLE without internet. The updates themselves: shop-pc/installer/README.md.
 - Implementation: `supabase/shop-pc.ts`. The owner's card is tested on real rows in `supabase/shop-pc.int.test.ts`, on the
   development copy of the cloud database (NO DUMMY DATA RULE): a new owner signs up, a PC asks with a POS login, the owner
-  rejects it, approves exactly the one shown (never with a POS login: REAUTH_NEEDED) and asks to switch to it. The PC's own
+  rejects it, approves exactly the one shown (never with a POS login: REAUTH_NEEDED) asks to switch to it, and goes back to the cloud. The PC's own
   setup page (`/setup/v1/`) is the PC program's, tested in `shop-pc/server/src`. Why: the pretend PC answered what its
   writer expected; the real card showed that a PC the owner asked for names nobody as the asker.

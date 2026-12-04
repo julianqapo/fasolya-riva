@@ -73,8 +73,9 @@ function failure(cloudStatus: number, text: string): CloudError {
 }
 
 /** `token`: this PC's login, asked each time, since pairing renews it; `business`: the business it serves (pairing.ts). */
-export function createCloud(opts: { url: string; key: string; token: () => string | null; business: () => number | null; fetch?: typeof fetch }): Cloud {
-  const doFetch = opts.fetch ?? fetch;
+export function createCloud(opts: { url: string; key: string; token: () => string | null; business: () => number | null; fetch?: typeof fetch;
+  /** tests: the wait before joining again a live channel the cloud closed */ rejoinMs?: number }): Cloud {
+  const doFetch = opts.fetch ?? fetch, rejoinMs = opts.rejoinMs ?? 5_000;
   const base = opts.url.replace(/\/+$/, "");
   const need = () => {
     const t = opts.token();
@@ -161,7 +162,12 @@ export function createCloud(opts: { url: string; key: string; token: () => strin
         if (stopped) return;
         channel = client.channel(`shop-pc-${table}`)
           .on("postgres_changes", { event: "*", schema: "public", table }, guarded("a change from the cloud", (p: { eventType: "INSERT" | "UPDATE" | "DELETE" }) => onChange(p.eventType)))
-          .subscribe(guarded("a live connection to the cloud", (status) => { if (status === "SUBSCRIBED") onConnected(); }));
+          .subscribe(guarded("a live connection to the cloud", (status) => {
+            if (status === "SUBSCRIBED") onConnected();
+            // the cloud closed it itself (a login it no longer takes): the library joins again after a lost connection, never after
+            // this. Example: the PC's login was renewed a moment late; no app order and no ticket came by itself until a restart
+            else if (status === "CLOSED" && !stopped) { waiting = setTimeout(join, rejoinMs); waiting.unref(); }
+          }));
       })().catch((e) => {   // without it the PC would hear nothing more from the cloud: tried again in a minute
         failed("a live connection to the cloud", e);
         if (!stopped) setTimeout(join, 60_000).unref();

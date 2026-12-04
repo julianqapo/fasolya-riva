@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:net";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import pg from "pg";
@@ -85,8 +85,23 @@ test("Setup on Windows, stopped at every step in turn, finishes when it is run a
   const did: string[] = [];
   const start = () => { if (!running) { pg17("pg_ctl", ["-D", join(data, "pgdata"), "-o", `-k ${root}`, "-l", join(root, "log"), "-w", "start"]); running = true; } };
   // Windows' commands: PostgreSQL's own are the real ones; the service manager's start starts it
+  const ME = "*S-1-5-21-1-2-3-1001", rights = new Map<string, Set<string>>();   // folder or file → who was let in
   const run = (cmd: string, args: string[]) => {
-    const step = cmd.endsWith("initdb.exe") ? "initdb" : cmd.endsWith("FasolyaService.exe") ? `service ${args[0]}` : cmd === "net" ? "net start" : cmd.endsWith("pg_ctl.exe") ? args[0] : cmd;
+    if (cmd.endsWith("whoami.exe")) return `"shop-pc\\riva","${ME.slice(1)}"\r\n`;
+    if (cmd === "icacls") {
+      const who = args[2].split(":(")[0].replace(/:R$/, "");
+      assert.match(who, /^\*S-1-/, "an id, never a name Windows translates");
+      const on = rights.get(args[0]) ?? new Set();
+      if (args[1] === "/grant") on.add(who); else if (args[1] === "/remove:g") on.delete(who); else on.add(`owner ${who}`);
+      rights.set(args[0], on);
+    }
+    if (cmd.endsWith("initdb.exe")) {
+      // as on Windows: it runs without the administrator's rights, so only what this person was given opens
+      assert.deepEqual(readdirSync(args[1]), [], "made by Setup, empty, so it takes it");
+      for (const path of [args[1], join(data, "pw.tmp")]) assert.ok(rights.get(path)?.has(ME), `initdb may open ${path}`);
+      assert.ok(!rights.has(data), "never the folder that holds config.env");
+    }
+    const step = cmd === "icacls" ? (args.includes("*S-1-5-20:(OI)(CI)F") ? "icacls" : `icacls ${args[1]}`) : cmd.endsWith("initdb.exe") ? "initdb" : cmd.endsWith("FasolyaService.exe") ? `service ${args[0]}` : cmd === "net" ? "net start" : cmd.endsWith("pg_ctl.exe") ? args[0] : cmd;
     did.push(step);
     if (step === "initdb") pg17("initdb", args);   // the whole folder is there, then the power goes out
     if (step === stopAt) throw new Error(`stopped at ${step}`);
@@ -98,12 +113,12 @@ test("Setup on Windows, stopped at every step in turn, finishes when it is run a
   try {
     const passwords = new Set<string>();
     // the migrations' folder is missing until the last of these: the database is made, then nothing more
-    for (const [at, words] of [["initdb", /stopped at initdb/], ["icacls", /stopped at icacls/], ["net start", /PostgreSQL did not start/], ["", /ENOENT/]] as const) {
+    for (const [at, words] of [["icacls /grant", /stopped at icacls/], ["icacls /remove:g", /stopped at icacls/], ["initdb", /stopped at initdb/], ["icacls", /stopped at icacls/], ["net start", /PostgreSQL did not start/], ["", /ENOENT/]] as const) {
       stopAt = at;
       await assert.rejects(setup(), words, at || "the migrations");
       passwords.add(config().FASOLYA_ADMIN_DB_URL);
       assert.ok(!existsSync(join(data, "pw.tmp")), "no password left in a file of its own");
-      assert.equal(existsSync(join(data, "pgdata")), !["initdb", "icacls"].includes(at), "pgdata is there only once it is whole");
+      assert.equal(existsSync(join(data, "pgdata")), !/initdb|icacls/.test(at), "pgdata is there only once it is whole");
     }
     symlinkSync(new URL("../../sql", import.meta.url).pathname, join(data, "versions", "1.0.0", "sql"));
     stopAt = "service start";
@@ -112,7 +127,8 @@ test("Setup on Windows, stopped at every step in turn, finishes when it is run a
     await setup();
     const { FASOLYA_DB_URL: own, FASOLYA_ADMIN_DB_URL: admin } = config();
     assert.deepEqual([...passwords], [admin], "one password all along");
-    assert.equal(did.filter((x) => x === "initdb").length, 3, "made again only while it was not whole");
+    assert.equal(did.filter((x) => x === "initdb").length, 4, "made again only while it was not whole");
+    assert.deepEqual([...rights.get(join(data, "pgdata.new"))!].sort(), ["*S-1-5-20", "owner *S-1-5-32-544"], "only the database's service is left in, not the person who ran Setup");
     assert.equal((await ask(own, "SELECT current_user AS u")).u, "fasolya_server", "the program logs in with the saved address");
     await assert.rejects(ask(own.replace(/:[^:@/]+@/, ":wrong@"), "SELECT 1"), /password authentication failed/, "and only with its password");
     // a repair: same passwords, the data kept, so a setup cut off then never leaves the program outside its database

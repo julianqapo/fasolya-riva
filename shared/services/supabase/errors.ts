@@ -3,7 +3,7 @@
 // else is UNKNOWN, so the page always has a message and never shows raw text.
 import { DbError } from "../errors.ts";
 
-type SupabaseFailure = { message?: string; details?: string | null; code?: string; status?: number } | null | undefined;
+type SupabaseFailure = { name?: string; message?: string; details?: string | null; code?: string; status?: number } | null | undefined;
 
 export function toDbError(e: SupabaseFailure): DbError {
   if (!e) return new DbError("UNKNOWN");
@@ -15,6 +15,10 @@ export function toDbError(e: SupabaseFailure): DbError {
       return err;
     }
   } catch { /* a detail that is not ours */ }
+  // our own code without a detail: the shop PC's answer when it has no internet, or at its closed emergency door
+  if (/^[A-Z]+(_[A-Z]+)+$/.test(e.code ?? "")) return new DbError(e.code!, e.message);
+  // the email login's library: no answer, or a server that failed before it read the request
+  if (e.name === "AuthRetryableFetchError") return new DbError("OFFLINE", e.message);
   if (/fetch|network|load failed/i.test(e.message ?? "")) return new DbError("OFFLINE", e.message);
   return new DbError("UNKNOWN", e.message);
 }

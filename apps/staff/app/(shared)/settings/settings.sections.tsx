@@ -345,6 +345,8 @@ function ShopPcCard({ t, language, s, touch }: P) {
   const canSwitch = pc.hasServer && !pc.pending && pc.syncType === "cloud" && pc.switchRequestedTo === null;
   // back to the cloud from the shop PC (SYNC BARRIER step 1); asked again after a refusal, once someone looked
   const canMove = pc.hasServer && pc.syncType === "hybrid" && (pc.switchRequestedTo === null || pc.syncProblem === "SWITCH_REFUSED");
+  // the switch to the shop PC is still going on, and the copy is stuck or not wanted after all (GO BACK TO CLOUD)
+  const canGoBack = pc.switchRequestedTo === "hybrid";
   const photos = pc.photos ? photoBar(pc.photos) : null;
   const bar = pc.copy ? <ProgressBar label={t("shoppc.copying")} done={pc.copy.rows} total={pc.copy.toCopy}
       detail={t("shoppc.copy_of", { done: formatNumber(pc.copy.rows, language), total: formatNumber(pc.copy.toCopy, language) })} />
@@ -364,6 +366,8 @@ function ShopPcCard({ t, language, s, touch }: P) {
         onClick={(e) => s.openBiz("switch_pc", e.currentTarget.getBoundingClientRect())}>{t("shoppc.switch")}</Button>}
       {canMove && <Button touch={touch} viewOnlyOk data-help="pc-move"
         onClick={(e) => s.openBiz("move_pc", e.currentTarget.getBoundingClientRect())}>{t("shoppc.move")}</Button>}
+      {canGoBack && <Button touch={touch} viewOnlyOk data-help="pc-back"
+        onClick={(e) => s.openBiz("back_pc", e.currentTarget.getBoundingClientRect())}>{t("shoppc.back")}</Button>}
     </Card>
   );
 }
@@ -497,6 +501,19 @@ export function BusinessWindows({ t, language, s, touch }: P) {
           <p className={styles.hint}>{t("shoppc.move_what")}</p>
           <p className={styles.hint}>{t("shoppc.move_pause")}</p>
           <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.move_after")}</p>
+          <p className={styles.hint}>{t("close.reauth")}</p>
+          <Problem t={t} code={s.problem} />
+        </div>
+      </Modal>
+
+      <Modal open={w?.kind === "back_pc"} onClose={s.close} title={t("shoppc.back")} icon={Server} tone="danger" context={t("shoppc.title")}
+        closeLabel={t("close")} origin={s.origin}
+        footer={<Button variant="primary" touch={touch} viewOnlyOk loading={s.busy} data-help="pc-back-confirm"
+          onClick={() => void s.backPc()}>{t("shoppc.back")}</Button>}>
+        <div className={styles.form}>
+          <p className={styles.hint}>{t("shoppc.back_what")}</p>
+          <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.back_lost")}</p>
+          <p className={styles.hint}>{t("shoppc.back_after")}</p>
           <p className={styles.hint}>{t("close.reauth")}</p>
           <Problem t={t} code={s.problem} />
         </div>

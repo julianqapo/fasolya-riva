@@ -713,5 +713,58 @@ SELECT atk.allowed(atk.owner(902), 'SELECT public.refund_bill(gen_random_uuid(),
 SELECT is(public.fn_bill_open_debt(902, 5001, :omar2), 0::bigint, 'I17 the refund took off only what Omar still owed, never below 0');
 SELECT is(atk.drift(), '', 'I17 every cache still matches its rows');
 
+-- I18 ORDER SENT AGAIN RULE (0218, 0219, cloud): a cancelled line is on no bill. An order whose line was taken off and that waits
+-- again: closing the table says it was not served (expired), never approved; accepted again, it is on the bill again. Two lines
+-- of one order are still refused by the table itself. Fails on the code before 0218.
+CREATE FUNCTION pg_temp.i18_on(p_group uuid, p_bill bigint) RETURNS bigint LANGUAGE sql AS $$   -- as the shop PC does it: the cloud is not told
+  SELECT (public.approve_online_order(901, 5003, (SELECT jsonb_agg(jsonb_build_object('id_pending', id, 'id_product', id_product, 'quantity', quantity,
+    'price_shown', price_shown)) FROM public.reservation_order_pending WHERE id_business = 901 AND order_group = p_group), 'on_site', atk.c(5),
+    p_bill, NULL, NULL, NULL) ->> 'id_reservation')::bigint $$;
+CREATE FUNCTION pg_temp.i18_lines(p_group uuid) RETURNS text LANGUAGE sql AS $$
+  SELECT count(*) FILTER (WHERE NOT o.is_deleted) || ' on, ' || count(*) FILTER (WHERE o.is_deleted) || ' off' FROM public.reservation_order o
+    JOIN public.reservation_order_pending p ON p.id_business = o.id_business AND p.id = o.id_reservation_order_pending
+   WHERE o.id_business = 901 AND p.order_group = p_group $$;
+CREATE FUNCTION pg_temp.i18_off(p_group uuid) RETURNS text LANGUAGE sql AS $$
+  SELECT atk.run(atk.owner(901), format('SELECT public.cancel_order_line(%s, false)', (SELECT o.id FROM public.reservation_order o
+    JOIN public.reservation_order_pending p ON p.id_business = o.id_business AND p.id = o.id_reservation_order_pending
+   WHERE o.id_business = 901 AND p.order_group = p_group AND NOT o.is_deleted))) $$;
+SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i18x \gset
+SELECT is(pg_temp.i10_join(:i18x), 'ok', 'I18 setup: Sara sits at table X');
+SELECT pg_temp.i10_order(5001, 1) AS i18a \gset
+SELECT is(pg_temp.i18_on(:'i18a', :i18x), :i18x::bigint, 'I18 setup: her order is on the bill');
+SELECT is(pg_temp.i18_off(:'i18a'), 'ok', 'I18 setup: and taken off');
+SELECT is(pg_temp.i18_on(:'i18a', :i18x), :i18x::bigint, 'I18 accepted again');
+SELECT is(pg_temp.i18_lines(:'i18a'), '1 on, 1 off', 'I18 it is on the bill again, and the cancelled line stays as it was');
+SELECT is(pg_temp.i18_on(:'i18a', :i18x), :i18x::bigint, 'I18 a repeated approval');
+SELECT is(pg_temp.i18_lines(:'i18a'), '1 on, 1 off', 'I18 adds nothing');
+-- a direct second line of the same order, past every function
+SELECT throws_ok(format($q$INSERT INTO public.reservation_order (id_business, id_reservation, id_product, quantity, price_buy, price_sell, id_product_prep, id_menu, id_reservation_order_pending)
+  SELECT id_business, id_reservation, id_product, quantity, price_buy, price_sell, id_product_prep, id_menu, id_reservation_order_pending
+    FROM public.reservation_order o WHERE id_business = 901 AND NOT is_deleted AND id_reservation_order_pending IN
+      (SELECT id FROM public.reservation_order_pending WHERE id_business = 901 AND order_group = %L)$q$, :'i18a'), '23505', NULL,
+  'I18 the table refuses a second line of one app order');
+-- taken off again and still waiting when the table closes: not served
+SELECT is(pg_temp.i18_off(:'i18a'), 'ok', 'I18 setup: taken off again');
+SELECT is(pg_temp.i10_status(:'i18a'), 'pending', 'I18 setup: it waits for staff');
+SELECT pg_temp.i10_order(5000, 1) AS i18b \gset
+SELECT is(pg_temp.i18_on(:'i18b', :i18x), :i18x::bigint, 'I18 setup: a second order stays on the bill');
+SELECT is(pg_temp.i14_close(:i18x), 'ok', 'I18 setup: the table pays and closes');
+SELECT is(pg_temp.i10_status(:'i18a'), 'expired', 'I18 the order on no bill: the bill was closed first');
+SELECT is(pg_temp.i10_status(:'i18b'), 'approved', 'I18 the one on the bill: approved, as before');
+-- the same when she leaves: an order whose line was taken off does not stay waiting at a table she left
+SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i18y \gset
+SELECT is(pg_temp.i10_join(:i18y), 'ok', 'I18 setup: Sara sits at table Y');
+SELECT pg_temp.i10_order(5001, 1) AS i18c \gset
+SELECT is(pg_temp.i18_on(:'i18c', :i18y), :i18y::bigint, 'I18 setup: on the bill');
+SELECT is(pg_temp.i18_off(:'i18c'), 'ok', 'I18 setup: and taken off');
+SELECT atk.allowed(atk.cust(atk.c(5)), 'SELECT public.leave_table(901)', 'I18 setup: Sara leaves');
+SELECT is(pg_temp.i10_status(:'i18c'), 'expired', 'I18 it expired with her leaving');
+-- GUARD: no function may ask "is this app order on a bill" and count cancelled lines. Each function that looks a line up by its
+-- app order says NOT is_deleted, or is listed here with its reason.
+SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
+   AND p.prosrc ~ 'id_reservation_order_pending' AND p.prosrc !~ 'NOT (ro\.|o\.)?is_deleted'
+   AND p.proname <> ALL (ARRAY['list_my_orders'])), NULL, 'I18 every function that looks for an app order''s line skips cancelled ones');
+SELECT is(atk.drift(), '', 'I18 every cache still matches its rows');
+
 SELECT * FROM finish();
 ROLLBACK;

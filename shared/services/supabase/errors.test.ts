@@ -6,6 +6,12 @@ import { toDbError } from "./errors.ts";
 test("fn_raise's code is read from the error's detail", () => {
   assert.equal(toDbError({ message: "x", details: '{"code":"PRICE_CHANGED","table":null,"id":null}' }).code, "PRICE_CHANGED");
 });
+test("a code of ours with no detail is kept; a database's or a library's own code is not one of ours", () => {
+  assert.equal(toDbError({ code: "CLOUD_UNREACHABLE", message: "the cloud cannot be reached from the shop PC" }).code, "CLOUD_UNREACHABLE", "before: Something went wrong");
+  assert.equal(toDbError({ code: "EMERGENCY_CLOSED", message: "x" }).code, "EMERGENCY_CLOSED");
+  for (const code of ["P0001", "42501", "PGRST116", "otp_disabled"]) assert.equal(toDbError({ code, message: "x" }).code, "UNKNOWN", code);
+  assert.equal(toDbError({ name: "AuthRetryableFetchError", message: "{}" }).code, "OFFLINE", "the email login while the server cannot be reached");
+});
 test("a request that never reached the server is OFFLINE; anything else UNKNOWN", () => {
   assert.equal(toDbError({ message: "TypeError: Failed to fetch" }).code, "OFFLINE");
   assert.equal(toDbError({ message: "boom", details: "not json" }).code, "UNKNOWN");

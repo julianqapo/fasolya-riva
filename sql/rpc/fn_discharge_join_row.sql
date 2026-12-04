@@ -6,6 +6,7 @@
 --            orders still waiting on that bill and not on it yet (0098): someone who left does not order for the table;
 --            and gives back the wishes they gifted from that bill that staff have not approved yet (0103): open again, as
 --            when the gifter's bill closes, so the table they left does not pay for them.
+--            "On the bill" means a line not cancelled (0219): one taken off was never served.
 -- INPUTS:    the business and the join
 -- OUTPUT:    nothing
 -- TABLES:    join_table (update), customer_chat, customer_chat_message (delete), reservation_order_pending (update)
@@ -40,13 +41,15 @@ BEGIN
   UPDATE public.reservation_order_pending p SET status = 'expired', updated_at = pg_catalog.now()
    WHERE p.id_business = p_id_business AND p.id_customer = v_me AND p.id_reservation = v_bill
      AND NOT p.is_gift_wish AND p.status = 'pending'
-     AND NOT EXISTS (SELECT 1 FROM public.reservation_order ro WHERE ro.id_business = p.id_business AND ro.id_reservation_order_pending = p.id);
+     AND NOT EXISTS (SELECT 1 FROM public.reservation_order ro WHERE ro.id_business = p.id_business AND ro.id_reservation_order_pending = p.id
+                        AND NOT ro.is_deleted);
   -- GIFT WISH RULE (0103): a gift they made from this bill, not approved yet, goes back to open for someone else. One already
   -- on the bill (approved on the shop PC, the cloud not told yet) is left as it is.
   UPDATE public.reservation_order_pending p SET id_reservation_gifter = NULL, id_customer_gifter = NULL, updated_at = pg_catalog.now()
    WHERE p.id_business = p_id_business AND p.id_customer_gifter = v_me AND p.id_reservation_gifter = v_bill
      AND p.is_gift_wish AND p.status = 'pending'
-     AND NOT EXISTS (SELECT 1 FROM public.reservation_order ro WHERE ro.id_business = p.id_business AND ro.id_reservation_order_pending = p.id);
+     AND NOT EXISTS (SELECT 1 FROM public.reservation_order ro WHERE ro.id_business = p.id_business AND ro.id_reservation_order_pending = p.id
+                        AND NOT ro.is_deleted);
 END
 $$;
 ALTER FUNCTION public.fn_discharge_join_row(bigint, bigint) OWNER TO fasolya_api;

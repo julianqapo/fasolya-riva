@@ -1128,7 +1128,8 @@ WRITE-FLOW RULE:
                               created once, by approve_online_order.
                               Before anything else, even before the discharged check: if a
                               reservation_order with this id_reservation_order_pending already
-                              exists, return that line and insert nothing.
+                              exists and is not cancelled, return that line and insert nothing
+                              (a cancelled one does not count, ORDER SENT AGAIN RULE, 0218).
                               Why: the approval may be retried after the cloud status update
                               failed (see reservation_order_pending "Approval order"). A retry
                               must not add the dish to the bill a second time. It runs before
@@ -1190,7 +1191,7 @@ WRITE-FLOW RULE:
                               on a bill. Example: a fake delivery order with Sara as the customer
                               sends her "your order is ready" for food she never ordered.
                               (Replaced: in cloud mode staff could call it with their own values.)
-                              1. RETRY: if a reservation_order already exists whose
+                              1. RETRY: if a reservation_order not cancelled already exists whose
                                  id_reservation_order_pending is one of p_lines' pending ids
                                  (the cloud status update failed and staff tapped again), use
                                  its bill and go on to step 3. It does NOT stop here: each line
@@ -1203,7 +1204,9 @@ WRITE-FLOW RULE:
                                  (Replaced: it returned the bill and inserted nothing.)
                               2. THE BILL (only when step 1 found no line): p_id_reservation
                                  given (an on-site customer who joined
-                                 a table, or a gift: the GIFTER's bill) → use it. Otherwise create
+                                 a table, or a gift: the GIFTER's bill) → use it. Otherwise, for an
+                                 order whose lines were taken off again: its own bill, while it is
+                                 open and still 'preparing' (ORDER SENT AGAIN RULE, 0218). Otherwise create
                                  one Reservation with order_type = p_order_type, and for delivery
                                  / takeaway its customer_order_tracking row (id_customer =
                                  p_id_customer, delivery_phone, delivery_address) plus its first
@@ -1218,8 +1221,8 @@ WRITE-FLOW RULE:
                               must land on ONE bill, on both servers, with no extra field or
                               lock. If two staff tap "Approve order" at the same second, both
                               create a bill, then both insert the first line; the existing
-                              UNIQUE (id_business, id_reservation_order_pending) on
-                              reservation_order lets only one through. The other transaction
+                              UNIQUE (id_business, id_reservation_order_pending) among the lines not
+                              cancelled of reservation_order lets only one through. The other transaction
                               waits, fails and is undone completely, its bill included. The
                               server then calls once more: step 1 finds the lines, step 3 adds
                               nothing new, and that staff member sees "already approved". An older
@@ -1472,14 +1475,13 @@ WRITE-FLOW RULE:
                                    delivery 1 (reservation_order.price_buy 4,000) and 3 from
                                    delivery 2 (4,500); 2 come back, so the kept 8 are saved as
                                    7 at 4,000 and 1 at 4,500, and reservation.profit stays right.
-                                   Why the app-order link is not copied: each app order may be
-                                   on only one line (UNIQUE (id_business,
-                                   id_reservation_order_pending)), and the cancelled original
-                                   keeps it. Example: Sara's 3 colas ordered in the app
+                                   Why the app-order link is not copied: the cancelled original
+                                   keeps it and still shows where the order came from; the kept
+                                   line is what the return made, not the app order. Example:
+                                   Sara's 3 colas ordered in the app
                                    (reservation_order.id_reservation_order_pending 77), 1
-                                   returned: a kept line with 77 again would be refused, so the
-                                   return could never be saved. The cancelled line still shows
-                                   where the order came from.
+                                   returned: the cancelled line of 3 shows 77, the kept line of 2
+                                   shows none.
                                    (Replaced: the kept units were "a new line with the same
                                    price_sell and price_buy" and "the original line's other
                                    fields".)
@@ -2198,8 +2200,13 @@ Approval order (Mode A):
   Why this order: the two steps are on different servers and cannot be one
   transaction. Cloud first would be worse: if the local step then failed, the
   customer would see 'approved' but nothing would reach the bill or the kitchen.
-  Local first plus the UNIQUE on reservation_order.id_reservation_order_pending
+  Local first plus the UNIQUE on reservation_order.id_reservation_order_pending (lines not cancelled)
   makes a repeated approval harmless.
+  THE UNTICKED LINES are on no bill, so nothing on the shop PC says they were refused: it keeps them, with their reason, in a file
+  (app-order-refusals.json) from before step 1 until the cloud heard them, also across a restart, and sends them in step 3 once
+  a ticked line of that order is on a bill. Why: forgotten, they stayed 'pending' beside an approved dish; the customer's
+  phone said "waiting" for them, and staff could no longer refuse them (part of the order was handled already). Example: Riva
+  accepts Sara's burger and refuses the fries as the internet drops; once it is back, Sara reads "out of fries".
   3. CHECK AFTER RECONNECT (APPROVAL CHECK): right after every reconnect to the cloud, and
      every 5 minutes, the local server takes every reservation_order line on an OPEN bill
      (Reservation.is_discharged = false) that came from the app
@@ -2217,8 +2224,8 @@ Approval order (Mode A):
                        happened (GET /orders/v1/conflicts, staff with online_orders): for a customer
                        cancel it says only the customer can change it, so call them if they still
                        want the order. The customer sets that row back to pending
-                       (restore_cancelled_order). Staff accept it again onto the bill. The old line
-                       stays deleted. The message stays while the bill is open and the cloud row is
+                       (restore_cancelled_order). Staff accept it again onto a bill (ORDER SENT AGAIN
+                       RULE, below). The old line stays deleted. The message stays while the bill is open and the cloud row is
                        still cancelled, rejected or expired, and it is read from the database, so a
                        restart does not need a file.
      Why: while step 2 has not reached the cloud, the customer still sees "waiting" and may
@@ -2233,6 +2240,15 @@ Approval order (Mode A):
      It uses only fields that exist; no new table or field. Mode B needs no such check:
      approve_online_order_cloud sets the status in the same transaction as the bill lines.
      (Replaced: in Mode B the cloud API ran the same check whenever its step 2 failed.)
+ORDER SENT AGAIN RULE (0218, 0219): a cancelled line is on no bill. An app order whose line was taken off and that the
+  customer sends back to waiting is accepted like a new one: at a table, on the table's bill; a takeaway or delivery, on its own
+  bill while that one is open and still 'preparing', otherwise on a new bill with a new 'preparing' step (its first bill was
+  marked cancelled when its last dish came off). The cancelled line stays as it was, so the same app order may have several
+  cancelled lines and one that counts. The same holds wherever the cloud asks "is it on a bill": a bill closing, a customer
+  leaving, an account deleted, the move back to the cloud. The customer's app shows the newest of them.
+  Why: the cancelled line counted as "already on the bill". Example: Sara's pizza is taken off because she cancelled while the
+  shop was offline; she sends it again, staff accept it, her phone says "preparing", and the kitchen never got a ticket.
+  A dish STAFF took off the bill before the cloud heard of its approval also waits again; staff refuse it there.
 On reject: the local server first checks that none of the order's pending ids is already on
   a bill (reservation_order.id_reservation_order_pending). If one is, the reject is refused
   and the waiter sees "already approved, it is on bill #<id>". Otherwise nothing is inserted
@@ -2358,7 +2374,7 @@ GIFT WISH RULE (closed decision, restaurant business type only):
          (Replaced, 0110: both steps cleared the gifter even of a gift already on a bill.)
        BILL CLOSED, ORDERS WAITING (closed decision), in the same step, for normal app orders
        (is_gift_wish = false) with id_reservation = the closed bill and status 'pending':
-       - already on the bill (a reservation_order row of this business has
+       - already on the bill (a reservation_order row of this business, not cancelled (0219), has
          id_reservation_order_pending = it): the local server approved it but step 2 of the
          approval never reached the cloud → status 'approved', id_staff_approved = that
          line's id_staff (the staff member who approved it, fn_place_order_line), approved_at = that line's created_at (the same result as the
@@ -2366,7 +2382,7 @@ GIFT WISH RULE (closed decision, restaurant business type only):
        - not on the bill → status 'expired'. The customer's app shows "Not served: the
          table's bill was closed first", and it leaves the staff's waiting list.
        And the other way round, for every app order whose line is on the closed bill
-       (reservation_order of this bill with id_reservation_order_pending set; a delivery or
+       (reservation_order of this bill, not cancelled, with id_reservation_order_pending set; a delivery or
        takeaway order's pending row has no id_reservation, because its bill is created at
        approval): still 'pending' → status 'approved', the same way as "already on the bill"
        above.
@@ -2571,6 +2587,8 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
      join) of the other customers here who have a nickname and chat on (point 0). Never their customer id, name,
      phone or email. A customer without a nickname is not listed.
      Customers blocked by the caller, or who blocked the caller, are not listed.
+     A table is always given to customers by its full name, its letters and its number ("A5"), here, in their chats, wishes
+     and gifts as on their own seat (0216). Why: A5 and B5 are two tables (PLACE NUMBER RULE); both read "table 5".
      PERSON PICK RULE (closed decision): a customer is picked by their join number, never by
      their customer id. request_chat and block_customer take it and find the real person from
      it, only if that join is open, at this business, on an open bill, and the caller also has
@@ -2587,8 +2605,6 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
      exchange a gift, and the row stays readable to them, live, like their own orders.
   2. REQUEST — request_chat(p_id_business, p_id_join_table): the person picked from the list,
      by their join number (PERSON PICK RULE). Creates a
-     A table is always given to customers by its full name, its letters and its number ("A5"), here, in their chats, wishes
-     and gifts as on their own seat (0216). Why: A5 and B5 are two tables (PLACE NUMBER RULE); both read "table 5".
      customer_chat row with status 'requested'. Refused when: the caller has no nickname
      (NICKNAME_REQUIRED, 0151); either one has blocked the
      other (the caller sees only "this person isn't available for chat"); a chat between the
@@ -3974,6 +3990,9 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
       big business never meets the cloud's time limit for one call); finish_sync_comparison computes this PC's checksums,
       checks that nothing moved since the start, and writes one SYNC_CHECKSUM_MISMATCH row per table that differs, severity
       'critical' (a difference means one copy lost or changed data), which the log worker sends to the cloud.
+      TIME FOR IT (0220): get_sync_checksum may take 55 seconds for one table (the cloud stops a normal call after 8), and
+      the shop PC 4 minutes for all of them (its normal limit is 10 seconds); nobody waits for either. Why: 300,000 order
+      lines took 15 seconds on a fast computer, so a busy shop's second year was never compared, and could not move back.
       Why: the cloud is normally a few seconds behind, and hours behind after an outage. Comparing then reports a mismatch every day although nothing is wrong; after a week nobody reads the alert, and a REAL mismatch, which this check exists for, is ignored too. Comparing only when both sides are still makes every alert a real one.
     - Cleanup: 'completed' sync_queue rows older than 30 days are deleted every hour by the shop PC (shop-pc/server/src/hourly.ts). The queue's id keeps increasing and is never reused. The highest deleted id is kept in business_sync.last_cleaned_queue_id (SYNC POSITION RULE).
 
@@ -4081,7 +4100,8 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
    a. For every synced table, compare this business's row count and a checksum of all its rows (same checksum as the daily check: without product_img.local_path, and only over the columns both servers have) between the local server and the cloud. Everything is locked, so the two sides must be identical; a difference is a real problem, not lag.
    b. Tables that differ are repaired once: every local row of that table is queued again (op 'upsert') and pushed. Mutable tables are overwritten with the local data; for append-only tables missing rows are inserted and a row that really differs raises the id collision error. Then compare again.
    c. If a table still differs (e.g. the cloud has extra rows the local server does not have, or a ledger collision): do NOT switch. Unlock (is_lockdown_mode = false; sync_type was never changed, so the business is back to normal hybrid work), write SYNC_CHECKSUM_MISMATCH with severity 'critical' and the table names to system_error_log, and leave switch_requested_to in place until someone has looked.
-   While comparing and repairing, the worker keeps updating lockdown_last_progress_at, so the 5-minute "no progress" timeout (step 5) does not fire during a long comparison.
+   While comparing, the worker updates lockdown_last_progress_at for each table the comparison reaches for the first time, so the 5-minute "no progress" timeout (step 5) does not fire during a long comparison, and does fire when a comparison keeps failing at the same table. One table may take 55 seconds on the cloud and all of them 4 minutes here (SYNC HEALTH RULE).
+   Why only the first time: each try once moved the clock again. Example: after a busy year Riva's order lines took longer than the 8 seconds the cloud gave; every try compared the small tables, moved the clock and failed at the order lines, the 5 minutes never came, and no table could order until somebody called.
    Why: from the moment of the switch the cloud copy is the real database and the local copy is never used again. If the cloud had drifted during the year (an old bug, a manual fix on one side, a row pushed wrongly once), e.g. a 50,000 IQD payment missing on the cloud, the switch would make that error permanent with no way to recover the correct row. Checking under the lock is the only moment both sides are guaranteed to be still.
    Only when every table matches, move every cloud id sequence past this business's highest id. The cloud sequence is shared by all businesses, so it only ever moves forward.
    It is done by the cloud itself, in switch_step('finish_to_cloud') (fn_move_cloud_counters, 0142), in the same transaction that
@@ -4115,11 +4135,14 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
      b. On the local server: Business.sync_type = 'cloud', switch_requested_to = NULL, consecutive_failed_lockdowns = 0. is_lockdown_mode stays true. The local database now rejects every write for good, and the same PC carries on as the cloud business's shop PC (AFTER THE MOVE, below).
    If the worker stops between a and b, it repeats b on its next run: the cloud already says 'cloud', so it only has to finish the local side.
 5. If there is no progress for 5 minutes, the barrier unlocks automatically (is_lockdown_mode = false; sync_type was never changed, so the business is back to normal hybrid work), consecutive_failed_lockdowns is increased, and SYNC_BARRIER_TIMEOUT is logged. After 2 failures in a row, the barrier does not engage again for 1 hour. The switch request stays in place and is retried later.
-   The 5 minutes also count while the cloud cannot be reached (2026-12-03), but only while changes still wait. Why: the worker
+   The 5 minutes also count while the cloud cannot be reached (2026-12-03). Why: the worker
    asks the cloud before each step, so an outage in the middle of the move kept the business locked until the internet was
    back. Example: it drops on a Friday at 21:00 with 40 changes left; no table could order for 3 hours.
-   Nothing left to send: it stays locked until the cloud answers, however long, and the local server then finishes (b) or goes
-   on. Why: the cloud may have taken over with only its answer lost; unlocked, the shop would save orders in two places.
+   One case stays locked until the cloud answers, however long: nothing is left to send and the cloud may have taken over with
+   only its answer lost (the worker asked for the last step, or it just started and has not heard from the cloud yet). Why:
+   unlocked, the shop would save orders in two places. An outage during the comparison, before the last step was asked for,
+   unlocks like any other.
+   They also count when nobody asks for the move any more while the business is still locked: the lock comes off.
    For the same reason finishing b after the cloud took over never runs the 5-minute unlock.
 BUILT (0171-0172, 2026-12-01): the owner's "Move back to the cloud" (Settings → Shop PC, request_mode_switch('cloud'),
   the owner's fresh email login; enabled on the view-only cloud address, it exists only there). The shop PC's sync worker
@@ -4172,6 +4195,7 @@ SWITCH FROM CLOUD TO HYBRID (the other direction):
 4. Reconnect. Apps read sync_type = 'hybrid' and connect to the local server.
 GO BACK TO CLOUD (closed decision): while the switch is still in progress (cloud business_sync.switch_requested_to = 'hybrid'), for example the download fails (no internet, broken install) or looks stuck, the owner may press "Go back to cloud" on the cloud. The button exists only in that state; once the local server has finished step 3, going back is the normal SYNC BARRIER.
   1. The screen first warns: "Orders taken on the local server since the switch started will be lost and must be entered again here."
+     BUILT (2026-12-04): Settings → Shop PC, "Go back to the cloud" (the owner's email login of the last 10 minutes; pressable although the screen is view only then). Pressed after the switch was over, it says so and changes nothing. Why it matters: no screen called go_back_to_cloud before. Example: the new PC's disk breaks in the middle of the copy; the cloud stayed closed for orders and the owner had no way to open it again.
   2. On the cloud, in one transaction: take the business lock, then UPDATE business_sync SET switch_requested_to = NULL, id_local_server = NULL WHERE id_business = this business AND switch_requested_to = 'hybrid' (0 rows: the switch already finished, refused); then every cloud id counter is moved past this business's highest id (fn_move_cloud_counters, 0142, as in SYNC BARRIER step 4: rows the new local server already pushed keep their ids); then Business.sync_type = 'cloud'. The cloud is the source of truth from that commit; its data wins, and the local server's data is never synced.
   3. The local server may keep running until its next call to the cloud. That call is refused with SERVER_REPLACED (id_local_server no longer matches), so it stops taking orders for good (ONE ACTIVE SERVER RULE, step 3) and opens the UNSENT CHANGES screen.
   4. Staff enter those changes by hand on the cloud, using that screen.
@@ -5366,16 +5390,20 @@ The print worker (the local server, CLAUDE.md section 2, Printing) prints ONE ti
   Example: Send with chicken and beef (kitchen) and a cola (bar): the kitchen printer prints one ticket with
   two lines, the bar printer one ticket with one line, and the three lines are marked printed in two calls.
   BUILT (0177-0178, 2026-12-01): the worker reads fn_print_jobs (list_print_jobs on a hybrid PC, list_print_jobs_cloud in
-  cloud mode), 20 bills a round; a section that prints on two printers marks its line only once both took the ticket, and
+  cloud mode): every bill still to print, of which the worker takes each printer's 20 oldest tickets a round; a section that prints on two printers marks its line only once both took the ticket, and
   a printer that took it is not sent it again; a line cancelled before it printed is only marked. Staff screens say
   "Printer problem" for a line still not printed a minute after it was sent whose section has a printer
   (list_print_problems).
+  ONE PRINTER NEVER HOLDS ANOTHER BACK (0217): the list has no limit and each printer takes its own tickets. Why: the list was
+  the 20 oldest bills of all printers together, so 20 bills stuck on one printer were the whole list, again and again.
+  Example: the bar's printer runs out of paper on Friday; after 20 tables with a cocktail, table 21's grill never reached the
+  kitchen, whose printer worked.
   THE TIME ON A TICKET (owner, 2026-12-02) is in the business's own time zone (Business.timezone), never the shop PC's setting
   (shop-pc/server/src/zone.ts). Why: a mini-PC that came set to US time printed 09:05 on a grill sent at 20:05, so the cook
   could not tell which order had waited longest.
   A SECTION WITH NO PRINTER (0201, owner 2026-12-02): fn_print_jobs lists only lines whose section prints on a printer.
-  Why: such a line is never printed, so it stayed "not printed" for good; the list is the 20 oldest bills with an unprinted
-  line, so once 20 bills held one, nothing new ever printed. Example: Riva's cold drinks have no printer; after 20 tables
+  Why: such a line is never printed, so it stayed "not printed" for good; the list was then the 20 oldest bills with an
+  unprinted line, so once 20 bills held one, nothing new ever printed. Example: Riva's cold drinks have no printer; after 20 tables
   with a Pepsi, table 21's grill never reached the kitchen, while every printer worked.
   PRINTED BY 7 AM (owner, 2026-12-02; 0201): every hour, run_daily_jobs marks printed every line still not printed on a bill
   that closed before 7:00 this morning in the business's own time (fn_mark_closed_bills_printed). Why: a closed bill's

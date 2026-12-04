@@ -57,6 +57,7 @@
   "error.PC_OLDER": "This PC's program is older than the cloud. It must be updated to copy the business.",
   "error.UPDATE_BAD_SIGNATURE": "The update list is not signed by Fasolya, so the shop PC refused it. Contact support@fasolya.com.",
   "error.UPDATE_BAD_PACKAGE": "The downloaded update was damaged, so the shop PC refused it. It downloads it again within the hour.",
+  "error.DISK_FULL": "This PC's disk is full. Delete files you don't need on it; the copy then goes on by itself.",
   "error.UPDATE_DISK_FULL": "The shop PC's disk is full. Delete files you don't need on that computer; the update then downloads by itself.",
   "error.UPDATE_NOT_SAVED": "The shop PC could not save the new version. Often the antivirus blocks it: allow Fasolya there. It tries again within the hour.",
   "error.UPDATE_POSTGRES_FAILED": "The database's last fix did not install, so the shop PC stayed on the one before. Everything works; it tries again by itself.",

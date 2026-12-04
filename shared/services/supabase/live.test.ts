@@ -11,6 +11,7 @@ import type { AddressInfo } from "node:net";
 import { createClient } from "@supabase/supabase-js";
 import { WebSocketServer } from "ws";
 import { supabaseBills } from "./bills.ts";
+import { watchTables } from "./live.ts";
 import { supabaseCustomerServices } from "./customer.ts";
 import { supabaseOnlineOrders } from "./online-orders.ts";
 
@@ -83,6 +84,31 @@ for (const [name, service] of [["bills", supabaseBills], ["online orders", supab
   });
 }
 
+test("the server closes a tablet's channel itself: the tablet joins again and reads what it missed, until the screen is left", async () => {
+  const server = createServer(), wss = new WebSocketServer({ server });
+  let joins = 0, reads = 0;
+  wss.on("connection", (ws) => ws.on("message", (d) => {
+    const [joinRef, ref, topic, event, payload] = JSON.parse(String(d)) as [string, string, string, string, { config?: { postgres_changes?: object[] } }];
+    if (event !== "phx_join") return;
+    ws.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: { postgres_changes: (payload.config?.postgres_changes ?? []).map((c, i) => ({ ...c, id: i + 1 })) } }]));
+    if (++joins < 3) ws.send(JSON.stringify([joinRef, null, topic, "phx_close", {}]));
+  }));
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const client = createClient(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, "key", { accessToken: async () => TOKEN });
+  try {
+    const stop = watchTables(client, "bills", ["reservation"], () => { reads++; }, 20);
+    for (let i = 0; i < 100 && reads < 2; i++) await pause(20);
+    assert.deepEqual([joins, reads], [3, 2], "before: joined once, and the screen stood still until it was opened again");
+    stop();
+    await pause(100);
+    assert.equal(joins, 3, "left: never again");
+  } finally {
+    client.realtime.disconnect();
+    for (const c of wss.clients) c.terminate();
+    wss.close(); server.close();
+  }
+});
+
 // guard: the next live screen goes through live.ts too. customer.ts is the one exception: its client keeps the customer's
 // login itself and gives it to the live connection at sign-in
 test("no service opens a live connection of its own", () => {
@@ -92,6 +118,6 @@ test("no service opens a live connection of its own", () => {
   // and each reads again after a lost connection came back
   for (const f of own) {
     const src = readFileSync(new URL(f, dir), "utf8");
-    assert.equal([...src.matchAll(/\.subscribe\(/g)].length, [...src.matchAll(/\.subscribe\(onReturn\(/g)].length, `${f}: .subscribe(onReturn(…))`);
+    assert.equal([...src.matchAll(/\.subscribe\(/g)].length, [...src.matchAll(/\.subscribe\(onReturn\(|const status = onReturn\(/g)].length, `${f}: .subscribe(onReturn(…))`);
   }
 });

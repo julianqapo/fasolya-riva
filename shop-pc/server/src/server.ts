@@ -52,7 +52,7 @@ export type Deps = { db: Database; catalog: Catalog; key: string; identity: () =
   /** the printers this PC reaches (printers.ts), for the Printers page */
   printers?: Printers;
   /** cloud mode: where requests are passed on, and the cloud's check of its own logins (jwt.ts) */
-  cloud?: { url: string; key: string; verify: (token: string, now: number) => Claims | null };
+  cloud?: { url: string; key: string; verify: (token: string, now: number) => Claims | null; ready?: () => boolean };
   /** emergency mode (emergency.ts): set on the plain door's handler only. Its logins carry door "emergency" and work only
    *  through it while it is open; the normal address refuses them, and the door refuses the normal address's logins. */
   door?: Door;
@@ -174,6 +174,9 @@ export function createHandler(deps: Deps) {
     const auth = req.headers.authorization ?? "";
     if (!auth.startsWith("Bearer ")) return null;
     const claims = verifyJwt(auth.slice(7), deps.key, now()) ?? deps.cloud?.verify(auth.slice(7), now()) ?? null;
+    // the cloud's keys were never read (the PC started before the internet): nobody's login can be checked, and "log in again"
+    // would sign every tablet out
+    if (!claims && deps.identity().mode === "cloud" && deps.cloud?.ready?.() === false) throw new CloudError("CLOUD_UNREACHABLE", 502, "the cloud cannot be reached from the shop PC");
     if (!claims) return null;
     // a login of the emergency door only there, and only while it is open; the door takes no other login
     return fitsDoor(claims, deps.door) ? claims : null;
@@ -574,7 +577,8 @@ export function createHandler(deps: Deps) {
       }
       if (path.startsWith("/storage/v1/") && deps.photos) { await storageCall(req, res, path, url.searchParams); return; }
       // the parts of a Supabase project this PC does not have: the owner's email login, live updates (photos: above)
-      if (/^\/(auth|storage|realtime|functions)\/v1\//.test(path)) { json(res, 404, appError("CLOUD_ONLY", "not on the shop PC")); return; }
+      // error_code: where the email login's library reads the code
+      if (/^\/(auth|storage|realtime|functions)\/v1\//.test(path)) { json(res, 404, { ...appError("CLOUD_ONLY", "not on the shop PC"), error_code: "CLOUD_ONLY" }); return; }
       if (req.method !== "GET" && req.method !== "HEAD") { json(res, 405, { code: "INVALID_VALUE" }); return; }
       // a page asked for before the PC is ready opens the setup page instead (the staff app's files are the same)
       const me = deps.identity();

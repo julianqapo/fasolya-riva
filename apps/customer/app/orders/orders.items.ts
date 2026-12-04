@@ -17,13 +17,19 @@ export function itemsOf(m: MyOrders, now = Date.now()): OrderItem[] {
   const sum = (ls: Line[]) => ls.reduce((a, l) => a + l.quantity * l.price, 0);
   // an approved order whose waiting row still says "pending" (a hybrid shop's approval reaches the two tables one after the other)
   // shows once, as approved; one refused in part shows twice: what was approved, and what was not
-  const approved = new Set(m.tracking.map((t) => t.group).filter(Boolean));
+  // an order cancelled after it was accepted, and sent again by the customer, was accepted before: what counts is the newest. While
+  // it waits again, the cancelled one is not shown. Why: Sara sent her pizza again and her phone still said "Cancelled".
+  const waits = new Set(m.waiting.filter((w) => w.status === "pending").map((w) => w.group));
+  const newest = new Map<string, number>();
+  for (const t of m.tracking) if (t.group && !(t.status === "cancelled" && waits.has(t.group))) newest.set(t.group, Math.max(newest.get(t.group) ?? 0, t.id));
+  const tracking = m.tracking.filter((t) => !t.group || newest.get(t.group) === t.id);
+  const approved = new Set(newest.keys());
   const waiting = m.waiting.filter((w) => !w.isGiftWish && !(w.status === "pending" && approved.has(w.group)) && (w.status === "pending" || (w.status !== "approved" && now - Date.parse(w.createdAt) < DAY)))
     .map<OrderItem>((w) => ({ key: `${approved.has(w.group) ? "r" : "w"}${w.group}`, place: place(w.idBusiness), type: w.type, step: 0,
       ended: w.status === "pending" ? null : (w.status as OrderItem["ended"]), reason: w.rejectedReason, lines: w.lines, total: sum(w.lines),
       createdAt: w.createdAt, cancel: w.status === "pending" ? { idBusiness: w.idBusiness, group: w.group } : null,
       restore: w.status === "cancelled" ? { idBusiness: w.idBusiness, group: w.group } : null, shipping: false }));
-  const tracked = m.tracking.filter((t) => STEP[t.status] < 4 || (t.status === "cancelled" && now - Date.parse(t.createdAt) < DAY))
+  const tracked = tracking.filter((t) => STEP[t.status] < 4 || (t.status === "cancelled" && now - Date.parse(t.createdAt) < DAY))
     .map<OrderItem>((t) => ({ key: t.group ? `w${t.group}` : `t${t.id}`, place: place(t.idBusiness), type: t.type, step: STEP[t.status],
       ended: t.status === "cancelled" ? "cancelled" : null, reason: null, lines: t.lines, total: t.total || sum(t.lines), createdAt: t.createdAt,
       cancel: null, restore: null, shipping: t.status === "shipping" }));

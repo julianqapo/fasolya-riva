@@ -115,7 +115,10 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
         throw err;
       }
       await leaveDevice(authClient);   // one login per device: the owner's other devices stay logged in
-      staffToken.set({ token: body.token, expiresAt: body.expires_at, isOwner: !!body.is_admin });
+      // its 12 hours are counted on this device's own clock. Why: the shop PC woke up in 2020, so the login it gave had "ended" 6
+      // years ago for every tablet, and nobody could log in
+      const c = claimsOf(body.token), lasts = Number(c?.exp) - Number(c?.iat);
+      staffToken.set({ token: body.token, expiresAt: lasts > 0 ? Math.floor(Date.now() / 1000) + lasts : body.expires_at, isOwner: !!body.is_admin });
       watchExpiry();
       const s = await load(body.token, !!body.is_admin);
       if (!s) { staffToken.clear(); throw new DbError("LOGIN_UNAVAILABLE"); }

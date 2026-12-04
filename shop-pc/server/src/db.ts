@@ -21,8 +21,17 @@ export class DatabaseAway extends Error {
   constructor(cause: unknown) { super(cause instanceof Error && cause.message ? cause.message : String((cause as { code?: unknown } | null)?.code ?? cause)); }
 }
 
+/** The failure as DatabaseAway when it says the database is gone, also from a connection of its own (openClient), else null. */
+export function asAway(e: unknown): DatabaseAway | null {
+  if (e instanceof DatabaseAway) return e;
+  const code = String((e as { code?: unknown } | null)?.code ?? "");
+  return /^(57P0|08|ECONN)/.test(code) || /^(Connection terminated|Client has encountered a connection error)/.test(e instanceof Error ? e.message : "") ? new DatabaseAway(e) : null;
+}
+
 export type Database = {
-  asLogin<T>(role: LoginRole, claims: object, run: (query: Query) => Promise<T>): Promise<T>;
+  /** `limitMs`: how long one statement may take; 10 seconds, so a person never waits longer. Only background work that reads a
+   *  whole business asks for more (sync.ts). */
+  asLogin<T>(role: LoginRole, claims: object, run: (query: Query) => Promise<T>, limitMs?: number): Promise<T>;
   /** Catalog reads at start (pg_catalog is readable by every login). */
   catalog: Query;
   close(): Promise<void>;
@@ -46,14 +55,14 @@ export function openDatabase(url: string): Database {
   pool.on("connect", (c) => c.on("error", (e) => console.error("database connection lost:", e.message)));
   pool.on("error", () => undefined);   // the pool repeats the loss of a waiting one: already said above
   return {
-    async asLogin(role, claims, run) {
+    async asLogin(role, claims, run, limitMs = 10_000) {
       const client = await pool.connect().catch((e: unknown) => { throw new DatabaseAway(e); });
       try {
         await client.query("BEGIN");
         // the role is one of three fixed names, never a request value
         await client.query(SET_ROLE[role]);
-        await client.query("SELECT pg_catalog.set_config('request.jwt.claims', $1, true), pg_catalog.set_config('statement_timeout', '10s', true)",
-          [JSON.stringify(claims)]);
+        await client.query("SELECT pg_catalog.set_config('request.jwt.claims', $1, true), pg_catalog.set_config('statement_timeout', $2, true)",
+          [JSON.stringify(claims), String(limitMs)]);
         const result = await run((text, params) => client.query(text, params));
         await client.query("COMMIT");
         return result;

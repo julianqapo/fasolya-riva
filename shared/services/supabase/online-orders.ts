@@ -22,16 +22,16 @@ type Row = {
   is_gift_wish: boolean; id_customer_gifter: string | null; gifter_bill: { place: { number: number | string } | null } | null;
 };
 
-/** `shopPc`: the shop PC's address and the staff login's token when the app runs on the PC (its own /orders/v1/ calls);
+/** `shopPc`: the shop PC's address and the login's token when the app runs on the PC (its own /orders/v1/ calls);
  *  none on the cloud. */
 export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code: string) => void,
-  shopPc?: { base: string; token: () => string | null }): OnlineOrdersDb {
+  shopPc?: { base: string; token: () => Promise<string | null> }): OnlineOrdersDb {
   /** One of the shop PC's own calls, answered in the staff app's error codes. */
   const askPc = async <T>(path: string, body?: object): Promise<T> => {
     let r: Response;
     try {
       r = await withTimeout(fetch(`${shopPc!.base}${path}`, { method: body ? "POST" : "GET",
-        headers: { authorization: `Bearer ${shopPc!.token() ?? ""}`, ...(body ? { "content-type": "application/json" } : {}) },
+        headers: { authorization: `Bearer ${await shopPc!.token() ?? ""}`, ...(body ? { "content-type": "application/json" } : {}) },
         body: body ? JSON.stringify(body) : undefined }));
     } catch (e) { throw e instanceof DbError ? e : new DbError("OFFLINE"); }
     if (r.status === 401) { onLoginGone("LOGIN_AGAIN"); throw new DbError("LOGIN_AGAIN"); }

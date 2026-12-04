@@ -8,7 +8,8 @@ import { DownloadError } from "./download.ts";
 import { Readable } from "node:stream";
 import { createHandler } from "./server.ts";
 import { createPairing, PairingError, pcId, pcSecret, type OwnCopy, type Pairing } from "./pairing.ts";
-import type { Database } from "./db.ts";
+import { DatabaseAway, type Database } from "./db.ts";
+import { reportTo } from "./guard.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
 
 /** A pretend database and cloud: nothing is emptied, printed or sent. */
@@ -103,6 +104,30 @@ test("the move: the cloud already has 'I have started' (its answer was lost): th
   assert.ok(!rpcs.includes("hybrid_started"), "not told twice (the cloud would refuse it)");
   assert.ok(calls.includes("ready"), "the PC opens");
   await life.stop();
+});
+
+// before, a copy that failed at every try said "Something went wrong" on the PC and nothing to anybody else, while the cloud stayed closed
+test("the first copy fails: the setup page says why, the developer is told, and the error rows go before the PC is ready", async () => {
+  const told: string[] = [];
+  reportTo(async (what, e) => { told.push(`${what}: ${e.message}`); return true; });
+  try {
+    for (const [error, problem, tell] of [
+      [new Error("duplicate key value"), "UNKNOWN", ["the first copy of the business: duplicate key value"]],
+      [new CloudError("UNKNOWN", 400, "column x does not exist"), "UNKNOWN", ["the first copy of the business: column x does not exist"]],
+      [Object.assign(new Error("could not extend file"), { code: "53100" }), "DISK_FULL", ["the first copy of the business: could not extend file"]],
+      [Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }), "DATABASE_AWAY", ["a background job: connect ECONNREFUSED"]],
+      [new DatabaseAway(new Error("connect ECONNREFUSED again")), "DATABASE_AWAY", ["a background job: connect ECONNREFUSED again"]],
+      [new CloudError("CLOUD_UNREACHABLE", 502), "CLOUD_UNREACHABLE", []],
+      [new DownloadError("PC_OLDER", "business.brand_new"), "PC_OLDER", []],
+    ] as const) {
+      told.length = 0;
+      const { life, rpcs } = setup("preparing", 0, "hybrid", { switchTo: "hybrid", download: async () => { throw error; } });
+      await settle();
+      assert.deepEqual([life.status().problem, told], [problem, [...tell]], error.message);
+      assert.ok(rpcs.includes("push_system_errors"), "the rows that say why reach the cloud now");
+      await life.stop();
+    }
+  } finally { reportTo(null); }
 });
 
 test("the move: a PC holding another business's data may be emptied by the owner (Start again on this PC)", async () => {

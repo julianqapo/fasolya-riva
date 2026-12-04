@@ -53,7 +53,8 @@ BEGIN
   -- it again while the gifter's table pays for it.
   UPDATE public.reservation_order_pending p SET id_reservation_gifter = NULL, id_customer_gifter = NULL, updated_at = pg_catalog.now()
    WHERE p.id_customer_gifter = v_me AND p.status = 'pending'
-     AND NOT EXISTS (SELECT 1 FROM public.reservation_order ro WHERE ro.id_business = p.id_business AND ro.id_reservation_order_pending = p.id);
+     AND NOT EXISTS (SELECT 1 FROM public.reservation_order ro WHERE ro.id_business = p.id_business AND ro.id_reservation_order_pending = p.id
+                        AND NOT ro.is_deleted);   -- 0219: a line taken off is on no bill
   UPDATE public.reservation_order_pending SET delivery_phone = '[erased]', delivery_address = '[erased]'
    WHERE id_customer = v_me AND (delivery_phone IS NOT NULL OR delivery_address IS NOT NULL);
   DELETE FROM public.customer_contact WHERE id_customer = v_me;

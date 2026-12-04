@@ -7,6 +7,7 @@
 --            waiting on it (BILL CLOSED, ORDERS WAITING): already on the bill → approved, otherwise → expired.
 --            A gift already on the gifter's bill keeps its gifter in both wish steps (0110): closing the gifter's bill
 --            marks it approved with its gifter; closing the wisher's bill first leaves it waiting for the gifter's bill.
+--            "On the bill" means a line not cancelled (0219): one taken off was never served.
 --            Repeatable without harm.
 -- INPUTS:    the business and the closed bill
 -- OUTPUT:    nothing
@@ -39,17 +40,20 @@ BEGIN
   -- PC, the cloud not told yet) keeps its gifter, and the step below marks it approved (GIFT WISH RULE, 0110)
   UPDATE public.reservation_order_pending p SET id_reservation_gifter = NULL, id_customer_gifter = NULL, updated_at = pg_catalog.now()
    WHERE p.id_business = p_id_business AND p.id_reservation_gifter = p_id_reservation AND p.status = 'pending'
-     AND NOT EXISTS (SELECT 1 FROM public.reservation_order ro WHERE ro.id_business = p.id_business AND ro.id_reservation_order_pending = p.id);
+     AND NOT EXISTS (SELECT 1 FROM public.reservation_order ro WHERE ro.id_business = p.id_business AND ro.id_reservation_order_pending = p.id
+                        AND NOT ro.is_deleted);
   -- wishes of this bill (the wisher left): expired, gifter cleared. One already on the gifter's bill is left pending with its
   -- gifter: the gifter's table pays for it, and it is approved when that bill closes (0110)
   UPDATE public.reservation_order_pending p SET status = 'expired', id_reservation_gifter = NULL, id_customer_gifter = NULL, updated_at = pg_catalog.now()
    WHERE p.id_business = p_id_business AND p.id_reservation = p_id_reservation AND p.is_gift_wish AND p.status = 'pending'
-     AND NOT EXISTS (SELECT 1 FROM public.reservation_order ro WHERE ro.id_business = p.id_business AND ro.id_reservation_order_pending = p.id);
+     AND NOT EXISTS (SELECT 1 FROM public.reservation_order ro WHERE ro.id_business = p.id_business AND ro.id_reservation_order_pending = p.id
+                        AND NOT ro.is_deleted);
   -- app orders already on this bill (approved locally, the cloud never heard it): approved
   UPDATE public.reservation_order_pending p SET status = 'approved', id_staff_approved = ro.id_staff, approved_at = ro.created_at, updated_at = pg_catalog.now()
     FROM public.reservation_order ro
    WHERE p.id_business = p_id_business AND p.status = 'pending' AND ro.id_business = p.id_business
-     AND ro.id_reservation_order_pending = p.id AND ro.id_reservation = p_id_reservation AND ro.id_staff IS NOT NULL;
+     AND ro.id_reservation_order_pending = p.id AND ro.id_reservation = p_id_reservation AND ro.id_staff IS NOT NULL
+     AND NOT ro.is_deleted;
   -- app orders still waiting on this bill and never put on it: expired ("Not served: the bill was closed first")
   UPDATE public.reservation_order_pending SET status = 'expired', updated_at = pg_catalog.now()
    WHERE id_business = p_id_business AND id_reservation = p_id_reservation AND status = 'pending' AND NOT is_gift_wish;

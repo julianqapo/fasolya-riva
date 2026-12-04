@@ -15,7 +15,7 @@
 --            reservation_order and product_finish_movement (insert)
 -- LOCKS:     the bill FOR UPDATE (and the gift receiver's bill), then the product FOR UPDATE, then its batches
 --            FOR UPDATE in id order, then its price FOR SHARE
--- CHECKS:    an app line already on a bill is returned as it is (repeated approval); bill in this business
+-- CHECKS:    an app line already on a bill and not cancelled is returned as it is (repeated approval; 0218); bill in this business
 --            (NOT_FOUND) and open (BILL_CLOSED); gift receiver's bill open (BILL_CLOSED); quantity > 0
 --            (NEGATIVE_VALUE; a fraction is allowed for every unit, including piece, portion and
 --            tray — checking a counted item is the business's job, owner 2026-11-24, product.unit);
@@ -40,7 +40,7 @@ DECLARE
 BEGIN
   IF p_id_reservation_order_pending IS NOT NULL THEN
     SELECT id INTO v_line FROM public.reservation_order
-     WHERE id_business = p_id_business AND id_reservation_order_pending = p_id_reservation_order_pending;
+     WHERE id_business = p_id_business AND id_reservation_order_pending = p_id_reservation_order_pending AND NOT is_deleted;
     IF FOUND THEN RETURN v_line; END IF;
   END IF;
   SELECT is_discharged INTO v_closed FROM public.reservation WHERE id_business = p_id_business AND id = p_id_reservation FOR UPDATE;

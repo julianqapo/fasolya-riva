@@ -58,3 +58,18 @@ test("the open order stays the open one: approved, joined by a newer one, or don
   assert.equal(new Set(part.map((i) => i.key)).size, 2);
   assert.equal(pick(part, open)?.ended, null);
 });
+
+test("cancelled, sent again and accepted again (ORDER SENT AGAIN RULE): the newest one shows, once", () => {
+  const w = (status: "pending" | "approved" | "cancelled") => ({ idBusiness: 1, group: "a", type: "takeaway" as const, lines: [line], status, rejectedReason: null,
+    isGiftWish: false, createdAt: "2026-11-27T19:50:00Z", ids: [1], gifted: false, gifterTable: null });
+  const tr = (id: number, status: "preparing" | "cancelled") => ({ idBusiness: 1, id, idReservation: id, group: "a", type: "takeaway" as const, status,
+    createdAt: "2026-11-27T19:55:00Z", total: 3000, lines: [line] });
+  const show = (waiting: ReturnType<typeof w>, tracking: ReturnType<typeof tr>[]) => itemsOf({ places: [place], waiting: [waiting], tracking }, NOW).map((i) => [i.key, i.step, i.ended]);
+  // she sent it again: it waits, and can be cancelled; the cancelled one is not in its place
+  assert.deepEqual(show(w("pending"), [tr(3, "cancelled")]), [["wa", 0, null]]);
+  // accepted again, on a new bill: one card, preparing
+  assert.deepEqual(show(w("approved"), [tr(4, "preparing"), tr(3, "cancelled")]), [["wa", 2, null]]);
+  assert.deepEqual(show(w("pending"), [tr(4, "preparing"), tr(3, "cancelled")]), [["wa", 2, null]], "the approval seen on one table before the other");
+  // cancelled while the place was offline, not sent again: both parts as before, and it can still be sent again
+  assert.ok(itemsOf({ places: [place], waiting: [w("cancelled")], tracking: [tr(3, "cancelled")] }, NOW).some((i) => i.restore));
+});

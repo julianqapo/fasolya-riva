@@ -48,10 +48,12 @@ for (const p of pages.filter((x) => x.codes.length)) {
 }
 
 // any staff page can be open on the shop PC's address when its database restarts: "Something went wrong" would say nothing
-test("every staff page that explains a lost connection explains a shop PC whose database does not answer", () => {
+// (DATABASE_AWAY), when the PC itself has no internet (CLOUD_UNREACHABLE, a business on the cloud) or its emergency door closed
+test("every staff page that explains a lost connection explains a shop PC that cannot answer", () => {
   const files = globSync("apps/staff/app/**/*.{ts,tsx}").map((f) => [f, readFileSync(f, "utf8").match(/const KNOWN = \[([^\]]*)\]/)?.[1] ?? ""]);
   assert.ok(files.filter(([, k]) => k.includes('"OFFLINE"')).length >= 15, "the pages are found");
-  assert.deepEqual(files.filter(([, k]) => k.includes('"OFFLINE"') && !k.includes('"DATABASE_AWAY"')).map(([f]) => f), []);
+  for (const code of ["DATABASE_AWAY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"])
+    assert.deepEqual(files.filter(([, k]) => k.includes('"OFFLINE"') && !k.includes(`"${code}"`)).map(([f]) => f), [], code);
 });
 
 test("every code the services and cloud functions answer has a message somewhere", () => {

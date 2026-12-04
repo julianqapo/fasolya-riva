@@ -116,6 +116,12 @@ process.on("unhandledRejection", (e) => failed("a background job", e));
 // live updates: the tablets' WebSocket on the same address, fed by one LISTEN connection (live.ts); the same wake-up tells
 // the sync worker a change was queued
 let lifecycle: Lifecycle | null = null;
+// the PC's clock against the cloud's (clock.ts, LOCAL CLOCK RULE)
+const clock = config.cloudUrl ? startClock({ cloudUrl: config.cloudUrl, file: join(config.dataDir, "last-time"), onChange: () => lifecycle?.clockChanged(),
+  correct: installed && process.platform === "win32" ? () => runCommand("w32tm.exe", ["/resync", "/rediscover"]) : undefined,
+  warn: async (here, real) => { const id = pairing?.identity(); if (id) await logClockDrift(db, id.id_business, here, real); return !!id; } }) : null;
+/** The time staff logins are made and checked with, in seconds: right also while the PC's clock is not (clock.ts, point 5). */
+const loginNow = () => Math.floor((clock?.loginNow() ?? Date.now()) / 1000);
 // cloud mode: staff log in through the cloud, so the PC also checks the cloud's own logins (its public keys: jwt.ts says when
 // they are read)
 // only this PC's own business's logins: the cloud signs every business's (jwt.ts)
@@ -125,8 +131,8 @@ if (cloudVerifier) {
   setInterval(guarded("the cloud's public keys", () => cloudVerifier.tick()), 60_000).unref();
 }
 // whether the person behind a login may still use the app (staff-now.ts): every door and every live connection asks it
-const staffNow = createStaffNow({ db, key, identity: () => identity(), cloud: config.cloudUrl ? { url: config.cloudUrl, key: config.cloudKey } : undefined });
-const live = createLive({ key, verify: cloudVerifier ? (t, n) => cloudVerifier.verify(t, n) : undefined, active: async (t, c) => (await staffNow(t, c)).active });
+const staffNow = createStaffNow({ db, key, identity: () => identity(), now: loginNow, cloud: config.cloudUrl ? { url: config.cloudUrl, key: config.cloudKey } : undefined });
+const live = createLive({ key, now: loginNow, verify: cloudVerifier ? (t, n) => cloudVerifier.verify(t, n) : undefined, active: async (t, c) => (await staffNow(t, c)).active });
 const listener = listen(config.dbUrl, live, () => lifecycle?.wake());
 
 // the cloud: app orders with this PC's device token (orders.ts), its changes with its sync token (sync.ts)
@@ -134,7 +140,7 @@ const cloudAs = (kind: "server" | "sync") => (pairing ? createCloud({ url: confi
   token: () => pairing.login(kind), business: () => pairing.identity()?.id_business ?? null }) : null);
 const cloud = cloudAs("server"), syncCloud = cloudAs("sync");
 const zone = createBusinessZone({ adminUrl: config.adminDbUrl, cloud });   // for the tickets
-const orders = cloud ? createOrders({ db, cloud }) : undefined;
+const orders = cloud ? createOrders({ db, cloud, refusalsFile: join(config.dataDir, "app-order-refusals.json") }) : undefined;
 // a hybrid tablet's push sign-up, passed on for the staff member this PC checked (push.ts)
 const push = cloud ? createPushRelay({ db, cloud }) : undefined;
 let stopOrders: (() => void) | null = null;
@@ -179,10 +185,6 @@ let emergency: Emergency | null = null;
 // door exist, and again every minute: with several cards and no saved choice, nothing is published until the route is
 // known, and then the name is pointed at once (not at the next 5 minutes).
 const network = createNetwork({ file: join(config.dataDir, "network.json") });
-// the PC's clock against the cloud's (clock.ts, LOCAL CLOCK RULE)
-const clock = config.cloudUrl ? startClock({ cloudUrl: config.cloudUrl, onChange: () => lifecycle?.clockChanged(),
-  correct: installed && process.platform === "win32" ? () => runCommand("w32tm.exe", ["/resync", "/rediscover"]) : undefined,
-  warn: async (here, real) => { const id = pairing?.identity(); if (id) await logClockDrift(db, id.id_business, here, real); return !!id; } }) : null;
 // updates (updates.ts): only on an installed PC, which the launcher names (run.mjs); the release key comes from the install.
 // FASOLYA_PLATFORM: to try the updates on a developer's computer, which no package is built for (the updater then fetches
 // that platform's package, unpacks it and asks the launcher for it, exactly as on a shop PC)
@@ -198,9 +200,9 @@ const updates = config.installDir && config.version && config.releasesUrl && pla
 // what every way in gets, whole before the first one is made: the emergency door takes a copy, so a part added later would be
 // missing there (Readonly: nothing is). Example: the updates came later; a shop that always works on the emergency page was
 // never told of a new version, and Update now said there was none
-const handlerDeps: Readonly<Parameters<typeof createHandler>[0]> = { updates: updates ?? undefined, clockWrong: () => clock?.wrong() ?? false, db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos, push, staffNow,
+const handlerDeps: Readonly<Parameters<typeof createHandler>[0]> = { updates: updates ?? undefined, clockWrong: () => clock?.wrong() ?? false, now: loginNow, db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos, push, staffNow,
   joins: cloud ? (idBill) => cloud.rpc<string[]>("read_bill_joins", { p_id_reservation: idBill }) : undefined,
-  cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t: string, n: number) => cloudVerifier.verify(t, n) } : undefined,
+  cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t: string, n: number) => cloudVerifier.verify(t, n), ready: cloudVerifier.ready } : undefined,
   emergency: () => emergency?.status() ?? null,
   // a new choice points the name at once, and looks at the emergency door again (the address just became known)
   network: { status: () => network.status(), choose: (card: string) => { const ok = network.choose(card); if (ok) followRoute(); return ok; } } };

@@ -33,6 +33,7 @@
   "toast.gift": "ܡܘܗܒܬܐ ܕ{from} ܠ{to} ܥܠ ܦܬܩܐ ܕ{from}",
   "toast.approved_some": "ܡܐܟܘܠ̈ܬܐ ܓܒܝ̈ܬܐ ܕ{name} ܥܠ ܦܬܩܐ ܚܕܬܐ",
   "toast.rejected": "ܦܘܩܕܢܐ ܕ{name} ܐܣܬܠܝ",
+  "error.CLOUD_UNREACHABLE": "ܠܐ ܡܫܟܚ ܠܡܛܐ ܠܥܢܢܐ. ܦܘܩܕܢܐ ܕܬܘܩܢܐ ܡܣܟܝܢ ܬܡܢ ܥܕܡܐ ܕܐܬܐ ܐܝܢܬܪܢܝܬ.",
   "error.ORDER_NOT_PENDING": "ܗܢܐ ܦܘܩܕܢܐ ܐܬܦܢܝ، ܐܘ ܙܒܘܢܐ ܒܛܠܗ، ܐܘ ܙܒܢܗ ܫܠܡ.",
   "error.PRICE_CHANGED": "ܛܝܡܐ ܐܫܬܚܠܦ ܒܬܪ ܕܦܩܕ ܙܒܘܢܐ.",
   "error.NOTE_REQUIRED": "ܟܬܘܒ ܥܠܬܐ ܠܟܠ ܡܐܟܘܠܬܐ ܕܫܒܩܬ.",

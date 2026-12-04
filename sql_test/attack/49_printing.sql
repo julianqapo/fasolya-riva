@@ -58,7 +58,7 @@ SELECT atk.allowed(atk.staff(901, 5003), 'SELECT public.list_print_problems()', 
 SELECT is(atk.fp(), (SELECT v FROM pfp), 'P06 nothing changed');
 
 -- P07 (0201) a dish whose section has no printer never holds the others back. Before 0201 it stayed "not printed" for good,
--- and the list (the 20 oldest bills with such a dish) was those 20 bills forever: table 21's grill never printed.
+-- and the list (then the 20 oldest bills with such a dish) was those 20 bills forever: table 21's grill never printed.
 SELECT (atk.val(atk.owner(901), $$SELECT public.create_menu(gen_random_uuid(), '{"en":"Cold drinks","ar":"-","syr":"-","ku":"-"}')$$) ->> 'id')::bigint AS drinks \gset
 SELECT (atk.val(atk.owner(901), format($$SELECT public.create_product(gen_random_uuid(), %s, '{"en":"Pepsi","ar":"-","syr":"-","ku":"-"}', 'piece', true)$$,
   :drinks)) ->> 'id')::bigint AS pepsi \gset
@@ -79,6 +79,16 @@ SELECT ok(EXISTS (SELECT 1 FROM jsonb_array_elements(atk.val(:'pc', 'SELECT publ
   'P07 the 21st order prints, though 20 older bills still hold a Pepsi no printer prints');
 SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(:'pc', 'SELECT public.list_print_jobs_cloud()')) b, jsonb_array_elements(b -> 'lines') l
             WHERE l -> 'printers' = '[]'::jsonb), 0::bigint, 'P07 a dish with no printer is never on the list');
+-- P11 (0217) one printer that is off never holds the others back: every bill still to print is on the list, not only the 20
+-- oldest. Before 0217, 20 bills stuck on the bar's empty printer were the whole list, and the kitchen got nothing new.
+SELECT count(atk.val(atk.owner(901), format($$SELECT public.send_order(gen_random_uuid(), %s, '[{"id_product":5001,"quantity":1}]')$$,
+  atk.val(atk.owner(901), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation'))) AS stuck
+  FROM generate_series(1, 25) \gset
+SELECT is(:stuck::bigint, 25::bigint, 'P11 setup: 25 more takeaways sent, none printed');
+SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(:'pc', 'SELECT public.list_print_jobs_cloud()'))),
+  (SELECT count(DISTINCT o.id_reservation) FROM public.reservation_order o WHERE o.id_business = 901 AND NOT o.is_printed AND o.parent_order_id IS NULL
+     AND EXISTS (SELECT 1 FROM public.menu_printer mp WHERE mp.id_business = 901 AND mp.id_menu = o.id_menu)), 'P11 all of them are on the list');
+SELECT cmp_ok((SELECT count(*) FROM jsonb_array_elements(atk.val(:'pc', 'SELECT public.list_print_jobs_cloud()'))), '>', 20::bigint, 'P11 also past the 20th');
 -- P08 (0201) a printer removed while a dish waits: that dish leaves the list, the others still print
 DELETE FROM public.menu_printer WHERE id_business = 901 AND id_menu = 5000;
 SELECT is(atk.val(:'pc', 'SELECT public.list_print_jobs_cloud()'), '[]'::jsonb, 'P08 no printer left: nothing to print, nothing stuck');

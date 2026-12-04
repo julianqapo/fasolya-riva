@@ -4,9 +4,12 @@
 --
 -- RUNS ON:   both
 -- PURPOSE:   Puts ONE whole app order (one checkout) on ONE bill in one transaction: reuses the bill when a line of it
---            is already on one (a retry after the cloud status update failed); otherwise uses the given bill (an
---            on-site customer who joined a table, or the gifter's bill for a gift) or creates the bill, with its
---            tracking row and first step 'preparing' for delivery / takeaway. Each line goes through the one sale
+--            is already on one and not cancelled (a retry after the cloud status update failed); otherwise uses the given
+--            bill (an on-site customer who joined a table, or the gifter's bill for a gift), or the order's own open bill
+--            still 'preparing' that its lines were taken off (0218), or creates the bill, with its tracking row and first
+--            step 'preparing' for delivery / takeaway.
+--            An order cancelled, taken off the bill and sent again by the customer is therefore cooked (0218, ORDER SENT
+--            AGAIN RULE): before, its cancelled line counted as "already on the bill" and nothing was added. Each line goes through the one sale
 --            logic, in pending-id order. Never reads a cloud-only table: every value is an input. A line whose saved
 --            price is not the price the customer was shown (its pending row's price_shown) refuses the whole order with
 --            PRICE_CHANGED and saves nothing (SHOWN PRICE RULE): staff reject it and the customer orders again.
@@ -15,7 +18,8 @@
 --            and for a gift the wisher's bill, all read by the server from the pending rows
 -- OUTPUT:    {"id_reservation": the bill, "approved": [pending ids now on the bill]}
 -- TABLES:    reservation, customer_order_tracking, order_status (insert), and those of fn_place_order_line
--- LOCKS:     the business lock (fn_block_on_lockdown); the approving staff row FOR SHARE; then as fn_place_order_line
+-- LOCKS:     the business lock (fn_block_on_lockdown); the approving staff row FOR SHARE; an order's own bill it goes back on,
+--            and its tracking, FOR UPDATE; then as fn_place_order_line
 -- CHECKS:    the approver is an active staff member with 'online_orders' (NO_PERMISSION); lines given, each with its
 --            price_shown (INVALID_VALUE); everything fn_place_order_line checks; each line's price is still the price
 --            shown (PRICE_CHANGED)
@@ -46,13 +50,21 @@ BEGIN
     PERFORM public.fn_raise('INVALID_VALUE', 'no lines to approve, or a line without the price the customer was shown', NULL, NULL);
   END IF;
   SELECT ro.id_reservation INTO v_bill FROM public.reservation_order ro
-   WHERE ro.id_business = p_id_business
+   WHERE ro.id_business = p_id_business AND NOT ro.is_deleted
      AND ro.id_reservation_order_pending IN (SELECT (x ->> 'id_pending')::bigint FROM pg_catalog.jsonb_array_elements(p_lines) x)
    LIMIT 1;
   IF v_bill IS NULL THEN
-    IF p_id_reservation IS NOT NULL THEN
-      v_bill := p_id_reservation;
-    ELSE
+    v_bill := p_id_reservation;
+    IF v_bill IS NULL THEN
+      -- ORDER SENT AGAIN RULE (0218): its lines were taken off, but its own bill still waits for them
+      SELECT r.id INTO v_bill FROM public.reservation r
+        JOIN public.customer_order_tracking t ON t.id_business = r.id_business AND t.id_reservation = r.id
+       WHERE r.id_business = p_id_business AND NOT r.is_discharged AND t.status = 'preparing'
+         AND EXISTS (SELECT 1 FROM public.reservation_order ro WHERE ro.id_business = r.id_business AND ro.id_reservation = r.id
+                        AND ro.id_reservation_order_pending IN (SELECT (x ->> 'id_pending')::bigint FROM pg_catalog.jsonb_array_elements(p_lines) x))
+       ORDER BY r.id DESC LIMIT 1 FOR UPDATE OF r, t;
+    END IF;
+    IF v_bill IS NULL THEN
       INSERT INTO public.reservation (id_business, order_type) VALUES (p_id_business, p_order_type) RETURNING id INTO v_bill;
       IF p_order_type IN ('delivery', 'takeaway') THEN
         INSERT INTO public.customer_order_tracking (id_business, id_reservation, order_type, id_customer, delivery_phone, delivery_address)

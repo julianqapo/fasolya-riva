@@ -23,6 +23,9 @@ SELECT is(split_part(atk.val(:'sync', $$SELECT public.get_sync_checksum('product
 SELECT isnt(atk.val(:'sync', $$SELECT public.get_sync_checksum('product', '{id}')$$) ->> 'checksum',
   atk.val(:'sync', $$SELECT public.get_sync_checksum('product', '{id,name}')$$) ->> 'checksum', 'K02 over the columns named, and only them');
 SELECT atk.allowed(:'pc', $$SELECT public.get_sync_checksum('staff', '{id}')$$, 'K02 the PC''s server login may ask too');
+-- a busy year's order lines take longer than the 8 seconds the cloud gives a login: without its own limit the shop could never
+-- be compared, nor move back to the cloud (0220)
+SELECT ok('statement_timeout=55s' = ANY (proconfig), 'K06 it carries its own time limit') FROM pg_proc WHERE oid = 'public.get_sync_checksum(text,text[])'::regprocedure;
 
 -- K03 only a synced table, by a name from the catalog, with at least one column
 SELECT is(atk.run(:'sync', format('SELECT public.get_sync_checksum(%L, %L)', t, '{id}')), 'INVALID_VALUE', 'K03 refused table: ' || coalesce(t, 'none'))

@@ -24,7 +24,7 @@ What it is for: what the Online orders page needs from the database, and nothing
   `approve_online_order_cloud` itself (shop-pc/server/src/orders.ts). Its refusals carry the bill they are about
   (ALREADY_ON_BILL, CUSTOMER_CANCELLED_ON_BILL): `DbError.bill`, read from the error's details (`supabase/errors.ts`).
   `conflicts()` reads the dishes the shop PC already took off a bill because the cloud row is cancelled, rejected or
-  expired (`GET /orders/v1/conflicts`). It is null on the cloud. Staff cannot put a customer cancel back.
+  expired (`GET /orders/v1/conflicts`, with the login this device holds, also an owner's email login). It is null on the cloud. Staff cannot put a customer cancel back.
 - Tested on real rows in `supabase/online-orders.int.test.ts` (NO DUMMY DATA RULE), on the development copy of the cloud
   database: a customer signs up with an email code and orders takeaways from Riva, the owner approves, rejects (a reason
   for each line), refuses a changed price and follows the order to picked up; Sara wishes for a burger at table 5, Lana

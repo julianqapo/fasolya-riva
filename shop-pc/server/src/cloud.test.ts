@@ -98,7 +98,7 @@ test("the line dropping halfway through an answer is CLOUD_UNREACHABLE, not an u
 });
 
 test("GUARD: every cloud call that carries many rows has the long wait, and no other call does", () => {
-  const BULK = ["apply_sync_batch", "download_rows", "push_system_errors"];
+  const BULK = ["apply_sync_batch", "download_rows", "push_system_errors", "get_sync_checksum"];
   const seenCalls = new Set<string>();
   for (const f of readdirSync(new URL(".", import.meta.url)).filter((x) => x.endsWith(".ts") && !x.endsWith(".test.ts"))) {
     for (const m of readFileSync(new URL(f, import.meta.url), "utf8").matchAll(/\.rpc(?:<.*?>)?\("([a-z_]+)",\s*\{[^{}]*\}(, \{)?/g)) {
@@ -127,6 +127,25 @@ test("live: the PC joins with its own login from the first message, never as a s
   for (const c of wss.clients) c.terminate();
   wss.close();
   assert.deepEqual(joins.map((j) => j.access_token), [TOKEN]);
+});
+
+test("live: a channel the cloud closed itself is joined again, until the PC stops watching", async () => {
+  let joins = 0, connected = 0;
+  const wss = new WebSocketServer({ server });
+  wss.on("connection", (ws) => ws.on("message", (d) => {
+    const [joinRef, ref, topic, event, payload] = JSON.parse(String(d)) as [string, string, string, string, { config?: { postgres_changes?: object[] } }];
+    if (event !== "phx_join") return;
+    ws.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: { postgres_changes: (payload.config?.postgres_changes ?? []).map((c, i) => ({ ...c, id: i + 1 })) } }]));
+    if (++joins < 3) ws.send(JSON.stringify([joinRef, null, topic, "phx_close", {}]));
+  }));
+  const stop = createCloud({ url, key: "k", token: () => TOKEN, business: () => 7, rejoinMs: 20 }).watch("reservation_order_pending", () => undefined, () => { connected++; });
+  for (let i = 0; i < 100 && connected < 3; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual([joins, connected], [3, 3], "each time what was missed is read again; before: one join, and no app order came by itself until a restart");
+  stop();
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(joins, 3);
+  for (const c of wss.clients) c.terminate();
+  wss.close();
 });
 
 // the logins live in memory (pairing.ts), so a PC restarted while the internet is down has none when its work begins

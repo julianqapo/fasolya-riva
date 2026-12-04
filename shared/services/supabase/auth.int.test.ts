@@ -6,10 +6,13 @@
 // Skipped without the development cloud database.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { startDevCloud, cloudSkip as skip, type DevCloud } from "./dev-cloud.int.ts";
 import { supabaseServices } from "./services.ts";
 import { supabaseCustomerServices } from "./customer.ts";
 import { errorCode } from "../errors.ts";
+import { passedOn, passOn } from "../../../shop-pc/server/src/proxy.ts";
 import type { Services } from "../db.ts";
 
 // the browser's storage on this device, where the app keeps who is signed in
@@ -138,6 +141,44 @@ test("a weak signal or none: a kept login is \"not known\", never \"signed out\"
     assert.equal(asked.some((u) => u.includes("/logout?scope=global")), false);
     await app.auth.signOut();
   } finally { globalThis.fetch = realFetch; Date.now = now; stop(); }
+});
+
+test("the shop PC woke up in 2020, so the login it gives \"ended\" years ago: the tablet counts its 12 hours itself", { skip }, async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (u: string, init?: RequestInit) => {
+    const r = await realFetch(u, init);
+    return String(u).endsWith("/staff-login") ? Response.json({ ...await r.json() as object, expires_at: Date.parse("2020-01-01T12:00:00Z") / 1000 }) : r;
+  }) as typeof fetch;
+  try {
+    assert.equal((await app.auth.signInStaff("riva", "waiter", "Waiter#2026")).username, "waiter");
+    assert.equal((await app.auth.current())?.username, "waiter", "before: gone at once, and nobody could log in");
+    const { expiresAt } = JSON.parse(kept.get("fasolya:staff-login")!) as { expiresAt: number };
+    assert.ok(Math.abs(expiresAt - Date.now() / 1000 - 12 * 3600) < 10);
+  } finally { globalThis.fetch = realFetch; await app.auth.signOut(); }
+});
+
+test("cloud mode at the shop: the owner signed in with their email asks the shop PC with that login, and stays signed in", { skip }, async () => {
+  const seen: Record<string, string> = {};
+  const pc = createServer((req, res) => {
+    const path = new URL(req.url!, "http://pc").pathname;
+    if (passedOn(path)) { void passOn(req, res, { cloudUrl: cloud.url, cloudKey: cloud.publishableKey, slug }); return; }
+    seen[path] = String(req.headers.authorization);
+    if (seen[path] === "Bearer " || !req.headers.authorization) { res.writeHead(401).end("{}"); return; }   // as the PC answers a call with no login
+    res.writeHead(200, { "content-type": "application/json" }).end(path.startsWith("/setup/") ? '{"stage":"approved"}' : "[]");
+  });
+  await new Promise<void>((r) => pc.listen(0, "127.0.0.1", r));
+  const shop = supabaseServices(`http://127.0.0.1:${(pc.address() as AddressInfo).port}`, "shop-pc");
+  try {
+    await shop.auth.sendOwnerCode(email);
+    assert.equal((await shop.auth.verifyOwnerCode(email, cloud.codeFor(email)!))?.isOwner, true);
+    assert.deepEqual(await shop.db.printers.found(), []);
+    assert.deepEqual(await shop.db.onlineOrders.conflicts(), []);
+    await shop.db.shopPc.pcVersion();
+    await shop.db.shopPc.setupStatus();
+    assert.equal(Object.keys(seen).length, 4);
+    for (const [path, login] of Object.entries(seen)) assert.match(login, /^Bearer [\w-]+\.[\w-]+\.[\w-]+$/, path);
+    assert.equal((await shop.auth.current())?.isOwner, true, "before: the first of these signed the owner out");
+  } finally { await shop.auth.signOut(); pc.closeAllConnections(); pc.close(); }
 });
 
 test("a login the server refuses, or that may no longer read its business, is signed out, not \"could not be checked\"", { skip }, async () => {

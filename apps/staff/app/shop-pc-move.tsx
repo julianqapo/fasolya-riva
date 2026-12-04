@@ -52,8 +52,8 @@ export function useShopPcStatus(): SetupStatus | null {
         fails = 0;
         if (shared.emergency && window.location.protocol === "https:") localStorage.setItem(EMERGENCY_LINK, JSON.stringify({ name: shared.emergency.name, address: shared.emergency.address }));
       } catch (e) {
-        // not logged in yet: the PC answered, so this is not "server offline". A real miss (no answer) counts.
-        if (errorCode(e) === "LOGIN_AGAIN") fails = 0; else fails++;
+        // not logged in yet, or the PC itself has no internet: the PC answered, so this is not "server offline". A real miss (no answer) counts.
+        if (["LOGIN_AGAIN", "CLOUD_UNREACHABLE"].includes(errorCode(e))) fails = 0; else fails++;
       }
       failListeners.forEach((l) => l(fails));
       if (listeners.size) timer = setTimeout(ask, underWay(shared) ? 3_000 : 15_000);

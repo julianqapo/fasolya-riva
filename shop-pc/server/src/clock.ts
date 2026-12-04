@@ -9,7 +9,12 @@
 //      wrong) meanwhile is seen. A PC that never had an answer since its start cannot know.
 //   4. When the clock jumps, the PC looks at its cloud logins at once (onChange). Why: their end was judged with the wrong
 //      time. Example: a PC that started in 2020 thought a login run out yesterday was good for six more years.
+//   5. Staff logins go by loginNow(), never by the clock alone: the cloud's time while the clock is wrong; without an answer
+//      yet, never earlier than the last right time (kept in a small file every minute, counted on). Why: a login carries the
+//      time it was made, and every check compares it. Example: the PC woke up in 2020 and no tablet could log in, although a
+//      wrong clock must never block work.
 // Example: the power went out at night and Riva's PC woke up on 1 January 2020; she sold all day, and "today" showed 0.
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { runCommand, type RunAsync } from "./awake.ts";
 
 export const WRONG_MS = 5 * 60_000;
@@ -52,6 +57,8 @@ export function startClock(opts: { cloudUrl: string;
   warn: (here: Date, cloud: Date) => Promise<boolean>;
   /** the PC's clock jumped */
   onChange?: () => void;
+  /** where the last right time is kept, so a restart knows it */
+  file?: string;
   /** asks Windows to correct the clock now */
   correct?: () => Promise<unknown>;
   fetch?: typeof fetch; now?: () => number; steady?: () => number; log?: (m: string) => void }) {
@@ -62,6 +69,18 @@ export function startClock(opts: { cloudUrl: string;
   /** What the time really is, as far as this PC knows. */
   const real = () => (known ? known.cloud + (steady() - known.at) : null);
   const wrong = () => { const r = real(); return r !== null && Math.abs(now() - r) > WRONG_MS; };
+  // the latest time known to have passed: the file's, or the clock's at this start; counted on from there
+  let kept = 0;
+  try { kept = Number(readFileSync(opts.file ?? "", "utf8")) || 0; } catch { /* none yet */ }
+  const floor = { time: Math.max(kept, now()), at: steady() };
+  /** The time for staff logins (point 5 above). A wrong clock without any answer from the cloud yet can only be held back from
+   *  going backwards; one that jumped ahead is believed until the cloud answers, and then everyone logs in once more. */
+  const loginNow = () => (real() === null ? Math.max(now(), floor.time + steady() - floor.at) : wrong() ? real()! : now());
+  /** Only a time the cloud confirmed is kept: a clock that jumped to 2030 must not be remembered. */
+  const keep = () => {
+    if (!opts.file || real() === null) return;
+    try { writeFileSync(`${opts.file}.new`, String(Math.floor(loginNow())), { flush: true }); renameSync(`${opts.file}.new`, opts.file); } catch { /* a full disk: the next minute */ }
+  };
 
   async function check() {
     if (busy) return;
@@ -75,6 +94,7 @@ export function startClock(opts: { cloudUrl: string;
         const t = await cloudTime(opts.cloudUrl, opts.fetch ?? fetch);
         if (t !== null) known = { cloud: t, at: steady() };
       }
+      keep();
       if (!wrong()) { warnedAt = -Infinity; return; }
       await opts.correct?.().catch(() => undefined);
       if (steady() - warnedAt >= 24 * 3_600_000) {
@@ -89,5 +109,5 @@ export function startClock(opts: { cloudUrl: string;
   void check();
   const timer = setInterval(() => void check(), 60_000);
   timer.unref();
-  return { wrong, check, stop: () => clearInterval(timer) };
+  return { wrong, loginNow, check, stop: () => clearInterval(timer) };
 }

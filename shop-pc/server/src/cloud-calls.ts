@@ -9,7 +9,7 @@
  *  shortcut: refused, not relayed; the business location, sign-up and closing the business
  *  then fail on the shop PC address until the relay is built. */
 export const CLOUD_ONLY_FUNCTIONS: readonly string[] = [
-  "approve_local_server", "close_business", "get_local_server_status", "reject_local_server", "request_mode_switch", "request_owner_pos_password",
+  "approve_local_server", "close_business", "get_local_server_status", "go_back_to_cloud", "reject_local_server", "request_mode_switch", "request_owner_pos_password",
   "register_business", "set_business_location",
 ];
 

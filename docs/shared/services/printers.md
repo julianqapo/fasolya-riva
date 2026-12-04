@@ -6,5 +6,6 @@ computer finds: factory number, network or USB, brand and model; null where no s
 prints its name in big letters), `save` (set_printer: its name and paper), `forget` (remove_printer), `addSection`
 (set_menu_printer), `removeSection` (remove_menu_printer), `problems` ("Printer problem": list_print_problems, the bills with a
 line not printed a minute after it was sent). `supabase/printers.ts` (`found` and `test` ask the shop PC itself,
-/printers/v1/found and /printers/v1/test, when the app runs on its address). Tested on real rows in
+/printers/v1/found and /printers/v1/test, when the app runs on its address, with the login this device holds: a staff login
+or an owner's email login. Why both: an owner signed in with their email on the PC of a cloud business was signed out by opening Printers). Tested on real rows in
 `supabase/printers.int.test.ts` on the development database (NO DUMMY DATA RULE); no pretend version.

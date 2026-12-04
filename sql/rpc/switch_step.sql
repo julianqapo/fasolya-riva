@@ -47,7 +47,7 @@ BEGIN
            updated_at = pg_catalog.now()
       FROM public.reservation_order ro
      WHERE p.id_business = v_biz AND p.status = 'pending'
-       AND ro.id_business = v_biz AND ro.id_reservation_order_pending = p.id;
+       AND ro.id_business = v_biz AND ro.id_reservation_order_pending = p.id AND NOT ro.is_deleted;   -- 0219: a line taken off is on no bill
     UPDATE public.business SET sync_type = 'cloud' WHERE id = v_biz;
     UPDATE public.business_sync SET switch_requested_to = NULL, updated_at = pg_catalog.now() WHERE id_business = v_biz;
   ELSE

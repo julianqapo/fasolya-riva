@@ -6,16 +6,21 @@
 //     1. LOCAL first: approve_online_order on this PC's database puts the ticked lines on one bill;
 //     2. CLOUD second: set_pending_order_status marks them approved and the unticked ones rejected, each only if still
 //        waiting. A line the customer cancelled (or that expired) meanwhile is taken off the bill again. If the internet
-//        is gone, the bill keeps the lines and the APPROVAL CHECK tells the cloud later.
+//        is gone, the bill keeps the lines and the APPROVAL CHECK tells the cloud later, the unticked dishes too: they are
+//        on no bill, so this PC keeps them in a file until the cloud heard them (app-order-refusals.json). Why: forgotten, they
+//        stayed "waiting" for good. Example: Riva accepts Sara's burger and refuses the fries as the internet drops; Sara's
+//        phone said "waiting" for the fries all evening, and no tablet could refuse them any more.
 //   every line unticked → the reject, refused when a line of the order is already on a bill.
 //   reads of reservation_order_pending and customer → passed on to the cloud, after the same permission the cloud's own
 //     staff policy needs (DELIVERY READ RULE; customer_staff_read), limited to this PC's business.
 // The PC answers one business only (BUSINESS ISOLATION RULE): the tablet's login, the device token and every read are that one.
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import type { Database } from "./db.ts";
 import type { Claims } from "./jwt.ts";
 import { CloudError, type Cloud, type CloudRead } from "./cloud.ts";
 import { parseSelect, RequestError } from "./rest.ts";
 import { logFailedCall, type DbFailure } from "./errorlog.ts";
+import { jobFailed } from "./guard.ts";
 /** A waiting row as step 0 reads it from the cloud. */
 type Pending = { id: number; status: string; id_product: number; quantity: number | string; note: string | null; price_shown: number | string;
   order_type: "on_site" | "takeaway" | "delivery"; id_customer: string | null; id_reservation: number | null; delivery_phone: string | null;
@@ -47,10 +52,30 @@ export class OrderError extends Error {
   }
 }
 
-export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Date }) {
+/** Unticked dishes of an accepted order the cloud has not heard of yet, by order group: which ticked ones they came with. */
+type Refusals = Record<string, { biz: number; ticked: number[]; items: { id: number; status: string; id_staff: number; reason: string }[] }>;
+
+const say = (m: string) => console.log(`app orders: ${m}`);
+
+export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Date;
+  /** where the refusals the cloud has not heard are kept, so they survive a restart */
+  refusalsFile: string }) {
   const now = deps.now ?? (() => new Date());
   const busy = new Map<string, Promise<unknown>>();   // one answer per order at a time on this PC (two tablets, a retry)
   let disagreements: Disagreement[] = [];
+
+  let refusals: Refusals = {};
+  try { refusals = Object(JSON.parse(readFileSync(deps.refusalsFile, "utf8"))) as Refusals; } catch { /* none yet, or unreadable: they expire on the cloud */ }
+  /** Keeps (or, with null, forgets) an order's refusals. A disk that cannot save them never stops the order: they are still sent
+   *  while this program runs. */
+  const keepRefusals = (group: string, r: Refusals[string] | null) => {
+    if (!r && !refusals[group]) return;
+    if (r) refusals[group] = r; else delete refusals[group];
+    try {
+      writeFileSync(`${deps.refusalsFile}.new`, JSON.stringify(refusals), { mode: 0o600, flush: true });
+      renameSync(`${deps.refusalsFile}.new`, deps.refusalsFile);
+    } catch (e) { jobFailed(say, "saving the refused dishes of an app order", e); }
+  };
 
   /** The device token's business, which must be the tablet's. */
   const business = (claims: Claims) => {
@@ -118,6 +143,9 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
       return { rejected: [...rejectedIds] };
     }
 
+    // before step 1, so a power cut right after it forgets no refusal; check() sends them only once the ticked ones are on a bill
+    keepRefusals(group, rejectItems.length ? { biz, ticked: ticked.map((r) => r.id), items: rejectItems } : null);
+
     // 1. LOCAL first: the lines go on one bill with the cloud's own values (WHO MAY CALL IT); a retry adds nothing twice
     const f = ticked[0];
     const lines = ticked.map((r) => ({ id_pending: r.id, id_product: r.id_product, quantity: r.quantity, note: r.note, price_shown: r.price_shown }));
@@ -128,6 +156,7 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
     try {
       result = await asPc(claims, `SELECT public.approve_online_order($1, $2, $3::jsonb, $4::public.order_type, $5::uuid, $6, $7, $8, $9) AS r`, inputs);
     } catch (e) {
+      keepRefusals(group, null);
       // a refusal of the database is logged like any failed call (WHO LOGS A FAILED ACTION)
       const pgCode = (e as { code?: unknown }).code;
       if (typeof pgCode === "string" && pgCode.length === 5) {
@@ -148,9 +177,10 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
       after = await setStatus([...ticked.map((r) => ({ id: r.id, status: "approved", id_staff: claims.id_staff, approved_at: now().toISOString() })), ...rejectItems]);
     } catch (e) {
       // the bill keeps the lines; the APPROVAL CHECK finishes step 2 when the cloud answers again
-      console.error(`app order ${group}: on bill ${result.id_reservation}, the cloud not told yet:`, (e as Error).message);
+      jobFailed(say, "telling the cloud about an approved app order", e);
       return { ...result, rejected: [...rejectedIds] };
     }
+    keepRefusals(group, null);
     const gone = after.filter((a) => !rejectedIds.has(a.id) && a.status !== "approved").map((a) => a.id);
     if (gone.length) {
       // the customer cancelled (or it expired) a moment ago: nothing was cooked yet, so the stock goes back
@@ -230,6 +260,14 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
         }
         return cloud;
       };
+      // the dishes staff refused while the internet was gone (not those of an order being answered right now)
+      for (const [group, r] of Object.entries(refusals)) {
+        if (busy.has(group)) continue;
+        try {
+          if (r.biz === biz && (await linesOf(biz, r.ticked)).length) await setStatus(r.items);
+          if (!busy.has(group)) keepRefusals(group, null);
+        } catch (e) { jobFailed(say, "telling the cloud about refused dishes", e); }
+      }
       const lines = await linesOf(biz, null);
       const cloud = await cloudStatus(lines.map((l) => l.id_pending));
       const waiting = lines.filter((l) => cloud.get(l.id_pending) === "pending");
@@ -244,14 +282,17 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
         try {
           await asPc({}, "SELECT public.remove_app_line_after_cancel($1, $2) AS r", [biz, l.id_line]);
         } catch (e) {
-          console.error(`app order ${l.id_pending} is ${s} on the cloud and stayed on bill #${l.id_reservation}:`, (e as Error).message);
+          jobFailed(say, "taking a cancelled app order off its bill", e);
         }
       }
       const off = await asPc<{ id_pending: number; id_line: number; id_reservation: number; is_wasted: boolean }[]>(
         {}, "SELECT public.list_removed_app_order_lines($1) AS r", [biz]) ?? [];
       const offCloud = await cloudStatus(off.map((l) => l.id_pending));
       const found: Disagreement[] = [];
+      const newest = new Map<number, number>();
+      for (const l of off) newest.set(l.id_pending, Math.max(newest.get(l.id_pending) ?? 0, l.id_line));
       for (const l of off) {
+        if (newest.get(l.id_pending) !== l.id_line) continue;   // cancelled, sent again and cancelled again: one message
         const s = offCloud.get(l.id_pending);
         if (s === "cancelled" || s === "rejected" || s === "expired") {
           found.push({ id_pending: l.id_pending, id_line: l.id_line, id_reservation: l.id_reservation, status: s, wasted: l.is_wasted });
@@ -309,7 +350,7 @@ export function keepOrdersLive(cloud: Cloud, orders: Orders, deliver: (c: { id_b
   const key = () => orders.disagreements().map((d) => d.id_pending).join(",");
   const check = () => {
     const before = key();
-    void orders.check().then(() => { if (key() !== before) tell("UPDATE"); }, (e) => console.error("approval check:", (e as Error).message));
+    void orders.check().then(() => { if (key() !== before) tell("UPDATE"); }, (e) => jobFailed(say, "the check of the app orders", e));
   };
   const tell = (op: "INSERT" | "UPDATE" | "DELETE") => {
     const biz = cloud.businessId();

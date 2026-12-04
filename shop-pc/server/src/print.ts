@@ -7,12 +7,18 @@
 //     ticket; a printer that took it is remembered, so a retry after another printer failed never prints it there twice.
 //   - A failed printer (paper out, off) leaves its lines unmarked: they print on the next round, and every staff screen says
 //     "Printer problem" after a minute (list_print_problems). A line cancelled before it printed is only marked.
-//   - The only duplicate possible: a crash between "printer took it" and "marked" prints that ticket once more after the
-//     restart, which is better than a lost ticket.
+//   - Each bill is marked as soon as its own printers took it, while the other printers still work. The only duplicates
+//     possible: a crash between "printer took it" and "marked" prints that ticket once more after the restart, and so may a
+//     printer whose paper ends halfway through a ticket; both are better than a lost ticket. Why not marked at the end of the
+//     round: the bar's printer was off, the power went out while the program waited for it, and the 19 tickets
+//     the kitchen had already printed came out again.
+//   - Each printer takes its own 20 oldest tickets a round. Why its own: the 20 oldest bills of all printers together were
+//     taken before, so 20 bills stuck on the bar's empty printer held back every later bill of the kitchen.
 //   - It looks at once when an order line changed (live.ts, or the cloud's live message), also one that came during a round, and
 //     again after a pause in case a message was lost: 5 seconds on a hybrid PC, a minute when it asks the cloud (lifecycle.ts);
-//     never more than 5 seconds after a look that found something, since a ticket may have failed and the cloud gives only 20
-//     bills at a time. Why a minute: every 5 seconds was 518,000 requests a month per shop.
+//     never more than 5 seconds after a look that found something, since a ticket may have failed or wait for the next
+//     round. Why a minute: every 5 seconds was 518,000 requests a month per shop.
+import { jobFailed } from "./guard.ts";
 import { dotsOf, drawTicket, escpos, type Ticket, type TicketLine } from "./ticket.ts";
 
 type JobPrinter = { hardware_id: string; name: string; paper_mm: number };
@@ -20,6 +26,7 @@ type JobLine = TicketLine & { printers: JobPrinter[] };
 type Job = Omit<Ticket, "lines"> & { id_reservation: number; lines: JobLine[] };
 export type PrintSource = { jobs(): Promise<Job[]>; mark(ids: number[]): Promise<unknown> };
 
+const PER_ROUND = 20;    // tickets a printer prints before the list is read again (a line cancelled meanwhile prints nothing)
 const BUSY_MS = 5_000;   // the pause while something waited to print, and always on a PC that asks its own database
 
 export function startPrinting(opts: { source: PrintSource; log?: (m: string) => void;
@@ -53,8 +60,21 @@ export function startPrinting(opts: { source: PrintSource; log?: (m: string) => 
       }
     }
     const zone = queue.size ? await opts.zone().catch(() => null) ?? undefined : undefined;
+    // A line is marked once every printer of its section took it; a cancelled line only marked; a line with no printer never
+    // comes (fn_print_jobs lists only lines a printer prints, 0201), but if it did it would stay.
+    const marking = new Set<number>();
+    const mark = async (job: Job) => {
+      const ids = job.lines.filter((l) => !marking.has(l.id)
+        && (l.cancelled || (l.printers.length > 0 && l.printers.every((p) => tookIt.get(l.id)?.has(p.hardware_id))))).map((l) => l.id);
+      if (!ids.length) return;
+      for (const id of ids) marking.add(id);
+      try { await opts.source.mark(ids); } catch (e) { for (const id of ids) marking.delete(id); throw e; }
+      for (const id of ids) tookIt.delete(id);
+    };
+    const marks: Promise<void>[] = [];   // beside the printing: a slow cloud never holds up the next ticket
     await Promise.all([...queue].map(async ([id, { printer, tickets }]) => {
-      for (const [i, { job, lines }] of tickets.entries()) {
+      for (const [i, { job, lines }] of tickets.slice(0, PER_ROUND).entries()) {
+        if (stopped) return;             // the program ends: what is left prints after the restart
         try {
           await opts.send(id, escpos(drawTicket({ place: job.place, order_type: job.order_type, lines }, { width: dotsOf(printer.paper_mm), zone })));
           for (const l of lines) tookIt.set(l.id, (tookIt.get(l.id) ?? new Set()).add(id));
@@ -62,18 +82,11 @@ export function startPrinting(opts: { source: PrintSource; log?: (m: string) => 
           say(`${printer.name} did not take the ticket of bill ${job.id_reservation}: ${(e as Error).message}; its other ${tickets.length - i - 1} wait for the next round`);
           return;
         }
+        marks.push(mark(job).catch(() => undefined));   // not marked: tried once more below, which says why
       }
     }));
-    for (const job of jobs) {
-      // marked once every printer of its section took it; a cancelled line only marked; a line with no printer never
-      // comes (fn_print_jobs lists only lines a printer prints, 0201), but if it did it would stay
-      const done = job.lines.filter((l) => l.cancelled || (l.printers.length > 0 && l.printers.every((p) => tookIt.get(l.id)?.has(p.hardware_id))))
-        .map((l) => l.id);
-      if (done.length) {
-        await opts.source.mark(done);
-        for (const id of done) tookIt.delete(id);
-      }
-    }
+    await Promise.all(marks);
+    for (const job of jobs) await mark(job);
     return jobs.length;
   }
 
@@ -81,7 +94,7 @@ export function startPrinting(opts: { source: PrintSource; log?: (m: string) => 
     while (!stopped) {
       asked = false;
       let waited = 1;   // a round that did not finish counts as one that found something
-      try { waited = await round(); } catch (e) { say(`waiting: ${(e as Error).message}`); }
+      try { waited = await round(); } catch (e) { jobFailed(say, "printing", e); }
       // woken during the round: its order came after this round read what waits, so look again at once
       const pause = opts.sleepMs ?? BUSY_MS;
       if (!stopped && !asked) await sleep(waited ? Math.min(pause, BUSY_MS) : pause);

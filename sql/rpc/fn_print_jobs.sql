@@ -2,17 +2,20 @@
 --
 -- RUNS ON:   both
 -- PURPOSE:   PRINT TICKET RULE: what the print worker prints next: every bill with parent lines not printed yet
---            (is_printed = false, parent_order_id IS NULL) whose menu section prints on a printer, oldest first, 20 bills
---            at a time, each line with its dish's
---            names, full quantity (SPLIT-PRINTING RULE), note, customer number, where a gift is served, who sent it, the
---            printers its menu section prints on (menu_printer → printer: each with the number the shop PC knows it by, its
+--            (is_printed = false, parent_order_id IS NULL) whose menu section prints on a printer, oldest first, all of
+--            them (0217), each line with its dish's names, full quantity (SPLIT-PRINTING RULE), note, customer number,
+--            where a gift is served, who sent it, the printers its menu section prints on (menu_printer → printer: each with the number the shop PC knows it by, its
 --            name and its paper, PRINTER RULE) and whether it was cancelled before it printed (then it
 --            prints nothing and is only marked). The worker prints one ticket per bill and per printer, then marks the
 --            lines (mark_lines_printed).
 --            A line whose section has no printer is never listed (0201). Why: it is never printed, so it stayed "not
---            printed" for good, and once 20 bills held one the list was always those 20 and nothing new printed. Example:
+--            printed" for good, and while the list stopped at 20 bills, 20 such bills kept everything new out of it. Example:
 --            Riva's cold drinks have no printer; after 20 tables with a Pepsi, table 21's grill never reached the kitchen.
 --            Such lines are marked printed once their bill is closed, by the 7 am step (fn_mark_closed_bills_printed).
+--            No limit (0217). Why: one printer that is off keeps its bills on the list, and only the worker knows which printer
+--            took what; it takes 20 tickets per printer a round itself. Example: the bar's printer is out of paper; after 20
+--            tables with a cocktail the list was those 20 again and again, and the kitchen's next grill never printed. The
+--            list stays short by itself: the 7 am step marks closed bills printed.
 -- INPUTS:    the business (from the caller: the shop PC's own, or the server login's on the cloud)
 -- OUTPUT:    [{"id_reservation", "place", "order_type", "lines": [{"id", "product", "quantity", "note", "customer_number",
 --            "gift_place", "waiter", "printers": [{"hardware_id", "name", "paper_mm"}], "cancelled", "created_at"}]}]
@@ -34,7 +37,7 @@ AS $$
       FROM public.reservation_order o
      WHERE o.id_business = p_id_business AND NOT o.is_printed AND o.parent_order_id IS NULL
        AND EXISTS (SELECT 1 FROM public.menu_printer mp WHERE mp.id_business = o.id_business AND mp.id_menu = o.id_menu)
-     GROUP BY o.id_reservation ORDER BY 2 LIMIT 20
+     GROUP BY o.id_reservation
   )
   SELECT COALESCE(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_reservation', r.id, 'place', pl.number, 'order_type', r.order_type,
     'lines', (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', o.id, 'product', p.name, 'quantity', o.quantity, 'note', o.note,

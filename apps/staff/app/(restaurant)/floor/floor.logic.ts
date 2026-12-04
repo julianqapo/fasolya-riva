@@ -16,7 +16,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 /** Codes this page has its own words for; anything else shows error.UNKNOWN. */
 const KNOWN = ["PLACE_NUMBER_TAKEN", "PLACE_TAKEN", "PLACE_UNAVAILABLE", "INVALID_VALUE", "NOT_FOUND", "NUMBER_REQUIRED", "BILL_CLOSED",
   "ORDER_TYPE_NOT_ALLOWED", "HYBRID_READ_ONLY",
-  "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY"];
+  "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 export type Filter = "all" | "busy" | "free" | "bill";

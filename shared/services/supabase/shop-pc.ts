@@ -18,29 +18,31 @@ const setup = (a: SetupAnswer): SetupStatus => ({ stage: a.stage, slug: a.slug, 
   move: a.move ?? null, startAgain: a.start_again ?? null, emergency: a.emergency ?? null, photos: photoMoves(a.photos),
   network: a.network ?? null, clockWrong: a.clock_wrong ?? false, update: a.update ?? null, updateHere: a.update_here ?? false, updateProblem: a.update_problem ?? null });
 
-/** `shopPc`: the shop PC's address and the staff login's token when the app runs on the PC; none on the cloud. */
+/** `shopPc`: the shop PC's address and the login's token when the app runs on the PC; none on the cloud. */
 export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone: (code: string) => void,
-  shopPc?: { base: string; token: () => string | null }): ShopPcDb {
+  shopPc?: { base: string; token: () => Promise<string | null> }): ShopPcDb {
   const { call } = caller(client, onLoginGone);
   /** The PC's own version calls (/setup/v1/updates, /setup/v1/update-now), with the staff login. */
   async function versionCall<T>(path: string, post: boolean): Promise<T> {
     let r: Response;
     try {
       r = await withTimeout(fetch(`${shopPc!.base}/setup/v1/${path}`, { method: post ? "POST" : "GET",
-        headers: { authorization: `Bearer ${shopPc!.token() ?? ""}` } }));
+        headers: { authorization: `Bearer ${await shopPc!.token() ?? ""}` } }));
     } catch (e) { throw e instanceof DbError ? e : new DbError("OFFLINE"); }
     if (r.status === 401) { onLoginGone("LOGIN_AGAIN"); throw new DbError("LOGIN_AGAIN"); }
     const answer = await r.json().catch(() => null) as (T & { code?: string }) | null;
     if (!r.ok) throw new DbError(answer?.code ?? "UNKNOWN");
     return answer as T;
   }
-  /** One of the shop PC's own setup calls; its refusals carry {code} like the database's. `token` is this PC's staff
+  /** One of the shop PC's own setup calls; its refusals carry {code} like the database's. `login` gives the person's
    *  login when the page was opened away from the PC itself (the status and the network choice). A refused login signs
    *  the person out; a call that sent no login does not, so the setup page on this computer stays open before anyone
    *  has logged in. */
-  async function pc(path: string, body?: object, ms = 15_000, token?: string | null): Promise<SetupStatus> {
-    let r: Response;
+  async function pc(path: string, body?: object, ms = 15_000, login?: () => Promise<string | null>): Promise<SetupStatus> {
+    let r: Response, token: string | null = null;
     try {
+      // a login that cannot be renewed (no internet) is none here: this computer's own setup page needs none
+      token = await login?.().catch(() => null) ?? null;
       // the setup calls exist only on the PC itself, so they go to the address the page was opened on (the installer opens
       // it at http://localhost:<port>/setup/, before the PC has any name of its own)
       const origin = typeof window !== "undefined" ? window.location.origin : base;
@@ -89,6 +91,10 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
     async reject() { await call("reject_local_server", {}); },
     async switchToShopPc() { await call("request_mode_switch", { p_to: "hybrid" }); },
     async moveToCloud() { await call("request_mode_switch", { p_to: "cloud" }); },
+    async goBackToCloud() {
+      // the function's only INVALID_VALUE: no switch to the shop PC is going on any more
+      try { await call("go_back_to_cloud", {}); } catch (e) { throw e instanceof DbError && e.code === "INVALID_VALUE" ? new DbError("SWITCH_FINISHED") : e; }
+    },
     async unsentChanges() {
       type E = { id: number; table_name: string; record_id: number | null; action: string; details: Record<string, unknown>; id_staff: number | null;
         username: string | null; is_owner: boolean; created_at: string; product: Record<string, string> | null; currency: { code: string; decimals: number } | null };
@@ -100,14 +106,14 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
           who: { id: e.id_staff, name: e.username, isOwner: e.is_owner }, at: new Date(e.created_at), product: e.product, currency: e.currency })) }));
       return { total: Number(r.total), cards };
     },
-    setupStatus: () => pc("status", undefined, 15_000, shopPc?.token() ?? null),
+    setupStatus: () => pc("status", undefined, 15_000, shopPc?.token),
     ask: (slug, username, password) => pc("ask", { slug, username, password }),
     async updateThisPc() { await pc("update-now", {}); },
     check: () => pc("check", {}),
     startOver: () => pc("start-over", {}),
     // the setup page is served only by the PC; at its own localhost the PC needs no login, from another device the staff
     // login of this PC (a stranger on the Wi-Fi must not point the tablets away)
-    chooseNetwork: (card) => pc("network", { card }, 15_000, shopPc?.token() ?? null),
+    chooseNetwork: (card) => pc("network", { card }, 15_000, shopPc?.token),
     // the PC empties and rebuilds its database meanwhile: up to two minutes
     startAgain: (username, password, confirm) => pc("start-again", { username, password, confirm }, 120_000),
   };

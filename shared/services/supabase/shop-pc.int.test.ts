@@ -106,3 +106,13 @@ test("with an approved PC and a POS login, the owner asks to switch to it; askin
   assert.deepEqual([s.syncType, s.switchRequestedTo], ["cloud", "hybrid"], "nothing moves until the PC starts the switch");
   assert.equal(await code(phone.db.shopPc.moveToCloud()), "INVALID_VALUE");
 });
+
+test("GO BACK TO CLOUD: the owner stops a switch that is still going on; not with the shop's password, and not twice", { skip }, async () => {
+  assert.equal(await code(supabaseShopPc(await cloud.login(slug, "boss", POS), cloud.url, () => {}).goBackToCloud()), "REAUTH_NEEDED");
+  assert.equal(await code(supabaseShopPc(await cloud.waiter(), cloud.url, () => {}).goBackToCloud()), "NO_PERMISSION");
+  assert.equal((await phone.db.shopPc.status()).switchRequestedTo, "hybrid", "a refusal stops nothing");
+  await phone.db.shopPc.goBackToCloud();
+  const s = await phone.db.shopPc.status();
+  assert.deepEqual([s.syncType, s.switchRequestedTo, s.hasServer], ["cloud", null, false], "the cloud works again, and that PC is switched off");
+  assert.equal(await code(phone.db.shopPc.goBackToCloud()), "SWITCH_FINISHED");
+});

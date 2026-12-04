@@ -18,7 +18,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
 const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "NOTE_REQUIRED", "INSUFFICIENT_FUNDS", "ALREADY_CANCELLED", "RATE_MISSING", "AMOUNT_REQUIRED",
-  "ITEMS_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY"];
+  "ITEMS_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 /** A money row staff may fix here: a payment not cancelled and not itself a cancellation (its change rows go with it). */

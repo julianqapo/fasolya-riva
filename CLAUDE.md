@@ -411,12 +411,13 @@ owner row, and her sign-up fails.
   read-only: every button that changes data is disabled, and its help says changes are made on the
   business's local network. Why: the cloud copy of a hybrid business rejects writes (SYNC LOCK
   GUARD), and the data shown is a few seconds behind the local server.
-  Five exceptions stay enabled, because they exist only on the cloud: the "Pay" button
+  Six exceptions stay enabled, because they exist only on the cloud: the "Pay" button
   (SUBSCRIPTION RULE), the owner's business location setting (sql/RULES.md: BUSINESS DIRECTORY
-  RULE), which search uses, approving or rejecting a new shop PC (Settings → Shop PC, SERVER APPROVAL RULE), "Move
+  RULE), which search uses, approving or rejecting a new shop PC (Settings → Shop PC, SERVER APPROVAL RULE), "Go back to
+  the cloud" while a switch to the shop PC is still going on (Settings → Shop PC, GO BACK TO CLOUD), "Move
   back to the cloud" (Settings → Shop PC, SYNC BARRIER), and a new shop PC password for the owner (Settings → Username and
-  password login, OWNER PASSWORD FROM THE CLOUD RULE). Why the last three: a hybrid business whose shop PC died is moved
-  to its new PC from there, and the move back and a forgotten shop PC password need the owner's email login, which only
+  password login, OWNER PASSWORD FROM THE CLOUD RULE). Why the last four: a hybrid business whose shop PC died is moved
+  to its new PC from there, a copy that is stuck is stopped there (until then nobody can take an order anywhere), and the move back and a forgotten shop PC password need the owner's email login, which only
   the cloud has.
 - **Which adapter (section 5):** the staff app's container picks it from the address it was opened
   from — `<organization_slug>.local.fasolya.com` (and the emergency page's addresses) → `LocalServerAdapter`, which
@@ -557,8 +558,11 @@ owner row, and her sign-up fails.
   - One local server per business means one print worker (sql/RULES.md:
     ONE ACTIVE SERVER RULE). It remembers the lines it is printing right now, so a line that
     arrives twice (the live update and the re-fetch after a reconnect) is printed once.
-  - The only possible duplicate: a crash between "printer accepted" and "marked printed".
-    That one ticket prints again after the restart, which is better than a lost ticket.
+  - The only possible duplicates, one ticket each, which is better than a lost ticket: a crash between "printer
+    accepted" and "marked printed" (each bill is marked at once, never the whole round), and a printer whose paper ends
+    in the middle of a ticket.
+  - A network printer is asked whether it is ready before anything is sent, and one printer that is off never holds the
+    others back (sql/RULES.md: PRINT TICKET RULE).
   - A line still not printed one minute after it was added shows "Printer problem: table 5's
     order didn't print" on staff screens (from `is_printed` and `created_at`).
   - In cloud mode, marking it printed runs inside a cloud function, because the local server
@@ -1694,7 +1698,7 @@ know without watching the screen.
   - **A net under all of it:** what nobody foresaw refuses only that one caller, the program goes on for everyone else, and
     the developer hears it (PROGRAM_ERROR in `system_error_log`, once an hour per cause, sent to the cloud, never only a line in a
     file on the shop's computer: owner, 2026-12-03), so it gets its own check. The net
-    never replaces the checks. On the shop PC it is `guarded()` (shop-pc/server/src/guard.ts); in the apps, each page's error
+    never replaces the checks. On the shop PC it is `guarded()` for the doors and `jobFailed()` for the background jobs (shop-pc/server/src/guard.ts); in the apps, each page's error
     boundary (below). Only a failure while the program starts may end it: the launcher then starts it again or goes back.
   - **Tested with garbage:** every new door gets a test that sends it what no real app sends, then checks that a real
     person is still answered. Checked before every commit (`shop-pc/server/src/guard.test.ts`): a door of the shop PC

@@ -29,16 +29,16 @@ import { supabasePush } from "./push.ts";
 export function supabaseServices(url: string, publishableKey: string, pushKey?: string): Services {
   const authClient = createClient(url, publishableKey, { auth: { persistSession: true, autoRefreshToken: true } });
   const staffToken = browserStaffToken();
-  const dataClient = createClient(url, publishableKey, {
-    // an owner's login that could not be renewed is OFFLINE (deviceLogin), never a request sent with no login at all: its
-    // refusal would sign the owner out
-    accessToken: async () => staffToken.get()?.token ?? (await deviceLogin(authClient))?.access_token ?? null,
-  });
+  // an owner's login that could not be renewed is OFFLINE (deviceLogin), never a request sent with no login at all: its
+  // refusal would sign the owner out
+  const token = async () => staffToken.get()?.token ?? (await deviceLogin(authClient))?.access_token ?? null;
+  const dataClient = createClient(url, publishableKey, { accessToken: token });
   const auth = supabaseAuth(authClient, dataClient, staffToken, `${url}/functions/v1`, publishableKey);
   // a login the database no longer accepts: sign out here too, so the app goes to the login page
   const loginGone = () => { void auth.signOut(); };
-  // on a shop PC's address the PC itself answers a few things the cloud cannot (its "publishable key" is the word "shop-pc")
-  const shopPc = publishableKey === "shop-pc" ? { base: url, token: () => staffToken.get()?.token ?? null } : undefined;
+  // on a shop PC's address the PC itself answers a few things the cloud cannot (its "publishable key" is the word "shop-pc"),
+  // with the same login. Why: an owner signed in with their email (cloud mode) sent it none, and was signed out
+  const shopPc = publishableKey === "shop-pc" ? { base: url, token } : undefined;
   return { auth, push: supabasePush(dataClient, "staff", pushKey), db: { onlineOrders: supabaseOnlineOrders(dataClient, loginGone, shopPc),
     menu: supabaseMenu(dataClient, loginGone),
     bills: supabaseBills(dataClient, loginGone), customers: supabaseCustomers(dataClient, loginGone),

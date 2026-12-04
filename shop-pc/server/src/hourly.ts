@@ -10,11 +10,8 @@
 // Each step has its own failure: no internet never stops the recount. What failed is tried again the next hour.
 import type pg from "pg";
 import { openClient, type Database } from "./db.ts";
-import { CloudError, type Cloud } from "./cloud.ts";
-import { failed } from "./guard.ts";
-
-/** The cloud cannot answer now: normal in an outage, so only said here. Any other failure goes to the developer (guard.ts). */
-const WAITS = new Set(["CLOUD_UNREACHABLE", "CLOUD_LOGIN_REFUSED", "CLOUD_NOT_PAIRED", "SERVER_REPLACED"]);
+import type { Cloud } from "./cloud.ts";
+import { jobFailed } from "./guard.ts";
 
 export function startHourly(opts: { adminUrl: string; db: Database; cloud: Cloud; idBusiness: number; log?: (message: string) => void; everyMs?: number }) {
   const say = opts.log ?? ((m: string) => console.log(`hourly: ${m}`));
@@ -24,8 +21,7 @@ export function startHourly(opts: { adminUrl: string; db: Database; cloud: Cloud
     if (stopped) return;
     try { await run(); } catch (e) {
       if (stopped) return;   // cut off by stop(): it goes on at the next start
-      if (e instanceof CloudError && WAITS.has(e.code)) say(`${what} waits for the next hour: ${e.code}`);
-      else failed(what, e);
+      jobFailed(say, what, e);
     }
   }
 

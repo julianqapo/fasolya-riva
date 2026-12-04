@@ -2,13 +2,13 @@
 --
 -- RUNS ON:   local only
 -- PURPOSE:   SYNC BARRIER steps 3-5, while the business is locked: how many changes still wait; each time fewer wait, the
---            progress time moves (lockdown_last_progress_at); p_working moves it too, while the worker compares or repairs
---            (step 4), so a long comparison is not taken for a stall. No progress for 5 minutes: the lock is taken off (the
+--            progress time moves (lockdown_last_progress_at); p_working moves it too, each time the worker's comparison
+--            (step 4) reaches a table for the first time, so a long comparison is not taken for a stall, and a failing one is. No progress for 5 minutes: the lock is taken off (the
 --            business is back to normal hybrid work, sync_type was never changed), consecutive_failed_lockdowns goes up and
 --            SYNC_BARRIER_TIMEOUT is logged; the request stays and is tried again (sync_barrier_lock).
 --            Nothing waiting: 'drained', with the tables and columns to compare (fn_sync_compare_columns, the Log included:
 --            sync_barrier_lock waited for it).
--- INPUTS:    the business (the shop PC's own); whether the worker is busy comparing or repairing
+-- INPUTS:    the business (the shop PC's own); whether the comparison just got further
 -- OUTPUT:    {"state": "unlocked" | "timeout" | "draining" | "drained", "pending": n, "total": changes waiting when it locked,
 --            "tables": {name: [columns]} (drained only)}
 -- TABLES:    business_sync (lock, update), sync_queue (read), system_error_log (written through log_system_error)

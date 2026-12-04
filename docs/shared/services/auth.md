@@ -6,7 +6,7 @@ What it is for: who is using the staff app on this device.
   look (`colorMode`: staff.color_mode) and language (`language`: staff.language, null when never chosen), the business's name, link name, type, mode and time zone), or null. The session sets the time zone for every screen
   (`zone.ts`: `setBusinessZone`) before any page sees it. Built from the login's own claims (`id_business`, `id_staff`) and
   the rows the database lets that login read, never from what the app sends. When that cannot be read it fails (OFFLINE,
-  TIMEOUT, UNKNOWN; from a shop PC also DATABASE_AWAY, CLOUD_UNREACHABLE), never "nobody"; a login the server refuses is
+  TIMEOUT, UNKNOWN; from a shop PC also DATABASE_AWAY, CLOUD_UNREACHABLE, EMERGENCY_CLOSED), never "nobody"; a login the server refuses is
   LOGIN_AGAIN. Both apps read it through `checkSignIn` (`shared/services/sign-in.ts`), which tells the two apart: only a refusal
   is signed out. Example: one failed read on a weak Wi-Fi asked a waiter for their password again.
 - `sendOwnerCode(email)` — emails a 6-digit code (Supabase email OTP, never a password: EMAIL CODE LOGIN RULE); an email
@@ -22,7 +22,9 @@ What it is for: who is using the staff app on this device.
   business. Answers: SLUG_TAKEN, EMAIL_TAKEN, INVALID_VALUE, EMAIL_NOT_VERIFIED, NO_PERMISSION, LOGIN_UNAVAILABLE.
 - `signInStaff(slug, username, password)` — staff and the owner's POS login, through the signing function
   (`cloud/functions/staff-login`). Its 12-hour login is kept on the device (`supabase/staff-token.ts`, tested) and
-  sent with every read and write; when it ends the device is signed out by itself. Answers: WRONG_LOGIN,
+  sent with every read and write; when it ends the device is signed out by itself. The 12 hours are counted on the device's own
+  clock from the moment it logs in, never on the shop PC's (LOCAL CLOCK RULE). Why: a PC that woke up in 2020 gave logins that had
+  "ended" 6 years ago, and no tablet could log in. Answers: WRONG_LOGIN,
   LOGIN_BLOCKED (with the time it may try again), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE, OFFLINE,
   TIMEOUT. One login per device: an owner login replaces a staff one and the other way round (on this device only).
 - `saveColorMode(mode)` — saves the person's look, light, dark or system, on their own staff row (`set_my_theme`). The

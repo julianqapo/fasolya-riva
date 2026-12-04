@@ -9,7 +9,7 @@ import { DbError } from "./errors.ts";
 const refused = (code: string) => checkSignIn(() => Promise.reject(new DbError(code)));
 
 test("no internet, no answer or a broken server: not known, with its message; a refused login: signed out", async () => {
-  for (const code of ["OFFLINE", "TIMEOUT", "UNKNOWN", "DATABASE_AWAY", "CLOUD_UNREACHABLE"])
+  for (const code of ["OFFLINE", "TIMEOUT", "UNKNOWN", "DATABASE_AWAY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"])
     assert.deepEqual(await refused(code), { session: null, failed: `error.${code}` });
   assert.deepEqual(await checkSignIn(() => Promise.reject(new TypeError("boom"))), { session: null, failed: "error.UNKNOWN" });
   for (const code of ["NO_PERMISSION", "LOGIN_AGAIN", "STAFF_INACTIVE", "BUSINESS_CLOSED", "CUSTOMER_INACTIVE"])

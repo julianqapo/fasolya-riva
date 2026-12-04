@@ -5,15 +5,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import { createHandler } from "./server.ts";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { signJwt, verifyJwt } from "./jwt.ts";
 import { autoTime, startClock } from "./clock.ts";
 
-const MIN = 60_000, REAL = Date.parse("2026-12-02T12:00:00Z"), Y2020 = Date.parse("2020-01-01T00:00:00Z");
+const KEY = "k".repeat(64), MIN = 60_000, REAL = Date.parse("2026-12-02T12:00:00Z"), Y2020 = Date.parse("2020-01-01T00:00:00Z");
 
 /** A PC whose clock shows `clock`; `pass` lets real time go by on both. */
-function pc(clock: number, o: { internet?: boolean; warnOk?: () => boolean } = {}) {
+function pc(clock: number, o: { file?: string; internet?: boolean; warnOk?: () => boolean } = {}) {
   const s = { clock, real: REAL, steady: 1000, internet: o.internet ?? true, asked: [] as string[], warned: [] as { here: Date; cloud: Date }[], changed: 0, corrected: 0 };
-  const c = startClock({ cloudUrl: "https://cloud.test", now: () => s.clock, steady: () => s.steady, log: () => undefined,
+  const c = startClock({ file: o.file, cloudUrl: "https://cloud.test", now: () => s.clock, steady: () => s.steady, log: () => undefined,
     warn: async (here, cloud) => { if (!(o.warnOk?.() ?? true)) return false; s.warned.push({ here, cloud }); return true; },
     onChange: () => { s.changed++; }, correct: async () => { s.corrected++; },
     fetch: (async (u: string) => {
@@ -27,7 +30,7 @@ function pc(clock: number, o: { internet?: boolean; warnOk?: () => boolean } = {
     }) as unknown as typeof fetch });
   c.stop();   // the minutes are passed by hand
   const settle = () => new Promise((r) => setImmediate(r));
-  return { s, wrong: c.wrong, settle, async pass(ms: number) { s.clock += ms; s.real += ms; s.steady += ms; await c.check(); } };
+  return { s, wrong: c.wrong, loginNow: c.loginNow, settle, async pass(ms: number) { s.clock += ms; s.real += ms; s.steady += ms; await c.check(); } };
 }
 
 test("a right clock: nobody is told, and the cloud is asked every 10 minutes, not every minute", async () => {
@@ -81,6 +84,48 @@ test("no internet: an unknown clock is never called wrong; a known one is still 
   p.s.clock -= 3 * 60 * MIN;   // a person sets it 3 hours back during the outage
   await p.pass(MIN);
   assert.equal(p.wrong(), true, "seen without the internet");
+});
+
+test("staff logins: a wrong clock never blocks them; the last right time is known after a restart without internet", async () => {
+  const file = join(mkdtempSync(join(tmpdir(), "clock-")), "last-time");
+  const login = (at: number) => ({ sub: "s", role: "authenticated", id_business: 1, id_staff: 3, iat: at, exp: at + 12 * 3600 });
+  const good = async (token: string, p: ReturnType<typeof pc>) => verifyJwt(token, KEY, Math.floor(p.loginNow() / 1000)) !== null;
+  // a right clock: the clock itself, kept in the file
+  const p = pc(REAL, { file });
+  await p.settle();
+  assert.equal(p.loginNow(), REAL);
+  await p.pass(MIN);
+  const before = await signJwt(login(Math.floor(p.loginNow() / 1000)), KEY);
+  // set to 2030, then to 2020, while the cloud's time is known: the cloud's time, so nobody is logged out
+  for (const wrong of [Date.parse("2030-01-01"), Y2020]) {
+    p.s.clock = wrong;
+    await p.pass(MIN);
+    assert.ok(Math.abs(p.loginNow() - p.s.real) < 2000);
+    assert.equal(await good(before, p), true);
+    assert.ok(Math.abs(Number(readFileSync(file, "utf8")) - p.s.real) < 2000, "a wrong time is never kept");
+  }
+  // the power cut: the PC wakes up in 2020, without internet, an hour later
+  const woke = pc(Y2020, { file, internet: false });
+  await woke.settle();
+  assert.ok(woke.loginNow() >= p.s.real - 2000, "never before the last right time");
+  assert.equal(await good(before, woke), true, "the waiter's login from before still works");
+  await woke.pass(60 * MIN);
+  assert.ok(Math.abs(woke.loginNow() - (p.s.real + 60 * MIN)) < 2000, "counted on");
+  assert.equal(await good(await signJwt(login(Math.floor(woke.loginNow() / 1000)), KEY), woke), true, "and a new one");
+  // the clock goes back while the program runs, with no answer from the cloud since the start, nor a file
+  const never = pc(REAL, { internet: false });
+  await never.settle();
+  never.s.clock = Y2020;
+  await never.pass(MIN);
+  assert.equal(never.loginNow(), REAL + MIN);
+  // a broken file is no time
+  writeFileSync(file, "x");
+  assert.equal(pc(REAL, { file, internet: false }).loginNow(), REAL);
+});
+
+test("GUARD: everything that makes or checks a staff login uses loginNow", () => {
+  const main = readFileSync(new URL("main.ts", import.meta.url), "utf8");
+  for (const part of [/createStaffNow\(\{[^\n]*now: loginNow/, /createLive\(\{[^\n]*now: loginNow/, /handlerDeps[^\n]*now: loginNow/, /startClock\(\{[^\n]*file: join\(config\.dataDir/]) assert.match(main, part);
 });
 
 test("a PC with no business yet (or a database that refuses): the log row is tried again the next minute, not a day later", async () => {

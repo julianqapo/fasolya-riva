@@ -2,8 +2,9 @@
 // section 2, Installation and pairing; sql/RULES.md SERVER APPROVAL RULE, SWITCH FROM CLOUD TO HYBRID):
 //   - on the cloud, the owner's Shop PC card in Settings: which PC waits and who asked, how far its copy is, whether its
 //     changes still arrive (get_local_server_status, from what the PC reports: report_local_server), approve or
-//     reject it (approve_local_server, reject_local_server), switch the business to the shop PC, and back to the cloud
-//     (request_mode_switch; SYNC BARRIER), with how far the move is;
+//     reject it (approve_local_server, reject_local_server), switch the business to the shop PC, stop that switch while it
+//     is still going on (go_back_to_cloud; GO BACK TO CLOUD), and back to the cloud (request_mode_switch; SYNC BARRIER),
+//     with how far the move is;
 //   - on the shop PC itself, its setup page: where pairing stands, a staff member asking for it, asking again
 //     (the PC's own /setup/v1/ calls: shop-pc/server/src/lifecycle.ts).
 // The pages know only this interface; services.container.ts gives it the real one.
@@ -114,6 +115,10 @@ export interface ShopPcDb {
   /** Moves the business back to the cloud (SYNC BARRIER): the shop PC sends what waits, the two copies are compared, then
    *  the cloud takes over. Errors: REAUTH_NEEDED, INVALID_VALUE (already on the cloud), NO_PERMISSION. */
   moveToCloud(): Promise<void>;
+  /** GO BACK TO CLOUD, while a switch to the shop PC is still going on (`switchRequestedTo` 'hybrid'): the cloud takes orders
+   *  again at once, and that PC is switched off at its next word with the cloud. Errors: REAUTH_NEEDED, SWITCH_FINISHED (the
+   *  switch is over: the PC took over, or it was stopped already), SWITCH_BUSY (try again), NO_PERMISSION. */
+  goBackToCloud(): Promise<void>;
   /** On a switched-off shop PC: what people did there that never reached the cloud, oldest first (the owner and staff with
    *  view_reports see everyone's, others their own). Errors: INVALID_VALUE (this PC is not switched off), LOGIN_AGAIN,
    *  STAFF_INACTIVE, NO_PERMISSION. */

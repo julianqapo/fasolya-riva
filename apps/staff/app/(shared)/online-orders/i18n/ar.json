@@ -33,6 +33,7 @@
   "toast.gift": "هدية {from} إلى {to} على فاتورة {from}",
   "toast.approved_some": "أصناف {name} المحددة على فاتورة جديدة",
   "toast.rejected": "رُفض طلب {name}",
+  "error.CLOUD_UNREACHABLE": "تعذّر الوصول إلى السحابة. تنتظر طلبات التطبيق هناك حتى يعود الإنترنت.",
   "error.ORDER_NOT_PENDING": "تمت الإجابة على هذا الطلب، أو ألغاه الزبون، أو انتهى وقته.",
   "error.PRICE_CHANGED": "تغيّر سعر بعد أن طلب الزبون.",
   "error.NOTE_REQUIRED": "اكتب السبب لكل صنف استبعدته.",

@@ -16,6 +16,7 @@ import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, wri
 import { dirname, join } from "node:path";
 import type { Database } from "./db.ts";
 import type { Cloud } from "./cloud.ts";
+import { jobFailed } from "./guard.ts";
 
 /** A photo's path as the database builds it: <business>/products/<product>/<photo>.webp (product_img_path_check). */
 const CLOUD_PATH = /^(\d{1,18})\/(products\/\d{1,18}\/\d{1,18}\.webp)$/;
@@ -146,6 +147,7 @@ export function startPhotoWorker(opts: { db: Database; cloud: Cloud; idBusiness:
   });
 
   async function round() {
+    const began = now();
     const rows = await asPc<Row[]>("SELECT public.list_product_images($1) AS r", [opts.idBusiness]);
     // the bar's totals: what was moved since the first photo was seen, plus what is left now
     const fetchLeft = rows.filter((x) => x.is_uploaded && !notInCloud.has(x.id) && !opts.store.has(x.cloud_path)).length;
@@ -174,7 +176,7 @@ export function startPhotoWorker(opts: { db: Database; cloud: Cloud; idBusiness:
         await tell();
       } catch (e) {
         failed(r.id);
-        say(`photo ${r.id} waits: ${(e as Error).message}`);
+        jobFailed(say, "sending a photo", e);
       }
     }
     // photos the cloud has and this PC does not (a new or emptied PC: LOCAL START RULE step 4), a few side by side
@@ -196,7 +198,7 @@ export function startPhotoWorker(opts: { db: Database; cloud: Cloud; idBusiness:
           fetchedNow++;
         } catch (e) {
           failed(r.id);
-          say(`photo ${r.id} not fetched yet: ${(e as Error).message}`);
+          jobFailed(say, "fetching a photo", e);
         }
       }));
       await tell();
@@ -207,23 +209,25 @@ export function startPhotoWorker(opts: { db: Database; cloud: Cloud; idBusiness:
       await tell(true);
       fetching = null; sending = null;
     } else await tell();
-    // files whose photo was removed, and half-saved ones: here at once (after a while, so a photo being added is never taken)
+    // files whose photo was removed, and half-saved ones: here at once (after a while, so a photo being added is never taken).
+    // Counted from before the rows were read: a round that sends photos over weak internet takes many minutes, and a photo added
+    // meanwhile is not among them. Example: Riva adds a photo at 12:01 while one round runs from 12:00 to 12:15: it was deleted
     const kept = new Set(rows.map((r) => r.cloud_path.replace(/^\d+\//, "")));
     for (const f of opts.store.list())
-      if (!kept.has(f.local) && now() - f.at > LEFT_MS) opts.store.remove(`${opts.idBusiness}/${f.local}`);
+      if (!kept.has(f.local) && began - f.at > LEFT_MS) opts.store.remove(`${opts.idBusiness}/${f.local}`);
     // ... and in the cloud, once an hour (the cloud lists them: a removal cut off by a restart is found again)
     if (now() - cloudSweptAt >= CLOUD_SWEEP_MS) {
       cloudSweptAt = now();
       try {
         const left = await opts.cloud.rpc<string[]>("list_orphan_product_images", {});
         if (left.length) { await opts.cloud.removePhotos(left); say(`${left.length} removed photos taken out of the cloud`); }
-      } catch (e) { say(`the cloud's removed photos wait: ${(e as Error).message}`); }
+      } catch (e) { jobFailed(say, "taking removed photos out of the cloud", e); }
     }
   }
 
   const done = (async () => {
     while (!stopped) {
-      try { await round(); } catch (e) { say(`waiting: ${(e as Error).message}`); }
+      try { await round(); } catch (e) { jobFailed(say, "the photos", e); }
       opts.onRound?.();
       // catching up after a switch: the next round at once while photos are still to fetch and the last ones came (not
       // while the cloud cannot be reached: then the usual wait)

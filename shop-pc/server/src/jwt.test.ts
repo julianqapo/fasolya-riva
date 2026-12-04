@@ -51,6 +51,8 @@ test("cloud mode: a staff login the cloud signed (ES256) is checked with the clo
   const good = { sub: "s", role: "authenticated", id_business: 7, id_staff: 3, iat: now - 10, exp: now + 3600 };
   assert.equal(v.verify(make(good), now)?.id_business, 7, "the cloud's own login");
   assert.equal(v.verify(make({ ...good, exp: now - 1 }), now), null, "expired");
+  assert.equal(v.verify(make({ ...good, iat: now + 300 }), now)?.id_staff, 3, "this PC's clock is 5 minutes behind the cloud's: before, every new login was refused");
+  assert.equal(v.verify(make({ ...good, exp: now + 13 * 3600 }), now), null, "longer than a shift");
   assert.equal(v.verify(make(good, "other"), now), null, "a key the cloud does not have");
   const stranger = generateKeyPairSync("ec", { namedCurve: "P-256" });
   assert.equal(v.verify(make(good, "k1", stranger.privateKey), now), null, "signed by anyone else");
@@ -77,11 +79,13 @@ test("cloud mode: keys missing at start are read again within a minute; a new cl
   // the PC starts before the internet (a power cut): no keys, every cloud login refused
   v.tick(); await settle();
   assert.equal(v.verify(make("k1", a), now), null);
+  assert.equal(v.ready(), false, "which says nothing about the person (server.ts: CLOUD_UNREACHABLE)");
   internet = true;
   clock = 30_000; v.tick(); await settle();
   assert.equal(reads, 1, "not before a minute: a dead line is not hammered");
   clock = 60_000; v.tick(); await settle();
   assert.equal(v.verify(make("k1", a), now)?.id_staff, 3, "a minute later the keys are there: before, an hour");
+  assert.equal(v.ready(), true);
   // with keys, the minute tick does not read them again until the hour
   clock = 120_000; v.tick(); await settle();
   assert.equal(reads, 2);

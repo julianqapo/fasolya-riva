@@ -33,6 +33,7 @@
   "toast.gift": "{from}'s gift to {to} is on {from}'s bill",
   "toast.approved_some": "{name}'s ticked items are on a new bill",
   "toast.rejected": "{name}'s order was rejected",
+  "error.CLOUD_UNREACHABLE": "The cloud can't be reached. App orders wait there until the internet is back.",
   "error.ORDER_NOT_PENDING": "This order was already answered, cancelled by the customer, or it expired.",
   "error.PRICE_CHANGED": "A price changed after the customer ordered.",
   "error.NOTE_REQUIRED": "Write why for every item you left out.",

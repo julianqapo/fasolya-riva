@@ -24,7 +24,15 @@ import { startPhotoWorker, type PhotoProgress, type PhotoStore, type PhotoWorker
 import { emptyDatabase } from "./fresh.ts";
 import { migrate } from "./migrate.ts";
 import { CloudError } from "./cloud.ts";
-import { failed } from "./guard.ts";
+import { asAway } from "./db.ts";
+import { failed, jobFailed } from "./guard.ts";
+
+/** Why the first copy failed, as a code the setup page has words for; UNKNOWN only for what nobody foresaw. */
+function problemOf(e: unknown): string {
+  if (e instanceof DownloadError || e instanceof CloudError) return e.code;
+  const code = (e as { code?: unknown } | null)?.code;
+  return code === "53100" || code === "ENOSPC" ? "DISK_FULL" : asAway(e)?.code ?? "UNKNOWN";
+}
 
 export type SetupStatus = { stage: string; slug: string | null; asked_by: string | null; asked_at: string | null;
   progress: Progress | null; problem: string | null; move: MoveState;
@@ -70,7 +78,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
         void photoWork?.stop(); photoWork = null; void hourly?.stop(); hourly = null; },
       onMoved: moveOn });
     // the developer's error rows of this PC go to the cloud on their own loop (SYSTEM ERROR LOG SYNC RULE)
-    logs = startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
+    logs ??= startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
     // the kitchen and bar tickets, from this PC's own database (print.ts, PRINT TICKET RULE)
     const asPc = <T>(sql: string, params: unknown[]) => opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
     printing = startPrinting({ send: opts.send, zone: opts.zone, took, source: {
@@ -119,8 +127,8 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       if (n !== null) say(`old change history copied (${n} rows)`);
     } catch (e) {
       if (stopped || sync !== work) return;
-      if (!(e instanceof DownloadError || e instanceof CloudError)) failed("copying the old change history", e);
-      say(`change history copy: again in 5 minutes: ${(e as Error).message}`);
+      if (e instanceof DownloadError) say(`change history copy: again in 5 minutes: ${e.message}`);
+      else jobFailed(say, "copying the old change history", e);
       setTimeout(() => void copyLog(idBusiness, work, from), 5 * 60_000).unref();
     }
   }
@@ -154,11 +162,13 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       startWork();
     } catch (e) {
       const before = problem;
-      problem = e instanceof DownloadError || e instanceof CloudError ? e.code : "UNKNOWN";
+      problem = problemOf(e);
       // not at every try (one each 15 seconds); told again after the internet was away
       if (problem === "PC_OLDER" && before !== problem) opts.onOlder?.();
       if (problem === "SERVER_REPLACED") p.markReplaced();
       say(`copy failed (${problem}): ${(e as Error).message}; trying again`);
+      // a refused copy has its own words and way out on the setup page; a cause nobody foresaw is the developer's
+      if (!(e instanceof DownloadError)) jobFailed(say, "the first copy of the business", e);
     } finally {
       preparing = false;
     }
@@ -231,9 +241,11 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       if (p.state().switch_requested_to === "hybrid") problem = "LOCAL_NOT_EMPTY";
       else if (problem === "LOCAL_NOT_EMPTY") problem = null;
     }
-    if (cloudMode()) startCloudWork();
-    else if (cloudWork) { await cloudWork.stop(); cloudWork = null; }
-    if (stage === "preparing") void prepare();
+    if (cloudMode() && !cloudWork) { await logs?.stop(); logs = null; startCloudWork(); }   // the cloud work has its own
+    else if (!cloudMode() && cloudWork) { await cloudWork.stop(); cloudWork = null; }
+    // the error rows go from the first copy on. Why: they went only once the PC was ready, so a copy that failed at every try told
+    // nobody why, and the business waited with the cloud closed for orders
+    if (stage === "preparing" && now !== null) { logs ??= startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: now }); void prepare(); }
     if (stage === "ready") startWork();
     // its own database must know too, at every look, so one that was not up yet is closed at the next. Why: told at the login's
     // renewal, only this PC's file knew. Example: the old laptop, switched on two days after the new PC was approved, still
