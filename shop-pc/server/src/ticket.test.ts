@@ -1,5 +1,6 @@
 // shop-pc/server/src/ticket.test.ts — a ticket (ticket.ts): drawn as a picture, then ESC/POS raster bytes: the raster
-// command's size matches the picture; cancelled lines never print; an Arabic name is chosen first; a long note wraps.
+// command's size matches the picture; cancelled lines never print; an Arabic name is chosen first; a long note wraps, also one
+// written without spaces.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dishName, drawTicket, escpos, type TicketLine } from "./ticket.ts";
@@ -59,6 +60,28 @@ test("a cancelled line prints nothing; a long note wraps (the ticket grows, neve
   const longNote = drawTicket({ place: 5, order_type: "on_site", lines: [line({ note: "بدون بصل ".repeat(30) })] }, { width: 384 });
   assert.equal(longNote.width, 384);
   assert.ok(longNote.height > one.height + 100, "the note wraps onto more lines");
+});
+
+test("a word wider than the paper goes on on the next line: every letter is printed, none past the edge, on both papers", () => {
+  const ink = (t: ReturnType<typeof drawTicket>) => t.dots.reduce((n, d) => n + d, 0);
+  const inMargins = (t: ReturnType<typeof drawTicket>) => t.dots.reduce((n, d, i) => n + (d && (i % t.width < 6 || i % t.width >= t.width - 6) ? 1 : 0), 0);
+  for (const [what, note, joined] of [["Latin", "noonionnotomatoextragarlicsauce".repeat(3), false], ["Arabic", "بدونبصلبدونطماطمثومزيادة".repeat(5), true],
+    ["letters with marks", "e\u0301".repeat(90), false]] as const) {
+    const at = (width: number) => drawTicket({ place: 5, order_type: "on_site", lines: [line({ note })] }, { width });
+    const whole = at(6000), short = drawTicket({ place: 5, order_type: "on_site", lines: [line({ note: "x" })] }, { width: 6000 });
+    // the rule under the header is as wide as the paper: it is not the note's
+    const noteInk = (t: ReturnType<typeof drawTicket>) => ink(t) - 3 * (t.width - 24);
+    for (const width of [576, 384]) {
+      const t = at(width);
+      assert.equal(inMargins(t), 0, `${what}, ${width}: nothing runs off the paper`);
+      assert.ok(t.height > short.height + 30, `${what}, ${width}: it goes on on the next line`);
+      // joined letters take their end form where a word is split, so their ink differs a little
+      assert.ok(Math.abs(noteInk(t) / noteInk(whole) - 1) < (joined ? 0.1 : 0.02), `${what}, ${width}: all of it is printed (${noteInk(t)} of ${noteInk(whole)} dots)`);
+    }
+  }
+  // a long word after a short one, and one that just fits, are not torn
+  const fits = drawTicket({ place: 5, order_type: "on_site", lines: [line({ note: "onion garlic" })] }, { width: 384 });
+  assert.equal(fits.height, drawTicket({ place: 5, order_type: "on_site", lines: [line({ note: "x" })] }, { width: 384 }).height, "a normal note stays on its line");
 });
 
 test("the Arabic name first, else the first one it has", () => {

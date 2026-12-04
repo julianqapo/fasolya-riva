@@ -116,7 +116,7 @@ granted to staff logins.
    what waits (list_print_jobs: only dishes a printer prints, so a section with no printer never holds the others back;
    a closed bill's dishes are marked printed after 7 am, PRINTED BY 7 AM, 0201), draws one ticket per bill and per printer as a picture (ticket.ts: Arabic words, each dish's
    Arabic name, notes, customer numbers, gifts; as wide as that printer's paper, 80 or 58 mm, PRINTER RULE), as tall as its dishes need
-   (drawn a band at a time, so a table's 80 dishes all print), and sends it as ESC/POS raster blocks of at most 256 rows,
+   (drawn a band at a time, so a table's 80 dishes all print; a word wider than the paper, such as a note typed without spaces, goes on on the next line), and sends it as ESC/POS raster blocks of at most 256 rows,
    which every receipt printer takes (printers.ts: a network printer on port 9100, or a Linux USB device), then marks the
    lines. The time on a ticket is in the business's own time zone (`zone.ts`: this PC's copy of the
    business, else the cloud), never the computer's setting: a mini-PC set to US time printed 09:05 on an order sent at 20:05.

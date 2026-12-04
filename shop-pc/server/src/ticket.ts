@@ -37,13 +37,23 @@ export const dishName = (names: Record<string, string> | null) => (names ? (name
 const qty = (q: number | string) => { const n = Number(q); return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(3))); };
 const hhmm = (iso: string, zone: string | undefined) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: zone });
 
-/** Wraps text to the width, word by word (a long note never runs off the paper). */
+const LETTERS = new Intl.Segmenter();   // whole letters: one with its marks above and below is never torn apart
+/** Wraps text to the width, word by word; a word wider than the paper goes on on the next line after the last letter that fits.
+ *  Why: its end was not printed and the line still counted as printed. Example: "noonionnotomatoextragarlicsauce" on 58 mm paper. */
 function wrap(g: { measureText(t: string): { width: number } }, text: string, width: number): string[] {
   const out: string[] = [];
   let line = "";
   for (const word of text.split(/\s+/).filter(Boolean)) {
     const next = line ? `${line} ${word}` : word;
-    if (g.measureText(next).width <= width || !line) line = next; else { out.push(line); line = word; }
+    if (g.measureText(next).width <= width) { line = next; continue; }
+    if (line) out.push(line);
+    line = word;
+    if (g.measureText(word).width <= width) continue;
+    line = "";
+    for (const { segment } of LETTERS.segment(word)) {
+      if (line && g.measureText(line + segment).width > width) { out.push(line); line = ""; }
+      line += segment;
+    }
   }
   if (line) out.push(line);
   return out;
