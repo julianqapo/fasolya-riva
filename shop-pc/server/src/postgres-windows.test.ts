@@ -54,7 +54,7 @@ test("a fix release (17.12 → 17.13): PostgreSQL stopped, the service pointed a
     assert.equal(p.runsFrom(), join(p.runtimeDir, "postgres-17.13-1"));
     assert.ok(p.svc.line.includes(`-D "${join(p.dataDir, "pgdata")}"`), "the same data folder");
     assert.match(p.calls[0], /^sc qc/, "Windows is asked before anything is stopped");
-    assert.match(p.calls[1], /pg_ctl\.exe stop -D .* -m fast/, "stopped through pg_ctl, not the service manager");
+    assert.match(p.calls[1], /pg_ctl\.exe stop -D .* -m fast/, "stopped through pg_ctl, which waits for it");
     p.calls.length = 0;
     assert.equal(await usePostgres({ want: "17.13-1", installDir: p.installDir, dataDir: p.dataDir, runtimeDir: p.runtimeDir, run: p.run, ready: p.ready }), "same");
     assert.deepEqual(p.calls, [`sc qc ${SERVICE}`], "the next start only asks");

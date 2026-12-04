@@ -710,7 +710,8 @@ owner row, and her sign-up fails.
   Why: a PC that runs out of memory at the busiest hour slows every order. Example: on a 2 GB PC on a
   Friday night, with 6 tablets, 3 printers and the sync running, orders take 10 seconds to send.
 - **Every shop PC, hybrid or cloud (owner, 2026-12-01):** one installer bundles PostgreSQL and the Node service, both
-  registered as OS services with auto-restart. First run: create the database and roles, run all migrations, open
+  registered as OS services with auto-restart (Windows restarts our program, and our program restarts PostgreSQL within
+  seconds, `shop-pc/server/src/database-watch.ts`; on Linux systemd restarts both). First run: create the database and roles, run all migrations, open
   `/setup`. Every app update runs any new migrations before the server starts. If one fails, it is rolled
   back, the server starts on the version it had, and the failure is reported (SCHEMA DEPLOYMENT
   RULE): a failed update never stops the business.

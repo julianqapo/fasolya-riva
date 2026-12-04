@@ -233,6 +233,9 @@ granted to staff logins.
   - A request's failure is told unless it has its own code, is in the log already as a refused call, or is the request's own mistake
     (`server.ts`: unforeseen); a tablet that went away while it was sending is none.
   - A database that does not answer is DATABASE_AWAY ("wait a few seconds and try again"), never "Something went wrong" (`db.ts`).
+  - A database that stopped is started again (`database-watch.ts`, Windows; Linux: systemd): looked at every 10 seconds, and
+    DATABASE_RESTARTED in the developer's log each time. Why: nothing else starts it. Example: an antivirus ended
+    PostgreSQL on a Friday at 8 pm, and no tablet could send an order until someone restarted the PC.
   - Why: in Node one failure nobody catches ends the whole program.
   - Example: a login whose first part was empty, or the address `//`, sent by any phone on the Wi-Fi without a login, took
     every tablet down until 2026-12-03.
@@ -379,7 +382,7 @@ daily comparison flags only the tables that really differ, once a day; the move 
 copies differ and finishes once they match, also after a restart between the cloud's step and the PC's own; the hourly jobs
 put a wrong stock number right, save the missed months and erase a deleted customer's address, also after an outage; the owner's
 new password from the cloud reaches the owner's row once and nobody else's; last, the whole program (main.ts) runs on that
-database with no internet, and its emergency page answers the owner as the normal address does. `errorlog.int.test.ts` builds a cloud and a PC
+database with no internet, and its emergency page answers the owner as the normal address does. `database-watch.int.test.ts` ends a real PostgreSQL by force and sees it started again. `errorlog.int.test.ts` builds a cloud and a PC
 database and checks that a new, an emptied and a print-only PC's errors reach the cloud after the old PC's. These run when `FASOLYA_DEV_DB_URL` and
 `FASOLYA_DEV_ADMIN_URL` (the database owner's login) are set, and are skipped otherwise. `pairing.test.ts` and
 `cloud.test.ts` use a pretend cloud on this computer and always run.

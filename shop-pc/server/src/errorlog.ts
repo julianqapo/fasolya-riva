@@ -60,6 +60,13 @@ export async function logPortBusy(db: Database, idBusiness: number, port: number
     [idBusiness, `another program on the shop PC uses port ${port}: its setup page does not open on the PC itself`, JSON.stringify({ port, reason })]));
 }
 
+/** The PC's database had stopped and the program started it again (database-watch.ts). `at`: when it was found stopped. */
+export async function logDatabaseRestarted(db: Database, idBusiness: number, at: Date): Promise<void> {
+  await db.asLogin("fasolya_local_server", {}, (query) => query(
+    "SELECT public.log_system_error($1, 'cron_job', 'DATABASE_RESTARTED', $2, $3::jsonb, 'warning')",
+    [idBusiness, "the shop PC's database had stopped; the program started it again", JSON.stringify({ at: at.toISOString() })]));
+}
+
 /** A failure nobody foresaw, caught by the net under every door and background job (guard.ts); at most once an hour per cause.
  *  A database that did not answer has its own code and is only a warning: it restarts for its fixes too, and this is written once
  *  it answers again. `at`: when it happened. */

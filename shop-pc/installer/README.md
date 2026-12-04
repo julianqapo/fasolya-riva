@@ -13,8 +13,8 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
 |---|---|---|
 | Program files | `C:\Program Files\Fasolya`: Node.js, PostgreSQL 17, the launcher `run.mjs`, `release-key.pub`, `install.env`, WinSW (`FasolyaService.exe`) | `/usr/lib/fasolya`: Node.js, `run.mjs`, `release-key.pub`, `install.env` |
 | Data | `C:\ProgramData\Fasolya`: `versions\`, `config.env`, `pgdata\`, `logs\`; only SYSTEM and administrators may open it | `/var/lib/fasolya`: `versions/`, `config.env`, `logs/`; only the `fasolya` user may open it |
-| PostgreSQL | its own service `FasolyaPostgreSQL`, port 54320, this computer only | the system's PostgreSQL (a dependency; its fixes after an update, below) |
-| The program | the Windows service `Fasolya` (WinSW), after PostgreSQL, restarted on failure; firewall rules for its ports (TCP 80, 443; UDP 5353). Port 3400 is the setup page on this computer only and is not opened | the systemd service `fasolya`, its own user (in `lp` for USB printers), allowed ports 80 and 443 |
+| PostgreSQL | its own service `FasolyaPostgreSQL`, port 54320, this computer only; started again by our program when it stops | the system's PostgreSQL (a dependency; its fixes after an update, below); started again by systemd when it stops (`fasolya-postgres-restart.conf`) |
+| The program | the Windows service `Fasolya` (WinSW), restarted on failure; firewall rules for its ports (TCP 80, 443; UDP 5353). Port 3400 is the setup page on this computer only and is not opened | the systemd service `fasolya`, its own user (in `lp` for USB printers), allowed ports 80 and 443 |
 | Never sleeps | the program sets Windows' power settings at every start (`shop-pc/server/src/awake.ts`) | `/lib/systemd/sleep.conf.d/fasolya.conf` |
 | Right time | the program turns automatic time on at every start (`shop-pc/server/src/clock.ts`) | `systemd-timesyncd` (a dependency), turned on by the package |
 | Runtime pieces (below) | `C:\Program Files\Fasolya\runtime` | `/var/lib/fasolya/runtime` |
@@ -65,7 +65,7 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
 - `run.mjs`: the launcher, the one thing the service starts; it never changes with an update (below).
 - `fasolya.nsi`, `deb/`: the Windows installer (Arabic and English) and the Linux package's scripts and services
   (`fasolya.service`; `fasolya-postgres-fixes.path`, `.service` and `postgres-fixes.sh`; `51fasolya-postgres`;
-  `fasolya-sleep.conf`).
+  `fasolya-sleep.conf`; `fasolya-postgres-restart.conf`).
 - `release-key.ts`: makes the release key once (below).
 
 ## How an update reaches a shop PC
@@ -178,6 +178,8 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it wi
 - Setup on a clean Windows (no Visual C++ files yet) was built on a Mac and not run: the first install on a new PC shows it.
 - Not tried on a real Windows PC or Linux mini-PC: the PostgreSQL switch was tested with a stand-in for the Windows service
   manager, the Linux helper only for its shell syntax.
+- PostgreSQL started again was tried with a real PostgreSQL ended by force on a Mac, not with Windows' service manager or
+  systemd: end `postgres.exe` in the Task Manager (Linux: `sudo pkill -9 -o postgres`) and see a tablet work again within a minute.
 - Never sleeping was not tried on a real PC: leave a Windows laptop alone for an hour, then close its lid, and see that a
   tablet still works; the same on the Linux mini-PC.
 - The clock was not tried on a real PC: set its date to 2020, restart it, and see that it corrects itself within minutes.

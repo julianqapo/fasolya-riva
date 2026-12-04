@@ -76,6 +76,9 @@
 --       DATABASE_AWAY            (the PC's own database did not answer: it restarted for its fixes, or crashed;
 --                                 once an hour per cause, 'warning', written once it answers again, with the moment in
 --                                 error_details.at; shop-pc/server/src/db.ts, guard.ts)
+--       DATABASE_RESTARTED       (the PC's own database had stopped, and the program started it again; Windows only; each
+--                                 time, 'warning', with the moment in error_details.at;
+--                                 shop-pc/server/src/database-watch.ts)
 --   -error_code (varchar(50), e.g., SQLSTATE or custom error code)
 --     The DETAIL code (e.g. OVERPAY) of a guard error, else the SQLSTATE.
 --   -error_message (text, human-readable description)

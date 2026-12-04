@@ -3,8 +3,7 @@
 // updater fetched that one beside the others (runtime/postgres-<v>, updates.ts). When a version starts on a PC whose
 // PostgreSQL service still runs another one, before anything touches the database, the program:
 //   1. asks Windows what the service runs (run.mjs: postgresService); a service that cannot be read is left alone, running;
-//   2. stops PostgreSQL through its own pg_ctl (not the service manager: the "Fasolya" service depends on it, and Windows
-//      refuses to stop a service another running one depends on);
+//   2. stops PostgreSQL through its own pg_ctl, which waits until it really stopped;
 //   3. points the service "FasolyaPostgreSQL" at the new program files (the data folder stays where it is: a fix release,
 //      e.g. 17.12 → 17.13, reads the same data);
 //   4. starts it and waits until it answers.

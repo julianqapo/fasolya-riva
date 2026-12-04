@@ -27,7 +27,7 @@ import { createPairing, ownDatabase } from "./pairing.ts";
 import { startLifecycle, type Lifecycle } from "./lifecycle.ts";
 import { createPrinters } from "./printers.ts";
 import { startHttps, type Https } from "./https.ts";
-import { logCertificateNotRenewed, logClockDrift, logPortBusy, logProgramError } from "./errorlog.ts";
+import { logCertificateNotRenewed, logClockDrift, logDatabaseRestarted, logPortBusy, logProgramError } from "./errorlog.ts";
 import { dropRequest, dropSocket, failed, guarded, reportTo } from "./guard.ts";
 import { keepPort } from "./port.ts";
 import { createNetwork } from "./network.ts";
@@ -36,6 +36,8 @@ import { createPhotoLinks, createPhotoStore } from "./photos.ts";
 import { markWorks, startUpdates } from "./updates.ts";
 import { runtimeOf, runtimeRoot, thisPlatform, type Platform } from "./releases.ts";
 import { postgresFailed, usePostgres } from "./postgres-windows.ts";
+import { watchDatabase } from "./database-watch.ts";
+import { PG_SERVICE } from "../../installer/run.mjs";
 import { spawnSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 
@@ -67,6 +69,12 @@ if (process.platform === "win32" && installed && config.adminDbUrl) {
       return r.stdout;
     } });
 }
+// Windows: started again whenever it stops (database-watch.ts), also while the program below still waits for it
+let logRestart: ((at: Date) => Promise<boolean>) | null = null;
+const databaseWatch = process.platform === "win32" && installed && config.adminDbUrl
+  ? watchDatabase({ answers: () => answers(config.adminDbUrl, 0), start: () => runCommand("sc.exe", ["start", PG_SERVICE]),
+    warn: async (at) => await logRestart?.(at) ?? false })
+  : null;
 if (config.adminDbUrl) {
   await answers(config.adminDbUrl, 180).catch(() => undefined);
   try {
@@ -102,6 +110,7 @@ if (pairing) for (const f of ["pairing.json", "cloud-token", "sync-token"]) rmSy
 // goes on; every loop has its own next round. A failure before this line (no database, a failed migration) does end it: the
 // launcher then starts it again or goes back to the version before
 reportTo(async (what, e, at) => { const id = pairing?.identity(); if (id) await logProgramError(db, id.id_business, what, e, at); return !!id; });
+logRestart = async (at) => { const id = pairing?.identity(); if (id) await logDatabaseRestarted(db, id.id_business, at); return !!id; };
 process.on("unhandledRejection", (e) => failed("a background job", e));
 
 // live updates: the tablets' WebSocket on the same address, fed by one LISTEN connection (live.ts); the same wake-up tells
@@ -266,6 +275,7 @@ async function stop(code = 0) {
   if (stopping) return;
   stopping = true;
   setTimeout(() => process.exit(code), 30_000).unref();
+  databaseWatch?.stop();
   updates?.stop();
   stopOrders?.();
   live.close();

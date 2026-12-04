@@ -14,7 +14,7 @@ import { migrate } from "./migrate.ts";
 import { DatabaseAway, openDatabase, type Database } from "./db.ts";
 import { downloadBusiness, downloadLog, DownloadError, type Progress } from "./download.ts";
 import { startSync } from "./sync.ts";
-import { logCertificateNotRenewed, logClockDrift, logPortBusy, logProgramError } from "./errorlog.ts";
+import { logCertificateNotRenewed, logClockDrift, logDatabaseRestarted, logPortBusy, logProgramError } from "./errorlog.ts";
 import { startLogPush } from "./logs.ts";
 import { startPrinting } from "./print.ts";
 import { startHourly } from "./hourly.ts";
@@ -346,12 +346,16 @@ test("the log worker sends this PC's error rows to the cloud, oldest first, and 
   await logProgramError(db, 1, "a request", new DatabaseAway(new Error("connect ECONNREFUSED")), at);
   assert.deepEqual((await shop.query("SELECT severity, error_message AS m, error_details ->> 'at' AS at FROM public.system_error_log WHERE id_business = 1 AND error_code = 'DATABASE_AWAY'")).rows,
     [{ severity: "warning", m: "a request failed on the shop PC: its database did not answer", at: at.toISOString() }]);
-  assert.ok((await unsent()) >= 8);
+  // it had stopped, and the program started it again (database-watch.ts)
+  await logDatabaseRestarted(db, 1, at);
+  assert.deepEqual((await shop.query("SELECT severity, error_details AS d FROM public.system_error_log WHERE id_business = 1 AND error_code = 'DATABASE_RESTARTED'")).rows,
+    [{ severity: "warning", d: { at: at.toISOString() } }]);
+  assert.ok((await unsent()) >= 9);
   const logs = startLogPush({ db, cloud: fakeCloud, idBusiness: 1, log: () => undefined, sleepMs: 100 });
   for (let i = 0; i < 100 && (await unsent()) > 0; i++) await new Promise((r) => setTimeout(r, 50));
   await logs.stop();
   assert.equal(await unsent(), 0, "every row marked sent");
-  assert.deepEqual(pushedErrors.slice(-8).map((r) => r.error_code), ["SYNC_STUCK_ROWS", "UNKNOWN", "CERTIFICATE_NOT_RENEWED", "CERTIFICATE_NOT_RENEWED", "SYNC_CLOCK_DRIFT", "PORT_BUSY", "PROGRAM_ERROR", "DATABASE_AWAY"], "in the order they were written");
+  assert.deepEqual(pushedErrors.slice(-9).map((r) => r.error_code), ["SYNC_STUCK_ROWS", "UNKNOWN", "CERTIFICATE_NOT_RENEWED", "CERTIFICATE_NOT_RENEWED", "SYNC_CLOCK_DRIFT", "PORT_BUSY", "PROGRAM_ERROR", "DATABASE_AWAY", "DATABASE_RESTARTED"], "in the order they were written");
 });
 
 test("the daily comparison: once the queue is empty, each synced table against the cloud; a table that differs is logged once", { skip }, async () => {

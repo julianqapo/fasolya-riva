@@ -9,7 +9,7 @@
 //      computer only; on Linux the system's own (the .deb depends on it). Both with an administrator login.
 //   3. The database "fasolya": every local migration (migrate.ts), the program's own login fasolya_server (setup.ts).
 //   4. The first version's folder (versions/<version>) and versions/current: the launcher (run.mjs) runs it.
-//   5. Windows only: the program as the Windows service "Fasolya" (WinSW), after PostgreSQL, restarted on failure; and a
+//   5. Windows only: the program as the Windows service "Fasolya" (WinSW), restarted on failure; and a
 //      firewall rule letting the shop's tablets reach the program (ports 80 and 443, and the Wi-Fi name, mDNS).
 //      Port 3400 is the setup page on this computer only (port.ts); the firewall does not open it.
 //      (Linux: the .deb's systemd unit and its postinst do these.)
@@ -106,7 +106,9 @@ function linuxPostgres(password: string, run: Run) {
      ELSE CREATE ROLE fasolya_admin SUPERUSER LOGIN PASSWORD '${password}'; END IF; END $$;\n` });
 }
 
-/** Windows: the program as the service "Fasolya" (WinSW), started after PostgreSQL; and the firewall rule. */
+/** Windows: the program as the service "Fasolya" (WinSW); and the firewall rule. It waits for PostgreSQL by itself and starts
+ *  it when it stopped (database-watch.ts), so Windows is not told that one depends on the other. Why: Windows then never starts the
+ *  program at all when PostgreSQL fails at the first try, e.g. slow after a power cut. */
 function windowsService(installDir: string, dataDir: string, run: Run) {
   const exe = join(installDir, "FasolyaService.exe");
   writeFileSync(join(installDir, "FasolyaService.xml"), `<service>
@@ -117,7 +119,6 @@ function windowsService(installDir: string, dataDir: string, run: Run) {
   <arguments>"%BASE%\\run.mjs"</arguments>
   <env name="FASOLYA_DATA_DIR" value="${dataDir}"/>
   <startmode>Automatic</startmode>
-  <depend>FasolyaPostgreSQL</depend>
   <onfailure action="restart" delay="5 sec"/>
   <resetfailure>1 hour</resetfailure>
   <stoptimeout>40 sec</stoptimeout>
