@@ -170,7 +170,8 @@ granted to staff logins.
 **The secure address** (https.ts; CLAUDE.md section 2, Local address and HTTPS): once paired, the PC gets a real
    certificate for `<slug>.local.fasolya.com` from Let's Encrypt (DNS proof: the cloud's `shop-pc-dns` function writes the
    one-time record for it, only for its own name), keeps the key in `<data>/tls/` (owner-only), renews it 30 days before it
-   ends (tried every hour; the one it holds is served first and meanwhile, unless it is for another name, as on a PC another
+   ends (tried every hour, each try at most 10 minutes; with no certificate yet every 15 minutes, since no tablet can open the app until
+   it comes, and not sooner, since Let's Encrypt refuses a name for a while after 5 failed tries in an hour; the one it holds is served first and meanwhile, unless it is for another name, as on a PC another
    business had before: that one is never served, and a new one is got at once; still failing with fewer than 20 days left, or with
    no certificate at all, it writes CERTIFICATE_NOT_RENEWED to the developer's error log once a day, critical in the last week:
    `errorlog.ts`), points its name to the address of the network card the tablets are on (Which network, below; on start, when it

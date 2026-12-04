@@ -3,8 +3,8 @@
 //   2. it gets a real certificate for that name from Let's Encrypt, proving it owns the name with a DNS record (DNS-01) that
 //      the cloud writes for it (cloud/functions/shop-pc-dns, with this PC's device token: only its own name); the private
 //      key is made here and never leaves this PC;
-//   3. it renews the certificate by itself 30 days before it ends (certificates last 90), trying every hour; internet is
-//      needed only then. The certificate it holds is served first, whatever happens to the renewal (never one for another name), and a renewal still
+//   3. it renews the certificate by itself 30 days before it ends (certificates last 90), trying every hour (every 15
+//      minutes while it has none at all, each try at most 10 minutes); internet is needed only then. The certificate it holds is served first, whatever happens to the renewal (never one for another name), and a renewal still
 //      failing with fewer than 20 days left is told to the developer once a day (warn);
 //   4. on start, and whenever its address on the shop's network changes (looked at every 5 minutes), it asks the cloud to
 //      point its name to that address.
@@ -23,6 +23,7 @@ import { dropRequest, dropSocket, guarded } from "./guard.ts";
 
 const DAY = 86_400_000;
 const RENEW_DAYS = 30, WARN_DAYS = 20;
+const MINUTE = 60_000;
 /** The certificate and its key, as PEM text. */
 export type Pem = { key: string; cert: string };
 
@@ -42,6 +43,7 @@ function usable(pem: Pem, name: string): boolean {
 export async function obtainCertificate(name: string, opts: { dns: (body: Record<string, unknown>) => Promise<unknown>; accountKey: string;
   staging?: boolean; wait?: (ms: number) => Promise<void> }): Promise<Pem> {
   const acme = (await import("acme-client")).default;
+  acme.axios.defaults.timeout = MINUTE;   // the library waits for an answer for good otherwise
   const client = new acme.Client({ directoryUrl: opts.staging ? acme.directory.letsencrypt.staging : acme.directory.letsencrypt.production,
     accountKey: opts.accountKey });
   const [key, csr] = await acme.crypto.createCsr({ commonName: name });
@@ -57,7 +59,8 @@ export async function obtainCertificate(name: string, opts: { dns: (body: Record
 export function startHttps(opts: { dataDir: string; slug: string; port: number; handler: (req: IncomingMessage, res: ServerResponse) => void;
   upgrade: (req: IncomingMessage, socket: Duplex, head: Buffer) => void; dns: (body: Record<string, unknown>) => Promise<unknown>;
   obtain?: (name: string) => Promise<Pem>; staging?: boolean; log?: (m: string) => void; now?: () => number; address: () => string | null;
-  portRetryMs?: number; retryMs?: number;
+  /** tests: the waits between two tries (a port another program holds, no certificate yet, a renewal) and one try's limit */
+  portRetryMs?: number; noneRetryMs?: number; retryMs?: number; limitMs?: number;
   /** Told at most once a day while a renewal fails with fewer than 20 days left (days: null = no certificate at all). */
   warn?: (days: number | null, reason: string) => Promise<unknown> }) {
   const say = opts.log ?? ((m: string) => console.log(`https: ${m}`));
@@ -68,9 +71,8 @@ export function startHttps(opts: { dataDir: string; slug: string; port: number; 
   const read = (f: string) => { try { return readFileSync(file(f), "utf8"); } catch { return null; } };
   // written whole, forced to the disk, then renamed, owner-only: the key never sits half-written, also after a power cut, and other users of the PC cannot read it
   const write = (f: string, text: string) => { writeFileSync(file(`${f}.new`), text, { mode: 0o600, flush: true }); renameSync(file(`${f}.new`), file(f)); };
-  // server: set only once it really listens; busy: one attempt at a time (the hourly one and a port retry never overlap)
-  let server: Server | null = null, stopped = false, lastAddress: string | null = null, busy = false;
-  const timers: NodeJS.Timeout[] = [];
+  // server: set only once it really listens; again: the next try, only ever one
+  let server: Server | null = null, stopped = false, lastAddress: string | null = null, again: NodeJS.Timeout | undefined;
 
   async function accountKey(): Promise<string> {
     const had = read("account.pem");
@@ -81,6 +83,18 @@ export function startHttps(opts: { dataDir: string; slug: string; port: number; 
     return made;
   }
   const obtain = opts.obtain ?? (async (n: string) => obtainCertificate(n, { dns: opts.dns, accountKey: await accountKey(), staging: opts.staging }));
+
+  /** A new certificate, given up after 10 minutes. Why: a try that never ended kept every later one from starting, until someone
+   *  restarted the PC. */
+  async function obtainInTime(): Promise<Pem> {
+    let late: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([obtain(name), new Promise<never>((_, no) => {
+        late = setTimeout(() => no(new Error("no answer in time")), opts.limitMs ?? 10 * MINUTE);
+        late.unref();
+      })]);
+    } finally { clearTimeout(late); }
+  }
 
   /** The certificate this PC holds is served first; then a new one is got when it has fewer than 30 days left (or there is
    *  none yet). Why first: renewing came first before, so a PC restarted while renewals failed served nothing at all.
@@ -93,7 +107,7 @@ export function startHttps(opts: { dataDir: string; slug: string; port: number; 
     if (stopped || (days !== null && days >= RENEW_DAYS)) return;
     say(held ? `renewing the certificate for ${name}` : `getting a certificate for ${name}`);
     let pem: Pem;
-    try { pem = await obtain(name); } catch (e) {
+    try { pem = await obtainInTime(); } catch (e) {
       if (days === null || days < WARN_DAYS) await warnDaily(days, (e as Error).message);
       throw e;
     }
@@ -102,7 +116,7 @@ export function startHttps(opts: { dataDir: string; slug: string; port: number; 
     await serve(pem);
   }
 
-  /** Once a day, also across restarts; a warning that could not be saved is tried again at the next hour. */
+  /** Once a day, also across restarts; a warning that could not be saved is tried again with the next try. */
   async function warnDaily(days: number | null, reason: string) {
     const now = opts.now?.() ?? Date.now();
     if (!opts.warn || now - Number(read("warned") ?? 0) < DAY) return;
@@ -139,30 +153,32 @@ export function startHttps(opts: { dataDir: string; slug: string; port: number; 
     say(`${name} → ${ip}`);
   }
 
-  /** A port that cannot be opened is tried again every minute (another program usually lets it go soon); a certificate
-   *  that cannot be had yet, at the next hour. */
-  const tryEnsure = () => {
-    if (busy || stopped) return;
-    busy = true;
-    void ensure().catch((e) => {
-      if ((e as { port?: boolean }).port) {
-        say(`${(e as Error).message}; tried again in a minute`);
-        const t = setTimeout(tryEnsure, opts.portRetryMs ?? 60_000);
-        t.unref(); timers.push(t);
-      } else say(`certificate waits (tried again in an hour): ${(e as Error).message}`);
-    }).finally(() => { busy = false; });
+  /** Tries, then plans the next try: a port that cannot be opened in a minute (another program usually lets it go soon); no
+   *  certificate yet in 15 minutes; a renewal in an hour. Why 15 and not sooner: Let's Encrypt refuses a name for a while after
+   *  5 failed tries in an hour. Example: the internet dropped for a moment while a new PC asked at 11:00; it asked again only at
+   *  12:00, and no tablet could open the app for an hour. */
+  const tryEnsure = async () => {
+    let wait = opts.retryMs ?? 60 * MINUTE;
+    try { await ensure(); } catch (e) {
+      if ((e as { port?: unknown }).port === true) wait = opts.portRetryMs ?? MINUTE;   // true: ours (serve); a refused connection names its port, 443
+      else if (!server) wait = opts.noneRetryMs ?? 15 * MINUTE;
+      say(`${(e as Error).message}; tried again in ${Math.round(wait / MINUTE)} min`);
+    }
+    if (stopped) return;
+    again = setTimeout(tryEnsure, wait);
+    again.unref();
   };
   const tryPoint = () => void point().catch((e) => say(`address waits: ${(e as Error).message}`));
-  tryPoint(); tryEnsure();
-  timers.push(setInterval(tryPoint, 5 * 60_000), setInterval(tryEnsure, opts.retryMs ?? 60 * 60_000));
-  for (const t of timers) t.unref();
+  tryPoint(); void tryEnsure();
+  const pointing = setInterval(tryPoint, 5 * MINUTE);
+  pointing.unref();
   return {
     name,
     /** Done once the first certificate is served and the port really listens (tests wait for it). */
     ready: () => server !== null,
     /** Points the name again now (a staff member chose another network card): not at the next 5 minutes. */
     point: tryPoint,
-    async stop() { stopped = true; for (const t of timers) { clearInterval(t); clearTimeout(t); } await new Promise<void>((r) => (server ? server.close(() => r()) : r())); },
+    async stop() { stopped = true; clearInterval(pointing); clearTimeout(again); await new Promise<void>((r) => (server ? server.close(() => r()) : r())); },
   };
 }
 export type Https = ReturnType<typeof startHttps>;

@@ -2,16 +2,17 @@
 // here with openssl): the first start gets a certificate, keeps it owner-only and serves the app over HTTPS; a certificate
 // with fewer than 30 days left is renewed; one with more is kept; one it holds is served while renewals fail, and the
 // developer is told once a day; one for another business's name is never served; the name is pointed to the PC's address once per change,
-// and only to a private address.
+// and only to a private address; with no certificate yet it is asked for again soon, and a try that never ends is given up.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { request } from "node:https";
+import { setTimeout as later } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer as createTcp } from "node:net";
-import { daysLeft, startHttps, type Pem } from "./https.ts";
+import { daysLeft, obtainCertificate, startHttps, type Pem } from "./https.ts";
 
 function selfSigned(days: number, slug = "riva"): Pem {
   const dir = mkdtempSync(join(tmpdir(), "fasolya-tls-"));
@@ -160,4 +161,46 @@ test("no certificate at all, or one half saved (a crash between the key and the 
   await until(() => half.warned.length > 0);
   assert.deepEqual([half.warned, half.h.ready()], [[null], false], "a key of another certificate is never served");
   await half.h.stop();
+});
+
+// before: the next try came an hour later, also with no certificate at all, so a new PC could not be opened for that hour
+test("no certificate yet: asked for again soon, in 15 minutes, not in an hour; one that holds one waits the hour", async (t) => {
+  const waits: number[] = [], real = globalThis.setTimeout;
+  t.mock.method(globalThis, "setTimeout", ((f: () => void, ms?: number, ...a: unknown[]) => { if (ms! >= 60_000) waits.push(ms! / 60_000); return real(f, ms, ...a); }) as never);
+  const refused = async () => { throw Object.assign(new Error("connect ECONNREFUSED"), { port: 443 }); };   // as the system says it: not our own port
+  const none = failing(null, { retryMs: undefined, obtain: refused });
+  await until(() => waits.includes(15));
+  assert.deepEqual(waits, [10, 15], "the try may take 10 minutes; the next one comes 15 minutes after it");
+  await none.h.stop();
+  waits.length = 0;
+  const held = failing(selfSigned(25), { retryMs: undefined });
+  await until(() => waits.includes(60));
+  assert.deepEqual(waits, [10, 60]);
+  await held.h.stop();
+});
+
+test("the internet drops for a moment while a new PC asks: the next try gets its certificate", async () => {
+  let tries = 0;
+  const x = failing(null, { retryMs: undefined, noneRetryMs: 50, obtain: async () => { if (++tries < 3) throw new Error("no internet"); return selfSigned(90); } });
+  await until(() => x.h.ready());
+  assert.equal(await get(x.port), "ok", "tablets open the app");
+  await later(200);
+  assert.equal(tries, 3, "and then nothing more is asked");
+  await x.h.stop();
+});
+
+// before: nothing was tried again until someone restarted the PC
+test("a try that never ends is given up and tried again", async () => {
+  let tries = 0;
+  const x = failing(null, { noneRetryMs: 30, limitMs: 60, obtain: () => ++tries < 3 ? new Promise<Pem>(() => undefined) : Promise.resolve(selfSigned(90)) });
+  await until(() => x.h.ready());
+  assert.deepEqual([x.h.ready(), tries], [true, 3]);
+  assert.equal(await get(x.port), "ok");
+  await x.h.stop();
+});
+
+test("the certificate library itself gives up a request after a minute (it waits for good by default)", async () => {
+  const acme = (await import("acme-client")).default;
+  await assert.rejects(obtainCertificate("riva.local.fasolya.com", { dns: async () => ({}), accountKey: "not a key" }));   // stops before it asks anyone
+  assert.equal(acme.axios.defaults.timeout, 60_000);
 });

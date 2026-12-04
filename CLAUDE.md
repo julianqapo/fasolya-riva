@@ -867,7 +867,9 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
    first and renews beside it (owner, 2026-12-02), unless it is another business's (a PC given to a new one: its program starts once
    more by itself and gets its own; owner, 2026-12-03); a renewal still failing with fewer than 20 days left writes
    CERTIFICATE_NOT_RENEWED to the developer's `system_error_log` once a day. Why: a PC restarted by an update while
-   renewals failed served nothing in the morning, with 25 good days left.
+   renewals failed served nothing in the morning, with 25 good days left. A PC with no certificate yet tries again after 15
+   minutes, not an hour, and every try is given up after 10 (owner, 2026-12-04). Why: a new PC whose internet dropped for a
+   moment while it asked could not be opened by any tablet for an hour.
 4. **Public record:** on start, and whenever its IP changes, the local server asks the cloud to
    point the name to the address of the network card the tablets are on (owner, 2026-12-02; shop-pc/server/src/network.ts):
    one card, that one; several (Windows' Linux tools, VirtualBox, a VPN add hidden ones), the owner chooses on the
