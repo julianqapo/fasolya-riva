@@ -43,9 +43,11 @@ SELECT is(pg_temp.direct($$UPDATE public.customer SET language = 'fr' WHERE id =
 
 -- G04 customer: Sara picks Kurdish; her profile answers it; only the four languages
 SELECT is((atk.val(atk.cust(atk.c(5)), 'SELECT public.get_my_profile()') ->> 'language'), NULL, 'G04 none chosen yet');
+-- everyone else's row before: the development project has customers who chose a language
+SELECT md5(coalesce(string_agg(id || ':' || coalesce(language, ''), ',' ORDER BY id), '')) AS others FROM public.customer WHERE id <> atk.c(5) \gset
 SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.set_my_customer_language('ku')$$, 'G04 allowed: Kurdish');
 SELECT is((atk.val(atk.cust(atk.c(5)), 'SELECT public.get_my_profile()') ->> 'language'), 'ku', 'G04 her profile answers Kurdish');
-SELECT is((SELECT count(*) FROM public.customer WHERE language IS NOT NULL AND id <> atk.c(5)), 0::bigint, 'G04 nobody else''s row changed');
+SELECT is((SELECT md5(coalesce(string_agg(id || ':' || coalesce(language, ''), ',' ORDER BY id), '')) FROM public.customer WHERE id <> atk.c(5)), :'others', 'G04 nobody else''s row changed');
 SELECT atk.refused(atk.cust(atk.c(5)), format('SELECT public.set_my_customer_language(%L)', x.l), 'INVALID_VALUE', 'G04 refused: ' || x.why)
   FROM (VALUES (NULL, 'none'), ('fr', 'a language the app does not have'), ('KU', 'capitals')) x(l, why);
 
