@@ -269,8 +269,9 @@ test("cleaning up: a runtime piece goes once no kept version names it; anything 
     for (const n of ["node-24.20.0", "node-24.23.0", "node-24.30.0", "postgres-17.12-2"]) make(join(rt, n));
     make(join(rt, "node-24.31.0"), false);                                   // fetched a minute ago for 1.3.0
     make(join(rt, "postgres-17.11-1"));                                      // what the Windows service runs now
-    writeFileSync(join(root, "postgres-current.json"), JSON.stringify({ version: "17.11-1", dir: join(rt, "postgres-17.11-1") }));
-    launcherState(versions, rt).keepOnly("1.2.0", "1.1.0");
+    launcherState(versions, rt, () => "").keepOnly("1.2.0", "1.1.0");
+    for (const n of ["postgres-17.11-1", "postgres-17.12-2"]) assert.ok(existsSync(join(rt, n)), "Windows does not say which one runs: none goes");
+    launcherState(versions, rt, () => `        BINARY_PATH_NAME   : "${join(rt, "postgres-17.11-1", "bin", "pg_ctl.exe")}" runservice -w`).keepOnly("1.2.0", "1.1.0");
     assert.ok(existsSync(join(rt, "postgres-17.11-1")), "the PostgreSQL running now stays, though no version names it");
     assert.equal(existsSync(join(versions, "1.0.0")), false, "the oldest version goes");
     assert.ok(existsSync(join(versions, "1.3.0")), "a fresh download stays");

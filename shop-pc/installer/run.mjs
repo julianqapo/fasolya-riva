@@ -24,9 +24,9 @@
 //     With the older versions go the runtime pieces no version folder names any more.
 // Its settings come from config.env in the data folder (written once by the first-run setup, first-run.ts), so no password
 // is ever on the service's command line.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const SWAP = 75;            // the program's "start the next version" exit code
@@ -53,6 +53,19 @@ export function nodeFor(versionDir, runtimeDir, fallback = process.execPath, sys
   return exe && existsSync(exe) ? exe : fallback;
 }
 
+/** Windows' service of the shop PC's PostgreSQL (first-run.ts registers it). */
+export const PG_SERVICE = "FasolyaPostgreSQL";
+/** What `sc qc` says the service runs: the folder of PostgreSQL's program files, the whole command line, and what stands after
+ *  pg_ctl.exe in it; null when it does not say. The line is known by pg_ctl.exe, not by its label, which Windows may translate.
+ *  Why asked of Windows and never kept in a note: a note can be out of date. Example: Riva installs Fasolya again over her
+ *  kept data; the note named a folder that is gone, while the service ran from the new one.
+ *  @param {string | null | undefined} qc */
+export function postgresService(qc) {
+  const m = /^[^:\r\n]*:[ \t]*(("?)(\S.*?)[\\/]+bin[\\/]+pg_ctl\.exe\2)([^\r\n]*)/im.exec(qc ?? "");
+  return m ? { dir: m[3], line: (m[1] + m[4]).trim(), rest: m[4].trimEnd() } : null;
+}
+const askWindows = () => process.platform === "win32" ? spawnSync("sc", ["qc", PG_SERVICE], { encoding: "utf8", timeout: 30_000 }).stdout : "";
+
 const fresh = (path, now) => { try { return now - statSync(path).mtimeMs < FRESH_MS; } catch { return false; } };
 
 /** KEY=VALUE lines (blank lines and # comments skipped), as first-run.ts writes them. */
@@ -67,8 +80,8 @@ export function readEnvFile(text) {
 
 /** The launcher's own state files in versions/: what to run, the one before, the one asked for next, the last one that said it
  *  works (written by the program), the bad ones.
- *  @param {string} versionsDir @param {string | null} [runtimeDir] */
-export function launcherState(versionsDir, runtimeDir = null) {
+ *  @param {string} versionsDir @param {string | null} [runtimeDir] @param {() => string | null} [serviceSays] */
+export function launcherState(versionsDir, runtimeDir = null, serviceSays = askWindows) {
   // a note that is not a version number (cut off by a power cut) names nothing
   const read = (n) => { try { const v = readFileSync(join(versionsDir, n), "utf8").trim(); return VERSION.test(v) ? v : null; } catch { return null; } };
   const write = (n, v) => {
@@ -104,11 +117,12 @@ export function launcherState(versionsDir, runtimeDir = null) {
       }
       if (!runtimeDir || !existsSync(runtimeDir)) return;
       const named = new Set(readdirSync(versionsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).flatMap((d) => piecesOf(join(versionsDir, d.name))));
-      // the PostgreSQL the Windows service runs now stays, named or not (a switch that failed keeps the older one running)
-      try { named.add(basename(JSON.parse(readFileSync(join(dirname(versionsDir), "postgres-current.json"), "utf8")).dir)); } catch { /* never switched */ }
+      // the PostgreSQL the Windows service runs now stays, named or not (a switch that failed keeps the older one running);
+      // when Windows does not say which, none is deleted
+      const inUse = postgresService(serviceSays())?.dir.split(/[\\/]/).pop();
       for (const d of readdirSync(runtimeDir, { withFileTypes: true })) {
         const path = join(runtimeDir, d.name);
-        if (d.isDirectory() && !named.has(d.name) && /^(node|postgres)-/.test(d.name) && !fresh(path, now)) {
+        if (d.isDirectory() && !named.has(d.name) && (inUse ? /^(node|postgres)-/ : /^node-/).test(d.name) && d.name.toLowerCase() !== inUse?.toLowerCase() && !fresh(path, now)) {
           try { rmSync(path, { recursive: true, force: true }); } catch { /* in use: next time */ }
         }
       }

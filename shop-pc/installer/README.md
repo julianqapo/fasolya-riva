@@ -154,10 +154,14 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it wi
   (`run.mjs: nodeFor`). The launcher itself stays on the installer's Node.js; it changes only with Setup or the `.deb`.
   Why: the launcher is what goes back from a broken version, so it never changes with one.
 - **PostgreSQL on Windows** (`shop-pc/server/src/postgres-windows.ts`): a version that names another PostgreSQL than the
-  one running, when it starts (so at Update now), stops PostgreSQL, points the service `FasolyaPostgreSQL` at the
-  new program files (the data folder stays), starts it and waits for it. If it does not start, the old files are put back
-  and the shop keeps working on them; that PostgreSQL is not tried again for 20 hours and Settings shows
-  UPDATE_POSTGRES_FAILED. A big version (17 → 18) is never switched here.
+  one running, when it starts (so at Update now), asks Windows what the service `FasolyaPostgreSQL` runs, stops PostgreSQL,
+  points the service at the new program files (the data folder stays), starts it and waits for it. If any of it fails, the old
+  files are put back, the service is always started again and the shop keeps working on them; that PostgreSQL is not tried
+  again for 20 hours and Settings shows UPDATE_POSTGRES_FAILED. A service Windows cannot describe is never stopped. A big
+  version (17 → 18) is never switched here.
+  Why Windows is asked and no note is kept (replaced 2026-12-03: `postgres-current.json`): a note can be out of date. Example:
+  Riva installs Fasolya again over her kept data; the note named a folder that was gone, so at the next release PostgreSQL was
+  stopped, both the new and the old refused to start, and every tablet waited until someone restarted the PC.
 - **PostgreSQL on Linux:** apt's automatic updates leave it alone (`/etc/apt/apt.conf.d/51fasolya-postgres`). Once a
   new version works, 2 minutes after the owner's Update now (`main.ts`), the program writes a request file; a root helper watching it
   (`fasolya-postgres-fixes.path`) runs `postgres-fixes.sh`, which installs the fixes of the PostgreSQL packages on the PC and
@@ -165,7 +169,7 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it wi
   restarts for a few seconds, so it belongs to the moment the owner chose, and the new version's migrations are done by then.
   No internet then: nothing is reported, the next update tries again. (Replaced 2026-12-03: every night at 4:30.) Removing the package gives PostgreSQL back to apt.
 - **Cleaning up:** a runtime piece is deleted once no kept version names it, never the PostgreSQL the Windows service runs
-  now, and never a folder fetched in the last 10 minutes (the updater may be writing it).
+  now (Windows is asked; while it does not answer, no PostgreSQL is deleted), and never a folder fetched in the last 10 minutes (the updater may be writing it).
 
 ## Known gaps
 
@@ -191,7 +195,8 @@ cleaning up runtime pieces),
 `first-run.int.test.ts` (the database, its login and config.env, run twice; the whole Windows setup on a real PostgreSQL of its own,
 stopped at every step and run again, with stand-ins for Windows' own commands; needs `FASOLYA_TEST_ADMIN_URL`),
 `shop-pc/server/src/releases.test.ts`, `updates.test.ts` (signature, package check, slow internet, a week in which nothing installs by itself,
-Update now, also on a PC that does not work yet, withdrawn, a bad version skipped, downloads not piling up, the Node.js a version names, unpacking without holding the program up), `postgres-windows.test.ts` (switched, put back,
+Update now, also on a PC that does not work yet, withdrawn, a bad version skipped, downloads not piling up, the Node.js a version names, unpacking without holding the program up), `postgres-windows.test.ts` (switched, put back and running
+after a failure at any step, installed again over kept data,
 skipped for 20 hours, never a big version), `scripts/release/publish.test.ts`, `inputs-kept.test.ts`.
 Tried by hand on a Mac (2026-12-02): an installed layout with the launcher running 0.9.0, a signed list with 0.9.1 served
 locally; the updater downloaded and unpacked 0.9.1, the Settings card showed it, Update now started
