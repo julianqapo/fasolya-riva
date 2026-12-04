@@ -103,6 +103,12 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-03 (staff app, the setup page when the new version cannot be saved): the plain staff dev server, the PC's answers set in the
+test browser (UPDATE_NOT_SAVED, the longest words), in the four languages, dark: 360×600, 375×667, 1280×800, 1366×600, and before
+the "Looking…" line was taken away (so with more on the page) 390×844, 820×1180, 1024×768. `scripts/ui-sweep.js` found nothing but the
+appearance switch's segments, which touch as built; on screens under 700px high the card scrolls up to 83px inside itself. Not
+checked: Settings' card with the two new messages (its line is the one already there, the words no longer than the others), light theme.
+
 2026-12-03 (staff app, the setup page when the answer to its request is lost): the real PC program with the built app, a test
 database, the development cloud behind a connection cut for 20 seconds just after the request was saved, the owner approving
 meanwhile. The page said the cloud can't be reached and went on to "Approved" by itself after 61 seconds; what was typed stayed

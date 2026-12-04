@@ -2,7 +2,7 @@
 // downloaded, checked and unpacked beside the running one, and then waits for a person at any hour (owner, 2026-12-03); Update
 // now installs it; a list that is not signed, or a package that is not the listed one, installs nothing; a withdrawn version is
 // told and goes back with the same tap; a version that would not start is skipped for a day; downloads nobody installed do not
-// pile up; a slow download goes on while anything arrives. The Node.js a version names is fetched with it, once, and checked like the package.
+// pile up; a slow download goes on while anything arrives; a full disk or files an antivirus holds are told as what they are. The Node.js a version names is fetched with it, once, and checked like the package.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
@@ -10,6 +10,8 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import fsp from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { createServer as createHttp, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
@@ -56,7 +58,7 @@ function site(dir: string, opts: { withdrawn?: string; oldThere?: boolean; signW
   return state;
 }
 
-function setup(o: Parameters<typeof site>[1] = {}, version = "1.0.0", clock = new Date("2026-12-10T12:00:00Z")) {
+function setup(o: Parameters<typeof site>[1] = {}, version = "1.0.0", clock = new Date("2026-12-10T12:00:00Z"), more: Partial<Parameters<typeof startUpdates>[0]> = {}) {
   const dir = mkdtempSync(join(tmpdir(), "fasolya-upd-"));
   mkdirSync(join(dir, "versions"), { recursive: true });
   const s = site(dir, o);
@@ -65,7 +67,7 @@ function setup(o: Parameters<typeof site>[1] = {}, version = "1.0.0", clock = ne
   const fixes = { last: null as { at: number; ok: boolean } | null };
   const u = startUpdates({ dataDir: dir, version, platform: "linux-x64", releasesUrl: "https://cloud/releases/", publicKey: pub,
     runtimeDir: join(dir, "runtime"), postgresFixes: { last: () => fixes.last },
-    restart: () => { restarted++; }, fetch: s.fakeFetch, now: () => now.t, log: () => undefined });
+    restart: () => { restarted++; }, fetch: s.fakeFetch, now: () => now.t, log: () => undefined, ...more });
   return { dir, u, now, restarted: () => restarted, site: s, fixes };
 }
 
@@ -105,6 +107,75 @@ test("refused: a list signed with another key, a package that is not the listed 
       assert.equal(t.restarted(), 0);
     } finally { t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
   }
+});
+
+/** The system's own failure of one file call, e.g. ENOSPC: no space left on the device. */
+const fails = (code: string, syscall: string) => Object.assign(new Error(`${code}: ${syscall}`), { code, syscall });
+
+// before: a full disk was called a damaged package (Riva waited for Fasolya, while deleting old videos would have solved it), and
+// the same file was downloaded again every hour
+test("a full disk: told as such and nothing downloaded; once there is room it downloads by itself", async () => {
+  let free = 20 * 1024 * 1024;
+  const t = setup({}, undefined, undefined, { free: async () => free });
+  try {
+    // a half from a download the power cut off: it goes first, so it is not what fills the disk
+    mkdirSync(join(t.dir, "versions", "1.1.0.part"));
+    await t.u.check();
+    assert.equal(t.u.status().problem, "UPDATE_DISK_FULL");
+    assert.equal(t.u.status().available?.ready, false);
+    assert.deepEqual(t.site.asked.filter((a) => a.endsWith(".tar.gz")), [], "no download for nothing");
+    assert.deepEqual(readdirSync(join(t.dir, "versions")), []);
+    free = 600 * 1024 * 1024;
+    await t.u.check();
+    assert.deepEqual([t.u.status().problem, t.u.status().available?.ready], [null, true]);
+  } finally { t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
+});
+
+test("the disk fills, or the files are refused, while unpacking: each with its own code, and no half is left behind", async (tt) => {
+  for (const [sys, code] of [["ENOSPC", "UPDATE_DISK_FULL"], ["EDQUOT", "UPDATE_DISK_FULL"], ["EIO", "UPDATE_NOT_SAVED"], ["EACCES", "UPDATE_NOT_SAVED"]]) {
+    const t = setup();
+    const m = tt.mock.method(fsp, "writeFile", async () => { throw fails(sys, "write"); });
+    syncBuiltinESMExports();
+    try {
+      await t.u.check();
+      assert.equal(t.u.status().problem, code, sys);
+      assert.deepEqual(readdirSync(join(t.dir, "versions")), [], `${sys}: the half is taken away`);
+    } finally { m.mock.restore(); syncBuiltinESMExports(); t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
+  }
+});
+
+// before: the rename was tried once, so Settings showed "Something went wrong" (EPERM) and the package came again every hour
+test("an antivirus holds the new files: waited for, up to a minute; held for good, the owner is told why", async (tt) => {
+  const real = fsp.rename;
+  for (const held of [3, Infinity]) {
+    let tries = 0, waited = 0;
+    const t = setup({}, undefined, undefined, { wait: async (ms) => { waited += ms; } });
+    const m = tt.mock.method(fsp, "rename", async (a: string, b: string) => { if (++tries <= held) throw fails("EPERM", "rename"); await real(a, b); });
+    syncBuiltinESMExports();
+    try {
+      await t.u.check();
+      if (held === 3) {
+        assert.deepEqual([t.u.status().problem, t.u.status().available?.ready, waited], [null, true, 3000]);
+        assert.equal(t.site.asked.filter((a) => a.startsWith("fasolya-shop-pc")).length, 1, "downloaded once");
+      } else {
+        assert.deepEqual([t.u.status().problem, t.u.status().available?.ready, waited], ["UPDATE_NOT_SAVED", false, 60_000]);
+        assert.deepEqual(readdirSync(join(t.dir, "versions")), [], "no half is left behind");
+      }
+    } finally { m.mock.restore(); syncBuiltinESMExports(); t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
+  }
+});
+
+test("Update now when its note cannot be saved: refused with the reason, the program goes on, and the next tap works", async () => {
+  const t = setup();
+  try {
+    await t.u.check();
+    mkdirSync(join(t.dir, "versions", "next"));   // a folder in the note's place: the note cannot be written
+    assert.equal(t.u.updateNow(), false);
+    assert.deepEqual([t.u.status().problem, t.restarted()], ["UPDATE_NOT_SAVED", 0]);
+    rmSync(join(t.dir, "versions", "next"), { recursive: true });
+    assert.equal(t.u.updateNow(), true);
+    assert.equal(t.restarted(), 1);
+  } finally { t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
 });
 
 // a real HTTP server sends the package piece by piece; the clock is moved by the test
@@ -254,9 +325,9 @@ test("every screen is told of a version only once it is downloaded, and whether 
 // before: 403 for everybody, since nobody can log in on a PC that does not work yet, so a PC too old to copy the business
 // (PC_OLDER) kept its downloaded version for good and the restaurant stood still
 test("Update now on a PC that does not work yet: whoever sits at it, never from a tablet; once it works, only the owner", async () => {
-  const ask = (method: string, path: string, from: string, ready: boolean, waits = true) => new Promise<{ status: number; body: { code?: string; update_here?: boolean } }>((resolve) => {
+  const ask = (method: string, path: string, from: string, ready: boolean, waits = true, problem: string | null = null) => new Promise<{ status: number; body: { code?: string; update_here?: boolean; update_problem?: string | null } }>((resolve) => {
     const handler = createHandler({ db: {} as never, catalog: {} as never, key: "k", appDir: "/nonexistent", setup: { status: () => ({ stage: "preparing", problem: "PC_OLDER" }) } as never,
-      updates: { status: () => ({ version: "1.0.0", available: null, problem: null }) as never, updateNow: () => waits && !!started.push(from) }, identity: () => ({ slug: "riva", type: "restaurant", ready }) });
+      updates: { status: () => ({ version: "1.0.0", available: null, problem }) as never, updateNow: () => waits && !!started.push(from) }, identity: () => ({ slug: "riva", type: "restaurant", ready }) });
     const req = Object.assign(Readable.from([]), { method, url: `/setup/v1/${path}`, headers: { host: "localhost:3400" }, socket: { remoteAddress: from } });
     let status = 0;
     const res = { writeHead: (s: number) => { status = s; return res; }, setHeader: () => res, end: (b: string) => resolve({ status, body: JSON.parse(b) }) };
@@ -266,6 +337,9 @@ test("Update now on a PC that does not work yet: whoever sits at it, never from 
   assert.equal((await ask("POST", "update-now", PC, false)).status, 200);
   assert.deepEqual(started.splice(0), [PC], "installed, with no login");
   assert.equal((await ask("POST", "update-now", PC, false, false)).body.code, "NO_UPDATE", "none is ready");
+  for (const [problem, code] of [["UPDATE_DISK_FULL", "UPDATE_DISK_FULL"], ["UPDATE_NOT_SAVED", "UPDATE_NOT_SAVED"], ["CLOUD_UNREACHABLE", "NO_UPDATE"]])
+    assert.equal((await ask("POST", "update-now", PC, false, false, problem)).body.code, code, "why it cannot start");
+  assert.equal((await ask("GET", "status", PC, false, true, "UPDATE_DISK_FULL")).body.update_problem, "UPDATE_DISK_FULL", "the setup page says why none comes");
   for (const [from, ready] of [[TABLET, false], [PC, true], [TABLET, true]] as const) {
     const a = await ask("POST", "update-now", from, ready);
     assert.ok([401, 403].includes(a.status), `${from}, ready ${ready}: ${a.status}`);

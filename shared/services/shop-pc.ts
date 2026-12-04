@@ -87,6 +87,8 @@ export type SetupStatus = {
   update: { version: string; back: boolean } | null;
   /** this page is open on the PC itself and the PC does not work yet: whoever sits there may install it (`updateThisPc`) */
   updateHere: boolean;
+  /** why the next version cannot be downloaded or saved (a code, as PcVersion.problem), e.g. UPDATE_DISK_FULL */
+  updateProblem: string | null;
 };
 
 /** UNSENT CHANGES (a switched-off shop PC): one action never sent to the cloud, as the change history holds it, with its
@@ -130,11 +132,12 @@ export interface ShopPcDb {
   /** On the shop PC's own address: its version and the next one; null on the cloud (and on a PC set up by hand). */
   pcVersion(): Promise<PcVersion | null>;
   /** Update now (the owner, on the shop PC's address): the PC finishes its printing and starts the new version; tablets
-   *  show "server offline" for a few seconds. Errors: OWNER_ONLY, NO_UPDATE (none is ready), CLOUD_ONLY (on the cloud),
+   *  show "server offline" for a few seconds. Errors: OWNER_ONLY, NO_UPDATE (none is ready), UPDATE_DISK_FULL, UPDATE_NOT_SAVED
+   *  (the PC cannot save it), CLOUD_ONLY (on the cloud),
    *  CLOUD_UNREACHABLE (a business on the cloud: the PC asks the cloud who the owner is). */
   updateNow(): Promise<void>;
   /** Update now on the setup page, at a PC that does not work yet (nobody can log in there): no login, only on the PC itself.
-   *  Errors: OWNER_ONLY (from another device, or the PC works by now), NO_UPDATE (none is ready). */
+   *  Errors: OWNER_ONLY (from another device, or the PC works by now), NO_UPDATE (none is ready), UPDATE_DISK_FULL, UPDATE_NOT_SAVED. */
   updateThisPc(): Promise<void>;
   /** On the shop PC's setup page: the network card tablets reach it on (no login at the PC itself; from a tablet the
    *  owner's login). Errors: LOGIN_AGAIN (log in on this PC first), OWNER_ONLY (a waiter), INVALID_VALUE (that card is not

@@ -75,14 +75,16 @@ export function Stage({ t, language, s, touch }: P) {
  *  (nobody can log in yet); on a tablet it says where. A version to go back to (withdrawn) would not help, so it is not offered. */
 function Older({ t, s, touch }: Omit<P, "language">) {
   const st = s.status!, next = st.update && !st.update.back ? st.update.version : null;
+  // why it does not come, when it cannot, in place of "Looking…": without it the page looked for good, e.g. on a full disk
+  const why = !next && st.updateProblem ? setupErrorKey(st.updateProblem) : null;
   return (
     <div className={styles.form}>
-      <p className={styles.hint} role="status">{!next ? t("older.looking") : s.updating ? t("older.updating")
-        : t(st.updateHere ? "older.ready" : "older.elsewhere", { v: next })}</p>
+      <Reveal show={!why}><p className={styles.hint} role="status">{!next ? t("older.looking") : s.updating ? t("older.updating")
+        : t(st.updateHere ? "older.ready" : "older.elsewhere", { v: next })}</p></Reveal>
       <Reveal show={!!next && st.updateHere}>
         <div className={styles.actions}><Button variant="primary" touch={touch} loading={s.updating} data-help="setup-update" onClick={() => void s.update()}>{t("older.update")}</Button></div>
       </Reveal>
-      <Problem t={t} error={s.error} />
+      <Problem t={t} error={s.error ?? why} />
     </div>
   );
 }

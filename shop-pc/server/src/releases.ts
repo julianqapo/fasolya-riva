@@ -18,7 +18,7 @@
 //     with it, instead of waiting for someone to run Setup again (shop-pc/installer/README.md).
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { chmod, mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
@@ -122,6 +122,16 @@ export async function untarGz(gz: Buffer, target: string): Promise<number> {
     count++;
   }
   return count;
+}
+
+/** Renames a folder that was just written, and tries again for up to a minute while another program holds its files. Why: on
+ *  Windows an antivirus opens every new file, and the rename is refused until it has looked at them all. */
+export async function renameWhenFree(from: string, to: string, wait: (ms: number) => Promise<unknown> = (ms) => new Promise((r) => setTimeout(r, ms))) {
+  for (let i = 0; ; i++) {
+    try { await rename(from, to); return; }
+    catch (e) { if (i >= 60 || !["EPERM", "EACCES", "EBUSY"].includes((e as NodeJS.ErrnoException).code ?? "")) throw e; }
+    await wait(1000);
+  }
 }
 
 /** The platform this program runs on, or null when no package is built for it (a developer's Mac). */

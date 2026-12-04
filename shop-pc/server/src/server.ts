@@ -406,10 +406,11 @@ export function createHandler(deps: Deps) {
    *  cloud cannot be reached: a clock years off breaks the secure connection, and "check the internet" would send people to
    *  the router. */
   function setupStatus(here: boolean) {
-    const s = deps.setup!.status(), next = deps.updates?.status().available, clockWrong = deps.clockWrong?.() ?? false;
+    const s = deps.setup!.status(), updates = deps.updates?.status(), next = updates?.available, clockWrong = deps.clockWrong?.() ?? false;
     return { ...s, problem: clockWrong && (!s.problem || s.problem === "CLOUD_UNREACHABLE") ? "CLOCK_WRONG" : s.problem,
       emergency: deps.emergency?.() ?? null, network: deps.network?.status() ?? null, clock_wrong: clockWrong,
-      update: next?.ready ? { version: next.version, back: next.back } : null, update_here: here && !deps.identity().ready };
+      update: next?.ready ? { version: next.version, back: next.back } : null, update_here: here && !deps.identity().ready,
+      update_problem: updates?.problem ?? null };
   }
 
   /** Whether the login is the owner's: from this PC's staff, or, when the business works on the cloud, from the cloud (the
@@ -440,7 +441,10 @@ export function createHandler(deps: Deps) {
       if (path === "/setup/v1/update-now" && req.method === "POST") {
         if (!(here && !deps.identity().ready) && !(await isOwner(req))) { json(res, 403, appError("OWNER_ONLY", "only the owner updates the shop PC")); return; }
         const started = deps.updates?.updateNow();
-        if (!started) { json(res, 409, appError("NO_UPDATE", "no new version is ready")); return; }
+        if (!started) {
+          const why = deps.updates?.status().problem;   // a disk that is full keeps it from being ready, or from starting
+          json(res, 409, appError(why === "UPDATE_DISK_FULL" || why === "UPDATE_NOT_SAVED" ? why : "NO_UPDATE", "no new version can start now")); return;
+        }
         json(res, 200, { updating: true });
         return;
       }

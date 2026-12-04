@@ -81,7 +81,8 @@ Who uses it: any active staff member (or the owner with their POS login), standi
 The copy stops and its progress bar goes away. The PC looks for the new version at once and the page says so. Once it is
 downloaded, the page says "Version 1.4 is ready" with **Update now**: the PC starts it and goes on with the copy by itself, with no
 login. Only on the PC itself, and only until it works (a tablet is told to tap it there); from then on Update now is the
-owner's, in Settings. A version to go back to (withdrawn) is not offered here: it would be older still.
+owner's, in Settings. When the version cannot come (no internet, a full disk, files the antivirus holds, a package that is not the
+listed one), the reason stands in place of "Looking for the new version", with the same words as in Settings. A version to go back to (withdrawn) is not offered here: it would be older still.
 Why: nobody can log in on a PC that has not copied its business, and nothing installs by itself. Example: Riva sets up a new PC
 with last month's Setup file and switches to it; the copy stops at a new column, the cloud waits frozen, and before, the new
 version lay downloaded on that PC with nobody able to install it, so her restaurant could take no order.
@@ -94,7 +95,9 @@ error, it goes on where it stopped); CLOUD_UNREACHABLE (the page tries again by 
 out; it asks for a new one every minute); CLOCK_WRONG (this PC's clock is more than 5 minutes off the cloud's: "Set the date and
 time on it"; shown instead of CLOUD_UNREACHABLE, since a wrong date is what keeps the cloud from answering, and gone once the
 clock is right); PC_OLDER (the cloud has a field or a table this PC's program does not; the copy saves nothing of that page; **Update now**,
-below); NO_UPDATE (Update now, and that version is not ready any more: it downloads again by itself); OFFLINE (the PC's
+below); NO_UPDATE (Update now, and that version is not ready any more: it downloads again by itself); UPDATE_DISK_FULL, UPDATE_NOT_SAVED,
+UPDATE_BAD_PACKAGE, UPDATE_BAD_SIGNATURE, UPDATE_NOT_FOUND, UPDATE_POSTGRES_FAILED (why the new version does not come;
+shop-pc/installer/README.md); OFFLINE (the PC's
 program does not answer) and TIMEOUT with **Try again**.
 The status from another device needs a staff login of this PC (LOGIN_AGAIN); on this computer it stays open, so the
 installer page works before anyone has logged in. The staff screens send that login with the poll. The plain emergency

@@ -91,7 +91,15 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
    internet needed 15 was cut off every hour and never got a new version. It then waits for the owner's **Update now** (Settings → Business, on the shop PC's own address), at
    any hour and for as long as it takes: nothing installs by itself (owner, 2026-12-03). A line on every screen tells the owner
    it is downloaded (`apps/staff/app/update-notice.tsx`); the card shows this PC's version and the next one. A newer version
-   replaces one nobody installed, so downloads never pile up. A new PC whose program is too old to copy the business (PC_OLDER) has no
+   replaces one nobody installed, so downloads never pile up.
+   - What keeps it from being saved is told as what it is, on the card and on the setup page of a PC too old to copy the business:
+     less than 500 MB free, or a disk that fills while unpacking, is UPDATE_DISK_FULL (the room is looked at before the download,
+     and what was half unpacked is taken away); files that cannot be written for any other reason are UPDATE_NOT_SAVED. On
+     Windows an antivirus holds new files for a moment, so the last step, the rename, is tried again every second for a minute
+     (`releases.ts: renameWhenFree`, which Setup uses too). The next hour's check tries again by itself.
+     Why: every one of these was UPDATE_BAD_PACKAGE or "Something went wrong". Example: Riva's disk is full of old videos; the
+     card said the update was damaged, so Riva waited for Fasolya, and the same file was downloaded again every hour.
+   A new PC whose program is too old to copy the business (PC_OLDER) has no
    owner's login yet: its setup page shows Update now to whoever sits at it (docs/staff/setup/README.md). (Replaced 2026-12-03: it installed by itself at 4 am.)
 4. To install, it writes `versions/next` and stops with exit code 75 (the same code with no `versions/next` starts the same
    version again: a PC given to another business, shop-pc/server/README.md, step 7). The launcher starts the new version; the new

@@ -21,7 +21,7 @@ import { join } from "node:path";
 import pg from "pg";
 import { migrate } from "../server/src/migrate.ts";
 import { createServerLogin } from "../server/src/setup.ts";
-import { compareVersions } from "../server/src/releases.ts";
+import { compareVersions, renameWhenFree } from "../server/src/releases.ts";
 import { launcherState, readEnvFile } from "./run.mjs";
 
 /** A password nobody types: 32 letters and digits (no quote or symbol a connection address would have to escape). */
@@ -85,9 +85,7 @@ async function windowsPostgres(pgDir: string, dataDir: string, password: string,
     writeFileSync(join(making, "postgresql.auto.conf"), `port = ${port}\nlisten_addresses = 'localhost'\n`, { flag: "a", flush: true });
     // the data folder answers SYSTEM and administrators only (fasolya.nsi); the PostgreSQL service runs as NetworkService
     run("icacls", [making, "/grant", "NT AUTHORITY\\NetworkService:(OI)(CI)F", "/T", "/Q"]);
-    for (let i = 0; ; i++) {   // an antivirus may hold the new files for a moment
-      try { renameSync(making, pgData); break; } catch (e) { if (i >= 60) throw e; await new Promise((r) => setTimeout(r, 1000)); }
-    }
+    await renameWhenFree(making, pgData);   // an antivirus may hold the new files for a moment
   }
   try { run(join(pgDir, "bin", "pg_ctl.exe"), ["register", "-N", "FasolyaPostgreSQL", "-D", pgData, "-S", "auto", "-U", "NT AUTHORITY\\NetworkService"]); }
   catch { /* registered already (a repair) */ }

@@ -18,18 +18,19 @@
 // Why a person: only they know when the shop is quiet. (Replaced 2026-12-03: at 4 am by itself, and PostgreSQL's fixes at 4:30.
 // A bar that closes at 5 am was updated in the middle of its night.)
 import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
-import { mkdir, rename, rm } from "node:fs/promises";
+import { mkdir, rm, statfs } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
-import { chooseVersion, compareVersions, readSignedList, runtimeOf, sha256Aside, untarGz, type Platform, type Release, type ReleaseFile } from "./releases.ts";
+import { chooseVersion, compareVersions, readSignedList, renameWhenFree, runtimeOf, sha256Aside, untarGz, type Platform, type Release, type ReleaseFile } from "./releases.ts";
 
 export type UpdateStatus = {
   /** the version running now */
   version: string;
   /** a newer one (or, after a withdrawal, the one to go back to), and whether it is downloaded and ready */
   available: { version: string; ready: boolean; back: boolean } | null;
-  /** the last thing that went wrong, as a code (CLOUD_UNREACHABLE, UPDATE_BAD_SIGNATURE, UPDATE_BAD_PACKAGE,
-   *  UPDATE_POSTGRES_FAILED: Linux's PostgreSQL fixes failed, …) */
+  /** the last thing that went wrong, as a code (CLOUD_UNREACHABLE, UPDATE_BAD_SIGNATURE, UPDATE_BAD_PACKAGE, UPDATE_NOT_FOUND,
+   *  UPDATE_DISK_FULL, UPDATE_NOT_SAVED: the files could not be saved, e.g. an antivirus holds them, UPDATE_POSTGRES_FAILED:
+   *  PostgreSQL's fixes failed) */
   problem: string | null;
 };
 
@@ -38,6 +39,13 @@ const HOUR = 60 * 60_000;
 const QUIET_MS = 60_000;
 /** The list is a few KB a release; far more is not the list. */
 const LIST_MAX = 10 * 1024 * 1024;
+/** The free space a download needs (bytes): a version, its Node.js and PostgreSQL, unpacked, with room to spare. */
+const ROOM = 500 * 1024 * 1024;
+/** Why files could not be saved, as the owner's code. Why its own: a full disk was called a damaged package, so the owner waited
+ *  for Fasolya while deleting old videos would have solved it. */
+const notSaved = (e: unknown) => (["ENOSPC", "EDQUOT"].includes((e as NodeJS.ErrnoException).code ?? "") ? "UPDATE_DISK_FULL" : "UPDATE_NOT_SAVED");
+/** True for a failure of the disk or its files (the system names its call), never of what the package holds. */
+const ofDisk = (e: unknown) => !!(e as NodeJS.ErrnoException).syscall;
 /** A version that would not start is skipped this long, then offered again (SCHEMA DEPLOYMENT RULE). */
 const BAD_FOR = 20 * HOUR;
 
@@ -68,11 +76,14 @@ export function startUpdates(opts: {
   /** stops the program after what is printing now, so the launcher starts the next version */
   restart: () => void;
   fetch?: typeof fetch; now?: () => Date; log?: (m: string) => void; checkEveryMs?: number;
+  /** tests: the free space (bytes) where a folder is, and the wait between two tries of a rename */
+  free?: (folder: string) => Promise<number>; wait?: (ms: number) => Promise<unknown>;
 }) {
   const say = opts.log ?? ((m: string) => console.log(`updates: ${m}`));
   const now = opts.now ?? (() => new Date());
   const doFetch = opts.fetch ?? fetch;
   const versions = join(opts.dataDir, "versions");
+  const free = opts.free ?? (async (folder: string) => { const d = await statfs(folder); return d.bavail * d.bsize; });
   const base = opts.releasesUrl.replace(/\/+$/, "");
   let target: Release | null = null, ready = false, problem: string | null = null, busy = false, stopped = false;
 
@@ -149,7 +160,7 @@ export function startUpdates(opts: {
       problem = null;
       await forgetOlder(choice.version);
     } catch (e) {
-      problem = (e as { code?: string }).code ?? "UNKNOWN";
+      problem = ofDisk(e) ? notSaved(e) : (e as { code?: string }).code ?? "UNKNOWN";
       say(`waiting: ${(e as Error).message}`);
     } finally { busy = false; }
   }
@@ -166,17 +177,23 @@ export function startUpdates(opts: {
   }
 
   /** One listed file, checked against the signed list, unpacked beside `dir` and then renamed to it: a crash halfway never
-   *  leaves half a version (or half a Node.js) under its name. */
+   *  leaves half a version (or half a Node.js) under its name. The room is looked at first, so a full disk does not download
+   *  the same file again every hour; what could not be saved is taken away, so it never fills the disk further. */
   async function fetchInto(file: ReleaseFile, dir: string) {
-    const gz = await get(file.name, file.size);
-    if (gz.length !== file.size || await sha256Aside(gz) !== file.sha256) throw Object.assign(new Error(`${file.name} is not the one the list names`), { code: "UPDATE_BAD_PACKAGE" });
     const part = `${dir}.part`;
     await rm(part, { recursive: true, force: true });
-    await mkdir(part, { recursive: true });
-    try { await untarGz(gz, part); }
-    catch (e) { await rm(part, { recursive: true, force: true }); throw Object.assign(e as Error, { code: "UPDATE_BAD_PACKAGE" }); }
-    await rm(dir, { recursive: true, force: true });
-    await rename(part, dir);
+    if (await free(opts.dataDir) < ROOM) throw Object.assign(new Error("the disk is full"), { code: "UPDATE_DISK_FULL" });
+    const gz = await get(file.name, file.size);
+    if (gz.length !== file.size || await sha256Aside(gz) !== file.sha256) throw Object.assign(new Error(`${file.name} is not the one the list names`), { code: "UPDATE_BAD_PACKAGE" });
+    try {
+      await mkdir(part, { recursive: true });
+      await untarGz(gz, part);
+      await rm(dir, { recursive: true, force: true });
+      await renameWhenFree(part, dir, opts.wait);
+    } catch (e) {
+      await rm(part, { recursive: true, force: true }).catch(() => undefined);   // held still: the next hour takes it away
+      throw ofDisk(e) ? e : Object.assign(e as Error, { code: "UPDATE_BAD_PACKAGE" });
+    }
   }
 
   const first = setTimeout(() => void check(), 60_000);
@@ -188,11 +205,12 @@ export function startUpdates(opts: {
     status: (): UpdateStatus => ({ version: opts.version, problem: problem ?? postgresProblem(),
       available: target ? { version: target.version, ready, back: compareVersions(target.version, opts.version) < 0 } : null }),
     /** Update now (the owner; on a PC that does not work yet, whoever sits at it): hands the downloaded version to the launcher and stops this program, after its printing. Refused
-     *  when none is ready: it never downloads first. Why: that takes minutes, and the PC would then stop by itself at a moment
+     *  when none is ready, or when a full disk cannot even note which one (`problem` says so): it never downloads first. Why: that takes minutes, and the PC would then stop by itself at a moment
      *  nobody chose. */
     updateNow(): boolean {
       if (!target || !ready || stopped) return false;
-      writeFileSync(join(versions, "next"), target.version);
+      try { writeFileSync(join(versions, "next"), target.version); }
+      catch (e) { problem = notSaved(e); say(`not installed: ${(e as Error).message}`); return false; }
       stopped = true;
       say(`installing ${target.version}`);
       opts.restart();
