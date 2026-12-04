@@ -16,6 +16,7 @@ if [ -n "$pkgs" ]; then
   # shellcheck disable=SC2086
   apt-get install -y -qq --only-upgrade -o Dpkg::Options::=--force-confold $pkgs || ok=false
 fi
-printf '{"at":%s000,"ok":%s}\n' "$(date +%s)" "$ok" > "$DATA/postgres-fixes-result.json"
-chown fasolya:fasolya "$DATA/postgres-fixes-result.json"
+# written as the program's own user, never as root. Why: that user owns the folder, so the name may be a link to a system file.
+# Example: someone who broke into the program points it at /etc/shadow; root overwrote that file and gave it to them
+runuser -u fasolya -- sh -c 'printf "{\"at\":%s000,\"ok\":%s}\n" "$1" "$2" > "$3"' sh "$(date +%s)" "$ok" "$DATA/postgres-fixes-result.json"
 exit 0

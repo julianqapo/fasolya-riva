@@ -47,6 +47,11 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
   beside the old one, forced to the disk and swapped in, so a power cut never leaves half of it. Why: the password was saved last.
   Example: on Adam's slow PC the first start took two minutes and Setup stopped; run again, as its message said, it found a database
   nobody had the password of, every time.
+- **On Linux, root writes nothing in the program's folder and runs nothing from it (2026-12-03):** `/var/lib/fasolya` belongs to the
+  program's own user, so the package's install and the PostgreSQL helper write there as that user (`runuser`; `first-run.ts`: goOnAs),
+  and the setup runs from `/usr/lib/fasolya`, which only root can change. Why: whoever breaks into the program must not get the
+  whole computer. Example: they make the helper's answer file a link to `/etc/shadow`; at the next Update now root overwrote that
+  file and gave it to them.
 - Running Setup again repairs: the database, its passwords and the business's data stay. Uninstalling removes the program
   and its services and asks before deleting the data (changes that never reached the cloud would be lost).
 
@@ -177,7 +182,7 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it wi
   already paired works on: shop-pc/server/README.md, `FASOLYA_PORT`).
 - Setup on a clean Windows (no Visual C++ files yet) was built on a Mac and not run: the first install on a new PC shows it.
 - Not tried on a real Windows PC or Linux mini-PC: the PostgreSQL switch was tested with a stand-in for the Windows service
-  manager, the Linux helper only for its shell syntax.
+  manager, the Linux package's scripts with stand-ins for the system's commands.
 - PostgreSQL started again was tried with a real PostgreSQL ended by force on a Mac, not with Windows' service manager or
   systemd: end `postgres.exe` in the Task Manager (Linux: `sudo pkill -9 -o postgres`) and see a tablet work again within a minute.
 - Never sleeping was not tried on a real PC: leave a Windows laptop alone for an hour, then close its lid, and see that a
@@ -193,6 +198,8 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it wi
 
 `run.test.ts` (the launcher: swap, going back, deleting only once the new one works, restarts, ending with the program when the computer shuts down, a power cut at every step of an update, a full disk, each version's Node.js,
 cleaning up runtime pieces),
+`linux-root.test.ts` (the Linux package's scripts: root writes nothing in the program's folder; the change of user itself on Linux
+where sudo asks no password, as in the release workflow),
 `setup.test.ts` (Setup's script: the Visual C++ files before everything else, its words in Arabic and English),
 `first-run.int.test.ts` (the database, its login and config.env, run twice; the whole Windows setup on a real PostgreSQL of its own,
 stopped at every step and run again, with stand-ins for Windows' own commands; needs `FASOLYA_TEST_ADMIN_URL`),

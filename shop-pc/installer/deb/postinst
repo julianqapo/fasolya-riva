@@ -3,25 +3,31 @@
 # system user (in the "lp" group, for USB printers), its data folder /var/lib/fasolya (readable by it alone: its passwords
 # and keys are there), this version's folder, the first-run setup (first-run.ts: the database, every migration, config.env)
 # and the systemd service, started now and with the computer; and the root helper that installs PostgreSQL's fixes when the
-# program asks, after an update (fasolya-postgres-fixes.path); automatic time turned on. Then the setup page: http://localhost:3400/setup/
+# program asks, after an update (fasolya-postgres-fixes.path); automatic time turned on.
+# Root writes nothing in the data folder and runs nothing from it: that is done as the program's own user, and the setup runs from
+# the package's own folder. Why: the program's user owns that folder, so a name in it may be a link to a system file, or a
+# program it changed. Example: someone who broke into the program puts their own first-run.ts there, and waits until Riva installs Fasolya again.
+# Then the setup page: http://localhost:3400/setup/
 set -e
 V=@VERSION@
 DATA=/var/lib/fasolya
 if [ "$1" = configure ]; then
   getent passwd fasolya >/dev/null || adduser --system --group --home "$DATA" --no-create-home --quiet fasolya
   usermod -aG lp fasolya 2>/dev/null || true
-  install -d -o fasolya -g fasolya -m 0700 "$DATA" "$DATA/versions" "$DATA/logs"
-  if [ ! -f "$DATA/versions/$V/shop-pc/server/src/main.ts" ]; then
-    rm -rf "$DATA/versions/$V.part"
-    cp -a /usr/lib/fasolya/version "$DATA/versions/$V.part"
-    rm -rf "$DATA/versions/$V"
-    mv "$DATA/versions/$V.part" "$DATA/versions/$V"
-  fi
+  install -d -o fasolya -g fasolya -m 0700 "$DATA"
+  runuser -u fasolya -- sh -c '
+    set -e
+    mkdir -p "$1/versions" "$1/logs"
+    if [ ! -f "$1/versions/$2/shop-pc/server/src/main.ts" ]; then
+      rm -rf "$1/versions/$2.part"
+      cp -a /usr/lib/fasolya/version "$1/versions/$2.part"
+      rm -rf "$1/versions/$2"
+      mv "$1/versions/$2.part" "$1/versions/$2"
+    fi' sh "$DATA" "$V"
   # LOCAL CLOCK RULE (shop-pc/server/src/clock.ts): the PC sets its clock by itself; every bill gets its time from it
   timedatectl set-ntp true 2>/dev/null || true
   systemctl start postgresql 2>/dev/null || true
-  /usr/lib/fasolya/node/bin/node "$DATA/versions/$V/shop-pc/installer/first-run.ts" linux /usr/lib/fasolya "$DATA" "$V"
-  chown -R fasolya:fasolya "$DATA"
+  /usr/lib/fasolya/node/bin/node /usr/lib/fasolya/version/shop-pc/installer/first-run.ts linux /usr/lib/fasolya "$DATA" "$V"
   systemctl daemon-reload
   systemctl enable fasolya.service >/dev/null
   systemctl enable --now fasolya-postgres-fixes.path >/dev/null

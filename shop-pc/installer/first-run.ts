@@ -16,7 +16,7 @@
 // Why a program and not the installer's own script: the same steps on both systems, written once and tested.
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { chownSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
 import { migrate } from "../server/src/migrate.ts";
@@ -35,10 +35,6 @@ export function writeConfig(file: string, values: Record<string, string>) {
     + Object.entries(values).map(([k, v]) => `${k}=${v}`).join("\n") + "\n";
   rmSync(`${file}.new`, { force: true });   // a left one may have other rights
   writeFileSync(`${file}.new`, text, { mode: 0o600, flush: true });
-  if (process.platform !== "win32" && existsSync(file)) {   // Linux: still the program's own file, also when this setup stops later
-    const had = statSync(file);
-    chownSync(`${file}.new`, had.uid, had.gid);
-  }
   renameSync(`${file}.new`, file);
 }
 
@@ -98,6 +94,17 @@ async function windowsPostgres(pgDir: string, dataDir: string, password: string,
   try { run("net", ["start", "FasolyaPostgreSQL"]); } catch { /* running already */ }
 }
 
+/** Linux: this program, started as root, goes on as `user`; the function it answers runs one step as root again. Why: the data folder
+ *  belongs to the program's user, and root writing there would follow a link to a system file. Not started as root (the tests):
+ *  nothing changes. */
+export function goOnAs(user: string): <T>(step: () => T) => T {
+  if (process.getuid?.() !== 0) return (step) => step();
+  process.initgroups!(user, user);
+  process.setegid!(user);
+  process.seteuid!(user);
+  return (step) => { process.seteuid!(0); try { return step(); } finally { process.seteuid!(user); } };
+}
+
 /** Linux: the system's PostgreSQL (the .deb depends on it): an administrator login with this password, made through its own peer login. */
 function linuxPostgres(password: string, run: Run) {
   // the password goes on psql's standard input, never on a command line other users can read
@@ -146,6 +153,7 @@ function windowsService(installDir: string, dataDir: string, run: Run) {
 export async function firstRun(system: "windows" | "linux", installDir: string, dataDir: string, version: string,
   on: { run?: Run; port?: string; startSeconds?: number } = {}) {
   const run = on.run ?? command, port = on.port ?? (system === "windows" ? "54320" : "5432");
+  const asRoot = system === "linux" ? goOnAs("fasolya") : null;
   mkdirSync(join(dataDir, "versions"), { recursive: true });
   mkdirSync(join(dataDir, "logs"), { recursive: true });
   const configFile = join(dataDir, "config.env");
@@ -170,7 +178,7 @@ export async function firstRun(system: "windows" | "linux", installDir: string, 
     FASOLYA_PORT: "3400",
   });
   if (system === "windows") await windowsPostgres(join(installDir, "pgsql"), dataDir, admin, port, run);
-  else linuxPostgres(admin, run);
+  else asRoot!(() => linuxPostgres(admin, run));
   await reachable(adminServer, on.startSeconds ?? 90);
   await prepareDatabase(adminServer, "fasolya", join(versionDir, "sql", "migrations"), serverPassword);
   // the launcher runs this version from now on (an update later moves it on); installing a newer installer moves it on too,
