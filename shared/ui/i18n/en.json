@@ -292,5 +292,15 @@
   "help.crashed.step.1": "Tap Try again to open this page again.",
   "help.crashed.step.2": "If it stops again, open another page and come back later.",
   "help.crashed_retry.summary": "Opens this page again.",
-  "help.crashed_retry.step.1": "Tap it once. Only this page loads again."
+  "help.crashed_retry.step.1": "Tap it once. Only this page loads again.",
+  "signin_check.title": "Could not check your sign-in",
+  "signin_check.sub": "It tries again by itself",
+  "signin_check.CLOUD_UNREACHABLE": "The shop PC can't reach the cloud. Check the shop's internet and try again.",
+  "help.signin_check.purpose": "The app needs to know who is signed in on this device, and the answer did not come.",
+  "help.signin_check.step.1": "Check the internet or the Wi-Fi.",
+  "help.signin_check.step.2": "Tap Try again. It also tries by itself every few seconds.",
+  "help.signin_check_retry.summary": "Checks your sign-in again. You are not logged out.",
+  "help.signin_check_login.summary": "Logs this device out and opens the login page.",
+  "help.signin_check_login.step.1": "Use it only if Try again does not help.",
+  "help.signin_check_login.warning": "You need a connection to log in again."
 }

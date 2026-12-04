@@ -13,4 +13,5 @@ wrong" with Try again, and the rest of the app keeps working).
   boot script as `layout.tsx`, `boot.ts`), and Try again reloads the app.
 - **Words:** `crashed.*`, `help.crashed.*` and `help.crashed_retry.*` in `shared/ui/i18n/`, shared with the customer app's
   error pages (docs/customer/README.md), so both apps say it the same way.
+- **A sign-in that could not be checked** (`not-checked.tsx`) uses the same box and help file: docs/staff/login/README.md.
 - **Guard:** `apps/staff/app/error-pages.test.ts`.

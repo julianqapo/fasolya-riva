@@ -1,5 +1,6 @@
-/* apps/staff/app/error.module.css — the crashed page's message (error.tsx, global-error.tsx): centred in the page's
-   space, its icon in a tinted square, the title, one line and Try again. Tokens only. */
+/* apps/staff/app/error.module.css — the message in place of a page that crashed (error.tsx, global-error.tsx) or whose
+   sign-in could not be checked (not-checked.tsx): centred in the page's space, its icon in a tinted square, the title, one
+   line and its buttons. Tokens only. */
 .box { height: 100%; min-height: 100%; display: grid; place-content: center; justify-items: center; gap: 12px;
   padding: 24px; text-align: center; }
 .full { height: 100dvh; background: var(--bg-canvas); }
@@ -7,4 +8,5 @@
   background: var(--accent-primary-tint); color: var(--accent-primary); }
 .title { font-size: 18px; font-weight: 700; color: var(--text-primary); }
 .line { margin: 0; max-width: 40ch; font-size: 14px; color: var(--text-secondary); }
-.box > button { margin-block-start: 4px; }
+.box > button, .actions { margin-block-start: 4px; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }

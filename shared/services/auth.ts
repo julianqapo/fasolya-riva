@@ -28,7 +28,8 @@ export type StaffSession = {
 export type NewBusiness = { name: string; slug: string; timezone: string; currency: { code: string; symbol: string; decimals: number } };
 
 export interface AuthService {
-  /** The person signed in on this device, or null. */
+  /** The person signed in on this device, or null. When that cannot be read it fails, it never says null: OFFLINE, TIMEOUT,
+   *  UNKNOWN, on a shop PC also DATABASE_AWAY and CLOUD_UNREACHABLE (sign-in.ts). A login the server refuses: LOGIN_AGAIN. */
   current(): Promise<StaffSession | null>;
   /** Sends a 6-digit code to the owner's email; an email with no account gets one made (this is how owners sign up:
    *  EMAIL CODE LOGIN RULE). Errors: CODE_TOO_SOON (asked again within a minute), EMAIL_LIMIT (the email sender has
@@ -49,6 +50,7 @@ export interface AuthService {
    *  WRONG_LOGIN (the same for a wrong link name, username or password), LOGIN_BLOCKED (too many wrong tries from this
    *  device; retryAt on the error), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE, OFFLINE, TIMEOUT. */
   signInStaff(slug: string, username: string, password: string): Promise<StaffSession>;
+  /** Ends the login on this device only, also with no internet. Never fails. */
   signOut(): Promise<void>;
   /** Saves the signed-in person's look on their own staff row (set_my_theme). Errors: INVALID_VALUE, STAFF_INACTIVE,
    *  LOGIN_AGAIN, OFFLINE, TIMEOUT; on the cloud address of a business working on its shop PC the cloud copy refuses

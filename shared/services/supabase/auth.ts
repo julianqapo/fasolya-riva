@@ -10,6 +10,8 @@ import { DbError, withTimeout } from "../errors.ts";
 import { toDbError } from "./errors.ts";
 import type { StaffToken } from "./staff-token.ts";
 import { sendEmailCode, verifyEmailCode } from "./email-code.ts";
+import { deviceLogin, leaveDevice } from "./device-login.ts";
+import { checkSignIn } from "../sign-in.ts";
 
 /** The claims inside a login (a JWT's middle part). */
 export function claimsOf(jwt: string | null | undefined): Record<string, unknown> | null {
@@ -25,16 +27,20 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
   const listeners = new Set<(s: StaffSession | null) => void>();
   const tell = (s: StaffSession | null) => listeners.forEach((l) => l(s));
 
-  // the business of a login, read through RLS (business_staff_read): only this login's own business
+  // the business of a login, read through RLS (business_staff_read): only this login's own business. A login the server refuses,
+  // or that may no longer read its business, is LOGIN_AGAIN; anything else it could not read says nothing about the person
   const load = async (jwt: string | null | undefined, isOwner: boolean): Promise<StaffSession | null> => {
     const c = claimsOf(jwt);
     const idBusiness = Number(c?.id_business), idStaff = Number(c?.id_staff);
     if (!c || !idBusiness || !idStaff) return null;
-    const { data, error } = await dataClient.from("business").select("name, organization_slug, sync_type, timezone, business_type(name)").eq("id", idBusiness).single();
-    if (error) throw toDbError(error);
+    const { data, error, status } = await withTimeout(Promise.resolve(
+      dataClient.from("business").select("name, organization_slug, sync_type, timezone, business_type(name)").eq("id", idBusiness).maybeSingle()));
+    if (error && status !== 401) throw toDbError(error);
+    if (!data) throw new DbError("LOGIN_AGAIN", error?.message);
     const type = (data.business_type as unknown as { name: string } | null)?.name ?? "";
     // the login's own row, for the user card and their look (staff_read: a login reads its own business's staff)
-    const me = await dataClient.from("staff").select("username, color_mode, language").eq("id_business", idBusiness).eq("id", idStaff).maybeSingle();
+    const me = await withTimeout(Promise.resolve(
+      dataClient.from("staff").select("username, color_mode, language").eq("id_business", idBusiness).eq("id", idStaff).maybeSingle()));
     if (me.error) throw toDbError(me.error);
     const mode = me.data?.color_mode === "light" || me.data?.color_mode === "dark" ? me.data.color_mode : "system";
     const language = ["en", "ar", "syr", "ku"].includes(me.data?.language) ? me.data!.language as StaffSession["language"] : null;
@@ -56,8 +62,7 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
     async current() {
       const t = staffToken.get();
       if (t) { watchExpiry(); return load(t.token, t.isOwner); }
-      const { data } = await authClient.auth.getSession();
-      return ownerSession(data.session);
+      return ownerSession(await deviceLogin(authClient));
     },
 
     async sendOwnerCode(email) {
@@ -74,9 +79,9 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
 
     async pendingOwner() {
       if (staffToken.get()) return null;
-      const { data } = await authClient.auth.getSession();
-      const c = claimsOf(data.session?.access_token);
-      return data.session && c && !c.id_business ? { email: String(c.email ?? data.session.user.email ?? "") } : null;
+      const login = await deviceLogin(authClient);
+      const c = claimsOf(login?.access_token);
+      return login && c && !c.id_business ? { email: String(c.email ?? login.user.email ?? "") } : null;
     },
 
     async registerBusiness(b) {
@@ -109,7 +114,7 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
         if (body.retry_after) err.retryAt = new Date(body.retry_after);
         throw err;
       }
-      await authClient.auth.signOut();   // one login per device
+      await leaveDevice(authClient);   // one login per device: the owner's other devices stay logged in
       staffToken.set({ token: body.token, expiresAt: body.expires_at, isOwner: !!body.is_admin });
       watchExpiry();
       const s = await load(body.token, !!body.is_admin);
@@ -132,18 +137,24 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
     async signOut() {
       clearTimeout(expiry);
       staffToken.clear();
-      await authClient.auth.signOut();
+      await leaveDevice(authClient);
       tell(null);
     },
 
     onChange(listener) {
-      listeners.add(listener);
+      let told = 0;   // a session read before the last sign-in or log out is old news
+      const say = (s: StaffSession | null) => { told++; listener(s); };
+      listeners.add(say);
       const { data } = authClient.auth.onAuthStateChange((event, session) => {
         if (staffToken.get()) return;   // a staff login is told about by this service itself
-        if (event === "SIGNED_OUT") listener(null);
-        else if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") void ownerSession(session).then(listener, () => listener(null));
+        if (event === "SIGNED_OUT") say(null);
+        // the login was renewed, or this tab was opened again: a read that fails on a weak signal changes nothing
+        else if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+          const n = ++told;
+          void checkSignIn(() => ownerSession(session)).then((r) => { if (n === told && !r.failed) say(r.session); });
+        }
       });
-      return () => { listeners.delete(listener); data.subscription.unsubscribe(); };
+      return () => { listeners.delete(say); data.subscription.unsubscribe(); };
     },
   };
 }

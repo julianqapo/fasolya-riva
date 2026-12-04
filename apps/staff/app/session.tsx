@@ -2,31 +2,60 @@
 // apps/staff/app/session.tsx — who is signed in on this device, for every staff page: the session from the login
 // service, kept current when the person signs in or out or the login is taken away (STAFF TOKEN RULE). Pages read it
 // with useSession(); signing out goes through it, and first makes the cloud forget this device's push (push.ts: forget), so
-// a signed-out tablet gets nobody's notifications. AccountChoices keeps the look and the language on the person's own
+// a signed-out tablet gets nobody's notifications. When who is signed in cannot be read (a weak signal, the shop PC
+// restarting), nobody is taken for signed out: `failed` says why, and it is read again every 10 seconds and when the
+// network is back (sign-in.ts). AccountChoices keeps the look and the language on the person's own
 // staff row (color_mode, language).
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { choiceFor, savedMode, useAppearance } from "@fasolya/ui/appearance";
 import { useLanguage } from "@fasolya/ui/language";
 import { useServices } from "@fasolya/services/services";
 import type { StaffSession } from "@fasolya/services/auth";
+import { checkSignIn } from "@fasolya/services/sign-in";
 import { setBusinessZone } from "@fasolya/services/zone";
 
-type Value = { session: StaffSession | null; ready: boolean; signOut: () => Promise<void> };
+type Value = {
+  session: StaffSession | null;
+  /** Known whether someone is signed in. */
+  ready: boolean;
+  /** Not known: the message to show, with Try again (retry). */
+  failed: string | null;
+  retry: () => Promise<void>;
+  signOut: () => Promise<void>;
+};
 const SessionContext = createContext<Value | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const { auth, push } = useServices();
   const [session, setSession] = useState<StaffSession | null>(null);
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const turn = useRef(0);   // a slow read never undoes a sign-in or a log out made meanwhile
+  const reading = useRef<Promise<void> | null>(null);   // one read at a time: Try again joins the one already going
+  // the business's time zone is set before any page sees the session, so no page draws a time in the device's zone
+  const take = useCallback((s: StaffSession | null) => {
+    turn.current++; setBusinessZone(s?.business.timeZone ?? null); setSession(s); setFailed(null); setReady(true);
+  }, []);
+  const retry = useCallback(() => reading.current ??= (async () => {
+    const n = turn.current, r = await checkSignIn(() => auth.current());
+    reading.current = null;
+    if (n !== turn.current) return;
+    if (r.failed) setFailed(r.failed); else take(r.session);
+  })(), [auth, take]);
   useEffect(() => {
-    let live = true;
-    // the business's time zone is set before any page sees the session, so no page draws a time in the device's zone
-    const take = (s: StaffSession | null) => { setBusinessZone(s?.business.timeZone ?? null); setSession(s); setReady(true); };
-    auth.current().then((s) => { if (live) take(s); }, () => { if (live) setReady(true); });
     const stop = auth.onChange(take);
-    return () => { live = false; stop(); };
-  }, [auth]);
-  const value = useMemo<Value>(() => ({ session, ready, signOut: async () => { await push.forget(); await auth.signOut(); } }), [session, ready, auth, push]);
+    void retry();
+    return () => { turn.current++; reading.current = null; stop(); };
+  }, [auth, take, retry]);
+  // a shop PC that restarted, or a signal that came back by itself, says nothing to the browser: so also every 10 seconds
+  useEffect(() => {
+    if (!failed) return;
+    const again = () => void retry(), every = setInterval(again, 10_000);
+    window.addEventListener("online", again);
+    return () => { clearInterval(every); window.removeEventListener("online", again); };
+  }, [failed, retry]);
+  const value = useMemo<Value>(() => ({ session, ready, failed, retry, signOut: async () => { await push.forget(); await auth.signOut(); } }),
+    [session, ready, failed, retry, auth, push]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

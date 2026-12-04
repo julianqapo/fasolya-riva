@@ -292,5 +292,15 @@
   "help.crashed.step.1": "ܕܘܫ ܢܣܝ ܙܒܢܐ ܐܚܪܢܐ ܠܡܦܬܚ ܗܢܐ ܦܐܬܐ ܡܢ ܕܪܝܫ.",
   "help.crashed.step.2": "ܐܢ ܟܠܐ ܬܘܒ، ܦܬܚ ܦܐܬܐ ܐܚܪܢܐ ܘܗܦܘܟ ܒܬܪܟܢ.",
   "help.crashed_retry.summary": "ܦܬܚ ܗܢܐ ܦܐܬܐ ܡܢ ܕܪܝܫ.",
-  "help.crashed_retry.step.1": "ܕܘܫ ܚܕ ܙܒܢܐ. ܗܢܐ ܦܐܬܐ ܒܠܚܘܕ ܡܬܛܥܢ ܬܘܒ."
+  "help.crashed_retry.step.1": "ܕܘܫ ܚܕ ܙܒܢܐ. ܗܢܐ ܦܐܬܐ ܒܠܚܘܕ ܡܬܛܥܢ ܬܘܒ.",
+  "signin_check.title": "ܠܐ ܐܬܒܩܝܬ ܡܥܠܬܟ",
+  "signin_check.sub": "ܡܢܣܝܐ ܬܘܒ ܡܢ ܢܦܫܗ̇",
+  "signin_check.CLOUD_UNREACHABLE": "ܡܚܫܒܢܐ ܕܚܢܘܬܐ ܠܐ ܡܫܟܚ ܠܡܛܐ ܠܥܢܢܐ. ܒܨܝ ܐܝܢܬܪܢܝܬ ܕܚܢܘܬܐ ܘܢܣܝ ܬܘܒ.",
+  "help.signin_check.purpose": "ܣܢܝܩܐ ܬܘܩܢܐ ܠܡܕܥ ܡܢ ܥܠ ܒܗܢܐ ܡܐܢܐ، ܘܠܐ ܐܬܐ ܦܘܢܝܐ.",
+  "help.signin_check.step.1": "ܒܨܝ ܐܝܢܬܪܢܝܬ ܐܘ ܘܝ ܦܝ.",
+  "help.signin_check.step.2": "ܕܘܫ ܢܣܝ ܬܘܒ. ܘܡܢܣܝܐ ܐܦ ܡܢ ܢܦܫܗ̇ ܟܠ ܟܡܐ ܪܦܦܐ.",
+  "help.signin_check_retry.summary": "ܒܨܐ ܡܥܠܬܟ ܬܘܒ. ܠܐ ܢܦܩܬ ܡܢ ܚܘܫܒܢܟ.",
+  "help.signin_check_login.summary": "ܡܦܩ ܠܗܢܐ ܡܐܢܐ ܘܦܬܚ ܦܐܬܐ ܕܡܥܠܬܐ.",
+  "help.signin_check_login.step.1": "ܕܘܫ ܥܠܘܗܝ ܒܠܚܘܕ ܐܢ ܢܣܝ ܬܘܒ ܠܐ ܥܕܪ.",
+  "help.signin_check_login.warning": "ܣܢܝܩ ܐܢܬ ܠܐܝܢܬܪܢܝܬ ܠܡܥܠ ܡܢ ܪܫ."
 }

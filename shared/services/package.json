@@ -24,6 +24,7 @@
     "./bookings": "./bookings.ts",
     "./corrections": "./corrections.ts",
     "./auth": "./auth.ts",
+    "./sign-in": "./sign-in.ts",
     "./text": "./text.ts",
     "./supabase/*": "./supabase/*.ts",
     "./services": "./services.tsx",

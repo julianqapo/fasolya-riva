@@ -2,16 +2,16 @@
 // apps/customer/app/session.tsx — who is signed in on this device, for every customer page: the email and, once made,
 // the customer's account (get_my_profile), kept current when they sign in or out. Pages read it with useSession().
 // When that cannot be read (no internet), nobody is taken for signed out: `failed` says why, `retry` reads again, and it is
-// read again by itself when the internet is back (session.check.ts).
+// read again by itself when the internet is back (sign-in.ts).
 // Saving choices: the theme goes on the account too (update_my_profile: color_mode), so it follows the person
 // to any device (CLAUDE.md section 6, Themes), and the language too (set_my_customer_language, 0199).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useCustomerServices } from "@fasolya/services/customer-services";
+import { checkSignIn } from "@fasolya/services/sign-in";
 import type { CustomerSession, Profile } from "@fasolya/services/customer";
 import { choiceFor, savedMode, useAppearance, type AppearanceChoice } from "@fasolya/ui/appearance";
 import { useLanguage } from "@fasolya/ui/language";
 import themes from "../themes/index.ts";
-import { checkSignIn } from "./session.check.ts";
 import { useWhenOnline } from "./online.ts";
 
 type Value = {

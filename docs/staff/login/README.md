@@ -15,10 +15,21 @@ same way.
   to `/login/?next=<the address>` and comes back after. `/` goes to the type's home page. Tested
   (`auth-gate.test.ts`): only `/login` and the "Page not found" page are open. An address that is not a Fasolya app
   (`foo.fasolya.com`) goes to "Page not found" first (docs/staff/unknown-address/README.md).
-- After logging in: back to the page in `?next=`, only when it is a page of this app (`login.next.ts`, tested), else
+- **Who is signed in could not be read (2026-12-04, `app/session.tsx`, `app/not-checked.tsx`):** when the cloud or the shop PC
+  does not answer, nobody is taken for signed out: in place of the page it says "Could not check your sign-in", why, with Try
+  again; it also reads again by itself every 10 seconds and when the network is back, then opens the page asked for. "Log in
+  again" logs this device out, the way out when the cause never passes. Only an answer ("nobody", or a login the server
+  refuses) opens the login page (`shared/services/sign-in.ts`). Its help: `notCheckedHelp` (`error-help.ts`); guard:
+  `error-pages.test.ts`. Example: a waiter opens the app at the far table where the Wi-Fi is weak; one read failed and the app
+  asked for their password in the middle of service.
+- After logging in: back to the page in `?next=`, with what it asked for (`?id=412`), only when it is a page of this app
+  (`login.next.ts`, tested; the browser's own reading of the link decides, 2026-12-04: a hidden tab passed the old check of the
+  first letters and opened another site, e.g. a copy of this login page asking for the password), else
   the type's home page (`business-types/restaurant.ts`). Already signed in: the page goes straight on.
 - An account of another business type is told its own address (`(shared)/layout.tsx`).
-- Log out: at the bottom of the menu on every signed-in page (`staff-shell.tsx`), with its help.
+- Log out: at the bottom of the menu on every signed-in page (`staff-shell.tsx`), with its help. It ends the login on this device
+  only, also with no internet (2026-12-04). Why: without internet the owner's login stayed on the tablet, and whoever opened it
+  next was the owner; with internet, logging out on the tablet also logged out the owner's phone at home.
 - A login the database stops accepting (LOGIN_AGAIN, STAFF_INACTIVE) signs the device out, and the guard sends it here.
 
 ## A new owner (sign-up)

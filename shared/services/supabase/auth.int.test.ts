@@ -85,6 +85,69 @@ test("Riva's waiter logs in to Riva only; a customer's email has no business", {
   await lana.account.deleteAccount();
 });
 
+test("a weak signal or none: a kept login is \"not known\", never \"signed out\"; log out leaves this device, and only this device", { skip }, async () => {
+  const signIn = async () => { await app.auth.sendOwnerCode(email); return app.auth.verifyOwnerCode(email, cloud.codeFor(email)!); };
+  const realFetch = globalThis.fetch, now = Date.now, asked: string[] = [], told: (string | null)[] = [];
+  const offline = (only = "") => { globalThis.fetch = (u, o) => (String(u).includes(only) ? Promise.reject(new TypeError("fetch failed")) : realFetch(u, o)); };
+  const online = () => { globalThis.fetch = (u, o) => { asked.push(String(u)); return realFetch(u, o); }; };
+  await signIn();
+  const stop = app.auth.onChange((s) => told.push(s?.business.name ?? null));
+  try {
+    offline();
+    assert.equal(await code(app.auth.current()), "OFFLINE", "the business could not be read");
+    // the owner opens it two hours later: the login must be renewed, and cannot be
+    Date.now = () => now() + 2 * 3600_000;
+    const [read, page] = await Promise.all([code(app.auth.current()), code(app.db.bills.kitchen())]);
+    assert.ok(["OFFLINE", "TIMEOUT"].includes(read), `not signed out: not known (${read})`);
+    assert.ok(["OFFLINE", "TIMEOUT"].includes(page), `a page says the same, never sent with no login (${page})`);
+    // the signal is back for the renewal, but the read after it fails: nobody is signed out
+    offline("/rest/v1/business");
+    assert.equal(await code(app.auth.current()), "OFFLINE");
+    online();
+    assert.equal((await app.auth.current())?.business.name, "Tigris Grill", "the internet is back: the owner never logged in again");
+    Date.now = now;
+    assert.ok(!told.includes(null), "and no page was told the owner had gone");
+    // log out with no internet: gone at once, and still gone when the internet is back
+    offline();
+    await app.auth.signOut();
+    assert.equal(told.at(-1), null);
+    online();
+    assert.equal(await app.auth.current(), null);
+    // the same two hours later, when the library first tries to renew the login for 30 seconds
+    await signIn();
+    Date.now = () => now() + 2 * 3600_000;
+    offline();
+    await app.auth.signOut();
+    online();
+    const before = asked.length;
+    assert.equal(await app.auth.current(), null, "nothing is left for whoever opens the app next");
+    // the renewal still going gets its answer now, too late: the login it brings is thrown away
+    while (!asked.slice(before).some((u) => u.includes("grant_type=refresh_token"))) await new Promise((r) => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal(await app.auth.current(), null);
+    Date.now = now;
+    // with the internet: the cloud ends this device's login, never the one on the owner's phone; also when a waiter logs in here
+    await signIn();
+    await app.auth.signOut();
+    await signIn();
+    const w = await app.auth.signInStaff("riva", "waiter", "Waiter#2026");
+    assert.equal(w.username, "waiter");
+    kept.delete("fasolya:staff-login");   // the waiter's shift is over
+    assert.equal(await app.auth.current(), null, "one login per device: the owner's is not under it");
+    assert.equal(asked.filter((u) => u.includes("/logout?scope=local")).length, 2);
+    assert.equal(asked.some((u) => u.includes("/logout?scope=global")), false);
+    await app.auth.signOut();
+  } finally { globalThis.fetch = realFetch; Date.now = now; stop(); }
+});
+
+test("a login the server refuses, or that may no longer read its business, is signed out, not \"could not be checked\"", { skip }, async () => {
+  await app.auth.signInStaff("riva", "waiter", "Waiter#2026");
+  const key = [...kept.keys()].find((k) => k === "fasolya:staff-login")!, login = JSON.parse(kept.get(key)!) as { token: string };
+  kept.set(key, JSON.stringify({ ...login, token: `${login.token.slice(0, -4)}AAAA` }));   // a key that was replaced
+  assert.equal(await code(app.auth.current()), "LOGIN_AGAIN");
+  await app.auth.signOut();
+});
+
 test("closing the business: nobody logs in any more, and its link stays taken", { skip }, async () => {
   await app.auth.sendOwnerCode(email);
   await app.auth.verifyOwnerCode(email, cloud.codeFor(email)!);

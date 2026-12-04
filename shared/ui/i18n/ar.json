@@ -292,5 +292,15 @@
   "help.crashed.step.1": "اضغط حاول مرة أخرى لفتح هذه الصفحة من جديد.",
   "help.crashed.step.2": "إذا توقفت مرة أخرى، افتح صفحة أخرى وعُد لاحقًا.",
   "help.crashed_retry.summary": "يفتح هذه الصفحة من جديد.",
-  "help.crashed_retry.step.1": "اضغطه مرة واحدة. تُحمَّل هذه الصفحة وحدها من جديد."
+  "help.crashed_retry.step.1": "اضغطه مرة واحدة. تُحمَّل هذه الصفحة وحدها من جديد.",
+  "signin_check.title": "تعذّر التحقق من دخولك",
+  "signin_check.sub": "تُعاد المحاولة وحدها",
+  "signin_check.CLOUD_UNREACHABLE": "لا يصل حاسوب المحل إلى السحابة. تحقق من إنترنت المحل وحاول مرة أخرى.",
+  "help.signin_check.purpose": "يحتاج التطبيق إلى معرفة من سجّل الدخول على هذا الجهاز، ولم يصل الجواب.",
+  "help.signin_check.step.1": "تحقق من الإنترنت أو الواي فاي.",
+  "help.signin_check.step.2": "اضغط حاول مرة أخرى. ويحاول وحده أيضاً كل بضع ثوانٍ.",
+  "help.signin_check_retry.summary": "يتحقق من دخولك مرة أخرى. لم يُسجَّل خروجك.",
+  "help.signin_check_login.summary": "يسجّل خروج هذا الجهاز ويفتح صفحة الدخول.",
+  "help.signin_check_login.step.1": "استخدمه فقط إذا لم تنفع إعادة المحاولة.",
+  "help.signin_check_login.warning": "تحتاج إلى اتصال لتسجّل الدخول من جديد."
 }

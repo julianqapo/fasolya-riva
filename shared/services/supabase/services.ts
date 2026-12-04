@@ -21,6 +21,7 @@ import { supabaseBookings } from "./bookings.ts";
 import { supabaseCorrections } from "./corrections.ts";
 import { supabaseShopPc } from "./shop-pc.ts";
 import { browserStaffToken } from "./staff-token.ts";
+import { deviceLogin } from "./device-login.ts";
 import { supabasePush } from "./push.ts";
 
 /** `pushKey`: the VAPID public key the push sender signs with (public; from the environment), or none: then push shows as
@@ -29,7 +30,9 @@ export function supabaseServices(url: string, publishableKey: string, pushKey?: 
   const authClient = createClient(url, publishableKey, { auth: { persistSession: true, autoRefreshToken: true } });
   const staffToken = browserStaffToken();
   const dataClient = createClient(url, publishableKey, {
-    accessToken: async () => staffToken.get()?.token ?? (await authClient.auth.getSession()).data.session?.access_token ?? null,
+    // an owner's login that could not be renewed is OFFLINE (deviceLogin), never a request sent with no login at all: its
+    // refusal would sign the owner out
+    accessToken: async () => staffToken.get()?.token ?? (await deviceLogin(authClient))?.access_token ?? null,
   });
   const auth = supabaseAuth(authClient, dataClient, staffToken, `${url}/functions/v1`, publishableKey);
   // a login the database no longer accepts: sign out here too, so the app goes to the login page

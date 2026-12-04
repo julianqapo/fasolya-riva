@@ -93,12 +93,12 @@ page with the tab's title, "Sign in to see …", and Sign in (back to the same p
 who tapped a tab was thrown onto the login with no word of why. Their words are in `app/i18n/`, their help `signedOutHelp`
 (`frame-help.ts`).
 
-**The sign-in could not be read (2026-12-03, `session.check.ts`, `gate.tsx`):** when the cloud does not answer (no internet, a
+**The sign-in could not be read (2026-12-03, `shared/services/sign-in.ts`, shared with the staff app, `gate.tsx`):** when the cloud does not answer (no internet, a
 timeout), the app does not know whether someone is signed in, and says so: "Your sign-in could not be checked", why, and Try
 again; it also reads again by itself when the internet is back (`online.ts`, used by every page that could not load). Only an
 answer ("nobody", or a login the cloud refuses) counts as signed out. On a place's page, Place order and the star say the same
 instead of opening the login. Why: Lana opens the app in a lift; she was signed in, but one failed read asked for her email and
-a code. Its help is `notCheckedHelp`. Guard: `session.check.test.ts`.
+a code. Its help is `notCheckedHelp`. Guard: `session.check.test.ts`, `shared/services/sign-in.test.ts`.
 
 **What a type sees** is asked only from `business-types/<type>.ts` (how you order, whether it has tables), never by the type's
 name in a page; guard: `business-type.test.ts`.

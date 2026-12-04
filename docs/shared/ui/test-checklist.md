@@ -103,6 +103,15 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-04 (staff app, "Could not check your sign-in"): the staff dev server on the development copy of the cloud database, signed in as
+Riva's waiter and as Riva's owner, its calls cut or answered with CLOUD_UNREACHABLE (the longest words). The page in dark and light, its
+help window and the window's button list in light: all 13 sizes of section 3, Arabic and English; a look at 375×812 Arabic, 820×1180
+Kurdish and 1280×800 English. `scripts/ui-sweep.js` found nothing (with the help window open the turned `?` counts as moving: it was put
+straight to measure). Done on screen: Try again; it goes on by itself to the page asked for; Log in again; an owner's login an hour old
+with no internet; Log out with no internet (the login is gone from the browser); a login link leading to another site goes to the home
+page. Fixed: the business's square was blank while no business is known (now the app's name). Not checked: Syriac, a real shop PC
+restarting, a real tablet, light on a phone by eye.
+
 2026-12-04 (customer app, the faults found by the review): the built pages on the development copy of the cloud database, signed in
 with a new account at a table, two others at other tables, every order, chat and approval made through the real functions; calls
 cut one at a time to see each failure. All 13 sizes of section 3, Arabic and English, dark theme: the table page (Menu not taking

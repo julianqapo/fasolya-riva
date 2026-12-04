@@ -6,7 +6,7 @@ implementation in `apps/customer/services.container.ts`; logic hooks get it with
 
 | Service | Calls | Notes |
 |---|---|---|
-| `auth` | Supabase Auth email code (`supabase/email-code.ts`, shared with the staff app's owner login), `get_my_profile`, `register_customer` | `current()` gives the email and the account (null until the name step); with no internet it fails (OFFLINE, TIMEOUT), never "nobody". `signOut()` ends this device's login only and never fails, also offline; deleting the account ends it on every device. |
+| `auth` | Supabase Auth email code (`supabase/email-code.ts` and `supabase/device-login.ts`, shared with the staff app's owner login), `get_my_profile`, `register_customer` | `current()` gives the email and the account (null until the name step); with no internet it fails (OFFLINE, TIMEOUT), never "nobody". `signOut()` ends this device's login only and never fails, also offline; deleting the account ends it on every device. |
 | `profile` | `update_my_profile`, `set_my_customer_language` (`setLanguage`) | Name, nickname, the look (light, dark or automatic) and the app language: both follow the customer to any device (0199). |
 | `places` | `search_businesses`, `add_favourite_business`, `remove_favourite_business` | 30 a page; pinned first. |
 | `profile` (photo) | `set_my_photo`, Storage bucket `customer-photos` | The default illustration, the customer's own photo, or none (CUSTOMER PHOTO RULE). |
