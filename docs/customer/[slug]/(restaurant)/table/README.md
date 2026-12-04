@@ -4,6 +4,9 @@
 **Who:** a signed-in customer seated at this place (`get_my_seat`); anyone else sees "Scan the QR code on your table".
 Restaurant only: the `(restaurant)` group's `layout.tsx` sends other types to the place's page.
 
+A table is always named in full, its letters then its number ("Table A5"), on this page, in the bell, in Orders and on a wish (the
+database gives it so, 0216; 2026-12-04). Why: A5 and B5 both showed as "Table 5", so Lana's gift could be taken for another table's.
+
 Its title is the table ("Table 1"), under it "At <place> · since <time>", and Back goes to Places, as designed. On large
 screens the card beside the Bill tab starts with the total so far, the Gifts tab's with "Your gift".
 

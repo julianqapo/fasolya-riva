@@ -9,7 +9,7 @@ the theme and language in a card under it), so both apps greet people the same w
 | Step | What happens |
 |---|---|
 | Email → **Send me a code** | A 6-digit code is emailed; an email with no account gets one (sign-up = log-in). |
-| Code → **Log in** | The sixth digit sends it by itself. **Send the code again** after a minute; **Use another email**. |
+| Code → **Log in** | The sixth digit sends it by itself. If it was accepted but the answer was lost, the same code again logs in (2026-12-04). Why: a code works once, so a weak signal turned the right code into "wrong code". **Send the code again** after a minute; **Use another email**. |
 | Name (new email only) → **Start** | `register_customer` through the cloud API: the name, and an optional nickname (at most 30 characters) other customers see for chat and gifts. |
 
 Then back to the page that sent the person here (`?next=`, only a page of this app, `login.next.ts`), or Places. The

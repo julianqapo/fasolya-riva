@@ -398,9 +398,9 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [cancel_pending_order](rpc/cancel_pending_order.sql) — (cloud) the customer cancels their order while it still waits for staff: every line of that checkout together, in one statement
 - [restore_cancelled_order](rpc/restore_cancelled_order.sql) — (cloud) that customer sends a cancelled order back to waiting; staff and a direct write cannot
 - [create_gift_wish](rpc/create_gift_wish.sql) — (cloud) a seated customer wishes for one item others here can gift (GIFT WISH RULE, restaurants only): one open wish at a time, and not when a gift was already received here this month (business time zone)
-- [list_gift_wishes](rpc/list_gift_wishes.sql) — (cloud) the open wishes in the restaurant a seated customer may gift: only the wish, the wisher's nickname, the item and the table number, never anyone's id (customers stay anonymous)
+- [list_gift_wishes](rpc/list_gift_wishes.sql) — (cloud) the open wishes in the restaurant a seated customer may gift: only the wish, the wisher's nickname, the item and the table ("A5"), never anyone's id (customers stay anonymous)
 - [gift_wish](rpc/gift_wish.sql) — (cloud) a seated customer at another table gifts a wish: the item will be billed to their bill once staff approve it
-- [list_people_here](rpc/list_people_here.sql) — (cloud) for chat (CUSTOMER CHAT RULE): the other seated customers here who have a nickname and chat on (0153): nickname, table number and join number only, never an id, name, phone or email; nobody blocked either way
+- [list_people_here](rpc/list_people_here.sql) — (cloud) for chat (CUSTOMER CHAT RULE): the other seated customers here who have a nickname and chat on (0153): nickname, table ("A5") and join number only, never an id, name, phone or email; nobody blocked either way
 - [request_chat](rpc/request_chat.sql) — (cloud) asks a person picked by their join number for a one-to-one chat (CUSTOMER CHAT RULE)
 - [answer_chat](rpc/answer_chat.sql) — (cloud) the person asked accepts or declines a chat
 - [send_chat_message](rpc/send_chat_message.sql) — (cloud) sends a text message in an accepted chat, only while both people are still seated here
@@ -837,3 +837,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0213_shop_pc_secret](migrations/0213_shop_pc_secret.sql) — cloud: fn_shop_pc_id; request_local_server and check_local_server take the PC's secret, never its id; approve_local_server: SERVER_ELSEWHERE (SHOP PC SECRET RULE)
 - [0214_search_finds_cities](migrations/0214_search_finds_cities.sql) — cloud: search_businesses also finds a business by its city's name in any language, and أ إ آ / ا, ة / ه, ى / ي count as the same letter (BUSINESS DIRECTORY RULE)
 - [0215_my_orders_keep_group](migrations/0215_my_orders_keep_group.sql) — cloud: list_my_orders says which waiting order each accepted one was (order_group), so the customer app keeps it open
+- [0216_customer_table_letters](migrations/0216_customer_table_letters.sql) — cloud: list_people_here, list_my_chats, list_gift_wishes and list_my_orders give a table with its letters ("A5"), not its number alone

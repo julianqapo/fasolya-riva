@@ -103,6 +103,15 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-04 (customer app: six faults of the review fixed): the dev server on a local copy of the cloud database, three customers signed
+up by email code, two seated at tables A5 and B5, every row made through the real functions, calls slowed or cut one at a time. All 13
+sizes of section 3, Arabic and English: a place with no dishes, the menu on its way, the table page's logo while its place is read,
+joining a table of a place that has not paid, and the table's Menu, Gifts and Chat. `scripts/ui-sweep.js` found nothing (the install banner
+opening was caught twice at height 0 in the first round; Chat in Arabic was still moving at 1280, 1440 and 1920, so not measured there).
+Done on screen: the right code with its answer lost, then Log in again; a place that has paid again; Lana at "B5" on Gifts and Chat; Sara
+with one alert logs out and Omar logs in on the same page with his own alerts not readable: his bell is empty. Not checked: Kurdish and
+Syriac by eye, a real phone, live updates (the copy has none; closing a late connection is tested in `alerts.keep.test.ts`).
+
 2026-12-04 (staff app, "Could not check your sign-in"): the staff dev server on the development copy of the cloud database, signed in as
 Riva's waiter and as Riva's owner, its calls cut or answered with CLOUD_UNREACHABLE (the longest words). The page in dark and light, its
 help window and the window's button list in light: all 13 sizes of section 3, Arabic and English; a look at 375×812 Arabic, 820×1180

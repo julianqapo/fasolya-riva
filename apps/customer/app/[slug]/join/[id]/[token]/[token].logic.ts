@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { errorCode } from "@fasolya/services/errors";
 
-const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_FOUND", "BUSINESS_CLOSED", "NO_PERMISSION", "CUSTOMER_INACTIVE"];
+const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_FOUND", "BUSINESS_CLOSED", "SUBSCRIPTION_EXPIRED", "NO_PERMISSION", "CUSTOMER_INACTIVE"];
 export const joinErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 export function useJoin(slug: string, idReservation: number, token: string) {

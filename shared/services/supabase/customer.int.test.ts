@@ -80,6 +80,22 @@ test("sign-up: a wrong code is refused; the right one signs in without an accoun
   assert.equal((await c.auth.current())?.profile?.name, "Mona Karim");
 });
 
+test("the right code, then no answer: the same code again logs in; any other code, and the used one after Log out, is refused", { skip }, async () => {
+  const phone = supabaseCustomerServices(cloud.url, cloud.publishableKey), email = `sara.${stamp}@test.io`;
+  const realFetch = globalThis.fetch;
+  try {
+    await phone.auth.sendCode(email);
+    const right = cloud.codeFor(email)!;
+    globalThis.fetch = (u, o) => (String(u).includes("get_my_profile") ? Promise.reject(new TypeError("fetch failed")) : realFetch(u, o));
+    assert.equal(await code(phone.auth.verifyCode(email, right)), "OFFLINE", "the code was accepted, her account could not be read");
+    globalThis.fetch = realFetch;
+    assert.equal(await code(phone.auth.verifyCode(email, right === "000000" ? "111111" : "000000")), "WRONG_CODE", "another code is checked as always");
+    assert.equal((await phone.auth.verifyCode(` ${email.toUpperCase()} `, right)).profile?.name, "Sara Ali", "Log in again, the same code: she is in");
+    await phone.auth.signOut();
+    assert.equal(await code(phone.auth.verifyCode(email, right)), "WRONG_CODE", "logged out: a used code opens nothing");
+  } finally { globalThis.fetch = realFetch; }
+});
+
 test("no internet: a kept login is \"not known\", never \"signed out\"; logging out still leaves this phone, and only this phone", { skip }, async () => {
   const phone = supabaseCustomerServices(cloud.url, cloud.publishableKey), email = `sara.${stamp}@test.io`;
   await phone.auth.sendCode(email);

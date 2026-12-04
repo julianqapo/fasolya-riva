@@ -18,6 +18,7 @@ import type { Chat, Debt, Seat } from "@fasolya/services/customer";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "./session.tsx";
 import { typeOf } from "../business-types/index.ts";
+import { keep, kept, openOnce } from "./alerts.keep.ts";
 
 export type Alert =
   | { kind: "debt"; key: string; debt: Debt }
@@ -26,9 +27,6 @@ export type Alert =
   | { kind: "gift"; key: string; idBusiness: number; slug: string; product: Record<string, string> | null; at: string; table: string | null };
 
 const SEEN = "fasolya:alerts-seen";
-// the last alerts read, kept while the app is open: every page builds its own top bar, and the bell used to start at
-// zero on each one and blink back on after its read (owner, 2026-11-29); now it shows what it had while it reads again
-let last: Alert[] = [];
 const seen = (): string[] => { try { return JSON.parse(localStorage.getItem(SEEN) ?? "[]"); } catch { return []; } };
 
 export function useAlerts(t: (k: string, v?: Record<string, string | number>) => string) {
@@ -36,11 +34,14 @@ export function useAlerts(t: (k: string, v?: Record<string, string | number>) =>
   const { session } = useSession();
   const router = useRouter();
   const toast = useToast();
-  const [alerts, setAlerts] = useState<Alert[]>(() => last);
-  useEffect(() => { last = alerts; }, [alerts]);
+  const me = session?.profile?.id ?? null;
+  // every page builds its own top bar, and the bell used to start at zero on each one and blink back on after its read (owner,
+  // 2026-11-29); it shows what this customer's bell had while it reads again
+  const [alerts, setAlerts] = useState<Alert[]>(() => kept(me));
+  useEffect(() => keep(me, alerts), [me, alerts]);
   const [open, setOpen] = useState(false);
   const busy = useRef(false);
-  const signedIn = !!session?.profile;
+  const signedIn = me !== null;
 
   const load = useCallback(async () => {
     if (!signedIn) { setAlerts([]); return; }
@@ -63,12 +64,9 @@ export function useAlerts(t: (k: string, v?: Record<string, string | number>) =>
 
   useEffect(() => { void load(); const h = setInterval(() => void load(), 30_000); return () => clearInterval(h); }, [load]);
   // live while seated: a chat request shows the moment it is sent
-  const seatId = useRef<number | null>(null);
   useEffect(() => {
     if (!signedIn) return;
-    let stop = () => {};
-    void place.seat().then((s) => { if (s && typeOf(s.type)?.table) { seatId.current = s.idBusiness; stop = table.watch(s.idBusiness, () => void load()); } }, () => {});
-    return () => stop();
+    return openOnce(place.seat(), (s) => { if (s && typeOf(s.type)?.table) return table.watch(s.idBusiness, () => void load()); });
   }, [signedIn, place, table, load]);
 
   const markSeen = (key: string) => { try { localStorage.setItem(SEEN, JSON.stringify([...seen(), key].slice(-200))); } catch { /* private mode */ } };

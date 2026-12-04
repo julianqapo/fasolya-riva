@@ -51,6 +51,7 @@ so a shared link gave no reason to tap it. Tested on the development project's r
 **The place or its menu could not be read (2026-12-03):** the page says why, with Try again, and reads again by itself when the
 internet is back; "no place has this link" is said only when the cloud answered it. While the place takes no orders from the
 app, the line under its name says so (`NotTaking`, the same on the table page's Menu tab), since its dishes have no +.
+While the menu is on its way its rows are placeholders; a place with no dishes says "No dishes yet" (2026-12-04, docs/customer/README.md).
 
 Logic: `usePlacePage()` (`[slug].logic.ts`) with `useOrder()` (`app/order.logic.ts`, notes: `app/order.notes.ts`), `useNow()` for the seat.
 Reads `get_business`, `get_menu`, `get_my_seat`; writes `checkout`.

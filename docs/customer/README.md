@@ -85,7 +85,16 @@ and every section, the menu's included, has the same title (`ui.area`). Why: Ord
 which is only as tall as its rows, so it showed at the top while History's was centred; loading was a bare line in four
 different styles.
 
-**Before sign-in is known, and signed out (`app/gate.tsx`, 2026-12-01):** while the device's sign-in is read, Fasolya's logo
+**A menu on its way, or empty (2026-12-04, `menu-parts.tsx`, on a place's page and the table's Menu tab):** placeholder rows until
+the menu is read; a place with no dishes says "No dishes yet". Why: both showed an empty page. Example: Sara scanned a new
+café's code before its owner had added a dish, and took the white page for a broken app.
+
+**A place that has not paid (`SUBSCRIPTION_EXPIRED`, SUBSCRIPTION RULE; 2026-12-04):** placing an order, joining a table and making a
+wish all say "This place is not taking orders right now. Ask the staff." Why: joining said "Something went wrong", so the
+customer scanned the code again and again. Guard for both: `layout-guard.test.ts`.
+
+**Before sign-in is known, and signed out (`app/gate.tsx`, 2026-12-01):** while the device's sign-in is read (and, on a
+restaurant's table page, while the place's type is read: `Splash`, 2026-12-04), Fasolya's logo
 shows centred on the page colour, fading in after 150ms, as an iPhone app's launch screen. Why: the page was blank white
 until the check finished, and a customer who just scanned a QR code on a slow network took it for a broken app. Signed
 out, Places (go.fasolya.com, the login's own address) goes to the login page; Orders, History and Account show their own
@@ -132,7 +141,9 @@ compared. Guard: `apps/customer/app/app-status.test.ts`.
 
 **Shared parts:** `menu-parts.tsx` (the menu and the order, on a place's page and the table's Menu tab), `live-parts.tsx`
 (an order on its way and "You're at … · Table N", on Places, a place's page and Orders), with `now.logic.ts` (the seat and
-the orders on their way) and `alerts.logic.ts` (the bell). Why shared: the same card in three places must look and act
+the orders on their way) and `alerts.logic.ts` (the bell; what it keeps between pages is per customer, and a page left before
+its live connection opened never opens it: `alerts.keep.ts`, 2026-12-04. Why: Omar logged in on the phone Sara had just left
+and saw who wanted to chat with her; and each quick change of page left a connection open). Why shared: the same card in three places must look and act
 the same; drawn three times, one would drift.
 
 **Push notifications (CLAUDE.md section 8):** `public/sw.js`, started by `providers.tsx`, shows the cloud push sender's

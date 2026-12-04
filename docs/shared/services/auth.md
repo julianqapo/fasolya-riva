@@ -13,7 +13,10 @@ What it is for: who is using the staff app on this device.
   with no account gets one (owners sign up this way). Answers: CODE_TOO_SOON, EMAIL_LIMIT, SIGNUPS_CLOSED, INVALID_VALUE,
   OFFLINE, TIMEOUT.
 - `verifyOwnerCode(email, code)` — checks it and signs in: the session, or null when the email has no business yet.
-  Answers: WRONG_CODE, LOGIN_BLOCKED, OFFLINE, TIMEOUT.
+  Answers: WRONG_CODE, LOGIN_BLOCKED, OFFLINE, TIMEOUT. The right code whose answer (or the account read after it) was lost:
+  the same email and code again, on the same open page, gives the login this device already holds (`supabase/email-code.ts`, shared
+  with the customer app, 2026-12-04). Why: a code works once; Riva's second tap said "wrong code" for the right one. Any other
+  code, and the used one after Log out, is refused.
 - `pendingOwner()` — signed in by email but with no business: that email (the page goes straight to creating it).
 - `registerBusiness({ name, slug, timezone, currency })` — `register_business`, then a fresh login that now carries the
   business. Answers: SLUG_TAKEN, EMAIL_TAKEN, INVALID_VALUE, EMAIL_NOT_VERIFIED, NO_PERMISSION, LOGIN_UNAVAILABLE.

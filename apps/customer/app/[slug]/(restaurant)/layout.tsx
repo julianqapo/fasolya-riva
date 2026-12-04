@@ -5,6 +5,7 @@
 import { use, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
+import { Splash } from "../../gate.tsx";
 
 // places already found to be restaurants while the app is open: going back to one shows it at once, instead of a blank
 // screen (no top bar, no bell) while the same answer is read again (owner, 2026-11-29). A business's type never changes.
@@ -21,5 +22,5 @@ export default function RestaurantOnly({ children, params }: { children: ReactNo
       () => { if (live) setOk(true); });   // offline: the page itself shows the failure
     return () => { live = false; };
   }, [place, slug, router]);
-  return ok ? <>{children}</> : null;   // nothing of another type's page flashes
+  return ok ? <>{children}</> : <Splash />;   // nothing of another type's page flashes, and never a blank screen after scanning a table's code
 }

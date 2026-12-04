@@ -1,7 +1,7 @@
 -- list_people_here(p_id_business bigint) RETURNS jsonb
 --
 -- RUNS ON:   cloud only
--- PURPOSE:   For chat (CUSTOMER CHAT RULE): the other seated customers here who have a nickname: nickname, table number and join
+-- PURPOSE:   For chat (CUSTOMER CHAT RULE): the other seated customers here who have a nickname: nickname, table ("A5": its letters and number, 0216) and join
 --            number only, never an id, name, phone or email; nobody blocked either way; nobody who turned chat off
 --            (customer.enable_chat, 0153). The caller sees the list even with their own chat off (the page says it is off).
 -- INPUTS:    the business
@@ -30,8 +30,8 @@ BEGIN
     JOIN public.reservation r ON r.id_business = j.id_business AND r.id = j.id_reservation AND NOT r.is_discharged
    WHERE j.id_business = p_id_business AND j.id_customer = v_me AND NOT j.is_discharged;
     IF v_bill IS NULL THEN PERFORM public.fn_raise('NOT_SEATED', 'scan your table''s code first', NULL, NULL); END IF;
-  RETURN COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_join_table', j.id, 'nickname', c.nickname, 'table_number', pl.number)
-           ORDER BY pl.number, j.id)
+  RETURN COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_join_table', j.id, 'nickname', c.nickname, 'table_number', COALESCE(pl.characters, '') || pl.number)
+           ORDER BY pl.number, pl.characters, j.id)
     FROM public.join_table j
     JOIN public.reservation r ON r.id_business = j.id_business AND r.id = j.id_reservation AND NOT r.is_discharged
     JOIN public.customer c ON c.id = j.id_customer AND NOT c.is_deleted AND c.nickname IS NOT NULL

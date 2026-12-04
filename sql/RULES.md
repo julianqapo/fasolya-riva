@@ -2291,7 +2291,7 @@ GIFT WISH RULE (closed decision, restaurant business type only):
 
   2. SEE WISHES — cloud function list_gift_wishes(p_id_business). Only for a caller with an
      open join here. Returns ONLY: wish id, the wisher's nickname, the product, the wisher's
-     table number, for open wishes (status 'pending', no gifter yet), not the caller's own
+     table, for open wishes (status 'pending', no gifter yet), not the caller's own
      table. Customers never read reservation_order_pending rows of others directly.
      Why: the row holds other customers' ids; only the nickname, item and table are shown,
      so customers stay anonymous.
@@ -2567,7 +2567,7 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
        which gift wishes need. Example: Lana turns chat off on Friday; at table 4 nobody sees her in the list, and Omar's
        request sent a second before is declined.
   1. WHO CAN BE ASKED — list_people_here(p_id_business): for a caller with an open join here,
-     returns the nickname, the table number and the join number (join_table.id of their open
+     returns the nickname, the table and the join number (join_table.id of their open
      join) of the other customers here who have a nickname and chat on (point 0). Never their customer id, name,
      phone or email. A customer without a nickname is not listed.
      Customers blocked by the caller, or who blocked the caller, are not listed.
@@ -2587,6 +2587,8 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
      exchange a gift, and the row stays readable to them, live, like their own orders.
   2. REQUEST — request_chat(p_id_business, p_id_join_table): the person picked from the list,
      by their join number (PERSON PICK RULE). Creates a
+     A table is always given to customers by its full name, its letters and its number ("A5"), here, in their chats, wishes
+     and gifts as on their own seat (0216). Why: A5 and B5 are two tables (PLACE NUMBER RULE); both read "table 5".
      customer_chat row with status 'requested'. Refused when: the caller has no nickname
      (NICKNAME_REQUIRED, 0151); either one has blocked the
      other (the caller sees only "this person isn't available for chat"); a chat between the

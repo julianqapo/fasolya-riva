@@ -40,7 +40,7 @@ test("guard: a place, a menu or a bill that could not be read is never shown as 
   assert.match(parts, /if \(!b\) return/);
   assert.doesNotMatch(parts, /total \?\? 0/, "no bill of 0 while it is not known");
   assert.doesNotMatch(order, /setPlace\(null\)/, "null means nobody has this link, and only the cloud says that");
-  assert.match(menu, /o\.loadError && !o\.dishes\.length\) return <PageFailure/);
+  assert.match(menu, /if \(!o\.menuRead\) return o\.loadError \? <PageFailure/, "no dishes yet is said only of a menu that was read");
 });
 
 test("guard: a place not taking orders says so wherever its menu shows", () => {

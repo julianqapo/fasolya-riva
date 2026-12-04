@@ -7,7 +7,7 @@
 -- INPUTS:    none
 -- OUTPUT:    {waiting: [{id_business, order_group, id, id_product, product, quantity, price_shown, note, order_type, status,
 --                       rejected_reason, is_gift_wish, gifted, gifter_table, created_at}],
---            (gifted: someone gave the wish, waiting for staff or approved; gifter_table: the giver's table number, null
+--            (gifted: someone gave the wish, waiting for staff or approved; gifter_table: the giver's table, "A5" (0216), null
 --             when their bill has no table. The table only, never who: GIFT WISH RULE step 4, 0152)
 --             tracking: [{id_business, id, id_reservation, order_group, order_type, status, created_at, final_total, lines: [{product,
 --                        quantity, price, note}]}],
@@ -40,7 +40,7 @@ BEGIN
     'waiting', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_business', o.id_business, 'order_group', o.order_group, 'id', o.id,
        'id_product', o.id_product, 'quantity', o.quantity, 'status', o.status, 'rejected_reason', o.rejected_reason, 'is_gift_wish', o.is_gift_wish,
        'product', p.name, 'price_shown', o.price_shown, 'note', o.note, 'order_type', o.order_type, 'created_at', o.created_at,
-       'gifted', o.id_customer_gifter IS NOT NULL, 'gifter_table', gp.number) ORDER BY o.id DESC)
+       'gifted', o.id_customer_gifter IS NOT NULL, 'gifter_table', COALESCE(gp.characters, '') || gp.number) ORDER BY o.id DESC)
        FROM public.reservation_order_pending o
        LEFT JOIN public.product p ON p.id_business = o.id_business AND p.id = o.id_product
        -- the giver's table (0152): their bill, then its place, both of this business

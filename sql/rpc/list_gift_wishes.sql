@@ -2,7 +2,7 @@
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   The open wishes in the restaurant a seated customer may gift: only the wish, the wisher's nickname, the item and the
---            table number, never anyone's id (customers stay anonymous). Not the caller's own table.
+--            table ("A5": its letters and number, 0216), never anyone's id (customers stay anonymous). Not the caller's own table.
 -- INPUTS:    the business
 -- OUTPUT:    [{id, nickname, id_product, table_number}]
 -- TABLES:    join_table, reservation_order_pending, customer, reservation, place (read)
@@ -27,7 +27,7 @@ BEGIN
    WHERE j.id_business = p_id_business AND j.id_customer = v_me AND NOT j.is_discharged;
     IF v_bill IS NULL THEN PERFORM public.fn_raise('NOT_SEATED', 'scan your table''s code first', NULL, NULL); END IF;
   RETURN COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', w.id, 'nickname', c.nickname, 'id_product', w.id_product,
-           'table_number', pl.number) ORDER BY w.id)
+           'table_number', COALESCE(pl.characters, '') || pl.number) ORDER BY w.id)
     FROM public.reservation_order_pending w
     JOIN public.customer c ON c.id = w.id_customer
     JOIN public.reservation r ON r.id_business = w.id_business AND r.id = w.id_reservation

@@ -40,3 +40,28 @@ test("a refusal is shown through a KNOWN list, never as a raw error key", () => 
     .flatMap((f) => [...readFileSync(f, "utf8").matchAll(/`error\.\$\{(errorCode|e\b|err)[^`]*`/g)].map((m) => `${f}: ${m[0]}`));
   assert.deepEqual(raw, [], "map the code through the page's KNOWN list (…ErrorKey)");
 });
+
+// 5. (2026-12-04) never a blank page (STRICT SCREEN RULES 23): a menu being read showed nothing, a place with no dishes yet
+//    stayed blank for ever, and a scanned table's page was white until the place was read (up to 10 seconds on a slow phone).
+test("a menu being read, a menu with no dishes and a place being checked each show something", () => {
+  const menu = readFileSync("apps/customer/app/menu-parts.tsx", "utf8");
+  const list = menu.slice(menu.indexOf("export function MenuList"), menu.indexOf("const shown ="));
+  assert.match(list, /if \(!o\.menuRead\) return o\.loadError \? <PageFailure[^\n]* : <Loading /);
+  assert.match(list, /if \(!o\.dishes\.length\) return <Empty /);
+  assert.match(readFileSync("apps/customer/app/order.logic.ts", "utf8"), /setDishes\(ds\); setMenuRead\(true\);/);
+  const layouts = globSync("apps/customer/app/**/layout.tsx");
+  assert.ok(layouts.length >= 3);
+  assert.deepEqual(layouts.filter((f) => /: null;|return null/.test(readFileSync(f, "utf8"))), [], "a layout shows <Splash /> while it checks");
+});
+
+// 6. (2026-12-04) a place whose paid time ended refuses every new join, order, wish and chat request (SUBSCRIPTION RULE). The
+//    customer read "Something went wrong. Try again", which never helps, or would read the staff's words about Settings.
+test("every page that starts something new at a place has the customer's own words for an unpaid one", () => {
+  const starts = globSync("apps/customer/app/**/*.logic.ts").filter((f) => /\.(checkout|join|makeWish|askToChat)\(/.test(readFileSync(f, "utf8")));
+  assert.equal(starts.length, 3, "ordering, joining a table, the table page");
+  assert.deepEqual(starts.filter((f) => !/const KNOWN = \[[^\]]*"SUBSCRIPTION_EXPIRED"/.test(readFileSync(f, "utf8"))), []);
+  for (const lang of ["en", "ar", "syr", "ku"]) {
+    const mine = JSON.parse(readFileSync(`apps/customer/app/i18n/${lang}.json`, "utf8"))["error.SUBSCRIPTION_EXPIRED"];
+    assert.ok(mine && mine !== JSON.parse(readFileSync(`shared/ui/i18n/${lang}.json`, "utf8"))["error.SUBSCRIPTION_EXPIRED"], lang);
+  }
+});

@@ -21,7 +21,7 @@ import { typeOf } from "../business-types/index.ts";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_FOUND", "BUSINESS_CLOSED", "NOT_SEATED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INVALID_VALUE",
   "TOO_MANY_ITEMS", "QUANTITY_DECIMALS", "NO_PERMISSION", "CUSTOMER_INACTIVE", "NO_DELIVERY_DETAILS", "PHONE_REQUIRED", "ADDRESS_REQUIRED",
-  "NUMBER_TOO_BIG"];
+  "NUMBER_TOO_BIG", "SUBSCRIPTION_EXPIRED"];
 export const orderErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 /** What a send answered: sent; already sent before (its reply was lost, then the order changed: REQUEST_KEY_REUSED); or not sent. */
@@ -38,6 +38,7 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   const { session } = useSession();
   const [place, setPlace] = useState<PlaceInfo | null | undefined>(undefined);   // undefined = loading, null = no such link
   const [dishes, setDishes] = useState<Dish[]>([]);
+  const [menuRead, setMenuRead] = useState(false);   // the menu was read: no dishes then means the place has none yet
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [seat, setSeat] = useState<Seat | null>(null);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -71,7 +72,7 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
       setPlace(p);
       if (!p || p.isClosed) return;
       const ds = await svc.menu(p.id);
-      setDishes(ds);
+      setDishes(ds); setMenuRead(true);
       // the dish photos, also for a visitor who is not signed in: storage lets them read the photos this menu shows (0190)
       const shots = svc.photos(ds.flatMap((d) => d.photos.slice(0, 1))).then(setPhotos, () => {});   // no photo: the dish's letter tile
       if (signedIn) {
@@ -138,7 +139,7 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   }, [place, kind, contact, address, lines, notes, svc]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
-    place, dishes, photos, sections, section, setSection, seat, seatedHere, atTable, signedIn,
+    place, dishes, menuRead, photos, sections, section, setSection, seat, seatedHere, atTable, signedIn,
     basket, notes, count, total, lines, kinds, kind, setKind: (k: OrderType) => { chose.current = true; setKindValue(k); setError(null); },
     /** Just before the login opens: how they order is kept for the way back. Without it, Delivery came back as Takeaway. */
     keepKind: () => { if (chose.current) try { sessionStorage.setItem(kindKey(slug), kind); } catch { /* private */ } },

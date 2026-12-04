@@ -26,7 +26,7 @@ import styles from "./frame.module.css";
 export function Frame({ t }: { t: T }) {
   const { session } = useSession();
   if (!session?.profile) return null;   // a visitor who is not signed in has nothing waiting and sits at no table
-  return <><Scan t={t} /><Bells t={t} /></>;
+  return <><Scan t={t} /><Bells key={session.profile.id} t={t} /></>;   // a new bell for each customer: never the last one's cards
 }
 
 /** A table's QR link, read from the camera: only Fasolya's own join links are opened. */

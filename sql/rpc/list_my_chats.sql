@@ -2,7 +2,7 @@
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   The seated customer's chats at this restaurant, with the other person as the people list shows them
---            (CUSTOMER CHAT RULE): their nickname, table and join number, whether the chat waits for an answer, was
+--            (CUSTOMER CHAT RULE): their nickname, table ("A5", 0216) and join number, whether the chat waits for an answer, was
 --            accepted or declined, and who asked. The customer app's Chat tab shows each person's state from it ("Wants to
 --            chat", "Request sent", "Chatting", "Not available") and opens the chat; the bell shows the requests waiting.
 --            Never the other customer's id, name or email (PERSON PICK RULE): only what the people list already shows.
@@ -32,7 +32,7 @@ BEGIN
    WHERE j.id_business = p_id_business AND j.id_customer = v_me AND NOT j.is_discharged;
   IF v_bill IS NULL THEN PERFORM public.fn_raise('NOT_SEATED', 'scan your table''s code first', NULL, NULL); END IF;
   RETURN COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', ch.id, 'status', ch.status,
-           'asked_by_me', ch.id_customer_requester = v_me, 'id_join_table', j.id, 'nickname', c.nickname, 'table_number', pl.number,
+           'asked_by_me', ch.id_customer_requester = v_me, 'id_join_table', j.id, 'nickname', c.nickname, 'table_number', COALESCE(pl.characters, '') || pl.number,
            'created_at', ch.created_at) ORDER BY ch.id DESC)
     FROM public.customer_chat ch
     -- the other person, only while they still sit here (a chat ends when either leaves) and still have a nickname

@@ -40,8 +40,9 @@ export function SignedIn({ children, tab }: { children: ReactNode; tab?: Tab }) 
   return <Splash />;   // still reading the sign-in, or on its way to the login page
 }
 
-/** Fasolya's logo on the page colour; it fades in only after 150ms, so a quick check never flashes it. */
-function Splash() {
+/** Fasolya's logo on the page colour; it fades in only after 150ms, so a quick check never flashes it. Also while a place's type
+ *  is read, before its table page is drawn ([slug]/(restaurant)/layout.tsx). */
+export function Splash() {
   return (
     <m.div className={ui.splash} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}
       transition={{ delay: 0.15, duration: duration.base / 1000, ease: easing.out }} aria-busy>

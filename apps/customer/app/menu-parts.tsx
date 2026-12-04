@@ -14,8 +14,8 @@ import type { Language } from "@fasolya/ui/i18n";
 import type { OrderType } from "@fasolya/services/customer";
 import type { OrderState } from "./order.logic.ts";
 import { money, word } from "./format.ts";
-import { Empty, Logo, PageFailure } from "./ui.tsx";
-import { MapPin, MessageSquareText, Phone, ShoppingBag } from "lucide-react";
+import { Empty, Loading, Logo, PageFailure } from "./ui.tsx";
+import { MapPin, MessageSquareText, Phone, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { AddressFields, PhoneFields } from "./contact-parts.tsx";
 import type { Address } from "@fasolya/services/customer";
 import { NOTE_MAX } from "./order.notes.ts";
@@ -68,6 +68,7 @@ export function Cover({ t, lang, o, star }: P & { star?: React.ReactNode }) {
 }
 
 export function SectionChips({ t, lang, o }: P) {
+  if (!o.dishes.length) return null;   // nothing to choose from yet
   return (
     <>
       {[{ id: 0, name: null as never, count: 0 }, ...o.sections].map((s) => (
@@ -79,6 +80,7 @@ export function SectionChips({ t, lang, o }: P) {
 }
 
 export function SectionRail({ t, lang, o }: P) {
+  if (!o.dishes.length) return null;
   return (
     <nav className={styles.rail} aria-label={t("sections")}>
       <button type="button" className={o.section === 0 ? styles.on : ""} data-help="section" onClick={() => o.setSection(0)}>{t("all")}<em>{o.dishes.length}</em></button>
@@ -94,10 +96,12 @@ export function SectionRail({ t, lang, o }: P) {
 /** Every section with its dishes (only the chosen one, when one is chosen). A tap on a dish adds one; the count shows on
  *  its photo. A dish with no photo shows its first letter on a plain grey tile, so it never looks like a photo that
  *  failed to load. A place not taking orders shows its menu without the +, and
- *  NotTaking says why. A menu that could not be read says so, with Try again. */
+ *  NotTaking says why. While it is read, placeholder rows; a menu that could not be read says so, with Try again; a place with
+ *  no dishes yet says that (STRICT SCREEN RULES 23: never a blank page). */
 export function MenuList({ t, lang, o }: P) {
   const p = o.place!;
-  if (o.loadError && !o.dishes.length) return <PageFailure text={t(o.loadError)} onRetry={() => void o.retry()} t={t} />;
+  if (!o.menuRead) return o.loadError ? <PageFailure text={t(o.loadError)} onRetry={() => void o.retry()} t={t} /> : <Loading t={t} count={6} />;
+  if (!o.dishes.length) return <Empty icon={UtensilsCrossed} title={t("menu_empty")} line={t("menu_empty.line")} />;
   const shown = o.sections.filter((s) => !o.section || s.id === o.section);
   return (
     <div className={`${ui.list} ${ui.cards}`}>
