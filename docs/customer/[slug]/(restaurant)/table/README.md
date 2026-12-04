@@ -40,7 +40,7 @@ the customer did not see it.
 | Ask to chat / ✓ / × | `request_chat`, `answer_chat`; every chat starts with a request (CUSTOMER CHAT RULE). Asking needs your own nickname: without one it says "Set a nickname in Account first" (`NICKNAME_REQUIRED`, 0151). Why: the other person sees only people with a nickname, so the request would wait unseen. A customer who turned chat off (Open to chat, here or in Account → Chats) is not in the list and gets "Your chat is off" if they ask (`CHAT_OFF`, 0153); asking someone whose chat is off gets the same words as a block (`CHAT_UNAVAILABLE`). |
 | Open / Send / Block | The chat, a message (`send_chat_message`), blocking (`block_customer`). |
 
-Reads every 20 seconds (bill, wishes, people, chats) and live through Realtime while seated (chat changes, messages).
+Reads every 20 seconds (bill, wishes, people, chats) and live through Realtime while seated (chat changes, messages); once a lost connection is back it reads the chat again.
 Every refusal has its own message (`tableErrorKey`). Logic: `useTable()` (`table.logic.ts`) → `place`, `table`, `orders`, `account` (the switch; the profile from `useSession()`)
 (`shared/services/customer.ts`).
 

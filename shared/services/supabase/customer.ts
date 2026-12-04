@@ -10,6 +10,7 @@ import { DbError, withTimeout } from "../errors.ts";
 /** A table's join code as the database makes it (join_token, a uuid), in any letter case. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import { toDbError } from "./errors.ts";
+import { onReturn } from "./live.ts";
 import { sendEmailCode, verifyEmailCode } from "./email-code.ts";
 import { newRequestKey } from "../request-key.ts";
 import { supabasePush } from "./push.ts";
@@ -248,7 +249,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       const ch = client.channel(`table-${idBusiness}-${Math.random().toString(36).slice(2)}`)
         .on("postgres_changes", { event: "*", schema: "public", table: "customer_chat_message", filter: `id_business=eq.${idBusiness}` }, onChange)
         .on("postgres_changes", { event: "*", schema: "public", table: "customer_chat", filter: `id_business=eq.${idBusiness}` }, onChange)
-        .subscribe();
+        .subscribe(onReturn(onChange));   // a message sent while this phone was offline shows as soon as it is back
       return () => { void client.removeChannel(ch); };
     },
   };

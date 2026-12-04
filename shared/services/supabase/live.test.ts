@@ -1,7 +1,8 @@
 // shared/services/supabase/live.test.ts — live updates (live.ts): a staff tablet joins with its login from the first message.
 // Found on the real cloud (2026-12-02): a screen opened right after the login joined without it, and the cloud kept the tablet
-// as a stranger, sending it an empty "something changed" for every business's orders. The server here only records what the
-// app's own services send; it answers nothing, so no business data is made up.
+// as a stranger, sending it an empty "something changed" for every business's orders. And a customer's chat is read again once a lost
+// connection is back (the staff's: shop-pc/server/src/live.test.ts). The server here records what the
+// app's own services send and at most accepts a join; it sends no change, so no business data is made up.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -10,11 +11,48 @@ import type { AddressInfo } from "node:net";
 import { createClient } from "@supabase/supabase-js";
 import { WebSocketServer } from "ws";
 import { supabaseBills } from "./bills.ts";
+import { supabaseCustomerServices } from "./customer.ts";
 import { supabaseOnlineOrders } from "./online-orders.ts";
 
 const part = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const TOKEN = `${part({ alg: "HS256", typ: "JWT" })}.${part({ exp: 4_000_000_000 })}.c2ln`;
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// first in the file: while its clock is the test's own, another test's timers could not be cleared
+test("the customer's chat: the phone lost its connection and is back, so the chat is read again, once", async (t) => {
+  // the client's own timers (reconnect, heartbeat, closing 50 seconds after its last channel) are moved by the test; `wait` is real
+  const real = setTimeout, wait = (ms: number) => new Promise((r) => real(r, ms));
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const server = createServer(), wss = new WebSocketServer({ server });
+  let joins = 0;
+  wss.on("connection", (ws) => ws.on("message", (d) => {   // accepts each join as the cloud does, and sends no change at all
+    const [joinRef, ref, topic, event, payload] = JSON.parse(String(d)) as [string, string, string, string, { config?: { postgres_changes?: object[] } }];
+    if (event === "phx_join") joins++;
+    ws.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: { postgres_changes: (payload.config?.postgres_changes ?? []).map((c, i) => ({ ...c, id: i + 1 })) } }]));
+  }));
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const until = async (ok: () => boolean) => { for (let i = 0; i < 200 && !ok(); i++) { await wait(10); t.mock.timers.tick(100); } };
+  let reads = 0;
+  const { table } = supabaseCustomerServices(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, "key");
+  const stop = table.watch(1, () => { reads++; });
+  try {
+    await until(() => joins === 1);
+    await wait(100);
+    assert.equal(reads, 0, "the first join reads nothing twice");
+    for (const c of wss.clients) c.terminate();
+    await until(() => reads > 0);
+    await wait(100);
+    assert.deepEqual([joins, reads], [2, 1], "back: read again, though no new message came");
+  } finally {
+    stop();
+    await wait(50);
+    t.mock.timers.tick(60_000);
+    await wait(50);
+    t.mock.timers.reset();
+    for (const c of wss.clients) c.terminate();
+    wss.close(); server.close();
+  }
+});
 
 for (const [name, service] of [["bills", supabaseBills], ["online orders", supabaseOnlineOrders]] as const) {
   test(`${name}: a tablet whose person logged in after the page opened joins with their login`, async () => {
@@ -51,4 +89,9 @@ test("no service opens a live connection of its own", () => {
   const dir = new URL(".", import.meta.url);
   const own = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && /\.channel\(/.test(readFileSync(new URL(f, dir), "utf8")));
   assert.deepEqual(own.sort(), ["customer.ts", "live.ts"]);
+  // and each reads again after a lost connection came back
+  for (const f of own) {
+    const src = readFileSync(new URL(f, dir), "utf8");
+    assert.equal([...src.matchAll(/\.subscribe\(/g)].length, [...src.matchAll(/\.subscribe\(onReturn\(/g)].length, `${f}: .subscribe(onReturn(…))`);
+  }
 });
