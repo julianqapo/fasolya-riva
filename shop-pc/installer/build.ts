@@ -14,7 +14,7 @@
 // Every file a shop PC downloads stays under the bucket's 50 MB limit, or the build stops.
 // The outside files are pinned to one version and checked against a known SHA-256 before use (Node.js: nodejs.org's own
 // list; PostgreSQL and WinSW: pins.json, taken from their first download; the Visual C++ files: the SHA-256 in Microsoft's
-// own address).
+// own address; the program's npm packages: the repo's package-lock.json, installPackages below).
 // Usage: FASOLYA_CLOUD_URL=… FASOLYA_CLOUD_KEY=… node shop-pc/installer/build.ts <version> [outDir]
 // Needs: the staff app built (npm run build:staff), the release key's public half (shop-pc/installer/release-key.pub,
 // release-key.ts), makensis and dpkg-deb.
@@ -76,6 +76,30 @@ function unpack(file: string, to: string) {
   } else sh("tar", ["-xf", file, "-C", to]);
 }
 
+type Lock = { lockfileVersion: number; packages: Record<string, { version?: string; integrity?: string; link?: boolean }> };
+const repoLock = () => JSON.parse(readFileSync(join(repo, "package-lock.json"), "utf8")) as Lock;
+
+/** The program's packages for the target system, at the folder's top so every file finds them: exactly the versions of the repo's
+ *  package-lock.json, the ones the tests ran on, each held to its fingerprint there. Why: npm was free to take the newest one of
+ *  that day. Example: 1.9 is tested on Monday; on Tuesday the package that draws the tickets publishes a mistake; the release
+ *  built on Wednesday took it, signed as ours, and every shop printed empty tickets. */
+export function installPackages(platform: Platform, version: string, to: string, lock = repoLock()) {
+  const { dependencies } = JSON.parse(readFileSync(join(repo, "shop-pc/server/package.json"), "utf8")) as { dependencies: Record<string, string> };
+  const own = { name: "fasolya-shop-pc", version, dependencies };
+  writeFileSync(join(to, "package.json"), JSON.stringify({ ...own, private: true, type: "module" }, null, 2));
+  // the repo's list, with this folder in the repo's place; npm leaves out what the program does not need, and stops when the list does not fit
+  writeFileSync(join(to, "package-lock.json"), JSON.stringify({ name: own.name, version, lockfileVersion: lock.lockfileVersion,
+    packages: { "": own, ...Object.fromEntries(Object.entries(lock.packages).filter(([k, p]) => k.startsWith("node_modules/") && !p.link)) } }));
+  const [os, cpu] = platform.split("-");
+  // --no-bin-links: no shortcut links in node_modules/.bin (the program needs none, and the shop PC unpacks files and
+  // folders only: releases.ts)
+  sh("npm", ["ci", "--omit=dev", "--no-audit", "--no-fund", "--no-bin-links", `--os=${os}`, `--cpu=${cpu}`, ...(os === "linux" ? ["--libc=glibc"] : [])], to);
+  rmSync(join(to, "package-lock.json"));
+  const installed = (JSON.parse(readFileSync(join(to, "node_modules", ".package-lock.json"), "utf8")) as Lock).packages;
+  const other = Object.keys(installed).filter((k) => !lock.packages[k]?.integrity || installed[k].version !== lock.packages[k].version || installed[k].integrity !== lock.packages[k].integrity);
+  if (other.length) throw new Error(`not the packages of package-lock.json: ${other.join(", ")}`);
+}
+
 /** The version folder for one platform: what the launcher runs, the same inside the installers and the update package. */
 function versionFolder(platform: Platform, version: string, to: string) {
   rmSync(to, { recursive: true, force: true });
@@ -89,14 +113,7 @@ function versionFolder(platform: Platform, version: string, to: string) {
   copy("sql/migrations");
   if (!existsSync(join(repo, "apps/staff/out/index.html"))) throw new Error("build the staff app first: npm run build:staff");
   copy("apps/staff/out");
-  // the program's packages, for the target system (its own canvas build), at the folder's top so every file finds them
-  const server = JSON.parse(readFileSync(join(repo, "shop-pc/server/package.json"), "utf8")) as { dependencies: Record<string, string> };
-  writeFileSync(join(to, "package.json"), JSON.stringify({ name: "fasolya-shop-pc", version, private: true, type: "module", dependencies: server.dependencies }, null, 2));
-  const [os, cpu] = platform.split("-");
-  // --no-bin-links: no shortcut links in node_modules/.bin (the program needs none, and the shop PC unpacks files and
-  // folders only: releases.ts)
-  sh("npm", ["install", "--omit=dev", "--no-package-lock", "--no-audit", "--no-fund", "--no-bin-links", `--os=${os}`, `--cpu=${cpu}`,
-    ...(os === "linux" ? ["--libc=glibc"] : [])], to);
+  installPackages(platform, version, to);
   writeFileSync(join(to, "version.txt"), version + "\n");
   // the runtime this version runs on: the launcher starts it with that Node.js (run.mjs), and on Windows the program
   // switches PostgreSQL to that one before its migrations (postgres-windows.ts)

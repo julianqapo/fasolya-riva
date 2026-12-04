@@ -62,6 +62,9 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
   (makensis, `fasolya.nsi`), the two `.deb`s (dpkg-deb, `deb/`), and `files.json` (each file's size and SHA-256).
   Node.js, PostgreSQL and WinSW are pinned to one version and checked against a known SHA-256 before use (`pins.json`;
   Node.js against nodejs.org's own list; the Visual C++ files against the SHA-256 in Microsoft's own address). Why: a changed download must never reach every shop's PC.
+  The program's npm packages are exactly those of the repo's `package-lock.json`, the ones the tests ran on (2026-12-03;
+  `installPackages`); a changed one, or one not on the list, stops the build. Why: npm took the newest of that day. Example: on the
+  day this was fixed, a release would have shipped supabase-js 2.120.0, while every test ran on 2.119.2.
   `FASOLYA_CLOUD_URL=… FASOLYA_CLOUD_KEY=… node shop-pc/installer/build.ts <version> [outDir]`, after
   `npm run build:staff`.
 - `first-run.ts`: the first setup, run by the installer as administrator: PostgreSQL (Windows: its own folder and
@@ -198,6 +201,7 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it wi
 
 `run.test.ts` (the launcher: swap, going back, deleting only once the new one works, restarts, ending with the program when the computer shuts down, a power cut at every step of an update, a full disk, each version's Node.js,
 cleaning up runtime pieces),
+`build.test.ts` (the tested packages for each system, and a changed one refused; needs internet),
 `linux-root.test.ts` (the Linux package's scripts: root writes nothing in the program's folder; the change of user itself on Linux
 where sudo asks no password, as in the release workflow),
 `setup.test.ts` (Setup's script: the Visual C++ files before everything else, its words in Arabic and English),
