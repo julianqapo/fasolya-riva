@@ -42,6 +42,9 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
   message with Windows' code, and a shop PC that already works was not stopped. Why: Example: Riva runs Setup on a new mini-PC;
   `VCRUNTIME140.dll` is missing, the database cannot be made, and Setup fails every time she runs it. Uninstalling Fasolya
   leaves them: other programs use them too.
+- **Setup waits until the program has closed (2026-12-04):** run again on a working Windows PC, or uninstalling, it stops the service with
+  WinSW's `stopwait`, then PostgreSQL, and only then replaces or deletes files. Why: plain `stop` returns at once. Example: Riva
+  runs a newer Setup; our program is still closing, and Windows shows "Error opening file for writing".
 - **A Setup that stopped goes on when it is run again (2026-12-03):** the passwords are made and saved in `config.env` first, before
   anything uses them; Windows' database is made in `pgdata.new` and only named `pgdata` once it is whole; and `config.env` is written
   beside the old one, forced to the disk and swapped in, so a power cut never leaves half of it. Why: the password was saved last.
@@ -222,7 +225,7 @@ cleaning up runtime pieces),
 `build.test.ts` (the tested packages for each system, and a changed one refused; needs internet),
 `linux-root.test.ts` (the Linux package's scripts: root writes nothing in the program's folder; the change of user itself on Linux
 where sudo asks no password, as in the release workflow),
-`setup.test.ts` (Setup's script: the Visual C++ files before everything else, its words in Arabic and English),
+`setup.test.ts` (Setup's script: the Visual C++ files before everything else, the program closed before its files are replaced, its words in Arabic and English),
 `first-run.int.test.ts` (the database, its login and config.env, run twice; the whole Windows setup on a real PostgreSQL of its own,
 stopped at every step and run again, with stand-ins for Windows' own commands; needs `FASOLYA_TEST_ADMIN_URL`),
 `shop-pc/server/src/releases.test.ts`, `updates.test.ts` (signature, package check, slow internet, a week in which nothing installs by itself,

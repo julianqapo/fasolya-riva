@@ -121,9 +121,10 @@ Section "Fasolya"
     MessageBox MB_ICONSTOP "$(VcFailed)"
     Abort
   ${EndIf}
-  ; a repair or a newer Setup: the running program stops first (it finishes the tickets it is printing)
+  ; a repair or a newer Setup: the running program stops first (it finishes the tickets it is printing).
+  ; "stopwait", never "stop": that one only asks and returns at once, and Windows refuses to replace a file in use
   IfFileExists "$INSTDIR\FasolyaService.exe" 0 +2
-    nsExec::Exec '"$INSTDIR\FasolyaService.exe" stop'
+    nsExec::Exec '"$INSTDIR\FasolyaService.exe" stopwait'
   ; and PostgreSQL, whose program files may be about to be replaced (Windows refuses to replace a file in use); first-run
   ; starts it again
   nsExec::Exec 'net stop FasolyaPostgreSQL'
@@ -161,7 +162,7 @@ FunctionEnd
 Section "Uninstall"
   SetShellVarContext all
   SetRegView 64
-  nsExec::Exec '"$INSTDIR\FasolyaService.exe" stop'
+  nsExec::Exec '"$INSTDIR\FasolyaService.exe" stopwait'
   nsExec::Exec '"$INSTDIR\FasolyaService.exe" uninstall'
   nsExec::Exec 'net stop FasolyaPostgreSQL'
   nsExec::Exec '"$INSTDIR\pgsql\bin\pg_ctl.exe" unregister -N FasolyaPostgreSQL'

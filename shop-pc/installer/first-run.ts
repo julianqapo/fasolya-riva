@@ -152,7 +152,7 @@ function windowsService(installDir: string, dataDir: string, run: Run) {
   <log mode="roll-by-size"><sizeThreshold>10240</sizeThreshold><keepFiles>5</keepFiles></log>
 </service>
 `);
-  try { run(exe, ["stop"]); } catch { /* not running */ }
+  try { run(exe, ["stopwait"]); } catch { /* not running */ }
   try { run(exe, ["install"]); } catch { /* installed already (a repair) */ }
   run(exe, ["start"]);
   // the tablets reach the program on the shop's network: ports 80 and 443, and the announced name's mDNS, not one
