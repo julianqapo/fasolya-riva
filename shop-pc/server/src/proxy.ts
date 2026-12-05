@@ -27,7 +27,8 @@ function readAll(req: IncomingMessage): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const parts: Buffer[] = [];
     let size = 0;
-    req.on("data", (c: Buffer) => { size += c.length; if (size > MAX_BODY) { reject(new Error("too large")); req.destroy(); } else parts.push(c); });
+    // the rest is read and dropped, never kept: cut off now, the tablet would get no answer and say "no connection"
+    req.on("data", (c: Buffer) => { size += c.length; if (size <= MAX_BODY) parts.push(c); else if (size - c.length <= MAX_BODY) reject(new Error("too large")); });
     req.on("end", () => resolve(Buffer.concat(parts)));
     req.on("error", reject);
   });

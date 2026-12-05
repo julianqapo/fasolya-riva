@@ -90,7 +90,8 @@ function readBody(req: IncomingMessage): Promise<unknown> {
     const chunks: Buffer[] = [];
     req.on("data", (c: Buffer) => {
       size += c.length;
-      if (size > MAX_BODY) { reject(new RequestError(413, "PGRST100", "the request is too large")); req.destroy(); return; }
+      // the rest is read and dropped, never kept: cut off now, the tablet would get no answer and say "no connection"
+      if (size > MAX_BODY) { if (size - c.length <= MAX_BODY) reject(new RequestError(413, "PGRST100", "the request is too large")); return; }
       chunks.push(c);
     });
     req.on("end", () => {
@@ -109,7 +110,7 @@ function readRaw(req: IncomingMessage, limit: number): Promise<Buffer> {
     const chunks: Buffer[] = [];
     req.on("data", (c: Buffer) => {
       size += c.length;
-      if (size > limit) { reject(new RequestError(413, "PGRST100", "the photo is larger than 1 MB")); req.destroy(); return; }
+      if (size > limit) { if (size - c.length <= limit) reject(new RequestError(413, "PGRST100", "the photo is larger than 1 MB")); return; }
       chunks.push(c);
     });
     req.on("end", () => resolve(Buffer.concat(chunks)));

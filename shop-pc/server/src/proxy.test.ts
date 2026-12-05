@@ -71,7 +71,7 @@ test("the cloud's answer is passed on as it arrives, never gathered in this PC's
 
 test("nothing larger than a product photo is taken in: the cloud never sees it, the next request is answered", async () => {
   const sent = seen.length, send = (mb: number) => fetch(`${pcUrl}/storage/v1/object/x`, { method: "POST", body: new Uint8Array(mb * 1024 * 1024) });
-  assert.equal(await send(3).then((r) => r.status, () => 413), 413);
+  assert.equal((await send(3)).status, 413, "told so, never a broken connection");
   assert.equal(seen.length, sent);
   assert.equal((await send(1)).status, 200, "a photo goes on");
 });

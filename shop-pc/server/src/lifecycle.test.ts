@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { startLifecycle } from "./lifecycle.ts";
 import { DownloadError } from "./download.ts";
 import { Readable } from "node:stream";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { createHandler } from "./server.ts";
 import { createPairing, PairingError, pcId, pcSecret, type OwnCopy, type Pairing } from "./pairing.ts";
 import { DatabaseAway, type Database } from "./db.ts";
@@ -468,4 +470,20 @@ test("the setup buttons: only the setup page itself, never another web page open
   assert.equal(await call("/setup/v1/network", "http://localhost:3400"), 200);
   assert.equal(await call("/setup/v1/start-over"), 200, "a program on this PC that sends no page (no Origin)");
   assert.deepEqual([checked, cancelled, chosen], [1, 1, 1]);
+});
+
+// before, a request over 1 MB was cut off before its answer was sent: the tablet saw a broken connection and said "no connection",
+// not "too large". Example: Riva adds a 1.3 MB photo; "Try again" fails five times and she thinks the Wi-Fi is down
+test("a request too large: the tablet is told so, never a broken connection; the next one is answered", async (t) => {
+  const handler = createHandler({ db: {} as never, catalog: {} as never, key: "k", appDir: "/nonexistent",
+    setup: { ask: async () => undefined, status: () => ({ stage: "unpaired", slug: null, asked_by: null, problem: null }) } as never,
+    identity: () => ({ slug: null, type: null, ready: false }) });
+  const server = createServer((req, res) => { void handler(req, res); });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  t.after(() => new Promise<void>((r) => server.close(() => r())));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const r = await fetch(`${url}/setup/v1/ask`, { method: "POST", body: new Uint8Array(2 * 1024 * 1024) });
+  assert.equal(r.status, 413);
+  assert.equal(((await r.json()) as { code: string }).code, "PGRST100");
+  assert.equal((await fetch(`${url}/setup/v1/ask`, { method: "POST", body: "{}" })).status, 400, "the next one is answered");
 });
