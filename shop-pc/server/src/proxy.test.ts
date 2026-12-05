@@ -6,6 +6,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { passOn, passedOn } from "./proxy.ts";
+import { endlessUpload } from "./endless-upload.ts";
 import { createHandler } from "./server.ts";
 import { signJwt } from "./jwt.ts";
 
@@ -74,6 +75,16 @@ test("nothing larger than a product photo is taken in: the cloud never sees it, 
   assert.equal((await send(3)).status, 413, "told so, never a broken connection");
   assert.equal(seen.length, sent);
   assert.equal((await send(1)).status, 200, "a photo goes on");
+});
+
+// before, the rest of a request too large was read and dropped until it ended, up to 5 minutes
+test("an upload that never ends: answered too large, then its connection is closed; the cloud never sees it", async () => {
+  const sent = seen.length;
+  const { answer, closed } = await endlessUpload(Number(new URL(pcUrl).port), "/rest/v1/rpc/send_order");
+  assert.match(answer, /^HTTP\/1.1 413 /, "told so");
+  assert.ok(closed, "the connection is closed, not read for minutes");
+  assert.equal(seen.length, sent);
+  assert.equal((await fetch(`${pcUrl}/rest/v1/place`)).status, 200, "the next one is answered");
 });
 
 test("one business per PC: another link name's staff login is a wrong login, never sent", async () => {

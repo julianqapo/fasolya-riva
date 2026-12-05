@@ -8,6 +8,7 @@ import { DownloadError } from "./download.ts";
 import { Readable } from "node:stream";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { endlessUpload } from "./endless-upload.ts";
 import { createHandler } from "./server.ts";
 import { createPairing, PairingError, pcId, pcSecret, type OwnCopy, type Pairing } from "./pairing.ts";
 import { DatabaseAway, type Database } from "./db.ts";
@@ -564,4 +565,20 @@ test("a request too large: the tablet is told so, never a broken connection; the
   assert.equal(r.status, 413);
   assert.equal(((await r.json()) as { code: string }).code, "PGRST100");
   assert.equal((await fetch(`${url}/setup/v1/ask`, { method: "POST", body: "{}" })).status, 400, "the next one is answered");
+});
+
+// before, the rest of a request too large was read and dropped until it ended, up to 5 minutes. Example: someone on Riva's Wi-Fi
+// sent endless uploads on 50 connections, and every tablet's order took seconds to send
+test("an upload that never ends: answered too large, then its connection is closed, never read to its end", async (t) => {
+  const handler = createHandler({ db: {} as never, catalog: {} as never, key: "k", appDir: "/nonexistent",
+    setup: { ask: async () => undefined, status: () => ({ stage: "unpaired", slug: null, asked_by: null, problem: null }) } as never,
+    identity: () => ({ slug: null, type: null, ready: false }) });
+  const server = createServer((req, res) => { void handler(req, res); });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  t.after(() => new Promise<void>((r) => { server.closeAllConnections(); server.close(() => r()); }));
+  const port = (server.address() as AddressInfo).port;
+  const { answer, closed } = await endlessUpload(port, "/setup/v1/ask");
+  assert.match(answer, /^HTTP\/1.1 413 [\s\S]*PGRST100/, "told so");
+  assert.ok(closed, "the connection is closed, not read for minutes");
+  assert.equal((await fetch(`http://127.0.0.1:${port}/setup/v1/ask`, { method: "POST", body: "{}" })).status, 400, "the next one is answered");
 });

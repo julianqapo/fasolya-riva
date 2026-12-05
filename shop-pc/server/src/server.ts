@@ -27,7 +27,7 @@ import { PairingError } from "./pairing.ts";
 import type { Printers } from "./printers.ts";
 import { dotsOf, drawTest, escpos } from "./ticket.ts";
 import { createStaffNow, type AskStaffNow } from "./staff-now.ts";
-import { ownerOnCloud, passOn, passedOn } from "./proxy.ts";
+import { DRAIN, ownerOnCloud, passOn, passedOn } from "./proxy.ts";
 import type { EmergencyStatus } from "./emergency.ts";
 import type { NetworkStatus } from "./network.ts";
 import type { Lifecycle } from "./lifecycle.ts";
@@ -90,8 +90,9 @@ function readBody(req: IncomingMessage): Promise<unknown> {
     const chunks: Buffer[] = [];
     req.on("data", (c: Buffer) => {
       size += c.length;
-      // the rest is read and dropped, never kept: cut off now, the tablet would get no answer and say "no connection"
-      if (size > MAX_BODY) { if (size - c.length <= MAX_BODY) reject(new RequestError(413, "PGRST100", "the request is too large")); return; }
+      // over the limit: the rest is dropped, never kept, so the tablet gets its answer (cut off now, it would say "no connection");
+      // but at most DRAIN more, then the connection is cut. Why: an upload that never ended kept the PC busy for 5 minutes
+      if (size > MAX_BODY) { if (size - c.length <= MAX_BODY) reject(new RequestError(413, "PGRST100", "the request is too large")); else if (size > MAX_BODY + DRAIN) req.destroy(); return; }
       chunks.push(c);
     });
     req.on("end", () => {
@@ -110,7 +111,7 @@ function readRaw(req: IncomingMessage, limit: number): Promise<Buffer> {
     const chunks: Buffer[] = [];
     req.on("data", (c: Buffer) => {
       size += c.length;
-      if (size > limit) { if (size - c.length <= limit) reject(new RequestError(413, "PGRST100", "the photo is larger than 1 MB")); return; }
+      if (size > limit) { if (size - c.length <= limit) reject(new RequestError(413, "PGRST100", "the photo is larger than 1 MB")); else if (size > limit + DRAIN) req.destroy(); return; }   // as readBody
       chunks.push(c);
     });
     req.on("end", () => resolve(Buffer.concat(chunks)));
@@ -124,12 +125,12 @@ const decodable = (path: string) => { try { decodeURIComponent(path); return tru
 const storageError = (res: ServerResponse, status: number, error: string, message: string) =>
   json(res, status, { statusCode: String(status), error, message });
 
-/** The tablet's address on the shop's network, as the connection itself shows it (never a header: LOGIN TRY LIMIT RULE
- *  point 6). An IPv4 address seen through IPv6 (::ffff:192.168.1.7) is written as plain IPv4. */
 /** The page that asks (its Origin) is on the address the request came to: the PC's own setup page, never another site. */
 const sameSite = (origin: string, host: string | undefined) => {
   try { return !!host && new URL(origin).host === host.toLowerCase(); } catch { return false; }
 };
+/** The tablet's address on the shop's network, as the connection itself shows it (never a header: LOGIN TRY LIMIT RULE
+ *  point 6). An IPv4 address seen through IPv6 (::ffff:192.168.1.7) is written as plain IPv4. */
 const tabletAddress = (req: IncomingMessage) => (req.socket.remoteAddress ?? "").replace(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/, "$1");
 /** The name the request was sent to (its Host), lowercased and without its port; "" when missing or not a name. */
 const hostName = (host: string | undefined) => { try { return host ? new URL(`http://${host}`).hostname.toLowerCase() : ""; } catch { return ""; } };

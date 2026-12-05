@@ -19,6 +19,9 @@ const REQUEST_HEADERS = ["authorization", "content-type", "accept", "prefer", "r
   "x-client-info", "x-upsert", "cache-control"];
 const RESPONSE_HEADERS = ["content-type", "content-range", "cache-control", "etag", "last-modified", "preference-applied", "location"];
 const MAX_BODY = 2 * 1024 * 1024;   // a product photo (1 MB, photos.ts) with the form around it is the largest thing sent
+/** How much of a body too large is still read and dropped, so the sender gets its answer; more is cut off (here and in server.ts's
+ *  readers). A browser sends a 3 MB photo whole before it reads the answer; nobody sends 8 MB more but someone keeping the PC busy. */
+export const DRAIN = 8 * 1024 * 1024;
 
 /** Whether the path is one the PC passes on in cloud mode. */
 export const passedOn = (path: string) => PASSED.test(path);
@@ -27,8 +30,12 @@ function readAll(req: IncomingMessage): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const parts: Buffer[] = [];
     let size = 0;
-    // the rest is read and dropped, never kept: cut off now, the tablet would get no answer and say "no connection"
-    req.on("data", (c: Buffer) => { size += c.length; if (size <= MAX_BODY) parts.push(c); else if (size - c.length <= MAX_BODY) reject(new Error("too large")); });
+    // over the limit: the rest is dropped, never kept, so the tablet gets its answer (cut off now, it would say "no connection");
+    // but at most DRAIN more, then the connection is cut. Why: an upload that never ended kept the PC busy for 5 minutes
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size <= MAX_BODY) parts.push(c); else if (size - c.length <= MAX_BODY) reject(new Error("too large")); else if (size > MAX_BODY + DRAIN) req.destroy();
+    });
     req.on("end", () => resolve(Buffer.concat(parts)));
     req.on("error", reject);
   });
