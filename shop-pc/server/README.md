@@ -330,7 +330,10 @@ granted to staff logins.
   saves nothing and names the bill, the PC asks the cloud (`read_bill_joins`) and runs the same call once more with the answer;
   no answer → DEBT_NEEDS_INTERNET. Example: Ali's 50,000 bill can no longer be put on Sara's account, who never sat there.
 - **Only this PC's logins are accepted:** HS256 with the local key, inside 12 hours (`jwt.ts`). The database still
-  refuses a login issued before a password change (STAFF TOKEN RULE).
+  refuses a login issued before a password change (STAFF TOKEN RULE). A login made up to an hour ahead of this PC's time is
+  kept (its clock was fast and set right); more is refused, since a password change dated with the right time would be earlier
+  than it and not log it out. Example: the clock a day ahead when Omar logged in; his password was changed that night and his
+  phone kept working 36 hours.
 
 ## Running it while developing
 

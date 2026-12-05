@@ -77,7 +77,8 @@ export function startClock(opts: { cloudUrl: string;
   try { kept = Number(readFileSync(opts.file ?? "", "utf8")) || 0; } catch { /* none yet */ }
   const floor = { time: Math.max(kept, now()), at: steady() };
   /** The time for staff logins (point 5 above). A wrong clock without any answer from the cloud yet can only be held back from
-   *  going backwards; one that jumped ahead is believed until the cloud answers, and then everyone logs in once more. */
+   *  going backwards; one that jumped ahead is believed until the cloud answers, and then everyone whose login was made more
+   *  than an hour ahead logs in once more (jwt.ts: verifyJwt), so a password changed meanwhile logs them out. */
   const loginNow = () => (real() === null ? Math.max(now(), floor.time + steady() - floor.at) : wrong() ? real()! : now());
   /** Only a time the cloud confirmed is kept: a clock that jumped to 2030 must not be remembered. */
   const keep = () => {

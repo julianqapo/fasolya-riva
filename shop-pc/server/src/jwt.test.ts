@@ -25,6 +25,16 @@ test("the PC's clock set back: every login it made keeps working", async () => {
   assert.equal(verifyJwt(await signJwt(made, KEY), KEY, NOW)?.id_staff, 1000);
 });
 
+// before, a login made with the clock far ahead worked until that wrong time plus 12 hours, also after a password change, which
+// is dated with the right time and so is earlier than the login (fn_staff_token_stale). Example: the PC's clock a day ahead when
+// Omar logged in; Riva changed his password that night and his phone kept working 36 hours
+test("the PC's clock was far ahead when it signed: once it is right the login is refused, up to an hour ahead is kept", async () => {
+  const at = async (ahead: number) => signJwt(claimsFor(1, 1000, NOW + ahead, "s"), KEY);
+  assert.equal(verifyJwt(await at(24 * 3600), KEY, NOW), null, "a day ahead: log in again");
+  assert.equal(verifyJwt(await at(3601), KEY, NOW), null, "more than an hour ahead");
+  assert.equal(verifyJwt(await at(3600), KEY, NOW)?.id_staff, 1000, "an hour ahead: kept");
+});
+
 test("refused: another key, a changed claim, alg none, expired, longer than a shift, bad claims", async () => {
   const good = claimsFor(1, 1000, NOW, "s");
   assert.equal(verifyJwt(await signJwt(good, "x".repeat(43)), KEY, NOW), null, "signed with another key (e.g. the cloud's)");
