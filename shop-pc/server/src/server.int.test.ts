@@ -141,6 +141,24 @@ test("a token issued before the password changed is refused by the database (STA
   }
 });
 
+// before, a password change was dated with the PC's own clock while logins carry the corrected time (clock.ts, point 5). Example: the
+// PC's clock was a day ahead; Omar got a new password and every login of his was refused until the next day. A day behind: the
+// phone that had his old password stayed logged in
+test("the PC's clock is wrong: a password change is dated with the corrected time the logins carry (STAFF TOKEN RULE)", { skip }, async () => {
+  const right = Math.floor(Date.now() / 1000) + 86_400;   // the real time is a day after this database's clock
+  const pc = openDatabase(DB_URL!, () => right);
+  const ownerId = Number((await admin.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id);
+  const owner = claimsFor(1, ownerId, Math.floor(Date.now() / 1000), randomUUID());
+  try {
+    const name = `clock-${randomUUID().slice(0, 8)}`;
+    const made = await pc.asLogin("authenticated", owner, async (q) =>
+      (await q("SELECT public.add_staff($1, 'Secret#2026x') AS r", [name])).rows[0].r.id as number);
+    await pc.asLogin("authenticated", owner, (q) => q("SELECT public.update_staff($1, $2, 'Secret#2027x', NULL, NULL)", [made, name]));
+    const saved = (await admin.query("SELECT extract(epoch FROM login_valid_from)::bigint AS t FROM public.staff WHERE id_business = 1 AND id = $1", [made])).rows[0].t;
+    assert.equal(Number(saved), right, "the corrected time, not the database's clock");
+  } finally { await pc.close(); }
+});
+
 test("writes: a bill and an order are saved here, queued for the cloud, and a retry saves nothing twice", { skip }, async () => {
   const t = await token();
   const key = randomUUID();

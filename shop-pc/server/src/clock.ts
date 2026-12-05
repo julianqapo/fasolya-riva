@@ -14,6 +14,8 @@
 //      time it was made, and every check compares it. Example: the PC woke up in 2020 and no tablet could log in, although a
 //      wrong clock must never block work. The PC's own logins to the cloud too (pairing.ts): their end is the cloud's time. Example:
 //      a clock 2 days behind renewed a 24-hour login after 60 hours, and for 36 hours no app order came and nothing was synced.
+//      A password change is dated with it too (db.ts gives it to the database, fn_login_time). Example: the clock a day ahead,
+//      Omar's new password was refused until the next day; a day behind, the phone with his old password kept working.
 // Example: the power went out at night and Riva's PC woke up on 1 January 2020; she sold all day, and "today" showed 0.
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { runCommand, type RunAsync } from "./awake.ts";

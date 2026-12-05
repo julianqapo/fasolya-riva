@@ -161,10 +161,21 @@ SELECT atk.refused(pg_temp.pos(901, (SELECT id FROM public.staff WHERE id_busine
 SELECT atk.allowed(atk.owner_email(901) || jsonb_build_object('iat', floor(extract(epoch FROM now() - interval '1 hour'))),
   'SELECT public.add_currency(''EUR'', ''E'', 2)', 'S09 allowed: the owner''s email login from an hour ago still works');
 SELECT is(atk.run(atk.owner(901), 'UPDATE public.staff SET login_valid_from = NULL WHERE id_business = 901'), '42501', 'S09 a login cannot clear login_valid_from itself');
+-- S09 the time of a logout (0221): only the shop PC gives one (app.login_now, its clock corrected by the cloud's); the cloud keeps its
+-- own clock, whatever a connection sets. Why: an old time would keep a stolen login alive after the password changed
+SELECT set_config('app.login_now', '2001-01-01 00:00:00+00', false);
+SELECT atk.allowed(atk.owner(902), $$SELECT public.update_staff(5001, 'waiter', 'Waiter#2028', NULL, NULL)$$, 'S09 setup: a password changed on the cloud');
+SELECT is((SELECT login_valid_from > now() - interval '1 minute' FROM public.staff WHERE id_business = 902 AND id = 5001), true,
+  'S09 the cloud dates it with its own clock, never with a time a connection set');
+SELECT set_config('app.login_now', '', false);
+SELECT is(has_function_privilege('authenticated', 'public.fn_login_time()', 'EXECUTE'), false, 'S09 no login calls fn_login_time');
 -- S09 GUARDS: every function that saves a password or username sets login_valid_from; every reader of a staff login checks the token
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
             AND p.prosrc ~* 'update\s+public\.staff\s+set[^;]*(password_hash|username)' AND p.prosrc !~ 'login_valid_from'), NULL,
   'S09 GUARD every function that changes a password or username logs the old devices out');
+SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
+            AND p.prosrc ~* 'set[^;]*login_valid_from\s*=' AND p.prosrc !~ 'fn_login_time\('), NULL,
+  'S09 GUARD every function that logs devices out dates it with fn_login_time (the shop PC''s corrected time), never now()');
 SELECT is((SELECT string_agg(f, ', ') FROM unnest(ARRAY['fn_staff_login', 'fn_rls_staff_business', 'fn_rls_staff_business_with']) f
             WHERE NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = f AND prosrc ~ 'fn_staff_token_stale\(')), NULL,
   'S09 GUARD the staff login check and both RLS helpers refuse a stale token');

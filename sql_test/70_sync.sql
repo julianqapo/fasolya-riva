@@ -495,6 +495,18 @@ CREATE TEMP TABLE pr_now AS SELECT password_hash FROM public.staff WHERE id_busi
 SELECT test.eq(public.apply_owner_pos_password(1, extensions.crypt('Other#Pass2026', extensions.gen_salt('bf', 4)), now() - interval '90 minutes'),
   '{"applied": false, "reason": "newer_here"}'::jsonb, 'a password changed here after the request wins');
 SELECT test.eq((SELECT password_hash FROM public.staff WHERE id_business = 1 AND is_admin), (SELECT password_hash FROM pr_now), 'kept');
+-- the PC's clock is wrong (LOCAL CLOCK RULE): the change is dated with the corrected time the PC gives (app.login_now, set by
+-- shop-pc/server/src/db.ts), the time its logins carry. Before, the database's own wrong clock: a day ahead, the owner's new logins
+-- were refused until the next day
+UPDATE public.business_sync SET pos_reset_at = NULL WHERE id_business = 1;
+SELECT test.eq(public.fn_login_time() = now(), true, 'nothing given: the database''s own clock');
+SELECT set_config('app.login_now', '2031-01-01 10:00:00+00', false);
+SELECT test.eq(public.apply_owner_pos_password(1, extensions.crypt('Other#Pass2026', extensions.gen_salt('bf', 4)), now() - interval '30 minutes') ->> 'applied',
+  'true', 'applied with the PC''s corrected time');
+SELECT test.eq((SELECT login_valid_from FROM public.staff WHERE id_business = 1 AND is_admin), '2031-01-01 10:00:00+00'::timestamptz,
+  'the owner''s devices are logged out as of the corrected time');
+SELECT set_config('app.login_now', '', false);
+UPDATE public.staff SET login_valid_from = now() - interval '1 hour' WHERE id_business = 1 AND is_admin;   -- as before this test
 -- moving to the cloud (locked): refused, it waits on the cloud
 UPDATE public.business_sync SET is_lockdown_mode = true WHERE id_business = 1;
 SELECT test.expect_error(format('SELECT public.apply_owner_pos_password(1, %L, now())', extensions.crypt('Other#Pass2026', extensions.gen_salt('bf', 4))), 'SYNC_LOCKDOWN');

@@ -375,7 +375,8 @@ SYNC_CLOCK_DRIFT goes to the developer's log once a day. Staff logins never go b
 is wrong; with no answer since the start, never earlier than the last right time (`<data>/last-time`, written every minute once the cloud
 confirmed it, counted on from there). Why: a login carries the time it was made. Example: the PC woke up in 2020 with no internet, and no tablet
 could log in all evening. The PC's own logins to the cloud are renewed by the same time (`pairing.ts`). Why: with a clock 2 days behind, a 24-hour login
-was renewed after 60 hours; for 36 hours no app order came in and nothing was synced. When the clock jumps, the PC looks at its cloud logins at once.
+was renewed after 60 hours; for 36 hours no app order came in and nothing was synced. When the clock jumps, the PC looks at its cloud logins at once. A password change is dated with the same time: `db.ts` gives it to every
+transaction (`app.login_now`, read by `fn_login_time`). Why: with the clock a day ahead, a new password was refused until the next day.
 A clock years off refuses the cloud's certificate by its dates; only then is the same address asked without it, and only its time is read, for the
 warning. Why: otherwise the PC with the worst clock would say "no internet" and nobody would look at its date.
 

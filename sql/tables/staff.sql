@@ -54,7 +54,8 @@
 --                Why (owner, 2026-12-01): staff share tablets, so the language follows the person like the look.
 --                Example: Ahmad leaves the bar tablet in Arabic; Hevi signs in and gets her Kurdish.)
 --   created_at     (timestamptz)
---   -login_valid_from (timestamptz, nullable. Set by update_staff to now() when the password or username changes, or
+--   -login_valid_from (timestamptz, nullable. Set by update_staff to fn_login_time() (now(); on the
+--                shop PC its time corrected by the cloud's, the one its logins carry) when the password or username changes, or
 --                the member is suspended or removed. A POS token issued before it is refused (LOGIN_AGAIN) and
 --                reads nothing, so every device still logged in as this person logs in again (STAFF TOKEN RULE).
 --                NULL = never changed since the row was made. The owner's email login is not affected.)

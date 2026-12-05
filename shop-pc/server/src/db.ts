@@ -47,7 +47,10 @@ export function openClient(url: string, onLost?: (e: Error) => void): pg.Client 
   return c;
 }
 
-export function openDatabase(url: string): Database {
+/** `loginNow`: the time in seconds the logins are signed with (clock.ts, point 5). Given to every transaction as app.login_now, so a
+ *  logout is dated with the same clock (fn_login_time, STAFF TOKEN RULE). Example: the PC's clock a day ahead, a new password
+ *  logged its own person out until the next day. */
+export function openDatabase(url: string, loginNow?: () => number): Database {
   const pool = new pg.Pool({ connectionString: url, max: 8, idleTimeoutMillis: 30_000 });
   // each connection listens for its own loss from the moment it is made, waiting or in use: the pool stops listening to the
   // ones a request is using, and PostgreSQL restarting in the middle of one order then stopped the whole program. The
@@ -61,8 +64,8 @@ export function openDatabase(url: string): Database {
         await client.query("BEGIN");
         // the role is one of three fixed names, never a request value
         await client.query(SET_ROLE[role]);
-        await client.query("SELECT pg_catalog.set_config('request.jwt.claims', $1, true), pg_catalog.set_config('statement_timeout', $2, true)",
-          [JSON.stringify(claims), String(limitMs)]);
+        await client.query(`SELECT pg_catalog.set_config('request.jwt.claims', $1, true), pg_catalog.set_config('statement_timeout', $2, true),
+          pg_catalog.set_config('app.login_now', $3, true)`, [JSON.stringify(claims), String(limitMs), loginNow ? new Date(loginNow() * 1000).toISOString() : ""]);
         const result = await run((text, params) => client.query(text, params));
         await client.query("COMMIT");
         return result;

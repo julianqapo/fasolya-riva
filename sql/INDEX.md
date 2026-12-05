@@ -447,6 +447,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [cleanup_login_attempts](rpc/cleanup_login_attempts.sql) — deletes wrong-login rows older than 24 hours (LOGIN TRY LIMIT RULE)
 - [check_staff_password](rpc/check_staff_password.sql) — the one staff and owner POS login check, called by the login servers as fasolya_login; blocks a guessing address, never the person elsewhere (LOGIN TRY LIMIT RULE)
 - [fn_check_password](rpc/fn_check_password.sql) — refuses a weak new password: 8+ characters, a letter in any language, a number, a special character (STAFF PASSWORD RULE)
+- [fn_login_time](rpc/fn_login_time.sql) — the time a logout is dated with: now(), on the shop PC the time its program gives, corrected by the cloud's (STAFF TOKEN RULE)
 - [fn_staff_token_stale](rpc/fn_staff_token_stale.sql) — a POS token from before the last login change, or without a 12-hour lifetime, is refused (STAFF TOKEN RULE)
 - [fn_owner_reauth](rpc/fn_owner_reauth.sql) — (cloud) the owner's email login made in the last 10 minutes, with the password or an email code, for the actions that cannot be undone (OWNER REAUTH RULE)
 - [run_daily_jobs](rpc/run_daily_jobs.sql) — the hourly procedure: full recount, snapshots, cleanup, per business, and closed bills printed by 7 am; one business's failure is logged and the job goes on (MISSED NIGHT RULE)
@@ -842,3 +843,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0218_order_sent_again](migrations/0218_order_sent_again.sql) — both: an app order cancelled, taken off its bill and sent again goes on a bill again: cancelled lines no longer count in reservation_order_pending_key, fn_place_order_line and approve_online_order (ORDER SENT AGAIN RULE)
 - [0219_cancelled_line_on_no_bill](migrations/0219_cancelled_line_on_no_bill.sql) — cloud: a cancelled line is on no bill, also when a bill closes, a customer leaves or deletes their account, and at the move back to the cloud (ORDER SENT AGAIN RULE)
 - [0220_checksum_takes_longer](migrations/0220_checksum_takes_longer.sql) — cloud: get_sync_checksum may take up to 55 seconds, so a big business can still be compared and moved back (SYNC HEALTH RULE)
+- [0221_logout_time_from_shop_pc](migrations/0221_logout_time_from_shop_pc.sql) — both: fn_login_time; update_staff dates a logout with the shop PC's corrected time (STAFF TOKEN RULE)
+- [0222_owner_password_logout_time](migrations/0222_owner_password_logout_time.sql) — local: apply_owner_pos_password the same (STAFF TOKEN RULE)

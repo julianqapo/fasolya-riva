@@ -3,7 +3,7 @@
 -- RUNS ON:   local only
 -- PURPOSE:   OWNER PASSWORD FROM THE CLOUD RULE: the shop PC takes the owner's new password set on the cloud
 --            (request_owner_pos_password, read with get_sync_position): the owner's row gets the new hash and every
---            device logged in as the owner must log in again (login_valid_from, STAFF TOKEN RULE); a Log row says the
+--            device logged in as the owner must log in again (login_valid_from, dated by fn_login_time, STAFF TOKEN RULE); a Log row says the
 --            password was changed from the cloud; both sync back to the cloud as usual. Only the owner's row, never
 --            another's: the row is the business's is_admin row, found here, never taken as an input.
 --            Applied once per request (business_sync.pos_reset_at keeps the last one). A password the owner changed here
@@ -41,7 +41,7 @@ BEGIN
   UPDATE public.business_sync SET pos_reset_at = p_requested_at, updated_at = pg_catalog.now() WHERE id_business = p_id_business;
   -- changed here after the owner asked on the cloud: the newer password stays
   IF o.login_valid_from > p_requested_at THEN RETURN pg_catalog.jsonb_build_object('applied', false, 'reason', 'newer_here'); END IF;
-  UPDATE public.staff SET password_hash = p_hash, login_valid_from = pg_catalog.now()
+  UPDATE public.staff SET password_hash = p_hash, login_valid_from = public.fn_login_time()
    WHERE id_business = p_id_business AND id = o.id;
   PERFORM public.fn_log(p_id_business, 'staff', o.id, 'update',
     pg_catalog.jsonb_build_object('password_changed', true, 'from', 'cloud', 'requested_at', p_requested_at), o.id, NULL);

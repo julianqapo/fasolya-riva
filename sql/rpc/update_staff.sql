@@ -3,7 +3,8 @@
 -- RUNS ON:   both
 -- PURPOSE:   The owner changes a staff member's username or password (NULL keeps it), suspends or reactivates them, or
 --            removes them for good. Takes effect on their next action (STAFF STILL ACTIVE RULE). A new password or
---            username, a suspension or a removal sets login_valid_from, so every device still logged in as them must
+--            username, a suspension or a removal sets login_valid_from (dated by fn_login_time: on the shop PC its corrected
+--            time, the one its logins carry), so every device still logged in as them must
 --            log in again (STAFF TOKEN RULE). The owner's own row
 --            may change its username and password but is never suspended or removed (ADMIN_LOCKED). Staff have no
 --            Supabase account to change (LOCAL LOGIN RULE).
@@ -51,7 +52,7 @@ BEGIN
          -- STAFF TOKEN RULE: a new password or username, a suspension or a removal logs out every device of this person
          login_valid_from = CASE WHEN p_password IS NOT NULL OR v_user IS DISTINCT FROM username
                                    OR (is_active AND NOT (COALESCE(p_is_active, is_active) AND NOT COALESCE(p_is_deleted, is_deleted)))
-                                 THEN pg_catalog.now() ELSE login_valid_from END
+                                 THEN public.fn_login_time() ELSE login_valid_from END
    WHERE id_business = l.o_id_business AND id = p_id_staff;
   v_id := p_id_staff;
   PERFORM public.fn_log(l.o_id_business, 'staff', v_id, 'update', pg_catalog.jsonb_build_object('old_value', v_old, 'username', v_user, 'password_changed', p_password IS NOT NULL, 'is_active', p_is_active, 'is_deleted', p_is_deleted), l.o_id_staff, NULL);

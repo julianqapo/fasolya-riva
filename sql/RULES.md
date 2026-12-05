@@ -2014,8 +2014,12 @@ member can no longer read the business's data either.
 STAFF TOKEN RULE (closed decision, 2026-11-23): a POS token (a staff or owner token signed by a login server after
 check_staff_password; it carries no email) must carry its issue time (iat) and expiry (exp), and last 12 hours at most
 (one shift). The login servers sign it that way (TOKEN SIGNING RULE); the database refuses any other.
-  1. update_staff sets staff.login_valid_from = now() when a password or username changes (set_owner_pos_login
-     included), or the member is suspended or removed. Saving without such a change leaves it alone.
+  1. update_staff sets staff.login_valid_from = fn_login_time() when a password or username changes (set_owner_pos_login
+     included), or the member is suspended or removed. Saving without such a change leaves it alone. fn_login_time is now(),
+     except on the shop PC: there the time its program gives (app.login_now), its clock corrected by the cloud's (LOCAL CLOCK
+     RULE), the clock its logins carry. Why: dated with a wrong clock, a logout missed the old logins or ended the new ones.
+     Example: the PC's clock a day ahead, Omar's new password was refused until the next day; a day behind, the phone with
+     his old password kept working. The cloud never takes a time a connection set (0221).
   2. A POS token issued before login_valid_from (compared to the second, since iat is whole seconds), without iat or
      exp, or lasting more than 12 hours, is refused by fn_staff_login with LOGIN_AGAIN and reads nothing through the
      RLS helpers (fn_staff_token_stale, one function for all three). The app sends that device to the login screen.

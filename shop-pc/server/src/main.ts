@@ -100,7 +100,7 @@ async function reportMigrationFailed(adminUrl: string, version: string, e: Error
       $1, $2::jsonb, 'critical')`, [e.message.slice(0, 500), JSON.stringify({ version })]);
   } finally { await c.end(); }
 }
-const db = openDatabase(config.dbUrl);
+const db = openDatabase(config.dbUrl, () => loginNow());   // asked later: the clock starts below
 const catalog = await readCatalog(db.catalog);
 const key = loadLocalKey(config.keyFile);
 
