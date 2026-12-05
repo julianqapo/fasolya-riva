@@ -12,7 +12,7 @@
 //        on no bill, so this PC keeps them in a file until the cloud heard them (app-order-refusals.json). Why: forgotten, they
 //        stayed "waiting" for good. Example: Riva accepts Sara's burger and refuses the fries as the internet drops; Sara's
 //        phone said "waiting" for the fries all evening, and no tablet could refuse them any more.
-//   every line unticked → the reject, refused when a line refused is already on a bill.
+//   a line unticked is refused when it is already on a bill here, whether or not other lines are ticked.
 //   reads of reservation_order_pending and customer → passed on to the cloud, after the same permission the cloud's own
 //     staff policy needs (DELIVERY READ RULE; customer_staff_read), limited to this PC's business.
 // The PC answers one business only (BUSINESS ISOLATION RULE): the tablet's login, the device token and every read are that one.
@@ -138,12 +138,15 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
     const ticked = waiting.filter((r) => !rejectedIds.has(r.id));
     const rejectItems = rejected.map((r) => ({ id: r.id, status: "rejected", id_staff: claims.id_staff, reason: r.reason }));
 
+    // On reject: never a dish already on a bill here (approved while the cloud did not hear it), also when other dishes are ticked.
+    // Why: refused on the cloud, the check then took it off the bill although cooked, and the ticked ones opened a second bill.
+    // Example: Riva's burger printed as the cloud failed; a waiter ticked the fries and unticked the burger: Sara's app said
+    // "refused", the burger was wasted and the fries were a second order
+    const onBill = rejectedIds.size ? await linesOf(biz, [...rejectedIds]) : [];
+    if (onBill.length) {
+      throw new OrderError(409, "ALREADY_ON_BILL", `already approved, it is on bill #${onBill[0].id_reservation}`, { id_reservation: onBill[0].id_reservation });
+    }
     if (!ticked.length) {
-      // On reject: never for an order already on a bill (approved here while the cloud did not hear it)
-      const onBill = await linesOf(biz, [...rejectedIds]);
-      if (onBill.length) {
-        throw new OrderError(409, "ALREADY_ON_BILL", `already approved, it is on bill #${onBill[0].id_reservation}`, { id_reservation: onBill[0].id_reservation });
-      }
       await setStatus(rejectItems);
       return { rejected: [...rejectedIds] };
     }

@@ -2262,10 +2262,15 @@ ORDER SENT AGAIN RULE (0218, 0219): a cancelled line is on no bill. An app order
   Why: the cancelled line counted as "already on the bill". Example: Sara's pizza is taken off because she cancelled while the
   shop was offline; she sends it again, staff accept it, her phone says "preparing", and the kitchen never got a ticket.
   A dish STAFF took off the bill before the cloud heard of its approval also waits again; staff refuse it there.
-On reject: the local server first checks that none of the order's pending ids is already on
-  a bill (reservation_order.id_reservation_order_pending). If one is, the reject is refused
+On reject: the local server first checks that none of the lines refused is already on
+  a bill (reservation_order.id_reservation_order_pending), also when other lines of the order
+  are accepted in the same answer. If one is, the whole answer is refused, nothing is saved,
   and the waiter sees "already approved, it is on bill #<id>". Otherwise nothing is inserted
   into reservation_order, and the pending row stays as history with status 'rejected'.
+  Why also with lines accepted: before, only an answer refusing every line was checked. Example:
+  Riva's burger printed as the cloud failed; a waiter accepted the fries and unticked the burger;
+  Sara's app said "refused", the PC's check took the cooked burger off the bill as wasted, and
+  the fries opened a second bill. Answered again with the burger left ticked, both are on one bill.
   Why: a waiter who still sees an order "waiting" after an internet drop may reject it,
   although it is already on a bill and in the kitchen; the customer would see "rejected"
   and still receive (and be billed for) the dish.

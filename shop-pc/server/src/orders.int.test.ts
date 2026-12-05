@@ -198,6 +198,30 @@ test("a dish still waiting after the rest of its order was accepted: staff answe
   assert.equal(await codeOf(await approve(o.group)), "ORDER_NOT_PENDING", "nothing left waiting");
 });
 
+// before, only an answer refusing every dish was checked against the bills here. Example: Riva's burger printed as the cloud failed;
+// a waiter ticked the fries and unticked the burger: Sara's app said "refused", the check took the cooked burger off as wasted, and
+// the fries opened a second bill
+test("a dish already on a bill here cannot be unticked, also with other dishes ticked; answered again, all on one bill", { skip }, async () => {
+  reset();
+  const o = order([{}, { quantity: 2 }]);
+  o.rows[1].order_group = randomUUID();   // only the first is answered at first
+  cloudState.downOnSet = true;
+  const first = (await (await approve(o.group)).json()).id_reservation as number;
+  cloudState.downOnSet = false;
+  o.rows[1].order_group = o.group;
+  assert.deepEqual(o.rows.map((r) => r.status), ["pending", "pending"], "the cloud never heard the first");
+  const refused = await approve(o.group, [{ id: o.rows[0].id, reason: "out of bread" }]);
+  assert.equal(refused.status, 409);
+  const details = JSON.parse((await refused.json()).details);
+  assert.deepEqual([details.code, details.id_reservation], ["ALREADY_ON_BILL", first], "with the bill it is on");
+  assert.deepEqual(await linesOn([o.rows[1].id]), [], "nothing saved: the ticked one is not on a bill");
+  assert.deepEqual(o.rows.map((r) => r.status), ["pending", "pending"], "the customer never sees refused for a dish on the way");
+  const again = await approve(o.group);
+  assert.equal(again.status, 200, await again.clone().text());
+  assert.deepEqual((await linesOn(o.rows.map((r) => r.id))).map((l) => Number(l.id_reservation)), [first, first], "one bill, never a second");
+  assert.deepEqual(o.rows.map((r) => r.status), ["approved", "approved"]);
+});
+
 // 0225: before, the dish still waiting was sent to the accepted dishes' bill even once it was paid and closed; a closed bill takes no
 // line, so Accept failed "bill closed" and the PC then marked the dish expired. Example: Sara paid for her cola and left; her second
 // cola, still waiting, could never be served
