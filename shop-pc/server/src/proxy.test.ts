@@ -16,6 +16,14 @@ const seen: { method?: string; url?: string; apikey?: string; auth?: string; bod
 
 before(async () => {
   cloud = createServer((req, res) => {
+    // an answer on a slow line: a part every 40 ms, 6 parts, longer in all than the PC waits for the start or between parts
+    if (req.url === "/rest/v1/slow") {
+      res.writeHead(200, { "content-type": "application/json" });
+      let n = 0;
+      const t = setInterval(() => { if (++n < 6) res.write(`${n},`); else { clearInterval(t); res.end("end"); } }, 40);
+      return;
+    }
+    if (req.url === "/rest/v1/silent") { res.writeHead(200, { "content-type": "application/json" }); res.write("first,"); return; }
     if (req.url === "/rest/v1/long") { res.writeHead(200, { "content-type": "application/json" }); res.write("first,"); long = res; return; }
     let body = "";
     req.on("data", (c) => { body += c; });
@@ -70,6 +78,18 @@ test("the cloud's answer is passed on as it arrives, never gathered in this PC's
   assert.equal((await fetch(`${pcUrl}/rest/v1/place`)).status, 200, "and the next person is answered");
 });
 
+// before, the whole answer had 30 seconds: a 1 MB photo on a weak line was cut at 30 seconds every time, while it still came
+test("a slow answer still coming is passed on whole; one that stops coming is cut", async () => {
+  const slowPc = createServer((req, res) => void passOn(req, res, { cloudUrl, cloudKey: "k", slug: "riva", answerMs: 150, quietMs: 150 }));
+  await new Promise<void>((r) => slowPc.listen(0, "127.0.0.1", r));
+  const at = `http://127.0.0.1:${(slowPc.address() as { port: number }).port}`;
+  const slow = await fetch(`${at}/rest/v1/slow`);
+  assert.equal(await slow.text(), "1,2,3,4,5,end", "240 ms in all, more than the 150 ms: whole, since a part came every 40 ms");
+  const silent = await fetch(`${at}/rest/v1/silent`);
+  await assert.rejects(silent.text(), "nothing more for 150 ms: cut, never taken for a whole answer");
+  slowPc.closeAllConnections(); slowPc.close();
+});
+
 test("nothing larger than a product photo is taken in: the cloud never sees it, the next request is answered", async () => {
   const sent = seen.length, send = (mb: number) => fetch(`${pcUrl}/storage/v1/object/x`, { method: "POST", body: new Uint8Array(mb * 1024 * 1024) });
   assert.equal((await send(3)).status, 413, "told so, never a broken connection");
@@ -118,6 +138,14 @@ test("a login from before the move back to the cloud: LOGIN_AGAIN here, never se
   assert.equal(old.status, 401);
   assert.equal(JSON.parse((await old.json()).details).code, "LOGIN_AGAIN", "the app signs out and shows the login");
   assert.equal(seen.length, sent);
+  // before, one made with the clock 2 hours fast, or out of date, went to the cloud and showed "Something went wrong"
+  for (const [iat, exp] of [[at + 7200, at + 7200 + 43_200], [at - 50_000, at - 50_000 + 43_200]]) {
+    const r = await ask(await signJwt({ sub: "1", role: "authenticated", id_business: 1, id_staff: 2, iat, exp }, key));
+    assert.equal(JSON.parse((await r.json()).details).code, "LOGIN_AGAIN", `made at ${iat - at} s: log in again`);
+  }
+  assert.equal(seen.length, sent, "and never sent");
+  assert.equal((await ask(await signJwt({ sub: "1", role: "authenticated", id_business: 1, id_staff: 2, iat: at, exp: at + 3600 }, "another key"))).status, 200,
+    "another key's login is not this PC's: the cloud answers it");
   assert.equal((await ask("cloud.staff.jwt")).status, 200);
   moved.closeAllConnections(); moved.close();
 });

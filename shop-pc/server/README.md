@@ -64,7 +64,8 @@ granted to staff logins.
    older copy under another PC id, is refused (LOCAL_NOT_EMPTY): the owner empties it with "Start again on this PC". Its progress ("46% · 1,380 of 3,000 records") shows on the setup page and, through report_local_server every
    2 seconds, on the owner's Shop PC card on the cloud.
 5. **Ready.** Logins and orders on the PC; the sync worker sends every change to the cloud in order, 200 at a time, woken by
-   the database's own wake-up (`sync.ts`, SYNC BATCH RULE, RETRY RULE); app orders as above. A call that carries many rows (a
+   the database's own wake-up (`sync.ts`, SYNC BATCH RULE, RETRY RULE), also one that comes while it is busy (its report, the
+   daily comparison): the next round starts right after, never after the 30 seconds' sleep; app orders as above. A call that carries many rows (a
    batch, a page of the copy, the error rows) waits up to 60 seconds for the cloud, a call a tablet waits for 8 (`cloud.ts`:
    `bulk`; `cloud.test.ts` refuses one without it), so weak internet is slow, never stuck; stopping the PC drops a batch or
    error rows under way at once, and they go again at the next start. About every 30 seconds it tells
@@ -166,6 +167,9 @@ granted to staff logins.
    app's "shop-pc"; another business's staff login is a wrong login here). The cloud checks every login and right itself.
    Nothing larger than 2 MB is taken in (a photo is at most 1 MB), and the cloud's answer is passed on as it arrives, never
    gathered here: ten tablets asking for a long list at once would each have held all of it in the PC's memory.
+   The cloud has 30 seconds to begin its answer, then a minute for each next part, however long the whole takes (proxy.ts).
+   Why: 30 seconds for the whole cut a slow line while the answer still came; on a café's weak mobile internet a 1 MB dish
+   photo takes 35 seconds and never showed.
    The PC checks the cloud's staff logins with the cloud's public keys (jwt.ts: createCloudVerifier) for its live updates
    and pages (keys read at start, every minute while it has none, every hour, and on a login with a key it does not know), and takes only its own business's: the cloud signs every business's staff logins, so a waiter of another
    business on the shop's Wi-Fi is refused (a PC not paired yet takes none); one cloud subscription per table (bills, order lines, app orders) feeds every tablet, each joined with the PC's own login (cloud.ts: `watch` gives the login before it subscribes; joined in the same instant, the cloud kept the PC as a stranger and sent it an empty message for every business's change); the print worker reads
@@ -314,7 +318,8 @@ granted to staff logins.
   - A cloud error never reaches the tablet as LOGIN_AGAIN, which would sign the waiter out: the PC's own login problems
     have their own codes (CLOUD_NOT_PAIRED, CLOUD_LOGIN_REFUSED, CLOUD_UNREACHABLE).
   - One login does end: after the move back to the cloud, a login this PC signed before it is answered LOGIN_AGAIN here and
-    never sent on. Why: the cloud cannot check it, and the waiter would see only errors instead of the login page.
+    never sent on, whatever its times say (jwt.ts: signedHere), also one made while the PC's clock was fast or out of date. Why:
+    the cloud cannot check it, and the waiter would see only errors instead of the login page.
 - **Every door checks the person as they are now** (`staff-now.ts`; STAFF TOKEN RULE point 6, owner, 2026-12-03): active, not
   removed, the login not out of date, the business not closed, and the permission where one is needed. The database does it for
   every read and call (`/rest`); every door the PC answers itself goes through `staff(req)` in `server.ts` (`isOwner` for the

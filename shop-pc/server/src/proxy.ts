@@ -39,8 +39,13 @@ function readAll(req: IncomingMessage): Promise<Buffer> {
   });
 }
 
+/** How long the cloud may take to begin its answer, and then to send its next part. Why not 30 seconds for the whole: a slow
+ *  line was cut while the answer still came. Example: on a café's weak mobile internet a 1 MB dish photo takes 35 seconds; it
+ *  was cut at 30 every time and never showed. Nothing arriving for a minute is no internet. */
+const ANSWER_MS = 30_000, QUIET_MS = 60_000;
+
 export async function passOn(req: IncomingMessage, res: ServerResponse, opts: { cloudUrl: string; cloudKey: string; slug: string | null;
-  fetch?: typeof fetch }) {
+  fetch?: typeof fetch; answerMs?: number; quietMs?: number }) {
   const url = new URL(req.url ?? "/", "http://shop-pc");
   const headers: Record<string, string> = { apikey: opts.cloudKey };
   for (const h of REQUEST_HEADERS) { const v = req.headers[h]; if (typeof v === "string") headers[h] = v; }
@@ -60,10 +65,13 @@ export async function passOn(req: IncomingMessage, res: ServerResponse, opts: { 
     }
   }
   let r: Response;
+  const cut = new AbortController();
+  let quiet = setTimeout(() => cut.abort(), opts.answerMs ?? ANSWER_MS);
   try {
     r = await (opts.fetch ?? fetch)(`${opts.cloudUrl.replace(/\/+$/, "")}${url.pathname}${url.search}`,
-      { method: req.method, headers, body: body ? new Uint8Array(body) : undefined, signal: AbortSignal.timeout(30_000) });
+      { method: req.method, headers, body: body ? new Uint8Array(body) : undefined, signal: cut.signal });
   } catch {
+    clearTimeout(quiet);
     // the shop's internet is down: the app shows its "no connection" state, and may continue at the cloud address
     res.writeHead(502, { "content-type": "application/json" }).end(JSON.stringify({ code: "CLOUD_UNREACHABLE", message: "the cloud cannot be reached from the shop PC" }));
     return;
@@ -73,8 +81,15 @@ export async function passOn(req: IncomingMessage, res: ServerResponse, opts: { 
   res.writeHead(r.status, out);
   // passed on as it arrives, never gathered here: however long the cloud's answer is, it does not fill this PC's memory.
   // Cut off halfway, the tablet's connection is cut too, so it never takes half an answer for a whole one
-  if (r.body) await pipeline(Readable.fromWeb(r.body as WebStream), res).catch(() => res.destroy());
-  else res.end();
+  // given up only when nothing arrives for QUIET_MS, however long the whole takes
+  const still = () => { clearTimeout(quiet); quiet = setTimeout(() => cut.abort(), opts.quietMs ?? QUIET_MS); };
+  still();
+  try {
+    if (r.body) {
+      const answer = Readable.fromWeb(r.body as WebStream).on("data", still);
+      await pipeline(answer, res).catch(() => res.destroy());
+    } else res.end();
+  } finally { clearTimeout(quiet); }
 }
 
 /** Cloud mode: whether this login is the business's owner, asked of the cloud with the person's own login, so its read

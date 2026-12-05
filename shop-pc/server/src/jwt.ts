@@ -34,6 +34,21 @@ export async function signJwt(claims: object, key: string): Promise<string> {
  *  password change dated with the right time is earlier than such a login, so it would not log it out (fn_staff_token_stale).
  *  Example: the clock a day ahead when Omar logged in; Riva changed his password that night and his phone worked 36 hours more. */
 export function verifyJwt(token: string, key: string, nowSeconds: number): Claims | null {
+  const claims = signedHere(token, key);
+  if (!claims) return null;
+  const { iat, exp, id_business, id_staff, role, sub } = claims;
+  if (typeof iat !== "number" || typeof exp !== "number" || exp <= nowSeconds || exp - iat > HOURS * 3600
+    || exp > nowSeconds + HOURS * 3600 + AHEAD) return null;
+  if (!Number.isSafeInteger(id_business) || !Number.isSafeInteger(id_staff) || role !== "authenticated" || typeof sub !== "string") return null;
+  return claims as Claims;
+}
+
+/** The claims of a login this PC signed (HS256, its own key), whatever its times say; else null. Only to tell such a login
+ *  "log in again" where it is no use any more (cloud mode: server.ts), never to let anyone in: that is verifyJwt.
+ *  Why without the times: one made more than an hour ahead, or out of date, was not seen as this PC's, went to the cloud and
+ *  showed "Something went wrong". Example: the clock 2 hours fast when Omar logged in; after the move back to the cloud his
+ *  tablet showed that error on every tap until the next morning, instead of the login page. */
+export function signedHere(token: string, key: string): Record<string, unknown> | null {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   const [head, body, sig] = parts;
@@ -46,11 +61,7 @@ export function verifyJwt(token: string, key: string, nowSeconds: number): Claim
   const expected = createHmac("sha256", key).update(`${head}.${body}`).digest();
   const given = Buffer.from(sig, "base64url");
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
-  const { iat, exp, id_business, id_staff, role, sub } = claims;
-  if (typeof iat !== "number" || typeof exp !== "number" || exp <= nowSeconds || exp - iat > HOURS * 3600
-    || exp > nowSeconds + HOURS * 3600 + AHEAD) return null;
-  if (!Number.isSafeInteger(id_business) || !Number.isSafeInteger(id_staff) || role !== "authenticated" || typeof sub !== "string") return null;
-  return claims as Claims;
+  return claims && typeof claims === "object" && !Array.isArray(claims) ? claims : null;
 }
 
 /** Cloud mode with a shop PC (CLAUDE.md section 2, Who talks to what): staff log in through the cloud's signing function,

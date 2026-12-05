@@ -17,7 +17,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
 import { asAway, DatabaseAway, type Database } from "./db.ts";
 import type { Catalog } from "./schema.ts";
-import { fitsDoor, signJwt, verifyJwt, type Claims, type Door } from "./jwt.ts";
+import { fitsDoor, signedHere, signJwt, verifyJwt, type Claims, type Door } from "./jwt.ts";
 import { buildRead, joinedOverCap, overCap, READ_CAP, RequestError } from "./rest.ts";
 import { buildCall, pickFunction } from "./rpc.ts";
 import { CLOUD_ONLY_FUNCTIONS } from "./cloud-calls.ts";
@@ -563,9 +563,10 @@ export function createHandler(deps: Deps) {
       const me0 = deps.identity();
       if (me0.mode === "cloud" && me0.ready && deps.cloud && passedOn(path)) {
         // a login this PC signed before the business moved back to the cloud: the cloud does not know it, so the app is told
-        // to log in again here (with the cloud's own answer it would only show "Something went wrong")
+        // to log in again here (with the cloud's own answer it would only show "Something went wrong"), whatever its times
+        // say: one made with the clock fast, or out of date, is no use either (jwt.ts: signedHere)
         const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
-        if (bearer && verifyJwt(bearer, deps.key, now())) { json(res, 401, appError("LOGIN_AGAIN", "log in again")); return; }
+        if (bearer && signedHere(bearer, deps.key)) { json(res, 401, appError("LOGIN_AGAIN", "log in again")); return; }
         await passOn(req, res, { cloudUrl: deps.cloud.url, cloudKey: deps.cloud.key, slug: me0.slug });
         return;
       }

@@ -8,7 +8,8 @@
 //     up. Held by another connection for a minute, the developer is told.
 //   - Before each batch it asks the cloud how far it got and sends again what a restored cloud lost (requeue_after_cloud_restore).
 //   - Up to 200 rows a batch, the oldest first, batch after batch until nothing is due; then it sleeps until the database
-//     wakes it (a new queue row) or 30 seconds pass.
+//     wakes it (a new queue row) or 30 seconds pass. A wake-up during a round (its report, the move, the daily comparison)
+//     is kept: the next round starts right after it.
 //   - A refused batch: the row the cloud names waits for its retry (10 s, 30 s, 1 min, 2 min, then every 5 minutes, forever),
 //     the rows before it go at once on their own, the rows after it wait behind it. No internet: the oldest row waits the same way.
 //   - SERVER_REPLACED: a newer PC was approved, or the business went back to cloud: this PC switches itself off for good.
@@ -59,7 +60,10 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
   const cloudChecksum = async (table: string, columns: string[]) =>
     (await opts.cloud.rpc<{ checksum: string }>("get_sync_checksum", { p_table: table, p_columns: columns }, { quit: quit.signal })).checksum;
   const quit = new AbortController();   // stopping drops a batch under way, so a slow line never holds up a restart
-  let stopped = false, wakeUp: (() => void) | null = null, lockClient: pg.Client | null = null, reportedAt = 0, comparedAt = 0;
+  // asked: a change was queued during the round under way (wake() with no sleep to end), so no sleep after it. Why: that
+  // wake-up was lost and the change waited the full 30 seconds, or longer after the daily comparison. Example: a bill closed
+  // during the 2 minutes of the comparison reached the owner's screen at home 2.5 minutes late
+  let stopped = false, asked = false, wakeUp: (() => void) | null = null, lockClient: pg.Client | null = null, reportedAt = 0, comparedAt = 0;
   let position: Position | null = null, move: MoveState = null, moveTotal = 0, repaired = false, movedReportAt = 0;
   // compared: the furthest a comparison under the lock got, in tables. mayHaveMoved: the cloud may have taken over without this PC
   // having heard it: not known after a start, and while the last step's answer is out
@@ -267,6 +271,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
         }
       }
       let busy = false;
+      asked = false;   // what was queued before this round is read by it
       try {
         busy = await once();
         await report().catch((e) => jobFailed(say, "the changes waiting, told to the owner", e));
@@ -287,15 +292,16 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
         await asPc("SELECT public.check_stale_sync_queue($1) AS r", [opts.idBusiness]).catch((x) => jobFailed(say, "the check for old unsent changes", x));
         await unlockWhileOffline().catch(() => undefined);   // the database away too: the next round looks again
       }
-      if (!busy && !stopped && !lockLost) await sleep(opts.sleepMs ?? SLEEP_MS);
+      if (!busy && !stopped && !lockLost && !asked) await sleep(opts.sleepMs ?? SLEEP_MS);
     }
     await lockClient?.end().catch(() => undefined);
   };
   const done = run().catch((e) => failed("the sync worker", e));
 
   return {
-    /** A change was queued (the database's wake-up, live.ts): send it now instead of at the next 30 seconds. */
-    wake() { wakeUp?.(); },
+    /** A change was queued (the database's wake-up, live.ts): send it now instead of at the next 30 seconds; during a round,
+     *  right after it. */
+    wake() { asked = true; wakeUp?.(); },
     /** The move back to the cloud, for the staff screens on this PC (null: none under way). */
     move: (): MoveState => move,
     async stop() { stopped = true; quit.abort(); wakeUp?.(); await done; },

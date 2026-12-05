@@ -412,6 +412,36 @@ test("stopping the PC while a slow batch is under way: it stops at once, no row 
   assert.equal((await waiting()).n, 0, "sent at the next start");
 });
 
+// before, a change queued while the worker was busy (its report, the daily comparison) lost its wake-up and waited the full
+// sleep. Example: a bill closed during the 2-minute comparison reached the owner's screen at home 2.5 minutes late
+test("a change queued while the worker is busy is sent right after that round, not after its sleep", { skip }, async () => {
+  cloudState.replaced = false; cloudState.failOn = null;
+  await shop.query("UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1");
+  const waiting = async () => (await shop.query("SELECT count(*)::int AS n FROM public.sync_queue WHERE status <> 'completed'")).rows[0].n as number;
+  const flush = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: () => undefined, sleepMs: 100 });
+  for (let i = 0; i < 100 && (await waiting()) > 0; i++) await new Promise((r) => setTimeout(r, 50));
+  await flush.stop();
+  assert.equal(await waiting(), 0, "nothing waits before the test");
+  let reporting = false, release = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  const busy = { ...fakeCloud, rpc: async <T>(name: string, body: Record<string, unknown>, bulk?: { quit?: AbortSignal }) => {
+    if (name === "report_local_server" && !reporting) { reporting = true; await held; }   // the first report: the worker is busy
+    return fakeCloud.rpc<T>(name, body, bulk);
+  } };
+  const sync = startSync({ db, dbUrl: shopUrl, cloud: busy, idBusiness: 1, onReplaced: () => undefined, log: () => undefined,
+    sleepMs: 60_000, reportMs: 0, compareMs: 3_600_000 });
+  for (let i = 0; i < 100 && !reporting; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.ok(reporting, "the round found nothing to send and is busy reporting");
+  await open();   // a waiter's change, queued in the middle of that round
+  sync.wake();
+  release();
+  const t0 = Date.now();
+  for (let i = 0; i < 100 && (await waiting()) > 0; i++) await new Promise((r) => setTimeout(r, 50));
+  await sync.stop();
+  assert.equal(await waiting(), 0, "sent");
+  assert.ok(Date.now() - t0 < 5_000, "right after the round, not after the 60-second sleep");
+});
+
 test("the sync lock: a lost connection (PostgreSQL restarting) never stops the program; the worker takes the lock again", { skip }, async (t) => {
   cloudState.replaced = false; cloudState.failOn = null;
   await shop.query("UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1");
