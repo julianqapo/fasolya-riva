@@ -438,3 +438,34 @@ test("Check now and Ask again: at the PC itself with no login, from another devi
   assert.equal((await call("POST", "/setup/v1/start-over", "127.0.0.1")).status, 200);
   assert.equal(cancelled, 1);
 });
+
+// before, any web page open on the shop PC could press the setup page's buttons: it asks from this computer too, with no login.
+// Example: an ad on a news page Riva reads at the counter picks the PC's hidden WSL card, and every tablet shows "server offline"
+test("the setup buttons: only the setup page itself, never another web page open on the PC", async () => {
+  let checked = 0, cancelled = 0, chosen = 0, updated = 0;
+  const handler = createHandler({ db: {} as never, catalog: {} as never, key: "k", appDir: "/nonexistent",
+    setup: { check: async () => { checked++; }, startOver: () => { cancelled++; }, ask: async () => undefined,
+      status: () => ({ stage: "approved", slug: "riva", asked_by: "waiter", problem: null }) } as never,
+    network: { choose: () => { chosen++; return true; }, status: () => null } as never,
+    updates: { status: () => ({}), updateNow: () => { updated++; return true; } } as never,
+    identity: () => ({ slug: "riva", type: "restaurant", ready: false }) });
+  const call = (path: string, origin?: string) => new Promise<number>((resolve) => {
+    const body = path.endsWith("network") ? [Buffer.from(JSON.stringify({ card: "WSL" }))] : [];
+    const req = Object.assign(Readable.from(body), { method: "POST", url: path,
+      headers: { host: "localhost:3400", "content-type": "text/plain", ...(origin === undefined ? {} : { origin }) }, socket: { remoteAddress: "127.0.0.1" } });
+    let status = 0;
+    const res = { writeHead: (s: number) => { status = s; return res; }, setHeader: () => res, end: () => resolve(status) };
+    void handler(req as never, res as never);
+  });
+  const doors = ["/setup/v1/check", "/setup/v1/start-over", "/setup/v1/network", "/setup/v1/update-now", "/setup/v1/ask", "/setup/v1/start-again"];
+  for (const path of doors) {
+    for (const origin of ["https://news.example", "null", "http://localhost:9999", "garbage"]) {
+      assert.equal(await call(path, origin), 403, `${path} from ${origin}`);
+    }
+  }
+  assert.deepEqual([checked, cancelled, chosen, updated], [0, 0, 0, 0], "nothing done");
+  assert.equal(await call("/setup/v1/check", "http://localhost:3400"), 200, "the setup page itself");
+  assert.equal(await call("/setup/v1/network", "http://localhost:3400"), 200);
+  assert.equal(await call("/setup/v1/start-over"), 200, "a program on this PC that sends no page (no Origin)");
+  assert.deepEqual([checked, cancelled, chosen], [1, 1, 1]);
+});

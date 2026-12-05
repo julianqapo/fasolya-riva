@@ -56,7 +56,8 @@ Who uses it: any active staff member (or the owner with their POS login), standi
   the router marked "recommended", used until someone chooses). Chosen: one line, "Tablets reach this PC on Wi-Fi ·
   192.168.1.20", with **Change**. While the cards are open the emergency address steps aside, and on Approved its last two
   lines slide away, so the card fits; on screens up to 800px tall the Ready (Approved) lines step aside for it too. Who may
-  choose: anyone at the PC itself (the installer opens this page on localhost, where there is no PC login), or the owner
+  choose: anyone at the PC itself on this page (the installer opens it on localhost, where there is no PC login; another web page
+  open on the PC is refused, OTHER_PAGE: an ad must not pick the card), or the owner
   signed in on a tablet; a waiter gets "only the owner" and nothing changes; a tablet without a login sees **Log in to choose**
   in the cards' place. Why not a waiter: one tap on the laptop's virtual card points the shop's name at an address no
   tablet can reach, and the kitchen tickets stop. Why the card and not its address: the router may give the PC

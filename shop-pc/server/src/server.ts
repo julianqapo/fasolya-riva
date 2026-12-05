@@ -125,6 +125,10 @@ const storageError = (res: ServerResponse, status: number, error: string, messag
 
 /** The tablet's address on the shop's network, as the connection itself shows it (never a header: LOGIN TRY LIMIT RULE
  *  point 6). An IPv4 address seen through IPv6 (::ffff:192.168.1.7) is written as plain IPv4. */
+/** The page that asks (its Origin) is on the address the request came to: the PC's own setup page, never another site. */
+const sameSite = (origin: string, host: string | undefined) => {
+  try { return !!host && new URL(origin).host === host.toLowerCase(); } catch { return false; }
+};
 const tabletAddress = (req: IncomingMessage) => (req.socket.remoteAddress ?? "").replace(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/, "$1");
 
 /** PostgreSQL's five-letter code of a failure, else null. A digit is in every one of them, and in no file or network error ("EPIPE"). */
@@ -436,6 +440,12 @@ export function createHandler(deps: Deps) {
    *  emergency door, while that door is open, it stays open too: staff see whose PC it is before they log in again. */
   async function setupCall(req: IncomingMessage, res: ServerResponse, path: string) {
     const here = ["127.0.0.1", "::1"].includes(tabletAddress(req));   // asked on this computer itself
+    // only the setup page itself, at the address it was opened on: a browser names the page that asks (Origin). Why: any web page
+    // open on this PC asks from this computer too, with no login. Example: an ad on a news page Riva reads at the counter picked
+    // the PC's hidden WSL card, and every tablet showed "server offline". A program on this PC sends no Origin and is let in.
+    if (req.method !== "GET" && req.headers.origin !== undefined && !sameSite(req.headers.origin, req.headers.host)) {
+      json(res, 403, appError("OTHER_PAGE", "only the setup page of this PC may do this")); return;
+    }
     // this PC's version: any staff login reads it (Settings shows it); Update now is the owner's (CLAUDE.md section 2). While this
     // PC does not work yet, whoever sits at it: nobody can log in. Example: Riva's new PC was set up with last month's Setup, so
     // its copy stopped (PC_OLDER); the new version was downloaded and nobody could install it, and her restaurant stood still
