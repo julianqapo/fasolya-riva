@@ -18,7 +18,14 @@ test("the PC's own login is accepted with its claims", async () => {
   assert.deepEqual(verifyJwt(token, KEY, NOW + 60), { ...claimsFor(1, 1000, NOW, "s") });
 });
 
-test("refused: another key, a changed claim, alg none, expired, from the future, longer than a shift, bad claims", async () => {
+// before, a login that looked made in the future was refused: the PC's clock 4 minutes fast, set right by Windows at 8 pm on a
+// Friday, and every waiter was sent back to the login page for 3 minutes. Only this PC signs its logins: its signature is enough
+test("the PC's clock set back: every login it made keeps working", async () => {
+  const made = claimsFor(1, 1000, NOW + 4 * 60, "s");
+  assert.equal(verifyJwt(await signJwt(made, KEY), KEY, NOW)?.id_staff, 1000);
+});
+
+test("refused: another key, a changed claim, alg none, expired, longer than a shift, bad claims", async () => {
   const good = claimsFor(1, 1000, NOW, "s");
   assert.equal(verifyJwt(await signJwt(good, "x".repeat(43)), KEY, NOW), null, "signed with another key (e.g. the cloud's)");
   const [h, , s] = (await signJwt(good, KEY)).split(".");
@@ -26,7 +33,6 @@ test("refused: another key, a changed claim, alg none, expired, from the future,
   assert.equal(verifyJwt(`${b64({ alg: "none" })}.${b64(good)}.`, KEY, NOW), null, "alg none");
   assert.equal(verifyJwt(forge({ alg: "HS512" }, good), KEY, NOW), null, "another algorithm");
   assert.equal(verifyJwt(forge({ alg: "HS256" }, good), KEY, good.exp), null, "expired");
-  assert.equal(verifyJwt(forge({ alg: "HS256" }, { ...good, iat: NOW + 3600, exp: NOW + 7200 }), KEY, NOW), null, "issued in the future");
   assert.equal(verifyJwt(forge({ alg: "HS256" }, { ...good, exp: NOW + 13 * 3600 }), KEY, NOW), null, "longer than 12 hours");
   assert.equal(verifyJwt(forge({ alg: "HS256" }, { ...good, role: "service_role" }), KEY, NOW), null, "another role");
   assert.equal(verifyJwt(forge({ alg: "HS256" }, { ...good, id_staff: "1000" }), KEY, NOW), null, "a staff id that is not a number");
