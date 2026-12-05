@@ -47,14 +47,25 @@ Who uses it: any active staff member (or the owner with their POS login), standi
   The old change history comes afterwards in the background, tried again by itself until it is done, and is not in the percentage.
 - **Ready:** **Open the app** goes to the login on this PC. While photos still move (owner, 2026-12-01: the tables first,
   then the photos), a bar under it with the percentage, "138 of 300 photos copied" (or "sent to the cloud") and the time
-  left; the page asks the PC again every 3 seconds. A hybrid PC also shows its emergency address on the Wi-Fi
-  (`http://riva-fasolya.local`, and under it its numeric address) beside a QR code that opens it: the way in when the
-  internet is down and a tablet never saved the link (emergency mode). Side by side, so the card fits every screen from a
-  390×844 phone up with the photo bar too.
+  left; the page asks the PC again every 3 seconds.
+- **The app's address** (Ready, and Approved while the business works on the cloud; owner, 2026-12-05): the address staff
+  open on their tablets, beside a QR code that opens it, following the internet. While the PC's name can be found:
+  `https://riva.local.fasolya.com`, "Staff open the app on their tablets here and install it". Once emergency mode opens
+  (3 failed looks in a row, about 3 minutes into an outage): the PC's number on the Wi-Fi, `http://192.168.1.20`, with the
+  announced `http://riva-fasolya.local` under it, "The internet is down: staff work on this PC here now". When the name works
+  again it goes back to the https one. The switch slides (two Reveals), and the page reads the PC every 3 seconds.
+  Why one address that follows the internet: the https name is the only one a tablet installs the app and gets push from,
+  and it cannot be found without internet, when only the number reaches the PC; the number, not the `.local` name, since
+  some older Android tablets do not understand `.local`. Example: a new waiter scanned the old code, which always opened the
+  plain emergency page, and could not install the app. (Replaced 2026-12-05: a hybrid PC showed only its emergency address
+  and its code, also on normal days.) A router that blocks public names pointing to local addresses keeps the PC in
+  emergency mode, so it always shows the number, which is right there. Side by side, so the card fits every screen from a
+  390×844 phone up with the photo bar too; on screens up to 720px tall Approved's two extra lines step aside for it, and a
+  narrow phone breaks the link after its `//`, never inside a word.
 - **Which network** (Ready and Approved, only when the PC has more than one network card; owner, 2026-12-02): "This PC has
   several networks. Choose the one the tablets are on", and a button per card (its name and address; the one that leads to
   the router marked "recommended", used until someone chooses). Chosen: one line, "Tablets reach this PC on Wi-Fi ·
-  192.168.1.20", with **Change**. While the cards are open the emergency address steps aside, and on Approved its last two
+  192.168.1.20", with **Change**. While the cards are open the app's address steps aside, and on Approved its last two
   lines slide away, so the card fits; on screens up to 800px tall the Ready (Approved) lines step aside for it too. Who may
   choose: anyone at the PC itself on this page (the installer opens it on localhost, where there is no PC login; another web page
   open on the PC is refused, OTHER_PAGE, also one that points its own name at the PC (DNS rebinding): the PC answers its setup

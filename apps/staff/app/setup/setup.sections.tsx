@@ -19,6 +19,7 @@ import { businessZone } from "@fasolya/services/zone";
 import { photoBar } from "@fasolya/services/shop-pc";
 import { setupHelp } from "./setup.help.ts";
 import { setupErrorKey, type SetupState } from "./setup.logic.ts";
+import { appAddress } from "./setup.view.shared.ts";
 import styles from "./setup.module.css";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -91,15 +92,15 @@ function Older({ t, s, touch }: Omit<P, "language">) {
 
 /** A stage told in a few short lines under its icon and title (NO WALLS OF TEXT). */
 /** aside: on a short screen these lines step aside (FITS THE SCREEN), for the network choice under them */
-function Lines({ icon, tone, title, lines, aside = false, more = [], showMore = true }: { icon: typeof Server; tone: "ok" | "wait" | "danger";
-  title: string; lines: string[]; aside?: boolean; more?: string[]; showMore?: boolean }) {
+function Lines({ icon, tone, title, lines, aside = false, more = [], showMore = true, moreShort = false }: { icon: typeof Server; tone: "ok" | "wait" | "danger";
+  title: string; lines: string[]; aside?: boolean; more?: string[]; showMore?: boolean; moreShort?: boolean }) {
   return (
     <div className={`${styles.lines} ${aside ? styles.asideShort : ""}`}>
       <span className={`${styles.stageIcon} ${styles[tone]}`}><Icon icon={icon} /></span>
       <b className={styles.stageTitle}>{title}</b>
       {lines.map((l) => <p key={l} className={styles.line}>{l}</p>)}
       {/* lines that slide away while something more urgent needs the room (the network question) */}
-      {more.length > 0 && <Reveal show={showMore} gap={6}><div className={styles.lines}>{more.map((l) => <p key={l} className={styles.line}>{l}</p>)}</div></Reveal>}
+      {more.length > 0 && <Reveal show={showMore} gap={6}><div className={`${styles.lines} ${moreShort ? styles.moreShort : ""}`}>{more.map((l) => <p key={l} className={styles.line}>{l}</p>)}</div></Reveal>}
     </div>
   );
 }
@@ -221,7 +222,7 @@ function Approved({ t, language, s, touch }: P) {
       <Reveal show={!again || (!s.againOpen && !s.status?.problem)}>
         <div className={again ? styles.asideShorter : undefined}>
           <Lines icon={ShieldCheck} tone="ok" title={t("approved.title")} lines={[t("approved.line")]} more={[t("approved.cloud"), t(again ? "approved.again" : "approved.next")]}
-            aside={(s.status?.network?.cards.length ?? 0) > 1} showMore={!networkOpen(s)} />
+            aside={(s.status?.network?.cards.length ?? 0) > 1} showMore={!networkOpen(s)} moreShort={!again} />
         </div>
       </Reveal>
       <div className={styles.actions}>
@@ -233,6 +234,7 @@ function Approved({ t, language, s, touch }: P) {
       {!again && <Reveal show={s.notYet && !s.status?.problem}><p className={styles.hint} role="status">{t("check.not_yet")}</p></Reveal>}
       {!again && <Problem t={t} error={s.error} />}
       <Reveal show={!again || !s.againOpen}><Network t={t} s={s} touch={touch} /></Reveal>
+      {!again && <AppAddress t={t} s={s} />}
       {again && <StartAgain t={t} language={language} s={s} touch={touch} />}
     </>
   );
@@ -289,7 +291,6 @@ function Network({ t, s, touch }: { t: T; s: SetupState; touch: boolean }) {
 /** Ready: staff log in on this PC. The photos follow the tables (IMAGE SYNC RULE): while some still move, a bar for each
  *  direction under Open the app, since the business already works. */
 function Ready({ t, language, s, touch }: { t: T; language: Language; s: SetupState; touch: boolean }) {
-  const e = s.status?.emergency;
   const ph = s.status?.photos ? photoBar(s.status.photos) : null;
   return (
     <>
@@ -303,20 +304,34 @@ function Ready({ t, language, s, touch }: { t: T; language: Language; s: SetupSt
             detail={t(`photos.${ph.kind}`, { done: formatNumber(ph.done, language), total: formatNumber(ph.total, language) })} />
         </div>}
       </Reveal>
-      {/* emergency mode: this PC's own address on the Wi-Fi and a QR code that opens it, the way in when the links fail;
-          hidden while a network is being chosen, since the address may be the wrong card's until then */}
-      <Reveal show={!!e?.address && !s.status?.network?.ask && !s.netOpen}>
-        {e?.address && <div className={`${styles.again} ${styles.door}`}>
-          <div className={styles.doorText}>
-            <p className={styles.hint}>{t(e.state === "closed" ? "emergency_pc.normal" : "emergency_pc.open")}</p>
-            {/* the announced name, and under it the saved address for a tablet that does not understand .local names */}
-            <p className={styles.address}><b>http://{e.name}</b><span>http://{e.address}</span></p>
-          </div>
-          <div className={styles.qr}><QrCode text={`http://${e.address}/`} label={t("emergency_pc.qr")} size={160} /></div>
-        </div>}
-      </Reveal>
+      <AppAddress t={t} s={s} />
     </>
   );
+}
+
+/** The address staff open on their tablets, with its QR code, following the internet (owner, 2026-12-05): the secure name
+ *  while it can be found (the app installs and gets push only there), the PC's number on the Wi-Fi while emergency mode is
+ *  open, since the name cannot be found then; the announced .local name under it, for whoever types. A cloud business's PC
+ *  has no emergency mode: always the name. Two Reveals, so the switch slides, never pops. Hidden while a network is being
+ *  chosen, since the name and the number may be the wrong card's until then. */
+function AppAddress({ t, s }: { t: T; s: SetupState }) {
+  const a = appAddress(s.status), quiet = !networkOpen(s);
+  const one = (down: boolean) => {
+    const show = quiet && !!a && a.down === down;
+    return (
+      <Reveal show={show}>
+        {show && a && <div className={`${styles.again} ${styles.door}`}>
+          <div className={styles.doorText}>
+            <p className={styles.hint}>{t(down ? "app_address.down" : "app_address.up")}</p>
+            {/* a narrow phone breaks the link after its "//", never inside a word ("fasolya.co m") */}
+            <p className={styles.address}><b>{a.shown.slice(0, a.shown.indexOf("//") + 2)}<wbr />{a.shown.slice(a.shown.indexOf("//") + 2)}</b>{a.also && <span>{a.also}</span>}</p>
+          </div>
+          <div className={styles.qr}><QrCode text={a.link} label={t(down ? "app_address.qr_down" : "app_address.qr_up")} size={160} /></div>
+        </div>}
+      </Reveal>
+    );
+  };
+  return <>{one(false)}{one(true)}</>;
 }
 
 function Failed({ t, code, onRetry, touch }: { t: T; code: string; onRetry: () => void; touch: boolean }) {

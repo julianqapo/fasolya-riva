@@ -75,6 +75,8 @@
 
 /* a short screen with the network choice: the Ready (or Approved) lines step aside for it; Open the app says it is ready */
 @media (max-height: 800px) { .asideShort { display: none; } }
+/* a short screen on Approved: its two extra lines step aside for the app's address and its QR code, which staff need there */
+@media (max-height: 720px) { .moreShort { display: none; } }
 /* a short screen, on a PC that may start again: the lines step aside for its button */
 @media (max-height: 680px) { .asideShorter { display: none; } }
 /* short screens: the line under Fasolya steps aside first (with an error shown, the form needs the height up to 860px) */

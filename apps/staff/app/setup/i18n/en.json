@@ -97,9 +97,6 @@
   "help.unsent_list.summary": "Shows what never reached the cloud.",
   "help.unsent_list.step.1": "Log in, then enter each item on the cloud.",
   "approved.cloud": "Tablets work through this PC and it prints; it needs the internet.",
-  "emergency_pc.normal": "If the internet goes down, staff open this PC here:",
-  "emergency_pc.open": "The internet is down: staff work on this PC here now:",
-  "emergency_pc.qr": "Scan to open this PC on the Wi-Fi",
   "network.label": "Tablets reach this PC on",
   "network.ask": "This PC has several networks. Choose the one the tablets are on.",
   "network.card": "{name} · {address}",
@@ -128,5 +125,9 @@
   "older.update": "Update now",
   "error.NO_UPDATE": "That version is not ready any more. It downloads again by itself.",
   "help.update.summary": "Installs the new version, then the copy goes on by itself.",
-  "help.update.step.1": "Only on this PC, when its program is older than the cloud."
+  "help.update.step.1": "Only on this PC, when its program is older than the cloud.",
+  "app_address.up": "Staff open the app on their tablets here and install it:",
+  "app_address.down": "The internet is down: staff work on this PC here now:",
+  "app_address.qr_up": "Scan to open the app on this tablet",
+  "app_address.qr_down": "Scan to open this PC on the Wi-Fi"
 }
