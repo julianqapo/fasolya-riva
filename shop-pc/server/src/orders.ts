@@ -2,7 +2,8 @@
 // CHECK, "On reject"). The orders wait on the cloud only; the bill is on this PC. The tablet asks exactly what it asks the
 // cloud in cloud mode (the same staff app, the same calls: CLAUDE.md section 5), and the PC does the hybrid steps itself:
 //   approve_online_order_cloud(p_order_group, p_rejected) →
-//     0. FETCH: reads the order's rows from the cloud (never from the tablet) and checks each is still waiting;
+//     0. FETCH: reads the order's rows from the cloud (never from the tablet); only those still waiting are answered, whatever
+//        happened to the rest (0223), and a takeaway's accepted ones join the bill its order's accepted dishes are on;
 //     1. LOCAL first: approve_online_order on this PC's database puts the ticked lines on one bill;
 //     2. CLOUD second: set_pending_order_status marks them approved and the unticked ones rejected, each only if still
 //        waiting. A line the customer cancelled (or that expired) meanwhile is taken off the bill again. If the internet
@@ -10,7 +11,7 @@
 //        on no bill, so this PC keeps them in a file until the cloud heard them (app-order-refusals.json). Why: forgotten, they
 //        stayed "waiting" for good. Example: Riva accepts Sara's burger and refuses the fries as the internet drops; Sara's
 //        phone said "waiting" for the fries all evening, and no tablet could refuse them any more.
-//   every line unticked → the reject, refused when a line of the order is already on a bill.
+//   every line unticked → the reject, refused when a line refused is already on a bill.
 //   reads of reservation_order_pending and customer → passed on to the cloud, after the same permission the cloud's own
 //     staff policy needs (DELIVERY READ RULE; customer_staff_read), limited to this PC's business.
 // The PC answers one business only (BUSINESS ISOLATION RULE): the tablet's login, the device token and every read are that one.
@@ -124,18 +125,21 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
     // 0. FETCH: the rows themselves, from the cloud; nothing about the order comes from the tablet
     const search = new URLSearchParams({ select: PENDING_COLUMNS, id_business: `eq.${biz}`, order_group: `eq.${group}`, order: "id" });
     const rows = JSON.parse((await deps.cloud.read("reservation_order_pending", search)).body) as Pending[];
-    if (!rows.length || rows.some((r) => r.status !== "pending" || (r.is_gift_wish && !r.id_customer_gifter))) {
-      throw new OrderError(409, "ORDER_NOT_PENDING", "this order was cancelled or handled already");
-    }
+    // only the dishes still waiting are answered, whatever happened to the rest of the order (approve_online_order_cloud, 0223)
+    const waiting = rows.filter((r) => r.status === "pending" && !(r.is_gift_wish && !r.id_customer_gifter));
+    if (!waiting.length) throw new OrderError(409, "ORDER_NOT_PENDING", "this order was cancelled or handled already");
     const ids = new Set(rows.map((r) => r.id));
     if (rejected.some((r) => !ids.has(r.id))) throw new OrderError(400, "INVALID_VALUE", "an unticked line is not in this order");
     const rejectedIds = new Set(rejected.map((r) => r.id));
-    const ticked = rows.filter((r) => !rejectedIds.has(r.id));
+    if (rejected.some((r) => !waiting.some((w) => w.id === r.id))) {
+      throw new OrderError(409, "ORDER_NOT_PENDING", "an unticked item was cancelled or handled already");
+    }
+    const ticked = waiting.filter((r) => !rejectedIds.has(r.id));
     const rejectItems = rejected.map((r) => ({ id: r.id, status: "rejected", id_staff: claims.id_staff, reason: r.reason }));
 
     if (!ticked.length) {
       // On reject: never for an order already on a bill (approved here while the cloud did not hear it)
-      const onBill = await linesOf(biz, [...ids]);
+      const onBill = await linesOf(biz, [...rejectedIds]);
       if (onBill.length) {
         throw new OrderError(409, "ALREADY_ON_BILL", `already approved, it is on bill #${onBill[0].id_reservation}`, { id_reservation: onBill[0].id_reservation });
       }
@@ -148,10 +152,13 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
 
     // 1. LOCAL first: the lines go on one bill with the cloud's own values (WHO MAY CALL IT); a retry adds nothing twice
     const f = ticked[0];
+    // a takeaway or delivery dish joins the bill the order's accepted dishes are on, never a second order in the customer's app
+    const accepted = rows.filter((r) => r.status === "approved").map((r) => r.id);
+    const bill = f.id_reservation ?? (accepted.length ? (await linesOf(biz, accepted))[0]?.id_reservation ?? null : null);
     const lines = ticked.map((r) => ({ id_pending: r.id, id_product: r.id_product, quantity: r.quantity, note: r.note, price_shown: r.price_shown }));
     const inputs = f.is_gift_wish
       ? [biz, claims.id_staff, JSON.stringify(lines), "on_site", f.id_customer_gifter, f.id_reservation_gifter, null, null, f.id_reservation]
-      : [biz, claims.id_staff, JSON.stringify(lines), f.order_type, f.id_customer, f.id_reservation, f.delivery_phone, f.delivery_address, null];
+      : [biz, claims.id_staff, JSON.stringify(lines), f.order_type, f.id_customer, bill, f.delivery_phone, f.delivery_address, null];
     let result: { id_reservation: number; approved: number[] };
     try {
       result = await asPc(claims, `SELECT public.approve_online_order($1, $2, $3::jsonb, $4::public.order_type, $5::uuid, $6, $7, $8, $9) AS r`, inputs);
@@ -165,8 +172,8 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
       // the order's own bill (the table, or a wish's wisher) is closed here before the cloud heard it: nobody is left to
       // serve it, so it ends now (GIFT WISH RULE step 4, BILL CLOSED, ORDERS WAITING). A closed gifter's bill is left to the
       // cloud, which opens the wish again when that bill arrives (GIFT WISH RULE step 5).
-      if (codeOf(e) === "BILL_CLOSED" && f.id_reservation !== null && await billClosed(claims, f.id_reservation)) {
-        await setStatus(rows.map((r) => ({ id: r.id, status: "expired" }))).catch(() => undefined);
+      if (codeOf(e) === "BILL_CLOSED" && bill !== null && await billClosed(claims, bill)) {
+        await setStatus(waiting.map((r) => ({ id: r.id, status: "expired" }))).catch(() => undefined);
       }
       throw e;
     }

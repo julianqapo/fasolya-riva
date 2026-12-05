@@ -177,6 +177,27 @@ test("reject: every line unticked, nothing on a bill; refused once a line is alr
   assert.equal(p.rows[0].status, "pending", "the customer never sees rejected for a dish on the way");
 });
 
+// before, a dish still waiting could not be answered once the rest of its order was accepted ("handled already"), and it waited 30
+// minutes to expire. Example: the shop PC's database restarted as staff accepted Sara's grill and refused the cake: the grill was on
+// the bill, the cake still waiting, and no tablet could refuse it
+test("a dish still waiting after the rest of its order was accepted: staff answer it on its own; accepted, it joins the same bill", { skip }, async () => {
+  reset();
+  const o = order([{}, { quantity: 2 }, { quantity: 3 }]);
+  const later = o.rows.slice(1);
+  for (const r of later) r.order_group = randomUUID();   // only the first is answered at first
+  assert.equal((await approve(o.group)).status, 200);
+  for (const r of later) r.order_group = o.group;
+  assert.deepEqual(o.rows.map((r) => r.status), ["approved", "pending", "pending"]);
+  assert.equal(await codeOf(await approve(o.group, [{ id: o.rows[0].id, reason: "no" }])), "ORDER_NOT_PENDING", "a dish already accepted is not refused");
+  const r = await approve(o.group, [{ id: o.rows[1].id, reason: "none left" }]);
+  assert.equal(r.status, 200, await r.clone().text());
+  assert.deepEqual(o.rows.map((x) => [x.status, x.rejected_reason ?? null]), [["approved", null], ["rejected", "none left"], ["approved", null]]);
+  const on = await linesOn(o.rows.map((x) => x.id));
+  assert.deepEqual(on.map((l) => Number(l.id_pending)), [o.rows[0].id, o.rows[2].id]);
+  assert.equal(on[1].id_reservation, on[0].id_reservation, "the order's own bill, never a second takeaway");
+  assert.equal(await codeOf(await approve(o.group)), "ORDER_NOT_PENDING", "nothing left waiting");
+});
+
 test("the internet drops between the two steps: a retry adds nothing twice, and the APPROVAL CHECK tells the cloud", { skip }, async () => {
   reset();
   const o = order();

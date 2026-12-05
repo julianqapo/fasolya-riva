@@ -766,5 +766,33 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p 
    AND p.proname <> ALL (ARRAY['list_my_orders'])), NULL, 'I18 every function that looks for an app order''s line skips cancelled ones');
 SELECT is(atk.drift(), '', 'I18 every cache still matches its rows');
 
+-- I19 (0223): every dish still waiting is the staff's to answer, whatever happened to the rest of its order. Example: the shop PC
+-- put Sara's grill on the bill and told the cloud, and its database restarted before it told the cloud the salad and cake;
+-- before, staff could answer neither ("handled already") and both waited 30 minutes to expire. An accepted one joins the order's
+-- own bill: a second takeaway bill would make a second order in Sara's app
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order('dddddddd-0000-4000-8000-000000000019', 901,
+  '[{"id_product":5001,"quantity":1},{"id_product":5001,"quantity":2},{"id_product":5001,"quantity":3}]', 'takeaway', 5000, NULL)$$, 'I19 setup: c5 orders three dishes');
+SELECT order_group AS g19 FROM public.reservation_order_pending WHERE id_business = 901 AND id_customer = atk.c(5) ORDER BY id DESC LIMIT 1 \gset
+SELECT (SELECT id FROM public.reservation_order_pending WHERE order_group = :'g19' ORDER BY id LIMIT 1) AS i19a,
+       (SELECT id FROM public.reservation_order_pending WHERE order_group = :'g19' ORDER BY id OFFSET 1 LIMIT 1) AS i19b,
+       (SELECT id FROM public.reservation_order_pending WHERE order_group = :'g19' ORDER BY id OFFSET 2 LIMIT 1) AS i19c \gset
+-- the first went on a bill and the cloud heard it; the other two never reached the cloud
+SELECT public.approve_online_order(901, 5003, jsonb_build_array(jsonb_build_object('id_pending', :i19a, 'id_product', 5001, 'quantity', 1, 'note', NULL,
+  'price_shown', 15000)), 'takeaway', atk.c(5), NULL, NULL, NULL, NULL) ->> 'id_reservation' AS i19bill \gset
+UPDATE public.reservation_order_pending SET status = 'approved', id_staff_approved = 5003, approved_at = now() WHERE id = :i19a;
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.approve_online_order_cloud(%L, jsonb_build_array(jsonb_build_object('id', %s, 'reason', 'no')))$$,
+  :'g19', :i19a), 'ORDER_NOT_PENDING', 'I19 a dish already accepted is not refused');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.approve_online_order_cloud(%L, jsonb_build_array(jsonb_build_object('id', %s, 'reason', 'none left')))$$,
+  :'g19', :i19b), 'I19 allowed: the two still waiting answered on their own');
+SELECT is((SELECT string_agg(status::text, ',' ORDER BY id) FROM public.reservation_order_pending WHERE order_group = :'g19'),
+  'approved,rejected,approved', 'I19 the refused one rejected, the other accepted, the first untouched');
+SELECT is((SELECT id_reservation FROM public.reservation_order WHERE id_business = 901 AND id_reservation_order_pending = :i19c), :i19bill::bigint,
+  'I19 the accepted one joins the order''s own bill');
+SELECT is((SELECT count(*) FROM public.customer_order_tracking WHERE id_business = 901 AND id_customer = atk.c(5) AND id_reservation IN
+            (SELECT id_reservation FROM public.reservation_order WHERE id_business = 901 AND id_reservation_order_pending IN (:i19a, :i19b, :i19c))), 1::bigint,
+  'I19 one order in the customer''s app, never a second');
+SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.approve_online_order_cloud(%L)', :'g19'), 'ORDER_NOT_PENDING',
+  'I19 nothing left waiting');
+
 SELECT * FROM finish();
 ROLLBACK;

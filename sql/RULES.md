@@ -2160,14 +2160,20 @@ On approve: real rows are INSERTED into reservation_order by approve_online_orde
 Approval order (Mode A):
   0. FETCH: the waiter's tablet sends only "approve order G, reject lines Y with this
      reason" to the local server. The local server reads every row of order_group G
-     from the cloud, checks that each is still status = 'pending' and belongs to
-     this business (for a gift wish also that it has a gifter, and it passes the
+     from the cloud, keeps those still status = 'pending' of this business (for a
+     gift wish also with a gifter, and it passes the
      gifter's bill and the wisher's bill as GIFT WISH RULE step 4 says),
      and passes their values (product, quantity, note, price_shown (SHOWN PRICE RULE), order_type,
      id_customer, id_reservation, delivery_phone, delivery_address and each line's
-     pending id) to approve_online_order as inputs. If the order is no longer pending
-     (the customer cancelled it, or another waiter already handled it), nothing
-     is added and the waiter sees why.
+     pending id) to approve_online_order as inputs. If no line is pending any more
+     (the customer cancelled it, or another waiter already handled it), or a line
+     refused is not, nothing is added and the waiter sees why.
+     A line still waiting is answered on its own, whatever happened to the rest of its
+     order (0223); a takeaway or delivery one then joins the bill its order's accepted
+     lines are on (passed as id_reservation), never a second order in the customer's app.
+     Why: one line answered must never trap the rest. Example: the shop PC put Sara's
+     grill on the bill and told the cloud, then restarted before it told the salad;
+     before 0223 no tablet could accept or refuse the salad, and it expired 30 minutes later.
      Why: the pending rows exist only on the cloud, and approve_online_order runs in
      the local database, which cannot read the cloud. The server is connected to
      both, so it reads from the cloud and hands the values over. The tablet never
@@ -3065,8 +3071,8 @@ ERROR LAYERS RULE (closed decision):
   correct_transaction: cancelling or moving a debt part of which was already paid; cancel that payment first; 0130, and
   on each bill by trg_reservation_transaction_overpay_debt, 0140: BILL DEBT RULE, PAID DEBT STAYS),
   CUSTOMER_REMOVED (the same two: a change to a removed customer's debt, 0130), ORDER_NOT_PENDING
-  (approve_online_order_cloud: a line of the order is no longer waiting, or a gift wish has no
-  gifter), NOT_FOUND (an
+  (approve_online_order_cloud: no line of the order is still waiting, a line refused is not (0223), or a gift
+  wish has no gifter), NOT_FOUND (an
   id the caller sent is not in the caller's business, BUSINESS ISOLATION RULE). A new
   guard adds its code here in the same change. Other guards in this document that do not
   show a DETAIL code yet (e.g. insufficient funds, batch would go negative, append-only)
