@@ -220,13 +220,13 @@ export function createHandler(deps: Deps) {
     if (!claims) return false;
     const token = (req.headers.authorization ?? "").slice(7), me = deps.identity();
     const ask = () => staffNow(token, claims, undefined, 3000).then((s) => s.active, () => true);
-    // a PC working on its own database: no answer refuses. Why: that only happens while its own PostgreSQL restarts, and then a waiter
-    // switched off at 6 pm read the network cards and the unsent changes. It is answered DATABASE_AWAY, never "log in again": the
-    // person is logged in. Example: Riva's owner, on Settings → Shop PC as PostgreSQL restarted, was offered "Log in" for nothing
+    // a PC working on its own database: no answer refuses. Why: a waiter switched off at 6 pm read the network cards and the unsent
+    // changes while PostgreSQL restarted. Only the database's own "not active" is "log in again": any failure (restarting, too busy to
+    // answer within 3 seconds, out of connections) is DATABASE_AWAY, and the person stays logged in. Why: the app signs out on "log in
+    // again". Example: on a Friday night a report kept the database busy, one status check ran out of time, and Omar's tablet went to
+    // the login page in the middle of an order
     if (me.ready && me.mode !== "cloud") return staffNow(token, claims, undefined, 3000).then((s) => s.active, (e: unknown) => {
-      const away = asAway(e);
-      if (away) throw away;
-      return false;
+      throw asAway(e) ?? new DatabaseAway(e);
     });
     if (verifyJwt(token, deps.key, now())) return true;
     for (const [k, v] of statusAsked) if (v.until <= now()) statusAsked.delete(k);

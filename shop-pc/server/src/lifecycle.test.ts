@@ -471,9 +471,11 @@ test("the status on a PC that works on its own database: a database that does no
   assert.deepEqual([r.status, r.body.code, r.body.asked_by], [500, "DATABASE_AWAY", undefined], "the database restarts: nothing of the status, and why");
   r = await call(restarting, "POST", "/setup/v1/check");
   assert.deepEqual([r.status, r.body.code], [500, "DATABASE_AWAY"], "Check now the same");
-  // the one stand-in: a failure nobody foresaw cannot be made happen for real; it lets nobody in either
+  // the one stand-in: a failure nobody foresaw cannot be made happen for real; it lets nobody in either, and never says "log in
+  // again", which signs the tablet out (a busy database's time-out is proven for real in server.int.test.ts)
   const broken = handlerWith({ staffNow: async () => { throw new Error("something nobody foresaw"); } });
-  assert.deepEqual([(await call(broken)).status, (await call(broken)).body.code], [401, "LOGIN_AGAIN"], "any other failure still lets nobody in");
+  r = await call(broken);
+  assert.deepEqual([r.status, r.body.code, r.body.asked_by], [500, "DATABASE_AWAY", undefined], "any other failure lets nobody in, and keeps the login");
 });
 
 // before, any web page open on the shop PC could press the setup page's buttons: it asks from this computer too, with no login.

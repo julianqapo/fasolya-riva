@@ -24,7 +24,7 @@ export function createStaffNow(deps: { db: Database; key: string; identity: () =
         const r = (await q("SELECT public.fn_rls_staff_business() AS active, CASE WHEN $1::text IS NOT NULL THEN public.fn_rls_staff_business_with(ARRAY[$1::text]) END AS may",
           [permission ?? null])).rows[0] as { active: unknown; may: unknown } | undefined;
         return { active: mine(r?.active), may: mine(permission ? r?.may : r?.active) };
-      });
+      }, waitMs);   // the same wait as on the cloud: the setup status asks with 3 seconds, so a busy database never holds a tablet 10
     }
     // a login this PC signed before the business moved to the cloud: the cloud does not know it
     if (!deps.cloud || verifyJwt(token, deps.key, now())) return { active: false, may: false };

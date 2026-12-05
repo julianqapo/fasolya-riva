@@ -387,6 +387,26 @@ async function anotherPc(deps: Partial<Parameters<typeof createHandler>[0]>) {
   return { url: `http://127.0.0.1:${(pc.address() as { port: number }).port}`, close: () => { pc.closeAllConnections(); pc.close(); } };
 }
 
+// before, a status check that ran out of time on a busy database answered "log in again", and the app signs out on that. Example: on a
+// Friday night a report kept the database busy, and Omar's tablet went to the login page in the middle of an order
+test("the status on a busy database: never \"log in again\", and answered within its 3 seconds", { skip }, async (t) => {
+  const pc = await anotherPc({ setup: { status: () => ({ stage: "ready", slug: "riva", asked_by: "waiter", problem: null }) } as never });
+  const busy = new pg.Client({ connectionString: ADMIN_URL });
+  await busy.connect();
+  t.after(async () => { await busy.query("ROLLBACK").catch(() => undefined); await busy.end(); pc.close(); });
+  const waiter = await token();
+  const ask = () => fetch(`${pc.url}/setup/v1/status`, { headers: { host: "riva.local.fasolya.com", authorization: `Bearer ${waiter}` } });
+  assert.equal((await ask()).status, 200, "a quiet database: the status");
+  // the staff table held by another transaction, as a long report or a migration can: the check waits until its time ends
+  await busy.query("BEGIN");
+  await busy.query("LOCK TABLE public.staff IN ACCESS EXCLUSIVE MODE");
+  const started = Date.now(), r = await ask(), body = await r.json() as { code?: string; asked_by?: unknown };
+  assert.deepEqual([r.status, body.code, body.asked_by], [500, "DATABASE_AWAY", undefined], "nothing of the status, and the tablet stays logged in");
+  assert.ok(Date.now() - started < 6000, `answered after ${Date.now() - started} ms, not the 10 s of a normal call`);
+  await busy.query("ROLLBACK");
+  assert.equal((await ask()).status, 200, "free again: the status");
+});
+
 // before, these were one line in a file on the shop's computer: waiters saw "Something went wrong" all evening and the developer
 // heard nothing (NOTHING STOPS THE PROGRAM)
 test("a request that fails in a way nobody foresaw: in the developer's error log, once; what the request itself did wrong is not", { skip }, async (t) => {
