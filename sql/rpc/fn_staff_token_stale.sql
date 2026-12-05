@@ -12,7 +12,12 @@
 -- TABLES:    none
 -- LOCKS:     none (reads only the login)
 -- CHECKS:    see PURPOSE. The time is compared to the second, because iat is whole seconds: a token issued in the
---            same second as the change is accepted.
+--            same second as the change is accepted. A login_valid_from later than the right time now (fn_login_time) counts
+--            as now (0227). Why: a shop PC whose clock was fast with no internet dated a password change in its future; once
+--            the clock was set right, every new login was older than it. Example: the clock 3 hours fast, Riva changed Omar's
+--            password at 20:00 (the PC said 23:00); his new login was refused until 23:00. Accepted: a login made with the old
+--            password while the clock was fast, at most an hour ahead (jwt.ts: verifyJwt refuses more), works until the right
+--            time reaches it.
 -- CALLED BY: fn_staff_login, fn_rls_staff_business, fn_rls_staff_business_with
 -- ACCESS:    internal, never granted. SET search_path = ''.
 -- ERRORS:    none
@@ -27,7 +32,9 @@ AS $$
          NOT (auth.jwt() ? 'iat') OR NOT (auth.jwt() ? 'exp')
       OR (auth.jwt() ->> 'exp')::numeric - (auth.jwt() ->> 'iat')::numeric > 12 * 3600
       OR (p_login_valid_from IS NOT NULL
-          AND (auth.jwt() ->> 'iat')::numeric < pg_catalog.date_part('epoch', pg_catalog.date_trunc('second', p_login_valid_from))))
+          -- 0227: a logout dated after the right time now counts as now (a clock that was fast, then set right)
+          AND (auth.jwt() ->> 'iat')::numeric < pg_catalog.date_part('epoch', pg_catalog.date_trunc('second',
+                LEAST(p_login_valid_from, public.fn_login_time())))))
 $$;
 ALTER FUNCTION public.fn_staff_token_stale(timestamptz) OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_staff_token_stale(timestamptz) FROM PUBLIC;

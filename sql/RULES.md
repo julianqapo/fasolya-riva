@@ -2020,9 +2020,13 @@ check_staff_password; it carries no email) must carry its issue time (iat) and e
      RULE), the clock its logins carry. Why: dated with a wrong clock, a logout missed the old logins or ended the new ones.
      Example: the PC's clock a day ahead, Omar's new password was refused until the next day; a day behind, the phone with
      his old password kept working. The cloud never takes a time a connection set (0221).
-  2. A POS token issued before login_valid_from (compared to the second, since iat is whole seconds), without iat or
-     exp, or lasting more than 12 hours, is refused by fn_staff_login with LOGIN_AGAIN and reads nothing through the
+  2. A POS token issued before login_valid_from (compared to the second, since iat is whole seconds; a login_valid_from
+     later than fn_login_time counts as that time, 0227), without iat or exp, or lasting more than 12 hours, is refused by fn_staff_login with LOGIN_AGAIN and reads nothing through the
      RLS helpers (fn_staff_token_stale, one function for all three). The app sends that device to the login screen.
+     Why the later one counts as now: a shop PC with no internet trusts its own clock; fast, it dated a password change in its
+     future, and once the clock was right every new login was older than it. Example: the clock 3 hours fast, Riva changed
+     Omar's password at 20:00 (the PC said 23:00), and his new login was refused until 23:00. Accepted: a login made with the
+     old password while the clock was fast, at most an hour ahead, works until the right time reaches it.
   3. A reactivated member logs in again: a token from before the suspension stays refused.
   4. The owner's email login (Supabase Auth, it carries the email) is never refused by this rule: changing the owner's
      POS password logs out the POS devices, not the owner's phone.

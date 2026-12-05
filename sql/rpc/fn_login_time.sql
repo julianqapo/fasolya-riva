@@ -14,7 +14,7 @@
 -- LOCKS:     none
 -- CHECKS:    only where app.origin = 'local': the cloud never takes a time a connection set, so an old time could never
 --            keep a stolen login alive there. On the shop PC only its program sets it: tablets call public functions only.
--- CALLED BY: update_staff, apply_owner_pos_password (a guard test, attack 19 S09, refuses any other date for login_valid_from)
+-- CALLED BY: update_staff, apply_owner_pos_password, fn_staff_token_stale (a logout dated later counts as now, 0227); (a guard test, attack 19 S09, refuses any other date for login_valid_from)
 -- ACCESS:    internal, never granted. SET search_path = ''.
 -- ERRORS:    none
 

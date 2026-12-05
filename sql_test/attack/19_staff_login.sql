@@ -140,6 +140,19 @@ SELECT atk.refused(pg_temp.pos(902, 5001, '1 hour'), $$SELECT public.open_bill(g
 SELECT is(atk.q(pg_temp.pos(902, 5001, '1 hour'), 'SELECT count(*) FROM public.reservation')::int, 0, 'S09 ...reads no bills');
 SELECT is(atk.q(pg_temp.pos(902, 5001, '1 hour'), 'SELECT count(*) FROM public.staff')::int, 0, 'S09 ...reads no staff');
 SELECT atk.allowed(pg_temp.pos(902, 5001, '0'), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'S09 allowed: logged in again after the change');
+-- 0227: a password change dated in the future, as a shop PC whose clock was fast with no internet dates it, and that row synced;
+-- once the right time is known, a new login is not "made before the change". Before 0227 it was refused for the 3 hours.
+UPDATE public.staff SET login_valid_from = now() + interval '3 hours' WHERE id_business = 902 AND id = 5001;
+SELECT atk.allowed(pg_temp.pos(902, 5001, '0'), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'S09 allowed: a new login after a change dated in the future (the cloud: now)');
+SELECT atk.refused(pg_temp.pos(902, 5001, '1 hour'), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'LOGIN_AGAIN', 'S09 ...a token from before it stays refused');
+-- the shop PC: its program gives the right time (app.login_now, fn_login_time); read only, so nothing here is queued for sync
+CREATE TEMP TABLE s09_origin AS SELECT current_setting('app.origin', true) AS o;
+SELECT set_config('app.origin', 'local', false), set_config('app.login_now', now()::text, false);
+SELECT ok(atk.q(pg_temp.pos(902, 5001, '0'), 'SELECT count(*) FROM public.staff')::int > 0, 'S09 the shop PC with its clock set right: the new login reads');
+SELECT is(atk.q(pg_temp.pos(902, 5001, '1 hour'), 'SELECT count(*) FROM public.staff')::int, 0, 'S09 ...a token from before the change reads nothing');
+SELECT set_config('app.login_now', (now() + interval '4 hours')::text, false);
+SELECT is(atk.q(pg_temp.pos(902, 5001, '0'), 'SELECT count(*) FROM public.staff')::int, 0, 'S09 the shop PC while its clock is still fast: the change stands as dated');
+SELECT set_config('app.origin', COALESCE((SELECT o FROM s09_origin), ''), false), set_config('app.login_now', '', false);
 -- a new username, a suspension, a removal log out too; a reactivation does not bring an old token back
 SELECT atk.allowed(atk.owner(903), $$SELECT public.update_staff(5001, 'waiter2', NULL, NULL, NULL)$$, 'S09 setup: a new username');
 SELECT atk.refused(pg_temp.pos(903, 5001, '1 hour'), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'LOGIN_AGAIN', 'S09 the token from before the new username');

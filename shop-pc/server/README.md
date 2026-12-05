@@ -401,6 +401,8 @@ confirmed it, counted on from there). Why: a login carries the time it was made.
 could log in all evening. The PC's own logins to the cloud are renewed by the same time (`pairing.ts`). Why: with a clock 2 days behind, a 24-hour login
 was renewed after 60 hours; for 36 hours no app order came in and nothing was synced. When the clock jumps, the PC looks at its cloud logins at once. A password change is dated with the same time: `db.ts` gives it to every
 transaction (`app.login_now`, read by `fn_login_time`). Why: with the clock a day ahead, a new password was refused until the next day.
+A change dated while the clock was fast with no internet counts as "now" once the right time is known (fn_staff_token_stale, 0227).
+Why: otherwise Omar's new password, changed with the clock 3 hours fast, was refused for those 3 hours after the clock was set right.
 A clock years off refuses the cloud's certificate by its dates; only then is the same address asked without it, and only its time is read, for the
 warning. Why: otherwise the PC with the worst clock would say "no internet" and nobody would look at its date.
 
