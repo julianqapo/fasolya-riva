@@ -84,3 +84,16 @@ test("only a real WebP of 1 MB at most is a photo", () => {
   assert.equal(isWebp(Buffer.from("<svg onload=alert(1)>")), false);
   assert.equal(isWebp(Buffer.concat([webp, Buffer.alloc(1024 * 1024)])), false);
 });
+
+// before, a product's folder that was gone or not a folder when the list reached it threw, and the worker's whole round failed and
+// reached the developer as a fault. Here a file stands under a product's name, as a folder removed at that moment leaves nothing
+test("listing the photos: a product folder that is gone or not a folder is skipped, the rest are listed", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fasolya-photos-"));
+  try {
+    const s = createPhotoStore(dir);
+    const webp = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBP"), Buffer.alloc(8)]);
+    s.write("1/products/6/7.webp", webp);
+    writeFileSync(join(dir, "products", "5"), "not a folder");
+    assert.deepEqual(s.list().map((f) => f.local), ["products/6/7.webp"]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

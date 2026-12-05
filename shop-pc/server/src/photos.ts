@@ -64,7 +64,11 @@ export function createPhotoStore(dir: string) {
       try { products = readdirSync(join(dir, "products")); } catch { return out; }
       for (const p of products) {
         if (!/^\d+$/.test(p)) continue;
-        for (const n of readdirSync(join(dir, "products", p))) {
+        // a product's folder removed meanwhile (its last photo swept), or a file under that name: nothing to list. Why: it threw,
+        // and the whole round of the worker failed and reached the developer as a fault
+        let names: string[] = [];
+        try { names = readdirSync(join(dir, "products", p)); } catch { continue; }
+        for (const n of names) {
           const local = `products/${p}/${n}`;
           try { out.push({ local, at: statSync(join(dir, local)).mtimeMs }); } catch { /* removed meanwhile */ }
         }
