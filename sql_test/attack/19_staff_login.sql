@@ -153,6 +153,18 @@ SELECT is(atk.q(pg_temp.pos(902, 5001, '1 hour'), 'SELECT count(*) FROM public.s
 SELECT set_config('app.login_now', (now() + interval '4 hours')::text, false);
 SELECT is(atk.q(pg_temp.pos(902, 5001, '0'), 'SELECT count(*) FROM public.staff')::int, 0, 'S09 the shop PC while its clock is still fast: the change stands as dated');
 SELECT set_config('app.origin', COALESCE((SELECT o FROM s09_origin), ''), false), set_config('app.login_now', '', false);
+-- 0228: a login signed while the clock was fast (its time ahead of now) and a change made after the clock was set right. Before
+-- 0228 the old login carried a later time than the change and worked until the right time reached it (up to an hour)
+UPDATE public.staff SET login_valid_from = now() - interval '15 minutes' WHERE id_business = 902 AND id = 5001;
+SELECT atk.refused(pg_temp.pos(902, 5001, '-40 minutes'), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'LOGIN_AGAIN',
+  'S09 a login from a fast clock, the password changed 15 minutes ago: it may be older than the change, refused');
+SELECT is(atk.q(pg_temp.pos(902, 5001, '-40 minutes'), 'SELECT count(*) FROM public.staff')::int, 0, 'S09 ...reads nothing');
+UPDATE public.staff SET login_valid_from = now() - interval '2 hours' WHERE id_business = 902 AND id = 5001;
+SELECT atk.allowed(pg_temp.pos(902, 5001, '-40 minutes'), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$,
+  'S09 allowed: a login from a fast clock, the change 2 hours ago (before any time it could have been made)');
+UPDATE public.staff SET login_valid_from = now() - interval '1 minute' WHERE id_business = 902 AND id = 5001;
+SELECT atk.allowed(pg_temp.pos(902, 5001, '-30 seconds'), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$,
+  'S09 allowed: a new login just after a change, its time a few seconds ahead (the signing function''s clock)');
 -- a new username, a suspension, a removal log out too; a reactivation does not bring an old token back
 SELECT atk.allowed(atk.owner(903), $$SELECT public.update_staff(5001, 'waiter2', NULL, NULL, NULL)$$, 'S09 setup: a new username');
 SELECT atk.refused(pg_temp.pos(903, 5001, '1 hour'), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'LOGIN_AGAIN', 'S09 the token from before the new username');

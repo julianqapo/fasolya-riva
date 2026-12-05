@@ -16,7 +16,8 @@
 //      a clock 2 days behind renewed a 24-hour login after 60 hours, and for 36 hours no app order came and nothing was synced.
 //      A password change is dated with it too (db.ts gives it to the database, fn_login_time). Example: the clock a day ahead,
 //      Omar's new password was refused until the next day; a day behind, the phone with his old password kept working.
-//      Dated while the clock was fast with no internet, the change counts as now once the right time is known (0227).
+//      Dated while the clock was fast with no internet, the change counts as now once the right time is known (0227); a login
+//      signed while it was fast is refused once the login changes within the hour before its time (0228).
 // Example: the power went out at night and Riva's PC woke up on 1 January 2020; she sold all day, and "today" showed 0.
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { runCommand, type RunAsync } from "./awake.ts";

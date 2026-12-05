@@ -409,6 +409,9 @@ was renewed after 60 hours; for 36 hours no app order came in and nothing was sy
 transaction (`app.login_now`, read by `fn_login_time`). Why: with the clock a day ahead, a new password was refused until the next day.
 A change dated while the clock was fast with no internet counts as "now" once the right time is known (fn_staff_token_stale, 0227).
 Why: otherwise Omar's new password, changed with the clock 3 hours fast, was refused for those 3 hours after the clock was set right.
+A login signed while the clock was fast is refused once the login changes within the hour before its time (0228). Why: it
+carried a later time than the change, so Omar's tablet, logged in with the clock 40 minutes fast, kept working 25 minutes after
+Riva changed his password.
 A clock years off refuses the cloud's certificate by its dates; only then is the same address asked without it, and only its time is read, for the
 warning. Why: otherwise the PC with the worst clock would say "no internet" and nobody would look at its date.
 

@@ -15,9 +15,13 @@
 --            same second as the change is accepted. A login_valid_from later than the right time now (fn_login_time) counts
 --            as now (0227). Why: a shop PC whose clock was fast with no internet dated a password change in its future; once
 --            the clock was set right, every new login was older than it. Example: the clock 3 hours fast, Riva changed Omar's
---            password at 20:00 (the PC said 23:00); his new login was refused until 23:00. Accepted: a login made with the old
---            password while the clock was fast, at most an hour ahead (jwt.ts: verifyJwt refuses more), works until the right
---            time reaches it.
+--            password at 20:00 (the PC said 23:00); his new login was refused until 23:00.
+--            A login issued more than a minute after the right time now (signed while the clock was fast; jwt.ts: verifyJwt
+--            refuses more than an hour) is refused when the login changed in the hour before its issue time (0228), since it
+--            may have been made before that change. Why: it carried a later time than the change, so it stayed alive after
+--            it. Example: the clock 40 minutes fast, Omar logged in at 14:00 (the PC said 14:40); the clock was set right at
+--            14:10 and Riva changed his password at 14:15 because he quit; his tablet still worked until 14:40. Such a login
+--            only logs in again. The minute: the cloud's signing function and its database may differ by a second.
 -- CALLED BY: fn_staff_login, fn_rls_staff_business, fn_rls_staff_business_with
 -- ACCESS:    internal, never granted. SET search_path = ''.
 -- ERRORS:    none
@@ -34,7 +38,11 @@ AS $$
       OR (p_login_valid_from IS NOT NULL
           -- 0227: a logout dated after the right time now counts as now (a clock that was fast, then set right)
           AND (auth.jwt() ->> 'iat')::numeric < pg_catalog.date_part('epoch', pg_catalog.date_trunc('second',
-                LEAST(p_login_valid_from, public.fn_login_time())))))
+                LEAST(p_login_valid_from, public.fn_login_time()))))
+      -- 0228: a login from a clock that was fast, issued after a change it may predate (the change within its possible hour)
+      OR (p_login_valid_from IS NOT NULL
+          AND (auth.jwt() ->> 'iat')::numeric > pg_catalog.date_part('epoch', public.fn_login_time()) + 60
+          AND pg_catalog.date_part('epoch', LEAST(p_login_valid_from, public.fn_login_time())) >= (auth.jwt() ->> 'iat')::numeric - 3600))
 $$;
 ALTER FUNCTION public.fn_staff_token_stale(timestamptz) OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_staff_token_stale(timestamptz) FROM PUBLIC;
