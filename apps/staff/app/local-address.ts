@@ -17,3 +17,9 @@ export function isShopPcAddress(host: string): boolean {
   if ([a, b, Number(ip[3]), Number(ip[4])].some((n) => n > 255)) return false;
   return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
 }
+
+/** True when a failed ask of the shop PC's status was still answered by the PC: not logged in, the PC without internet, or its
+ *  own database restarting. Then it is not "server offline", and its emergency page would not help either (shop-pc-move.tsx
+ *  counts only real misses). Example: PostgreSQL restarting for 40 seconds put "keep working on the emergency page" over every
+ *  tablet, although the PC answered every ask. */
+export const shopPcAnswered = (code: string) => code === "LOGIN_AGAIN" || code === "CLOUD_UNREACHABLE" || code === "DATABASE_AWAY";

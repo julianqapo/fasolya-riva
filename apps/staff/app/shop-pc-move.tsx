@@ -24,7 +24,7 @@ import { useT, useLanguage } from "@fasolya/ui/language";
 import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
 import { formatNumber } from "@fasolya/ui/i18n";
 import { duration, easing } from "@fasolya/ui/motion";
-import { onShopPc } from "./local-address.ts";
+import { onShopPc, shopPcAnswered } from "./local-address.ts";
 import styles from "./shop-pc-move.module.css";
 
 let shared: SetupStatus | null = null, fails = 0;
@@ -52,8 +52,9 @@ export function useShopPcStatus(): SetupStatus | null {
         fails = 0;
         if (shared.emergency && window.location.protocol === "https:") localStorage.setItem(EMERGENCY_LINK, JSON.stringify({ name: shared.emergency.name, address: shared.emergency.address }));
       } catch (e) {
-        // not logged in yet, or the PC itself has no internet: the PC answered, so this is not "server offline". A real miss (no answer) counts.
-        if (["LOGIN_AGAIN", "CLOUD_UNREACHABLE"].includes(errorCode(e))) fails = 0; else fails++;
+        // not logged in yet, the PC itself has no internet, or its database restarts: the PC answered, so this is not "server offline"
+        // (shopPcAnswered). A real miss (no answer) counts.
+        if (shopPcAnswered(errorCode(e))) fails = 0; else fails++;
       }
       failListeners.forEach((l) => l(fails));
       if (listeners.size) timer = setTimeout(ask, underWay(shared) ? 3_000 : 15_000);

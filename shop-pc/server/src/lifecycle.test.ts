@@ -447,23 +447,32 @@ test("Check now and Ask again: at the PC itself with no login, from another devi
 
 // before, a PC working on its own database let any good login read its status while that database did not answer (a restart for
 // PostgreSQL's fixes). Example: Omar, switched off at 6 pm with a login until 5 am, read the PC's network cards and unsent changes at 9 pm.
-test("the status on a PC that works on its own database: a database that does not answer lets nobody in; an active person reads it", async () => {
-  let is: "active" | "off" | "away" = "away";
+// It is told DATABASE_AWAY, never LOGIN_AGAIN: before, the owner on Settings → Shop PC was offered "Log in" while PostgreSQL restarted.
+test("the status on a PC that works on its own database: a database that does not answer lets nobody in and says so; an active person reads it", async () => {
+  let is: "active" | "off" | "away" | "broken" = "away";
   const handler = createHandler({ db: {} as never, catalog: {} as never, key: "k", appDir: "/nonexistent",
-    staffNow: async () => { if (is === "away") throw new DatabaseAway(new Error("connection refused")); return { active: is === "active", may: is === "active" }; },
+    staffNow: async () => {
+      if (is === "away") throw new DatabaseAway(new Error("connection refused"));
+      if (is === "broken") throw new Error("something nobody foresaw");
+      return { active: is === "active", may: is === "active" };
+    },
     setup: { status: () => ({ stage: "ready", slug: "riva", asked_by: "waiter", problem: null }) } as never,
     identity: () => ({ slug: "riva", type: "restaurant", ready: true, mode: "local" }) });
   const now = Math.floor(Date.now() / 1000);
   const token = await signJwt({ sub: "s", role: "authenticated", id_business: 1, id_staff: 7, iat: now, exp: now + 3600 }, "k");
-  const call = () => new Promise<{ status: number; body: Record<string, unknown> }>((resolve) => {
-    const req = Object.assign(Readable.from([]), { method: "GET", url: "/setup/v1/status",
+  const call = (method = "GET", url = "/setup/v1/status") => new Promise<{ status: number; body: Record<string, unknown> }>((resolve) => {
+    const req = Object.assign(Readable.from([]), { method, url,
       headers: { host: "riva.local.fasolya.com", authorization: `Bearer ${token}` }, socket: { remoteAddress: "192.168.1.50" } });
     let status = 0;
     const res = { writeHead: (s: number) => { status = s; return res; }, setHeader: () => res, end: (b: string) => resolve({ status, body: JSON.parse(b) }) };
     void handler(req as never, res as never);
   });
   let r = await call();
-  assert.deepEqual([r.status, r.body.code, r.body.asked_by], [401, "LOGIN_AGAIN", undefined], "the database restarts: nothing of the status");
+  assert.deepEqual([r.status, r.body.code, r.body.asked_by], [500, "DATABASE_AWAY", undefined], "the database restarts: nothing of the status, and why");
+  r = await call("POST", "/setup/v1/check");
+  assert.deepEqual([r.status, r.body.code], [500, "DATABASE_AWAY"], "Check now the same");
+  is = "broken";
+  assert.deepEqual([(await call()).status, (await call()).body.code], [401, "LOGIN_AGAIN"], "any other failure still lets nobody in");
   is = "off";
   assert.equal((await call()).status, 401, "switched off");
   is = "active";

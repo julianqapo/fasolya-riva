@@ -325,6 +325,9 @@ granted to staff logins.
     there a cloud that does not answer refuses nobody, and in cloud mode the answer is kept for a minute. A PC working on its own
     database refuses while that database does not answer (owner, 2026-12-05). Why: that happens only while PostgreSQL restarts,
     and then a waiter switched off at 6 pm read the PC's network cards and unsent changes; an active one sees it seconds later.
+    It answers DATABASE_AWAY then, never LOGIN_AGAIN, and the tablets count it as an answer, not "server offline"
+    (`shopPcAnswered` in apps/staff/app/local-address.ts). Why: the owner on Settings → Shop PC was offered "Log in" for nothing,
+    and after two asks every tablet showed "keep working on the emergency page", which cannot help when the database restarts.
   - Why: a login lasts 12 hours. Example: a waiter switched off at 6 pm could make the kitchen printer print until 5 am.
 - **A debt on a customer with the app** (DEBT FROM JOIN RULE, 0210): who joined a bill is known only on the cloud. The database
   saves nothing and names the bill, the PC asks the cloud (`read_bill_joins`) and runs the same call once more with the answer;

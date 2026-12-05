@@ -15,7 +15,7 @@
 // RULE: a database error's detail carries {"code": …}).
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
-import { DatabaseAway, type Database } from "./db.ts";
+import { asAway, DatabaseAway, type Database } from "./db.ts";
 import type { Catalog } from "./schema.ts";
 import { fitsDoor, signJwt, verifyJwt, type Claims, type Door } from "./jwt.ts";
 import { buildRead, joinedOverCap, overCap, READ_CAP, RequestError } from "./rest.ts";
@@ -211,7 +211,7 @@ export function createHandler(deps: Deps) {
 
   /** The setup page's status is asked by every tablet every 15 seconds, and must also say "the internet is down" and "the
    *  business moved, log in again". So a login this PC signed is enough while the PC has no staff of its own to ask, a database or a cloud
-   *  that does not answer refuses nobody (only the cloud: the PC's own database that does not answer refuses), and the cloud's answer is
+   *  that does not answer refuses nobody (only the cloud: the PC's own database that does not answer refuses, as DATABASE_AWAY), and the cloud's answer is
    *  kept for a minute.
    *  shortcut: so a person switched off in cloud mode may read it for one minute more (no business data is in it). */
   const statusAsked = new Map<string, { ok: boolean; until: number }>();
@@ -221,8 +221,13 @@ export function createHandler(deps: Deps) {
     const token = (req.headers.authorization ?? "").slice(7), me = deps.identity();
     const ask = () => staffNow(token, claims, undefined, 3000).then((s) => s.active, () => true);
     // a PC working on its own database: no answer refuses. Why: that only happens while its own PostgreSQL restarts, and then a waiter
-    // switched off at 6 pm read the network cards and the unsent changes; an active one just sees the status again a few seconds later
-    if (me.ready && me.mode !== "cloud") return staffNow(token, claims, undefined, 3000).then((s) => s.active, () => false);
+    // switched off at 6 pm read the network cards and the unsent changes. It is answered DATABASE_AWAY, never "log in again": the
+    // person is logged in. Example: Riva's owner, on Settings → Shop PC as PostgreSQL restarted, was offered "Log in" for nothing
+    if (me.ready && me.mode !== "cloud") return staffNow(token, claims, undefined, 3000).then((s) => s.active, (e: unknown) => {
+      const away = asAway(e);
+      if (away) throw away;
+      return false;
+    });
     if (verifyJwt(token, deps.key, now())) return true;
     for (const [k, v] of statusAsked) if (v.until <= now()) statusAsked.delete(k);
     const known = statusAsked.get(token);
