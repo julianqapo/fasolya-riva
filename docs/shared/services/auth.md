@@ -6,7 +6,7 @@ What it is for: who is using the staff app on this device.
   look (`colorMode`: staff.color_mode) and language (`language`: staff.language, null when never chosen), the business's name, link name, type, mode and time zone), or null. The session sets the time zone for every screen
   (`zone.ts`: `setBusinessZone`) before any page sees it. Built from the login's own claims (`id_business`, `id_staff`) and
   the rows the database lets that login read, never from what the app sends. When that cannot be read it fails (OFFLINE,
-  TIMEOUT, UNKNOWN; from a shop PC also DATABASE_AWAY, CLOUD_UNREACHABLE, EMERGENCY_CLOSED), never "nobody"; a login the server refuses is
+  TIMEOUT, UNKNOWN; from a shop PC also DATABASE_AWAY, DATABASE_BUSY, CLOUD_UNREACHABLE, EMERGENCY_CLOSED), never "nobody"; a login the server refuses is
   LOGIN_AGAIN. Both apps read it through `checkSignIn` (`shared/services/sign-in.ts`), which tells the two apart: only a refusal
   is signed out. Example: one failed read on a weak Wi-Fi asked a waiter for their password again.
 - `sendOwnerCode(email)` — emails a 6-digit code (Supabase email OTP, never a password: EMAIL CODE LOGIN RULE); an email

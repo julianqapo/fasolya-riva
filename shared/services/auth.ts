@@ -29,7 +29,7 @@ export type NewBusiness = { name: string; slug: string; timezone: string; curren
 
 export interface AuthService {
   /** The person signed in on this device, or null. When that cannot be read it fails, it never says null: OFFLINE, TIMEOUT,
-   *  UNKNOWN, on a shop PC also DATABASE_AWAY and CLOUD_UNREACHABLE (sign-in.ts). A login the server refuses: LOGIN_AGAIN. */
+   *  UNKNOWN, on a shop PC also DATABASE_AWAY, DATABASE_BUSY and CLOUD_UNREACHABLE (sign-in.ts). A login the server refuses: LOGIN_AGAIN. */
   current(): Promise<StaffSession | null>;
   /** Sends a 6-digit code to the owner's email; an email with no account gets one made (this is how owners sign up:
    *  EMAIL CODE LOGIN RULE). Errors: CODE_TOO_SOON (asked again within a minute), EMAIL_LIMIT (the email sender has

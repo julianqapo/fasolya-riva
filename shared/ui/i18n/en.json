@@ -51,6 +51,7 @@
   "error.SHOP_PC_NOT_READY": "This shop PC is not ready yet. Open its setup page to see what it waits for.",
   "error.OTHER_PAGE": "Only the shop PC's own setup page can do this. Open it at the shop PC's address and try again.",
   "error.DATABASE_AWAY": "The shop PC's database is not answering. Wait a few seconds and try again.",
+  "error.DATABASE_BUSY": "The shop PC is busy right now. Try again in a moment.",
   "error.TOO_MANY_ITEMS": "One order can have at most 1,000 different items. Send the rest as a second order.",
   "error.QUANTITY_DECIMALS": "A quantity can have at most 3 decimals. Check it and type it again.",
   "error.NUMBER_TOO_BIG": "This number is too big. Check it and type it again.",

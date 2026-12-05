@@ -17,6 +17,6 @@ test("never the cloud, a public address, or a look-alike", () => {
 // before, a status asked while the PC's own database restarted counted as "no answer", and after two the tablets showed "keep
 // working on the emergency page", which cannot help: the PC answered every time
 test("the PC answered: not logged in, no internet at the PC, its database restarting; a real miss is not", () => {
-  for (const code of ["LOGIN_AGAIN", "CLOUD_UNREACHABLE", "DATABASE_AWAY"]) assert.ok(shopPcAnswered(code), code);
+  for (const code of ["LOGIN_AGAIN", "CLOUD_UNREACHABLE", "DATABASE_AWAY", "DATABASE_BUSY"]) assert.ok(shopPcAnswered(code), code);
   for (const code of ["OFFLINE", "TIMEOUT", "UNKNOWN", ""]) assert.ok(!shopPcAnswered(code), code);
 });

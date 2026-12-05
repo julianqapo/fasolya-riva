@@ -401,10 +401,28 @@ test("the status on a busy database: never \"log in again\", and answered within
   await busy.query("BEGIN");
   await busy.query("LOCK TABLE public.staff IN ACCESS EXCLUSIVE MODE");
   const started = Date.now(), r = await ask(), body = await r.json() as { code?: string; asked_by?: unknown };
-  assert.deepEqual([r.status, body.code, body.asked_by], [500, "DATABASE_AWAY", undefined], "nothing of the status, and the tablet stays logged in");
+  assert.deepEqual([r.status, body.code, body.asked_by], [500, "DATABASE_BUSY", undefined], "nothing of the status, the tablet stays logged in, and it says busy, not down");
   assert.ok(Date.now() - started < 6000, `answered after ${Date.now() - started} ms, not the 10 s of a normal call`);
   await busy.query("ROLLBACK");
   assert.equal((await ask()).status, 200, "free again: the status");
+});
+
+// before, a request waited for a connection with no limit: all of them at work, it said nothing until one was free; a database whose
+// packets a firewall dropped, the tablet spun up to 2 minutes. Now: busy, or away, within the wait (CLEAR ERRORS: each its own code)
+test("every connection at work: the next request is told DATABASE_BUSY within its wait, and runs once one is free", { skip }, async () => {
+  const small = openDatabase(DB_URL!, undefined, 300);
+  let free!: () => void;
+  const held = new Promise<void>((r) => { free = r; });
+  const working = Array.from({ length: 8 }, () => small.asLogin("fasolya_local_server", {}, () => held));
+  await new Promise((r) => setTimeout(r, 300));   // all 8 connected and at work
+  const started = Date.now();
+  await assert.rejects(small.asLogin("fasolya_local_server", {}, (q) => q("SELECT 1")),
+    (e: Error) => e instanceof DatabaseAway && (e as DatabaseAway).code === "DATABASE_BUSY", "busy, not down");
+  assert.ok(Date.now() - started < 2000, `told after ${Date.now() - started} ms`);
+  free();
+  await Promise.all(working);
+  assert.equal((await small.asLogin("fasolya_local_server", {}, (q) => q("SELECT 1 AS n"))).rows[0].n, 1, "one free again: it runs");
+  await small.close();
 });
 
 // before, these were one line in a file on the shop's computer: waiters saw "Something went wrong" all evening and the developer

@@ -262,6 +262,10 @@ granted to staff logins.
   - A request's failure is told unless it has its own code, is in the log already as a refused call, or is the request's own mistake
     (`server.ts`: unforeseen); a tablet that went away while it was sending is none.
   - A database that does not answer is DATABASE_AWAY ("wait a few seconds and try again"), never "Something went wrong" (`db.ts`).
+    A request waits at most 5 seconds for a connection (`db.ts`: CONNECT_MS); every connection still at work then is DATABASE_BUSY
+    ("busy right now, try again in a moment"), else DATABASE_AWAY (owner, 2026-12-05). Why: with no limit, a firewall that dropped
+    the database's packets left every tablet spinning up to 2 minutes; and "not answering" for a PC that was only busy printing
+    and syncing on a Friday night made the owner restart it.
   - A database that stopped is started again (`database-watch.ts`, Windows; Linux: systemd): looked at every 10 seconds, and
     DATABASE_RESTARTED in the developer's log each time. Why: nothing else starts it. Example: an antivirus ended
     PostgreSQL on a Friday at 8 pm, and no tablet could send an order until someone restarted the PC.
@@ -334,7 +338,7 @@ granted to staff logins.
     database refuses while that database does not answer (owner, 2026-12-05). Why: that happens only while PostgreSQL restarts,
     and then a waiter switched off at 6 pm read the PC's network cards and unsent changes; an active one sees it seconds later.
     It answers DATABASE_AWAY then, never LOGIN_AGAIN, and the tablets count it as an answer, not "server offline". The same for any
-    other failure of that check (too busy to answer within its 3 seconds, out of connections): only the database's own "not active"
+    other failure of that check (too busy to answer within its 3 seconds: DATABASE_BUSY; out of connections): only the database's own "not active"
     is LOGIN_AGAIN, since the app signs out on it. Example: on a Friday night a report kept the database busy, one check ran out of
     time, and Omar's tablet went to the login page in the middle of an order
     (`shopPcAnswered` in apps/staff/app/local-address.ts). Why: the owner on Settings → Shop PC was offered "Log in" for nothing,

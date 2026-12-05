@@ -195,7 +195,8 @@ test("no background job says a failure only to this PC's text log", () => {
 // the rule that keeps itself: a door opened without guarded() refuses the commit
 test("every door of the program goes through guarded()", () => {
   const dir = new URL(".", import.meta.url);
-  const SAFE = new Set(["error", "close", "end", "data", "finish", "connect", "listening", "SIGINT", "SIGTERM", "unhandledRejection"]);   // nothing from outside is read there, or it is inside a promise
+  const SAFE = new Set(["error", "close", "end", "data", "finish", "connect", "listening", "SIGINT", "SIGTERM", "unhandledRejection",
+    "acquire", "release"]);   // nothing from outside is read there, or it is inside a promise (acquire/release: the pool's own count, db.ts)
   const bad: string[] = [];
   for (const f of readdirSync(dir).filter((x) => x.endsWith(".ts") && !x.endsWith(".test.ts"))) {
     const src = readFileSync(new URL(f, dir), "utf8");

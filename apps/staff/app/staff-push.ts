@@ -12,7 +12,7 @@ import { useSession } from "./session.tsx";
 /** The codes the switch has its own words for (shared words error.*); anything else is UNKNOWN. On a hybrid shop's tablet
  *  the shop PC passes the switch on to the cloud (shop-pc/server/src/push.ts), so the cloud's own answers come too: no
  *  internet at the shop, a PC not connected yet, or a PC switched off. */
-const KNOWN = ["PUSH_BLOCKED", "PUSH_UNSUPPORTED", "NEEDS_INSTALL", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "EMERGENCY_CLOSED", "NO_PERMISSION", "STAFF_INACTIVE",
+const KNOWN = ["PUSH_BLOCKED", "PUSH_UNSUPPORTED", "NEEDS_INSTALL", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED", "NO_PERMISSION", "STAFF_INACTIVE",
   "CLOUD_UNREACHABLE", "CLOUD_NOT_PAIRED", "SERVER_REPLACED"];
 
 export function useStaffPush(): PushSwitchProps {

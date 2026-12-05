@@ -17,7 +17,7 @@ import { useToast } from "@fasolya/ui/components/Toast";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "PRINTER_NAME_TAKEN", "PRINTER_NOT_REACHED", "CLOUD_UNREACHABLE", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "EMERGENCY_CLOSED"];
+const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "PRINTER_NAME_TAKEN", "PRINTER_NOT_REACHED", "CLOUD_UNREACHABLE", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 /** A row of the table: a printer the business named, or one only found (no id yet: `name` is "Printer 2"); `found` null: the

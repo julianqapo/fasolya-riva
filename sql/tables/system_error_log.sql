@@ -76,6 +76,8 @@
 --       DATABASE_AWAY            (the PC's own database did not answer: it restarted for its fixes, or crashed;
 --                                 once an hour per cause, 'warning', written once it answers again, with the moment in
 --                                 error_details.at; shop-pc/server/src/db.ts, guard.ts)
+--       DATABASE_BUSY            (the same, but the database answered and was only too busy: every connection at work for
+--                                 longer than a request waits; 'warning', as DATABASE_AWAY; shop-pc/server/src/db.ts)
 --       DATABASE_RESTARTED       (the PC's own database had stopped, and the program started it again; Windows only; each
 --                                 time, 'warning', with the moment in error_details.at;
 --                                 shop-pc/server/src/database-watch.ts)

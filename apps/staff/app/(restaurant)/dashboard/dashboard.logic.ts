@@ -16,7 +16,7 @@ import type { LogEntry } from "@fasolya/services/logs";
 
 /** A card's data: loading (undefined), loaded, or the reason it could not be (error.<CODE>). */
 export type Part<T> = { data?: T; error?: string };
-const KNOWN = ["NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "EMERGENCY_CLOSED",
+const KNOWN = ["NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED",
   // the online orders card on the shop PC, when it cannot reach the cloud (shop-pc/server/src/cloud.ts)
   "CLOUD_NOT_PAIRED", "CLOUD_LOGIN_REFUSED", "CLOUD_UNREACHABLE", "SERVER_REPLACED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");

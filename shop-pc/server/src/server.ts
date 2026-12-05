@@ -15,7 +15,7 @@
 // RULE: a database error's detail carries {"code": …}).
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
-import { asAway, DatabaseAway, type Database } from "./db.ts";
+import { asAway, DatabaseAway, DatabaseBusy, type Database } from "./db.ts";
 import type { Catalog } from "./schema.ts";
 import { fitsDoor, signedHere, signJwt, verifyJwt, type Claims, type Door } from "./jwt.ts";
 import { buildRead, joinedOverCap, overCap, READ_CAP, RequestError } from "./rest.ts";
@@ -161,7 +161,7 @@ function dbError(res: ServerResponse, e: unknown) {
   if (e instanceof OrderError) { json(res, e.status, { ...appError(e.code, e.message), details: JSON.stringify({ code: e.code, ...e.extra }) }); return; }
   if (e instanceof CloudError) { json(res, e.status, appError(e.code, e.message)); return; }
   if (e instanceof PairingError) { json(res, e.status, { ...appError(e.code, e.message), retry_after: e.retryAfter }); return; }
-  if (e instanceof DatabaseAway) { json(res, 500, appError(e.code, "the shop PC's database does not answer")); return; }
+  if (e instanceof DatabaseAway) { json(res, 500, appError(e.code, e.code === "DATABASE_BUSY" ? "the shop PC's database is busy" : "the shop PC's database does not answer")); return; }
   if (!sqlState(e)) { json(res, 500, appError("UNKNOWN", "the shop PC could not answer")); return; }
   json(res, err.code === "42501" ? 403 : 400, { code: err.code!, message: err.message ?? "", details: err.detail ?? null, hint: err.hint ?? null });
 }
@@ -226,11 +226,11 @@ export function createHandler(deps: Deps) {
     const ask = () => staffNow(token, claims, undefined, 3000).then((s) => s.active, () => true);
     // a PC working on its own database: no answer refuses. Why: a waiter switched off at 6 pm read the network cards and the unsent
     // changes while PostgreSQL restarted. Only the database's own "not active" is "log in again": any failure (restarting, too busy to
-    // answer within 3 seconds, out of connections) is DATABASE_AWAY, and the person stays logged in. Why: the app signs out on "log in
-    // again". Example: on a Friday night a report kept the database busy, one status check ran out of time, and Omar's tablet went to
-    // the login page in the middle of an order
+    // answer within 3 seconds, out of connections) is DATABASE_AWAY, or DATABASE_BUSY when it is only too busy, and the person stays
+    // logged in. Why: the app signs out on "log in again". Example: on a Friday night a report kept the database busy, one status
+    // check ran out of time, and Omar's tablet went to the login page in the middle of an order
     if (me.ready && me.mode !== "cloud") return staffNow(token, claims, undefined, 3000).then((s) => s.active, (e: unknown) => {
-      throw asAway(e) ?? new DatabaseAway(e);
+      throw asAway(e) ?? ((e as { code?: unknown } | null)?.code === "57014" ? new DatabaseBusy(e) : new DatabaseAway(e));
     });
     if (verifyJwt(token, deps.key, now())) return true;
     for (const [k, v] of statusAsked) if (v.until <= now()) statusAsked.delete(k);

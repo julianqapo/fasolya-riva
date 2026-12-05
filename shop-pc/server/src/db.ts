@@ -17,9 +17,21 @@ const SET_ROLE: Record<LoginRole, string> = {
 /** PostgreSQL did not answer, or went away in the middle: it restarts for its fixes, crashed, or takes no more connections. The tablet
  *  gets its own message (DATABASE_AWAY, server.ts); what went wrong is in `message`. */
 export class DatabaseAway extends Error {
-  readonly code = "DATABASE_AWAY";
+  readonly code: "DATABASE_AWAY" | "DATABASE_BUSY" = "DATABASE_AWAY";
   constructor(cause: unknown) { super(cause instanceof Error && cause.message ? cause.message : String((cause as { code?: unknown } | null)?.code ?? cause)); }
 }
+
+/** PostgreSQL is there but busy: every connection is at work on other requests for longer than a request may wait, or a quick
+ *  check ran out of its time. A DatabaseAway in everything the program does with it (it waits, it is tried again, it never logs
+ *  a person out); only its code and words differ (DATABASE_BUSY: "busy, try again in a moment"). Why its own code (CLEAR
+ *  ERRORS): "not answering" made Riva restart a PC that was only printing and syncing on a Friday night. */
+export class DatabaseBusy extends DatabaseAway {
+  override readonly code = "DATABASE_BUSY";
+}
+
+/** How long a request waits for one of the pool's connections (one at work, or a new one PostgreSQL has not answered yet). */
+export const CONNECT_MS = 5_000;
+const POOL_SIZE = 8;
 
 /** The failure as DatabaseAway when it says the database is gone, also from a connection of its own (openClient), else null. */
 export function asAway(e: unknown): DatabaseAway | null {
@@ -50,8 +62,15 @@ export function openClient(url: string, onLost?: (e: Error) => void): pg.Client 
 /** `loginNow`: the time in seconds the logins are signed with (clock.ts, point 5). Given to every transaction as app.login_now, so a
  *  logout is dated with the same clock (fn_login_time, STAFF TOKEN RULE). Example: the PC's clock a day ahead, a new password
  *  logged its own person out until the next day. */
-export function openDatabase(url: string, loginNow?: () => number): Database {
-  const pool = new pg.Pool({ connectionString: url, max: 8, idleTimeoutMillis: 30_000 });
+/** `connectMs`: CONNECT_MS (tests: shorter). Why a limit: without one a request waited for a connection as long as the system
+ *  tried, up to 2 minutes when a firewall dropped the database's packets, and the tablet spun with no message (CLAUDE.md
+ *  section 9: every request has a timeout). Ran out with every connection at work: DATABASE_BUSY; else DATABASE_AWAY. */
+export function openDatabase(url: string, loginNow?: () => number, connectMs = CONNECT_MS): Database {
+  const pool = new pg.Pool({ connectionString: url, max: POOL_SIZE, idleTimeoutMillis: 30_000, connectionTimeoutMillis: connectMs });
+  // the connections a request holds now: only connected ones count, so a connection PostgreSQL never answered is "away", not "busy"
+  let inUse = 0;
+  pool.on("acquire", () => { inUse++; });
+  pool.on("release", () => { inUse--; });
   // each connection listens for its own loss from the moment it is made, waiting or in use: the pool stops listening to the
   // ones a request is using, and PostgreSQL restarting in the middle of one order then stopped the whole program. The
   // request in flight fails as usual, and the next one gets a fresh connection
@@ -59,7 +78,7 @@ export function openDatabase(url: string, loginNow?: () => number): Database {
   pool.on("error", () => undefined);   // the pool repeats the loss of a waiting one: already said above
   return {
     async asLogin(role, claims, run, limitMs = 10_000) {
-      const client = await pool.connect().catch((e: unknown) => { throw new DatabaseAway(e); });
+      const client = await pool.connect().catch((e: unknown) => { throw inUse >= POOL_SIZE ? new DatabaseBusy(e) : new DatabaseAway(e); });
       try {
         await client.query("BEGIN");
         // the role is one of three fixed names, never a request value

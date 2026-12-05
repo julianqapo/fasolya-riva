@@ -74,7 +74,7 @@ export async function logProgramError(db: Database, idBusiness: number, what: st
   const away = e instanceof DatabaseAway;
   await db.asLogin("fasolya_local_server", {}, (query) => query(
     "SELECT public.log_system_error($1, 'cron_job', $2, $3, $4::jsonb, $5::public.error_severity)",
-    [idBusiness, away ? e.code : "PROGRAM_ERROR", `${what} failed on the shop PC${away ? ": its database did not answer" : "; the program went on"}`,
+    [idBusiness, away ? e.code : "PROGRAM_ERROR", `${what} failed on the shop PC${away ? (e.code === "DATABASE_BUSY" ? ": its database was too busy" : ": its database did not answer") : "; the program went on"}`,
       // PostgreSQL stores no zero character, and garbage may hold one
       JSON.stringify({ reason: e.message.replaceAll("\0", "").slice(0, 500), at: at.toISOString(), where: (e.stack ?? "").split("\n").slice(1, 4).map((l) => l.trim().replaceAll("\0", "")) }),
       away ? "warning" : "critical"]));

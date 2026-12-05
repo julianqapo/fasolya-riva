@@ -106,7 +106,7 @@ The status from another device needs a staff login of this PC (LOGIN_AGAIN), and
 it (2026-12-05; before, anyone on the Wi-Fi read who asked for the PC through them, and could cancel the request); on this computer it stays open, so the
 installer page works before anyone has logged in. The staff screens send that login with the poll. While a PC working on its own
 database cannot reach that database (PostgreSQL restarting, or too busy to answer within 3 seconds), they answer DATABASE_AWAY ("wait
-a few seconds"), never LOGIN_AGAIN, which signs the tablet out (only the database's own "not active" is LOGIN_AGAIN),
+a few seconds"), or DATABASE_BUSY when it is only too busy ("try again in a moment"), never LOGIN_AGAIN, which signs the tablet out (only the database's own "not active" is LOGIN_AGAIN),
 and the poll counts it as an answer, never "server offline" (2026-12-05; before, the owner was offered "Log in" for nothing, and the
 tablets were sent to the emergency page, which cannot help then). The plain emergency
 door, while it is open, still answers with no login: staff see whose PC it is before they log in again.

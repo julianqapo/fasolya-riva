@@ -1,7 +1,7 @@
 // shared/services/errors.ts — how a failed service call reaches a page (CLAUDE.md section 9): always as a DbError with
 // the database's error code (ERROR LAYERS RULE: NO_PERMISSION, ORDER_NOT_PENDING, …), never as raw text. The page maps
 // the code to a translated message. TIMEOUT and OFFLINE are the app's own codes, for a reply that never came; DATABASE_AWAY is the
-// shop PC's, from any call, while its database does not answer.
+// shop PC's, from any call, while its database does not answer; DATABASE_BUSY, while it answers but every connection is at work.
 
 export class DbError extends Error {
   readonly code: string;
