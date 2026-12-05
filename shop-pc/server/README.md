@@ -151,7 +151,8 @@ granted to staff logins.
    that (GET /orders/v1/conflicts, staff with online_orders) from list_removed_app_order_lines. Staff cannot undo a
    customer cancel. The customer sends the order back to waiting (restore_cancelled_order) and staff accept it again.
 **Photos** (photos.ts, IMAGE SYNC RULE; hybrid): the tablets send a new photo's file to the PC as they would to Supabase
-   Storage, and see the PC's own copy (links signed by the PC), so photos work without internet. The PC keeps a file only
+   Storage, and see the PC's own copy at the same public address as on the cloud (`/storage/v1/object/public/products/…`, no login, no
+   link that ends), so photos work without internet; a photo the PC has not fetched yet is sent to the cloud's public address. The PC keeps a file only
    for a login that may add photos, where the database put its row (check_photo_upload), and only a WebP of 1 MB at most,
    in its data folder (`photos/`); it removes a file only for the owner or staff with manage_menu, once its row is gone. A photo is forced to the disk before it gets its name, so a power cut never leaves an empty one. The photo worker starts once the tables are in (the business works first). Every 30
    seconds it sends each new photo to the cloud once its row is there, then marks it sent; fetches the photos it does not

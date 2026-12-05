@@ -16,7 +16,7 @@ import { readCatalog } from "./schema.ts";
 import { createHandler } from "./server.ts";
 import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
 import { signJwt } from "./jwt.ts";
-import { createPhotoLinks, createPhotoStore, startPhotoWorker, type PhotoStore } from "./photos.ts";
+import { createPhotoStore, startPhotoWorker, type PhotoStore } from "./photos.ts";
 import type { Cloud } from "./cloud.ts";
 
 const DB_URL = process.env.FASOLYA_DEV_DB_URL, ADMIN_URL = process.env.FASOLYA_DEV_ADMIN_URL;
@@ -45,7 +45,7 @@ before(async () => {
   store = createPhotoStore(dir);
   const catalog = await readCatalog(db.catalog);
   server = createServer(createHandler({ db, catalog, key: KEY, identity: () => ({ slug: "riva", type: "restaurant", ready: true }), appDir: "/nonexistent",
-    photos: { store, links: createPhotoLinks() } }));
+    photos: { store } }));
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   const sign = async (b: number) => signJwt(claimsFor(b, Number((await admin.query("SELECT id FROM public.staff WHERE id_business = $1 AND is_admin", [b])).rows[0].id),
@@ -60,7 +60,7 @@ after(async () => {
   server.close(); await db.close(); await admin.end(); rmSync(dir, { recursive: true, force: true });
 });
 
-test("a photo added on a tablet: kept here, its file arrived, shown with a link to this business only", { skip }, async () => {
+test("a photo added on a tablet: kept here, its file arrived, shown at its public address", { skip }, async () => {
   const p = await addPhoto();
   const file = webp();
   const up = await tablet(owner).upload(p.cloud_path, new Blob([new Uint8Array(file)], { type: "image/webp" }), { contentType: "image/webp", upsert: true });
@@ -69,16 +69,15 @@ test("a photo added on a tablet: kept here, its file arrived, shown with a link 
   const marked = await rpc("mark_product_image_uploaded", { p_id_product_img: p.id }, owner);
   assert.deepEqual(await marked.json(), { id: p.id }, "the app's next step answered by the PC: the file is here");
   assert.equal((await row(p.id)).is_uploaded, false, "not uploaded: the cloud has not got it yet");
-  const links = await tablet(owner).createSignedUrls([p.cloud_path, "2/products/1001/1.webp"], 3600);
-  assert.ok(links.data?.[0].signedUrl, "a link for its own photo");
-  assert.equal(links.data?.[1].signedUrl, null, "none for Adam's folder");
-  const shown = await fetch(links.data![0].signedUrl!);
+  // the app's own address for it (getPublicUrl, as menu.ts builds it): no login, no link that ends (0224)
+  const shown = await fetch(tablet(owner).getPublicUrl(p.cloud_path).data.publicUrl);
   assert.equal(shown.status, 200);
   assert.equal(shown.headers.get("content-type"), "image/webp");
   assert.deepEqual(Buffer.from(await shown.arrayBuffer()), file, "the tablet sees it, no internet needed");
-  const forged = links.data![0].signedUrl!.replace(/token=[^&]+/, "token=1." + "A".repeat(43));
-  assert.equal((await fetch(forged)).status, 400, "a made-up link shows nothing");
-  assert.equal((await fetch(links.data![0].signedUrl!.replace(`/${p.id}.webp`, `/${p.id + 1}.webp`))).status, 400, "a link is for its own photo only");
+  // an app still on the version before asks for links: it gets the same public address, for its own business's files only
+  const links = await tablet(owner).createSignedUrls([p.cloud_path, "2/products/1001/1.webp"], 3600);
+  assert.equal(links.data?.[1].signedUrl, null, "none for Adam's folder");
+  assert.deepEqual(Buffer.from(await (await fetch(links.data![0].signedUrl!)).arrayBuffer()), file, "the old app's link shows it");
   await admin.query("DELETE FROM public.product_img WHERE id_business = 1 AND id = $1", [p.id]);
 });
 

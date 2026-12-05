@@ -2,8 +2,9 @@
 // notes LOCAL START RULE step 4). The tablets add and see photos here, even without internet; the cloud gets them after.
 //   - The store: one file per photo in the PC's own folder, at the path the database built (products/<product>/<id>.webp).
 //   - The tablets' storage calls, answered the way Supabase Storage answers them, so the app's one adapter works unchanged:
-//     a photo's file sent by a login that may add photos (check_photo_upload), links to show photos (signed by this PC,
-//     an hour), and taking away the file of a photo already removed (the owner or staff with manage_menu only).
+//     a photo's file sent by a login that may add photos (check_photo_upload), each photo at its public address, as on the
+//     cloud (0224: no login, no link that ends; one not fetched yet is sent to the cloud's), and taking away the file of a
+//     photo already removed (the owner or staff with manage_menu only).
 //   - The worker, every 30 seconds: sends each new photo to the cloud once its row is there, then marks it sent
 //     (mark_product_image_sent); fetches from the cloud the files this PC does not have yet (a new or emptied PC); marks a
 //     photo lost whose file is nowhere for 10 minutes (mark_product_image_lost); removes files whose photo was removed, here
@@ -11,7 +12,7 @@
 //   - It starts once the tables are copied, so the business works at once and the photos follow (owner, 2026-12-01). While
 //     photos are still to fetch it goes on at once, 4 side by side, and its progress (fetched of those to fetch, sent of
 //     those to send) shows on this PC's setup page and, every 5 seconds, on the owner's Shop PC card (report_local_server).
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Database } from "./db.ts";
@@ -74,24 +75,6 @@ export function createPhotoStore(dir: string) {
     clear() { rmSync(dir, { recursive: true, force: true }); },
   };
 }
-
-/** The links that show a photo on a tablet: the path and an end time, signed with a key made at start (links end with a
- *  restart, as they end after an hour anyway; the screen asks for new ones). */
-export function createPhotoLinks(now = () => Date.now()) {
-  const key = randomBytes(32);
-  const mac = (path: string, exp: number) => createHmac("sha256", key).update(`${path}\n${exp}`).digest("base64url");
-  return {
-    sign(path: string, seconds: number) { const exp = Math.floor(now() / 1000) + seconds; return `${exp}.${mac(path, exp)}`; },
-    check(path: string, token: string) {
-      const [e, m] = token.split(".");
-      const exp = Number(e);
-      if (!Number.isSafeInteger(exp) || exp < now() / 1000 || !m) return false;
-      const want = Buffer.from(mac(path, exp)), got = Buffer.from(m);
-      return want.length === got.length && timingSafeEqual(want, got);
-    },
-  };
-}
-export type PhotoLinks = ReturnType<typeof createPhotoLinks>;
 
 type Row = { id: number; id_product: number; cloud_path: string; local_path: string | null; is_uploaded: boolean; queued: boolean };
 const LOST_MS = 10 * 60_000;          // a file missing this long is lost (a tablet's Save takes seconds)

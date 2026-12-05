@@ -19,10 +19,11 @@ As drawn in the studio (Fresh):
 - **Phone:** while the customer sits at a table here, "You're at <place> · Table N" sits above the dishes and opens the
   table page. On a tablet and a large screen it is not shown here, as designed: the table is reached from Places.
 
-- **Dish photos for everyone (2026-12-01, 0190):** a visitor who is not signed in sees the dish photos too, not only
-  after signing in. Storage lets a visitor read only the photos the menu shows (uploaded, on a dish sold now, of an open
-  place: `fn_menu_photo`, policy `products_read_menu`). Why: a person who scanned the table's QR code saw grey letter
-  tiles instead of food before signing in.
+- **Dish photos for everyone (2026-12-01, 0190; public since 2026-12-05, 0224):** a visitor who is not signed in sees the
+  dish photos too, not only after signing in. Each photo is shown at its public address (the bucket 'products' is public
+  to read), with no signed link; the menu lists only the photos it shows (uploaded, on a dish sold now: `get_menu`). Why:
+  a person who scanned the table's QR code saw grey letter tiles instead of food before signing in, and a signed link
+  ends after an hour. (Replaced: storage let a visitor read only the menu's photos, `fn_menu_photo`, `products_read_menu`.)
 - **A dish with no photo** shows its first letter on a plain grey tile of the same size (2026-12-01). Why: the orange
   tile read as a photo that failed to load; the same size keeps rows with and without photos in line.
 - **An empty order** shows a bag, "Your order is empty" and "Tap a dish to add it to your order." (the shared `Empty`).

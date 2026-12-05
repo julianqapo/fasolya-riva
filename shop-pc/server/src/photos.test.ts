@@ -1,11 +1,14 @@
-// shop-pc/server/src/photos.test.ts — the photo folder and the photo links of a shop PC (photos.ts), without a database:
-// only paths the database builds reach the folder, a file is written whole, a link shows only its own photo until it ends.
+// shop-pc/server/src/photos.test.ts — the photo folder of a shop PC (photos.ts) and its photos' public addresses (server.ts),
+// without a database: only paths the database builds reach the folder, a file is written whole, and a photo shows at its
+// public address with no login and no link that ends, also after the program started again.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createPhotoLinks, createPhotoStore, isWebp } from "./photos.ts";
+import { Readable } from "node:stream";
+import { createPhotoStore, isWebp } from "./photos.ts";
+import { createHandler } from "./server.ts";
 
 const webp = Buffer.concat([Buffer.from("RIFF"), Buffer.from([4, 0, 0, 0]), Buffer.from("WEBPVP8 ")]);
 
@@ -40,17 +43,40 @@ test("the folder takes only the paths the database builds, written whole", () =>
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("a photo link shows its own photo only, until it ends", () => {
-  let now = 1_000_000_000_000;
-  const links = createPhotoLinks(() => now);
-  const t = links.sign("1/products/1/2.webp", 3600);
-  assert.equal(links.check("1/products/1/2.webp", t), true);
-  assert.equal(links.check("1/products/1/3.webp", t), false, "another photo");
-  assert.equal(links.check("1/products/1/2.webp", t.replace(/^\d+/, (e) => String(Number(e) + 99999))), false, "a later end written in");
-  assert.equal(links.check("1/products/1/2.webp", "garbage"), false);
-  assert.equal(createPhotoLinks(() => now).check("1/products/1/2.webp", t), false, "another start of the program: links end");
-  now += 3601_000;
-  assert.equal(links.check("1/products/1/2.webp", t), false, "after an hour");
+// before, the tablets saw photos through links this PC signed with a key made at each start, so every link a tablet held
+// stopped at a restart. Example: the owner taps Update now at 8 pm; the dishes a waiter scrolled to afterwards showed no photo
+test("a photo at its public address: no login, no link that ends, the same after the program started again", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fasolya-public-"));
+  try {
+    const store = createPhotoStore(dir);
+    store.write("1/products/1001/5.webp", webp);
+    const make = (cloud?: boolean) => createHandler({ db: {} as never, catalog: {} as never, key: "k", appDir: "/nonexistent", photos: { store },
+      identity: () => ({ slug: "riva", type: "restaurant", ready: true }),
+      ...(cloud ? { cloud: { url: "https://cloud.example/", key: "pk", verify: () => null } } : {}) });
+    const get = (h: ReturnType<typeof make>, url: string, method = "GET") => new Promise<{ status: number; headers: Record<string, unknown>; body: Buffer }>((resolve) => {
+      const req = Object.assign(Readable.from([]), { method, url, headers: { host: "riva.local.fasolya.com" }, socket: { remoteAddress: "192.168.1.50" } });
+      let status = 0, headers: Record<string, unknown> = {};
+      const res = { headersSent: false, writeHead(s: number, h?: Record<string, unknown>) { status = s; headers = h ?? {}; return res; }, setHeader() { return res; },
+        end(b?: Buffer | string) { resolve({ status, headers, body: Buffer.from(b ?? "") }); } };
+      void h(req as never, res as never);
+    });
+    const at = "/storage/v1/object/public/products/1/products/1001/5.webp";
+    const first = await get(make(), at);
+    assert.deepEqual([first.status, first.headers["Content-Type"], first.headers["Cache-Control"]], [200, "image/webp", "public, max-age=3600"], "no login");
+    assert.deepEqual(first.body, webp);
+    assert.deepEqual((await get(make(), at)).body, webp, "the program started again: the same address still shows it");
+    assert.deepEqual([(await get(make(), at, "HEAD")).status, (await get(make(), at, "HEAD")).body.length], [200, 0]);
+    assert.deepEqual((await get(make(), "/storage/v1/object/sign/products/1/products/1001/5.webp?token=1.old")).body, webp,
+      "a link an app on the version before holds, made before the restart");
+    // not here yet (a new PC still fetching): the cloud's own public address; with no cloud set, not found
+    const later = await get(make(true), "/storage/v1/object/public/products/1/products/1001/6.webp");
+    assert.deepEqual([later.status, later.headers.Location], [302, "https://cloud.example/storage/v1/object/public/products/1/products/1001/6.webp"]);
+    assert.equal((await get(make(), "/storage/v1/object/public/products/1/products/1001/6.webp")).status, 404);
+    for (const bad of ["1/products/1001/../../../x.webp", "1/products/1001/5.svg", "..%2F..%2Fetc%2Fpasswd", "1/products/1001/5.webp%00"]) {
+      const r = await get(make(true), `/storage/v1/object/public/products/${bad}`);
+      assert.equal(r.status, 404, `${bad}: never a file outside the folder, never sent on`);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("only a real WebP of 1 MB at most is a photo", () => {

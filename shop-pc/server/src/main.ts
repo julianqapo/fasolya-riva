@@ -33,7 +33,7 @@ import { dropRequest, dropSocket, failed, guarded, reportTo } from "./guard.ts";
 import { keepPort } from "./port.ts";
 import { createNetwork } from "./network.ts";
 import { startEmergency, type Emergency } from "./emergency.ts";
-import { createPhotoLinks, createPhotoStore } from "./photos.ts";
+import { createPhotoStore } from "./photos.ts";
 import { markWorks, startUpdates } from "./updates.ts";
 import { runtimeOf, runtimeRoot, thisPlatform, type Platform } from "./releases.ts";
 import { postgresFailed, usePostgres } from "./postgres-windows.ts";
@@ -151,7 +151,7 @@ let stopOrders: (() => void) | null = null;
 
 // a hybrid business's product photos, in the PC's own folder (photos.ts, IMAGE SYNC RULE)
 const photoStore = createPhotoStore(join(config.dataDir, "photos"));
-const photos = { store: photoStore, links: createPhotoLinks() };
+const photos = { store: photoStore };
 
 // the receipt printers this PC reaches (printers.ts): for the tickets and for the Printers page
 const printers = createPrinters();

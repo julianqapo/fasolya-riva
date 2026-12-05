@@ -73,7 +73,7 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
       if (!p || p.isClosed) return;
       const ds = await svc.menu(p.id);
       setDishes(ds); setMenuRead(true);
-      // the dish photos, also for a visitor who is not signed in: storage lets them read the photos this menu shows (0190)
+      // the dish photos, also for a visitor who is not signed in: each at its public address (0224)
       const shots = svc.photos(ds.flatMap((d) => d.photos.slice(0, 1))).then(setPhotos, () => {});   // no photo: the dish's letter tile
       if (signedIn) {
         const [s, c, a] = await Promise.all([svc.seat(), account.contacts(), account.addresses()]);

@@ -17,7 +17,8 @@ type ProductRow = {
 /** A one-to-one embed comes back as an object or a one-row list, depending on how the relation is read. */
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
 
-export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string) => void): MenuDb {
+/** onShopPc: the client talks to a shop PC (its own address), which holds the photos still waiting to go to the cloud. */
+export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string) => void, onShopPc = false): MenuDb {
   // a login that is no longer valid (expired, password changed: STAFF TOKEN RULE) signs this device out
   const fail = (e: unknown) => {
     const err = e instanceof DbError ? e : toDbError(e as never);
@@ -106,10 +107,11 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
     async setPrice(id, price) { await call("set_product_price", { p_id_product: id, p_price: price }); },
     async setCost(id, cost) { await call("set_product_prep_cost", { p_id_product: id, p_cost: cost }); },
     async setDescription(id, description) { await call("set_product_description", { p_id_product: id, p_description: description }); },
-    // photos: the row through its functions, the file in the private 'products' bucket at the path the database built
+    // photos: the row through its functions, the file in the 'products' bucket (public to read, 0224) at the path the database built
     async photos(idProduct) {
       // IMAGE SYNC RULE: a photo shows where its file is: in the cloud once uploaded; on a hybrid shop PC also while it waits
-      // to go (local_path; the PC links only the files it has). Neither (local_path NULL, never uploaded): lost.
+      // to go (local_path; the PC serves its own copy, and sends a tablet to the cloud for one it has not fetched yet).
+      // Neither (local_path NULL, never uploaded): lost.
       const data = await allPages(async (from) => {
         const r = await withTimeout(Promise.resolve(client.from("product_img").select("id, cloud_path, is_main, is_uploaded, local_path")
           .eq("id_product", idProduct).order("is_main", { ascending: false }).order("id").range(from, from + PAGE - 1)));
@@ -118,15 +120,13 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
       });
       if (!data?.length) return [];
       const lost = (r: { is_uploaded: boolean; local_path: string | null }) => !r.is_uploaded && !r.local_path;
-      const paths = data.filter((r) => !lost(r)).map((r) => r.cloud_path);
-      // shortcut: plain signed links (the files are already at most 1280px, PHOTO PATH RULE); use Storage's resizing
-      // (transform) once the project's plan has it and the menu shows many photos at once
-      const links = paths.length ? await withTimeout(client.storage.from("products").createSignedUrls(paths, 3600)) : { data: [], error: null };
-      if (links.error) throw fail(links.error);
-      const url = new Map(links.data.map((l) => [l.path, l.signedUrl ?? ""]));
-      // a file not there yet (on its way to the cloud, or still being fetched by a new shop PC) is left out until it is
-      return data.map((r) => ({ id: r.id, isMain: r.is_main, lost: lost(r), url: lost(r) ? "" : url.get(r.cloud_path) ?? "" }))
-        .filter((p) => p.lost || p.url);
+      // on the cloud a photo still waiting on its shop PC has no file yet: left out until it is uploaded
+      const here = (r: { is_uploaded: boolean; local_path: string | null }) => r.is_uploaded || (onShopPc && !!r.local_path);
+      // its public address, which never ends (0224); shortcut: the plain file (already at most 1280px, PHOTO PATH RULE); use
+      // Storage's resizing (transform) once the project's plan has it and the menu shows many photos at once
+      const url = (path: string) => client.storage.from("products").getPublicUrl(path).data.publicUrl;
+      return data.filter((r) => lost(r) || here(r))
+        .map((r) => ({ id: r.id, isMain: r.is_main, lost: lost(r), url: lost(r) ? "" : url(r.cloud_path) }));
     },
     async addPhoto(idProduct, file) {
       const { count, error } = await withTimeout(Promise.resolve(client.from("product_img").select("id", { count: "exact", head: true })

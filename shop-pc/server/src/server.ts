@@ -35,7 +35,7 @@ import { serveApp } from "./static.ts";
 import { pathOf } from "./guard.ts";
 import { logFailedCall, logged, type DbFailure } from "./errorlog.ts";
 import { failed } from "./guard.ts";
-import { isWebp, MAX_PHOTO, type PhotoLinks, type PhotoStore } from "./photos.ts";
+import { isWebp, MAX_PHOTO, type PhotoStore } from "./photos.ts";
 import type { PushRelay } from "./push.ts";
 import type { Updates } from "./updates.ts";
 import { claimsFor, readInput } from "../../../cloud/functions/staff-login/login.ts";
@@ -63,7 +63,7 @@ export type Deps = { db: Database; catalog: Catalog; key: string; identity: () =
   /** the PC's clock is more than 5 minutes off the cloud's (clock.ts, LOCAL CLOCK RULE) */
   clockWrong?: () => boolean;
   /** a hybrid business's product photos, kept on this PC (photos.ts, IMAGE SYNC RULE) */
-  photos?: { store: PhotoStore; links: PhotoLinks };
+  photos?: { store: PhotoStore };
   /** a hybrid tablet's push sign-up, passed on to the cloud for the staff member this PC checked (push.ts) */
   push?: PushRelay;
   /** who joined one bill of this business with their phone, asked of the cloud (DEBT FROM JOIN RULE); missing with no cloud */
@@ -339,18 +339,27 @@ export function createHandler(deps: Deps) {
     json(res, 200, out ?? "null");
   }
 
-  /** A hybrid business's photos, as Supabase Storage answers the staff app (photos.ts): a link that shows one, the links
-   *  for a product's photos, a new photo's file, and taking away the file of a photo already removed. */
-  async function storageCall(req: IncomingMessage, res: ServerResponse, path: string, search: URLSearchParams) {
+  /** A hybrid business's photos, as Supabase Storage answers the staff app (photos.ts): a photo at its public address, a
+   *  new photo's file, and taking away the file of a photo already removed. */
+  async function storageCall(req: IncomingMessage, res: ServerResponse, path: string) {
     const photos = deps.photos!;
     const OBJ = "/storage/v1/object/";
-    // a link made below: no login (an <img> sends none), the signature and its end time are the permission
-    if ((req.method === "GET" || req.method === "HEAD") && path.startsWith(`${OBJ}sign/products/`)) {
-      const p = decodeURIComponent(path.slice(`${OBJ}sign/products/`.length));
-      if (!photos.links.check(p, search.get("token") ?? "")) { storageError(res, 400, "InvalidSignature", "the link ended: open the page again"); return; }
+    // a photo at its public address, as on the cloud, where the bucket is public to read (0224): no login (an <img> sends
+    // none), no link that ends. The PC's own copy; one it has not fetched yet (a new PC still copying them) is sent to the
+    // cloud's public address. Its files are its one business's only: they are written only below, for its own logins.
+    // `sign/products/<path>`: the link an app still on the version before holds (?token=…, no longer needed), the same
+    const shown = [`${OBJ}public/products/`, `${OBJ}sign/products/`].find((a) => path.startsWith(a));
+    if ((req.method === "GET" || req.method === "HEAD") && shown) {
+      const p = decodeURIComponent(path.slice(shown.length));
       const bytes = photos.store.read(p);
-      if (!bytes) { storageError(res, 404, "not_found", "Object not found"); return; }
-      res.writeHead(200, { "Content-Type": "image/webp", "Content-Length": bytes.length, "Cache-Control": "private, max-age=3600",
+      if (!bytes) {
+        if (deps.cloud && photos.store.businessOf(p) !== null) {
+          res.writeHead(302, { Location: `${deps.cloud.url.replace(/\/+$/, "")}${OBJ}public/products/${p}`, "Cache-Control": "no-store" }).end();
+          return;
+        }
+        storageError(res, 404, "not_found", "Object not found"); return;
+      }
+      res.writeHead(200, { "Content-Type": "image/webp", "Content-Length": bytes.length, "Cache-Control": "public, max-age=3600",
         "X-Content-Type-Options": "nosniff" });
       res.end(req.method === "HEAD" ? undefined : bytes);
       return;
@@ -358,13 +367,12 @@ export function createHandler(deps: Deps) {
     const claims = await staff(req);
     const mine = (p: unknown): p is string => typeof p === "string" && photos.store.businessOf(p) === Number(claims.id_business);
     const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 100) : []);
-    // the links for a product's photos: only this business's, only files this PC has (others: "does not exist", as Storage
-    // answers, so the screen leaves them out until the PC has fetched them)
+    // the links an app still on the version before asks for (createSignedUrls): its public address, only this business's and
+    // only files this PC has (others: "does not exist", as Storage answers, so that screen leaves them out until it has them)
     if (req.method === "POST" && path === `${OBJ}sign/products`) {
-      const b = await readBody(req) as { expiresIn?: unknown; paths?: unknown };
-      const seconds = Math.min(Math.max(Math.floor(Number(b?.expiresIn) || 3600), 60), 86_400);
+      const b = await readBody(req) as { paths?: unknown };
       json(res, 200, list(b?.paths).map((p) => mine(p) && photos.store.has(p)
-        ? { path: p, error: null, signedURL: `/object/sign/products/${p}?token=${photos.links.sign(p, seconds)}` }
+        ? { path: p, error: null, signedURL: `/object/public/products/${p}` }
         : { path: p, error: "Either the bucket or the object does not exist", signedURL: null }));
       return;
     }
@@ -605,7 +613,7 @@ export function createHandler(deps: Deps) {
         await read(req, res, decodeURIComponent(rest), url.searchParams, claims);
         return;
       }
-      if (path.startsWith("/storage/v1/") && deps.photos) { await storageCall(req, res, path, url.searchParams); return; }
+      if (path.startsWith("/storage/v1/") && deps.photos) { await storageCall(req, res, path); return; }
       // the parts of a Supabase project this PC does not have: the owner's email login, live updates (photos: above)
       // error_code: where the email login's library reads the code
       if (/^\/(auth|storage|realtime|functions)\/v1\//.test(path)) { json(res, 404, { ...appError("CLOUD_ONLY", "not on the shop PC"), error_code: "CLOUD_ONLY" }); return; }

@@ -123,9 +123,8 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
         place: (r.place as string | null) ?? null, since: String(r.since) } : null;
     },
     async photos(paths) {
-      if (!paths.length) return {};   // signed in: every photo; a visitor: the photos the menu shows (storage policy, 0190)
-      const { data } = await client.storage.from("products").createSignedUrls(paths, 3600);
-      return Object.fromEntries((data ?? []).flatMap((d) => (d.signedUrl ? [[d.path ?? "", d.signedUrl] as const] : [])));
+      // each at its public address, which never ends (the bucket is public to read, 0224); get_menu lists only uploaded photos
+      return Object.fromEntries(paths.map((p) => [p, client.storage.from("products").getPublicUrl(p).data.publicUrl]));
     },
     async checkout(key, idBusiness, lines, type, contact = null, location = null) {
       const r = await api<{ order_group: string }>("checkout_order", { p_request_key: key, p_id_business: idBusiness,

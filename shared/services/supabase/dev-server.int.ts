@@ -16,7 +16,7 @@ import { readCatalog } from "../../../shop-pc/server/src/schema.ts";
 import { createHandler } from "../../../shop-pc/server/src/server.ts";
 import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
 import { signJwt } from "../../../shop-pc/server/src/jwt.ts";
-import { createPhotoLinks, createPhotoStore } from "../../../shop-pc/server/src/photos.ts";
+import { createPhotoStore } from "../../../shop-pc/server/src/photos.ts";
 
 const DB_URL = process.env.FASOLYA_DEV_DB_URL, ADMIN_URL = process.env.FASOLYA_DEV_ADMIN_URL;
 /** The `skip` of every test that needs the development database. */
@@ -43,7 +43,7 @@ export async function startDevServer(): Promise<DevServer> {
   // product photos of a hybrid business live on the shop PC: this run keeps them in a folder of its own
   const photoDir = mkdtempSync(join(tmpdir(), "fasolya-dev-photos-"));
   const server = createServer(createHandler({ db, catalog, key: KEY, identity: () => ({ slug: "riva", type: "restaurant", ready: true }), appDir: "/nonexistent",
-    photos: { store: createPhotoStore(photoDir), links: createPhotoLinks() } }));
+    photos: { store: createPhotoStore(photoDir) } }));
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   const client = (token: string) => createClient(base, "shop-pc", { accessToken: async () => token });

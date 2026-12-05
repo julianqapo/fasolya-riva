@@ -9,6 +9,8 @@
 --            Why: before, only signed-in people could read photos, so a visitor who scanned the table's QR code saw grey
 --            letter tiles instead of food (owner, 2026-12-01). Example: Lana scans Riva's QR code before signing in and
 --            sees the burger's photo; the photo of the soup Riva removed last week still answers "not found".
+--            Since 0224 the bucket is public to read (owner, 2026-12-05), so the apps show every photo at its public address
+--            and no longer ask for signed links; this policy only still serves an app on the version before, which does.
 -- INPUTS:    p_name  the object's path in the bucket: {id_business}/products/{id_product}/{id}.webp (PHOTO PATH RULE).
 --            Anything else answers false.
 -- OUTPUT:    true when the menu shows this photo, else false

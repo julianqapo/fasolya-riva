@@ -846,3 +846,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0221_logout_time_from_shop_pc](migrations/0221_logout_time_from_shop_pc.sql) — both: fn_login_time; update_staff dates a logout with the shop PC's corrected time (STAFF TOKEN RULE)
 - [0222_owner_password_logout_time](migrations/0222_owner_password_logout_time.sql) — local: apply_owner_pos_password the same (STAFF TOKEN RULE)
 - [0223_answer_each_waiting_dish](migrations/0223_answer_each_waiting_dish.sql) — cloud: approve_online_order_cloud answers each line still waiting, whatever happened to the rest of its order; an accepted takeaway line joins the order's bill
+- [0224_product_photos_public](migrations/0224_product_photos_public.sql) — cloud: the dish photo bucket 'products' is public to read (a plain address that never ends); writing stays the owner's and manage_menu staff's, in their own folder

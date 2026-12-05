@@ -40,7 +40,7 @@ export function supabaseServices(url: string, publishableKey: string, pushKey?: 
   // with the same login. Why: an owner signed in with their email (cloud mode) sent it none, and was signed out
   const shopPc = publishableKey === "shop-pc" ? { base: url, token } : undefined;
   return { auth, push: supabasePush(dataClient, "staff", pushKey), db: { onlineOrders: supabaseOnlineOrders(dataClient, loginGone, shopPc),
-    menu: supabaseMenu(dataClient, loginGone),
+    menu: supabaseMenu(dataClient, loginGone, !!shopPc),
     bills: supabaseBills(dataClient, loginGone), customers: supabaseCustomers(dataClient, loginGone),
     suppliers: supabaseSuppliers(dataClient, loginGone), inventory: supabaseInventory(dataClient, loginGone),
     expenses: supabaseExpenses(dataClient, loginGone), staff: supabaseStaff(dataClient, loginGone),
