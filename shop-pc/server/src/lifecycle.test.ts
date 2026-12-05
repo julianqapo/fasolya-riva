@@ -556,6 +556,12 @@ test("the setup calls answer only at the PC's own names: a page that points its 
     assert.equal((await call(doorHandler, "GET", "/setup/v1/status", host, "192.168.1.50")).status, 200, host);
   }
   assert.equal((await call(doorHandler, "GET", "/setup/v1/status", "192.168.1.99", "192.168.1.50")).status, 403, "another address");
+  // before, a name written with the dot it may end with was another site's: a waiter's old bookmark got OTHER_PAGE on every button
+  assert.equal((await call(handler, "GET", "/setup/v1/status", "Riva.Local.Fasolya.com.", "192.168.1.50")).status, 401, "the shop's name with its dot: a login, as without");
+  assert.equal((await call(doorHandler, "GET", "/setup/v1/status", "riva-fasolya-2.local.", "192.168.1.50")).status, 200, "the announced name with its dot");
+  assert.equal((await call(handler, "GET", "/setup/v1/status", "localhost.:3400")).status, 200, "this computer with its dot");
+  assert.equal((await call(handler, "POST", "/setup/v1/check", "localhost.:3400")).status, 200, "its own page asks with the same name");
+  assert.equal((await call(handler, "GET", "/setup/v1/status", "riva.local.fasolya.com..")).status, 403, "two dots are not a name");
 });
 
 // before, a request over 1 MB was cut off before its answer was sent: the tablet saw a broken connection and said "no connection",

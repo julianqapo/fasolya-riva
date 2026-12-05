@@ -125,15 +125,19 @@ const decodable = (path: string) => { try { decodeURIComponent(path); return tru
 const storageError = (res: ServerResponse, status: number, error: string, message: string) =>
   json(res, status, { statusCode: String(status), error, message });
 
-/** The page that asks (its Origin) is on the address the request came to: the PC's own setup page, never another site. */
+/** The page that asks (its Origin) is on the address the request came to: the PC's own setup page, never another site. Names
+ *  compared as hostName() reads them, port included. */
 const sameSite = (origin: string, host: string | undefined) => {
-  try { return !!host && new URL(origin).host === host.toLowerCase(); } catch { return false; }
+  try { const o = new URL(origin); return !!host && o.protocol.startsWith("http") && `${hostName(o.host)}:${o.port}` === `${hostName(host)}:${new URL(`http://${host}`).port}`; }
+  catch { return false; }
 };
 /** The tablet's address on the shop's network, as the connection itself shows it (never a header: LOGIN TRY LIMIT RULE
  *  point 6). An IPv4 address seen through IPv6 (::ffff:192.168.1.7) is written as plain IPv4. */
 const tabletAddress = (req: IncomingMessage) => (req.socket.remoteAddress ?? "").replace(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/, "$1");
-/** The name the request was sent to (its Host), lowercased and without its port; "" when missing or not a name. */
-const hostName = (host: string | undefined) => { try { return host ? new URL(`http://${host}`).hostname.toLowerCase() : ""; } catch { return ""; } };
+/** The name the request was sent to (its Host), lowercased, without its port and without the one dot a name may end with; ""
+ *  when missing or not a name. Why the dot: "riva.local.fasolya.com." is the same name, and the staff app takes it as the shop PC
+ *  (local-address.ts). Example: a waiter's old bookmark ended with the dot; every setup button answered OTHER_PAGE. */
+const hostName = (host: string | undefined) => { try { return host ? new URL(`http://${host}`).hostname.toLowerCase().replace(/\.$/, "") : ""; } catch { return ""; } };
 /** A name that means this computer to every browser, whatever any name on the internet points at: no web page can be served
  *  at it. (*.localhost: the developer's riva.local.localhost, scripts/dev-setup.sh.) */
 const thisComputer = (name: string) => name === "localhost" || name.endsWith(".localhost") || name === "127.0.0.1" || name === "[::1]";

@@ -58,7 +58,7 @@ Who uses it: any active staff member (or the owner with their POS login), standi
   lines slide away, so the card fits; on screens up to 800px tall the Ready (Approved) lines step aside for it too. Who may
   choose: anyone at the PC itself on this page (the installer opens it on localhost, where there is no PC login; another web page
   open on the PC is refused, OTHER_PAGE, also one that points its own name at the PC (DNS rebinding): the PC answers its setup
-  calls only at its own names, and counts only localhost as "at the PC itself"; an ad must not pick the card), or the owner
+  calls only at its own names (also written with the dot a name may end with, `riva.local.fasolya.com.`, as the app takes it), and counts only localhost as "at the PC itself"; an ad must not pick the card), or the owner
   signed in on a tablet; a waiter gets "only the owner" and nothing changes; a tablet without a login sees **Log in to choose**
   in the cards' place. Why not a waiter: one tap on the laptop's virtual card points the shop's name at an address no
   tablet can reach, and the kitchen tickets stop. Why the card and not its address: the router may give the PC
