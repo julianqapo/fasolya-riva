@@ -412,7 +412,7 @@ test("stopping the PC while a slow batch is under way: it stops at once, no row 
   assert.equal((await waiting()).n, 0, "sent at the next start");
 });
 
-test("the sync lock: a lost connection (PostgreSQL restarting) never stops the program; the worker takes the lock again", { skip }, async () => {
+test("the sync lock: a lost connection (PostgreSQL restarting) never stops the program; the worker takes the lock again", { skip }, async (t) => {
   cloudState.replaced = false; cloudState.failOn = null;
   await shop.query("UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1");
   const holder = async () => (await shop.query(`SELECT pid FROM pg_catalog.pg_locks WHERE locktype = 'advisory' AND classid = 1 AND objid = 1
@@ -421,15 +421,19 @@ test("the sync lock: a lost connection (PostgreSQL restarting) never stops the p
   const said: string[] = [];
   const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: (m) => said.push(m),
     sleepMs: 100, reportMs: 0, relockMs: 100 });
+  t.after(() => sync.stop());   // also when a check fails: a worker left running holds the lock against the next tests
   await until(async () => (await holder()) !== undefined);
   const first = await holder();
   assert.ok(first, "the worker holds the business's sync lock");
-  // a second worker on this PC finds it taken and stops by itself
+  // a second worker on this PC finds it taken: it waits without sending anything, and says so once
   const said2: string[] = [];
-  const second = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: (m) => said2.push(m), sleepMs: 100 });
+  const second = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: (m) => said2.push(m), sleepMs: 100, relockMs: 50 });
+  t.after(() => second.stop());
   await until(async () => said2.length > 0);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(await holder(), first, "the first worker keeps it");
   await second.stop();
-  assert.deepEqual(said2, ["another worker is running; this one stops"]);
+  assert.deepEqual(said2, ["the sync lock is still held by another connection; waiting for it"]);
   // the lock's connection is cut, as a PostgreSQL restart cuts it: before the fix, pg's 'error' event stopped the whole program
   await shop.query("SELECT pg_catalog.pg_terminate_backend($1)", [first]);
   await until(async () => { const p = await holder(); return p !== undefined && p !== first; });
@@ -438,6 +442,31 @@ test("the sync lock: a lost connection (PostgreSQL restarting) never stops the p
   assert.ok(again && again !== first, "the lock is held again, on a new connection");
   assert.ok(said.some((m) => m.startsWith("lost the database connection that holds the sync lock")), "and the PC says so in its own log");
   assert.equal(await holder(), undefined, "stopping lets the lock go");
+});
+
+// before, a worker that found the lock taken ended for good. Example: the lock's old connection was still closing when the worker asked
+// again, so it met its own old lock: no bill reached the cloud until the program was restarted, and nobody was told
+test("the sync lock: still held by a connection that is closing, it is waited for; held for long, the developer is told", { skip }, async () => {
+  const old = new pg.Client({ connectionString: shopUrl });   // the connection that has not let go yet
+  await old.connect();
+  await old.query("SELECT pg_catalog.pg_advisory_lock(1, 1)");
+  const told: string[] = [], said: string[] = [];
+  reportTo(async (what, e) => { told.push(`${what}: ${e.message}`); return true; });
+  const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: (m) => said.push(m),
+    sleepMs: 100, reportMs: 0, relockMs: 50, lockHeldMs: 300 });
+  const until = async (ok: () => boolean | Promise<boolean>) => { for (let i = 0; i < 100 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 50)); };
+  try {
+    await until(() => said.length > 0);
+    assert.deepEqual(told, [], "a moment is no fault");
+    await until(() => told.length > 0);
+    assert.deepEqual(told, ["the sync lock: another connection has held it for too long, so nothing is sent to the cloud"]);
+    const oldPid = (await old.query("SELECT pg_catalog.pg_backend_pid() AS pid")).rows[0].pid;
+    await old.end();
+    const holder = async () => (await shop.query(`SELECT pid FROM pg_catalog.pg_locks WHERE locktype = 'advisory' AND classid = 1 AND objid = 1
+        AND objsubid = 2 AND granted AND database = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database())`)).rows[0]?.pid as number | undefined;
+    await until(async () => { const p = await holder(); return p !== undefined && p !== oldPid; });
+    assert.ok(await holder(), "let go: the worker takes it and sends again, without a restart");
+  } finally { await old.end().catch(() => undefined); await sync.stop(); reportTo(null); }
 });
 
 test("the sync lock: a database that does not answer yet is waited for, never given up", { skip }, async () => {

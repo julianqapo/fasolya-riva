@@ -264,8 +264,8 @@ granted to staff logins.
 - **A lost database connection never stops the program.** Every connection is opened by `db.ts` (`openClient`,
   `openDatabase`), which listens for its loss for as long as it lives, also while a request uses it (the pool itself
   listens only to the ones waiting); `connections.test.ts` refuses one opened anywhere else. The sync worker's
-  lock lives only as long as its connection, so it takes it again every 2 seconds until PostgreSQL answers (SYNC RULES,
-  ONE WORKER).
+  lock lives only as long as its connection, so it takes it again every 2 seconds until PostgreSQL answers and the old
+  lock is let go; it never gives up, and after a minute the developer is told (SYNC RULES, ONE WORKER).
   - Why: pg reports a lost connection as an 'error' event, and with no listener Node stops the whole program.
   - Example: PostgreSQL restarts for its fixes; before, the sync lock's connection took the program down with it,
     and every tablet showed "server offline" until the service restarted it.
@@ -405,7 +405,7 @@ same second, the internet dropping between the two steps, the APPROVAL CHECK, th
 brand-new PC database (`fasolya_shop_test`) and copies Riva into it from `fasolya_dev` playing the cloud: every row and
 nothing of Adam, the id counters, the waiter's own login offline; then the sync worker sends a new bill in order, a refused
 row waits while the rows before it go, and a switched-off PC takes no more writes; the sync lock is taken again after its
-connection is cut, and a database that does not answer yet is waited for; the log worker sends the error rows; the
+connection is cut, and a lock still held or a database that does not answer yet is waited for; the log worker sends the error rows; the
 daily comparison flags only the tables that really differ, once a day; the move back to the cloud is refused while the
 copies differ and finishes once they match, also after a restart between the cloud's step and the PC's own; the hourly jobs
 put a wrong stock number right, save the missed months and erase a deleted customer's address, also after an outage; the owner's

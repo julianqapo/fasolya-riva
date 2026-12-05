@@ -4,7 +4,8 @@
 // through the cloud's one gate, apply_sync_batch.
 //   - One worker per business: it holds the business's sync lock (pg_try_advisory_lock(1, id), a two-number name, so it
 //     never meets the business lock every write takes) for as long as it runs. A lost connection (PostgreSQL restarting)
-//     loses the lock: the worker takes it again every 2 seconds until the database answers, and stops if another took it.
+//     loses the lock: the worker takes it again every 2 seconds until the database answers and the lock is free; it never gives
+//     up. Held by another connection for a minute, the developer is told.
 //   - Before each batch it asks the cloud how far it got and sends again what a restored cloud lost (requeue_after_cloud_restore).
 //   - Up to 200 rows a batch, the oldest first, batch after batch until nothing is due; then it sleeps until the database
 //     wakes it (a new queue row) or 30 seconds pass.
@@ -40,7 +41,8 @@ const REPORT_MS = 30_000;   // the card calls the PC out of touch after 30 minut
 const COMPARE_MS = 3_600_000;   // the daily comparison is tried at most once an hour (SYNC HEALTH RULE)
 const COMPARE_LIMIT_MS = 240_000;   // comparing every table in this PC's database: below the 5 minutes that unlock a move
 const BARRIER_MS = 1_000;   // while the business is locked for the move, the worker looks every second
-const RELOCK_MS = 2_000;   // the database is not answering (restarting): try again for the sync lock every 2 seconds
+const RELOCK_MS = 2_000;   // the database is not answering (restarting), or the lock is still held: try again for it every 2 seconds
+const LOCK_HELD_MS = 60_000;   // held by another connection this long: no longer one that is just closing, so the developer is told
 type Comparison = { due: boolean; quiet?: boolean; queue_id?: number; tables?: Record<string, string[]> };
 type Position = { last_applied_queue_id: number; sync_type?: string; switch_requested_to?: string | null; switch_requested_at?: string | null;
   pos_reset?: { hash: string; requested_at: string } | null };
@@ -50,7 +52,7 @@ type Barrier = { state: string; reason?: string; pending?: number; total?: numbe
 export type MoveState = { stage: "moving" | "locked" | "moved" | "refused"; sent: number; total: number } | null;
 
 export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idBusiness: number; onReplaced: () => void;
-  onMoved?: () => void; log?: (message: string) => void; sleepMs?: number; reportMs?: number; compareMs?: number; barrierMs?: number; relockMs?: number }) {
+  onMoved?: () => void; log?: (message: string) => void; sleepMs?: number; reportMs?: number; compareMs?: number; barrierMs?: number; relockMs?: number; lockHeldMs?: number }) {
   const say = opts.log ?? ((m: string) => console.log(`sync: ${m}`));
   const asPc = <T>(sql: string, params: unknown[], limitMs?: number) =>
     opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T, limitMs);
@@ -221,10 +223,10 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     if (out.status === "compared") say(out.mismatches?.length ? `differs from the cloud: ${out.mismatches.join(", ")}` : "the cloud copy matches");
   }
 
-  /** Takes the business's sync lock on a connection of its own; false: another worker holds it. Why again and again: the
+  /** Takes the business's sync lock on a connection of its own; false: another connection holds it. Why again and again: the
    *  lock lives only as long as its connection. Example: PostgreSQL restarts for its fixes (or crashes); the old
    *  connection's loss stopped the whole program, and a worker without its lock could meet a second one. */
-  let lockLost = true;
+  let lockLost = true, heldSince: number | null = null;
   async function takeLock(): Promise<boolean> {
     await lockClient?.end().catch(() => undefined);
     const c = openClient(opts.dbUrl, (e) => {
@@ -246,10 +248,18 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
 
   const run = async () => {
     while (!stopped) {
-      // ONE WORKER: a second one on this PC (a restart overlapping the old process) finds the lock taken and stops
+      // ONE WORKER: without the lock nothing is sent. Taken, it is waited for, never given up: it may be this worker's own old
+      // connection, still closing. Example: the worker met its own old lock and ended; Riva sold for days, and no bill reached the cloud
       if (lockLost) {
         try {
-          if (!(await takeLock())) { say("another worker is running; this one stops"); break; }
+          if (!(await takeLock())) {
+            if (heldSince === null) { heldSince = Date.now(); say("the sync lock is still held by another connection; waiting for it"); }
+            else if (Date.now() - heldSince >= (opts.lockHeldMs ?? LOCK_HELD_MS))
+              failed("the sync lock", new Error("another connection has held it for too long, so nothing is sent to the cloud"));
+            await sleep(opts.relockMs ?? RELOCK_MS);
+            continue;
+          }
+          heldSince = null;
         } catch (e) {
           jobFailed(say, "the sync lock", e);
           await sleep(opts.relockMs ?? RELOCK_MS);
