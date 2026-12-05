@@ -222,7 +222,8 @@ granted to staff logins.
    without internet again): the setup page's
    "Start again on this PC" takes the owner's own username and password (checked by the cloud; OWNER_ONLY otherwise),
    warns first when changes never reached the cloud (UNSENT_CHANGES until "Start anyway"), then rebuilds this
-   PC's database from migration 0001 (`fresh.ts`: the new one is made beside the old one, they swap names in one step, and the old one is
+   PC's database from migration 0001 (`fresh.ts`: the new one is made beside the old one, in UTF8 as the installer makes it (never the PC's default, which on some
+   Windows PCs cannot hold an Arabic dish name), they swap names in one step, and the old one is
    deleted last, at the next start if it could not be. Why: deleted first, a power cut at that moment left a PC that never started again), forgets its pairing and cloud logins, and asks again as a new PC
    (`pairing.ts`: startAgain). The owner approves it and switches; the copy follows as on the first day.
    **Given to another business** (asked for with that business's login, then approved by its owner): before anything else the

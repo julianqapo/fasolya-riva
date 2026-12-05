@@ -43,7 +43,8 @@ export async function emptyDatabase(adminUrl: string): Promise<void> {
     const settings = (await client.query(`SELECT pg_catalog.unnest(s.setconfig) AS kv FROM pg_catalog.pg_db_role_setting s
         JOIN pg_catalog.pg_database d ON d.oid = s.setdatabase WHERE d.datname = $1 AND s.setrole = 0`, [name])).rows
       .map((r) => String(r.kv)).filter((kv) => SETTING.test(kv));
-    await client.query(`CREATE DATABASE ${q(making)} OWNER ${q(owner)}`);
+    // UTF8 as the installer makes it (first-run.ts), never the PC's default: a Windows default cannot hold an Arabic dish name
+    await client.query(`CREATE DATABASE ${q(making)} OWNER ${q(owner)} ENCODING 'UTF8' TEMPLATE template0`);
     for (const kv of settings) {
       const at = kv.indexOf("=");
       await client.query(`ALTER DATABASE ${q(making)} SET ${kv.slice(0, at)} = ${client.escapeLiteral(kv.slice(at + 1))}`);

@@ -29,6 +29,8 @@ test("emptied: the same database, empty, with its owner and its settings", { ski
   assert.deepEqual((await fresh.query("SELECT current_setting('app.origin') AS o, current_setting('TimeZone') AS z")).rows[0], { o: "local", z: "UTC" },
     "the same settings");
   assert.equal((await admin.query("SELECT pg_get_userbyid(datdba) AS o FROM pg_database WHERE datname = 'fasolya_fresh_test'")).rows[0].o, owner, "the same owner");
+  assert.equal((await fresh.query("SELECT pg_encoding_to_char(encoding) AS e FROM pg_database WHERE datname = current_database()")).rows[0].e, "UTF8",
+    "it holds Arabic, Kurdish and Syriac");
   await fresh.end(); await old.end().catch(() => undefined);
   await admin.query("DROP DATABASE fasolya_fresh_test WITH (FORCE)");
   await admin.end();
