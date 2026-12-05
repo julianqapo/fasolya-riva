@@ -210,7 +210,8 @@ export function createHandler(deps: Deps) {
 
   /** The setup page's status is asked by every tablet every 15 seconds, and must also say "the internet is down" and "the
    *  business moved, log in again". So a login this PC signed is enough while the PC has no staff of its own to ask, a database or a cloud
-   *  that does not answer refuses nobody, and the cloud's answer is kept for a minute.
+   *  that does not answer refuses nobody (only the cloud: the PC's own database that does not answer refuses), and the cloud's answer is
+   *  kept for a minute.
    *  shortcut: so a person switched off in cloud mode may read it for one minute more (no business data is in it). */
   const statusAsked = new Map<string, { ok: boolean; until: number }>();
   async function mayReadStatus(req: IncomingMessage): Promise<boolean> {
@@ -218,7 +219,9 @@ export function createHandler(deps: Deps) {
     if (!claims) return false;
     const token = (req.headers.authorization ?? "").slice(7), me = deps.identity();
     const ask = () => staffNow(token, claims, undefined, 3000).then((s) => s.active, () => true);
-    if (me.ready && me.mode !== "cloud") return ask();
+    // a PC working on its own database: no answer refuses. Why: that only happens while its own PostgreSQL restarts, and then a waiter
+    // switched off at 6 pm read the network cards and the unsent changes; an active one just sees the status again a few seconds later
+    if (me.ready && me.mode !== "cloud") return staffNow(token, claims, undefined, 3000).then((s) => s.active, () => false);
     if (verifyJwt(token, deps.key, now())) return true;
     for (const [k, v] of statusAsked) if (v.until <= now()) statusAsked.delete(k);
     const known = statusAsked.get(token);

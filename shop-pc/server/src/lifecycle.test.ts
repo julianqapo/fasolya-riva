@@ -13,6 +13,7 @@ import { createPairing, PairingError, pcId, pcSecret, type OwnCopy, type Pairing
 import { DatabaseAway, type Database } from "./db.ts";
 import { reportTo } from "./guard.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
+import { signJwt } from "./jwt.ts";
 
 /** A pretend database and cloud: nothing is emptied, printed or sent. */
 function pretend(unsent: number) {
@@ -441,6 +442,32 @@ test("Check now and Ask again: at the PC itself with no login, from another devi
   assert.deepEqual([r.status, r.body.stage, checked], [200, "preparing", 1], "at the PC itself, as the installer page asks");
   assert.equal((await call("POST", "/setup/v1/start-over", "127.0.0.1")).status, 200);
   assert.equal(cancelled, 1);
+});
+
+// before, a PC working on its own database let any good login read its status while that database did not answer (a restart for
+// PostgreSQL's fixes). Example: Omar, switched off at 6 pm with a login until 5 am, read the PC's network cards and unsent changes at 9 pm.
+test("the status on a PC that works on its own database: a database that does not answer lets nobody in; an active person reads it", async () => {
+  let is: "active" | "off" | "away" = "away";
+  const handler = createHandler({ db: {} as never, catalog: {} as never, key: "k", appDir: "/nonexistent",
+    staffNow: async () => { if (is === "away") throw new DatabaseAway(new Error("connection refused")); return { active: is === "active", may: is === "active" }; },
+    setup: { status: () => ({ stage: "ready", slug: "riva", asked_by: "waiter", problem: null }) } as never,
+    identity: () => ({ slug: "riva", type: "restaurant", ready: true, mode: "local" }) });
+  const now = Math.floor(Date.now() / 1000);
+  const token = await signJwt({ sub: "s", role: "authenticated", id_business: 1, id_staff: 7, iat: now, exp: now + 3600 }, "k");
+  const call = () => new Promise<{ status: number; body: Record<string, unknown> }>((resolve) => {
+    const req = Object.assign(Readable.from([]), { method: "GET", url: "/setup/v1/status",
+      headers: { host: "riva.local.fasolya.com", authorization: `Bearer ${token}` }, socket: { remoteAddress: "192.168.1.50" } });
+    let status = 0;
+    const res = { writeHead: (s: number) => { status = s; return res; }, setHeader: () => res, end: (b: string) => resolve({ status, body: JSON.parse(b) }) };
+    void handler(req as never, res as never);
+  });
+  let r = await call();
+  assert.deepEqual([r.status, r.body.code, r.body.asked_by], [401, "LOGIN_AGAIN", undefined], "the database restarts: nothing of the status");
+  is = "off";
+  assert.equal((await call()).status, 401, "switched off");
+  is = "active";
+  r = await call();
+  assert.deepEqual([r.status, r.body.asked_by], [200, "waiter"], "an active person, once the database answers");
 });
 
 // before, any web page open on the shop PC could press the setup page's buttons: it asks from this computer too, with no login.
