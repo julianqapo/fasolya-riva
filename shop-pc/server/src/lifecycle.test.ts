@@ -11,7 +11,7 @@ import type { AddressInfo } from "node:net";
 import { endlessUpload } from "./endless-upload.ts";
 import { createHandler } from "./server.ts";
 import { createPairing, PairingError, pcId, pcSecret, type OwnCopy, type Pairing } from "./pairing.ts";
-import { DatabaseAway, type Database } from "./db.ts";
+import { DatabaseAway, openDatabase, type Database } from "./db.ts";
 import { reportTo } from "./guard.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
 import { signJwt } from "./jwt.ts";
@@ -448,36 +448,32 @@ test("Check now and Ask again: at the PC itself with no login, from another devi
 // before, a PC working on its own database let any good login read its status while that database did not answer (a restart for
 // PostgreSQL's fixes). Example: Omar, switched off at 6 pm with a login until 5 am, read the PC's network cards and unsent changes at 9 pm.
 // It is told DATABASE_AWAY, never LOGIN_AGAIN: before, the owner on Settings → Shop PC was offered "Log in" while PostgreSQL restarted.
-test("the status on a PC that works on its own database: a database that does not answer lets nobody in and says so; an active person reads it", async () => {
-  let is: "active" | "off" | "away" | "broken" = "away";
-  const handler = createHandler({ db: {} as never, catalog: {} as never, key: "k", appDir: "/nonexistent",
-    staffNow: async () => {
-      if (is === "away") throw new DatabaseAway(new Error("connection refused"));
-      if (is === "broken") throw new Error("something nobody foresaw");
-      return { active: is === "active", may: is === "active" };
-    },
-    setup: { status: () => ({ stage: "ready", slug: "riva", asked_by: "waiter", problem: null }) } as never,
-    identity: () => ({ slug: "riva", type: "restaurant", ready: true, mode: "local" }) });
+test("the status on a PC that works on its own database: a database that does not answer lets nobody in and says so", async (t) => {
+  // a real database connection to a port where nothing answers, as while PostgreSQL restarts: the PC's own staff check
+  // (staff-now.ts) meets the real refusal, never a pretend answer (NO DUMMY DATA RULE). An active person reading the status and
+  // one switched off being refused are proven with real staff rows in server.int.test.ts ("a waiter switched off ...")
+  const away = openDatabase("postgres://fasolya_server@127.0.0.1:9/fasolya");
+  t.after(() => away.close());
+  const handlerWith = (deps: Partial<Parameters<typeof createHandler>[0]>) => createHandler({ db: away, catalog: {} as never, key: "k", appDir: "/nonexistent",
+    setup: { status: () => ({ stage: "ready", slug: "riva", asked_by: "waiter", problem: null }), check: async () => undefined } as never,
+    identity: () => ({ slug: "riva", type: "restaurant", ready: true, mode: "local" }), ...deps });
   const now = Math.floor(Date.now() / 1000);
   const token = await signJwt({ sub: "s", role: "authenticated", id_business: 1, id_staff: 7, iat: now, exp: now + 3600 }, "k");
-  const call = (method = "GET", url = "/setup/v1/status") => new Promise<{ status: number; body: Record<string, unknown> }>((resolve) => {
+  const call = (handler: ReturnType<typeof createHandler>, method = "GET", url = "/setup/v1/status") => new Promise<{ status: number; body: Record<string, unknown> }>((resolve) => {
     const req = Object.assign(Readable.from([]), { method, url,
       headers: { host: "riva.local.fasolya.com", authorization: `Bearer ${token}` }, socket: { remoteAddress: "192.168.1.50" } });
     let status = 0;
     const res = { writeHead: (s: number) => { status = s; return res; }, setHeader: () => res, end: (b: string) => resolve({ status, body: JSON.parse(b) }) };
     void handler(req as never, res as never);
   });
-  let r = await call();
+  const restarting = handlerWith({});
+  let r = await call(restarting);
   assert.deepEqual([r.status, r.body.code, r.body.asked_by], [500, "DATABASE_AWAY", undefined], "the database restarts: nothing of the status, and why");
-  r = await call("POST", "/setup/v1/check");
+  r = await call(restarting, "POST", "/setup/v1/check");
   assert.deepEqual([r.status, r.body.code], [500, "DATABASE_AWAY"], "Check now the same");
-  is = "broken";
-  assert.deepEqual([(await call()).status, (await call()).body.code], [401, "LOGIN_AGAIN"], "any other failure still lets nobody in");
-  is = "off";
-  assert.equal((await call()).status, 401, "switched off");
-  is = "active";
-  r = await call();
-  assert.deepEqual([r.status, r.body.asked_by], [200, "waiter"], "an active person, once the database answers");
+  // the one stand-in: a failure nobody foresaw cannot be made happen for real; it lets nobody in either
+  const broken = handlerWith({ staffNow: async () => { throw new Error("something nobody foresaw"); } });
+  assert.deepEqual([(await call(broken)).status, (await call(broken)).body.code], [401, "LOGIN_AGAIN"], "any other failure still lets nobody in");
 });
 
 // before, any web page open on the shop PC could press the setup page's buttons: it asks from this computer too, with no login.
