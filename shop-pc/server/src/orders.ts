@@ -4,7 +4,7 @@
 //   approve_online_order_cloud(p_order_group, p_rejected) →
 //     0. FETCH: reads the order's rows from the cloud (never from the tablet); only those still waiting are answered, whatever
 //        happened to the rest (0223), and a takeaway's accepted ones join the bill its order's accepted dishes are on while
-//        that bill is open, else a bill of their own (0225);
+//        that bill is open and that order still "preparing", else a bill of their own (0225, 0226);
 //     1. LOCAL first: approve_online_order on this PC's database puts the ticked lines on one bill;
 //     2. CLOUD second: set_pending_order_status marks them approved and the unticked ones rejected, each only if still
 //        waiting. A line the customer cancelled (or that expired) meanwhile is taken off the bill again. If the internet
@@ -158,7 +158,8 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
     const f = ticked[0];
     // a takeaway or delivery dish joins the bill the order's accepted dishes are on, never a second order in the customer's app;
     // only while that bill is open (0225): paid and closed, it takes no line, so the dish gets a bill of its own. Example: Sara
-    // paid for her burger; her fries, still waiting, failed "bill closed" on every Accept and then expired
+    // paid for her burger; her fries, still waiting, failed "bill closed" on every Accept and then expired. The database also
+    // uses it only while that order is still "preparing" (approve_online_order, 0226): done or on the road, a bill of its own
     const accepted = rows.filter((r) => r.status === "approved").map((r) => r.id);
     const bill = f.id_reservation ?? (accepted.length ? (await linesOf(biz, accepted)).find((l) => l.is_open)?.id_reservation ?? null : null);
     const lines = ticked.map((r) => ({ id_pending: r.id, id_product: r.id_product, quantity: r.quantity, note: r.note, price_shown: r.price_shown }));

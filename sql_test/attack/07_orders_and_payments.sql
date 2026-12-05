@@ -820,5 +820,50 @@ SELECT is((SELECT r.is_discharged FROM public.reservation_order o JOIN public.re
 SELECT is((SELECT status::text FROM public.reservation_order_pending WHERE id = :i20b), 'approved', 'I20 the customer sees it accepted, never expired');
 SELECT is(atk.drift(), '', 'I20 every cache still matches its rows');
 
+
+-- I21 (0226): a dish still waiting joins the accepted dishes' bill only while that order is still 'preparing'. Before, it joined
+-- any open bill: a takeaway 'done' (at the counter) or a delivery 'shipping' (on the road) got the line, and its step can never go
+-- back to 'preparing'. Example: Sara's burger left with the driver; her fries, accepted late, were billed on it and never sent
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order('dddddddd-0000-4000-8000-000000000021', 901,
+  '[{"id_product":5001,"quantity":1},{"id_product":5001,"quantity":2}]', 'takeaway', 5000, NULL)$$, 'I21 setup: c5 orders two dishes');
+SELECT order_group AS g21 FROM public.reservation_order_pending WHERE id_business = 901 AND id_customer = atk.c(5) ORDER BY id DESC LIMIT 1 \gset
+SELECT (SELECT id FROM public.reservation_order_pending WHERE order_group = :'g21' ORDER BY id LIMIT 1) AS i21a,
+       (SELECT id FROM public.reservation_order_pending WHERE order_group = :'g21' ORDER BY id OFFSET 1 LIMIT 1) AS i21b \gset
+-- the first went on a bill and the cloud heard it; the second never reached the cloud
+SELECT public.approve_online_order(901, 5003, jsonb_build_array(jsonb_build_object('id_pending', :i21a, 'id_product', 5001, 'quantity', 1, 'note', NULL,
+  'price_shown', 15000)), 'takeaway', atk.c(5), NULL, NULL, NULL, NULL) ->> 'id_reservation' AS i21bill \gset
+UPDATE public.reservation_order_pending SET status = 'approved', id_staff_approved = 5003, approved_at = now() WHERE id = :i21a;
+-- as a real day runs: the kitchen finishes it; it waits at the counter, not paid yet
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.set_order_status(%s, 'done')$$,
+  (SELECT id FROM public.customer_order_tracking WHERE id_business = 901 AND id_reservation = :i21bill)), 'I21 setup: the kitchen marks it done');
+-- the shop PC's way: it passes the accepted dishes' bill itself; a bill no longer 'preparing' is not used
+SELECT is((public.approve_online_order(901, 5003, jsonb_build_array(jsonb_build_object('id_pending', :i21b, 'id_product', 5001, 'quantity', 2,
+  'note', NULL, 'price_shown', 15000)), 'takeaway', atk.c(5), :i21bill, NULL, NULL, NULL) ->> 'id_reservation')::bigint <> :i21bill::bigint, true,
+  'I21 the shop PC''s call: an order already done takes no line, the dish gets a bill of its own');
+SELECT is((SELECT count(*)::int FROM public.reservation_order WHERE id_business = 901 AND id_reservation = :i21bill AND NOT is_deleted), 1,
+  'I21 the done order keeps only its own dish');
+SELECT is((SELECT t.status::text FROM public.reservation_order o JOIN public.customer_order_tracking t ON t.id_business = o.id_business
+            AND t.id_reservation = o.id_reservation WHERE o.id_business = 901 AND o.id_reservation_order_pending = :i21b AND NOT o.is_deleted),
+  'preparing', 'I21 the new bill is its own order, being cooked');
+SELECT is(atk.drift(), '', 'I21 every cache still matches its rows');
+
+-- I22 (0226): the cloud's own approval, the same: a dish still waiting after its order left with the driver gets a bill of its own
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order('dddddddd-0000-4000-8000-000000000022', 901,
+  '[{"id_product":5001,"quantity":1},{"id_product":5001,"quantity":2}]', 'takeaway', 5000, NULL)$$, 'I22 setup: c5 orders two dishes');
+SELECT order_group AS g22 FROM public.reservation_order_pending WHERE id_business = 901 AND id_customer = atk.c(5) ORDER BY id DESC LIMIT 1 \gset
+SELECT (SELECT id FROM public.reservation_order_pending WHERE order_group = :'g22' ORDER BY id LIMIT 1) AS i22a,
+       (SELECT id FROM public.reservation_order_pending WHERE order_group = :'g22' ORDER BY id OFFSET 1 LIMIT 1) AS i22b \gset
+SELECT public.approve_online_order(901, 5003, jsonb_build_array(jsonb_build_object('id_pending', :i22a, 'id_product', 5001, 'quantity', 1, 'note', NULL,
+  'price_shown', 15000)), 'takeaway', atk.c(5), NULL, NULL, NULL, NULL) ->> 'id_reservation' AS i22bill \gset
+UPDATE public.reservation_order_pending SET status = 'approved', id_staff_approved = 5003, approved_at = now() WHERE id = :i22a;
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.set_order_status(%s, 'done')$$,
+  (SELECT id FROM public.customer_order_tracking WHERE id_business = 901 AND id_reservation = :i22bill)), 'I22 setup: the kitchen marks it done');
+SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.approve_online_order_cloud(%L)', :'g22'),
+  'I22 allowed: the dish still waiting is accepted after the rest was done');
+SELECT isnt((SELECT id_reservation FROM public.reservation_order WHERE id_business = 901 AND id_reservation_order_pending = :i22b AND NOT is_deleted),
+  :i22bill::bigint, 'I22 an order already done takes no line: the dish gets a bill of its own');
+SELECT is((SELECT status::text FROM public.reservation_order_pending WHERE id = :i22b), 'approved', 'I22 the customer sees it accepted');
+SELECT is(atk.drift(), '', 'I22 every cache still matches its rows');
+
 SELECT * FROM finish();
 ROLLBACK;

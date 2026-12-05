@@ -246,6 +246,26 @@ test("a dish still waiting after the rest of its order was paid and closed: acce
   assert.equal(o.rows[1].status, "approved", "never expired");
 });
 
+// 0226: before, the dish still waiting joined the accepted dishes' bill as long as it was open, also once that order was done or
+// on the road; its step never goes back to "preparing", so the dish was billed on an order that had left. Example: Sara's burger
+// left with the driver; her fries, accepted late, were billed on it and stayed in the kitchen
+test("a dish still waiting after the rest of its order is done: accepted, it gets a bill of its own, never the order that left", { skip }, async () => {
+  reset();
+  const o = order([{}, { quantity: 2 }]);
+  o.rows[1].order_group = randomUUID();   // only the first is answered at first
+  const first = (await (await approve(o.group)).json()).id_reservation as number;
+  o.rows[1].order_group = o.group;
+  // as a real day runs: the kitchen finishes it; it waits at the counter, not paid yet
+  const track = Number((await admin.query("SELECT id FROM public.customer_order_tracking WHERE id_business = 1 AND id_reservation = $1", [first])).rows[0].id);
+  assert.equal((await post("/rest/v1/rpc/set_order_status", { p_id_customer_order_tracking: track, p_status: "done" }, owner)).status, 200);
+  const r = await approve(o.group);
+  assert.equal(r.status, 200, await r.clone().text());
+  const second = (await r.json()).id_reservation as number;
+  assert.notEqual(second, first, "an order already done takes no line: a bill of its own");
+  assert.deepEqual((await linesOn([o.rows[1].id])).map((l) => Number(l.id_reservation)), [second]);
+  assert.equal(o.rows[1].status, "approved");
+});
+
 test("the internet drops between the two steps: a retry adds nothing twice, and the APPROVAL CHECK tells the cloud", { skip }, async () => {
   reset();
   const o = order();
