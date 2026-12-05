@@ -34,6 +34,9 @@ export type Config = {
   acmeStaging: boolean;
   /** Emergency mode's plain door (emergency.ts): port 80 on a shop PC; 0 turns emergency mode off (developing). */
   emergencyPort: number;
+  /** How often emergency mode asks the router for the PC's name (emergency.ts): every minute on a shop PC; shorter only in
+   *  tests (FASOLYA_EMERGENCY_LOOK_MS), so the 3 failed looks that open the door take less than a second. */
+  emergencyLookMs: number;
   /** Set by the launcher on an installed PC (shop-pc/installer/run.mjs): where Node, the launcher and the release key are,
    *  this version's number, and where new versions are published (updates.ts). Empty while developing: no updates. */
   installDir: string;
@@ -71,6 +74,7 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     httpsPort: Number(env.FASOLYA_HTTPS_PORT ?? 443),
     acmeStaging: env.FASOLYA_ACME?.trim() === "staging",
     emergencyPort: Number(env.FASOLYA_EMERGENCY_PORT ?? 80),
+    emergencyLookMs: Math.max(100, Number(env.FASOLYA_EMERGENCY_LOOK_MS ?? 60_000) || 60_000),
     migrationsDir: env.FASOLYA_MIGRATIONS_DIR?.trim() || join(repoRoot, "sql/migrations"),
     cloudUrl: env.FASOLYA_CLOUD_URL?.trim() ?? "",
     cloudKey: env.FASOLYA_CLOUD_KEY?.trim() ?? "",

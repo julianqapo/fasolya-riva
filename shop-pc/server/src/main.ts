@@ -225,7 +225,7 @@ if (pairing && config.emergencyPort > 0) {
   const startWhenWorking = guarded("emergency mode", () => {
     const id = pairing.identity(), s = pairing.state();
     const working = !!id && s.local_ready && !s.replaced && s.sync_type === "hybrid" && lifecycle?.mode() === "local";
-    if (working && !emergency) emergency = startEmergency({ slug: id.slug, port: config.emergencyPort, address: () => network.address(),
+    if (working && !emergency) emergency = startEmergency({ slug: id.slug, port: config.emergencyPort, everyMs: config.emergencyLookMs, address: () => network.address(),
       handler: doorHandler, upgrade: (req, socket, head) => live.upgrade(req, socket, head, door) });
     if (!working && emergency) { void emergency.stop(); emergency = null; }
   });

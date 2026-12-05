@@ -8,15 +8,32 @@ import { createSocket } from "node:dgram";
 import { createServer } from "node:http";
 import { promises as dns } from "node:dns";
 
-test("open while the name fails; back for 5 minutes once it works again; then shut", () => {
-  let s = nextState("closed", false, null, 0);
-  assert.equal(s.state, "open");
-  s = nextState(s.state, true, s.backSince, 1000);
+test("open after 3 failed looks in a row; back for 5 minutes once it works again; then shut", () => {
+  assert.equal(nextState("closed", 1, null, 0).state, "closed", "one answer the router dropped on a normal day: still shut");
+  assert.equal(nextState("closed", 2, null, 0).state, "closed", "two in a row: still shut");
+  let s = nextState("closed", 3, null, 0);
+  assert.equal(s.state, "open", "the third in a row: an outage, open");
+  s = nextState(s.state, 0, s.backSince, 1000);
   assert.deepEqual(s, { state: "back", backSince: 1000 }, "the name works again: not shut at once");
-  assert.equal(nextState(s.state, true, s.backSince, 1000 + 4 * 60_000).state, "back", "4 minutes later: still open for what is typed");
-  assert.equal(nextState(s.state, true, s.backSince, 1000 + 5 * 60_000).state, "closed", "5 minutes later: shut");
-  assert.equal(nextState("back", false, 1000, 2000).state, "open", "the name fails again: open again");
-  assert.equal(nextState("closed", true, null, 0).state, "closed", "a normal day: shut");
+  assert.equal(nextState(s.state, 0, s.backSince, 1000 + 4 * 60_000).state, "back", "4 minutes later: still open for what is typed");
+  assert.equal(nextState(s.state, 0, s.backSince, 1000 + 5 * 60_000).state, "closed", "5 minutes later: shut");
+  assert.equal(nextState("back", 1, 1000, 2000).state, "open", "the name fails again while still open: open again");
+  assert.equal(nextState("closed", 0, null, 0).state, "closed", "a normal day: shut");
+});
+
+test("a normal day: one failed look never opens the door, and a look that works starts the count again", async () => {
+  // before: the first failed look opened the plain door, and with the 5 minutes after it stayed open 6 minutes
+  const answers = [false, true, false, false, true, false, false, false];
+  const said: string[] = [];
+  const e = startEmergency({ slug: "riva", port: 0, mdns: false, address: () => "192.168.1.20", log: (m) => said.push(m), everyMs: 60_000,
+    works: async () => answers.shift()!, handler: (_req, res) => res.end("app"), upgrade: () => undefined });
+  await new Promise((r) => setTimeout(r, 50));   // the look at start: the first answer
+  for (let i = 0; i < 6; i++) { assert.equal(e.status().state, "closed", `look ${i + 1}: shut`); await e.look(); }
+  assert.equal(e.status().state, "closed", "look 7: two failed in a row, shut");
+  await e.look();
+  assert.equal(e.status().state, "open", "the third failed look in a row opens it");
+  assert.ok(said.includes("riva.local.fasolya.com was not found (2 of 3 looks in a row before the door opens)"), said.join(" | "));
+  await e.stop();
 });
 
 test("the name works only when the router answers this PC's own address", async () => {
@@ -50,8 +67,8 @@ test("no address yet: the door stays shut, and opens once the card is known and 
   assert.equal(looked, 0, "the route is not known yet: not an outage");
   assert.equal(e.open(), false);
   ip = "192.168.1.20";
-  await e.look();
-  assert.equal(looked, 1);
+  for (let i = 0; i < 3; i++) await e.look();
+  assert.equal(looked, 3, "a look with no address counted neither way");
   assert.equal(e.open(), true);
   await e.stop();
 });
@@ -70,6 +87,9 @@ test("shut, the door sends pages to the normal address and refuses calls; open, 
   assert.equal((await call.json()).code, "EMERGENCY_CLOSED");
   assert.equal(e.open(), false);
   works = false;
+  await e.look();
+  await e.look();
+  assert.equal(e.open(), false, "two failed looks: still shut");
   await e.look();
   assert.equal(e.open(), true);
   assert.equal(await (await fetch(`http://127.0.0.1:${port}/floor/`)).text(), "the staff app", "the internet is down: the app here");
@@ -114,6 +134,7 @@ test("the door's port held by another program at start: logged, and the door ope
   // the other program lets go: the next minute's look opens the door (before, it stayed shut until a restart)
   await new Promise<void>((r) => other.close(() => r()));
   await e.look();
+  await e.look();   // the look at start and these two: 3 in a row, so it opens
   let text = "";
   for (let i = 0; i < 40 && text !== "the staff app"; i++) {
     text = await fetch(`http://127.0.0.1:${port}/floor/`).then((r) => r.text(), () => "");

@@ -5,10 +5,11 @@
 //   - The announced name: the PC answers <slug>-fasolya.local on the Wi-Fi (mDNS, the way printers are found) with its
 //     current address. If another device already answers that name, it takes the next free one (<slug>-fasolya-2.local)
 //     and says so. Only the business's active PC announces (the caller starts it only then).
-//   - The door opens only when needed: every minute the PC asks the router for its own name, as a tablet does. While the
-//     answer is missing or not this PC's address, the door is open: the staff app on plain http at the announced name and
-//     at the PC's address; otherwise those addresses send staff to the normal https one. Why: a plain page is the one
-//     unprotected way in, so it stays shut on normal days.
+//   - The door opens only when needed: every minute the PC asks the router for its own name, as a tablet does. Once the
+//     answer was missing or not this PC's address 3 looks in a row (about 3 minutes), the door is open: the staff app on
+//     plain http at the announced name and at the PC's address; otherwise those addresses send staff to the normal https
+//     one. Why: a plain page is the one unprotected way in, so it stays shut on normal days. Why 3: one answer the router
+//     dropped opened it for 6 minutes (with the 5 below) on a normal Tuesday; a real outage still opens it in 3 minutes.
 //   - When the name works again: "back" for 5 minutes (the page says "Internet is back"), then shut; never at once, so a
 //     waiter with dishes tapped but not sent loses nothing.
 //   - Emergency logins work only through this door and only while it is open (server.ts: the door's own logins).
@@ -27,11 +28,14 @@ import { cutUnread, dropRequest, dropSocket, guarded, pathOf } from "./guard.ts"
 export type EmergencyState = "closed" | "open" | "back";
 export type EmergencyStatus = { name: string; address: string | null; state: EmergencyState };
 const GRACE_MS = 5 * 60_000;
+/** Failed looks in a row before a shut door opens (see the header). */
+export const OPEN_AFTER = 3;
 
-/** The door's state after one look at the name: open while the name does not answer this PC's address; back for 5
- *  minutes once it does again; closed after that. */
-export function nextState(state: EmergencyState, nameWorks: boolean, backSince: number | null, now: number): { state: EmergencyState; backSince: number | null } {
-  if (!nameWorks) return { state: "open", backSince: null };
+/** The door's state after one look at the name. `misses`: the looks in a row, this one included, where the name did not
+ *  answer this PC's address (0: it did). Shut, it opens at the 3rd; open while the name fails; back for 5 minutes once it
+ *  works again (a miss then opens it again at once: it is still open); closed after that. */
+export function nextState(state: EmergencyState, misses: number, backSince: number | null, now: number): { state: EmergencyState; backSince: number | null } {
+  if (misses > 0) return state === "closed" && misses < OPEN_AFTER ? { state: "closed", backSince: null } : { state: "open", backSince: null };
   if (state === "open") return { state: "back", backSince: now };
   if (state === "back" && backSince !== null && now - backSince < GRACE_MS) return { state: "back", backSince };
   return { state: "closed", backSince: null };
@@ -52,6 +56,7 @@ export function startEmergency(opts: { slug: string; port: number; address: () =
   const now = opts.now ?? Date.now;
   const host = `${opts.slug}.local.fasolya.com`;
   let name = `${opts.slug}-fasolya.local`, state: EmergencyState = "closed", backSince: number | null = null;
+  let misses = 0;   // looks in a row where the name failed (a look with no address yet counts neither way)
   // server: set only once it really listens; opening: one attempt at a time
   let server: Server | null = null, opening = false, md: ReturnType<typeof multicastDns> | null = null;
   let mdFailed = false, mdTold = false;   // the name port was refused; mdTold: said once, not every minute
@@ -120,7 +125,9 @@ export function startEmergency(opts: { slug: string; port: number; address: () =
       void announce().catch((e) => say(`the name cannot be announced: ${(e as Error).message}`));
     }
     const ok = await (opts.works ?? nameWorks)(host, ip);
-    const next = nextState(state, ok, backSince, now());
+    misses = ok ? 0 : misses + 1;
+    const next = nextState(state, misses, backSince, now());
+    if (next.state === "closed" && misses > 0) say(`${host} was not found (${misses} of ${OPEN_AFTER} looks in a row before the door opens)`);
     if (next.state !== state) say(next.state === "open" ? `${host} cannot be found: the door is open at http://${name}` :
       next.state === "back" ? "the name works again: the door shuts in 5 minutes" : "the door is shut");
     state = next.state; backSince = next.backSince;

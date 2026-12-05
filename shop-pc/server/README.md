@@ -212,7 +212,8 @@ granted to staff logins.
    announces `<slug>-fasolya.local` on the Wi-Fi (multicast DNS; the next free `-2`, `-3` when taken; if another program holds the name port, it logs it and tries again every minute, never stopping the program) and asks the router
    for its own normal name every minute: the router the PC uses now, also after the shop changed it (else the plain door
    stayed open on normal days until a restart). A missing address (several cards, the route not known yet) is not that failure:
-   the door stays shut until a card is known. While that name cannot be found (or points elsewhere), its plain door on
+   the door stays shut until a card is known. Once that name could not be found (or pointed elsewhere) 3 looks in a row
+   (about 3 minutes; one answer the router dropped on a normal day opened it before, owner 2026-12-05), its plain door on
    FASOLYA_EMERGENCY_PORT (80; 0 turns emergency mode off, as while developing; a port another program holds is tried again
    every minute) serves the staff app at the announced name
    and at its address; logins made there carry `door: "emergency"` and work only there, and only while it is open
@@ -388,6 +389,7 @@ FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@12
 | `FASOLYA_HTTPS_PORT` | the secure address's port, 443 by default; `0` turns it off (developing) |
 | `FASOLYA_ACME` | `staging`: Let's Encrypt's test service (its certificates are not trusted by browsers) |
 | `FASOLYA_EMERGENCY_PORT` | emergency mode's plain door, 80 by default; `0` turns emergency mode off (developing) |
+| `FASOLYA_EMERGENCY_LOOK_MS` | how often emergency mode asks the router for the PC's name: 60000 (every minute) by default; shorter only in tests, so the 3 failed looks that open the door are quick |
 
 ## The clock (built 2026-12-02)
 

@@ -895,11 +895,12 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
      network renames it (`riva-fasolya-2.local`), and the shop PC shows and hands out the name it really got.
      Why the suffix: a printer or laptop called "riva" must not take the shop PC's name.
    - **The door opens only when needed:** every minute the shop PC asks the router for its own name, as a tablet
-     does. While the answer is missing or wrong (an outage, or a router that blocks public names pointing to local
-     addresses), it serves the staff app on plain `http` at `http://<slug>-fasolya.local` and at its address;
-     otherwise those addresses only send staff to the normal one. Why: a plain page is the one unprotected way in,
-     so it stays shut on normal days. A router that always blocks the name keeps the shop in emergency mode; the
-     shop PC's screen then says so.
+     does. Once the answer was missing or wrong 3 looks in a row (an outage, or a router that blocks public names
+     pointing to local addresses), it serves the staff app on plain `http` at `http://<slug>-fasolya.local` and at its
+     address; otherwise those addresses only send staff to the normal one. Why: a plain page is the one unprotected way
+     in, so it stays shut on normal days. Why 3 in a row (owner, 2026-12-05): one answer the router dropped opened it for
+     6 minutes on a normal Tuesday; a real outage still opens it in about 3 minutes. A router that always blocks the name
+     keeps the shop in emergency mode; the shop PC's screen then says so.
    - **The link:** while connected, the installed app keeps the shop PC's address and announced name. When it cannot
      reach the shop PC, its "server offline" screen shows "Internet is down: keep working here" with the `.local`
      link, and under it the saved address, for a tablet that does not understand `.local` names (some older Android).

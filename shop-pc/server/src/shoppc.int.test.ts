@@ -928,7 +928,7 @@ test("the emergency page has everything the normal address has: this PC's versio
   await shop.query("COMMIT");
   const said: string[] = [];
   const pc = spawn(process.execPath, [join(import.meta.dirname, "main.ts")], { env: { PATH: process.env.PATH, FASOLYA_DB_URL: shopUrl, FASOLYA_ADMIN_DB_URL: shopAdmin,
-    FASOLYA_DATA_DIR: dir, FASOLYA_INSTALL_DIR: dir, FASOLYA_VERSION: "1.0.0", FASOLYA_PLATFORM: "linux-x64", FASOLYA_PORT: String(normal), FASOLYA_EMERGENCY_PORT: String(door),
+    FASOLYA_DATA_DIR: dir, FASOLYA_INSTALL_DIR: dir, FASOLYA_VERSION: "1.0.0", FASOLYA_PLATFORM: "linux-x64", FASOLYA_PORT: String(normal), FASOLYA_EMERGENCY_PORT: String(door), FASOLYA_EMERGENCY_LOOK_MS: "200",
     FASOLYA_HTTPS_PORT: "0", FASOLYA_CLOUD_URL: "http://127.0.0.1:1", FASOLYA_CLOUD_KEY: "k" } });   // no internet
   for (const out of [pc.stdout, pc.stderr]) out.on("data", (d) => said.push(String(d)));
   const ended = new Promise((r) => pc.on("exit", r));
