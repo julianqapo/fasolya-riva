@@ -7,7 +7,8 @@ import { createServer, get, type Server } from "node:http";
 import { connect, type AddressInfo } from "node:net";
 import { readdirSync, readFileSync } from "node:fs";
 import WebSocket from "ws";
-import { dropRequest, dropSocket, failed, guarded, jobFailed, pathOf, reportTo } from "./guard.ts";
+import { cutUnread, dropRequest, dropSocket, failed, guarded, jobFailed, pathOf, reportTo } from "./guard.ts";
+import { endlessUpload } from "./endless-upload.ts";
 import { CloudError } from "./cloud.ts";
 import { DatabaseAway } from "./db.ts";
 import { createHandler } from "./server.ts";
@@ -85,6 +86,30 @@ test("garbage at every door: each is refused, and the program still answers a re
   assert.equal(await status(doorPort, "/"), 302, "the shut door still sends staff to the normal address");
   bad.terminate(); tablet.terminate(); live.close(); await door.stop();
   server.close(); server.closeAllConnections();
+});
+
+// before, only a body the PC read was cut after 8 MB more: one answered without being read ("log in", an unknown function, another
+// site's page) was read and thrown away by Node for 5 minutes. Example: a never-ending upload to send_order with no login
+test("an upload still coming after its answer is cut, also when nobody read it, at the PC and at the emergency door", async (t) => {
+  const handler = createHandler({ db: {} as never, catalog: {} as never, key: KEY, appDir: "/nonexistent", identity: () => ({ slug: "riva", type: "restaurant", ready: true }) });
+  const server = createServer(guarded("a request", cutUnread(handler), dropRequest));
+  const p = await port(server);
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  for (const path of ["/rest/v1/rpc/send_order", "/rest/v1/rpc/no_such_function", "/setup/v1/check", "/nothing/here"]) {
+    const { answer, closed } = await endlessUpload(p, path);
+    assert.match(answer, /^HTTP\/1.1 \d\d\d /, `${path}: answered`);
+    assert.ok(closed, `${path}: the connection is closed, not read for minutes`);
+  }
+  assert.equal(await status(p, "/rest/v1/rpc/send_order"), 401, "the next one is answered");
+  const spare = createServer(); const doorPort = await port(spare); await new Promise((r) => spare.close(r));
+  const door = startEmergency({ slug: "riva", port: doorPort, mdns: false, address: () => "127.0.0.1", log: () => undefined, works: async () => true,
+    handler, upgrade: () => undefined });
+  t.after(() => door.stop());
+  await door.look();
+  for (let i = 0; i < 50 && !(await status(doorPort, "/").catch(() => 0)); i++) await new Promise((r) => setTimeout(r, 20));
+  const shut = await endlessUpload(doorPort, "/rest/v1/rpc/send_order");
+  assert.match(shut.answer, /^HTTP\/1.1 403 [\s\S]*EMERGENCY_CLOSED/, "the shut door answers");
+  assert.ok(shut.closed, "and cuts the upload");
 });
 
 test("a failure nobody foresaw: only that caller is refused, and the developer is told once, not once per try", async () => {
@@ -170,7 +195,7 @@ test("no background job says a failure only to this PC's text log", () => {
 // the rule that keeps itself: a door opened without guarded() refuses the commit
 test("every door of the program goes through guarded()", () => {
   const dir = new URL(".", import.meta.url);
-  const SAFE = new Set(["error", "close", "end", "data", "connect", "listening", "SIGINT", "SIGTERM", "unhandledRejection"]);   // nothing from outside is read there, or it is inside a promise
+  const SAFE = new Set(["error", "close", "end", "data", "finish", "connect", "listening", "SIGINT", "SIGTERM", "unhandledRejection"]);   // nothing from outside is read there, or it is inside a promise
   const bad: string[] = [];
   for (const f of readdirSync(dir).filter((x) => x.endsWith(".ts") && !x.endsWith(".test.ts"))) {
     const src = readFileSync(new URL(f, dir), "utf8");
@@ -180,6 +205,10 @@ test("every door of the program goes through guarded()", () => {
       const event = /\.(?:on|once)\("([^"]+)",\s*(\w+)?/.exec(line);
       if (event && !SAFE.has(event[1]) && !named(event[2])) bad.push(`${f}:${i + 1} ${event[1]}`);
       if (/\bcreate(Https)?Server\(/.test(line)) bad.push(`${f}:${i + 1} a server`);
+    });
+    // a request door also cuts an upload nobody reads (cutUnread): without it Node reads it for 5 minutes
+    src.split("\n").forEach((line, i) => {
+      if (/\bcreate(Https)?Server\(/.test(line) && !line.includes("cutUnread(")) bad.push(`${f}:${i + 1} a request door without cutUnread()`);
     });
   }
   assert.deepEqual(bad, [], "open it with guarded() (guard.ts)");

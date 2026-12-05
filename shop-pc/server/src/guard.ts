@@ -4,7 +4,7 @@
 // Why: in Node one failure nobody catches ends the whole program. Example: a login whose first part was empty, sent on the
 // live connection by any phone on the Wi-Fi, took every tablet and the kitchen's printing down (2026-12-03).
 // A cause that can be named is still refused by its own check first, with its own code; this is only the net under it.
-// guard.test.ts refuses a door opened without it.
+// guard.test.ts refuses a door opened without it, and a request door without cutUnread().
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { asAway, DatabaseAway } from "./db.ts";
@@ -82,6 +82,27 @@ export function guarded<A extends unknown[]>(what: string, run: (...args: A) => 
       try { refuse?.(...args); } catch { /* the caller is gone already */ }
     };
     try { void Promise.resolve(run(...args)).catch(caught); } catch (e) { caught(e); }
+  };
+}
+
+/** How much of an upload is still read and dropped after it was answered or refused (too large, or answered without being read),
+ *  so the sender gets its answer; more is cut off. A browser sends a 3 MB photo whole before it reads the answer; nobody sends
+ *  8 MB more but someone keeping the PC busy. */
+export const DRAIN = 8 * 1024 * 1024;
+
+/** Every request door (main.ts, https.ts, emergency.ts): an upload still coming once its answer is sent is read at most DRAIN
+ *  more, then the connection is cut. Why: Node reads the rest of a body nobody read, and throws it away, for up to 5 minutes.
+ *  Example: a never-ending upload to a function with no login was answered "log in" at once and kept the PC reading 50 MB a
+ *  second for 5 minutes; twenty of them slowed every order. Counted on the connection: Node no longer hands that body on. */
+export function cutUnread<R extends IncomingMessage, S extends ServerResponse>(handler: (req: R, res: S) => unknown) {
+  return (req: R, res: S) => {
+    res.once("finish", () => {
+      if (req.complete) return;
+      const socket = req.socket, from = socket.bytesRead;
+      const watch = () => { if (req.complete) socket.off("data", watch); else if (socket.bytesRead - from > DRAIN) socket.destroy(); };
+      socket.on("data", watch);
+    });
+    return handler(req, res);
   };
 }
 

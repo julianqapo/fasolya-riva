@@ -1,5 +1,5 @@
 // shop-pc/server/src/endless-upload.ts — for the tests only: an upload that never ends, as someone on the shop's Wi-Fi could send
-// to keep the PC busy (NOTHING STOPS THE PROGRAM, CLAUDE.md section 9). Used by lifecycle.test.ts and proxy.test.ts.
+// to keep the PC busy (NOTHING STOPS THE PROGRAM, CLAUDE.md section 9). Used by lifecycle.test.ts, proxy.test.ts and guard.test.ts.
 import { connect } from "node:net";
 
 /** Sends an upload that never ends to `port` at `path`: what it was answered, and whether the PC closed the connection within 3 s. */

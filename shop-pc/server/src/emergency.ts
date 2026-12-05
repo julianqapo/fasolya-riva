@@ -22,7 +22,7 @@ import { createServer, type IncomingMessage, type ServerResponse, type Server } 
 import type { Duplex } from "node:stream";
 import { promises as dns } from "node:dns";
 import multicastDns from "multicast-dns";
-import { dropRequest, dropSocket, guarded, pathOf } from "./guard.ts";
+import { cutUnread, dropRequest, dropSocket, guarded, pathOf } from "./guard.ts";
 
 export type EmergencyState = "closed" | "open" | "back";
 export type EmergencyStatus = { name: string; address: string | null; state: EmergencyState };
@@ -100,7 +100,7 @@ export function startEmergency(opts: { slug: string; port: number; address: () =
   function openDoor() {
     if (server || opening || opts.port <= 0) return;
     opening = true;
-    const s = createServer(guarded("a request at the emergency door", door, dropRequest));
+    const s = createServer(guarded("a request at the emergency door", cutUnread(door), dropRequest));
     s.on("upgrade", guarded("a live connection at the emergency door", (req, socket, head) => { if (state === "closed") socket.destroy(); else opts.upgrade(req, socket, head); }, dropSocket));
     s.on("error", (e) => {
       if (s.listening) { say(`port ${opts.port}: ${e.message}`); return; }   // open already: only this one connection failed

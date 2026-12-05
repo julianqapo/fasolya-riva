@@ -12,6 +12,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as WebStream } from "node:stream/web";
 import { CloudError } from "./cloud.ts";
+import { DRAIN } from "./guard.ts";
 import type { Claims } from "./jwt.ts";
 
 const PASSED = /^\/(rest|auth|storage|functions)\/v1\//;
@@ -19,9 +20,6 @@ const REQUEST_HEADERS = ["authorization", "content-type", "accept", "prefer", "r
   "x-client-info", "x-upsert", "cache-control"];
 const RESPONSE_HEADERS = ["content-type", "content-range", "cache-control", "etag", "last-modified", "preference-applied", "location"];
 const MAX_BODY = 2 * 1024 * 1024;   // a product photo (1 MB, photos.ts) with the form around it is the largest thing sent
-/** How much of a body too large is still read and dropped, so the sender gets its answer; more is cut off (here and in server.ts's
- *  readers). A browser sends a 3 MB photo whole before it reads the answer; nobody sends 8 MB more but someone keeping the PC busy. */
-export const DRAIN = 8 * 1024 * 1024;
 
 /** Whether the path is one the PC passes on in cloud mode. */
 export const passedOn = (path: string) => PASSED.test(path);

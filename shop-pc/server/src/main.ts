@@ -29,7 +29,7 @@ import { startLifecycle, type Lifecycle } from "./lifecycle.ts";
 import { createPrinters } from "./printers.ts";
 import { startHttps, type Https } from "./https.ts";
 import { logCertificateNotRenewed, logClockDrift, logDatabaseRestarted, logPortBusy, logProgramError } from "./errorlog.ts";
-import { dropRequest, dropSocket, failed, guarded, reportTo } from "./guard.ts";
+import { cutUnread, dropRequest, dropSocket, failed, guarded, reportTo } from "./guard.ts";
 import { keepPort } from "./port.ts";
 import { createNetwork } from "./network.ts";
 import { startEmergency, type Emergency } from "./emergency.ts";
@@ -211,7 +211,7 @@ const handlerDeps: Readonly<Parameters<typeof createHandler>[0]> = { updates: up
   // a new choice points the name at once, and looks at the emergency door again (the address just became known)
   network: { status: () => network.status(), choose: (card: string) => { const ok = network.choose(card); if (ok) followRoute(); return ok; } } };
 const handler = createHandler(handlerDeps);
-const server = createServer(guarded("a request", handler, dropRequest));
+const server = createServer(guarded("a request", cutUnread(handler), dropRequest));
 server.on("upgrade", guarded("a live connection", (req, socket, head) => live.upgrade(req, socket, head), dropSocket));
 // held by another program: everything else works on (port.ts); by another Fasolya: this copy stops
 const ownPort = keepPort({ server, port: config.port, onTwin: () => void stop(1),

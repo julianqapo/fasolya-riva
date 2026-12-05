@@ -261,8 +261,12 @@ granted to staff logins.
   - Why: in Node one failure nobody catches ends the whole program.
   - Example: a login whose first part was empty, or the address `//`, sent by any phone on the Wi-Fi without a login, took
     every tablet down until 2026-12-03.
+  - An upload still coming once its answer is sent is read at most 8 MB more, then the connection is cut (`cutUnread()`, at every
+    request door: this address, its HTTPS twin and the emergency door), also when nobody read it. Why: Node reads the rest of a
+    body nobody read, and throws it away, for up to 5 minutes. Example: a never-ending upload to `send_order` with no login was
+    answered "log in" at once and kept the PC reading 50 MB a second; twenty of them slowed every order.
   - `guard.test.ts` sends garbage to every door and then logs a real tablet in, and refuses a door opened without
-    `guarded()`.
+    `guarded()`, or a request door without `cutUnread()`.
 - **A lost database connection never stops the program.** Every connection is opened by `db.ts` (`openClient`,
   `openDatabase`), which listens for its loss for as long as it lives, also while a request uses it (the pool itself
   listens only to the ones waiting); `connections.test.ts` refuses one opened anywhere else. The sync worker's

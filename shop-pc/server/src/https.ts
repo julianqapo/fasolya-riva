@@ -19,7 +19,7 @@ import type { Duplex } from "node:stream";
 import { X509Certificate } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { dropRequest, dropSocket, guarded } from "./guard.ts";
+import { cutUnread, dropRequest, dropSocket, guarded } from "./guard.ts";
 
 const DAY = 86_400_000;
 const RENEW_DAYS = 30, WARN_DAYS = 20;
@@ -129,7 +129,7 @@ export function startHttps(opts: { dataDir: string; slug: string; port: number; 
     else {
       // kept only once it listens. Why: a server kept after a failed listen was never tried again. Example: at start
       // another program held port 443 for ten minutes; the tablets found no shop PC all day, until someone restarted it
-      const s = createHttpsServer({ key: pem.key, cert: pem.cert }, guarded("a request", opts.handler, dropRequest));
+      const s = createHttpsServer({ key: pem.key, cert: pem.cert }, guarded("a request", cutUnread(opts.handler), dropRequest));
       s.on("upgrade", guarded("a live connection", opts.upgrade, dropSocket));
       try { await new Promise<void>((resolve, reject) => { s.once("error", reject); s.listen(opts.port, () => resolve()); }); }
       catch (e) {
