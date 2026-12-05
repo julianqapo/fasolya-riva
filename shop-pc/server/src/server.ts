@@ -27,7 +27,7 @@ import { PairingError } from "./pairing.ts";
 import type { Printers } from "./printers.ts";
 import { dotsOf, drawTest, escpos } from "./ticket.ts";
 import { createStaffNow, type AskStaffNow } from "./staff-now.ts";
-import { ownerOnCloud, passOn, passedOn } from "./proxy.ts";
+import { ownerOnCloud, passOn, passedOn, withOwnSlug } from "./proxy.ts";
 import type { EmergencyStatus } from "./emergency.ts";
 import type { NetworkStatus } from "./network.ts";
 import type { Lifecycle } from "./lifecycle.ts";
@@ -242,11 +242,12 @@ export function createHandler(deps: Deps) {
   }
 
   async function staffLogin(req: IncomingMessage, res: ServerResponse) {
-    const input = readInput(await readBody(req));
+    const me = deps.identity();
+    // no link name: the staff app on this PC's own address sends none (owner, 2026-12-05), since this PC serves one business
+    const input = readInput(withOwnSlug(await readBody(req), me.slug));
     if (!input) { json(res, 400, { code: "INVALID_VALUE" }); return; }
     // this PC serves one business only: another link name gets the same answer as a wrong password (LOGIN TRY LIMIT
     // RULE point 5), and its tries are never counted against this business's logins
-    const me = deps.identity();
     // not ready yet (waiting for the owner, or still copying the business): the setup page says what happens
     if (!me.ready) { json(res, 409, { code: "SHOP_PC_NOT_READY", retry_after: null }); return; }
     if (input.slug !== me.slug) { json(res, 401, { code: "WRONG_LOGIN", retry_after: null }); return; }

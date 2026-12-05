@@ -98,12 +98,13 @@ export function LoginForm({ t, s, touch, rtl, compact = false }: { t: T; s: Logi
   );
 }
 
-/** Staff: the business's link name (kept on the device), username and password. */
+/** Staff: the business's link name (kept on the device), username and password. On a shop PC's own address no link name:
+ *  the PC serves one business and fills in its own (owner, 2026-12-05). */
 function StaffForm({ t, s, touch }: { t: T; s: LoginState; touch: boolean }) {
   return (
     <form className={styles.form} onSubmit={s.signInStaff} noValidate>
-      <Input label={t("slug")} autoComplete="organization" autoCapitalize="none" spellCheck={false} dir="ltr" touch={touch}
-        value={s.slug} onChange={(e) => s.setSlug(e.target.value)} />
+      {!s.atPc && <Input label={t("slug")} autoComplete="organization" autoCapitalize="none" spellCheck={false} dir="ltr" touch={touch}
+        value={s.slug} onChange={(e) => s.setSlug(e.target.value)} />}
       <Input label={t("username")} autoComplete="username" autoCapitalize="none" spellCheck={false} dir="ltr" touch={touch}
         value={s.username} onChange={(e) => s.setUsername(e.target.value)} />
       <div className={styles.passwordRow}>

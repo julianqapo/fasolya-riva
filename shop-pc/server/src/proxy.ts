@@ -59,10 +59,14 @@ export async function passOn(req: IncomingMessage, res: ServerResponse, opts: { 
   let body: Buffer | undefined;
   if (req.method !== "GET" && req.method !== "HEAD") {
     try { body = await readAll(req); } catch { res.writeHead(413, { "content-type": "application/json" }).end(JSON.stringify({ code: "INVALID_VALUE" })); return; }
-    // one business per PC: the staff login of another link name is a wrong login here (LOGIN TRY LIMIT RULE)
+    // one business per PC: the staff login of another link name is a wrong login here (LOGIN TRY LIMIT RULE); none at all is
+    // this PC's own, which the staff app on its address no longer sends (owner, 2026-12-05): the cloud's login needs it
     if (url.pathname === "/functions/v1/staff-login" && opts.slug) {
-      let given: unknown = null;
-      try { given = (JSON.parse(body.toString("utf8") || "{}") as { slug?: unknown }).slug; } catch { /* the cloud answers it */ }
+      let parsed: unknown = null;
+      try { parsed = JSON.parse(body.toString("utf8") || "{}"); } catch { /* the cloud answers it */ }
+      const filled = withOwnSlug(parsed, opts.slug);
+      if (filled !== parsed) body = Buffer.from(JSON.stringify(filled));
+      const given = filled && typeof filled === "object" ? (filled as { slug?: unknown }).slug : null;
       if (typeof given === "string" && given.trim().toLowerCase() !== opts.slug) {
         res.writeHead(401, { "content-type": "application/json" }).end(JSON.stringify({ code: "WRONG_LOGIN", retry_after: null }));
         return;
@@ -114,4 +118,15 @@ export async function ownerOnCloud(opts: { cloudUrl: string; cloudKey: string; a
   if (status === 401) throw new CloudError("LOGIN_AGAIN", 401, "log in again");
   if (status !== 200 || !Array.isArray(rows)) throw new CloudError("CLOUD_UNREACHABLE", 502, "the cloud cannot be reached from the shop PC");
   return (rows[0] as { is_admin?: unknown } | null | undefined)?.is_admin === true;
+}
+
+/** A staff login's body with this PC's own link name when it carries none (missing, or an empty or blank text): the staff
+ *  app on this PC's own address sends none (owner, 2026-12-05), since a PC serves one business. Anything else is returned
+ *  as it came, the same object, so a link name given is still checked (another business's is a wrong login). Used by the
+ *  login here (server.ts) and the one passed on to the cloud (passOn). */
+export function withOwnSlug(body: unknown, own: string | null): unknown {
+  if (!own || !body || typeof body !== "object" || Array.isArray(body)) return body;
+  const slug = (body as Record<string, unknown>).slug;
+  if (slug !== undefined && !(typeof slug === "string" && !slug.trim())) return body;
+  return { ...(body as Record<string, unknown>), slug: own };
 }

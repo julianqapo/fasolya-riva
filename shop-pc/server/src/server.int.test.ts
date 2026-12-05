@@ -20,6 +20,7 @@ import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
 import { signJwt, verifyJwt } from "./jwt.ts";
 import { createLive, listen } from "./live.ts";
 import { createClient } from "@supabase/supabase-js";
+import { cloudSkip, startDevCloud } from "../../../shared/services/supabase/dev-cloud.int.ts";
 
 const DB_URL = process.env.FASOLYA_DEV_DB_URL, ADMIN_URL = process.env.FASOLYA_DEV_ADMIN_URL;
 const skip = !DB_URL || !ADMIN_URL ? "set FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADMIN_URL (scripts/dev-setup.sh)" : false;
@@ -95,6 +96,41 @@ test("login: the right password; a wrong one, another business's link name and a
     [await post("/functions/v1/staff-login", { slug: "riva" }), "INVALID_VALUE"]] as const) {
     assert.equal((await r.json()).code, code);
   }
+});
+
+// the staff app on this PC's own address sends no link name (owner, 2026-12-05): this PC serves one business and uses its own.
+// Before: the waiter had to type "riva" too, and a typo was "wrong login" although the password was right
+test("login on this PC without a link name: its own business; a link name given is still checked", { skip }, async () => {
+  const body = (slug?: unknown) => ({ ...(slug === undefined ? {} : { slug }), username: "waiter", password: "Waiter#2026" });
+  for (const slug of [undefined, "", "   "]) {
+    const r = await post("/functions/v1/staff-login", body(slug));
+    assert.equal(r.status, 200, `link name ${JSON.stringify(slug)}: logged in to this PC's business`);
+    const { token: t } = await r.json() as { token: string };
+    const me = verifyJwt(t, KEY, Math.floor(Date.now() / 1000)) as { id_business?: number } | null;
+    assert.equal(me?.id_business, 1, "Riva's login, never Adam's");
+  }
+  assert.equal((await (await post("/functions/v1/staff-login", body("adam"))).json()).code, "WRONG_LOGIN", "another business's link name");
+  assert.equal((await (await post("/functions/v1/staff-login", { ...body(), password: "wrong#Pass1" })).json()).code, "WRONG_LOGIN");
+  for (const bad of [body(5), body(null), { ...body(), username: "" }])
+    assert.equal((await (await post("/functions/v1/staff-login", bad)).json()).code, "INVALID_VALUE", JSON.stringify(bad));
+});
+
+// a cloud business's PC passes the login on to the cloud, whose login needs the link name: the PC puts its own in. Against the
+// development copy of the cloud (dev-cloud.int.ts: the real staff-login code on fasolya_dev_cloud, Riva and Adam)
+test("cloud mode: a login without a link name reaches the cloud with this PC's own; another link name never leaves the PC", { skip: skip || cloudSkip }, async (t) => {
+  const cloud = await startDevCloud();
+  const pc = await anotherPc({ db: { asLogin: () => { throw new Error("this PC has no staff"); } } as never,
+    identity: () => ({ slug: "riva", type: "restaurant", ready: true, mode: "cloud" }),
+    cloud: { url: cloud.url, key: cloud.publishableKey, verify: () => null } });
+  t.after(async () => { pc.close(); await cloud.close(); });
+  const login = (b: object) => fetch(`${pc.url}/functions/v1/staff-login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) });
+  for (const slug of [undefined, ""]) {
+    const r = await login({ ...(slug === undefined ? {} : { slug }), username: "waiter", password: "Waiter#2026" });
+    assert.equal(r.status, 200, `link name ${JSON.stringify(slug)}: the cloud logged Riva's waiter in`);
+    const claims = JSON.parse(Buffer.from(((await r.json()) as { token: string }).token.split(".")[1], "base64url").toString()) as { id_business?: number };
+    assert.equal(claims.id_business, 1);
+  }
+  assert.equal((await (await login({ slug: "adam", username: "waiter", password: "Waiter#2026" })).json()).code, "WRONG_LOGIN");
 });
 
 test("reads: only Riva's rows, with joined rows, a count and a single row", { skip }, async () => {

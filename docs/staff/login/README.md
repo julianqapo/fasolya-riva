@@ -10,6 +10,12 @@ same way.
     business), username and password, with the eye to show it. Checked by the signing function
     (`cloud/functions/staff-login`, TOKEN SIGNING RULE; staff never get Supabase accounts); the login lasts 12 hours
     (STAFF TOKEN RULE) and the device goes back here when it ends.
+    On a shop PC's own address (`<slug>.local.fasolya.com`, its emergency `.local` name or its number on the Wi-Fi:
+    `app/local-address.ts`) only username and password (owner, 2026-12-05): the app sends no link name and the PC uses its own
+    (shop-pc/server/src/proxy.ts: `withOwnSlug`; a cloud business's PC puts it in before passing the login on to the cloud). A
+    link name sent anyway is still checked: another business's is a wrong login. Why: the PC serves one business, so the field
+    only added typing and a way to get it wrong. Example: a new waiter typed "Riva " and was told the login was wrong although
+    the password was right. `restaurant.fasolya.com` keeps the field: one address for every restaurant.
 - The whole app is closed to a device that is not signed in (`app/auth-gate.tsx`, in the root): every address but
   this page (the previews and a mistyped address included) shows only "Loading…" until the login is known, then goes
   to `/login/?next=<the address>` and comes back after. `/` goes to the type's home page. Tested
@@ -60,9 +66,10 @@ Answers: NAME_REQUIRED, SLUG_INVALID, CURRENCY_REQUIRED (before sending), SLUG_T
 LOGIN_UNAVAILABLE (the business was made but the login could not load it: the access token hook is off).
 
 ## Staff answers
-WRONG_LOGIN (the same for a wrong link name, username or password), LOGIN_BLOCKED ("try again in N min", from the
+WRONG_LOGIN (the same for a wrong link name, username or password; on a shop PC "The username or password is wrong",
+`error.WRONG_LOGIN_PC`, since it shows no link name), LOGIN_BLOCKED ("try again in N min", from the
 database's time), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE (the function is not set up or failed),
-STAFF_FIELDS_REQUIRED (checked before sending), OFFLINE, TIMEOUT.
+STAFF_FIELDS_REQUIRED (checked before sending; on a shop PC `error.STAFF_FIELDS_REQUIRED_PC`, without the link name), OFFLINE, TIMEOUT.
 
 ## The owner's two steps
 1. Email, then "Send me a code". Logging in never makes an account (sign-up is its own page).

@@ -1,11 +1,12 @@
 // apps/staff/app/login/login.logic.ts — the login page's state, for its two ways in: the owner (email, then the 6-digit
 // code sent to it, no password: EMAIL CODE LOGIN RULE; a new email then creates its business, which is how owners sign
 // up: BUSINESS REGISTRATION RULE) and staff (the business's link name, username and password,
-// checked by the signing function). Which way was used last, and the link name, are remembered on the device, since a
+// checked by the signing function; on a shop PC's own address only username and password, since the PC serves one business
+// and fills in its own link name: owner, 2026-12-05). Which way was used last, and the link name, are remembered on the device, since a
 // tablet stays at one business. Sending once, sending the code again after a minute, the answer, and where to go
 // after (the page that sent the person here, or the business type's home page). Data only through useServices().
 "use client";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
 import { DbError, errorCode } from "@fasolya/services/errors";
@@ -13,12 +14,16 @@ import { useStored } from "@fasolya/ui/stored";
 import { useSession } from "../session.tsx";
 import { TYPE } from "../../business-types/current.ts";
 import { nextPage } from "./login.next.ts";
+import { onShopPc } from "../local-address.ts";
 import { CURRENCIES, slugOk, suggestSlug } from "./login.business.ts";
 
 const KNOWN = ["CODE_TOO_SOON", "EMAIL_LIMIT", "SIGNUPS_CLOSED", "INVALID_VALUE", "WRONG_CODE", "LOGIN_BLOCKED", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED", "CLOUD_ONLY", "TIMEOUT",
   "FIELDS_REQUIRED", "CODE_REQUIRED", "WRONG_LOGIN", "BUSINESS_CLOSED", "STAFF_INACTIVE", "LOGIN_UNAVAILABLE", "STAFF_FIELDS_REQUIRED",
   "SLUG_TAKEN", "EMAIL_TAKEN", "EMAIL_NOT_VERIFIED", "NAME_REQUIRED", "SLUG_INVALID", "CURRENCY_REQUIRED"];
-export const loginErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+/** The message for a code. On a shop PC (`atPc`) the staff login has no link name, so its two messages do not name one. */
+export const loginErrorKey = (code: string, atPc = false) =>
+  (KNOWN.includes(code) ? `error.${code}${atPc && (code === "WRONG_LOGIN" || code === "STAFF_FIELDS_REQUIRED") ? "_PC" : ""}` : "error.UNKNOWN");
+const never = () => () => undefined;
 const RESEND_AFTER = 60;   // Supabase sends one code a minute per email
 
 export function useLogin() {
@@ -28,6 +33,9 @@ export function useLogin() {
   const [storedMode, setMode] = useStored("fasolya:login-mode", "owner");
   const mode: "owner" | "staff" = storedMode === "staff" ? "staff" : "owner";
   const [slug, setSlug] = useStored("fasolya:login-slug", "");
+  // a shop PC's own address: the PC fills in its link name (shop-pc/server/src/server.ts: staffLogin); the build draws the
+  // cloud's form, and the browser corrects it before showing, as useLayoutClass does
+  const atPc = useSyncExternalStore(never, onShopPc, () => false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -66,12 +74,12 @@ export function useLogin() {
     setBusy(true);
     setError(null);
     try { await work(); } catch (err) {
-      setError(loginErrorKey(errorCode(err)));   // what was typed stays
+      setError(loginErrorKey(errorCode(err), atPc));   // what was typed stays
       const at = err instanceof DbError ? err.retryAt : undefined;
       setBlockedMinutes(at ? Math.max(1, Math.ceil((at.getTime() - Date.now()) / 60_000)) : 0);
     }
     finally { sending.current = false; setBusy(false); }
-  }, []);
+  }, [atPc]);
 
   const sendCode = useCallback((e?: FormEvent) => {
     e?.preventDefault();
@@ -102,9 +110,10 @@ export function useLogin() {
 
   const signInStaff = useCallback((e?: FormEvent) => {
     e?.preventDefault();
-    if (!slug.trim() || !username.trim() || !password) { setError(loginErrorKey("STAFF_FIELDS_REQUIRED")); return; }
-    void run(async () => { await auth.signInStaff(slug, username, password); go(); });
-  }, [auth, slug, username, password, run, go]);
+    if ((!atPc && !slug.trim()) || !username.trim() || !password) { setError(loginErrorKey("STAFF_FIELDS_REQUIRED", atPc)); return; }
+    // on the shop PC no link name is sent: the PC uses its own, also one remembered here from another business
+    void run(async () => { await auth.signInStaff(atPc ? "" : slug, username, password); go(); });
+  }, [auth, atPc, slug, username, password, run, go]);
 
   const createBusiness = useCallback((e?: FormEvent) => {
     e?.preventDefault();
@@ -125,7 +134,7 @@ export function useLogin() {
     // leave sign-up: log out of this email and start again with another
     leaveSignUp: () => { void auth.signOut(); setStep("email"); setCodeValue(""); setError(null); },
     mode, setMode: (m: "owner" | "staff") => { setMode(m); setError(null); },
-    slug, setSlug, username, setUsername, password, setPassword, showPassword, toggleShow: () => setShowPassword((v) => !v),
+    atPc, slug, setSlug, username, setUsername, password, setPassword, showPassword, toggleShow: () => setShowPassword((v) => !v),
     signInStaff, blockedMinutes,
     step, email, setEmail, code, setCode, busy, error, resendIn,
     sendCode,

@@ -15,7 +15,7 @@ Add one line per page, under its group, when it is built:
 - [Error pages](staff/error-pages.md) — a crashed page shows "Something went wrong" in the shell with Try again; a crash of the whole app its own page
 
 Built:
-- [Login](staff/login/README.md) — Owner tab (email and 6-digit code, no password), Staff tab (link name, username, password), the guard that closes every other page, a sign-in that could not be checked, log out
+- [Login](staff/login/README.md) — Owner tab (email and 6-digit code, no password), Staff tab (link name, username, password; on a shop PC only username and password), the guard that closes every other page, a sign-in that could not be checked, log out
 - [Set up this shop PC](staff/setup/README.md) — on a new shop PC: a staff member asks for it, the owner approves it, the business is copied; then the login
 - [Page not found](staff/unknown-address/README.md) — an address on fasolya.com that is no Fasolya app: the address typed and a link to fasolya.com
 - [Bill](staff/(restaurant)/bill/README.md) — one bill: dishes tapped in the menu beside it and sent to the kitchen in one go, cancel an item, discount, payments with a number pad, closing (pay, debt, write-off)
