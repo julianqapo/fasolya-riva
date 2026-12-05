@@ -31,6 +31,9 @@ import { CloudError, type Cloud } from "./cloud.ts";
 import { reportTo } from "./guard.ts";
 import { signJwt } from "./jwt.ts";
 import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
+import { createClient } from "@supabase/supabase-js";
+import { supabaseShopPc } from "../../../shared/services/supabase/shop-pc.ts";
+import { appAddress } from "../../../shared/services/shop-pc.ts";
 
 const DEV_URL = process.env.FASOLYA_DEV_DB_URL, DEV_ADMIN = process.env.FASOLYA_DEV_ADMIN_URL;
 const skip = !DEV_URL || !DEV_ADMIN ? "set FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADMIN_URL (scripts/dev-setup.sh)" : false;
@@ -954,6 +957,65 @@ test("the emergency page has everything the normal address has: this PC's versio
     await ended;
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// the address and QR code the setup page shows staff (owner, 2026-12-05), from the whole program's own status as the staff app reads
+// it (its adapter): the https name while the name is not yet given up on, the PC's number on the Wi-Fi once the emergency door is
+// open. Its name is one nobody has, so it is never found: an outage as the PC sees it. Before: the page showed only the emergency
+// address, also on a normal day, and a new waiter who scanned it could not install the app.
+test("the setup page's address follows the internet: the https name, then the PC's number once the emergency door opens", { skip }, async () => {
+  const key = "the key of a whole shop PC, long enough to be taken";
+  const free = async () => { const s = createTcp(); await new Promise<void>((r) => s.listen(0, r)); const p = (s.address() as { port: number }).port; await new Promise((r) => s.close(r)); return p; };
+  const built = (await ownDatabase(shopAdmin).read()).built;
+  const owner = Number((await shop.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id);
+  await shop.query("BEGIN");
+  await shop.query("SET LOCAL session_replication_role = replica");
+  await shop.query("UPDATE public.business SET sync_type = 'hybrid', organization_slug = 'the-door-test' WHERE id = 1");
+  await shop.query("UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false, id_local_server = $1 WHERE id_business = 1", [pcId(pcSecret(key, built))]);
+  await shop.query("COMMIT");
+  /** Starts the program as the launcher does, looking at its name every `lookMs`, and reads its status until `until` holds. */
+  const run = async (lookMs: number, until: (a: ReturnType<typeof appAddress>) => boolean) => {
+    const dir = mkdtempSync(join(tmpdir(), "fasolya-address-")), normal = await free(), door = await free();
+    writeFileSync(join(dir, "local-key"), key);
+    const said: string[] = [];
+    const pc = spawn(process.execPath, [join(import.meta.dirname, "main.ts")], { env: { PATH: process.env.PATH, FASOLYA_DB_URL: shopUrl, FASOLYA_ADMIN_DB_URL: shopAdmin,
+      FASOLYA_DATA_DIR: dir, FASOLYA_PORT: String(normal), FASOLYA_EMERGENCY_PORT: String(door), FASOLYA_EMERGENCY_LOOK_MS: String(lookMs),
+      FASOLYA_HTTPS_PORT: "0", FASOLYA_CLOUD_URL: "http://127.0.0.1:1", FASOLYA_CLOUD_KEY: "k" } });   // no internet
+    for (const out of [pc.stdout, pc.stderr]) out.on("data", (d) => said.push(String(d)));
+    const ended = new Promise((r) => pc.on("exit", r));
+    try {
+      const login = await signJwt(claimsFor(1, owner, Math.floor(Date.now() / 1000), randomUUID()), key);
+      // the setup calls go to the address the page was opened on: here the PC's own, as a tablet on the Wi-Fi opens it
+      const adapter = supabaseShopPc(createClient("http://127.0.0.1:1", "k"), `http://127.0.0.1:${normal}`, () => undefined,
+        { base: `http://127.0.0.1:${normal}`, token: async () => login });
+      let seen = null as Awaited<ReturnType<typeof adapter.setupStatus>> | null;
+      for (let i = 0; i < 160 && pc.exitCode === null && !(seen?.emergency && until(appAddress(seen))); i++) {
+        seen = await adapter.setupStatus().catch(() => null);
+        if (!(seen?.emergency && until(appAddress(seen)))) await new Promise((r) => setTimeout(r, 250));
+      }
+      assert.ok(seen?.emergency, `the program answered with its emergency door: ${said.join("")}`);
+      return seen;
+    } finally {
+      pc.kill("SIGTERM");
+      await ended;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  // one look a minute: the first failed look never opens the door, so this is a normal day for the page
+  const normalDay = await run(60_000, (a) => a !== null);
+  assert.equal(normalDay.slug, "the-door-test", "the slug is the business's, from this PC's own database");
+  assert.equal(normalDay.emergency?.state, "closed");
+  assert.deepEqual(appAddress(normalDay), { down: false, link: "https://the-door-test.local.fasolya.com/",
+    shown: "https://the-door-test.local.fasolya.com", also: null }, "the address tablets install the app from");
+
+  // a look every 200 ms: three failed looks in a row and the door opens
+  const outage = await run(200, (a) => !!a?.down);
+  const e = outage.emergency!;
+  assert.equal(e.state, "open");
+  assert.ok(e.address, "the PC knows its address on the Wi-Fi");
+  assert.deepEqual(appAddress(outage), { down: true, link: `http://${e.address}/`, shown: `http://${e.address}`, also: `http://${e.name}` },
+    "the PC's number, which works without the internet's names, and its announced name beside it");
 });
 
 test("GUARD: what the ways in get is whole before the first is made: nothing is added to it later", () => {

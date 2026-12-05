@@ -16,10 +16,9 @@ import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { formatDateTime, formatNumber, type Language } from "@fasolya/ui/i18n";
 import { businessZone } from "@fasolya/services/zone";
-import { photoBar } from "@fasolya/services/shop-pc";
+import { appAddress, photoBar } from "@fasolya/services/shop-pc";
 import { setupHelp } from "./setup.help.ts";
 import { setupErrorKey, type SetupState } from "./setup.logic.ts";
-import { appAddress } from "./setup.view.shared.ts";
 import styles from "./setup.module.css";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;

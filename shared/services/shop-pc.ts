@@ -154,3 +154,16 @@ export interface ShopPcDb {
   /** After the owner said no: ask again (maybe for another business). */
   startOver(): Promise<SetupStatus>;
 }
+
+/** The address staff open on their tablets (owner, 2026-12-05): the secure name while it can be found, since a tablet
+ *  installs the app and gets push only there; the PC's number on the Wi-Fi while emergency mode is open, since the name
+ *  cannot be found then (the announced .local name beside it for whoever types). "back" means the name works again. A PC
+ *  with no emergency mode (a cloud business's) always gets the name. Null before the PC knows its business. Shown on the shop PC's
+ *  setup page (apps/staff/app/setup/), tested against the whole program (shop-pc/server/src/shoppc.int.test.ts). */
+export function appAddress(st: Pick<SetupStatus, "slug" | "emergency"> | null):
+  { down: boolean; link: string; shown: string; also: string | null } | null {
+  const e = st?.emergency;
+  if (e?.state === "open" && e.address) return { down: true, link: `http://${e.address}/`, shown: `http://${e.address}`, also: `http://${e.name}` };
+  if (!st?.slug) return null;
+  return { down: false, link: `https://${st.slug}.local.fasolya.com/`, shown: `https://${st.slug}.local.fasolya.com`, also: null };
+}
