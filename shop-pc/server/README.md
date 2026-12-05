@@ -169,7 +169,9 @@ granted to staff logins.
    gathered here: ten tablets asking for a long list at once would each have held all of it in the PC's memory.
    The cloud has 30 seconds to begin its answer, then a minute for each next part, however long the whole takes (proxy.ts).
    Why: 30 seconds for the whole cut a slow line while the answer still came; on a café's weak mobile internet a 1 MB dish
-   photo takes 35 seconds and never showed.
+   photo takes 35 seconds and never showed. An upload gets that wait plus the time its body takes at 16 KB a second (a 1 MB photo:
+   about 94 seconds), since the answer can only begin once the body went up. Why: a new 1 MB dish photo on the same line took 35
+   seconds to go up, was cut at 30 every time, and the tablet said "no connection".
    The PC checks the cloud's staff logins with the cloud's public keys (jwt.ts: createCloudVerifier) for its live updates
    and pages (keys read at start, every minute while it has none, every hour, and on a login with a key it does not know), and takes only its own business's: the cloud signs every business's staff logins, so a waiter of another
    business on the shop's Wi-Fi is refused (a PC not paired yet takes none); one cloud subscription per table (bills, order lines, app orders) feeds every tablet, each joined with the PC's own login (cloud.ts: `watch` gives the login before it subscribes; joined in the same instant, the cloud kept the PC as a stranger and sent it an empty message for every business's change); the print worker reads

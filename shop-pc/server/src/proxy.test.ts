@@ -23,6 +23,12 @@ before(async () => {
       const t = setInterval(() => { if (++n < 6) res.write(`${n},`); else { clearInterval(t); res.end("end"); } }, 40);
       return;
     }
+    // an upload on a slow line: its answer can only begin once the whole body went up, 200 ms here
+    if (req.url === "/storage/v1/object/slow-upload") {
+      req.resume();
+      req.on("end", () => setTimeout(() => res.writeHead(200, { "content-type": "application/json" }).end('{"Key":"x"}'), 200));
+      return;
+    }
     if (req.url === "/rest/v1/silent") { res.writeHead(200, { "content-type": "application/json" }); res.write("first,"); return; }
     if (req.url === "/rest/v1/long") { res.writeHead(200, { "content-type": "application/json" }); res.write("first,"); long = res; return; }
     let body = "";
@@ -88,6 +94,18 @@ test("a slow answer still coming is passed on whole; one that stops coming is cu
   const silent = await fetch(`${at}/rest/v1/silent`);
   await assert.rejects(silent.text(), "nothing more for 150 ms: cut, never taken for a whole answer");
   slowPc.closeAllConnections(); slowPc.close();
+});
+
+// before, the 30 seconds for the answer's start also held the upload: a 1 MB photo on a weak line was cut at 30 seconds every time
+test("an upload on a slow line is waited for by its size; a small call that gets no answer is still cut", async (t) => {
+  const slowPc = createServer((req, res) => void passOn(req, res, { cloudUrl, cloudKey: "k", slug: "riva", answerMs: 150, quietMs: 150, slowestBytesPerMs: 1000 }));
+  await new Promise<void>((r) => slowPc.listen(0, "127.0.0.1", r));
+  t.after(() => { slowPc.closeAllConnections(); slowPc.close(); });
+  const at = `http://127.0.0.1:${(slowPc.address() as { port: number }).port}/storage/v1/object/slow-upload`;
+  const photo = await fetch(at, { method: "POST", body: new Uint8Array(200 * 1024) });
+  assert.deepEqual([photo.status, await photo.json()], [200, { Key: "x" }], "200 KB at the slowest speed is 205 ms more: the 200 ms are waited for");
+  const small = await fetch(at, { method: "POST", body: "{}" });
+  assert.deepEqual([small.status, (await small.json()).code], [502, "CLOUD_UNREACHABLE"], "2 bytes add nothing: no answer in 150 ms is no internet");
 });
 
 test("nothing larger than a product photo is taken in: the cloud never sees it, the next request is answered", async () => {

@@ -43,9 +43,14 @@ function readAll(req: IncomingMessage): Promise<Buffer> {
  *  line was cut while the answer still came. Example: on a café's weak mobile internet a 1 MB dish photo takes 35 seconds; it
  *  was cut at 30 every time and never showed. Nothing arriving for a minute is no internet. */
 const ANSWER_MS = 30_000, QUIET_MS = 60_000;
+/** The slowest line an upload is still waited for, in bytes a millisecond (16 KB a second): the wait for the answer's start grows
+ *  by the time the body takes to go out at that speed. Why: that wait also holds the upload itself. Example: on the same weak
+ *  line a new 1 MB dish photo took 35 seconds to go up; it was cut at 30 every time, and the tablet said "no connection".
+ *  shortcut: a speed assumed, not measured, since fetch does not say how far a body got; measure it if uploads grow. */
+const SLOWEST_BYTES_PER_MS = 16;
 
 export async function passOn(req: IncomingMessage, res: ServerResponse, opts: { cloudUrl: string; cloudKey: string; slug: string | null;
-  fetch?: typeof fetch; answerMs?: number; quietMs?: number }) {
+  fetch?: typeof fetch; answerMs?: number; quietMs?: number; slowestBytesPerMs?: number }) {
   const url = new URL(req.url ?? "/", "http://shop-pc");
   const headers: Record<string, string> = { apikey: opts.cloudKey };
   for (const h of REQUEST_HEADERS) { const v = req.headers[h]; if (typeof v === "string") headers[h] = v; }
@@ -66,7 +71,8 @@ export async function passOn(req: IncomingMessage, res: ServerResponse, opts: { 
   }
   let r: Response;
   const cut = new AbortController();
-  let quiet = setTimeout(() => cut.abort(), opts.answerMs ?? ANSWER_MS);
+  const sending = Math.ceil((body?.length ?? 0) / (opts.slowestBytesPerMs ?? SLOWEST_BYTES_PER_MS));
+  let quiet = setTimeout(() => cut.abort(), (opts.answerMs ?? ANSWER_MS) + sending);
   try {
     r = await (opts.fetch ?? fetch)(`${opts.cloudUrl.replace(/\/+$/, "")}${url.pathname}${url.search}`,
       { method: req.method, headers, body: body ? new Uint8Array(body) : undefined, signal: cut.signal });
