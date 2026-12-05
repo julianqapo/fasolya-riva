@@ -794,5 +794,31 @@ SELECT is((SELECT count(*) FROM public.customer_order_tracking WHERE id_business
 SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.approve_online_order_cloud(%L)', :'g19'), 'ORDER_NOT_PENDING',
   'I19 nothing left waiting');
 
+-- I20 (0225): a dish still waiting joins the accepted dishes' bill only while it is open. Before, it was sent to that bill even
+-- once paid and closed; a closed bill takes no line, so Accept failed BILL_CLOSED every time. Example: Sara paid for her grill;
+-- her salad, still waiting, could never be served
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order('dddddddd-0000-4000-8000-000000000020', 901,
+  '[{"id_product":5001,"quantity":1},{"id_product":5001,"quantity":2}]', 'takeaway', 5000, NULL)$$, 'I20 setup: c5 orders two dishes');
+SELECT order_group AS g20 FROM public.reservation_order_pending WHERE id_business = 901 AND id_customer = atk.c(5) ORDER BY id DESC LIMIT 1 \gset
+SELECT (SELECT id FROM public.reservation_order_pending WHERE order_group = :'g20' ORDER BY id LIMIT 1) AS i20a,
+       (SELECT id FROM public.reservation_order_pending WHERE order_group = :'g20' ORDER BY id OFFSET 1 LIMIT 1) AS i20b \gset
+-- the first went on a bill and the cloud heard it; the second never reached the cloud
+SELECT public.approve_online_order(901, 5003, jsonb_build_array(jsonb_build_object('id_pending', :i20a, 'id_product', 5001, 'quantity', 1, 'note', NULL,
+  'price_shown', 15000)), 'takeaway', atk.c(5), NULL, NULL, NULL, NULL) ->> 'id_reservation' AS i20bill \gset
+UPDATE public.reservation_order_pending SET status = 'approved', id_staff_approved = 5003, approved_at = now() WHERE id = :i20a;
+-- as a real day runs: the kitchen finishes it, Sara picks it up and pays, the bill closes
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.set_order_status(%s, 'done')$$,
+  (SELECT id FROM public.customer_order_tracking WHERE id_business = 901 AND id_reservation = :i20bill)), 'I20 setup: the kitchen marks it done');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', %s, 5000, 'cash')$$,
+  :i20bill, pg_temp.bill(:i20bill, 'final_total')), 'I20 setup: Sara pays, the bill closes');
+SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.approve_online_order_cloud(%L)', :'g20'),
+  'I20 allowed: the dish still waiting is accepted after the rest was paid');
+SELECT isnt((SELECT id_reservation FROM public.reservation_order WHERE id_business = 901 AND id_reservation_order_pending = :i20b AND NOT is_deleted),
+  :i20bill::bigint, 'I20 a closed bill takes no line: the dish gets a bill of its own');
+SELECT is((SELECT r.is_discharged FROM public.reservation_order o JOIN public.reservation r ON r.id_business = o.id_business AND r.id = o.id_reservation
+            WHERE o.id_business = 901 AND o.id_reservation_order_pending = :i20b AND NOT o.is_deleted), false, 'I20 on an open bill, to be cooked');
+SELECT is((SELECT status::text FROM public.reservation_order_pending WHERE id = :i20b), 'approved', 'I20 the customer sees it accepted, never expired');
+SELECT is(atk.drift(), '', 'I20 every cache still matches its rows');
+
 SELECT * FROM finish();
 ROLLBACK;

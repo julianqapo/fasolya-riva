@@ -198,6 +198,30 @@ test("a dish still waiting after the rest of its order was accepted: staff answe
   assert.equal(await codeOf(await approve(o.group)), "ORDER_NOT_PENDING", "nothing left waiting");
 });
 
+// 0225: before, the dish still waiting was sent to the accepted dishes' bill even once it was paid and closed; a closed bill takes no
+// line, so Accept failed "bill closed" and the PC then marked the dish expired. Example: Sara paid for her cola and left; her second
+// cola, still waiting, could never be served
+test("a dish still waiting after the rest of its order was paid and closed: accepted, it gets a bill of its own, never expired", { skip }, async () => {
+  reset();
+  const o = order([{}, { quantity: 2 }]);
+  o.rows[1].order_group = randomUUID();   // only the first is answered at first
+  const first = (await (await approve(o.group)).json()).id_reservation as number;
+  o.rows[1].order_group = o.group;
+  // as a real day runs: the kitchen finishes it, Sara picks it up and pays, the bill closes
+  const track = Number((await admin.query("SELECT id FROM public.customer_order_tracking WHERE id_business = 1 AND id_reservation = $1", [first])).rows[0].id);
+  assert.equal((await post("/rest/v1/rpc/set_order_status", { p_id_customer_order_tracking: track, p_status: "done" }, owner)).status, 200);
+  const total = Number((await admin.query("SELECT final_total FROM public.reservation WHERE id_business = 1 AND id = $1", [first])).rows[0].final_total);
+  const closed = await post("/rest/v1/rpc/close_bill", { p_request_key: randomUUID(), p_id_reservation: first, p_settle_way: "payment",
+    p_amount: total, p_id_currency: 1000, p_payment_method: "cash" }, owner);
+  assert.equal(closed.status, 200, await closed.clone().text());
+  const r = await approve(o.group);
+  assert.equal(r.status, 200, await r.clone().text());
+  const second = (await r.json()).id_reservation as number;
+  assert.notEqual(second, first, "a closed bill takes no line: a bill of its own");
+  assert.deepEqual((await linesOn([o.rows[1].id])).map((l) => Number(l.id_reservation)), [second]);
+  assert.equal(o.rows[1].status, "approved", "never expired");
+});
+
 test("the internet drops between the two steps: a retry adds nothing twice, and the APPROVAL CHECK tells the cloud", { skip }, async () => {
   reset();
   const o = order();

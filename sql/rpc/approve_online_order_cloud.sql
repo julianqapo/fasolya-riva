@@ -7,10 +7,13 @@
 --            A dish still waiting is answered on its own, whatever happened to the rest of its order (0223); a takeaway or
 --            delivery one then joins the bill its order's accepted dishes are on, never a second one. Example: a dish the shop
 --            PC never told the cloud about, while the rest of Sara's order was accepted, before 0223 could only expire.
+--            Only while that bill is open (0225); once it is paid and closed, the dish gets a bill of its own, since a
+--            closed bill takes no line. Example: Sara's fries, still waiting after her burger was paid, failed on every Accept.
 -- INPUTS:    the order's group; [{id, reason}] the lines staff unticked
 -- OUTPUT:    {"id_reservation": bill or null, "approved": […], "rejected": […]}
 -- TABLES:    reservation_order_pending (lock, update), and those of approve_online_order
--- LOCKS:     business lock and staff row; the order's pending rows FOR UPDATE in id order
+-- LOCKS:     business lock and staff row; the order's pending rows FOR UPDATE in id order; the open bill of its accepted dishes
+--            FOR UPDATE (0225), then as approve_online_order
 -- CHECKS:    permission 'online_orders'; paid time left (SUBSCRIPTION_EXPIRED, SUBSCRIPTION RULE); the order is this business's with a line still waiting (ORDER_NOT_PENDING); a gift wish
 --            has a gifter to be waiting (ORDER_NOT_PENDING); the unticked lines a list of {id, reason}, each a line of this order
 --            (INVALID_VALUE, 0192) still waiting (ORDER_NOT_PENDING, 0223); a reason for each rejected line (NOTE_REQUIRED)
@@ -62,11 +65,16 @@ BEGIN
            'price_shown', price_shown) ORDER BY id)
     INTO v_lines FROM public.reservation_order_pending
    WHERE id_business = l.o_id_business AND id = ANY (v_wait) AND NOT (id = ANY (COALESCE(v_rej, '{}')));
-  -- 0223: the bill the order's accepted dishes are on, so a takeaway or delivery order stays one order in the customer's app
-  SELECT ro.id_reservation INTO v_bill FROM public.reservation_order ro
+  -- 0223: the bill the order's accepted dishes are on, so a takeaway or delivery order stays one order in the customer's app.
+  -- 0225: only while that bill is open, locked so it cannot close meanwhile; closed (paid), the dish gets a bill of its own.
+  -- Why: a closed bill refuses every line, so the dish could never be served. Example: Sara paid for her burger and left
+  -- the bill closed; her fries, still waiting, failed "bill closed" on every Accept.
+  SELECT r.id INTO v_bill FROM public.reservation_order ro
     JOIN public.reservation_order_pending p ON p.id_business = ro.id_business AND p.id = ro.id_reservation_order_pending
+    JOIN public.reservation r ON r.id_business = ro.id_business AND r.id = ro.id_reservation
    WHERE ro.id_business = l.o_id_business AND p.order_group = p_order_group AND p.status = 'approved' AND NOT ro.is_deleted
-   ORDER BY ro.id LIMIT 1;
+     AND NOT r.is_discharged
+   ORDER BY ro.id LIMIT 1 FOR UPDATE OF r;
   IF v_lines IS NOT NULL THEN
     IF f.is_gift_wish THEN
       v_res := public.approve_online_order(l.o_id_business, l.o_id_staff, v_lines, 'on_site', f.id_customer_gifter, f.id_reservation_gifter,

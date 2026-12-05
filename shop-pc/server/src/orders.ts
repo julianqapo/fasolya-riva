@@ -3,7 +3,8 @@
 // cloud in cloud mode (the same staff app, the same calls: CLAUDE.md section 5), and the PC does the hybrid steps itself:
 //   approve_online_order_cloud(p_order_group, p_rejected) →
 //     0. FETCH: reads the order's rows from the cloud (never from the tablet); only those still waiting are answered, whatever
-//        happened to the rest (0223), and a takeaway's accepted ones join the bill its order's accepted dishes are on;
+//        happened to the rest (0223), and a takeaway's accepted ones join the bill its order's accepted dishes are on while
+//        that bill is open, else a bill of their own (0225);
 //     1. LOCAL first: approve_online_order on this PC's database puts the ticked lines on one bill;
 //     2. CLOUD second: set_pending_order_status marks them approved and the unticked ones rejected, each only if still
 //        waiting. A line the customer cancelled (or that expired) meanwhile is taken off the bill again. If the internet
@@ -152,9 +153,11 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
 
     // 1. LOCAL first: the lines go on one bill with the cloud's own values (WHO MAY CALL IT); a retry adds nothing twice
     const f = ticked[0];
-    // a takeaway or delivery dish joins the bill the order's accepted dishes are on, never a second order in the customer's app
+    // a takeaway or delivery dish joins the bill the order's accepted dishes are on, never a second order in the customer's app;
+    // only while that bill is open (0225): paid and closed, it takes no line, so the dish gets a bill of its own. Example: Sara
+    // paid for her burger; her fries, still waiting, failed "bill closed" on every Accept and then expired
     const accepted = rows.filter((r) => r.status === "approved").map((r) => r.id);
-    const bill = f.id_reservation ?? (accepted.length ? (await linesOf(biz, accepted))[0]?.id_reservation ?? null : null);
+    const bill = f.id_reservation ?? (accepted.length ? (await linesOf(biz, accepted)).find((l) => l.is_open)?.id_reservation ?? null : null);
     const lines = ticked.map((r) => ({ id_pending: r.id, id_product: r.id_product, quantity: r.quantity, note: r.note, price_shown: r.price_shown }));
     const inputs = f.is_gift_wish
       ? [biz, claims.id_staff, JSON.stringify(lines), "on_site", f.id_customer_gifter, f.id_reservation_gifter, null, null, f.id_reservation]
@@ -172,7 +175,8 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
       // the order's own bill (the table, or a wish's wisher) is closed here before the cloud heard it: nobody is left to
       // serve it, so it ends now (GIFT WISH RULE step 4, BILL CLOSED, ORDERS WAITING). A closed gifter's bill is left to the
       // cloud, which opens the wish again when that bill arrives (GIFT WISH RULE step 5).
-      if (codeOf(e) === "BILL_CLOSED" && bill !== null && await billClosed(claims, bill)) {
+      // Only the order's own bill: the accepted dishes' bill closing a moment ago ends nothing, the next Accept makes a new one.
+      if (codeOf(e) === "BILL_CLOSED" && f.id_reservation !== null && await billClosed(claims, f.id_reservation)) {
         await setStatus(waiting.map((r) => ({ id: r.id, status: "expired" }))).catch(() => undefined);
       }
       throw e;

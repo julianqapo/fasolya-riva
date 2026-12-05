@@ -2170,7 +2170,10 @@ Approval order (Mode A):
      refused is not, nothing is added and the waiter sees why.
      A line still waiting is answered on its own, whatever happened to the rest of its
      order (0223); a takeaway or delivery one then joins the bill its order's accepted
-     lines are on (passed as id_reservation), never a second order in the customer's app.
+     lines are on (passed as id_reservation), never a second order in the customer's app,
+     but only while that bill is open (0225): once paid and closed it takes no line, so
+     the dish gets a bill of its own. Example: Sara paid for her grill and the bill
+     closed; her salad, still waiting, failed "bill closed" on every Accept and then expired.
      Why: one line answered must never trap the rest. Example: the shop PC put Sara's
      grill on the bill and told the cloud, then restarted before it told the salad;
      before 0223 no tablet could accept or refuse the salad, and it expired 30 minutes later.
