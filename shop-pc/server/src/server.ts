@@ -480,7 +480,11 @@ export function createHandler(deps: Deps) {
       json(res, 200, setupStatus(here));
       return;
     }
-    // Check now: asks the cloud at once whether the owner switched to this PC. No login: it only asks, one at a time
+    // Check now (asks the cloud at once whether the owner switched to this PC) and Ask again (cancels the request): they answer the
+    // status, so the same login as the status. Why: without one, anyone on the Wi-Fi read who asked for the PC, its network cards
+    // and its unsent changes, and could cancel a staff member's request. Example: a customer on Riva's Wi-Fi
+    if ((path === "/setup/v1/check" || path === "/setup/v1/start-over") && req.method === "POST"
+        && !here && !deps.door && !(await mayReadStatus(req))) { json(res, 401, appError("LOGIN_AGAIN", "log in to see this PC")); return; }
     if (path === "/setup/v1/check" && req.method === "POST") { await deps.setup.check(); json(res, 200, setupStatus(here)); return; }
     if (path === "/setup/v1/start-over" && req.method === "POST") { deps.setup.startOver(); json(res, 200, setupStatus(here)); return; }
     // TRYING HYBRID AGAIN: the owner's own username and password (checked by the cloud) empty this PC; `confirm` once the

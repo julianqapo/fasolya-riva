@@ -35,7 +35,7 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
     return answer as T;
   }
   /** One of the shop PC's own setup calls; its refusals carry {code} like the database's. `login` gives the person's
-   *  login when the page was opened away from the PC itself (the status and the network choice). A refused login signs
+   *  login when the page was opened away from the PC itself (the status, Check now, Ask again and the network choice). A refused login signs
    *  the person out; a call that sent no login does not, so the setup page on this computer stays open before anyone
    *  has logged in. */
   async function pc(path: string, body?: object, ms = 15_000, login?: () => Promise<string | null>): Promise<SetupStatus> {
@@ -109,8 +109,9 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
     setupStatus: () => pc("status", undefined, 15_000, shopPc?.token),
     ask: (slug, username, password) => pc("ask", { slug, username, password }),
     async updateThisPc() { await pc("update-now", {}); },
-    check: () => pc("check", {}),
-    startOver: () => pc("start-over", {}),
+    // the same login as the status: they answer it (a stranger on the Wi-Fi must not read who asked, nor cancel the request)
+    check: () => pc("check", {}, 15_000, shopPc?.token),
+    startOver: () => pc("start-over", {}, 15_000, shopPc?.token),
     // the setup page is served only by the PC; at its own localhost the PC needs no login, from another device the staff
     // login of this PC (a stranger on the Wi-Fi must not point the tablets away)
     chooseNetwork: (card) => pc("network", { card }, 15_000, shopPc?.token),

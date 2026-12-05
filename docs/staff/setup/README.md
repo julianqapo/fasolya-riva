@@ -100,7 +100,8 @@ below); NO_UPDATE (Update now, and that version is not ready any more: it downlo
 UPDATE_BAD_PACKAGE, UPDATE_BAD_SIGNATURE, UPDATE_NOT_FOUND, UPDATE_POSTGRES_FAILED (why the new version does not come;
 shop-pc/installer/README.md); OFFLINE (the PC's
 program does not answer) and TIMEOUT with **Try again**.
-The status from another device needs a staff login of this PC (LOGIN_AGAIN); on this computer it stays open, so the
+The status from another device needs a staff login of this PC (LOGIN_AGAIN), and so do **Check now** and **Ask again**, which answer
+it (2026-12-05; before, anyone on the Wi-Fi read who asked for the PC through them, and could cancel the request); on this computer it stays open, so the
 installer page works before anyone has logged in. The staff screens send that login with the poll. The plain emergency
 door, while it is open, still answers with no login: staff see whose PC it is before they log in again.
 Choosing a network: LOGIN_AGAIN (a tablet with no staff login of this PC: "Log in on this PC first", with **Log in to choose**);

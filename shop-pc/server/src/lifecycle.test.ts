@@ -411,19 +411,30 @@ test("the owner taps while an older answer is under way: asked once more, never 
   await pc.end();
 });
 
-test("Check now over the setup page's own address: a POST without a login; it answers where the PC stands then", async () => {
-  let checked = 0;
+// before, Check now and Ask again needed no login: anyone on the Wi-Fi read who asked for the PC (a staff username), its network
+// cards and its unsent changes, and could cancel a staff member's request. Example: a customer on Riva's Wi-Fi
+test("Check now and Ask again: at the PC itself with no login, from another device only with a login, as the status", async () => {
+  let checked = 0, cancelled = 0;
   const handler = createHandler({ db: {} as never, catalog: {} as never, key: "k", appDir: "/nonexistent",
-    setup: { check: async () => { checked++; }, status: () => ({ stage: checked ? "preparing" : "approved", slug: "riva", problem: null }) } as never,
-    identity: () => ({ slug: "riva", type: "restaurant", ready: true }) });
-  const call = (method: string) => new Promise<{ status: number; stage?: string }>((resolve) => {
-    const req = Object.assign(Readable.from([]), { method, url: "/setup/v1/check", headers: { host: "riva.local.fasolya.com" }, socket: { remoteAddress: "192.168.1.50" } });
+    setup: { check: async () => { checked++; }, startOver: () => { cancelled++; },
+      status: () => ({ stage: checked ? "preparing" : "approved", slug: "riva", asked_by: "waiter", problem: null }) } as never,
+    identity: () => ({ slug: "riva", type: "restaurant", ready: false }) });
+  const call = (method: string, path: string, from: string) => new Promise<{ status: number; body: Record<string, unknown> }>((resolve) => {
+    const req = Object.assign(Readable.from([]), { method, url: path, headers: { host: "riva.local.fasolya.com" }, socket: { remoteAddress: from } });
     let status = 0;
-    const res = { writeHead: (s: number) => { status = s; return res; }, setHeader: () => res, end: (b: string) => resolve({ status, stage: JSON.parse(b).stage }) };
+    const res = { writeHead: (s: number) => { status = s; return res; }, setHeader: () => res, end: (b: string) => resolve({ status, body: JSON.parse(b) }) };
     void handler(req as never, res as never);
   });
-  assert.notEqual((await call("GET")).status, 200, "a link or a picture on another page cannot set it off");
-  assert.equal(checked, 0);
-  const r = await call("POST");
-  assert.deepEqual([r.status, r.stage, checked], [200, "preparing", 1]);
+  for (const path of ["/setup/v1/check", "/setup/v1/start-over"]) {
+    const r = await call("POST", path, "192.168.1.50");
+    assert.equal(r.status, 401, `${path}: a tablet with no login`);
+    assert.equal(r.body.code, "LOGIN_AGAIN");
+    assert.equal(r.body.asked_by, undefined, "nothing of the status");
+  }
+  assert.deepEqual([checked, cancelled], [0, 0], "and nothing done");
+  assert.notEqual((await call("GET", "/setup/v1/check", "127.0.0.1")).status, 200, "a link or a picture on another page cannot set it off");
+  const r = await call("POST", "/setup/v1/check", "127.0.0.1");
+  assert.deepEqual([r.status, r.body.stage, checked], [200, "preparing", 1], "at the PC itself, as the installer page asks");
+  assert.equal((await call("POST", "/setup/v1/start-over", "127.0.0.1")).status, 200);
+  assert.equal(cancelled, 1);
 });
