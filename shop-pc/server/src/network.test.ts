@@ -104,7 +104,8 @@ test("the setup call: at the PC itself with no login, or the owner from a tablet
   // a request as it arrives from `from` (the connection's own address: a header cannot fake it)
   const call = (from: string, method: string, path: string, body?: unknown, token?: string) => new Promise<{ status: number; body: Record<string, unknown> }>((resolve) => {
     const req = Object.assign(Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]), { method, url: path,
-      headers: { host: "riva.local.fasolya.com", "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      // the PC itself asks at localhost (the installer's page); a tablet at the shop's name
+      headers: { host: ["127.0.0.1", "::1"].includes(from) ? "localhost:3400" : "riva.local.fasolya.com", "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
       socket: { remoteAddress: from } });
     let status = 0;
     const res = { writeHead(s: number) { status = s; return res; }, setHeader() { return res; }, end(b: string) { resolve({ status, body: JSON.parse(b) }); } };
@@ -126,7 +127,8 @@ test("the setup call: at the PC itself with no login, or the owner from a tablet
   const signed = (await call(tablet, "GET", "/setup/v1/status", undefined, staff)).body.network as { cards: Card[] };
   assert.equal(signed.cards.length, 2, "a staff login of this PC sees them too");
   const door = createHandler({ db: {} as never, catalog: {} as never, key: KEY, appDir: "/nonexistent", setup, network: n,
-    identity: () => ({ slug: "riva", type: "restaurant", ready: true }), door: { open: () => true } });
+    identity: () => ({ slug: "riva", type: "restaurant", ready: true }), door: { open: () => true },
+    emergency: () => ({ name: "riva-fasolya.local", address: "192.168.1.20", state: "open" }) });
   const onDoor = await new Promise<{ status: number }>((resolve) => {
     const req = Object.assign(Readable.from([]), { method: "GET", url: "/setup/v1/status",
       headers: { host: "riva-fasolya.local" }, socket: { remoteAddress: tablet } });

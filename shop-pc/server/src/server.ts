@@ -131,6 +131,11 @@ const sameSite = (origin: string, host: string | undefined) => {
   try { return !!host && new URL(origin).host === host.toLowerCase(); } catch { return false; }
 };
 const tabletAddress = (req: IncomingMessage) => (req.socket.remoteAddress ?? "").replace(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/, "$1");
+/** The name the request was sent to (its Host), lowercased and without its port; "" when missing or not a name. */
+const hostName = (host: string | undefined) => { try { return host ? new URL(`http://${host}`).hostname.toLowerCase() : ""; } catch { return ""; } };
+/** A name that means this computer to every browser, whatever any name on the internet points at: no web page can be served
+ *  at it. (*.localhost: the developer's riva.local.localhost, scripts/dev-setup.sh.) */
+const thisComputer = (name: string) => name === "localhost" || name.endsWith(".localhost") || name === "127.0.0.1" || name === "[::1]";
 
 /** PostgreSQL's five-letter code of a failure, else null. A digit is in every one of them, and in no file or network error ("EPIPE"). */
 const sqlState = (e: unknown): string | null => {
@@ -440,7 +445,17 @@ export function createHandler(deps: Deps) {
    *  the cloud. On this computer (the installer page at localhost) it stays open, since nobody has a login yet. On the plain
    *  emergency door, while that door is open, it stays open too: staff see whose PC it is before they log in again. */
   async function setupCall(req: IncomingMessage, res: ServerResponse, path: string) {
-    const here = ["127.0.0.1", "::1"].includes(tabletAddress(req));   // asked on this computer itself
+    // only at one of this PC's own names. Why: a web page can point its own name at this PC after it loaded ("DNS rebinding");
+    // then its Origin and the Host match each other, and from the PC's own browser it counts as "on this computer", with no
+    // login. Example: an ad on a news page Riva reads at the counter read the PC's network cards and picked the hidden WSL one,
+    // and every tablet showed "server offline". Its name is none of these, so it is refused before anything is read or done.
+    const name = hostName(req.headers.host), me = deps.identity(), door = deps.emergency?.() ?? null;
+    const own = [me.slug ? `${me.slug}.local.fasolya.com` : null, door?.name, door?.address, deps.network?.status()?.address];
+    if (!name || (!thisComputer(name) && !own.includes(name))) {
+      json(res, 403, appError("OTHER_PAGE", "only the setup page of this PC may do this")); return;
+    }
+    // asked on this computer itself, at a name that means this computer
+    const here = thisComputer(name) && ["127.0.0.1", "::1"].includes(tabletAddress(req));
     // only the setup page itself, at the address it was opened on: a browser names the page that asks (Origin). Why: any web page
     // open on this PC asks from this computer too, with no login. Example: an ad on a news page Riva reads at the counter picked
     // the PC's hidden WSL card, and every tablet showed "server offline". A program on this PC sends no Origin and is let in.

@@ -422,7 +422,9 @@ test("Check now and Ask again: at the PC itself with no login, from another devi
       status: () => ({ stage: checked ? "preparing" : "approved", slug: "riva", asked_by: "waiter", problem: null }) } as never,
     identity: () => ({ slug: "riva", type: "restaurant", ready: false }) });
   const call = (method: string, path: string, from: string) => new Promise<{ status: number; body: Record<string, unknown> }>((resolve) => {
-    const req = Object.assign(Readable.from([]), { method, url: path, headers: { host: "riva.local.fasolya.com" }, socket: { remoteAddress: from } });
+    // the PC itself asks at localhost (the installer's page); a tablet at the shop's name
+    const host = from === "127.0.0.1" ? "localhost:3400" : "riva.local.fasolya.com";
+    const req = Object.assign(Readable.from([]), { method, url: path, headers: { host }, socket: { remoteAddress: from } });
     let status = 0;
     const res = { writeHead: (s: number) => { status = s; return res; }, setHeader: () => res, end: (b: string) => resolve({ status, body: JSON.parse(b) }) };
     void handler(req as never, res as never);
@@ -470,6 +472,55 @@ test("the setup buttons: only the setup page itself, never another web page open
   assert.equal(await call("/setup/v1/network", "http://localhost:3400"), 200);
   assert.equal(await call("/setup/v1/start-over"), 200, "a program on this PC that sends no page (no Origin)");
   assert.deepEqual([checked, cancelled, chosen], [1, 1, 1]);
+});
+
+// before, a web page could point its own name at the PC after it loaded ("DNS rebinding"): its Origin and Host then matched,
+// and from the PC's own browser it counted as "on this computer", with no login. Example: an ad on a news page Riva reads at
+// the counter read the network cards, picked the hidden WSL one, and every tablet showed "server offline"
+test("the setup calls answer only at the PC's own names: a page that points its own name at the PC is refused", async () => {
+  let checked = 0, cancelled = 0, chosen = 0, updated = 0, asked = 0;
+  const make = (door?: boolean) => createHandler({ db: {} as never, catalog: {} as never, key: "k", appDir: "/nonexistent",
+    setup: { check: async () => { checked++; }, startOver: () => { cancelled++; }, ask: async () => { asked++; },
+      startAgain: async () => { asked++; }, status: () => ({ stage: "approved", slug: "riva", asked_by: "waiter", problem: null }) } as never,
+    network: { choose: () => { chosen++; return true; }, status: () => ({ cards: [{ name: "WSL" }], address: "192.168.1.20" }) } as never,
+    updates: { status: () => ({}), updateNow: () => { updated++; return true; } } as never,
+    emergency: () => ({ name: "riva-fasolya-2.local", address: "192.168.1.20", state: "open" }),
+    identity: () => ({ slug: "riva", type: "restaurant", ready: false }), ...(door ? { door: { open: () => true } } : {}) });
+  const handler = make(), doorHandler = make(true);
+  const call = (h: typeof handler, method: string, path: string, host: string | undefined, from = "127.0.0.1") =>
+    new Promise<{ status: number; body: Record<string, unknown> }>((resolve) => {
+      const body = method === "POST" ? [Buffer.from(JSON.stringify({ card: "WSL", slug: "riva", username: "a", password: "b" }))] : [];
+      const origin = host ? { origin: `http://${host}` } : {};
+      const req = Object.assign(Readable.from(body), { method, url: path,
+        headers: { ...(host === undefined ? {} : { host }), "content-type": "application/json", ...origin }, socket: { remoteAddress: from } });
+      let status = 0;
+      const res = { writeHead: (s: number) => { status = s; return res; }, setHeader: () => res, end: (b: string) => resolve({ status, body: JSON.parse(b) }) };
+      void h(req as never, res as never);
+    });
+  const doors: [string, string][] = [["GET", "/setup/v1/status"], ["GET", "/setup/v1/updates"], ["POST", "/setup/v1/check"],
+    ["POST", "/setup/v1/start-over"], ["POST", "/setup/v1/network"], ["POST", "/setup/v1/update-now"], ["POST", "/setup/v1/ask"],
+    ["POST", "/setup/v1/start-again"]];
+  for (const host of ["news.example:3400", "news.example", "127.0.0.2:3400", "riva.local.fasolya.com.news.example", "", undefined]) {
+    for (const [method, path] of doors) for (const h of [handler, doorHandler]) {
+      const r = await call(h, method, path, host);
+      assert.deepEqual([r.status, r.body.code, r.body.network, r.body.asked_by], [403, "OTHER_PAGE", undefined, undefined], `${method} ${path} at ${host}`);
+    }
+  }
+  assert.deepEqual([checked, cancelled, chosen, updated, asked], [0, 0, 0, 0, 0], "nothing done, nothing read");
+  // the PC's own browser at a name that means this computer: still the installer's page, with no login
+  for (const host of ["localhost:3400", "127.0.0.1:3400", "[::1]:3400", "riva.local.localhost:3400"]) {
+    assert.equal((await call(handler, "GET", "/setup/v1/status", host)).status, 200, host);
+  }
+  assert.equal((await call(handler, "GET", "/setup/v1/status", "localhost:3400", "::1")).status, 200, "over IPv6");
+  // the shop's own names: a login is needed from there, as before (never "on this computer", even from the PC itself)
+  assert.equal((await call(handler, "GET", "/setup/v1/status", "riva.local.fasolya.com", "127.0.0.1")).status, 401, "the shop's name");
+  assert.equal((await call(handler, "POST", "/setup/v1/network", "riva.local.fasolya.com", "127.0.0.1")).body.code, "LOGIN_AGAIN");
+  assert.equal(chosen, 0, "the shop's name is not this computer");
+  // the emergency door, while open: its announced name and the PC's address are its own names
+  for (const host of ["riva-fasolya-2.local", "192.168.1.20", "192.168.1.20:80"]) {
+    assert.equal((await call(doorHandler, "GET", "/setup/v1/status", host, "192.168.1.50")).status, 200, host);
+  }
+  assert.equal((await call(doorHandler, "GET", "/setup/v1/status", "192.168.1.99", "192.168.1.50")).status, 403, "another address");
 });
 
 // before, a request over 1 MB was cut off before its answer was sent: the tablet saw a broken connection and said "no connection",

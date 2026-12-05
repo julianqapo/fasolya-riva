@@ -312,7 +312,7 @@ test("every screen is told of a version only once it is downloaded, and whether 
   const ask = (available: unknown) => new Promise((resolve) => {
     const handler = createHandler({ db: {} as never, catalog: {} as never, key: "k", appDir: "/nonexistent", setup: { status: () => ({ stage: "ready" }) } as never,
       updates: { status: () => ({ version: "1.0.0", available, problem: null }) as never, updateNow: () => false }, identity: () => ({ slug: "riva", type: "restaurant", ready: true }) });
-    const req = Object.assign(Readable.from([]), { method: "GET", url: "/setup/v1/status", headers: { host: "riva.local.fasolya.com" }, socket: { remoteAddress: "127.0.0.1" } });
+    const req = Object.assign(Readable.from([]), { method: "GET", url: "/setup/v1/status", headers: { host: "localhost:3400" }, socket: { remoteAddress: "127.0.0.1" } });
     const res = { writeHead: () => res, setHeader: () => res, end: (b: string) => resolve(JSON.parse(b).update) };
     void handler(req as never, res as never);
   });
