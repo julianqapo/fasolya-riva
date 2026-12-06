@@ -1944,6 +1944,8 @@ owner and staff with permissions, owner's decision 2026-11-21.)
   trg_staff_admin_update (BEFORE UPDATE ON Staff, WHEN (OLD.is_admin = true OR NEW.is_admin = true)):
     refused with ADMIN_LOCKED if is_admin changes, or if the owner's row is suspended or removed
     (is_active or is_deleted changes on it).
+  update_staff checks the same first, before the username (0238): an owner who signed up by email has no
+    username yet, and was told "a username is 3 to 50 letters" instead of the real cause (CLEAR ERRORS).
   (Two triggers, TRIGGER CONDITION RULE. Sync pushes and the LOCAL START download run with
   triggers off and copy the rows as they are.)
   The table itself also holds "one owner per business": UNIQUE (id_business) WHERE is_admin (0075,

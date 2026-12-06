@@ -42,6 +42,9 @@ SELECT atk.refused(atk.staff(901, 5003), f, 'NO_PERMISSION', 'C04 staff with eve
 -- C05: the owner cannot lock themself out or make a second owner
 SELECT atk.refused(atk.owner(901), format($$SELECT public.update_staff(%s, 'boss', 'Pass#1234', false, NULL)$$, :owner901), 'ADMIN_LOCKED', 'C05 the owner suspends themself');
 SELECT atk.refused(atk.owner(901), format($$SELECT public.update_staff(%s, 'boss', 'Pass#1234', NULL, true)$$, :owner901), 'ADMIN_LOCKED', 'C05 the owner removes themself');
+-- an owner who signed up by email has no username yet: the real cause comes first, never "a username is 3 to 50 letters" (0238)
+SELECT atk.refused(atk.owner(901), format($$SELECT public.update_staff(%s, NULL, NULL, false, NULL)$$, :owner901), 'ADMIN_LOCKED', 'C05 the owner with no username yet is suspended');
+SELECT atk.refused(atk.owner(901), format($$SELECT public.update_staff(%s, '', NULL, NULL, true)$$, :owner901), 'ADMIN_LOCKED', 'C05 the owner with no username yet is removed');
 SELECT atk.refused(atk.owner(901), format('SELECT public.set_staff_permission(%s, %s, false)', :owner901, :p_orders), 'ADMIN_LOCKED', 'C05 the owner drops their own permission');
 SELECT is(atk.run(atk.owner(901), 'UPDATE public.staff SET is_admin = true WHERE id_business = 901 AND id = 5003'), '42501',
   'C05 a second owner cannot be made by writing the table');

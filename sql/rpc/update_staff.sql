@@ -12,8 +12,9 @@
 -- OUTPUT:    {"id": the row}
 -- TABLES:    staff (update), log
 -- LOCKS:     business lock and staff row; the changed row FOR UPDATE
--- CHECKS:    owner only; staff in this business (NOT_FOUND); valid username (INVALID_VALUE), a new password strong enough (WEAK_PASSWORD, STAFF PASSWORD RULE), username free
---            (USERNAME_TAKEN, capitals ignored, LOOK-ALIKE NAME RULE); a removed person is never brought back (INVALID_VALUE); ADMIN_LOCKED (by trigger)
+-- CHECKS:    owner only; staff in this business (NOT_FOUND); the owner's row is never suspended or removed (ADMIN_LOCKED, checked
+--            first, 0238, and held by the trigger fn_staff_admin_update); valid username (INVALID_VALUE), a new password strong enough (WEAK_PASSWORD, STAFF PASSWORD RULE), username free
+--            (USERNAME_TAKEN, capitals ignored, LOOK-ALIKE NAME RULE); a removed person is never brought back (INVALID_VALUE)
 -- CALLED BY: staff page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
@@ -31,6 +32,11 @@ BEGIN
 
   SELECT pg_catalog.to_jsonb(s) - 'password_hash' INTO v_old FROM public.staff s WHERE s.id_business = l.o_id_business AND s.id = p_id_staff FOR UPDATE;
   IF v_old IS NULL THEN PERFORM public.fn_raise('NOT_FOUND', 'staff member not found', 'staff', p_id_staff); END IF;
+  -- the owner first (0238): an owner who signed up by email has no username yet, and was told "a username is 3 to 50
+  -- letters" when the real cause is that the owner is never switched off (CLEAR ERRORS); the trigger still holds it
+  IF (v_old ->> 'is_admin')::boolean AND (NOT COALESCE(p_is_active, true) OR COALESCE(p_is_deleted, false)) THEN
+    PERFORM public.fn_raise('ADMIN_LOCKED', 'the owner is never suspended or removed', 'staff', p_id_staff);
+  END IF;
   v_user := pg_catalog.lower(pg_catalog.btrim(COALESCE(p_username, '')));
   IF v_user !~ '^[a-z0-9._-]{3,50}$' THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a username is 3 to 50 letters, digits, dots, dashes or underscores', 'staff', NULL);
