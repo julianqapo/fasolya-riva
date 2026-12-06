@@ -81,7 +81,3 @@ LINE_ALREADY_CANCELLED, CHANGE_NEEDS_CASH, RATE_MISSING, ALREADY_CANCELLED, ALRE
 ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE, DEBT_ALREADY_PAID, CUSTOMER_REMOVED, CASH_BACK_TOO_BIG, NOT_FOUND, plus the page's own checks before
 sending (BILL_MISSING, AMOUNT_REQUIRED, CUSTOMER_REQUIRED, NAME_REQUIRED, CART_EMPTY, PERCENT_INVALID: a percent is a whole number, since the database keeps it as bigint) and the shared
 ones (NO_PERMISSION, SUBSCRIPTION_EXPIRED, STAFF_INACTIVE, TIMEOUT, OFFLINE); anything else UNKNOWN.
-
-## Known limit
-The change is worked out only for cash in the base currency: the page has no exchange rate. Paid in another currency,
-the cashier types what they keep (the hint shows what is left in the base currency).
