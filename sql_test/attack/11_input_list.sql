@@ -135,7 +135,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('record_debt_payment', 'p_request_key:key p_id_business_customer:row p_id_reservation:row p_amount:money p_id_currency:currency p_payment_method:method p_note:text', NULL),
   ('record_expenditure', 'p_request_key:key p_id_expenditure_type:row p_amount:money p_id_currency:currency p_payment_method:method p_id_staff_receiver:row p_recipient_name:text p_note:text', NULL),
   ('record_invoice_payment', 'p_request_key:key p_id_invoice:row p_type:choice p_amount:money p_id_currency:currency p_payment_method:method p_note:text', NULL),
-  ('record_payment', 'p_request_key:key p_id_reservation:row p_amount:money p_id_currency:currency p_payment_method:method p_change_amount:money p_change_id_currency:currency p_tip_amount:money p_keep_change:choice p_note:text', NULL),
+  ('record_payment', 'p_request_key:key p_id_reservation:row p_amount:money p_id_currency:currency p_payment_method:method p_change_amount:money p_change_id_currency:currency p_tip_amount:money p_keep_change:choice p_note:text p_pay_for:money', NULL),
   ('record_return_to_supplier', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),
   ('record_write_off', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),
   ('refund_bill', 'p_request_key:key p_id_reservation:row p_amount:money p_refund_way:choice p_note:text', NULL),

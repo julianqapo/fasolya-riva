@@ -11,7 +11,7 @@ What it is for: what the Floor, Bill and Kitchen pages need from the database, a
   changes. Example: Adam's restaurant sold a burger and Sara's tablet at Riva read its bills again (`live.test.ts`).
 - Writes, only through the database functions: `addPlace`/`updatePlace` (create_place, update_place), `openBill`
   (open_bill), `send` (send_order: product, quantity, note; never a price), `cancelLine` (cancel_order_line),
-  `setDiscount`/`removeDiscount`, `pay` (record_payment: what was handed over, change in the same currency, cash only),
+  `setDiscount`/`removeDiscount`, `pay` (record_payment: what was handed over, change in the same currency, cash only; with keep the change, `payFor`: the share it pays when the rest goes on a debt or write-off, 0232, BILL_CHANGED if less is left now),
   `cancelMoney` (cancel_transaction), `close` (close_bill: nothing left, a payment, a debt on a customer, or a write-off
   with a note), `setDone` (set_line_done). The adds and payments take a request key (REQUEST KEY RULE).
 - `supabase/bills.ts`, tested on real rows in `supabase/bills.int.test.ts`: Riva's waiter works the test tables 91–93 on

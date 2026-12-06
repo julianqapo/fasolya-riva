@@ -1,6 +1,6 @@
 -- fn_take_payment(p_id_business bigint, p_id_staff bigint, p_id_reservation bigint, p_amount bigint,
 --   p_id_currency bigint, p_payment_method public.payment_method, p_change_amount bigint, p_change_id_currency bigint,
---   p_tip_amount bigint, p_keep_change boolean, p_note text) RETURNS jsonb
+--   p_tip_amount bigint, p_keep_change boolean, p_note text, p_pay_for bigint DEFAULT NULL) RETURNS jsonb
 --
 -- RUNS ON:   both
 -- PURPOSE:   The one payment logic, shared by record_payment and close_bill: the payment row, change given
@@ -10,8 +10,13 @@
 --            back (0229): "give 200 back, keep the rest" — the payment covers what is left plus the change, the rest
 --            is the tip. Change in another currency moves the payment's rounding cap by its base value
 --            (app.payment_change_base, read by trg_reservation_transaction_fill_base for this one row).
+--            What this money pays for (p_pay_for, 0232): with keep the change, the part of the bill this money settles, in
+--            the base currency, when the rest of the bill goes on a debt, a write-off or another payer; the payment covers
+--            it (plus any change) and the rest is the tip. Empty = all that is left. Example: 31,500 left, 10,000 goes on
+--            Omar's debt, Sara hands 25,000 for the other 21,500 and says keep the change: payment 21,500, tip 3,500.
 -- INPUTS:    the business and staff (from the caller's login); the bill; the money handed over (amount, currency,
---            method); change given back (amount, currency); a tip amount, or keep the change; a note
+--            method); change given back (amount, currency); a tip amount, or keep the change; a note; with keep the
+--            change, what this money pays for (base currency, empty = all that is left)
 -- OUTPUT:    {"payment": id or null, "change": id or null, "tip": id or null}
 -- TABLES:    reservation (lock), currency (read), reservation_transaction (insert)
 -- LOCKS:     the bill FOR UPDATE; the money rows' triggers lock the rate, the customer and the drawer rows
@@ -21,15 +26,17 @@
 --            (NOT_FOUND); a payment only on an open bill (BILL_CLOSED; a tip may come after closing);
 --            change only for a cash payment (CHANGE_NEEDS_CASH, CHANGE GIVEN BACK RULE, 0096; the table's
 --            trg_reservation_transaction_change_cash holds it too); change smaller than the amount, in the same
---            currency or worth less at the owner's rates in another one (INVALID_VALUE, 0230; the table holds it too)
+--            currency or worth less at the owner's rates in another one (INVALID_VALUE, 0230; the table holds it too);
+--            what it pays for only with keep the change (INVALID_VALUE), above 0 (NEGATIVE_VALUE), and at most what is
+--            left now (BILL_CHANGED: another tablet paid meanwhile, 0232)
 -- CALLED BY: record_payment, close_bill
 -- ACCESS:    internal, never granted. SET search_path = ''. 
--- ERRORS:    NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, CHANGE_NEEDS_CASH, BILL_CLOSED, RATE_MISSING, INSUFFICIENT_FUNDS,
+-- ERRORS:    NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, CHANGE_NEEDS_CASH, BILL_CLOSED, BILL_CHANGED, RATE_MISSING, INSUFFICIENT_FUNDS,
 --            NUMBER_TOO_BIG (an amount, change or tip above 10^15, NUMBER LIMIT RULE, 0144)
 
 CREATE FUNCTION public.fn_take_payment(p_id_business bigint, p_id_staff bigint, p_id_reservation bigint, p_amount bigint,
   p_id_currency bigint, p_payment_method public.payment_method, p_change_amount bigint, p_change_id_currency bigint,
-  p_tip_amount bigint, p_keep_change boolean, p_note text)
+  p_tip_amount bigint, p_keep_change boolean, p_note text, p_pay_for bigint DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SET search_path = ''
@@ -51,6 +58,16 @@ BEGIN
   PERFORM public.fn_check_amount(p_amount, 'reservation', p_id_reservation);
   PERFORM public.fn_check_amount(v_change, 'reservation', p_id_reservation);
   PERFORM public.fn_check_amount(v_tip, 'reservation', p_id_reservation);
+  -- what this money pays for (0232): only to split keep the change, and above 0
+  IF p_pay_for IS NOT NULL THEN
+    IF NOT COALESCE(p_keep_change, false) THEN
+      PERFORM public.fn_raise('INVALID_VALUE', 'what this money pays for goes only with keep the change', 'reservation', p_id_reservation);
+    END IF;
+    IF p_pay_for <= 0 THEN
+      PERFORM public.fn_raise('NEGATIVE_VALUE', 'what this money pays for must be more than 0', 'reservation', p_id_reservation);
+    END IF;
+    PERFORM public.fn_check_amount(p_pay_for, 'reservation', p_id_reservation);
+  END IF;
   -- keep the change goes with change given back (0229: "give 200 back, keep the rest"), never with a tip typed apart
   IF p_payment_method IS NULL OR (COALESCE(p_keep_change, false) AND v_tip > 0) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'choose a payment method, and either keep the change or type a tip', 'reservation', p_id_reservation);
@@ -87,6 +104,16 @@ BEGIN
 
   IF COALESCE(p_keep_change, false) THEN
     v_left := r.final_total - r.paid;
+    -- the part of the bill this money pays for (0232): the rest goes on a debt, a write-off or another payer. More than is
+    -- left now means the cashier saw an older bill (another tablet paid meanwhile): refused, so the extra is never
+    -- counted against the wrong amount. Example: 21,500 typed for Sara's share, but Omar paid 15,000 on the other tablet.
+    IF p_pay_for IS NOT NULL THEN
+      IF p_pay_for > v_left THEN
+        PERFORM public.fn_raise('BILL_CHANGED', pg_catalog.format('only %s is left to pay now, not %s: look at the bill again', v_left, p_pay_for),
+          'reservation', p_id_reservation);
+      END IF;
+      v_left := p_pay_for;
+    END IF;
     IF v_left <= 0 THEN
       -- nothing left to pay: all of it is the tip, and no change comes out of a tip
       IF v_change > 0 THEN
@@ -145,5 +172,5 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('payment', v_pay_id, 'change', v_change_id, 'tip', v_tip_id);
 END
 $$;
-ALTER FUNCTION public.fn_take_payment(bigint, bigint, bigint, bigint, bigint, public.payment_method, bigint, bigint, bigint, boolean, text) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.fn_take_payment(bigint, bigint, bigint, bigint, bigint, public.payment_method, bigint, bigint, bigint, boolean, text) FROM PUBLIC;
+ALTER FUNCTION public.fn_take_payment(bigint, bigint, bigint, bigint, bigint, public.payment_method, bigint, bigint, bigint, boolean, text, bigint) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.fn_take_payment(bigint, bigint, bigint, bigint, bigint, public.payment_method, bigint, bigint, bigint, boolean, text, bigint) FROM PUBLIC;

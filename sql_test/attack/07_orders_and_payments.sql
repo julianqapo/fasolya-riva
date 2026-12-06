@@ -965,5 +965,61 @@ SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.cancel_transacti
 SELECT is(pg_temp.bill(:k19, 'paid'), '2000', 'K19 only the first payment is cancelled');
 SELECT is(atk.drift(), '', 'K15-K19 every cache still matches its rows');
 
+-- K20 (0232): a payment's share. Closing a 15,000 bill with 5,000 on a debt or written off, the money handed over pays the
+-- other 10,000, and keep the change splits against that share, not the whole bill. Fails on the code before 0232, which
+-- had no p_pay_for, so the tip went into the bill and the debt no longer fit.
+CREATE FUNCTION pg_temp.rows(p_bill bigint) RETURNS text LANGUAGE sql AS
+  $$ SELECT string_agg(type || ':' || amount, ' ' ORDER BY type::text, amount) FROM public.reservation_transaction
+      WHERE id_business = 901 AND id_reservation = p_bill $$;
+-- a tip: 12,000 cash for a 10,000 share
+SELECT pg_temp.k12_bill() AS k20 \gset
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 12000, 5000, 'cash', 0, NULL, 0, true,
+  p_pay_for => 10000)$$, :k20), 'K20 allowed: 12,000 cash for a 10,000 share, keep the change');
+SELECT is(pg_temp.rows(:k20), 'payment:10000 tip:2000', 'K20 a 10,000 payment and a 2,000 tip');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split', p_id_business_customer => 5000,
+  p_debt_amount => 5000, p_write_off_amount => 0)$$, :k20), 'K20 allowed: the other 5,000 on Ahmed''s debt closes the bill');
+SELECT is(pg_temp.bill(:k20, 'is_discharged'), 'true', 'K20 the bill is closed');
+-- part back: 14,000 cash for a 10,000 share, 1,000 back, the rest a tip; the other 5,000 written off
+SELECT pg_temp.k12_bill() AS k20b \gset
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 14000, 5000, 'cash', 1000, 5000, 0, true,
+  p_pay_for => 10000)$$, :k20b), 'K20 allowed: 14,000 cash for a 10,000 share, 1,000 back');
+SELECT is(pg_temp.rows(:k20b), 'payment:10000 tip:3000', 'K20 a 10,000 payment (change netted) and a 3,000 tip');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split', p_debt_amount => 0,
+  p_write_off_amount => 5000, p_note => 'staff meal')$$, :k20b), 'K20 allowed: the other 5,000 written off closes the bill');
+-- a card: the card is charged 12,000, 2,000 of it the tip
+SELECT pg_temp.k12_bill() AS k20c \gset
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 12000, 5000, 'card', 0, NULL, 0, true,
+  p_pay_for => 10000)$$, :k20c), 'K20 allowed: 12,000 by card for a 10,000 share');
+SELECT is(pg_temp.rows(:k20c), 'payment:10000 tip:2000', 'K20 the card pays 10,000 and tips 2,000');
+-- another currency: €10 (13,100) for a 10,000 share: €8 (10,480) pays it, €2 is the tip
+SELECT pg_temp.k12_bill() AS k20d \gset
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 10, %s, 'cash', 0, NULL, 0, true,
+  p_pay_for => 10000)$$, :k20d, :eur), 'K20 allowed: €10 for a 10,000 share');
+SELECT is(pg_temp.rows(:k20d), 'payment:8 tip:2', 'K20 €8 pays the share, €2 is the tip');
+-- the share is checked: only with keep the change, above 0, and at most what is left now
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 12000, 5000, 'cash', 2000, 5000, 0, false,
+  p_pay_for => 10000)$$, :k20c), 'INVALID_VALUE', 'K20 a share without keep the change');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 1000, 5000, 'cash', 0, NULL, 0, true,
+  p_pay_for => 0)$$, :k20c), 'NEGATIVE_VALUE', 'K20 a share of 0');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 1000, 5000, 'cash', 0, NULL, 0, true,
+  p_pay_for => -5)$$, :k20c), 'NEGATIVE_VALUE', 'K20 a negative share');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 9000, 5000, 'cash', 0, NULL, 0, true,
+  p_pay_for => 6000)$$, :k20c), 'BILL_CHANGED', 'K20 a share bigger than is left now (another tablet paid meanwhile)');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 9000, 5000, 'cash', 0, NULL, 0, true,
+  p_pay_for => 10000000000000000)$$, :k20c), 'NUMBER_TOO_BIG', 'K20 a share above the number limit');
+SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 6000, 5000, 'cash', 0, NULL, 0, true,
+  p_pay_for => 5000)$$, :k20c), 'NOT_FOUND', 'K20 another business''s staff on this bill');
+-- Try again with the same key returns the first result; the same key with another share is refused
+SELECT pg_temp.k12_bill() AS k20e \gset
+SELECT gen_random_uuid() AS k20key \gset
+SELECT atk.val(atk.staff(901, 5003), format($$SELECT public.record_payment(%L, %s, 8000, 5000, 'cash', 0, NULL, 0, true, p_pay_for => 7000)$$,
+  :'k20key', :k20e)) AS k20first \gset
+SELECT is(atk.val(atk.staff(901, 5003), format($$SELECT public.record_payment(%L, %s, 8000, 5000, 'cash', 0, NULL, 0, true, p_pay_for => 7000)$$,
+  :'k20key', :k20e))::text, :'k20first', 'K20 allowed: Try again returns the first result');
+SELECT is(pg_temp.rows(:k20e), 'payment:7000 tip:1000', 'K20 saved once');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_payment(%L, %s, 8000, 5000, 'cash', 0, NULL, 0, true, p_pay_for => 6000)$$,
+  :'k20key', :k20e), 'REQUEST_KEY_REUSED', 'K20 the same key with another share');
+SELECT is(atk.drift(), '', 'K20 every cache still matches its rows');
+
 SELECT * FROM finish();
 ROLLBACK;

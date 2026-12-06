@@ -42,13 +42,22 @@ kitchen, what was paid, what is left, and closing it.
 - **Send to kitchen · n** sends every line not sent yet in one go (SEND ORDER RULE); when nothing waits it becomes
   **Close bill**: Total, Paid and Still to settle at the top, then three parts in any mix: Payment (each one saved at once
   with Save payment), Debt (a customer and an amount; one with the app only if they joined this bill, DEBT FROM JOIN
-  RULE) and Write-off (an amount and a reason, needs write_off_bill). Close is enabled only once nothing is still to
-  settle, and the database refuses anything else (BILL_UNPAID). Paid above the total (a dish cancelled after paying):
+  RULE) and Write-off (an amount and a reason, needs write_off_bill). The debt and the write-off typed come off what is
+  left first: the payment's amount, "Exactly …" and its extra are measured against what remains (0232), and an amount the
+  window filled in follows it while the debt is typed. Why: otherwise the debtor's part looked like the payer's extra, and
+  the tip went into the bill. Example: 31,500 left, 10,000 on Omar's debt, Sara hands 25,000: her share is 21,500, the
+  3,500 extra is a tip, all back or part back, and the payment is saved with that share (p_pay_for), so the database splits
+  the same way; another tablet paying meanwhile answers BILL_CHANGED and the bill reloads. Close says what still stops it,
+  each in its own words: a payment typed but not saved (SAVE_PAYMENT_FIRST), money still to settle (BILL_UNPAID), or a
+  debt and write-off bigger than what is left (TOO_MUCH_SETTLED, also shown under the totals before Close is tapped); a
+  payment when the debt and write-off already cover everything is NOTHING_DUE. The database refuses any close that is not
+  exact (BILL_UNPAID). Paid above the total (a dish cancelled after paying):
   "goes back by" cash, card or transfer. On the phone the number keys fold away while the window needs their room (the
   extra question, a debt's customer list); tapping the amount brings them back, so the window fits a 390x844 phone.
   Why: the customer may pay part, owe part and get part forgiven on one bill. Example: Sara pays $50, Omar 20,000 by
   card, 10,000 goes on Omar's debt and 5,000 is written off. After closing, the floor opens.
-- Every send, payment and close carries a request key: a double tap or "Try again" saves it once.
+- Every send, payment and close carries a request key: a double tap or "Try again" saves it once. A changed request (the
+  amount fixed after a failure) gets a new key, so it is never refused as REQUEST_KEY_REUSED.
 
 ## Each device
 - Large screen and tablet: the menu fills the page, the bill is a fixed 340px column beside it split by a hairline;

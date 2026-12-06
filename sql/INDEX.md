@@ -281,7 +281,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_business_has_records](rpc/fn_business_has_records.sql) — true once a business holds anything beyond sign-up (unused since 0011, kept: additive only)
 - [log_system_error](rpc/log_system_error.sql) — writes one developer error-log row, numbered without gaps
 - [fn_has_permission](rpc/fn_has_permission.sql) — true when a staff member is the owner or holds a permission
-- [fn_take_payment](rpc/fn_take_payment.sql) — the one payment logic: payment, change in the same or another currency, tip / keep the change
+- [fn_take_payment](rpc/fn_take_payment.sql) — the one payment logic: payment, change in the same or another currency, tip / keep the change, what the money pays for (0232)
 - [fn_place_order_line](rpc/fn_place_order_line.sql) — the one sale logic: price and cost from the database, FEFO / FIFO batches, split lines
 - [discharge_reservation](rpc/discharge_reservation.sql) — marks a settled bill closed and its lines done (only close_bill calls it)
 - [open_bill](rpc/open_bill.sql) — opens a bill for a place (or returns its open bill), or a bill with no place; keyed, so "Try again" never opens a second one (REQUEST KEY RULE)
@@ -289,7 +289,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [cancel_order_line](rpc/cancel_order_line.sql) — cancels a line: stock put back or recorded as waste
 - [set_discount](rpc/set_discount.sql) — sets the one discount of a bill or an invoice
 - [remove_discount](rpc/remove_discount.sql) — removes a bill's (while open) or an invoice's discount
-- [record_payment](rpc/record_payment.sql) — [K] a payment on an open bill, with change and tip
+- [record_payment](rpc/record_payment.sql) — [K] a payment on an open bill, with change and tip; keep the change may name the share this money pays for (0232)
 - [close_bill](rpc/close_bill.sql) — [K] settles the rest (payment, debt, write-off, or a debt + write-off split, 0229), gives back any extra (cash only up to the cash paid, CASH BACK RULE), finishes the order, closes
 - [cancel_transaction](rpc/cancel_transaction.sql) — [K] cancels a bill's money row (and a payment's change); a retry with its key returns the first result (0231)
 - [record_debt_payment](rpc/record_debt_payment.sql) — [K] a customer pays back the debt of one bill
@@ -854,3 +854,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0229_split_close_and_change_with_tip](migrations/0229_split_close_and_change_with_tip.sql) — both: close_bill settles what is left with any mix of debt and write-off (settle way split, BILL_UNPAID unless exact); keep the change may come with change given back; the payment cap aims at left + change
 - [0230_change_worth_less_than_paid](migrations/0230_change_worth_less_than_paid.sql) — both: change in another currency must be worth less than the money handed over at the owner's rates (fn_take_payment and trg_reservation_transaction_change_cash), CHANGE GIVEN BACK RULE
 - [0231_cancel_payment_request_key](migrations/0231_cancel_payment_request_key.sql) — both: cancel_transaction takes a request key (last, default NULL), so Try again after a lost reply returns the first result instead of ALREADY_CANCELLED (REQUEST KEY RULE)
+- [0232_payment_pays_for_a_share](migrations/0232_payment_pays_for_a_share.sql) — both: record_payment and fn_take_payment take what the money pays for (last, default NULL), so keep the change splits against the share left after a debt or write-off; more than is left now is BILL_CHANGED (TIP RULE)

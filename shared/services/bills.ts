@@ -61,8 +61,11 @@ export type SendLine = { idProduct: number; quantity: number; note?: string };
 
 /** Money handed over: the amount and its currency and method; change given back (cash only), in `changeIdCurrency`
  *  (the payment's own currency when not given); `keepChange`: the rest of what was handed over, beyond what is left and the
- *  change, is a tip (TIP RULE, 0229: "give 2,000 back, keep the rest"). */
-export type Payment = { amount: number; idCurrency: number; method: PaymentMethod; change: number; changeIdCurrency?: number; keepChange?: boolean };
+ *  change, is a tip (TIP RULE, 0229: "give 2,000 back, keep the rest"); `payFor` (with keepChange, `pay` only): the share of
+ *  the bill this money pays, in the base currency, when the rest goes on a debt, a write-off or another payer (0232); empty =
+ *  all that is left. More than is left now answers BILL_CHANGED (another tablet paid meanwhile). */
+export type Payment = { amount: number; idCurrency: number; method: PaymentMethod; change: number; changeIdCurrency?: number; keepChange?: boolean;
+  payFor?: number };
 
 /** How close_bill settles what is still open: nothing left (an overpaid bill gives the extra back by `refundMethod`, cash
  *  when not given), a payment, a debt on a customer, a write-off, or 'split': part on a customer's debt and part written
@@ -92,7 +95,7 @@ export interface BillsDb {
   setDiscount(idBill: number, discount: Discount): Promise<void>;
   removeDiscount(idBill: number): Promise<void>;
   /** Errors: NEGATIVE_VALUE, CHANGE_NEEDS_CASH, INVALID_VALUE (also: change out of a tip with nothing left), BILL_CLOSED,
-   *  RATE_MISSING, NO_PERMISSION. */
+   *  BILL_CHANGED (payFor more than is left now), RATE_MISSING, NO_PERMISSION. */
   pay(requestKey: string, idBill: number, payment: Payment): Promise<void>;
   /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, CHANGE_LINKED, BILL_CLOSED, NO_PERMISSION, REQUEST_KEY_REUSED. The same
    *  key again ("Try again" after a lost reply) returns the first result instead of ALREADY_CANCELLED (0231). */

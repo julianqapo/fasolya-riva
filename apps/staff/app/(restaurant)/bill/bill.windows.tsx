@@ -230,7 +230,7 @@ function PayFields({ t, language, s, touch, phone, top }: P & { top?: ReactNode 
             </Reveal>
           </div>
             : s.extra > 0 ? <p className={styles.change}><Icon icon={HandCoins} size={18} />{t("pay.extra_tip", { n: money(s.extra, b.base, language) })}</p>
-            : !c.isBase ? <p className={styles.hint}>{t("pay.other_currency", { n: money(s.still, b.base, language) })}</p> : null}
+            : !c.isBase ? <p className={styles.hint}>{t("pay.other_currency", { n: money(s.due, b.base, language) })}</p> : null}
         </SmoothHeight>}
         <Problem t={t} s={s} />
       </div>
@@ -238,8 +238,8 @@ function PayFields({ t, language, s, touch, phone, top }: P & { top?: ReactNode 
         decimals={c.decimals} eraseLabel={t("erase")} touch={touch} currencies={b.currencies} currencyId={s.pay.idCurrency}
         onCurrency={(id) => s.setPayField("idCurrency", id)} currencyLabel={t("pay.currency")}
         fold={phone && s.extra > 0 && s.canGiveBack}>
-        {c.isBase && s.still > 0 && <button type="button" className={styles.exact} data-help="pay-left"
-          onClick={() => s.setPayField("amount", amountText(s.still, c.decimals))}>{t("pay.exact", { n: money(s.still, c, language) })}</button>}
+        {c.isBase && s.due > 0 && <button type="button" className={styles.exact} data-help="pay-left"
+          onClick={s.payDue}>{t("pay.exact", { n: money(s.due, c, language) })}</button>}
       </AmountPad>}
     </div></div>
   );
@@ -294,7 +294,7 @@ export function CloseWindow(p: P) {
       footer={<div className={styles.actions}>
         {open && s.way === "pay" && <Button touch={touch} data-help="close-pay" loading={s.busy} onClick={() => void s.savePayment()}>
           <Icon icon={Banknote} />{t("pay.save")}</Button>}
-        <Button variant="primary" touch={touch} data-help="close-confirm" disabled={s.still !== 0 || s.busy} onClick={() => void s.closeBill()}>
+        <Button variant="primary" touch={touch} data-help="close-confirm" disabled={s.busy} onClick={() => void s.closeBill()}>
           <Icon icon={Lock} />{t("close_bill")}</Button>
       </div>}>
       {b && (!open
@@ -344,6 +344,10 @@ function CloseTop({ t, language, s, touch }: P) {
         <Fact label={t("paid")} value={money(b.paid, b.base, language)} />
         <Fact label={t("close.still")} value={money(s.still, b.base, language)} />
       </div>
+      {/* the debt and the write-off typed are more than what is left: say by how much, before Close is tapped */}
+      <Reveal show={s.still < 0} gap={0}>
+        <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("close.too_much", { n: money(-s.still, b.base, language) })}</p>
+      </Reveal>
       <Choice label={t("close.part")} hideLabel value={s.way} data-help="close-way" touch={touch} fill onPick={s.chooseWay}
         options={[{ id: "pay", label: t("close.way.pay"), icon: Banknote }, { id: "debt", label: t("close.way.debt"), icon: Users },
           { id: "write_off", label: t("close.way.write_off"), icon: Ban }]} />

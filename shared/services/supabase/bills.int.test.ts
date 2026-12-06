@@ -189,3 +189,22 @@ test("closing with a mix: a payment, then part on a customer's debt and part wri
   assert.equal(b.isClosed, true);
   assert.deepEqual(b.money.filter((m) => m.type === "debt" || m.type === "write_off").map((m) => `${m.type}:${m.amount}`), ["debt:2000", "write_off:1000"]);
 });
+
+test("closing with a debt typed: the payment pays the share left, its extra a tip or part back; a stale share is BILL_CHANGED", { skip }, async () => {
+  const id = await open(null);
+  await waiter.send(newRequestKey(), id, [{ idProduct: burger, quantity: 3 }]);
+  const total = price * 3;
+  const debt = 2000, share = total - debt;
+  // Sara hands 3,000 over her share and says keep the change: her share is paid, 3,000 is the tip, Omar's 2,000 still due
+  await owner.pay(newRequestKey(), id, { amount: share + 3000, idCurrency: base, method: "cash", change: 0, keepChange: true, payFor: share });
+  let b = await owner.bill(id);
+  assert.equal(leftToPay(b), debt, "only the debt's part is left");
+  assert.deepEqual(b.money.filter((m) => m.type === "tip").map((m) => m.amount), [3000]);
+  // a share bigger than is left now (another tablet paid meanwhile) is refused, and nothing is saved
+  assert.equal(await code(owner.pay(newRequestKey(), id, { amount: 5000, idCurrency: base, method: "cash", change: 0, keepChange: true, payFor: debt + 1 })),
+    "BILL_CHANGED");
+  b = await owner.bill(id);
+  assert.equal(leftToPay(b), debt, "the refused payment saved nothing");
+  await owner.close(newRequestKey(), id, { way: "split", debt, idCustomer, writeOff: 0, note: "" });
+  assert.equal((await owner.bill(id)).isClosed, true, "the debt closes it exactly");
+});

@@ -129,6 +129,12 @@ apart from the bill, from sales and from the business's own cash.
     what is left plus the change, the change row is saved, and only what remains is the tip. Example: $30 (39,300 IQD)
     for a 31,500 bill, 5,000 IQD back: payment 36,500, change 5,000, tip 2,800 in USD. When nothing is left to pay (the bill is already paid,
     or paid above its total), no payment row is saved and the whole amount is the tip.
+    "Keep the change" may also say what this money pays for (record_payment's p_pay_for, 0232): the part of the bill it
+    settles, in the base currency, when the rest goes on a debt, a write-off or another payer. The payment then covers that
+    part (plus any change), and the rest is the tip. More than is left now is refused with BILL_CHANGED: another tablet
+    paid meanwhile, so the cashier looks again. Why: the database aimed at all that was left and swallowed the tip.
+    Example: 31,500 left, 10,000 on Omar's debt, Sara hands 25,000 for the other 21,500 and says keep the change: saved
+    were a 25,000 payment and no tip; now a 21,500 payment and a 3,500 tip, and the 10,000 debt closes the bill.
     Why: a payment row must be above 0, so splitting off "what is left" (0) failed the whole
     action. Example: a family has paid its 65,000 bill, then hands the waiter 5,000 more with
     "keep it"; the tip was refused with "Something went wrong" and never recorded.
@@ -3009,7 +3015,8 @@ ERROR LAYERS RULE (closed decision):
   while it is open, OPEN BILL RULE), DEBT_OVERPAY (a debt payment or forgiveness more than is still owed on its bill, BILL
   DEBT RULE), INSUFFICIENT_STOCK, BILL_CLOSED (no new items on a
   closed bill, and it must stay balanced: CLOSED BILL BALANCE RULE), BILL_UNPAID (close_bill on
-  a bill that is not fully paid), CASH_BACK_TOO_BIG (close_bill would give back in cash more than the cash paid on the
+  a bill that is not fully paid), BILL_CHANGED (a payment's share is more than is left now: another tablet paid
+  meanwhile, TIP RULE), CASH_BACK_TOO_BIG (close_bill would give back in cash more than the cash paid on the
   bill, CASH BACK RULE), CHANGE_NEEDS_CASH (change given back for a card or transfer payment, CHANGE GIVEN BACK
   RULE), REFUND_TOO_BIG (a bill's or invoice's paid would go below
   0), CHANGE_LINKED (cancel_transaction on a change row alone; it is cancelled only with its
