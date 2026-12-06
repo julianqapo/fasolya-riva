@@ -1798,7 +1798,7 @@ TIME RULE (closed decision):
   Why: Postgres writes a timestamptz as text in the session's time zone. With the local PC
   on Baghdad time and the cloud on UTC, the same moment is written '...10:00:00+03:00' on one
   side and '...07:00:00+00:00' on the other. Any comparison of the two as text (the retry
-  check in CONFLICT HANDLING, the checksum) then says "different" although nothing differs.
+  check in CONFLICT HANDLING, and the comparison's old checksum until 0240) then says "different" although nothing differs.
   And with plain `timestamp`, a business that switches modes would see every time move by
   3 hours, because one server saved Baghdad clock times and the other UTC clock times.
 
@@ -3894,8 +3894,8 @@ RULE 4 — THE CLOUD SCHEMA IS ALWAYS THE SAME AS OR NEWER THAN ANY LOCAL SERVER
   doesn't have" situation, so a push payload is always valid on the
   cloud. The opposite DOES happen: the cloud can have a column the
   local server does not have yet. The push, the retry comparison and
-  the checksum are written for that case (only the payload's columns /
-  only the shared columns).
+  the comparison are written for that case (only the payload's columns /
+  only the rows, counted, since 0240).
   Why reworded: an older version said both sides are "identical at all
   times" and updated "in the same release". That is not how updates
   ship, and a builder who believed it would skip the code that handles
@@ -4041,29 +4041,34 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
       and the owner's Shop PC card shows them with a red line when the PC has been silent for 30 minutes (OUT_OF_TOUCH)
       or its changes have waited 30 minutes with none arriving (STUCK), on the database's clock (get_local_server_status).
       Why: the alert above reaches only the developer; the owner is the one who can check the shop's internet.
-    - Daily check: once a day, per business, compare row counts and a checksum per synced table between the local server and the cloud (Log is skipped while business_sync.is_log_download_done = false, because it is still arriving on purpose). The checksum leaves out product_img.local_path (why: it is a local-only detail the cloud does not have, so including it would report a false mismatch on every image). It covers only the columns that exist on BOTH servers: the local server sends its column list per table and the cloud computes its checksum over the same columns. Why: right after a schema update the cloud has new columns the not-yet-updated local server does not; including them would report a mismatch every day and would make the switch to cloud (SYNC BARRIER step 4) refuse forever. Any mismatch is written to system_error_log (error_code='SYNC_CHECKSUM_MISMATCH') with the table name and both values.
-      HOW THE CHECKSUM IS CALCULATED (the same function on both servers, also used by SYNC BARRIER step 4):
-        fn_sync_checksum(p_table, p_id_business, p_columns text[]) RETURNS text
-          1. SET LOCAL timezone = 'UTC' (inside the function, so it never depends on the server's setting).
-          2. Take this business's rows of p_table in primary key order.
-          3. For each row, build to_jsonb(row) and keep only the keys in p_columns (the columns both servers have, minus product_img.local_path).
-             Every number in it is written without trailing zeros, inside JSON values too (24.000 → 24: fn_jsonb_trim_scale, 0170).
-             Why: a JSON value (log.details, a product's name) crosses between the servers through the programs, which write
-             24.000 as 24; the first real comparison on the development shop PC reported 6 equal Log rows as different.
-          4. Join the rows as text and return md5 of the result, plus the row count.
-        Why defined exactly: the two servers must turn the same data into the same text, or every day reports a mismatch although nothing differs. Without a fixed time zone the same moment is written differently on each side (TIME RULE); without a fixed row order the same rows give a different result; without the shared-column list a new cloud column makes every table differ. Any false mismatch would also make the switch to cloud (SYNC BARRIER step 4c) refuse forever.
-      When it runs: only when nothing is in flight. (1) Note the newest sync_queue id and check that no row is 'pending' or 'in_progress'. (2) Compute the local and the cloud checksums. (3) Check again: still nothing pending and the newest queue id unchanged. If anything changed in between, throw the result away and try again in an hour; otherwise compare. The check runs after the business's local midnight (hourly job), or in the first hourly run after the server is back if it was off then (MISSED NIGHT RULE), so it normally succeeds on the first try.
+    - Daily check: once a day, per business, compare each synced table's number of this business's rows between the local server and the cloud (Log is skipped while business_sync.is_log_download_done = false, because it is still arriving on purpose). Any difference is written to system_error_log (error_code='SYNC_CHECKSUM_MISMATCH') with the table name and both counts.
+      WHAT IS COMPARED (owner, 2026-12-06, 0240; the same function on both servers, also used by SYNC BARRIER step 4):
+        fn_sync_checksum(p_table, p_id_business, p_columns text[]) RETURNS text: the business's row count of the table, as text.
+        p_columns (the columns both servers have, without product_img.local_path) is still sent and no longer read.
+        Why only the count: the queue already proves that everything sent arrived: it goes in order, stops at the first row
+        the cloud refuses (RETRY RULE), a row is marked done only once the cloud saved it, and a cloud restored from a backup
+        is sent the rows it lost (requeue_after_cloud_restore). The count adds what the queue cannot see: a row that never
+        entered it. Example: an update forgets a new table's queue trigger; months of rows stay on the shop PC only, and the
+        count says so before "Move back to the cloud" makes the cloud the only copy. A count has no size limit and takes well
+        under a second, whatever the shop's age.
+        Given up: a row on both sides with different values (a bug saves 50,000 on the PC and 5,000 on the cloud) is not seen;
+        that needs a bug in the sync itself.
+        (Replaced 0240: an md5 of every row as one text, in UTC, in primary key order, over the shared columns, numbers without
+        trailing zeros (fn_jsonb_trim_scale, 0170). It was at most 1 GB, about 1.7 million order lines, and up to 55 seconds
+        on the cloud: Riva, selling 1,500 dishes a day, could never move back to the cloud after about three years.)
+      When it runs: only when nothing is in flight. (1) Note the newest sync_queue id and check that no row is 'pending' or 'in_progress'. (2) Count the rows on both sides. (3) Check again: still nothing pending and the newest queue id unchanged. If anything changed in between, throw the result away and try again in an hour; otherwise compare. The check runs after the business's local midnight (hourly job), or in the first hourly run after the server is back if it was off then (MISSED NIGHT RULE), so it normally succeeds on the first try.
       If it cannot run all day because the queue is never empty (e.g. internet down), that is not a mismatch; the stale queue alert above covers it.
       Built (0167-0169): the shop PC's sync worker tries it at most once an hour, when it has just found nothing to send.
       start_sync_comparison says whether it is due (business_sync.last_compared_day before the business's today, so a
       restart never compares twice in a day nor skips one; never while the PC is switched off or locked for the switch to
       cloud) and lists the tables and columns; the cloud answers one table a call (get_sync_checksum, the sync token, so a
-      big business never meets the cloud's time limit for one call); finish_sync_comparison computes this PC's checksums,
+      big business never meets the cloud's time limit for one call); finish_sync_comparison counts this PC's rows,
       checks that nothing moved since the start, and writes one SYNC_CHECKSUM_MISMATCH row per table that differs, severity
       'critical' (a difference means one copy lost or changed data), which the log worker sends to the cloud.
       TIME FOR IT (0220): get_sync_checksum may take 55 seconds for one table (the cloud stops a normal call after 8), and
       the shop PC 4 minutes for all of them (its normal limit is 10 seconds); nobody waits for either. Why: 300,000 order
       lines took 15 seconds on a fast computer, so a busy shop's second year was never compared, and could not move back.
+      Since 0240 it only counts (well under a second); the limits stay as a net.
       Why: the cloud is normally a few seconds behind, and hours behind after an outage. Comparing then reports a mismatch every day although nothing is wrong; after a week nobody reads the alert, and a REAL mismatch, which this check exists for, is ignored too. Comparing only when both sides are still makes every alert a real one.
     - Cleanup: 'completed' sync_queue rows older than 30 days are deleted every hour by the shop PC (shop-pc/server/src/hourly.ts). The queue's id keeps increasing and is never reused. The highest deleted id is kept in business_sync.last_cleaned_queue_id (SYNC POSITION RULE).
 
@@ -4168,7 +4173,7 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
    Why wait for images: an image file is not a row; it is uploaded separately and the upload worker then sets is_uploaded = true. After the switch the local server is read-only forever, so that update could never happen again and a file still waiting on the local disk would never reach the cloud. The cloud would show a placeholder for that dish forever.
 3. While locked, the worker keeps draining. Each time the pending count goes down, it updates lockdown_last_progress_at and lockdown_last_progress_count.
 4. When no 'pending' or 'in_progress' rows are left, first CHECK THE CLOUD COPY:
-   a. For every synced table, compare this business's row count and a checksum of all its rows (same checksum as the daily check: without product_img.local_path, and only over the columns both servers have) between the local server and the cloud. Everything is locked, so the two sides must be identical; a difference is a real problem, not lag.
+   a. For every synced table, compare this business's row count between the local server and the cloud (the same count as the daily check, fn_sync_checksum; owner, 2026-12-06, 0240: the queue being empty already proves everything sent arrived, and the count finds a row that never entered the queue). Everything is locked, so the two sides must be identical; a difference is a real problem, not lag.
    b. Tables that differ are repaired once: every local row of that table is queued again (op 'upsert') and pushed. Mutable tables are overwritten with the local data; for append-only tables missing rows are inserted and a row that really differs raises the id collision error. Then compare again.
    c. If a table still differs (e.g. the cloud has extra rows the local server does not have, or a ledger collision): do NOT switch. Unlock (is_lockdown_mode = false; sync_type was never changed, so the business is back to normal hybrid work), write SYNC_CHECKSUM_MISMATCH with severity 'critical' and the table names to system_error_log, and leave switch_requested_to in place until someone has looked.
    While comparing, the worker updates lockdown_last_progress_at for each table the comparison reaches for the first time, so the 5-minute "no progress" timeout (step 5) does not fire during a long comparison, and does fire when a comparison keeps failing at the same table. One table may take 55 seconds on the cloud and all of them 4 minutes here (SYNC HEALTH RULE).

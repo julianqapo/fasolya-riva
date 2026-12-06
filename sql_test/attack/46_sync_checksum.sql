@@ -20,11 +20,15 @@ SELECT is(atk.val(:'sync', $$SELECT public.get_sync_checksum('product', '{id,nam
   public.fn_sync_checksum('product', 901, '{id,name,id_menu}'), 'K02 the cloud''s checksum of 901''s products');
 SELECT is(split_part(atk.val(:'sync', $$SELECT public.get_sync_checksum('product', '{id}')$$) ->> 'checksum', ':', 1)::bigint,
   (SELECT count(*) FROM public.product WHERE id_business = 901), 'K02 counting only 901''s rows, never 902''s');
-SELECT isnt(atk.val(:'sync', $$SELECT public.get_sync_checksum('product', '{id}')$$) ->> 'checksum',
-  atk.val(:'sync', $$SELECT public.get_sync_checksum('product', '{id,name}')$$) ->> 'checksum', 'K02 over the columns named, and only them');
+-- since 0240 the answer is the row count alone (owner, 2026-12-06): the columns named no longer change it, and no size or time
+-- grows with the shop's age
+SELECT is(atk.val(:'sync', $$SELECT public.get_sync_checksum('product', '{id}')$$) ->> 'checksum',
+  atk.val(:'sync', $$SELECT public.get_sync_checksum('product', '{id,name}')$$) ->> 'checksum', 'K02 the same count whatever the columns');
+SELECT is(atk.val(:'sync', $$SELECT public.get_sync_checksum('product', '{id,name}')$$) ->> 'checksum',
+  (SELECT count(*)::text FROM public.product WHERE id_business = 901), 'K02 the answer is the count of 901''s rows, nothing more');
 SELECT atk.allowed(:'pc', $$SELECT public.get_sync_checksum('staff', '{id}')$$, 'K02 the PC''s server login may ask too');
--- a busy year's order lines take longer than the 8 seconds the cloud gives a login: without its own limit the shop could never
--- be compared, nor move back to the cloud (0220)
+-- a busy year's order lines took longer than the 8 seconds the cloud gives a login (0220); since 0240 it only counts, well under
+-- it, and the limit stays as a net
 SELECT ok('statement_timeout=55s' = ANY (proconfig), 'K06 it carries its own time limit') FROM pg_proc WHERE oid = 'public.get_sync_checksum(text,text[])'::regprocedure;
 
 -- K03 only a synced table, by a name from the catalog, with at least one column

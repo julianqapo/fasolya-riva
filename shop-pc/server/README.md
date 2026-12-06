@@ -79,7 +79,7 @@ granted to staff logins.
    numbers carry on after the old PC's (carry_on_system_errors, `errorlog.int.test.ts`), else the cloud would take its first
    errors for the old PC's.
    Once a day, after the business's midnight and only when nothing waits to be sent, the sync worker compares each synced
-   table with the cloud's copy (start_sync_comparison, get_sync_checksum one table a call, finish_sync_comparison: SYNC
+   table's row count with the cloud's (0240; start_sync_comparison, get_sync_checksum one table a call, finish_sync_comparison: SYNC
    HEALTH RULE); a table that differs writes the developer's SYNC_CHECKSUM_MISMATCH row. A change saved meanwhile throws
    the result away and it tries again in an hour.
    **Moving back to the cloud** (SYNC BARRIER): when the cloud says the owner asked (get_sync_position, within 30 seconds),

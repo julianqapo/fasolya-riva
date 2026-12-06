@@ -1,7 +1,7 @@
 -- finish_sync_comparison(p_id_business bigint, p_queue_id bigint, p_cloud jsonb) RETURNS jsonb
 --
 -- RUNS ON:   local only
--- PURPOSE:   SYNC HEALTH RULE, daily check, the end: computes this PC's checksum of every table of the list
+-- PURPOSE:   SYNC HEALTH RULE, daily check, the end: computes this PC's checksum (its row count since 0240) of every table of the list
 --            (fn_sync_compare_columns, the same list start_sync_comparison gave), then checks that nothing moved since the
 --            start: still no change waiting and the newest queue id still p_queue_id. If anything moved, the result is
 --            thrown away ('busy': the worker tries again in an hour), so an alert is only ever a real difference. Else

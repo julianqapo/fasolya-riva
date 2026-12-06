@@ -1,7 +1,7 @@
 -- sync_barrier_compare(p_id_business bigint, p_cloud jsonb) RETURNS jsonb
 --
 -- RUNS ON:   local only
--- PURPOSE:   SYNC BARRIER step 4a: under the lock, with nothing waiting, this PC's checksum of every table of the list
+-- PURPOSE:   SYNC BARRIER step 4a: under the lock, with nothing waiting, this PC's checksum (its row count since 0240) of every table of the list
 --            (fn_sync_compare_columns, the Log included) against the cloud's (get_sync_checksum); answers the tables that
 --            differ. It writes nothing: the worker repairs them once (sync_barrier_requeue) and compares again, and only a
 --            second difference refuses the switch (sync_barrier_fail).

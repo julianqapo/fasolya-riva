@@ -67,18 +67,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Example of what goes wrong if forgotten:** a record added at Namecheap is never seen, e.g. Resend's records there
   would never verify, and the code emails would still reach only the Resend account's own email.
 
-## A very big shop cannot move back to the cloud (found 2026-12-04)
-
-- **What goes wrong:** the move compares each table as one text, at most 1 GB (PostgreSQL's limit), about 1.7 million order lines, and
-  one table may take 55 seconds on the cloud (0220). A shop past that cannot finish the move back; nothing is lost: after 5
-  minutes without progress its orders go on on the shop PC, and the PC tries the comparison again at most once an hour.
-- **Example:** Riva sells 1,500 dishes a day; after three years the order lines are past it, and "Move back to the cloud" never ends well.
-  300,000 lines (about 7 months) took 15 seconds on a fast computer.
-- **Also to check:** that the development Supabase project really gives the function its 55 seconds (its logins have a limit of 8).
-- **Proposed fix:** compare big tables in pieces (by ranges of ids), each its own call, so neither the size nor the time grows with
-  the shop's age; the same pieces then serve the daily comparison.
-- **What it changes:** get_sync_checksum and fn_sync_checksum (new inputs with defaults), sync.ts, SYNC BARRIER in sql/RULES.md.
-
 ## Before launch: the live apps run on the development database (owner, 2026-11-29)
 
 - **Where it stands:** `restaurant.fasolya.com`, `go.fasolya.com` and `fasolya.com` are live on Vercel and built from

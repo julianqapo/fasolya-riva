@@ -11,7 +11,7 @@
 -- TABLES:    none
 -- LOCKS:     none
 -- CHECKS:    none
--- CALLED BY: fn_sync_checksum
+-- CALLED BY: nobody since 0240 (fn_sync_checksum counts rows now); kept, as functions are never removed
 -- ACCESS:    internal, never granted. SET search_path = ''.
 -- ERRORS:    none
 

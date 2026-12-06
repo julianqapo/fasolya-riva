@@ -1,20 +1,24 @@
 -- fn_sync_checksum(p_table text, p_id_business bigint, p_columns text[]) RETURNS text
 --
 -- RUNS ON:   both
--- PURPOSE:   HOW THE CHECKSUM IS CALCULATED (SYNC HEALTH RULE, SYNC BARRIER step 4): the same text on both servers for the same data:
---            UTC times, rows in primary key order, only the columns both servers have, every number without trailing zeros
---            (fn_jsonb_trim_scale, 0170); returns '<row count>:<md5>'.
---            Why the numbers (0170): a JSON value (log.details, a product's name) crosses between the servers through the
---            programs, which write 24.000 as 24; the same data then gave two texts, and the first real comparison on the
---            development PC reported the Log as different although every row was the same.
--- INPUTS:    the synced table, the business, the shared column list (product_img.local_path left out by the caller)
--- OUTPUT:    'count:md5'
+-- PURPOSE:   WHAT THE TWO SERVERS COMPARE (SYNC HEALTH RULE, SYNC BARRIER step 4): the business's number of rows in one synced
+--            table, as text. The same number on both servers means no row was lost on the way (owner, 2026-12-06, 0240).
+--            Why only the count: the queue already proves that everything sent arrived (it goes in order, stops at a row
+--            the cloud refuses, and is marked done only once the cloud saved it); the count adds what the queue cannot see,
+--            a row that never entered it. Example: an update forgets a new table's queue trigger; months of rows stay on
+--            the shop PC, and the count says so before "Move back to the cloud" makes the cloud the only copy.
+--            What it no longer sees: a row on both sides with different values (e.g. 50,000 on the PC, 5,000 on the cloud);
+--            that needs a bug in the sync itself, and the owner chose this over a size limit.
+--            (Replaced 0240: '<count>:<md5 of every row>', one text per table, at most 1 GB, about 1.7 million order lines,
+--            and up to 55 seconds on the cloud; a shop past that could never move back to the cloud.)
+-- INPUTS:    the synced table, the business, the shared column list (kept so older callers still work; no longer read)
+-- OUTPUT:    the row count, as text
 -- TABLES:    that table (read)
 -- LOCKS:     none (a read)
 -- CHECKS:    none
 -- CALLED BY: the daily comparison (local: finish_sync_comparison; cloud: get_sync_checksum) and the switch to cloud (both servers)
--- ACCESS:    SECURITY DEFINER (0128), granted only to fasolya_local_server, never to logins (it returns only a count and a
---            hash). SET search_path = ''.
+-- ACCESS:    SECURITY DEFINER (0128), granted only to fasolya_local_server, never to logins (it returns only a count).
+--            SET search_path = ''.
 --            Why its own rights: the shop PC's role may not write any table itself (WRITE-FLOW RULE); with the caller's
 --            rights every call from it was refused (permission denied).
 -- ERRORS:    none
@@ -24,22 +28,11 @@ RETURNS text
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-SET timezone = 'UTC'
 AS $$
-DECLARE v_pk text; v_out text;
+DECLARE v_out text;
 BEGIN
-  SELECT pg_catalog.string_agg(pg_catalog.quote_ident(a.attname), ', ' ORDER BY pg_catalog.array_position(i.indkey::int2[], a.attnum)) INTO v_pk
-    FROM pg_catalog.pg_index i JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
-   WHERE i.indrelid = ('public.' || pg_catalog.quote_ident(p_table))::regclass AND i.indisprimary;
-  EXECUTE pg_catalog.format('SELECT pg_catalog.count(*) || '':'' || pg_catalog.md5(COALESCE(pg_catalog.string_agg(r::text, ''|'' ORDER BY ord), ''''))
-     FROM (SELECT (SELECT pg_catalog.jsonb_object_agg(k, CASE pg_catalog.jsonb_typeof(v)
-                                                         WHEN ''number'' THEN pg_catalog.to_jsonb(pg_catalog.trim_scale(v::numeric))
-                                                         WHEN ''object'' THEN public.fn_jsonb_trim_scale(v)
-                                                         WHEN ''array'' THEN public.fn_jsonb_trim_scale(v) ELSE v END)
-                     FROM pg_catalog.jsonb_each(pg_catalog.to_jsonb(t)) e(k, v) WHERE k = ANY ($2)) r,
-                  pg_catalog.row_number() OVER (ORDER BY %s) ord
-             FROM public.%I t WHERE t.id_business = $1) s', v_pk, p_table)
-    INTO v_out USING p_id_business, p_columns;
+  EXECUTE pg_catalog.format('SELECT pg_catalog.count(*)::text FROM public.%I WHERE id_business = $1', p_table)
+    INTO v_out USING p_id_business;
   RETURN v_out;
 END
 $$;

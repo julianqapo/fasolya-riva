@@ -10,7 +10,7 @@
 --            than 8 seconds; the daily comparison then never finished, nor did the move back to the cloud. Example: Riva's
 --            110,000 order lines of one year.
 -- INPUTS:    the table (one of the synced tables: those with the SYNC LOCK GUARD) and its columns
--- OUTPUT:    {"checksum": "<row count>:<md5>"} (fn_sync_checksum)
+-- OUTPUT:    {"checksum": "<row count>"} (fn_sync_checksum; since 0240 the count alone, owner 2026-12-06)
 -- TABLES:    that table (read), business (read)
 -- LOCKS:     the business lock (fn_server_login): no push of this business lands in the middle of the count
 -- CHECKS:    the business's active local server (NO_PERMISSION, SERVER_REPLACED); the business is hybrid (SYNC_NOT_HYBRID:

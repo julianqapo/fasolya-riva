@@ -18,7 +18,7 @@
 //     checks the oldest change (check_stale_sync_queue, SYNC HEALTH RULE): waiting 30 minutes writes the developer's
 //     SYNC_STUCK_ROWS warning, 1 hour a critical one, once each; the log worker (logs.ts) sends them to the cloud.
 //   - The daily comparison (SYNC HEALTH RULE): once a day, after the business's midnight, when nothing waits to be sent, it
-//     compares each synced table's checksum here with the cloud's (get_sync_checksum); a table that differs writes the
+//     compares each synced table's row count here with the cloud's (get_sync_checksum, a count since 0240); a table that differs writes the
 //     developer's SYNC_CHECKSUM_MISMATCH row. A change saved meanwhile throws the result away; it tries again in an hour.
 //   - The move back to the cloud (SYNC BARRIER): when the cloud says the owner asked (get_sync_position), it sends what
 //     waits while the restaurant keeps working, locks the business once at most 100 changes wait (sync_barrier_lock), sends

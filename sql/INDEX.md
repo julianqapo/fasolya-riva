@@ -474,7 +474,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [next_sync_batch](rpc/next_sync_batch.sql) — (local) the sync worker's next rows, oldest first, never skipping a row that waits for its retry (SYNC BATCH RULE)
 - [count_unsent_sync_rows](rpc/count_unsent_sync_rows.sql) — (local) how many of the business's changes have not reached the cloud yet, for the sync worker's report
 - [check_stale_sync_queue](rpc/check_stale_sync_queue.sql) — (local) the stale queue alert: the oldest change waiting 30 minutes writes SYNC_STUCK_ROWS once, 1 hour once more as critical
-- [get_sync_checksum](rpc/get_sync_checksum.sql) — (cloud) the daily comparison: the cloud's checksum of one synced table, for the business's active shop PC
+- [get_sync_checksum](rpc/get_sync_checksum.sql) — (cloud) the daily comparison: the cloud's row count of one synced table (0240), for the business's active shop PC
 - [start_sync_comparison](rpc/start_sync_comparison.sql) — (local) the daily comparison: due today?, nothing in flight?, which tables and columns
 - [finish_sync_comparison](rpc/finish_sync_comparison.sql) — (local) the daily comparison: this PC's checksums against the cloud's; SYNC_CHECKSUM_MISMATCH per table that differs, the day marked done
 - [fn_sync_compare_columns](rpc/fn_sync_compare_columns.sql) — (local, internal) the tables and columns the daily comparison covers
@@ -494,8 +494,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fail_sync_row](rpc/fail_sync_row.sql) — (local) a refused row waits 10 s, 30 s, 1 min, 2 min, then every 5 minutes; the rest of its batch waits as it was (RETRY RULE)
 - [mark_server_replaced](rpc/mark_server_replaced.sql) — (local) the cloud said SERVER_REPLACED: this PC takes no more writes (ONE ACTIVE SERVER RULE)
 - [push_system_errors](rpc/push_system_errors.sql) — (cloud) the local server pushes its own error rows; a number another row has is answered with the highest held, never skipped
-- [fn_sync_checksum](rpc/fn_sync_checksum.sql) — the same checksum text on both servers for a business's rows of a synced table
-- [fn_jsonb_trim_scale](rpc/fn_jsonb_trim_scale.sql) — (internal) a JSON value with every number written without trailing zeros, for the checksum
+- [fn_sync_checksum](rpc/fn_sync_checksum.sql) — what the two servers compare: a business's row count of a synced table (0240; before, a hash of every row)
+- [fn_jsonb_trim_scale](rpc/fn_jsonb_trim_scale.sql) — (internal) a JSON value with every number written without trailing zeros; used by the checksum until 0240, now by nobody
 - [approve_local_server](rpc/approve_local_server.sql) — (cloud) the owner approves the PC waiting to become the business's one active local server (SERVER APPROVAL RULE)
 - [request_local_server](rpc/request_local_server.sql) — (cloud) any staff member asks from a new shop PC, with the PC's secret; it waits for the owner (SERVER APPROVAL RULE, SHOP PC SECRET RULE)
 - [check_local_server](rpc/check_local_server.sql) — (cloud) the signing function's check that a shop PC asking for its cloud logins is a business's active server, and which one, from its secret alone (TOKEN SIGNING RULE b, SHOP PC SECRET RULE)
@@ -881,3 +881,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0237_debt_requests_shop_pc](migrations/0237_debt_requests_shop_pc.sql) — local: the shop PC reads the cloud's requests from app.bill_debts (read_bill_debts) and checks a debt on a customer with the app as the cloud does
 - [0238_owner_lock_first](migrations/0238_owner_lock_first.sql) — both: update_staff refuses switching off or removing the owner (ADMIN_LOCKED) before it checks the username, so an owner with no username yet hears the real cause
 - [0239_name_table_rule](migrations/0239_name_table_rule.sql) — both: menu and product hold the name rule themselves (fn_name_valid, NOT VALID), every older name that breaks it repaired first
+- [0240_sync_compares_counts](migrations/0240_sync_compares_counts.sql) — both: the daily comparison and the move back to the cloud compare each table's row count, no longer a hash of every row (no size limit for a big shop)

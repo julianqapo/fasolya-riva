@@ -98,8 +98,8 @@ SELECT test.eq((public.approve_online_order(2, :adam_owner_local, '[{"id_pending
   'the price the customer saw is still the price: approved');
 \endif
 
--- THE CHECKSUM TRIMS NUMBERS (0170), both servers: the same number written 24.000 on one server and 24 on the other (a JSON
--- value that crossed through a program) gives the same checksum; a different number does not
+-- THE TRIMMING OF NUMBERS (0170), both servers: the same number written 24.000 on one server and 24 on the other (a JSON
+-- value that crossed through a program) is written the same way (the comparison itself counts rows since 0240)
 SELECT test.eq(public.fn_jsonb_trim_scale('{"a": [1.50, {"b": 24.000, "c": "24.000"}], "d": 7, "e": null}')::text,
   '{"a": [1.5, {"b": 24, "c": "24.000"}], "d": 7, "e": null}', 'numbers lose their trailing zeros, inside objects and arrays; text stays');
 SELECT test.eq(public.fn_jsonb_trim_scale(NULL), NULL::jsonb, 'nothing stays nothing');
@@ -107,10 +107,12 @@ SELECT test.eq(public.fn_jsonb_trim_scale(NULL), NULL::jsonb, 'nothing stays not
 CREATE TABLE public.trim_test (id integer PRIMARY KEY, id_business bigint NOT NULL, details jsonb);
 INSERT INTO public.trim_test VALUES (1, 1, '{"quantity": {"old_value": 24.000}}'), (2, 2, '{"quantity": {"old_value": 24}}'),
                                     (3, 3, '{"quantity": {"old_value": 24.5}}');
-SELECT test.eq(public.fn_sync_checksum('trim_test', 1, ARRAY['details']), public.fn_sync_checksum('trim_test', 2, ARRAY['details']),
-  'the same number with or without trailing zeros: the same checksum (no false alarm)');
-SELECT test.eq(public.fn_sync_checksum('trim_test', 1, ARRAY['details']) = public.fn_sync_checksum('trim_test', 3, ARRAY['details']), false,
-  'a different number: a different checksum');
+-- WHAT THE TWO SERVERS COMPARE (0240, owner 2026-12-06): the business's number of rows, never its values
+SELECT test.eq(public.fn_sync_checksum('trim_test', 1, ARRAY['details']), '1', 'one row of this business: 1, never another business''s rows');
+SELECT test.eq(public.fn_sync_checksum('trim_test', 1, ARRAY['details']), public.fn_sync_checksum('trim_test', 3, ARRAY['details']),
+  'a different value, the same number of rows: the same answer (the owner''s choice: only a missing row is looked for)');
+INSERT INTO public.trim_test VALUES (4, 1, '{}');
+SELECT test.eq(public.fn_sync_checksum('trim_test', 1, ARRAY['details']), '2', 'a row more on one side: a different answer');
 DROP TABLE public.trim_test;
 SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.fn_jsonb_trim_scale(jsonb)', 'EXECUTE')
   OR has_function_privilege('authenticated', 'public.fn_jsonb_trim_scale(jsonb)', 'EXECUTE'), false, 'the trimming is internal');
