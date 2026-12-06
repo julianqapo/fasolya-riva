@@ -546,7 +546,7 @@ test("printing: a waiter's send prints one ticket on a pretend network printer, 
   await db.asLogin("authenticated", claims, async (q) => q("SELECT public.send_order(gen_random_uuid(), $1, $2::jsonb)",
     [bill, JSON.stringify([{ id_product: product.id, quantity: 1, note: "بدون بصل" }])]));
   const asPc = <T>(sql: string, params: unknown[]) => db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
-  const p = startPrinting({ send: printers.send, zone, sleepMs: 50, log: () => undefined, source: {
+  const p = startPrinting({ send: printers.send, zone, type: () => "restaurant", sleepMs: 50, log: () => undefined, source: {
     jobs: () => asPc("SELECT public.list_print_jobs($1) AS r", [1]), mark: (ids) => asPc("SELECT public.mark_lines_printed($1, $2::bigint[]) AS r", [1, ids]) } });
   const unprinted = async () => Number((await shop.query("SELECT count(*) AS n FROM public.reservation_order WHERE id_business = 1 AND id_reservation = $1 AND NOT is_printed AND parent_order_id IS NULL", [bill])).rows[0].n);
   for (let i = 0; i < 100 && (await unprinted()) > 0; i++) await new Promise((r) => setTimeout(r, 50));

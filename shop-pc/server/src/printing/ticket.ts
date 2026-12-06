@@ -1,7 +1,8 @@
 // shop-pc/server/src/printing/ticket.ts — one kitchen or bar ticket (PRINT TICKET RULE): drawn as a picture, then sent as ESC/POS
 // raster bytes, so Arabic, Kurdish and Syriac dish names print joined and right to left on any ESC/POS receipt printer
 // (owner, 2026-12-01: most printers cannot print joined Arabic letters as text). The ticket's own words are in Arabic, the
-// app's default language; each dish shows its Arabic name, or the first name it has.
+// app's default language, and come from the business type's file (business-types/<type>.ts: a restaurant's "Table 5", later a
+// hotel's "Room 12"); each dish shows its Arabic name, or the first name it has.
 // Layout: where (Table 5 / Takeaway / Delivery) big, the time and who sent it, then each line "2 × name" with its note,
 // customer number and, for a gift, where to serve it; a cancelled line never prints (the worker only marks it). The
 // ticket is as long as its order: a big table's 80 dishes all print, one after the other, on one ticket.
@@ -9,14 +10,13 @@
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { ticketWords, type TicketWords } from "../business-types/index.ts";
 
 export type TicketLine = { id: number; product: Record<string, string> | null; quantity: number | string; note: string | null;
   customer_number: number | null; gift_place: number | null; waiter: string | null; cancelled: boolean; created_at: string };
 /** Dots across a printer's paper (PRINTER RULE: printer.paper_mm): 80 mm or 58 mm. */
 export const dotsOf = (paperMm: number) => (paperMm === 58 ? 384 : 576);
 export type Ticket = { place: number | null; order_type: string; lines: TicketLine[] };
-
-const WORDS = { table: "طاولة", takeaway: "سفري", delivery: "توصيل", note: "ملاحظة", customer: "زبون", gift: "هدية لطاولة", by: "من" };
 
 let fontsReady = false;
 /** Noto Sans, Noto Sans Arabic and Noto Sans Syriac as one family, so every script on a ticket has its letters. */
@@ -69,9 +69,10 @@ const DRAW_ROWS = 1024;
 const PRINT_ROWS = 256;
 
 /** The ticket as a black-and-white picture, `width` dots wide (576 for 80 mm paper, 384 for 58 mm), exactly as tall as
- *  its lines: every dish of a big order is on it, however many. */
-export function drawTicket(t: Ticket, opts: { width?: number; zone?: string } = {}): { width: number; height: number; dots: Uint8Array } {
+ *  its lines: every dish of a big order is on it, however many. Its words are the business type's (none given: a restaurant's). */
+export function drawTicket(t: Ticket, opts: { width?: number; zone?: string; words?: TicketWords } = {}): { width: number; height: number; dots: Uint8Array } {
   fonts();
+  const WORDS = opts.words ?? ticketWords(null);
   const width = opts.width ?? 576, pad = 12, inner = width - pad * 2, zone = opts.zone;   // none (not known yet): this PC's own time zone
   const lines = t.lines.filter((l) => !l.cancelled);
   // lay it out (measuring needs only a context, not a tall canvas): where each line goes, and the real height
@@ -83,7 +84,7 @@ export function drawTicket(t: Ticket, opts: { width?: number; zone?: string } = 
     measure.font = font;
     for (const part of wrap(measure, text, inner)) { y += size * 1.25; marks.push({ text: part, font, y }); }
   };
-  put(t.place !== null ? `${WORDS.table} ${t.place}` : t.order_type === "delivery" ? WORDS.delivery : WORDS.takeaway, 48);
+  put(t.place !== null ? `${WORDS.place} ${t.place}` : t.order_type === "delivery" ? WORDS.delivery : WORDS.takeaway, 48);
   const first = lines[0];
   if (first) put(`${hhmm(first.created_at, zone)}${first.waiter ? ` · ${WORDS.by} ${first.waiter}` : ""}`, 24, false);
   y += 10; marks.push({ rule: true, y }); y += 6;

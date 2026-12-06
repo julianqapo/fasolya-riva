@@ -20,6 +20,7 @@
 //     round. Why a minute: every 5 seconds was 518,000 requests a month per shop.
 import { jobFailed } from "../tablets/guard.ts";
 import { dotsOf, drawTicket, escpos, type Ticket, type TicketLine } from "./ticket.ts";
+import { ticketWords } from "../business-types/index.ts";
 
 type JobPrinter = { hardware_id: string; name: string; paper_mm: number };
 type JobLine = TicketLine & { printers: JobPrinter[] };
@@ -34,6 +35,9 @@ export function startPrinting(opts: { source: PrintSource; log?: (m: string) => 
   sleepMs?: number;
   /** the business's time zone for the ticket's time (zone.ts); required, so no caller prints the computer's own hour by mistake */
   zone: () => Promise<string | null>;
+  /** the business's type, for the ticket's words (business-types/); required, so no caller prints another type's words by
+   *  mistake. Null: not known yet (the restaurant's words) */
+  type: () => string | null;
   /** prints the bytes on the printer with this hardware id (printers.ts) */
   send: (hardwareId: string, bytes: Buffer) => Promise<void>;
   /** line → the printers (hardware ids) that already took its ticket. The same one goes to the cloud's worker after the move back to the
@@ -76,7 +80,7 @@ export function startPrinting(opts: { source: PrintSource; log?: (m: string) => 
       for (const [i, { job, lines }] of tickets.slice(0, PER_ROUND).entries()) {
         if (stopped) return;             // the program ends: what is left prints after the restart
         try {
-          await opts.send(id, escpos(drawTicket({ place: job.place, order_type: job.order_type, lines }, { width: dotsOf(printer.paper_mm), zone })));
+          await opts.send(id, escpos(drawTicket({ place: job.place, order_type: job.order_type, lines }, { width: dotsOf(printer.paper_mm), zone, words: ticketWords(opts.type()) })));
           for (const l of lines) tookIt.set(l.id, (tookIt.get(l.id) ?? new Set()).add(id));
         } catch (e) {
           say(`${printer.name} did not take the ticket of bill ${job.id_reservation}: ${(e as Error).message}; its other ${tickets.length - i - 1} wait for the next round`);

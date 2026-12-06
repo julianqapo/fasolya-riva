@@ -42,6 +42,10 @@ and any business that sells products and manages inventory. The type is stored p
   `python3 shared/ui/brand/make.py`, which writes that type's logo files into it (docs/shared/ui/brand.md).
   Why: the address sends the tab, the installed app and every page's logo to that folder; a type without its files
   shows an empty logo box.
+  The shop PC program is one for every type (owner, 2026-12-06): the type gets its own
+  `shop-pc/server/src/business-types/<type>.ts` (the words on its tickets) and one line in that folder's `index.ts`.
+  Why one program: everything else it does (database, sync, printing, updates) is the same for every type, and four copies
+  would drift. Example: a hotel's ticket says "Room 12" from `hotel.ts`; the print worker itself never asks the type.
 
 ---
 
@@ -548,7 +552,7 @@ owner row, and her sign-up fails.
   - Built (2026-12-01, shop-pc/server/src/printing/print.ts, ticket.ts, printers.ts). The time on a ticket is in the business's own time
     zone, never the computer's setting (owner, 2026-12-02, zone.ts). Tickets print as a picture (owner, 2026-12-01),
     so Arabic, Kurdish and Syriac dish names print joined and right to left on any ESC/POS printer; the ticket's words are
-    Arabic, the app's default, and each dish shows its Arabic name, else the first it has. Network printers on every
+    Arabic, the app's default, from the business type's file (`shop-pc/server/src/business-types/<type>.ts`), and each dish shows its Arabic name, else the first it has. Network printers on every
     system and USB printers on a Linux PC now; USB on Windows and macOS later (owner, 2026-12-01).
   - One ticket per bill and per printer: the worker prints all the unprinted lines of a bill
     that go to that printer together, then marks them all printed in one call (sql/RULES.md:

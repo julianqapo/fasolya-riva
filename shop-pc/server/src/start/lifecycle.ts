@@ -81,7 +81,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     logs ??= startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
     // the kitchen and bar tickets, from this PC's own database (print.ts, PRINT TICKET RULE)
     const asPc = <T>(sql: string, params: unknown[]) => opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
-    printing = startPrinting({ send: opts.send, zone: opts.zone, took, source: {
+    printing = startPrinting({ send: opts.send, zone: opts.zone, type: () => opts.pairing.state().type, took, source: {
       jobs: () => asPc("SELECT public.list_print_jobs($1) AS r", [id.id_business]),
       mark: (ids) => asPc("SELECT public.mark_lines_printed($1, $2::bigint[]) AS r", [id.id_business, ids]) } });
     // the photos: sent to the cloud after their rows, fetched from it when this PC lacks them (photos.ts, IMAGE SYNC RULE)
@@ -182,7 +182,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   function startCloudWork() {
     const id = p.identity();
     if (!id || cloudWork) return;
-    const work = startPrinting({ send: opts.send, zone: opts.zone, took, sleepMs: 60_000, source: {   // the cloud says when an order changed (below)
+    const work = startPrinting({ send: opts.send, zone: opts.zone, type: () => opts.pairing.state().type, took, sleepMs: 60_000, source: {   // the cloud says when an order changed (below)
       jobs: () => opts.cloud.rpc("list_print_jobs_cloud", {}),
       mark: (ids) => opts.cloud.rpc("mark_lines_printed_cloud", { p_ids: ids }) } });
     // the tables the staff app follows live (bills.ts, online-orders.ts); a reconnect makes every screen read again

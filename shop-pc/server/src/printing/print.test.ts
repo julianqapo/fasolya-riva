@@ -9,6 +9,7 @@ import { createServer as createHttp } from "node:http";
 import assert from "node:assert/strict";
 import { startPrinting } from "./print.ts";
 import { drawTicket, escpos } from "./ticket.ts";
+import { ticketWords } from "../business-types/index.ts";
 import { createHandler } from "../tablets/server.ts";
 import { signJwt } from "../tablets/jwt.ts";
 import { claimsFor } from "../../../../cloud/functions/staff-login/login.ts";
@@ -29,7 +30,7 @@ test("one ticket a printer; marked once every printer took it; a failed printer 
     lines: [line(1, ["kitchen"]), line(2, ["kitchen", "bar"]), line(3, ["bar"]), line(4, [], {}), line(5, ["kitchen"], { cancelled: true })] }];
   const marked: number[][] = [], sent: string[] = [];
   let barWorks = false;
-  const p = startPrinting({ zone: async () => null, sleepMs: 20, log: () => undefined,
+  const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 20, log: () => undefined,
     source: { jobs: async () => waiting, mark: async (ids) => { marked.push(ids); waiting = waiting.map((j) => ({ ...j, lines: j.lines.filter((l) => !ids.includes(l.id)) })); } },
     send: async (printer) => { if (printer === "bar" && !barWorks) throw new Error("paper out"); sent.push(printer); } });
   await new Promise((r) => setTimeout(r, 60));
@@ -50,7 +51,7 @@ test("a long pause: no request while all is well; a failed ticket, a lost answer
   const pass = async (ms: number) => { t.mock.timers.tick(ms); await settled(); };
   const job = (id: number) => ({ id_reservation: id, place: 5, order_type: "on_site", lines: [line(id, ["kitchen"])] });
   let waiting: ReturnType<typeof job>[] = [], looks = 0, printed = 0, works = true, online = true, hold: Promise<void> | null = null;
-  const p = startPrinting({ zone: async () => null, sleepMs: 60_000, log: () => undefined,
+  const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 60_000, log: () => undefined,
     source: { jobs: async () => { looks++; if (!online) throw new Error("fetch failed"); return [...waiting]; },
       mark: async (ids) => { waiting = waiting.filter((j) => !ids.includes(j.id_reservation)); } },
     send: async () => { if (!works) throw new Error("paper out"); if (hold) await hold; printed++; } });
@@ -94,7 +95,7 @@ test("the move back to the cloud: a ticket printed while the business was locked
   const job = { id_reservation: 412, place: 5, order_type: "on_site", lines: [line(1, ["kitchen"])] };
   const took = new Map<number, Set<string>>(), marked: number[][] = [];
   let sent = 0, cloudJobs = [job];
-  const common = { took, zone: async () => null, sleepMs: 10, log: () => undefined, send: async () => { sent++; } };
+  const common = { took, zone: async () => null, type: () => "restaurant", sleepMs: 10, log: () => undefined, send: async () => { sent++; } };
   const local = startPrinting({ ...common, source: { jobs: async () => [job], mark: async () => { throw new Error("SYNC_LOCKDOWN"); } } });
   await new Promise((r) => setTimeout(r, 50));
   await local.stop();
@@ -115,7 +116,7 @@ test("the ticket's time is the business's own, on a computer set to another coun
     for (const [zone, want, why] of [[async () => "Asia/Baghdad", ticket("Asia/Baghdad"), "the business's time"],
       [async () => null, ticket(), "not known yet: the computer's own"], [async () => { throw new Error("no answer"); }, ticket(), "a failure never holds a ticket"]] as const) {
       const sent: Buffer[] = [];
-      const p = startPrinting({ zone, sleepMs: 10_000, log: () => undefined, source: { jobs: async () => [job], mark: async () => undefined }, send: async (_p, b) => { sent.push(b); } });
+      const p = startPrinting({ zone, type: () => "restaurant", sleepMs: 10_000, log: () => undefined, source: { jobs: async () => [job], mark: async () => undefined }, send: async (_p, b) => { sent.push(b); } });
       for (let i = 0; i < 100 && !sent.length; i++) await new Promise((r) => setTimeout(r, 10));
       await p.stop();
       assert.ok(sent[0]?.equals(want), why);
@@ -128,7 +129,7 @@ test("a printer that fails slowly never holds back the others; it is not tried a
   const kitchenAt: number[] = [];
   let barTries = 0;
   const start = Date.now();
-  const p = startPrinting({ zone: async () => null, sleepMs: 10_000, log: () => undefined, source: { jobs: async () => waiting, mark: async () => undefined },
+  const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 10_000, log: () => undefined, source: { jobs: async () => waiting, mark: async () => undefined },
     send: async (printer) => {
       if (printer === "bar") { barTries++; await new Promise((r) => setTimeout(r, 300)); throw new Error("paper out"); }
       kitchenAt.push(Date.now() - start);
@@ -146,7 +147,7 @@ test("a bill is marked as soon as its own printers took it, not once every print
   waiting.push({ id_reservation: 404, place: 4, order_type: "on_site", lines: [line(4, ["bar"])] });
   const marked: number[] = [];
   let kitchen = 0, barFailed = false;
-  const p = startPrinting({ zone: async () => null, sleepMs: 10_000, log: () => undefined,
+  const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 10_000, log: () => undefined,
     source: { jobs: async () => waiting, mark: async (ids) => { await new Promise((r) => setTimeout(r, 60)); marked.push(...ids); } },
     send: async (printer) => { if (printer === "bar") { await new Promise((r) => setTimeout(r, 600)); barFailed = true; throw new Error("paper out"); } kitchen++; } });
   await new Promise((r) => setTimeout(r, 55));
@@ -160,7 +161,7 @@ test("a bill is marked as soon as its own printers took it, not once every print
 test("a mark that failed is tried again and the ticket is never printed again", async () => {
   const job = { id_reservation: 1, place: 1, order_type: "on_site", lines: [line(1, ["kitchen"])] };
   let sent = 0, tries = 0, waiting = [job];
-  const p = startPrinting({ zone: async () => null, sleepMs: 10, log: () => undefined, send: async () => { sent++; },
+  const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 10, log: () => undefined, send: async () => { sent++; },
     source: { jobs: async () => waiting, mark: async () => { if (++tries < 4) throw new Error("no answer"); waiting = []; } } });
   for (let i = 0; i < 100 && waiting.length; i++) await new Promise((r) => setTimeout(r, 10));
   await p.stop();
@@ -171,7 +172,7 @@ test("stopped in the middle of a long list: the ticket under way ends and is mar
   const waiting = [1, 2, 3].map((n) => ({ id_reservation: n, place: n, order_type: "on_site", lines: [line(n, ["kitchen"])] }));
   const marked: number[] = [];
   let sent = 0;
-  const p = startPrinting({ zone: async () => null, sleepMs: 10_000, log: () => undefined, source: { jobs: async () => waiting, mark: async (ids) => { marked.push(...ids); } },
+  const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 10_000, log: () => undefined, source: { jobs: async () => waiting, mark: async (ids) => { marked.push(...ids); } },
     send: async () => { sent++; await new Promise((r) => setTimeout(r, 100)); } });
   await new Promise((r) => setTimeout(r, 50));
   await p.stop();
@@ -184,7 +185,7 @@ test("one printer out of paper with many bills never holds back the others' late
   waiting.push({ id_reservation: 31, place: 31, order_type: "on_site", lines: [line(999, ["kitchen"])] });
   const marked: number[] = [];
   let kitchen = 0, round = 0;
-  const p = startPrinting({ zone: async () => null, sleepMs: 10, log: () => undefined,
+  const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 10, log: () => undefined,
     source: { jobs: async () => { round++; return waiting; }, mark: async (ids) => { marked.push(...ids); for (const j of waiting) j.lines = j.lines.filter((l) => !ids.includes(l.id)); } },
     send: async (printer) => { if (printer === "bar") throw new Error("paper out"); kitchen++; if (round === 1) assert.ok(kitchen <= 20, "20 a round"); } });
   for (let i = 0; i < 200 && !marked.length; i++) await new Promise((r) => setTimeout(r, 10));
@@ -247,13 +248,25 @@ test("each printer gets its ticket as wide as its own paper", async () => {
   const job = { id_reservation: 412, place: 5, order_type: "on_site", lines: [line(1, [], { printers: [
     { hardware_id: "net:kitchen", name: "Kitchen", paper_mm: 80 }, { hardware_id: "usb:cashier", name: "Cashier", paper_mm: 58 }] })] };
   const sent = new Map<string, Buffer>();
-  const p = startPrinting({ zone: async () => "Asia/Baghdad", sleepMs: 10_000, log: () => undefined, source: { jobs: async () => [job], mark: async () => undefined },
+  const p = startPrinting({ zone: async () => "Asia/Baghdad", type: () => "restaurant", sleepMs: 10_000, log: () => undefined, source: { jobs: async () => [job], mark: async () => undefined },
     send: async (id, b) => { sent.set(id, b); } });
   for (let i = 0; i < 100 && sent.size < 2; i++) await new Promise((r) => setTimeout(r, 10));
   await p.stop();
   const bytesAcross = (b?: Buffer) => b!.readUInt16LE(6);   // ESC @, GS v 0 m, then the bytes in one row
   assert.equal(bytesAcross(sent.get("net:kitchen")), 72, "80 mm: 576 dots");
   assert.equal(bytesAcross(sent.get("usb:cashier")), 48, "58 mm: 384 dots");
+});
+
+test("the worker prints with its business type's words: it asks the type, and the ticket carries that type's words", async () => {
+  const job = { id_reservation: 412, place: 5, order_type: "on_site", lines: [line(1, ["kitchen"])] };
+  const sent: Buffer[] = [];
+  let asked = 0;
+  const p = startPrinting({ zone: async () => null, type: () => { asked++; return "restaurant"; }, sleepMs: 10_000, log: () => undefined,
+    source: { jobs: async () => [job], mark: async () => undefined }, send: async (_id, b) => { sent.push(b); } });
+  for (let i = 0; i < 100 && !sent.length; i++) await new Promise((r) => setTimeout(r, 10));
+  await p.stop();
+  assert.ok(asked > 0, "the type is asked when a ticket is drawn");
+  assert.ok(sent[0].equals(escpos(drawTicket(job, { words: ticketWords("restaurant") }))), "the restaurant's words");
 });
 
 /** What comes out on paper: all that was sent but the program's two questions (printers.ts: are you ready, did you take it all). */

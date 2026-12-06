@@ -19,6 +19,7 @@ arrive by themselves (Updates, below).
 | `network/` | the secure address (https), the network card, emergency mode, the program's port |
 | `computer/` | the PC itself: never asleep (awake), the right time (clock) |
 | `updates/` | new versions: checking, downloading, the signed list (releases) |
+| `business-types/` | what differs by business type, one file per type (`restaurant.ts`: the words on its tickets); nothing else in the program names a type |
 | `tests/` | tests of the whole program (server, a new shop PC, hybrid) and their helper |
 
 Why: about 40 files side by side made it slow to find where a job lives. Example: the printing code was spread between

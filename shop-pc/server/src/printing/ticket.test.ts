@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dishName, drawTicket, escpos, type TicketLine } from "./ticket.ts";
+import { ticketWords } from "../business-types/index.ts";
 
 const line = (over: Partial<TicketLine> = {}): TicketLine => ({ id: 1, product: { ar: "شاورما", en: "Shawarma" }, quantity: "2.000", note: null,
   customer_number: null, gift_place: null, waiter: "sara", cancelled: false, created_at: "2026-12-01T19:30:00Z", ...over });
@@ -31,6 +32,15 @@ test("the ESC/POS bytes: reset, the picture's raster blocks, feed and cut", () =
   assert.equal(b.length, 2 + 8 * bl.length + 72 * img.height + 7);
   assert.deepEqual([...b.subarray(b.length - 3)], [0x56, 0x42, 0x00], "cut at the end");
   assert.ok(img.dots.some((d) => d === 1), "something is printed");
+});
+
+test("the ticket's words are its business type's (business-types/): a restaurant's by default, another type's when given", () => {
+  const t = { place: 5, order_type: "on_site", lines: [line({ note: "بدون بصل", customer_number: 2, gift_place: 3 })] };
+  const same = (a: { dots: Uint8Array }, b: { dots: Uint8Array }) => Buffer.from(a.dots).equals(Buffer.from(b.dots));
+  assert.ok(same(drawTicket(t), drawTicket(t, { words: ticketWords("restaurant") })), "none given: the restaurant's, as before");
+  // a type's own words, e.g. a hotel's "Room" where a restaurant says "Table"
+  const room = { ...ticketWords("restaurant"), place: "غرفة" };
+  assert.ok(!same(drawTicket(t), drawTicket(t, { words: room })), "another type's words reach the paper");
 });
 
 test("a big order: every dish is on the ticket, nothing is printed black, each raster block at most 256 rows", () => {
