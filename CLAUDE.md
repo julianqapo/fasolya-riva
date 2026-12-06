@@ -625,6 +625,11 @@ owner row, and her sign-up fails.
    Why: a table that can never hold a row on a server is clutter there, and an empty copy invites
    code that reads it on the wrong server and silently finds nothing (an approval that looks for
    pending orders on the local server would find none, and every online order would fail).
+   **SYNC QUEUE GUARD — strict, no exceptions (owner, 2026-12-06):** a test checks every table of both
+   databases against that list: a new table in no group, a synced table without its sync queue trigger,
+   or a not-synced table without its reason written on its line fails (sql/RULES.md: SYNC QUEUE GUARD).
+   Why: a table the queue forgets keeps its rows on the shop PC only, and nobody sees it until the move
+   back to the cloud. Example: printer without its trigger; a new shop PC would know no printer.
 4. Each money or state operation is one stored function in one transaction. No login (staff,
    owner, customer, or a local server on the cloud) ever writes a table directly, on either
    server: logins only read and call the functions granted to them, and only the functions

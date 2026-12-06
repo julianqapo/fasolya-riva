@@ -3792,6 +3792,25 @@ operation with an explicit lock, drain, and unlock — not a background
 switch.
 
 -----------------------------------------------------------------------------
+SYNC QUEUE GUARD — strict, no exceptions (owner, 2026-12-06)
+-----------------------------------------------------------------------------
+
+Every table of every database is checked by a test against WHERE EACH TABLE EXISTS (sql/INDEX.md), so a
+new table can never be forgotten by the sync queue:
+  1. Every table in the database is in exactly one group of that list. A new table in no group fails.
+  2. A table in group 1 (both, synced) has the sync queue trigger (a_sync_enqueue) on the shop PC and its
+     read-only guard (trg_<table>_mirror_guard) on both servers. One without them fails.
+  3. A table outside group 1 has neither, and no table of the other server's group is created here.
+  4. A table in groups 2 to 4 says on its line in the list why it is not synced, in brackets; the commit
+     check (scripts/check-consistency.py) refuses a line without its reason.
+  The test is in sql_test/70_sync.sql and runs on both servers (sql_test/run.sh hands it the list).
+  Why: a table the queue forgets keeps its rows on the shop PC only. The queue looks empty, every sync
+  looks done, and the rows are missing on the cloud, found only on the day the business moves back to
+  the cloud or a new shop PC is set up. Example: the printer table (0208) without its trigger; Riva's new
+  shop PC copies the business from the cloud and knows no printer, so the kitchen gets no tickets.
+  Why the reason on the line: putting a new table in "not synced" only to make the test pass would leave
+  it on one server for good; a written reason makes that a choice someone made.
+
 SYNC RULES — non-negotiable, read before changing anything
 -----------------------------------------------------------------------------
 

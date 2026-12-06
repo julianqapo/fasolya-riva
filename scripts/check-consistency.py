@@ -4,6 +4,8 @@
 Run automatically before every commit by .githooks/pre-commit, or by hand:
     python3 scripts/check-consistency.py            the whole folder, as it is on disk
     python3 scripts/check-consistency.py --staged   only what this commit will hold (the hook uses this)
+    python3 scripts/check-consistency.py --table-groups   prints WHERE EACH TABLE EXISTS as JSON {table: [group]}, for
+                                                         sql_test/run.sh's SYNC QUEUE GUARD (it checks nothing)
 Exit code 0 = all good, 1 = problems found (each one printed with what to fix).
 
 --staged (owner, 2026-12-01): the repo as the commit will hold it: the files already committed plus what is staged,
@@ -137,6 +139,23 @@ def table_groups():
     return found
 
 
+def check_not_synced_reasons():
+    """SYNC QUEUE GUARD (sql/RULES.md): a table in groups 2 to 4 of WHERE EACH TABLE EXISTS is never copied by the sync
+    queue, so its line must say why, in brackets after its name. Why: a new table put there only to make the guard pass
+    would stay on one server for good, silently; a reason on the line makes that a choice someone wrote down."""
+    text = read("sql/INDEX.md")
+    start = text.index("WHERE EACH TABLE EXISTS — the ONE list")
+    end = text.index("FUNCTIONS AND TRIGGERS follow", start)
+    group = None
+    for line in text[start:end].splitlines():
+        m = re.match(r"\s*([1-4])\. (BOTH|CLOUD|LOCAL)", line)
+        if m:
+            group = m.group(1)
+        if group in ("2", "3", "4") and line.strip().startswith("- ") and "(" not in line:
+            problems.append(f"sql/INDEX.md, WHERE EACH TABLE EXISTS: '{line.strip()}' is not synced and does not say "
+                            f"why. Write the reason in brackets on its line, or put it in group 1 (SYNC QUEUE GUARD).")
+
+
 HEADINGS = {"### both, synced": "1", "### both, not synced": "2", "### cloud only": "3",
             "### local only": "4"}
 
@@ -266,6 +285,7 @@ def main():
     check_migrations_untouched()
     check_rule_references(files)
     check_sql_files()
+    check_not_synced_reasons()
     check_safe_constraints()
     check_migration_has_attack_test()
     if problems:
@@ -280,4 +300,8 @@ def main():
 
 
 if __name__ == "__main__":
+    if "--table-groups" in sys.argv:   # for sql_test/run.sh: the ONE list, read by the same code that checks it
+        import json
+        print(json.dumps({name: sorted(g) for name, g in table_groups().items()}, sort_keys=True))
+        sys.exit(0)
     sys.exit(main())

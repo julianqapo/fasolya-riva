@@ -127,14 +127,35 @@ SELECT test.eq((SELECT prosrc ~ 'pg_notify\(''sync_queue'', pg_catalog\.jsonb_bu
   'the sync wake-up names only the business, the table and the change, never the row');
 \endif
 
--- GUARD, local: every table the cloud keeps a read-only copy of has the sync trigger, so a new one (printer, 0208) never stays
--- on the shop PC only: without it a new PC would know no printer
+-- SYNC QUEUE GUARD (sql/RULES.md; owner, 2026-12-06): every table of this database is checked against WHERE EACH TABLE EXISTS
+-- (sql/INDEX.md, handed in by run.sh as :table_groups). A table in group 1 (both, synced) has the sync queue trigger on the
+-- shop PC and the read-only guard on both servers; a table in no group, or with the queue trigger outside group 1, fails.
+-- Why: a new table that forgot its queue trigger keeps its rows on the shop PC only; the queue looks empty, the row counts
+-- were the only thing left to notice it, and only on the day of a move back to the cloud. Example: printer (0208) without
+-- the trigger, and a new shop PC would know no printer.
+CREATE TEMP TABLE guard_tables AS
+  SELECT c.oid, c.relname, :'table_groups'::jsonb -> c.relname AS groups,
+         EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'a_sync_enqueue') AS queued,
+         EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'trg_' || c.relname || '_mirror_guard') AS mirrored
+    FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p');
+SELECT test.eq((SELECT string_agg(relname, ', ' ORDER BY relname) FROM guard_tables
+                 WHERE groups IS NULL OR jsonb_typeof(groups) <> 'array' OR jsonb_array_length(groups) <> 1), NULL::text,
+  'GUARD: every table of this database is in exactly one group of WHERE EACH TABLE EXISTS');
+SELECT test.eq((SELECT string_agg(relname, ', ' ORDER BY relname) FROM guard_tables
+                 WHERE groups = '["1"]' AND NOT mirrored), NULL::text, 'GUARD: every synced table has its read-only guard');
+SELECT test.eq((SELECT string_agg(relname, ', ' ORDER BY relname) FROM guard_tables
+                 WHERE groups <> '["1"]' AND (queued OR mirrored)), NULL::text, 'GUARD: no table outside group 1 is queued or guarded as synced');
+SELECT test.eq((SELECT string_agg(relname, ', ' ORDER BY relname) FROM guard_tables
+                 WHERE groups = CASE WHEN :'is_local'::boolean THEN '["3"]'::jsonb ELSE '["4"]'::jsonb END), NULL::text,
+  'GUARD: no table of the other server only is created here');
 \if :is_local
-SELECT test.eq((SELECT string_agg(c.relname, ', ' ORDER BY c.relname) FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
-   AND EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'trg_' || c.relname || '_mirror_guard')
-   AND NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'a_sync_enqueue')), NULL::text,
-  'every synced table has its sync trigger');
+SELECT test.eq((SELECT string_agg(relname, ', ' ORDER BY relname) FROM guard_tables WHERE groups = '["1"]' AND NOT queued), NULL::text,
+  'GUARD: every synced table has its sync queue trigger on the shop PC');
+\else
+SELECT test.eq((SELECT string_agg(relname, ', ' ORDER BY relname) FROM guard_tables WHERE queued), NULL::text,
+  'GUARD: the cloud queues nothing');
 \endif
+DROP TABLE guard_tables;
 
 -- HYBRID ONLINE ORDERS (0158), local: the shop PC learns which app orders are already on one of its bills
 -- (Approval order: APPROVAL CHECK, On reject). Adam's takeaway above put waiting order 9100001 on a new open bill.

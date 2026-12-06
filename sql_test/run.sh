@@ -36,10 +36,13 @@ for f in sql/migrations/[0-9][0-9][0-9][0-9]_*.sql; do
   fi
 done
 
+# WHERE EACH TABLE EXISTS (sql/INDEX.md), read by the commit check's own code, for the SYNC QUEUE GUARD in 70_sync.sql:
+# every table of this database is checked against the ONE list, never against a copy kept in a test
+TABLE_GROUPS=$(python3 scripts/check-consistency.py --table-groups)
 for t in sql_test/[0-9][0-9]_*.sql; do
   [[ -e "$t" ]] || continue
   echo "== test $(basename "$t")"
-  "${PSQL[@]}" -d "$DB" -f "$t"
+  "${PSQL[@]}" -d "$DB" -v table_groups="$TABLE_GROUPS" -f "$t"
 done
 echo "== test concurrency.sh"
 sql_test/concurrency.sh
