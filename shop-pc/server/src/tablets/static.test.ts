@@ -12,7 +12,7 @@ import { resolveAppFile, serveApp } from "./static.ts";
 
 const root = mkdtempSync(join(tmpdir(), "fasolya-app-"));
 const app = join(root, "out");
-for (const f of ["index.html", "floor/index.html", "types/restaurant/manifest.webmanifest", "types/restaurant/icon.svg", "_next/static/a.js"]) {
+for (const f of ["index.html", "floor/index.html", "types/restaurant/manifest.webmanifest", "types/restaurant/icon.svg", "brand/manifest.webmanifest", "brand/icon.svg", "_next/static/a.js"]) {
   mkdirSync(join(app, f, ".."), { recursive: true });
   writeFileSync(join(app, f), "x");
 }
@@ -27,10 +27,18 @@ test("pages, the type's own files and build files", () => {
   assert.equal(resolveAppFile(app, "restaurant", "/_next/static/a.js"), join(app, "_next/static/a.js"));
 });
 
+test("a PC that does not know its business yet, or a type not built yet, gets the neutral Fasolya manifest and icons", () => {
+  for (const type of [null, "hotel"]) {
+    assert.equal(resolveAppFile(app, type, "/manifest.webmanifest"), join(app, "brand/manifest.webmanifest"), String(type));
+    assert.equal(resolveAppFile(app, type, "/icon.svg"), join(app, "brand/icon.svg"), String(type));
+  }
+  assert.equal(resolveAppFile(app, null, "/floor/"), join(app, "floor/index.html"), "the pages are the same for every type");
+});
+
 test("never outside the app folder, and nothing for a missing file", () => {
   for (const p of ["/../secret.txt", "/%2e%2e/secret.txt", "/floor/../../secret.txt", "/%00", "/%E0%A4%A", "/missing.js"])
     assert.equal(resolveAppFile(app, "restaurant", p), null, p);
-  assert.equal(resolveAppFile(app, "../..", "/manifest.webmanifest"), null, "a type name that climbs out");
+  assert.equal(resolveAppFile(app, "../..", "/manifest.webmanifest"), join(app, "brand/manifest.webmanifest"), "a type name that climbs out: the neutral one, never a file outside");
 });
 
 // before, the file's own error had no listener and ended the whole program

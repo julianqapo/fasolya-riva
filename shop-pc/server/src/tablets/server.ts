@@ -647,8 +647,8 @@ export function createHandler(deps: Deps) {
       const me = deps.identity();
       const isPage = !/\.[a-z0-9]+$/i.test(path);
       if (!me.ready && isPage && !path.startsWith("/setup")) { res.writeHead(302, { Location: "/setup/", "Cache-Control": "no-store" }).end(); return; }
-      // shortcut: before the owner's approval the PC does not know its business type, so it shows the restaurant's icons
-      serveApp(deps.appDir, me.type ?? "restaurant", req, res, path);
+      // before the owner's approval the PC does not know its business type: the neutral Fasolya icons (static.ts)
+      serveApp(deps.appDir, me.type, req, res, path);
     } catch (e) {
       if (e === req.errored) return;   // the tablet itself went away while it was sending: nobody to answer, and nothing failed here
       if (unforeseen(e)) failed("a request", e);

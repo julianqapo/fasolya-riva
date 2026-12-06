@@ -460,7 +460,8 @@ owner row, and her sign-up fails.
     not exist yet then;
   - the type's PWA manifest (name, icon, colors) is not chosen by Next.js: each server serves
     `/manifest.webmanifest`, `/icon.svg`, `/apple-touch-icon.png` and `/badge.png` from its type's `public/types/<type>/`
-    folder, the cloud by the address it was opened on, the local server by its business's type (section 6).
+    folder, the cloud by the address it was opened on, the local server by its business's type (section 6); a shop PC that
+    does not know its type yet, or a type not built yet, serves the neutral Fasolya ones from `public/brand/`;
     Why the icons too: the tab and every page's logo (the shared `AppLogo`) ask for `/icon.svg`; a shop PC that
     served only the manifest would show an empty logo on every tablet;
   - product photos are resized by Supabase Storage, not by Next.js's image optimizer.

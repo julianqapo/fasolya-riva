@@ -24,13 +24,11 @@ test("every type fills every ticket word", () => {
 // the rule that keeps itself: a type's words written anywhere else would print on every type's tickets
 test("GUARD: only business-types/ holds words in Arabic script or names a business type", () => {
   const src = new URL("../", import.meta.url);
-  // the one place that names a type outside this folder: the icons before the PC knows its business (tablets/server.ts)
-  const ALLOWED = [/serveApp\(deps\.appDir, me\.type \?\? "restaurant"/];
   const bad: string[] = [];
   for (const f of readdirSync(src, { recursive: true, encoding: "utf8" }).filter((x) => x.endsWith(".ts") && !x.endsWith(".test.ts") && !x.startsWith("business-types/"))) {
     readFileSync(new URL(f, src), "utf8").split("\n").forEach((line, i) => {
-      if (/^\s*(\/\/|\*|\/\*)/.test(line) || ALLOWED.some((a) => a.test(line))) return;
-      if (/[؀-ۿ܀-ݏ]/.test(line)) bad.push(`${f}:${i + 1} words in Arabic script`);
+      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+      if (/[\u0600-\u06FF\u0700-\u074F]/.test(line)) bad.push(`${f}:${i + 1} words in Arabic script`);
       if (/["'`](restaurant|hotel|clinic|retailer)["'`]/.test(line)) bad.push(`${f}:${i + 1} names a type`);
     });
   }

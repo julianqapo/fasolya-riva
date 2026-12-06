@@ -79,7 +79,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       onMoved: moveOn });
     // the developer's error rows of this PC go to the cloud on their own loop (SYSTEM ERROR LOG SYNC RULE)
     logs ??= startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
-    // the kitchen and bar tickets, from this PC's own database (print.ts, PRINT TICKET RULE)
+    // the order tickets (a restaurant's kitchen and bar), from this PC's own database (print.ts, PRINT TICKET RULE)
     const asPc = <T>(sql: string, params: unknown[]) => opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
     printing = startPrinting({ send: opts.send, zone: opts.zone, type: () => opts.pairing.state().type, took, source: {
       jobs: () => asPc("SELECT public.list_print_jobs($1) AS r", [id.id_business]),

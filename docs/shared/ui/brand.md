@@ -19,6 +19,9 @@ a file it writes by hand, or the copies drift apart.
 - Each app's icon files, made by `icons.mjs` (with `sharp`): the brand in `apps/customer/public/` (and `apps/website/public/` once the website exists), each built type's
   logo in `apps/staff/public/types/<type>/`. A type with a folder but no logo stops the script. A new type: make its folder (with its manifest), then run
   `make.py` (CLAUDE.md, Adding a new business type). The shop PC serves the same files for its business's type.
+  The brand also in `apps/staff/public/brand/` (with its own `manifest.webmanifest`, written by hand like each type's): what a
+  shop PC shows before it knows its business, or for a type whose folder is not built yet (owner, 2026-12-06). Why: it showed
+  the restaurant's icons and name on every new PC, a hotel's or a clinic's too.
 
 ## Which file each place uses
 
