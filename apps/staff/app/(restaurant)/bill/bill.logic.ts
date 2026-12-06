@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import { leftToPay, type BillDetail, type BillLine, type BillMoney, type Currency, type Payment, type PaymentMethod, type Place, type Settle } from "@fasolya/services/bills";
+import { leftToPay, toBase, type BillDetail, type BillLine, type BillMoney, type Currency, type Payment, type PaymentMethod, type Place, type Settle } from "@fasolya/services/bills";
 import type { MenuData } from "@fasolya/services/menu";
 import type { Customer } from "@fasolya/services/customers";
 import { pickText } from "@fasolya/services/text";
@@ -45,6 +45,18 @@ const CUSTOMER_URL = (process.env.NEXT_PUBLIC_CUSTOMER_URL || "https://go.fasoly
 
 export function useBill(t: T, language: string) {
   const { db } = useServices();
+  const { session } = useSession();
+  // Write-off is shown only to a login that may save it (write_off_bill; the owner holds all), read once with the page so
+  // the Close window opens with its parts already right. Why: a waiter who types an amount and a reason, then gets "no
+  // permission", has wasted the customer's time. The database still checks it (WRITE-OFF PERMISSION RULE).
+  const [canWriteOff, setCanWriteOff] = useState(false);
+  useEffect(() => {
+    if (!session) return;
+    if (session.isOwner) { setCanWriteOff(true); return; }
+    let live = true;
+    void withTimeout(db.staff.holds(session.idStaff, "write_off_bill")).then((y) => { if (live) setCanWriteOff(y); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [db, session]);
   const toast = useToast();
   const router = useRouter();
   const [id, setId] = useState<number | null>(null);
@@ -265,10 +277,11 @@ export function useBill(t: T, language: string) {
   // ── a payment: what was handed over; beyond what is due, the cashier chooses what happens to the extra ──
   const payCurrency = currencyOf(pay.idCurrency);
   const payAmount = payCurrency ? parseAmount(pay.amount, payCurrency.decimals) : null;
-  const rate = payCurrency ? (payCurrency.isBase ? 1 : bill?.rates[payCurrency.id] ?? null) : null;
-  // what was handed over, in the base currency, rounded as the database rounds it (fn_to_base); null without a rate
+  const rate = payCurrency ? (payCurrency.isBase ? "1" : bill?.rates[payCurrency.id] ?? null) : null;
+  // what was handed over, in the base currency, rounded exactly as the database rounds it (fn_to_base, whole-number
+  // arithmetic: a float could differ by 1 at a half); null without a rate
   const handedBase = payAmount !== null && rate !== null && payCurrency && base
-    ? Math.round(payAmount * rate * 10 ** (base.decimals - payCurrency.decimals)) : null;
+    ? toBase(payAmount, rate, payCurrency.decimals, base.decimals) : null;
   const extra = handedBase !== null && handedBase > due ? handedBase - due : 0;
   // change is cash out of the drawer: only for cash, and only while something is due (CHANGE GIVEN BACK RULE); else the
   // extra is a tip. Example: a 16,000 card payment on 15,000: the card is charged 16,000, 1,000 is the tip.
@@ -348,9 +361,10 @@ export function useBill(t: T, language: string) {
 
   // ── closing the bill ──
   const chooseWay = useCallback((w: CloseWay) => {
+    if (w === "write_off" && !canWriteOff) return;
     setWay(w); setProblem(null);
     if (w === "debt" && customers === null) void withTimeout(db.customers.list()).then(setCustomers).catch((e) => setProblem(errorCode(e)));
-  }, [db, customers]);
+  }, [db, customers, canWriteOff]);
   const shownCustomers = useMemo(() => {
     const q = customerSearch.trim().toLowerCase();
     return (customers ?? []).filter((c) => c.isActive && (!q || c.name.toLowerCase().includes(q) || (c.phone ?? "").includes(q))).slice(0, 50);
@@ -383,7 +397,6 @@ export function useBill(t: T, language: string) {
 
   // the table's join link, for its QR: only an open bill at a table; a takeaway has nobody seated to join
   // (HOW A CUSTOMER JOINS A BILL). Example: the waiter shows it at table 5, and Sara scans it to order from her phone.
-  const { session } = useSession();
   const joinLink = bill && !bill.isClosed && bill.place && session
     ? `${CUSTOMER_URL}/${session.business.slug}/join/${bill.id}/${bill.joinToken}` : null;
 
@@ -402,7 +415,7 @@ export function useBill(t: T, language: string) {
     way, chooseWay, customers, customerSearch, setCustomerSearch, shownCustomers, customer,
     setCustomer: (c: number | "new") => { setCustomer(c); setProblem(null); },
     newCustomer, setNewCustomer: (k: "name" | "phone", v: string) => { setNewCustomer((n) => ({ ...n, [k]: v })); setProblem(null); },
-    closeBill, back: () => router.push("/floor/"), requestBill, freePlaces, moveTo,
+    canWriteOff, closeBill, back: () => router.push("/floor/"), requestBill, freePlaces, moveTo,
   };
 }
 export type BillState = ReturnType<typeof useBill>;

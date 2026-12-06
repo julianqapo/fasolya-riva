@@ -43,8 +43,9 @@ export type BillDetail = {
   total: number; finalTotal: number; paid: number;     // base currency: before and after the discount, and paid so far
   discount: Discount | null; lines: BillLine[]; money: BillMoney[]; currencies: Currency[]; base: Currency;
   /** The owner's rate of each other currency: how many base units one unit is (1 USD = 1,310 IQD → 1310). A currency
-   *  with no rate set is missing. The Close window shows a payment's extra in the base currency with it (0229). */
-  rates: Record<number, number>;
+   *  with no rate set is missing. The Close window shows a payment's extra in the base currency with it (0229). Exact decimal
+   *  text (read as `rate::text`), so toBase rounds as the database does: a JSON number loses digits past about 16. */
+  rates: Record<number, string>;
 };
 
 /** An item the kitchen still has to cook. */
@@ -112,4 +113,19 @@ export interface BillsDb {
 }
 
 /** What is still to pay on a bill (base currency): its final total less what was paid; never below 0. */
+/** An amount in a currency's smallest unit, in the base currency's smallest unit at `rate` (exact decimal text, base major
+ *  units per 1 major unit), exactly as the database's fn_to_base: amount × rate × 10^(toDec − fromDec), rounded half away
+ *  from zero, in whole-number arithmetic. Why not floats: $30 at 1,309.983333333333333 is 39,299.49999… exactly, so the
+ *  database makes it 39,299, while a float can land on 39,299.5 and round to 39,300, and "give all back" left the bill 1
+ *  dinar off. null for a rate that is not a plain decimal. */
+export function toBase(amount: number, rate: string, fromDec: number, toDec: number): number | null {
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(rate.trim());
+  if (!m || !Number.isSafeInteger(amount)) return null;
+  const frac = m[2] ?? "";
+  let num = BigInt(amount) * BigInt(m[1] + frac), den = 10n ** BigInt(frac.length);
+  if (toDec >= fromDec) num *= 10n ** BigInt(toDec - fromDec); else den *= 10n ** BigInt(fromDec - toDec);
+  const neg = num < 0n, abs = neg ? -num : num;
+  const r = (abs * 2n + den) / (2n * den);   // half away from zero, as Postgres rounds numeric
+  return Number(neg ? -r : r);
+}
 export const leftToPay = (b: { finalTotal: number; paid: number }) => Math.max(0, b.finalTotal - b.paid);

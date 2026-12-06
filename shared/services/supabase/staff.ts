@@ -23,6 +23,18 @@ export function supabaseStaff(client: SupabaseClient, onLoginGone: (code: string
           permissions: s.is_admin ? list.map((p) => p.id) : held.filter((h) => h.id_staff === s.id).map((h) => h.id_access_list) })),
       };
     },
+    async holds(idStaff, code) {
+      // plain reads only (no filter on a joined table), so the shop PC answers them as the cloud does
+      const [me, perm] = await Promise.all([
+        rows<{ is_admin: boolean }[]>(client.from("staff").select("is_admin").eq("id", idStaff).limit(1)),
+        rows<{ id: number }[]>(client.from("access_list").select("id").eq("code", code).limit(1)),
+      ]);
+      if (me[0]?.is_admin) return true;
+      if (!me[0] || !perm[0]) return false;
+      const held = await rows<{ id: number }[]>(client.from("access_permission").select("id").eq("id_staff", idStaff)
+        .eq("id_access_list", perm[0].id).eq("is_active", true).limit(1));
+      return held.length > 0;
+    },
     async add(username, password) {
       return (await call<{ id: number }>("add_staff", { p_username: username, p_password: password })).id;
     },

@@ -42,7 +42,8 @@ kitchen, what was paid, what is left, and closing it.
 - **Send to kitchen · n** sends every line not sent yet in one go (SEND ORDER RULE); when nothing waits it becomes
   **Close bill**: Total, Paid and Still to settle at the top, then three parts in any mix: Payment (each one saved at once
   with Save payment), Debt (a customer and an amount; one with the app only if they joined this bill, DEBT FROM JOIN
-  RULE) and Write-off (an amount and a reason, needs write_off_bill). The debt and the write-off typed come off what is
+  RULE) and Write-off (an amount and a reason; shown only to a login that holds write_off_bill, read once with the page through
+  the Staff service's `holds`, so nobody fills in what they cannot save: WRITE-OFF PERMISSION RULE). The debt and the write-off typed come off what is
   left first: the payment's amount, "Exactly …" and its extra are measured against what remains (0232), and an amount the
   window filled in follows it while the debt is typed. Why: otherwise the debtor's part looked like the payer's extra, and
   the tip went into the bill. Example: 31,500 left, 10,000 on Omar's debt, Sara hands 25,000: her share is 21,500, the

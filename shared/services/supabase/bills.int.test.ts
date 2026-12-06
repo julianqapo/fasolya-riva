@@ -11,7 +11,7 @@ import { supabaseMenu } from "./menu.ts";
 import { supabaseCustomers } from "./customers.ts";
 import { newRequestKey } from "../request-key.ts";
 import { errorCode } from "../errors.ts";
-import { leftToPay, type BillsDb, type Place } from "../bills.ts";
+import { leftToPay, toBase, type BillsDb, type Place } from "../bills.ts";
 import type { MenuDb } from "../menu.ts";
 
 const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
@@ -207,4 +207,25 @@ test("closing with a debt typed: the payment pays the share left, its extra a ti
   assert.equal(leftToPay(b), debt, "the refused payment saved nothing");
   await owner.close(newRequestKey(), id, { way: "split", debt, idCustomer, writeOff: 0, note: "" });
   assert.equal((await owner.bill(id)).isClosed, true, "the debt closes it exactly");
+});
+
+test("the extra on screen is the database's own: toBase gives what fn_to_base gives, digit for digit, and rates come as exact text", { skip }, async () => {
+  // awkward rates (16+ digits, halves, a currency worth less than the base) and amounts, against the database itself
+  const cases: [number, string, number, number][] = [[3000, "1309.983333333333333", 2, 0], [39300, "0.000763358778626", 0, 2],
+    [1, "0.5", 0, 0], [3, "0.5", 0, 0], [12, "1310", 0, 0], [99999, "1234.567890123456789", 2, 0], [7, "0.000000000000001", 0, 3]];
+  for (let i = 0; i < 300; i++) {   // and many more, made at random each run
+    const whole = String(Math.floor(Math.random() * 100000)), frac = String(Math.floor(Math.random() * 1e15)).padStart(15, "0");
+    cases.push([Math.floor(Math.random() * 1e7), `${whole}.${frac}`, Math.floor(Math.random() * 4), Math.floor(Math.random() * 4)]);
+  }
+  const { rows: db } = await dev.admin.query<{ v: string }>(
+    `SELECT public.fn_to_base(a, r::numeric, f, t)::text AS v FROM unnest($1::bigint[], $2::text[], $3::int[], $4::int[]) WITH ORDINALITY u(a, r, f, t, n) ORDER BY n`,
+    [cases.map((c) => c[0]), cases.map((c) => c[1]), cases.map((c) => c[2]), cases.map((c) => c[3])]);
+  cases.forEach((c, i) => assert.equal(String(toBase(...c)), db[i].v, `${c[0]} at ${c[1]} (${c[2]}→${c[3]} decimals)`));
+  // the bill carries each rate exactly as saved
+  const id = await open(null);
+  const b = await waiter.bill(id);
+  const { rows: saved } = await dev.admin.query<{ id: string; rate: string }>(
+    "SELECT id_currency_from::text AS id, rate::text AS rate FROM public.exchange_rate WHERE id_business = 1 AND id_currency_to = $1", [b.base.id]);
+  for (const r of saved) assert.equal(b.rates[Number(r.id)], r.rate, "the rate as the database holds it");
+  assert.ok(saved.length > 0, "Riva has a rate to check");
 });

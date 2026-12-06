@@ -52,6 +52,19 @@ test("permissions: the owner gives one and takes it back; the owner's own are lo
   assert.equal(await code(owner.setPermission((await nour()).id, 999999, true)), "NOT_FOUND");
 });
 
+test("holds: what the Close window asks before it shows Write-off, as fn_has_permission answers it", { skip }, async () => {
+  const { staff, permissions } = await owner.load();
+  const writeOff = permissions.find((p) => p.code === "write_off_bill")!.id;
+  const me = staff.find((s) => s.isOwner)!, n = await nour();
+  assert.equal(await owner.holds(me.id, "write_off_bill"), true, "the owner holds every permission");
+  assert.equal(await waiter.holds(n.id, "write_off_bill"), false, "a new hire holds none");
+  await owner.setPermission(n.id, writeOff, true);
+  assert.equal(await waiter.holds(n.id, "write_off_bill"), true, "given");
+  assert.equal(await waiter.holds(n.id, "take_orders"), false, "only the one given");
+  await owner.setPermission(n.id, writeOff, false);
+  assert.equal(await waiter.holds(n.id, "write_off_bill"), false, "taken back");
+});
+
 test("a change with no new password keeps it; a suspended person cannot log in; the owner is never suspended", { skip }, async () => {
   const n = await nour();
   await owner.update(n, { username: name, password: null, isActive: true, removed: false });

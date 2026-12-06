@@ -76,7 +76,7 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
           .select("type, value").eq("id_reservation", id).maybeSingle()),
         currencies(),
         // the owner's rates to the base (fn_current_rate reads the same rows); staff may read them
-        allPages((from) => rows<{ id_currency_from: number; rate: number | string }[]>(client.from("exchange_rate").select("id_currency_from, rate")
+        allPages((from) => rows<{ id_currency_from: number; rate: string }[]>(client.from("exchange_rate").select("id_currency_from, rate::text")
           .order("id_currency_from").order("id_currency_to").range(from, from + PAGE - 1))),
       ]);
       const base = cur.find((c) => c.isBase) ?? cur[0];
@@ -95,7 +95,7 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
           cancelled: reversed.has(m.id), createdAt: new Date(m.created_at) })),
         currencies: cur, base,
         // only rates into the base count: a base switched later leaves old rows into the old base (fn_current_rate)
-        rates: Object.fromEntries(rates.filter((r) => r.id_currency_from !== base.id).map((r) => [r.id_currency_from, Number(r.rate)])),
+        rates: Object.fromEntries(rates.filter((r) => r.id_currency_from !== base.id).map((r) => [r.id_currency_from, String(r.rate)])),
       };
     },
     async send(requestKey, idBill, lines) {

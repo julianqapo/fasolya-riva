@@ -1300,12 +1300,15 @@ WRITE-FLOW RULE:
                                    check on top of closing the bill, and a note saying
                                    why ("complaint", "staff meal"); without it, NO_PERMISSION
                                    and nothing is saved. A cashier closes with a
-                                   payment or a debt as before. When a write-off is
-                                   needed, the owner or a staff member who holds
-                                   'write_off_bill' logs in on that tablet for that one
-                                   action (the app sends that close_bill call with their
-                                   login, then returns to the cashier), so the Log row
-                                   names them. The same permission is
+                                   payment or a debt as before. Only a login that holds
+                                   'write_off_bill' sees Write-off in the Close window
+                                   (owner, 2026-12-05); when one is needed, someone who
+                                   holds it closes that bill on their own login, so the
+                                   Log row names them. Why: a waiter who typed an amount
+                                   and a reason only to get NO_PERMISSION wasted the
+                                   customer's time. (Replaced 2026-12-05: the app was to
+                                   log the manager in on the cashier's tablet for that
+                                   one call; never built.) The same permission is
                                    needed for correct_transaction's settle_way
                                    'write_off'.
                                    Why: a write-off forgives money like a correction does,

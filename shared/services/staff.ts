@@ -17,6 +17,9 @@ export interface StaffDb {
   update(s: StaffMember, next: { username: string; password: string | null; isActive: boolean; removed: boolean }): Promise<void>;
   /** Errors: ADMIN_LOCKED (the owner holds all), PERMISSION_NOT_HELD (only what the caller holds), NOT_FOUND. */
   setPermission(idStaff: number, idPermission: number, on: boolean): Promise<void>;
+  /** Whether this staff member holds a permission now (the owner holds all), as fn_has_permission answers it: for a page to
+   *  hide what the login cannot save. Only a help to the person: the database function still checks it. */
+  holds(idStaff: number, code: string): Promise<boolean>;
 }
 
 // STAFF PASSWORD RULE's character classes, the same code points as fn_check_password (sql/rpc/fn_check_password.sql), so a

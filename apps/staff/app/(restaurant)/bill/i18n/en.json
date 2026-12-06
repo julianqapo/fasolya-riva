@@ -180,7 +180,7 @@
   "help.close.step.1": "Add payments, a debt and a write-off, in any mix.",
   "help.close.step.2": "Close lights up when nothing is still to settle.",
   "help.way.summary": "The part you add: a payment, a debt or a write-off.",
-  "help.way.step.1": "A debt needs a customer; a write-off needs a reason.",
+  "help.way.step.1": "A debt needs a customer; a write-off needs a reason, and shows only for those allowed to.",
   "help.customer.title": "A customer",
   "help.customer.summary": "Chooses who owes what is left.",
   "help.customer.step.1": "Search by name or phone.",

@@ -1,6 +1,7 @@
 // shop-pc/server/src/rest.ts — answers the staff app's table reads (GET /rest/v1/<table>?select=…) the way Supabase's
 // reader (PostgREST) does, so the app's Supabase adapter works unchanged on the shop PC (CLAUDE.md section 5: only the
-// address changes). It understands exactly what the staff app sends: columns and aliases, joined tables by their foreign
+// address changes). It understands exactly what the staff app sends: columns and aliases, a column read as text
+// (`rate::text`, the only cast: an exchange rate keeps every digit, where a JSON number loses them past about 16), joined tables by their foreign
 // key (`place:place!reservation_place_fkey(id, number)`), the filters eq, neq, gt, gte, lt, lte, like, ilike, is, in,
 // not and or, order, limit, offset, a count and a single row. Anything else is refused with PGRST100, never guessed.
 // One answer holds at most READ_CAP rows. A limit above that is refused before any SQL. A read with no limit is asked
@@ -43,7 +44,7 @@ const q = (name: string) => `"${name}"`;   // only ever called on a name that pa
 
 type Item =
   | { kind: "star" }
-  | { kind: "col"; name: string; key: string }
+  | { kind: "col"; name: string; key: string; text?: true }
   | { kind: "embed"; table: string; hint?: string; key: string; items: Item[] };
 
 /** Splits at the commas that are not inside parentheses or double quotes. */
@@ -71,8 +72,8 @@ export function parseSelect(select: string): Item[] {
       const [, alias, table, hint, inner] = embed;
       return { kind: "embed", table, hint, key: alias ?? table, items: parseSelect(inner) };
     }
-    const col = /^(?:([a-z_][a-z0-9_]*):)?([a-z_][a-z0-9_]*)$/.exec(part);
-    if (col) return { kind: "col", name: col[2], key: col[1] ?? col[2] };
+    const col = /^(?:([a-z_][a-z0-9_]*):)?([a-z_][a-z0-9_]*)(::text)?$/.exec(part);
+    if (col) return { kind: "col", name: col[2], key: col[1] ?? col[2], ...(col[3] ? { text: true as const } : {}) };
     throw bad(`cannot read the select item "${part.slice(0, 60)}"`);
   });
 }
@@ -110,7 +111,7 @@ class Builder {
     if (this.items > ITEMS) throw bad(`ask for at most ${ITEMS} things`);
     return items.map((item) => {
       if (item.kind === "star") return `${alias}.*`;
-      if (item.kind === "col") return `${this.column(table, item.name, alias)} AS ${q(item.key)}`;
+      if (item.kind === "col") return `${this.column(table, item.name, alias)}${item.text ? "::text" : ""} AS ${q(item.key)}`;
       if (!this.catalog.columns.has(item.table)) throw bad(`there is no table "${item.table}"`);
       const fk = this.foreignKey(table, item.table, item.hint);
       const inner = this.alias();

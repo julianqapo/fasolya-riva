@@ -33,6 +33,11 @@ test("columns, aliases and a joined row by its two-column foreign key", () => {
   assert.equal(r.countSql, null);
 });
 
+test("a column read as text keeps the catalog check: t0.\"total\"::text, and an unknown column is still refused", () => {
+  assert.match(read("reservation", "select=id,total::text").sql, /t0\."total"::text AS "total"/);
+  refused(() => read("reservation", "select=nope::text"), "PGRST100");
+});
+
 test("a joined list (one bill's lines) and a join without a hint when only one key fits", () => {
   const r = read("reservation", "select=id,lines:reservation_order(id,quantity)");
   assert.match(r.sql, /COALESCE\(pg_catalog\.json_agg\(e\), '\[\]'::json\) FROM \(SELECT .* FROM public\."reservation_order" t1 WHERE t1\."id_business" = t0\."id_business" AND t1\."id_reservation" = t0\."id" LIMIT 101\) e\) AS "lines"/);
@@ -112,4 +117,8 @@ test("the select list reader", () => {
   assert.deepEqual(parseSelect("x:invoice!invoice_fkey(id,s:supplier(name))"), [{ kind: "embed", table: "invoice", hint: "invoice_fkey", key: "x",
     items: [{ kind: "col", name: "id", key: "id" }, { kind: "embed", table: "supplier", hint: undefined, key: "s", items: [{ kind: "col", name: "name", key: "name" }] }] }]);
   refused(() => parseSelect("a,(b"), "PGRST100");
+  // a column read as text (an exchange rate keeps every digit); no other cast, and nothing after it
+  assert.deepEqual(parseSelect("id_currency_from,rate::text,r:rate::text"), [{ kind: "col", name: "id_currency_from", key: "id_currency_from" },
+    { kind: "col", name: "rate", key: "rate", text: true }, { kind: "col", name: "rate", key: "r", text: true }]);
+  for (const bad of ["rate::int", "rate::text::text", "rate::", "rate::TEXT", "rate::text;drop", "rate ::text", "(rate)::text"]) refused(() => parseSelect(bad), "PGRST100");
 });
