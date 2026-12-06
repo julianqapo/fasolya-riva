@@ -14,7 +14,7 @@ a plain React app would send an empty page. The visitor's own language and theme
 
 | Part | What it shows |
 |---|---|
-| Home | The promise (one app for the restaurant), the three facts (first month free, no card, no password), **Start free** and **See the features**; beside it the two apps in one line each, and "Coming soon": hotels, shops, clinics and more. |
+| Home | The promise (one app for the restaurant), the three facts (first month free, no card, no password), **Start free** and **See the features**; beside it "More than an app" (people at other tables can chat, only the two of them read it, and it is deleted for both as soon as one leaves the table; businesses reach each other, marked "Coming soon"), the two apps in one line each, and "Coming soon": hotels, shops, clinics and more. Why "More than an app": it is the purpose of Fasolya, what no other restaurant app does, so it is said on the first screen, not only deep in Features. On an upright tablet it runs across, the two smaller cards under it; on the phone the two apps card steps aside, since the Apps tab shows them (with it, the page ran 74px under the tab bar on a 390×844 phone). |
 | Features | Four groups (Daily work, Money, Customers, Safety) of at most five features; the chosen group's list beside the open feature (the phone opens a feature in a sheet). Why groups: 18 features in one list do not fit a phone without scrolling (STRICT SCREEN RULES 15). |
 | The apps | `restaurant.fasolya.com` (the owner and staff) and `go.fasolya.com` (customers): who each is for, what it does, and a link to open it; above them, how a restaurant starts in three steps (hidden on the phone, kept in the help). |
 | Price | Free (the shop computer, free forever) beside the subscription (15 USD a month, the first month free, no card), from SUBSCRIPTION RULE in `sql/RULES.md`. |
@@ -26,9 +26,15 @@ RULE), reports and the nightly recount (Daily Reconciliation); online orders, or
 (CUSTOMER CHAT RULE, with chat on or off: point 0), the monthly free gift (GIFT WISH RULE), shopping from other
 businesses; the cloud backup (NO BACKUP WITHOUT A SUBSCRIPTION RULE), who did what (`Log`, staff permissions), watching
 from anywhere.
-- **Shopping from other businesses is not built yet.** The owner chose to show it as available (2026-11-28); what it does
-  and what must be settled first is in `future-features.md`. Why it is written here: whoever builds that feature must
-  know the website already promises it.
+- **Businesses reaching each other (selling to and buying from other businesses) is not built yet**, so it is shown as
+  "Coming soon" on Home, in Features and in Price (owner, 2026-12-06; replaced: shown as available, 2026-11-28). What it does
+  and what must be settled first is in `future-features.md`. Why: a page that shows it as available promises owners
+  something they cannot use when they sign up.
+- **The chat's words promise only what is true (owner, 2026-12-06):** "only the two of you can read it" and "deleted for
+  both of you as soon as one of you leaves the table" (CUSTOMER CHAT RULE: a join ends by Leave table or when the bill
+  closes). Never "no one will ever see it" nor "deleted when you leave the restaurant". Why: the developer's admin access
+  can technically reach the cloud database and the other person can take a screenshot; and someone who walks out while
+  their bill stays open still has the chat until the bill closes.
 - **What free means:** the local version on the shop computer is free and always works fully; the subscription pays for
   the cloud (SUBSCRIPTION RULE). So the free plan lists only what runs on the shop computer, and says what it lacks (cloud
   backup, online orders, the customer app, support). Example: a page that said "everything is free" would promise online

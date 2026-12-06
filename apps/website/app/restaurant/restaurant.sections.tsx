@@ -104,7 +104,8 @@ export function SectionSwitch({ s, rtl, children }: { s: PageState; rtl: boolean
   );
 }
 
-/** Home: what Fasolya is, the three promises, Start free; beside it, the two apps in one line each and what comes next. */
+/** Home: what Fasolya is, the three promises, Start free; beside it, what makes it more than an app (people meet at the
+ *  table; businesses reach each other, coming soon), the two apps in one line each and what comes next. */
 export function Home({ t, s, touch = false, phone = false }: { t: T; s: PageState; touch?: boolean; phone?: boolean }) {
   return (
     <div className={styles.home}>
@@ -127,6 +128,13 @@ export function Home({ t, s, touch = false, phone = false }: { t: T; s: PageStat
       </section>
       <aside className={styles.side}>
         <div className={styles.card}>
+          <h2 className={styles.cardTitle}><Icon icon={Sparkles} size={18} />{t("more.title")}</h2>
+          <p className={styles.row}><b><Icon icon={MessageCircleHeart} size={16} />{t("more.meet")}</b>
+            <span>{t("more.meet.1")}</span><span>{t("more.meet.2")}</span></p>
+          <p className={styles.row}><b><Icon icon={Handshake} size={16} />{t("more.supply")}<small className={styles.tag}>{t("soon.title")}</small></b>
+            <span>{t("more.supply.1")}</span></p>
+        </div>
+        <div className={`${styles.card} ${styles.appsCard}`}>
           <h2 className={styles.cardTitle}><Icon icon={Smartphone} size={18} />{t("two_apps")}</h2>
           <p className={styles.row}><b>{host(LINKS.staff)}</b><span>{t("apps.staff.for")}</span></p>
           <p className={styles.row}><b>{host(LINKS.customer)}</b><span>{t("apps.customer.for")}</span></p>

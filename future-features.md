@@ -52,8 +52,9 @@ price (an offer) that the selling business accepts or declines.
 **Why:** owners lose hours driving from shop to shop to find a product. Example: Riva runs out of cups on Friday; she finds
 them at a wholesaler on Fasolya, offers 90,000 IQD instead of 100,000, and the wholesaler accepts.
 
-**Already promised:** fasolya.com lists it as a subscriber feature (owner's decision, 2026-11-28; docs/website/restaurant/README.md).
-Build it before the website goes live, or tell the owner the page promises something the app does not do yet.
+**Already announced:** fasolya.com lists it as "Coming soon" for subscribers, on Home, in Features and in Price (owner,
+2026-12-06; docs/website/restaurant/README.md). When it is built, remove "Coming soon" from those texts in the same change.
+The page also says other businesses find what you sell to them, so a bigger market: build the seller's side, not only buying.
 
 **Points to settle before building:**
 - How it links to the existing supplier and invoice tables (the seller as the buyer's `supplier`), without one business

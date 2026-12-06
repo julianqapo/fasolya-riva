@@ -17,7 +17,7 @@ export type Section = (typeof SECTIONS)[number];
 /** Every feature, in four groups of at most five, so each group's list fits a phone without scrolling (STRICT SCREEN
  *  RULES 15); each feature has `feature.<id>.title`, `.line`, `.1`–`.3` and `.note`, each group `group.<id>`, in the
  *  i18n files. Only what the app really does is listed (each is in sql/RULES.md or a staff page), except "supply",
- *  shown as available by the owner's decision (2026-11-28) though not built yet (future-features.md). */
+ *  not built yet and shown as "Coming soon" (owner, 2026-12-06; future-features.md). */
 export const FEATURE_GROUPS = {
   run: ["kitchen", "offline", "bookings", "staff", "languages"],
   money: ["profit", "currency", "suppliers", "debts", "reports"],

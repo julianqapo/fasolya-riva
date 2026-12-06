@@ -75,12 +75,16 @@
   font-size: 16px; font-weight: 700; }
 .cardTitle svg { color: var(--accent-primary-text); }
 .row { margin: 0; display: grid; gap: 2px; }
-.row b { font-size: 15px; }
+.row b { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 15px; }
+.row b svg { flex: none; color: var(--accent-primary-text); }
+/* "Coming soon" beside a promise not built yet */
+.tag { padding: 2px 8px; border-radius: 99px; background: var(--accent-primary-tint); color: var(--accent-primary-text); font-size: 12px; font-weight: 600; }
 .row span { font-size: 14px; color: var(--text-secondary); }
 .soonLine { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-secondary); }
 .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .chips li { padding: 5px 10px; border-radius: 99px; background: var(--bg-canvas); font-size: 13px; font-weight: 600; color: var(--text-secondary); }
-@container (max-width: 860px) { .home { grid-template-columns: minmax(0, 1fr); align-content: center; } .side { grid-template-columns: 1fr 1fr; align-items: start; } }
+@container (max-width: 860px) { .home { grid-template-columns: minmax(0, 1fr); align-content: center; } .side { grid-template-columns: 1fr 1fr; align-items: start; }
+  .side > :first-child { grid-column: 1 / -1; } }   /* "More than an app" across, the two smaller cards under it */
 
 /* ----- Features: the list beside the open feature ----- */
 .features { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 24px; }
@@ -177,6 +181,7 @@
 .pshell .side { gap: 10px; }
 .pshell .card { padding: 12px 14px; gap: 8px; border-radius: 16px; }
 .pshell .cardTitle { padding-bottom: 8px; font-size: 15px; }
+.pshell .appsCard { display: none; }   /* the phone's Apps tab says it, so "More than an app" and "Coming soon" fit a 390×844 phone */
 .pshell .featureList { flex: none; overflow: visible; padding: 0; gap: 2px; }
 .pshell .featureRow { padding: 7px 4px; border-radius: 12px; }
 .pshell .lines li { font-size: 15px; }
