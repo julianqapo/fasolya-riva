@@ -52,21 +52,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **What it changes:** the billing Edge Function (or a second one), possibly a second database role allowed to call
   record_subscription_payment, its attack tests, and the SUBSCRIPTION RULE. Saudi and Canadian cards are not affected.
 
-## Move fasolya.com's DNS to Cloudflare (owner: last phase, 2026-11-26)
-
-- **Where it stands (2026-11-28):** switched. fasolya.com is in the Cloudflare account support@fasolya.com on the Free
-  plan (zone f066e611e4c23e124d87190428bd56ae), and Namecheap's nameservers are set to aisha.ns.cloudflare.com and
-  ashton.ns.cloudflare.com. All of Namecheap's records were copied first, so nothing broke at the switch. Kept:
-  Microsoft 365 email (MX, SPF, autodiscover, DKIM selector1 and selector2, the MS and Google verification TXT records)
-  and Resend's records. Removed (owner, 2026-11-28): the old Firebase apps' records (fasolya.com A, www, customer,
-  owner, sale, staff, and the hosting-site TXT); the apps built here replace them, so fasolya.com and those names answer
-  nothing until the new apps are on Vercel. The Firebase projects themselves were left as they are.
-- **What is left:** Cloudflare shows the zone as active once it sees the new nameservers (usually within hours); if it
-  still says "pending" after a day, press "Check nameservers now" on the zone's Overview page. From now on, every DNS
-  record is changed in Cloudflare only; Namecheap's Advanced DNS page no longer counts.
-- **Example of what goes wrong if forgotten:** a record added at Namecheap is never seen, e.g. Resend's records there
-  would never verify, and the code emails would still reach only the Resend account's own email.
-
 ## Before launch: the live apps run on the development database (owner, 2026-11-29)
 
 - **Where it stands:** `restaurant.fasolya.com`, `go.fasolya.com` and `fasolya.com` are live on Vercel and built from
