@@ -12,6 +12,11 @@
 //     printer whose paper ends halfway through a ticket; both are better than a lost ticket. Why not marked at the end of the
 //     round: the bar's printer was off, the power went out while the program waited for it, and the 19 tickets
 //     the kitchen had already printed came out again.
+//   - After the tickets, the bills printer's bills and receipts (BILL PRINT RULE, bill.ts): what waits (list_bill_prints, or
+//     list_bill_prints_cloud), oldest first, each cleared (mark_bill_printed) once the printer took it, by the time it waited
+//     since, so one asked again meanwhile prints again. After the tickets, never beside them: the bills printer may also be the
+//     kitchen's, and two papers sent to one printer at once would come out mixed. One the printer took but that could not be
+//     cleared is remembered and only cleared next round, never printed twice.
 //   - Each printer takes its own 20 oldest tickets a round. Why its own: the 20 oldest bills of all printers together were
 //     taken before, so 20 bills stuck on the bar's empty printer held back every later bill of the kitchen.
 //   - It looks at once when an order line changed (live.ts, or the cloud's live message), also one that came during a round, and
@@ -20,12 +25,18 @@
 //     round. Why a minute: every 5 seconds was 518,000 requests a month per shop.
 import { jobFailed } from "../tablets/guard.ts";
 import { dotsOf, drawTicket, escpos, type Ticket, type TicketLine } from "./ticket.ts";
-import { ticketWords } from "../business-types/index.ts";
+import { billWords, ticketWords } from "../business-types/index.ts";
+import { drawBill, type BillPrint } from "./bill.ts";
 
 type JobPrinter = { hardware_id: string; name: string; paper_mm: number };
 type JobLine = TicketLine & { printers: JobPrinter[] };
 type Job = Omit<Ticket, "lines"> & { id_reservation: number; lines: JobLine[] };
-export type PrintSource = { jobs(): Promise<Job[]>; mark(ids: number[]): Promise<unknown> };
+export type BillPrints = { printer: JobPrinter | null; bills: BillPrint[] };
+export type PrintSource = { jobs(): Promise<Job[]>; mark(ids: number[]): Promise<unknown>;
+  /** the bills and receipts that wait for the bills printer (fn_bill_prints) */
+  bills(): Promise<BillPrints>;
+  /** the bills printer took it: it no longer waits (mark_bill_printed), unless it was asked again since */
+  markBill(id: number, since: string): Promise<unknown> };
 
 const PER_ROUND = 20;    // tickets a printer prints before the list is read again (a line cancelled meanwhile prints nothing)
 const BUSY_MS = 5_000;   // the pause while something waited to print, and always on a PC that asks its own database
@@ -45,6 +56,7 @@ export function startPrinting(opts: { source: PrintSource; log?: (m: string) => 
   took?: Map<number, Set<string>> }) {
   const say = opts.log ?? ((m: string) => console.log(`print: ${m}`));
   const tookIt = opts.took ?? new Map<number, Set<string>>();   // this run only
+  const billTaken = new Set<string>();   // "bill@since" the bills printer took but that is not cleared yet
   let stopped = false, asked = false, wakeUp: (() => void) | null = null;
   const sleep = (ms: number) => new Promise<void>((resolve) => {
     const t = setTimeout(() => { wakeUp = null; resolve(); }, ms);
@@ -91,7 +103,31 @@ export function startPrinting(opts: { source: PrintSource; log?: (m: string) => 
     }));
     await Promise.all(marks);
     for (const job of jobs) await mark(job);
-    return jobs.length;
+    return jobs.length + await bills();
+  }
+
+  /** The bills printer's round, after the tickets: returns how many waited. A printer that fails stops this round; the rest
+   *  print on the next one, and staff see "Printer problem" after a minute (list_print_problems). */
+  async function bills(): Promise<number> {
+    const { printer, bills } = await opts.source.bills();
+    if (!printer || !bills.length) return 0;
+    const zone = await opts.zone().catch(() => null) ?? undefined;
+    for (const [i, b] of bills.entries()) {
+      if (stopped) break;
+      const key = `${b.id_reservation}@${b.since}`;
+      if (!billTaken.has(key)) {
+        try {
+          await opts.send(printer.hardware_id, escpos(drawBill(b, { width: dotsOf(printer.paper_mm), zone, words: billWords(opts.type()) })));
+        } catch (e) {
+          say(`${printer.name} did not take the ticket of bill ${b.id_reservation} (its ${b.kind}): ${(e as Error).message}; its other ${bills.length - i - 1} wait for the next round`);
+          break;
+        }
+        billTaken.add(key);
+      }
+      // not cleared: it stays taken here and is cleared on the next round, never printed again
+      await opts.source.markBill(b.id_reservation, b.since).then(() => billTaken.delete(key), (e) => jobFailed(say, "clearing a printed bill", e));
+    }
+    return bills.length;
   }
 
   const done = (async () => {

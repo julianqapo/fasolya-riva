@@ -94,6 +94,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('get_my_profile', '', NULL),
   ('get_sync_position', '', NULL),
   ('list_print_jobs_cloud', '', NULL),   -- printing in cloud mode (0178)
+  ('list_bill_prints_cloud', '', NULL),   -- the bills printer in cloud mode (0241)
   ('server_dns_name', '', NULL),   -- the shop PC's DNS name (0179)
   ('list_orphan_product_images', '', NULL),   -- photo files left in the cloud after a delete on the shop PC (0181)
   ('save_push_subscription_server', 'p_id_staff:server p_endpoint:device p_p256dh:device p_auth_secret:device p_language:choice', NULL),   -- a hybrid tablet's push, passed on by its shop PC (0184)
@@ -119,6 +120,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('list_people_here', 'p_id_business:row', NULL),
   ('mark_booking_arrived', 'p_id_booking:row p_id_place:row', NULL),
   ('mark_lines_printed_cloud', 'p_ids:server', NULL),
+  ('mark_bill_printed_cloud', 'p_id_reservation:server p_since:server', NULL),   -- 0241: what the PC printed, as it read it
   ('mark_product_image_uploaded', 'p_id_product_img:row', NULL),
   ('open_bill', 'p_request_key:key p_id_place:row p_order_type:choice', NULL),
   ('open_booking_bill', 'p_id_booking:row', NULL),
@@ -155,6 +157,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('remove_location', 'p_id:row', NULL),
   ('remove_menu_printer', 'p_id_menu_printer:row', NULL),
   ('remove_printer', 'p_id_printer:row', NULL),   -- 0208
+  ('print_bill_again', 'p_id_reservation:row', NULL),   -- 0241: Print on the Bill page
   ('remove_push_subscription', 'p_endpoint:device p_app:choice', NULL),
   ('remove_shortcut_order', 'p_id_shortcut_order:row', NULL),
   ('request_chat', 'p_id_business:row p_id_join_table:row', NULL),
@@ -171,7 +174,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('move_bill', 'p_id_reservation:row p_id_place:row', NULL),   -- 0125
   ('ask_for_bill', 'p_id_business:row', NULL),   -- the customer's "Wants bill" (0126)
   ('set_menu_printer', 'p_id_menu:row p_id_printer:row', NULL),   -- 0208 (before: p_printer_name)
-  ('set_printer', 'p_hardware_id:row p_name:text p_paper_mm:choice', NULL),   -- 0208: the printer picked, by its factory number
+  ('set_printer', 'p_hardware_id:row p_name:text p_paper_mm:choice p_prints_bills:choice', NULL),   -- 0208: the printer picked, by its factory number; 0241: whether it prints bills
   ('set_my_language', 'p_language:choice', NULL),   -- 0198
   ('set_my_theme', 'p_theme_id:choice p_color_mode:choice', NULL),   -- p_theme_id: not saved since 0196
   ('set_order_status', 'p_id_customer_order_tracking:row p_status:choice', NULL),

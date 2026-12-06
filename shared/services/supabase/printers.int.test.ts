@@ -37,10 +37,25 @@ test("a printer is named once, with its paper; a wrong name, a name taken and th
   await owner.save(HARDWARE, PRINTER, 80);
   await owner.save(HARDWARE, PRINTER, 58);
   const p = (await mine())!;
-  assert.deepEqual([p.name, p.paperMm, p.connection, p.sections], [PRINTER, 58, "network", []]);
+  assert.deepEqual([p.name, p.paperMm, p.connection, p.printsBills, p.sections], [PRINTER, 58, "network", false, []]);
   assert.equal(await code(owner.save("usb:04b8:0202:SERVICETEST", PRINTER.toUpperCase(), 80)), "PRINTER_NAME_TAKEN");
   assert.equal((await adam.page(byName)).rows.some((r) => r.hardwareId === HARDWARE), false, "Adam never sees it");
   assert.equal(await code(adam.forget(p.id)), "NOT_FOUND");
+});
+
+test("the bills printer: one per business; a save that does not say keeps it; false stops it; the waiter may not", { skip }, async () => {
+  const before = (await owner.page(byName)).rows.find((r) => r.printsBills && r.hardwareId !== HARDWARE);   // put back at the end
+  assert.equal((await mine())!.printsBills, false, "a printer named without saying does not print bills");
+  assert.equal(await code(waiter.save(HARDWARE, PRINTER, 58, true)), "NO_PERMISSION");
+  await owner.save(HARDWARE, PRINTER, 58, true);
+  const rows = (await owner.page(byName)).rows;
+  assert.deepEqual(rows.filter((r) => r.printsBills).map((r) => r.hardwareId), [HARDWARE], "only it prints bills");
+  await owner.save(HARDWARE, PRINTER, 58);
+  assert.equal((await mine())!.printsBills, true, "changing the paper keeps it");
+  assert.equal((await adam.page(byName)).rows.some((r) => r.printsBills && r.hardwareId === HARDWARE), false, "Adam's printers are his own");
+  await owner.save(HARDWARE, PRINTER, 58, false);
+  assert.equal((await mine())!.printsBills, false);
+  if (before) await owner.save(before.hardwareId, before.name, before.paperMm, true);
 });
 
 test("a section sent to a printer: once even when sent twice, then no section is left unprinted; stopping twice is NOT_FOUND", { skip }, async () => {
@@ -76,6 +91,7 @@ test("print problems: only the lines still unprinted a minute after they were se
   const p = await owner.problems();
   assert.equal(p.total, p.bills.length);
   assert.ok(p.bills.every((b) => Date.now() - b.since.getTime() >= 60_000));
+  assert.ok(p.bills.every((b) => ["order", "bill", "receipt"].includes(b.what)));
 });
 
 test("finding printers is the shop PC's: on the cloud address there is nothing to ask", { skip }, async () => {

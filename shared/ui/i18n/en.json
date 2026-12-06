@@ -275,6 +275,8 @@
   "update_ready.line": "Version {v} is downloaded. Install it when the shop is quiet: Settings, Business, Update now.",
   "update_ready.back": "This version has a problem. Go back to version {v}: Settings, Business, Update now.",
   "print_problem.line": "Printer problem: {where}'s order didn't print. Check the printer's paper and power.",
+  "print_problem.bill": "Printer problem: {where}'s bill didn't print. Check the bills printer's paper and power.",
+  "print_problem.receipt": "Printer problem: {where}'s receipt didn't print. Check the bills printer's paper and power.",
   "print_problem.table": "table {n}",
   "print_problem.more": "(and {n} more)",
   "error.DNS_UNAVAILABLE": "The shop PC's secure address is not set up on the cloud yet. Contact support.",

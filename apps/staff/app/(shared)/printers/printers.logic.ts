@@ -22,7 +22,7 @@ export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}
 
 /** A row of the table: a printer the business named, or one only found (no id yet: `name` is "Printer 2"); `found` null: the
  *  shop computer has not said (the cloud address, or still looking). */
-export type PrinterRow = { hardwareId: string; id: number | null; name: string; paperMm: PaperMm; sections: PrinterSection[];
+export type PrinterRow = { hardwareId: string; id: number | null; name: string; paperMm: PaperMm; printsBills: boolean; sections: PrinterSection[];
   connection: PrinterConnection; model: string | null; found: boolean | null };
 /** The window that names a printer: its name and paper as typed so far. */
 type Naming = { row: PrinterRow; name: string; paperMm: PaperMm; from: DOMRect | null };
@@ -99,7 +99,7 @@ export function usePrinters(t: T) {
     // shortcut: the printers found that have no name yet come after the table's pages, unsorted; a shop has a few
     // printers, so they are always in view. Upgrade if a shop ever has more than 50.
     const extra = page && page.rows.length >= page.total
-      ? (found ?? []).map((f): PrinterRow => ({ hardwareId: f.id, id: null, name: t("unnamed", { n: seen.indexOf(f.id) + 1 }), paperMm: 80, sections: [],
+      ? (found ?? []).map((f): PrinterRow => ({ hardwareId: f.id, id: null, name: t("unnamed", { n: seen.indexOf(f.id) + 1 }), paperMm: 80, printsBills: false, sections: [],
         connection: f.connection, model: f.model, found: true })).filter((f) => !set.some((p) => p.hardwareId === f.hardwareId))
         .sort((a, b) => seen.indexOf(a.hardwareId) - seen.indexOf(b.hardwareId))
       : [];
@@ -143,6 +143,17 @@ export function usePrinters(t: T) {
     finally { await load(true); setSaving(false); }
   }, [saving, db, toast, t, load]);
 
+  // the bills printer: one per business, so switching this one on stops the other (BILL PRINT RULE); saved at once, like a section
+  const toggleBills = useCallback(async (p: PrinterRow, on: boolean) => {
+    if (saving || p.id === null) return;
+    setSaving(true); setPicked(p.hardwareId);
+    try {
+      await withTimeout(db.printers.save(p.hardwareId, p.name, p.paperMm, on));
+      toast(t(on ? "toast.bills_on" : "toast.bills_off", { printer: p.name }));
+    } catch (e) { toast(t(errorKey(errorCode(e)))); }
+    finally { await load(true); setSaving(false); }
+  }, [saving, db, toast, t, load]);
+
   // forgetting a printer takes its name and every section it prints, in one step
   const forget = useCallback(async () => {
     const p = forgetting?.row;
@@ -162,7 +173,7 @@ export function usePrinters(t: T) {
     sections, unprinted: page?.unprinted ?? [],
     cloud: found === null && !looking && !lookFailed, looking, lookFailed, look: () => void look(),
     sort, setSort, paging: { loaded: rows.length, total: (page?.total ?? 0) + unnamed, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
-    saving, toggle, testing, test: (p: PrinterRow) => void test(p),
+    saving, toggle, toggleBills, testing, test: (p: PrinterRow) => void test(p),
     naming, askName: (row: PrinterRow, from: DOMRect | null) => { setProblem(null); setNaming({ row, name: row.id === null ? "" : row.name, paperMm: row.paperMm, from }); },
     setName: (change: Partial<Pick<Naming, "name" | "paperMm">>) => setNaming((x) => x && { ...x, ...change }),
     closeName: () => setNaming(null), saveName,

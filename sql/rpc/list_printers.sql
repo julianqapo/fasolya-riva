@@ -9,7 +9,7 @@
 -- INPUTS:    p_sort        the column: 'name' or 'sections' (how many sections it prints)
 --            p_descending  true = the last letter or the most sections first
 --            p_offset      how many rows the screen already has (0 for the first page)
--- OUTPUT:    {"rows": [{id, hardware_id, name, paper_mm, sections: [{id, id_menu, name}]}], "total": every printer,
+-- OUTPUT:    {"rows": [{id, hardware_id, name, paper_mm, prints_bills (0241, BILL PRINT RULE), sections: [{id, id_menu, name}]}], "total": every printer,
 --             "unprinted": [{id, name}] the sections still in use that no printer prints}
 --            sections[].id is the menu_printer row (what remove_menu_printer takes); names are the section's jsonb
 -- TABLES:    printer, menu_printer, menu (read)
@@ -34,7 +34,7 @@ BEGIN
   END IF;
 
   WITH shown AS (   -- one row per printer, with the sections still in use that it prints (none yet: an empty list)
-    SELECT p.id, p.hardware_id, p.name, p.paper_mm,
+    SELECT p.id, p.hardware_id, p.name, p.paper_mm, p.prints_bills,
            COALESCE(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', mp.id, 'id_menu', mp.id_menu, 'name', m.name) ORDER BY m.id)
              FILTER (WHERE m.id IS NOT NULL), '[]'::jsonb) AS sections,
            pg_catalog.count(m.id) AS n_sections
@@ -53,7 +53,7 @@ BEGIN
   )
   SELECT pg_catalog.jsonb_build_object(
     'rows', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', id, 'hardware_id', hardware_id, 'name', name,
-                'paper_mm', paper_mm, 'sections', sections) ORDER BY n)
+                'paper_mm', paper_mm, 'prints_bills', prints_bills, 'sections', sections) ORDER BY n)
               FROM ranked WHERE n > p_offset AND n <= p_offset + 50), '[]'::jsonb),
     'total', (SELECT pg_catalog.count(*) FROM shown),
     'unprinted', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', m.id, 'name', m.name) ORDER BY m.id)

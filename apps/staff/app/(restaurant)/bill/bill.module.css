@@ -12,6 +12,7 @@
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 @media (hover: hover) { .backIcon:hover { background: var(--bg-canvas); color: var(--text-primary); } }
 .backIcon:active { transform: scale(0.94); }
+.backIcon:disabled { opacity: 0.4; cursor: default; transform: none; }
 .backIcon:focus-visible, .backButton:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .search { width: 220px; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 7px; background: var(--bg-canvas);
   color: var(--text-muted); }
@@ -185,5 +186,5 @@
 @media (pointer: coarse) { .noteChip { min-height: 44px; } }
 /* the table's QR icon at the end of the bill's heading, and its code centred in its window */
 .head { position: relative; }
-.headQr { position: absolute; inset-block-start: 12px; inset-inline-end: 12px; }
+.headQr { position: absolute; inset-block-start: 12px; inset-inline-end: 12px; display: flex; gap: 8px; }
 .qrBox { display: grid; place-items: center; }

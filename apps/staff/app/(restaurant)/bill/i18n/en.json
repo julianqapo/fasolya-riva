@@ -302,5 +302,12 @@
   "help.ask_debt.summary": "Asks the guest on their phone to confirm the debt typed. The bill waits for their answer.",
   "help.ask_debt.step.1": "Their answer shows here by itself within seconds.",
   "help.take_back.summary": "Takes the request back, so the guest can be asked again or the bill settled another way.",
-  "help.take_back.step.1": "Works while the bill is open; the phone they shared is erased."
+  "help.take_back.step.1": "Works while the bill is open; the phone they shared is erased.",
+  "print_bill": "Print the bill",
+  "print_receipt": "Print the receipt",
+  "toast.bill_printing": "The bill is printing on the bills printer",
+  "toast.receipt_printing": "The receipt is printing on the bills printer",
+  "error.NO_BILL_PRINTER": "No printer prints bills. Choose one on the Printers page.",
+  "help.print.summary": "Prints the bill on the bills printer, or the receipt once it is paid.",
+  "help.print.step.1": "The bill prints by itself when the table asks for it; use this for another copy."
 }

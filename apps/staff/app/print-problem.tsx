@@ -1,7 +1,8 @@
 "use client";
 // apps/staff/app/print-problem.tsx — "Printer problem: table 5's order didn't print", a line under the top bar of every
 // signed-in staff screen (CLAUDE.md section 2, Printing): the bills with a line still not printed a minute after it was sent
-// whose section has a printer (list_print_problems). It asks every 30 seconds and leaves by itself once they print.
+// whose section has a printer, and the bills and receipts the bills printer has not printed a minute after they were asked
+// for (list_print_problems, BILL PRINT RULE), each with its own words. It asks every 30 seconds and leaves by itself once they print.
 // Why: a ticket the printer never took (paper out, printer off) is a dish billed but never cooked, and the kitchen cannot
 // notice a ticket that never came.
 import { useEffect, useState } from "react";
@@ -32,7 +33,7 @@ export function PrintProblem() {
     <Reveal show={!!first}>
       <p className={styles.line} role="alert">
         <Icon icon={Printer} size={16} />
-        <span>{t("print_problem.line", { where })}{p && p.total > 1 && ` ${t("print_problem.more", { n: formatNumber(p.total - 1, language) })}`}</span>
+        <span>{t(first?.what === "bill" ? "print_problem.bill" : first?.what === "receipt" ? "print_problem.receipt" : "print_problem.line", { where })}{p && p.total > 1 && ` ${t("print_problem.more", { n: formatNumber(p.total - 1, language) })}`}</span>
       </p>
     </Reveal>
   );

@@ -574,6 +574,12 @@ owner row, and her sign-up fails.
     is a login there (sql/RULES.md: RPC ONLY RULE).
   (Replaced: an older line marked the line printed first and printed only if that one row
   changed.)
+- **Bills and receipts (owner, 2026-12-06; sql/RULES.md: BILL PRINT RULE):** staff choose one printer for bills on the Printers
+  page. It prints the bill when the waiter or the customer's app asks for it, so the table sees how much to pay, and the receipt
+  when the bill closes: the dishes, the total, the discount, the payments by method and currency, the change, what was forgiven,
+  the debt with the customer's name (never their phone), the tips. "Print" on the Bill page prints either again. Printed like a
+  ticket: print first, then mark (shop-pc/server/src/printing/bill.ts). Why: the customer must see what they owe and keep what
+  they paid. Example: table 4 pays 20,000 IQD and $20; the receipt shows both and the change.
 - **Resync:** on every reconnect, clients re-fetch rows changed since the last seen `updated_at` or `id`.
 - **Tenant scope:** the device token limits the server to one `id_business`.
 

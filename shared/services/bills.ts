@@ -92,6 +92,9 @@ export interface BillsDb {
   updatePlace(place: Place, next: { number: number; label: string | null; available: boolean; removed: boolean }): Promise<void>;
   /** "Wants bill" on or off (set_bill_request). Errors: BILL_CLOSED, NOT_FOUND. */
   requestBill(idBill: number, requested: boolean): Promise<void>;
+  /** The bills printer prints this bill again: the bill while it is open, the receipt once it is paid (print_bill_again,
+   *  sql/RULES.md: BILL PRINT RULE). Errors: NO_BILL_PRINTER (no printer prints bills), NOT_FOUND. */
+  printBill(idBill: number): Promise<"bill" | "receipt">;
   /** The bill moves to another free table (move_bill). Errors: PLACE_TAKEN, PLACE_UNAVAILABLE, BILL_CLOSED, NOT_FOUND,
    *  ORDER_TYPE_NOT_ALLOWED. */
   moveBill(idBill: number, idPlace: number): Promise<void>;

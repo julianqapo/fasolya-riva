@@ -22,6 +22,8 @@ import { tmpdir } from "node:os";
 import { open as openFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
+// the tests of tickets alone: no bills printer
+const noBills = { bills: async () => ({ printer: null, bills: [] }), markBill: async () => undefined };
 const line = (id: number, names: string[], over: object = {}) => ({ id, product: { ar: "شاورما" }, quantity: 1, note: null, customer_number: null,
   gift_place: null, waiter: "sara", cancelled: false, created_at: "2026-12-01T19:30:00Z", printers: names.map((n) => ({ hardware_id: n, name: n, paper_mm: 80 })), ...over });
 
@@ -31,7 +33,7 @@ test("one ticket a printer; marked once every printer took it; a failed printer 
   const marked: number[][] = [], sent: string[] = [];
   let barWorks = false;
   const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 20, log: () => undefined,
-    source: { jobs: async () => waiting, mark: async (ids) => { marked.push(ids); waiting = waiting.map((j) => ({ ...j, lines: j.lines.filter((l) => !ids.includes(l.id)) })); } },
+    source: { ...noBills, jobs: async () => waiting, mark: async (ids) => { marked.push(ids); waiting = waiting.map((j) => ({ ...j, lines: j.lines.filter((l) => !ids.includes(l.id)) })); } },
     send: async (printer) => { if (printer === "bar" && !barWorks) throw new Error("paper out"); sent.push(printer); } });
   await new Promise((r) => setTimeout(r, 60));
   assert.deepEqual(marked[0]?.sort(), [1, 5], "the kitchen's own line, and the cancelled one; not the line the bar still owes");
@@ -52,7 +54,7 @@ test("a long pause: no request while all is well; a failed ticket, a lost answer
   const job = (id: number) => ({ id_reservation: id, place: 5, order_type: "on_site", lines: [line(id, ["kitchen"])] });
   let waiting: ReturnType<typeof job>[] = [], looks = 0, printed = 0, works = true, online = true, hold: Promise<void> | null = null;
   const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 60_000, log: () => undefined,
-    source: { jobs: async () => { looks++; if (!online) throw new Error("fetch failed"); return [...waiting]; },
+    source: { ...noBills, jobs: async () => { looks++; if (!online) throw new Error("fetch failed"); return [...waiting]; },
       mark: async (ids) => { waiting = waiting.filter((j) => !ids.includes(j.id_reservation)); } },
     send: async () => { if (!works) throw new Error("paper out"); if (hold) await hold; printed++; } });
   await settled();
@@ -96,10 +98,10 @@ test("the move back to the cloud: a ticket printed while the business was locked
   const took = new Map<number, Set<string>>(), marked: number[][] = [];
   let sent = 0, cloudJobs = [job];
   const common = { took, zone: async () => null, type: () => "restaurant", sleepMs: 10, log: () => undefined, send: async () => { sent++; } };
-  const local = startPrinting({ ...common, source: { jobs: async () => [job], mark: async () => { throw new Error("SYNC_LOCKDOWN"); } } });
+  const local = startPrinting({ ...common, source: { ...noBills, jobs: async () => [job], mark: async () => { throw new Error("SYNC_LOCKDOWN"); } } });
   await new Promise((r) => setTimeout(r, 50));
   await local.stop();
-  const cloud = startPrinting({ ...common, source: { jobs: async () => cloudJobs, mark: async (ids) => { marked.push(ids); cloudJobs = []; } } });
+  const cloud = startPrinting({ ...common, source: { ...noBills, jobs: async () => cloudJobs, mark: async (ids) => { marked.push(ids); cloudJobs = []; } } });
   await new Promise((r) => setTimeout(r, 50));
   await cloud.stop();
   assert.equal(sent, 1, "one ticket");
@@ -116,7 +118,7 @@ test("the ticket's time is the business's own, on a computer set to another coun
     for (const [zone, want, why] of [[async () => "Asia/Baghdad", ticket("Asia/Baghdad"), "the business's time"],
       [async () => null, ticket(), "not known yet: the computer's own"], [async () => { throw new Error("no answer"); }, ticket(), "a failure never holds a ticket"]] as const) {
       const sent: Buffer[] = [];
-      const p = startPrinting({ zone, type: () => "restaurant", sleepMs: 10_000, log: () => undefined, source: { jobs: async () => [job], mark: async () => undefined }, send: async (_p, b) => { sent.push(b); } });
+      const p = startPrinting({ zone, type: () => "restaurant", sleepMs: 10_000, log: () => undefined, source: { ...noBills, jobs: async () => [job], mark: async () => undefined }, send: async (_p, b) => { sent.push(b); } });
       for (let i = 0; i < 100 && !sent.length; i++) await new Promise((r) => setTimeout(r, 10));
       await p.stop();
       assert.ok(sent[0]?.equals(want), why);
@@ -129,7 +131,7 @@ test("a printer that fails slowly never holds back the others; it is not tried a
   const kitchenAt: number[] = [];
   let barTries = 0;
   const start = Date.now();
-  const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 10_000, log: () => undefined, source: { jobs: async () => waiting, mark: async () => undefined },
+  const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 10_000, log: () => undefined, source: { ...noBills, jobs: async () => waiting, mark: async () => undefined },
     send: async (printer) => {
       if (printer === "bar") { barTries++; await new Promise((r) => setTimeout(r, 300)); throw new Error("paper out"); }
       kitchenAt.push(Date.now() - start);
@@ -148,7 +150,7 @@ test("a bill is marked as soon as its own printers took it, not once every print
   const marked: number[] = [];
   let kitchen = 0, barFailed = false;
   const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 10_000, log: () => undefined,
-    source: { jobs: async () => waiting, mark: async (ids) => { await new Promise((r) => setTimeout(r, 60)); marked.push(...ids); } },
+    source: { ...noBills, jobs: async () => waiting, mark: async (ids) => { await new Promise((r) => setTimeout(r, 60)); marked.push(...ids); } },
     send: async (printer) => { if (printer === "bar") { await new Promise((r) => setTimeout(r, 600)); barFailed = true; throw new Error("paper out"); } kitchen++; } });
   await new Promise((r) => setTimeout(r, 55));
   assert.equal(kitchen, 3, "printed without waiting for the marks");
@@ -162,7 +164,7 @@ test("a mark that failed is tried again and the ticket is never printed again", 
   const job = { id_reservation: 1, place: 1, order_type: "on_site", lines: [line(1, ["kitchen"])] };
   let sent = 0, tries = 0, waiting = [job];
   const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 10, log: () => undefined, send: async () => { sent++; },
-    source: { jobs: async () => waiting, mark: async () => { if (++tries < 4) throw new Error("no answer"); waiting = []; } } });
+    source: { ...noBills, jobs: async () => waiting, mark: async () => { if (++tries < 4) throw new Error("no answer"); waiting = []; } } });
   for (let i = 0; i < 100 && waiting.length; i++) await new Promise((r) => setTimeout(r, 10));
   await p.stop();
   assert.deepEqual([sent, tries], [1, 4]);
@@ -172,7 +174,7 @@ test("stopped in the middle of a long list: the ticket under way ends and is mar
   const waiting = [1, 2, 3].map((n) => ({ id_reservation: n, place: n, order_type: "on_site", lines: [line(n, ["kitchen"])] }));
   const marked: number[] = [];
   let sent = 0;
-  const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 10_000, log: () => undefined, source: { jobs: async () => waiting, mark: async (ids) => { marked.push(...ids); } },
+  const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 10_000, log: () => undefined, source: { ...noBills, jobs: async () => waiting, mark: async (ids) => { marked.push(...ids); } },
     send: async () => { sent++; await new Promise((r) => setTimeout(r, 100)); } });
   await new Promise((r) => setTimeout(r, 50));
   await p.stop();
@@ -186,7 +188,7 @@ test("one printer out of paper with many bills never holds back the others' late
   const marked: number[] = [];
   let kitchen = 0, round = 0;
   const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 10, log: () => undefined,
-    source: { jobs: async () => { round++; return waiting; }, mark: async (ids) => { marked.push(...ids); for (const j of waiting) j.lines = j.lines.filter((l) => !ids.includes(l.id)); } },
+    source: { ...noBills, jobs: async () => { round++; return waiting; }, mark: async (ids) => { marked.push(...ids); for (const j of waiting) j.lines = j.lines.filter((l) => !ids.includes(l.id)); } },
     send: async (printer) => { if (printer === "bar") throw new Error("paper out"); kitchen++; if (round === 1) assert.ok(kitchen <= 20, "20 a round"); } });
   for (let i = 0; i < 200 && !marked.length; i++) await new Promise((r) => setTimeout(r, 10));
   await p.stop();
@@ -248,7 +250,7 @@ test("each printer gets its ticket as wide as its own paper", async () => {
   const job = { id_reservation: 412, place: 5, order_type: "on_site", lines: [line(1, [], { printers: [
     { hardware_id: "net:kitchen", name: "Kitchen", paper_mm: 80 }, { hardware_id: "usb:cashier", name: "Cashier", paper_mm: 58 }] })] };
   const sent = new Map<string, Buffer>();
-  const p = startPrinting({ zone: async () => "Asia/Baghdad", type: () => "restaurant", sleepMs: 10_000, log: () => undefined, source: { jobs: async () => [job], mark: async () => undefined },
+  const p = startPrinting({ zone: async () => "Asia/Baghdad", type: () => "restaurant", sleepMs: 10_000, log: () => undefined, source: { ...noBills, jobs: async () => [job], mark: async () => undefined },
     send: async (id, b) => { sent.set(id, b); } });
   for (let i = 0; i < 100 && sent.size < 2; i++) await new Promise((r) => setTimeout(r, 10));
   await p.stop();
@@ -262,7 +264,7 @@ test("the worker prints with its business type's words: it asks the type, and th
   const sent: Buffer[] = [];
   let asked = 0;
   const p = startPrinting({ zone: async () => null, type: () => { asked++; return "restaurant"; }, sleepMs: 10_000, log: () => undefined,
-    source: { jobs: async () => [job], mark: async () => undefined }, send: async (_id, b) => { sent.push(b); } });
+    source: { ...noBills, jobs: async () => [job], mark: async () => undefined }, send: async (_id, b) => { sent.push(b); } });
   for (let i = 0; i < 100 && !sent.length; i++) await new Promise((r) => setTimeout(r, 10));
   await p.stop();
   assert.ok(asked > 0, "the type is asked when a ticket is drawn");
@@ -527,4 +529,49 @@ test("Print test: prints the name on the printer picked, with a staff login only
     works = true;
     assert.equal((await post(JSON.stringify(good))).status, 200, "and the program still prints");
   } finally { server.close(); server.closeAllConnections(); }
+});
+
+// BILL PRINT RULE: the bills printer's bills and receipts, after the tickets; cleared by the time they waited since
+test("bills: printed on the bills printer after the tickets, oldest first, cleared once taken; a failed one waits for the next round", async () => {
+  const bill = (id: number, since: string) => ({ id_reservation: id, kind: "bill" as const, since, place: "5", order_type: "on_site", business: "Riva",
+    opened_at: "2026-12-06T18:00:00Z", closed_at: null, currency: { code: "IQD", symbol: "IQD", decimal_places: 0 }, total: 30000, final_total: 30000, paid: 0,
+    lines: [{ product: { ar: "برغر" }, quantity: 2, price: 15000, amount: 30000 }], money: [] });
+  let waiting = [bill(7, "2026-12-06T19:00:00Z"), bill(8, "2026-12-06T19:00:01Z")], tickets = [{ id_reservation: 9, place: 6, order_type: "on_site", lines: [line(1, ["counter"])] }];
+  let works = true;
+  const order: string[] = [], cleared: string[] = [];
+  const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 20, log: () => undefined,
+    source: { jobs: async () => tickets, mark: async () => { tickets = []; },
+      bills: async () => ({ printer: { hardware_id: "counter", name: "Counter", paper_mm: 80 }, bills: waiting }),
+      markBill: async (id, since) => { cleared.push(`${id}@${since}`); waiting = waiting.filter((b) => b.id_reservation !== id); } },
+    send: async (_printer, bytes) => {
+      if (order.length === 1 && works) { works = false; order.push("kitchen"); return; }   // the first paper is the ticket
+      if (!works && order.length === 2) { works = true; throw new Error("paper out"); }   // then the paper ends once
+      order.push(`paper of ${bytes.length > 0 ? "bill" : "?"}`);
+    } });
+  order.push("start");
+  await new Promise((r) => setTimeout(r, 150));
+  await p.stop();
+  assert.equal(order[1], "kitchen", "the kitchen ticket before any bill");
+  assert.deepEqual(cleared, ["7@2026-12-06T19:00:00Z", "8@2026-12-06T19:00:01Z"], "both bills, oldest first, each cleared by the time it waited since");
+  assert.equal(order.filter((o) => o === "paper of bill").length, 2, "each printed once: the one the printer refused printed on the next round");
+});
+
+test("bills: no bills printer, nothing printed; a bill taken whose clearing failed is cleared next round without printing again", async () => {
+  const one = { id_reservation: 7, kind: "receipt" as const, since: "2026-12-06T19:00:00Z", place: null, order_type: "takeaway", business: "Riva",
+    opened_at: "2026-12-06T18:00:00Z", closed_at: "2026-12-06T19:00:00Z", currency: { code: "IQD", symbol: "IQD", decimal_places: 0 }, total: 15000,
+    final_total: 15000, paid: 15000, lines: [{ product: { ar: "برغر" }, quantity: 1, price: 15000, amount: 15000 }],
+    money: [{ type: "payment", method: "cash", change: false, amount: 15000, currency: { code: "IQD", symbol: "IQD", decimal_places: 0 }, customer: null }] };
+  let printer: { hardware_id: string; name: string; paper_mm: number } | null = null, waiting = [one], tries = 0;
+  const sent: string[] = [];
+  const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 20, log: () => undefined,
+    source: { jobs: async () => [], mark: async () => undefined, bills: async () => ({ printer, bills: printer ? waiting : [] }),
+      markBill: async () => { if (++tries === 1) throw new Error("no answer"); waiting = []; } },
+    send: async (id) => { sent.push(id); } });
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(sent.length, 0, "no bills printer: nothing");
+  printer = { hardware_id: "counter", name: "Counter", paper_mm: 58 };
+  await new Promise((r) => setTimeout(r, 120));
+  await p.stop();
+  assert.equal(sent.length, 1, "printed once, though its first clearing failed");
+  assert.equal(tries, 2, "cleared on the next round");
 });

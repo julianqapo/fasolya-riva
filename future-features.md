@@ -40,28 +40,6 @@ customer paying the whole bill from the app.
 
 ---
 
-## A customer receipt at the till (found 2026-12-06)
-
-**What it does:** the cashier taps "Print receipt" on a paid bill, and the till's printer prints it for the customer: the
-business's name, each line with its price, the total, what was paid and how, the change, the date and the bill's number.
-
-**Why:** the shop PC prints only order tickets today (PRINT TICKET RULE): the dishes, for the kitchen and the bar. A shop,
-a clinic or a hotel needs the paper the customer takes home, not a ticket for a kitchen it does not have. Example: a
-customer at a clothes shop pays 35,000 IQD and asks for a receipt for an exchange later; today nothing can print it.
-
-**Builds on:** the printers the shop PC already knows (PRINTER RULE: named, their paper width), the ticket drawn as a
-picture (`shop-pc/server/src/printing/ticket.ts`, so Arabic prints joined), the business type's words
-(`shop-pc/server/src/business-types/<type>.ts`), and the bill's payments (`reservation_transaction`).
-
-**Points to settle before building:**
-- Which printer prints it: one chosen as "the till's printer" in Settings → Printers, or the one the cashier picks each time.
-- Printed by itself when a bill is paid, or only when the cashier taps. Why it matters: a restaurant often wants no paper.
-- What it must show by law in Iraq (a tax number, the business's address), if anything.
-- In which language: the business's (as the tickets, Arabic) or the customer's.
-- A receipt printed twice (a tap repeated, a printer out of paper halfway) says "copy" the second time, or not.
-
----
-
 ## Shop from other businesses (offers between businesses)
 
 **What it does:** a subscribed business buys what it needs from other businesses on Fasolya, and can propose its own

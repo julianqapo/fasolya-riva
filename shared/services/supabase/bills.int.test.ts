@@ -9,13 +9,15 @@ import { startDevServer, devSkip as skip, type DevServer } from "./dev-server.in
 import { supabaseBills } from "./bills.ts";
 import { supabaseMenu } from "./menu.ts";
 import { supabaseCustomers } from "./customers.ts";
+import { supabasePrinters } from "./printers.ts";
 import { newRequestKey } from "../request-key.ts";
 import { errorCode } from "../errors.ts";
 import { leftToPay, toBase, type BillsDb, type Place } from "../bills.ts";
 import type { MenuDb } from "../menu.ts";
+import type { PrintersDb } from "../printers.ts";
 
 const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
-let dev: DevServer, waiter: BillsDb, owner: BillsDb, menu: MenuDb, adam: BillsDb, idCustomer = 0;
+let dev: DevServer, waiter: BillsDb, owner: BillsDb, menu: MenuDb, adam: BillsDb, printers: PrintersDb, idCustomer = 0;
 let base = 0, burger = 0, price = 0;
 const places: Record<number, Place> = {};
 const opened: number[] = [];   // every bill this run opens, closed in after()
@@ -35,6 +37,7 @@ before(async () => {
   waiter = supabaseBills(w, () => {});
   owner = supabaseBills(o, () => {});
   menu = supabaseMenu(o, () => {});
+  printers = supabasePrinters(o, () => {});
   adam = supabaseBills(await dev.owner(2), () => {});
   // one "Split test" customer for every run: a second with the same name is refused (CUSTOMER NAME RULE)
   const customers = supabaseCustomers(o, () => {});
@@ -149,6 +152,30 @@ test("wants bill: on and off, asking again keeps the first time; a bill that is 
   await waiter.requestBill(id, false);
   assert.equal((await waiter.floor()).bills.find((b) => b.id === id)!.billRequestedAt, null);
   assert.equal(await code(waiter.requestBill(999999999, true)), "NOT_FOUND");
+});
+
+test("Print: the bill again while open, the receipt once paid; no bills printer, a bill not there and Adam are refused", { skip }, async () => {
+  const BILLS = "net:00:11:62:0a:0b:0d", byName = { sort: "name", descending: false, offset: 0 } as const;
+  const before = (await printers.page(byName)).rows.find((r) => r.printsBills && r.hardwareId !== BILLS);   // put back at the end
+  const left = (await printers.page(byName)).rows.find((r) => r.hardwareId === BILLS);
+  if (left) await printers.forget(left.id);   // a run that stopped halfway
+  if (before) await printers.save(before.hardwareId, before.name, before.paperMm, false);
+  const id = await open(places[93].id);
+  try {
+    await waiter.send(newRequestKey(), id, [{ idProduct: burger, quantity: 1 }]);
+    assert.equal(await code(waiter.printBill(id)), "NO_BILL_PRINTER", "no printer prints bills yet");
+    await printers.save(BILLS, "Bills test printer", 80, true);
+    assert.equal(await waiter.printBill(id), "bill");
+    assert.equal(await waiter.printBill(id), "bill", "a Try again asks once more, no harm");
+    assert.equal(await code(waiter.printBill(999999999)), "NOT_FOUND");
+    assert.equal(await code(adam.printBill(id)), "NOT_FOUND", "Adam's bill with this number is not Riva's");
+    await settle(id);
+    assert.equal(await waiter.printBill(id), "receipt");
+  } finally {
+    const mine = (await printers.page(byName)).rows.find((r) => r.hardwareId === BILLS);
+    if (mine) await printers.forget(mine.id);
+    if (before) await printers.save(before.hardwareId, before.name, before.paperMm, true);
+  }
 });
 
 test("move: to a free table only; a taken or missing one is refused; a takeaway has no table; a retry changes nothing", { skip }, async () => {

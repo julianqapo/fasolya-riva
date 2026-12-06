@@ -84,5 +84,13 @@
   "help.save.summary": "Saves the printer's name and paper.",
   "help.save.step.1": "A new shop computer knows them too.",
   "help.look.summary": "Looks for printers again.",
-  "help.look.step.1": "Use it after you plug in or switch on a printer."
+  "help.look.step.1": "Use it after you plug in or switch on a printer.",
+  "bills": "Bills",
+  "bills_section": "Bills and receipts",
+  "bills_switch": "Prints bills and receipts",
+  "toast.bills_on": "{printer} prints the bills and receipts",
+  "toast.bills_off": "{printer} no longer prints bills",
+  "help.bills.title": "Bills and receipts",
+  "help.bills.summary": "Prints the bill when a table asks for it, and the receipt once it is paid.",
+  "help.bills.step.1": "One printer prints them: switching this one on stops the other."
 }

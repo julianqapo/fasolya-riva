@@ -103,6 +103,15 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-06 (staff Printers page: the bills printer's switch; Bill page: Print the bill or receipt; the "Printer problem" line for a
+bill, BILL PRINT RULE): the staff dev server on the local copy of the cloud database, Riva's owner signed in, the printers and bill 1 on
+table 5 made through the real functions. Printers (Counter picked, prints bills): all 13 sizes of section 3, English and Arabic, and the
+phone's printer detail. Bill page: all 13 sizes, English and Arabic. `scripts/ui-sweep.js` found nothing, apart from the "Printer
+problem" line caught while it slid in (clean once still) and at 360×600 English two dish cards inside the scrolling menu running under
+the floating Send bar (rows hidden inside the scrolling part). Done on screen: the switch on (toast; the row says "Network · Bills"; the
+database row set), Print on an open bill (toast, the wait and a Log row set), the "Printer problem" line naming the bill. Not checked:
+Print on a closed bill on screen (tested in sql_test and bills.int.test.ts), Kurdish and Syriac by eye, a real printer.
+
 2026-12-05 (staff Bill's Close window and the customer's bell card: a debt asked before it exists, DEBT CONFIRMED FIRST RULE): both
 dev servers on the local copy of the cloud database, Riva's waiter and Sara signed in, Sara joined tables 5 and 77 by their QR links,
 every bill, request and answer made through the real functions. The Close window with guests at the table: all 13 sizes of section 3 in

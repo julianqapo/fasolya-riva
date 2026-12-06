@@ -25,6 +25,11 @@ kitchen, what was paid, what is left, and closing it.
   bill at a table (a takeaway has nobody seated to join); the code stops working when the bill closes (JOIN CODE RULE).
   Why: without it no guest can join a table, so the customer app's table page, gifts and chat are never reached.
   The customer app's address comes from `NEXT_PUBLIC_CUSTOMER_URL` (`http://localhost:3200` while developing).
+- **Print:** a printer icon before the QR code (on the phone, after Back): **Print the bill** while it is open, **Print the
+  receipt** once it is closed, on the printer chosen for bills on the Printers page (print_bill_again, sql/RULES.md: BILL PRINT
+  RULE). Any staff member may; each print leaves a Log row. Faded on a bill with no dishes and on a view-only screen. Why: the
+  paper got wet, the customer wants a copy, or the printer was off when they asked. The bill prints by itself when someone
+  asks for it (Wants bill, or the customer's app) and the receipt when the bill closes; this button is only for again.
 - **The bill column (right):** "Bill — Table 5", then **Not sent yet** (each with how many and "New"; tapping one opens
   its window: − / +, a note for the kitchen with the saved notes as chips under it (a tap adds one: Settings, Notes),
   Remove, Done), **In the kitchen** (each sent line with Cooking or Ready;
@@ -92,6 +97,6 @@ kitchen, what was paid, what is left, and closing it.
 ## Answers
 BILL_CLOSED, PRODUCT_UNAVAILABLE, PRICE_MISSING, INSUFFICIENT_STOCK, INVALID_VALUE, NEGATIVE_VALUE,
 LINE_ALREADY_CANCELLED, CHANGE_NEEDS_CASH, RATE_MISSING, ALREADY_CANCELLED, ALREADY_A_REVERSAL, CHANGE_LINKED, BILL_UNPAID,
-ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE, DEBT_ALREADY_PAID, CUSTOMER_REMOVED, CASH_BACK_TOO_BIG, NOT_FOUND, plus the page's own checks before
+ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE, DEBT_ALREADY_PAID, CUSTOMER_REMOVED, CASH_BACK_TOO_BIG, NOT_FOUND, NO_BILL_PRINTER, plus the page's own checks before
 sending (BILL_MISSING, AMOUNT_REQUIRED, CUSTOMER_REQUIRED, NAME_REQUIRED, CUSTOMER_NAME_TAKEN, CART_EMPTY, PERCENT_INVALID: a percent is a whole number, since the database keeps it as bigint) and the shared
 ones (NO_PERMISSION, SUBSCRIPTION_EXPIRED, STAFF_INACTIVE, TIMEOUT, OFFLINE); anything else UNKNOWN.

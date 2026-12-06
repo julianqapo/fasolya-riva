@@ -5,7 +5,7 @@
 // Other changes open a window (bill.windows.tsx). Props in, callbacks out; no data access.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, Ban, ChefHat, ChevronLeft, ChevronRight, Lock, Package, QrCode, Search, Send, TriangleAlert, Wallet } from "lucide-react";
+import { ArrowLeft, ArrowRight, Ban, ChefHat, ChevronLeft, ChevronRight, Lock, Package, Printer, QrCode, Search, Send, TriangleAlert, Wallet } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
@@ -13,6 +13,7 @@ import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { AnimatedNumber } from "@fasolya/ui/components/AnimatedNumber";
 import { formatMoney, formatNumber, type Language, formatDateTime } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
+import { useViewOnly } from "@fasolya/ui/view-only";
 import type { BillMoney, Currency } from "@fasolya/services/bills";
 import type { BillState } from "./bill.logic.ts";
 import styles from "./bill.module.css";
@@ -49,6 +50,19 @@ export function JoinQrButton({ t, s }: Pick<P, "t" | "s">) {
   return (
     <button type="button" className={styles.backIcon} data-help="join-qr" aria-label={t("join_qr")} title={t("join_qr")}
       onClick={(e) => s.open({ kind: "join" }, e.currentTarget.getBoundingClientRect())}><Icon icon={QrCode} size={16} /></button>
+  );
+}
+
+/** Print: the bills printer prints this bill again, or its receipt once it is paid (BILL PRINT RULE). Not on a view-only
+ *  screen (the hybrid cloud copy refuses it), nor on a bill with nothing on it. */
+export function PrintButton({ t, s }: Pick<P, "t" | "s">) {
+  const viewOnly = useViewOnly();
+  if (!s.bill) return null;
+  const label = t(s.bill.isClosed ? "print_receipt" : "print_bill");
+  return (
+    <button type="button" className={styles.backIcon} data-help="print" aria-label={label} title={label}
+      disabled={viewOnly || s.printing || s.bill.lines.length === 0} aria-busy={s.printing} onClick={() => void s.printBill()}>
+      <Icon icon={Printer} size={16} /></button>
   );
 }
 
@@ -194,7 +208,7 @@ export function BillHead({ t, language, s }: Omit<P, "touch" | "rtl">) {
       <span className={styles.headSub}>{s.bill?.isClosed ? t("closed") : s.bill ? t("open_since", { time: formatDateTime(s.bill.openedAt, language,
         businessZone(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) }) : t("subtitle")}</span>
       <b className={styles.headTitle}>{t("bill_of", { name: billTitle(t, language, s) })}</b>
-      <span className={styles.headQr}><JoinQrButton t={t} s={s} /></span>
+      <span className={styles.headQr}><PrintButton t={t} s={s} /><JoinQrButton t={t} s={s} /></span>
     </div>
   );
 }

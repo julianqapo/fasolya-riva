@@ -11,6 +11,7 @@ export const printersHelp: PageHelp = {
   buttons: [
     { id: "printer", title: "help.printer.title", summary: "help.printer.summary", steps: ["help.printer.step.1"] },
     { id: "section", title: "help.section.title", summary: "help.section.summary", steps: ["help.section.step.1"] },
+    { id: "bills", title: "help.bills.title", summary: "help.bills.summary", steps: ["help.bills.step.1"] },
     { id: "test", title: "test", summary: "help.test.summary", steps: ["help.test.step.1"] },
     { id: "name", title: "name_paper", summary: "help.name.summary", steps: ["help.name.step.1"] },
     { id: "paper", title: "paper", summary: "help.paper.summary", steps: ["help.paper.step.1"] },

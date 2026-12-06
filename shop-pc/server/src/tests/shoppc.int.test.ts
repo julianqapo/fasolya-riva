@@ -525,7 +525,7 @@ test("the sync lock: a database that does not answer yet is waited for, never gi
   assert.deepEqual(told, ['the sync lock: database "fasolya_no_such_database" does not exist'], "and the developer is told why, once an hour");
 });
 
-test("printing: a waiter's send prints one ticket on a pretend network printer, then the lines are marked printed", { skip }, async () => {
+test("printing: a waiter's send prints one ticket on a pretend network printer, then the lines are marked printed; asked for, the bill prints on it too", { skip }, async () => {
   // the business's time zone, from the copy on this PC (zone.ts): no cloud needed
   const zone = createBusinessZone({ adminUrl: shopAdmin, cloud: null });
   assert.equal(await zone(), (await shop.query("SELECT timezone AS t FROM public.business")).rows[0].t);
@@ -539,7 +539,7 @@ test("printing: a waiter's send prints one ticket on a pretend network printer, 
   const printers = createPrinters({ usb: () => [], model: async () => null, addresses: () => [{ host: "127.0.0.1", port }], numberAt: async () => HW.slice(4) });
   const product = (await shop.query("SELECT id, id_menu FROM public.product WHERE id_business = 1 AND is_active AND NOT is_deleted ORDER BY id LIMIT 1")).rows[0];
   await shop.query("SET app.origin = 'local'");
-  await shop.query("WITH p AS (INSERT INTO public.printer (id_business, hardware_id, name, paper_mm) VALUES (1, $2, 'Kitchen', 58) RETURNING id) INSERT INTO public.menu_printer (id_business, id_menu, id_printer) SELECT 1, $1, id FROM p", [product.id_menu, HW]);
+  await shop.query("WITH p AS (INSERT INTO public.printer (id_business, hardware_id, name, paper_mm, prints_bills) VALUES (1, $2, 'Kitchen', 58, true) RETURNING id) INSERT INTO public.menu_printer (id_business, id_menu, id_printer) SELECT 1, $1, id FROM p", [product.id_menu, HW]);
   await shop.query("UPDATE public.reservation_order SET is_printed = true WHERE id_business = 1 AND NOT is_printed");   // only this test's lines
   const claims = { sub: randomUUID(), role: "authenticated", id_business: 1, id_staff: 1000, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 };
   const bill = await db.asLogin("authenticated", claims, async (q) => (await q("SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') AS r")).rows[0].r.id_reservation);
@@ -547,15 +547,27 @@ test("printing: a waiter's send prints one ticket on a pretend network printer, 
     [bill, JSON.stringify([{ id_product: product.id, quantity: 1, note: "بدون بصل" }])]));
   const asPc = <T>(sql: string, params: unknown[]) => db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
   const p = startPrinting({ send: printers.send, zone, type: () => "restaurant", sleepMs: 50, log: () => undefined, source: {
-    jobs: () => asPc("SELECT public.list_print_jobs($1) AS r", [1]), mark: (ids) => asPc("SELECT public.mark_lines_printed($1, $2::bigint[]) AS r", [1, ids]) } });
+    jobs: () => asPc("SELECT public.list_print_jobs($1) AS r", [1]), mark: (ids) => asPc("SELECT public.mark_lines_printed($1, $2::bigint[]) AS r", [1, ids]),
+    bills: () => asPc("SELECT public.list_bill_prints($1) AS r", [1]),
+    markBill: (id, since) => asPc("SELECT public.mark_bill_printed($1, $2, $3::timestamptz) AS r", [1, id, since]) } });
   const unprinted = async () => Number((await shop.query("SELECT count(*) AS n FROM public.reservation_order WHERE id_business = 1 AND id_reservation = $1 AND NOT is_printed AND parent_order_id IS NULL", [bill])).rows[0].n);
   for (let i = 0; i < 100 && (await unprinted()) > 0; i++) await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 100 && tickets.length < 1; i++) await new Promise((r) => setTimeout(r, 50));
+  // BILL PRINT RULE: the table asks for the bill; the same printer prints bills, so the bill comes out on it, and no longer waits
+  await db.asLogin("authenticated", claims, async (q) => q("SELECT public.set_bill_request($1, true)", [bill]));
+  const waits = async () => (await shop.query("SELECT bill_print_at IS NOT NULL AS w FROM public.reservation WHERE id_business = 1 AND id = $1", [bill])).rows[0].w;
+  assert.equal(await waits(), true, "asked for: the bill waits for the bills printer");
+  p.wake();
+  for (let i = 0; i < 100 && (await waits()); i++) await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 100 && tickets.length < 2; i++) await new Promise((r) => setTimeout(r, 50));
   await p.stop();
   await new Promise<void>((r) => printer.close(() => r()));
   assert.equal(await unprinted(), 0, "the lines are marked printed");
-  assert.equal(tickets.length, 1, "one ticket for the bill");
+  assert.equal(await waits(), false, "the bill printed: it no longer waits");
+  assert.equal(tickets.length, 2, "one ticket for the kitchen, then the bill");
   assert.deepEqual([...tickets[0].subarray(0, 9)], [0x10, 0x04, 0x01, 0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00], "asked whether it is ready, then an ESC/POS picture ticket");
   assert.equal(tickets[0].readUInt16LE(9), 48, "as wide as this printer's own 58 mm paper");
+  await db.asLogin("authenticated", claims, async (q) => q("SELECT public.set_bill_request($1, false)", [bill]));
   await shop.query("DELETE FROM public.menu_printer WHERE id_business = 1");
   await shop.query("DELETE FROM public.printer WHERE id_business = 1");
 });

@@ -193,7 +193,7 @@ says which ones it uses.
 - [booking](tables/booking.sql) — future visits (a calendar; a deposit goes on a bill)
 - [menu](tables/menu.sql) — sections that print their own tickets (kitchen, bar)
 - [menu_printer](tables/menu_printer.sql) — which printer prints which section
-- [printer](tables/printer.sql) — the business's receipt printers: the factory number the shop PC knows each by, its name and its paper's width (PRINTER RULE)
+- [printer](tables/printer.sql) — the business's receipt printers: the factory number the shop PC knows each by, its name, its paper's width (PRINTER RULE), and the one that prints bills and receipts (BILL PRINT RULE)
 - [product](tables/product.sql) — everything sold or kept in stock; stock count cache
 - [product_price](tables/product_price.sql) — the current price of each product
 - [product_price_history](tables/product_price_history.sql) — every price a product had (append-only)
@@ -207,7 +207,7 @@ says which ones it uses.
 - [invoice_discount](tables/invoice_discount.sql) — the one discount on an invoice
 - [invoice_transaction](tables/invoice_transaction.sql) — payments, refunds and write-offs on supplier invoices (append-only)
 - [product_finish](tables/product_finish.sql) — stock batches (bought or made), with what is left; saved at the supplier's total for the batch (BATCH TOTAL RULE)
-- [reservation](tables/reservation.sql) — bills; totals, paid and closed are caches
+- [reservation](tables/reservation.sql) — bills; totals, paid and closed are caches; a bill or receipt waiting for the bills printer (BILL PRINT RULE)
 - [reservation_discount](tables/reservation_discount.sql) — the one discount on a bill
 - [business_customer](tables/business_customer.sql) — people the business gives credit to, and what they owe
 - [reservation_order](tables/reservation_order.sql) — bill lines; prices set by the database; cancelled lines stay
@@ -310,7 +310,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [list_month_ends](rpc/list_month_ends.sql) — the Reports month-end table: one row per month and currency, sorted, counted and paged by the database, 50 a page, for the owner and view_reports (TABLE READ RULE)
 - [report_period_sales](rpc/report_period_sales.sql) — the Reports sales of a period: how many closed bills, their total and their discounts, counted in the database, for the owner and view_reports
 - [list_currencies](rpc/list_currencies.sql) — the Settings currency table: currencies with their rate to the base, sorted, counted and paged by the database, 50 a page (TABLE READ RULE)
-- [list_printers](rpc/list_printers.sql) — the Printers table: each printer the business named, its paper and the sections it prints, sorted, counted and paged by the database, 50 a page, and the sections no printer prints (TABLE READ RULE)
+- [list_printers](rpc/list_printers.sql) — the Printers table: each printer the business named, its paper, the sections it prints and whether it prints bills, sorted, counted and paged by the database, 50 a page, and the sections no printer prints (TABLE READ RULE)
 - [list_bookings](rpc/list_bookings.sql) — the Bookings table: one day's bookings (today, tomorrow, later) with their place and deposit bill, sorted, counted and paged by the database, 50 a page (TABLE READ RULE)
 - [list_closed_bills](rpc/list_closed_bills.sql) — the Corrections table: the bills closed in a period or the bill of a number, sorted, counted and paged by the database, 50 a page, for corrections (TABLE READ RULE)
 - [list_app_orders](rpc/list_app_orders.sql) — the Online orders page's Approved table: the app's takeaway and delivery orders still on their way, with their step, sorted, counted and paged by the database, 50 a page (TABLE READ RULE)
@@ -336,8 +336,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [set_product_prep_cost](rpc/set_product_prep_cost.sql) — sets the cost of one unit of a product made in the kitchen (base currency), used as the line cost
 - [create_menu](rpc/create_menu.sql) — [K] adds a menu section that prints its own tickets (kitchen, bar)
 - [update_menu](rpc/update_menu.sql) — renames or removes a menu section (soft delete: products and old lines still point to it)
-- [set_printer](rpc/set_printer.sql) — names a printer the shop PC found, or changes its name and paper (PRINTER RULE)
-- [remove_printer](rpc/remove_printer.sql) — forgets a printer and every section it prints (a hard delete on the SOFT-DELETE RULE's list)
+- [set_printer](rpc/set_printer.sql) — names a printer the shop PC found, or changes its name and paper (PRINTER RULE), or whether it prints bills and receipts, one per business (BILL PRINT RULE)
+- [remove_printer](rpc/remove_printer.sql) — forgets a printer and every section it prints (a hard delete on the SOFT-DELETE RULE's list); the bills printer forgotten, no bill or receipt waits any more
 - [set_menu_printer](rpc/set_menu_printer.sql) — makes a printer print a menu section's tickets
 - [remove_menu_printer](rpc/remove_menu_printer.sql) — stops a printer printing a section (a hard delete on the SOFT-DELETE RULE's list)
 - [add_shortcut_order](rpc/add_shortcut_order.sql) — saves a quick note for order lines ("no onion")
@@ -512,10 +512,16 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_move_cloud_counters](rpc/fn_move_cloud_counters.sql) — (cloud) moves every synced table's shared id counter past one business's highest id, each table locked for a moment, before the cloud writes for it again (SYNC BARRIER step 4a, GO BACK TO CLOUD)
 - [mark_lines_printed](rpc/mark_lines_printed.sql) — marks lines printed after the printer accepted them (print worker)
 - [fn_print_jobs](rpc/fn_print_jobs.sql) — (internal) what the print worker prints next: bills with unprinted lines a printer prints, each line with its printers (their factory number, name and paper)
-- [fn_mark_closed_bills_printed](rpc/fn_mark_closed_bills_printed.sql) — (internal) every hour from run_daily_jobs: lines of bills closed before 7:00 today are marked printed (PRINTED BY 7 AM)
+- [fn_mark_closed_bills_printed](rpc/fn_mark_closed_bills_printed.sql) — (internal) every hour from run_daily_jobs: lines of bills closed before 7:00 today are marked printed, and bills and receipts waiting since before 7:00 no longer wait (PRINTED BY 7 AM)
 - [list_print_jobs](rpc/list_print_jobs.sql) — the shop PC's own role reads what to print next (hybrid)
 - [list_print_jobs_cloud](rpc/list_print_jobs_cloud.sql) — (cloud) a cloud-mode business's shop PC reads what to print next
-- [list_print_problems](rpc/list_print_problems.sql) — staff screens: "Printer problem: table 5's order didn't print"
+- [list_print_problems](rpc/list_print_problems.sql) — staff screens: "Printer problem: table 5's order didn't print", or its bill or receipt (BILL PRINT RULE)
+- [fn_bill_prints](rpc/fn_bill_prints.sql) — (internal) what the bills printer prints next: the bills and receipts that wait, with their dishes, totals and how they were settled (BILL PRINT RULE)
+- [list_bill_prints](rpc/list_bill_prints.sql) — the shop PC's own role reads the bills and receipts to print next (hybrid)
+- [list_bill_prints_cloud](rpc/list_bill_prints_cloud.sql) — (cloud) a cloud-mode business's shop PC reads the bills and receipts to print next
+- [mark_bill_printed](rpc/mark_bill_printed.sql) — a bill or receipt no longer waits once the bills printer took it, compare-and-set on the time it waited since (print worker)
+- [mark_bill_printed_cloud](rpc/mark_bill_printed_cloud.sql) — (cloud) the same for the printer server in cloud mode
+- [print_bill_again](rpc/print_bill_again.sql) — "Print" on the Bill page: the bill again while open, the receipt once closed, with a Log row (BILL PRINT RULE)
 - [server_dns_name](rpc/server_dns_name.sql) — (cloud) the shop PC learns the one name the DNS cloud function writes records for (its business's link name)
 - [list_product_images](rpc/list_product_images.sql) — (local) the shop PC's photo worker reads every photo row, and whether its row has reached the cloud yet (IMAGE SYNC RULE)
 - [check_photo_upload](rpc/check_photo_upload.sql) — (local) may this tablet's login put this photo's file on the shop PC (manage_menu, a photo made here and not yet sent)
@@ -604,6 +610,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_product_menu_guard](triggers/fn_product_menu_guard.sql) — a product has a name and is never put in a removed section (NAME FILLED RULE, SECTION EMPTY RULE)
 - [fn_reservation_place_available](triggers/fn_reservation_place_available.sql) — an open bill only on an available place (DATABASE IS THE GATE RULE)
 - [fn_reservation_clear_bill_request](triggers/fn_reservation_clear_bill_request.sql) — "Wants bill" ends by itself once the bill is paid in full or closed
+- [fn_reservation_print_wait](triggers/fn_reservation_print_wait.sql) — the bill waits for the bills printer when asked for, the receipt when it closes; not on the cloud copy of a hybrid business (BILL PRINT RULE)
 - [fn_place_guard_open_bill](triggers/fn_place_guard_open_bill.sql) — a place with an open bill is not closed or removed (DATABASE IS THE GATE RULE)
 - [fn_reservation_order_pending_available](triggers/fn_reservation_order_pending_available.sql) — (cloud) a new app order only for an open business and a product the menu shows (0085)
 - [fn_reservation_order_pending_guard](triggers/fn_reservation_order_pending_guard.sql) — (cloud) an app order's final status never changes; a gifter is never replaced (DATABASE IS THE GATE RULE)
@@ -884,3 +891,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0238_owner_lock_first](migrations/0238_owner_lock_first.sql) — both: update_staff refuses switching off or removing the owner (ADMIN_LOCKED) before it checks the username, so an owner with no username yet hears the real cause
 - [0239_name_table_rule](migrations/0239_name_table_rule.sql) — both: menu and product hold the name rule themselves (fn_name_valid, NOT VALID), every older name that breaks it repaired first
 - [0240_sync_compares_counts](migrations/0240_sync_compares_counts.sql) — both: the daily comparison and the move back to the cloud compare each table's row count, no longer a hash of every row (no size limit for a big shop)
+- [0241_bill_printing](migrations/0241_bill_printing.sql) — both: one printer prints bills and receipts; the bill when asked for, the receipt when it closes, "Print" on the Bill page (BILL PRINT RULE)

@@ -79,11 +79,14 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       onMoved: moveOn });
     // the developer's error rows of this PC go to the cloud on their own loop (SYSTEM ERROR LOG SYNC RULE)
     logs ??= startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
-    // the order tickets (a restaurant's kitchen and bar), from this PC's own database (print.ts, PRINT TICKET RULE)
+    // the order tickets (a restaurant's kitchen and bar) and the bills printer's bills and receipts, from this PC's own database
+    // (print.ts, PRINT TICKET RULE, BILL PRINT RULE)
     const asPc = <T>(sql: string, params: unknown[]) => opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
     printing = startPrinting({ send: opts.send, zone: opts.zone, type: () => opts.pairing.state().type, took, source: {
       jobs: () => asPc("SELECT public.list_print_jobs($1) AS r", [id.id_business]),
-      mark: (ids) => asPc("SELECT public.mark_lines_printed($1, $2::bigint[]) AS r", [id.id_business, ids]) } });
+      mark: (ids) => asPc("SELECT public.mark_lines_printed($1, $2::bigint[]) AS r", [id.id_business, ids]),
+      bills: () => asPc("SELECT public.list_bill_prints($1) AS r", [id.id_business]),
+      markBill: (bill, since) => asPc("SELECT public.mark_bill_printed($1, $2, $3::timestamptz) AS r", [id.id_business, bill, since]) } });
     // the photos: sent to the cloud after their rows, fetched from it when this PC lacks them (photos.ts, IMAGE SYNC RULE)
     // after the tables, never before: the business already works while they come (owner, 2026-12-01)
     if (opts.photos) photoWork = startPhotoWorker({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business, store: opts.photos,
@@ -184,11 +187,15 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     if (!id || cloudWork) return;
     const work = startPrinting({ send: opts.send, zone: opts.zone, type: () => opts.pairing.state().type, took, sleepMs: 60_000, source: {   // the cloud says when an order changed (below)
       jobs: () => opts.cloud.rpc("list_print_jobs_cloud", {}),
-      mark: (ids) => opts.cloud.rpc("mark_lines_printed_cloud", { p_ids: ids }) } });
-    // the tables the staff app follows live (bills.ts, online-orders.ts); a reconnect makes every screen read again
+      mark: (ids) => opts.cloud.rpc("mark_lines_printed_cloud", { p_ids: ids }),
+      bills: () => opts.cloud.rpc("list_bill_prints_cloud", {}),
+      markBill: (bill, since) => opts.cloud.rpc("mark_bill_printed_cloud", { p_id_reservation: bill, p_since: since }) } });
+    // the tables the staff app follows live (bills.ts, online-orders.ts); a reconnect makes every screen read again. An order
+    // line wakes the printer for its ticket, a bill for its bill or receipt (someone asked for it, it closed)
+    const prints = (table: string) => table === "reservation_order" || table === "reservation";
     const stops = ["reservation", "reservation_order", "reservation_order_pending"].map((table) => opts.cloud.watch(table,
-      (op) => { opts.onCloudChange?.({ id_business: id.id_business, table, op }); if (table === "reservation_order") work.wake(); },
-      () => { opts.onCloudChange?.({ id_business: id.id_business, table: null, op: "UPDATE" }); if (table === "reservation_order") work.wake(); }));
+      (op) => { opts.onCloudChange?.({ id_business: id.id_business, table, op }); if (prints(table)) work.wake(); },
+      () => { opts.onCloudChange?.({ id_business: id.id_business, table: null, op: "UPDATE" }); if (prints(table)) work.wake(); }));
     // the owner asked to switch to this PC: heard live, and looked at again whenever the connection comes back
     stops.push(opts.cloud.watch("business_sync", () => void look(), () => void look()));
     // this PC's own error rows reach the developer here too (its certificate not renewed: errorlog.ts)

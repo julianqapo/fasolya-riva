@@ -18,7 +18,7 @@ Built:
 - [Login](staff/login/README.md) — Owner tab (email and 6-digit code, no password), Staff tab (link name, username, password; on a shop PC only username and password), the guard that closes every other page, a sign-in that could not be checked, log out
 - [Set up this shop PC](staff/setup/README.md) — on a new shop PC: a staff member asks for it, the owner approves it, the business is copied; then the login
 - [Page not found](staff/unknown-address/README.md) — an address on fasolya.com that is no Fasolya app: the address typed and a link to fasolya.com
-- [Bill](staff/(restaurant)/bill/README.md) — one bill: dishes tapped in the menu beside it and sent to the kitchen in one go, cancel an item, discount, payments with a number pad, closing (pay, debt, write-off)
+- [Bill](staff/(restaurant)/bill/README.md) — one bill: dishes tapped in the menu beside it and sent to the kitchen in one go, cancel an item, discount, payments with a number pad, closing (pay, debt, write-off), printing the bill or receipt again
 - [Dashboard](staff/(restaurant)/dashboard/README.md) — today at a glance as cards (sales, floor, kitchen, online orders, stock, latest changes), each opening its page (the restaurant's home)
 - [Kitchen](staff/(restaurant)/kitchen/README.md) — every dish still to cook, a ticket per table, oldest first; tap a dish or All ready
 - [Floor](staff/(restaurant)/floor/README.md) (Wants bill, Reserved, Move) — every table and takeaway bill as a card; tap to open or continue a bill; add or change a table in a window
@@ -27,7 +27,7 @@ Built:
 - [Staff](staff/(shared)/staff/README.md) — the team beside the chosen person; Can log in and each permission a switch saved at once
 - [Settings](staff/(shared)/settings/README.md) — Currencies (a sorted table beside the one picked, rates), Business (where it is, the owner's POS login, the shop PC: approve it, switch to it; closing it), Notes (saved order notes)
 - [Change history](staff/(shared)/logs/README.md) — who changed what and when, as a sorted table 50 at a time; by period and person; each change field by field
-- [Printers](staff/(shared)/printers/README.md) — which printer prints which section, as a sorted table beside the printer picked; the sections no printer prints
+- [Printers](staff/(shared)/printers/README.md) — which printer prints which section, as a sorted table beside the printer picked; the sections no printer prints; the one that prints bills and receipts
 - [Reports](staff/(shared)/reports/README.md) — four cards (sales of a period, cash, what you owe and are owed) over the month-end table (reads only)
 - [Expenses](staff/(shared)/expenses/README.md) — the expenses as a sorted table, 50 at a time, beside the cash drawer and tips; every change in a window
 - [Inventory](staff/(shared)/inventory/README.md) — stock per product with section, bar, cost, value and expiry, sorted by any column and loaded 50 at a time; batches with supplier; stock out, correct, delete, made here (windows)
@@ -89,7 +89,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Staff](shared/services/staff.md) — staff, permissions; Supabase version, tested on real rows
 - [Settings](shared/services/settings.md) — currencies, rates, closing; Supabase version, tested on real rows
 - [Logs](shared/services/logs.md) — the change history, filtered and paged; Supabase version, tested on real rows
-- [Printers](shared/services/printers.md) — the printers by name, their paper and sections, what the shop computer finds and a test print; Supabase version, tested on real rows
+- [Printers](shared/services/printers.md) — the printers by name, their paper and sections, the bills printer, what the shop computer finds and a test print; Supabase version, tested on real rows
 - [Bookings](shared/services/bookings.md) — a day's bookings, places, and the booking functions; Supabase version, tested on real rows
 - [Corrections](shared/services/corrections.md) — closed bills and their corrections; Supabase version, tested on real rows
 - [Reports](shared/services/reports.md) — sales, totals, month-ends; Supabase version, tested on real rows

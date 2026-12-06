@@ -13,6 +13,9 @@
 -- -is_discharged
 -- -discharged_at
 -- -join_token
+-- -bill_requested_at
+-- -bill_print_at
+-- -receipt_print_at
 -- -created_at
 -- -updated_at
 --
@@ -99,6 +102,19 @@
 --     shop's own copy wins on the next sync (owner's decision, 2026-11-27; pending-issues.md: the local server must copy
 --     it down). Nullable, so it follows the "new synced column is nullable or has a DEFAULT" rule.)
 --     Type: timestamptz.
+--   -bill_print_at (nullable, 0241. The bill waits for the bills printer since then (BILL PRINT RULE): set by
+--     trg_reservation_print_wait when someone asks for the bill (bill_requested_at from empty to set) and the business has a
+--     bills printer, or by print_bill_again; back to NULL once the shop PC printed it (mark_bill_printed, compare-and-set on
+--     this time), when nobody asks any more (paid in full, the waiter cleared it), when the bill closes, or when no printer
+--     prints bills any more. Only on an open bill (CHECK). Synced, so a shop PC that takes over finds what still waits.
+--     Why: the customer sees on paper how much to pay. Example: table 4 asks in the app; the counter's printer prints
+--     "Bill — Table 4: 45,000 IQD" and the waiter brings it.)
+--     Type: timestamptz.
+--   -receipt_print_at (nullable, 0241. The receipt waits for the bills printer since then: set when the bill closes with
+--     something on it and the business has a bills printer, or by print_bill_again; cleared as bill_print_at. Only on a
+--     closed bill (CHECK). Why: the customer keeps what they paid for, how (cash, card, the debt in their name) and what
+--     was forgiven.)
+--     Type: timestamptz.
 --   -created_at
 --     Type: timestamptz.
 --   -updated_at (check when was the last order but not as reliable as checking the actual order)
@@ -120,10 +136,14 @@
 --                                      an open bill only on an available place (DATABASE IS THE GATE RULE, 0068)
 --   trg_reservation_clear_bill_request BEFORE UPDATE → triggers/fn_reservation_clear_bill_request.sql: bill_requested_at
 --                                      back to NULL once the bill is paid in full or closed (0125), sync pushes included
+--   trg_reservation_print_wait  BEFORE UPDATE, skips sync pushes → triggers/fn_reservation_print_wait.sql: the bill or the
+--                                      receipt waits for the bills printer (BILL PRINT RULE, 0241)
 -- FUNCTIONS:     rpc/open_bill.sql, rpc/open_booking_bill.sql, rpc/mark_booking_arrived.sql, rpc/set_bill_request.sql,
 --                rpc/ask_for_bill.sql (cloud), rpc/move_bill.sql (id_place, 0125),
 --                rpc/close_bill.sql, rpc/approve_online_order.sql, the corrections, rpc/get_my_bill.sql,
---                rpc/read_costs.sql (reads profit, final_profit); rpc/list_bookings.sql, rpc/list_closed_bills.sql (read)
+--                rpc/read_costs.sql (reads profit, final_profit); rpc/list_bookings.sql, rpc/list_closed_bills.sql (read);
+--                rpc/print_bill_again.sql, rpc/mark_bill_printed.sql, rpc/fn_bill_prints.sql, rpc/set_printer.sql,
+--                rpc/remove_printer.sql, rpc/fn_mark_closed_bills_printed.sql, rpc/list_print_problems.sql (the print waits, 0241)
 -- RULES:
 --   Columns: logins do not read profit or final_profit from the table (COST READ RULE, 0104); the owner and
 --     view_reports read them through read_costs('bill', ids). A column added later is added to the table's SELECT
@@ -192,6 +212,8 @@ CREATE TABLE public.reservation (
   discharged_at timestamptz NULL,
   join_token    uuid        NOT NULL DEFAULT gen_random_uuid(),
   bill_requested_at timestamptz NULL,
+  bill_print_at timestamptz NULL,      -- 0241: the bill waits for the bills printer (BILL PRINT RULE)
+  receipt_print_at timestamptz NULL,   -- 0241: the receipt waits for the bills printer
   created_at    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   updated_at    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   CONSTRAINT reservation_pkey PRIMARY KEY (id_business, id),
@@ -201,7 +223,10 @@ CREATE TABLE public.reservation (
     REFERENCES public.booking (id_business, id) ON DELETE RESTRICT,
   CONSTRAINT reservation_id_business_fkey FOREIGN KEY (id_business)
     REFERENCES public.business (id) ON DELETE RESTRICT,
-  CONSTRAINT reservation_discharged_check CHECK (is_discharged = (discharged_at IS NOT NULL))
+  CONSTRAINT reservation_discharged_check CHECK (is_discharged = (discharged_at IS NOT NULL)),
+  -- 0241, added NOT VALID (SAFE CONSTRAINT RULE): a bill prints only while open, a receipt only once closed
+  CONSTRAINT reservation_bill_print_check CHECK (bill_print_at IS NULL OR NOT is_discharged),
+  CONSTRAINT reservation_receipt_print_check CHECK (receipt_print_at IS NULL OR is_discharged)
 );
 
 CREATE UNIQUE INDEX reservation_open_place_idx ON public.reservation (id_business, id_place)
@@ -209,6 +234,9 @@ CREATE UNIQUE INDEX reservation_open_place_idx ON public.reservation (id_busines
 CREATE UNIQUE INDEX reservation_booking_idx ON public.reservation (id_business, id_booking)
   WHERE id_booking IS NOT NULL;
 CREATE INDEX reservation_created_idx ON public.reservation (id_business, created_at);
+-- 0241: what waits for the bills printer, read every few seconds by the shop PC (fn_bill_prints)
+CREATE INDEX reservation_print_wait_idx ON public.reservation (id_business)
+  WHERE bill_print_at IS NOT NULL OR receipt_print_at IS NOT NULL;
 
 -- bill_requested_at: readable by logins like the bill's other columns (0125; a column grant does not cover new columns)
 GRANT SELECT (bill_requested_at) ON public.reservation TO authenticated;

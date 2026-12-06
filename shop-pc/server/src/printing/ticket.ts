@@ -6,7 +6,8 @@
 // Layout: where (Table 5 / Takeaway / Delivery) big, the time and who sent it, then each line "2 × name" with its note,
 // customer number and, for a gift, where to serve it; a cancelled line never prints (the worker only marks it). The
 // ticket is as long as its order: a big table's 80 dishes all print, one after the other, on one ticket.
-// Also the test print of the Printers page (drawTest): the printer's name, big, in a frame as wide as its paper.
+// Also the test print of the Printers page (drawTest): the printer's name, big, in a frame as wide as its paper. The bills
+// printer's bills and receipts (bill.ts) are drawn with the same fonts and painter.
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -20,7 +21,7 @@ export type Ticket = { place: number | null; order_type: string; lines: TicketLi
 
 let fontsReady = false;
 /** Noto Sans, Noto Sans Arabic and Noto Sans Syriac as one family, so every script on a ticket has its letters. */
-function fonts() {
+export function fonts() {
   if (fontsReady) return;
   const req = createRequire(import.meta.url);
   const dir = (pkg: string) => dirname(req.resolve(`${pkg}/package.json`));
@@ -34,13 +35,13 @@ function fonts() {
 
 /** A dish's name: Arabic, else the first one it has. */
 export const dishName = (names: Record<string, string> | null) => (names ? (names.ar?.trim() || Object.values(names).find((x) => x?.trim()) || "") : "");
-const qty = (q: number | string) => { const n = Number(q); return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(3))); };
+export const qty = (q: number | string) => { const n = Number(q); return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(3))); };
 const hhmm = (iso: string, zone: string | undefined) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: zone });
 
 const LETTERS = new Intl.Segmenter();   // whole letters: one with its marks above and below is never torn apart
 /** Wraps text to the width, word by word; a word wider than the paper goes on on the next line after the last letter that fits.
  *  Why: its end was not printed and the line still counted as printed. Example: "noonionnotomatoextragarlicsauce" on 58 mm paper. */
-function wrap(g: { measureText(t: string): { width: number } }, text: string, width: number): string[] {
+export function wrap(g: { measureText(t: string): { width: number } }, text: string, width: number): string[] {
   const out: string[] = [];
   let line = "";
   for (const word of text.split(/\s+/).filter(Boolean)) {
@@ -59,8 +60,9 @@ function wrap(g: { measureText(t: string): { width: number } }, text: string, wi
   return out;
 }
 
-/** One thing drawn on a ticket: a line of text whose baseline is at `y`, or the rule under the header. */
-type Mark = { text: string; font: string; y: number } | { rule: true; y: number };
+/** One thing drawn on a ticket: a line of text whose baseline is at `y` (with, on a bill, an amount at the line's other
+ *  end), or a rule across the paper. */
+export type Mark = { text: string; font: string; y: number; end?: string } | { rule: true; y: number };
 /** Rows drawn at a time. Why: the ticket is as tall as its dishes need, so it is drawn a band at a time instead of on
  *  one canvas. Example: on a fixed 4000-row canvas a table's 60 dishes lost their last 15 and the rest printed black,
  *  yet every line was marked printed. */
@@ -117,7 +119,7 @@ export function drawTest(t: { name: string; text: string }, width: number): { wi
 }
 
 /** The marks as dots, drawn a band at a time. */
-function paint(width: number, height: number, marks: Mark[], pad = 12): { width: number; height: number; dots: Uint8Array } {
+export function paint(width: number, height: number, marks: Mark[], pad = 12): { width: number; height: number; dots: Uint8Array } {
   const inner = width - pad * 2;
   // each band shifted up to its own rows (a line across two bands is drawn in both halves)
   const dots = new Uint8Array(width * height);
@@ -130,7 +132,11 @@ function paint(width: number, height: number, marks: Mark[], pad = 12): { width:
     g.translate(0, -top);
     for (const m of marks) {
       if ("rule" in m) g.fillRect(pad, m.y, inner, 3);
-      else { g.font = m.font; g.fillText(m.text, width - pad, m.y); }
+      else {
+        g.font = m.font; g.fillText(m.text, width - pad, m.y);
+        // an amount is numbers and Latin letters: drawn left to right at the line's other end, so "45,000 IQD" stays in order
+        if (m.end) { g.direction = "ltr"; g.textAlign = "left"; g.fillText(m.end, pad, m.y); g.direction = "rtl"; g.textAlign = "right"; }
+      }
     }
     const data = g.getImageData(0, 0, width, rows).data;
     for (let i = 0; i < width * rows; i++) dots[top * width + i] = data[i * 4] < 128 ? 1 : 0;   // dark enough: a printed dot

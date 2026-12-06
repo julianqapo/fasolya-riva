@@ -5497,6 +5497,7 @@ A shop's printers are set up once, on the Printers page, with nothing to set on 
   - All of it is in the database and synced (printer, menu_printer), nothing on the shop PC. Why: when the PC breaks, the new
     one prints as soon as the owner approves it: it finds the same printers by their numbers, with their names, paper and
     sections.
+  - One of them may also print the bills and receipts (printer.prints_bills, one per business: BILL PRINT RULE).
   - "Forget it" (remove_printer) takes the name and every section in one transaction; a printer found again has no name.
     Why: a loop of one call per section stopped halfway would leave a printer half forgotten.
   - The limits (told to the owner): the printer is on the shop PC's own network; a printer replaced, or moved from cable to
@@ -5549,6 +5550,39 @@ The print worker (the local server, CLAUDE.md section 2, Printing) prints ONE ti
   ticket must never print later. Example: a café works three months on the cloud, then gives its kitchen a printer; it would
   print three months of old orders first, and tonight's would wait behind them. Why not at closing: a takeaway paid at the
   counter is cooked after it is paid; if the printer is out of paper then, its ticket must still print once refilled.
+#############################################################################
+
+
+
+#############################################################################
+        BILL PRINT RULE (closed decision, owner, 2026-12-06; 0241)
+#############################################################################
+One printer of the business prints bills and receipts (printer.prints_bills, switched on the Printers page with set_printer):
+  - At most one per business: switching another one on switches the first off in the same call, and a UNIQUE index refuses a
+    second one written straight into the table. Why: the counter must know where the paper comes out. Example: Riva turns it on
+    for the bar's printer; the counter's stops, and its next bill comes out at the bar.
+  - THE BILL prints when someone asks for it: the waiter's "Wants bill" or the customer's "Ask for the bill" in the app
+    (reservation.bill_requested_at set, trg_reservation_print_wait sets bill_print_at). Taking the ask back takes the wait back.
+    It shows the business's name, the table, the bill's number and time, each dish "2 × name" with what it comes to, the total,
+    the discount, what is to pay, and what was already paid. Why: the customer sees on paper how much to pay.
+  - THE RECEIPT prints when the bill closes (receipt_print_at): the same, then how it was settled: payments by method and
+    currency, change given back, money back, what was forgiven, the debt with the name of the customer who owes it (never their
+    phone: the paper stays on the table), debt paid back, tips, and what is still to pay. A bill that closes at 0 prints none.
+    Example: table 4 pays 20,000 IQD cash and $20; the receipt shows both, the change, and nothing left to pay.
+  - "Print" on the Bill page (print_bill_again) prints the bill again while it is open, the receipt once it is closed. Any staff
+    member may (it prints only what the Bill page already shows), and it leaves a Log row: a receipt printed twice could be handed
+    to a second customer as if paid, so the owner sees who printed it. No bills printer: NO_BILL_PRINTER, which says to choose one.
+  - The waits (bill_print_at, receipt_print_at) are the database's: no login reads or writes them, a CHECK refuses a bill waiting
+    on a closed bill or a receipt on an open one, and switching off the last bills printer drops every wait. Why: a paper switched
+    on next month must not print last month's bills.
+  - The shop PC prints them as it prints tickets (PRINT TICKET RULE): read (list_bill_prints, list_bill_prints_cloud: the 20
+    oldest), print, then clear (mark_bill_printed, mark_bill_printed_cloud), compare-and-set on the time it waited since, so a bill
+    asked again while the first was printing prints once more and a "Try again" clears nothing more. Drawn as a picture, as
+    wide as the printer's paper, its words from the business type's file (shop-pc/server/src/printing/bill.ts).
+  - Hybrid: the shop PC decides; on the cloud copy the trigger does nothing, and the waits arrive with sync.
+  - Staff screens say "Printer problem: table 5's bill didn't print" for a bill or receipt still waiting a minute after it was
+    asked (list_print_problems, "what"). Still waiting since before 7:00 in the business's time: dropped by the hourly step
+    (fn_mark_closed_bills_printed, PRINTED BY 7 AM). Why: last night's receipts must not come out before the first breakfast's.
 #############################################################################
 
 

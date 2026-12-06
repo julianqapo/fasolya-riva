@@ -6,7 +6,7 @@ import { StaffShell } from "../../staff-shell.tsx";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { staffNav } from "../../../business-types/nav.ts";
 import { billHelp } from "./bill.help.ts";
-import { BillBack, DishGrid, JoinQrButton, PhoneBar, SectionChips, billTitle } from "./bill.sections.tsx";
+import { BillBack, DishGrid, JoinQrButton, PhoneBar, PrintButton, SectionChips, billTitle } from "./bill.sections.tsx";
 import { BillWindows } from "./bill.view.windows.tsx";
 import type { ViewProps } from "./bill.view.shared.ts";
 import styles from "./bill.module.css";
@@ -14,7 +14,7 @@ import styles from "./bill.module.css";
 export function BillPhone({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/floor/")} title={billTitle(t, language, s)} subtitle={t("menu_subtitle")} t={t}
-      headerActions={<><BillBack t={t} rtl={rtl} s={s} /><JoinQrButton t={t} s={s} /><HelpButton help={billHelp} t={t} rtl={rtl} /></>}
+      headerActions={<><BillBack t={t} rtl={rtl} s={s} /><PrintButton t={t} s={s} /><JoinQrButton t={t} s={s} /><HelpButton help={billHelp} t={t} rtl={rtl} /></>}
       band={<SectionChips t={t} language={language} s={s} />} phoneActions={<PhoneBar t={t} language={language} s={s} />}>
       <div className={`${styles.menu} ${styles.phoneMenu}`}><DishGrid t={t} language={language} s={s} /></div>
       <BillWindows t={t} language={language} rtl={rtl} s={s} touch phone />

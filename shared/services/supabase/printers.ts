@@ -32,11 +32,11 @@ export function supabasePrinters(client: SupabaseClient, onLoginGone: (code: str
   };
   return {
     async page(q) {
-      const r = await call<{ rows: { id: number; hardware_id: string; name: string; paper_mm: PaperMm; sections: { id: number; id_menu: number; name: LocalText }[] }[];
+      const r = await call<{ rows: { id: number; hardware_id: string; name: string; paper_mm: PaperMm; prints_bills: boolean; sections: { id: number; id_menu: number; name: LocalText }[] }[];
         total: number; unprinted: { id: number; name: LocalText }[] }>("list_printers", { p_sort: q.sort, p_descending: q.descending, p_offset: q.offset });
       return { total: r.total, unprinted: r.unprinted,
         rows: r.rows.map((p) => ({ id: p.id, hardwareId: p.hardware_id, connection: p.hardware_id.startsWith("usb:") ? "usb" : "network", name: p.name,
-          paperMm: p.paper_mm, sections: p.sections.map((x) => ({ id: x.id, idMenu: x.id_menu, name: x.name })) })) };
+          paperMm: p.paper_mm, printsBills: p.prints_bills === true, sections: p.sections.map((x) => ({ id: x.id, idMenu: x.id_menu, name: x.name })) })) };
     },
     async found() {
       if (!shopPc) return null;
@@ -49,13 +49,16 @@ export function supabasePrinters(client: SupabaseClient, onLoginGone: (code: str
       const r = await ask(shopPc, "test", { id: p.hardwareId, name: p.name, text: p.text, paper_mm: p.paperMm });
       if (!r.ok) throw await refusal(r);
     },
-    async save(hardwareId, name, paperMm) { await call("set_printer", { p_hardware_id: hardwareId, p_name: name, p_paper_mm: paperMm }); },
+    async save(hardwareId, name, paperMm, printsBills) {
+      await call("set_printer", { p_hardware_id: hardwareId, p_name: name, p_paper_mm: paperMm, ...(printsBills === undefined ? {} : { p_prints_bills: printsBills }) });
+    },
     async forget(id) { await call("remove_printer", { p_id_printer: id }); },
     async addSection(idPrinter, idMenu) { await call("set_menu_printer", { p_id_menu: idMenu, p_id_printer: idPrinter }); },
     async removeSection(section) { await call("remove_menu_printer", { p_id_menu_printer: section.id }); },
     async problems() {
-      const r = await call<{ total: number; bills: { id_reservation: number; place: number | null; order_type: string; since: string }[] }>("list_print_problems", {});
-      return { total: Number(r.total), bills: r.bills.map((b) => ({ idReservation: Number(b.id_reservation), place: b.place, orderType: b.order_type, since: new Date(b.since) })) };
+      const r = await call<{ total: number; bills: { id_reservation: number; place: number | null; order_type: string; since: string; what: string }[] }>("list_print_problems", {});
+      return { total: Number(r.total), bills: r.bills.map((b) => ({ idReservation: Number(b.id_reservation), place: b.place, orderType: b.order_type, since: new Date(b.since),
+        what: b.what === "bill" || b.what === "receipt" ? b.what : "order" as const })) };
     },
   };
 }

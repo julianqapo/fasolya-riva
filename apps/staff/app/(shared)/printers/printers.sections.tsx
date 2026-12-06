@@ -2,7 +2,8 @@
 // parked/apple-design/studio.html (owner, 2026-11-27; naming, paper and Print test: 2026-12-03): the printers as the shared
 // Table (Printer, Connected, Prints, and "Not found" or "No name yet"; sorted by the heading tapped, 50 at a time), on the
 // tablet and phone a list; under it "2 of 2 printers", Look again, and the sections no printer prints, in red; the printer
-// picked in the detail column (Print test, its name and paper, a switch per menu section saved at once, Forget it for one
+// picked in the detail column (Print test, its name and paper, a switch per menu section and one for the bills and
+// receipts (BILL PRINT RULE), each saved at once, Forget it for one
 // the shop computer no longer finds); the name window and the forget window. Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Pencil, Printer, TriangleAlert, Trash2 } from "lucide-react";
@@ -27,7 +28,9 @@ export type P = { t: T; language: Language; s: PrintersState; touch: boolean };
 const PAPERS = [80, 58] as const;
 /** "Network · EPSON TM-T20III": how it is connected, and its brand and model when the printer says them. */
 const connection = (t: T, r: PrinterRow) => [t(`connection.${r.connection}`), r.model ? isolate(r.model) : ""].filter(Boolean).join(" · ");
-const prints = (language: Language, r: PrinterRow) => r.sections.map((x) => pickText(x.name, language)).join(", ");
+/** What it prints: its sections, and "Bills" on the bills printer. */
+const prints = (t: T, language: Language, r: PrinterRow) => [...r.sections.map((x) => pickText(x.name, language)), ...(r.printsBills ? [t("bills")] : [])].join(", ");
+const printsSomething = (r: PrinterRow) => r.sections.length > 0 || r.printsBills;
 const columns = (t: T): Column[] => [{ id: "name", label: t("col.printer"), sortable: true }, { id: "connection", label: t("col.connected") },
   { id: "sections", label: t("col.prints"), sortable: true }, { id: "state", label: "" }];
 const badge = (t: T, r: PrinterRow) => (r.found === false ? <span className={styles.badgeOff}>{t("not_found")}</span>
@@ -52,7 +55,7 @@ export function PrinterTable({ t, language, s }: Omit<P, "touch">) {
           onClick={() => s.pick(r.hardwareId)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(r.hardwareId); } }}>
           <td><b className={styles.cellName}>{isolate(r.name)}</b></td>
           <td>{connection(t, r)}</td>
-          <td>{r.sections.length ? prints(language, r) : <span className={styles.subCell}>{t("nothing")}</span>}</td>
+          <td>{printsSomething(r) ? prints(t, language, r) : <span className={styles.subCell}>{t("nothing")}</span>}</td>
           <td className={styles.r}>{badge(t, r)}</td>
         </tr>
       ))}
@@ -79,7 +82,7 @@ export function PrinterList({ t, language, s, rtl, chosen = true }: Omit<P, "tou
               <button type="button" className={`${styles.insetRow} ${chosen && s.current?.hardwareId === r.hardwareId ? styles.sel : ""} ${r.found === false ? styles.faded : ""}`}
                 data-help="printer" aria-pressed={chosen ? s.current?.hardwareId === r.hardwareId : undefined} onClick={() => s.pick(r.hardwareId)}>
                 <span className={styles.rowText}><b className={styles.cellName}>{isolate(r.name)}</b>
-                  <span className={styles.subCell}>{[connection(t, r), r.sections.length ? prints(language, r) : t("nothing")].join(" · ")}</span></span>
+                  <span className={styles.subCell}>{[connection(t, r), printsSomething(r) ? prints(t, language, r) : t("nothing")].join(" · ")}</span></span>
                 {badge(t, r)}
                 <span className={styles.chev}><Icon icon={Next} size={16} /></span>
               </button>
@@ -137,6 +140,11 @@ export function PrinterDetail({ t, language, s, touch, back }: P & { back?: { rt
                 </div>
               );
             })}
+            <div className={styles.sec}>{t("bills_section")}</div>
+            <div className={styles.line}>
+              <Switch on={c.printsBills} label={t("bills_switch")} touch={touch} data-help="bills" disabled={s.saving}
+                onChange={(on) => void s.toggleBills(c, on)} className={styles.switchRow} />
+            </div>
           </>}
       </div>
       <div className={styles.acts}>

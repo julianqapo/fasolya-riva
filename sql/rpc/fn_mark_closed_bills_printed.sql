@@ -9,10 +9,14 @@
 --            printer would print three months of old orders, oldest first, and tonight's orders would wait behind them.
 --            Why at 7 am and not at closing: a takeaway paid at the counter is cooked after it is paid; if the printer is
 --            out of paper then, its ticket must still print once the paper is back.
+--            The same for the bills printer (BILL PRINT RULE, 0241): a bill or receipt still waiting since before 7:00 is
+--            not printed any more. Why: the customer has left; a printer back on in the morning must not print last night's
+--            bills before the first breakfast's.
 -- INPUTS:    the business (from run_daily_jobs)
 -- OUTPUT:    how many lines were marked
--- TABLES:    reservation_order (update), reservation, business (read)
--- LOCKS:     the lines it marks, in its one UPDATE (compare-and-set: … AND NOT is_printed). The bill is not locked: a
+-- TABLES:    reservation (update: the print waits), reservation_order (update), business (read)
+-- LOCKS:     the bills whose wait it drops, in their own UPDATE first (bill before its lines, LOCK BEFORE READ order); the
+--            lines it marks, in its one UPDATE (compare-and-set: … AND NOT is_printed). The bill is not locked: a
 --            closed bill never opens again and takes no new line (BILL_CLOSED, fn_reservation_order_guard), so its
 --            closed state cannot change under the UPDATE.
 -- CHECKS:    none (internal)
@@ -26,6 +30,13 @@ RETURNS integer
 LANGUAGE sql
 SET search_path = ''
 AS $$
+  UPDATE public.reservation r
+     SET bill_print_at = CASE WHEN r.bill_print_at < c.at THEN NULL ELSE r.bill_print_at END,
+         receipt_print_at = CASE WHEN r.receipt_print_at < c.at THEN NULL ELSE r.receipt_print_at END
+    FROM (SELECT (pg_catalog.date_trunc('day', (pg_catalog.now() AT TIME ZONE b.timezone) - interval '7 hours') + interval '7 hours')
+                   AT TIME ZONE b.timezone AS at
+            FROM public.business b WHERE b.id = p_id_business) c
+   WHERE r.id_business = p_id_business AND (r.bill_print_at < c.at OR r.receipt_print_at < c.at);
   WITH cut AS (
     -- the latest 7:00 that has passed, in the business's time zone
     SELECT (pg_catalog.date_trunc('day', (pg_catalog.now() AT TIME ZONE b.timezone) - interval '7 hours') + interval '7 hours')

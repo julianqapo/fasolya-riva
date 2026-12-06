@@ -15,7 +15,7 @@ arrive by themselves (Updates, below).
 | `database/` | the local PostgreSQL: connections (db), the catalog (schema), migrations, the hourly jobs, keeping PostgreSQL running and up to date on Windows |
 | `tablets/` | what the tablets talk to: the web server, table reads (rest), function calls (rpc), cloud mode (proxy), the app's files (static), live updates, logins (jwt, key, staff-now), the guard, the calls passed to the cloud |
 | `cloud/` | talking to the cloud: the connection, sync, the error log, app orders, bill requests, debts, push, photos |
-| `printing/` | the print worker, the printers, the ticket, the business's time zone |
+| `printing/` | the print worker, the printers, the ticket, the bill and receipt (bill.ts), the business's time zone |
 | `network/` | the secure address (https), the network card, emergency mode, the program's port |
 | `computer/` | the PC itself: never asleep (awake), the right time (clock) |
 | `updates/` | new versions: checking, downloading, the signed list (releases) |
@@ -157,7 +157,10 @@ granted to staff logins.
    most every 30 seconds. The Printers page (a staff member still active; Print test needs `manage_printers`) asks this PC which printers it reaches (`GET
    /printers/v1/found`: its own networks scanned on port 9100, /dev/usb/lp0-9 on Linux, with the brand and model a printer
    tells) and makes one print its name in big letters (`POST /printers/v1/test` with `id`, `name`, `text`, `paper_mm`;
-   PRINTER_NOT_REACHED, 502, when it does not take it). Their names, paper and sections are in the database, so nothing of it
+   PRINTER_NOT_REACHED, 502, when it does not take it). The bills printer (sql/RULES.md: BILL PRINT RULE, 0241) is
+   worked in the same round: list_bill_prints (list_bill_prints_cloud in cloud mode) gives the bills asked for and the
+   receipts of bills just closed, `bill.ts` draws each (the dishes with what they come to, the total, the discount, how it was
+   paid, the debt with the customer's name, tips, what is left), and mark_bill_printed clears it after the printer took it. Their names, paper and sections are in the database, so nothing of it
    is on this PC.
 **Push on the tablets** (push.ts, PUSH RULE point 8; hybrid): a tablet's "Notifications on this device" asks this PC
    save_push_subscription / remove_push_subscription as it would ask the cloud; the PC checks the login on its own

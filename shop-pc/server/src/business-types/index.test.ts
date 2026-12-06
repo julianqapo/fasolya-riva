@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { BUSINESS_TYPES, ticketWords } from "./index.ts";
+import { BUSINESS_TYPES, billWords, ticketWords } from "./index.ts";
 import { restaurant } from "./restaurant.ts";
 
 test("a restaurant's tickets get the restaurant's words; a type with no file yet, or none known yet, gets them too", () => {
@@ -13,11 +13,13 @@ test("a restaurant's tickets get the restaurant's words; a type with no file yet
   assert.equal(ticketWords("hotel"), restaurant.ticket, "a type not built yet: as before types had files");
   assert.equal(ticketWords("toString"), restaurant.ticket, "a name that is not a type, even one every object has");
   assert.equal(restaurant.ticket.place, "طاولة", "Table, as the tickets always said");
+  assert.deepEqual(billWords("restaurant"), { ...restaurant.ticket, ...restaurant.bill }, "a bill: the place words and the bill's own");
+  assert.deepEqual(billWords("hotel"), billWords(null), "a type not built yet: the restaurant's");
 });
 
-test("every type fills every ticket word", () => {
+test("every type fills every ticket and bill word", () => {
   for (const [name, type] of Object.entries(BUSINESS_TYPES)) {
-    for (const [key, word] of Object.entries(type.ticket)) assert.ok(word.trim(), `${name}: ${key} is empty`);
+    for (const [key, word] of Object.entries({ ...type.ticket, ...type.bill })) assert.ok(word.trim(), `${name}: ${key} is empty`);
   }
 });
 

@@ -56,6 +56,7 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
         p_status: next.available ? "available" : "not_available", p_is_deleted: next.removed });
     },
     async requestBill(idBill, requested) { await call("set_bill_request", { p_id_reservation: idBill, p_requested: requested }); },
+    async printBill(idBill) { return (await call<{ kind: "bill" | "receipt" }>("print_bill_again", { p_id_reservation: idBill })).kind; },
     async moveBill(idBill, idPlace) { await call("move_bill", { p_id_reservation: idBill, p_id_place: idPlace }); },
     async openBill(requestKey, idPlace, type) {
       return (await call<{ id_reservation: number }>("open_bill", { p_request_key: requestKey, p_id_place: idPlace, p_order_type: type })).id_reservation;

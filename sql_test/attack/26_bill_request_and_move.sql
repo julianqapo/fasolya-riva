@@ -82,6 +82,7 @@ SELECT is(pg_temp.asked(902, 5000), false, 'C04 902''s bill with the same id is 
 
 -- hybrid: the cloud copy is read-only except this one field, and only from ask_for_bill (owner, 2026-11-27)
 SELECT atk.allowed(atk.staff(901, 5001), 'SELECT public.set_bill_request(5000, false)', 'H00 setup: the mark taken off while still on the cloud');
+SELECT atk.allowed(atk.owner(901), $$SELECT public.set_printer('net:00:11:62:aa:bb:03', 'Counter', 80, true)$$, 'H00 setup: a printer prints bills (BILL PRINT RULE)');
 UPDATE public.business SET sync_type = 'hybrid' WHERE id = 901;   -- a test setup step, as Q01 does
 SELECT atk.refused(atk.staff(901, 5001), 'SELECT public.set_bill_request(5000, true)', 'HYBRID_READ_ONLY', 'H01 the waiter on the cloud copy of a hybrid business');
 SELECT atk.refused(atk.staff(901, 5001), 'SELECT public.move_bill(5000, 5005)', 'HYBRID_READ_ONLY', 'H01 a move to the free table 10 on the cloud copy of a hybrid business');
@@ -91,6 +92,8 @@ SELECT ok(pg_temp.try('UPDATE public.reservation SET bill_requested_at = now() W
   'H03 without ask_for_bill''s setting the field is read-only too');
 SELECT atk.allowed(atk.cust(atk.c(1)), 'SELECT public.ask_for_bill(901)', 'H04 allowed: c1 asks for the bill of a hybrid business (the cloud copy)');
 SELECT is(pg_temp.asked(901, 5000), true, 'H04 ... saved on the cloud copy');
+SELECT is((SELECT bill_print_at FROM public.reservation WHERE id_business = 901 AND id = 5000), NULL::timestamptz,
+  'H06 ... and the cloud copy never makes the bill wait for the printer: the shop PC does, when it applies the ask (BILL PRINT RULE)');
 SELECT is(COALESCE(current_setting('app.bill_request', true), ''), '', 'H05 the setting never outlives ask_for_bill');
 UPDATE public.business SET sync_type = 'cloud' WHERE id = 901;
 

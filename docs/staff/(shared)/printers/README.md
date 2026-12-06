@@ -1,18 +1,19 @@
 # Printers (`apps/staff/app/(shared)/printers/`)
 
 What it is for: the shop's printers by name, and which menu section's tickets (the kitchen, the bar) each one prints. Nobody
-reads or types an address, and nothing is set on the router (sql/RULES.md: PRINTER RULE). Every business type uses it.
+reads or types an address, and nothing is set on the router (sql/RULES.md: PRINTER RULE). Also which one prints the
+bills and receipts (BILL PRINT RULE). Every business type uses it.
 
 - Who sees it: every staff member reads it (list_printers); naming a printer, its sections and forgetting it need
-  `manage_printers` (the database refuses others: NO_PERMISSION). Print test needs it too; Look again needs only a staff member still active.
+  `manage_printers` (the database refuses others: NO_PERMISSION), and so does the bills printer. Print test needs it too; Look again needs only a staff member still active.
 - Data: `shared/services/printers.ts` (`page`: list_printers, sorted, counted and paged by the database, TABLE READ RULE,
   with the sections no printer prints; `found` and `test`: the shop computer's own answers; `save`: set_printer; `forget`:
-  remove_printer; `addSection`: set_menu_printer; `removeSection`: remove_menu_printer) and `menu.sections` for the switches.
+  remove_printer; `save` with `printsBills`: the bills printer; `addSection`: set_menu_printer; `removeSection`: remove_menu_printer) and `menu.sections` for the switches.
 
 ## What staff see and do
 As designed in `parked/apple-design/studio.html` (owner, 2026-11-27; names, paper and Print test: 2026-12-03).
 - **Printers:** the shared Table (Printer, Connected: Network or USB with the brand and model when the printer tells them,
-  Prints: its sections, and "Not found" or "No name yet" at the end), sorted by Printer or by how many sections it prints, 50
+  Prints: its sections, "Bills" for the bills printer, and "Not found" or "No name yet" at the end), sorted by Printer or by how many sections it prints, 50
   at a time. A printer the shop computer no longer finds is faded. One found for the first time is listed as "Printer 2", after
   the named ones. Why a number: every new printer looks the same until it prints.
 - **Under it:** "2 of 2 printers · found by the shop computer", **Look again** (after a printer is plugged in; looking takes
@@ -22,6 +23,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27; names, pape
   found or not found now. One with no name yet shows the three steps (print a test, name it, choose its sections); a named one
   shows a switch per menu section, saved the moment it is turned (one at a time, so a double tap is one change). A section may
   print on two printers.
+- **Bills and receipts** (a switch under the sections, a named printer only): this printer prints the bill when the waiter or
+  the customer's app asks for it, and the receipt when the bill closes (the dishes, the total, the discount, the payments,
+  change, debt with the customer's name, write-off, tips). One printer per business: turning it on here turns it off on the
+  other one. Why one: the counter must know where the paper comes out.
 - **Print test** (only where the shop computer finds it): the printer prints its name in big letters. Why: it is the only way
   to see which of two identical printers is "Printer 2", and whether its paper's width is right.
 - **Name it**, later **Name and paper**, in a window: the name (up to 60 letters, two printers never share one) and 80 or

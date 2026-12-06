@@ -28,7 +28,7 @@ const KNOWN = ["REQUEST_KEY_REUSED", "BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRIC
   "BILL_UNPAID", "BILL_CHANGED", "NOTHING_DUE", "SAVE_PAYMENT_FIRST", "TOO_MUCH_SETTLED", "EXTRA_REQUIRED", "BACK_TOO_BIG", "ORDER_NOT_READY", "NOTE_REQUIRED", "CUSTOMER_INACTIVE", "DEBT_NEEDS_CONFIRMATION", "DEBT_NOT_CONFIRMED", "DEBT_DENIED", "DEBT_AMOUNT_CHANGED", "DEBT_ALREADY_ASKED", "DEBT_NOT_ASKED",
   "CUSTOMER_LEFT", "DEBT_ALREADY_USED", "DEBT_REQUEST_ENDED", "NUMBER_TOO_BIG", "DEBT_NEEDS_INTERNET", "DEBT_ALREADY_PAID", "CUSTOMER_REMOVED", "CASH_BACK_TOO_BIG", "NOT_FOUND", "BILL_MISSING",
   "AMOUNT_REQUIRED", "CUSTOMER_REQUIRED", "NAME_REQUIRED", "CUSTOMER_NAME_TAKEN", "CART_EMPTY", "PERCENT_INVALID", "PLACE_TAKEN", "PLACE_UNAVAILABLE",
-  "ORDER_TYPE_NOT_ALLOWED", "HYBRID_READ_ONLY",
+  "ORDER_TYPE_NOT_ALLOWED", "HYBRID_READ_ONLY", "NO_BILL_PRINTER",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -180,6 +180,17 @@ export function useBill(t: T, language: string) {
     } catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
     finally { setBusy(false); }
   }, [bill, db, toast, t, load]);
+  // Print: the bills printer prints the bill again (the receipt once paid; BILL PRINT RULE); it never blocks the bill's own buttons
+  const [printing, setPrinting] = useState(false);
+  const printBill = useCallback(async () => {
+    if (!bill || printing) return;
+    setPrinting(true);
+    try {
+      const kind = await withTimeout(db.bills.printBill(bill.id));
+      toast(t(kind === "receipt" ? "toast.receipt_printing" : "toast.bill_printing"));
+    } catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
+    finally { setPrinting(false); }
+  }, [bill, printing, db, toast, t]);
   // the free tables are read when the Move window opens, so they are the floor as it is now
   useEffect(() => {
     if (win?.kind !== "move") return;
@@ -490,7 +501,7 @@ export function useBill(t: T, language: string) {
     setCustomer: (c: number | "new") => { setCustomer(c); setSeatState(null); setProblem(null); },
     debts, seat, setSeat, requestOf, askDebt, removeDebt, seatName, setSeatName: (v: string) => { setSeatName(v); setProblem(null); },
     newCustomer, setNewCustomer: (k: "name" | "phone", v: string) => { setNewCustomer((n) => ({ ...n, [k]: v })); setProblem(null); },
-    canWriteOff, closeBill, back: () => router.push("/floor/"), requestBill, freePlaces, moveTo,
+    canWriteOff, closeBill, back: () => router.push("/floor/"), requestBill, printing, printBill, freePlaces, moveTo,
   };
 }
 export type BillState = ReturnType<typeof useBill>;

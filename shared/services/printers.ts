@@ -11,8 +11,10 @@ export type PrinterConnection = "network" | "usb";
 export type PaperMm = 58 | 80;
 /** A section a printer prints: `id` is the menu_printer row (what removing it takes). */
 export type PrinterSection = { id: number; idMenu: number; name: LocalText };
-/** A printer the business named. */
-export type Printer = { id: number; hardwareId: string; connection: PrinterConnection; name: string; paperMm: PaperMm; sections: PrinterSection[] };
+/** A printer the business named; `printsBills`: the one printer that prints the bill when it is asked for and the receipt
+ *  when it closes (sql/RULES.md: BILL PRINT RULE). */
+export type Printer = { id: number; hardwareId: string; connection: PrinterConnection; name: string; paperMm: PaperMm; printsBills: boolean;
+  sections: PrinterSection[] };
 /** A printer the shop computer finds: its hardware id, how it is connected, and its brand and model when it says them. */
 export type FoundPrinter = { id: string; connection: PrinterConnection; model: string | null };
 
@@ -32,18 +34,22 @@ export interface PrintersDb {
    *  not null. Errors: PRINTER_NOT_REACHED (off, no paper, gone), NO_PERMISSION
    *  (manage_printers), INVALID_VALUE, CLOUD_UNREACHABLE, LOGIN_AGAIN, TIMEOUT, OFFLINE. */
   test(printer: { hardwareId: string; name: string; text: string; paperMm: PaperMm }): Promise<void>;
-  /** Names a printer found, or changes the name and paper of one already named. Errors: NO_PERMISSION, INVALID_VALUE,
+  /** Names a printer found, or changes the name and paper of one already named; `printsBills` true makes it the bills
+   *  printer (the one before stops), false stops it, left out keeps what it was. Errors: NO_PERMISSION, INVALID_VALUE,
    *  PRINTER_NAME_TAKEN. */
-  save(hardwareId: string, name: string, paperMm: PaperMm): Promise<void>;
+  save(hardwareId: string, name: string, paperMm: PaperMm, printsBills?: boolean): Promise<void>;
   /** Forgets a printer: its name and every section it prints, in one step. Errors: NO_PERMISSION, NOT_FOUND. */
   forget(id: number): Promise<void>;
   /** The printer prints this section from now on. Errors: NO_PERMISSION, NOT_FOUND (a section or printer removed). */
   addSection(idPrinter: number, idMenu: number): Promise<void>;
   /** The printer stops printing this section. Errors: NO_PERMISSION, NOT_FOUND (already stopped on another device). */
   removeSection(section: PrinterSection): Promise<void>;
-  /** "Printer problem": the bills with a line not printed a minute after it was sent, whose section has a printer
-   *  (list_print_problems), at most 5, oldest first. Errors: LOGIN_AGAIN, STAFF_INACTIVE. */
+  /** "Printer problem": the bills with a line not printed a minute after it was sent, whose section has a printer, and
+   *  the bills and receipts the bills printer has not printed a minute after they were asked for (list_print_problems),
+   *  at most 5, oldest first. Errors: LOGIN_AGAIN, STAFF_INACTIVE. */
   problems(): Promise<PrintProblems>;
 }
 
-export type PrintProblems = { total: number; bills: { idReservation: number; place: number | null; orderType: string; since: Date }[] };
+/** `what`: an order's dishes (kitchen or bar), the bill asked for, or the receipt of a paid bill. */
+export type PrintProblems = { total: number; bills: { idReservation: number; place: number | null; orderType: string; since: Date;
+  what: "order" | "bill" | "receipt" }[] };
