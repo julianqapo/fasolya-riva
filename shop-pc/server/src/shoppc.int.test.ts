@@ -159,7 +159,9 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
   // the real cloud is frozen during the copy (freeze_for_hybrid); the dev database is not: other test files save to it at the
   // same time. Example: one more Log row in the middle made "nothing added" fail, and three tests after it
   await source.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
-  t.after(() => source.query("COMMIT"));
+  // rolled back, never committed: the Log rows made below for the long history must never stay in the dev database when a
+  // check fails before they are taken back. Example: one failed run left 1,500 copies of Riva's Log rows there for good
+  t.after(() => source.query("ROLLBACK"));
   // a field the cloud has and this PC does not: the copy stops and saves nothing. Before, the insert dropped the field
   // and the copy still said it worked.
   const extra: Cloud = { ...fakeCloud, async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
@@ -231,7 +233,17 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
     /already holds another business/, "never over another business");
   await assert.rejects(downloadBusiness({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, idLocalServer: randomUUID(), freeze: false }),
     /already holds another business, or an older copy/, "never over an older copy of another PC id");
-  if (await count(source, "log") > 0) {
+  // Riva's Log history, made the real way: a waiter opens a bill on her copy (taken back at the end). Why: a dev database just
+  // built has no Log row of hers, so the two checks below found nothing to copy and the internet never dropped (the test failed
+  // on every fresh dev-setup and passed only once other tests had left Log rows behind)
+  await source.query("SAVEPOINT long_history");
+  await source.query("SET LOCAL ROLE authenticated");
+  await source.query("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: randomUUID(), role: "authenticated", id_business: 1,
+    id_staff: 1000, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 })]);
+  await source.query("SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')");
+  await source.query("RESET ROLE");
+  assert.ok(await count(source, "log") > 0, "Riva has a Log history to copy");
+  {
     const logExtra: Cloud = { ...fakeCloud, async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
       if (name === "download_rows" && body.p_table === "log") {
         const rows = await sourceRows("log", Number(body.p_offset)) as Record<string, unknown>[];
@@ -246,7 +258,6 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
   // the internet drops at the second page of a long history (Riva's own rows again and again, taken back afterwards): the next
   // try goes on from that page, and every row is here once
   const realMax = await logMaxId(), logPages: number[] = [];
-  await source.query("SAVEPOINT long_history");
   await source.query("SET LOCAL session_replication_role = replica");
   await source.query(`INSERT INTO public.log SELECT (jsonb_populate_record(l, jsonb_build_object('id', $1 + row_number() OVER (ORDER BY g, l.id)))).*
     FROM public.log l, generate_series(1, 1500) g WHERE l.id_business = 1 AND l.id <= $1 ORDER BY g, l.id LIMIT 1500`, [realMax]);
