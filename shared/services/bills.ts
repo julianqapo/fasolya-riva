@@ -94,8 +94,9 @@ export interface BillsDb {
   /** Errors: NEGATIVE_VALUE, CHANGE_NEEDS_CASH, INVALID_VALUE (also: change out of a tip with nothing left), BILL_CLOSED,
    *  RATE_MISSING, NO_PERMISSION. */
   pay(requestKey: string, idBill: number, payment: Payment): Promise<void>;
-  /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, CHANGE_LINKED, BILL_CLOSED, NO_PERMISSION. */
-  cancelMoney(id: number, note: string): Promise<void>;
+  /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, CHANGE_LINKED, BILL_CLOSED, NO_PERMISSION, REQUEST_KEY_REUSED. The same
+   *  key again ("Try again" after a lost reply) returns the first result instead of ALREADY_CANCELLED (0231). */
+  cancelMoney(requestKey: string, id: number, note: string): Promise<void>;
   /** Errors: BILL_UNPAID (also a split that is not exactly what is left), ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE,
    *  CASH_BACK_TOO_BIG, NO_PERMISSION (a write-off without write_off_bill), BILL_CLOSED; for a debt on a
    *  customer with the app: DEBT_NEEDS_JOIN (they did not join this bill), DEBT_NEEDS_INTERNET (the shop PC cannot ask the cloud). */

@@ -124,9 +124,13 @@ test("a discount takes money off (whole percents); a cancelled payment counts no
   assert.equal((await waiter.bill(id)).finalTotal, price);
   await waiter.pay(newRequestKey(), id, { amount: 1000, idCurrency: base, method: "cash", change: 0 });
   const pay = (await waiter.bill(id)).money.find((m) => !m.isReversal)!;
-  await waiter.cancelMoney(pay.id, "typed twice");
+  const cancelKey = newRequestKey();
+  await waiter.cancelMoney(cancelKey, pay.id, "typed twice");
   assert.equal((await waiter.bill(id)).paid, 0);
-  assert.equal(await code(waiter.cancelMoney(pay.id, "")), "ALREADY_CANCELLED");
+  // "Try again" with the same key after a lost reply: the first result, never "Already cancelled", nothing saved again (0231)
+  await waiter.cancelMoney(cancelKey, pay.id, "typed twice");
+  assert.equal((await waiter.bill(id)).money.filter((m) => m.isReversal).length, 1, "one cancellation row");
+  assert.equal(await code(waiter.cancelMoney(newRequestKey(), pay.id, "")), "ALREADY_CANCELLED");
   const l = (await waiter.bill(id)).lines[0];
   await waiter.cancelLine(l.id, false);
   assert.equal(await code(waiter.cancelLine(l.id, false)), "LINE_ALREADY_CANCELLED");

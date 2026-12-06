@@ -290,7 +290,11 @@ export function useBill(t: T, language: string) {
   const cancelMoney = useCallback(async () => {
     if (win?.kind !== "money") return;
     setBusy(true); setProblem(null);
-    try { await withTimeout(db.bills.cancelMoney(win.money.id, note.trim())); toast(t("toast.money_cancelled")); done(); await load(true); }
+    const what = `cancel:${win.money.id}`;   // one key per row: "Try again" gets the first result, not "Already cancelled"
+    try {
+      await withTimeout(db.bills.cancelMoney(keyFor(what), win.money.id, note.trim()));
+      keys.current.delete(what); toast(t("toast.money_cancelled")); done(); await load(true);
+    }
     catch (e) { fail(e); } finally { setBusy(false); }
   }, [win, note, db, toast, t, load]);
 

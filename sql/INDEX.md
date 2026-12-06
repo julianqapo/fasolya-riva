@@ -291,7 +291,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [remove_discount](rpc/remove_discount.sql) — removes a bill's (while open) or an invoice's discount
 - [record_payment](rpc/record_payment.sql) — [K] a payment on an open bill, with change and tip
 - [close_bill](rpc/close_bill.sql) — [K] settles the rest (payment, debt, write-off, or a debt + write-off split, 0229), gives back any extra (cash only up to the cash paid, CASH BACK RULE), finishes the order, closes
-- [cancel_transaction](rpc/cancel_transaction.sql) — cancels a bill's money row (and a payment's change)
+- [cancel_transaction](rpc/cancel_transaction.sql) — [K] cancels a bill's money row (and a payment's change); a retry with its key returns the first result (0231)
 - [record_debt_payment](rpc/record_debt_payment.sql) — [K] a customer pays back the debt of one bill
 - [fn_rls_staff_business](rpc/fn_rls_staff_business.sql) — for read policies: the login's business while the staff member is active
 - [fn_rls_staff_business_with](rpc/fn_rls_staff_business_with.sql) — for the money tables' read policies: the login's business while the staff member is active and is the owner or holds one of the given permissions (FINANCE READ RULE)
@@ -853,3 +853,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0228_fast_clock_login_after_change](migrations/0228_fast_clock_login_after_change.sql) — both: fn_staff_token_stale refuses a login signed while a shop PC's clock was fast when the login changed in the hour before its time, so it never outlives a password change made once the clock is right
 - [0229_split_close_and_change_with_tip](migrations/0229_split_close_and_change_with_tip.sql) — both: close_bill settles what is left with any mix of debt and write-off (settle way split, BILL_UNPAID unless exact); keep the change may come with change given back; the payment cap aims at left + change
 - [0230_change_worth_less_than_paid](migrations/0230_change_worth_less_than_paid.sql) — both: change in another currency must be worth less than the money handed over at the owner's rates (fn_take_payment and trg_reservation_transaction_change_cash), CHANGE GIVEN BACK RULE
+- [0231_cancel_payment_request_key](migrations/0231_cancel_payment_request_key.sql) — both: cancel_transaction takes a request key (last, default NULL), so Try again after a lost reply returns the first result instead of ALREADY_CANCELLED (REQUEST KEY RULE)

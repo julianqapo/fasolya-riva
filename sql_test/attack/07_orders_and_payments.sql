@@ -944,7 +944,26 @@ SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(g
 SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 1, %s, 'cash', 1300, 5000)$$, :k18, :eur),
   'K18 allowed: €1 cash with 1,300 IQD back');
 SELECT is(pg_temp.bill(:k18, 'paid'), '10', 'K18 the bill counts the 10 IQD that stayed');
-SELECT is(atk.drift(), '', 'K15-K18 every cache still matches its rows');
+-- K19 (0231): cancelling a payment with a request key. "Try again" with the same key returns the first result instead of
+-- ALREADY_CANCELLED and saves nothing again; the same key on another payment is refused. Fails on the code before 0231,
+-- which had no key and answered the retry with ALREADY_CANCELLED.
+SELECT pg_temp.k12_bill() AS k19 \gset
+SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 1000, 5000, 'cash')$$, :k19)) ->> 'payment')::bigint AS k19a \gset
+SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 2000, 5000, 'cash')$$, :k19)) ->> 'payment')::bigint AS k19b \gset
+SELECT gen_random_uuid() AS k19key \gset
+SELECT atk.val(atk.staff(901, 5003), format($$SELECT public.cancel_transaction(%s, 'typed twice', %L)$$, :k19a, :'k19key')) AS k19first \gset
+SELECT is(atk.val(atk.staff(901, 5003), format($$SELECT public.cancel_transaction(%s, 'typed twice', %L)$$, :k19a, :'k19key'))::text,
+  :'k19first', 'K19 allowed: Try again with the same key returns the first result');
+SELECT is((SELECT count(*)::int FROM public.reservation_transaction WHERE id_business = 901 AND id_reversed_transaction = :k19a), 1,
+  'K19 one cancellation row, never two');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.cancel_transaction(%s, 'other', %L)$$, :k19b, :'k19key'),
+  'REQUEST_KEY_REUSED', 'K19 the same key on another payment');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.cancel_transaction(%s, 'again', %L)$$, :k19a, gen_random_uuid()),
+  'ALREADY_CANCELLED', 'K19 a new tap on a cancelled payment');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.cancel_transaction(%s, 'no right', %L)$$, :k19b, gen_random_uuid()),
+  'NO_PERMISSION', 'K19 a login without cancel_payment, with a key');
+SELECT is(pg_temp.bill(:k19, 'paid'), '2000', 'K19 only the first payment is cancelled');
+SELECT is(atk.drift(), '', 'K15-K19 every cache still matches its rows');
 
 SELECT * FROM finish();
 ROLLBACK;

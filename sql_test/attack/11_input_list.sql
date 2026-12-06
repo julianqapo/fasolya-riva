@@ -52,7 +52,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('cancel_order_line', 'p_id_reservation_order:row p_is_wasted:choice', NULL),
   ('cancel_pending_order', 'p_id_business:row p_order_group:row', NULL),
   ('restore_cancelled_order', 'p_id_business:row p_order_group:row', NULL),
-  ('cancel_transaction', 'p_id_transaction:row p_note:text', NULL),
+  ('cancel_transaction', 'p_id_transaction:row p_note:text p_request_key:key', NULL),
   ('checkout_order', 'p_request_key:key p_id_business:row p_lines:json p_order_type:choice p_id_contact:row p_id_customer_location:row', '{id_product,quantity,note}'),
   ('close_bill', 'p_request_key:key p_id_reservation:row p_settle_way:choice p_amount:money p_id_currency:currency p_payment_method:method p_change_amount:money p_change_id_currency:currency p_tip_amount:money p_keep_change:choice p_id_business_customer:row p_refund_method:method p_note:text p_debt_amount:money p_write_off_amount:money', NULL),
   ('close_business', '', NULL),

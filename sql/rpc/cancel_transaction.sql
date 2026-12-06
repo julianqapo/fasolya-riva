@@ -1,14 +1,17 @@
--- cancel_transaction(p_id_transaction bigint, p_note text DEFAULT NULL) RETURNS jsonb
+-- cancel_transaction(p_id_transaction bigint, p_note text DEFAULT NULL, p_request_key uuid DEFAULT NULL) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
 -- PURPOSE:   Cancels one money row of a bill with a reversal row (REVERSAL RULE: currency, method and staff
 --            come from the original). A payment's change rows are cancelled with it; a change row is never
 --            cancelled on its own. On a closed bill a cancelled payment fails at the end (BILL_CLOSED):
 --            a closed bill changes only through the corrections.
--- INPUTS:    the money row; a note
+-- INPUTS:    the money row; a note; p_request_key (REQUEST KEY RULE, 0231): "Try again" after a lost reply returns the first
+--            result instead of ALREADY_CANCELLED. Example: on slow Wi-Fi the cashier cancels a mistyped payment, the reply
+--            is lost, and Try again said "Already cancelled", so they could not tell whether it worked. Last and with a
+--            default, so an app on the version before (no key) still cancels as before (Going back).
 -- OUTPUT:    {"cancelled": [ids of the reversal rows]}
--- TABLES:    reservation (lock), reservation_transaction (read, insert), log
--- LOCKS:     business lock and staff row; the bill FOR UPDATE
+-- TABLES:    request_key, reservation (lock), reservation_transaction (read, insert), log
+-- LOCKS:     business lock and staff row, request_key; the bill FOR UPDATE
 -- CHECKS:    permission 'cancel_payment'; the row is in this business (NOT_FOUND), not itself a cancellation
 --            (ALREADY_A_REVERSAL), not already cancelled (ALREADY_CANCELLED), not a change row (CHANGE_LINKED); a customer's
 --            debt that would go below 0 because part of it was already paid (DEBT_ALREADY_PAID), or that would change on a
@@ -16,21 +19,26 @@
 --            debt that would leave less owed on its bill than was paid on it (DEBT_ALREADY_PAID, by trigger, PAID DEBT STAYS, 0140)
 -- CALLED BY: bill screen
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
---            staff / customer from the login, never from inputs (RPC ONLY RULE). Not keyed: a second cancel finds the row cancelled.
+--            staff / customer from the login, never from inputs (RPC ONLY RULE). Keyed (0231); without a key a second cancel finds the row cancelled.
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, ALREADY_A_REVERSAL, ALREADY_CANCELLED, CHANGE_LINKED, BILL_CLOSED,
---            REFUND_TOO_BIG, INSUFFICIENT_FUNDS, DEBT_ALREADY_PAID, CUSTOMER_REMOVED
+--            REFUND_TOO_BIG, INSUFFICIENT_FUNDS, DEBT_ALREADY_PAID, CUSTOMER_REMOVED, REQUEST_KEY_REUSED
 
-CREATE FUNCTION public.cancel_transaction(p_id_transaction bigint, p_note text DEFAULT NULL)
+CREATE FUNCTION public.cancel_transaction(p_id_transaction bigint, p_note text DEFAULT NULL, p_request_key uuid DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE l record; o public.reservation_transaction%ROWTYPE; v_ids jsonb := '[]'::jsonb; v_id bigint; ch record;
-  v_con text;
+  v_con text; v_prev jsonb;
 BEGIN
 BEGIN
     SELECT * INTO l FROM public.fn_staff_login('cancel_payment');
+    IF p_request_key IS NOT NULL THEN   -- a retry of the same tap returns the first result (REQUEST KEY RULE)
+      v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'cancel_transaction',
+        pg_catalog.jsonb_build_object('t', p_id_transaction));
+      IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
+    END IF;
     SELECT * INTO o FROM public.reservation_transaction WHERE id_business = l.o_id_business AND id = p_id_transaction;
     IF NOT FOUND THEN
       PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('payment %s not found', p_id_transaction), 'reservation_transaction', p_id_transaction);
@@ -64,6 +72,9 @@ BEGIN
     END LOOP;
     PERFORM public.fn_log(l.o_id_business, 'reservation_transaction', o.id, 'insert',
       pg_catalog.jsonb_build_object('cancelled', v_ids, 'note', p_note), l.o_id_staff, NULL);
+    IF p_request_key IS NOT NULL THEN
+      RETURN public.fn_request_key_finish(l.o_id_business, p_request_key, pg_catalog.jsonb_build_object('cancelled', v_ids));
+    END IF;
     RETURN pg_catalog.jsonb_build_object('cancelled', v_ids);
 EXCEPTION WHEN check_violation THEN
   -- DEBT RULE: the customer's debt table rules refuse it; give the cashier the reason and the next step (CLEAR ERRORS, 0130)
@@ -77,6 +88,6 @@ EXCEPTION WHEN check_violation THEN
 END;
 END
 $$;
-ALTER FUNCTION public.cancel_transaction(bigint, text) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.cancel_transaction(bigint, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.cancel_transaction(bigint, text) TO authenticated;
+ALTER FUNCTION public.cancel_transaction(bigint, text, uuid) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.cancel_transaction(bigint, text, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.cancel_transaction(bigint, text, uuid) TO authenticated;

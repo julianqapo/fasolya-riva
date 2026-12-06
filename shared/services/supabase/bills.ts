@@ -110,7 +110,7 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
         p_payment_method: p.method, p_change_amount: p.change, p_change_id_currency: p.change > 0 ? p.changeIdCurrency ?? p.idCurrency : null,
         p_keep_change: p.keepChange ?? false });
     },
-    async cancelMoney(id, note) { await call("cancel_transaction", { p_id_transaction: id, p_note: note || null }); },
+    async cancelMoney(requestKey, id, note) { await call("cancel_transaction", { p_id_transaction: id, p_note: note || null, p_request_key: requestKey }); },
     async close(requestKey, idBill, s) {
       const args: Record<string, unknown> = { p_request_key: requestKey, p_id_reservation: idBill };
       if (s.way === "none" && s.refundMethod) Object.assign(args, { p_refund_method: s.refundMethod });

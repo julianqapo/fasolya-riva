@@ -415,6 +415,10 @@ WRITE-FLOW RULE:
     - Already safe without a key: cancels (the second finds the row already cancelled, REQUEST
       VALIDATION RULE), online approvals (UNIQUE on
       reservation_order.id_reservation_order_pending).
+    - cancel_transaction takes a key too (0231, last input, DEFAULT NULL so an older app still cancels). Nothing was saved
+      twice without it, but the retry answered ALREADY_CANCELLED although the first tap had worked. Example: on slow Wi-Fi
+      the cashier cancels a mistyped payment, the reply is lost, Try again says "Already cancelled", and they call the
+      manager to find out whether it worked; now Try again shows "Cancelled".
     - open_bill takes a key too (0106). A table's second call already returned its open bill, but a
       takeaway has no place to match, so a lost reply opened a second bill. Example: the cashier taps
       "New takeaway", the Wi-Fi drops, she taps "Try again": two empty takeaway bills were open.

@@ -30,7 +30,8 @@ kitchen, what was paid, what is left, and closing it.
   Remove, Done), **In the kitchen** (each sent line with Cooking or Ready;
   tapping one opens **Cancel, not made** (stock goes back) or **Cancel, wasted** (stays used), with the warning that it
   cannot be undone), and **Money** (every payment, debt or write-off; a cancelled one stays struck through; tapping one
-  opens **Cancel payment**, a reason and a warning).
+  opens **Cancel payment**, a reason and a warning; it carries a request key, so Try again after a lost reply shows it
+  cancelled, never "Already cancelled").
 - **Totals:** Subtotal, Discount (Add, or the discount: opens its window, percent or amount, before and after in view,
   Remove), Paid, and Left to pay (or Total) in large type.
 - **Pay** opens Take payment: paid by (cash, card, transfer), the number pad (`AmountPad`) with the currency beside the
