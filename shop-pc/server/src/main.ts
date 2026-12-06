@@ -23,6 +23,7 @@ import { createCloudVerifier } from "./jwt.ts";
 import { createCloud } from "./cloud.ts";
 import { createOrders, keepOrdersLive } from "./orders.ts";
 import { createPushRelay } from "./push.ts";
+import { createDebtRelay } from "./debts.ts";
 import { keepBillRequests } from "./bill-requests.ts";
 import { createPairing, ownDatabase } from "./pairing.ts";
 import { startLifecycle, type Lifecycle } from "./lifecycle.ts";
@@ -147,6 +148,8 @@ const zone = createBusinessZone({ adminUrl: config.adminDbUrl, cloud });   // fo
 const orders = cloud ? createOrders({ db, cloud, refusalsFile: join(config.dataDir, "app-order-refusals.json") }) : undefined;
 // a hybrid tablet's push sign-up, passed on for the staff member this PC checked (push.ts)
 const push = cloud ? createPushRelay({ db, cloud }) : undefined;
+// a hybrid tablet's debt requests, passed on to the cloud, and the cloud's answers for closing a bill (debts.ts)
+const debts = cloud ? createDebtRelay({ db, cloud }) : undefined;
 let stopOrders: (() => void) | null = null;
 
 // a hybrid business's product photos, in the PC's own folder (photos.ts, IMAGE SYNC RULE)
@@ -205,7 +208,7 @@ const updates = config.installDir && config.version && config.releasesUrl && pla
 // missing there (Readonly: nothing is). Example: the updates came later; a shop that always works on the emergency page was
 // never told of a new version, and Update now said there was none
 const handlerDeps: Readonly<Parameters<typeof createHandler>[0]> = { updates: updates ?? undefined, clockWrong: () => clock?.wrong() ?? false, now: loginNow, db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos, push, staffNow,
-  joins: cloud ? (idBill) => cloud.rpc<string[]>("read_bill_joins", { p_id_reservation: idBill }) : undefined,
+  debts,
   cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t: string, n: number) => cloudVerifier.verify(t, n), ready: cloudVerifier.ready } : undefined,
   emergency: () => emergency?.status() ?? null,
   // a new choice points the name at once, and looks at the emergency door again (the address just became known)

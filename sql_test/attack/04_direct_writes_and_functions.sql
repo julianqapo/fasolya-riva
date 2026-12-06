@@ -89,11 +89,12 @@ SELECT is(array_agg(conrelid::regclass::text || ' -> ' || confrelid::regclass::t
 --   through another function that logs: approve_online_order_cloud (approve_online_order), set_owner_pos_login
 --     (update_staff), record_damage / record_write_off / record_return_to_supplier / record_consumption (fn_record_movement)
 --   customer functions (RPC ONLY RULE exception: they write only cloud-only tables, which keep their own record):
---     add_contact, add_location, answer_chat, answer_debt, block_customer, cancel_pending_order, restore_cancelled_order, checkout_order, create_gift_wish,
+--     add_contact, add_location, answer_chat, answer_debt, answer_debt_request, block_customer, cancel_pending_order, restore_cancelled_order, checkout_order, create_gift_wish,
 --     delete_customer_account, gift_wish, join_reservation, leave_table, ask_for_bill, register_customer, remove_contact,
 --     remove_location, request_chat, send_chat_message, unblock_customer, update_my_profile, set_my_customer_language, add_favourite_business,
 --     remove_favourite_business
 --   reads only: get_business, get_menu, search_businesses, get_my_bill, list_gift_wishes, list_my_blocks, list_my_debts, list_my_orders, list_people_here,
+--     list_bill_debts, list_bill_debts_server, list_my_debt_requests, read_bill_debts,
 --     list_deleted_customers, read_bill_joins, get_sync_position, read_costs, list_stock, list_menu_products, list_customers, list_suppliers, list_expenses, list_logs, list_month_ends, report_period_sales, list_currencies, list_printers, list_bookings, list_closed_bills, list_app_orders, get_local_server_status, download_rows, get_sync_checksum,
 --     list_print_jobs_cloud, list_print_problems, server_dns_name, list_orphan_product_images, list_bill_requests
 --   local server steps (the owner's request is recorded, 0048): apply_sync_batch (saves pushed rows as they are),
@@ -102,6 +103,8 @@ SELECT is(array_agg(conrelid::regclass::text || ' -> ' || confrelid::regclass::t
 --     OWNER PASSWORD FROM THE CLOUD RULE; the cloud Log of a hybrid business is read only), set_pending_order_status, mark_lines_printed_cloud, push_system_errors
 --   device and upload state, not a person's change: save_push_subscription, remove_push_subscription,
 --     save_push_subscription_server, remove_push_subscription_server (a hybrid tablet's, passed on by its shop PC, 0184),
+--   a hybrid shop PC's debt requests (0236): ask_debt_server, remove_debt_request_server (the cloud Log of a hybrid business is
+--     read only; the request row keeps who asked, id_staff, and when)
 --     mark_bill_requests_sent (the shop PC's note of the asks it took; the customer's ask writes none: ask_for_bill),
 --     mark_product_image_uploaded (add_product_image logs the photo)
 --   sign-up: register_business (the business row and its created_at are the record; no staff exists before it)
@@ -111,7 +114,8 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace AND p.provolatile = 'v'
               AND has_function_privilege('authenticated', p.oid, 'EXECUTE') AND p.prosrc !~ 'fn_log\('
               AND p.proname <> ALL (ARRAY['approve_online_order_cloud', 'set_owner_pos_login', 'record_damage', 'record_write_off',
-                'record_return_to_supplier', 'record_consumption', 'add_contact', 'add_location', 'answer_chat', 'answer_debt', 'block_customer',
+                'record_return_to_supplier', 'record_consumption', 'add_contact', 'add_location', 'answer_chat', 'answer_debt', 'answer_debt_request', 'block_customer',
+                'list_bill_debts', 'list_bill_debts_server', 'list_my_debt_requests', 'read_bill_debts', 'ask_debt_server', 'remove_debt_request_server',
                 'cancel_pending_order', 'restore_cancelled_order', 'checkout_order', 'create_gift_wish', 'delete_customer_account', 'gift_wish', 'join_reservation',
                 'leave_table', 'ask_for_bill', 'register_customer', 'remove_contact', 'remove_location', 'request_chat', 'send_chat_message',
                 'unblock_customer', 'update_my_profile', 'set_my_photo', 'set_enable_chat', 'set_my_customer_language', 'add_favourite_business', 'remove_favourite_business', 'get_business', 'get_menu', 'get_my_bill', 'list_gift_wishes', 'list_my_blocks',

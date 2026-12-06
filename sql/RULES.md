@@ -587,7 +587,8 @@ WRITE-FLOW RULE:
     Lock order, always the same, so two transactions never wait on each other in a
     circle (a deadlock, which Postgres resolves by cancelling one cashier's action):
       business lock (fn_block_on_lockdown, both servers)
-      → place (a booking's place, BOOKING OVERLAP RULE) → booking → Reservation (the bill) → business_customer → customer_order_tracking
+      → place (a booking's place, BOOKING OVERLAP RULE) → booking → Reservation (the bill) → its debt requests (held by the
+        bill: DEBT CONFIRMED FIRST RULE point 11) → business_customer → customer_order_tracking
       → product → menu (the product's section, FOR SHARE: SECTION EMPTY RULE, 0123) → product_finish (batch)
       → product_price (read with FOR SHARE) → Invoice
       → business_supplier_summary → business_summary (the row's own currency first,
@@ -2466,7 +2467,7 @@ GIFT WISH RULE (closed decision, restaurant business type only):
 
 
 
-JOIN TABLE OWNERSHIP RULE (closed decision, do not re-open as an issue): join_table rows are CREATED ONLY BY THE CLOUD (customers join a table through cloud functions). The local server may READ the join_table rows of its own business from the cloud, read only and never copied (its sync account has a SELECT policy on them), to check a debt (DEBT FROM JOIN RULE). The local server NEVER creates, inserts or pushes join_table rows, and join_table NEVER enters sync_queue. The table exists only on the cloud (CLOUD ONLY, WHERE EACH TABLE EXISTS). The only change made on join_table because of the local server is DISCHARGING: when a reservation is closed, its join_table rows are set is_discharged = true. Ids of join_table rows are allocated by the cloud only.
+JOIN TABLE OWNERSHIP RULE (closed decision, do not re-open as an issue): join_table rows are CREATED ONLY BY THE CLOUD (customers join a table through cloud functions). The local server may READ the join_table rows of its own business from the cloud, read only and never copied (its sync account has a SELECT policy on them); for a debt it reads the bill's debt requests through read_bill_debts (DEBT CONFIRMED FIRST RULE; read_bill_joins for a shop PC on an older version). The local server NEVER creates, inserts or pushes join_table rows, and join_table NEVER enters sync_queue. The table exists only on the cloud (CLOUD ONLY, WHERE EACH TABLE EXISTS). The only change made on join_table because of the local server is DISCHARGING: when a reservation is closed, its join_table rows are set is_discharged = true. Ids of join_table rows are allocated by the cloud only.
 BILL CLOSED CLEANUP RULE (closed decision): staff close a bill with close_bill, the same function on both servers; there is no second close function. The cleanup of the bill's cloud-only rows is the cloud's own trigger:
   trg_reservation_discharge_joins (AFTER INSERT OR UPDATE ON Reservation, FOR EACH ROW; CLOUD ONLY, because it writes CLOUD ONLY tables)
     IF NEW.is_discharged = true AND (TG_OP = 'INSERT' OR OLD.is_discharged = false) THEN
@@ -2537,8 +2538,9 @@ could order at both.
 PUSH RULE (closed decision, owner, 2026-11-25; built 2026-11-28, 0150): every push of CLAUDE.md section 8 is sent from the
 cloud, in both modes, through one queue.
   1. push_outbox (cloud only): one row per notification waiting to be sent (who gets it, which event, which row).
-  2. Cloud triggers fill it, one per event of section 8 (a new online order, an order done or cancelled, a debt question,
-     a debt denied), and the nightly job adds the subscription reminders. The order_status trigger also runs for sync
+  2. Cloud triggers fill it, one per event of section 8 (a new online order, an order done or cancelled, a debt asked
+     before it exists (debt_request, DEBT CONFIRMED FIRST RULE, 0236), a debt question, a debt denied), and the nightly job
+     adds the subscription reminders. A debt question saved already confirmed (made from a confirmed request) sends none. The order_status trigger also runs for sync
      pushes, like the debt question trigger (DEBT CONFIRMATION RULE): it writes only push_outbox, a cloud-only table, so
      the pushed rows are still saved exactly as sent and sync never stops.
   3. Each event makes one row at most (UNIQUE on the event and its row), so a retried sync push or a second nightly run
@@ -2842,6 +2844,8 @@ their personal data erased everywhere; the money history stays correct.
        - On ALL their reservation_order_pending rows: delivery_phone and delivery_address
          replaced with the text '[erased]'.
        - customer_block rows where they are the blocker or the blocked: hard-deleted.
+       - Their debt requests still open (waiting or confirmed): 'closed', and the name and phone they shared erased (DEBT
+         CONFIRMED FIRST RULE, 0236). Why: a phone shared for a debt never made must not stay with the business.
        - Their Supabase login (auth user) is deleted, so they cannot log in again and the
          email is free for a new account. Except when the login's email owns a business: the answer then says
          delete_login: false and the cloud API keeps the login, because it also opens the business app (ONE LOGIN
@@ -3073,9 +3077,10 @@ ERROR LAYERS RULE (closed decision):
   with an open bill closed, or a bill on a place that is not available), CUSTOMER_HAS_DEBT (removing a customer who
   owes), ORDER_NOT_PENDING (an app order that is no longer waiting), PRODUCT_IS_PREPARED (stock for a dish cooked to
   order); each also raised by its table's guard trigger (DATABASE IS THE GATE RULE), DEBT_ALREADY_ANSWERED (answer_debt
-  with the other answer after the customer already answered, DEBT CONFIRMATION RULE), DEBT_NEEDS_JOIN (a debt on
-  an app customer who did not join that bill) and DEBT_NEEDS_INTERNET (hybrid: the bill's joins
-  cannot be read from the cloud right now), both DEBT FROM JOIN RULE, EMAIL_NOT_VERIFIED
+  with the other answer after the customer already answered, DEBT CONFIRMATION RULE), DEBT_NEEDS_CONFIRMATION (a debt on
+  an app customer without a request they confirmed), DEBT_NOT_CONFIRMED, DEBT_DENIED, DEBT_AMOUNT_CHANGED, DEBT_ALREADY_ASKED,
+  CUSTOMER_LEFT, DEBT_ALREADY_USED, DEBT_REQUEST_ENDED and DEBT_NEEDS_INTERNET (hybrid: the customer's answer cannot be read
+  from the cloud right now), all DEBT CONFIRMED FIRST RULE (DEBT_NEEDS_JOIN, DEBT FROM JOIN RULE, is no longer raised), EMAIL_NOT_VERIFIED
   (register_business: the login's email is not confirmed yet, BUSINESS REGISTRATION RULE),
   LOGIN_AGAIN (an owner's login whose email is no longer business.email; also a POS token from before the last
   password or username change, suspension or removal, or without a 12-hour lifetime, STAFF TOKEN RULE), CHANGE_NOT_PENDING (confirm_email_change on
@@ -5159,12 +5164,11 @@ Two businesses may use the same names.
   people. Now the second is refused, and the cashier picks the Omar already in the list.
 
 If the person is a registered Customer taking debt:
-  create business_customer with id_customer = Customer.id, taken from the bill's join list
-  (the customers who joined it by scanning its QR code), never typed by staff.
+  the business_customer with id_customer = Customer.id is found or made by close_bill from the debt request the
+  customer confirmed (DEBT CONFIRMED FIRST RULE), with the name and phone they shared; never typed or picked by staff.
   NEVER leave id_customer = NULL for a registered customer.
-  The debt itself is allowed only on a bill that customer joined (DEBT FROM JOIN RULE). With no
-  internet (hybrid), the join list cannot be read: staff record the person as a customer without
-  the app (name and phone) instead.
+  With no internet (hybrid), the customer's answer cannot be read: staff record the person as a customer without the app
+  (name and phone) instead, or take a payment.
 
 DEBT RULE (closed decision): what a customer owes is their debt rows minus their debt payments.
   - A 'debt' row (close_bill) holds the bill (id_reservation) and who owes it
@@ -5226,33 +5230,61 @@ Debt only on an active customer:
   Why: a debt on a hidden customer is never collected. Example: the owner removes a duplicate
   "Ahmed (old)"; a cashier picks him at closing for a 25,000 debt, and nobody ever sees it.
 
-DEBT FROM JOIN RULE (closed decision, strict, every business type): a new debt (a positive
-'debt' row: close_bill, or correct_transaction moving a debt to another customer) on a
-business_customer linked to an app account (business_customer.id_customer is set) is allowed
-ONLY if that app customer joined this bill by scanning its QR code (a join_table row of this
-business, this bill and this customer, open or already ended). Otherwise DEBT_NEEDS_JOIN and
-nothing is saved. Staff can never put a debt on an app customer by picking or typing them.
-  - Customers without the app are not affected: their business_customer row has no id_customer
-    and takes debt by name and phone, as before.
-  - Rows that only lower a debt (debt payments, forgiving, MONEY BACK's negative 'debt' rows,
-    cancellations) are not checked.
-  - Where it is checked (join_table exists only on the cloud):
-      - Cloud mode: the cloud-only trigger trg_reservation_transaction_debt_join (BEFORE INSERT
-        ON reservation_transaction; a normal trigger, so it does not run for sync pushes) checks
-        join_table itself.
-      - Hybrid: the shop PC's own trigger of the same name (0210) saves such a debt only when the cloud said, for this
-        very save, that this customer joined this bill. The first try saves nothing and names the bill
-        (DEBT_NEEDS_INTERNET); the shop PC program reads that bill's joins from the cloud, read only (read_bill_joins,
-        JOIN TABLE OWNERSHIP RULE), and runs the same call once more with the answer set in app.bill_joins for that
-        transaction. Not in the list → DEBT_NEEDS_JOIN. The cloud cannot be reached → the tablet gets
-        DEBT_NEEDS_INTERNET: staff put the debt on a customer without the app (a business_customer by name and phone), or
-        the customer pays. Why in the table: the rule covers every function that saves a debt, a future one too
-        (DATABASE IS THE GATE RULE). Why it was missing (found 2026-12-03): only the cloud's trigger and the function the
-        PC should ask were built, so a hybrid shop's PC checked nothing.
-  Why: debt is money a person is told they owe. If staff could put it on any app account, a
-  cashier could put a bill on a stranger who never sat there, and that person would see a debt
-  in their app for food they never ate. Example: Ali's 50,000 bill is put on Sara's account by
-  mistake or on purpose; with this rule it is refused, because Sara never joined that bill.
+DEBT FROM JOIN RULE (replaced 2026-12-05, 0235, by the DEBT CONFIRMED FIRST RULE below): a debt on a customer with the app
+was allowed when they had joined the bill by its QR code (trg_reservation_transaction_debt_join; on the shop PC 0210, with
+app.bill_joins read by read_bill_joins). Joining is no longer enough: the customer confirms first. read_bill_joins and
+find_or_create_app_business_customer stay for a shop PC or an app still on an older version (Releases and updates, Going
+back); a debt they lead to is refused with DEBT_NEEDS_CONFIRMATION.
+
+DEBT CONFIRMED FIRST RULE (closed decision, owner, 2026-12-05, 0235–0237, strict, every business type): a debt on a customer
+with the app exists only once the customer agreed to it on their phone. The bill stays open until then.
+  1. Staff choose who owes it among the guests with the app seated at the bill, by the nickname the other guests see
+     (list_bill_debts): never a phone, an email or the account's name. Why: a waiter must not be able to read the phone
+     numbers of everyone who scans a table's code. Example: Omar, Sara and Lana sit at table 5; the cashier sees "omar_s",
+     "sara" and "Guest 3", nothing more.
+  2. Staff ask one of them for an amount (ask_debt, take_payment): a debt_request row (cloud only, never synced), 'pending',
+     and a push "Riva asks you to confirm a debt of 10,000 IQD" (PUSH RULE). One open request per guest (DEBT_ALREADY_ASKED);
+     a guest who left the table is not asked (CUSTOMER_LEFT); a closed bill neither (BILL_CLOSED).
+  3. The customer confirms, choosing one of their own phones the business may call, or denies (answer_debt_request, the
+     bell in the customer app). The same answer again answers the same; the other answer afterwards is
+     DEBT_ALREADY_ANSWERED; a request that ended is DEBT_REQUEST_ENDED; confirming without a phone is PHONE_REQUIRED.
+  4. Only then do staff see the customer's name and the phone they chose (list_bill_debts), so they can call them if the
+     debt is never paid. Why: the phone is shared for this one debt, by the customer's own choice. Example: Omar confirms
+     10,000 IQD; the cashier sees "Omar Saleh · 0770 123 4567" and closes the bill on him.
+  5. close_bill takes the confirmed request (p_id_debt_request), never a business customer: the debt is exactly the amount
+     confirmed (DEBT_AMOUNT_CHANGED), in the base currency; a request still waiting is DEBT_NOT_CONFIRMED, a denied one
+     DEBT_DENIED, one taken back or of another bill NOT_FOUND. It finds or makes the business customer of that account,
+     named as the account (CUSTOMER NAME RULE: a name taken → CUSTOMER_NAME_TAKEN, and staff type the full name, p_name),
+     and saves the phone they shared on it when no other customer has it. The debt row names its request
+     (reservation_transaction.id_debt_request, UNIQUE: one debt per request).
+  6. Staff take a request back while the bill is open (remove_debt_request): waiting, confirmed or denied, so the guest can
+     be asked again, e.g. for another amount. One already used is DEBT_ALREADY_USED. The shared phone is erased.
+  7. When the bill closes, the request its debt was made from becomes 'used' and every other open one 'closed', their phones
+     erased (fn_discharge_join_tables). A deleted account closes its open requests and erases their phones
+     (CUSTOMER ACCOUNT DELETION RULE).
+  8. Held by the tables (DATABASE IS THE GATE RULE): trg_reservation_transaction_debt_join refuses a positive debt on a
+     business customer with id_customer unless it names a confirmed request of this bill, for this customer and amount
+     (DEBT_NEEDS_CONFIRMATION, DEBT_NOT_CONFIRMED, DEBT_DENIED, DEBT_AMOUNT_CHANGED, NOT_FOUND); a request on a customer
+     without the app is INVALID_VALUE; correct_transaction moving a debt onto an app customer is refused the same way.
+     trg_debt_request_guard holds the request's own life: born 'pending' with no name or phone, only forward (pending →
+     confirmed, denied, removed, closed; confirmed → used, removed, closed; denied → removed; removed or closed → used only
+     after a confirmation), what was asked never changes, a name and a phone only with the confirmation.
+  9. Hybrid: the requests are the cloud's. The shop PC passes a tablet's list, ask and remove on to the cloud for the staff
+     member it checked (list_bill_debts_server, ask_debt_server, remove_debt_request_server; shop-pc/server/src/debts.ts),
+     and the cloud's staff functions refuse a hybrid business (HYBRID_READ_ONLY). Closing on a request, the shop PC's own
+     trigger first refuses with DEBT_NEEDS_INTERNET naming the bill; the program reads the bill's requests (read_bill_debts)
+     and runs the call once more with them in app.bill_debts. No internet: DEBT_NEEDS_INTERNET reaches the tablet, and staff
+     take a payment or put the debt on a customer without the app. A request the shop PC used before the cloud heard of it
+     and then taken back becomes 'used' when the debt reaches the cloud. Why in the shop PC's table too: hybrid writes are the
+     shop PC's, and a function that forgot the check could put a debt on anyone.
+  10. Customers without the app are not affected: a business customer by name and phone takes debt as before. Rows that
+      only lower a debt (payments, forgiving, MONEY BACK, cancellations) are not checked.
+  11. Lock order: every staff writer of a request (ask, remove, close) locks the bill first; the request is held by its bill.
+      The customer's answer locks only the request; an account deletion locks the Customer row, then its requests.
+  Why: a debt is money a person is told they owe. Joining the table proved the person sat there, not that they agreed to
+  pay later. Example: four friends at table 5 leave; the cashier puts the whole 60,000 bill on Sara, who had only scanned the
+  menu. Now Sara's phone asks her first, she denies, and the bill stays open until someone pays or agrees.
+  (Replaced: DEBT FROM JOIN RULE, above.)
 DEBT CONFIRMATION RULE (closed decision, owner's design, 2026-11-23): a debt counts against a customer's app account only
 once the customer confirmed it. Every positive 'debt' row (not a cancellation) on a business customer linked to an app
 account makes a question for that customer, saved on the cloud in debt_confirmation (cloud only): "Riva's restaurant says
@@ -5276,7 +5308,10 @@ debt, like signing a tab.
      owed on that bill today and the answer); they have no read on the business's debt rows (a guard test). Staff who
      handle debts (take_payment, manage_customers, corrections) and the business's active local server read the
      answers through RLS; Realtime sends them at once (REALTIME RULE).
-  6. The DEBT FROM JOIN RULE stays: staff cannot even send a question to a stranger who never scanned that bill's QR.
+  6. A debt made from a confirmed request (DEBT CONFIRMED FIRST RULE, 0235) was already agreed: its question is saved
+     'confirmed' at once, with no push, when the cloud finds that request confirmed for the same bill, customer and amount.
+     Every other debt on an app account (one from before 0235, or pushed by a shop PC still on an older version) is asked
+     as before.
   7. Debts someone had before they used the app (by name and phone) are not on their app account, so nothing is asked.
   Why: in hybrid mode the shop's PC is the source of truth and the cloud saves its rows as sent, so someone who opens
   the PC's database can write a debt by hand on any app customer. Example: at night someone puts Ali's 50,000 IQD bill

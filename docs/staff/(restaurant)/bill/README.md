@@ -6,10 +6,10 @@ kitchen, what was paid, what is left, and closing it.
 - Who sees it: restaurant staff; sending needs `take_orders`, payments and closing their own permissions (the database
   refuses otherwise: NO_PERMISSION).
 - Data: `shared/services/bills.ts` (`bill`, `send`, `cancelLine`, `setDiscount`, `removeDiscount`, `pay`, `cancelMoney`,
-  `close`, `watch`), `menu.ts` (`load`, for the dish picker), `customers.ts` (`list`, `findOrAdd`, for a debt).
+  `close`, `watch`, `debts`, `askDebt`, `removeDebt`), `menu.ts` (`load`, for the dish picker), `customers.ts` (`list`, `findOrAdd`, for a debt).
   Reads `reservation`, `reservation_order`, `reservation_transaction`, `reservation_discount`, `currency`; writes only
   through send_order, cancel_order_line, set_discount, remove_discount, record_payment, cancel_transaction, close_bill,
-  find_or_create_business_customer. Live: a change on another tablet refreshes the bill (Realtime).
+  find_or_create_business_customer, ask_debt, remove_debt_request (and reads list_bill_debts). Live: a change on another tablet refreshes the bill (Realtime).
 - The id is read in the browser (the staff app is plain files: no path part per bill, CLAUDE.md section 2).
 
 ## What staff see and do (as designed in `parked/apple-design/`, owner 2026-11-27)
@@ -41,8 +41,7 @@ kitchen, what was paid, what is left, and closing it.
   dollars always closes. Example: $30 for a 31,500 bill; the cashier gives 7,000 back and the rest is the waiter's tip.
 - **Send to kitchen · n** sends every line not sent yet in one go (SEND ORDER RULE); when nothing waits it becomes
   **Close bill**: Total, Paid and Still to settle at the top, then three parts in any mix: Payment (each one saved at once
-  with Save payment), Debt (a customer and an amount; one with the app only if they joined this bill, DEBT FROM JOIN
-  RULE; the list narrows as a name or phone is typed, and a new customer's name may not be another's, capitals ignored:
+  with Save payment), Debt (a customer and an amount; the list narrows as a name or phone is typed, and a new customer's name may not be another's, capitals ignored:
   CUSTOMER_NAME_TAKEN, CUSTOMER NAME RULE, so staff pick that one or write the full name. A new customer is saved before
   the close and stays chosen, so if the close is refused, Try again closes on them instead of adding them twice) and Write-off (an amount and a reason; shown only to a login that holds write_off_bill, read once with the page through
   the Staff service's `holds`, so nobody fills in what they cannot save: WRITE-OFF PERMISSION RULE). The debt and the write-off typed come off what is
@@ -59,6 +58,19 @@ kitchen, what was paid, what is left, and closing it.
   extra question, a debt's customer list); tapping the amount brings them back, so the window fits a 390x844 phone.
   Why: the customer may pay part, owe part and get part forgiven on one bill. Example: Sara pays $50, Omar 20,000 by
   card, 10,000 goes on Omar's debt and 5,000 is written off. After closing, the floor opens.
+- **A debt on a guest with the app** (DEBT CONFIRMED FIRST RULE): the Debt part lists first "At this table": everyone who
+  joined the bill, by the nickname the other guests see, never a phone or an email (list_bill_debts; on a hybrid shop PC the
+  PC passes it on, shop-pc/server/src/debts.ts). Tapping a guest and **Ask to confirm** sends the amount typed to their
+  phone (ask_debt): the row says "Waiting for their answer" and the window reads it again every 10 seconds. Once they
+  confirm, the row shows their name and the phone they chose to share, and Close puts the debt on them (a business customer
+  made from the request; if that name is another customer's, the full name is asked: CUSTOMER_NAME_TAKEN). A denial says
+  so. **✕** takes the request back while the bill is open (remove_debt_request), waiting, confirmed or denied; a shared
+  phone is erased. "Your customers" below lists the customers without the app, as before. Close is refused, each in its
+  own words: DEBT_NOT_ASKED, DEBT_NOT_CONFIRMED, DEBT_DENIED, DEBT_AMOUNT_CHANGED (the amount typed is not the one they
+  confirmed), DEBT_NEEDS_INTERNET (a shop PC that cannot reach the cloud), and picking a guest's own customer row by hand
+  is DEBT_NEEDS_CONFIRMATION. Why: joining proves someone sat there, not that they agreed to pay later; and staff must not
+  collect guests' numbers, but must have the number of someone who owes. Example: four friends leave table 5; the cashier
+  asks Sara for 60,000; Sara taps Confirm and shares 0770…; only then does the bill close, and the phone shows on her row.
 - Every send, payment and close carries a request key: a double tap or "Try again" saves it once. Changed and tapped
   again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved: the screen says so in
   plain words (a shared message, on every staff page that sends a key), the bill reloads to show what was saved, the

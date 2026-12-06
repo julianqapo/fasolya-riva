@@ -16,6 +16,7 @@ import { readCatalog } from "./schema.ts";
 import { createHandler } from "./server.ts";
 import { readFileSync } from "node:fs";
 import { CLOUD_ONLY_FUNCTIONS, RELAYED_FUNCTIONS } from "./cloud-calls.ts";
+import { createDebtRelay } from "./debts.ts";
 import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
 import { signJwt, verifyJwt } from "./jwt.ts";
 import { createLive, listen } from "./live.ts";
@@ -533,48 +534,95 @@ test("the database does not answer: the tablet is told exactly that, and the nex
   pc.close(); await gone.close();
 });
 
-test("a debt on a customer with the app: the PC asks the cloud who joined the bill; not joined or no internet saves nothing", { skip }, async (t) => {
-  const sara = randomUUID(), other = randomUUID(), asked: number[] = [];
-  let cloud: () => Promise<string[]> = async () => [];
-  const pc = await anotherPc({ joins: (idBill) => { asked.push(idBill); return cloud(); } });
+test("a debt on a customer with the app: the PC reads what the customer answered on the cloud; not confirmed or no internet saves nothing", { skip }, async (t) => {
+  const sara = randomUUID(), saraName = `Sara ${sara.slice(0, 8)}`, saraPhone = `077${String(Date.now()).slice(-8)}`, reqId = Date.now() % 1e9, asked: number[] = [];
+  let cloud: () => Promise<unknown> = async () => [];
+  // the cloud's answers stand in for the cloud (no customer's phone can answer a test), the bills and debts are this PC's own
+  const pc = await anotherPc({ debts: { relay: async () => { throw new Error("not asked here"); }, read: (idBill: number) => { asked.push(idBill); return cloud(); } } as never });
   t.after(pc.close);
   const owner = await signJwt(claimsFor(1, Number((await admin.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id),
     Math.floor(Date.now() / 1000), randomUUID()), KEY);
   const rpc = (fn: string, body: object) => fetch(`${pc.url}/rest/v1/rpc/${fn}`, { method: "POST", body: JSON.stringify(body),
     headers: { authorization: `Bearer ${owner}`, "content-type": "application/json" } });
   const code = async (r: Response) => r.status === 200 ? "saved" : JSON.parse((await r.json()).details).code as string;
-  // a customer with the app reaches this PC with a bill they joined on the cloud; no function here makes one
-  const customer = async (app: string | null) => Number((await admin.query("INSERT INTO public.business_customer (id_business, name, id_customer) VALUES (1, 'Debt test', $1) RETURNING id", [app])).rows[0].id);
   const bill = async () => {
     const id = (await (await rpc("open_bill", { p_request_key: randomUUID(), p_id_place: null, p_order_type: "takeaway" })).json()).id_reservation as number;
     assert.equal((await rpc("send_order", { p_request_key: randomUUID(), p_id_reservation: id, p_lines: [{ id_product: 1001, quantity: 1 }] })).status, 200);
     return id;
   };
-  const debts = async (id: number) => Number((await admin.query("SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND id_reservation = $1", [id])).rows[0].count);
-  const withApp = await customer(sara), b = await bill();
-  const close = { p_request_key: randomUUID(), p_id_reservation: b, p_settle_way: "debt", p_id_business_customer: withApp };
+  const debts = async (id: number) => (await admin.query("SELECT id_debt_request FROM public.reservation_transaction WHERE id_business = 1 AND id_reservation = $1 AND type = 'debt'", [id])).rows;
+  const b = await bill();
+  const owed = Number((await admin.query("SELECT final_total - paid AS left FROM public.reservation WHERE id_business = 1 AND id = $1", [b])).rows[0].left);
+  const request = (status: string, amount = owed) => ({ id: reqId, status, id_customer: sara, amount,
+    ...(status === "confirmed" ? { name: saraName, phone: saraPhone } : {}) });
+  const close = { p_request_key: randomUUID(), p_id_reservation: b, p_settle_way: "debt", p_id_debt_request: reqId };
 
   cloud = async () => { throw new Error("the internet is down"); };
   assert.equal(await code(await rpc("close_bill", close)), "DEBT_NEEDS_INTERNET");
-  for (const odd of [null, "x", { customers: [sara] }]) { cloud = async () => odd as never; assert.equal(await code(await rpc("close_bill", close)), "DEBT_NEEDS_INTERNET", "not the cloud's answer"); }
-  cloud = async () => [other];
-  assert.equal(await code(await rpc("close_bill", close)), "DEBT_NEEDS_JOIN", "someone else joined this bill");
-  assert.equal(await debts(b), 0, "nothing saved");
+  for (const odd of [null, "x", { requests: [] }]) { cloud = async () => odd; assert.equal(await code(await rpc("close_bill", close)), "DEBT_NEEDS_INTERNET", "not the cloud's answer"); }
+  cloud = async () => [request("pending")];
+  assert.equal(await code(await rpc("close_bill", close)), "DEBT_NOT_CONFIRMED", "Sara has not answered yet");
+  cloud = async () => [request("confirmed", owed - 1)];
+  assert.equal(await code(await rpc("close_bill", close)), "DEBT_AMOUNT_CHANGED", "she confirmed another amount");
+  assert.deepEqual(await debts(b), [], "nothing saved");
   const logged = (await admin.query("SELECT error_code FROM public.system_error_log WHERE id_business = 1 AND error_details::text LIKE $1", [`%${close.p_request_key}%`])).rows.map((r) => r.error_code);
-  assert.deepEqual(logged.sort(), ["DEBT_NEEDS_INTERNET", "DEBT_NEEDS_INTERNET", "DEBT_NEEDS_INTERNET", "DEBT_NEEDS_INTERNET", "DEBT_NEEDS_JOIN"], "each refusal logged once, never the question in between");
-  cloud = async () => [other, sara];
-  assert.equal(await code(await rpc("close_bill", close)), "saved", "she joined it");
+  assert.deepEqual(logged.sort(), ["DEBT_AMOUNT_CHANGED", "DEBT_NEEDS_INTERNET", "DEBT_NEEDS_INTERNET", "DEBT_NEEDS_INTERNET", "DEBT_NEEDS_INTERNET", "DEBT_NOT_CONFIRMED"],
+    "each refusal logged once, never the question in between");
+  cloud = async () => [request("confirmed")];
+  assert.equal(await code(await rpc("close_bill", close)), "saved", "she confirmed it");
   assert.deepEqual([...new Set(asked)], [b], "only this bill was asked about");
-  assert.equal(await debts(b), 1);
+  assert.deepEqual((await debts(b)).map((r) => Number(r.id_debt_request)), [reqId], "the debt names her request");
+  assert.deepEqual((await admin.query("SELECT name, phone_number FROM public.business_customer WHERE id_business = 1 AND id_customer = $1", [sara])).rows,
+    [{ name: saraName, phone_number: saraPhone }], "she is the business's customer now, with the phone she shared");
   // "Try again" after a lost reply, with the internet gone meanwhile: the saved answer, and no question
   cloud = async () => { throw new Error("the internet is down"); };
   const before = asked.length;
   assert.equal(await code(await rpc("close_bill", close)), "saved");
-  assert.equal(await debts(b), 1, "not saved twice");
+  assert.equal((await debts(b)).length, 1, "not saved twice");
+  // picking her by hand from the customers: refused before the cloud is asked
+  const sarasRow = Number((await admin.query("SELECT id FROM public.business_customer WHERE id_business = 1 AND id_customer = $1", [sara])).rows[0].id);
+  assert.equal(await code(await rpc("close_bill", { p_request_key: randomUUID(), p_id_reservation: await bill(), p_settle_way: "debt", p_id_business_customer: sarasRow })),
+    "DEBT_NEEDS_CONFIRMATION");
   // a customer without the app, no internet: as always
-  const b2 = await bill();
-  assert.equal(await code(await rpc("close_bill", { p_request_key: randomUUID(), p_id_reservation: b2, p_settle_way: "debt", p_id_business_customer: await customer(null) })), "saved");
+  const plain = (await (await rpc("find_or_create_business_customer", { p_name: `No app ${randomUUID().slice(0, 8)}` })).json()).id as number;
+  assert.equal(await code(await rpc("close_bill", { p_request_key: randomUUID(), p_id_reservation: await bill(), p_settle_way: "debt", p_id_business_customer: plain })), "saved");
   assert.equal(asked.length, before, "the cloud is not asked about them");
+});
+
+test("a hybrid tablet's debt requests: passed on for the staff member this PC checked; garbage and the wrong login reach no cloud", { skip }, async (t) => {
+  const sent: [string, unknown][] = [];
+  // the cloud stands in for itself (its own side is tested in sql_test/attack/63_debt_requests.sql); the login check is this PC's
+  const cloud = { businessId: () => 1, rpc: async (fn: string, body: unknown) => { sent.push([fn, body]); return { asked: fn }; } } as never;
+  const pc = await anotherPc({ debts: createDebtRelay({ db, cloud }) });
+  t.after(pc.close);
+  const idOwner = Number((await admin.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id);
+  const owner = await signJwt(claimsFor(1, idOwner, Math.floor(Date.now() / 1000), randomUUID()), KEY);
+  const call = (fn: string, body: unknown, tok = owner) => fetch(`${pc.url}/rest/v1/rpc/${fn}`, { method: "POST",
+    body: typeof body === "string" ? body : JSON.stringify(body), headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" } });
+  const answer = async (r: Response) => r.status === 200 ? await r.json() : `${r.status} ${(await r.json()).code}`;
+
+  assert.deepEqual(await answer(await call("list_bill_debts", { p_id_reservation: 5 })), { asked: "list_bill_debts_server" });
+  assert.deepEqual(await answer(await call("ask_debt", { p_id_join_table: 3, p_amount: 1500 })), { asked: "ask_debt_server" });
+  assert.deepEqual(await answer(await call("remove_debt_request", { p_id_debt_request: 9 })), { asked: "remove_debt_request_server" });
+  assert.deepEqual(sent, [["list_bill_debts_server", { p_id_reservation: 5 }], ["ask_debt_server", { p_id_staff: idOwner, p_id_join_table: 3, p_amount: 1500 }],
+    ["remove_debt_request_server", { p_id_debt_request: 9 }]], "for the staff member of the login, never one the tablet names");
+  sent.length = 0;
+  // NOTHING STOPS THE PROGRAM: what no app sends is refused here, the cloud is never asked, and a real call is still answered
+  for (const [fn, body, want] of [["ask_debt", "{", "400 PGRST102"], ["ask_debt", "[]", "400 PGRST102"], ["ask_debt", "null", "400 PGRST102"],
+    ["ask_debt", { p_id_join_table: "3", p_amount: 1500 }, "400 INVALID_VALUE"], ["ask_debt", { p_id_join_table: 3, p_amount: 1.5 }, "400 INVALID_VALUE"],
+    ["ask_debt", { p_id_join_table: 3 }, "400 INVALID_VALUE"], ["ask_debt", { p_id_join_table: 3, p_amount: 1e300 }, "400 INVALID_VALUE"],
+    ["ask_debt", { p_id_join_table: 3, p_amount: 1500, p_id_staff: 1 }, "404 PGRST202"], ["list_bill_debts", { p_id_reservation: { a: 1 } }, "400 INVALID_VALUE"],
+    ["remove_debt_request", {}, "400 INVALID_VALUE"], ["remove_debt_request", "x".repeat(5000), "400 PGRST102"]] as [string, unknown, string][])
+    assert.equal(await answer(await call(fn, body)), want, `${fn} ${JSON.stringify(body).slice(0, 40)}`);
+  // Adam's login on Riva's PC, and a new staff member of Riva who may not take payments
+  const adam = await signJwt(claimsFor(2, 1000, Math.floor(Date.now() / 1000), randomUUID()), KEY);
+  assert.equal(await answer(await call("list_bill_debts", { p_id_reservation: 5 }, adam)), "403 NO_PERMISSION");
+  const name = `cook${randomUUID().slice(0, 6)}`;
+  assert.equal((await call("add_staff", { p_username: name, p_password: "Cook#2026x" })).status, 200);
+  const cook = (await (await loginAs(name, "Cook#2026x")).json()).token as string;
+  assert.equal(await answer(await call("ask_debt", { p_id_join_table: 3, p_amount: 1500 }, cook)), "403 NO_PERMISSION");
+  assert.deepEqual(sent, [], "the cloud was never asked");
+  assert.deepEqual(await answer(await call("list_bill_debts", { p_id_reservation: 5 })), { asked: "list_bill_debts_server" }, "a real tablet is still answered");
 });
 
 test("a waiter switched off while their login still lasts: refused at every door this PC answers itself, in both modes, live updates too", { skip }, async (t) => {

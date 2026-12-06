@@ -103,6 +103,17 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-05 (staff Bill's Close window and the customer's bell card: a debt asked before it exists, DEBT CONFIRMED FIRST RULE): both
+dev servers on the local copy of the cloud database, Riva's waiter and Sara signed in, Sara joined tables 5 and 77 by their QR links,
+every bill, request and answer made through the real functions. The Close window with guests at the table: all 13 sizes of section 3 in
+English, and 1024×768, 1366×600, 768×1024, 390×844, 360×600 in Arabic. The bell card (no phone, two phones): 390×844, 360×600 and
+1024×768, English and Arabic. `scripts/ui-sweep.js` found nothing; its two "touch" lines in the Close window were rows hidden inside the
+scrolling list (their boxes checked against the list). Done on screen: the guest by nickname with no phone; Close before asking; Ask; the
+card with no phone ("Add a phone" opens Account); with two phones, the second chosen; the staff row picking up Confirmed (name and phone)
+and Denied within 10 s; ✕ on a denied request; the bill closed on the debt, and another paid in cash. Fixed: the card said "Add a phone"
+while two phones were listed (the phones arrived after the card first showed); the Close window's body scrolled 100px at 390×844 with
+guests (the two lists now share the room). Not checked: Kurdish and Syriac by eye, a real phone, a hybrid shop PC by screen.
+
 2026-12-04 (staff app, Settings: "Go back to the cloud"; the setup page with a full disk): the staff dev server on the development copy of
 the cloud database, a new owner signed up by email code, a PC approved and the switch going on, all through the real functions (the page
 view only). All 13 sizes of section 3, English light and Arabic dark: the Business part, the new window, and the window with an error.

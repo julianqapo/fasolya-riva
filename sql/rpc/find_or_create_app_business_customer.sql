@@ -1,8 +1,10 @@
 -- find_or_create_app_business_customer(p_id_join_table bigint, p_name text DEFAULT NULL) RETURNS jsonb
 --
 -- RUNS ON:   cloud only
--- PURPOSE:   Cloud mode: staff pick an app customer from the bill's join list to give them credit (DEBT FROM JOIN RULE). Finds or
---            adds the business's customer row linked to that app account; the link comes from the join, never typed.
+-- PURPOSE:   Cloud mode: staff pick an app customer from the bill's join list to give them credit (the replaced DEBT FROM JOIN
+--            RULE). Finds or adds the business's customer row linked to that app account; the link comes from the join, never
+--            typed. Since 0235 a debt on that row needs the customer's confirmed request (DEBT CONFIRMED FIRST RULE: close_bill
+--            makes the row itself from the request); kept for a staff app still on an older version.
 -- INPUTS:    the join (a customer who joined one of this business's bills); the full name staff type when the account's
 --            name is already another customer's (0234; empty = the account's name)
 -- OUTPUT:    {"id": the business customer}

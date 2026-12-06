@@ -261,6 +261,7 @@
   "table.printer": "a printer",
   "table.business_sync": "the sync setting",
   "table.business_email_change": "the business email",
+  "table.debt_request": "Debt request",
   "unsent.title": "Changes not sent to the cloud",
   "unsent.line": "This shop PC was switched off. Enter each item on {address}.",
   "unsent.count": "{n} things to enter on the cloud",

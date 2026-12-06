@@ -595,6 +595,12 @@ owner row, and her sign-up fails.
   the question and the answer live in `debt_confirmation`, cloud only, made by a cloud trigger
   that also runs for synced debts, so a debt written by hand on the shop's PC is asked about too
   (sql/RULES.md: DEBT CONFIRMATION RULE).
+- A debt on a customer with the app is asked before it exists (owner, 2026-12-05): staff choose a guest seated at the
+  bill by nickname, never a phone or an email, and ask an amount; the customer confirms on their phone with a phone of
+  their own the business may call, or denies; the bill closes on them only once they confirmed, and staff see their name
+  and phone only then. The requests live in `debt_request`, cloud only (sql/RULES.md: DEBT CONFIRMED FIRST RULE).
+  Why: joining the table proves someone sat there, not that they agreed to pay later. Example: four friends leave table 5;
+  the cashier cannot put the 60,000 bill on Sara unless Sara's phone says yes.
 - Customer writes never touch money tables directly; they only go through this table.
 - `join_table` is also created only by the cloud (sql/RULES.md: JOIN TABLE OWNERSHIP RULE).
 - Customer chat (`customer_chat`, `customer_chat_message`, `customer_block`) is cloud only,
@@ -1636,6 +1642,7 @@ know without watching the screen.
 | A customer places an online order (new row in `reservation_order_pending`) | Staff of that business | cloud |
 | An order is done (new `order_status` row with status `done`) | The customer who ordered, and staff | cloud |
 | Staff cancel an approved order (new `order_status` row `cancelled`, with the reason) | The customer who ordered | cloud |
+| Staff ask a seated customer to confirm a debt before it exists (new `debt_request` row, "confirm or deny"; sql/RULES.md: DEBT CONFIRMED FIRST RULE) | That customer | cloud |
 | A debt is put on a customer's app account (new `debt_confirmation` row, "confirm or deny") | That customer | cloud |
 | A customer denies a debt (`debt_confirmation` row becomes `denied`) | The owner, and staff who handle debts | cloud |
 | The business's paid time ends in 7, 3 or 1 days (`business.subscribed_until`, SUBSCRIPTION RULE) | The owner | cloud |

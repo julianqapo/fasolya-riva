@@ -11,6 +11,7 @@ export const frameHelp: HelpEntry[] = [
   { id: "scan", title: "help.scan.title", summary: "help.scan.summary", steps: ["help.scan.step.1"] },
   { id: "bell", title: "help.bell.title", summary: "help.bell.summary", steps: ["help.bell.step.1"] },
   { id: "alert", title: "help.alert.title", summary: "help.alert.summary", steps: ["help.alert.step.1"] },
+  { id: "alert-phone", title: "help.alert_phone.title", summary: "help.alert_phone.summary", steps: ["help.alert_phone.step.1"] },
 ];
 
 /** Orders, History and Account for a visitor who is not signed in (gate.tsx): the frame's buttons it draws, and Sign in. */

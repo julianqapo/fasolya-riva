@@ -86,7 +86,7 @@ view_reports, grant_permissions`. The owner holds all of them.
 | | cancel a line | cancel_order_line | cancel_order_line | parent only, once | WASTED LINE RULE |
 | | discount | set_discount / remove_discount (bill) | give_discount | bill open; percent 1–100 | DISCOUNT |
 | | payment (change, tip) | record_payment [K] | take_payment | rate exists; drawer of change ≥ 0 | CHANGE GIVEN BACK, TIP RULE |
-| | close | close_bill [K] | take_payment (+ write_off_bill for a write-off) | settled exactly; debt only on an active customer who joined; takeaway not 'preparing' | CLOSED BILL BALANCE, DEBT FROM JOIN |
+| | close | close_bill [K] | take_payment (+ write_off_bill for a write-off) | settled exactly; debt only on an active customer; on one with the app only from the request they confirmed, for this bill and amount; takeaway not 'preparing' | CLOSED BILL BALANCE, DEBT CONFIRMED FIRST |
 | | cancel a payment | cancel_transaction | cancel_payment | once; change goes with its payment | REVERSAL RULE |
 | | correct a payment | correct_transaction [K] | corrections (+ write_off_bill) | | CORRECTIONS |
 | | return items / refund closed bill | return_items [K], refund_bill [K] | corrections | MONEY BACK order; an open bill's return gives no money back | MONEY BACK, OPEN BILL RULE |
@@ -131,7 +131,8 @@ view_reports, grant_permissions`. The owner holds all of them.
 | mode-switch steps | switch_step | server, active |
 | online order status (hybrid) | set_pending_order_status | server, active, business hybrid (0078, Q10) |
 | print marks (cloud mode) | mark_lines_printed_cloud | server, active |
-| debt check | read_bill_joins | server, active |
+| debt check | read_bill_debts (read_bill_joins for older PCs) | server, active |
+| debt requests for a tablet | list_bill_debts_server, ask_debt_server, remove_debt_request_server | server, active (the PC checked take_payment) |
 | account-deletion list | list_deleted_customers | server, own business |
 | error log push | push_system_errors | server, active |
 

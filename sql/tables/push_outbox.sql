@@ -23,12 +23,14 @@
 --     online_order    reservation_order_pending.order_group (one checkout)
 --     order_done, order_cancelled   order_status.id
 --     debt_question, debt_denied    debt_confirmation.id
+--     debt_request                  debt_request.id (0235)
 --     paid_time_ends  '<business.subscribed_until>:<days left>' (the reminder 7, 3 or 1 days before)
 --   push_outbox.id_customer → customer.id (the customer who gets it; no foreign key, CUSTOMER ID RULE)
 -- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id           (bigint) row number
 --   id_business  (bigint) the business the event belongs to
---   event        (varchar) online_order | order_done | order_cancelled | debt_question | debt_denied | paid_time_ends
+--   event        (varchar) online_order | order_done | order_cancelled | debt_question | debt_denied | paid_time_ends |
+--                debt_request (0235: a debt staff ask the customer to confirm before the bill closes)
 --   ref          (text) the event's own row (see RELATIONSHIPS)
 --   audience     (varchar) who gets it: 'staff' (the business's staff who handle this event, and the owner), 'owner' (only
 --                the owner), 'customer' (id_customer)
@@ -63,7 +65,7 @@ CREATE TABLE public.push_outbox (
   CONSTRAINT push_outbox_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT push_outbox_business_fkey FOREIGN KEY (id_business) REFERENCES public.business (id) ON DELETE RESTRICT,
   CONSTRAINT push_outbox_event_key UNIQUE (id_business, event, ref, audience),
-  CONSTRAINT push_outbox_event_check CHECK (event IN ('online_order', 'order_done', 'order_cancelled', 'debt_question', 'debt_denied', 'paid_time_ends')),
+  CONSTRAINT push_outbox_event_check CHECK (event IN ('online_order', 'order_done', 'order_cancelled', 'debt_question', 'debt_denied', 'paid_time_ends', 'debt_request')),
   CONSTRAINT push_outbox_audience_check CHECK (audience IN ('staff', 'owner', 'customer')),
   CONSTRAINT push_outbox_customer_check CHECK ((audience = 'customer') = (id_customer IS NOT NULL)),
   CONSTRAINT push_outbox_ref_check CHECK (pg_catalog.char_length(ref) BETWEEN 1 AND 100),

@@ -1,5 +1,6 @@
 // apps/customer/app/alerts.logic.ts — what waits for the customer, shown by the bell on every page (CLAUDE.md section 8,
-// The bell): a debt a place asks them to confirm (list_my_debts), someone at their restaurant asking to chat and a chat
+// The bell): a debt a place asks them to confirm before it exists, with the phone the place may call (list_my_debt_requests,
+// DEBT CONFIRMED FIRST RULE), a debt a place put on their account (list_my_debts), someone at their restaurant asking to chat and a chat
 // someone accepted (list_my_chats, where they sit now: get_my_seat), and a gift wish someone gifted (list_my_orders).
 // Read when a page opens (showing the last count meanwhile), every 30 seconds after, and live while they sit at a table (chat changes). An accepted chat and a
 // gift show once: what was seen is remembered on this device. Answering removes the card. Data only through
@@ -12,15 +13,17 @@ import { errorCode } from "@fasolya/services/errors";
 
 /** The refusals a card's answer can get, each with its own words (app/i18n/); any other is UNKNOWN, never a raw key. */
 const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_FOUND", "NO_PERMISSION", "CUSTOMER_INACTIVE", "INVALID_VALUE", "NOT_SEATED", "CHAT_UNAVAILABLE",
-  "DEBT_ALREADY_ANSWERED"];
-const alertErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
-import type { Chat, Debt, Seat } from "@fasolya/services/customer";
+  "DEBT_ALREADY_ANSWERED", "DEBT_REQUEST_ENDED", "PHONE_REQUIRED"];
+// PHONE_REQUIRED here means "no phone to share yet" (the contact form's own words say "write the number")
+const alertErrorKey = (code: string) => (code === "PHONE_REQUIRED" ? "alert.ask_phone_required" : KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+import type { Chat, Contact, Debt, DebtAsk, Seat } from "@fasolya/services/customer";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "./session.tsx";
 import { typeOf } from "../business-types/index.ts";
 import { keep, kept, openOnce } from "./alerts.keep.ts";
 
 export type Alert =
+  | { kind: "ask"; key: string; ask: DebtAsk; phones: Contact[] }
   | { kind: "debt"; key: string; debt: Debt }
   | { kind: "chat"; key: string; chat: Chat; seat: Seat }
   | { kind: "chatok"; key: string; chat: Chat; seat: Seat }
@@ -46,11 +49,14 @@ export function useAlerts(t: (k: string, v?: Record<string, string | number>) =>
   const load = useCallback(async () => {
     if (!signedIn) { setAlerts([]); return; }
     try {
-      const [debts, seat, mine] = await Promise.all([account.debts(), place.seat(), orders.mine()]);
+      const [asks, debts, seat, mine] = await Promise.all([account.debtRequests(), account.debts(), place.seat(), orders.mine()]);
+      // the phones they may share, read only when a place asks (the card offers them)
+      const phones = asks.length ? await account.contacts().catch(() => [] as Contact[]) : [];
       const chats = seat && typeOf(seat.type)?.table ? await table.chats(seat.idBusiness).catch(() => [] as Chat[]) : [];
       const done = seen();
       const slugOf = (id: number) => mine.places.find((p) => p.id === id)?.slug ?? seat?.slug ?? "";
       setAlerts([
+        ...asks.map<Alert>((d) => ({ kind: "ask", key: `r${d.idBusiness}-${d.id}`, ask: d, phones })),
         ...debts.filter((d) => d.status === "pending").map<Alert>((d) => ({ kind: "debt", key: `d${d.id}`, debt: d })),
         ...chats.filter((c) => c.status === "requested" && !c.askedByMe).map<Alert>((c) => ({ kind: "chat", key: `c${c.id}`, chat: c, seat: seat! })),
         ...chats.filter((c) => c.status === "accepted" && c.askedByMe && !done.includes(`a${c.id}`))
@@ -72,12 +78,17 @@ export function useAlerts(t: (k: string, v?: Record<string, string | number>) =>
   const markSeen = (key: string) => { try { localStorage.setItem(SEEN, JSON.stringify([...seen(), key].slice(-200))); } catch { /* private mode */ } };
   const drop = (key: string) => setAlerts((a) => a.filter((x) => x.key !== key));
 
-  /** The card's main answer (Confirm, Accept, Open chat, See your table) or its second (Deny, Decline). */
-  const answer = useCallback(async (a: Alert, yes: boolean) => {
+  /** The card's main answer (Confirm, Accept, Open chat, See your table) or its second (Deny, Decline); a debt asked is
+   *  confirmed with the phone chosen on its card, or, with no phone yet, Account opens to add one. */
+  const answer = useCallback(async (a: Alert, yes: boolean, idContact: number | null = null) => {
     if (busy.current) return;
     busy.current = true;
     try {
-      if (a.kind === "debt") { await account.answerDebt(a.debt, yes); toast(t(yes ? "alert.debt_confirmed" : "alert.debt_denied")); drop(a.key); }
+      if (a.kind === "ask" && yes && idContact === null) { setOpen(false); router.push("/account"); }
+      else if (a.kind === "ask") {
+        await account.answerDebtRequest(a.ask, yes, idContact); toast(t(yes ? "alert.debt_confirmed" : "alert.debt_denied")); drop(a.key);
+      }
+      else if (a.kind === "debt") { await account.answerDebt(a.debt, yes); toast(t(yes ? "alert.debt_confirmed" : "alert.debt_denied")); drop(a.key); }
       else if (a.kind === "chat") {
         await table.answerChat(a.seat.idBusiness, a.chat.id, yes); drop(a.key);
         if (yes) { setOpen(false); router.push(`/${a.seat.slug}/table?tab=chat&chat=${a.chat.id}`); } else toast(t("alert.declined"));

@@ -183,6 +183,14 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
         currency: currencyFrom(d.currency as Record<string, unknown>), status: d.status as "pending", createdAt: String(d.created_at) }));
     },
     async answerDebt(d, confirm) { await api("answer_debt", { p_id_business: d.idBusiness, p_id_debt_confirmation: d.id, p_confirm: confirm }); },
+    async debtRequests() {
+      return ((await call<Record<string, unknown>[]>("list_my_debt_requests")) ?? []).map((d) => ({ id: Number(d.id), idBusiness: Number(d.id_business),
+        placeName: String(d.business ?? ""), slug: String(d.slug ?? ""), amount: Number(d.amount ?? 0),
+        currency: currencyFrom({ code: d.currency, decimal_places: d.decimals }), askedAt: String(d.asked_at) }));
+    },
+    async answerDebtRequest(d, confirm, idContact) {
+      await api("answer_debt_request", { p_id_business: d.idBusiness, p_id_debt_request: d.id, p_confirm: confirm, p_id_customer_contact: confirm ? idContact : null });
+    },
     async blocks() { return ((await call<{ id: number; nickname: string }[]>("list_my_blocks")) ?? []).map((b) => ({ id: Number(b.id), nickname: b.nickname })); },
     async unblock(id) { await api("unblock_customer", { p_id_customer_block: id }); },
     async setChat(on) { await api("set_enable_chat", { p_on: on }); },

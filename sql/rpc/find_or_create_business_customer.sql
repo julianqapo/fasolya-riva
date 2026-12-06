@@ -2,7 +2,7 @@
 --
 -- RUNS ON:   both
 -- PURPOSE:   Finds the business's customer with this phone, or adds one (BUSINESS_CUSTOMER — FIND OR CREATE). For
---            people without the app; an app customer is linked only from a bill they joined (DEBT FROM JOIN
+--            people without the app; an app customer is linked only from a debt request they confirmed (DEBT CONFIRMED FIRST
 --            RULE, a cloud function).
 -- INPUTS:    the name staff type; the phone (optional)
 -- OUTPUT:    {"id": the row}

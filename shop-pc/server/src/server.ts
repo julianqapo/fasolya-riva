@@ -37,6 +37,7 @@ import { logFailedCall, logged, type DbFailure } from "./errorlog.ts";
 import { DRAIN, failed } from "./guard.ts";
 import { isWebp, MAX_PHOTO, type PhotoStore } from "./photos.ts";
 import type { PushRelay } from "./push.ts";
+import { DEBT_CALLS, type DebtCall, type DebtRelay } from "./debts.ts";
 import type { Updates } from "./updates.ts";
 import { claimsFor, readInput } from "../../../cloud/functions/staff-login/login.ts";
 
@@ -66,8 +67,9 @@ export type Deps = { db: Database; catalog: Catalog; key: string; identity: () =
   photos?: { store: PhotoStore };
   /** a hybrid tablet's push sign-up, passed on to the cloud for the staff member this PC checked (push.ts) */
   push?: PushRelay;
-  /** who joined one bill of this business with their phone, asked of the cloud (DEBT FROM JOIN RULE); missing with no cloud */
-  joins?: (idBill: number) => Promise<string[]>;
+  /** a hybrid tablet's debt requests, passed on to the cloud, and the cloud's answers for closing a bill (debts.ts, DEBT
+   *  CONFIRMED FIRST RULE); missing with no cloud */
+  debts?: DebtRelay;
   /** is the person behind a login still allowed in (staff-now.ts); made here when not given */
   staffNow?: AskStaffNow;
   /** this PC's version and its next one (updates.ts); missing while developing */
@@ -166,8 +168,8 @@ function dbError(res: ServerResponse, e: unknown) {
   json(res, err.code === "42501" ? 403 : 400, { code: err.code!, message: err.message ?? "", details: err.detail ?? null, hint: err.hint ?? null });
 }
 
-/** The bill whose joins the database needs before it saves a debt on a customer with the app; null for any other failure. */
-function needsJoins(e: unknown): number | null {
+/** The bill whose debt requests the database needs before it saves a debt on a customer with the app; null for any other failure. */
+function needsDebts(e: unknown): number | null {
   try {
     const d = JSON.parse((e as { detail?: string }).detail ?? "null") as { code?: unknown; id?: unknown } | null;
     return d?.code === "DEBT_NEEDS_INTERNET" && Number.isSafeInteger(d.id) ? d.id as number : null;
@@ -302,6 +304,14 @@ export function createHandler(deps: Deps) {
       json(res, 200, await deps.push.relay(claims, name, body as Record<string, unknown>));
       return;
     }
+    if ((DEBT_CALLS as string[]).includes(name) && deps.debts) {
+      // a debt on a customer with the app, asked on a hybrid tablet: the requests are the cloud's, this PC checks the login
+      // and passes it on for that staff member (debts.ts)
+      const body = await readBody(req);
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw new RequestError(400, "PGRST102", "the body must be a JSON object");
+      json(res, 200, await deps.debts.relay(claims, name as DebtCall, body as Record<string, unknown>));
+      return;
+    }
     if (name === "mark_product_image_uploaded" && deps.photos) {
       // a photo added in hybrid: its file is on this PC, the cloud gets it later (photos.ts, IMAGE SYNC RULE), so this PC
       // answers it itself: the photo's file arrived here, for a login that may add photos (check_photo_upload)
@@ -329,20 +339,20 @@ export function createHandler(deps: Deps) {
     const body = await readBody(req);
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new RequestError(400, "PGRST102", "the body must be a JSON object");
     const c = buildCall(pickFunction(candidates, body as Record<string, unknown>), body as Record<string, unknown>);
-    const run = (joins?: string) => deps.db.asLogin("authenticated", claims, async (query) => {
-      if (joins) await query("SELECT pg_catalog.set_config('app.bill_joins', $1, true)", [joins]);
+    const run = (debts?: string) => deps.db.asLogin("authenticated", claims, async (query) => {
+      if (debts) await query("SELECT pg_catalog.set_config('app.bill_debts', $1, true)", [debts]);
       return (await query(c.sql, c.params)).rows[0]?.body as string | undefined;
     });
     let out: string | undefined;
     try {
       out = await run().catch(async (e) => {
-        // a debt on a customer with the app: the database saved nothing and names the bill, the cloud says who joined it, and the
-        // call runs once more with that answer (DEBT FROM JOIN RULE, trg_reservation_transaction_debt_join). The cloud does not
-        // answer: the same refusal goes to the tablet, DEBT_NEEDS_INTERNET
-        const bill = needsJoins(e);
-        const customers = bill === null ? null : await deps.joins?.(bill).catch((x) => { console.error(`who joined bill ${bill}:`, (x as Error).message); return null; });
-        if (!Array.isArray(customers)) throw e;
-        return run(JSON.stringify({ id_reservation: bill, customers }));
+        // a debt on a customer with the app: the database saved nothing and names the bill, the cloud says what its customers
+        // were asked and answered, and the call runs once more with that answer (DEBT CONFIRMED FIRST RULE,
+        // fn_debt_request_read). The cloud does not answer: the same refusal goes to the tablet, DEBT_NEEDS_INTERNET
+        const bill = needsDebts(e);
+        const requests = bill === null ? null : await deps.debts?.read(bill).catch((x) => { console.error(`debt requests of bill ${bill}:`, (x as Error).message); return null; });
+        if (!Array.isArray(requests)) throw e;
+        return run(JSON.stringify({ id_reservation: bill, requests }));
       });
     } catch (e) {
       // the database undid the call; now it is logged in a transaction of its own (WHO LOGS A FAILED ACTION)

@@ -101,6 +101,7 @@ SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.remove_discount(5000, NU
 --     approve_online_order (the local server's; through fn_place_order_line, tested in 10_modes_and_consistency / 50_cloud_customers)
 --   allowed on a closed bill (CLOSED BILL BALANCE RULE corrections, debts, reads): refund_bill, return_items, write_off_debt,
 --     record_debt_payment, join_reservation (refuses with NOT_FOUND), read_bill_joins (read only),
+--     list_bill_debts, list_bill_debts_server, read_bill_debts (read only; asking refuses a closed bill, 63_debt_requests N36),
 --     fn_rls_customer_order_current (read only: a read policy's true / false, 0082)
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace
@@ -108,7 +109,7 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
               AND (has_function_privilege('authenticated', p.oid, 'EXECUTE') OR has_function_privilege('fasolya_local_server', p.oid, 'EXECUTE'))
               AND p.proname <> ALL (ARRAY['send_order', 'set_line_done', 'cancel_order_line', 'set_discount', 'remove_discount', 'set_bill_request', 'move_bill',
                                           'record_payment', 'close_bill', 'approve_online_order', 'refund_bill', 'return_items', 'write_off_debt',
-                                          'record_debt_payment', 'join_reservation', 'read_bill_joins',
+                                          'record_debt_payment', 'join_reservation', 'read_bill_joins', 'list_bill_debts', 'list_bill_debts_server', 'read_bill_debts',
                                           'fn_rls_customer_order_current'])),
           NULL, 'I08 every login function that takes a bill or a line is classified for closed bills (add it to I08 and test it)');
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.set_discount(5000, NULL, 'amount', 1)$$, 'BILL_CLOSED', 'I06 discount a closed bill');

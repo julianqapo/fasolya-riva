@@ -71,8 +71,18 @@ export type Payment = { amount: number; idCurrency: number; method: PaymentMetho
 /** How close_bill settles what is still open: nothing left (an overpaid bill gives the extra back by `refundMethod`, cash
  *  when not given), a payment, a debt on a customer, a write-off, or 'split': part on a customer's debt and part written
  *  off, the two exactly what is left (0229). */
+/** debtRequest: the request a customer with the app confirmed (DEBT CONFIRMED FIRST RULE), instead of idCustomer; name: their
+ *  full name when the account's name is already another customer's (CUSTOMER NAME RULE). */
 export type Settle = { way: "none"; refundMethod?: PaymentMethod } | ({ way: "payment" } & Payment) | { way: "debt"; idCustomer: number }
-  | { way: "write_off"; note: string } | { way: "split"; debt: number; idCustomer: number | null; writeOff: number; note: string };
+  | { way: "write_off"; note: string }
+  | { way: "split"; debt: number; idCustomer: number | null; writeOff: number; note: string; debtRequest?: number; name?: string };
+
+/** A debt asked of a customer with the app who sits at the bill (DEBT CONFIRMED FIRST RULE, 0235): their nickname, never a
+ *  phone or an email; the name and the phone they shared only once they confirmed. */
+export type DebtRequest = { id: number; idJoin: number; nickname: string | null; amount: number; status: "pending" | "confirmed" | "denied";
+  name: string | null; phone: string | null; askedAt: string; answeredAt: string | null };
+/** The guests with the app seated at a bill (by nickname, in the order they joined) and the debts asked of them. */
+export type BillDebts = { people: { idJoin: number; nickname: string | null }[]; requests: DebtRequest[] };
 
 export interface BillsDb {
   floor(): Promise<FloorData>;
@@ -103,8 +113,18 @@ export interface BillsDb {
   cancelMoney(requestKey: string, id: number, note: string): Promise<void>;
   /** Errors: BILL_UNPAID (also a split that is not exactly what is left), ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE,
    *  CASH_BACK_TOO_BIG, NO_PERMISSION (a write-off without write_off_bill), BILL_CLOSED; for a debt on a
-   *  customer with the app: DEBT_NEEDS_JOIN (they did not join this bill), DEBT_NEEDS_INTERNET (the shop PC cannot ask the cloud). */
+   *  customer with the app: DEBT_NEEDS_CONFIRMATION (picked from the list, not asked), DEBT_NOT_CONFIRMED, DEBT_DENIED,
+   *  DEBT_AMOUNT_CHANGED, NOT_FOUND (the request was taken back), CUSTOMER_NAME_TAKEN (their name is another customer's: give
+   *  `name`), DEBT_NEEDS_INTERNET (the shop PC cannot ask the cloud). */
   close(requestKey: string, idBill: number, settle: Settle): Promise<void>;
+  /** Who sits at the bill with the app, and the debts asked of them (list_bill_debts). Errors: NOT_FOUND. */
+  debts(idBill: number): Promise<BillDebts>;
+  /** Asks a seated guest to confirm a debt of this amount, base currency (ask_debt); their phone asks them. Errors:
+   *  DEBT_ALREADY_ASKED, CUSTOMER_LEFT, BILL_CLOSED, NOT_FOUND, INVALID_VALUE, NEGATIVE_VALUE, NUMBER_TOO_BIG, HYBRID_READ_ONLY. */
+  askDebt(idJoin: number, amount: number): Promise<number>;
+  /** Takes a request back while the bill is open (remove_debt_request); the same again answers the same. Errors:
+   *  DEBT_ALREADY_USED, DEBT_REQUEST_ENDED, BILL_CLOSED, NOT_FOUND, HYBRID_READ_ONLY. */
+  removeDebt(id: number): Promise<void>;
   kitchen(): Promise<KitchenLine[]>;
   /** Errors: BILL_CLOSED, NOT_FOUND. */
   setDone(idLine: number, done: boolean): Promise<void>;

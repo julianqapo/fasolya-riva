@@ -13,7 +13,8 @@
 -- PURPOSE:       One row per customer who joined a bill by scanning its QR code (on-site only).
 --                Created only by the cloud (JOIN TABLE OWNERSHIP RULE); a join ends only through
 --                fn_discharge_join_row (LEAVING RULE). Rows are kept forever: they are the proof
---                for a debt on an app customer (DEBT FROM JOIN RULE).
+--                of who sat at a bill; a debt on an app customer is asked through their seat (debt_request,
+--                DEBT CONFIRMED FIRST RULE).
 -- USED BY:       join_reservation, leave_table, checkout_order (the caller's bill), gift wishes,
 --                chat, the Customer RLS policy, the local server's debt check (read only).
 -- RELATIONSHIPS:
@@ -37,7 +38,8 @@
 -- TRIGGERS:      trg_join_table_subscription  BEFORE INSERT → triggers/fn_require_subscription_row.sql: a customer joins a
 --                table only at a business with paid time left (SUBSCRIPTION_EXPIRED, SUBSCRIPTION RULE, 0114)
 -- FUNCTIONS:     rpc/join_reservation.sql, rpc/leave_table.sql, rpc/fn_discharge_join_row.sql,
---                rpc/fn_discharge_join_tables.sql, rpc/read_bill_joins.sql, rpc/ask_for_bill.sql (bill_requested_at),
+--                rpc/fn_discharge_join_tables.sql, rpc/read_bill_joins.sql, rpc/fn_bill_debts.sql, rpc/fn_ask_debt.sql, rpc/read_bill_debts.sql,
+--                rpc/list_my_debt_requests.sql, rpc/ask_for_bill.sql (bill_requested_at),
 --                rpc/list_bill_requests.sql and rpc/mark_bill_requests_sent.sql (the shop PC's side, 0184)
 -- RULES:
 --   RLS: the customer reads only their rows made since their account started (ONE LOGIN TWO APPS RULE point 4, 0082).

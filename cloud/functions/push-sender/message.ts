@@ -3,7 +3,7 @@
 // server, so it is tested on its own (message.test.ts, run by npm run check).
 
 export type Language = "en" | "ar" | "syr" | "ku";
-export type Event = "online_order" | "order_done" | "order_cancelled" | "debt_question" | "debt_denied" | "paid_time_ends";
+export type Event = "online_order" | "order_done" | "order_cancelled" | "debt_question" | "debt_denied" | "paid_time_ends" | "debt_request";
 export type Audience = "staff" | "owner" | "customer";
 /** What push_batch sends for one notification (only what the text says). */
 export type Data = { business?: string; bill?: number; order_type?: "takeaway" | "delivery" | "on_site"; lines?: number; reason?: string;
@@ -32,6 +32,11 @@ const W = {
   cancelled: { en: "Your order was cancelled: {reason}", ar: "أُلغي طلبك: {reason}", syr: "ܛܠܒܟ ܐܬܒܛܠ: {reason}", ku: "داواکارییەکەت هەڵوەشێندرایەوە: {reason}" },
   debt: { en: "Confirm or deny a debt of {amount} on bill #{bill}.", ar: "أكّد أو ارفض ديناً بقيمة {amount} على الفاتورة #{bill}.",
     syr: "ܫܪܪ ܐܘ ܟܦܘܪ ܚܘܒܐ ܕ{amount} ܥܠ ܦܬܩܐ #{bill}.", ku: "قەرزێکی {amount} لەسەر پسوولەی #{bill} پشتڕاست بکەرەوە یان ڕەتی بکەرەوە." },
+  // 0235: a debt staff ask before the bill closes (DEBT CONFIRMED FIRST RULE); the bell on every page shows it
+  asked: { en: "Confirm or deny a debt of {amount}. The bill stays open until you answer.",
+    ar: "أكّد أو ارفض ديناً بقيمة {amount}. تبقى الفاتورة مفتوحة حتى تجيب.",
+    syr: "ܫܪܪ ܐܘ ܟܦܘܪ ܚܘܒܐ ܕ{amount}. ܦܬܩܐ ܦܐܫ ܦܬܝܚܐ ܥܕܡܐ ܕܦܢܐ ܐܢܬ.",
+    ku: "قەرزێکی {amount} پشتڕاست بکەرەوە یان ڕەتی بکەرەوە. پسوولەکە کراوە دەمێنێتەوە تا وەڵام دەدەیتەوە." },
   denied: { en: "A customer denied a debt", ar: "زبون رفض ديناً", syr: "ܙܒܘܢܐ ܟܦܪ ܚܘܒܐ", ku: "کڕیارێک قەرزێکی ڕەتکردەوە" },
   denied_body: { en: "Bill #{bill}: the customer says they do not owe it.", ar: "الفاتورة #{bill}: يقول الزبون إنه غير مدين بها.",
     syr: "ܦܬܩܐ #{bill}: ܙܒܘܢܐ ܐܡܪ ܕܠܐ ܚܐܒ.", ku: "پسوولەی #{bill}: کڕیار دەڵێت قەرزدار نییە." },
@@ -58,6 +63,8 @@ export function messageFor(event: Event, audience: Audience, d: Data, l: Languag
     case "order_cancelled": return { title: business, body: fill(W.cancelled[l], v), url: "/orders/" };
     // the customer app has no debts page: Account opens with its Debts window (account.logic.ts reads ?window=debts)
     case "debt_question": return { title: business, body: fill(W.debt[l], v), url: "/account?window=debts" };
+    // the bell is on every page of the customer app, so Places opens with the question waiting in it
+    case "debt_request": return { title: business, body: fill(W.asked[l], v), url: "/" };
     case "debt_denied": return { title: W.denied[l], body: fill(W.denied_body[l], v), url: "/customers/" };
     case "paid_time_ends": return { title: d.days === 1 ? W.ends_one[l] : fill(W.ends[l], v), body: fill(W.ends_body[l], v), url: "/settings/" };
   }

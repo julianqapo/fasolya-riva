@@ -15,8 +15,8 @@ export const CLOUD_ONLY_FUNCTIONS: readonly string[] = [
 
 /** Functions of the cloud that this PC answers itself, doing their hybrid steps: approving or rejecting an app order
  *  (orders.ts; sql/RULES.md, Approval order), and "the photo's file arrived" (photos.ts: the file is on this PC, the cloud
- *  gets it later; IMAGE SYNC RULE), and a tablet's push sign-up (push.ts: this PC checks the login, the cloud does not know
- *  it, 0184). Why not passed on as they came: in hybrid the bill and the photo are on this PC, the cloud's copy of a hybrid
+ *  gets it later; IMAGE SYNC RULE), a tablet's push sign-up (push.ts: this PC checks the login, the cloud does not know
+ *  it, 0184), and a tablet's debt requests (debts.ts, 0236: the requests are the cloud's). Why not passed on as they came: in hybrid the bill and the photo are on this PC, the cloud's copy of a hybrid
  *  business is read-only (SYNC LOCK GUARD), and the tablet's login is this PC's own. */
-export const RELAYED_FUNCTIONS: readonly string[] = ["approve_online_order_cloud", "mark_product_image_uploaded", "remove_push_subscription",
-  "save_push_subscription"];
+export const RELAYED_FUNCTIONS: readonly string[] = ["approve_online_order_cloud", "ask_debt", "list_bill_debts", "mark_product_image_uploaded",
+  "remove_debt_request", "remove_push_subscription", "save_push_subscription"];

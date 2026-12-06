@@ -95,8 +95,12 @@ SELECT ok(prosrc LIKE '%interval ''30 minutes''%', 'N30 fn_order_status_push ski
 
 -- a debt: the question to the customer; a denial to the owner and those who handle debts (the waiter takes payments)
 SELECT (atk.val(atk.staff(901, 5003), format('SELECT public.find_or_create_app_business_customer(%s)', atk.ctx('join_c1'))) ->> 'id') AS bc1 \gset
-SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), 5000, 'debt', p_id_business_customer => %s)$$, :bc1),
-  'N30 setup: bill 5000 goes on c1''s account');
+-- since 0235 a debt on an app customer needs their confirmed request first (63_debt_requests); the question this file
+-- tests comes from a debt made before 0235, or pushed by a shop PC still on an older version, so it is written that way
+ALTER TABLE public.reservation_transaction DISABLE TRIGGER trg_reservation_transaction_debt_join;
+INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount, amount_in_base_currency,
+  id_business_customer, id_staff) VALUES (901, 5000, 5000, 1, 'debt', 1500, 1500, :bc1, 5003);
+ALTER TABLE public.reservation_transaction ENABLE TRIGGER trg_reservation_transaction_debt_join;
 SELECT (SELECT id FROM public.debt_confirmation WHERE id_business = 901 AND id_customer = atk.c(1)) AS q1 \gset
 SELECT is((SELECT id_customer FROM public.push_outbox WHERE id_business = 901 AND event = 'debt_question' AND ref = :'q1'), atk.c(1), 'N30 c1 is asked');
 SELECT atk.allowed(atk.cust(atk.c(1)), format('SELECT public.answer_debt(901, %s, false)', :q1), 'N30 setup: c1 denies it');

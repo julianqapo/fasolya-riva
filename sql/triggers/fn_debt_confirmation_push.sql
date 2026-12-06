@@ -1,7 +1,8 @@
 -- fn_debt_confirmation_push() RETURNS trigger
 --
 -- RUNS ON:  cloud only
--- PURPOSE:  PUSH RULE: a new debt question tells the customer "confirm or deny" (audience 'customer'); a customer's
+-- PURPOSE:  PUSH RULE: a new debt question tells the customer "confirm or deny" (audience 'customer'; not when it is
+--           recorded already confirmed, from a debt request they confirmed: 0235); a customer's
 --           denial tells the owner and the staff who handle debts (take_payment, manage_customers, corrections: DEBT
 --           CONFIRMATION RULE point 5; audience 'staff'). The question is made by a cloud trigger that also runs for
 --           synced debts, so this runs for them too, and writes only its own cloud-only table.
@@ -20,7 +21,9 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
-  IF TG_OP = 'INSERT' THEN
+  IF TG_OP = 'INSERT' AND NEW.status <> 'pending' THEN
+    NULL;   -- a debt the customer confirmed before it was made (0235): nothing to ask
+  ELSIF TG_OP = 'INSERT' THEN
     INSERT INTO public.push_outbox (id_business, event, ref, audience, id_customer)
     VALUES (NEW.id_business, 'debt_question', NEW.id::text, 'customer', NEW.id_customer) ON CONFLICT (id_business, event, ref, audience) DO NOTHING;
   ELSE

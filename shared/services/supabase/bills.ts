@@ -4,7 +4,7 @@
 // what was handed over (MINIMUM INPUT RULE).
 import { businessZone, startOfDay } from "../zone.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { BillMoney, BillsDb, Currency, KitchenLine, Place } from "../bills.ts";
+import type { BillMoney, BillsDb, Currency, DebtRequest, KitchenLine, Place } from "../bills.ts";
 import type { OrderType } from "../online-orders.ts";
 import type { LocalText } from "../text.ts";
 import { watchTables } from "./live.ts";
@@ -120,15 +120,26 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
       if (s.way === "debt") Object.assign(args, { p_settle_way: "debt", p_id_business_customer: s.idCustomer });
       if (s.way === "write_off") Object.assign(args, { p_settle_way: "write_off", p_note: s.note });
       if (s.way === "split") Object.assign(args, { p_settle_way: "split", p_debt_amount: s.debt, p_write_off_amount: s.writeOff,
-        p_id_business_customer: s.idCustomer, p_note: s.note || null });
+        p_id_business_customer: s.idCustomer, p_note: s.note || null, p_id_debt_request: s.debtRequest ?? null, p_name: s.name?.trim() || null });
       // every input named, so the call matches close_bill's one signature whatever was left out
       await call("close_bill", { p_request_key: args.p_request_key, p_id_reservation: args.p_id_reservation, p_settle_way: args.p_settle_way ?? null,
         p_amount: args.p_amount ?? null, p_id_currency: args.p_id_currency ?? null, p_payment_method: args.p_payment_method ?? null,
         p_change_amount: args.p_change_amount ?? 0, p_change_id_currency: args.p_change_id_currency ?? null, p_tip_amount: 0,
         p_keep_change: args.p_keep_change ?? false, p_id_business_customer: args.p_id_business_customer ?? null,
         p_refund_method: args.p_refund_method ?? "cash", p_note: args.p_note ?? null,
-        p_debt_amount: args.p_debt_amount ?? null, p_write_off_amount: args.p_write_off_amount ?? null });
+        p_debt_amount: args.p_debt_amount ?? null, p_write_off_amount: args.p_write_off_amount ?? null,
+        p_id_debt_request: args.p_id_debt_request ?? null, p_name: args.p_name ?? null });
     },
+    async debts(idBill) {
+      const d = await call<{ people: { id_join: number; nickname: string | null }[]; requests: { id: number; id_join: number; nickname: string | null;
+        amount: number; status: DebtRequest["status"]; name: string | null; phone: string | null; asked_at: string; answered_at: string | null }[] }>(
+        "list_bill_debts", { p_id_reservation: idBill });
+      return { people: d.people.map((x) => ({ idJoin: x.id_join, nickname: x.nickname })),
+        requests: d.requests.map((x) => ({ id: x.id, idJoin: x.id_join, nickname: x.nickname, amount: Number(x.amount), status: x.status,
+          name: x.name, phone: x.phone, askedAt: x.asked_at, answeredAt: x.answered_at })) };
+    },
+    async askDebt(idJoin, amount) { return (await call<{ id: number }>("ask_debt", { p_id_join_table: idJoin, p_amount: amount })).id; },
+    async removeDebt(id) { await call("remove_debt_request", { p_id_debt_request: id }); },
     async kitchen() {
       const data = await allPages((from) => rows<{ id: number; id_reservation: number; quantity: number | string; note: string | null; created_at: string;
         product: { name: LocalText } | { name: LocalText }[] | null;

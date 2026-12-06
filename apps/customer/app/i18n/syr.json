@@ -201,5 +201,15 @@
   "help.order_pick_city.summary": "ܡܚܘܐ ܡܕܝܢ̈ܬܐ ܕܫܘܝܢ ܥܡ ܡܐ ܕܟܬܒܬ.",
   "help.order_pick_city.step.1": "ܟܬܘܒ ܐܬܘ̈ܬܐ ܩܠܝܠ̈ܐ، ܘܒܬܪܟܢ ܩܘܪ ܥܠ ܡܕܝܢܬܟ.",
   "error.DEBT_ALREADY_ANSWERED": "ܥܢܝܬ ܠܗܢܐ ܚܘܒܐ ܡܢ ܩܕܝܡ.",
-  "error.CHAT_UNAVAILABLE": "ܗܢܐ ܒܪܢܫܐ ܠܐ ܡܨܐ ܠܡܡܠܠܘ ܗܫܐ."
+  "error.CHAT_UNAVAILABLE": "ܗܢܐ ܒܪܢܫܐ ܠܐ ܡܨܐ ܠܡܡܠܠܘ ܗܫܐ.",
+  "alert.ask": "{name} ܫܐܠ ܡܢܟ ܠܫܪܪܐ ܚܘܒܬܐ ܕ{amount}",
+  "alert.ask_line": "ܚܘܫܒܢܐ ܦܐܫ ܦܬܝܚ ܥܕܡܐ ܕܬܦܢܐ. ܚܙܝܢ ܫܡܟ ܘܬܠܝܦܘܢܐ ܕܓܒܐ ܐܢܬ.",
+  "alert.ask_line_nophone": "ܠܫܘܪܪܐ، ܐܘܣܦ ܬܠܝܦܘܢܐ ܩܕܡ: ܩܪܝܢ ܠܗ ܐܢ ܚܘܒܬܐ ܠܐ ܡܬܦܪܥܐ.",
+  "alert.ask_phone": "ܬܠܝܦܘܢܐ ܕܡܨܝܢ ܠܡܩܪܐ ܠܗ",
+  "alert.add_phone": "ܐܘܣܦ ܬܠܝܦܘܢܐ",
+  "help.alert_phone.title": "ܬܠܝܦܘܢܐ ܕܝܠܟ ܥܠ ܦܬܩܐ ܕܚܘܒܬܐ",
+  "help.alert_phone.summary": "ܓܒܝ ܐܝܢܐ ܡܢ ܬܠܝܦܘܢܐ ܕܝܠܟ ܡܨܐ ܕܘܟܬܐ ܠܡܩܪܐ ܥܠ ܚܘܒܬܐ ܗܕܐ.",
+  "help.alert_phone.step.1": "ܚܙܝܢ ܠܗ ܐܢ ܫܪܪܬ ܒܠܚܘܕ، ܘܡܫܬܥܐ ܐܢ ܚܘܒܬܐ ܠܐ ܡܬܥܒܕܐ.",
+  "error.DEBT_REQUEST_ENDED": "ܒܥܘܬܐ ܗܕܐ ܫܠܡܬ: ܕܘܟܬܐ ܫܩܠܗ ܠܒܣܬܪ ܐܘ ܐܚܕ ܚܘܫܒܢܐ.",
+  "alert.ask_phone_required": "ܐܘܣܦ ܬܠܝܦܘܢܐ ܒܚܘܫܒܢܐ ܕܝܠܟ ܩܕܡ، ܘܗܝܕܝܢ ܫܪܪ."
 }

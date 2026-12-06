@@ -290,7 +290,8 @@ SELECT is((SELECT name::text FROM public.supplier WHERE id_business = 902 AND id
 --   the system's own: business, business_type, access_list, business_sync (pairing and the switch to hybrid must work unpaid),
 --     schema_migration, request_key, login_attempt, system_error_log, sync_queue (local only), business_email_change
 --   customers' own, protecting them: customer, customer_contact, customer_location, customer_block, customer_chat_message (only
---     in a chat already accepted), debt_confirmation (the customer answers a debt), customer_push_subscription, staff_push_subscription
+--     in a chat already accepted), debt_confirmation (the customer answers a debt), debt_request (asked on a bill already open, so it
+--     finishes what was started; the customer answers it), customer_push_subscription, staff_push_subscription
 --   the subscription itself (paying must work unpaid): subscription_plan, business_subscription
 --   fixed lists written only by migrations, no business's rows: country, city (CITY LIST RULE)
 --   where the business is, a setting that starts nothing: business_location (BUSINESS DIRECTORY RULE)
@@ -306,7 +307,7 @@ SELECT is((SELECT string_agg(c.relname, ', ' ORDER BY c.relname) FROM pg_class c
                 'exchange_rate_history', 'business_summary', 'business_supplier_summary', 'business_invoice_counter',
                 'monthly_business_summary_snapshot', 'daily_job_run', 'push_outbox', 'business', 'business_type', 'access_list', 'business_sync',
                 'schema_migration', 'request_key', 'login_attempt', 'system_error_log', 'sync_queue', 'business_email_change', 'customer',
-                'customer_contact', 'customer_location', 'customer_block', 'customer_chat_message', 'debt_confirmation',
+                'customer_contact', 'customer_location', 'customer_block', 'customer_chat_message', 'debt_confirmation', 'debt_request',
                 'customer_push_subscription', 'staff_push_subscription', 'subscription_plan', 'business_subscription', 'country', 'city', 'business_location', 'customer_favourite_business'])),
           NULL, 'S20 every table refuses an unpaid business''s new rows or is listed with its reason');
 SELECT is((SELECT string_agg(x, ', ' ORDER BY x) FROM unnest(ARRAY['reservation', 'booking', 'supplier', 'invoice', 'product',

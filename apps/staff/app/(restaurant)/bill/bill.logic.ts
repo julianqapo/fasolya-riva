@@ -3,14 +3,15 @@
 // them all (as designed in parked/apple-design/, CLAUDE.md rule 16's one exception); and the windows that change it: one
 // dish not sent yet (how many, its note), one item (cancel it: put back or wasted), the discount, a payment (its extra a
 // tip, change, or part back and the rest a tip), one money row (cancel it), closing the bill (any mix: payments, part on a
-// customer's debt, part written off; Close only once nothing is left, 0229), and on the phone the bill itself as a sheet. Data only through
+// customer's debt, part written off; Close only once nothing is left, 0229; a debt on a guest with the app is asked on their
+// phone first, DEBT CONFIRMED FIRST RULE), and on the phone the bill itself as a sheet. Data only through
 // useServices(); every add and payment carries a request key, so "Try again" never saves it twice. No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import { leftToPay, toBase, type BillDetail, type BillLine, type BillMoney, type Currency, type Payment, type PaymentMethod, type Place, type Settle } from "@fasolya/services/bills";
+import { leftToPay, toBase, type BillDebts, type BillDetail, type BillLine, type BillMoney, type Currency, type Payment, type PaymentMethod, type Place, type Settle } from "@fasolya/services/bills";
 import type { MenuData } from "@fasolya/services/menu";
 import type { Customer } from "@fasolya/services/customers";
 import { pickText } from "@fasolya/services/text";
@@ -24,7 +25,8 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
 const KNOWN = ["REQUEST_KEY_REUSED", "BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
   "LINE_ALREADY_CANCELLED", "CHANGE_NEEDS_CASH", "RATE_MISSING", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "CHANGE_LINKED",
-  "BILL_UNPAID", "BILL_CHANGED", "NOTHING_DUE", "SAVE_PAYMENT_FIRST", "TOO_MUCH_SETTLED", "EXTRA_REQUIRED", "BACK_TOO_BIG", "ORDER_NOT_READY", "NOTE_REQUIRED", "CUSTOMER_INACTIVE", "DEBT_NEEDS_JOIN", "DEBT_NEEDS_INTERNET", "DEBT_ALREADY_PAID", "CUSTOMER_REMOVED", "CASH_BACK_TOO_BIG", "NOT_FOUND", "BILL_MISSING",
+  "BILL_UNPAID", "BILL_CHANGED", "NOTHING_DUE", "SAVE_PAYMENT_FIRST", "TOO_MUCH_SETTLED", "EXTRA_REQUIRED", "BACK_TOO_BIG", "ORDER_NOT_READY", "NOTE_REQUIRED", "CUSTOMER_INACTIVE", "DEBT_NEEDS_CONFIRMATION", "DEBT_NOT_CONFIRMED", "DEBT_DENIED", "DEBT_AMOUNT_CHANGED", "DEBT_ALREADY_ASKED", "DEBT_NOT_ASKED",
+  "CUSTOMER_LEFT", "DEBT_ALREADY_USED", "DEBT_REQUEST_ENDED", "NUMBER_TOO_BIG", "DEBT_NEEDS_INTERNET", "DEBT_ALREADY_PAID", "CUSTOMER_REMOVED", "CASH_BACK_TOO_BIG", "NOT_FOUND", "BILL_MISSING",
   "AMOUNT_REQUIRED", "CUSTOMER_REQUIRED", "NAME_REQUIRED", "CUSTOMER_NAME_TAKEN", "CART_EMPTY", "PERCENT_INVALID", "PLACE_TAKEN", "PLACE_UNAVAILABLE",
   "ORDER_TYPE_NOT_ALLOWED", "HYBRID_READ_ONLY",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
@@ -91,6 +93,12 @@ export function useBill(t: T, language: string) {
   const [freePlaces, setFreePlaces] = useState<Place[] | null>(null);   // the Move window's free tables
   const [customer, setCustomer] = useState<number | "new" | null>(null);
   const [newCustomer, setNewCustomer] = useState({ name: "", phone: "" });
+  // DEBT CONFIRMED FIRST RULE (0235): the guests with the app at this bill, by nickname, and the debts asked of them; a debt
+  // goes on one of them only once they confirmed it on their phone. seat: the guest chosen (their join), instead of a customer
+  // from the list; seatName: their full name, typed only when the account's name is already another customer's.
+  const [debts, setDebts] = useState<BillDebts | null>(null);
+  const [seat, setSeatState] = useState<number | null>(null);
+  const [seatName, setSeatName] = useState("");
   // REQUEST KEY RULE: one key per action, kept in memory; "Try again" reuses it, a new action gets a new one. The same key
   // with changed values is refused (REQUEST_KEY_REUSED) only when the first try was saved (a refused try saves no key), so
   // it is never sent again: the bill reloads to show what was saved, and the next tap gets a new key. Why: a new key for an
@@ -144,6 +152,7 @@ export function useBill(t: T, language: string) {
       setPay({ idCurrency: base?.id ?? 0, method: "cash", amount: left ? amountText(left, base?.decimals ?? 0) : "" }); setPayAuto(true);
       setExtraWay(null); setBack(""); setDebt(""); setWriteOff(""); setRefundMethod("cash");
       setWay("pay"); setNote(""); setCustomer(null); setCustomerSearch(""); setNewCustomer({ name: "", phone: "" });
+      setDebts(null); setSeatState(null); setSeatName("");
     }
     if (w.kind === "money") setNote("");
   }, [win, menu, loadMenu, bill, base, left]);
@@ -360,11 +369,52 @@ export function useBill(t: T, language: string) {
   }, [win, note, db, toast, t, load]);
 
   // ── closing the bill ──
+  const loadDebts = useCallback(async () => {
+    if (!bill) return;
+    try { setDebts(await withTimeout(db.bills.debts(bill.id))); }
+    catch (e) { setDebts((d) => d ?? { people: [], requests: [] }); setProblem(errorCode(e)); }
+  }, [bill, db]);
   const chooseWay = useCallback((w: CloseWay) => {
     if (w === "write_off" && !canWriteOff) return;
     setWay(w); setProblem(null);
     if (w === "debt" && customers === null) void withTimeout(db.customers.list()).then(setCustomers).catch((e) => setProblem(errorCode(e)));
-  }, [db, customers, canWriteOff]);
+    if (w === "debt" && debts === null) void loadDebts();
+  }, [db, customers, canWriteOff, debts, loadDebts]);
+  // the request of one guest that still counts: the open one (waiting or confirmed), else the last denial
+  const requestOf = useCallback((idJoin: number) => {
+    const all = (debts?.requests ?? []).filter((r) => r.idJoin === idJoin);
+    return all.find((r) => r.status !== "denied") ?? all.at(-1) ?? null;
+  }, [debts]);
+  // while a guest has not answered, their answer is read again every 10 seconds, so a confirmation shows by itself
+  const waiting = closing && way === "debt" && (debts?.requests ?? []).some((r) => r.status === "pending");
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => { void withTimeout(db.bills.debts(bill!.id)).then(setDebts).catch(() => undefined); }, 10_000);
+    return () => clearInterval(timer);
+  }, [waiting, db, bill]);
+  // a guest confirmed what they were asked: the debt is exactly that amount (the database refuses another, DEBT_AMOUNT_CHANGED)
+  const seatRequest = seat === null ? null : requestOf(seat);
+  const confirmedAmount = seatRequest?.status === "confirmed" ? seatRequest.amount : null;
+  useEffect(() => {
+    if (confirmedAmount !== null && base) setDebt(amountText(confirmedAmount, base.decimals));
+  }, [confirmedAmount, base]);
+  const setSeat = useCallback((idJoin: number) => { setSeatState(idJoin); setCustomer(null); setSeatName(""); setProblem(null); }, []);
+  /** Asks the chosen guest to confirm the debt typed; their phone asks them, and the bill waits for the answer. */
+  const askDebt = useCallback(async () => {
+    if (seat === null) return setProblem("CUSTOMER_REQUIRED");
+    if (debtAmount <= 0) return setProblem("AMOUNT_REQUIRED");
+    setBusy(true); setProblem(null);
+    try { await withTimeout(db.bills.askDebt(seat, debtAmount)); toast(t("toast.debt_asked")); }
+    catch (e) { setProblem(errorCode(e)); }
+    finally { await loadDebts(); setBusy(false); }
+  }, [seat, debtAmount, db, toast, t, loadDebts]);
+  /** Takes a request back (waiting, confirmed or denied) while the bill is open, so the guest can be asked again. */
+  const removeDebt = useCallback(async (id: number) => {
+    setBusy(true); setProblem(null);
+    try { await withTimeout(db.bills.removeDebt(id)); toast(t("toast.debt_removed")); }
+    catch (e) { setProblem(errorCode(e)); }
+    finally { await loadDebts(); setBusy(false); }
+  }, [db, toast, t, loadDebts]);
   const shownCustomers = useMemo(() => {
     const q = customerSearch.trim().toLowerCase();
     return (customers ?? []).filter((c) => c.isActive && (!q || c.name.toLowerCase().includes(q) || (c.phone ?? "").includes(q))).slice(0, 50);
@@ -378,7 +428,15 @@ export function useBill(t: T, language: string) {
     if (still > 0 && payAmount && (way === "pay" || !payAuto)) return setProblem("SAVE_PAYMENT_FIRST");
     if (still > 0) return setProblem("BILL_UNPAID");
     if (still < 0) return setProblem("TOO_MUCH_SETTLED");
-    if (debtAmount > 0 && customer === null) return setProblem("CUSTOMER_REQUIRED");
+    if (debtAmount > 0 && customer === null && seat === null) return setProblem("CUSTOMER_REQUIRED");
+    // a guest with the app: only a debt they confirmed, for exactly what they confirmed (the database checks it again)
+    if (debtAmount > 0 && seat !== null) {
+      const r = requestOf(seat);
+      if (!r) return setProblem("DEBT_NOT_ASKED");
+      if (r.status === "pending") return setProblem("DEBT_NOT_CONFIRMED");
+      if (r.status === "denied") return setProblem("DEBT_DENIED");
+      if (r.amount !== debtAmount) return setProblem("DEBT_AMOUNT_CHANGED");
+    }
     if (debtAmount > 0 && customer === "new" && !newCustomer.name.trim()) return setProblem("NAME_REQUIRED");
     // CUSTOMER NAME RULE: a name already in the list (capitals ignored) is that customer; the database refuses it too
     const typed = newCustomer.name.trim().toLowerCase();
@@ -388,7 +446,8 @@ export function useBill(t: T, language: string) {
     try {
       let settle: Settle = { way: "none", refundMethod };
       if (debtAmount > 0 || writeOffAmount > 0) {
-        let idCustomer = debtAmount === 0 ? null : customer === "new" ? null : (customer as number);
+        const request = debtAmount > 0 && seat !== null ? requestOf(seat) : null;
+        let idCustomer = debtAmount === 0 || request ? null : customer === "new" ? null : (customer as number);
         if (debtAmount > 0 && customer === "new") {
           // saved before the close, outside it: if the close is then refused, the new customer stays chosen, so Try again
           // closes on them instead of adding them a second time (the database would refuse: CUSTOMER_NAME_TAKEN)
@@ -396,13 +455,19 @@ export function useBill(t: T, language: string) {
           setCustomer(idCustomer); setCustomerSearch(newCustomer.name.trim());
           void withTimeout(db.customers.list()).then(setCustomers).catch(() => {});
         }
-        settle = { way: "split", debt: debtAmount, idCustomer, writeOff: writeOffAmount, note: note.trim() };
+        settle = { way: "split", debt: debtAmount, idCustomer, writeOff: writeOffAmount, note: note.trim(),
+          ...(request ? { debtRequest: request.id, name: seatName.trim() || undefined } : {}) };
       }
       await withTimeout(db.bills.close(keyFor("close"), bill.id, settle));
       keys.current.delete("close");
       toast(t("toast.closed")); close(); router.push("/floor/");
-    } catch (e) { fail(e, "close"); } finally { setBusy(false); }
-  }, [bill, still, way, payAmount, payAuto, debtAmount, writeOffAmount, refundMethod, note, customer, customers, newCustomer, db, toast, t, router]);
+    } catch (e) {
+      fail(e, "close");
+      // the guest's answer changed meanwhile (taken back, denied, another amount): show the list as it is now
+      if (seat !== null) await loadDebts();
+    } finally { setBusy(false); }
+  }, [bill, still, way, payAmount, payAuto, debtAmount, writeOffAmount, refundMethod, note, customer, customers, newCustomer, seat, seatName, requestOf,
+    loadDebts, db, toast, t, router]);
 
   // the table's join link, for its QR: only an open bill at a table; a takeaway has nobody seated to join
   // (HOW A CUSTOMER JOINS A BILL). Example: the waiter shows it at table 5, and Sara scans it to order from her phone.
@@ -422,7 +487,8 @@ export function useBill(t: T, language: string) {
     debtAmount, writeOffAmount, still, overpaid, refundMethod, setRefundMethod,
     note, setNote: (v: string) => { setNote(v); setProblem(null); }, cancelMoney,
     way, chooseWay, customers, customerSearch, setCustomerSearch, shownCustomers, customer,
-    setCustomer: (c: number | "new") => { setCustomer(c); setProblem(null); },
+    setCustomer: (c: number | "new") => { setCustomer(c); setSeatState(null); setProblem(null); },
+    debts, seat, setSeat, requestOf, askDebt, removeDebt, seatName, setSeatName: (v: string) => { setSeatName(v); setProblem(null); },
     newCustomer, setNewCustomer: (k: "name" | "phone", v: string) => { setNewCustomer((n) => ({ ...n, [k]: v })); setProblem(null); },
     canWriteOff, closeBill, back: () => router.push("/floor/"), requestBill, freePlaces, moveTo,
   };

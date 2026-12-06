@@ -15,7 +15,7 @@ export const WRITES = new Set([
   "join_reservation", "leave_table", "ask_for_bill",
   "create_gift_wish", "gift_wish",
   "request_chat", "answer_chat", "send_chat_message", "block_customer", "unblock_customer",
-  "answer_debt", "save_push_subscription", "remove_push_subscription",
+  "answer_debt", "answer_debt_request", "save_push_subscription", "remove_push_subscription",
 ]);
 
 /** Inputs never written to the error log: chat text, phones and addresses (WHO LOGS A FAILED ACTION). */

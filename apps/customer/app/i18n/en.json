@@ -201,5 +201,15 @@
   "help.order_pick_city.summary": "Shows the cities that match what you type.",
   "help.order_pick_city.step.1": "Type a few letters, then tap your city.",
   "error.DEBT_ALREADY_ANSWERED": "You already answered this debt.",
-  "error.CHAT_UNAVAILABLE": "This person cannot chat now."
+  "error.CHAT_UNAVAILABLE": "This person cannot chat now.",
+  "alert.ask": "{name} asks you to confirm a debt of {amount}",
+  "alert.ask_line": "The bill stays open until you answer. They see your name and the phone you choose.",
+  "alert.ask_line_nophone": "To confirm, add a phone first: they call it if the debt is not paid.",
+  "alert.ask_phone": "The phone they may call",
+  "alert.add_phone": "Add a phone",
+  "help.alert_phone.title": "Your phones on a debt card",
+  "help.alert_phone.summary": "Choose which of your phones the place may call about this debt.",
+  "help.alert_phone.step.1": "They see it only if you confirm; it is erased if the debt is never made.",
+  "error.DEBT_REQUEST_ENDED": "This request has ended: the place took it back or closed the bill.",
+  "alert.ask_phone_required": "Add a phone in Account first, then confirm."
 }

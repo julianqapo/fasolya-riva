@@ -137,6 +137,10 @@ export type City = { id: number; name: Words; province: Words };
 export type Debt = { id: number; idBusiness: number; placeName: string; amount: number; stillOwed: number; currency: Currency;
   status: "pending" | "confirmed" | "denied"; createdAt: string };
 
+/** A debt a place asks the customer to confirm before it exists (DEBT CONFIRMED FIRST RULE, 0235): the bill stays open
+ *  until they answer. */
+export type DebtAsk = { id: number; idBusiness: number; placeName: string; slug: string; amount: number; currency: Currency; askedAt: string };
+
 export interface AccountService {
   contacts(): Promise<Contact[]>;
   addContact(phone: string): Promise<void>;
@@ -148,6 +152,12 @@ export interface AccountService {
   removeAddress(id: number): Promise<void>;
   debts(): Promise<Debt[]>;
   answerDebt(d: Debt, confirm: boolean): Promise<void>;
+  /** The debts places ask this customer to confirm, not answered yet (list_my_debt_requests). */
+  debtRequests(): Promise<DebtAsk[]>;
+  /** Confirms with the phone the place may call (one of the customer's own), or denies (answer_debt_request). The same answer
+   *  again answers the same. Errors: PHONE_REQUIRED, DEBT_ALREADY_ANSWERED, DEBT_REQUEST_ENDED (taken back, or the bill
+   *  closed), NOT_FOUND. */
+  answerDebtRequest(d: DebtAsk, confirm: boolean, idContact: number | null): Promise<void>;
   blocks(): Promise<{ id: number; nickname: string }[]>;
   unblock(id: number): Promise<void>;
   /** Chat on or off (set_enable_chat); off also declines the requests waiting for them. Errors: INVALID_VALUE, OFFLINE, TIMEOUT. */

@@ -17,7 +17,7 @@
 --            the days left.
 -- TABLES:    push_outbox (update claimed_at), business, staff, staff_push_subscription, customer_push_subscription,
 --            reservation_order_pending, order_status, customer_order_tracking, debt_confirmation, reservation_transaction,
---            currency (read)
+--            debt_request (0235), currency (read)
 -- LOCKS:     the rows it takes FOR UPDATE SKIP LOCKED
 -- CHECKS:    p_limit between 1 and 100 (INVALID_VALUE)
 -- CALLED BY: the push sender (cloud/functions/push-sender), through the cloud's own database connection
@@ -55,6 +55,9 @@ BEGIN
         WHEN 'debt_question' THEN (SELECT pg_catalog.jsonb_build_object('bill', rt.id_reservation, 'amount', rt.amount, 'currency', cu.code, 'decimals', cu.decimal_places)
                                   FROM public.debt_confirmation d JOIN public.reservation_transaction rt ON rt.id_business = d.id_business AND rt.id = d.id_reservation_transaction
                                   JOIN public.currency cu ON cu.id_business = rt.id_business AND cu.id = rt.id_currency
+                                 WHERE d.id_business = t.id_business AND d.id::text = t.ref)
+        WHEN 'debt_request' THEN (SELECT pg_catalog.jsonb_build_object('amount', d.amount, 'currency', cu.code, 'decimals', cu.decimal_places)
+                                  FROM public.debt_request d JOIN public.currency cu ON cu.id_business = d.id_business AND cu.is_base
                                  WHERE d.id_business = t.id_business AND d.id::text = t.ref)
         WHEN 'debt_denied' THEN (SELECT pg_catalog.jsonb_build_object('bill', rt.id_reservation)
                                   FROM public.debt_confirmation d JOIN public.reservation_transaction rt ON rt.id_business = d.id_business AND rt.id = d.id_reservation_transaction

@@ -675,8 +675,16 @@ SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'faso
   'no login marks a bill for a customer');
 UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
 
--- A DEBT ON THE SHOP PC (0210, DEBT FROM JOIN RULE): on a customer with the app only when the cloud said, for this save, that
--- they joined this bill (app.bill_joins, set by the shop PC program); a customer without the app as always, nothing asked
+-- A DEBT ON THE SHOP PC (0235, DEBT CONFIRMED FIRST RULE; replaced the check of who joined, 0210): on a customer with the
+-- app only from a debt request they confirmed, as the cloud said for this save (app.bill_debts, set by the shop PC program
+-- from read_bill_debts); a customer without the app as always, nothing asked
+CREATE FUNCTION pg_temp.dj(p_bill bigint, p_requests jsonb) RETURNS text LANGUAGE sql AS
+  $$ SELECT set_config('app.bill_debts', jsonb_build_object('id_reservation', p_bill, 'requests', p_requests)::text, false) $$;
+CREATE FUNCTION pg_temp.req(p_id int, p_status text, p_who text, p_amount bigint, p_name text DEFAULT NULL, p_phone text DEFAULT NULL)
+  RETURNS jsonb LANGUAGE sql AS
+  $$ SELECT jsonb_build_object('id', p_id, 'status', p_status, 'id_customer', '5a5a5a5a-0000-4000-8000-00000000000' || p_who, 'amount', p_amount,
+                               'name', p_name, 'phone', p_phone) $$;
+GRANT EXECUTE ON FUNCTION pg_temp.dj(bigint, jsonb), pg_temp.req(int, text, text, bigint, text, text) TO authenticated;
 INSERT INTO public.business_customer (id_business, name, id_customer) VALUES
   (1, 'Sara (app)', '5a5a5a5a-0000-4000-8000-000000000001'), (1, 'Lana (app)', '5a5a5a5a-0000-4000-8000-000000000002');
 SELECT id AS dj_sara FROM public.business_customer WHERE id_business = 1 AND id_customer = '5a5a5a5a-0000-4000-8000-000000000001' \gset
@@ -688,33 +696,53 @@ SELECT (public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservatio
 SELECT (public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation')::bigint AS dj_bill2 \gset
 SELECT public.send_order(gen_random_uuid(), :dj_bill, '[{"id_product":1001,"quantity":1}]');
 SELECT public.send_order(gen_random_uuid(), :dj_bill2, '[{"id_product":1001,"quantity":1}]');
-SELECT format('SELECT public.close_bill(%L, %s, ''debt'', p_id_business_customer => %s)', gen_random_uuid(), :dj_bill, :dj_sara) AS dj_close \gset
+-- a business customer with the app, chosen by hand: refused before anything is asked of the cloud
+SELECT test.expect_error(format('SELECT public.close_bill(gen_random_uuid(), %s, ''debt'', p_id_business_customer => %s)', :dj_bill, :dj_sara), 'DEBT_NEEDS_CONFIRMATION');
+SELECT format('SELECT public.close_bill(%L, %s, ''debt'', p_id_debt_request => 505)', gen_random_uuid(), :dj_bill) AS dj_close \gset
 SELECT test.expect_error(:'dj_close', 'DEBT_NEEDS_INTERNET');   -- nobody asked the cloud
-SELECT set_config('app.bill_joins', json_build_object('id_reservation', :dj_bill2::bigint, 'customers', json_build_array('5a5a5a5a-0000-4000-8000-000000000001'))::text, false);
+SELECT pg_temp.dj(:dj_bill2, jsonb_build_array(pg_temp.req(505, 'confirmed', '1', 15000, 'Sara Saleh', '07701112222')));
 SELECT test.expect_error(:'dj_close', 'DEBT_NEEDS_INTERNET');   -- the answer was about another bill
-SELECT set_config('app.bill_joins', json_build_object('id_reservation', :dj_bill::bigint, 'customers', json_build_array('5a5a5a5a-0000-4000-8000-000000000002'))::text, false);
-SELECT test.expect_error(:'dj_close', 'DEBT_NEEDS_JOIN');       -- Lana joined this bill, Sara never did
-SELECT set_config('app.bill_joins', json_build_object('id_reservation', :dj_bill::bigint)::text, false);
-SELECT test.expect_error(:'dj_close', 'DEBT_NEEDS_JOIN');       -- an answer with no list joins nobody
+SELECT pg_temp.dj(:dj_bill, jsonb_build_array(pg_temp.req(505, 'pending', '1', 15000)));
+SELECT test.expect_error(:'dj_close', 'DEBT_NOT_CONFIRMED');     -- Sara has not answered yet
+SELECT pg_temp.dj(:dj_bill, jsonb_build_array(pg_temp.req(505, 'denied', '1', 15000)));
+SELECT test.expect_error(:'dj_close', 'DEBT_DENIED');            -- Sara said no
+SELECT pg_temp.dj(:dj_bill, jsonb_build_array(pg_temp.req(505, 'removed', '1', 15000)));
+SELECT test.expect_error(:'dj_close', 'NOT_FOUND');              -- staff took it back
+SELECT pg_temp.dj(:dj_bill, '[]');
+SELECT test.expect_error(:'dj_close', 'NOT_FOUND');              -- not a request of this bill
+SELECT pg_temp.dj(:dj_bill, jsonb_build_array(pg_temp.req(505, 'confirmed', '1', 9000, 'Sara Saleh', '07701112222')));
+SELECT test.expect_error(:'dj_close', 'DEBT_AMOUNT_CHANGED');    -- she agreed to 9,000, the bill leaves 15,000
 RESET ROLE;
 SELECT test.eq((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND id_reservation = :dj_bill), 0::bigint, 'refused: nothing saved');
 SELECT test.eq((SELECT discharged_at IS NULL FROM public.reservation WHERE id_business = 1 AND id = :dj_bill), true, 'the bill stays open');
-SELECT set_config('app.bill_joins', json_build_object('id_reservation', :dj_bill::bigint, 'customers',
-  json_build_array('5a5a5a5a-0000-4000-8000-000000000001'))::text, false);
+SELECT pg_temp.dj(:dj_bill, jsonb_build_array(pg_temp.req(505, 'confirmed', '1', 15000, 'Sara Saleh', '07701112222')));
 SET ROLE authenticated;
 :dj_close;
-SELECT test.eq((SELECT debt FROM public.business_customer WHERE id_business = 1 AND id = :dj_sara), 15000::bigint, 'Sara joined this bill: her debt is saved');
--- moving it to another customer is checked the same: Lana never joined it; Omar has no app
+SELECT test.eq((SELECT debt FROM public.business_customer WHERE id_business = 1 AND id = :dj_sara), 15000::bigint, 'Sara confirmed: her debt is saved');
+SELECT test.eq((SELECT phone_number FROM public.business_customer WHERE id_business = 1 AND id = :dj_sara), '07701112222', 'the phone she shared is on her row');
+SELECT test.eq((SELECT id_debt_request FROM public.reservation_transaction WHERE id_business = 1 AND id_reservation = :dj_bill AND type = 'debt'), 505::bigint,
+  'the debt names the request she confirmed');
 SELECT id AS dj_row FROM public.reservation_transaction WHERE id_business = 1 AND id_reservation = :dj_bill AND type = 'debt' \gset
-SELECT set_config('app.bill_joins', '', false);
+SELECT set_config('app.bill_debts', '', false);
 :dj_close;   -- "Try again" after a lost reply: the saved answer, with nothing asked of the cloud
 SELECT test.eq((SELECT debt FROM public.business_customer WHERE id_business = 1 AND id = :dj_sara), 15000::bigint, 'the retry saved nothing twice');
-SELECT test.expect_error(format('SELECT public.correct_transaction(gen_random_uuid(), %s, NULL, %s, NULL, NULL, NULL, ''it was Lana'')', :dj_row, :dj_lana), 'DEBT_NEEDS_INTERNET');
+-- moving it to another customer: Lana has the app and never confirmed it; Omar has no app
+SELECT test.expect_error(format('SELECT public.correct_transaction(gen_random_uuid(), %s, NULL, %s, NULL, NULL, NULL, ''it was Lana'')', :dj_row, :dj_lana), 'DEBT_NEEDS_CONFIRMATION');
 SELECT public.correct_transaction(gen_random_uuid(), :dj_row, NULL, :dj_omar, NULL, NULL, NULL, 'it was Omar');
-SELECT test.eq((SELECT debt FROM public.business_customer WHERE id_business = 1 AND id = :dj_omar), 15000::bigint, 'a customer without the app: no list needed');
+SELECT test.eq((SELECT debt FROM public.business_customer WHERE id_business = 1 AND id = :dj_omar), 15000::bigint, 'a customer without the app: nothing asked');
+-- an app customer the business does not have yet: added under the name they confirmed with, unless it is another's; then
+-- the full name staff type
+SELECT pg_temp.dj(:dj_bill2, jsonb_build_array(pg_temp.req(506, 'confirmed', '3', 15000, 'omar', '07703334444')));
+SELECT test.expect_error(format('SELECT public.close_bill(gen_random_uuid(), %s, ''debt'', p_id_debt_request => 506)', :dj_bill2), 'CUSTOMER_NAME_TAKEN');
+SELECT public.close_bill(gen_random_uuid(), :dj_bill2, 'debt', p_id_debt_request => 506, p_name => 'Omar Hadi');
+SELECT test.eq((SELECT name || '|' || phone_number FROM public.business_customer WHERE id_business = 1 AND id_customer = '5a5a5a5a-0000-4000-8000-000000000003'),
+  'Omar Hadi|07703334444', 'the new app customer under the full name staff typed, with the phone they shared');
 RESET ROLE;
+SELECT set_config('app.bill_debts', '', false);
 -- the table itself refuses it, whatever function writes it (DATABASE IS THE GATE RULE)
 SELECT test.expect_error(format('INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, type, amount, id_business_customer, id_staff, exchange_rate, amount_in_base_currency)
-  VALUES (1, %s, 1000, ''debt'', 15000, %s, 1, 1, 15000)', :dj_bill2, :dj_sara), 'DEBT_NEEDS_INTERNET');
+  VALUES (1, %s, 1000, ''debt'', 15000, %s, 1, 1, 15000)', :dj_bill2, :dj_sara), 'DEBT_NEEDS_CONFIRMATION');
+SELECT test.expect_error(format('INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, type, amount, id_business_customer, id_staff, exchange_rate, amount_in_base_currency, id_debt_request)
+  VALUES (1, %s, 1000, ''debt'', 15000, %s, 1, 1, 15000, 507)', :dj_bill2, :dj_sara), 'DEBT_NEEDS_INTERNET');
 UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
 \endif

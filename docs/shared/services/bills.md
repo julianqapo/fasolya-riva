@@ -14,7 +14,9 @@ What it is for: what the Floor, Bill and Kitchen pages need from the database, a
   `setDiscount`/`removeDiscount`, `toBase` (an amount in the base currency, exactly as the database's fn_to_base: whole-number arithmetic on the rate's exact
   text, half away from zero; the bill's `rates` are read as `rate::text`), `pay` (record_payment: what was handed over, change in the same currency, cash only; with keep the change, `payFor`: the share it pays when the rest goes on a debt or write-off, 0232, BILL_CHANGED if less is left now),
   `cancelMoney` (cancel_transaction), `close` (close_bill: nothing left, a payment, a debt on a customer, or a write-off
-  with a note), `setDone` (set_line_done). The adds and payments take a request key (REQUEST KEY RULE).
+  with a note; a debt on a guest with the app passes the request they confirmed, `debtRequest`, and `name` when theirs is
+  taken), `debts` (list_bill_debts: the guests by nickname and the requests, name and phone only once confirmed),
+  `askDebt` (ask_debt), `removeDebt` (remove_debt_request) (DEBT CONFIRMED FIRST RULE), `setDone` (set_line_done). The adds and payments take a request key (REQUEST KEY RULE).
 - `supabase/bills.ts`, tested on real rows in `supabase/bills.int.test.ts`: Riva's waiter works the test tables 91–93 on
   the development database (open, send, pay, discount, cancel, "wants bill", move, close) and the database answers (NO
   DUMMY DATA RULE); every bill a run opens it closes. Every function and column name is checked against `sql/` by

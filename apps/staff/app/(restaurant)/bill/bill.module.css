@@ -139,6 +139,17 @@
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .customer.choiceOn { background: var(--accent-primary); color: var(--on-accent-primary); border-color: var(--accent-primary); }
 .customer.choiceOn .rowNote { color: var(--on-accent-primary); }
+/* a guest at the table with the app: the row chooses them, ✕ beside it takes their request back */
+.sectionTitle { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.guest { display: flex; align-items: stretch; gap: 8px; }
+.guestPick { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+.guestRemove { flex: none; width: 48px; min-height: 48px; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-card);
+  color: var(--danger-text); display: grid; place-items: center; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }
+.guestRemove:active { transform: scale(0.94); }
+.guestRemove:disabled { opacity: 0.5; cursor: default; }
+/* with guests at the table the two lists share the room one list had, so the amount and Close stay in view on a phone */
+.guests { max-height: clamp(92px, 11dvh, 200px); }   /* at least one confirmed guest whole: name, phone, status */
+.form:has(.guests) > .customers:not(.guests) { max-height: clamp(76px, 9dvh, 260px); }
 
 /* a payment: the choices beside the number pad when the window is wide enough, stacked when it is not */
 .payWrap { container-type: inline-size; }

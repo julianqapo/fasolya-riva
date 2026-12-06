@@ -146,8 +146,15 @@ its live connection opened never opens it: `alerts.keep.ts`, 2026-12-04. Why: Om
 and saw who wanted to chat with her; and each quick change of page left a connection open). Why shared: the same card in three places must look and act
 the same; drawn three times, one would drift.
 
+**A debt a place asks to confirm (DEBT CONFIRMED FIRST RULE, 2026-12-05):** the bell shows one card per request
+(list_my_debt_requests): the place, the amount, Deny and Confirm. Confirming shares the customer's name and one of their
+saved phones with that place (answer_debt_request, through the cloud API); with several phones the card shows them as chips
+to pick from, and with none Confirm becomes "Add a phone", which opens Account. Why: the place must be able to call about
+the debt, but only once the customer said yes; until then it knows only their nickname. Example: Sara confirms 60,000 at
+Adam Grill and picks her work phone; the cashier sees "Sara Haddad · 0770…" and the bill closes.
+
 **Push notifications (CLAUDE.md section 8):** `public/sw.js`, started by `providers.tsx`, shows the cloud push sender's
-notifications (an order ready or cancelled, a debt to confirm) and opens their page on a tap; `customer-push.ts` is the
+notifications (an order ready or cancelled, a debt asked or put on the account to confirm) and opens their page on a tap; `customer-push.ts` is the
 switch in Account; `session.tsx` makes the cloud forget the device on Log out (with no internet, the phone
 itself gives up its notifications, so the next person on it never gets the last one's). The install state (`InstallProvider`,
 audience customer) and its one install window sit in `providers.tsx`.

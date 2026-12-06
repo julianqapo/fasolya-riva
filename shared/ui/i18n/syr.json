@@ -261,6 +261,7 @@
   "table.printer": "ܡܛܒܥܢܝܬܐ",
   "table.business_sync": "ܛܘܝܒܐ ܕܫܘܘܝܐ",
   "table.business_email_change": "ܐܝܡܝܠ ܕܥܒܕܐ",
+  "table.debt_request": "ܒܥܘܬܐ ܕܚܘܒܬܐ",
   "unsent.title": "ܫܘܚܠܦ̈ܐ ܕܠܐ ܐܫܬܕܪܘ ܠܥܢܢܐ",
   "unsent.line": "ܡܚܫܒܢܐ ܗܢܐ ܕܚܢܘܬܐ ܐܬܚܒܫ. ܥܠܠ ܟܠ ܡܕܡ ܥܠ {address}.",
   "unsent.count": "{n} ܡܕܡ̈ܐ ܠܡܥܠܘ ܥܠ ܥܢܢܐ",

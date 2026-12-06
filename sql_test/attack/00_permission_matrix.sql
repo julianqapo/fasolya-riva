@@ -15,7 +15,7 @@ INSERT INTO gate (fn, g) VALUES
   ('create_booking','take_orders'),
   ('update_booking','take_orders'), ('open_booking_bill','take_orders'), ('mark_booking_arrived','take_orders'), ('cancel_booking','take_orders'),
   ('cancel_order_line','cancel_order_line'),
-  ('record_payment','take_payment'), ('close_bill','take_payment'), ('record_debt_payment','take_payment'),
+  ('record_payment','take_payment'), ('close_bill','take_payment'), ('list_bill_debts','take_payment'), ('ask_debt','take_payment'), ('remove_debt_request','take_payment'), ('record_debt_payment','take_payment'),
   ('cancel_transaction','cancel_payment'),
   ('set_discount','receive_stock'), ('remove_discount','receive_stock'),   -- NULL bill = the invoice discount (bill: give_discount, file 11)
   ('create_invoice','receive_stock'), ('receive_stock','receive_stock'), ('correct_batch','receive_stock'), ('delete_unused_batch','receive_stock'),
@@ -54,10 +54,10 @@ INSERT INTO gate (fn, g) VALUES
   ('send_chat_message','customer'), ('block_customer','customer'), ('unblock_customer','customer'), ('list_my_blocks','customer'),
   ('delete_customer_account','customer'), ('get_business','public'), ('get_menu','public'), ('get_my_bill','customer'), ('get_my_profile','customer'),
   ('list_my_orders','customer'), ('get_my_seat','customer'), ('list_my_chats','customer'), ('set_my_photo','customer'), ('set_enable_chat','customer'), ('set_my_customer_language','customer'), ('list_my_visits','customer'), ('list_my_debts','customer'), ('answer_debt','customer'),
-  ('search_businesses','customer'), ('add_favourite_business','customer'), ('remove_favourite_business','customer'),
+  ('search_businesses','customer'), ('list_my_debt_requests','customer'), ('answer_debt_request','customer'), ('add_favourite_business','customer'), ('remove_favourite_business','customer'),
   ('register_business','signup'),
   ('apply_sync_batch','sync'),
-  ('push_system_errors','server'), ('set_pending_order_status','server'), ('read_bill_joins','server'), ('list_deleted_customers','server'),
+  ('push_system_errors','server'), ('set_pending_order_status','server'), ('read_bill_joins','server'), ('read_bill_debts','server'), ('list_bill_debts_server','server'), ('ask_debt_server','server'), ('remove_debt_request_server','server'), ('list_deleted_customers','server'),
   ('switch_step','server'), ('mark_lines_printed_cloud','server'), ('get_sync_position','server'), ('download_rows','server'), ('report_local_server','server'), ('get_sync_checksum','server'), ('confirm_owner_pos_password','server'), ('list_print_jobs_cloud','server'), ('server_dns_name','server'), ('list_orphan_product_images','server'), ('save_push_subscription_server','server'), ('remove_push_subscription_server','server'), ('list_bill_requests','server'), ('mark_bill_requests_sent','server'), ('list_print_problems','any_staff'),
   ('fn_rls_staff_business','rls'), ('fn_rls_staff_business_with','rls'), ('fn_rls_server_business','rls'),
   ('fn_rls_customer_since','rls'), ('fn_rls_customer_order_current','rls');

@@ -201,5 +201,15 @@
   "help.order_pick_city.summary": "يعرض المدن التي تطابق ما تكتبه.",
   "help.order_pick_city.step.1": "اكتب بضعة أحرف، ثم اضغط على مدينتك.",
   "error.DEBT_ALREADY_ANSWERED": "أجبت عن هذا الدين بالفعل.",
-  "error.CHAT_UNAVAILABLE": "لا يستطيع هذا الشخص الدردشة الآن."
+  "error.CHAT_UNAVAILABLE": "لا يستطيع هذا الشخص الدردشة الآن.",
+  "alert.ask": "{name} يطلب منك تأكيد دَين بقيمة {amount}",
+  "alert.ask_line": "تبقى الفاتورة مفتوحة حتى ترد. يرون اسمك والهاتف الذي تختاره.",
+  "alert.ask_line_nophone": "للتأكيد، أضف هاتفاً أولاً: يتصلون به إن لم يُدفع الدَّين.",
+  "alert.ask_phone": "الهاتف الذي يمكنهم الاتصال به",
+  "alert.add_phone": "أضف هاتفاً",
+  "help.alert_phone.title": "هواتفك على بطاقة الدَّين",
+  "help.alert_phone.summary": "اختر أي هواتفك يمكن للمكان الاتصال به بشأن هذا الدَّين.",
+  "help.alert_phone.step.1": "يرونه فقط إن أكّدت، ويُمحى إن لم يُسجَّل الدَّين.",
+  "error.DEBT_REQUEST_ENDED": "انتهى هذا الطلب: سحبه المكان أو أغلق الفاتورة.",
+  "alert.ask_phone_required": "أضف هاتفاً في الحساب أولاً، ثم أكّد."
 }

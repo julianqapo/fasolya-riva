@@ -261,6 +261,7 @@
   "table.printer": "طابعة",
   "table.business_sync": "إعداد المزامنة",
   "table.business_email_change": "بريد العمل",
+  "table.debt_request": "طلب دَين",
   "unsent.title": "تغييرات لم تُرسل إلى السحابة",
   "unsent.line": "أُوقف حاسوب المحل هذا. أدخل كل بند على {address}.",
   "unsent.count": "{n} بنود لإدخالها على السحابة",

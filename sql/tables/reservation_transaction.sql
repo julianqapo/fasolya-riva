@@ -14,6 +14,7 @@
 -- -id_staff
 -- -id_reversed_transaction
 -- -id_corrected_transaction
+-- -id_debt_request
 -- -note
 -- -created_at
 --
@@ -69,6 +70,10 @@
 --     Type: bigint.
 --   -id_corrected_transaction (nullable. Set only by correct_transaction: this row replaces that cancelled row with the right payment_method, business customer, currency or amount. FOREIGN KEY (id_business, id_corrected_transaction) → reservation_transaction(id_business, id). When the currency and amount are the same as that row's, trg_reservation_transaction_fill_base copies its rate and base amount, so the bill's paid ends exactly where it was; when they differ, the copy is converted at today's rate and correct_transaction settles any gap on a closed bill (CLOSED BILL BALANCE RULE))
 --     Type: bigint.
+--   -id_debt_request (nullable, 0235. On a debt put on a customer with the app: the debt request they confirmed
+--     (debt_request.id, cloud only, so no foreign key: the same plain id on both servers). Only a positive debt that is not
+--     a cancellation names one (CHECK), and one request makes one debt (UNIQUE). DEBT CONFIRMED FIRST RULE)
+--     Type: bigint.
 --   note                      (text)
 --   created_at                (timestamptz)
 -- TRIGGERS:
@@ -80,7 +85,9 @@
 --   trg_reservation_transaction_reverse       BEFORE INSERT WHEN cancelling → triggers/fn_reservation_transaction_reverse.sql
 --   trg_reservation_transaction_overpay_debt  BEFORE INSERT → triggers/fn_reservation_transaction_overpay_debt.sql
 --   trg_reservation_transaction_debt_join     BEFORE INSERT → triggers/fn_reservation_transaction_debt_join.sql on the cloud,
---                                             triggers/fn_reservation_transaction_debt_join_local.sql on the shop PC (0210)
+--                                             triggers/fn_reservation_transaction_debt_join_local.sql on the shop PC (0210):
+--                                             a debt on a customer with the app only from the request they confirmed
+--                                             (DEBT CONFIRMED FIRST RULE, 0235)
 --   trg_reservation_transaction_paid          AFTER INSERT → triggers/fn_reservation_recompute_paid.sql
 --   trg_reservation_transaction_customer_debt AFTER INSERT WHEN a debt type → triggers/fn_business_customer_debt.sql
 --   trg_reservation_transaction_summary       AFTER INSERT → triggers/fn_business_summary_recompute.sql (B)
@@ -95,6 +102,9 @@
 --                rpc/cancel_transaction.sql, rpc/correct_transaction.sql, rpc/write_off_debt.sql,
 --                rpc/return_items.sql, rpc/refund_bill.sql
 -- RULES:
+--   CHECK id_debt_request only on a positive debt that is not a cancellation; UNIQUE (id_business, id_debt_request): one
+--     confirmed request makes one debt (0235). Why: the customer agreed to one debt; a second close using the same request
+--     would put it on their account twice.
 --   CHECK exchange_rate a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
 --     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   Unpaid on reservation =
@@ -295,6 +305,7 @@ CREATE TABLE public.reservation_transaction (
   id_staff                 bigint         NULL,
   id_reversed_transaction  bigint         NULL,
   id_corrected_transaction bigint         NULL,
+  id_debt_request          bigint         NULL,   -- 0235: the request the customer confirmed (DEBT CONFIRMED FIRST RULE)
   note                     text           NULL,
   created_at               timestamptz    NOT NULL DEFAULT pg_catalog.now(),
   CONSTRAINT reservation_transaction_pkey PRIMARY KEY (id_business, id),
@@ -333,8 +344,12 @@ CREATE TABLE public.reservation_transaction (
     (id_reversed_transaction IS NOT NULL OR type NOT IN ('write_off', 'debt_write_off') OR pg_catalog.btrim(COALESCE(note, '')) <> '')
     AND (id_corrected_transaction IS NULL OR pg_catalog.btrim(COALESCE(note, '')) <> '')),
   -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
-  CONSTRAINT reservation_transaction_exchange_rate_finite CHECK (exchange_rate <> 'NaN'::numeric AND exchange_rate <> 'Infinity'::numeric AND exchange_rate <> '-Infinity'::numeric)
+  CONSTRAINT reservation_transaction_exchange_rate_finite CHECK (exchange_rate <> 'NaN'::numeric AND exchange_rate <> 'Infinity'::numeric AND exchange_rate <> '-Infinity'::numeric),
+  CONSTRAINT reservation_transaction_debt_request_check CHECK (
+    id_debt_request IS NULL OR (type = 'debt' AND amount > 0 AND id_reversed_transaction IS NULL))
 );
+CREATE UNIQUE INDEX reservation_transaction_debt_request_key ON public.reservation_transaction (id_business, id_debt_request)
+  WHERE id_debt_request IS NOT NULL;
 
 CREATE INDEX reservation_transaction_bill_idx ON public.reservation_transaction (id_business, id_reservation);
 CREATE INDEX reservation_transaction_customer_idx ON public.reservation_transaction (id_business, id_business_customer);

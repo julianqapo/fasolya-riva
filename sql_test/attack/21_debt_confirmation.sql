@@ -9,8 +9,12 @@ SELECT * FROM no_plan();
 
 -- D01: Riva's cashier closes bill 5000 on c1's account (c1 joined it by its QR code): c1 is asked
 SELECT (atk.val(atk.staff(901, 5003), format('SELECT public.find_or_create_app_business_customer(%s)', atk.ctx('join_c1'))) ->> 'id') AS bc1 \gset
-SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), 5000, 'debt', p_id_business_customer => %s)$$, :bc1),
-  'D01 setup: bill 5000 goes on c1''s account');
+-- since 0235 a debt on an app customer needs their confirmed request first (63_debt_requests); the question this file
+-- tests comes from a debt made before 0235, or pushed by a shop PC still on an older version, so it is written that way
+ALTER TABLE public.reservation_transaction DISABLE TRIGGER trg_reservation_transaction_debt_join;
+INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount, amount_in_base_currency,
+  id_business_customer, id_staff) VALUES (901, 5000, 5000, 1, 'debt', 1500, 1500, :bc1, 5003);
+ALTER TABLE public.reservation_transaction ENABLE TRIGGER trg_reservation_transaction_debt_join;
 SELECT (SELECT id FROM public.debt_confirmation WHERE id_business = 901 AND id_customer = atk.c(1)) AS q1 \gset
 SELECT is((SELECT status || '/' || (answered_at IS NULL) FROM public.debt_confirmation WHERE id_business = 901 AND id = :q1), 'pending/true',
   'D01 c1 is asked to confirm the debt');

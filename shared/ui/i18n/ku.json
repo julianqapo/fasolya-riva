@@ -261,6 +261,7 @@
   "table.printer": "چاپکەرێک",
   "table.business_sync": "ڕێکخستنی هاوکاتکردن",
   "table.business_email_change": "ئیمەیڵی کارەکە",
+  "table.debt_request": "داوای قەرز",
   "unsent.title": "گۆڕانکارییە نەنێردراوەکان بۆ هەور",
   "unsent.line": "ئەم کۆمپیوتەری دوکانە ڕاگیرا. هەر بڕگەیەک لەسەر {address} تۆمار بکەرەوە.",
   "unsent.count": "{n} شت بۆ تۆمارکردن لەسەر هەور",

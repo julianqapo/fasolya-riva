@@ -1,6 +1,6 @@
 // shared/services/supabase/customer.int.test.ts — the customer app's services on real rows (NO DUMMY DATA RULE): on the
 // development copy of the cloud database two customers sign up with an email code, find Riva, sit at her tables by their QR
-// codes, chat, leave, and Riva's owner puts a bill on one of them as a debt, which she confirms or denies in the app, as a
+// codes, chat, leave, and Riva's owner asks one of them to confirm a debt, which she denies, then confirms with her phone in the app, as a
 // real evening goes. Every customer a run makes deletes their account at the end, as a customer would. Skipped without the
 // development cloud database. Not covered here: the own photo (file storage) and live updates (Realtime), which the
 // development copy does not answer.
@@ -211,18 +211,43 @@ test("chat: Lana asks Sara, Sara accepts, they write; a block ends it and Lana c
   await sara.account.setChat(true);
 });
 
-test("a debt: the owner puts Sara's bill on her app account; she is asked, denies it once, and it shows in History", { skip }, async () => {
+test("a debt: staff ask Sara at table 5 by her nickname; she denies, is asked again and confirms with her phone; only then the bill closes on her", { skip }, async () => {
   const five = opened[0];
-  const join = (await owner.from("join_table").select("id, id_customer").eq("id_reservation", five)).data!.find(() => true)!;
-  const { data, error } = await owner.rpc("find_or_create_app_business_customer", { p_id_join_table: join.id });
+  const split = (debtRequest: number) => ({ way: "split" as const, debt: 15000, idCustomer: null, writeOff: 0, note: "", debtRequest });
+  const seat = (await bills.debts(five)).people.find((p) => p.nickname === "Sara")!;
+  assert.deepEqual(Object.keys(seat).sort(), ["idJoin", "nickname"], "staff see who sits there, never a phone or an email");
+  // her own customer row picked by hand is refused: joining is not agreeing to pay later
+  const join = (await owner.from("join_table").select("id").eq("id", seat.idJoin)).data![0];
+  const { data, error } = await owner.rpc("find_or_create_app_business_customer", { p_id_join_table: join.id, p_name: `Sara Ali ${stamp}` });
   assert.equal(error, null);
-  await bills.close(newRequestKey(), five, { way: "debt", idCustomer: Number((data as { id: number }).id) });
-  const [debt] = (await sara.account.debts()).filter((d) => d.idBusiness === RIVA && d.status === "pending");
-  assert.deepEqual([debt.placeName, debt.amount, debt.stillOwed], [(await sara.place.get("riva"))!.name, 15000, 15000]);
+  assert.equal(await code(bills.close(newRequestKey(), five, { way: "debt", idCustomer: Number((data as { id: number }).id) })),
+    "DEBT_NEEDS_CONFIRMATION");
+  const first = await bills.askDebt(seat.idJoin, 15000);
+  assert.equal(await code(bills.askDebt(seat.idJoin, 15000)), "DEBT_ALREADY_ASKED", "a second tap");
+  assert.deepEqual(await lana.account.debtRequests(), [], "only the one asked sees it");
+  const ask = (await sara.account.debtRequests()).find((d) => d.id === first)!;
+  assert.deepEqual([ask.placeName, ask.amount, ask.currency.code], [(await sara.place.get("riva"))!.name, 15000, "IQD"]);
+  assert.equal(await code(bills.close(newRequestKey(), five, split(first))), "DEBT_NOT_CONFIRMED");
+  await sara.account.answerDebtRequest(ask, false, null);
+  assert.equal(await code(bills.close(newRequestKey(), five, split(first))), "DEBT_DENIED");
+  assert.deepEqual((await bills.debts(five)).requests.filter((r) => r.id === first).map((r) => [r.status, r.name, r.phone]),
+    [["denied", null, null]], "a denial shares nothing");
+  await bills.removeDebt(first);
+  const second = await bills.askDebt(seat.idJoin, 15000);
+  const again = (await sara.account.debtRequests()).find((d) => d.id === second)!;
+  assert.equal(await code(sara.account.answerDebtRequest(again, true, null)), "PHONE_REQUIRED", "a phone the place may call");
+  await sara.account.addContact("07709876543");
+  const [phone] = await sara.account.contacts();
+  await sara.account.answerDebtRequest(again, true, phone.id);
+  await sara.account.answerDebtRequest(again, true, phone.id);   // a retry answers the same
+  assert.deepEqual((await bills.debts(five)).requests.filter((r) => r.id === second).map((r) => [r.status, r.name, r.phone]),
+    [["confirmed", "Sara Ali", "07709876543"]], "her name and phone only now");
+  await bills.close(newRequestKey(), five, split(second));
+  const [debt] = (await sara.account.debts()).filter((d) => d.idBusiness === RIVA);
+  assert.deepEqual([debt.amount, debt.stillOwed, debt.status], [15000, 15000, "confirmed"], "she said yes already: not asked twice");
   assert.deepEqual(await lana.account.debts(), [], "only her own");
-  await sara.account.answerDebt(debt, false);
-  assert.equal(await code(sara.account.answerDebt(debt, true)), "DEBT_ALREADY_ANSWERED");
-  assert.equal((await sara.account.debts()).find((d) => d.id === debt.id)?.status, "denied");
+  assert.equal(await code(sara.account.answerDebt(debt, false)), "DEBT_ALREADY_ANSWERED");
+  await sara.account.removeContact(phone.id);
   const v = (await sara.orders.visits(0)).visits.find((x) => x.idReservation === five)!;
   assert.deepEqual([v.place.slug, v.table, v.type], ["riva", "5", "on_site"]);
   assert.equal(await sara.place.seat(), null, "a closed bill ends her seat");

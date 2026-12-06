@@ -14,7 +14,8 @@
 -- EXISTS ON:     both, synced
 -- PURPOSE:       The business's own list of people it gives credit to: someone who takes a bill
 --                as debt and pays later. Most have no app account (name and phone only); an app
---                customer is linked by id_customer, only from a bill they joined (DEBT FROM JOIN RULE).
+--                customer is linked by id_customer, only from a debt request they confirmed (DEBT CONFIRMED FIRST
+--                RULE, 0235: close_bill makes the row with their name and the phone they shared).
 -- USED BY:       customers page (find_or_create_business_customer, update_business_customer:
 --                'manage_customers'); close_bill (debt), record_debt_payment, write_off_debt.
 -- RELATIONSHIPS:
@@ -27,7 +28,7 @@
 --                 RULE point 4: the business must know who owes it)
 --   -phone_number (nullable)
 --     Type: varchar(30).
---   -id_customer (uuid, nullable. Customer.id, fill it only if this person has a registered account. NO FOREIGN KEY, see CUSTOMER ID RULE. A debt on a row with id_customer set is allowed only on a bill that customer joined (DEBT FROM JOIN RULE).)
+--   -id_customer (uuid, nullable. Customer.id, fill it only if this person has a registered account. NO FOREIGN KEY, see CUSTOMER ID RULE. A debt on a row with id_customer set is allowed only from a request that customer confirmed (DEBT CONFIRMED FIRST RULE).)
 --     Nullable: most people who take debt have no app account; only name / phone are known.
 --     No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
 --   note          (text)

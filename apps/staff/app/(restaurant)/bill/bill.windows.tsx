@@ -5,7 +5,7 @@
 // mix). Props in, callbacks out; no data access.
 import { useViewOnly } from "@fasolya/ui/view-only";
 import { ArrowRightLeft, Banknote, BadgePercent, Ban, CreditCard, HandCoins, Landmark, Lock, Minus, PackageX, Plus, Receipt, Send,
-  ShoppingBasket, Trash2, TriangleAlert, Undo2, UserPlus, Users, QrCode as QrIcon } from "lucide-react";
+  ShoppingBasket, Smartphone, Trash2, TriangleAlert, Undo2, UserPlus, Users, X, QrCode as QrIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
 import { Button } from "@fasolya/ui/components/Button";
@@ -18,7 +18,7 @@ import { Reveal, SmoothHeight } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { amountText, formatNumber } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
-import type { PaymentMethod } from "@fasolya/services/bills";
+import type { DebtRequest, PaymentMethod } from "@fasolya/services/bills";
 import { errorKey, type ExtraWay } from "./bill.logic.ts";
 import { BillColumn, billTitle, money, moneyType, type P } from "./bill.sections.tsx";
 import styles from "./bill.module.css";
@@ -285,6 +285,7 @@ export function MoneyWindow({ t, language, s, touch }: P) {
 // on Omar's debt and 5,000 is written off ──────────────────────────────────────────────────────────────────────────────
 export function CloseWindow(p: P) {
   const { t, language, s, touch } = p;
+  const viewOnly = useViewOnly();   // a hybrid business on its cloud address asks nothing (HYBRID_READ_ONLY)
   const b = s.bill;
   const open = !!b && s.left > 0;
   const rest = (own: number) => Math.max(0, s.still + own);   // what this part can still take: what is left after the others
@@ -294,6 +295,9 @@ export function CloseWindow(p: P) {
       footer={<div className={styles.actions}>
         {open && s.way === "pay" && <Button touch={touch} data-help="close-pay" loading={s.busy} onClick={() => void s.savePayment()}>
           <Icon icon={Banknote} />{t("pay.save")}</Button>}
+        {/* a guest with the app chosen who has no open request: ask them on their phone first (DEBT CONFIRMED FIRST RULE) */}
+        {open && s.way === "debt" && s.seat !== null && !open_(s.requestOf(s.seat)) && <Button touch={touch} data-help="close-ask" loading={s.busy}
+          disabled={viewOnly} onClick={() => void s.askDebt()}><Icon icon={Smartphone} />{t("close.ask")}</Button>}
         <Button variant="primary" touch={touch} data-help="close-confirm" disabled={s.busy} onClick={() => void s.closeBill()}>
           <Icon icon={Lock} />{t("close_bill")}</Button>
       </div>}>
@@ -356,10 +360,59 @@ function CloseTop({ t, language, s, touch }: P) {
   );
 }
 
-/** Who owes it: a customer from the list (search by name or phone), or a new one. */
-function CustomerPick({ t, s, touch }: P) {
+/** A request still open: waiting for the guest's answer, or confirmed. */
+const open_ = (r: DebtRequest | null) => r !== null && r.status !== "denied";
+
+/** The guests with the app at this bill, by nickname only (never a phone or an email), each with what they were asked: a
+ *  guest is chosen, asked on their phone, and the debt can go on them once they confirm; their name and the phone they
+ *  shared show only then, so staff can call them if they never come back to pay. ✕ takes a request back while the bill is
+ *  open. Example: Omar at table 5 confirms 10,000 IQD; the cashier sees "Omar Saleh · 0770 123 4567" and closes. */
+function Guests({ t, language, s, touch }: P) {
+  const viewOnly = useViewOnly();
+  const b = s.bill!;
+  const d = s.debts;
+  if (d === null) return <div className={styles.customers}>{[0, 1].map((i) => <Skeleton key={i} height={52} radius={14} />)}</div>;
+  // everyone seated now, and anyone asked who has left since (a confirmed debt still counts after they leave)
+  const joins = [...new Set([...d.people.map((x) => x.idJoin), ...d.requests.map((x) => x.idJoin)])];
+  if (joins.length === 0) return null;
+  const nick = (idJoin: number) => d.people.find((x) => x.idJoin === idJoin)?.nickname ?? d.requests.find((x) => x.idJoin === idJoin)?.nickname
+    ?? t("close.guest", { n: formatNumber(joins.indexOf(idJoin) + 1, language) });
   return (
     <div className={styles.form}>
+      <h3 className={styles.sectionTitle}>{t("close.at_table")}</h3>
+      <div className={`${styles.customers} ${styles.guests}`}>
+        {joins.map((idJoin) => {
+          const r = s.requestOf(idJoin);
+          const n = r ? money(r.amount, b.base, language) : "";
+          return (
+            <div key={idJoin} className={styles.guest}>
+              <button type="button" data-help="close-guest" aria-pressed={s.seat === idJoin}
+                className={`${styles.customer} ${styles.guestPick} ${s.seat === idJoin ? styles.choiceOn : ""}`} onClick={() => s.setSeat(idJoin)}>
+                <span className={styles.rowTitle}>{r?.status === "confirmed" && r.name ? r.name : nick(idJoin)}</span>
+                {r?.status === "confirmed" && r.phone && <span className={styles.rowNote} dir="ltr">{r.phone}</span>}
+                <span className={styles.rowNote}>{!r ? t("close.guest_none") : t(`close.guest_${r.status}`, { n })}</span>
+              </button>
+              {r && <button type="button" className={styles.guestRemove} data-help="close-take-back" aria-label={t("close.take_back")}
+                disabled={viewOnly || s.busy} onClick={() => void s.removeDebt(r.id)}><Icon icon={X} size={18} /></button>}
+            </div>
+          );
+        })}
+      </div>
+      {/* the account's name is already another customer's: their full name, for this business's list (CUSTOMER NAME RULE) */}
+      <Reveal show={s.seat !== null && s.problem === "CUSTOMER_NAME_TAKEN"} gap={0}>
+        <Input label={t("close.seat_name")} touch={touch} maxLength={200} value={s.seatName} onChange={(e) => s.setSeatName(e.target.value)} />
+      </Reveal>
+    </div>
+  );
+}
+
+/** Who owes it: a guest at this table with the app, a customer from the list (search by name or phone), or a new one. */
+function CustomerPick(p: P) {
+  const { t, s, touch } = p;
+  return (
+    <div className={styles.form}>
+      <Guests {...p} />
+      <h3 className={styles.sectionTitle}>{t("close.your_customers")}</h3>
       <Input label={t("close.customer_search")} touch={touch} type="search" value={s.customerSearch} onChange={(e) => s.setCustomerSearch(e.target.value)} />
       <div className={styles.customers}>
         {s.customers === null && [0, 1, 2].map((i) => <Skeleton key={i} height={52} radius={14} />)}

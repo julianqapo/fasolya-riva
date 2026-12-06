@@ -82,6 +82,8 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
        - join_table          (JOIN TABLE OWNERSHIP RULE)
        - debt_confirmation   (a debt question and the customer's answer; made by a cloud trigger,
                               answered by the customer, DEBT CONFIRMATION RULE)
+       - debt_request        (staff ask a seated guest to confirm a debt before it exists; the customer
+                              answers on the cloud, DEBT CONFIRMED FIRST RULE)
        - reservation_order_pending   (the local server reads it from the cloud through
                               Realtime and re-fetches it after a reconnect, never through sync)
        - customer_chat, customer_chat_message, customer_block   (CUSTOMER CHAT RULE)
@@ -120,8 +122,8 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
     - A function that uses a CLOUD ONLY table exists only on the cloud (joining a table, gift
       wishes, chat, checkout, ...). The two cloud-only triggers on tables of group 1 are
       trg_reservation_discharge_joins (BILL CLOSED CLEANUP RULE) and
-      trg_reservation_transaction_debt_join (DEBT FROM JOIN RULE), whose local half has the same trigger name and its own
-      function (0210), since who joined a bill is known only on the cloud.
+      trg_reservation_transaction_debt_join (DEBT CONFIRMED FIRST RULE), whose local half has the same trigger name and its own
+      function (0210, 0237), since debt requests live only on the cloud.
     - Besides that one, only the enqueue trigger exists only on the local server, for sync (it
       writes sync_queue). fn_block_on_lockdown is on both servers, because every write
       function calls it, and takes the business lock on both; on the cloud
@@ -232,8 +234,9 @@ says which ones it uses.
 - [customer](tables/customer.sql) — customer app accounts, shared by every business; erased on account deletion
 - [customer_contact](tables/customer_contact.sql) — phones a customer saved (staff never read them)
 - [customer_location](tables/customer_location.sql) — addresses a customer saved (staff never read them)
-- [join_table](tables/join_table.sql) — customers who joined a bill by its QR code; kept forever as debt proof
+- [join_table](tables/join_table.sql) — customers who joined a bill by its QR code; kept forever as proof of who sat there
 - [debt_confirmation](tables/debt_confirmation.sql) — a debt put on a customer's app account and the customer's answer: confirmed, denied or pending (DEBT CONFIRMATION RULE)
+- [debt_request](tables/debt_request.sql) — a debt staff ask a seated guest to confirm before the bill closes on them; their name and phone only once they confirm (DEBT CONFIRMED FIRST RULE)
 - [reservation_order_pending](tables/reservation_order_pending.sql) — app orders and gift wishes waiting for staff
 - [business_email_change](tables/business_email_change.sql) — the owner's requests to change the business's login email
 - [customer_chat](tables/customer_chat.sql) — one-to-one chats between seated customers; deleted when either leaves
@@ -427,10 +430,24 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_server_login](rpc/fn_server_login.sql) — (cloud) the first line of every function a business's local server calls on the cloud: the login must be that business's sync account or printer server (login_kind 'sync' or 'server'), and its server id must be the business's one active local server (ONE ACTIVE SERVER RULE)
 - [approve_online_order_cloud](rpc/approve_online_order_cloud.sql) — (cloud) cloud mode: staff answer the lines of an app order still waiting in ONE transaction (WHO MAY CALL IT; each on its own, 0223; joins the order's bill only while it is open, 0225): lock the order's rows, put the approved ones on one bill (approve_online_order, with the rows' own values), mark them approved and the unticked ones rejected with their reason; refused while the business has no paid time (SUBSCRIPTION RULE)
 - [set_pending_order_status](rpc/set_pending_order_status.sql) — (cloud) hybrid "Approval order" step 2, the APPROVAL CHECK and rejects: the business's own local server sets waiting app orders approved or rejected on the cloud, each ONLY IF it is still waiting, and learns what each row is now; hybrid businesses only (0078)
-- [read_bill_joins](rpc/read_bill_joins.sql) — (cloud) hybrid DEBT FROM JOIN RULE: the local server reads which app customers joined one of its bills, read only, before it puts a debt on an app customer
+- [read_bill_joins](rpc/read_bill_joins.sql) — (cloud) the replaced DEBT FROM JOIN RULE: shop PCs before 0236 read which app customers joined one of their bills; replaced by read_bill_debts
+- [read_bill_debts](rpc/read_bill_debts.sql) — (cloud) hybrid DEBT CONFIRMED FIRST RULE: the shop PC reads one bill's debt requests, read only, to close it on a confirmed one
+- [list_bill_debts](rpc/list_bill_debts.sql) — (cloud) the Close bill window: the guests at the bill by nickname and its debt requests, the name and phone only once confirmed (DEBT CONFIRMED FIRST RULE)
+- [list_bill_debts_server](rpc/list_bill_debts_server.sql) — (cloud) the same for a hybrid shop PC's tablet, after the PC checked its login (shop-pc/server/src/debts.ts)
+- [ask_debt](rpc/ask_debt.sql) — (cloud) staff ask a seated guest to confirm a debt; the bill closes on it only once they confirm (DEBT CONFIRMED FIRST RULE)
+- [ask_debt_server](rpc/ask_debt_server.sql) — (cloud) the same for a hybrid shop PC's tablet
+- [remove_debt_request](rpc/remove_debt_request.sql) — (cloud) staff take a debt request back while the bill is open; a shared phone is erased (DEBT CONFIRMED FIRST RULE)
+- [remove_debt_request_server](rpc/remove_debt_request_server.sql) — (cloud) the same for a hybrid shop PC's tablet
+- [list_my_debt_requests](rpc/list_my_debt_requests.sql) — (cloud) the debts places ask this customer to confirm, for the bell's cards (DEBT CONFIRMED FIRST RULE)
+- [answer_debt_request](rpc/answer_debt_request.sql) — (cloud) the customer confirms (sharing one of their phones and their name) or denies a debt a place asks (DEBT CONFIRMED FIRST RULE)
+- [fn_bill_debts](rpc/fn_bill_debts.sql) — (cloud) what list_bill_debts and list_bill_debts_server answer: seats by nickname, requests, name and phone only once confirmed
+- [fn_ask_debt](rpc/fn_ask_debt.sql) — (cloud) the shared part of ask_debt and ask_debt_server: checks the seat, the bill and the amount, saves the request
+- [fn_remove_debt_request](rpc/fn_remove_debt_request.sql) — (cloud) the shared part of remove_debt_request and remove_debt_request_server
+- [fn_debt_request_read](rpc/fn_debt_request_read.sql) — (cloud) one debt request of one bill, for close_bill and the debt guard, read from debt_request
+- [fn_debt_request_read (local)](rpc/fn_debt_request_read_local.sql) — (local) the shop PC's half: reads app.bill_debts, set by the shop PC program from read_bill_debts; else DEBT_NEEDS_INTERNET
 - [list_deleted_customers](rpc/list_deleted_customers.sql) — (cloud) cUSTOMER ACCOUNT DELETION RULE step 2: the deleted customers who still have a finished delivery record at this business whose phone or address is not erased yet (read from the cloud's copy)
 - [mark_product_image_uploaded](rpc/mark_product_image_uploaded.sql) — (cloud) cloud mode: after the app uploaded a photo to the path the database built, marks it uploaded, only if the file really is in the storage bucket (PHOTO PATH RULE)
-- [find_or_create_app_business_customer](rpc/find_or_create_app_business_customer.sql) — (cloud) cloud mode: staff pick an app customer from the bill's join list to give them credit (DEBT FROM JOIN RULE); the account's name, or the full name staff type when it is taken (CUSTOMER NAME RULE)
+- [find_or_create_app_business_customer](rpc/find_or_create_app_business_customer.sql) — (cloud) cloud mode: staff pick an app customer from the bill's join list (the replaced DEBT FROM JOIN RULE; a debt on them now needs their confirmed request, DEBT CONFIRMED FIRST RULE); the account's name, or the full name staff type when it is taken (CUSTOMER NAME RULE)
 - [close_business](rpc/close_business.sql) — (cloud) the owner closes the business for good (CLOSED BUSINESS RULE): every write is refused from then on, nobody logs in, the link shows "closed", all data is kept and the slug stays taken
 - [save_push_subscription](rpc/save_push_subscription.sql) — (cloud) saves where to send Web Push to this device, for the logged-in staff member or customer, as the app says (p_app, 0080; CLAUDE.md section 8)
 - [remove_push_subscription](rpc/remove_push_subscription.sql) — (cloud) turns push off on this device for the logged-in person, in the app that asks (p_app, 0080; hard delete on the SOFT-DELETE RULE's list)
@@ -568,13 +585,15 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_product_lock_fields](triggers/fn_product_lock_fields.sql) — A product's unit and prepared / finished flag never change once it has a batch, a prep cost or a sale: every quantity is in its unit, and the flag decides whether a sale takes stock
 - [fn_product_price_history](triggers/fn_product_price_history.sql) — Every price set is appended to product_price_history
 - [fn_reservation_discharge_joins](triggers/fn_reservation_discharge_joins.sql) — (cloud) a bill saved closed cleans its joins, wishes and waiting orders
-- [fn_reservation_transaction_debt_join](triggers/fn_reservation_transaction_debt_join.sql) — (cloud) a debt on an app customer only if they joined the bill
-- [fn_reservation_transaction_debt_join_local](triggers/fn_reservation_transaction_debt_join_local.sql) — (local) the same on the shop PC: only when the cloud said, for this save, that they joined the bill (app.bill_joins)
+- [fn_reservation_transaction_debt_join](triggers/fn_reservation_transaction_debt_join.sql) — (cloud) a debt on an app customer only from the request they confirmed, for this bill and amount (DEBT CONFIRMED FIRST RULE)
+- [fn_reservation_transaction_debt_join_local](triggers/fn_reservation_transaction_debt_join_local.sql) — (local) the same on the shop PC, against the requests the cloud gave for this save (app.bill_debts)
 - [fn_reservation_transaction_change_cash](triggers/fn_reservation_transaction_change_cash.sql) — a new change row only for a cash payment, and worth less than it at the owner's rates (CHANGE GIVEN BACK RULE, 0096, 0230)
 - [fn_reservation_transaction_debt_confirmation](triggers/fn_reservation_transaction_debt_confirmation.sql) — (cloud) every debt on an app customer asks them to confirm or deny it, sync pushes included (DEBT CONFIRMATION RULE)
 - [fn_reservation_order_pending_push](triggers/fn_reservation_order_pending_push.sql) — (cloud) a new online order queues "new online order" for staff, once per checkout (PUSH RULE)
 - [fn_order_status_push](triggers/fn_order_status_push.sql) — (cloud) an order done or cancelled queues its notifications, sync pushes included, none when synced over 30 minutes late (PUSH RULE)
 - [fn_debt_confirmation_push](triggers/fn_debt_confirmation_push.sql) — (cloud) a debt question queues the customer's notification; a denial queues the owner's and debt staff's (PUSH RULE)
+- [fn_debt_request_guard](triggers/fn_debt_request_guard.sql) — (cloud) a debt request starts waiting on a seat at an open bill, only moves forward, and what was asked never changes (DEBT CONFIRMED FIRST RULE)
+- [fn_debt_request_push](triggers/fn_debt_request_push.sql) — (cloud) a new debt request queues the customer's "confirm or deny" notification (PUSH RULE)
 - [fn_reservation_order_guard](triggers/fn_reservation_order_guard.sql) — no new line on a closed bill (except the kept part of a return), a ready line stays ready there, a new line needs an active product (DATABASE IS THE GATE RULE)
 - [fn_reservation_transaction_debt_customer_active](triggers/fn_reservation_transaction_debt_customer_active.sql) — a new debt only on an active customer (DATABASE IS THE GATE RULE)
 - [fn_product_finish_not_prepared](triggers/fn_product_finish_not_prepared.sql) — no stock for a dish cooked to order (DATABASE IS THE GATE RULE)
@@ -832,7 +851,7 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0207_remove_app_line_after_cancel](migrations/0207_remove_app_line_after_cancel.sql) — local: the shop PC takes that dish off the bill and the page reads the removed lines from the database
 - [0208_printers](migrations/0208_printers.sql) — both: printer (a shop's printers by their factory number, with a name and paper width), set_printer, remove_printer; set_menu_printer, list_printers and fn_print_jobs use it; sections set on an address are set again (PRINTER RULE)
 - [0209_printer_sync_enqueue](migrations/0209_printer_sync_enqueue.sql) — local: printer rows reach the cloud like every synced table's
-- [0210_debt_join_local](migrations/0210_debt_join_local.sql) — local: the shop PC too refuses a debt on an app customer who did not join the bill (DEBT FROM JOIN RULE)
+- [0210_debt_join_local](migrations/0210_debt_join_local.sql) — local: the shop PC too refuses a debt on an app customer who did not join the bill (DEBT FROM JOIN RULE; replaced by 0237)
 - [0211_server_login_closed_business](migrations/0211_server_login_closed_business.sql) — cloud: a closed business's shop PC is refused everywhere (CLOSED BUSINESS RULE)
 - [0212_one_business_per_shop_pc](migrations/0212_one_business_per_shop_pc.sql) — both: one shop PC is the active server of at most one business (SHOP PC SECRET RULE)
 - [0213_shop_pc_secret](migrations/0213_shop_pc_secret.sql) — cloud: fn_shop_pc_id; request_local_server and check_local_server take the PC's secret, never its id; approve_local_server: SERVER_ELSEWHERE (SHOP PC SECRET RULE)
@@ -857,3 +876,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0232_payment_pays_for_a_share](migrations/0232_payment_pays_for_a_share.sql) — both: record_payment and fn_take_payment take what the money pays for (last, default NULL), so keep the change splits against the share left after a debt or write-off; more than is left now is BILL_CHANGED (TIP RULE)
 - [0233_customer_name_unique](migrations/0233_customer_name_unique.sql) — both: two customers of one business never share a name, capitals ignored: the table's unique index, and find_or_create_business_customer and update_business_customer answer CUSTOMER_NAME_TAKEN (CUSTOMER NAME RULE)
 - [0234_app_customer_full_name](migrations/0234_app_customer_full_name.sql) — cloud: find_or_create_app_business_customer takes the full name staff type (last, default NULL) when the account's name is another customer's (CUSTOMER NAME RULE)
+- [0235_debt_request_on_the_bill](migrations/0235_debt_request_on_the_bill.sql) — both: a debt on a customer with the app names the request they confirmed (reservation_transaction.id_debt_request, one debt per request); close_bill takes the request and reads it through fn_debt_request_read (DEBT CONFIRMED FIRST RULE)
+- [0236_debt_requests](migrations/0236_debt_requests.sql) — cloud: debt_request with its guard and push, the staff and customer functions, the debt guard checks the confirmed request instead of the join
+- [0237_debt_requests_shop_pc](migrations/0237_debt_requests_shop_pc.sql) — local: the shop PC reads the cloud's requests from app.bill_debts (read_bill_debts) and checks a debt on a customer with the app as the cloud does

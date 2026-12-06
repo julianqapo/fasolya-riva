@@ -344,9 +344,13 @@ granted to staff logins.
     (`shopPcAnswered` in apps/staff/app/local-address.ts). Why: the owner on Settings → Shop PC was offered "Log in" for nothing,
     and after two asks every tablet showed "keep working on the emergency page", which cannot help when the database restarts.
   - Why: a login lasts 12 hours. Example: a waiter switched off at 6 pm could make the kitchen printer print until 5 am.
-- **A debt on a customer with the app** (DEBT FROM JOIN RULE, 0210): who joined a bill is known only on the cloud. The database
-  saves nothing and names the bill, the PC asks the cloud (`read_bill_joins`) and runs the same call once more with the answer;
-  no answer → DEBT_NEEDS_INTERNET. Example: Ali's 50,000 bill can no longer be put on Sara's account, who never sat there.
+- **A debt on a customer with the app** (DEBT CONFIRMED FIRST RULE, 0235–0237): the requests and the customer's answer live
+  only on the cloud. A tablet's list_bill_debts, ask_debt and remove_debt_request are checked here first (an active staff
+  member of this business with take_payment; inputs whole numbers, nothing else) and passed on as the `_server` functions with
+  this PC's login (`debts.ts`). When a bill closes on a debt, the database saves nothing and names the bill
+  (DEBT_NEEDS_INTERNET); the PC asks the cloud (`read_bill_debts`) and runs the same call once more with the answer in
+  `app.bill_debts`; no answer → DEBT_NEEDS_INTERNET to the tablet. Example: Ali's 50,000 bill can be put on Sara only once her
+  phone said yes; the shop PC cannot be told she did.
 - **Only this PC's logins are accepted:** HS256 with the local key, inside 12 hours (`jwt.ts`). The database still
   refuses a login issued before a password change (STAFF TOKEN RULE). A login made up to an hour ahead of this PC's time is
   kept (its clock was fast and set right); more is refused, since a password change dated with the right time would be earlier

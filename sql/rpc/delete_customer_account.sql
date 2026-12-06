@@ -42,6 +42,13 @@ BEGIN
   FOR v_j IN SELECT id_business, id FROM public.join_table WHERE id_customer = v_me AND NOT is_discharged LOOP
     PERFORM public.fn_discharge_join_row(v_j.id_business, v_j.id);
   END LOOP;
+  -- DEBT CONFIRMED FIRST RULE (0235): a debt asked and not made yet is never made now (nobody could be called about it), and
+  -- the name and phone they shared are erased; a debt already made keeps its row on the business's books
+  UPDATE public.debt_request d SET status = CASE WHEN d.status IN ('pending', 'confirmed') THEN 'closed' ELSE d.status END,
+         ended_at = COALESCE(d.ended_at, pg_catalog.now()), name = NULL, phone_number = NULL
+    FROM public.join_table j
+   WHERE j.id_business = d.id_business AND j.id = d.id_join_table AND j.id_customer = v_me
+     AND (d.status IN ('pending', 'confirmed') OR d.name IS NOT NULL OR d.phone_number IS NOT NULL);
   UPDATE public.reservation_order_pending SET status = 'cancelled', updated_at = pg_catalog.now()
    WHERE id_customer = v_me AND status = 'pending' AND id_customer_gifter IS NULL;
   -- a wish someone already gifted expires too: a deleted account receives nothing, and the gifter is not charged
