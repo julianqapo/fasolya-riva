@@ -20,8 +20,8 @@
 --            is left to pay (INVALID_VALUE); an active currency of this business, the change's too
 --            (NOT_FOUND); a payment only on an open bill (BILL_CLOSED; a tip may come after closing);
 --            change only for a cash payment (CHANGE_NEEDS_CASH, CHANGE GIVEN BACK RULE, 0096; the table's
---            trg_reservation_transaction_change_cash holds it too); change in the same currency smaller than the
---            amount (INVALID_VALUE)
+--            trg_reservation_transaction_change_cash holds it too); change smaller than the amount, in the same
+--            currency or worth less at the owner's rates in another one (INVALID_VALUE, 0230; the table holds it too)
 -- CALLED BY: record_payment, close_bill
 -- ACCESS:    internal, never granted. SET search_path = ''. 
 -- ERRORS:    NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, CHANGE_NEEDS_CASH, BILL_CLOSED, RATE_MISSING, INSUFFICIENT_FUNDS,
@@ -78,6 +78,11 @@ BEGIN
   IF v_change > 0 AND v_ccur <> p_id_currency THEN
     SELECT decimal_places INTO v_cdec FROM public.currency WHERE id_business = p_id_business AND id = v_ccur;
     v_cbase := public.fn_to_base(v_change, public.fn_current_rate(p_id_business, v_ccur), v_cdec, v_bdec);
+    -- change worth as much as the money handed over or more, both at the owner's rates, is refused (0230): the table's
+    -- trg_reservation_transaction_change_cash holds it too. Why: "$1 cash, 100,000 IQD change" took cash from the drawer.
+    IF v_cbase >= public.fn_to_base(p_amount, public.fn_current_rate(p_id_business, p_id_currency), v_pdec, v_bdec) THEN
+      PERFORM public.fn_raise('INVALID_VALUE', 'the change must be less than the money handed over', 'reservation', p_id_reservation);
+    END IF;
   END IF;
 
   IF COALESCE(p_keep_change, false) THEN

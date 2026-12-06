@@ -930,7 +930,21 @@ SELECT is((SELECT string_agg(type || ':' || amount || ':' || id_currency, ' ' OR
             WHERE id_business = 901 AND id_reservation = :k17b), format('payment:12:%s refund:-720:5000 tip:1:%s', :eur, :eur),
   'K17 €12 pays, 720 IQD back, €1 tip');
 SELECT is(pg_temp.bill(:k17b, 'paid'), '15000', 'K17 the bill is paid exactly');
-SELECT is(atk.drift(), '', 'K15-K17 every cache still matches its rows');
+-- K18 (0230): change in another currency worth as much as the money handed over or more is refused, whatever the call,
+-- and nothing is saved. €1 is 1,310 IQD. Fails on the code before 0230, which saved "€1 cash, 100,000 IQD change".
+SELECT pg_temp.k12_bill() AS k18 \gset
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 1, %s, 'cash', 100000, 5000)$$, :k18, :eur),
+  'INVALID_VALUE', 'K18 €1 cash with 100,000 IQD back');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 1, %s, 'cash', 1310, 5000)$$, :k18, :eur),
+  'INVALID_VALUE', 'K18 €1 cash with exactly its worth back');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 12, %s, 'cash', 100000, 5000)$$, :k18, :eur),
+  'INVALID_VALUE', 'K18 closing with €12 and 100,000 IQD back');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 1, %s, 'cash', 100000, 5000, 0, true)$$, :k18, :eur),
+  'INVALID_VALUE', 'K18 the same with keep the change');
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 1, %s, 'cash', 1300, 5000)$$, :k18, :eur),
+  'K18 allowed: €1 cash with 1,300 IQD back');
+SELECT is(pg_temp.bill(:k18, 'paid'), '10', 'K18 the bill counts the 10 IQD that stayed');
+SELECT is(atk.drift(), '', 'K15-K18 every cache still matches its rows');
 
 SELECT * FROM finish();
 ROLLBACK;

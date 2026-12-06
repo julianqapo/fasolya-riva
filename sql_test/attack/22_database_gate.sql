@@ -239,6 +239,11 @@ SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_transaction (id
 SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type,
   payment_method, is_change, id_payment_transaction, amount, amount_in_base_currency) VALUES (901, %s, 5000, 1, 'refund', 'cash', true, %s, -1000, 0)$$,
   :t27, :t27cash)), 'saved', 'T27 allowed: change for a cash payment');
+-- (0230) change worth as much as the cash handed over or more, between two currencies, is refused straight in the table:
+-- $20 (26,200 IQD) with 30,000 IQD back. Fails on the code before 0230, which saved it.
+SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type,
+  payment_method, is_change, id_payment_transaction, amount, amount_in_base_currency) VALUES (901, %s, 5000, 1, 'refund', 'cash', true, %s, -30000, 0)$$,
+  :t27, :t27cash)), 'INVALID_VALUE', 'T27 change worth more than the dollars handed over, written straight in the table');
 -- an old row (saved before 0096): the guard is off only to make it, as an old shop did
 ALTER TABLE public.reservation_transaction DISABLE TRIGGER trg_reservation_transaction_change_cash;
 INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method, is_change,

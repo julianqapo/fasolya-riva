@@ -85,6 +85,12 @@ the payment, in the same call (record_payment, or the payment part of close_bill
     15,000 IQD bill; a waiter typed "$100 by card" with 116,000 IQD change, no card was swiped;
     the bill closed balanced, 116,000 IQD left the drawer and the night count still matched
     (the same theft the CASH BACK RULE stopped at closing).
+  - Change is always worth less than the money handed over, in any currency (0230): the change and the payment are both
+    turned into the base currency at the owner's rates, and change worth as much or more is refused (INVALID_VALUE), by
+    fn_take_payment first and by trg_reservation_transaction_change_cash in the table. Nobody types a rate: the database
+    reads the one the owner set. Why: in the same currency change could never pass the money handed over, but between two
+    currencies nothing limited it. Example: a 165,000 bill "paid" by a card never swiped, then "$1 cash, 100,000 IQD
+    change"; the bill closed, the drawer count matched, and the cashier kept 100,000 IQD.
   - Change in the SAME currency as the payment: no change row. The function saves one payment
     row with the net amount (handed over − change). Example: the customer hands over 70,000
     IQD for a 65,000 IQD bill and gets 5,000 IQD back: one reservation_transaction row,
