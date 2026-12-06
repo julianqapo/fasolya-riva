@@ -1,5 +1,5 @@
 // apps/staff/app/(restaurant)/bill/bill.help.ts — the help of the Bill page and of every button on it (CLAUDE.md section 7,
-// ONLY WHAT MATTERS). Cancelling an item or a payment and writing off what is left carry a warning.
+// ONLY WHAT MATTERS). Cancelling an item or a payment and closing (a write-off cannot be undone) carry a warning.
 import { installHelp, sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const billHelp: PageHelp = {
@@ -33,12 +33,16 @@ export const billHelp: PageHelp = {
     { id: "discount-remove", title: "remove", summary: "help.discount_remove.summary", steps: ["help.discount_remove.step.1"] },
     { id: "pay", title: "pay", summary: "help.pay.summary", steps: ["help.pay.step.1", "help.pay.step.2"] },
     { id: "pay-method", title: "pay.method", summary: "help.method.summary", steps: ["help.method.step.1"] },
+    { id: "pay-extra", title: "help.extra.title", summary: "help.extra.summary", steps: ["help.extra.step.1"] },
     { id: "pay-left", title: "help.exact.title", summary: "help.exact.summary", steps: ["help.exact.step.1"] },
     { id: "pay-save", title: "pay.save", summary: "help.pay_save.summary", steps: ["help.pay_save.step.1"] },
     { id: "money", title: "help.money.title", summary: "help.money.summary", steps: ["help.money.step.1"] },
     { id: "money-cancel", title: "money.cancel", summary: "help.money_cancel.summary", steps: ["help.money_cancel.step.1"], warnings: ["help.money_cancel.warning"] },
     { id: "close-bill", title: "close_bill", summary: "help.close.summary", steps: ["help.close.step.1", "help.close.step.2"] },
-    { id: "close-way", title: "close.how", summary: "help.way.summary", steps: ["help.way.step.1"] },
+    { id: "close-way", title: "close.part", summary: "help.way.summary", steps: ["help.way.step.1"] },
+    { id: "close-pay", title: "pay.save", summary: "help.close_pay.summary", steps: ["help.close_pay.step.1"] },
+    { id: "close-rest", title: "help.rest.title", summary: "help.rest.summary", steps: ["help.rest.step.1"] },
+    { id: "close-refund", title: "help.refund.title", summary: "help.refund.summary", steps: ["help.refund.step.1"] },
     { id: "close-customer", title: "help.customer.title", summary: "help.customer.summary", steps: ["help.customer.step.1"] },
     { id: "close-new-customer", title: "close.new_customer", summary: "help.new_customer.summary", steps: ["help.new_customer.step.1"] },
     { id: "close-confirm", title: "help.confirm.title", summary: "help.confirm.summary", steps: ["help.confirm.step.1"], warnings: ["help.confirm.warning"] },

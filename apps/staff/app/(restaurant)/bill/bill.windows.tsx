@@ -1,9 +1,10 @@
 // apps/staff/app/(restaurant)/bill/bill.windows.tsx — the Bill page's windows (ADD AND CHANGE IN A WINDOW), each made for
 // what it records: one dish not sent yet (how many, its note), the phone's bill as a sheet, one item (cancel:
 // put back or wasted), the discount (percent or amount, the new total in view), a payment (currency, method, a number
-// pad, the change), one money row (cancel it), and closing the bill. Props in, callbacks out; no data access.
+// pad, what happens to the extra), one money row (cancel it), and closing the bill (payments, a debt, a write-off, in any
+// mix). Props in, callbacks out; no data access.
 import { useViewOnly } from "@fasolya/ui/view-only";
-import { ArrowRightLeft, Banknote, BadgePercent, Ban, CreditCard, HandCoins, Landmark, Lock, Minus, PackageX, Plus, Receipt, Search, Send,
+import { ArrowRightLeft, Banknote, BadgePercent, Ban, CreditCard, HandCoins, Landmark, Lock, Minus, PackageX, Plus, Receipt, Send,
   ShoppingBasket, Trash2, TriangleAlert, Undo2, UserPlus, Users, QrCode as QrIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
@@ -18,7 +19,7 @@ import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { amountText, formatNumber } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import type { PaymentMethod } from "@fasolya/services/bills";
-import { errorKey } from "./bill.logic.ts";
+import { errorKey, type ExtraWay } from "./bill.logic.ts";
 import { BillColumn, billTitle, money, moneyType, type P } from "./bill.sections.tsx";
 import styles from "./bill.module.css";
 
@@ -204,7 +205,7 @@ export function DiscountWindow({ t, language, s, touch }: P) {
 
 // ── a payment's fields (the payment window and closing with a payment): the choices beside the number pad on a wide
 // window, over it on a narrow one (container query), so the whole window fits the screen ─────────────────────────────
-function PayFields({ t, language, s, touch, top }: P & { top?: ReactNode }) {
+function PayFields({ t, language, s, touch, phone, top }: P & { top?: ReactNode }) {
   const b = s.bill!;
   const c = s.payCurrency ?? b.base;
   const pad = s.way === "pay" || s.win?.kind === "pay";
@@ -215,17 +216,30 @@ function PayFields({ t, language, s, touch, top }: P & { top?: ReactNode }) {
         {pad && <Choice label={t("pay.method")} value={s.pay.method} data-help="pay-method" touch={touch} fill
           options={METHODS.map((m) => ({ id: m.id, label: t(`method.${m.id}`), icon: m.icon }))} onPick={(v) => s.setPayField("method", v)} />}
         {pad && <SmoothHeight>
-          {s.change > 0
-            ? <p className={styles.change}><Icon icon={HandCoins} size={18} />{t("pay.change", { n: money(s.change, c, language) })}</p>
-            : !c.isBase ? <p className={styles.hint}>{t("pay.other_currency", { n: money(s.left, b.base, language) })}</p> : null}
+          {/* beyond what is left: cash asks what happens to the extra (shown in the base currency, at the owner's rate);
+              a card, a transfer or a bill with nothing left keeps it as a tip */}
+          {s.extra > 0 && s.canGiveBack ? <div className={styles.form}>
+            <Choice label={t("pay.extra", { n: money(s.extra, b.base, language) })} value={s.extraWay ?? ""} data-help="pay-extra" touch={touch} fill
+              options={[{ id: "tip", label: t("pay.extra.tip") }, { id: "change", label: t("pay.extra.change") }, { id: "part", label: t("pay.extra.part") }]}
+              onPick={(v) => s.setExtraWay(v as ExtraWay)} />
+            <Reveal show={s.extraWay === "part"} gap={0}>
+              <Input label={t("pay.back", { c: b.base.code })} touch={touch} inputMode="decimal" dir="ltr" value={s.giveBack} onChange={(e) => s.setGiveBack(e.target.value)} />
+            </Reveal>
+            <Reveal show={s.change > 0} gap={0}>
+              <p className={styles.change}><Icon icon={HandCoins} size={18} />{t("pay.change", { n: money(s.change, b.base, language) })}</p>
+            </Reveal>
+          </div>
+            : s.extra > 0 ? <p className={styles.change}><Icon icon={HandCoins} size={18} />{t("pay.extra_tip", { n: money(s.extra, b.base, language) })}</p>
+            : !c.isBase ? <p className={styles.hint}>{t("pay.other_currency", { n: money(s.still, b.base, language) })}</p> : null}
         </SmoothHeight>}
         <Problem t={t} s={s} />
       </div>
       {pad && <AmountPad value={s.pay.amount} onChange={(v) => s.setPayField("amount", v)} label={t("pay.amount")} currency={c.code}
         decimals={c.decimals} eraseLabel={t("erase")} touch={touch} currencies={b.currencies} currencyId={s.pay.idCurrency}
-        onCurrency={(id) => s.setPayField("idCurrency", id)} currencyLabel={t("pay.currency")}>
-        {c.isBase && s.left > 0 && <button type="button" className={styles.exact} data-help="pay-left"
-          onClick={() => s.setPayField("amount", amountText(s.left, c.decimals))}>{t("pay.exact", { n: money(s.left, c, language) })}</button>}
+        onCurrency={(id) => s.setPayField("idCurrency", id)} currencyLabel={t("pay.currency")}
+        fold={phone && s.extra > 0 && s.canGiveBack}>
+        {c.isBase && s.still > 0 && <button type="button" className={styles.exact} data-help="pay-left"
+          onClick={() => s.setPayField("amount", amountText(s.still, c.decimals))}>{t("pay.exact", { n: money(s.still, c, language) })}</button>}
       </AmountPad>}
     </div></div>
   );
@@ -266,38 +280,71 @@ export function MoneyWindow({ t, language, s, touch }: P) {
   );
 }
 
-// ── closing the bill ─────────────────────────────────────────────────────────────────────────────────────────────────
+// ── closing the bill: Total / Paid / Still to settle at the top; payments (saved at once), a debt and a write-off in any
+// mix below; Close only once nothing is still to settle (0229). Example: Sara pays $50, Omar 20,000 by card, 10,000 goes
+// on Omar's debt and 5,000 is written off ──────────────────────────────────────────────────────────────────────────────
 export function CloseWindow(p: P) {
   const { t, language, s, touch } = p;
   const b = s.bill;
-  const wide = !!b && s.left > 0;   // one width for every way, so switching never jumps
+  const open = !!b && s.left > 0;
+  const rest = (own: number) => Math.max(0, s.still + own);   // what this part can still take: what is left after the others
   return (
     <Modal open={s.win?.kind === "close"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={t("close_bill")} icon={Lock} context={billTitle(t, language, s)}
-      closeLabel={t("close")} origin={s.origin} wide={wide}
-      footer={<Button variant="primary" touch={touch} data-help="close-confirm" loading={s.busy} onClick={() => void s.closeBill()}>
-        <Icon icon={Lock} />{t(s.left === 0 ? "close_bill" : `close.confirm.${s.way}`)}</Button>}>
-      {b && (s.left === 0
-        ? <div className={styles.form}><p className={styles.change}><Icon icon={Lock} size={18} />{t("close.all_paid")}</p><Problem t={t} s={s} /></div>
+      closeLabel={t("close")} origin={s.origin} wide={open}
+      footer={<div className={styles.actions}>
+        {open && s.way === "pay" && <Button touch={touch} data-help="close-pay" loading={s.busy} onClick={() => void s.savePayment()}>
+          <Icon icon={Banknote} />{t("pay.save")}</Button>}
+        <Button variant="primary" touch={touch} data-help="close-confirm" disabled={s.still !== 0 || s.busy} onClick={() => void s.closeBill()}>
+          <Icon icon={Lock} />{t("close_bill")}</Button>
+      </div>}>
+      {b && (!open
+        ? <div className={styles.form}>
+            <p className={styles.change}><Icon icon={Lock} size={18} />{t("close.all_paid")}</p>
+            {/* paid above the total (a dish cancelled after paying): the extra goes back at closing, by the way chosen */}
+            {s.overpaid > 0 && <Choice label={t("close.refund", { n: money(s.overpaid, b.base, language) })} value={s.refundMethod} data-help="close-refund"
+              touch={touch} fill options={METHODS.map((m) => ({ id: m.id, label: t(`method.${m.id}`), icon: m.icon }))} onPick={s.setRefundMethod} />}
+            <Problem t={t} s={s} />
+          </div>
         : s.way === "pay"
           ? <PayFields {...p} top={<CloseTop {...p} />} />
           : <div className={styles.payWrap}><div className={styles.payGrid}>
-              <div className={styles.form}><CloseTop {...p} /><Problem t={t} s={s} /></div>
-              <SmoothHeight>
+              <div className={styles.form}>
+                <CloseTop {...p} />
                 {s.way === "debt" && <CustomerPick {...p} />}
-                {s.way === "write_off" && <div className={styles.form}>
+                {s.way === "write_off" && <>
                   <Input label={t("close.write_off_reason")} touch={touch} maxLength={200} value={s.note} onChange={(e) => s.setNote(e.target.value)} />
-                  <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("close.write_off_warning")}</p></div>}
-              </SmoothHeight>
+                  <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("close.write_off_warning")}</p></>}
+                <Problem t={t} s={s} />
+              </div>
+              {/* the phone folds the debt's keys: the customer list needs the room, and "Exactly …" fills the usual amount */}
+              {s.way === "debt"
+                ? <AmountPad value={s.debt} onChange={s.setDebt} label={t("close.debt_amount")} currency={b.base.code} decimals={b.base.decimals}
+                    eraseLabel={t("erase")} touch={touch} fold={p.phone}>
+                    {rest(s.debtAmount) > 0 && <button type="button" className={styles.exact} data-help="close-rest"
+                      onClick={() => s.setDebt(amountText(rest(s.debtAmount), b.base.decimals))}>{t("pay.exact", { n: money(rest(s.debtAmount), b.base, language) })}</button>}
+                  </AmountPad>
+                : <AmountPad value={s.writeOff} onChange={s.setWriteOff} label={t("close.write_off_amount")} currency={b.base.code} decimals={b.base.decimals}
+                    eraseLabel={t("erase")} touch={touch}>
+                    {rest(s.writeOffAmount) > 0 && <button type="button" className={styles.exact} data-help="close-rest"
+                      onClick={() => s.setWriteOff(amountText(rest(s.writeOffAmount), b.base.decimals))}>{t("pay.exact", { n: money(rest(s.writeOffAmount), b.base, language) })}</button>}
+                  </AmountPad>}
             </div></div>)}
     </Modal>
   );
 }
 
-/** How what is left is settled (the amount is in the question). */
+/** Where the bill stands (Total / Paid / Still to settle, after the debt and the write-off typed) and which part is being
+ *  filled in. */
 function CloseTop({ t, language, s, touch }: P) {
+  const b = s.bill!;
   return (
     <>
-      <Choice label={t("close.how", { n: money(s.left, s.base, language) })} value={s.way} data-help="close-way" touch={touch} fill onPick={s.chooseWay}
+      <div className={styles.totals}>
+        <Fact label={t("total")} value={money(b.finalTotal, b.base, language)} />
+        <Fact label={t("paid")} value={money(b.paid, b.base, language)} />
+        <Fact label={t("close.still")} value={money(s.still, b.base, language)} />
+      </div>
+      <Choice label={t("close.part")} hideLabel value={s.way} data-help="close-way" touch={touch} fill onPick={s.chooseWay}
         options={[{ id: "pay", label: t("close.way.pay"), icon: Banknote }, { id: "debt", label: t("close.way.debt"), icon: Users },
           { id: "write_off", label: t("close.way.write_off"), icon: Ban }]} />
     </>
@@ -308,8 +355,7 @@ function CloseTop({ t, language, s, touch }: P) {
 function CustomerPick({ t, s, touch }: P) {
   return (
     <div className={styles.form}>
-      <label className={styles.search}><Icon icon={Search} size={18} />
-        <Input label={t("close.customer_search")} touch={touch} value={s.customerSearch} onChange={(e) => s.setCustomerSearch(e.target.value)} /></label>
+      <Input label={t("close.customer_search")} touch={touch} type="search" value={s.customerSearch} onChange={(e) => s.setCustomerSearch(e.target.value)} />
       <div className={styles.customers}>
         {s.customers === null && [0, 1, 2].map((i) => <Skeleton key={i} height={52} radius={14} />)}
         {s.shownCustomers.map((c) => (

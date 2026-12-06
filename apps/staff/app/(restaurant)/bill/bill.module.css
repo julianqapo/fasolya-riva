@@ -110,6 +110,10 @@
   color: var(--accent-secondary-text); font-weight: 700; }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
 .fact { display: grid; gap: 2px; padding: 10px 14px; border-radius: 10px; background: var(--bg-surface); color: var(--text-primary); }
+/* the Close window's Total / Paid / Still to settle: always one row of three, small, so the parts below stay in view */
+.totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.totals .fact { padding: 8px 10px; font-size: 15px; }
+.totals .fieldLabel { font-size: 12px; }
 .choiceBox { display: grid; gap: 6px; }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .choice { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding-inline: 14px; border-radius: 12px;
@@ -129,7 +133,7 @@
   display: grid; place-items: center; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }
 .step:active { transform: scale(0.92); }
 .stepValue { min-width: 24px; text-align: center; font-weight: 800; }
-.customers { display: grid; gap: 8px; max-height: min(260px, 32dvh); overflow: auto; padding: 2px; }
+.customers { display: grid; gap: 8px; max-height: min(260px, 24dvh); overflow: auto; padding: 2px; }
 .customer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 48px; padding: 8px 14px; border-radius: 10px;
   border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start; cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }

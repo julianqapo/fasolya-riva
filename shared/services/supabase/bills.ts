@@ -61,7 +61,7 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
       return (await call<{ id_reservation: number }>("open_bill", { p_request_key: requestKey, p_id_place: idPlace, p_order_type: type })).id_reservation;
     },
     async bill(id) {
-      const [bill, lines, money, discount, cur] = await Promise.all([
+      const [bill, lines, money, discount, cur, rates] = await Promise.all([
         rows<(BillRow & { bill_requested_at: string | null; join_token: string; place: PlaceRow | PlaceRow[] | null })>(client.from("reservation")
           .select("id, id_place, order_type, total, final_total, paid, is_discharged, created_at, bill_requested_at, join_token, place:place!reservation_place_fkey(id, number, characters, status)")
           .eq("id", id).single()),
@@ -75,6 +75,9 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
         rows<{ type: "amount" | "percent"; value: number | string } | null>(client.from("reservation_discount")
           .select("type, value").eq("id_reservation", id).maybeSingle()),
         currencies(),
+        // the owner's rates to the base (fn_current_rate reads the same rows); staff may read them
+        allPages((from) => rows<{ id_currency_from: number; rate: number | string }[]>(client.from("exchange_rate").select("id_currency_from, rate")
+          .order("id_currency_from").order("id_currency_to").range(from, from + PAGE - 1))),
       ]);
       const base = cur.find((c) => c.isBase) ?? cur[0];
       const reversed = new Set(money.map((m) => m.id_reversed_transaction).filter((x): x is number => x !== null));
@@ -91,6 +94,8 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
           currency: cur.find((c) => c.id === m.id_currency) ?? base, isChange: m.is_change, isReversal: m.id_reversed_transaction !== null,
           cancelled: reversed.has(m.id), createdAt: new Date(m.created_at) })),
         currencies: cur, base,
+        // only rates into the base count: a base switched later leaves old rows into the old base (fn_current_rate)
+        rates: Object.fromEntries(rates.filter((r) => r.id_currency_from !== base.id).map((r) => [r.id_currency_from, Number(r.rate)])),
       };
     },
     async send(requestKey, idBill, lines) {
@@ -102,19 +107,27 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
     async removeDiscount(idBill) { await call("remove_discount", { p_id_reservation: idBill, p_id_invoice: null }); },
     async pay(requestKey, idBill, p) {
       await call("record_payment", { p_request_key: requestKey, p_id_reservation: idBill, p_amount: p.amount, p_id_currency: p.idCurrency,
-        p_payment_method: p.method, p_change_amount: p.change, p_change_id_currency: p.change > 0 ? p.idCurrency : null });
+        p_payment_method: p.method, p_change_amount: p.change, p_change_id_currency: p.change > 0 ? p.changeIdCurrency ?? p.idCurrency : null,
+        p_keep_change: p.keepChange ?? false });
     },
     async cancelMoney(id, note) { await call("cancel_transaction", { p_id_transaction: id, p_note: note || null }); },
     async close(requestKey, idBill, s) {
       const args: Record<string, unknown> = { p_request_key: requestKey, p_id_reservation: idBill };
+      if (s.way === "none" && s.refundMethod) Object.assign(args, { p_refund_method: s.refundMethod });
       if (s.way === "payment") Object.assign(args, { p_settle_way: "payment", p_amount: s.amount, p_id_currency: s.idCurrency,
-        p_payment_method: s.method, p_change_amount: s.change, p_change_id_currency: s.change > 0 ? s.idCurrency : null });
+        p_payment_method: s.method, p_change_amount: s.change, p_change_id_currency: s.change > 0 ? s.changeIdCurrency ?? s.idCurrency : null,
+        p_keep_change: s.keepChange ?? false });
       if (s.way === "debt") Object.assign(args, { p_settle_way: "debt", p_id_business_customer: s.idCustomer });
       if (s.way === "write_off") Object.assign(args, { p_settle_way: "write_off", p_note: s.note });
+      if (s.way === "split") Object.assign(args, { p_settle_way: "split", p_debt_amount: s.debt, p_write_off_amount: s.writeOff,
+        p_id_business_customer: s.idCustomer, p_note: s.note || null });
+      // every input named, so the call matches close_bill's one signature whatever was left out
       await call("close_bill", { p_request_key: args.p_request_key, p_id_reservation: args.p_id_reservation, p_settle_way: args.p_settle_way ?? null,
         p_amount: args.p_amount ?? null, p_id_currency: args.p_id_currency ?? null, p_payment_method: args.p_payment_method ?? null,
-        p_change_amount: args.p_change_amount ?? 0, p_change_id_currency: args.p_change_id_currency ?? null,
-        p_id_business_customer: args.p_id_business_customer ?? null, p_note: args.p_note ?? null });
+        p_change_amount: args.p_change_amount ?? 0, p_change_id_currency: args.p_change_id_currency ?? null, p_tip_amount: 0,
+        p_keep_change: args.p_keep_change ?? false, p_id_business_customer: args.p_id_business_customer ?? null,
+        p_refund_method: args.p_refund_method ?? "cash", p_note: args.p_note ?? null,
+        p_debt_amount: args.p_debt_amount ?? null, p_write_off_amount: args.p_write_off_amount ?? null });
     },
     async kitchen() {
       const data = await allPages((from) => rows<{ id: number; id_reservation: number; quantity: number | string; note: string | null; created_at: string;

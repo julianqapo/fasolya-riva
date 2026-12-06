@@ -34,11 +34,19 @@ kitchen, what was paid, what is left, and closing it.
 - **Totals:** Subtotal, Discount (Add, or the discount: opens its window, percent or amount, before and after in view,
   Remove), Paid, and Left to pay (or Total) in large type.
 - **Pay** opens Take payment: paid by (cash, card, transfer), the number pad (`AmountPad`) with the currency beside the
-  amount, "Exactly …" to fill what is left, and the change to give back for cash in the base currency.
+  amount, "Exactly …" to fill what is left. Cash above what is left asks what happens to the extra (shown in the base
+  currency at the owner's rate): all as a tip, all given back, or a set amount back and the rest as a tip; a card, a
+  transfer or a bill with nothing left keeps it as a tip. Why: the extra is never left on the bill, so a bill paid in
+  dollars always closes. Example: $30 for a 31,500 bill; the cashier gives 7,000 back and the rest is the waiter's tip.
 - **Send to kitchen · n** sends every line not sent yet in one go (SEND ORDER RULE); when nothing waits it becomes
-  **Close bill**: when nothing is left, one tap; otherwise pay now, on debt (choose or add a customer; one with the app only if
-  they joined this bill, DEBT FROM JOIN RULE) or write off (a
-  reason). After closing, the floor opens.
+  **Close bill**: Total, Paid and Still to settle at the top, then three parts in any mix: Payment (each one saved at once
+  with Save payment), Debt (a customer and an amount; one with the app only if they joined this bill, DEBT FROM JOIN
+  RULE) and Write-off (an amount and a reason, needs write_off_bill). Close is enabled only once nothing is still to
+  settle, and the database refuses anything else (BILL_UNPAID). Paid above the total (a dish cancelled after paying):
+  "goes back by" cash, card or transfer. On the phone the number keys fold away while the window needs their room (the
+  extra question, a debt's customer list); tapping the amount brings them back, so the window fits a 390x844 phone.
+  Why: the customer may pay part, owe part and get part forgiven on one bill. Example: Sara pays $50, Omar 20,000 by
+  card, 10,000 goes on Omar's debt and 5,000 is written off. After closing, the floor opens.
 - Every send, payment and close carries a request key: a double tap or "Try again" saves it once.
 
 ## Each device

@@ -6,14 +6,18 @@
 -- PURPOSE:   The one payment logic, shared by record_payment and close_bill: the payment row, change given
 --            back (CHANGE GIVEN BACK RULE: same currency → one net row; another currency → payment, then a
 --            linked cash change row), and a tip or "keep the change" (TIP RULE: the payment covers exactly
---            what is left, the rest is the tip; nothing left → it is all tip).
+--            what is left, the rest is the tip; nothing left → it is all tip). Keep the change goes with change given
+--            back (0229): "give 200 back, keep the rest" — the payment covers what is left plus the change, the rest
+--            is the tip. Change in another currency moves the payment's rounding cap by its base value
+--            (app.payment_change_base, read by trg_reservation_transaction_fill_base for this one row).
 -- INPUTS:    the business and staff (from the caller's login); the bill; the money handed over (amount, currency,
 --            method); change given back (amount, currency); a tip amount, or keep the change; a note
 -- OUTPUT:    {"payment": id or null, "change": id or null, "tip": id or null}
 -- TABLES:    reservation (lock), currency (read), reservation_transaction (insert)
 -- LOCKS:     the bill FOR UPDATE; the money rows' triggers lock the rate, the customer and the drawer rows
--- CHECKS:    bill in this business (NOT_FOUND); amount > 0, change and tip >= 0 (NEGATIVE_VALUE); a method and
---            either change/tip or keep the change (INVALID_VALUE); an active currency of this business
+-- CHECKS:    bill in this business (NOT_FOUND); amount > 0, change and tip >= 0 (NEGATIVE_VALUE); a method, and
+--            never keep the change with a tip typed apart (INVALID_VALUE); no change with keep the change when nothing
+--            is left to pay (INVALID_VALUE); an active currency of this business, the change's too
 --            (NOT_FOUND); a payment only on an open bill (BILL_CLOSED; a tip may come after closing);
 --            change only for a cash payment (CHANGE_NEEDS_CASH, CHANGE GIVEN BACK RULE, 0096; the table's
 --            trg_reservation_transaction_change_cash holds it too); change in the same currency smaller than the
@@ -32,7 +36,8 @@ SET search_path = ''
 AS $$
 DECLARE
   r public.reservation%ROWTYPE; v_pay bigint := p_amount; v_tip bigint := COALESCE(p_tip_amount, 0);
-  v_change bigint := COALESCE(p_change_amount, 0); v_left bigint; v_rate numeric; v_pdec integer; v_bdec integer;
+  v_change bigint := COALESCE(p_change_amount, 0); v_ccur bigint := COALESCE(p_change_id_currency, p_id_currency);
+  v_left bigint; v_target bigint; v_cbase bigint := 0; v_rate numeric; v_pdec integer; v_bdec integer; v_cdec integer;
   v_pay_id bigint; v_change_id bigint; v_tip_id bigint;
 BEGIN
   SELECT * INTO r FROM public.reservation WHERE id_business = p_id_business AND id = p_id_reservation FOR UPDATE;
@@ -46,8 +51,9 @@ BEGIN
   PERFORM public.fn_check_amount(p_amount, 'reservation', p_id_reservation);
   PERFORM public.fn_check_amount(v_change, 'reservation', p_id_reservation);
   PERFORM public.fn_check_amount(v_tip, 'reservation', p_id_reservation);
-  IF p_payment_method IS NULL OR (COALESCE(p_keep_change, false) AND (v_change > 0 OR v_tip > 0)) THEN
-    PERFORM public.fn_raise('INVALID_VALUE', 'choose a payment method, and either keep the change or give change / a tip', 'reservation', p_id_reservation);
+  -- keep the change goes with change given back (0229: "give 200 back, keep the rest"), never with a tip typed apart
+  IF p_payment_method IS NULL OR (COALESCE(p_keep_change, false) AND v_tip > 0) THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'choose a payment method, and either keep the change or type a tip', 'reservation', p_id_reservation);
   END IF;
   -- CHANGE GIVEN BACK RULE (0096): change is cash out of the drawer, so it is given only for cash handed over. A card or
   -- transfer is charged the exact amount. Why: "$100 by card, 116,000 IQD change" took cash out for a card never swiped.
@@ -59,27 +65,48 @@ BEGIN
   IF NOT FOUND THEN
     PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('currency %s not found', p_id_currency), 'currency', p_id_currency);
   END IF;
+  IF v_change > 0 THEN
+    PERFORM 1 FROM public.currency WHERE id_business = p_id_business AND id = v_ccur AND is_active;
+    IF NOT FOUND THEN
+      PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('currency %s not found', v_ccur), 'currency', v_ccur);
+    END IF;
+  END IF;
+  SELECT ci.decimal_places, cb.decimal_places INTO v_pdec, v_bdec
+    FROM public.currency ci JOIN public.currency cb ON cb.id_business = ci.id_business AND cb.is_base
+   WHERE ci.id_business = p_id_business AND ci.id = p_id_currency;
+  -- change in another currency, in the base: the payment covers what is left plus it (the rounding cap aims there too)
+  IF v_change > 0 AND v_ccur <> p_id_currency THEN
+    SELECT decimal_places INTO v_cdec FROM public.currency WHERE id_business = p_id_business AND id = v_ccur;
+    v_cbase := public.fn_to_base(v_change, public.fn_current_rate(p_id_business, v_ccur), v_cdec, v_bdec);
+  END IF;
 
   IF COALESCE(p_keep_change, false) THEN
     v_left := r.final_total - r.paid;
     IF v_left <= 0 THEN
+      -- nothing left to pay: all of it is the tip, and no change comes out of a tip
+      IF v_change > 0 THEN
+        PERFORM public.fn_raise('INVALID_VALUE', 'nothing is left to pay on this bill: give no change, the money is a tip', 'reservation', p_id_reservation);
+      END IF;
       v_pay := 0; v_tip := p_amount;
     ELSE
+      -- TIP RULE: the payment covers what is left plus the change given back (0229); the rest of what was handed over is the tip
+      -- (change in the same currency is netted from the payment below, so here it is only taken off what was handed over)
+      v_target := v_left + v_cbase;
       v_rate := public.fn_current_rate(p_id_business, p_id_currency);
-      SELECT ci.decimal_places, cb.decimal_places INTO v_pdec, v_bdec
-        FROM public.currency ci JOIN public.currency cb ON cb.id_business = ci.id_business AND cb.is_base
-       WHERE ci.id_business = p_id_business AND ci.id = p_id_currency;
-      IF public.fn_to_base(p_amount, v_rate, v_pdec, v_bdec) > v_left THEN
-        -- the smallest amount in this currency that covers what is left; the rest is the tip
-        v_pay := pg_catalog.ceil(v_left::numeric / (v_rate * pg_catalog.power(10::numeric, (v_bdec - v_pdec)::numeric)))::bigint;
-        WHILE v_pay > 1 AND public.fn_to_base(v_pay - 1, v_rate, v_pdec, v_bdec) >= v_left LOOP v_pay := v_pay - 1; END LOOP;
-        WHILE public.fn_to_base(v_pay, v_rate, v_pdec, v_bdec) < v_left LOOP v_pay := v_pay + 1; END LOOP;
+      IF public.fn_to_base(p_amount - CASE WHEN v_ccur = p_id_currency THEN v_change ELSE 0 END, v_rate, v_pdec, v_bdec) > v_target THEN
+        -- the smallest amount in this currency that covers the target; the rest is the tip
+        v_pay := pg_catalog.ceil(v_target::numeric / (v_rate * pg_catalog.power(10::numeric, (v_bdec - v_pdec)::numeric)))::bigint;
+        WHILE v_pay > 1 AND public.fn_to_base(v_pay - 1, v_rate, v_pdec, v_bdec) >= v_target LOOP v_pay := v_pay - 1; END LOOP;
+        WHILE public.fn_to_base(v_pay, v_rate, v_pdec, v_bdec) < v_target LOOP v_pay := v_pay + 1; END LOOP;
+        IF v_ccur = p_id_currency THEN v_pay := v_pay + v_change; END IF;   -- handed over = payment + change + tip
         v_pay := LEAST(v_pay, p_amount);
         v_tip := p_amount - v_pay;
       END IF;
     END IF;
-  ELSIF v_change > 0 AND COALESCE(p_change_id_currency, p_id_currency) = p_id_currency THEN
-    v_pay := p_amount - v_change;
+  END IF;
+  IF v_change > 0 AND v_ccur = p_id_currency THEN
+    -- the same currency: one payment row of what stays (CHANGE GIVEN BACK RULE)
+    v_pay := v_pay - v_change;
     v_change := 0;
     IF v_pay <= 0 THEN
       PERFORM public.fn_raise('INVALID_VALUE', 'the change must be less than the money handed over', 'reservation', p_id_reservation);
@@ -90,19 +117,18 @@ BEGIN
     IF r.is_discharged THEN
       PERFORM public.fn_raise('BILL_CLOSED', pg_catalog.format('bill %s is closed', p_id_reservation), 'reservation', p_id_reservation);
     END IF;
+    -- for this one row the rounding cap aims at what is left plus the change in another currency (fill_base, 0229)
+    PERFORM pg_catalog.set_config('app.payment_change_base', v_cbase::text, true);
     INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
       amount, amount_in_base_currency, id_staff, note)
     VALUES (p_id_business, p_id_reservation, p_id_currency, 1, 'payment', p_payment_method, v_pay, 0, p_id_staff, p_note)
     RETURNING id INTO v_pay_id;
+    PERFORM pg_catalog.set_config('app.payment_change_base', '', true);
   END IF;
   IF v_change > 0 THEN
-    PERFORM 1 FROM public.currency WHERE id_business = p_id_business AND id = p_change_id_currency AND is_active;
-    IF NOT FOUND THEN
-      PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('currency %s not found', p_change_id_currency), 'currency', p_change_id_currency);
-    END IF;
     INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
       is_change, id_payment_transaction, amount, amount_in_base_currency, id_staff, note)
-    VALUES (p_id_business, p_id_reservation, p_change_id_currency, 1, 'refund', 'cash', true, v_pay_id, -v_change, 0, p_id_staff, 'change')
+    VALUES (p_id_business, p_id_reservation, v_ccur, 1, 'refund', 'cash', true, v_pay_id, -v_change, 0, p_id_staff, 'change')
     RETURNING id INTO v_change_id;
   END IF;
   IF v_tip > 0 THEN

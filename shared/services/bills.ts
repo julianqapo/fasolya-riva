@@ -42,6 +42,9 @@ export type BillDetail = {
   waiter: { name: string | null; isOwner: boolean } | null;
   total: number; finalTotal: number; paid: number;     // base currency: before and after the discount, and paid so far
   discount: Discount | null; lines: BillLine[]; money: BillMoney[]; currencies: Currency[]; base: Currency;
+  /** The owner's rate of each other currency: how many base units one unit is (1 USD = 1,310 IQD → 1310). A currency
+   *  with no rate set is missing. The Close window shows a payment's extra in the base currency with it (0229). */
+  rates: Record<number, number>;
 };
 
 /** An item the kitchen still has to cook. */
@@ -56,11 +59,16 @@ export type KitchenLine = { id: number; idBill: number; placeNumber: number | nu
 /** What the waiter sends (SEND ORDER RULE): the product, how many, a note. Never a price (MINIMUM INPUT RULE). */
 export type SendLine = { idProduct: number; quantity: number; note?: string };
 
-/** Money handed over: the amount and its currency and method; change given back in the same currency (cash only). */
-export type Payment = { amount: number; idCurrency: number; method: PaymentMethod; change: number };
+/** Money handed over: the amount and its currency and method; change given back (cash only), in `changeIdCurrency`
+ *  (the payment's own currency when not given); `keepChange`: the rest of what was handed over, beyond what is left and the
+ *  change, is a tip (TIP RULE, 0229: "give 2,000 back, keep the rest"). */
+export type Payment = { amount: number; idCurrency: number; method: PaymentMethod; change: number; changeIdCurrency?: number; keepChange?: boolean };
 
-/** How close_bill settles what is still open: nothing left, a payment, a debt on a customer, or a write-off. */
-export type Settle = { way: "none" } | ({ way: "payment" } & Payment) | { way: "debt"; idCustomer: number } | { way: "write_off"; note: string };
+/** How close_bill settles what is still open: nothing left (an overpaid bill gives the extra back by `refundMethod`, cash
+ *  when not given), a payment, a debt on a customer, a write-off, or 'split': part on a customer's debt and part written
+ *  off, the two exactly what is left (0229). */
+export type Settle = { way: "none"; refundMethod?: PaymentMethod } | ({ way: "payment" } & Payment) | { way: "debt"; idCustomer: number }
+  | { way: "write_off"; note: string } | { way: "split"; debt: number; idCustomer: number | null; writeOff: number; note: string };
 
 export interface BillsDb {
   floor(): Promise<FloorData>;
@@ -83,11 +91,13 @@ export interface BillsDb {
   /** Errors: NEGATIVE_VALUE, INVALID_VALUE (a percent above 100), BILL_CLOSED, NO_PERMISSION. */
   setDiscount(idBill: number, discount: Discount): Promise<void>;
   removeDiscount(idBill: number): Promise<void>;
-  /** Errors: NEGATIVE_VALUE, CHANGE_NEEDS_CASH, INVALID_VALUE, BILL_CLOSED, RATE_MISSING, NO_PERMISSION. */
+  /** Errors: NEGATIVE_VALUE, CHANGE_NEEDS_CASH, INVALID_VALUE (also: change out of a tip with nothing left), BILL_CLOSED,
+   *  RATE_MISSING, NO_PERMISSION. */
   pay(requestKey: string, idBill: number, payment: Payment): Promise<void>;
   /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, CHANGE_LINKED, BILL_CLOSED, NO_PERMISSION. */
   cancelMoney(id: number, note: string): Promise<void>;
-  /** Errors: BILL_UNPAID, ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE, CASH_BACK_TOO_BIG, BILL_CLOSED; for a debt on a
+  /** Errors: BILL_UNPAID (also a split that is not exactly what is left), ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE,
+   *  CASH_BACK_TOO_BIG, NO_PERMISSION (a write-off without write_off_bill), BILL_CLOSED; for a debt on a
    *  customer with the app: DEBT_NEEDS_JOIN (they did not join this bill), DEBT_NEEDS_INTERNET (the shop PC cannot ask the cloud). */
   close(requestKey: string, idBill: number, settle: Settle): Promise<void>;
   kitchen(): Promise<KitchenLine[]>;

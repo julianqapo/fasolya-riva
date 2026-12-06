@@ -18,7 +18,7 @@ import type { BillState } from "./bill.logic.ts";
 import styles from "./bill.module.css";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
-export type P = { t: T; language: Language; rtl: boolean; s: BillState; touch: boolean };
+export type P = { t: T; language: Language; rtl: boolean; s: BillState; touch: boolean; phone?: boolean };   // phone: a window folds its number keys when it needs their room
 
 export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, c.decimals, language) : "");
 const MONEY_TYPES = ["payment", "debt", "write_off", "refund", "tip", "debt_payment"];

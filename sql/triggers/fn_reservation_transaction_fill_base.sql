@@ -2,7 +2,9 @@
 --
 -- RUNS ON:  both
 -- PURPOSE:  Sets a bill money row's rate (today's, fn_current_rate) and base amount, with the rounding caps
---           for the payment that settles a bill and the debt payment that settles a bill's debt. A
+--           for the payment that settles a bill (what is left, plus the change given back with it in another
+--           currency: app.payment_change_base, set by fn_take_payment, 0229) and the debt payment that settles a
+--           bill's debt. A
 --           correction copy with the same currency and amount keeps its original's rate and base, so the
 --           bill's paid ends exactly where it was. A cancellation row is filled by its reverse trigger.
 -- KIND:     COMPUTE
@@ -37,8 +39,11 @@ BEGIN
    WHERE ci.id_business = NEW.id_business AND ci.id = NEW.id_currency;
   NEW.amount_in_base_currency := public.fn_to_base(NEW.amount, NEW.exchange_rate, v_pay_dec, v_base_dec);
   IF NEW.type = 'payment' THEN
-    SELECT final_total - paid INTO v_left FROM public.reservation
-     WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
+    -- the cap aims at what is left plus the change given back with this payment in another currency, which fn_take_payment
+    -- sets for this one row (app.payment_change_base, 0229). Why: aimed at what is left alone, a whole-dollar payment was cut
+    -- to the bill and the change then left it short. Example: $50 (65,500) for 65,000 with 500 IQD change closed at 64,500.
+    SELECT final_total - paid + COALESCE(NULLIF(pg_catalog.current_setting('app.payment_change_base', true), '')::bigint, 0) INTO v_left
+      FROM public.reservation WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
     IF NEW.amount_in_base_currency > v_left
        AND public.fn_to_base(NEW.amount - 1, NEW.exchange_rate, v_pay_dec, v_base_dec) < v_left THEN
       NEW.amount_in_base_currency := v_left;

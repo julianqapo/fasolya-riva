@@ -156,7 +156,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `AmountPad` — the number pad of every money window (CLAUDE.md rule 16): the amount big with its currency, keys 1–9,
   00 (or "." for a currency with decimals), 0 and erase; never more decimals than the currency has. With several
   currencies, the codes beside the amount switch between them. On a touch screen the phone's keyboard stays closed;
-  with a keyboard the amount can be typed. Compact: at most 264px wide (300px touch), keys 40px high (48px on touch screens, never under), never stretched (rule 17). A quick amount ("Exactly 25,000") sits at the end of its label line.
+  with a keyboard the amount can be typed. Compact: at most 264px wide (300px touch), keys 40px high (48px on touch screens, never under), never stretched (rule 17). A quick amount ("Exactly 25,000") sits at the end of its label line. `fold`: only the amount shows and the keys glide away
+  until the amount is tapped; a phone window uses it when it needs the room (the Bill's extra question and debt). Why: the
+  window then fits a 390x844 phone without scrolling (rule 15).
 - `Choice` — pills to pick one of a few (paid by, percent or amount, how a bill is closed): every choice in view, one
   tap. `fill` makes one row across the width; `segmented` draws it as Apple's switch (a grey strip, the chosen one raised in white; the customer app's How you order, Theme and the table's tabs, as designed); an option's `count` adds a small pill after its words (Chat 1); `hideLabel` keeps the label for screen readers only, for pills that
   name themselves. Pages give it a `data-help` (help check: like a button).

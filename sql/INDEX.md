@@ -290,7 +290,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [set_discount](rpc/set_discount.sql) — sets the one discount of a bill or an invoice
 - [remove_discount](rpc/remove_discount.sql) — removes a bill's (while open) or an invoice's discount
 - [record_payment](rpc/record_payment.sql) — [K] a payment on an open bill, with change and tip
-- [close_bill](rpc/close_bill.sql) — [K] settles the rest (payment, debt or write-off), gives back any extra (cash only up to the cash paid, CASH BACK RULE), finishes the order, closes
+- [close_bill](rpc/close_bill.sql) — [K] settles the rest (payment, debt, write-off, or a debt + write-off split, 0229), gives back any extra (cash only up to the cash paid, CASH BACK RULE), finishes the order, closes
 - [cancel_transaction](rpc/cancel_transaction.sql) — cancels a bill's money row (and a payment's change)
 - [record_debt_payment](rpc/record_debt_payment.sql) — [K] a customer pays back the debt of one bill
 - [fn_rls_staff_business](rpc/fn_rls_staff_business.sql) — for read policies: the login's business while the staff member is active
@@ -851,3 +851,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0226_late_dish_only_while_preparing](migrations/0226_late_dish_only_while_preparing.sql) — both: approve_online_order puts a delivery or takeaway line on the bill it is given (its order's accepted lines) only while that order is still 'preparing'; done or on the road, it gets a bill of its own
 - [0227_future_logout_counts_as_now](migrations/0227_future_logout_counts_as_now.sql) — both: fn_staff_token_stale counts a login_valid_from later than the right time now as now, so a password changed while a shop PC's clock was fast does not refuse the new logins once the clock is right
 - [0228_fast_clock_login_after_change](migrations/0228_fast_clock_login_after_change.sql) — both: fn_staff_token_stale refuses a login signed while a shop PC's clock was fast when the login changed in the hour before its time, so it never outlives a password change made once the clock is right
+- [0229_split_close_and_change_with_tip](migrations/0229_split_close_and_change_with_tip.sql) — both: close_bill settles what is left with any mix of debt and write-off (settle way split, BILL_UNPAID unless exact); keep the change may come with change given back; the payment cap aims at left + change

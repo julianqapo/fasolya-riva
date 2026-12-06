@@ -865,5 +865,72 @@ SELECT isnt((SELECT id_reservation FROM public.reservation_order WHERE id_busine
 SELECT is((SELECT status::text FROM public.reservation_order_pending WHERE id = :i22b), 'approved', 'I22 the customer sees it accepted');
 SELECT is(atk.drift(), '', 'I22 every cache still matches its rows');
 
+-- K15 SPLIT CLOSE (0229): what is left goes partly on a customer's debt and is partly written off, the two exactly what is
+-- left. Fails on the code before 0229, which had no 'split' and no p_debt_amount / p_write_off_amount.
+SELECT pg_temp.k12_bill() AS k15 \gset
+SELECT pg_temp.pay(:k15, 5000, 5000, 'cash');   -- 10,000 left
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split', p_id_business_customer => 5000,
+  p_debt_amount => 6000, p_write_off_amount => 3000, p_note => 'regular')$$, :k15), 'BILL_UNPAID', 'K15 a split that leaves 1,000 unsettled');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split', p_id_business_customer => 5000,
+  p_debt_amount => 7000, p_write_off_amount => 4000, p_note => 'regular')$$, :k15), 'BILL_UNPAID', 'K15 a split that settles more than is left');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split', p_id_business_customer => 5000,
+  p_debt_amount => 14000, p_write_off_amount => -4000, p_note => 'regular')$$, :k15), 'NEGATIVE_VALUE', 'K15 a negative write-off that pads the debt');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'debt', p_id_business_customer => 5000,
+  p_debt_amount => 1)$$, :k15), 'INVALID_VALUE', 'K15 a debt amount with the settle way debt');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 10000, 5000, 'cash',
+  p_write_off_amount => 0)$$, :k15), 'INVALID_VALUE', 'K15 a write-off amount with the settle way payment');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split',
+  p_debt_amount => 6000, p_write_off_amount => 4000, p_note => 'regular')$$, :k15), 'NOT_FOUND', 'K15 a debt with no customer');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split', p_id_business_customer => 5000,
+  p_debt_amount => 6000, p_write_off_amount => 4000)$$, :k15), 'NOTE_REQUIRED', 'K15 a write-off with no note');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split', p_id_business_customer => 5000,
+  p_debt_amount => 6000, p_write_off_amount => 4000, p_note => 'regular')$$, :k15), 'NO_PERMISSION', 'K15 a waiter without write_off_bill writes off part');
+SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split', p_id_business_customer => 5000,
+  p_debt_amount => 6000, p_write_off_amount => 4000, p_note => 'regular')$$, :k15), 'NOT_FOUND', 'K15 another business''s staff on this bill');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split', p_id_business_customer => 5000,
+  p_debt_amount => 6000, p_write_off_amount => 4000, p_note => 'regular')$$, :k15), 'K15 allowed: 6,000 on Ahmed''s debt, 4,000 written off');
+SELECT is((SELECT string_agg(type || ':' || amount || ':' || COALESCE(id_business_customer::text, '-'), ' ' ORDER BY type::text)
+             FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :k15 AND type IN ('debt', 'write_off')),
+  'debt:6000:5000 write_off:4000:-', 'K15 one debt row on Ahmed and one write-off row');
+SELECT is(pg_temp.bill(:k15, 'is_discharged'), 'true', 'K15 the bill is closed');
+-- a waiter may still split with no write-off: all of it on the debt
+SELECT pg_temp.k12_bill() AS k15b \gset
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split', p_id_business_customer => 5000,
+  p_debt_amount => 15000, p_write_off_amount => 0)$$, :k15b), 'K15 allowed: a waiter splits with nothing written off');
+
+-- K16 CHANGE WITH A TIP (0229): "give 2,000 back, keep the rest". Fails on the code before 0229, which refused keep the
+-- change together with change given back.
+SELECT pg_temp.k12_bill() AS k16 \gset
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 20000, 5000, 'cash', 2000, 5000, 0, true)$$, :k16),
+  'K16 allowed: 20,000 on 15,000, 2,000 back, the rest a tip');
+SELECT is((SELECT string_agg(type || ':' || amount, ' ' ORDER BY type::text) FROM public.reservation_transaction
+            WHERE id_business = 901 AND id_reservation = :k16), 'payment:15000 tip:3000', 'K16 a 15,000 payment and a 3,000 tip');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 5000, 5000, 'cash', 1000, 5000, 0, true)$$, :k16),
+  'INVALID_VALUE', 'K16 change out of a tip on a bill with nothing left');
+SELECT pg_temp.k12_bill() AS k16b \gset
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 20000, 5000, 'cash', 2000, 5000, 500, true)$$, :k16b),
+  'INVALID_VALUE', 'K16 keep the change with a tip typed apart');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 20000, 5000, 'cash', 20000, 5000, 0, true)$$, :k16b),
+  'INVALID_VALUE', 'K16 change as big as the money handed over');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 20000, 5000, 'card', 2000, 5000, 0, true)$$, :k16b),
+  'CHANGE_NEEDS_CASH', 'K16 change with a tip on a card');
+
+-- K17 (0229): a whole-unit currency with dinar change. A euro with no cents at 1,310: €12 (15,720) on 15,000 with 720 back.
+-- Fails on the code before 0229, where the rounding cap cut the payment to 15,000 and the change left the bill 720 short.
+SELECT (atk.val(atk.owner(901), $$SELECT public.add_currency('EUR', '€', 0)$$) ->> 'id')::bigint AS eur \gset
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.set_exchange_rate(%s, 1310, 'base_per_unit')$$, :eur), 'K17 setup: 1 EUR = 1,310 IQD');
+SELECT pg_temp.k12_bill() AS k17 \gset
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 12, %s, 'cash', 720, 5000)$$, :k17, :eur),
+  'K17 allowed: €12 with 720 IQD back closes a 15,000 bill');
+SELECT is(pg_temp.bill(:k17, 'paid'), '15000', 'K17 the bill is paid exactly');
+SELECT pg_temp.k12_bill() AS k17b \gset
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 13, %s, 'cash', 720, 5000, 0, true)$$, :k17b, :eur),
+  'K17 allowed: €13 with 720 IQD back, the rest a tip');
+SELECT is((SELECT string_agg(type || ':' || amount || ':' || id_currency, ' ' ORDER BY type::text, amount) FROM public.reservation_transaction
+            WHERE id_business = 901 AND id_reservation = :k17b), format('payment:12:%s refund:-720:5000 tip:1:%s', :eur, :eur),
+  'K17 €12 pays, 720 IQD back, €1 tip');
+SELECT is(pg_temp.bill(:k17b, 'paid'), '15000', 'K17 the bill is paid exactly');
+SELECT is(atk.drift(), '', 'K15-K17 every cache still matches its rows');
+
 SELECT * FROM finish();
 ROLLBACK;

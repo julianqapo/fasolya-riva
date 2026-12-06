@@ -1,16 +1,16 @@
 // apps/staff/app/(restaurant)/bill/bill.logic.ts — the Bill page's state and actions: one bill (its id in the address,
 // /bill/?id=12) with its items and money; the menu beside it, where a tap puts a dish under "Not sent yet" and Send sends
 // them all (as designed in parked/apple-design/, CLAUDE.md rule 16's one exception); and the windows that change it: one
-// dish not sent yet (how many, its note), one item (cancel it: put back or wasted), the discount, a payment, one money row
-// (cancel it), closing the bill (nothing left, pay the rest, a customer's debt, or a write-off), and on the phone the bill
-// itself as a sheet. Data only through
+// dish not sent yet (how many, its note), one item (cancel it: put back or wasted), the discount, a payment (its extra a
+// tip, change, or part back and the rest a tip), one money row (cancel it), closing the bill (any mix: payments, part on a
+// customer's debt, part written off; Close only once nothing is left, 0229), and on the phone the bill itself as a sheet. Data only through
 // useServices(); every add and payment carries a request key, so "Try again" never saves it twice. No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import { leftToPay, type BillDetail, type BillLine, type BillMoney, type Currency, type PaymentMethod, type Place } from "@fasolya/services/bills";
+import { leftToPay, type BillDetail, type BillLine, type BillMoney, type Currency, type Payment, type PaymentMethod, type Place, type Settle } from "@fasolya/services/bills";
 import type { MenuData } from "@fasolya/services/menu";
 import type { Customer } from "@fasolya/services/customers";
 import { pickText } from "@fasolya/services/text";
@@ -24,14 +24,16 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
 const KNOWN = ["BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
   "LINE_ALREADY_CANCELLED", "CHANGE_NEEDS_CASH", "RATE_MISSING", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "CHANGE_LINKED",
-  "BILL_UNPAID", "ORDER_NOT_READY", "NOTE_REQUIRED", "CUSTOMER_INACTIVE", "DEBT_NEEDS_JOIN", "DEBT_NEEDS_INTERNET", "DEBT_ALREADY_PAID", "CUSTOMER_REMOVED", "CASH_BACK_TOO_BIG", "NOT_FOUND", "BILL_MISSING",
+  "BILL_UNPAID", "EXTRA_REQUIRED", "BACK_TOO_BIG", "ORDER_NOT_READY", "NOTE_REQUIRED", "CUSTOMER_INACTIVE", "DEBT_NEEDS_JOIN", "DEBT_NEEDS_INTERNET", "DEBT_ALREADY_PAID", "CUSTOMER_REMOVED", "CASH_BACK_TOO_BIG", "NOT_FOUND", "BILL_MISSING",
   "AMOUNT_REQUIRED", "CUSTOMER_REQUIRED", "NAME_REQUIRED", "CART_EMPTY", "PERCENT_INVALID", "PLACE_TAKEN", "PLACE_UNAVAILABLE",
   "ORDER_TYPE_NOT_ALLOWED", "HYBRID_READ_ONLY",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 export type CartLine = { idProduct: number; quantity: number; note: string };
-export type CloseWay = "pay" | "debt" | "write_off";
+export type CloseWay = "pay" | "debt" | "write_off";   // the part of the Close window being filled in
+/** What happens to money handed over beyond what is left: all a tip, all change, or part back and the rest a tip. */
+export type ExtraWay = "tip" | "change" | "part";
 type PayForm = { idCurrency: number; method: PaymentMethod; amount: string };
 type BillWindow =
   | { kind: "add" } | { kind: "line"; line: BillLine } | { kind: "discount" } | { kind: "pay" }
@@ -62,7 +64,12 @@ export function useBill(t: T, language: string) {
   const [discount, setDiscountForm] = useState<{ type: "amount" | "percent"; value: string }>({ type: "percent", value: "" });
   const [pay, setPay] = useState<PayForm>({ idCurrency: 0, method: "cash", amount: "" });
   const [note, setNote] = useState("");
+  const [extraWay, setExtraWay] = useState<ExtraWay | null>(null);
+  const [back, setBack] = useState("");                  // "part back": the change typed, in the base currency
   const [way, setWay] = useState<CloseWay>("pay");
+  const [debt, setDebt] = useState("");                  // closing: how much goes on the customer's debt
+  const [writeOff, setWriteOff] = useState("");          // closing: how much is written off
+  const [refundMethod, setRefundMethod] = useState<PaymentMethod>("cash");   // an overpaid bill: how the extra goes back
   const [customers, setCustomers] = useState<Customer[] | null>(null);
   const [customerSearch, setCustomerSearch] = useState("");
   const [freePlaces, setFreePlaces] = useState<Place[] | null>(null);   // the Move window's free tables
@@ -115,6 +122,7 @@ export function useBill(t: T, language: string) {
     if (w.kind === "pay" || w.kind === "close") {
       keys.current.delete("pay"); keys.current.delete("close");
       setPay({ idCurrency: base?.id ?? 0, method: "cash", amount: left ? amountText(left, base?.decimals ?? 0) : "" });
+      setExtraWay(null); setBack(""); setDebt(""); setWriteOff(""); setRefundMethod("cash");
       setWay("pay"); setNote(""); setCustomer(null); setCustomerSearch(""); setNewCustomer({ name: "", phone: "" });
     }
     if (w.kind === "money") setNote("");
@@ -227,12 +235,19 @@ export function useBill(t: T, language: string) {
     catch (e) { fail(e); } finally { setBusy(false); }
   }, [bill, db, toast, t, load]);
 
-  // ── a payment: what was handed over; for cash in the base currency, the change is worked out here ──
+  // ── a payment: what was handed over; beyond what is left, the cashier chooses what happens to the extra ──
   const payCurrency = currencyOf(pay.idCurrency);
   const payAmount = payCurrency ? parseAmount(pay.amount, payCurrency.decimals) : null;
-  // shortcut: change is worked out only for the base currency (the page has no exchange rate); in another currency the
-  // cashier types what they keep. Upgrade when bill() returns the owner's rates.
-  const change = pay.method === "cash" && payCurrency?.isBase && payAmount !== null && payAmount > left ? payAmount - left : 0;
+  const rate = payCurrency ? (payCurrency.isBase ? 1 : bill?.rates[payCurrency.id] ?? null) : null;
+  // what was handed over, in the base currency, rounded as the database rounds it (fn_to_base); null without a rate
+  const handedBase = payAmount !== null && rate !== null && payCurrency && base
+    ? Math.round(payAmount * rate * 10 ** (base.decimals - payCurrency.decimals)) : null;
+  const extra = handedBase !== null && handedBase > left ? handedBase - left : 0;
+  // change is cash out of the drawer: only for cash, and only while something is left (CHANGE GIVEN BACK RULE); else the
+  // extra is a tip. Example: a 16,000 card payment on 15,000: the card is charged 16,000, 1,000 is the tip.
+  const canGiveBack = extra > 0 && pay.method === "cash" && left > 0;
+  const backAmount = parseAmount(back, base?.decimals ?? 0);
+  const change = !canGiveBack ? 0 : extraWay === "change" ? extra : extraWay === "part" ? backAmount ?? 0 : 0;
   const setPayField = useCallback(<K extends keyof PayForm>(k: K, v: PayForm[K]) => {
     setPay((p) => {
       const next = { ...p, [k]: v };
@@ -241,18 +256,35 @@ export function useBill(t: T, language: string) {
     });
     setProblem(null);
   }, [bill, left]);
-  const payment = () => (payAmount && payAmount > 0 ? { amount: payAmount, idCurrency: pay.idCurrency, method: pay.method, change } : null);
+  /** The payment to save, or the code of what is still missing. The change is in the base currency (the extra is shown in
+   *  it); "part back" keeps the change, so the rest of the extra is the tip (TIP RULE, 0229). */
+  const payment = (): Payment | string => {
+    if (!payAmount || payAmount <= 0 || !base) return "AMOUNT_REQUIRED";
+    if (canGiveBack && extraWay === null) return "EXTRA_REQUIRED";
+    if (canGiveBack && extraWay === "part" && (!backAmount || backAmount <= 0)) return "AMOUNT_REQUIRED";
+    if (canGiveBack && extraWay === "part" && backAmount! > extra) return "BACK_TOO_BIG";
+    return { amount: payAmount, idCurrency: pay.idCurrency, method: pay.method, change, changeIdCurrency: base.id,
+      keepChange: extra > 0 && !(canGiveBack && extraWay === "change") };
+  };
   const savePayment = useCallback(async () => {
     if (!bill) return;
     const p = payment();
-    if (!p) return setProblem("AMOUNT_REQUIRED");
+    if (typeof p === "string") return setProblem(p);
     setBusy(true); setProblem(null);
     try {
       await withTimeout(db.bills.pay(keyFor("pay"), bill.id, p));
       keys.current.delete("pay");
-      toast(t("toast.paid")); done(); await load(true);
+      toast(t("toast.paid"));
+      if (win?.kind === "close") {
+        // closing: the window stays for the next part; the form starts again on what is left now
+        const next = await withTimeout(db.bills.bill(bill.id));
+        setBill(next);
+        const l = leftToPay(next);
+        setPay((f) => ({ ...f, idCurrency: next.base.id, amount: l ? amountText(l, next.base.decimals) : "" }));
+        setExtraWay(null); setBack("");
+      } else { done(); await load(true); }
     } catch (e) { fail(e); } finally { setBusy(false); }
-  }, [bill, pay, change, db, toast, t, load]);
+  }, [bill, win, pay, change, extraWay, back, db, toast, t, load]);
 
   // ── one money row: cancel it (a reversal row; the original stays) ──
   const cancelMoney = useCallback(async () => {
@@ -271,26 +303,32 @@ export function useBill(t: T, language: string) {
     const q = customerSearch.trim().toLowerCase();
     return (customers ?? []).filter((c) => c.isActive && (!q || c.name.toLowerCase().includes(q) || (c.phone ?? "").includes(q))).slice(0, 50);
   }, [customers, customerSearch]);
+  // what the debt and the write-off take, and what is still to settle: Close only at exactly 0 (the database refuses
+  // anything else, BILL_UNPAID). Example: 15,000 left, 10,000 on Omar's debt and 5,000 written off.
+  const debtAmount = parseAmount(debt, base?.decimals ?? 0) ?? 0;
+  const writeOffAmount = parseAmount(writeOff, base?.decimals ?? 0) ?? 0;
+  const still = left - debtAmount - writeOffAmount;
+  const overpaid = bill ? Math.max(0, bill.paid - bill.finalTotal) : 0;   // goes back at closing, by refundMethod
   const closeBill = useCallback(async () => {
     if (!bill) return;
     setProblem(null);
-    let settle: Parameters<typeof db.bills.close>[2] = { way: "none" };
-    if (left > 0 && way === "pay") { const p = payment(); if (!p) return setProblem("AMOUNT_REQUIRED"); settle = { way: "payment", ...p }; }
-    if (left > 0 && way === "write_off") { if (!note.trim()) return setProblem("NOTE_REQUIRED"); settle = { way: "write_off", note: note.trim() }; }
-    if (left > 0 && way === "debt" && customer === null) return setProblem("CUSTOMER_REQUIRED");
-    if (left > 0 && way === "debt" && customer === "new" && !newCustomer.name.trim()) return setProblem("NAME_REQUIRED");
+    if (still !== 0) return setProblem("BILL_UNPAID");
+    if (debtAmount > 0 && customer === null) return setProblem("CUSTOMER_REQUIRED");
+    if (debtAmount > 0 && customer === "new" && !newCustomer.name.trim()) return setProblem("NAME_REQUIRED");
+    if (writeOffAmount > 0 && !note.trim()) return setProblem("NOTE_REQUIRED");
     setBusy(true);
     try {
-      if (left > 0 && way === "debt") {
-        const idCustomer = customer === "new"
+      let settle: Settle = { way: "none", refundMethod };
+      if (debtAmount > 0 || writeOffAmount > 0) {
+        const idCustomer = debtAmount === 0 ? null : customer === "new"
           ? await withTimeout(db.customers.findOrAdd(newCustomer.name.trim(), newCustomer.phone.trim() || null)) : (customer as number);
-        settle = { way: "debt", idCustomer };
+        settle = { way: "split", debt: debtAmount, idCustomer, writeOff: writeOffAmount, note: note.trim() };
       }
       await withTimeout(db.bills.close(keyFor("close"), bill.id, settle));
       keys.current.delete("close");
       toast(t("toast.closed")); close(); router.push("/floor/");
     } catch (e) { fail(e); } finally { setBusy(false); }
-  }, [bill, left, way, pay, change, note, customer, newCustomer, db, toast, t, router]);
+  }, [bill, still, debtAmount, writeOffAmount, refundMethod, note, customer, newCustomer, db, toast, t, router]);
 
   // the table's join link, for its QR: only an open bill at a table; a takeaway has nobody seated to join
   // (HOW A CUSTOMER JOINS A BILL). Example: the waiter shows it at table 5, and Sara scans it to order from her phone.
@@ -305,7 +343,10 @@ export function useBill(t: T, language: string) {
     cancelLine,
     discount, setDiscountForm: (k: "type" | "value", v: string) => { setDiscountForm((d) => ({ ...d, [k]: v })); setProblem(null); },
     discountPreview, saveDiscount, removeDiscount,
-    pay, setPayField, payCurrency, payAmount, change, savePayment,
+    pay, setPayField, payCurrency, payAmount, change, extra, canGiveBack, savePayment,
+    extraWay, setExtraWay: (w: ExtraWay) => { setExtraWay(w); setProblem(null); }, giveBack: back, setGiveBack: (v: string) => { setBack(v); setProblem(null); },
+    debt, setDebt: (v: string) => { setDebt(v); setProblem(null); }, writeOff, setWriteOff: (v: string) => { setWriteOff(v); setProblem(null); },
+    debtAmount, writeOffAmount, still, overpaid, refundMethod, setRefundMethod,
     note, setNote: (v: string) => { setNote(v); setProblem(null); }, cancelMoney,
     way, chooseWay, customers, customerSearch, setCustomerSearch, shownCustomers, customer,
     setCustomer: (c: number | "new") => { setCustomer(c); setProblem(null); },

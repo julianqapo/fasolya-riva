@@ -1,7 +1,7 @@
 /* shared/ui/components/AmountPad.module.css — the money number pad. Tokens only, logical sides only. The keys are real
    objects: they rest at --elev-1, sink when pressed (DEPTH AND SHADOWS). Sizes follow the screen's height. */
 /* a fixed, compact pad (owner, 2026-11-27: no big buttons), never stretched to fill its column */
-.pad { min-width: 0; width: min(100%, 264px); justify-self: center; display: grid; gap: 10px; }
+.pad { min-width: 0; width: min(100%, 264px); justify-self: center; display: grid; gap: 4px; }
 .touch.pad { width: min(100%, 300px); }
 .display { display: grid; gap: 2px; padding: 12px 16px; border-radius: 12px; background: var(--bg-canvas); border: 0; }
 .label { font-size: 13px; color: var(--text-secondary); }
@@ -20,6 +20,9 @@
 .codeOn { background: var(--accent-primary); color: var(--on-accent-primary); border-color: var(--accent-primary); }
 .touch .code { min-height: 40px; }
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+/* the keys' box (it folds away on a phone when the window needs the room): it clips while it glides, so its 6px of room
+   keeps the keys' shadows and focus rings whole (rule 14); the pad's 4px gap + 6px = the 10px between amount and keys */
+.fold { margin-inline: -6px; margin-bottom: -6px; padding: 6px; }
 .keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .key { height: 40px; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-card);
   color: var(--text-primary); font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; box-shadow: var(--elev-1);

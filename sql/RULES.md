@@ -119,7 +119,9 @@ apart from the bill, from sales and from the business's own cash.
   - record_payment and close_bill take it: a tip amount, or "keep the change", which splits
     the money handed over: the payment covers exactly what is left on the bill (with the
     rounding cap of trg_reservation_transaction_fill_base), and the rest becomes the tip,
-    in the same currency and method. When nothing is left to pay (the bill is already paid,
+    in the same currency and method. "Keep the change" may come with change given back (0229): then the payment covers
+    what is left plus the change, the change row is saved, and only what remains is the tip. Example: $30 (39,300 IQD)
+    for a 31,500 bill, 5,000 IQD back: payment 36,500, change 5,000, tip 2,800 in USD. When nothing is left to pay (the bill is already paid,
     or paid above its total), no payment row is saved and the whole amount is the tip.
     Why: a payment row must be above 0, so splitting off "what is left" (0) failed the whole
     action. Example: a family has paid its 65,000 bill, then hands the waiter 5,000 more with
@@ -1266,6 +1268,13 @@ WRITE-FLOW RULE:
                                    TIP RULE), debt (registered
                                    or business_customer takes the tab), or
                                    write_off (the business forgives the remainder).
+                                   Or any mix (settle way 'split', 0229): p_debt_amount
+                                   and p_write_off_amount, which together must equal
+                                   remaining exactly, else BILL_UNPAID and nothing saved;
+                                   a debt needs its customer, a write-off its note and
+                                   permission. Payments are saved before, by
+                                   record_payment. Example: 31,500 left; 20,000 on Omar's
+                                   debt and 11,500 written off.
                                    WRITE-OFF PERMISSION RULE (closed decision): a
                                    write_off row needs the caller to hold the
                                    'write_off_bill' permission (an access_list entry

@@ -8,13 +8,14 @@ import assert from "node:assert/strict";
 import { startDevServer, devSkip as skip, type DevServer } from "./dev-server.int.ts";
 import { supabaseBills } from "./bills.ts";
 import { supabaseMenu } from "./menu.ts";
+import { supabaseCustomers } from "./customers.ts";
 import { newRequestKey } from "../request-key.ts";
 import { errorCode } from "../errors.ts";
 import { leftToPay, type BillsDb, type Place } from "../bills.ts";
 import type { MenuDb } from "../menu.ts";
 
 const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
-let dev: DevServer, waiter: BillsDb, owner: BillsDb, menu: MenuDb, adam: BillsDb;
+let dev: DevServer, waiter: BillsDb, owner: BillsDb, menu: MenuDb, adam: BillsDb, idCustomer = 0;
 let base = 0, burger = 0, price = 0;
 const places: Record<number, Place> = {};
 const opened: number[] = [];   // every bill this run opens, closed in after()
@@ -35,6 +36,7 @@ before(async () => {
   owner = supabaseBills(o, () => {});
   menu = supabaseMenu(o, () => {});
   adam = supabaseBills(await dev.owner(2), () => {});
+  idCustomer = await supabaseCustomers(o, () => {}).findOrAdd("Split test", null);   // found again on the next run, never a second
   const floor = await owner.floor();
   base = floor.base.id;
   for (const n of [91, 92, 93]) {
@@ -154,4 +156,32 @@ test("move: to a free table only; a taken or missing one is refused; a takeaway 
   await waiter.moveBill(id, places[91].id);
   await waiter.moveBill(id, places[91].id);
   assert.equal((await waiter.floor()).bills.find((b) => b.id === id)!.idPlace, places[91].id);
+});
+
+test("change with a tip: 1,000 back, the rest of the extra a tip; the bill is paid exactly", { skip }, async () => {
+  const id = await open(null);
+  await waiter.send(newRequestKey(), id, [{ idProduct: burger, quantity: 1 }]);
+  await waiter.pay(newRequestKey(), id, { amount: price + 3000, idCurrency: base, method: "cash", change: 1000, changeIdCurrency: base, keepChange: true });
+  const b = await waiter.bill(id);
+  assert.equal(b.paid, price, "the payment covers the bill");
+  assert.deepEqual(b.money.filter((m) => m.type === "tip").map((m) => m.amount), [2000], "3,000 extra, 1,000 back: a 2,000 tip");
+  assert.equal(await code(waiter.pay(newRequestKey(), id, { amount: 2000, idCurrency: base, method: "cash", change: 500, keepChange: true })),
+    "INVALID_VALUE", "nothing left: no change out of a tip");
+  await waiter.close(newRequestKey(), id, { way: "none" });
+});
+
+test("closing with a mix: a payment, then part on a customer's debt and part written off, exactly what is left", { skip }, async () => {
+  const id = await open(null);
+  await waiter.send(newRequestKey(), id, [{ idProduct: burger, quantity: 3 }]);
+  await waiter.pay(newRequestKey(), id, { amount: price * 3 - 3000, idCurrency: base, method: "card", change: 0 });
+  assert.equal(leftToPay(await waiter.bill(id)), 3000);
+  const split = (debt: number, writeOff: number, note = "waited too long") => ({ way: "split" as const, debt, idCustomer, writeOff, note });
+  assert.equal(await code(owner.close(newRequestKey(), id, split(2500, 1000))), "BILL_UNPAID", "more than is left");
+  assert.equal(await code(owner.close(newRequestKey(), id, split(1000, 1000))), "BILL_UNPAID", "less than is left");
+  assert.equal(await code(waiter.close(newRequestKey(), id, split(2000, 1000))), "NO_PERMISSION", "writing off is the owner's");
+  assert.equal(await code(owner.close(newRequestKey(), id, split(2000, 1000, " "))), "NOTE_REQUIRED");
+  await owner.close(newRequestKey(), id, split(2000, 1000));
+  const b = await owner.bill(id);
+  assert.equal(b.isClosed, true);
+  assert.deepEqual(b.money.filter((m) => m.type === "debt" || m.type === "write_off").map((m) => `${m.type}:${m.amount}`), ["debt:2000", "write_off:1000"]);
 });
