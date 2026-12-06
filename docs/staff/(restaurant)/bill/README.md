@@ -42,7 +42,9 @@ kitchen, what was paid, what is left, and closing it.
 - **Send to kitchen · n** sends every line not sent yet in one go (SEND ORDER RULE); when nothing waits it becomes
   **Close bill**: Total, Paid and Still to settle at the top, then three parts in any mix: Payment (each one saved at once
   with Save payment), Debt (a customer and an amount; one with the app only if they joined this bill, DEBT FROM JOIN
-  RULE) and Write-off (an amount and a reason; shown only to a login that holds write_off_bill, read once with the page through
+  RULE; the list narrows as a name or phone is typed, and a new customer's name may not be another's, capitals ignored:
+  CUSTOMER_NAME_TAKEN, CUSTOMER NAME RULE, so staff pick that one or write the full name. A new customer is saved before
+  the close and stays chosen, so if the close is refused, Try again closes on them instead of adding them twice) and Write-off (an amount and a reason; shown only to a login that holds write_off_bill, read once with the page through
   the Staff service's `holds`, so nobody fills in what they cannot save: WRITE-OFF PERMISSION RULE). The debt and the write-off typed come off what is
   left first: the payment's amount, "Exactly …" and its extra are measured against what remains (0232), and an amount the
   window filled in follows it while the debt is typed. Why: otherwise the debtor's part looked like the payer's extra, and
@@ -79,5 +81,5 @@ kitchen, what was paid, what is left, and closing it.
 BILL_CLOSED, PRODUCT_UNAVAILABLE, PRICE_MISSING, INSUFFICIENT_STOCK, INVALID_VALUE, NEGATIVE_VALUE,
 LINE_ALREADY_CANCELLED, CHANGE_NEEDS_CASH, RATE_MISSING, ALREADY_CANCELLED, ALREADY_A_REVERSAL, CHANGE_LINKED, BILL_UNPAID,
 ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE, DEBT_ALREADY_PAID, CUSTOMER_REMOVED, CASH_BACK_TOO_BIG, NOT_FOUND, plus the page's own checks before
-sending (BILL_MISSING, AMOUNT_REQUIRED, CUSTOMER_REQUIRED, NAME_REQUIRED, CART_EMPTY, PERCENT_INVALID: a percent is a whole number, since the database keeps it as bigint) and the shared
+sending (BILL_MISSING, AMOUNT_REQUIRED, CUSTOMER_REQUIRED, NAME_REQUIRED, CUSTOMER_NAME_TAKEN, CART_EMPTY, PERCENT_INVALID: a percent is a whole number, since the database keeps it as bigint) and the shared
 ones (NO_PERMISSION, SUBSCRIPTION_EXPIRED, STAFF_INACTIVE, TIMEOUT, OFFLINE); anything else UNKNOWN.

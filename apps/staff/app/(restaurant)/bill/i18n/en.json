@@ -119,6 +119,7 @@
   "error.AMOUNT_REQUIRED": "Type the amount, like 15000.",
   "error.CUSTOMER_REQUIRED": "Choose who owes it, or add a new customer.",
   "error.NAME_REQUIRED": "Write the customer's name.",
+  "error.CUSTOMER_NAME_TAKEN": "Another customer already has this name. Choose them from the list, or write the full name, e.g. Omar Saleh.",
   "error.CART_EMPTY": "Tap a dish to add it first.",
   "help.title": "Help: Bill",
   "help.purpose": "One table's bill: what was sent, what was paid, what is left.",

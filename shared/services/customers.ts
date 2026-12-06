@@ -25,9 +25,11 @@ export interface CustomersDb {
   /** One page of the Customers table, filtered, sorted, searched and counted by the database (list_customers, TABLE READ
    *  RULE). Errors: NO_PERMISSION (DEBT CUSTOMER READ RULE), INVALID_VALUE. */
   page(q: CustomerQuery): Promise<CustomerPage>;
-  /** Finds the customer with this phone, or adds one. Errors: INVALID_VALUE, NO_PERMISSION. */
+  /** Finds the customer with this phone, or adds one under a name no other customer has, capitals ignored (CUSTOMER NAME
+   *  RULE). Errors: CUSTOMER_NAME_TAKEN, INVALID_VALUE, NO_PERMISSION. */
   findOrAdd(name: string, phone: string | null): Promise<number>;
-  /** Errors: CUSTOMER_HAS_DEBT (removing someone who owes), INVALID_VALUE, NOT_FOUND. */
+  /** Errors: CUSTOMER_HAS_DEBT (removing someone who owes), CUSTOMER_NAME_TAKEN (another customer's name), INVALID_VALUE,
+   *  NOT_FOUND. */
   update(c: Customer, next: { name: string; phone: string | null; note: string | null; isActive: boolean; removed: boolean }): Promise<void>;
   /** The bills this customer still owes on. */
   debts(idCustomer: number): Promise<CustomerDebt[]>;

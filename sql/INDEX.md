@@ -347,8 +347,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [update_currency](rpc/update_currency.sql) — the owner corrects a currency's code or decimal places (only while no money row uses it, BASE CURRENCY CHANGE RULE and trg_currency_lock_fields), changes its symbol, or stops offering it
 - [delete_currency](rpc/delete_currency.sql) — the owner deletes a currency nothing uses (never the base)
 - [set_exchange_rate](rpc/set_exchange_rate.sql) — the owner sets a currency's rate to the base currency, typed the way it is read: "1 <stronger> = X <weaker>" (RATE PRECISION RULE)
-- [find_or_create_business_customer](rpc/find_or_create_business_customer.sql) — finds the business's customer with this phone, or adds one (BUSINESS_CUSTOMER — FIND OR CREATE)
-- [update_business_customer](rpc/update_business_customer.sql) — changes or removes one of the business's customers
+- [find_or_create_business_customer](rpc/find_or_create_business_customer.sql) — finds the business's customer with this phone, or adds one under a name no other customer has (BUSINESS_CUSTOMER — FIND OR CREATE, CUSTOMER NAME RULE)
+- [update_business_customer](rpc/update_business_customer.sql) — changes or removes one of the business's customers; a name another customer has is refused (CUSTOMER NAME RULE)
 - [add_staff](rpc/add_staff.sql) — the owner adds a staff member with a POS login (slug + username + password)
 - [update_staff](rpc/update_staff.sql) — the owner changes a staff member's username or password (NULL keeps it), suspends or reactivates them, or removes them for good
 - [set_owner_pos_login](rpc/set_owner_pos_login.sql) — the owner sets their own POS username and password, needed before switching to hybrid (LOCAL LOGIN RULE)
@@ -430,7 +430,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [read_bill_joins](rpc/read_bill_joins.sql) — (cloud) hybrid DEBT FROM JOIN RULE: the local server reads which app customers joined one of its bills, read only, before it puts a debt on an app customer
 - [list_deleted_customers](rpc/list_deleted_customers.sql) — (cloud) cUSTOMER ACCOUNT DELETION RULE step 2: the deleted customers who still have a finished delivery record at this business whose phone or address is not erased yet (read from the cloud's copy)
 - [mark_product_image_uploaded](rpc/mark_product_image_uploaded.sql) — (cloud) cloud mode: after the app uploaded a photo to the path the database built, marks it uploaded, only if the file really is in the storage bucket (PHOTO PATH RULE)
-- [find_or_create_app_business_customer](rpc/find_or_create_app_business_customer.sql) — (cloud) cloud mode: staff pick an app customer from the bill's join list to give them credit (DEBT FROM JOIN RULE)
+- [find_or_create_app_business_customer](rpc/find_or_create_app_business_customer.sql) — (cloud) cloud mode: staff pick an app customer from the bill's join list to give them credit (DEBT FROM JOIN RULE); the account's name, or the full name staff type when it is taken (CUSTOMER NAME RULE)
 - [close_business](rpc/close_business.sql) — (cloud) the owner closes the business for good (CLOSED BUSINESS RULE): every write is refused from then on, nobody logs in, the link shows "closed", all data is kept and the slug stays taken
 - [save_push_subscription](rpc/save_push_subscription.sql) — (cloud) saves where to send Web Push to this device, for the logged-in staff member or customer, as the app says (p_app, 0080; CLAUDE.md section 8)
 - [remove_push_subscription](rpc/remove_push_subscription.sql) — (cloud) turns push off on this device for the logged-in person, in the app that asks (p_app, 0080; hard delete on the SOFT-DELETE RULE's list)
@@ -855,3 +855,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0230_change_worth_less_than_paid](migrations/0230_change_worth_less_than_paid.sql) — both: change in another currency must be worth less than the money handed over at the owner's rates (fn_take_payment and trg_reservation_transaction_change_cash), CHANGE GIVEN BACK RULE
 - [0231_cancel_payment_request_key](migrations/0231_cancel_payment_request_key.sql) — both: cancel_transaction takes a request key (last, default NULL), so Try again after a lost reply returns the first result instead of ALREADY_CANCELLED (REQUEST KEY RULE)
 - [0232_payment_pays_for_a_share](migrations/0232_payment_pays_for_a_share.sql) — both: record_payment and fn_take_payment take what the money pays for (last, default NULL), so keep the change splits against the share left after a debt or write-off; more than is left now is BILL_CHANGED (TIP RULE)
+- [0233_customer_name_unique](migrations/0233_customer_name_unique.sql) — both: two customers of one business never share a name, capitals ignored: the table's unique index, and find_or_create_business_customer and update_business_customer answer CUSTOMER_NAME_TAKEN (CUSTOMER NAME RULE)
+- [0234_app_customer_full_name](migrations/0234_app_customer_full_name.sql) — cloud: find_or_create_app_business_customer takes the full name staff type (last, default NULL) when the account's name is another customer's (CUSTOMER NAME RULE)

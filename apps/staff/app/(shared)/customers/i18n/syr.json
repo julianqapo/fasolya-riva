@@ -54,6 +54,7 @@
   "error.RATE_MISSING": "ܠܝܬ ܛܝܡܐ ܕܫܘܚܠܦܐ ܠܙܘܙܐ ܗܢܐ. ܡܪܐ ܡܣܝܡ ܠܗ ܒܛܘܟܣ̈ܐ.",
   "error.NOTE_REQUIRED": "ܟܬܘܒ ܠܡܢܐ ܡܫܬܒܩ.",
   "error.NAME_REQUIRED": "ܟܬܘܒ ܫܡܐ ܕܙܒܘܢܐ.",
+  "error.CUSTOMER_NAME_TAKEN": "ܐܝܬ ܙܒܘܢܐ ܐܚܪܢܐ ܒܗܢܐ ܫܡܐ. ܟܬܘܒ ܫܡܐ ܡܫܡܠܝܐ، ܐܝܟ ܥܘܡܪ ܨܠܚ.",
   "error.AMOUNT_REQUIRED": "ܟܬܘܒ ܡܢܝܢܐ، ܐܝܟ 15000.",
   "help.title": "ܥܘܕܪܢܐ: ܙܒ̈ܘܢܐ",
   "help.purpose": "ܙܒ̈ܘܢܝܟ ܘܡܐ ܕܚܝܒ ܟܠ ܚܕ، ܦܬܩܐ ܦܬܩܐ.",

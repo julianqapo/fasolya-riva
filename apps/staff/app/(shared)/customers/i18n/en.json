@@ -54,6 +54,7 @@
   "error.RATE_MISSING": "This currency has no exchange rate. The owner sets it in Settings.",
   "error.NOTE_REQUIRED": "Write why it is written off.",
   "error.NAME_REQUIRED": "Write the customer's name.",
+  "error.CUSTOMER_NAME_TAKEN": "Another customer already has this name. Write the full name, e.g. Omar Saleh.",
   "error.AMOUNT_REQUIRED": "Type the amount, like 15000.",
   "help.title": "Help: Customers",
   "help.purpose": "Your customers and what each one owes, bill by bill.",

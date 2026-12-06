@@ -36,7 +36,9 @@ before(async () => {
   owner = supabaseBills(o, () => {});
   menu = supabaseMenu(o, () => {});
   adam = supabaseBills(await dev.owner(2), () => {});
-  idCustomer = await supabaseCustomers(o, () => {}).findOrAdd("Split test", null);   // found again on the next run, never a second
+  // one "Split test" customer for every run: a second with the same name is refused (CUSTOMER NAME RULE)
+  const customers = supabaseCustomers(o, () => {});
+  idCustomer = (await customers.list()).find((c) => c.name === "Split test")?.id ?? await customers.findOrAdd("Split test", null);
   const floor = await owner.floor();
   base = floor.base.id;
   for (const n of [91, 92, 93]) {

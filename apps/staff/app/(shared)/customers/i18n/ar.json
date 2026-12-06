@@ -54,6 +54,7 @@
   "error.RATE_MISSING": "لا سعر صرف لهذه العملة. يحدّده المالك في الإعدادات.",
   "error.NOTE_REQUIRED": "اكتب سبب الإسقاط.",
   "error.NAME_REQUIRED": "اكتب اسم الزبون.",
+  "error.CUSTOMER_NAME_TAKEN": "يوجد زبون آخر بهذا الاسم. اكتب الاسم الكامل، مثل عمر صالح.",
   "error.AMOUNT_REQUIRED": "اكتب المبلغ، مثل 15000.",
   "help.title": "مساعدة: الزبائن",
   "help.purpose": "زبائنك وما على كل واحد، فاتورة فاتورة.",

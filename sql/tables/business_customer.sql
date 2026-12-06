@@ -54,6 +54,9 @@
 --     READ RULE, 0055). Why: names, phones and debts are personal.
 --   UNIQUE (id_business, id_customer) and (id_business, phone_number) WHERE NOT is_deleted: one
 --     active row per person, so debts are not split over duplicates.
+--   UNIQUE (id_business, lower(btrim(name))) WHERE NOT is_deleted (CUSTOMER NAME RULE, 0233): two customers of one
+--     business never share a name, capitals and spaces at the ends ignored; staff type the full name instead
+--     (CUSTOMER_NAME_TAKEN). Why: with two "Omar", staff cannot tell whose debt is whose. A removed customer's name is free.
 --   CHECK deleted_at set exactly when is_deleted; a removed person cannot be active.
 --   # to solve the problem when it's a debt for non-registered customer.
 --
@@ -107,3 +110,6 @@ CREATE UNIQUE INDEX business_customer_customer_key ON public.business_customer (
   WHERE NOT is_deleted AND id_customer IS NOT NULL;
 CREATE UNIQUE INDEX business_customer_phone_key ON public.business_customer (id_business, phone_number)
   WHERE NOT is_deleted AND phone_number IS NOT NULL;
+-- CUSTOMER NAME RULE (0233): one active customer per name in a business, capitals and spaces at the ends ignored
+CREATE UNIQUE INDEX business_customer_name_key ON public.business_customer (id_business, pg_catalog.lower(pg_catalog.btrim(name)))
+  WHERE NOT is_deleted;

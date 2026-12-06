@@ -2,8 +2,8 @@
 
 What it is for: the business's own customers (people without the app included) and what each owes, per bill.
 
-- `currencies` (the business's currencies in use, the base one marked: a debt can be paid in any), `list` (those who owe first: the Bill's "put it on a customer" window), `page` (the Customers table: list_customers, 50 a page, filtered, sorted, searched and counted by the database, TABLE READ RULE), `findOrAdd` (find_or_create_business_customer: a phone already used finds that person),
-  `update` (update_business_customer; someone who owes cannot be removed: CUSTOMER_HAS_DEBT), `debts` (what each bill
+- `currencies` (the business's currencies in use, the base one marked: a debt can be paid in any), `list` (those who owe first: the Bill's "put it on a customer" window), `page` (the Customers table: list_customers, 50 a page, filtered, sorted, searched and counted by the database, TABLE READ RULE), `findOrAdd` (find_or_create_business_customer: a phone already used finds that person; otherwise a name another customer has, capitals ignored, is refused: CUSTOMER_NAME_TAKEN, CUSTOMER NAME RULE),
+  `update` (update_business_customer; someone who owes cannot be removed: CUSTOMER_HAS_DEBT; a rename to another customer's name: CUSTOMER_NAME_TAKEN), `debts` (what each bill
   still owes, from the debt rows with their reversals left out), `payDebt` (record_debt_payment), `writeOff`
   (write_off_debt, with a note).
 - `supabase/customers.ts`, tested on real rows in `supabase/customers.int.test.ts`: on the development database Riva's

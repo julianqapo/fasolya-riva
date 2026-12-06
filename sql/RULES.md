@@ -2876,7 +2876,8 @@ their personal data erased everywhere; the money history stays correct.
   4. Kept on purpose: bills, order lines, payments (only the customer's id, no personal data),
      and a business's own business_customer rows: a name and phone the staff typed themselves, or,
      for an app customer, the name copied from the account when staff linked them from a table's
-     join list (find_or_create_app_business_customer). That is the business's record of who owes
+     join list, or the full name staff typed when that name was another customer's
+     (find_or_create_app_business_customer, CUSTOMER NAME RULE). That is the business's record of who owes
      it money, not the customer's account, so deleting the account never erases it (owner's
      decision 2026-11-22). Why: a customer may delete the account before paying a debt. Example:
      Sara Ahmed leaves 20,000 on her tab at Riva's and deletes her account the next day; the
@@ -5142,7 +5143,20 @@ Before creating a new business_customer, ALWAYS search:
        SELECT id FROM business_customer
        WHERE id_business = ? AND phone_number = ?
 
-Found → reuse. Not found → INSERT.
+Found → reuse. Not found → INSERT, but only under a name no other active customer of the business has
+(CUSTOMER NAME RULE, below).
+
+CUSTOMER NAME RULE (owner's decision, 2026-12-05, 0233, 0234): within one business, two customers not removed never share
+a name, capitals and spaces at the ends ignored ("Omar", "omar " and "OMAR" are one name). No number or mark is ever added
+to a name: when the name is taken, staff pick that customer from the list (the Bill's debt part and the Customers page
+filter it as they type), or type the person's full name ("Omar Saleh"). Held by the table (the unique index
+business_customer_name_key); find_or_create_business_customer, update_business_customer and
+find_or_create_app_business_customer check first and answer CUSTOMER_NAME_TAKEN. An app customer linked from a join gets
+the account's name; when it is taken, staff type the full name (p_name, 0234). A removed customer's name is free again.
+Two businesses may use the same names.
+  Why: with two "Omar", staff cannot tell whose debt is whose. Example: Omar owes 10,000; a close was refused after the
+  cashier typed "Omar" as a new customer, and on the next try a second "Omar" was added; his debts were split over two
+  people. Now the second is refused, and the cashier picks the Omar already in the list.
 
 If the person is a registered Customer taking debt:
   create business_customer with id_customer = Customer.id, taken from the bill's join list

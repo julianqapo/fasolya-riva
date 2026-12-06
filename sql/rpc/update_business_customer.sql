@@ -8,11 +8,12 @@
 -- TABLES:    business_customer (update), log
 -- LOCKS:     business lock and staff row; the changed row FOR UPDATE
 -- CHECKS:    permission 'manage_customers'; customer in this business (NOT_FOUND); a valid name, a phone not used by another (INVALID_VALUE); no debt
---            when removing (CUSTOMER_HAS_DEBT); a removed customer is never brought back (INVALID_VALUE)
+--            when removing (CUSTOMER_HAS_DEBT); a removed customer is never brought back (INVALID_VALUE); a name another
+--            active customer has, capitals ignored, is refused unless this one is being removed (CUSTOMER_NAME_TAKEN, 0233)
 -- CALLED BY: customers page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, CUSTOMER_HAS_DEBT
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, CUSTOMER_HAS_DEBT, CUSTOMER_NAME_TAKEN
 
 CREATE FUNCTION public.update_business_customer(p_id_business_customer bigint, p_name text, p_phone_number text, p_note text,
   p_is_active boolean, p_is_deleted boolean)
@@ -33,6 +34,11 @@ BEGIN
      OR EXISTS (SELECT 1 FROM public.business_customer WHERE id_business = l.o_id_business AND phone_number = NULLIF(pg_catalog.btrim(p_phone_number), '')
                   AND NOT is_deleted AND id <> p_id_business_customer) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'check the name and phone; a removed customer is not brought back', 'business_customer', p_id_business_customer);
+  END IF;
+  IF NOT COALESCE(p_is_deleted, (v_old ->> 'is_deleted')::boolean) AND EXISTS (SELECT 1 FROM public.business_customer
+       WHERE id_business = l.o_id_business AND NOT is_deleted AND id <> p_id_business_customer
+         AND pg_catalog.lower(pg_catalog.btrim(name)) = pg_catalog.lower(pg_catalog.btrim(p_name))) THEN
+    PERFORM public.fn_raise('CUSTOMER_NAME_TAKEN', 'another customer has this name: type the full name', 'business_customer', p_id_business_customer);
   END IF;
   IF COALESCE(p_is_deleted, false) AND (v_old ->> 'debt')::bigint > 0 THEN
     PERFORM public.fn_raise('CUSTOMER_HAS_DEBT', 'this customer still owes money', 'business_customer', p_id_business_customer);

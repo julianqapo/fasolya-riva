@@ -25,7 +25,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 const KNOWN = ["REQUEST_KEY_REUSED", "BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
   "LINE_ALREADY_CANCELLED", "CHANGE_NEEDS_CASH", "RATE_MISSING", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "CHANGE_LINKED",
   "BILL_UNPAID", "BILL_CHANGED", "NOTHING_DUE", "SAVE_PAYMENT_FIRST", "TOO_MUCH_SETTLED", "EXTRA_REQUIRED", "BACK_TOO_BIG", "ORDER_NOT_READY", "NOTE_REQUIRED", "CUSTOMER_INACTIVE", "DEBT_NEEDS_JOIN", "DEBT_NEEDS_INTERNET", "DEBT_ALREADY_PAID", "CUSTOMER_REMOVED", "CASH_BACK_TOO_BIG", "NOT_FOUND", "BILL_MISSING",
-  "AMOUNT_REQUIRED", "CUSTOMER_REQUIRED", "NAME_REQUIRED", "CART_EMPTY", "PERCENT_INVALID", "PLACE_TAKEN", "PLACE_UNAVAILABLE",
+  "AMOUNT_REQUIRED", "CUSTOMER_REQUIRED", "NAME_REQUIRED", "CUSTOMER_NAME_TAKEN", "CART_EMPTY", "PERCENT_INVALID", "PLACE_TAKEN", "PLACE_UNAVAILABLE",
   "ORDER_TYPE_NOT_ALLOWED", "HYBRID_READ_ONLY",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
@@ -380,20 +380,29 @@ export function useBill(t: T, language: string) {
     if (still < 0) return setProblem("TOO_MUCH_SETTLED");
     if (debtAmount > 0 && customer === null) return setProblem("CUSTOMER_REQUIRED");
     if (debtAmount > 0 && customer === "new" && !newCustomer.name.trim()) return setProblem("NAME_REQUIRED");
+    // CUSTOMER NAME RULE: a name already in the list (capitals ignored) is that customer; the database refuses it too
+    const typed = newCustomer.name.trim().toLowerCase();
+    if (debtAmount > 0 && customer === "new" && (customers ?? []).some((c) => c.name.trim().toLowerCase() === typed)) return setProblem("CUSTOMER_NAME_TAKEN");
     if (writeOffAmount > 0 && !note.trim()) return setProblem("NOTE_REQUIRED");
     setBusy(true);
     try {
       let settle: Settle = { way: "none", refundMethod };
       if (debtAmount > 0 || writeOffAmount > 0) {
-        const idCustomer = debtAmount === 0 ? null : customer === "new"
-          ? await withTimeout(db.customers.findOrAdd(newCustomer.name.trim(), newCustomer.phone.trim() || null)) : (customer as number);
+        let idCustomer = debtAmount === 0 ? null : customer === "new" ? null : (customer as number);
+        if (debtAmount > 0 && customer === "new") {
+          // saved before the close, outside it: if the close is then refused, the new customer stays chosen, so Try again
+          // closes on them instead of adding them a second time (the database would refuse: CUSTOMER_NAME_TAKEN)
+          idCustomer = await withTimeout(db.customers.findOrAdd(newCustomer.name.trim(), newCustomer.phone.trim() || null));
+          setCustomer(idCustomer); setCustomerSearch(newCustomer.name.trim());
+          void withTimeout(db.customers.list()).then(setCustomers).catch(() => {});
+        }
         settle = { way: "split", debt: debtAmount, idCustomer, writeOff: writeOffAmount, note: note.trim() };
       }
       await withTimeout(db.bills.close(keyFor("close"), bill.id, settle));
       keys.current.delete("close");
       toast(t("toast.closed")); close(); router.push("/floor/");
     } catch (e) { fail(e, "close"); } finally { setBusy(false); }
-  }, [bill, still, way, payAmount, payAuto, debtAmount, writeOffAmount, refundMethod, note, customer, newCustomer, db, toast, t, router]);
+  }, [bill, still, way, payAmount, payAuto, debtAmount, writeOffAmount, refundMethod, note, customer, customers, newCustomer, db, toast, t, router]);
 
   // the table's join link, for its QR: only an open bill at a table; a takeaway has nobody seated to join
   // (HOW A CUSTOMER JOINS A BILL). Example: the waiter shows it at table 5, and Sara scans it to order from her phone.

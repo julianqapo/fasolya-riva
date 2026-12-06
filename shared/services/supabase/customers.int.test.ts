@@ -68,6 +68,13 @@ test("a customer: found again by their phone, a name needed, never seen by Adam"
   guest = await owner.findOrAdd(name, phone);
   assert.equal(await owner.findOrAdd("Someone else", phone), guest, "the same phone is the same person");
   assert.equal(await code(waiter.findOrAdd("Someone else", phone)), "NO_PERMISSION", "Riva's waiter has no manage_customers");
+  // CUSTOMER NAME RULE: the same name in other capitals is refused, a new one or a rename, and no number is added
+  assert.equal(await code(owner.findOrAdd(` ${name.toUpperCase()} `, null)), "CUSTOMER_NAME_TAKEN", "a second customer with this name");
+  const twin = await owner.findOrAdd(`${name} Saleh`, null);
+  const t = (await owner.list()).find((c) => c.id === twin)!;
+  assert.equal(t.name, `${name} Saleh`, "the full name, as typed");
+  assert.equal(await code(owner.update(t, { name: name.toLowerCase(), phone: null, note: null, isActive: true, removed: false })), "CUSTOMER_NAME_TAKEN", "a rename to a name in use");
+  await owner.update(t, { name: t.name, phone: null, note: null, isActive: false, removed: true });
   assert.deepEqual([(await me()).name, (await me()).phone, (await me()).debt], [name, phone, 0]);
   assert.equal((await adam.list()).some((c) => c.id === guest), false);
   await owner.update(await me(), { name, phone, note: "Likes it spicy", isActive: true, removed: false });

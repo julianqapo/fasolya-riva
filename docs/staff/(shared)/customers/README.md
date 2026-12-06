@@ -21,7 +21,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   the note; their debts, oldest first, each bill and since when: a tap chooses the bill (an orange edge), the oldest
   chosen at first; **Edit**, **Write off** and **Pay debt** for the chosen bill. Why one bill at a time: a payment and
   a write-off are recorded against a bill (record_debt_payment, write_off_debt).
-- **Windows** (ADD AND CHANGE IN A WINDOW): Add customer (name, phone: a phone already saved finds that customer);
+- **Windows** (ADD AND CHANGE IN A WINDOW): Add customer (name, phone: a phone already saved finds that customer; a
+  name another customer has, capitals ignored, is refused and staff write the full name, CUSTOMER_NAME_TAKEN: CUSTOMER
+  NAME RULE. Why: with two "Omar", nobody knows whose debt is whose. Example: "omar" is refused while Omar is in the
+  list; "Omar Saleh" is added);
   Edit (also the note, Active, Remove: someone who owes cannot be removed, CUSTOMER_HAS_DEBT); Take payment (paid by,
   the number pad with the currency beside the amount, what is owed in view; part of it is allowed, never more:
   DEBT_OVERPAY); Write off (amount, a required reason, a warning). Each payment and write-off carries a request key.
@@ -32,7 +35,7 @@ customers as one rounded list with its sort and "50 of 120" above it. Phone: All
 title, the search and the list; a tap slides the customer in as its own screen with Back; windows as sheets.
 
 ## Answers
-INVALID_VALUE, NOT_FOUND, CUSTOMER_HAS_DEBT, DEBT_OVERPAY, NEGATIVE_VALUE, RATE_MISSING, NOTE_REQUIRED, and the page's own
+INVALID_VALUE, NOT_FOUND, CUSTOMER_HAS_DEBT, CUSTOMER_NAME_TAKEN, DEBT_OVERPAY, NEGATIVE_VALUE, RATE_MISSING, NOTE_REQUIRED, and the page's own
 NAME_REQUIRED, AMOUNT_REQUIRED, plus the shared ones; anything else UNKNOWN.
 
 ## Known limit
