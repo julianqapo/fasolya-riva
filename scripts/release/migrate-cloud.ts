@@ -1,6 +1,6 @@
 // scripts/release/migrate-cloud.ts — runs the missing migrations on a cloud database (CLAUDE.md section 2, Releases and
 // updates, steps 1 and 2): the 'both' and 'cloud' ones run, each in one transaction, and the 'local' ones are recorded as
-// not for this server, exactly as the shop PC records the cloud ones (shop-pc/server/src/migrate.ts). Run by the release
+// not for this server, exactly as the shop PC records the cloud ones (shop-pc/server/src/database/migrate.ts). Run by the release
 // workflow: first on the development project, then (after its tests pass) on production.
 // Usage: node scripts/release/migrate-cloud.ts <dev|production>        (the address from FASOLYA_DEV_DB_URL / FASOLYA_PROD_DB_URL)
 // It refuses a development run on anything but the development project (DEVELOPMENT DATABASE RULE), and a database whose
@@ -9,7 +9,7 @@
 import pg from "pg";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { listMigrations } from "../../shop-pc/server/src/migrate.ts";
+import { listMigrations } from "../../shop-pc/server/src/database/migrate.ts";
 
 const DEV_REF = "ujnhhywkyiucczmmgtto";   // the development project, confirmed by the owner (2026-11-22)
 

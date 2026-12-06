@@ -33,7 +33,7 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
   `appAddress(setupStatus())` (owner, 2026-12-05): the address the setup page shows staff with its QR code, following the
   internet: `https://<slug>.local.fasolya.com` while the name can be found, the PC's number on the Wi-Fi while `emergency.state`
   is open (docs/staff/setup/README.md, The app's address). Tested against the whole shop PC program and its real status, read
-  through this adapter (shop-pc/server/src/shoppc.int.test.ts), never against a status typed into a test (NO DUMMY DATA RULE).
+  through this adapter (shop-pc/server/src/tests/shoppc.int.test.ts), never against a status typed into a test (NO DUMMY DATA RULE).
   `unsentChanges()` (list_unsent_changes): on a switched-off PC, what never reached the cloud, a bill's actions on one card
   (the UNSENT CHANGES screen, apps/staff/app/shop-pc-unsent.tsx). Its refusals carry their code like the database's, LOGIN_BLOCKED with its time.
 - On the shop PC's own address, Settings' **This shop PC** card (built 2026-12-01): `pcVersion()` (`GET /setup/v1/updates`,

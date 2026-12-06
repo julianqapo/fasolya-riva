@@ -435,7 +435,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [read_bill_joins](rpc/read_bill_joins.sql) — (cloud) the replaced DEBT FROM JOIN RULE: shop PCs before 0236 read which app customers joined one of their bills; replaced by read_bill_debts
 - [read_bill_debts](rpc/read_bill_debts.sql) — (cloud) hybrid DEBT CONFIRMED FIRST RULE: the shop PC reads one bill's debt requests, read only, to close it on a confirmed one
 - [list_bill_debts](rpc/list_bill_debts.sql) — (cloud) the Close bill window: the guests at the bill by nickname and its debt requests, the name and phone only once confirmed (DEBT CONFIRMED FIRST RULE)
-- [list_bill_debts_server](rpc/list_bill_debts_server.sql) — (cloud) the same for a hybrid shop PC's tablet, after the PC checked its login (shop-pc/server/src/debts.ts)
+- [list_bill_debts_server](rpc/list_bill_debts_server.sql) — (cloud) the same for a hybrid shop PC's tablet, after the PC checked its login (shop-pc/server/src/cloud/debts.ts)
 - [ask_debt](rpc/ask_debt.sql) — (cloud) staff ask a seated guest to confirm a debt; the bill closes on it only once they confirm (DEBT CONFIRMED FIRST RULE)
 - [ask_debt_server](rpc/ask_debt_server.sql) — (cloud) the same for a hybrid shop PC's tablet
 - [remove_debt_request](rpc/remove_debt_request.sql) — (cloud) staff take a debt request back while the bill is open; a shared phone is erased (DEBT CONFIRMED FIRST RULE)

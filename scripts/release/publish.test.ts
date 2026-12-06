@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { addRelease, signList, withdraw } from "./publish.ts";
-import { chooseVersion, readSignedList } from "../../shop-pc/server/src/releases.ts";
+import { chooseVersion, readSignedList } from "../../shop-pc/server/src/updates/releases.ts";
 
 const f = { "linux-x64": { name: "a.tar.gz", size: 1, sha256: "a".repeat(64) } };
 

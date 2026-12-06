@@ -17,7 +17,7 @@
 -- CHECKS:    the business's active local server (NO_PERMISSION, SERVER_REPLACED); the business is hybrid, so the cloud is
 --            frozen (SYNC_NOT_HYBRID: a cloud-mode business could change during the copy); a table of the list and an
 --            offset of 0 or more (INVALID_VALUE)
--- CALLED BY: the local server program (shop-pc/server/src/download.ts), with its device token
+-- CALLED BY: the local server program (shop-pc/server/src/start/download.ts), with its device token
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business from the login, never from
 --            inputs (RPC ONLY RULE). Refuses every login that is not the business's active local server. Reads only.
 -- ERRORS:    NO_PERMISSION, SERVER_REPLACED, SYNC_NOT_HYBRID, INVALID_VALUE

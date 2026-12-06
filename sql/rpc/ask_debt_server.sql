@@ -2,7 +2,7 @@
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   DEBT CONFIRMED FIRST RULE, hybrid (0235): ask_debt for a tablet on a hybrid shop PC. The shop PC checks the
---            tablet's login and its take_payment on its own database first (shop-pc/server/src/debts.ts), then asks here
+--            tablet's login and its take_payment on its own database first (shop-pc/server/src/cloud/debts.ts), then asks here
 --            for that staff member with its own login. Nothing is written to the Log: the cloud's copy of a hybrid
 --            business's Log is the shop's, read-only (SYNC LOCK GUARD); the request itself names who asked.
 -- INPUTS:    the staff member the shop PC checked, the guest's seat, the amount in the base currency

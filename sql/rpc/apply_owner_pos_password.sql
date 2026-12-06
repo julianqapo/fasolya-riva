@@ -16,7 +16,7 @@
 -- CHECKS:    a bcrypt hash and a time (INVALID_VALUE: anything else would lock the owner out); the owner's row with a
 --            username login (NOT_FOUND); the business open on this PC (fn_block_on_lockdown on the staff row: SYNC_LOCKDOWN,
 --            SERVER_REPLACED, BUSINESS_CLOSED: the request then waits on the cloud)
--- CALLED BY: the local server's sync worker (shop-pc/server/src/sync.ts), its own role
+-- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    INVALID_VALUE, NOT_FOUND, SYNC_LOCKDOWN, SERVER_REPLACED, BUSINESS_CLOSED
 

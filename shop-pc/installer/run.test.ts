@@ -10,7 +10,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { launch, launcherState, nodeFor, readEnvFile, runtimeRoot, SWAP } from "./run.mjs";
-import { markWorks } from "../server/src/updates.ts";
+import { markWorks } from "../server/src/updates/updates.ts";
 
 const anHourAgo = () => new Date(Date.now() - 60 * 60_000);
 

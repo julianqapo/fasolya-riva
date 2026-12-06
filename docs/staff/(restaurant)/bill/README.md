@@ -60,7 +60,7 @@ kitchen, what was paid, what is left, and closing it.
   card, 10,000 goes on Omar's debt and 5,000 is written off. After closing, the floor opens.
 - **A debt on a guest with the app** (DEBT CONFIRMED FIRST RULE): the Debt part lists first "At this table": everyone who
   joined the bill, by the nickname the other guests see, never a phone or an email (list_bill_debts; on a hybrid shop PC the
-  PC passes it on, shop-pc/server/src/debts.ts). Tapping a guest and **Ask to confirm** sends the amount typed to their
+  PC passes it on, shop-pc/server/src/cloud/debts.ts). Tapping a guest and **Ask to confirm** sends the amount typed to their
   phone (ask_debt): the row says "Waiting for their answer" and the window reads it again every 10 seconds. Once they
   confirm, the row shows their name and the phone they chose to share, and Close puts the debt on them (a business customer
   made from the request; if that name is another customer's, the full name is asked: CUSTOMER_NAME_TAKEN). A denial says

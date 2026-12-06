@@ -19,9 +19,9 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
-import { migrate } from "../server/src/migrate.ts";
-import { createServerLogin } from "../server/src/setup.ts";
-import { compareVersions, renameWhenFree } from "../server/src/releases.ts";
+import { migrate } from "../server/src/database/migrate.ts";
+import { createServerLogin } from "../server/src/start/setup.ts";
+import { compareVersions, renameWhenFree } from "../server/src/updates/releases.ts";
 import { launcherState, readEnvFile } from "./run.mjs";
 
 /** A password nobody types: 32 letters and digits (no quote or symbol a connection address would have to escape). */

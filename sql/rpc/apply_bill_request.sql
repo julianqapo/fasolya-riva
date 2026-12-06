@@ -13,7 +13,7 @@
 -- LOCKS:     the business lock (fn_block_on_lockdown); the bill FOR UPDATE (LOCK BEFORE READ)
 -- CHECKS:    the time given, not in the future (INVALID_VALUE); the bill in this business and open; no waiter cleared its
 --            request after that time
--- CALLED BY: the local server program (shop-pc/server/src/bill-requests.ts), its own role
+-- CALLED BY: the local server program (shop-pc/server/src/cloud/bill-requests.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins: it takes the business as an input.
 --            SET search_path = ''. No Log row: the customer asked, not staff, and the bill keeps the time itself (as
 --            ask_for_bill; P10 list).

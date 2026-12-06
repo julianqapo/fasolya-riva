@@ -9,9 +9,9 @@ import { isShopPcAddress } from "./app/local-address.ts";
 // The app and its tests always run on a real database (owner, 2026-11-27: "no more dummy data, use data from the
 // database"; NO DUMMY DATA RULE): there is no pretend service.
 // On a shop PC's own address (local-address.ts) the app talks to that PC: the shop PC answers the same paths as a Supabase
-// project (shop-pc/server/src/server.ts), so the same adapter is pointed at the PC's address; that is the
+// project (shop-pc/server/src/tablets/server.ts), so the same adapter is pointed at the PC's address; that is the
 // LocalServerAdapter of CLAUDE.md section 5. The push key too: the shop PC passes a tablet's sign-up on to the cloud for the
-// staff member it checked (shop-pc/server/src/push.ts), and the cloud sends that tablet its notifications.
+// staff member it checked (shop-pc/server/src/cloud/push.ts), and the cloud sends that tablet its notifications.
 export function createServices(): Services {
   if (typeof window !== "undefined" && isShopPcAddress(window.location.hostname)) {
     return supabaseServices(window.location.origin, "shop-pc", process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY);

@@ -14,7 +14,7 @@
 --            compare-and-set (… AND is_deleted = false). The cancel trigger then locks the product (bill → tracking → product)
 -- CHECKS:    the line is in this business, came from an app order, and its bill is open. A missing line, a line of
 --            another business, a split child, a closed bill or a line already off returns removed false and writes nothing
--- CALLED BY: the local server program (shop-pc/server/src/orders.ts), its own role
+-- CALLED BY: the local server program (shop-pc/server/src/cloud/orders.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins: it takes the business as an input.
 --            SET search_path = ''.
 -- ERRORS:    those of fn_block_on_lockdown

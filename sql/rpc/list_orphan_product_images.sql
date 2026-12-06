@@ -13,7 +13,7 @@
 -- TABLES:    product_img (read), storage.objects (read), business_sync (read, through fn_server_login)
 -- LOCKS:     the business lock (fn_server_login)
 -- CHECKS:    the business's active local server (NO_PERMISSION, SERVER_REPLACED)
--- CALLED BY: the shop PC's photo worker (shop-pc/server/src/photos.ts), with its device token
+-- CALLED BY: the shop PC's photo worker (shop-pc/server/src/cloud/photos.ts), with its device token
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business from the login, never from
 --            inputs (RPC ONLY RULE). Refuses every login that is not the business's active local server. Reads only.
 -- ERRORS:    NO_PERMISSION, SERVER_REPLACED

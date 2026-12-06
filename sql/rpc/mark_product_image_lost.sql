@@ -12,7 +12,7 @@
 -- TABLES:    product_img (update), system_error_log (insert, through log_system_error)
 -- LOCKS:     the business lock (fn_block_on_lockdown); the photo row (one compare-and-set UPDATE)
 -- CHECKS:    a photo of this business that has a local path and was never sent
--- CALLED BY: the local server's photo worker (shop-pc/server/src/photos.ts), its own role
+-- CALLED BY: the local server's photo worker (shop-pc/server/src/cloud/photos.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 --            No Log row: nobody did it; the developer's IMAGE_LOST row says what happened.
 -- ERRORS:    those of fn_block_on_lockdown

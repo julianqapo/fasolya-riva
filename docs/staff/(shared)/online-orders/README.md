@@ -107,7 +107,7 @@ open order's panel), `online-orders.sections.tsx` (list, order, actions, reject 
 ## Services, functions, tables
 - `useServices().db.onlineOrders` (`shared/services/online-orders.ts`): `listWaiting`, `approve`, `watch`, `approved`,
   `setStep`, `cancelOrder`; on a shop PC also `conflicts` (the PC's own `/orders/v1/conflicts`,
-  shop-pc/server/src/orders.ts; `null` on the cloud).
+  shop-pc/server/src/cloud/orders.ts; `null` on the cloud).
 - Database: reads `reservation_order_pending` (its RLS: online_orders or the owner); reads the approved ones through
   `list_app_orders` (`customer_order_tracking`); writes only through `approve_online_order_cloud` (cloud mode),
   `set_order_status` and `cancel_online_order`. In hybrid mode the page on the shop PC makes the same calls, and the shop

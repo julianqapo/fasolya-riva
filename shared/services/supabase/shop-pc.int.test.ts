@@ -14,7 +14,7 @@ import { supabaseShopPc } from "./shop-pc.ts";
 import { errorCode } from "../errors.ts";
 import { toDbError } from "./errors.ts";
 import type { Services } from "../db.ts";
-import { createPairing } from "../../../shop-pc/server/src/pairing.ts";
+import { createPairing } from "../../../shop-pc/server/src/start/pairing.ts";
 
 // the browser's storage on the owner's phone, where the app keeps who is signed in
 const kept = new Map<string, string>();

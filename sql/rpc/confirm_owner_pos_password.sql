@@ -9,7 +9,7 @@
 -- TABLES:    business_sync (update: pos_reset_hash, pos_reset_at)
 -- LOCKS:     the business lock (fn_server_login); the row by its compare-and-set UPDATE (… AND pos_reset_at = p_requested_at)
 -- CHECKS:    the business's active local server (NO_PERMISSION, SERVER_REPLACED); a time (INVALID_VALUE)
--- CALLED BY: the local server's sync worker (shop-pc/server/src/sync.ts), with its sync token
+-- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), with its sync token
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business from the login, never from
 --            inputs (RPC ONLY RULE). Refuses every login that is not the business's active local server. No Log row: the
 --            shop PC's Log row of the change is the record (P10 list).

@@ -12,7 +12,7 @@ import { startDevCloud, cloudSkip as skip, type DevCloud } from "./dev-cloud.int
 import { supabaseServices } from "./services.ts";
 import { supabaseCustomerServices } from "./customer.ts";
 import { errorCode } from "../errors.ts";
-import { passedOn, passOn } from "../../../shop-pc/server/src/proxy.ts";
+import { passedOn, passOn } from "../../../shop-pc/server/src/tablets/proxy.ts";
 import type { Services } from "../db.ts";
 
 // the browser's storage on this device, where the app keeps who is signed in

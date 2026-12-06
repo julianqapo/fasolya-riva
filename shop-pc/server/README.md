@@ -4,6 +4,26 @@ The program on the shop's computer (CLAUDE.md section 2, Local server jobs). It 
 installer (`shop-pc/installer/`, built 2026-12-01) puts both into one file the owner runs once, and new versions then
 arrive by themselves (Updates, below).
 
+## Where each file is (owner, 2026-12-06)
+
+`src/` is grouped by job; each test sits beside the file it tests.
+
+| Folder | What is in it |
+|---|---|
+| `main.ts` | starts the program. It never moves: the launcher on every installed PC starts exactly `src/main.ts` in each version's folder (`shop-pc/installer/run.mjs`), and the launcher is never replaced by an update |
+| `start/` | from install to work: config, lifecycle, pairing, the first copy (download), starting again (fresh), the database login (setup) |
+| `database/` | the local PostgreSQL: connections (db), the catalog (schema), migrations, the hourly jobs, keeping PostgreSQL running and up to date on Windows |
+| `tablets/` | what the tablets talk to: the web server, table reads (rest), function calls (rpc), cloud mode (proxy), the app's files (static), live updates, logins (jwt, key, staff-now), the guard, the calls passed to the cloud |
+| `cloud/` | talking to the cloud: the connection, sync, the error log, app orders, bill requests, debts, push, photos |
+| `printing/` | the print worker, the printers, the ticket, the business's time zone |
+| `network/` | the secure address (https), the network card, emergency mode, the program's port |
+| `computer/` | the PC itself: never asleep (awake), the right time (clock) |
+| `updates/` | new versions: checking, downloading, the signed list (releases) |
+| `tests/` | tests of the whole program (server, a new shop PC, hybrid) and their helper |
+
+Why: about 40 files side by side made it slow to find where a job lives. Example: the printing code was spread between
+`print.ts`, `printers.ts`, `ticket.ts` and `zone.ts` among 36 others; now it is one folder.
+
 ## What it does today (hybrid mode)
 
 (Built: 2026-11-29 reads, calls, logins and live updates; 2026-11-30 app orders, pairing, the first copy and the sync
@@ -437,7 +457,7 @@ lets a developer's computer, which no package is built for, try it.
 
 ## Tests
 
-`node --test shop-pc/server/src/*.test.ts` runs as part of `npm test`.
+`node --test "shop-pc/server/src/**/*.test.ts"` runs as part of `npm test`.
 `server.int.test.ts` runs the whole server against `fasolya_dev`: logins, isolation between Riva and Adam, refusals, a
 retry, and a write that reaches `sync_queue`. `orders.int.test.ts` runs the app orders the same way, with a pretend
 cloud that keeps the waiting orders as the real one does: approve, reject, part of an order, a customer cancelling at the

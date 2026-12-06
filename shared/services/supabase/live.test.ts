@@ -1,7 +1,7 @@
 // shared/services/supabase/live.test.ts — live updates (live.ts): a staff tablet joins with its login from the first message.
 // Found on the real cloud (2026-12-02): a screen opened right after the login joined without it, and the cloud kept the tablet
 // as a stranger, sending it an empty "something changed" for every business's orders. And a customer's chat is read again once a lost
-// connection is back (the staff's: shop-pc/server/src/live.test.ts). The server here records what the
+// connection is back (the staff's: shop-pc/server/src/tablets/live.test.ts). The server here records what the
 // app's own services send and at most accepts a join; it sends no change, so no business data is made up.
 import { test } from "node:test";
 import assert from "node:assert/strict";

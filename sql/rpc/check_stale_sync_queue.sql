@@ -16,7 +16,7 @@
 -- TABLES:    sync_queue (read), system_error_log (read; written through log_system_error)
 -- LOCKS:     none: only the one sync worker calls it, holding the business's sync lock (ONE WORKER), so two calls never meet
 -- CHECKS:    none: it reads, and writes only the developer's log
--- CALLED BY: the local server's sync worker (shop-pc/server/src/sync.ts), its own role, about every 30 seconds
+-- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), its own role, about every 30 seconds
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    none
 

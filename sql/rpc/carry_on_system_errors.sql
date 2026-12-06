@@ -10,7 +10,7 @@
 -- TABLES:    system_error_log (update: id, counter of rows not sent), its id counter
 -- LOCKS:     advisory locks (2, business) and (2, 0), as log_system_error takes: no row gets a number meanwhile
 -- CHECKS:    both numbers 1 or more (INVALID_VALUE); only this business's rows written on this PC and not sent yet
--- CALLED BY: the local server's log worker (shop-pc/server/src/logs.ts), its own role
+-- CALLED BY: the local server's log worker (shop-pc/server/src/cloud/logs.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    INVALID_VALUE
 

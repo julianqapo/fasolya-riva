@@ -21,7 +21,7 @@ What it is for: what the Online orders page needs from the database, and nothing
   currency; groups the lines by order; approves through `approve_online_order_cloud`; hears changes through
   Realtime (the table is in the supabase_realtime publication). LOGIN_AGAIN or STAFF_INACTIVE signs the device out.
 - On the shop PC (hybrid) the same Supabase one is used, pointed at the shop PC, which answers these reads and
-  `approve_online_order_cloud` itself (shop-pc/server/src/orders.ts). Its refusals carry the bill they are about
+  `approve_online_order_cloud` itself (shop-pc/server/src/cloud/orders.ts). Its refusals carry the bill they are about
   (ALREADY_ON_BILL, CUSTOMER_CANCELLED_ON_BILL): `DbError.bill`, read from the error's details (`supabase/errors.ts`).
   `conflicts()` reads the dishes the shop PC already took off a bill because the cloud row is cancelled, rejected or
   expired (`GET /orders/v1/conflicts`, with the login this device holds, also an owner's email login). It is null on the cloud. Staff cannot put a customer cancel back.

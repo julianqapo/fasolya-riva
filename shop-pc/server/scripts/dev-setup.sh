@@ -24,8 +24,8 @@ WAITER_PASSWORD="Waiter#2026"
 
 ADMIN_URL="postgres://$PGUSER@$PGHOST:$PGPORT/$DB"
 node --input-type=module -e "
-  import { migrate } from './shop-pc/server/src/migrate.ts';
-  import { createServerLogin } from './shop-pc/server/src/setup.ts';
+  import { migrate } from './shop-pc/server/src/database/migrate.ts';
+  import { createServerLogin } from './shop-pc/server/src/start/setup.ts';
   const done = await migrate('$ADMIN_URL', 'sql/migrations');
   console.log('migrations applied:', done.length);
   await createServerLogin('$ADMIN_URL', '$SERVER_PASSWORD');

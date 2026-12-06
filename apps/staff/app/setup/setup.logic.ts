@@ -4,7 +4,7 @@
 // the way to the login; on a PC switched off (or whose business moved back to the cloud), starting it again with the owner's
 // login (TRYING HYBRID AGAIN), after being told what never reached the cloud; and, on a PC with several network cards, which
 // one the tablets reach it on; and, on a PC whose program is too old to copy the business, Update now at the PC (the owner chooses, from a tablet; at the PC itself no login is needed:
-// shop-pc/server/src/network.ts). Data only through useServices(). No JSX.
+// shop-pc/server/src/network/network.ts). Data only through useServices(). No JSX.
 "use client";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useServices } from "@fasolya/services/services";

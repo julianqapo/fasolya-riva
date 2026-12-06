@@ -8,7 +8,7 @@
 -- TABLES:    those of fn_print_jobs (read)
 -- LOCKS:     the business lock (fn_server_login)
 -- CHECKS:    the business's active local server (NO_PERMISSION, SERVER_REPLACED)
--- CALLED BY: the local server's print worker in cloud mode (shop-pc/server/src/print.ts), with its device token
+-- CALLED BY: the local server's print worker in cloud mode (shop-pc/server/src/printing/print.ts), with its device token
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business from the login, never from
 --            inputs (RPC ONLY RULE). Refuses every login that is not the business's active local server. Reads only.
 -- ERRORS:    NO_PERMISSION, SERVER_REPLACED

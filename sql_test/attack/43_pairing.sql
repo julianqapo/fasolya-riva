@@ -54,7 +54,7 @@ SELECT is(atk.run(r, 'SELECT public.get_local_server_status()'), c, 'P07 refused
 -- P08 it writes nothing
 SELECT atk.allowed(atk.owner(901), 'SELECT public.get_local_server_status()', 'P08 a read');
 
--- P09 SHOP PC SECRET RULE: the cloud and the PC make the same id from a secret (the same pair in shop-pc/server/src/pairing.test.ts)
+-- P09 SHOP PC SECRET RULE: the cloud and the PC make the same id from a secret (the same pair in shop-pc/server/src/start/pairing.test.ts)
 SELECT is(public.fn_shop_pc_id('fasolya-test-secret-of-a-shop-pc-0123456789'), 'd7517a10-450f-1622-0f55-1471fa898376'::uuid, 'P09 one secret, one id, on both sides');
 SELECT is(atk.run(r, $$SELECT public.fn_shop_pc_id('x')$$), '42501', 'P09 no login may call it')
   FROM unnest(ARRAY[atk.owner(901), atk.cust(atk.c(1)), atk.anon()]) r;

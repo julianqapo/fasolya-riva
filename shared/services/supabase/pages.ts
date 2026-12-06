@@ -1,5 +1,5 @@
 // shared/services/supabase/pages.ts — a long table read, 100 rows at a time. One shop PC answer holds at most this many
-// (shop-pc/server/src/rest.ts READ_CAP). A read with no limit is refused once the table has more, so every list that
+// (shop-pc/server/src/tablets/rest.ts READ_CAP). A read with no limit is refused once the table has more, so every list that
 // can grow asks for the next 100 until it has what it needs. The screen still shows the whole list.
 export const PAGE = 100;
 

@@ -3,7 +3,7 @@
 -- RUNS ON:   cloud only
 -- PURPOSE:   DEBT CONFIRMED FIRST RULE, hybrid (0235): list_bill_debts for a tablet on a hybrid shop PC, whose login the
 --            cloud does not know. The shop PC checks the tablet's login and its take_payment on its own database first
---            (shop-pc/server/src/debts.ts), then asks here with its own login.
+--            (shop-pc/server/src/cloud/debts.ts), then asks here with its own login.
 -- INPUTS:    the bill
 -- OUTPUT:    see fn_bill_debts
 -- TABLES:    through fn_bill_debts (read)

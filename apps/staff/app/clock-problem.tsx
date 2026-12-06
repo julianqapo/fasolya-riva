@@ -1,6 +1,6 @@
 "use client";
 // apps/staff/app/clock-problem.tsx — "This shop PC's clock is wrong", a line under the top bar of every screen the owner opens
-// on the shop PC (LOCAL CLOCK RULE, shop-pc/server/src/clock.ts): the PC's clock is more than 5 minutes off the cloud's. It
+// on the shop PC (LOCAL CLOCK RULE, shop-pc/server/src/computer/clock.ts): the PC's clock is more than 5 minutes off the cloud's. It
 // comes with the PC's own status (one shared poll, shop-pc-move.tsx) and leaves by itself once the clock is right.
 // Why: every bill gets its time from that clock. Example: Riva's PC woke up in 2020 after a power cut, and the evening's
 // report of "today" showed 0. Why only the owner: they set the PC right; a waiter can do nothing about it.

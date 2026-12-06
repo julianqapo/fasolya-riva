@@ -17,7 +17,7 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
 - **The tables:** small white tiles on the page's grey under "Tables · 9": the table's number, a dot and its state (orange
   with how long its bill has been open, "38 min" or "1 h 10", raspberry "Wants bill" (someone asked for the bill:
   reservation.bill_requested_at; a customer's ask in the app reaches a hybrid shop's tablets through its shop PC, a few
-  seconds later: shop-pc/server/src/bill-requests.ts), grey "Reserved 21:00" (its next booking still waiting today), green Free, grey Closed) and the bill's total; a takeaway bill shows a bag.
+  seconds later: shop-pc/server/src/cloud/bill-requests.ts), grey "Reserved 21:00" (its next booking still waiting today), green Free, grey Closed) and the bill's total; a takeaway bill shows a bag.
 - **Under them:** what each colour means, and all open bills together.
 - **The chosen table (large screen, tablet):** on the right, as designed: who serves it (the waiter who put its first dish
   on, or Owner) over its name; Now: Opened ("19:42 · 38 min"), Waiter, Items, Paid when something is paid; Kitchen: what

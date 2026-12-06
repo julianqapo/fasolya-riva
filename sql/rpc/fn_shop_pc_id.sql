@@ -6,7 +6,7 @@
 --            itself is saved nowhere on the cloud, and nobody can get back from the id to the secret.
 --            Why: the id is shown to the approving owner and written in the Log, which staff with view_reports read; it must
 --            not be enough to act as the PC.
--- INPUTS:    p_secret: what the PC makes from its own key and sends (shop-pc/server/src/pairing.ts makes the same id from it)
+-- INPUTS:    p_secret: what the PC makes from its own key and sends (shop-pc/server/src/start/pairing.ts makes the same id from it)
 -- OUTPUT:    the id; NULL for anything that is not a secret (43 letters, digits, - or _: 32 bytes)
 -- TABLES:    none
 -- LOCKS:     none

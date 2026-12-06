@@ -10,7 +10,7 @@
 -- LOCKS:     the business lock (fn_server_login); each seat by its one compare-and-set UPDATE
 -- CHECKS:    the business's active local server (NO_PERMISSION, SERVER_REPLACED); a list of {id, requested_at}, at most 200
 --            (INVALID_VALUE); only this business's seats
--- CALLED BY: the shop PC program (shop-pc/server/src/bill-requests.ts), with its device token
+-- CALLED BY: the shop PC program (shop-pc/server/src/cloud/bill-requests.ts), with its device token
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business from the login, never from
 --            inputs (RPC ONLY RULE). Refuses every login that is not the business's active local server. No Log row: the
 --            shop PC's own note of what it took (P10 list).

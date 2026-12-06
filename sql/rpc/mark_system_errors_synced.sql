@@ -8,7 +8,7 @@
 -- TABLES:    system_error_log (update: is_synced)
 -- LOCKS:     the rows it marks, by its UPDATE (marking twice changes nothing)
 -- CHECKS:    only this business's rows written on this PC (another business's id, or a cloud row, is left as it is)
--- CALLED BY: the local server's log worker (shop-pc/server/src/logs.ts), its own role
+-- CALLED BY: the local server's log worker (shop-pc/server/src/cloud/logs.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    none
 

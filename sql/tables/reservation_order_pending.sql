@@ -32,7 +32,7 @@
 --                set_pending_order_status (the local server, hybrid only, 0078), switch_step (the switch to cloud
 --                approves the orders already on a bill, 0078), the waiting-orders screen; in hybrid the shop PC
 --                reads it here with its device token for that screen and for the APPROVAL CHECK
---                (shop-pc/server/src/orders.ts, reservation_order_pending_server_read).
+--                (shop-pc/server/src/cloud/orders.ts, reservation_order_pending_server_read).
 -- RELATIONSHIPS:
 --   reservation(id_business, id) → reservation_order_pending(id_business, id_reservation)
 --     and (id_business, id_reservation_gifter)

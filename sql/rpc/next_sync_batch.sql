@@ -11,7 +11,7 @@
 -- TABLES:    sync_queue (update, read)
 -- LOCKS:     the business's unfinished queue rows FOR UPDATE, oldest first
 -- CHECKS:    a limit from 1 to 200 (INVALID_VALUE)
--- CALLED BY: the local server's sync worker (shop-pc/server/src/sync.ts), its own role
+-- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    INVALID_VALUE
 

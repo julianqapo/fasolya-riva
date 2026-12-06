@@ -71,7 +71,7 @@ export interface OnlineOrdersDb {
    *  sees the reason. Errors: REFUND_FIRST (something was paid), STATUS_ALREADY_CHANGED (on the way already), NOTE_REQUIRED. */
   cancelOrder(id: number, reason: string, wasted: boolean): Promise<void>;
   /** On a hybrid shop's PC: app orders the cloud says are cancelled, rejected or expired after they went on a bill here.
-   *  The line is already off the bill (the PC's APPROVAL CHECK, shop-pc/server/src/orders.ts). null on the cloud, where
+   *  The line is already off the bill (the PC's APPROVAL CHECK, shop-pc/server/src/cloud/orders.ts). null on the cloud, where
    *  an approval is one transaction and this cannot happen. Errors: NO_PERMISSION, OFFLINE. */
   conflicts(): Promise<OrderConflict[] | null>;
   /** Calls onChange when a waiting order arrives, is cancelled or expires (Realtime); returns the way to stop. */

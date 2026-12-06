@@ -9,7 +9,7 @@
 -- TABLES:    sync_queue (read)
 -- LOCKS:     none (a count of a moment; the next report corrects it)
 -- CHECKS:    none: it reads only
--- CALLED BY: the local server's sync worker (shop-pc/server/src/sync.ts), its own role
+-- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    none
 

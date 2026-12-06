@@ -11,7 +11,7 @@
 -- LOCKS:     none: the business is locked (no write can start) and only the one sync worker calls it
 -- CHECKS:    the business locked and nothing waiting (SYNC_NOT_LOCKED: comparing then means nothing); a checksum from the cloud
 --            for every table of the list (INVALID_VALUE)
--- CALLED BY: the local server's sync worker (shop-pc/server/src/sync.ts), its own role
+-- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    SYNC_NOT_LOCKED, INVALID_VALUE
 

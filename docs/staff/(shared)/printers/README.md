@@ -39,7 +39,7 @@ shared ones; anything else UNKNOWN.
 
 ## Known limits
 Only the shop computer can find and test printers: network printers on its own networks (port 9100) and USB printers on a
-Linux PC (shop-pc/server/src/printers.ts; USB on Windows and macOS comes later, owner, 2026-12-01). On the cloud address the
+Linux PC (shop-pc/server/src/printing/printers.ts; USB on Windows and macOS comes later, owner, 2026-12-01). On the cloud address the
 page shows the printers already named, without Not found, Print test or Look again, and says to open it on the shop computer;
 their names, paper and sections can still be changed there. A printer replaced, or moved from cable to Wi-Fi, has another
 factory number and is set up again. The printers found with no name come after the table's pages (a shop has a few printers;

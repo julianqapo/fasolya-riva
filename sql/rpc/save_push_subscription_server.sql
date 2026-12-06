@@ -19,7 +19,7 @@
 -- CHECKS:    the business's active local server (NO_PERMISSION, SERVER_REPLACED); the business is hybrid (SYNC_NOT_HYBRID: a
 --            cloud business's tablets use cloud logins); the staff member is of this business (NOT_FOUND) and active
 --            (STAFF_INACTIVE); endpoint and keys given and not too long, a known language (INVALID_VALUE)
--- CALLED BY: the shop PC program (shop-pc/server/src/push.ts), with its device token, when a tablet turns push on
+-- CALLED BY: the shop PC program (shop-pc/server/src/cloud/push.ts), with its device token, when a tablet turns push on
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business from the login, never from
 --            inputs (RPC ONLY RULE). Refuses every login that is not the business's active local server. No Log row: a
 --            device's address for notifications, not a change to the business (P10 list).

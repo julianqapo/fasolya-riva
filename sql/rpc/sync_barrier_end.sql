@@ -13,7 +13,7 @@
 -- TABLES:    business (update: sync_type, local), business_sync (lock, update), system_error_log (through log_system_error)
 -- LOCKS:     the business lock, then the business_sync row FOR UPDATE
 -- CHECKS:    the business locked (SYNC_NOT_LOCKED); for a refusal, at least one table named (INVALID_VALUE)
--- CALLED BY: the local server's sync worker (shop-pc/server/src/sync.ts), its own role
+-- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    SYNC_NOT_LOCKED, INVALID_VALUE
 

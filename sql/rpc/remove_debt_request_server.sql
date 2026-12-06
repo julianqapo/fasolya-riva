@@ -2,7 +2,7 @@
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   DEBT CONFIRMED FIRST RULE, hybrid (0235): remove_debt_request for a tablet on a hybrid shop PC. The shop PC
---            checks the tablet's login and its take_payment on its own database first (shop-pc/server/src/debts.ts). The
+--            checks the tablet's login and its take_payment on its own database first (shop-pc/server/src/cloud/debts.ts). The
 --            bill's state here is the cloud's copy: a bill the shop PC closed with this request a moment ago, not synced
 --            yet, still looks open; the request is then marked 'used' when the closed bill arrives (fn_discharge_join_tables),
 --            because the customer had confirmed it. Nothing is written to the Log (the cloud's copy is read-only).

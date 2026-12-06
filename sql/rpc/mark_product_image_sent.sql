@@ -9,7 +9,7 @@
 -- TABLES:    product_img (update)
 -- LOCKS:     the business lock (fn_block_on_lockdown); the photo row (one compare-and-set UPDATE)
 -- CHECKS:    a photo of this business made on this PC and not yet marked
--- CALLED BY: the local server's photo worker (shop-pc/server/src/photos.ts), its own role
+-- CALLED BY: the local server's photo worker (shop-pc/server/src/cloud/photos.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 --            No Log row: nobody did it; the person who added the photo has their Log row (add_product_image).
 -- ERRORS:    those of fn_block_on_lockdown

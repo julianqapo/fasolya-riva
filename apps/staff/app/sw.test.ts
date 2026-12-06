@@ -47,7 +47,7 @@ function worker(had: string[] = []) {
 
 /** Every address the shop PC answers with something other than the app's files, read from its program, so a door added later is
  *  tried too. Not doors: "/setup" is the setup page itself, a file of the app; "/storage/" only picks an error's shape. */
-const server = readFileSync("shop-pc/server/src/server.ts", "utf8");
+const server = readFileSync("shop-pc/server/src/tablets/server.ts", "utf8");
 const doors = [...new Set([...server.matchAll(/\bpath(?: === |\.startsWith\()"(\/[^"]+)"/g)].map((m) => m[1]))].filter((d) => d !== "/setup" && d !== "/storage/");
 
 test("the shop PC's data doors are found", () => {

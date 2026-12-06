@@ -10,7 +10,7 @@
 -- TABLES:    product_img, sync_queue (read)
 -- LOCKS:     none: a read
 -- CHECKS:    none: the program's own role, for its own business
--- CALLED BY: the local server's photo worker (shop-pc/server/src/photos.ts), its own role
+-- CALLED BY: the local server's photo worker (shop-pc/server/src/cloud/photos.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    none
 

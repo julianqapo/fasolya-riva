@@ -56,7 +56,7 @@
 --                                 5 min of no progress)
 --       SYNC_CLOCK_DRIFT         (local server clock differs from the cloud
 --                                 by more than 5 minutes; once a day while it lasts,
---                                 'warning'; LOCAL CLOCK RULE, shop-pc/server/src/clock.ts)
+--                                 'warning'; LOCAL CLOCK RULE, shop-pc/server/src/computer/clock.ts)
 --       SYNC_TABLE_REFUSED       (a sync push row for a table outside group 1
 --                                 was dropped; severity 'critical': a forged
 --                                 request or a bug, SYNC PUSH CHECK)
@@ -67,20 +67,20 @@
 --     'cron_job' also covers the shop PC's own timed work:
 --       CERTIFICATE_NOT_RENEWED  (its certificate has fewer than 20 days left, or it has none, and
 --                                 renewing fails; once a day, 'critical' in the last 7 days;
---                                 shop-pc/server/src/errorlog.ts)
+--                                 shop-pc/server/src/cloud/errorlog.ts)
 --       PORT_BUSY                (another program holds the port of its setup page; once per start,
---                                 'warning'; the rest works on; shop-pc/server/src/port.ts)
+--                                 'warning'; the rest works on; shop-pc/server/src/network/port.ts)
 --       PROGRAM_ERROR            (a failure nobody foresaw, in a request, a live message or a background job:
 --                                 that one was refused and the program went on; once an hour per cause,
---                                 'critical'; shop-pc/server/src/guard.ts)
+--                                 'critical'; shop-pc/server/src/tablets/guard.ts)
 --       DATABASE_AWAY            (the PC's own database did not answer: it restarted for its fixes, or crashed;
 --                                 once an hour per cause, 'warning', written once it answers again, with the moment in
---                                 error_details.at; shop-pc/server/src/db.ts, guard.ts)
+--                                 error_details.at; shop-pc/server/src/database/db.ts, guard.ts)
 --       DATABASE_BUSY            (the same, but the database answered and was only too busy: every connection at work for
---                                 longer than a request waits; 'warning', as DATABASE_AWAY; shop-pc/server/src/db.ts)
+--                                 longer than a request waits; 'warning', as DATABASE_AWAY; shop-pc/server/src/database/db.ts)
 --       DATABASE_RESTARTED       (the PC's own database had stopped, and the program started it again; Windows only; each
 --                                 time, 'warning', with the moment in error_details.at;
---                                 shop-pc/server/src/database-watch.ts)
+--                                 shop-pc/server/src/database/database-watch.ts)
 --   -error_code (varchar(50), e.g., SQLSTATE or custom error code)
 --     The DETAIL code (e.g. OVERPAY) of a guard error, else the SQLSTATE.
 --   -error_message (text, human-readable description)

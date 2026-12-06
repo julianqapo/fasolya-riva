@@ -12,7 +12,7 @@
 -- TABLES:    reservation_order, reservation (read)
 -- LOCKS:     none (a read; what the shop PC then writes on the cloud is a compare-and-set, set_pending_order_status)
 -- CHECKS:    this business's rows only (BUSINESS ISOLATION RULE)
--- CALLED BY: the local server program (shop-pc/server/src/orders.ts), its own role
+-- CALLED BY: the local server program (shop-pc/server/src/cloud/orders.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins: it takes the business as an input.
 --            SET search_path = ''. Local only: on the cloud, fasolya_local_server is no program of ours (0155), and the
 --            cloud's own approval needs no such check (approve_online_order_cloud is one transaction).

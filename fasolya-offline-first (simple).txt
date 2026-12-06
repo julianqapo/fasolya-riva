@@ -79,7 +79,7 @@ MODE A — HYBRID (local server is source of truth)
 
   LOCAL START RULE (first install or reinstall, empty local database). Built 2026-11-30: the cloud answers page by page
   with download_rows (0160), only to the active PC and only while the business is hybrid (frozen); the PC writes the copy
-  as its database's owner, the installer's login, which alone may turn the triggers off (shop-pc/server/src/download.ts).
+  as its database's owner, the installer's login, which alone may turn the triggers off (shop-pc/server/src/start/download.ts).
     1. Pairing has already made this server the active one (ONE ACTIVE SERVER RULE), so
        no older server can push while this download runs.
        Download every row of this business from the cloud (triggers off, same
@@ -153,7 +153,7 @@ MODE A — HYBRID (local server is source of truth)
        change-history screens work offline once it is done.
 
   LOCAL CLOCK RULE:
-    Built 2026-12-02 (shop-pc/server/src/clock.ts; owner's line: apps/staff/app/clock-problem.tsx).
+    Built 2026-12-02 (shop-pc/server/src/computer/clock.ts; owner's line: apps/staff/app/clock-problem.tsx).
     - The operating system sets the time by itself (NTP): on Windows our program turns it on at
       every start, also for a clock years off, which Windows alone leaves wrong; on Linux the
       package does.

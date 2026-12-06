@@ -6,9 +6,9 @@
 //   - while the business is locked for the last changes: a screen over the app that says orders pause, with the same bar
 //     (MoveScreen; every save would be refused meanwhile, SYNC_LOCKDOWN);
 //   - once moved: on a tablet that saw the move, a card that says why it logs in again; they go on at the same address, since
-//     the PC now passes everything on to the cloud and prints from it (shop-pc/server/src/lifecycle.ts: cloud mode);
+//     the PC now passes everything on to the cloud and prints from it (shop-pc/server/src/start/lifecycle.ts: cloud mode);
 //   - refused (the copies differ): nothing here; the business keeps working on the PC, the owner's card says it.
-// It asks the PC itself (/setup/v1/status: shop-pc/server/src/lifecycle.ts) every 3 seconds during a move, every 15
+// It asks the PC itself (/setup/v1/status: shop-pc/server/src/start/lifecycle.ts) every 3 seconds during a move, every 15
 // otherwise, and only on a shop PC's address (local-address.ts), with the staff login when there is one. One question for both parts (one shared poll).
 import { useEffect, useState } from "react";
 import { AnimatePresence, m } from "motion/react";

@@ -3,7 +3,7 @@
 -- RUNS ON:   both
 -- PURPOSE:   STAFF TOKEN RULE point 1: the time a logout is dated with (staff.login_valid_from), the clock the logins
 --            themselves carry. On the shop PC that is the time its program gives (app.login_now, set for every
---            transaction by shop-pc/server/src/db.ts): its own clock, corrected by the cloud's while it is wrong (LOCAL
+--            transaction by shop-pc/server/src/database/db.ts): its own clock, corrected by the cloud's while it is wrong (LOCAL
 --            CLOCK RULE). Anywhere else, and when nothing is given, the database's own clock (now()).
 --            Why: the PC signs logins with the corrected time; dated with its wrong clock, a logout missed the logins it
 --            must end, or ended the new ones. Example: the clock a day ahead, Omar's new password was refused until the next

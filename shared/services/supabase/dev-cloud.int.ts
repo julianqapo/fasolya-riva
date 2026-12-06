@@ -14,9 +14,9 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import pg from "pg";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { readCatalog, type Catalog } from "../../../shop-pc/server/src/schema.ts";
-import { buildRead, RequestError } from "../../../shop-pc/server/src/rest.ts";
-import { buildCall, pickFunction } from "../../../shop-pc/server/src/rpc.ts";
+import { readCatalog, type Catalog } from "../../../shop-pc/server/src/database/schema.ts";
+import { buildRead, RequestError } from "../../../shop-pc/server/src/tablets/rest.ts";
+import { buildCall, pickFunction } from "../../../shop-pc/server/src/tablets/rpc.ts";
 import { claimsFor, readInput, readServerSecret, serverClaimsFor } from "../../../cloud/functions/staff-login/login.ts";
 import { businessOf, codeOf, customerOf, loggableInputs, readCall, severityOf } from "../../../cloud/functions/customer-api/api.ts";
 

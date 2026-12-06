@@ -13,7 +13,7 @@
 import { createPrivateKey, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { compareVersions, sha256, type ReleaseList } from "../../shop-pc/server/src/releases.ts";
+import { compareVersions, sha256, type ReleaseList } from "../../shop-pc/server/src/updates/releases.ts";
 
 type Release = ReleaseList["releases"][number];
 type Files = { version: string; date: string; files: Release["files"]; runtime?: Release["runtime"]; installers?: Release["installers"] };

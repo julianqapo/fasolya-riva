@@ -1,7 +1,7 @@
 # Set up this shop PC (`apps/staff/app/setup/`)
 
 What it is for: making a computer at the business its server (CLAUDE.md section 2, Installation and pairing). The shop PC
-opens it by itself until it is ready: every page asked for before then is sent here (shop-pc/server/src/server.ts), and the
+opens it by itself until it is ready: every page asked for before then is sent here (shop-pc/server/src/tablets/server.ts), and the
 sign-in guard leaves it open (`auth-gate.paths.ts`), since nobody can log in on a PC that holds no business yet. Outside the
 business-type groups: before the owner approves it, the PC does not know its business.
 Why a page of the staff app and not one of the PC program: it is the same app the tablets open on the PC, with its themes,
@@ -136,4 +136,4 @@ asking form's first line steps aside. Why: on a 1366×600 laptop "no internet" w
 `page.tsx`, `setup.logic.ts` (`useSetup`), `setup.sections.tsx`, the three views, `setup.module.css`, `setup.help.ts`, `i18n/`.
 `useServices().db.shopPc` (`shared/services/shop-pc.ts`): `setupStatus` (with `network`: the cards, the chosen and
 recommended one, the address in use, and whether to ask), `ask`, `startOver`, `chooseNetwork`, answered by the PC itself at
-`/setup/v1/` (shop-pc/server/src/lifecycle.ts). No database table is read by the page.
+`/setup/v1/` (shop-pc/server/src/start/lifecycle.ts). No database table is read by the page.

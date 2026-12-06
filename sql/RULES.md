@@ -2074,7 +2074,7 @@ check_staff_password; it carries no email) must carry its issue time (iat) and e
      login's signature (owner, 2026-12-03): active, not removed, the login not out of date, the business not closed. Every
      read and function in the database does (RLS helpers, fn_staff_login, fn_server_login); what the shop PC answers by
      itself (printers, photo links, its version and status, live updates) asks the same helpers first
-     (shop-pc/server/src/staff-now.ts). Example: a waiter switched off at 6 pm could still make the kitchen printer print
+     (shop-pc/server/src/tablets/staff-now.ts). Example: a waiter switched off at 6 pm could still make the kitchen printer print
      at midnight, because that door looked only at the signature.
   Why: STAFF STILL ACTIVE stops a suspended member, but nothing stopped a login made with a password that was then
   changed, and no lifetime was set. Example: a waiter sees Riva type her POS password and logs in with it on his
@@ -2321,7 +2321,7 @@ On reject: the local server first checks that none of the lines refused is alrea
   Why: a waiter who still sees an order "waiting" after an internet drop may reject it,
   although it is already on a bill and in the kitchen; the customer would see "rejected"
   and still receive (and be billed for) the dish.
-How the shop PC does it (built 2026-11-30, shop-pc/server/src/orders.ts). The tablet calls exactly what it calls in
+How the shop PC does it (built 2026-11-30, shop-pc/server/src/cloud/orders.ts). The tablet calls exactly what it calls in
   Mode B, approve_online_order_cloud(p_order_group, p_rejected), so the staff app has one code path; the shop PC answers
   it itself and never passes it to the cloud:
   - Step 0 reads the rows from the cloud with the PC's device token (reservation_order_pending_server_read); the
@@ -2598,7 +2598,7 @@ publication supabase_realtime, so their changes are sent live (0037):
   deleted row (a chat message) sends only its key.
   On the local server, live changes come from LISTEN/NOTIFY instead; it has no publication. The database's wake-up
   (fn_sync_enqueue, 0156) names the business, the table and the change, never the row; the shop PC tells each tablet
-  only that a table of its own business changed, and the screen reads again through RLS (shop-pc/server/src/live.ts).
+  only that a table of its own business changed, and the screen reads again through RLS (shop-pc/server/src/tablets/live.ts).
   Why no row: any session may LISTEN to any channel, and the screens re-read anyway.
   A table added to this list is added in a new migration and here, in the same change.
   Why: without it no change is ever sent. Example: a customer orders from the app and the
@@ -2861,7 +2861,7 @@ their personal data erased everywhere; the money history stays correct.
      customer's own request never changes them (BUSINESS ISOLATION RULE, point 5). Each
      business erases them itself, at least once an hour, one business at a time:
        - HYBRID: the rows live on the local server (the cloud copy is read-only, SYNC LOCK
-         GUARD). Every hour (shop-pc/server/src/hourly.ts; after an outage, at the next hour
+         GUARD). Every hour (shop-pc/server/src/database/hourly.ts; after an outage, at the next hour
          with internet), the local server calls the cloud function
          list_deleted_customers(p_id_business), where p_id_business must be the server's own
          business: the ids of deleted customers who still have a finished (FINISHED ORDER, step 0) delivery record at
@@ -2919,7 +2919,7 @@ IMAGE SYNC RULE (closed decision): image files are not rows and never go through
   - local_path is a local-only detail (the cloud copy may keep an old value or NULL); it is never compared between the two servers.
   - Deleting a product_img row also deletes the file: the local file at once (the app asks the shop PC right after delete_product_image, and the photo worker removes any file left with no row after 10 minutes), and the cloud object by the shop PC once the delete reached the cloud: once an hour it asks list_orphan_product_images (files in its business's folder that no row points to, older than an hour) and removes them with its own login. The delete of the row itself syncs through sync_queue like any other delete.
     Why the cloud lists them, not a note on the PC: a removal cut off by a restart or a lost connection is found again the next hour, so no file is left for good. (Replaced: the worker removed the cloud object from the queued delete payload right after the push; a crash in between left the file forever.)
-  - BUILT (2026-12-01; shop-pc/server/src/photos.ts, 0180, 0181): the hybrid shop PC.
+  - BUILT (2026-12-01; shop-pc/server/src/cloud/photos.ts, 0180, 0181): the hybrid shop PC.
     - The tablet sends the file to the shop PC exactly as it sends it to Supabase Storage; the PC keeps it only for a login that may add photos, at the path the database built, while the photo waits (check_photo_upload), and only a real WebP of 1 MB at most. It answers mark_product_image_uploaded itself: the file arrived on the PC.
     - The tablet's "remove this file" after delete_product_image is answered by the PC too: only for the owner or staff with manage_menu (the same rule as the cloud's bucket, 0041), and only for a file whose row is gone. Why the login first: a login switched off or out of date sees no rows at all, so to it every photo would look removed. Example: a waiter switched off at 6 pm, whose login lasts until 5 am, could otherwise delete every menu photo.
     - The tablets see the PC's own copy at the same public address as on the cloud (`/storage/v1/object/public/products/<cloud_path>` on the PC), so a photo shows at once on every tablet, even without internet. A photo the PC has not fetched yet (a new PC still copying them) is sent to the cloud's public address, so it shows while the internet works. The customers see it once the cloud has it. (Replaced 2026-12-05: links signed by the PC for an hour, whose key was new at every start of its program, so every link a tablet held stopped at each restart.)
@@ -3044,7 +3044,7 @@ ERROR LAYERS RULE (closed decision):
   it, SYNC BARRIER), SYNC_BARRIER_TIMEOUT (system_error_log: the move to the cloud made no progress for 5 minutes and was
   unlocked, SYNC BARRIER step 5), SYNC_RESENT
   (system_error_log: rows sent again after a cloud restore, SYNC POSITION RULE), SYNC_ROW_FAILED
-  (apply_sync_batch: the failing queue row's id, FAILING ROW), CACHE_CORRECTED and CLOSED_BILL_UNBALANCED (system_error_log codes of the nightly recount), MIGRATION_FAILED (system_error_log: an update's migration failed on a local server, which kept its old version, SCHEMA DEPLOYMENT RULE), CERTIFICATE_NOT_RENEWED (system_error_log: a shop PC cannot renew its certificate, or has none, SYSTEM ERROR LOG SYNC RULE), PORT_BUSY (system_error_log: another program on a shop PC holds its setup page's port, shop-pc/server/src/port.ts), PROGRAM_ERROR (system_error_log: a failure nobody foresaw on a shop PC; it refused that one caller and the program went on, shop-pc/server/src/guard.ts), DATABASE_AWAY (the shop PC's answer while its own database does not answer, "wait a few seconds and try again"; also in system_error_log, written once it answers again, shop-pc/server/src/db.ts), DATABASE_BUSY (the shop PC's answer while its own database answers but every connection is at work longer than a request waits, 5 seconds, or a quick check ran out of its time: "busy right now, try again in a moment"; also in system_error_log, as DATABASE_AWAY, shop-pc/server/src/db.ts), DATABASE_RESTARTED (system_error_log: a Windows shop PC's database had stopped and the program started it again, shop-pc/server/src/database-watch.ts), PUSH_REFUSED (system_error_log: the push service refused a notification for good, PUSH RULE point 5),
+  (apply_sync_batch: the failing queue row's id, FAILING ROW), CACHE_CORRECTED and CLOSED_BILL_UNBALANCED (system_error_log codes of the nightly recount), MIGRATION_FAILED (system_error_log: an update's migration failed on a local server, which kept its old version, SCHEMA DEPLOYMENT RULE), CERTIFICATE_NOT_RENEWED (system_error_log: a shop PC cannot renew its certificate, or has none, SYSTEM ERROR LOG SYNC RULE), PORT_BUSY (system_error_log: another program on a shop PC holds its setup page's port, shop-pc/server/src/network/port.ts), PROGRAM_ERROR (system_error_log: a failure nobody foresaw on a shop PC; it refused that one caller and the program went on, shop-pc/server/src/tablets/guard.ts), DATABASE_AWAY (the shop PC's answer while its own database does not answer, "wait a few seconds and try again"; also in system_error_log, written once it answers again, shop-pc/server/src/database/db.ts), DATABASE_BUSY (the shop PC's answer while its own database answers but every connection is at work longer than a request waits, 5 seconds, or a quick check ran out of its time: "busy right now, try again in a moment"; also in system_error_log, as DATABASE_AWAY, shop-pc/server/src/database/db.ts), DATABASE_RESTARTED (system_error_log: a Windows shop PC's database had stopped and the program started it again, shop-pc/server/src/database/database-watch.ts), PUSH_REFUSED (system_error_log: the push service refused a notification for good, PUSH RULE point 5),
   SLUG_TAKEN (register_business: the link name is used), NICKNAME_REQUIRED (a gift wish
   and a chat request need a nickname), WISH_EXISTS (one open wish at a time), WISH_MONTH_USED (a gift already received here
   this month), WISH_TAKEN (someone else gifted it first, or it is no longer open), WISH_ALREADY_GIFTED
@@ -3352,7 +3352,7 @@ ERROR LAYERS RULE (closed decision):
     2. recounts that one row from its source rows again, inside the lock;
     3. writes, with its Log and system_error_log rows, only if the stored value still differs from this new count.
   Why: the grouped count can take seconds to minutes, and with the MISSED NIGHT RULE it can run during service. A sale or payment saved between the count and the fix would be overwritten with the older number and reported as a "correction". Example: the mini-PC comes on at 09:00; the count reads table 3's bill at 50,000; at 09:00:20 a 15,000 breakfast tray is added (bill 65,000, correct); at 09:00:40 the fix wrote 50,000 back, the customer paid 50,000 and 15,000 was lost. Under the lock, the fix recounts 65,000, finds no difference and changes nothing. Cost: only the rows the count found are recounted, normally none or a handful, and each fix holds the business for a few milliseconds.
-- Execution Frequency: Runs once a night per business, after its local midnight (Business.timezone, fn_business_today). The pg_cron job (cloud) or the shop PC's hourly job (hybrid, shop-pc/server/src/hourly.ts, also at every start of the program) runs every hour; it runs a business whose daily_job_run.last_day is before yesterday (MISSED NIGHT RULE). One step runs every hour for each business, whatever its last_day: closed bills' lines are marked printed after 7:00 (PRINT TICKET RULE, PRINTED BY 7 AM).
+- Execution Frequency: Runs once a night per business, after its local midnight (Business.timezone, fn_business_today). The pg_cron job (cloud) or the shop PC's hourly job (hybrid, shop-pc/server/src/database/hourly.ts, also at every start of the program) runs every hour; it runs a business whose daily_job_run.last_day is before yesterday (MISSED NIGHT RULE). One step runs every hour for each business, whatever its last_day: closed bills' lines are marked printed after 7:00 (PRINT TICKET RULE, PRINTED BY 7 AM).
   Why: one fixed server time would be 3am for one business and the middle of the evening rush for another, and "yesterday" would be a different day for each.
 - MISSED NIGHT RULE (closed decision): a night the server was off is made up as soon as it is back; no day and no month is ever skipped.
   - Each hourly run, per business: lock its daily_job_run row FOR UPDATE SKIP LOCKED (another run still busy with this business → skip it this hour), read last_day (LOCK BEFORE READ). If it is before yesterday: run the full check once (sections 1–4 below, FULL RECOUNT RULE), then set last_day = yesterday. One run covers any number of missed nights, because it recounts everything. A run that fails keeps last_day where it was, is logged (error_source 'cron_job'), and is tried again the next hour.
@@ -3622,7 +3622,7 @@ ERROR LAYERS RULE (closed decision):
         table_name, record_id (from the guard's DETAIL JSON, ERROR LAYERS RULE),
         error_code (the DETAIL code, else the SQLSTATE), error_message,
         error_details = {"function": ..., "inputs": {...}} (never passwords, hashes or tokens, never customer chat text: p_body of send_chat_message is left out, CUSTOMER CHAT RULE, and never a phone, email or address, whatever the input is called (p_phone_number, p_booker_phone, p_delivery_phone, p_email, p_street, …), nor what staff typed in a search, since they find a customer by phone: CUSTOMER ACCOUNT DELETION RULE).
-                        Why by meaning, not by a list of names: the shop PC hid only p_delivery_phone, so a booking refused because the table was taken sent the guest's phone to the developer's log. A test reads every text input a login may send and refuses one that is neither hidden nor listed as readable (shop-pc/server/src/errorlog.test.ts).
+                        Why by meaning, not by a list of names: the shop PC hid only p_delivery_phone, so a booking refused because the table was taken sent the guest's phone to the developer's log. A test reads every text input a login may send and refuses one that is neither hidden nor listed as readable (shop-pc/server/src/cloud/errorlog.test.ts).
     - Customer actions that write (checkout, join_reservation, adding a phone or address) go through the cloud API (a Supabase Edge Function), not straight from the phone to the database. Reading (menu, own orders) can stay direct.
       Why: an error from a direct call goes straight back to the phone and nothing is logged, and the phone cannot be allowed to write the log itself, because anyone could flood it with fake errors.
     - Severity: errors raised by the business guards (ERRCODE check_violation, e.g. overpay, insufficient stock, closed bill) are normal mistakes the cashier can fix → 'info' (counted, no alert). Every other error means something unexpected, probably a bug → 'critical' (alerts the admin).
@@ -3648,11 +3648,11 @@ ERROR LAYERS RULE (closed decision):
 - The cloud inserts them, inside a cloud function that only the business's active local server may call (RPC ONLY RULE, ONE ACTIVE SERVER RULE), with ON CONFLICT DO NOTHING, so a repeated push is harmless. After the cloud confirms, the local worker sets is_synced = true. This table has no enqueue trigger, so that UPDATE queues nothing.
 - Rows with origin = 'cloud' are never pushed anywhere (the cloud never writes back).
 - Gaps are checked per (id_business, origin) using counter.
-- Every failure on a shop PC goes into this table, never only into a file on the PC (owner, 2026-12-03; shop-pc/server/src/guard.ts). Why: nobody opens that file. Example: a screen of Riva's failed all Friday evening, and the only trace was a line on her computer.
+- Every failure on a shop PC goes into this table, never only into a file on the PC (owner, 2026-12-03; shop-pc/server/src/tablets/guard.ts). Why: nobody opens that file. Example: a screen of Riva's failed all Friday evening, and the only trace was a line on her computer.
 - They are sent for an unpaid business too (owner, 2026-12-03): they are the developer's, not a backup of the business's data (SUBSCRIPTION RULE). Example: an update breaks a screen at a shop that no longer pays; the developer fixes it before a paying shop meets it.
 - THE NUMBERS CARRY ON (owner, 2026-12-02; 0202, 0203): the first copy does not bring this table, so a new or emptied shop PC (or one that only prints for a cloud business) numbers its errors from 1. When a row's id or counter is already another row's, the cloud saves nothing of that push and answers the highest id and counter it holds ("last"); the PC numbers its unsent rows after them (carry_on_system_errors), every later one too, and sends again. The same row sent twice (same id, counter, code and moment) is still only confirmed.
   Why: the cloud skipped such rows and answered "saved". Example: Riva's old PC had sent 300 errors; the new PC's first 300, its certificate warning among them, were never seen by the developer.
-- Built (0166): the shop PC's log worker (shop-pc/server/src/logs.ts) with next_system_errors and mark_system_errors_synced,
+- Built (0166): the shop PC's log worker (shop-pc/server/src/cloud/logs.ts) with next_system_errors and mark_system_errors_synced,
   its own loop beside the sync worker, and on a cloud business's shop PC too (owner, 2026-12-02: its certificate not renewed,
   CERTIFICATE_NOT_RENEWED, must reach the developer there as well). Rows of no business (id_business 0) stay on the PC: the cloud takes only the business's own.
 
@@ -3741,7 +3741,7 @@ business and refuses every other one.
   Built 2026-11-30 (0159): the owner sees the waiting PC, who asked and when, in Settings → Shop PC
   (get_local_server_status) and approves exactly that one; the approved PC then asks the signing function for its device
   and sync tokens with its secret (check_local_server, TOKEN SIGNING RULE b), every day, and a PC switched
-  off gets none (shop-pc/server/src/pairing.ts).
+  off gets none (shop-pc/server/src/start/pairing.ts).
   SHOP PC SECRET RULE (closed decision, owner, 2026-12-03; 0212, 0213): a shop PC proves who it is with a secret that never
   stays on the cloud and that no person ever sees.
     1. THE SECRET is made by the PC from its own key (TOKEN SIGNING RULE, the local key) and the moment its database was
@@ -3862,7 +3862,7 @@ SYNC BATCH RULE (closed decision): the sync worker wakes up when a new row is qu
     2. if the failing row was not the first of the batch, immediately resends the rows before it as their own batch. They succeed, and the failing row becomes the oldest pending row, so the rows after it wait behind it (ORDER rule).
   Why: the batch is all or nothing, so one bad row (e.g. row 157 of 200) undoes all 200. Without the queue id, the worker cannot tell which row failed: all 200 would get the same error and the SYNC_STUCK_ROWS alert would point at row 1, which is fine, and rows 1–156 would never reach the cloud although nothing is wrong with them. One error handler for the whole batch is used instead of one per row because a per-row handler opens a sub-transaction for every row, which is slower.
   A failure at COMMIT (after every row was applied) cannot be blamed on one row and is still logged as SYNC_COMMIT_LOOP.
-  Built 2026-11-30 (shop-pc/server/src/sync.ts, 0161): the worker reads its batch with next_sync_batch, marks it done with
+  Built 2026-11-30 (shop-pc/server/src/cloud/sync.ts, 0161): the worker reads its batch with next_sync_batch, marks it done with
   finish_sync_rows, and marks the failing row with fail_sync_row (the program's own role; no login may call them).
   ONE WORKER: the worker holds pg_try_advisory_lock(1, id_business::integer) (a session lock, two-number name, see LOCK NAMES) for as long as it runs. A worker that cannot get the lock sends nothing and tries again every 2 seconds; it never gives up, and once the lock was held by another connection for a minute the developer is told (PROGRAM_ERROR, once an hour). The lock lives only as long as its connection: when that connection is lost (PostgreSQL restarting for its fixes, a crash), the worker takes the lock again every 2 seconds until the database answers and the lock is free. Why: without it a restart of the database stopped the shop PC program, or left a worker running with no lock, free to meet a second one. Why never give up: the lock may be the worker's own old connection, still closing. Example: the connection drops for a moment, the worker asks again before PostgreSQL has let the old lock go, and ended for good; Riva sold for days and no bill reached the cloud. (Replaced 2026-12-04: a worker that found the lock taken exited.)
   Why a two-number name and not pg_try_advisory_lock(id_business): Postgres treats locks with the same name as one lock, and every staff write takes pg_advisory_xact_lock(id_business) (fn_block_on_lockdown). A worker holding that same name for as long as it runs would make every sale, payment and order wait until the worker stops, so the business would freeze. A two-number name never clashes with a one-number name. Only the worker holding the lock may reset 'in_progress' rows to 'pending'. This stops two workers from pushing the same rows and the slower one writing old copies over newer ones. apply_sync_batch() applies them one row at a time in that same order inside a single transaction (all or nothing). It never groups rows by table or removes repeated versions of the same row, because the exact order must be kept. The table and business checks (SYNC PUSH CHECK) are done once for the whole batch before any row is written. In the same check, the batch is rejected if the cloud's Business.sync_type for this business is not 'hybrid': after a switch to cloud, a late push from the old local server must never overwrite rows the cloud has written since. It is also rejected with SERVER_REPLACED when the batch's server id is not the cloud's business_sync.id_local_server (ONE ACTIVE SERVER RULE).
@@ -4089,7 +4089,7 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
       lines took 15 seconds on a fast computer, so a busy shop's second year was never compared, and could not move back.
       Since 0240 it only counts (well under a second); the limits stay as a net.
       Why: the cloud is normally a few seconds behind, and hours behind after an outage. Comparing then reports a mismatch every day although nothing is wrong; after a week nobody reads the alert, and a REAL mismatch, which this check exists for, is ignored too. Comparing only when both sides are still makes every alert a real one.
-    - Cleanup: 'completed' sync_queue rows older than 30 days are deleted every hour by the shop PC (shop-pc/server/src/hourly.ts). The queue's id keeps increasing and is never reused. The highest deleted id is kept in business_sync.last_cleaned_queue_id (SYNC POSITION RULE).
+    - Cleanup: 'completed' sync_queue rows older than 30 days are deleted every hour by the shop PC (shop-pc/server/src/database/hourly.ts). The queue's id keeps increasing and is never reused. The highest deleted id is kept in business_sync.last_cleaned_queue_id (SYNC POSITION RULE).
 
   SYNC POSITION RULE (closed decision, 2026-11-23): the cloud remembers how far it got, so a cloud that was restored to an
   earlier time is filled in again by the local server by itself.
@@ -4251,7 +4251,7 @@ BUILT (0171-0172, 2026-12-01): the owner's "Move back to the cloud" (Settings �
   what the PC reports (report_local_server: changes sent of those to send, in the copy fields while the request is in
   place), and the staff on the PC from its own status: a line under the top bar while the restaurant still works, a screen
   over the app while it is locked ("Orders pause…"), then one that asks them to log in again, at the same address.
-  AFTER THE MOVE (owner, 2026-12-02; shop-pc/server/src/lifecycle.ts: carryOnForTheCloud): the PC stays the business's active
+  AFTER THE MOVE (owner, 2026-12-02; shop-pc/server/src/start/lifecycle.ts: carryOnForTheCloud): the PC stays the business's active
   server and carries on by itself as a cloud business's shop PC (CLAUDE.md section 2, Cloud mode with a shop PC): it prints
   from the cloud and passes the tablets' requests on. Nothing to tap, no new approval, the same address on every tablet. A
   login the PC signed before the move is answered LOGIN_AGAIN, since the cloud cannot check it. Its own old copy is never
@@ -4302,7 +4302,7 @@ GO BACK TO CLOUD (closed decision): while the switch is still in progress (cloud
   list" (the UNSENT CHANGES screen after a login) and "Start anyway", and the PC refuses without that tap
   (UNSENT_CHANGES). Then the PC makes a new, empty database with the same owner and settings, swaps it with its own in one
   step, deletes the old one last (why: deleted first, a power cut at that moment left a PC that never started again), runs every
-  migration from 0001 (shop-pc/server/src/fresh.ts), forgets its pairing and cloud logins, and asks at once, as the owner,
+  migration from 0001 (shop-pc/server/src/start/fresh.ts), forgets its pairing and cloud logins, and asks at once, as the owner,
   with a new PC id (pairing.ts: startAgain). The owner approves it on the cloud and switches to it (steps 1-3), and the
   business is copied fresh. Approved for another business instead (asked for with its login), the PC's program starts once more by
   itself, so nothing of the first one stays (its address, certificate, time zone: shop-pc/server/README.md, step 7). Why on the PC and not from the cloud's switch: a switched-off PC hears nothing from the cloud
@@ -5297,7 +5297,7 @@ with the app exists only once the customer agreed to it on their phone. The bill
      confirmed, denied, removed, closed; confirmed → used, removed, closed; denied → removed; removed or closed → used only
      after a confirmation), what was asked never changes, a name and a phone only with the confirmation.
   9. Hybrid: the requests are the cloud's. The shop PC passes a tablet's list, ask and remove on to the cloud for the staff
-     member it checked (list_bill_debts_server, ask_debt_server, remove_debt_request_server; shop-pc/server/src/debts.ts),
+     member it checked (list_bill_debts_server, ask_debt_server, remove_debt_request_server; shop-pc/server/src/cloud/debts.ts),
      and the cloud's staff functions refuse a hybrid business (HYBRID_READ_ONLY). Closing on a request, the shop PC's own
      trigger first refuses with DEBT_NEEDS_INTERNET naming the bill; the program reads the bill's requests (read_bill_debts)
      and runs the call once more with them in app.bill_debts. No internet: DEBT_NEEDS_INTERNET reaches the tablet, and staff
@@ -5538,7 +5538,7 @@ The print worker (the local server, CLAUDE.md section 2, Printing) prints ONE ti
   Example: the bar's printer runs out of paper on Friday; after 20 tables with a cocktail, table 21's grill never reached the
   kitchen, whose printer worked.
   THE TIME ON A TICKET (owner, 2026-12-02) is in the business's own time zone (Business.timezone), never the shop PC's setting
-  (shop-pc/server/src/zone.ts). Why: a mini-PC that came set to US time printed 09:05 on a grill sent at 20:05, so the cook
+  (shop-pc/server/src/printing/zone.ts). Why: a mini-PC that came set to US time printed 09:05 on a grill sent at 20:05, so the cook
   could not tell which order had waited longest.
   A SECTION WITH NO PRINTER (0201, owner 2026-12-02): fn_print_jobs lists only lines whose section prints on a printer.
   Why: such a line is never printed, so it stayed "not printed" for good; the list was then the 20 oldest bills with an

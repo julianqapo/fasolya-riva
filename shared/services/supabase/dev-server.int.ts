@@ -11,12 +11,12 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { openDatabase } from "../../../shop-pc/server/src/db.ts";
-import { readCatalog } from "../../../shop-pc/server/src/schema.ts";
-import { createHandler } from "../../../shop-pc/server/src/server.ts";
+import { openDatabase } from "../../../shop-pc/server/src/database/db.ts";
+import { readCatalog } from "../../../shop-pc/server/src/database/schema.ts";
+import { createHandler } from "../../../shop-pc/server/src/tablets/server.ts";
 import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
-import { signJwt } from "../../../shop-pc/server/src/jwt.ts";
-import { createPhotoStore } from "../../../shop-pc/server/src/photos.ts";
+import { signJwt } from "../../../shop-pc/server/src/tablets/jwt.ts";
+import { createPhotoStore } from "../../../shop-pc/server/src/cloud/photos.ts";
 
 const DB_URL = process.env.FASOLYA_DEV_DB_URL, ADMIN_URL = process.env.FASOLYA_DEV_ADMIN_URL;
 /** The `skip` of every test that needs the development database. */

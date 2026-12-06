@@ -14,7 +14,7 @@
 -- TABLES:    business_sync (lock, update), sync_queue (read), system_error_log (written through log_system_error)
 -- LOCKS:     the business_sync row FOR UPDATE
 -- CHECKS:    none
--- CALLED BY: the local server's sync worker (shop-pc/server/src/sync.ts), its own role, about every second while locked
+-- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), its own role, about every second while locked
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    NOT_FOUND
 

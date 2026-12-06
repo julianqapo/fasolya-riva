@@ -118,7 +118,7 @@ SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.fn_jsonb_t
   OR has_function_privilege('authenticated', 'public.fn_jsonb_trim_scale(jsonb)', 'EXECUTE'), false, 'the trimming is internal');
 
 -- LIVE UPDATES WAKE-UP (0156), local: the NOTIFY names the business, the table and the change, never the row, because
--- any session may LISTEN to any channel (the payload itself is checked by shop-pc/server/src/server.int.test.ts)
+-- any session may LISTEN to any channel (the payload itself is checked by shop-pc/server/src/tests/server.int.test.ts)
 SELECT current_setting('app.origin') = 'local' AS is_local \gset
 \if :is_local
 SELECT test.eq((SELECT prosrc ~ 'pg_notify\(''sync_queue'', pg_catalog\.jsonb_build_object\(''id_business'', \(v_row ->> ''id_business''\)::bigint,\s*''table'', TG_TABLE_NAME, ''op'', TG_OP\)::text\)'
@@ -519,7 +519,7 @@ SELECT test.eq(public.apply_owner_pos_password(1, extensions.crypt('Other#Pass20
   '{"applied": false, "reason": "newer_here"}'::jsonb, 'a password changed here after the request wins');
 SELECT test.eq((SELECT password_hash FROM public.staff WHERE id_business = 1 AND is_admin), (SELECT password_hash FROM pr_now), 'kept');
 -- the PC's clock is wrong (LOCAL CLOCK RULE): the change is dated with the corrected time the PC gives (app.login_now, set by
--- shop-pc/server/src/db.ts), the time its logins carry. Before, the database's own wrong clock: a day ahead, the owner's new logins
+-- shop-pc/server/src/database/db.ts), the time its logins carry. Before, the database's own wrong clock: a day ahead, the owner's new logins
 -- were refused until the next day
 UPDATE public.business_sync SET pos_reset_at = NULL WHERE id_business = 1;
 SELECT test.eq(public.fn_login_time() = now(), true, 'nothing given: the database''s own clock');

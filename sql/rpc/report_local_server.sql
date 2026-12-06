@@ -21,7 +21,7 @@
 --            (SYNC_NOT_HYBRID: a cloud-mode business has no shop PC copy or queue); the numbers whole and in range: rows
 --            copied 0 to the rows to copy, waiting 0 or more, photos done 0 to the photos to do (INVALID_VALUE; the table's
 --            business_sync_report_check and business_sync_photo_report_check hold the same, DATABASE IS THE GATE)
--- CALLED BY: the local server program (shop-pc/server/src/lifecycle.ts during the copy, sync.ts after, photos.ts for the
+-- CALLED BY: the local server program (shop-pc/server/src/start/lifecycle.ts during the copy, sync.ts after, photos.ts for the
 --            photos), with its device or sync token
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business from the login, never from
 --            inputs (RPC ONLY RULE). Refuses every login that is not the business's active local server. No Log row: it is

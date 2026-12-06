@@ -3,7 +3,7 @@
 -- business, exactly the rows staff read, never a name or an email, never another business's customer, and nothing once
 -- it was replaced (customer_server_read, 0157). The attack suite runs on the cloud, so list_app_order_lines (0158, local
 -- only) is checked here only to be absent; who may call it and what it returns is checked by sql_test/70_sync.sql (local)
--- and shop-pc/server/src/orders.int.test.ts.
+-- and shop-pc/server/src/cloud/orders.int.test.ts.
 BEGIN;
 \ir _setup.sql
 SELECT * FROM no_plan();

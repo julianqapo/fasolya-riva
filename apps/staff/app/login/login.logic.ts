@@ -33,7 +33,7 @@ export function useLogin() {
   const [storedMode, setMode] = useStored("fasolya:login-mode", "owner");
   const mode: "owner" | "staff" = storedMode === "staff" ? "staff" : "owner";
   const [slug, setSlug] = useStored("fasolya:login-slug", "");
-  // a shop PC's own address: the PC fills in its link name (shop-pc/server/src/server.ts: staffLogin); the build draws the
+  // a shop PC's own address: the PC fills in its link name (shop-pc/server/src/tablets/server.ts: staffLogin); the build draws the
   // cloud's form, and the browser corrects it before showing, as useLayoutClass does
   const atPc = useSyncExternalStore(never, onShopPc, () => false);
   const [username, setUsername] = useState("");

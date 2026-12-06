@@ -523,7 +523,7 @@ owner row, and her sign-up fails.
 | The nightly recount, the monthly figures and the sync queue's cleanup, every hour and at every start (`hourly.ts`; sql/RULES.md: MISSED NIGHT RULE, SYNC HEALTH RULE). Why: the cloud skips a hybrid business, so without it October's figures are never saved | yes | no (the cloud does its own) |
 | Erase deleted customers' delivery data, every hour (`hourly.ts`; sql/RULES.md: CUSTOMER ACCOUNT DELETION RULE) | yes | no (the cloud erases its own) |
 
-- **Cloud mode with a shop PC (built 2026-12-01, shop-pc/server/src/proxy.ts, lifecycle.ts):** a PC approved for a business
+- **Cloud mode with a shop PC (built 2026-12-01, shop-pc/server/src/tablets/proxy.ts, lifecycle.ts):** a PC approved for a business
   that works on the cloud serves at once: every database read and call, the owner's email login, photos and the staff login
   (only for its own business) are passed on to the cloud as they came, with the cloud's publishable key; it checks the
   cloud's own staff logins with the cloud's public keys for its live updates and pages; it prints from the cloud
@@ -545,7 +545,7 @@ owner row, and her sign-up fails.
 - **Printing:** print first, then set `is_printed = true` only after the printer accepts the
   ticket. Why: marking it first loses the ticket when the print fails (paper out, printer
   off), so the dish is billed but never cooked.
-  - Built (2026-12-01, shop-pc/server/src/print.ts, ticket.ts, printers.ts). The time on a ticket is in the business's own time
+  - Built (2026-12-01, shop-pc/server/src/printing/print.ts, ticket.ts, printers.ts). The time on a ticket is in the business's own time
     zone, never the computer's setting (owner, 2026-12-02, zone.ts). Tickets print as a picture (owner, 2026-12-01),
     so Arabic, Kurdish and Syriac dish names print joined and right to left on any ESC/POS printer; the ticket's words are
     Arabic, the app's default, and each dish shows its Arabic name, else the first it has. Network printers on every
@@ -726,7 +726,7 @@ owner row, and her sign-up fails.
   Friday night, with 6 tablets, 3 printers and the sync running, orders take 10 seconds to send.
 - **Every shop PC, hybrid or cloud (owner, 2026-12-01):** one installer bundles PostgreSQL and the Node service, both
   registered as OS services with auto-restart (Windows restarts our program, and our program restarts PostgreSQL within
-  seconds, `shop-pc/server/src/database-watch.ts`; on Linux systemd restarts both). First run: create the database and roles, run all migrations, open
+  seconds, `shop-pc/server/src/database/database-watch.ts`; on Linux systemd restarts both). First run: create the database and roles, run all migrations, open
   `/setup`. Every app update runs any new migrations before the server starts. If one fails, it is rolled
   back, the server starts on the version it had, and the failure is reported (SCHEMA DEPLOYMENT
   RULE): a failed update never stops the business.
@@ -739,12 +739,12 @@ owner row, and her sign-up fails.
   launcher that swaps versions and goes back from a version that will not start. Not yet tried on a real Windows PC or
   Linux mini-PC; the macOS .pkg is later.
 - **A shop PC never sleeps (owner, 2026-12-02):** not when nobody touches it, not with its lid closed, not on battery; the
-  screen may turn off and a person may shut it down. Windows: the program sets it at every start (`shop-pc/server/src/awake.ts`);
+  screen may turn off and a person may shut it down. Windows: the program sets it at every start (`shop-pc/server/src/computer/awake.ts`);
   Linux: a file in the package (`shop-pc/installer/deb/fasolya-sleep.conf`).
   Why: everyone works on tablets, so the PC looks unused and goes to sleep, and then no tablet is answered and nothing
   prints. Example: Riva closes the lid of her laptop under the counter at 17:00, and every tablet shows "server offline".
 - **A shop PC's clock is right, or the owner is told (owner, 2026-12-02; LOCAL CLOCK RULE in the design notes):** the PC sets
-  its time by itself (Windows: `shop-pc/server/src/clock.ts` at every start; Linux: the package) and compares it with the
+  its time by itself (Windows: `shop-pc/server/src/computer/clock.ts` at every start; Linux: the package) and compares it with the
   cloud's; more than 5 minutes apart, the owner sees a line on every screen on the shop PC's address until it is right, and
   the developer's log gets SYNC_CLOCK_DRIFT. It never blocks work. Why: every bill,
   payment and expense gets its time from that clock. Example: the power goes out at night and Riva's PC wakes up on
@@ -864,7 +864,7 @@ only on HTTPS. On a bare LAN address like `http://192.168.1.20` the staff app ca
 them. A self-made certificate would show "Not secure" on every tablet until someone installs it
 by hand; a real certificate is trusted everywhere, but only for a real name on a domain we own.
 
-**How it works** (built 2026-12-01: shop-pc/server/src/https.ts, cloud/functions/shop-pc-dns; steps 1-4):
+**How it works** (built 2026-12-01: shop-pc/server/src/network/https.ts, cloud/functions/shop-pc-dns; steps 1-4):
 1. **Name:** each local server gets `<organization_slug>.local.fasolya.com` (e.g.
    `riva.local.fasolya.com`). Staff always use this address, even if the server's IP changes;
    only during a long internet outage do they use the emergency page (step 5).
@@ -886,7 +886,7 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
    minutes, not an hour, and every try is given up after 10 (owner, 2026-12-04). Why: a new PC whose internet dropped for a
    moment while it asked could not be opened by any tablet for an hour.
 4. **Public record:** on start, and whenever its IP changes, the local server asks the cloud to
-   point the name to the address of the network card the tablets are on (owner, 2026-12-02; shop-pc/server/src/network.ts):
+   point the name to the address of the network card the tablets are on (owner, 2026-12-02; shop-pc/server/src/network/network.ts):
    one card, that one; several (Windows' Linux tools, VirtualBox, a VPN add hidden ones), the owner chooses on the
    setup page, the card that leads to the router used meanwhile. The card is remembered, not its address, so a new address
    from the router (DHCP) is followed. Why: the first address the PC listed was taken before; Riva's laptop listed its
@@ -943,7 +943,7 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
      crypto.randomUUID in the apps).
      Copy link, push and the offline worker already switch themselves off there. The container (section 5) picks
      `LocalServerAdapter` for a `.local` name or a LAN address, which only the shop PC serves.
-   - **Built (2026-12-01):** shop-pc/server/src/emergency.ts (the name check every minute, the announced name with
+   - **Built (2026-12-01):** shop-pc/server/src/network/emergency.ts (the name check every minute, the announced name with
      multicast DNS, the plain door on port 80, its own logins, 5 minutes "back"), apps/staff/app/shop-pc-emergency.tsx
      (the "cannot be reached" screen with the saved link, the emergency page's line), the shop PC's setup page (its
      address and QR code). Not yet tried on real devices: **test first** on real devices with the internet off: an
@@ -989,7 +989,7 @@ shows what the shared pages really need before the other types depend on them.
   announced `.local` name, and a Wi-Fi that keeps devices apart (often a guest Wi-Fi) blocks the shop PC entirely.
   Test on the tablets and routers customers commonly have.
 - The shop PC calls any function granted to staff logins: a function granted by mistake is open to every tablet. The
-  guard tests (`shop-pc/server/src/server.int.test.ts`) check that what only the PC runs (`approve_online_order`, the
+  guard tests (`shop-pc/server/src/tests/server.int.test.ts`) check that what only the PC runs (`approve_online_order`, the
   login and sync functions) is never granted.
 - The key that signs cloud logins can sign a login for any business. It lives only in the
   cloud's signing function (TOKEN SIGNING RULE in the design notes); if it ever leaks, it is
@@ -1716,10 +1716,10 @@ know without watching the screen.
   - **A net under all of it:** what nobody foresaw refuses only that one caller, the program goes on for everyone else, and
     the developer hears it (PROGRAM_ERROR in `system_error_log`, once an hour per cause, sent to the cloud, never only a line in a
     file on the shop's computer: owner, 2026-12-03), so it gets its own check. The net
-    never replaces the checks. On the shop PC it is `guarded()` for the doors and `jobFailed()` for the background jobs (shop-pc/server/src/guard.ts); in the apps, each page's error
+    never replaces the checks. On the shop PC it is `guarded()` for the doors and `jobFailed()` for the background jobs (shop-pc/server/src/tablets/guard.ts); in the apps, each page's error
     boundary (below). Only a failure while the program starts may end it: the launcher then starts it again or goes back.
   - **Tested with garbage:** every new door gets a test that sends it what no real app sends, then checks that a real
-    person is still answered. Checked before every commit (`shop-pc/server/src/guard.test.ts`): a door of the shop PC
+    person is still answered. Checked before every commit (`shop-pc/server/src/tablets/guard.test.ts`): a door of the shop PC
     opened without `guarded()` refuses the commit.
   Why: in Node one failure nobody catches ends the whole program, so the one door somebody forgot takes the whole shop
   down. Example: the live connection read a login before checking that its first part was there; anyone on Riva's Wi-Fi,

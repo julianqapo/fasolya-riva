@@ -10,7 +10,7 @@
 -- TABLES:    reservation_order, reservation (read)
 -- LOCKS:     none (a read)
 -- CHECKS:    this business's rows only (BUSINESS ISOLATION RULE)
--- CALLED BY: the local server program (shop-pc/server/src/orders.ts), its own role
+-- CALLED BY: the local server program (shop-pc/server/src/cloud/orders.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins: it takes the business as an input.
 --            SET search_path = ''. Local only.
 -- ERRORS:    none

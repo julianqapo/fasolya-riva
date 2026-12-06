@@ -6,7 +6,7 @@
 //     is still going on (go_back_to_cloud; GO BACK TO CLOUD), and back to the cloud (request_mode_switch; SYNC BARRIER),
 //     with how far the move is;
 //   - on the shop PC itself, its setup page: where pairing stands, a staff member asking for it, asking again
-//     (the PC's own /setup/v1/ calls: shop-pc/server/src/lifecycle.ts).
+//     (the PC's own /setup/v1/ calls: shop-pc/server/src/start/lifecycle.ts).
 // The pages know only this interface; services.container.ts gives it the real one.
 
 /** The product photos a hybrid shop PC moves once its tables are in (IMAGE SYNC RULE; owner, 2026-12-01: the business works
@@ -22,7 +22,7 @@ export function photoBar(p: PhotoMoves): { done: number; total: number; kind: "f
   return { done: p.fetched + p.sent, total: p.toFetch + p.toSend, kind: fetching && sending ? "both" : sending ? "sent" : "fetched" };
 }
 
-/** This shop PC's version and its next one (shop-pc/server/src/updates.ts), as the PC itself says on its own address:
+/** This shop PC's version and its next one (shop-pc/server/src/updates/updates.ts), as the PC itself says on its own address:
  *  `available` a newer version (or, after a withdrawal, the one to go back to) and whether it is downloaded (it installs only
  *  with `updateNow`, never by itself); `problem` the last thing that went wrong. */
 export type PcVersion = { version: string; available: { version: string; ready: boolean; back: boolean } | null; problem: string | null };
@@ -77,7 +77,7 @@ export type SetupStatus = {
    *  its address there, and its plain door: closed (a normal day), open (the internet's name cannot be found), back (it
    *  works again; the door shuts in 5 minutes); null when this PC has no door (not a hybrid PC at work) */
   emergency: { name: string; address: string | null; state: "closed" | "open" | "back" } | null;
-  /** the PC's network cards on the shop's network and the one tablets reach it on (shop-pc/server/src/network.ts): the
+  /** the PC's network cards on the shop's network and the one tablets reach it on (shop-pc/server/src/network/network.ts): the
    *  chosen card (null: none chosen, or gone), the one that leads to the router (recommended), the address in use, and ask:
    *  several cards and none chosen; null from a PC that does not say */
   network: { cards: { name: string; address: string }[]; chosen: string | null; recommended: string | null; address: string | null; ask: boolean } | null;
@@ -159,7 +159,7 @@ export interface ShopPcDb {
  *  installs the app and gets push only there; the PC's number on the Wi-Fi while emergency mode is open, since the name
  *  cannot be found then (the announced .local name beside it for whoever types). "back" means the name works again. A PC
  *  with no emergency mode (a cloud business's) always gets the name. Null before the PC knows its business. Shown on the shop PC's
- *  setup page (apps/staff/app/setup/), tested against the whole program (shop-pc/server/src/shoppc.int.test.ts). */
+ *  setup page (apps/staff/app/setup/), tested against the whole program (shop-pc/server/src/tests/shoppc.int.test.ts). */
 export function appAddress(st: Pick<SetupStatus, "slug" | "emergency"> | null):
   { down: boolean; link: string; shown: string; also: string | null } | null {
   const e = st?.emergency;

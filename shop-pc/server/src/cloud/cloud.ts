@@ -1,0 +1,181 @@
+// shop-pc/server/src/cloud/cloud.ts — the shop PC's own connection to the cloud (CLAUDE.md section 2, Local server jobs), as the
+// business's active local server: its device token (login_kind 'server', TOKEN SIGNING RULE b), which pairing holds in
+// memory. With it the PC reads what exists only on the cloud (the waiting app orders, the customers' nicknames), calls the
+// cloud functions made for it (set_pending_order_status), and hears the waiting orders change (Realtime).
+// The token's business is the only one it ever asks for: the cloud's own policies give it nothing else
+// (fn_rls_server_business, fn_server_login). The PC never holds any other cloud key (SYNC CREDENTIAL RULE).
+// Pairing gets the token once the owner approves this PC, and a new one at every start and every day (pairing.ts).
+import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
+import { failed, guarded } from "../tablets/guard.ts";
+
+/** Why a cloud call failed, as a code the staff app has words for (CLEAR ERRORS): the cloud's own code (from its
+ *  `details`, ERROR LAYERS RULE), or one of the PC's: CLOUD_NOT_PAIRED (it serves no business yet), CLOUD_LOGIN_REFUSED (its token ran
+ *  out; the PC gets a new one within a minute), CLOUD_UNREACHABLE (no answer: the internet is down or too slow; or, since
+ *  the PC started, the cloud could not be asked for a token yet). */
+/** Its status is 502 for the PC's own codes (this PC is the tablet's gateway to the cloud), never 503 or 520, which
+ *  Supabase's client retries by itself for a minute while the screen waits. */
+export class CloudError extends Error {
+  code: string;
+  status: number;
+  /** The row a refusal is about, when the cloud named one (fn_raise's `id`; SYNC_ROW_FAILED: the failing queue row). */
+  id: number | null = null;
+  constructor(code: string, status: number, message = code) { super(message); this.code = code; this.status = status; }
+}
+
+export type CloudRead = { status: number; contentRange: string | null; body: string };
+export type Cloud = {
+  /** The business this PC serves; null while it is not paired. */
+  businessId(): number | null;
+  /** GET /rest/v1/<table>?<search> on the cloud as the server login. */
+  read(table: string, search: URLSearchParams, headers?: { accept?: string; prefer?: string }): Promise<CloudRead>;
+  /** POST /rest/v1/rpc/<name> on the cloud as the server login; its JSON answer. `bulk`: a background call that carries
+   *  many rows (a sync batch, a page of the copy, the error rows), which may take a minute on a slow line; `quit` drops it
+   *  at once when the PC stops. Without it, the 8 seconds a waiting tablet allows. */
+  rpc<T = unknown>(name: string, body: Record<string, unknown>, bulk?: { quit?: AbortSignal }): Promise<T>;
+  /** A cloud function (functions/v1/<name>) with this PC's device token, e.g. its DNS records (shop-pc-dns). */
+  fn<T>(name: string, body: Record<string, unknown>): Promise<T>;
+  /** Hears every change of one table of this business; onConnected after each (re)connection, when changes may have
+   *  been missed. Returns the way to stop. */
+  watch(table: string, onChange: (op: "INSERT" | "UPDATE" | "DELETE") => void, onConnected: () => void): () => void;
+  /** A photo's file into the cloud's 'products' bucket at its path (replacing one sent before a crash), as this PC's own
+   *  login: the bucket lets the business's active server write only its own business's folder (0041). */
+  putPhoto(path: string, bytes: Buffer): Promise<void>;
+  /** A photo's file from the bucket; null when the cloud has none at that path. */
+  getPhoto(path: string): Promise<Buffer | null>;
+  /** Takes these files out of the bucket (its own business's folder only, by the same policy). */
+  removePhotos(paths: string[]): Promise<void>;
+};
+
+/** A photo (up to 1 MB) or many rows at once over a slow shop connection; only background workers wait for it. Why: with a
+ *  tablet's 8 seconds, weak internet that needs 12 for a batch cut off every try, and nothing ever reached the cloud. */
+const BULK_MS = 60_000;
+const TIMEOUT_MS = 8_000;   // under the staff app's 10 seconds, so the tablet hears why instead of a bare TIMEOUT
+
+/** The cloud's error answer turned into a CloudError: its own code when it sent one, otherwise the HTTP meaning. */
+function failure(cloudStatus: number, text: string): CloudError {
+  // never 503 or 520 to the tablet: Supabase's client retries those by itself, and the screen would hang on "loading"
+  const status = cloudStatus >= 500 ? 502 : cloudStatus;
+  let body: { code?: string; message?: string; details?: string | null } = {};
+  try { body = JSON.parse(text); } catch { /* not JSON: a proxy's page */ }
+  try {
+    const d = body.details ? JSON.parse(body.details) as { code?: unknown; id?: unknown } : null;
+    if (d && typeof d.code === "string") {
+      const err = new CloudError(d.code, status, body.message);
+      if (Number.isSafeInteger(d.id)) err.id = d.id as number;
+      return err;
+    }
+  } catch { /* a detail that is not ours */ }
+  // the device token ran out, e.g. after a day off: lifecycle.ts asks for a new one every minute, nobody approves anything
+  // (a PC that was replaced hears SERVER_REPLACED instead, ONE ACTIVE SERVER RULE)
+  if (cloudStatus === 401 || body.code === "PGRST301" || body.code === "PGRST303") return new CloudError("CLOUD_LOGIN_REFUSED", 502, body.message);
+  if (cloudStatus >= 500) return new CloudError("CLOUD_UNREACHABLE", 502, body.message);
+  return new CloudError("UNKNOWN", status, body.message ?? text.slice(0, 200));
+}
+
+/** `token`: this PC's login, asked each time, since pairing renews it; `business`: the business it serves (pairing.ts). */
+export function createCloud(opts: { url: string; key: string; token: () => string | null; business: () => number | null; fetch?: typeof fetch;
+  /** tests: the wait before joining again a live channel the cloud closed */ rejoinMs?: number }): Cloud {
+  const doFetch = opts.fetch ?? fetch, rejoinMs = opts.rejoinMs ?? 5_000;
+  const base = opts.url.replace(/\/+$/, "");
+  const need = () => {
+    const t = opts.token();
+    if (!t) throw new CloudError(opts.business() === null ? "CLOUD_NOT_PAIRED" : "CLOUD_UNREACHABLE", 502);
+    return t;
+  };
+
+  async function send(path: string, init: RequestInit, timeoutMs = TIMEOUT_MS, quit?: AbortSignal): Promise<Response> {
+    const t = need();
+    try {
+      const late = AbortSignal.timeout(timeoutMs);
+      return await doFetch(base + path, { ...init, signal: quit ? AbortSignal.any([late, quit]) : late,
+        headers: { apikey: opts.key, authorization: `Bearer ${t}`, ...(init.headers as Record<string, string>) } });
+    } catch (e) {
+      throw new CloudError("CLOUD_UNREACHABLE", 502, (e as Error).message);
+    }
+  }
+
+  /** The answer, whole; the line dropping halfway through it is the cloud out of reach too, not an unknown failure. Why photos too:
+   *  the Wi-Fi dropped while a new PC fetched 300 photos, and the developer's log got a fault that does not exist. */
+  const whole = <T>(body: Promise<T>) => body.catch((e) => { throw new CloudError("CLOUD_UNREACHABLE", 502, (e as Error).message); });
+  const textOf = (r: Response) => whole(r.text());
+
+  return {
+    businessId: opts.business,
+
+    async read(table, search, headers = {}) {
+      const r = await send(`/rest/v1/${encodeURIComponent(table)}?${search}`, {
+        headers: { accept: headers.accept ?? "application/json", ...(headers.prefer ? { prefer: headers.prefer } : {}) } });
+      const body = await textOf(r);
+      if (!r.ok && r.status !== 406) throw failure(r.status, body);   // 406: .single() found no row, the tablet reads it
+      return { status: r.status, contentRange: r.headers.get("content-range"), body };
+    },
+
+    async fn<T>(name: string, body: Record<string, unknown>) {
+      const r = await send(`/functions/v1/${encodeURIComponent(name)}`, { method: "POST",
+        headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const text = await textOf(r);
+      if (!r.ok) {
+        let code = "UNKNOWN";
+        try { code = (JSON.parse(text) as { code?: string }).code ?? code; } catch { /* a proxy's page */ }
+        throw new CloudError(r.status >= 500 && code === "UNKNOWN" ? "CLOUD_UNREACHABLE" : code, r.status >= 500 ? 502 : r.status);
+      }
+      return (text ? JSON.parse(text) : null) as T;
+    },
+
+    async rpc<T>(name: string, body: Record<string, unknown>, bulk?: { quit?: AbortSignal }) {
+      const r = await send(`/rest/v1/rpc/${encodeURIComponent(name)}`, { method: "POST",
+        headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, bulk ? BULK_MS : TIMEOUT_MS, bulk?.quit);
+      const text = await textOf(r);
+      if (!r.ok) throw failure(r.status, text);
+      return (text ? JSON.parse(text) : null) as T;
+    },
+
+    async putPhoto(path, bytes) {
+      const r = await send(`/storage/v1/object/products/${path}`, { method: "POST",
+        headers: { "content-type": "image/webp", "x-upsert": "true", "cache-control": "max-age=3600" }, body: new Uint8Array(bytes) }, BULK_MS);
+      if (!r.ok) throw failure(r.status, await textOf(r));
+    },
+
+    async getPhoto(path) {
+      const r = await send(`/storage/v1/object/authenticated/products/${path}`, { method: "GET" }, BULK_MS);
+      // the bucket answers a missing file with 400 or 404 (its "not found" error)
+      if (r.status === 404 || r.status === 400) { await r.body?.cancel().catch(() => undefined); return null; }
+      if (!r.ok) throw failure(r.status, await textOf(r));
+      return Buffer.from(await whole(r.arrayBuffer()));
+    },
+
+    async removePhotos(paths) {
+      const r = await send("/storage/v1/object/products", { method: "DELETE",
+        headers: { "content-type": "application/json" }, body: JSON.stringify({ prefixes: paths }) });
+      if (!r.ok) throw failure(r.status, await textOf(r));
+    },
+
+    watch(table, onChange, onConnected) {
+      // one Realtime subscription per business for the whole PC, never one per tablet (CLAUDE.md section 2)
+      const client = createClient(base, opts.key, { accessToken: async () => opts.token() });
+      let channel: RealtimeChannel | null = null, stopped = false, waiting: NodeJS.Timeout | null = null;
+      // the login first, then the join. Why: joined in the same instant, the join goes out without it, and the cloud keeps the
+      // PC as a stranger: an empty "something changed" for every business's orders, instead of its own (owner, 2026-12-02)
+      // no login yet (the PC started while the internet was down): joined once pairing has one, never as a stranger
+      const join = () => void (async () => {
+        if (stopped) return;
+        if (!opts.token()) { waiting = setTimeout(join, 5_000); waiting.unref(); return; }
+        await client.realtime.setAuth();
+        if (stopped) return;
+        channel = client.channel(`shop-pc-${table}`)
+          .on("postgres_changes", { event: "*", schema: "public", table }, guarded("a change from the cloud", (p: { eventType: "INSERT" | "UPDATE" | "DELETE" }) => onChange(p.eventType)))
+          .subscribe(guarded("a live connection to the cloud", (status) => {
+            if (status === "SUBSCRIBED") onConnected();
+            // the cloud closed it itself (a login it no longer takes): the library joins again after a lost connection, never after
+            // this. Example: the PC's login was renewed a moment late; no app order and no ticket came by itself until a restart
+            else if (status === "CLOSED" && !stopped) { waiting = setTimeout(join, rejoinMs); waiting.unref(); }
+          }));
+      })().catch((e) => {   // without it the PC would hear nothing more from the cloud: tried again in a minute
+        failed("a live connection to the cloud", e);
+        if (!stopped) setTimeout(join, 60_000).unref();
+      });
+      join();
+      return () => { stopped = true; if (waiting) clearTimeout(waiting); if (channel) void client.removeChannel(channel); client.realtime.disconnect(); };
+    },
+  };
+}

@@ -9,7 +9,7 @@
 -- TABLES:    staff_push_subscription (delete)
 -- LOCKS:     the business lock (fn_server_login)
 -- CHECKS:    the business's active local server (NO_PERMISSION, SERVER_REPLACED); only that staff member's row of this business
--- CALLED BY: the shop PC program (shop-pc/server/src/push.ts), with its device token
+-- CALLED BY: the shop PC program (shop-pc/server/src/cloud/push.ts), with its device token
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business from the login, never from
 --            inputs (RPC ONLY RULE). Refuses every login that is not the business's active local server. No Log row (P10 list).
 -- ERRORS:    NO_PERMISSION, SERVER_REPLACED

@@ -14,7 +14,7 @@
 -- LOCKS:     the business lock (pg_advisory_xact_lock(id_business), the one every write takes first), then the business_sync row:
 --            a write in progress finishes first, every later one sees the lock (LOCK BEFORE READ)
 -- CHECKS:    none: it reads the state and decides
--- CALLED BY: the local server's sync worker (shop-pc/server/src/sync.ts), its own role
+-- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    NOT_FOUND (no such business here)
 

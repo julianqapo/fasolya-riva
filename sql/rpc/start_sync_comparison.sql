@@ -15,7 +15,7 @@
 -- TABLES:    business_sync, sync_queue (read)
 -- LOCKS:     none: a read; finish_sync_comparison checks again that nothing moved
 -- CHECKS:    none: it reads
--- CALLED BY: the local server's sync worker (shop-pc/server/src/sync.ts), its own role, at most once an hour
+-- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), its own role, at most once an hour
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    none
 

@@ -18,7 +18,7 @@
 -- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id            (bigint) row number
 --   id_business   (bigint) the business
---   hardware_id   (text) what never changes about it, as the shop PC reads it (shop-pc/server/src/printers.ts):
+--   hardware_id   (text) what never changes about it, as the shop PC reads it (shop-pc/server/src/printing/printers.ts):
 --                 "net:00:11:62:aa:bb:cc" a network printer's factory number (its MAC address); "usb:04b8:0202:X5ZK001" a USB
 --                 printer's maker, model and serial number, or "usb:0416:5011-1-1.3", the USB port it is in when it has no serial
 --                 number. Never its IP address. Why: the router gives a printer another

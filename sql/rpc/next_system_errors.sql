@@ -12,7 +12,7 @@
 -- LOCKS:     none: it reads; a row is marked sent only after the cloud confirms it (mark_system_errors_synced), and sending
 --            one twice is harmless (push_system_errors: ON CONFLICT DO NOTHING)
 -- CHECKS:    a limit from 1 to 200 (INVALID_VALUE)
--- CALLED BY: the local server's log worker (shop-pc/server/src/logs.ts), its own role
+-- CALLED BY: the local server's log worker (shop-pc/server/src/cloud/logs.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    INVALID_VALUE
 

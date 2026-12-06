@@ -12,7 +12,7 @@ same way.
     (STAFF TOKEN RULE) and the device goes back here when it ends.
     On a shop PC's own address (`<slug>.local.fasolya.com`, its emergency `.local` name or its number on the Wi-Fi:
     `app/local-address.ts`) only username and password (owner, 2026-12-05): the app sends no link name and the PC uses its own
-    (shop-pc/server/src/proxy.ts: `withOwnSlug`; a cloud business's PC puts it in before passing the login on to the cloud). A
+    (shop-pc/server/src/tablets/proxy.ts: `withOwnSlug`; a cloud business's PC puts it in before passing the login on to the cloud). A
     link name sent anyway is still checked: another business's is a wrong login. Why: the PC serves one business, so the field
     only added typing and a way to get it wrong. Example: a new waiter typed "Riva " and was told the login was wrong although
     the password was right. `restaurant.fasolya.com` keeps the field: one address for every restaurant.

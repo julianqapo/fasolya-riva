@@ -24,7 +24,7 @@ if [ "$1" = configure ]; then
       rm -rf "$1/versions/$2"
       mv "$1/versions/$2.part" "$1/versions/$2"
     fi' sh "$DATA" "$V"
-  # LOCAL CLOCK RULE (shop-pc/server/src/clock.ts): the PC sets its clock by itself; every bill gets its time from it
+  # LOCAL CLOCK RULE (shop-pc/server/src/computer/clock.ts): the PC sets its clock by itself; every bill gets its time from it
   timedatectl set-ntp true 2>/dev/null || true
   systemctl start postgresql 2>/dev/null || true
   /usr/lib/fasolya/node/bin/node /usr/lib/fasolya/version/shop-pc/installer/first-run.ts linux /usr/lib/fasolya "$DATA" "$V"

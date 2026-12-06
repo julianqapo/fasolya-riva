@@ -15,8 +15,8 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
 | Data | `C:\ProgramData\Fasolya`: `versions\`, `config.env`, `pgdata\`, `logs\`; only SYSTEM and administrators may open it | `/var/lib/fasolya`: `versions/`, `config.env`, `logs/`; only the `fasolya` user may open it |
 | PostgreSQL | its own service `FasolyaPostgreSQL`, port 54320, this computer only; started again by our program when it stops | the system's PostgreSQL (a dependency; its fixes after an update, below); started again by systemd when it stops (`fasolya-postgres-restart.conf`) |
 | The program | the Windows service `Fasolya` (WinSW), restarted on failure; firewall rules for its ports (TCP 80, 443; UDP 5353). Port 3400 is the setup page on this computer only and is not opened | the systemd service `fasolya`, its own user (in `lp` for USB printers), allowed ports 80 and 443 |
-| Never sleeps | the program sets Windows' power settings at every start (`shop-pc/server/src/awake.ts`) | `/lib/systemd/sleep.conf.d/fasolya.conf` |
-| Right time | the program turns automatic time on at every start (`shop-pc/server/src/clock.ts`) | `systemd-timesyncd` (a dependency), turned on by the package |
+| Never sleeps | the program sets Windows' power settings at every start (`shop-pc/server/src/computer/awake.ts`) | `/lib/systemd/sleep.conf.d/fasolya.conf` |
+| Right time | the program turns automatic time on at every start (`shop-pc/server/src/computer/clock.ts`) | `systemd-timesyncd` (a dependency), turned on by the package |
 | Runtime pieces (below) | `C:\Program Files\Fasolya\runtime` | `/var/lib/fasolya/runtime` |
 
 - **PostgreSQL is always installed, also for a business on the cloud (owner, 2026-12-01).** Why: the shop PC then keeps
@@ -91,10 +91,10 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
 1. The release workflow (`.github/workflows/release.yml`) builds the version, uploads each update package (and the
    installers, below) to the Storage bucket `releases` (migration 0188: anyone may read, only the workflow writes), and adds the version to
    `releases.json` with each file's SHA-256, then signs the list (`releases.json.sig`, Ed25519; `scripts/release/publish.ts`).
-2. The program checks the list every hour (`shop-pc/server/src/updates.ts`; the first check a minute after it starts). It
+2. The program checks the list every hour (`shop-pc/server/src/updates/updates.ts`; the first check a minute after it starts). It
    refuses a list not signed with the key in `release-key.pub` (UPDATE_BAD_SIGNATURE) and a package whose SHA-256 is not
    the listed one (UPDATE_BAD_PACKAGE). It never takes a version older than its own, unless its own is withdrawn
-   (`shop-pc/server/src/releases.ts: chooseVersion`).
+   (`shop-pc/server/src/updates/releases.ts: chooseVersion`).
 3. It downloads and unpacks the package beside the running version (`versions/<v>`), beside the program's own work, so orders and
    printing go on meanwhile. A download may take as long as it needs: it is given up only when nothing arrives for a minute
    (CLOUD_UNREACHABLE on the card), and tried again from the start at the next hour's check. Why: with 10 minutes in all, a shop whose
@@ -179,7 +179,7 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it wi
 - **Node.js:** the launcher starts each version with the Node.js it names, or its own when the PC does not have it
   (`run.mjs: nodeFor`). The launcher itself stays on the installer's Node.js; it changes only with Setup or the `.deb`.
   Why: the launcher is what goes back from a broken version, so it never changes with one.
-- **PostgreSQL on Windows** (`shop-pc/server/src/postgres-windows.ts`): a version that names another PostgreSQL than the
+- **PostgreSQL on Windows** (`shop-pc/server/src/database/postgres-windows.ts`): a version that names another PostgreSQL than the
   one running, when it starts (so at Update now), asks Windows what the service `FasolyaPostgreSQL` runs, stops PostgreSQL,
   points the service at the new program files (the data folder stays), starts it and waits for it. If any of it fails, the old
   files are put back, the service is always started again and the shop keeps working on them; that PostgreSQL is not tried
@@ -228,7 +228,7 @@ where sudo asks no password, as in the release workflow),
 `setup.test.ts` (Setup's script: the Visual C++ files before everything else, the program closed before its files are replaced, its words in Arabic and English),
 `first-run.int.test.ts` (the database, its login and config.env, run twice; the whole Windows setup on a real PostgreSQL of its own,
 stopped at every step and run again, with stand-ins for Windows' own commands; needs `FASOLYA_TEST_ADMIN_URL`),
-`shop-pc/server/src/releases.test.ts`, `updates.test.ts` (signature, package check, slow internet, a week in which nothing installs by itself,
+`shop-pc/server/src/updates/releases.test.ts`, `updates.test.ts` (signature, package check, slow internet, a week in which nothing installs by itself,
 Update now, also on a PC that does not work yet, withdrawn, a bad version skipped, downloads not piling up, the Node.js a version names, unpacking without holding the program up), `postgres-windows.test.ts` (switched, put back and running
 after a failure at any step, installed again over kept data,
 skipped for 20 hours, never a big version), `scripts/release/publish.test.ts`, `inputs-kept.test.ts`.
