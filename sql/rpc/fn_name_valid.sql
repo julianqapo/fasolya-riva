@@ -8,14 +8,15 @@
 --            Why: before 0193 only the four keys were checked, so a name could carry a fifth key, a number or a list in
 --            place of a text, or 100,000 characters, and every menu screen and kitchen ticket would show it.
 --            Example: a broken tablet saves {"en": {"x": 1}, …}; the Menu page shows "[object Object]" for that dish.
---            The table rule comes in a later update (SAFE CONSTRAINT RULE: menu and product are synced, so the functions
---            refuse the bad value first, and only then the table; pending-issues.md).
+--            The tables hold it too since 0239 (menu_name_valid_check, product_name_valid_check; SAFE CONSTRAINT RULE: menu
+--            and product are synced, so the functions refused the bad value first, in 0193, and only then the tables).
 -- INPUTS:    the name
 -- OUTPUT:    true when the name is an object of exactly en, ar, syr and ku, each a JSON text of at most 120 characters.
 -- TABLES:    none
 -- LOCKS:     none
 -- CHECKS:    none
--- CALLED BY: create_menu, update_menu, create_product, update_product.
+-- CALLED BY: create_menu, update_menu, create_product, update_product; the CHECKs menu_name_valid_check and
+--            product_name_valid_check.
 -- ACCESS:    internal. SET search_path = ''.
 -- ERRORS:    none.
 

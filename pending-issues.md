@@ -67,16 +67,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Example of what goes wrong if forgotten:** a record added at Namecheap is never seen, e.g. Resend's records there
   would never verify, and the code emails would still reach only the Resend account's own email.
 
-## The table rule for menu and product names comes in the next update (found 2026-12-01)
-
-- **What is missing:** since 0193 the four functions that write a section's or product's name refuse anything but en, ar,
-  syr and ku, each a text of at most 120 characters (`fn_name_valid`). The tables themselves still accept more (DATABASE
-  IS THE GATE RULE). It cannot come in the same update: menu and product are synced, and a shop PC still on the old
-  version could save a longer name that the cloud would then refuse, stopping that shop's sync (SAFE CONSTRAINT RULE).
-- **Example:** none from the apps (their name fields take 120 characters); only a row written past the functions.
-- **Proposed fix:** in the next release, a migration that adds `CHECK (public.fn_name_valid(name)) NOT VALID` to `menu`
-  and `product`, with an attack test that writes a bad name straight into each table.
-
 ## A very big shop cannot move back to the cloud (found 2026-12-04)
 
 - **What goes wrong:** the move compares each table as one text, at most 1 GB (PostgreSQL's limit), about 1.7 million order lines, and

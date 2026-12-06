@@ -89,13 +89,16 @@
 --   trg_product_menu_guard  BEFORE INSERT / UPDATE OF id_menu, name, skips sync pushes → triggers/fn_product_menu_guard.sql
 --                 (NAME FILLED RULE: NAME_REQUIRED; SECTION EMPTY RULE: an active product never in a removed section,
 --                 SECTION_REMOVED; 0123)
--- FUNCTIONS:     rpc/create_product.sql, rpc/update_product.sql, rpc/set_product_description.sql, rpc/fn_description_ok.sql (its table rule), rpc/fn_name_filled.sql (the name test), rpc/fn_place_order_line.sql (reads),
+-- FUNCTIONS:     rpc/create_product.sql, rpc/update_product.sql, rpc/set_product_description.sql, rpc/fn_description_ok.sql (its table rule), rpc/fn_name_filled.sql (the name test), rpc/fn_name_valid.sql (its table rule), rpc/fn_place_order_line.sql (reads),
 --                triggers/fn_product_apply_item_left.sql (keeps item_left), rpc/fn_reconcile_fix.sql (nightly recount, run_daily_jobs)
 -- RULES:
 --   CHECK item_left a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
 --     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   CHECK a prepared product has no stock (item_left = 0).
 --   CHECK name has the four language keys; deleted_at set exactly when is_deleted.
+--   CHECK name is exactly en, ar, syr and ku, each a text of at most 120 characters (product_name_valid_check through
+--     fn_name_valid; 0239, NOT VALID: SAFE CONSTRAINT RULE, every older row repaired first). Why: the functions check it
+--     since 0193, but a row written past them could save a fifth key, a list or 100,000 characters on every menu screen.
 --   CHECK description empty or {en, ar, syr, ku} texts of 1 to 120 characters (0146, NOT VALID: no old row has one).
 --   Its name is filled in at least one language (NAME FILLED RULE, trg_product_menu_guard, 0123). Why: a nameless
 --     product is an empty line on the bill and the kitchen ticket.
@@ -144,6 +147,7 @@ CREATE TABLE public.product (
   CONSTRAINT product_menu_fkey FOREIGN KEY (id_business, id_menu)
     REFERENCES public.menu (id_business, id) ON DELETE RESTRICT,
   CONSTRAINT product_name_languages_check CHECK (name ?& ARRAY['en', 'ar', 'syr', 'ku']),
+  CONSTRAINT product_name_valid_check CHECK (public.fn_name_valid(name)),
   CONSTRAINT product_description_check CHECK (public.fn_description_ok(description)),
   CONSTRAINT product_deleted_check CHECK (is_deleted = (deleted_at IS NOT NULL)),
   CONSTRAINT product_item_left_check CHECK (item_left >= 0),

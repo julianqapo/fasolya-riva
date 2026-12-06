@@ -454,7 +454,8 @@ WRITE-FLOW RULE:
       most 2000 characters, p256dh and auth_secret at most 200 each (a real one is a few hundred characters).
     Names, nicknames, phones and addresses already have their limits in their column types (varchar). A menu section's
     or product's name (jsonb, one text per language) is exactly en, ar, syr and ku, each at most 120 characters
-    (fn_name_valid, 0193): the functions refuse more; the table rule comes in a later update (SAFE CONSTRAINT RULE).
+    (fn_name_valid, 0193): the functions refuse more, and since 0239 the tables too (menu_name_valid_check,
+    product_name_valid_check; SAFE CONSTRAINT RULE: the functions first, the tables in a later update).
     Why: without a limit one request can fill the database and the screens. Example: someone writes a note of a million
     characters on one app order; Riva's waiting-orders screen slows down, and once approved the kitchen printer prints
     metres of paper. (0083)

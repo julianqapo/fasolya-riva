@@ -346,5 +346,18 @@ SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_transaction (id
   'DEBT_ALREADY_PAID', 'E07 a negative debt row bigger than what is still owed on the bill: refused');
 -- (a negative debt row within what is still owed, MONEY BACK, is allowed: I17 in 07_orders_and_payments)
 
+-- T20 (0239, the name's table rule): a section's or dish's name is exactly en, ar, syr and ku, each a text of at most 120
+-- characters, even written past create_menu / update_product (fn_name_valid)
+SELECT is(pg_temp.direct($$INSERT INTO public.menu (id, id_business, name)
+            VALUES (7100, 901, '{"en":"Bar","ar":"بار","syr":"-","ku":"-","fr":"Bar"}')$$), '23514', 'T20 a section with a fifth language written straight into the table');
+SELECT is(pg_temp.direct($$INSERT INTO public.menu (id, id_business, name)
+            VALUES (7101, 901, '{"en":{"x":1},"ar":"بار","syr":"-","ku":"-"}')$$), '23514', 'T20 a section whose name is an object, not a text');
+SELECT is(pg_temp.direct(format($$UPDATE public.product SET name = %L WHERE id_business = 901 AND id = 5000$$,
+            pg_catalog.jsonb_build_object('en', repeat('a', 121), 'ar', 'كولا', 'syr', '-', 'ku', '-'))), '23514', 'T20 a dish name of 121 characters written straight into the table');
+SELECT is(pg_temp.direct($$UPDATE public.product SET name = '{"en":["Cola"],"ar":"كولا","syr":"-","ku":"-"}' WHERE id_business = 901 AND id = 5000$$),
+            '23514', 'T20 a dish name that is a list');
+SELECT is(pg_temp.direct(format($$UPDATE public.product SET name = %L WHERE id_business = 901 AND id = 5000$$,
+            pg_catalog.jsonb_build_object('en', repeat('a', 120), 'ar', 'كولا', 'syr', '', 'ku', ''))), 'saved', 'T20 allowed: 120 characters, empty languages');
+
 SELECT * FROM finish();
 ROLLBACK;

@@ -29,9 +29,12 @@
 --   trg_menu_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 --   trg_menu_guard  BEFORE INSERT/UPDATE, skips sync pushes → triggers/fn_menu_guard.sql (NAME FILLED RULE: NAME_REQUIRED;
 --                   SECTION EMPTY RULE: removed only when no active product is in it, SECTION_NOT_EMPTY; 0123)
--- FUNCTIONS:     rpc/create_menu.sql, rpc/update_menu.sql, rpc/fn_name_filled.sql (the name test)
+-- FUNCTIONS:     rpc/create_menu.sql, rpc/update_menu.sql, rpc/fn_name_filled.sql (the name test), rpc/fn_name_valid.sql (its table rule)
 -- RULES:
 --   CHECK name has the four language keys; at least one of them filled (NAME FILLED RULE, trg_menu_guard, 0123).
+--   CHECK name is exactly en, ar, syr and ku, each a text of at most 120 characters (menu_name_valid_check through
+--     fn_name_valid; 0239, NOT VALID: SAFE CONSTRAINT RULE, every older row repaired first). Why: the functions check it
+--     since 0193, but a row written past them could save a fifth key, a list or 100,000 characters on every menu screen.
 --   A section is removed only when it holds no active product (SECTION EMPTY RULE, trg_menu_guard, 0123). Why: a
 --     removed section still holding Beer keeps selling it and printing at its printer, with no section the owner sees.
 --   CHECK deleted_at set exactly when is_deleted.
@@ -49,5 +52,6 @@ CREATE TABLE public.menu (
   CONSTRAINT menu_id_business_fkey FOREIGN KEY (id_business)
     REFERENCES public.business (id) ON DELETE RESTRICT,
   CONSTRAINT menu_name_languages_check CHECK (name ?& ARRAY['en', 'ar', 'syr', 'ku']),
+  CONSTRAINT menu_name_valid_check CHECK (public.fn_name_valid(name)),
   CONSTRAINT menu_deleted_check CHECK (is_deleted = (deleted_at IS NOT NULL))
 );

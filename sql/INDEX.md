@@ -279,7 +279,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_booking_overlap_check](rpc/fn_booking_overlap_check.sql) — refuses a booking that overlaps another of the same place (BOOKING OVERLAP RULE)
 - [fn_bill_open_debt](rpc/fn_bill_open_debt.sql) — what a customer still owes on one bill
 - [fn_name_filled](rpc/fn_name_filled.sql) — whether a name in the four languages says something in at least one (NAME FILLED RULE)
-- [fn_name_valid](rpc/fn_name_valid.sql) — whether a section's or product's name is exactly en, ar, syr and ku, each a text of at most 120 characters (REQUEST VALIDATION RULE, 0193)
+- [fn_name_valid](rpc/fn_name_valid.sql) — whether a section's or product's name is exactly en, ar, syr and ku, each a text of at most 120 characters (REQUEST VALIDATION RULE, 0193; the tables' CHECK too since 0239)
 - [fn_description_ok](rpc/fn_description_ok.sql) — the table rule behind product.description: empty, or {en, ar, syr, ku} texts of 1 to 120 characters
 - [fn_business_has_records](rpc/fn_business_has_records.sql) — true once a business holds anything beyond sign-up (unused since 0011, kept: additive only)
 - [log_system_error](rpc/log_system_error.sql) — writes one developer error-log row, numbered without gaps
@@ -880,3 +880,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0236_debt_requests](migrations/0236_debt_requests.sql) — cloud: debt_request with its guard and push, the staff and customer functions, the debt guard checks the confirmed request instead of the join
 - [0237_debt_requests_shop_pc](migrations/0237_debt_requests_shop_pc.sql) — local: the shop PC reads the cloud's requests from app.bill_debts (read_bill_debts) and checks a debt on a customer with the app as the cloud does
 - [0238_owner_lock_first](migrations/0238_owner_lock_first.sql) — both: update_staff refuses switching off or removing the owner (ADMIN_LOCKED) before it checks the username, so an owner with no username yet hears the real cause
+- [0239_name_table_rule](migrations/0239_name_table_rule.sql) — both: menu and product hold the name rule themselves (fn_name_valid, NOT VALID), every older name that breaks it repaired first
