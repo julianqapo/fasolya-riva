@@ -410,7 +410,9 @@ WRITE-FLOW RULE:
         - key already there, same function and same inputs → nothing is saved again, and the
           first result is returned, so the app shows "saved";
         - key already there with other inputs → REQUEST_KEY_REUSED, nothing saved. The screen
-          says "The first try may already be saved. Check before trying again." Example: the
+          says "Your first try was already saved. Check what the screen shows now before trying
+          again." (the key exists only if the first try was saved: a refused one saves no key), and
+          the staff app shows what was saved and gives the next tap a new key. Example: the
           first 20,000 was saved, the reply was lost, and the cashier changed the amount to 25,000
           before tapping "Try again".
       A retry that arrives while the first try is still running waits on the UNIQUE index: if the

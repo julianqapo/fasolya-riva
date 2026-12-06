@@ -56,8 +56,12 @@ kitchen, what was paid, what is left, and closing it.
   extra question, a debt's customer list); tapping the amount brings them back, so the window fits a 390x844 phone.
   Why: the customer may pay part, owe part and get part forgiven on one bill. Example: Sara pays $50, Omar 20,000 by
   card, 10,000 goes on Omar's debt and 5,000 is written off. After closing, the floor opens.
-- Every send, payment and close carries a request key: a double tap or "Try again" saves it once. A changed request (the
-  amount fixed after a failure) gets a new key, so it is never refused as REQUEST_KEY_REUSED.
+- Every send, payment and close carries a request key: a double tap or "Try again" saves it once. Changed and tapped
+  again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved: the screen says so in
+  plain words (a shared message, on every staff page that sends a key), the bill reloads to show what was saved, the
+  dishes waiting are cleared and the payment's amount goes back to what is due. Why: a new key would save it twice.
+  Example: 20,000 is saved but its reply is lost; changed to 25,000 and tapped again, the bill shows the 20,000 instead
+  of taking 45,000.
 
 ## Each device
 - Large screen and tablet: the menu fills the page, the bill is a fixed 340px column beside it split by a hairline;

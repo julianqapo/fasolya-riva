@@ -22,7 +22,7 @@ import { newRequestKey } from "@fasolya/services/request-key";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
+const KNOWN = ["REQUEST_KEY_REUSED", "BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
   "LINE_ALREADY_CANCELLED", "CHANGE_NEEDS_CASH", "RATE_MISSING", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "CHANGE_LINKED",
   "BILL_UNPAID", "BILL_CHANGED", "NOTHING_DUE", "SAVE_PAYMENT_FIRST", "TOO_MUCH_SETTLED", "EXTRA_REQUIRED", "BACK_TOO_BIG", "ORDER_NOT_READY", "NOTE_REQUIRED", "CUSTOMER_INACTIVE", "DEBT_NEEDS_JOIN", "DEBT_NEEDS_INTERNET", "DEBT_ALREADY_PAID", "CUSTOMER_REMOVED", "CASH_BACK_TOO_BIG", "NOT_FOUND", "BILL_MISSING",
   "AMOUNT_REQUIRED", "CUSTOMER_REQUIRED", "NAME_REQUIRED", "CART_EMPTY", "PERCENT_INVALID", "PLACE_TAKEN", "PLACE_UNAVAILABLE",
@@ -79,15 +79,13 @@ export function useBill(t: T, language: string) {
   const [freePlaces, setFreePlaces] = useState<Place[] | null>(null);   // the Move window's free tables
   const [customer, setCustomer] = useState<number | "new" | null>(null);
   const [newCustomer, setNewCustomer] = useState({ name: "", phone: "" });
-  // REQUEST KEY RULE: one key per action, kept in memory; "Try again" with the same request reuses it, a changed request
-  // (another amount, another debt) gets a new one. Why: the same key with other values is refused (REQUEST_KEY_REUSED), so
-  // a cashier who fixed the amount after a failure could never save it.
-  const keys = useRef(new Map<string, { key: string; sig: string }>());
-  const keyFor = (what: string, body: unknown = null) => {
-    const sig = JSON.stringify(body); let k = keys.current.get(what);
-    if (!k || k.sig !== sig) { k = { key: newRequestKey(), sig }; keys.current.set(what, k); }
-    return k.key;
-  };
+  // REQUEST KEY RULE: one key per action, kept in memory; "Try again" reuses it, a new action gets a new one. The same key
+  // with changed values is refused (REQUEST_KEY_REUSED) only when the first try was saved (a refused try saves no key), so
+  // it is never sent again: the bill reloads to show what was saved, and the next tap gets a new key. Why: a new key for an
+  // edited retry would save the payment twice. Example: 20,000 is saved but its reply is lost; the cashier changes it to
+  // 25,000 and taps again: refused, and the bill shows the 20,000 instead of taking 45,000.
+  const keys = useRef(new Map<string, string>());
+  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
 
   // the bill's id is in the address (/bill/?id=12); read in the browser, since the staff app is plain files
   useEffect(() => {
@@ -139,7 +137,16 @@ export function useBill(t: T, language: string) {
   }, [win, menu, loadMenu, bill, base, left]);
   const close = useCallback(() => { fromSheet.current = false; setWin(null); }, []);
   const done = useCallback(() => { setWin(fromSheet.current ? { kind: "sheet" } : null); fromSheet.current = false; }, []);
-  const fail = (e: unknown) => setProblem(errorCode(e));
+  const fail = (e: unknown, what?: string) => {
+    const c = errorCode(e); setProblem(c);
+    if (c !== "REQUEST_KEY_REUSED") return;
+    // the first try was saved: what was typed since is not sent again by the next tap (it would be saved twice); the
+    // dishes waiting are cleared and the payment's amount goes back to what is due now, shown on the reloaded bill
+    if (what) keys.current.delete(what);
+    if (what === "send") setCart([]);
+    if (what === "pay") { setPayAuto(true); setExtraWay(null); setBack(""); }
+    void load(true).catch(() => undefined);
+  };
 
   // ── "Wants bill" and Move (the phone has them here; the Floor's details column on a tablet and a large screen) ──
   const requestBill = useCallback(async () => {
@@ -196,11 +203,11 @@ export function useBill(t: T, language: string) {
     if (cart.length === 0) return setProblem("CART_EMPTY");
     setBusy(true); setProblem(null);
     try {
-      await withTimeout(db.bills.send(keyFor("send", cart), bill.id, cart.map((l) => ({ idProduct: l.idProduct, quantity: l.quantity, note: l.note }))));
+      await withTimeout(db.bills.send(keyFor("send"), bill.id, cart.map((l) => ({ idProduct: l.idProduct, quantity: l.quantity, note: l.note }))));
       keys.current.delete("send");
       toast(t("toast.sent", { n: cart.reduce((s, l) => s + l.quantity, 0) }));
       setCart([]); setWin((w) => (w?.kind === "sheet" ? w : null)); await load(true);
-    } catch (e) { fail(e); } finally { setBusy(false); }
+    } catch (e) { fail(e, "send"); } finally { setBusy(false); }
   }, [bill, cart, db, toast, t, load]);
 
   // ── one item: cancel it, put back in stock or wasted ──
@@ -309,7 +316,7 @@ export function useBill(t: T, language: string) {
     if (typeof p === "string") return setProblem(p);
     setBusy(true); setProblem(null);
     try {
-      await withTimeout(db.bills.pay(keyFor("pay", p), bill.id, p));
+      await withTimeout(db.bills.pay(keyFor("pay"), bill.id, p));
       keys.current.delete("pay");
       toast(t("toast.paid"));
       if (win?.kind === "close") {
@@ -321,7 +328,7 @@ export function useBill(t: T, language: string) {
         setExtraWay(null); setBack("");
       } else { done(); await load(true); }
     } catch (e) {
-      fail(e);
+      fail(e, "pay");
       // another tablet paid meanwhile: show the bill as it is now, so the cashier sees what is left
       if (errorCode(e) === "BILL_CHANGED") await load(true).catch(() => undefined);
     } finally { setBusy(false); }
@@ -336,7 +343,7 @@ export function useBill(t: T, language: string) {
       await withTimeout(db.bills.cancelMoney(keyFor(what), win.money.id, note.trim()));
       keys.current.delete(what); toast(t("toast.money_cancelled")); done(); await load(true);
     }
-    catch (e) { fail(e); } finally { setBusy(false); }
+    catch (e) { fail(e, what); } finally { setBusy(false); }
   }, [win, note, db, toast, t, load]);
 
   // ── closing the bill ──
@@ -368,10 +375,10 @@ export function useBill(t: T, language: string) {
           ? await withTimeout(db.customers.findOrAdd(newCustomer.name.trim(), newCustomer.phone.trim() || null)) : (customer as number);
         settle = { way: "split", debt: debtAmount, idCustomer, writeOff: writeOffAmount, note: note.trim() };
       }
-      await withTimeout(db.bills.close(keyFor("close", settle), bill.id, settle));
+      await withTimeout(db.bills.close(keyFor("close"), bill.id, settle));
       keys.current.delete("close");
       toast(t("toast.closed")); close(); router.push("/floor/");
-    } catch (e) { fail(e); } finally { setBusy(false); }
+    } catch (e) { fail(e, "close"); } finally { setBusy(false); }
   }, [bill, still, way, payAmount, payAuto, debtAmount, writeOffAmount, refundMethod, note, customer, newCustomer, db, toast, t, router]);
 
   // the table's join link, for its QR: only an open bill at a table; a takeaway has nobody seated to join
