@@ -4,7 +4,8 @@
 -- PURPOSE:   The customer sends a cancelled order back to waiting, because they still want it. Staff cannot do this:
 --            the cancel happened while the shop's internet was down, so the phone still said waiting, and the customer
 --            is the one who decides. The shop PC has already taken the old bill line off. Staff accept this order again
---            onto the bill the same way as any waiting order.
+--            onto the bill the same way as any waiting order. The order counts as sent now: the table's guard sets its
+--            created_at to this moment, so it waits a fresh 30 minutes before it expires (0245).
 -- INPUTS:    the business; the order's group
 -- OUTPUT:    {"restored": number of lines}
 -- TABLES:    reservation_order_pending (update)

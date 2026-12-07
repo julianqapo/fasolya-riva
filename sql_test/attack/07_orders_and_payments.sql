@@ -199,6 +199,25 @@ SELECT atk.refused(atk.staff(902, 5003), format('SELECT public.approve_online_or
   'T01 staff approve an expired order');
 SELECT is(has_function_privilege('authenticated', 'public.expire_waiting_orders()', 'EXECUTE'), false, 'T01 no login can run the job');
 
+-- T02 ORDER SENT AGAIN RULE (0245): an order the customer sends again counts as sent now, so it waits a fresh 30 minutes.
+-- Example: ordered at 20:00, cancelled at 20:25, sent again at 20:35; before 0245 it expired at 20:36.
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order(gen_random_uuid(), 902, '[{"id_product":5000,"quantity":1}]', 'takeaway', 5000, NULL)$$, 'T02 setup: an order');
+SELECT order_group AS grp_again FROM public.reservation_order_pending WHERE id_business = 902 AND id_customer = atk.c(5) ORDER BY id DESC LIMIT 1 \gset
+SELECT atk.allowed(atk.cust(atk.c(5)), format('SELECT public.cancel_pending_order(902, %L)', :'grp_again'), 'T02 setup: the customer cancels it');
+UPDATE public.reservation_order_pending SET created_at = now() - interval '40 minutes' WHERE id_business = 902 AND order_group = :'grp_again';
+SELECT atk.allowed(atk.cust(atk.c(5)), format('SELECT public.restore_cancelled_order(902, %L)', :'grp_again'), 'T02 the customer sends it again 40 minutes after ordering');
+SELECT is((SELECT created_at FROM public.reservation_order_pending WHERE id_business = 902 AND order_group = :'grp_again'), now(), 'T02 sent again counts as sent now');
+SELECT public.expire_waiting_orders();
+SELECT is((SELECT status::text FROM public.reservation_order_pending WHERE id_business = 902 AND order_group = :'grp_again'), 'pending',
+  'T02 the expiry leaves an order sent again waiting');
+-- past the function: a write that sends it again with an old time still gets this moment (the table holds the rule)
+SELECT atk.allowed(atk.cust(atk.c(5)), format('SELECT public.cancel_pending_order(902, %L)', :'grp_again'), 'T02 setup: cancelled again');
+SELECT set_config('request.jwt.claims', atk.cust(atk.c(5))::text, true);
+UPDATE public.reservation_order_pending SET status = 'pending', created_at = now() - interval '2 hours' WHERE id_business = 902 AND order_group = :'grp_again';
+SELECT set_config('request.jwt.claims', '', true);
+SELECT is((SELECT created_at FROM public.reservation_order_pending WHERE id_business = 902 AND order_group = :'grp_again'), now(),
+  'T02 a direct write cannot send it again with an old time');
+
 -- M03: after everything above, every stored total still equals its true count (the nightly check finds nothing)
 SELECT is(atk.drift(), '', 'M03 no cache differs from its rows after this file''s actions');
 

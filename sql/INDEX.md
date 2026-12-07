@@ -401,7 +401,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [ask_for_bill](rpc/ask_for_bill.sql) — (cloud) a customer seated at a table asks for the bill; for a hybrid business saved on the cloud copy only (SYNC LOCK GUARD exception)
 - [checkout_order](rpc/checkout_order.sql) — (cloud) a customer places an order (CHECKOUT RULE): every line of the checkout in one call, sharing one order_group the function makes; at most 1,000 different items (0143)
 - [cancel_pending_order](rpc/cancel_pending_order.sql) — (cloud) the customer cancels their order while it still waits for staff: every line of that checkout together, in one statement
-- [restore_cancelled_order](rpc/restore_cancelled_order.sql) — (cloud) that customer sends a cancelled order back to waiting; staff and a direct write cannot
+- [restore_cancelled_order](rpc/restore_cancelled_order.sql) — (cloud) that customer sends a cancelled order back to waiting, with a fresh 30 minutes; staff and a direct write cannot
 - [create_gift_wish](rpc/create_gift_wish.sql) — (cloud) a seated customer wishes for one item others here can gift (GIFT WISH RULE, restaurants only): one open wish at a time, and not when a gift was already received here this month (business time zone)
 - [list_gift_wishes](rpc/list_gift_wishes.sql) — (cloud) the open wishes in the restaurant a seated customer may gift: only the wish, the wisher's nickname, the item and the table ("A5"), never anyone's id (customers stay anonymous)
 - [gift_wish](rpc/gift_wish.sql) — (cloud) a seated customer at another table gifts a wish: the item will be billed to their bill once staff approve it
@@ -613,7 +613,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_reservation_print_wait](triggers/fn_reservation_print_wait.sql) — the bill waits for the bills printer when asked for, the receipt when it closes; not on the cloud copy of a hybrid business (BILL PRINT RULE)
 - [fn_place_guard_open_bill](triggers/fn_place_guard_open_bill.sql) — a place with an open bill is not closed or removed (DATABASE IS THE GATE RULE)
 - [fn_reservation_order_pending_available](triggers/fn_reservation_order_pending_available.sql) — (cloud) a new app order only for an open business and a product the menu shows (0085)
-- [fn_reservation_order_pending_guard](triggers/fn_reservation_order_pending_guard.sql) — (cloud) an app order's final status never changes; a gifter is never replaced (DATABASE IS THE GATE RULE)
+- [fn_reservation_order_pending_guard](triggers/fn_reservation_order_pending_guard.sql) — (cloud) an app order's final status never changes; an order sent again counts as sent now (0245); a gifter is never replaced (DATABASE IS THE GATE RULE)
 - [fn_reservation_order_pending_price](triggers/fn_reservation_order_pending_price.sql) — (cloud) keeps on each app order line the price its payer was shown: when ordered, or when a wish is gifted (SHOWN PRICE RULE)
 - [fn_answer_final](triggers/fn_answer_final.sql) — (cloud) a chat answer and a debt answer are final (DATABASE IS THE GATE RULE)
 - [fn_raise_immutable](triggers/fn_raise_immutable.sql) — Refuses every UPDATE and DELETE on the nine append-only tables
@@ -895,3 +895,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0242_money_is_a_number_cloud](migrations/0242_money_is_a_number_cloud.sql) — cloud: the cloud-only money (debt_request.amount, reservation_order_pending.price_shown) becomes numeric(19,3), converted from the smallest unit, and the cloud functions stop reading decimal places (MONEY IS A NUMBER RULE)
 - [0243_money_is_a_number_local](migrations/0243_money_is_a_number_local.sql) — local: list_unsent_changes and the local debt join trigger without decimal places (MONEY IS A NUMBER RULE)
 - [0244_money_is_a_number](migrations/0244_money_is_a_number.sql) — both: every money column becomes numeric(19,3), its rows converted from the smallest unit; currency.decimal_places is removed; more than 3 decimals is refused (AMOUNT_DECIMALS); conversions round to 3 decimals and the keep-the-change split steps by 0.01 (MONEY IS A NUMBER RULE, CENT STEP RULE)
+- [0245_order_sent_again_waits_afresh](migrations/0245_order_sent_again_waits_afresh.sql) — cloud: an app order the customer sends again counts as sent now (created_at set by the guard), so it waits a fresh 30 minutes instead of expiring at once (SENT AGAIN IS SENT NOW)

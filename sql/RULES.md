@@ -2145,6 +2145,7 @@ WAITING ORDER TIMEOUT RULE (closed decision, 2026-11-22): an app order that staf
 answered (approved or rejected) 30 minutes after the customer sent it expires: the cloud job
 expire_waiting_orders, every minute, sets status 'expired' (0045). The customer's app shows
 "The place didn't answer", and the order leaves the staff's waiting list.
+  - An order the customer sends again (ORDER SENT AGAIN RULE) counts as sent at that moment: its 30 minutes start again.
   - Only normal app orders (is_gift_wish = false). A gift wish waits until its bill closes or
     the wisher leaves (GIFT WISH RULE).
   - It is a compare-and-set (WHERE status = 'pending'): an approval that locked the row first
@@ -2324,6 +2325,10 @@ ORDER SENT AGAIN RULE (0218, 0219): a cancelled line is on no bill. An app order
   leaving, an account deleted, the move back to the cloud. The customer's app shows the newest of them.
   Why: the cancelled line counted as "already on the bill". Example: Sara's pizza is taken off because she cancelled while the
   shop was offline; she sends it again, staff accept it, her phone says "preparing", and the kitchen never got a ticket.
+  SENT AGAIN IS SENT NOW (0245): sending it again sets the order's created_at to that moment, in the table's guard
+  (fn_reservation_order_pending_guard, whatever the writer gave), so it waits a fresh 30 minutes (WAITING ORDER TIMEOUT RULE)
+  and the staff app counts its minutes from then. Why: the expiry counts from created_at. Example: Sara orders at 20:00,
+  cancels at 20:25 and sends it again at 20:35; with the first time kept, it expired at 20:36 before any waiter saw it.
   A dish STAFF took off the bill before the cloud heard of its approval also waits again; staff refuse it there.
 On reject: the local server first checks that none of the lines refused is already on
   a bill (reservation_order.id_reservation_order_pending), also when other lines of the order

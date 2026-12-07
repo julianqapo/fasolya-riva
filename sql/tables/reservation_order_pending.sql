@@ -112,7 +112,8 @@
 --     (GIFT WISH RULE), or its customer left that table first (Leave table, another table, account deletion) and it
 --     was not on the bill yet (LEAVING RULE, 0098).
 --     'cancelled' = the CUSTOMER cancelled while it was still waiting (cancel_pending_order).
---     That customer may set it back to 'pending' (restore_cancelled_order). Staff cannot.
+--     That customer may set it back to 'pending' (restore_cancelled_order). Staff cannot. It then counts as sent at that
+--     moment: created_at becomes now, so it waits a fresh 30 minutes (SENT AGAIN IS SENT NOW, 0245).
 --     'rejected' stays for staff.
 --   -id_staff_approved (nullable. who approved or rejected)
 --     Type: bigint.
@@ -130,14 +131,15 @@
 --     Type: bigint.
 --   -id_customer_gifter  (uuid, nullable. The customer who gifts the wish. Set by the cloud to
 --                         auth.uid(), never from the app (CUSTOMER FROM LOGIN RULE).)
---   created_at, updated_at (timestamptz)
+--   created_at, updated_at (timestamptz). created_at = when the customer sent it: at checkout, or the moment they sent it
+--     again (0245). The 30-minute expiry and the staff app's minutes left count from it.
 -- TRIGGERS:      trg_reservation_order_pending_available  BEFORE INSERT → triggers/fn_reservation_order_pending_available.sql:
 --                only for a business that is not closed and a product the menu shows: active, not removed, in a menu section
 --                that is not removed (BUSINESS_CLOSED, PRODUCT_UNAVAILABLE; DATABASE IS THE GATE RULE, 0085)
 --                trg_reservation_order_pending_subscription  BEFORE INSERT → triggers/fn_require_subscription_row.sql: only for a business with
 --                paid time left (SUBSCRIPTION_EXPIRED, SUBSCRIPTION RULE, 0114)
 --                trg_reservation_order_pending_guard  BEFORE UPDATE → triggers/fn_reservation_order_pending_guard.sql: a
---                final status never changes, except the customer who cancelled may set cancelled back to pending; a gifter is never replaced (DATABASE IS THE GATE RULE, 0069)
+--                final status never changes, except the customer who cancelled may set cancelled back to pending, which sets created_at to now (0245); a gifter is never replaced (DATABASE IS THE GATE RULE, 0069)
 --                trg_reservation_order_pending_price  BEFORE INSERT OR UPDATE → triggers/fn_reservation_order_pending_price.sql:
 --                fills price_shown with the current price when the row is made and when a wish is gifted; keeps it
 --                otherwise (SHOWN PRICE RULE, 0073)
