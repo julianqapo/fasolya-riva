@@ -13,7 +13,7 @@ if (existsSync(ENV)) process.loadEnvFile(ENV);
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL, KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const skip = !URL || !KEY ? `no development project in ${ENV}` : false;
 const ar = JSON.parse(readFileSync("apps/customer/app/i18n/ar.json", "utf8")) as Record<string, string>;
-const SLUG = "meet";   // Meeting Point, the development project's restaurant, made through the app's own sign-up
+const SLUG = "riva-test";   // Riva Test Restaurant, the development project's restaurant, made by scripts/dev-seed.sql through the real functions
 
 test("a place's link shows its name, what it is in Arabic, and Fasolya's logo", { skip }, async () => {
   const p = await readPlace(URL!, KEY!, SLUG);

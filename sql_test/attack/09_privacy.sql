@@ -346,8 +346,17 @@ SELECT is((atk.val(atk.staff(901, 5003), $$SELECT public.list_closed_bills('30_d
      AND COALESCE(discharged_at, updated_at) >= (date_trunc('day', now() AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 901)) - interval '29 days')
                                                 AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 901)),
   'N25 allowed: corrections lists 901''s closed bills, and only 901''s');
-SELECT is((atk.val(atk.owner(901), format('SELECT public.list_closed_bills(%L, %s, %L, true, 0)', '30_days',
-  (SELECT min(id) FROM public.reservation WHERE id_business <> 901 AND is_discharged AND id NOT IN (SELECT id FROM public.reservation WHERE id_business = 901)), 'closed')) ->> 'total')::bigint,
+-- 902 closes a takeaway of its own first, so the check never borrows a closed bill that happens to be on the database (on a
+-- freshly wiped dev project there was none, and the query below broke). Its id is new, so 901 has no bill with that number.
+SELECT (atk.val(atk.staff(902, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS n25_other \gset
+SELECT atk.allowed(atk.staff(902, 5003), format($$SELECT public.send_order(gen_random_uuid(), %s, '[{"id_product":5000,"quantity":1}]')$$, :n25_other),
+  'N25 setup: 902 sells a cola on a takeaway');
+SELECT atk.allowed(atk.staff(902, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 1500, 5000, 'cash')$$, :n25_other),
+  'N25 setup: 902 closes it');
+SELECT is((SELECT count(*) FROM public.reservation WHERE id_business = 901 AND id = :n25_other), 0::bigint, 'N25 setup: 901 has no bill with that number');
+SELECT is((atk.val(atk.owner(902), format('SELECT public.list_closed_bills(%L, %s, %L, true, 0)', '30_days', :n25_other, 'closed')) ->> 'total')::bigint,
+  1::bigint, 'N25 902 finds its own bill by that number, so the search really looks');
+SELECT is((atk.val(atk.owner(901), format('SELECT public.list_closed_bills(%L, %s, %L, true, 0)', '30_days', :n25_other, 'closed')) ->> 'total')::bigint,
   0::bigint, 'N25 another business''s bill number finds nothing');
 SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_closed_bills('today', NULL, 'closed', true, 0)$$, 'STAFF_INACTIVE', 'N25 a suspended login lists closed bills');
 SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_closed_bills('today', NULL, 'closed', true, 0)$$, 'NO_PERMISSION', 'N25 a customer lists closed bills');
