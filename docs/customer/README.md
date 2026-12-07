@@ -22,7 +22,9 @@ opened a tool for staff.
   menu 170px wide. The page is a container: its parts follow the room left beside the card.
 - **The top bar stays still (owner, 2026-11-29):** three zones (brand, the tabs, the page's tools and buttons) with the two
   sides always equal, so the tabs sit in the same place on every page; on a tablet the Places search sits under the
-  greeting, where the top bar has no room for it. The bell keeps its last count while a new page reads it again, and a
+  greeting, where the top bar has no room for it. On an upright tablet a side never gets less than its own buttons need
+  (2026-12-07): Syriac's long tab names left the tools 146px for 178px and the `?` fell off the screen; the tabs then sit a
+  little off centre, the same on every page. The bell keeps its last count while a new page reads it again, and a
   restaurant's table page, once checked, opens at once. Why: the tabs slid as the end of the bar changed width (a search
   on Places, none elsewhere), and the bell's count went out and came back on every page change.
 - **48px under a finger (2026-11-29):** on a phone and a tablet every button and link takes a 48px touch, as the rules

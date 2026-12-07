@@ -53,7 +53,10 @@
 .ctools { display: flex; align-items: center; gap: 12px; justify-self: end; min-width: 0; max-width: 100%; }
 .ctools > * { flex-shrink: 0; }
 /* an upright tablet: the detail card narrows to 280px so the page keeps the room; the tabs pill narrows and the brand keeps only its F, so the top bar's tools stay on the screen */
-@media (max-width: 900px) { .cshell[data-layout="tablet"] .ctabs a { padding: 8px 16px; } .cshell[data-layout="tablet"] .cbrand b { display: none; } .cshell[data-layout="tablet"] .ctop { gap: 16px; padding: 0 20px; } }
+@media (max-width: 900px) { .cshell[data-layout="tablet"] .ctabs a { padding: 8px 16px; } .cshell[data-layout="tablet"] .cbrand b { display: none; } .cshell[data-layout="tablet"] .ctop { gap: 16px; padding: 0 20px; }
+  /* each side keeps at least the room of what it holds: Syriac's long tab names left the tools 146px for 178px of buttons
+     and the "?" fell off the screen (2026-12-07); while they fit, the sides stay equal and the tabs centred as above */
+  .cshell[data-layout="tablet"] .ctop { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); } }
 .avMe { display: grid; cursor: pointer; }
 /* the page takes the whole width and height of the screen (owner, 2026-11-29: "take the full width"; before, it stopped
    at 1240px and a 1920 screen was empty at the sides) */

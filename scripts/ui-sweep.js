@@ -8,7 +8,8 @@
 //   cut    text wider than the box that clips it (rule 14)
 //   off    buttons, links and titles outside the screen and not inside a part that scrolls (rule 15)
 //   crowd  stacked fields, lists or notes in an open window closer than 6px (rule 25)
-//   touch  two buttons or links side by side or stacked less than 4px apart (rule 19; Expenses' Kinds and + Expense touched)
+//   touch  two buttons or links side by side or stacked less than 4px apart, as far as they are seen (rule 19; Expenses' Kinds
+//          and + Expense touched)
 //   help   the page's "?" not on its title's line in the top bar (rule 6; the Floor's fell under its title at 1280, 2026-12-06)
 // Every list must be empty, and no `moving` answer. Why a script: checking by eye that a page does not scroll let a squashed card, touching fields
 // and a blank label reach the owner, one at a time (owner, 2026-12-01).
@@ -63,8 +64,15 @@
   }
   const openWin = document.querySelector("dialog[open], [role=dialog]");   // with a window open, only its own buttons count
   const pressable = (openWin ? all.filter((e) => openWin.contains(e)) : all).filter((e) => e.matches("button,a,[role=radio]") && e.getBoundingClientRect().width > 0 && !e.closest("[role=radiogroup],[role=tablist],nav"));   // a tab bar's and a switch's parts sit together on purpose
+  // only the part a person sees: a card scrolled half out of its list ends where the list ends (the menu's dish above the
+  // phone's "View order" bar, 2026-12-07); one scrolled out completely is not there
+  const seen = (e) => { let { top, bottom, left, right } = e.getBoundingClientRect();
+    for (let p = e.parentElement; p; p = p.parentElement) { const c = getComputedStyle(p); if (!/auto|scroll|hidden|clip/.test(c.overflowY + c.overflowX)) continue;
+      const q = p.getBoundingClientRect(); top = Math.max(top, q.top); bottom = Math.min(bottom, q.bottom); left = Math.max(left, q.left); right = Math.min(right, q.right); }
+    return bottom - top > 1 && right - left > 1 ? { top, bottom, left, right } : null; };
   for (let i = 0; i < pressable.length; i++) for (let j = i + 1; j < pressable.length; j++) {
-    const a = pressable[i].getBoundingClientRect(), b = pressable[j].getBoundingClientRect();
+    const a = seen(pressable[i]), b = seen(pressable[j]);
+    if (!a || !b) continue;
     if (pressable[i].contains(pressable[j]) || pressable[j].contains(pressable[i])) continue;
     const vOver = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top), hOver = Math.min(a.right, b.right) - Math.max(a.left, b.left);
     const hGap = Math.max(a.left, b.left) - Math.min(a.right, b.right), vGap = Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom);
