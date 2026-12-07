@@ -22,6 +22,8 @@
   const W = innerWidth, H = innerHeight, d = document.documentElement;
   // moving = a finite animation not finished (endless ones, like a pulsing placeholder, never end and are left out), or
   // a part the motion library is still placing: its own style holds a shift, a scale or an opacity it has not reached
+  const wins = [...document.querySelectorAll("dialog[open], [role=dialog]")], front = wins[wins.length - 1];
+  const behind = (e) => wins.some((w) => w !== front && (w.contains(e) || e.contains(w)) && !e.contains(front));
   const busy = (e) => {
     const st = e.style, c = getComputedStyle(e);
     if (!st.transform && !st.opacity) return false;
@@ -29,6 +31,9 @@
     // Anything inside a hidden part too: Inventory's stock bars are drawn with a fixed scaleX, and were taken for moving
     // on every size, so Inventory was never measured (2026-12-06)
     if (e.closest('[aria-hidden="true"]')) return false;
+    // a window with another window opened from it steps back and rests at 0.7 and 96% (Modal.tsx); taken for moving, no
+    // window opened from a window was ever measured (2026-12-07: an invoice's Pay, Discount and Receive stock)
+    if (behind(e)) return false;
     const m = new DOMMatrixReadOnly(c.transform === "none" ? undefined : c.transform);
     return Math.abs(m.m41) > 0.5 || Math.abs(m.m42) > 0.5 || Math.abs(m.a - 1) > 0.01 || (st.opacity !== "" && +c.opacity > 0 && +c.opacity < 1)
       || (st.opacity !== "" && +c.opacity === 0 && e.getBoundingClientRect().height > 40);
@@ -64,7 +69,7 @@
       if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 6 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 6) out.overlap.push(`${name(kids[i])} X ${name(kids[j])}`);
     }
   }
-  const openWin = document.querySelector("dialog[open], [role=dialog]");   // with a window open, only its own buttons count
+  const openWin = front;   // with a window open, only the front one's buttons count (not the one behind it)
   const pressable = (openWin ? all.filter((e) => openWin.contains(e)) : all).filter((e) => e.matches("button,a,[role=radio]") && e.getBoundingClientRect().width > 0 && !e.closest("[role=radiogroup],[role=tablist],nav"));   // a tab bar's and a switch's parts sit together on purpose
   // only the part a person sees: a card scrolled half out of its list ends where the list ends (the menu's dish above the
   // phone's "View order" bar, 2026-12-07); one scrolled out completely is not there
@@ -86,7 +91,7 @@
     const listRows = hOver > 8 && Math.abs(ra.width - rb.width) < 2 && Math.abs(Math.max(ra.top, rb.top) - Math.min(ra.bottom, rb.bottom)) < 2;
     if ((vOver > 8 && hGap >= 0 && hGap < 4) || (!listRows && hOver > 8 && vGap >= 0 && vGap < 4)) out.touch.push(`${name(pressable[i])} | ${name(pressable[j])}`);
   }
-  const win = document.querySelector("dialog[open], [role=dialog]");
+  const win = front;
   if (win) for (const p of win.querySelectorAll("*")) {
     const kids = [...p.children].filter((k) => { const r = k.getBoundingClientRect(); return getComputedStyle(k).position !== "absolute" && r.height > 20 && r.width > 40
       && (k.matches("input,label,section,ol,ul,p") || /inset|field|form/.test(String(k.className)) || k.querySelector("input")); });

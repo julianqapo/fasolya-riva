@@ -211,7 +211,8 @@ export function BillHead({ t, language, s }: Omit<P, "touch" | "rtl">) {
     <div className={styles.head}>
       <span className={styles.headSub}>{s.bill?.isClosed ? t("closed") : s.bill ? t("open_since", { time: formatDateTime(s.bill.openedAt, language,
         businessZone(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) }) : t("subtitle")}</span>
-      <b className={styles.headTitle}>{t("bill_of", { name: billTitle(t, language, s) })}</b>
+      {/* still loading: "Bill" alone, never "Bill — Bill" (rule 27) */}
+      <b className={styles.headTitle}>{s.bill ? t("bill_of", { name: billTitle(t, language, s) }) : t("title")}</b>
       <span className={styles.headQr}><PrintButton t={t} s={s} /><JoinQrButton t={t} s={s} /></span>
     </div>
   );

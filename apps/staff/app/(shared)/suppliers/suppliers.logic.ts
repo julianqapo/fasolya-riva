@@ -56,6 +56,8 @@ export function useSuppliers(t: T, language: string) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [products, setProducts] = useState<StockProduct[] | null>(null);
+  // the receive window's list could not be loaded: it says why and offers Try again, never placeholders forever (section 9)
+  const [productsFailed, setProductsFailed] = useState(false);
   const [productSearch, setProductSearch] = useState("");
   // the windows' forms
   const [supplierForm, setSupplierForm] = useState({ name: "", email: "", isActive: true });
@@ -129,20 +131,24 @@ export function useSuppliers(t: T, language: string) {
   const inv = detail?.invoice ?? null;
   const left = inv ? invoiceLeft(inv) : 0;
 
+  const loadProducts = useCallback(() => {
+    setProductsFailed(false); setProblem(null);
+    void withTimeout(db.suppliers.stockProducts()).then(setProducts).catch((e) => { setProductsFailed(true); setProblem(errorCode(e)); });
+  }, [db]);
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w); key.current = null;
     if (w.kind === "supplier") setSupplierForm({ name: w.supplier?.name ?? "", email: w.supplier?.email ?? "", isActive: w.supplier?.isActive ?? true });
     if (w.kind === "invoice") setIdCurrency(data?.base.id ?? 0);
     if (w.kind === "receive") {
       setReceive({ idProduct: 0, quantity: "", total: "", expiry: "" }); setProductSearch("");
-      if (!products) void withTimeout(db.suppliers.stockProducts()).then(setProducts).catch((e) => setProblem(errorCode(e)));
+      if (!products) loadProducts();
     }
     if (w.kind === "pay" && inv) setPay({ type: "payment", method: "cash", idCurrency: inv.currency.id, amount: left ? amountText(left) : "", note: "" });
     if (w.kind === "money") setPay((p) => ({ ...p, note: "" }));
     if (w.kind === "discount") setDiscountForm(detail?.discount
       ? { type: detail.discount.type, value: detail.discount.type === "percent" ? String(detail.discount.value) : amountText(detail.discount.value) }
       : { type: "percent", value: "" });
-  }, [data, products, db, inv, left, detail]);
+  }, [data, products, loadProducts, inv, left, detail]);
   const close = useCallback(() => setWin(null), []);
   const run = useCallback(async (work: () => Promise<unknown>, message: string) => {
     setBusy(true); setProblem(null);
@@ -234,7 +240,7 @@ export function useSuppliers(t: T, language: string) {
     win, origin, open, close, busy, problem,
     supplierForm, setSupplierForm: <K extends keyof typeof supplierForm>(k: K, v: (typeof supplierForm)[K]) => { setSupplierForm((f) => ({ ...f, [k]: v })); setProblem(null); },
     saveSupplier, idCurrency, setIdCurrency, saveInvoice,
-    products, productSearch, setProductSearch, shownProducts,
+    products, productsFailed, loadProducts, productSearch, setProductSearch, shownProducts,
     receive, setReceive: <K extends keyof typeof receive>(k: K, v: (typeof receive)[K]) => { setReceive((r) => ({ ...r, [k]: v })); setProblem(null); },
     saveReceive,
     pay, setPay: <K extends keyof typeof pay>(k: K, v: (typeof pay)[K]) => {

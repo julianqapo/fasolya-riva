@@ -87,7 +87,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
                   <label className={styles.search}><Icon icon={Search} size={18} />
                     <Input label={t("search_product")} touch={touch} value={s.productSearch} onChange={(e) => s.setProductSearch(e.target.value)} /></label>
                   <div className={styles.pickList}>
-                    {s.products === null && [0, 1, 2].map((i) => <Skeleton key={i} height={48} radius={14} />)}
+                    {s.products === null && !s.productsFailed && [0, 1, 2].map((i) => <Skeleton key={i} height={48} radius={14} />)}
                     {s.products?.length === 0 && <p className={styles.hint}>{t("empty.products")}</p>}
                     {s.shownProducts.map((x) => (
                       <button key={x.id} type="button" data-help="receive-product" aria-pressed={s.receive.idProduct === x.id}
@@ -105,6 +105,10 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
               <AmountPad value={s.receive.total} onChange={(v) => s.setReceive("total", v)} label={t("paper_total")} currency={inv.currency.code}
                 eraseLabel={t("erase")} touch={touch} />
               <Problem t={t} code={s.problem} />
+              {/* the list of products could not be loaded: nothing can be received without it, so it is asked again here */}
+              <Reveal show={s.productsFailed}>
+                <Button touch={touch} data-help="retry" onClick={s.loadProducts}>{t("retry")}</Button>
+              </Reveal>
             </div>
           </div></div>
         )}

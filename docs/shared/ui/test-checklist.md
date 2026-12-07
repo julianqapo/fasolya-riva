@@ -103,6 +103,20 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-07, second run (what the first run below left out, on the dev cloud database, rows made through the app): staff pages and
+windows in Syriac and Kurdish; the customer table page (Julian seated at table 15) on its four tabs at all 13 sizes in English and
+Arabic, and its Invite, Leave, Make a wish and scan windows at 360×600, 390×844, 768×1024, 1180×820 and 1440×900 in Arabic; a stock
+product added in Menu and received on a supplier invoice, then the invoice's Pay, Discount and Receive stock and Inventory's batch
+windows (correct, out of stock, remove), a recorded loss and Made here at those five sizes in English (invoice) and Arabic; Kitchen with
+a real ticket (two grilled chickens from table 15) at all 13 sizes in Arabic; every staff page with its data failing to load, at
+1440×900 and 390×844 in Arabic. Found and fixed: Send on the Bill showed nothing when the database refused (COST_MISSING, a dish with no
+kitchen cost) and had no words for it; App orders had none for three codes of approval; a call the database stopped for running too
+long said "Something went wrong" (now TIMEOUT, whose words no longer blame the internet); Inventory's failed list pushed its count line
+44px under a large screen; the scan window's camera box was a white square in the dark theme; the Receive stock window waited forever
+when its list could not load. The sweep itself now measures the front window when one opens from another (it measured none before).
+Not checked: the camera live (the test browser has none), Gift and Block (they need a second customer), a count of exactly one reads
+"1 tickets" in every language (a plural form for the count lines, offered as its own task), a real phone.
+
 2026-12-07 (the whole customer app signed in, and every staff page signed in as Riva Test's owner, on the dev cloud database):
 customer Places, Orders, History, Account and a business page at all 13 sizes of section 3 in English, Arabic, Syriac and Kurdish;
 its windows (Account's eight and the ones inside them, a dish's note, the order's phone and address) at 360×600, 390×844, 820×1180

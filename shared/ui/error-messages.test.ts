@@ -61,3 +61,19 @@ test("every code the services and cloud functions answer has a message somewhere
   const missing = [...serviceCodes].filter((c) => c !== "UNKNOWN" && !handled.has(c) && !(`error.${c}` in SHARED.en));
   assert.deepEqual(missing, [], `no page handles and no shared message explains: ${missing.join(", ")}`);
 });
+
+// the codes a page's database functions raise (fn_raise('X') in sql/rpc) reach that page as they are: one missing from its
+// KNOWN list shows "Something went wrong". Before: send_order's COST_MISSING (a dish with no kitchen cost) was on no list, and
+// the Bill's Send did nothing at all (2026-12-07). Each page with the functions it calls that put dishes on a bill.
+const RAISES = (fn: string) => [...readFileSync(`sql/rpc/${fn}.sql`, "utf8").matchAll(/fn_raise\(\s*'([A-Z_]+)'/g)].map((m) => m[1]);
+for (const [page, fns] of [
+  ["apps/staff/app/(restaurant)/bill/bill.logic.ts", ["send_order", "fn_place_order_line"]],
+  ["apps/staff/app/(shared)/online-orders/online-orders.logic.ts", ["approve_online_order_cloud", "fn_place_order_line"]],
+] as const) {
+  test(`${page}: every code ${fns.join(", ")} can raise has its words`, () => {
+    const known = pages.find((p) => p.file === page)!.codes;
+    const missing = [...new Set(fns.flatMap(RAISES))].filter((c) => !known.includes(c));
+    assert.ok(fns.flatMap(RAISES).length > 3, "the codes are found");
+    assert.deepEqual(missing, [], `${page} shows "Something went wrong" for: ${missing.join(", ")}`);
+  });
+}

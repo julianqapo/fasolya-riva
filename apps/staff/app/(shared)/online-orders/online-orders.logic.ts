@@ -16,7 +16,7 @@ import { useApproved } from "./online-orders.approved.ts";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for; anything else shows the general message (error.UNKNOWN). */
-const KNOWN = ["ORDER_NOT_PENDING", "PRICE_CHANGED", "NOTE_REQUIRED", "PRODUCT_UNAVAILABLE", "INSUFFICIENT_STOCK",
+const KNOWN = ["COST_MISSING", "PRICE_MISSING", "NEGATIVE_VALUE", "INVALID_VALUE", "ORDER_NOT_PENDING", "PRICE_CHANGED", "NOTE_REQUIRED", "PRODUCT_UNAVAILABLE", "INSUFFICIENT_STOCK",
   "CUSTOMER_CANCELLED", "BILL_CLOSED", "CLOUD_NOT_PAIRED", "CLOUD_LOGIN_REFUSED", "CLOUD_UNREACHABLE",
   "SERVER_REPLACED",
   "STATUS_ALREADY_CHANGED", "STATUS_NOT_ALLOWED", "REFUND_FIRST", "NOT_FOUND",

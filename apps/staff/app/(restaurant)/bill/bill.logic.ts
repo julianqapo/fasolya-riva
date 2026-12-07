@@ -23,7 +23,7 @@ import { newRequestKey } from "@fasolya/services/request-key";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
+const KNOWN = ["COST_MISSING", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
   "LINE_ALREADY_CANCELLED", "CHANGE_NEEDS_CASH", "RATE_MISSING", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "CHANGE_LINKED",
   "BILL_UNPAID", "BILL_CHANGED", "NOTHING_DUE", "SAVE_PAYMENT_FIRST", "TOO_MUCH_SETTLED", "EXTRA_REQUIRED", "BACK_TOO_BIG", "ORDER_NOT_READY", "NOTE_REQUIRED", "CUSTOMER_INACTIVE", "DEBT_NEEDS_CONFIRMATION", "DEBT_NOT_CONFIRMED", "DEBT_DENIED", "DEBT_AMOUNT_CHANGED", "DEBT_ALREADY_ASKED", "DEBT_NOT_ASKED",
   "CUSTOMER_LEFT", "DEBT_ALREADY_USED", "DEBT_REQUEST_ENDED", "NUMBER_TOO_BIG", "DEBT_NEEDS_INTERNET", "DEBT_ALREADY_PAID", "CUSTOMER_REMOVED", "CASH_BACK_TOO_BIG", "NOT_FOUND", "BILL_MISSING",
@@ -239,8 +239,13 @@ export function useBill(t: T, language: string) {
       keys.current.delete("send");
       toast(t("toast.sent", { n: cart.reduce((s, l) => s + l.quantity, 0) }));
       setCart([]); setWin((w) => (w?.kind === "sheet" ? w : null)); await load(true);
-    } catch (e) { fail(e, "send"); } finally { setBusy(false); }
-  }, [bill, cart, db, toast, t, load]);
+    } catch (e) {
+      fail(e, "send");
+      // Send sits on the page (beside the menu, or the phone's bar), where no window shows the problem: a red toast does,
+      // as the Floor's do. Before: the database refused (COST_MISSING) and the button did nothing at all (2026-12-07)
+      if (win?.kind !== "sheet") toast(t(errorKey(errorCode(e))), "danger");
+    } finally { setBusy(false); }
+  }, [bill, cart, db, toast, t, load, win]);
 
   // ── one item: cancel it, put back in stock or wasted ──
   const cancelLine = useCallback(async (wasted: boolean) => {

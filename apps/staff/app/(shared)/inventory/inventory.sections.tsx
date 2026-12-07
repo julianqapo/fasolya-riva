@@ -70,7 +70,7 @@ const short = (iso: string, language: Language) => formatDateTime(new Date(`${is
 const shortDay = (d: Date, language: Language) => formatDateTime(d, language, businessZone(), { day: "numeric", month: "short" });
 
 function Problem({ t, s, touch }: Omit<P, "language">) {
-  return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "")}</p>
+  return <div className={touch ? styles.empty : `${styles.empty} ${styles.problem}`} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "")}</p>
     {retryHelps(s.loadError) && <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button>}</div>;
 }
 

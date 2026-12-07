@@ -26,7 +26,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 - **Windows** (ADD AND CHANGE IN A WINDOW): a supplier (name, email, active, remove); a new invoice (its currency: today's
   rate is kept for it; the Receive stock window opens right after); receive stock (the products kept in stock to pick
   from, how many, expiry, and the total from the supplier's paper on the number pad: the unit cost is worked out by the
-  database, BATCH TOTAL RULE); pay (payment, refund or write-off; paid by; the pad with the currency beside the amount
+  database, BATCH TOTAL RULE; a list that cannot load shows why and **Try again**, never placeholders that wait forever:
+  2026-12-07, a slow database left the window pulsing with no way out); pay (payment, refund or write-off; paid by; the pad with the currency beside the amount
   and "Exactly …"; a note); cancel a money row (a reason, a warning); the discount (a percent, decimals allowed like 12.5, or an amount).
 - Every add and payment carries a request key; a double tap or "Try again" saves it once.
 

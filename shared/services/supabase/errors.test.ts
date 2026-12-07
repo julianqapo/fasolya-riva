@@ -12,6 +12,9 @@ test("a code of ours with no detail is kept; a database's or a library's own cod
   for (const code of ["P0001", "42501", "PGRST116", "otp_disabled"]) assert.equal(toDbError({ code, message: "x" }).code, "UNKNOWN", code);
   assert.equal(toDbError({ name: "AuthRetryableFetchError", message: "{}" }).code, "OFFLINE", "the email login while the server cannot be reached");
 });
+test("a call the database stopped for running too long is TIMEOUT, never Something went wrong", () => {
+  assert.equal(toDbError({ code: "57014", message: "canceling statement due to statement timeout" }).code, "TIMEOUT", "before: UNKNOWN");
+});
 test("a request that never reached the server is OFFLINE; anything else UNKNOWN", () => {
   assert.equal(toDbError({ message: "TypeError: Failed to fetch" }).code, "OFFLINE");
   assert.equal(toDbError({ message: "boom", details: "not json" }).code, "UNKNOWN");

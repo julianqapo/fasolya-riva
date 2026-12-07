@@ -89,6 +89,9 @@ tr.sel .badge, .insetRow.sel .badge { background: var(--bg-surface); }
    owner, 2026-12-06: it sat at the top of its list with a padding of its own on each page) */
 .empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
+/* the large screen's table that could not load sits in the column above the count line, so it takes the room left, never the column's
+   whole height: at 100% it pushed the count 44px under the screen (2026-12-07, 1440x900) */
+.problem { min-height: 0; }
 /* tablet: touch-sized */
 .touchPage .insetRow { min-height: 56px; font-size: 16px; }
 @media (orientation: portrait) { .touchPage { grid-template-columns: minmax(0, 1fr) 320px; } }
