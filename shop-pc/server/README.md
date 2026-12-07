@@ -89,7 +89,8 @@ granted to staff logins.
    daily comparison): the next round starts right after, never after the 30 seconds' sleep; app orders as above. A call that carries many rows (a
    batch, a page of the copy, the error rows) waits up to 60 seconds for the cloud, a call a tablet waits for 8 (`cloud.ts`:
    `bulk`; `cloud.test.ts` refuses one without it), so weak internet is slow, never stuck; stopping the PC drops a batch or
-   error rows under way at once, and they go again at the next start. About every 30 seconds it tells
+   error rows under way at once, and they go again at the next start. A batch the cloud saved but this PC could not mark sent
+   (its database slow a moment) counts no row as refused: it goes again next round (SAVED THERE, NOT MARKED HERE). About every 30 seconds it tells
    the cloud how many changes still wait (count_unsent_sync_rows, report_local_server), so the owner's card shows them and
    warns when the PC falls silent or its changes stop arriving. With it, the oldest change is checked
    (check_stale_sync_queue): waiting 30 minutes writes the developer's SYNC_STUCK_ROWS warning, 1 hour a critical one, once

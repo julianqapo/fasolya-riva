@@ -426,6 +426,49 @@ test("stopping the PC while a slow batch is under way: it stops at once, no row 
   assert.equal((await waiting()).n, 0, "sent at the next start");
 });
 
+// before, marking the rows sent here failing after the cloud had saved them was taken for the cloud refusing the first row: that
+// row was counted as failed, waited for its retry (longer each time), and the log said "refused". Example: Riva's PC was busy a
+// moment after table 7's payment reached the cloud; the log said "row 812 refused" although the cloud refused nothing
+test("the cloud saved a batch but marking it sent here fails: no row counts as refused, and the rows go again next round", { skip }, async () => {
+  cloudState.replaced = false; cloudState.failOn = null;
+  await shop.query("UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1");
+  const waiting = async () => (await shop.query("SELECT count(*)::int AS n FROM public.sync_queue WHERE status <> 'completed'")).rows[0].n as number;
+  const flush = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: () => undefined, sleepMs: 100 });
+  for (let i = 0; i < 100 && (await waiting()) > 0; i++) await new Promise((r) => setTimeout(r, 50));
+  await flush.stop();
+  assert.equal(await waiting(), 0, "nothing waits before the test");
+  const top = Number((await shop.query("SELECT COALESCE(max(id), 0) AS m FROM public.sync_queue")).rows[0].m);
+  await open();   // a waiter's new bill: its rows wait to be sent
+  const ids = (await shop.query("SELECT id FROM public.sync_queue WHERE id > $1 ORDER BY id", [top])).rows.map((r) => Number(r.id));
+  assert.ok(ids.length >= 2, "the bill queued at least two rows");
+  // another connection on this PC holds the batch's last row for 1.5 seconds, as a long job would: marking the batch sent
+  // runs out of its time (1 second here), after the cloud has saved it; the hold ends before the worker's next round
+  const holder = new pg.Client({ connectionString: shopAdmin }); await holder.connect();
+  let held = false;
+  const cloud = { ...fakeCloud, rpc: async <T>(name: string, body: Record<string, unknown>, bulk?: { quit?: AbortSignal }) => {
+    if (name === "apply_sync_batch" && !held) {
+      held = true;
+      const rows = body.p_rows as { queue_id: number }[];
+      await holder.query("BEGIN");
+      await holder.query("SELECT 1 FROM public.sync_queue WHERE id = $1 FOR UPDATE", [rows.at(-1)!.queue_id]);
+      setTimeout(() => { void holder.query("ROLLBACK"); }, 1_500);
+    }
+    return fakeCloud.rpc<T>(name, body, bulk);
+  } } as Cloud;
+  // the same database, each statement given 1 second instead of 10, so the test does not wait 10 seconds for the time-out
+  const quick: Database = { ...db, asLogin: (role, claims, run, limitMs) => db.asLogin(role, claims, run, Math.min(limitMs ?? 10_000, 1_000)) };
+  const said: string[] = [];
+  const sync = startSync({ db: quick, dbUrl: shopUrl, cloud, idBusiness: 1, onReplaced: () => undefined, log: (m) => said.push(m), sleepMs: 200 });
+  for (let i = 0; i < 160 && !(held && (await waiting()) === 0); i++) await new Promise((r) => setTimeout(r, 50));
+  await sync.stop();
+  await holder.end();
+  assert.ok(held, "the cloud saved the batch while the row was held here");
+  assert.equal(await waiting(), 0, "sent again at the next round, without waiting for a retry");
+  const tries = (await shop.query("SELECT COALESCE(max(attempts), 0)::int AS n FROM public.sync_queue WHERE id = ANY($1::bigint[])", [ids])).rows[0].n;
+  assert.equal(tries, 0, "no row counted as refused by the cloud");
+  assert.ok(!said.some((m) => m.includes("refused")), `nothing said the cloud refused a row: ${said.join(" | ")}`);
+});
+
 // before, a change queued while the worker was busy (its report, the daily comparison) lost its wake-up and waited the full
 // sleep. Example: a bill closed during the 2-minute comparison reached the owner's screen at home 2.5 minutes late
 test("a change queued while the worker is busy is sent right after that round, not after its sleep", { skip }, async () => {

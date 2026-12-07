@@ -12,6 +12,8 @@
 //     is kept: the next round starts right after it.
 //   - A refused batch: the row the cloud names waits for its retry (10 s, 30 s, 1 min, 2 min, then every 5 minutes, forever),
 //     the rows before it go at once on their own, the rows after it wait behind it. No internet: the oldest row waits the same way.
+//     Saved by the cloud but not marked sent here (this PC's database slow or restarting): no row counts as refused; the rows
+//     go again next round (SAVED THERE, NOT MARKED HERE).
 //   - SERVER_REPLACED: a newer PC was approved, or the business went back to cloud: this PC switches itself off for good.
 //   - About every 30 seconds it tells the cloud how many changes still wait here (report_local_server), so the owner's Shop PC
 //     card shows them, and warns when this PC stops reaching the cloud or its changes stop arriving. At the same time it
@@ -87,8 +89,6 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
   async function send(rows: QueueRow[]): Promise<boolean> {
     try {
       await opts.cloud.rpc("apply_sync_batch", { p_rows: rows }, { quit: quit.signal });
-      await asPc("SELECT public.finish_sync_rows($1, $2::bigint[]) AS r", [opts.idBusiness, rows.map((r) => r.queue_id)]);
-      return true;
     } catch (e) {
       if (stopped) return false;   // dropped because the PC stops: no row failed, they go again at the next start
       const err = e instanceof CloudError ? e : new CloudError("UNKNOWN", 500, (e as Error).message);
@@ -104,6 +104,12 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
       }
       return false;
     }
+    // The cloud saved them; marking them sent is this PC's own step, outside the refusal above. A failure here (this PC's
+    // database slow or restarting) goes to the round's own catch as this PC's fault, and the rows go again next round, which
+    // changes nothing on the cloud. Why: it was taken for the cloud refusing row 1. Example: Riva's PC was busy for a moment
+    // after table 7's payment reached the cloud; the log said "row 812 refused", and each repeat made that row wait longer
+    await asPc("SELECT public.finish_sync_rows($1, $2::bigint[]) AS r", [opts.idBusiness, rows.map((r) => r.queue_id)]);
+    return true;
   }
 
   /** The changes still waiting here, to the cloud, at most every 30 seconds. A failure (no internet) waits for the next
