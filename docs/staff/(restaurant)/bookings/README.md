@@ -12,8 +12,8 @@ other types away).
 ## What staff see and do
 As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 - **Top bar:** Today / Tomorrow / Later (the day after tomorrow on, in the business's time zone) and **+ Booking**.
-- **Bookings:** the shared Table (Time, Name with the phone under it, People, Table: "Not chosen" when it is picked on
-  the day; and its status: Waiting, Arrived, Cancelled, No-show, with "Deposit" when one was paid), the earliest first, 50
+- **Bookings:** the shared Table (Time, Name with the phone under it, Table: "Not chosen" when it is picked on the day, People
+  at the end, as every number column (2026-12-07: People before Table glued the two headings together); and its status: Waiting, Arrived, Cancelled, No-show, with "Deposit" when one was paid), the earliest first, 50
   at a time. A cancelled or no-show booking stays, faded. Under it: "4 of 4 bookings · 8 people still to come".
 - **The booking picked** (the detail column; the first until one is tapped): people, table, phone, deposit, note; while
   it waits: **Cancel**, **Edit**, **Deposit** (until one is paid) and **Arrived**.
@@ -23,9 +23,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   the booked one first; a table with an open bill is refused: PLACE_TAKEN; the deposit bill becomes their bill); cancel
   (cancelled or no-show and a note; refused while the deposit bill is open: BOOKING_BILL_OPEN, and the window says so).
 - Every add carries a request key: a double tap or "Try again" saves it once. A booking changed on another device
-  refreshes the list (BOOKING_NOT_PENDING). Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved: the
-  page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: otherwise the old list
-  stays, and staff type the same money again by hand.
+  refreshes the list (BOOKING_NOT_PENDING).
 
 ## Each device
 Large screen: the table beside the booking picked (340px column). Tablet: the bookings as one list with its sort picker.

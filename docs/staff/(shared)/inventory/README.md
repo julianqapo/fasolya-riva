@@ -12,9 +12,10 @@ than by sale. Every business type uses it.
 
 ## What staff see and do
 As designed in `parked/apple-design/` (owner, 2026-11-27).
-- **Top bar:** All, In stock and Out as a segmented switch with their counts, the search (large screen), and Made here.
+- **Top bar:** All, In stock and Out as a segmented switch with their counts, the search (large screen), and **Made batch** (records a batch the kitchen made; named Made here until 2026-12-07, which read
+  like a filter, not a button).
 - **Products:** on a large screen one dense table: Product, Section (its menu section), Left with a bar of what is left,
-  Cost each, Value, Soonest expiry, and Low, Out or Off; the chosen row filled orange; under it "50 of 64 products · N
+  Cost each, Value, Soonest expiry, and Low, Out or Off; the chosen row in the light orange tint (2026-12-07); under it "50 of 64 products · N
   batches" and the stock's value. On a tablet and a phone a rounded list under the search: name and section, the state,
   the bar and what is left, with the sort (the column and its arrow) and "50 of 64" above it. A large screen and a tablet
   show the first product's batches at once; on a phone a tap opens them.
@@ -40,13 +41,11 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   cost of what was sold changes too: BATCH CORRECTION RULE), delete (a warning), cancel a stock out (the units go
   back), made here (how many, expiry, what it cost on the pad).
 - Staff choose the batch they found the units in (never the oldest by itself: only they know). Every stock out and
-  batch made carries a request key. Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved: the
-  page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: otherwise the old list
-  stays, and staff type the same money again by hand.
+  batch made carries a request key.
 
 ## Each device
 Large screen: products beside the batches (2 : 3); tablet: 1 : 1; each part scrolls inside itself and folds to a strip.
-Phone: the products, then the product with Back, each level sliding in; Made here small beside the `?`. Every
+Phone: the products, then the product with Back, each level sliding in; Made batch small beside the `?`. Every
 window measured at 390×844 with no scroll.
 
 ## Answers
