@@ -1,5 +1,5 @@
 // apps/staff/app/(shared)/inventory/inventory.view.desktop.tsx — Inventory on a large screen, as designed in
-// parked/apple-design/: the filter, the search and Made here in the top bar; every product in one dense table (section, what is
+// parked/apple-design/: the filter, the search and Made batch in the top bar; every product in one dense table (section, what is
 // left with its bar, cost each, value, soonest expiry), the count and the stock's value under it; the chosen product's batches and stock-outs on the right. Every change opens its window.
 // Props in, callbacks out; no data access.
 import { StaffShell } from "../../staff-shell.tsx";

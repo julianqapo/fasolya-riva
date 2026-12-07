@@ -12,8 +12,9 @@ find it by it), the owner's own username and password login, the saved order not
 As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 - **Top bar:** **Currencies / Business / Notes** (Apple's segmented switch), with **+ Currency** or **+ Note** at its end (the
   phone: the switch under the large title, the add button in the action bar at the bottom, owner, 2026-12-06). Why three parts: one page with all of it would scroll; each part fits the screen.
-- **Currencies:** the shared Table (Currency, Symbol, Rate read the natural way: "1 USD = 1,310 IQD"; Base or
-  Off at the end), sorted by the heading tapped, 50 at a time; "2 of 2 currencies" under it. A switched-off one is faded.
+- **Currencies:** the shared Table (Currency, Symbol, Rate read the natural way: "1 USD = 1,310 IQD", "—" for the base currency, which has
+  no rate; Base or Off at the end: owner, 2026-12-07, "Base" was written twice in one row; on the tablet and phone the base's
+  line says "All totals are in IQD"), sorted by the heading tapped, 50 at a time; "2 of 2 currencies" under it. A switched-off one is faded.
 - **The currency picked** (the detail column; the first until one is tapped): Base currency, Taken at the counter or
   Switched off; its symbol and rate; **Taken at the counter** as a switch saved the moment it is turned (the
   base always stays on); **Remove**, **Set rate**, **Edit**.

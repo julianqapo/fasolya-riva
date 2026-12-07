@@ -1,6 +1,6 @@
 // apps/staff/app/(restaurant)/bookings/bookings.sections.tsx — the Bookings page's parts and windows, as designed in
 // parked/apple-design/studio.html (owner, 2026-11-27): Today / Tomorrow / Later and + Booking at the end of the top bar; the
-// day's bookings as the shared Table (Time, Name with the phone under it, People, Table, and its status and Deposit
+// day's bookings as the shared Table (Time, Name with the phone under it, Table, People, and its status and Deposit
 // badges; the earliest first, 50 at a time), on the tablet and phone a list; "4 of 4 bookings · 8 people still to come"
 // under it; the booking picked in the detail column (people, table, phone, deposit, note; Cancel, Edit, Deposit and Arrived
 // while it waits); and the windows (a booking, its deposit, they arrived, cancel). Props in, callbacks out; no data access.
@@ -51,7 +51,8 @@ export function AddBooking({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch
 }
 
 const columns = (t: T): Column[] => [{ id: "when", label: t("col.time"), sortable: true }, { id: "name", label: t("col.name"), sortable: true },
-  { id: "people", label: t("col.people"), end: true, sortable: true }, { id: "place", label: t("col.table"), sortable: true }, { id: "state", label: "" }];
+  // Table before People: an end-aligned number right before a start-aligned word glued their headings together (2026-12-07)
+  { id: "place", label: t("col.table"), sortable: true }, { id: "people", label: t("col.people"), end: true, sortable: true }, { id: "state", label: "" }];
 function Badges({ t, b }: { t: T; b: Booking }) {
   return <><span className={`${styles.badge} ${tone(b)}`}>{t(`status.${b.status}`)}</span>{b.deposit > 0 && <span className={`${styles.badge} ${styles.badgeDeposit}`}>{t("deposit")}</span>}</>;
 }
@@ -73,8 +74,8 @@ export function BookingTable({ t, language, s }: Omit<P, "touch">) {
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(b.id); } }}>
           <td className="numeric"><b className={styles.cellName}>{dayTime(b.at, language, s.day)}</b></td>
           <td>{isolate(who(t, b))}{b.name && b.phone && <div className={styles.subCell} dir="ltr">{b.phone}</div>}</td>
-          <td className={`numeric ${styles.r}`}>{b.people === null ? "—" : formatNumber(b.people, language)}</td>
           <td>{b.placeNumber === null ? <span className={styles.subCell}>{t("not_chosen")}</span> : t("table_n", { n: formatNumber(b.placeNumber, language) })}</td>
+          <td className={`numeric ${styles.r}`}>{b.people === null ? "—" : formatNumber(b.people, language)}</td>
           <td><span className={styles.badges}><Badges t={t} b={b} /></span></td>
         </tr>
       ))}

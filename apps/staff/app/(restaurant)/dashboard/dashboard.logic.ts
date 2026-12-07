@@ -21,6 +21,9 @@ const KNOWN = ["NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEO
   "CLOUD_NOT_PAIRED", "CLOUD_LOGIN_REFUSED", "CLOUD_UNREACHABLE", "SERVER_REPLACED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
+/** How many latest changes: the twenty newest fill the rest of the screen and scroll inside. One number for the first load
+ *  and the refresh every minute (2026-12-07: the refresh asked for 4, so the card shrank from 20 to 4 after a minute). */
+export const LATEST = 20;
 /** Midnight today, in the business's own day (its time zone). */
 const today = () => startOfDay(new Date(), businessZone());
 
@@ -49,7 +52,7 @@ export function useDashboard() {
     loadLive();
     part(() => db.reports.load(today()), setSales);
     part(() => db.inventory.load(), setStock);
-    part(() => db.logs.list({ from: today(), who: null, table: null, before: null, limit: 20 }), setLatest);   // the twenty newest: the latest changes card fills the rest of the screen and scrolls inside
+    part(() => db.logs.list({ from: today(), who: null, table: null, before: null, limit: LATEST }), setLatest);
   }, [db, part, loadLive]);
   useEffect(() => { loadAll(); }, [loadAll]);
   useEffect(() => db.bills.watch(() => loadLive(true)), [db, loadLive]);
@@ -61,7 +64,7 @@ export function useDashboard() {
     const h = setInterval(() => {
       part(() => db.reports.load(today()), setSales, true);
       part(() => db.inventory.load(), setStock, true);
-      part(() => db.logs.list({ from: today(), who: null, table: null, before: null, limit: 4 }), setLatest, true);
+      part(() => db.logs.list({ from: today(), who: null, table: null, before: null, limit: LATEST }), setLatest, true);
     }, 60_000);
     return () => clearInterval(h);
   }, [db, part]);

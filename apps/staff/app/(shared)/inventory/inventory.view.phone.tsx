@@ -18,7 +18,7 @@ export function InventoryPhone({ t, language, rtl, s }: ViewProps) {
   const level = s.picked !== null ? 1 : 0;
   return (
     <StaffShell nav={staffNav(t, "/inventory/")} title={t("title")} subtitle={t("subtitle")} t={t}
-      // Made here small beside the ?, as in the playground (no big button under the thumb)
+      // Made batch small beside the ?, as in the playground (no big button under the thumb)
       headerActions={<>{level === 1 && <ProduceButton t={t} s={s} touch={false} small />}<HelpButton help={inventoryHelp} t={t} rtl={rtl} /></>}
       band={level === 0 ? <FilterStrip t={t} language={language} s={s} /> : undefined}>
       {/* a new key slides the next level in from the reading end: the list, or the chosen product's batches */}

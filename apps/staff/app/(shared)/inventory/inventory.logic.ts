@@ -126,8 +126,9 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     try {
       await withTimeout(work()); toast(message); setWin(null); key.current = null;
       await load(true); if (picked !== null) await loadDetail(picked);
-    } catch (e) { setProblem(errorCode(e)); }
-    finally { setBusy(false); }
+    } catch (e) {   // REQUEST KEY RULE: the first try was saved; show it, and give the next tap a new key
+      const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void load(true); if (picked !== null) void loadDetail(picked); }
+    } finally { setBusy(false); }
   }, [toast, load, loadDetail, picked]);
 
   const saveLoss = useCallback(async () => {

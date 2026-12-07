@@ -1,6 +1,7 @@
 /* shared/ui/components/Table.module.css — the one table (Table.tsx): a sticky heading row on the surface, each heading
    lined up with its values, a sorted heading in the text colour with its arrow, alternate rows lightly shaded, the chosen
-   row (aria-selected) filled orange, and the end line under the last row. Tokens and logical sides only. */
+   row (aria-selected) in the light orange tint (as studio.css; owner, 2026-12-07: a solid orange row shouted louder than the
+   page and looked like a button), and the end line under the last row. Tokens and logical sides only. */
 .wrap { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .table { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--text-primary); }
 .th { position: sticky; top: 0; z-index: 1; padding: 8px 12px; background: var(--bg-surface); text-align: start; font-size: 12px;
@@ -19,7 +20,7 @@
 .table tbody tr { cursor: pointer; }
 .table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--text-primary) 3%, transparent); }
 .table tbody tr:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
-.table tbody tr[aria-selected="true"] td { background: var(--accent-primary); color: var(--on-accent-primary); }
+.table tbody tr[aria-selected="true"] td { background: var(--accent-primary-tint); }
 /* under the last row: "Loading more…" or "All 312 loaded" */
 .end { padding: 12px 12px 16px; text-align: center; font-size: 12px; color: var(--text-muted); }
 .retry { margin-inline-start: 8px; padding: 0; border: 0; background: transparent; color: var(--accent-primary-text); font: inherit; font-weight: 600; cursor: pointer; }

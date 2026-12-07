@@ -1,6 +1,6 @@
 // apps/staff/app/(shared)/inventory/inventory.view.tablet.tsx — Inventory on a tablet, as designed in parked/apple-design/:
 // the search over the products in one rounded list with what is left (the chosen one filled), the chosen product's
-// batches and stock-outs on the right; the filter and Made here in the top bar. Touch-sized.
+// batches and stock-outs on the right; the filter and Made batch in the top bar. Touch-sized.
 // Props in, callbacks out; no data access.
 import { StaffShell } from "../../staff-shell.tsx";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";

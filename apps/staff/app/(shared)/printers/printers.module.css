@@ -12,7 +12,6 @@
 /* the table's cells (the table itself is the shared Table) */
 .cellName { font-weight: 600; }
 .subCell { font-size: 12px; color: var(--text-secondary); text-align: start; }
-tr[aria-selected="true"] .subCell { color: var(--on-accent-primary); }   /* grey on the chosen row's orange cannot be read */
 .r { text-align: end; }
 .faded:not([aria-selected="true"]) { opacity: 0.55; }
 .badgeOff, .badge { flex: none; display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }

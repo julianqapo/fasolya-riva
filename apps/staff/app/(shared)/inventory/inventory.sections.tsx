@@ -1,5 +1,5 @@
 // apps/staff/app/(shared)/inventory/inventory.sections.tsx — the Inventory page's parts, as designed in parked/apple-design/
-// (owner, 2026-11-27); each view arranges them: the filter, the search and Made here in the top bar; the products as one
+// (owner, 2026-11-27); each view arranges them: the filter, the search and Made batch in the top bar; the products as one
 // dense table (large screen: section, what is left with its bar, cost each, value, soonest expiry, Low or Out) or a
 // rounded list (tablet, phone), the count and the stock's value under them; and the chosen product on the right: Stock
 // out, Correct and Delete for the chosen batch, its batches (supplier, a bar of what is left) and the stock taken out. Every change opens a
@@ -43,7 +43,7 @@ export function SearchField({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?
   );
 }
 
-/** Made here: a batch made in-house (bought stock comes in on a supplier's invoice). Small in the top bar, or under the thumb. */
+/** Made batch: a batch made in-house (bought stock comes in on a supplier's invoice). Small in the top bar, or under the thumb. */
 export function ProduceButton({ t, s, touch, small = false }: Pick<P, "t" | "s" | "touch"> & { small?: boolean }) {
   return <Button touch={touch} className={small ? styles.small : undefined} data-help="produce" disabled={!s.current}
     onClick={(e) => s.open({ kind: "produce" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("produce")}</Button>;

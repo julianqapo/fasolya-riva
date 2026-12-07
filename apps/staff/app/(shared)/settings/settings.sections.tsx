@@ -39,8 +39,9 @@ function rateLine(t: T, language: Language, code: string, baseCode: string, rate
   return isolate(rate >= 1 ? t("rate_line", { a: code, n: formatNumber(rate, language, rate % 1 ? 2 : 0), b: baseCode })
     : t("rate_line", { a: baseCode, n: formatNumber(1 / rate, language, 2), b: code }));
 }
+/** The rate cell; the base currency has no rate, and its Base badge sits beside it, so "—" (owner, 2026-12-07: "Base" twice in one row). */
 const rateText = (t: T, language: Language, s: SettingsState, c: SettingsCurrency) =>
-  (c.isBase ? t("base_short") : c.rate && s.base ? rateLine(t, language, c.code, s.base.code, c.rate) : t("no_rate_short"));
+  (c.isBase ? "—" : c.rate && s.base ? rateLine(t, language, c.code, s.base.code, c.rate) : t("no_rate_short"));
 
 /** + Currency: small, at the end of the top bar (the phone: under the large title). */
 export function AddCurrency({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
@@ -95,7 +96,7 @@ export function CurrencyList({ t, language, s, rtl, chosen = true }: Omit<P, "to
               <button type="button" className={`${styles.insetRow} ${chosen && s.current?.id === c.id ? styles.sel : ""} ${c.isActive ? "" : styles.faded}`}
                 data-help="currency" aria-pressed={chosen ? s.current?.id === c.id : undefined} onClick={() => s.pick(c.id)}>
                 <span className={styles.rowText}><b className={styles.cellName} dir="ltr">{c.symbol === c.code ? c.code : `${c.code} ${c.symbol}`}</b>
-                  <span className={styles.subCell}>{rateText(t, language, s, c)}</span></span>
+                  <span className={styles.subCell}>{c.isBase ? t("all_totals", { code: c.code }) : rateText(t, language, s, c)}</span></span>
                 {badge(t, c)}
                 <span className={styles.chev}><Icon icon={Next} size={16} /></span>
               </button>

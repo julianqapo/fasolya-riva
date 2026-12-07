@@ -12,14 +12,9 @@
 .searchInput { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; outline: none; }
 .searchWide .searchInput { font-size: 15px; }
 .small { min-height: 30px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
-/* the table: Product, Unit, Left and its state; alternate rows lightly shaded; the chosen row filled orange */
+/* the table: Product, Unit, Left and its state; alternate rows lightly shaded; the chosen row in the light orange tint */
 /* the table itself is the shared Table (shared/ui/components/Table.module.css); here only what its cells hold */
 .cellName { font-weight: 600; }
-tr.sel .subCell { color: var(--on-accent-primary); }
-/* on the chosen row the bar turns white on a faint white track, as in the playground */
-tr.sel .bar, .insetRow.sel .bar { background: color-mix(in srgb, var(--on-accent-primary) 30%, transparent); }
-tr.sel .bar i, .insetRow.sel .bar i { background: var(--on-accent-primary); }
-tr.sel .badge, .insetRow.sel .badge { background: var(--bg-surface); }
 /* above the list on the tablet and phone: its sort, and how many are loaded of how many */
 .listHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 2px 8px; }
 .listCount { font-size: 12px; color: var(--text-secondary); }
@@ -41,8 +36,7 @@ tr.sel .badge, .insetRow.sel .badge { background: var(--bg-surface); }
   background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; text-align: start; cursor: pointer; }
 .insetRow:last-child { border-bottom: 0; }
 .insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
-.insetRow.sel { background: var(--accent-primary); color: var(--on-accent-primary); }
-.insetRow.sel .subCell, .insetRow.sel .chev { color: var(--on-accent-primary); }
+.insetRow.sel { background: var(--accent-primary-tint); }
 .rowText { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
 .rowLeft { min-width: 74px; text-align: end; white-space: nowrap; }
 .insetRow .bar { flex: none; }
