@@ -67,6 +67,7 @@ export function PrinterTable({ t, language, s }: Omit<P, "touch">) {
 export function PrinterList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"> & { rtl: boolean; chosen?: boolean }) {
   if (s.loadError) return <Failed t={t} s={s} touch />;
   const Next = rtl ? ChevronLeft : ChevronRight;
+  if (!waiting(s) && s.rows.length === 0) return empty(t, s);   // nothing to show: the message alone, centred in the page's part (STRICT SCREEN RULES 23)
   return (
     <>
       <div className={styles.listHead}>
@@ -75,7 +76,6 @@ export function PrinterList({ t, language, s, rtl, chosen = true }: Omit<P, "tou
       </div>
       <div className={styles.inset}>
         {waiting(s) && [0, 1].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
-        {!waiting(s) && s.rows.length === 0 && empty(t, s)}
         <AnimatePresence mode="popLayout" initial={false}>
           {s.rows.map((r, i) => (
             <ListRow key={r.hardwareId} index={i}>

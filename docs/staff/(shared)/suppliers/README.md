@@ -33,7 +33,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 ## Each device
 - Large screen: the table beside a 340px detail column, each scrolling inside itself; an invoice in a wide window.
 - Tablet: the same, touch-sized, the suppliers as one rounded list with its sort and "50 of 80" above it.
-- Phone: + Supplier under the large title and the list; a tap slides the supplier in as its own screen with Back; an
+- Phone: the list, with + Supplier in the action bar at the bottom (owner, 2026-12-06); why the action bar: the page's main action sits under the thumb on every phone page, as on the Bill; in the band it sat at the top, out of reach, and pushed the list down. a tap slides the supplier in as its own screen with Back; an
   invoice and every other window as a sheet. Every window measured at 390×844 with no scroll.
 
 ## Answers

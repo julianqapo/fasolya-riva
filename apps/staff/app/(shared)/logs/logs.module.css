@@ -45,5 +45,7 @@
 .key { flex: none; color: var(--text-secondary); }
 .value { min-width: 0; text-align: end; overflow-wrap: anywhere; }
 .old { color: var(--text-muted); text-decoration: line-through; }
-.empty { display: grid; justify-items: center; gap: 12px; padding: 32px 12px; color: var(--text-muted); text-align: center; }
+/* nothing to show, or it could not load: centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28;
+   owner, 2026-12-06: it sat at the top of its list with a padding of its own on each page) */
+.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }

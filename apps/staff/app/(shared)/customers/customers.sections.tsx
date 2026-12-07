@@ -46,9 +46,9 @@ export function SearchField({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?
 }
 
 /** + Customer: small, at the end of the top bar (the phone: in its row). */
-export function AddCustomer({ t, s }: Pick<P, "t" | "s">) {
+export function AddCustomer({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
   return (
-    <Button variant="primary" className={styles.small} data-help="customer-add"
+    <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="customer-add"
       onClick={(e) => s.open({ kind: "customer", customer: null }, e.currentTarget.getBoundingClientRect())}><Icon icon={UserPlus} />{t("add")}</Button>
   );
 }
@@ -92,6 +92,7 @@ export function CustomerTable({ t, language, s }: Omit<P, "touch">) {
 export function CustomerList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"> & { rtl: boolean; chosen?: boolean }) {
   if (s.loadError) return <LoadFailed t={t} s={s} touch />;
   const Next = rtl ? ChevronLeft : ChevronRight;
+  if (!s.loading && s.shown.length === 0) return empty(t, s);   // nothing to show: the message alone, centred in the page's part (STRICT SCREEN RULES 23)
   return (
     <>
       <div className={styles.listHead}>
@@ -100,7 +101,6 @@ export function CustomerList({ t, language, s, rtl, chosen = true }: Omit<P, "to
       </div>
       <div className={styles.inset}>
         {s.loading && [0, 1, 2].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
-        {!s.loading && s.shown.length === 0 && empty(t, s)}
         <AnimatePresence mode="popLayout" initial={false}>
           {s.shown.map((c, i) => (
             <ListRow key={c.id} index={i}>

@@ -86,6 +86,7 @@ export function BillTable({ t, language, s }: Omit<P, "touch">) {
 export function BillList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"> & { rtl: boolean; chosen?: boolean }) {
   if (s.loadError) return <Failed t={t} text={s.loadError} retry={s.retry} touch />;
   const Next = rtl ? ChevronLeft : ChevronRight;
+  if (!s.loading && s.rows.length === 0) return empty(t, s);   // nothing to show: the message alone, centred in the page's part (STRICT SCREEN RULES 23)
   return (
     <>
       <div className={styles.listHead}>
@@ -94,7 +95,6 @@ export function BillList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"
       </div>
       <div className={styles.inset}>
         {s.loading && [0, 1].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
-        {!s.loading && s.rows.length === 0 && empty(t, s)}
         <AnimatePresence mode="popLayout" initial={false}>
           {s.rows.map((b, i) => (
             <ListRow key={b.id} index={i}>

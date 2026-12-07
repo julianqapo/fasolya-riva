@@ -28,8 +28,8 @@ const nameOf = (t: T, x: StaffMember) => x.username || t("owner");
 const initials = (t: T, x: StaffMember) => nameOf(t, x).slice(0, 2).toUpperCase();
 
 /** + Person: small, at the end of the top bar (the phone: under the large title). */
-export function AddPerson({ t, s }: Pick<P, "t" | "s">) {
-  return <Button variant="primary" className={styles.small} data-help="person-add" disabled={!s.data}
+export function AddPerson({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
+  return <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="person-add" disabled={!s.data}
     onClick={(e) => s.open({ kind: "person", person: null }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("add_short")}</Button>;
 }
 

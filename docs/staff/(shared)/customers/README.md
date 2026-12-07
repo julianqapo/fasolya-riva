@@ -31,7 +31,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 
 ## Each device
 Large screen: the table beside a 340px detail column, each scrolling inside itself. Tablet: the same, touch-sized, the
-customers as one rounded list with its sort and "50 of 120" above it. Phone: All, Owe, Off and + Customer under the large
+customers as one rounded list with its sort and "50 of 120" above it. Phone: All, Owe, Off under the large title and + Customer in the action bar at the bottom (owner, 2026-12-06); why the action bar: the page's main action sits under the thumb on every phone page, as on the Bill; in the band it sat at the top, out of reach, and pushed the list down. Then, under the large
 title, the search and the list; a tap slides the customer in as its own screen with Back; windows as sheets.
 
 ## Answers

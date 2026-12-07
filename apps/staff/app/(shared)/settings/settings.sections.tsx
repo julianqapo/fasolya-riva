@@ -42,8 +42,8 @@ const rateText = (t: T, language: Language, s: SettingsState, c: SettingsCurrenc
   (c.isBase ? t("base_short") : c.rate && s.base ? rateLine(t, language, c.code, s.base.code, c.rate) : t("no_rate_short"));
 
 /** + Currency: small, at the end of the top bar (the phone: under the large title). */
-export function AddCurrency({ t, s }: Pick<P, "t" | "s">) {
-  return <Button variant="primary" className={styles.small} data-help="currency-add" disabled={s.loading}
+export function AddCurrency({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
+  return <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="currency-add" disabled={s.loading}
     onClick={(e) => s.open({ kind: "currency", currency: null }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("add_short")}</Button>;
 }
 
@@ -234,8 +234,8 @@ export function PartStrip({ t, s }: Pick<P, "t" | "s">) {
 }
 
 /** + Note: small, at the end of the top bar while Notes is shown. */
-export function AddNote({ t, s }: Pick<P, "t" | "s">) {
-  return <Button variant="primary" className={styles.small} data-help="note-add" onClick={(e) => s.openBiz("note", e.currentTarget.getBoundingClientRect())}>
+export function AddNote({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
+  return <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="note-add" onClick={(e) => s.openBiz("note", e.currentTarget.getBoundingClientRect())}>
     <Icon icon={Plus} />{t("note_short")}</Button>;
 }
 

@@ -96,6 +96,7 @@ export function LogTable({ t, language, s }: Omit<P, "touch">) {
 export function LogList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"> & { rtl: boolean; chosen?: boolean }) {
   if (s.loadError) return <Failed t={t} s={s} touch />;
   const Next = rtl ? ChevronLeft : ChevronRight;
+  if (!s.loading && s.rows.length === 0) return empty(t);   // nothing to show: the message alone, centred in the page's part (STRICT SCREEN RULES 23)
   return (
     <>
       <div className={styles.listHead}>
@@ -104,7 +105,6 @@ export function LogList({ t, language, s, rtl, chosen = true }: Omit<P, "touch">
       </div>
       <div className={styles.inset}>
         {s.loading && [0, 1, 2].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
-        {!s.loading && s.rows.length === 0 && empty(t)}
         <AnimatePresence mode="popLayout" initial={false}>
           {s.rows.map((e, i) => (
             <ListRow key={e.id} index={Math.min(i, 12)}>

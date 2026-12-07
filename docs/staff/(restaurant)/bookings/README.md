@@ -27,7 +27,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 
 ## Each device
 Large screen: the table beside the booking picked (340px column). Tablet: the bookings as one list with its sort picker.
-Phone: the list and its legend, then the booking with Back. Measured with no page scroll at 390×844, 820×1180 and 1180×820.
+Phone: the day switch under the large title, + Booking in the action bar at the bottom (owner, 2026-12-06), the list and its legend, then the booking with Back. Measured with no page scroll at 390×844, 820×1180 and 1180×820.
 
 ## Answers
 INVALID_VALUE, NOT_FOUND, BOOKING_OVERLAP, BOOKING_NOT_PENDING, BOOKING_BILL_OPEN, PLACE_UNAVAILABLE, PLACE_TAKEN,

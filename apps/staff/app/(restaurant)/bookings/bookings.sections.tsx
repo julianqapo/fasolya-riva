@@ -44,8 +44,8 @@ export function DayStrip({ t, s }: Pick<P, "t" | "s">) {
 }
 
 /** + Booking: small, at the end of the top bar (the phone: under the large title). */
-export function AddBooking({ t, s }: Pick<P, "t" | "s">) {
-  return <Button variant="primary" className={styles.small} data-help="booking-add" onClick={(e) => s.open({ kind: "booking", booking: null }, e.currentTarget.getBoundingClientRect())}>
+export function AddBooking({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
+  return <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="booking-add" onClick={(e) => s.open({ kind: "booking", booking: null }, e.currentTarget.getBoundingClientRect())}>
     <Icon icon={Plus} />{t("add_short")}</Button>;
 }
 
@@ -85,6 +85,7 @@ export function BookingTable({ t, language, s }: Omit<P, "touch">) {
 export function BookingList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"> & { rtl: boolean; chosen?: boolean }) {
   if (s.loadError) return <Failed t={t} s={s} touch />;
   const Next = rtl ? ChevronLeft : ChevronRight;
+  if (!s.loading && s.rows.length === 0) return empty(t);   // nothing to show: the message alone, centred in the page's part (STRICT SCREEN RULES 23)
   return (
     <>
       <div className={styles.listHead}>
@@ -93,7 +94,6 @@ export function BookingList({ t, language, s, rtl, chosen = true }: Omit<P, "tou
       </div>
       <div className={styles.inset}>
         {s.loading && [0, 1].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
-        {!s.loading && s.rows.length === 0 && empty(t)}
         <AnimatePresence mode="popLayout" initial={false}>
           {s.rows.map((b, i) => (
             <ListRow key={b.id} index={i}>

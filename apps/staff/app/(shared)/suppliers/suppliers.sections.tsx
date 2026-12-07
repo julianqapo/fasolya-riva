@@ -34,8 +34,8 @@ function Failed({ t, text, retry, touch }: { t: T; text: string; retry: () => vo
 }
 
 /** + Supplier: small, at the end of the top bar (the phone: under the large title). */
-export function AddSupplier({ t, s }: Pick<P, "t" | "s">) {
-  return <Button variant="primary" className={styles.small} data-help="supplier-add"
+export function AddSupplier({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
+  return <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="supplier-add"
     onClick={(e) => s.open({ kind: "supplier", supplier: null }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("add_supplier")}</Button>;
 }
 
@@ -69,6 +69,7 @@ export function SupplierTable({ t, language, s }: Omit<P, "touch">) {
 export function SupplierList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"> & { rtl: boolean; chosen?: boolean }) {
   if (s.loadError) return <Failed t={t} text={s.loadError} retry={s.retry} touch />;
   const Next = rtl ? ChevronLeft : ChevronRight;
+  if (!s.loading && s.shown.length === 0) return empty(t);   // nothing to show: the message alone, centred in the page's part (STRICT SCREEN RULES 23)
   return (
     <>
       <div className={styles.listHead}>
@@ -77,7 +78,6 @@ export function SupplierList({ t, language, s, rtl, chosen = true }: Omit<P, "to
       </div>
       <div className={styles.inset}>
         {s.loading && [0, 1, 2].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
-        {!s.loading && s.shown.length === 0 && empty(t)}
         <AnimatePresence mode="popLayout" initial={false}>
           {s.shown.map((x, i) => (
             <ListRow key={x.id} index={i}>

@@ -82,6 +82,7 @@ export function ExpenseTable({ t, language, s }: Omit<P, "touch">) {
 /** The tablet and the phone: the same expenses as one rounded list, its sort and "50 of 80" above it. */
 export function ExpenseList({ t, language, s }: Omit<P, "touch">) {
   if (s.pageError) return <Failed t={t} text={s.pageError} retry={s.retryPage} touch />;
+  if (!s.tableLoading && s.shown.length === 0) return empty(t);   // nothing to show: the message alone, centred in the page's part (STRICT SCREEN RULES 23)
   return (
     <>
       <div className={styles.listHead}>
@@ -90,7 +91,6 @@ export function ExpenseList({ t, language, s }: Omit<P, "touch">) {
       </div>
       <div className={styles.inset}>
         {s.tableLoading && [0, 1, 2].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
-        {!s.tableLoading && s.shown.length === 0 && empty(t)}
         <AnimatePresence mode="popLayout" initial={false}>
           {s.shown.map((e, i) => (
             <ListRow key={e.id} index={i}>

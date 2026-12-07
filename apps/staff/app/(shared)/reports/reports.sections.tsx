@@ -99,6 +99,7 @@ export function MonthTable({ t, language, s }: Omit<P, "touch">) {
 /** The phone: the same month-ends as one rounded list, its sort and "12 of 12" above it. */
 export function MonthList({ t, language, s }: Omit<P, "touch">) {
   if (s.pageError) return <Failed t={t} s={s} touch />;
+  if (!s.monthsLoading && s.months.length === 0) return empty(t);   // nothing to show: the message alone, centred in the page's part (STRICT SCREEN RULES 23)
   return (
     <>
       <div className={styles.listHead}>
@@ -107,7 +108,6 @@ export function MonthList({ t, language, s }: Omit<P, "touch">) {
       </div>
       <div className={styles.inset}>
         {s.monthsLoading && [0, 1].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
-        {!s.monthsLoading && s.months.length === 0 && empty(t)}
         {s.months.map((x) => (
           <div key={`${x.month}-${x.currency.id}`} className={styles.insetRow}>
             <span className={styles.rowText}><span>{monthCell(language, x)}</span>

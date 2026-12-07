@@ -72,6 +72,7 @@ export function ApprovedList({ t, language, s, rtl, chosen = true }: P & { rtl: 
   const a = s.approved;
   if (a.loadError) return <Failed t={t} s={s} touch />;
   const Next = rtl ? ChevronLeft : ChevronRight;
+  if (!a.loading && a.rows.length === 0) return empty(t);   // nothing to show: the message alone, centred in the page's part (STRICT SCREEN RULES 23)
   return (
     <>
       <div className={styles.listHead}>
@@ -80,7 +81,6 @@ export function ApprovedList({ t, language, s, rtl, chosen = true }: P & { rtl: 
       </div>
       <div className={styles.inset}>
         {a.loading && [0, 1].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
-        {!a.loading && a.rows.length === 0 && empty(t)}
         <AnimatePresence mode="popLayout" initial={false}>
           {a.rows.map((o, i) => (
             <ListRow key={o.id} index={i}>

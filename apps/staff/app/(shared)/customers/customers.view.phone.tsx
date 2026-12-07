@@ -17,7 +17,8 @@ export function CustomersPhone({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/customers/")} title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={customersHelp} t={t} rtl={rtl} />}
-      band={level === 0 ? <><FilterStrip t={t} language={language} s={s} /><AddCustomer t={t} s={s} /></> : undefined}>
+      band={level === 0 ? <FilterStrip t={t} language={language} s={s} /> : undefined}
+      phoneActions={level === 0 ? <AddCustomer t={t} s={s} touch /> : undefined}>   {/* the page's main action under the thumb, in the phone's action bar (owner, 2026-12-06) */}
       {/* a new key slides the next level in from the reading end: the list, or the chosen customer */}
       <m.div key={level} className={styles.level} initial={{ opacity: 0, x: reduce ? 0 : (rtl ? -28 : 28) }} animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.22 }}>

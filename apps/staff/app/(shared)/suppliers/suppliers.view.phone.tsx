@@ -18,7 +18,7 @@ export function SuppliersPhone({ t, language, rtl, s }: ViewProps) {
   const level = s.picked !== null && s.shown.some((x) => x.id === s.picked) ? 1 : 0;
   return (
     <StaffShell nav={staffNav(t, "/suppliers/")} title={t("title")} subtitle={t("subtitle")} t={t}
-      headerActions={<HelpButton help={suppliersHelp} t={t} rtl={rtl} />} band={level === 0 ? <AddSupplier t={t} s={s} /> : undefined}>
+      headerActions={<HelpButton help={suppliersHelp} t={t} rtl={rtl} />} phoneActions={level === 0 ? <AddSupplier t={t} s={s} touch /> : undefined}>   {/* the page's main action under the thumb, in the phone's action bar (owner, 2026-12-06) */}
       {/* a new key slides the next level in from the reading end: the list, or the chosen supplier */}
       <m.div key={level} className={styles.level} initial={{ opacity: 0, x: reduce ? 0 : (rtl ? -28 : 28) }} animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.22 }}>
