@@ -80,16 +80,16 @@
 .pair { display: grid; gap: clamp(8px, 1.6dvh, 14px); }
 .why { grid-area: why; display: grid; align-content: start; padding: clamp(14px, 2.2dvh, 20px);
   border-radius: 12px; background: var(--bg-surface); border: 1px solid var(--border-hairline); box-shadow: var(--elev-1); }
-.whyHead { display: flex; align-items: center; gap: 12px; padding-bottom: clamp(10px, 1.6dvh, 14px); border-bottom: 1px solid var(--border-hairline);
-  transition: padding var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out); }
-.whyClosed .whyHead { padding-bottom: 0; border-bottom-color: transparent; }
+/* the hairline under the head belongs to the body, so it folds away with it (Reveal); nothing animates padding
+   (STRICT SCREEN RULES 8: only transform and opacity) */
+.whyHead { display: flex; align-items: center; gap: 12px; }
 .whyTitle { flex: 1; min-width: 0; text-align: start; font-size: 16px; }
 .whyRequired { margin: 0; font-size: 13px; color: var(--text-secondary); }
 .whyToggle { width: 100%; margin: 0; padding-inline: 0; padding-top: 0; border: 0; background: transparent; color: inherit;
   font: inherit; cursor: pointer; border-radius: 10px; }
 .whyToggle:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 4px; }
 .whyChevron { flex: none; display: grid; color: var(--text-secondary); }
-.whyBody { display: grid; gap: clamp(10px, 1.6dvh, 14px); padding-top: clamp(10px, 1.6dvh, 14px); }
+.whyBody { display: grid; gap: clamp(10px, 1.6dvh, 14px); padding-top: clamp(10px, 1.6dvh, 14px); border-top: 1px solid var(--border-hairline); }
 .whyIcon { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center;
   background: var(--accent-primary-tint); color: var(--accent-primary-text); box-shadow: var(--elev-1); }
 .whyList { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(8px, 1.4dvh, 12px); }

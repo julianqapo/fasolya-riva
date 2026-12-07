@@ -59,6 +59,12 @@ h1, h2, h3, h4 {
 }
 
 button, input, select, textarea { font: inherit; }
+
+/* Arabic, Syriac and Kurdish letters join: any letter spacing, plus or minus, pulls a word apart (owner, 2026-12-06).
+   So every right-to-left element has 0, here once for the whole app, over every page's own value; an element marked
+   dir="ltr" (the 6-digit code, an email) keeps its own, since its digits do not join. Why here and not
+   per page: 59 places set letter spacing (headings, numbers, section titles); one forgotten page breaks its words. */
+:dir(rtl), :dir(rtl)::before, :dir(rtl)::after { letter-spacing: 0 !important; }
 button, label, nav a { font-weight: 500; }
 
 /* Respect the device's and the app's "reduce animations" setting (ui-instructions.txt section 6). */

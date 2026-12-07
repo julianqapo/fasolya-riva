@@ -46,8 +46,6 @@
 .headTitle { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .sec { padding: 16px 16px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
-/* Arabic, Syriac and Kurdish letters join: any letter spacing pulls a word apart, so it is 0 right to left */
-.sec:dir(rtl), .headTitle:dir(rtl) { letter-spacing: 0; }
 .row { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 6px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; text-align: start; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out); }

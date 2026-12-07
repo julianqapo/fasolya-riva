@@ -157,3 +157,11 @@ test("every table is the shared Table", () => {
   const table = readFileSync("shared/ui/components/Table.tsx", "utf8");
   assert.match(table, /sort: Sort; onSort: \(next: Sort\) => void; paging: Paging;/, "the shared Table takes its sort and its paging, never optional");
 });
+
+// Right to left, letter spacing pulls joined Arabic, Syriac and Kurdish letters apart; base.css turns it off for the whole
+// app in one rule, over every page's own value (59 places set one). Removed, every heading and total breaks its words.
+test("base.css: no letter spacing on a right-to-left screen", () => {
+  const base = readFileSync("shared/ui/base.css", "utf8");
+  assert.match(base, /:dir\(rtl\)[^{]*\{\s*letter-spacing:\s*0 !important;\s*\}/,
+    "base.css must set letter-spacing: 0 !important on every right-to-left element");
+});

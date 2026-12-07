@@ -147,7 +147,6 @@ svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .b-g{background:rgba(52,199,89,.16);color:var(--green-t)}.b-o{background:rgba(255,149,0,.16);color:var(--warn-t)}
 .b-r{background:rgba(255,59,48,.14);color:var(--red-t)}.b-p{background:rgba(175,82,222,.14);color:var(--res-t)}
 .sec{font:600 11px var(--f);color:var(--label2);text-transform:uppercase;padding:16px 16px 8px;letter-spacing:.02em}
-.sec:dir(rtl){letter-spacing:0} /* joined letters: no spacing right to left */
 .tot{border-top:.5px solid var(--sep);padding:12px 16px 4px;display:flex;flex-direction:column;gap:6px;font:13px var(--f);color:var(--label2)}
 .tot div{display:flex;justify-content:space-between}
 .tot .big{font:600 22px var(--f);color:var(--label)}
@@ -314,3 +313,5 @@ svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .off-l{display:flex;gap:10px;align-items:center;text-align:start;font-size:14px;inline-size:100%;padding:8px 10px;border-radius:10px}
 .off-l .i{flex:none;color:var(--label2)}
 .off-hl{background:var(--accent-tint);color:var(--accent-text)}.off-hl .i{color:var(--accent-text)}
+/* Arabic, Syriac and Kurdish letters join: no letter spacing right to left, as shared/ui/base.css does */
+:dir(rtl){letter-spacing:0!important}

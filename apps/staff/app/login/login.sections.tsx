@@ -214,7 +214,7 @@ function CurrencyWhy({ t, collapsible }: { t: T; collapsible: boolean }) {
     </>
   );
   return (
-    <aside className={`${styles.why} ${open ? "" : styles.whyClosed}`}>
+    <aside className={styles.why}>
       {collapsible ? (
         <button type="button" className={`${styles.whyHead} ${styles.whyToggle}`} aria-expanded={open} data-help="currency-why"
           onClick={(e) => {

@@ -51,7 +51,9 @@ grey surfaces, `1px` hairlines, soft thin shadows, the device's own font.
   shows as empty boxes and Arabic falls back to a random font (section 4).
 - Smoothing: `-webkit-font-smoothing: antialiased;` and `-moz-osx-font-smoothing: grayscale;`.
 - Headings and numbers (totals, counters, timers): weight `600`, letter-spacing `-0.02em`, `tabular-nums` (digits keep
-  their width, so a running timer does not jiggle), color `--text-primary`.
+  their width, so a running timer does not jiggle), color `--text-primary`. Right to left, letter-spacing is always 0
+  (shared/ui/base.css, one rule for the whole app; owner, 2026-12-06): Arabic, Syriac and Kurdish letters join, and any
+  spacing pulls a word apart.
 - Buttons, navigation items and labels: weight `500`.
 - Body text: weight `400`, line-height `1.55`.
 
