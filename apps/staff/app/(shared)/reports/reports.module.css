@@ -1,21 +1,21 @@
 /* apps/staff/app/(shared)/reports/reports.module.css — the Reports page's own layout, as designed in
    parked/apple-design/studio.html. Tokens only, logical sides only. */
 /* the page: the cards over the month-end table, edge to edge on the grey page colour */
-.body { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: clamp(10px, 1.6dvh, 14px); padding: 14px;
+.body { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: clamp(12px, 1.6dvh, 16px); padding: 16px;
   background: var(--bg-canvas); }
 /* the phone: the month list keeps at least 180px under the cards; on a phone too short for both, the body scrolls inside
    itself (the page never does). Before, the list got 0px on a 360×600 phone and vanished under the cards (STRICT SCREEN
    RULES 22, owner 2026-12-01). */
-.phoneBody { padding: 8px 16px 10px; grid-template-rows: auto minmax(180px, 1fr); overflow-y: auto; overscroll-behavior: contain; }
+.phoneBody { padding: 8px 16px 12px; grid-template-rows: auto minmax(180px, 1fr); overflow-y: auto; overscroll-behavior: contain; }
 .cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-.phoneBody .cards { grid-template-columns: 1fr 1fr; gap: 10px; }
-.card { display: grid; gap: 6px; align-content: start; padding: 14px; border-radius: 12px; background: var(--bg-surface); box-shadow: var(--elev-1); }
-.cardTitle { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-secondary); }
+.phoneBody .cards { grid-template-columns: 1fr 1fr; gap: 12px; }
+.card { display: grid; gap: 8px; align-content: start; padding: 16px; border-radius: 12px; background: var(--bg-surface); box-shadow: var(--elev-1); }
+.cardTitle { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-secondary); }
 .big { font-size: clamp(18px, 2.8dvh, 24px); font-weight: 700; overflow-wrap: break-word; }   /* its currency wraps when it does not fit, never cut (STRICT SCREEN RULES 14) */
 .phoneBody .big { font-size: 17px; }
 .line { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
 .months { min-height: 0; display: flex; flex-direction: column; }
-.sec { padding: 0 4px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
+.sec { padding: 0 4px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
 .tableArea { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: var(--bg-surface); }
 .listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 /* the table's cells (the table itself is the shared Table) */
@@ -23,12 +23,12 @@
 .subCell { font-size: 12px; color: var(--text-secondary); text-align: start; }
 .r { text-align: end; }
 /* the list on the phone */
-.listHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 8px; }
+.listHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 2px 8px; }
 .listCount { font-size: 12px; color: var(--text-secondary); }
 .inset { border-radius: 12px; overflow: hidden; background: var(--bg-surface); }
-.insetRow { min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--border-hairline); font-size: 15px; }
+.insetRow { min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--border-hairline); font-size: 15px; }
 .insetRow:last-child { border-bottom: 0; }
 .rowText { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .amount { flex: none; font-weight: 600; white-space: nowrap; }
-.empty { display: grid; justify-items: center; gap: 10px; padding: 32px 12px; color: var(--text-muted); text-align: center; }
+.empty { display: grid; justify-items: center; gap: 12px; padding: 32px 12px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }

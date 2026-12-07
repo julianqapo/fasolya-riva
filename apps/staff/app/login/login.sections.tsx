@@ -54,7 +54,7 @@ export function LoginHeader({ t, rtl, s }: { t: T; rtl: boolean; s: LoginState }
  *  are already signed in, so the choice means nothing there) and open again if they go back. */
 export function LoginChoice({ t, s }: { t: T; s: LoginState }) {
   return (
-    <Reveal show={!creatingBusiness(s)} gap={14} className={styles.choice}>
+    <Reveal show={!creatingBusiness(s)} gap={16} className={styles.choice}>
       <LoginTabs t={t} s={s} />
       <ModeHint t={t} s={s} />
     </Reveal>
@@ -243,7 +243,7 @@ function CurrencyWhy({ t, collapsible }: { t: T; collapsible: boolean }) {
 function Problem({ t, error, minutes = 0 }: { t: T; error: string | null; minutes?: number }) {
   const text = error === "error.LOGIN_BLOCKED" && minutes ? t("error.LOGIN_BLOCKED_FOR", { n: minutes }) : error ? t(error) : "";
   return (
-    <Reveal show={!!error} gap={14}>
+    <Reveal show={!!error} gap={16}>
       <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{text}</p>
     </Reveal>
   );

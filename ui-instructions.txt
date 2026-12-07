@@ -55,6 +55,9 @@ grey surfaces, `1px` hairlines, soft thin shadows, the device's own font.
   (shared/ui/base.css, one rule for the whole app; owner, 2026-12-06): Arabic, Syriac and Kurdish letters join, and any
   spacing pulls a word apart.
 - Buttons, navigation items and labels: weight `500`.
+- Spacing (owner, 2026-12-06): every gap, padding, margin and inset is a multiple of 4px (4, 8, 12, 16, 20, 24…); only a
+  1-2px nudge inside a small control is allowed. Why: 6, 10 and 14 beside 8, 12 and 16 made the rhythm uneven, so rows,
+  titles and cards stopped lining up. Example: the Bill's rows started at 14px under section titles at 16px.
 - Bold (owner, 2026-12-06): weight `700` only for titles and totals of `17px` or more (the large title, a bill's total,
   a window's big amount); every smaller bold text is `600`, and nothing is `800`. Why: bold small text everywhere
   shouts, so nothing stands out; the big title and the total still lead.

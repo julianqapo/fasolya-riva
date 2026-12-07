@@ -4,33 +4,33 @@
    --text-secondary, --label3 --text-muted, --sep --border-hairline, --fill --bg-canvas, --bg --bg-card). */
 
 /* ===== Phone ===== */
-.pshell { display: flex; flex-direction: column; height: 100dvh; padding-top: max(env(safe-area-inset-top), 10px);
+.pshell { display: flex; flex-direction: column; height: 100dvh; padding-top: max(env(safe-area-inset-top), 12px);
   background: var(--bg-surface); overflow: hidden; }
 .ptop { flex: none; padding: 0 16px; }
 .nb { display: flex; justify-content: space-between; align-items: center; height: 34px; color: var(--accent-primary-text); font-size: 17px; }
 .bk { display: flex; align-items: center; gap: 2px; cursor: pointer; border: 0; background: none; color: inherit; font-size: 17px; font-weight: 400; padding: 0; }
-.nbt { display: flex; gap: 6px; align-items: center; }
+.nbt { display: flex; gap: 8px; align-items: center; }
 .lt { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
 /* a title with a button after it (a place's pin star) starts 4px lower, so the star's touch is below the scan button's */
 .lt.ltAfter { margin-top: 4px; }
 .psub { margin: 0; font-size: 13px; color: var(--text-secondary); padding: 1px 0 8px; }
-.ptools { padding: 0 0 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ptools { padding: 0 0 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 /* the body is a column: its lists (ui.list) shrink to the room left and scroll inside themselves, while titles, cards,
    totals and buttons stay in view (owner, 2026-11-29: "the screen should fit everything; a list scrolls within itself").
    The body itself scrolls only as a last resort, on a phone too small even for the parts that are not lists. */
 .body { display: flex; flex-direction: column; }
 /* the content starts a group gap under the title or the tools (their own 10px included) */
-.pshell .body { flex: 1; min-height: 0; overflow: auto; padding: calc(var(--space-group) - 10px) 16px 12px; }
+.pshell .body { flex: 1; min-height: 0; overflow: auto; padding: calc(var(--space-group) - 12px) 16px 12px; }
 .pshell .detailIn { padding: 0; background: var(--bg-card); display: flex; flex-direction: column; }
 /* the order (or another detail) open on the phone: the whole screen takes the card colour, so the sheet reads as one piece;
    before, its title sat on black and its lines on grey in dark mode (light mode has white for both) */
 .pshell.pdet { background: var(--bg-card); }
 /* the floating tab bar: frosted, round, the chosen tab in orange */
-.tabs { flex: none; margin: 0 14px max(env(safe-area-inset-bottom), 14px); height: 62px; border-radius: 31px; padding: 0 6px;
+.tabs { flex: none; margin: 0 16px max(env(safe-area-inset-bottom), 16px); height: 62px; border-radius: 31px; padding: 0 8px;
   display: flex; justify-content: space-around; align-items: center;
   background: color-mix(in srgb, var(--bg-card) 82%, transparent); backdrop-filter: blur(20px);
   box-shadow: var(--elev-3); border: 1px solid var(--border-hairline); }
-.tab { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 500;
+.tab { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: 500;
   color: var(--text-secondary); width: 70px; text-decoration: none; transition: color var(--dur-fast) var(--ease-out); }
 .tab.on { color: var(--accent-primary); }
 
@@ -43,35 +43,35 @@
   padding: 0 28px; border-bottom: 0.5px solid var(--border-hairline); }
 .cbrand { justify-self: start; }
 .cshell[data-layout="tablet"] .ctop { height: 70px; }
-.cbrand { display: flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); text-decoration: none; }
+.cbrand { display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); text-decoration: none; }
 .cbrand i { width: 34px; height: 34px; border-radius: 9px; overflow: hidden; flex: none; box-shadow: var(--elev-1); }   /* the shared AppLogo fills it */
 .ctabs { display: flex; gap: 4px; background: var(--bg-canvas); border-radius: 99px; padding: 4px; }
-.ctabs a { font-size: 14px; font-weight: 600; padding: 7px 20px; border-radius: 99px; color: var(--text-secondary); text-decoration: none;
-  display: flex; gap: 6px; align-items: center; transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
-.cshell[data-layout="tablet"] .ctabs a { font-size: 16px; padding: 9px 24px; }
+.ctabs a { font-size: 14px; font-weight: 600; padding: 8px 20px; border-radius: 99px; color: var(--text-secondary); text-decoration: none;
+  display: flex; gap: 8px; align-items: center; transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
+.cshell[data-layout="tablet"] .ctabs a { font-size: 16px; padding: 8px 24px; }
 .ctabs a.on { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--elev-1); }
-.ctools { display: flex; align-items: center; gap: 10px; justify-self: end; min-width: 0; max-width: 100%; }
+.ctools { display: flex; align-items: center; gap: 12px; justify-self: end; min-width: 0; max-width: 100%; }
 .ctools > * { flex-shrink: 0; }
 /* an upright tablet: the detail card narrows to 280px so the page keeps the room; the tabs pill narrows and the brand keeps only its F, so the top bar's tools stay on the screen */
-@media (max-width: 900px) { .cshell[data-layout="tablet"] .ctabs a { padding: 9px 14px; } .cshell[data-layout="tablet"] .cbrand b { display: none; } .cshell[data-layout="tablet"] .ctop { gap: 14px; padding: 0 20px; } }
+@media (max-width: 900px) { .cshell[data-layout="tablet"] .ctabs a { padding: 8px 16px; } .cshell[data-layout="tablet"] .cbrand b { display: none; } .cshell[data-layout="tablet"] .ctop { gap: 16px; padding: 0 20px; } }
 .avMe { display: grid; cursor: pointer; }
 /* the page takes the whole width and height of the screen (owner, 2026-11-29: "take the full width"; before, it stopped
    at 1240px and a 1920 screen was empty at the sides) */
-.cmain { flex: 1; min-height: 0; display: flex; gap: 24px; padding: 0 28px 22px; width: 100%; }
+.cmain { flex: 1; min-height: 0; display: flex; gap: 24px; padding: 0 28px 24px; width: 100%; }
 /* the page is a container: its parts (the menu's sections, Account's columns) follow the room left beside the detail card */
 .cpage { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; container-type: inline-size; }
-.chead { padding: 22px 0 6px; }
+.chead { padding: 24px 0 8px; }
 .chead.chNo { padding-bottom: 0; }
-.chead h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.025em; display: flex; align-items: center; gap: 6px; }
+.chead h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.025em; display: flex; align-items: center; gap: 8px; }
 .chead p { margin: 2px 0 0; font-size: 15px; color: var(--text-secondary); }
 .cback { display: inline-flex; align-items: center; gap: 2px; color: var(--accent-primary-text); font-size: 14px; font-weight: 600;
-  cursor: pointer; margin-bottom: 6px; border: 0; background: none; padding: 0; }
+  cursor: pointer; margin-bottom: 8px; border: 0; background: none; padding: 0; }
 /* the body scrolls too, so it leaves the same room as a card list (ui.module.css .cards), reaching into the page's margin */
 .cpage .body { flex: 1; min-height: 0; overflow: auto; margin: calc(var(--space-group) - 4px) -16px -20px; padding: 4px 16px 24px; }   /* a group gap under the heading or the band */
 /* a tablet is touched: 6px more above, so the 48px touch of a row of chips over the page (9px under each chip) ends
    before the first card starts */
-.cshell[data-layout="tablet"] .cpage .body { padding-top: 10px; margin-top: calc(var(--space-group) - 10px); }
-.cdetail { width: clamp(280px, 28vw, 400px); margin-top: 22px; border-radius: 22px; background: var(--bg-card); box-shadow: var(--elev-3); border: 1px solid var(--border-hairline);
+.cshell[data-layout="tablet"] .cpage .body { padding-top: 12px; margin-top: calc(var(--space-group) - 12px); }
+.cdetail { width: clamp(280px, 28vw, 400px); margin-top: 24px; border-radius: 22px; background: var(--bg-card); box-shadow: var(--elev-3); border: 1px solid var(--border-hairline);
   display: flex; flex-direction: column; min-height: 0; overflow: hidden; flex: none; }
 
 /* ===== Large screen: a Mac app (owner, 2026-11-29: the Mac sidebar) =====
@@ -79,21 +79,21 @@
    Fasolya at the top, the four sections (the open one tinted orange), the customer at the foot. Collapsed, it keeps the
    icons only; the choice is remembered on this device and the change glides (Framer Motion layout: transforms only). */
 .mshell { display: flex; height: 100dvh; background: var(--bg-surface); overflow: hidden; }
-.side { flex: none; width: 232px; display: flex; flex-direction: column; gap: 4px; padding: 14px 12px 12px; background: var(--bg-canvas);
+.side { flex: none; width: 232px; display: flex; flex-direction: column; gap: 4px; padding: 16px 12px 12px; background: var(--bg-canvas);
   border-inline-end: 0.5px solid var(--border-hairline); overflow: hidden; }
-.side.rail { width: 68px; align-items: center; padding-inline: 10px; }
-.sbrand { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 6px; margin-bottom: 10px; color: var(--text-primary); text-decoration: none; }
+.side.rail { width: 68px; align-items: center; padding-inline: 12px; }
+.sbrand { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 8px; margin-bottom: 12px; color: var(--text-primary); text-decoration: none; }
 .sbrand i { width: 30px; height: 30px; border-radius: 8px; overflow: hidden; flex: none; box-shadow: var(--elev-1); }
 .sbrand b { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
 .snav { display: flex; flex-direction: column; gap: 2px; }
-.snav a { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 8px; color: var(--text-primary); text-decoration: none;
+.snav a { display: flex; align-items: center; gap: 12px; height: 34px; padding: 0 12px; border-radius: 8px; color: var(--text-primary); text-decoration: none;
   font-size: 14px; font-weight: 500; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .snav a svg { color: var(--accent-primary-text); flex: none; }
 .snav a:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
 .snav a.on { background: var(--accent-primary-tint); color: var(--accent-primary-text); font-weight: 600; }
 .rail .snav a { width: 44px; justify-content: center; padding: 0; }
 /* the customer at the foot of the sidebar: picture, name, email; tapped, Account */
-.sme { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; color: var(--text-primary); text-decoration: none;
+.sme { margin-top: auto; display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 10px; color: var(--text-primary); text-decoration: none;
   transition: background-color var(--dur-fast) var(--ease-out); }
 .sme:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
 .smeText { display: flex; flex-direction: column; min-width: 0; }
@@ -102,7 +102,7 @@
 .smeText em { font-style: normal; font-size: 11px; color: var(--text-secondary); overflow-wrap: anywhere; }
 /* the content: a slim toolbar, then the page and its inspector, edge to edge */
 .mmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.mbar { flex: none; height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 20px 0 14px; }
+.mbar { flex: none; height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 20px 0 16px; }
 .mtool { width: 32px; height: 30px; border-radius: 7px; display: grid; place-items: center; color: var(--text-secondary); border: 0; background: none; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out); }
 .mtool:hover { background: var(--bg-canvas); }
@@ -115,20 +115,20 @@
 .mbody { flex: 1; min-height: 0; display: flex; }
 .mpage { padding: 0 28px 20px; }
 .mhead { padding: 4px 0 8px; }
-.mhead h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; display: flex; align-items: center; gap: 6px; }
+.mhead h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; display: flex; align-items: center; gap: 8px; }
 .mhead p { margin: 2px 0 0; font-size: 14px; color: var(--text-secondary); }
 /* the inspector: the chosen thing's detail at the end, full height, split off by a hairline (no floating card) */
 .insp { flex: none; width: clamp(300px, 26vw, 380px); display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-card);
   border-inline-start: 0.5px solid var(--border-hairline); }
 /* phone and tablet: Back looks the same but takes a 48px tall touch (it measured 22 and 17) */
 .bk, .cback { position: relative; }
-.bk::after, .cback::after { content: ""; position: absolute; inset: -16px -6px; }
+.bk::after, .cback::after { content: ""; position: absolute; inset: -16px -8px; }
 /* the phone's tabs take the tab bar's whole height under the finger (they measured 40 tall) */
 .tab { align-self: stretch; justify-content: center; }
 /* the tablet's top bar: the tabs (38), Fasolya and the picture (34) take a 48px touch without changing their look */
 .ctabs a, .cbrand, .avMe { position: relative; }
-.ctabs a::after { content: ""; position: absolute; inset: -5px 0; }
-.cbrand::after, .avMe::after { content: ""; position: absolute; inset: -7px; }
+.ctabs a::after { content: ""; position: absolute; inset: -4px 0; }
+.cbrand::after, .avMe::after { content: ""; position: absolute; inset: -8px; }
 /* touch: scan, the bell, the picture and the "?" 16px apart, so each one's 48px touch area is its own (6px apart, they
    covered each other's) */
 .nbt { gap: 16px; }

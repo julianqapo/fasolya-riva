@@ -3,17 +3,17 @@
    the screen's height and every size follows it (dvh); the card scrolls inside itself as a last resort. */
 .center { height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); place-items: center;
   padding: clamp(12px, 3dvh, 40px) 20px; overflow: hidden; }
-.column { width: 100%; max-height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: clamp(8px, 1.8dvh, 26px); }
+.column { width: 100%; max-height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: clamp(8px, 1.8dvh, 28px); }
 .column > * { flex: none; }
 .column > .card { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .desktopColumn { max-width: 400px; }
 .tabletColumn { max-width: 520px; }
 .phoneColumn { max-width: 420px; }
-.phone { padding-top: max(clamp(10px, 2.5dvh, 28px), env(safe-area-inset-top)); padding-bottom: max(clamp(10px, 2dvh, 24px), env(safe-area-inset-bottom)); }
-.card { display: grid; gap: clamp(8px, 1.6dvh, 18px); padding: clamp(14px, 2.8dvh, 28px) clamp(16px, 2.8dvh, 28px);
+.phone { padding-top: max(clamp(12px, 2.5dvh, 28px), env(safe-area-inset-top)); padding-bottom: max(clamp(12px, 2dvh, 24px), env(safe-area-inset-bottom)); }
+.card { display: grid; gap: clamp(8px, 1.6dvh, 20px); padding: clamp(16px, 2.8dvh, 28px) clamp(16px, 2.8dvh, 28px);
   border-radius: 14px; background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-2); }
 
-.brand { display: grid; justify-items: center; gap: clamp(4px, 1.2dvh, 10px); text-align: center; }
+.brand { display: grid; justify-items: center; gap: clamp(4px, 1.2dvh, 12px); text-align: center; }
 .mark { width: clamp(44px, 9dvh, 76px); height: clamp(44px, 9dvh, 76px); border-radius: clamp(14px, 2.6dvh, 22px); display: block;
   overflow: hidden; box-shadow: var(--elev-2); }
 .brandTitle { margin: 0; font-size: clamp(19px, 3.3dvh, 28px); }
@@ -24,8 +24,8 @@
   border-bottom: 1px solid var(--border-hairline); }
 .title { margin: 0; font-size: 17px; font-weight: 700; }
 
-.stage { display: grid; gap: clamp(10px, 1.8dvh, 16px); }
-.lines { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.stage { display: grid; gap: clamp(12px, 1.8dvh, 16px); }
+.lines { display: grid; justify-items: center; gap: 8px; text-align: center; }
 .stageIcon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; box-shadow: var(--elev-1); margin-bottom: 4px; }
 .ok { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
 .wait { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
@@ -34,7 +34,7 @@
 .line { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.5; max-width: 36ch; }
 .hint { margin: 0; color: var(--text-secondary); font-size: 14px; text-align: center; }
 
-.form { display: grid; gap: clamp(8px, 1.6dvh, 14px); }
+.form { display: grid; gap: clamp(8px, 1.6dvh, 16px); }
 .passwordRow { display: flex; gap: 8px; align-items: stretch; }
 .password { flex: 1; }
 .show { flex: none; width: 52px; border-radius: 12px; border: 1px solid var(--border-input); background: var(--bg-canvas);
@@ -49,15 +49,15 @@
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 /* also inside a part that opens and closes, which is not a grid */
 .again .submit { display: flex; width: fit-content; margin-inline: auto; }
-.error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
+.error { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
 
 /* "Starting…" before the copy's first count (the bar itself is the shared ProgressBar) */
 .count { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 8px; font-size: 13px;
   color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 
 /* TRYING HYBRID AGAIN: set apart from the stage by a hairline; the warning about changes never sent in the highlight */
-.again { display: grid; gap: 12px; padding-block-start: 14px; border-block-start: 1px solid var(--border-hairline); }
-.warn { display: grid; gap: 8px; justify-items: center; padding: 12px 14px; border-radius: 12px; background: var(--accent-highlight-tint); }
+.again { display: grid; gap: 12px; padding-block-start: 16px; border-block-start: 1px solid var(--border-hairline); }
+.warn { display: grid; gap: 8px; justify-items: center; padding: 12px 16px; border-radius: 12px; background: var(--accent-highlight-tint); }
 .warn .line { color: var(--accent-highlight-text); text-align: center; }
 
 /* emergency mode: this PC's own address beside the QR code that opens it, so the Ready card stays short enough for the photo
@@ -86,5 +86,5 @@
   .mark { width: clamp(44px, 6.4dvh, 56px); height: clamp(44px, 6.4dvh, 56px); border-radius: 16px; } .brandTitle { font-size: clamp(19px, 2.6dvh, 22px); } }
 /* a short screen: the mark beside its name, and the asking form's first line steps aside, so "no internet" under the button is
    seen without scrolling (a laptop of 1366×600; it was below the fold) */
-@media (max-height: 680px) { .brand { grid-auto-flow: column; align-items: center; justify-content: center; gap: 10px; }
+@media (max-height: 680px) { .brand { grid-auto-flow: column; align-items: center; justify-content: center; gap: 12px; }
   .mark { width: 32px; height: 32px; border-radius: 10px; } .askHint { display: none; } }

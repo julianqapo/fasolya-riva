@@ -8,13 +8,13 @@
      the top.
    Why: two columns of rows stretched across a 1920 screen left 900px between a label and its arrow, started at different
    heights and looked unplanned. Red rows for what cannot be undone. Tokens only, logical sides only. */
-.page { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; }
-.groups { display: flex; flex-direction: column; gap: 6px; }
+.page { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
+.groups { display: flex; flex-direction: column; gap: 8px; }
 .edit { display: none; }
 
 /* the phone */
 [data-layout="phone"] .page, [data-layout="phone"] .groups { gap: 2px; }
-[data-layout="phone"] .page h2 { font-size: 15px; padding: 12px 2px 6px; }
+[data-layout="phone"] .page h2 { font-size: 15px; padding: 12px 2px 8px; }
 [data-layout="phone"] .rows > * { min-height: 48px; }
 [data-layout="phone"] .page .me { min-height: 64px; }
 
@@ -27,7 +27,7 @@
   .profile { grid-area: profile; box-shadow: var(--elev-1); }
   .choices { grid-area: choices; } .orders { grid-area: orders; } .data { grid-area: data; }
   .group { background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 18px; overflow: hidden; box-shadow: var(--elev-1); }
-  .group h2 { padding: 14px 16px 12px; border-bottom: 0.5px solid var(--border-hairline); font-size: 15px; }
+  .group h2 { padding: 16px 16px 12px; border-bottom: 0.5px solid var(--border-hairline); font-size: 15px; }
   .group .rows { border: 0; border-radius: 0; }
 }
 /* a sideways tablet and a computer: the profile card at the start with Your data under it (what is about you), and the
@@ -35,12 +35,12 @@
 @container (min-width: 900px) {
   .page { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "profile choices orders" "data choices orders";
     grid-template-rows: auto 1fr; gap: var(--space-group); }
-  .profile .me { flex-direction: column; justify-content: center; text-align: center; gap: 6px; padding: 26px 18px 18px; }
-  .profile .me > :first-child { width: 96px; height: 96px; font-size: 32px; margin-bottom: 6px; box-shadow: var(--elev-2); }
+  .profile .me { flex-direction: column; justify-content: center; text-align: center; gap: 8px; padding: 28px 20px 20px; }
+  .profile .me > :first-child { width: 96px; height: 96px; font-size: 32px; margin-bottom: 8px; box-shadow: var(--elev-2); }
   .profile .who b { font-size: 20px; font-weight: 700; }
   .who { overflow-wrap: anywhere; }
   .arrow { display: none; }
-  .edit { display: block; margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--accent-primary-text); }
+  .edit { display: block; margin-top: 12px; font-size: 14px; font-weight: 600; color: var(--accent-primary-text); }
 }
 .me { min-height: 72px; }
 .me b { display: block; font-size: 16px; font-weight: 600; }

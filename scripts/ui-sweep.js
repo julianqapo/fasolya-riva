@@ -23,8 +23,10 @@
   const busy = (e) => {
     const st = e.style, c = getComputedStyle(e);
     if (!st.transform && !st.opacity) return false;
-    // a window's veil and its line of light rest half seen; taken for moving, no open window was ever measured (2026-12-03)
-    if (e.getAttribute("aria-hidden") === "true") return false;
+    // a window's veil and its line of light rest half seen; taken for moving, no open window was ever measured (2026-12-03).
+    // Anything inside a hidden part too: Inventory's stock bars are drawn with a fixed scaleX, and were taken for moving
+    // on every size, so Inventory was never measured (2026-12-06)
+    if (e.closest('[aria-hidden="true"]')) return false;
     const m = new DOMMatrixReadOnly(c.transform === "none" ? undefined : c.transform);
     return Math.abs(m.m41) > 0.5 || Math.abs(m.m42) > 0.5 || Math.abs(m.a - 1) > 0.01 || (st.opacity !== "" && +c.opacity > 0 && +c.opacity < 1)
       || (st.opacity !== "" && +c.opacity === 0 && e.getBoundingClientRect().height > 40);

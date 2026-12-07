@@ -7,14 +7,14 @@
 .icon { inline-size: 64px; block-size: 64px; display: grid; place-items: center; border-radius: 16px; background: var(--accent-primary-tint);
   color: var(--accent-primary-text); }
 .title { font-size: 20px; font-weight: 700; color: var(--text-primary); }
-.line { margin: 0; inline-size: 100%; display: flex; gap: 10px; align-items: center; text-align: start; padding: 8px 10px;
+.line { margin: 0; inline-size: 100%; display: flex; gap: 12px; align-items: center; text-align: start; padding: 8px 12px;
   border-radius: 10px; font-size: 14px; color: var(--text-primary); }
 .line svg { flex: none; color: var(--text-secondary); }
 .hl { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .hl svg { color: var(--accent-primary-text); }
 .full { inline-size: 100%; text-align: start; }
 /* the slim line under the top bar, split from the page by a hairline (as "New version ready") */
-.notice { flex: none; display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-block-end: 1px solid var(--border-hairline);
+.notice { flex: none; display: flex; gap: 12px; align-items: center; padding: 8px 16px; border-block-end: 1px solid var(--border-hairline);
   background: var(--accent-primary-tint); }
 .noticeIcon { inline-size: 34px; block-size: 34px; flex: none; display: grid; place-items: center; border-radius: 8px;
   background: var(--bg-surface); color: var(--accent-primary-text); }

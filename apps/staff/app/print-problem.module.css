@@ -1,6 +1,6 @@
 /* apps/staff/app/print-problem.module.css — the "Printer problem" line under the top bar (print-problem.tsx) and the wrong clock's
    (clock-problem.tsx), in the danger
    tint, split from the page by a hairline. Tokens only, logical sides only. */
-.line { flex: none; display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 14px; border-block-end: 1px solid var(--border-hairline);
+.line { flex: none; display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 16px; border-block-end: 1px solid var(--border-hairline);
   background: var(--danger-tint); color: var(--danger-text); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .line svg { flex: none; }

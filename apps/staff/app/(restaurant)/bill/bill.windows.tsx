@@ -130,7 +130,7 @@ export function MoveWindow({ t, language, s, touch }: P) {
             ))}
           </div>
         )}
-        <Reveal show={!!s.problem} gap={14}>
+        <Reveal show={!!s.problem} gap={16}>
           <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.problem ? t(s.problem === "PLACE_TAKEN" || s.problem === "PLACE_UNAVAILABLE" ? `error.move.${s.problem}` : errorKey(s.problem)) : ""}</p>
         </Reveal>
       </div>
@@ -425,7 +425,7 @@ function CustomerPick(p: P) {
           className={`${styles.customer} ${s.customer === "new" ? styles.choiceOn : ""}`} onClick={() => s.setCustomer("new")}>
           <Icon icon={UserPlus} size={18} /><span className={styles.rowTitle}>{t("close.new_customer")}</span></button>
       </div>
-      <Reveal show={s.customer === "new"} gap={10}>
+      <Reveal show={s.customer === "new"} gap={12}>
         <div className={styles.pair}>
           <Input label={t("close.customer_name")} touch={touch} maxLength={100} value={s.newCustomer.name} onChange={(e) => s.setNewCustomer("name", e.target.value)} />
           <Input label={t("close.customer_phone")} touch={touch} inputMode="tel" dir="ltr" maxLength={20} value={s.newCustomer.phone}

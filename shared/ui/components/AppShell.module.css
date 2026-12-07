@@ -13,28 +13,28 @@
   border-inline-end: 1px solid var(--border-hairline); overflow-y: auto; overscroll-behavior: contain; }
 /* the brand and the user card always in view; the list of pages between them scrolls inside itself when a business has
    more pages than the screen has room for (FITS THE SCREEN) */
-.sideInner { height: 100%; display: flex; flex-direction: column; gap: 2px; padding: 14px 10px 12px; }
+.sideInner { height: 100%; display: flex; flex-direction: column; gap: 2px; padding: 16px 12px 12px; }
 .rail { width: 84px; }
-.rail .sideInner { padding: 14px 6px 12px; align-items: center; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 4px 6px 16px; color: var(--text-primary); }
+.rail .sideInner { padding: 16px 8px 12px; align-items: center; }
+.brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px 16px; color: var(--text-primary); }
 .brandText { flex: 1; min-width: 0; display: grid; }
 .brandName { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; overflow-wrap: anywhere; }
 .brandDetail { font-size: 11.5px; font-weight: 500; color: var(--text-secondary); }
 /* the small section titles of the menu (Service, Business) */
-.group { padding: 12px 8px 6px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+.group { padding: 12px 8px 8px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--text-muted); }
 /* how many wait on a page (Kitchen, Online orders): an orange pill at the end of its row; a dot on the rail's icon */
-.count { margin-inline-start: auto; flex: none; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
+.count { margin-inline-start: auto; flex: none; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
   background: var(--accent-primary); color: var(--on-accent-primary); font-variant-numeric: tabular-nums; }
-.railCount { position: absolute; top: -4px; inset-inline-end: 6px; min-width: 18px; padding: 1px 5px; border-radius: 999px;
+.railCount { position: absolute; top: -4px; inset-inline-end: 8px; min-width: 18px; padding: 1px 4px; border-radius: 999px;
   font-size: 10px; font-weight: 600; text-align: center; background: var(--accent-primary); color: var(--on-accent-primary); }
-.rail .brand { padding: 4px 0 14px; }
+.rail .brand { padding: 4px 0 16px; }
 .nav { flex: 0 1 auto; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; grid-auto-rows: max-content; gap: 2px;
   margin-inline: -4px; padding-inline: 4px; scrollbar-width: thin; }
 /* inside More (a sheet that scrolls as one piece) the list is shown whole and passes every swipe on to the sheet: its
    own "contain" kept the swipe and the sheet never moved, so the switches under it were out of reach (owner, 2026-11-29) */
 .navSheet { overflow: visible; overscroll-behavior: auto; min-height: 0; }
-.link { position: relative; display: flex; align-items: center; min-height: 38px; padding: 5px 8px; border-radius: 11px;
+.link { position: relative; display: flex; align-items: center; min-height: 38px; padding: 4px 8px; border-radius: 11px;
   color: var(--text-secondary); text-decoration: none; font-size: 13.5px; font-weight: 600;
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .link:hover { background: var(--bg-canvas); color: var(--text-primary); } }
@@ -42,22 +42,22 @@
 .active { color: var(--accent-primary-text); }
 /* the chosen page's tint: one element that slides from item to item */
 .indicator { position: absolute; inset: 0; border-radius: 11px; background: var(--accent-primary-tint); }
-.linkInside { position: relative; flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.linkInside { position: relative; flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
 .linkLabel { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
 /* each page's icon in a small square; the chosen page's square is solid orange */
 .linkIcon { flex: none; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center;
   background: var(--bg-canvas); color: var(--text-secondary); transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
 .active .linkIcon { background: var(--accent-primary); color: var(--on-accent-primary); }
-.rail .link { justify-content: center; padding: 6px 2px; width: 72px; }
+.rail .link { justify-content: center; padding: 8px 2px; width: 72px; }
 .rail .linkInside { flex-direction: column; gap: 4px; }
 .rail .linkIcon { width: 40px; height: 32px; border-radius: 10px; }
 .rail .indicator { background: transparent; }
 .railLabel { font-size: 11px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
-.bottom { margin-top: auto; padding-top: 12px; display: grid; gap: 6px; }
+.bottom { margin-top: auto; padding-top: 12px; display: grid; gap: 8px; }
 /* "Install app": a menu row like the pages', drawn as a button (it opens a window, not a page) */
 .installRow { inline-size: 100%; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: start; }
 /* the user card: who is signed in; tapped, the look, the language and Log out */
-.you { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px; border: 0; border-radius: 12px;
+.you { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px; border: 0; border-radius: 12px;
   background: var(--bg-canvas); color: var(--text-primary); text-align: start; cursor: pointer;
   transition: transform var(--dur-instant) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .you:hover { box-shadow: var(--elev-1); } }
@@ -73,7 +73,7 @@
 .youMore { flex: none; display: grid; color: var(--text-muted); }
 .prefs { display: grid; gap: 12px; margin-top: 12px; }
 .prefs:first-child { margin-top: 0; }
-.signOut { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding-inline: 14px;
+.signOut { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding-inline: 16px;
   border-radius: 10px; border: 0; background: var(--bg-canvas); color: var(--danger-text); font-weight: 600; cursor: pointer;
   transition: transform var(--dur-instant) var(--ease-out); }
 .signOut:active { transform: scale(0.97); }
@@ -81,7 +81,7 @@
 
 /* ---------- the page: the slim top bar, then its parts edge to edge ---------- */
 .main { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; }
-.topBar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 52px; padding: 8px 12px;
+.topBar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 52px; padding: 8px 12px;
   background: var(--bg-surface); border-bottom: 1px solid var(--border-hairline); position: relative; z-index: 1; }
 .heading { min-width: 0; display: grid; }
 .title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; color: var(--text-primary); }
@@ -101,7 +101,7 @@
 
 /* ---------- the phone ---------- */
 .phone { flex-direction: column; }
-.phoneHead { flex: none; display: grid; gap: 2px; padding: 6px 16px 8px; padding-top: max(6px, env(safe-area-inset-top));
+.phoneHead { flex: none; display: grid; gap: 2px; padding: 8px 16px 8px; padding-top: max(8px, env(safe-area-inset-top));
   background: var(--bg-canvas); }
 .phoneRow { display: flex; align-items: center; gap: 8px; min-height: 40px; }
 .largeTitle { margin: 0; font-size: clamp(26px, 4dvh, 32px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15;
@@ -113,17 +113,17 @@
 .phoneTools { padding-top: 8px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .phoneMain { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
 /* the page's main action floats above the tab bar, within the thumb's reach */
-.actionBar { flex: none; z-index: 10; display: flex; gap: 10px; margin: 0 10px 8px; padding: 8px; border-radius: 16px;
+.actionBar { flex: none; z-index: 10; display: flex; gap: 12px; margin: 0 12px 8px; padding: 8px; border-radius: 16px;
   background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-3); }
 /* a wrapper row fills the bar; a button stays as wide as its words, at the reading end (STRICT SCREEN RULES 17) */
 .actionBar { justify-content: flex-end; }
 .actionBar > :not(button) { flex: 1; }
 /* the tab bar: frosted, a hairline on top, icons with their names; the chosen tab's icon sits on an orange pill */
-.tabBar { flex: none; z-index: 10; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 6px 6px;
-  padding-bottom: max(6px, env(safe-area-inset-bottom));
+.tabBar { flex: none; z-index: 10; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 8px 8px;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
   background: color-mix(in srgb, var(--bg-surface) 82%, transparent); backdrop-filter: blur(20px) saturate(1.6);
   -webkit-backdrop-filter: blur(20px) saturate(1.6); border-top: 1px solid var(--border-hairline); }
-.tab { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0;
+.tab { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0;
   background: transparent; color: var(--text-muted); text-decoration: none; font-size: 10.5px; font-weight: 600;
   cursor: pointer; transition: color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 .tab span:last-child { max-width: 100%; overflow-wrap: anywhere; text-align: center; line-height: 1.2; }
@@ -135,18 +135,18 @@
 .tabActive .tabIcon { background: var(--accent-primary); color: var(--on-accent-primary); }
 
 /* ---------- the look, the language and Reduce animations (AppearanceCard), in the user card's window ---------- */
-.appearance { display: grid; gap: 10px; }
+.appearance { display: grid; gap: 12px; }
 .appearanceHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .appearanceTitle { font-size: 13px; color: var(--text-muted); font-weight: 600; }
 .chosenName { font-size: 13px; color: var(--text-primary); font-weight: 600; }
 /* Light, Dark, Automatic as a segmented switch: a grey strip, the chosen option raised in white */
 .segment { display: flex; padding: 2px; border-radius: 9px; background: var(--bg-canvas); }
-.segmentOption { flex: 1; min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0;
+.segmentOption { flex: 1; min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0;
   border-radius: 7px; background: transparent; color: var(--text-primary); font-size: 13px; font-weight: 500; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 .segmentOption[aria-pressed="true"] { background: var(--bg-card); box-shadow: var(--elev-1); font-weight: 600; }
 .segmentOption:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 8px 12px;
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 12px;
   border-radius: 10px; border: 0; background: var(--bg-canvas); color: var(--text-primary);
   cursor: pointer; font-weight: 500; text-align: start; }
 .switch:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }

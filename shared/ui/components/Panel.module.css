@@ -9,7 +9,7 @@
 /* stacked parts: a hairline between them (side by side, base.css draws it between the columns) */
 .panel + .panel { border-top: 1px solid var(--border-hairline); }
 .collapsed { flex: 0 0 auto; }
-.header { flex: none; display: flex; align-items: center; gap: 8px; padding-block: 6px; padding-inline: 14px 8px; min-height: 44px;
+.header { flex: none; display: flex; align-items: center; gap: 8px; padding-block: 8px; padding-inline: 16px 8px; min-height: 44px;
   background: var(--bg-surface); }
 /* an open part's title bar is set off from its content by a line, like a window's */
 .panel:not(.collapsed) > .header { border-bottom: 1px solid var(--border-hairline); }
@@ -22,17 +22,17 @@
 .toggle:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .chevron { display: grid; }
 /* scrolls inside itself; a scroll that reaches the end does not move the page behind */
-.body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 14px 16px; }
+.body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 16px 16px; }
 /* a grid of cards (dishes, tickets, tables) sits on the page's grey, so each white card reads as a card */
 .canvas .body { background: var(--bg-canvas); }
-.footer { flex: none; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px;
+.footer { flex: none; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px;
   background: var(--bg-surface); border-top: 1px solid var(--border-hairline); }
 
 /* in a PANEL ROW (base.css), a closed part is a slim strip the height of its column: the open button on top, the title
    written down it, its other header things (counts, edit) out of the way; tapping it opens the part again */
 :global([data-panel-row]) > * > .collapsed { flex: 1 1 auto; }
 :global([data-panel-row]) > * > .collapsed > .header { height: 100%; flex-direction: column; justify-content: flex-start; gap: 12px;
-  padding: 10px 0; min-height: 0; border: 0; }
+  padding: 12px 0; min-height: 0; border: 0; }
 :global([data-panel-row]) > * > .collapsed .title { flex: none; writing-mode: vertical-rl; white-space: nowrap; font-size: 14px; }
 :global([data-panel-row]) > * > .collapsed > .header > :not(.title):not(.toggle) { display: none; }
 :global([data-panel-row]) > * > .collapsed .toggle { order: -1; }

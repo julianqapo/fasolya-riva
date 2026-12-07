@@ -2,13 +2,13 @@
    draws them (studio.css + the Fresh block): section titles, grouped lists and their rows, chips that wrap,
    the search field, a place's logo and pin star, empty states. Tokens only, logical sides only. */
 /* a section's title: a group gap above it (it starts a new group), 10px to its own content */
-.area { font-size: 17px; font-weight: 700; color: var(--text-primary); padding: var(--space-group) 2px 10px; margin: 0; letter-spacing: -0.01em; }
+.area { font-size: 17px; font-weight: 700; color: var(--text-primary); padding: var(--space-group) 2px 12px; margin: 0; letter-spacing: -0.01em; }
 /* the first thing on the page needs no gap above it: the body already starts a group gap down */
 main > .area:first-child, main > :first-child > .area:first-child, main > :first-child > :first-child > .area:first-child { padding-top: 0; }
 /* a card keeps its own height in the page's column too: the list beside it gives way (.list, below, undoes it for a card that
    scrolls). "Open to chat" lost 8px of its words on a 360×600 phone with three people here (2026-12-03) */
 .inset { background: var(--bg-card); border-radius: 18px; overflow: hidden; border: 1px solid var(--border-hairline); flex-shrink: 0; }
-.row { display: flex; align-items: center; gap: 10px; padding: 0 16px; min-height: 52px; border-bottom: 0.5px solid var(--border-hairline); font-size: 15px; }
+.row { display: flex; align-items: center; gap: 12px; padding: 0 16px; min-height: 52px; border-bottom: 0.5px solid var(--border-hairline); font-size: 15px; }
 [data-layout="desktop"] .row { min-height: 46px; font-size: 14px; }
 .row:last-child { border-bottom: 0; }
 button.row, a.row { width: 100%; background: none; font-weight: 400; border-inline: 0; border-top: 0; color: inherit; text-align: start; cursor: pointer; text-decoration: none;
@@ -39,16 +39,16 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 .lineNote { display: block; margin-top: 2px; font-size: 13px; font-style: italic; color: var(--text-secondary); overflow-wrap: anywhere; }
 .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .qty { min-width: 26px; height: 22px; border-radius: 6px; background: var(--bg-canvas); display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; }
-.sec { font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; padding: 14px 16px 6px; letter-spacing: 0.02em; }
+.sec { font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; padding: 16px 16px 8px; letter-spacing: 0.02em; }
 /* a row of chips wraps onto more lines, never slides sideways with a chip cut at the edge (owner, 2026-11-30: "wrap
    them", STRICT SCREEN RULES 14; replaced: chips that slid sideways, 2026-11-27) */
 .hrow { display: flex; flex-wrap: wrap; gap: 8px; }
 .hrow > * { flex: none; }
 .hrow:empty { display: none; }   /* a menu not read yet has no chips: no gap where they would be */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0 4px; }   /* wraps beside the detail card, never cut at its edge */
-.chip { font-size: 12px; font-weight: 500; padding: 5px 12px; border-radius: 99px; background: var(--bg-canvas); color: var(--text-primary); cursor: pointer;
+.chip { font-size: 12px; font-weight: 500; padding: 4px 12px; border-radius: 99px; background: var(--bg-canvas); color: var(--text-primary); cursor: pointer;
   white-space: nowrap; border: 0; display: inline-flex; align-items: center; gap: 4px; transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out); }
-[data-layout="phone"] .chip, [data-layout="tablet"] .chip { font-size: 14px; padding: 7px 14px; }
+[data-layout="phone"] .chip, [data-layout="tablet"] .chip { font-size: 14px; padding: 8px 16px; }
 .chip.on { background: var(--accent-primary); color: var(--on-accent-primary); }
 /* Apple's own search field: a soft grey fill, no outline; while typing it turns white and lifts a little, × clears it */
 .sfield { font-weight: 400; flex: none; width: 100%; height: 42px; border-radius: 12px; background: var(--bg-canvas); padding: 0 8px 0 12px; gap: 8px;
@@ -78,68 +78,68 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 .pin.on svg { fill: currentColor; }
 .empty { height: 100%; min-height: 220px; display: grid; place-items: center; text-align: center; padding: 24px; }
 .emptyBox { max-width: 360px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.emptyIc { width: 56px; height: 56px; border-radius: 16px; background: var(--accent-primary-tint); color: var(--accent-primary); display: grid; place-items: center; margin-bottom: 6px; }
+.emptyIc { width: 56px; height: 56px; border-radius: 16px; background: var(--accent-primary-tint); color: var(--accent-primary); display: grid; place-items: center; margin-bottom: 8px; }
 .emptyBox > b { font-size: 18px; font-weight: 700; }
 .emptyBox > span { font-size: 14px; color: var(--text-secondary); }
 /* a short grey line under a section (one fact, a link to another page, "Loading…" at a list's end): one style on every page */
-.note { padding: 14px 2px; margin: 0; font-size: 13px; color: var(--text-secondary); }
+.note { padding: 16px 2px; margin: 0; font-size: 13px; color: var(--text-secondary); }
 .note a { color: var(--accent-primary-text); text-decoration: none; font-weight: 600; }
 /* a window's stacked parts (its list, its fields, its message) 12px apart: the shared window body puts none between
    them, so three fields touched (STRICT SCREEN RULES 19) */
 .form { display: flex; flex-direction: column; gap: var(--space-item); }
 .flush { margin: 0; }   /* a paragraph in a .form takes the gap, not its own margins */
-.emptyAct { margin-top: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.emptyAct { margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 /* loading placeholders (ui.tsx Loading): the shape of the rows or cards to come, where they will appear */
 .skel { display: flex; flex-direction: column; gap: var(--space-item); opacity: 0; animation: fadeIn var(--dur-base) var(--ease-out) 300ms forwards; }
-.skelRow { display: flex; align-items: center; gap: 12px; padding: 6px 2px; }
-.skelCard { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 18px; border: 1px solid var(--border-hairline); background: var(--bg-card); }
+.skelRow { display: flex; align-items: center; gap: 12px; padding: 8px 2px; }
+.skelCard { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 18px; border: 1px solid var(--border-hairline); background: var(--bg-card); }
 .skelLines { flex: 1; display: flex; flex-direction: column; gap: 8px; }
 @keyframes fadeIn { to { opacity: 1; } }
 /* while the sign-in is read (gate.tsx): Fasolya's logo centred on the page colour, as an iPhone app's launch screen */
 .splash { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg-surface); }
 .splash i { width: 72px; height: 72px; border-radius: 18px; overflow: hidden; display: block; box-shadow: var(--elev-1); }
 /* the detail card's parts (beside the page on large screens, full screen on the phone) */
-.head { padding: 16px 18px 12px; border-bottom: 0.5px solid var(--border-hairline); flex: none; }
+.head { padding: 16px 20px 12px; border-bottom: 0.5px solid var(--border-hairline); flex: none; }
 .head b { display: block; font-size: 20px; font-weight: 700; }
 [data-layout="phone"] .head b { display: none; }
-[data-layout="phone"] .head { padding: 4px 16px 10px; }
+[data-layout="phone"] .head { padding: 4px 16px 12px; }
 .lines { flex: 1; min-height: 0; overflow: auto; }
 /* groups inside a detail (a visit, an order) are split by a hairline, so one group never runs into the next (STRICT
    SCREEN RULES 4 and 20; History's visits read as loose lines of text before) */
 .lines > section + section { border-top: 0.5px solid var(--border-hairline); }
-.tot { border-top: 0.5px solid var(--border-hairline); padding: 12px 16px 4px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-secondary); flex: none; }
+.tot { border-top: 0.5px solid var(--border-hairline); padding: 12px 16px 4px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--text-secondary); flex: none; }
 .big { display: flex; justify-content: space-between; font-size: 22px; font-weight: 700; color: var(--text-primary); }
 .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 16px 16px; flex: none; }
-.err { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 14px; margin: 8px 0; border-radius: 12px;
+.err { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 12px 16px; margin: 8px 0; border-radius: 12px;
   background: var(--danger-tint); color: var(--danger-text); font-size: 13px; font-weight: 600; }
 /* numbered steps in a window, as designed (.steps): each number in a small orange-tinted circle */
 .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; counter-reset: step;
   color: var(--text-primary); }   /* the design's steps are in the main text colour, not the window body's grey */
-.steps li { display: flex; gap: 10px; align-items: flex-start; counter-increment: step; }
+.steps li { display: flex; gap: 12px; align-items: flex-start; counter-increment: step; }
 .steps li::before { content: counter(step); flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
   background: var(--accent-primary-tint); color: var(--accent-primary-text); font-size: 12px; font-weight: 600; }
 /* phone and tablet: the chips and the segmented switches (how you order, the table's tabs, the theme) keep their look, but
    take a 48px tall touch (they measured 31 and 27); the extra area reaches above and below, never onto a neighbour */
 [data-layout="phone"] .chip, [data-layout="tablet"] .chip { position: relative; }
-[data-layout="phone"] .chip::after, [data-layout="tablet"] .chip::after { content: ""; position: absolute; inset: -9px 0; }
+[data-layout="phone"] .chip::after, [data-layout="tablet"] .chip::after { content: ""; position: absolute; inset: -8px 0; }
 /* chips that wrap onto a second row (a tablet's Places) leave 18px between rows, so the areas never cover each other */
-[data-layout="tablet"] .chips { row-gap: 18px; }
+[data-layout="tablet"] .chips { row-gap: 20px; }
 [data-layout="phone"] :global([role="radio"]), [data-layout="tablet"] :global([role="radio"]) { position: relative; }
-[data-layout="phone"] :global([role="radio"])::after, [data-layout="tablet"] :global([role="radio"])::after { content: ""; position: absolute; inset: -11px 0; }
+[data-layout="phone"] :global([role="radio"])::after, [data-layout="tablet"] :global([role="radio"])::after { content: ""; position: absolute; inset: -12px 0; }
 /* the pin star (32×32) takes a 48px touch on a phone and a tablet */
 [data-layout="phone"] .pin, [data-layout="tablet"] .pin { position: relative; }
 [data-layout="phone"] .pin::after, [data-layout="tablet"] .pin::after { content: ""; position: absolute; inset: -8px; }
 /* touch: a segment is at least 48px wide (they measured 40), and chips on two lines sit 18px apart, so their 48px touch
    areas (9px above and under each chip) never meet */
 [data-layout="phone"] :global([role="radio"]), [data-layout="tablet"] :global([role="radio"]) { min-width: 48px; }
-[data-layout="phone"] .hrow, [data-layout="tablet"] .hrow { row-gap: 18px; }
+[data-layout="phone"] .hrow, [data-layout="tablet"] .hrow { row-gap: 20px; }
 /* the phone: lists of cards leave 16px at their sides (the page's own margin), so a pin star's 48px touch area at a
    card's end and a dish's + with its shadow at its start are not cut; 10px above and under, the room the page body has */
-[data-layout="phone"] .cards { padding: 10px 16px; margin: -10px -16px; }
+[data-layout="phone"] .cards { padding: 12px 16px; margin: -12px -16px; }
 
 /* a button inside a row or a card under a finger: its normal 34px look, in proportion to the row, and a 48px touch around
    it (7px above and below, 4px at the sides, so two buttons 8px apart never cover each other; STRICT SCREEN RULES 21) */
 .tap { position: relative; }
-.tap::after { content: ""; position: absolute; inset: -7px -4px; }
+.tap::after { content: ""; position: absolute; inset: -8px -4px; }
 /* the city list under a city field (contact-parts.tsx): it scrolls inside itself, never the window */
 .cityList { max-height: 200px; overflow: auto; }

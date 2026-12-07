@@ -5,24 +5,24 @@
 .sheet { inline-size: min(760px, 100%); block-size: min(100%, 900px); display: grid; grid-template-rows: auto auto 1fr; grid-template-columns: minmax(0, 1fr);
   min-block-size: 0; container-type: inline-size;
   border-radius: 16px; background: var(--bg-surface); border: 1px solid var(--border-hairline); box-shadow: var(--elev-1); overflow: hidden; }
-.head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 18px; border-block-end: 1px solid var(--border-hairline); }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 20px; border-block-end: 1px solid var(--border-hairline); }
 .icon { inline-size: 44px; block-size: 44px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--danger-tint);
   color: var(--danger-text); }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
 .headText { flex: 1 1 200px; min-inline-size: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
 .title { font-size: 17px; font-weight: 700; color: var(--text-primary); }
 .sub { font-size: 13px; color: var(--text-secondary); }
-.count { margin: 0; padding: 10px 18px; font-size: 14px; font-weight: 600; color: var(--accent-highlight-text); background: var(--accent-highlight-tint);
+.count { margin: 0; padding: 12px 20px; font-size: 14px; font-weight: 600; color: var(--accent-highlight-text); background: var(--accent-highlight-tint);
   border-block-end: 1px solid var(--border-hairline); }
 /* the cards scroll inside, with room for their edges (nothing cut) */
-.list { min-block-size: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; padding: 14px 16px; }
-.card { min-inline-size: 0; display: grid; gap: 8px; overflow-wrap: anywhere; padding: 12px 14px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border-hairline); }
+.list { min-block-size: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; padding: 16px 16px; }
+.card { min-inline-size: 0; display: grid; gap: 8px; overflow-wrap: anywhere; padding: 12px 16px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border-hairline); }
 .cardTitle { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--text-primary); }
 .cardTitle svg { flex: none; color: var(--text-secondary); }
 .entry { margin: 0; display: grid; gap: 2px; font-size: 14px; color: var(--text-primary); padding-block-start: 8px; border-block-start: 1px solid var(--border-hairline); }
 .meta { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .none { margin: 0; padding: 24px 0; text-align: center; color: var(--text-secondary); }
-.error { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
+.error { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
 
 
 /* Print list: only this list, every card whole, on plain paper */

@@ -1,10 +1,10 @@
 /* shared/ui/components/Choice.module.css — Apple's chips to pick one from: grey, the chosen one orange. Tokens only; they
    sink when pressed. */
 /* the label beside its pills when they fit on one line, over them when they do not */
-.box { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 6px; }
+.box { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 8px; }
 .label { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
-.pill { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding-inline: 14px; border-radius: 999px;
+.pill { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding-inline: 16px; border-radius: 999px;
   border: 0; background: var(--bg-canvas); color: var(--text-primary); font: inherit; font-weight: 500; cursor: pointer;
   transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
@@ -12,10 +12,10 @@
 .pill:active { transform: scale(0.97); }
 .pill:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .on { background: var(--accent-primary); color: var(--on-accent-primary); font-weight: 600; }
-.touch { min-height: 48px; padding-inline: 18px; }
+.touch { min-height: 48px; padding-inline: 20px; }
 /* fill: one row across the whole width, every pill the same size, its words centred */
-.fill { flex: 1 1 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
-.fill .pill { justify-content: center; padding-inline: 6px; gap: 5px; text-align: center; }
+.fill { flex: 1 1 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.fill .pill { justify-content: center; padding-inline: 8px; gap: 4px; text-align: center; }
 /* segmented: Apple's switch (the design's .mseg, measured): a grey strip (8px corners), the chosen one raised in white with a
    soft shadow, 27px tall with 6px corners, the same weight as the others */
 .seg { gap: 0; padding: 2px; border-radius: 8px; background: var(--bg-canvas); flex-wrap: nowrap; }
@@ -25,5 +25,5 @@
 :global(html[data-theme="dark"]) .seg .on { background: color-mix(in srgb, var(--text-primary) 27%, var(--bg-canvas)); }
 .seg .touch { min-height: 36px; }
 /* a count after an option's words (Chat 1): a small accent pill */
-.count { font-style: normal; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 999px;
+.count { font-style: normal; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px;
   background: var(--accent-primary); color: var(--on-accent-primary); }

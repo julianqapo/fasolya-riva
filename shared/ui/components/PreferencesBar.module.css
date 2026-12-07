@@ -1,7 +1,7 @@
 /* shared/ui/components/PreferencesBar.module.css — the theme and language card: two rows split by a hairline. */
 .card { display: grid; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-1); }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: clamp(46px, 7dvh, 60px);
-  padding: clamp(4px, 1dvh, 10px) 16px; }
+  padding: clamp(4px, 1dvh, 12px) 16px; }
 .row + .row { border-top: 1px solid var(--border-hairline); }
 .label { display: grid; gap: 1px; font-weight: 600; font-size: 15px; color: var(--text-primary); }
 .label small { font-weight: 400; font-size: 12px; color: var(--text-muted); }

@@ -207,7 +207,7 @@ export function TableWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
           {f.place && <Switch on={f.available} label={t("field.available")} touch={touch} data-help="table-available"
             onChange={(on) => s.setField("available", on)} />}
           {f.place && <p className={styles.hint}>{t(f.available ? "field.available_on" : "field.available_off")}</p>}
-          <Reveal show={!!s.problem} gap={14}>
+          <Reveal show={!!s.problem} gap={16}>
             <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.problem ? t(errorKey(s.problem)) : ""}</p>
           </Reveal>
         </div>
@@ -237,7 +237,7 @@ export function MoveWindow({ t, language, s, touch }: Omit<P, "touch"> & { touch
             ))}
           </div>
         )}
-        <Reveal show={!!s.problem} gap={14}>
+        <Reveal show={!!s.problem} gap={16}>
           <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.problem ? t(s.problem === "PLACE_TAKEN" || s.problem === "PLACE_UNAVAILABLE" ? `error.move.${s.problem}` : errorKey(s.problem)) : ""}</p>
         </Reveal>
       </div>

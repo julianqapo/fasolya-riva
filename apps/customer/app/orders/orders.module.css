@@ -1,5 +1,5 @@
 /* apps/customer/app/orders/orders.module.css — Orders as the Fresh layout draws it: the chosen one's steps, dishes and total. Tokens only. */
-.step { display: flex; gap: 12px; align-items: flex-start; padding: 10px 16px; font-size: 14px; color: var(--text-muted); }
+.step { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; font-size: 14px; color: var(--text-muted); }
 .step i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--text-muted); flex: none; display: grid; place-items: center; font-size: 12px;
   font-style: normal; color: var(--on-accent-primary); }
 .step.done { color: var(--text-primary); }
@@ -8,7 +8,7 @@
 .step.now i { border-color: var(--accent-primary); }
 .step.now b { color: var(--accent-primary-text); }
 .step span { display: block; }   /* what happens now, under the step's name */
-.reason { margin: 12px 16px; padding: 10px 14px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 600; }
+.reason { margin: 12px 16px; padding: 12px 16px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 600; }
 /* a tablet and a large screen: the orders as cards side by side, as many as fit (owner, 2026-11-29: each card used to
    stretch across the whole page, one per row) */
 [data-layout="tablet"] .grid, [data-layout="desktop"] .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--space-item); }

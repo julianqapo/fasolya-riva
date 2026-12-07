@@ -184,3 +184,18 @@ for (const file of styles.filter((f) => !f.startsWith("apps/website/"))) {
     }
   });
 }
+
+// Spacing on the 4px grid (ui-instructions.txt section 1, owner 2026-12-06): gaps, paddings, margins and insets are
+// multiples of 4px; 1-2px nudges are allowed. Why: 6, 10 and 14 beside 8, 12 and 16 broke the rhythm, so rows and titles
+// stopped lining up (the Bill's rows at 14px under titles at 16px). The product website keeps its own.
+for (const file of styles.filter((f) => !f.startsWith("apps/website/"))) {
+  test(`${file}: spacing on the 4px grid`, () => {
+    for (const d of declarations(file)) {
+      if (!/^((padding|margin|inset|scroll-padding|scroll-margin)(-[a-z-]+)?|gap|row-gap|column-gap)$/.test(d.prop)) continue;
+      for (const m of d.value.matchAll(/(?<![\d.\w])-?(\d+)px/g)) {
+        const n = +m[1];
+        assert.ok(n <= 2 || n % 4 === 0, `${file}:${d.line} ${d.prop}: ${d.value} — ${n}px is off the 4px grid (4, 8, 12, 16…)`);
+      }
+    }
+  });
+}

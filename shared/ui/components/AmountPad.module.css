@@ -12,17 +12,17 @@
 .value::placeholder { color: var(--text-muted); }
 .currency { font-size: 15px; font-weight: 600; color: var(--text-secondary); }
 .codes { flex: none; display: flex; gap: 4px; }
-.code { min-height: 34px; padding-inline: 10px; border-radius: 17px; border: 1px solid var(--border-hairline); background: var(--bg-card);
+.code { min-height: 34px; padding-inline: 12px; border-radius: 17px; border: 1px solid var(--border-hairline); background: var(--bg-card);
   color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 .code:active { transform: scale(0.95); }
 .code:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .codeOn { background: var(--accent-primary); color: var(--on-accent-primary); border-color: var(--accent-primary); }
 .touch .code { min-height: 40px; }
-.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 /* the keys' box (it folds away on a phone when the window needs the room): it clips while it glides, so its 6px of room
    keeps the keys' shadows and focus rings whole (rule 14); the pad's 4px gap + 6px = the 10px between amount and keys */
-.fold { margin-inline: -6px; margin-bottom: -6px; padding: 6px; }
+.fold { margin-inline: -8px; margin-bottom: -8px; padding: 8px; }
 .keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .key { height: 40px; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-card);
   color: var(--text-primary); font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; box-shadow: var(--elev-1);

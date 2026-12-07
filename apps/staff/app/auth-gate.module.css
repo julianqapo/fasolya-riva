@@ -1,5 +1,5 @@
 /* apps/staff/app/auth-gate.module.css — the guard's waiting screen and the wrong-address screen. */
-.screen { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px;
+.screen { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px;
   text-align: center; color: var(--text-secondary); }
 .screen p { margin: 0; max-width: 40ch; }
 .spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--accent-primary-tint);

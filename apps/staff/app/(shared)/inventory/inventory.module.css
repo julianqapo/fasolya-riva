@@ -5,13 +5,13 @@
 .main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); }
 .level { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* the search: Apple's grey field */
-.search { width: 180px; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 7px;
+.search { width: 180px; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 7px;
   background: var(--bg-canvas); color: var(--text-muted); }
-.searchWide { flex: none; height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 10px; margin-bottom: 10px; border-radius: 10px;
+.searchWide { flex: none; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; margin-bottom: 12px; border-radius: 10px;
   background: var(--bg-surface); color: var(--text-muted); }
 .searchInput { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; outline: none; }
 .searchWide .searchInput { font-size: 15px; }
-.small { min-height: 30px; padding: 0 10px; font-size: 13px; border-radius: 8px; }
+.small { min-height: 30px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
 /* the table: Product, Unit, Left and its state; alternate rows lightly shaded; the chosen row filled orange */
 /* the table itself is the shared Table (shared/ui/components/Table.module.css); here only what its cells hold */
 .cellName { font-weight: 600; }
@@ -21,23 +21,23 @@ tr.sel .bar, .insetRow.sel .bar { background: color-mix(in srgb, var(--on-accent
 tr.sel .bar i, .insetRow.sel .bar i { background: var(--on-accent-primary); }
 tr.sel .badge, .insetRow.sel .badge { background: var(--bg-surface); }
 /* above the list on the tablet and phone: its sort, and how many are loaded of how many */
-.listHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 2px 8px; }
+.listHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 2px 8px; }
 .listCount { font-size: 12px; color: var(--text-secondary); }
 .r { text-align: end; }  /* a number cell, under its heading at the end (the shared Table lines the heading up) */
 .legendEnd { margin-inline-start: auto; }
 .subCell { font-size: 12px; color: var(--text-secondary); }
 .off { opacity: 0.6; }
-.badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--bg-canvas); color: var(--text-secondary); white-space: nowrap; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--bg-canvas); color: var(--text-secondary); white-space: nowrap; }
 .badgeOut, .kind_damaged { background: var(--danger-tint); color: var(--danger-text); }
 .badgeLow { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .kind_write_off, .kind_returned_to_supplier { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
 .kind_consumed { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
-.legend { flex: none; display: flex; gap: 14px; padding: 10px 14px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface); font-size: 12px; color: var(--text-secondary); }
+.legend { flex: none; display: flex; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface); font-size: 12px; color: var(--text-secondary); }
 /* the tablet's and the phone's rounded list on the page's grey */
-.listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 18px 18px; background: var(--bg-canvas); }
+.listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 20px 20px; background: var(--bg-canvas); }
 .touchPage .main { background: var(--bg-canvas); }
 .inset { border-radius: 12px; overflow: hidden; background: var(--bg-surface); }
-.insetRow { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--border-hairline);
+.insetRow { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; text-align: start; cursor: pointer; }
 .insetRow:last-child { border-bottom: 0; }
 .insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
@@ -47,24 +47,24 @@ tr.sel .badge, .insetRow.sel .badge { background: var(--bg-surface); }
 .rowLeft { min-width: 74px; text-align: end; white-space: nowrap; }
 .insetRow .bar { flex: none; }
 .chev { display: grid; color: var(--text-muted); }
-.phoneArea { padding: 8px 16px 10px; }
+.phoneArea { padding: 8px 16px 12px; }
 /* the chosen product: its heading, its batches with a bar of what is left, and the stock taken out */
 .detail { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); border-inline-start: 1px solid var(--border-hairline); }
 .level > .detail { border: 0; flex: 1; }
-.head { flex: none; display: grid; padding: 14px 16px 10px; border-bottom: 1px solid var(--border-hairline); }
+.head { flex: none; display: grid; padding: 16px 16px 12px; border-bottom: 1px solid var(--border-hairline); }
 .headSub { font-size: 12px; color: var(--text-secondary); }
 .headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .headLine { margin-top: 4px; font-size: 13px; font-weight: 600; }
-.back { justify-self: start; display: inline-flex; align-items: center; gap: 4px; margin-bottom: 6px; padding: 4px 6px; border: 0; border-radius: 8px;
+.back { justify-self: start; display: inline-flex; align-items: center; gap: 4px; margin-bottom: 8px; padding: 4px 8px; border: 0; border-radius: 8px;
   background: transparent; color: var(--accent-primary-text); font: inherit; font-weight: 500; cursor: pointer; }
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.sec { padding: 14px 16px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
+.sec { padding: 16px 16px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
 /* Stock out, Correct, Delete: three grey buttons in a row under the heading, for the chosen batch */
-.tools { flex: none; display: flex; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--border-hairline); }
-.tools > .tool { flex: none; min-height: 30px; padding: 0 10px; font-size: 12px; }
+.tools { flex: none; display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-hairline); }
+.tools > .tool { flex: none; min-height: 30px; padding: 0 12px; font-size: 12px; }
 .touchPage .tools > .tool, .level .tools > .tool { min-height: 40px; font-size: 15px; }
 /* a batch: tap to choose it for the three buttons; the chosen one marked by an orange edge */
-.batch { width: 100%; display: flex; flex-direction: column; gap: 5px; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
+.batch { width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; text-align: start; cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .batch:hover { background: var(--bg-canvas); } }
@@ -80,11 +80,11 @@ tr.sel .badge, .insetRow.sel .badge { background: var(--bg-surface); }
   transition: transform var(--dur-base) var(--ease-out); }
 :global([dir="rtl"]) .bar i { transform-origin: 100% 0; }
 .barLow i { background: var(--accent-primary); }
-.loss { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 6px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
+.loss { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; text-align: start; cursor: pointer; }
 @media (hover: hover) { .loss:hover:not(:disabled) { background: var(--bg-canvas); } }
 .cancelled { opacity: 0.55; cursor: default; }
-.hint { margin: 0; padding: 4px 16px 10px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.hint { margin: 0; padding: 4px 16px 12px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
 .empty { display: grid; justify-items: center; gap: 12px; padding: 40px 12px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
 /* tablet: touch-sized */
@@ -92,12 +92,12 @@ tr.sel .badge, .insetRow.sel .badge { background: var(--bg-surface); }
 @media (orientation: portrait) { .touchPage { grid-template-columns: minmax(0, 1fr) 320px; } }
 
 /* the windows */
-.form { display: grid; gap: clamp(10px, 1.4dvh, 14px); align-content: start; min-width: 0; }
-.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
-.error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
-.warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--accent-highlight-tint);
+.form { display: grid; gap: clamp(12px, 1.4dvh, 16px); align-content: start; min-width: 0; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.error { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
+.warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--accent-highlight-tint);
   color: var(--accent-highlight-text); font-size: 14px; }
-.fact { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 10px; background: var(--bg-surface);
+.fact { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 10px; background: var(--bg-surface);
   color: var(--text-secondary); }
 .fact strong { color: var(--text-primary); font-size: 17px; }
 .wrap { container-type: inline-size; }

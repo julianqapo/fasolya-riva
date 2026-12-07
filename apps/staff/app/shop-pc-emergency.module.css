@@ -5,13 +5,13 @@
   border-radius: 16px; background: var(--bg-surface); border: 1px solid var(--border-hairline); box-shadow: var(--elev-1); }
 .icon { inline-size: 64px; block-size: 64px; display: grid; place-items: center; border-radius: 16px; background: var(--danger-tint); color: var(--danger-text); }
 .title { font-size: 20px; font-weight: 700; color: var(--text-primary); }
-.line { margin: 0; inline-size: 100%; display: flex; gap: 10px; align-items: center; text-align: start; padding: 8px 10px; border-radius: 10px;
+.line { margin: 0; inline-size: 100%; display: flex; gap: 12px; align-items: center; text-align: start; padding: 8px 12px; border-radius: 10px;
   font-size: 14px; color: var(--text-primary); }
 .line svg { flex: none; color: var(--text-secondary); }
 .small { margin: 0; font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .link { color: var(--accent-primary-text); }
 /* the emergency page's own line: the business's name big, so staff see they reached the right PC */
-.notice { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; padding: 8px 14px;
+.notice { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; padding: 8px 16px;
   border-block-end: 1px solid var(--border-hairline); background: var(--danger-tint); color: var(--danger-text); font-size: 13px; font-weight: 600; }
 .business { font-size: 20px; font-weight: 700; }
 .back { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }

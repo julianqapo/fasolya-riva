@@ -87,7 +87,7 @@ export function LoginForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: bo
 
 function Problem({ t, error }: { t: T; error: string | null }) {
   return (
-    <Reveal show={!!error} gap={14}>
+    <Reveal show={!!error} gap={16}>
       <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{error ? t(error) : ""}</p>
     </Reveal>
   );

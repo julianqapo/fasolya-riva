@@ -1,5 +1,5 @@
 /* shared/ui/components/Switch.module.css — the on/off switch. Tokens only, logical properties only. */
-.switch { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px; border: 0; border-radius: 999px;
+.switch { display: inline-flex; align-items: center; gap: 12px; min-height: 36px; padding: 4px; border: 0; border-radius: 999px;
   background: transparent; color: var(--text-primary); cursor: pointer; font: inherit; font-weight: 500; }
 .touch { min-height: 48px; }
 .switch:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }

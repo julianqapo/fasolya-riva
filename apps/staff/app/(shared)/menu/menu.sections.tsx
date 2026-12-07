@@ -234,7 +234,7 @@ export function AddPhotoWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
           {a?.preview ? <img src={a.preview} alt="" /> : <><Icon icon={ImagePlus} /><span>{t("photo.choose")}</span></>}
           <input type="file" accept="image/*" data-help="photo-choose" aria-label={t("photo.choose")} onChange={(e) => void ph.pickFile(e.target.files?.[0] ?? null)} />
         </label>
-        <Reveal show={!!ph.problem} gap={14}>
+        <Reveal show={!!ph.problem} gap={16}>
           <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{ph.problem ? t(errorKey(ph.problem)) : ""}</p>
         </Reveal>
       </div>
@@ -255,7 +255,7 @@ export function PhotoWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
         <div className={styles.phBig}>{v && (v.photo.lost
           ? <span className={styles.phLost}><Icon icon={ImageOff} /><span>{t("photo.lost")}</span></span> : <img src={v.photo.url} alt="" />)}</div>
         <p className={styles.hint}>{t(v?.photo.lost ? "photo.lost_hint" : v?.photo.isMain ? "photo.main_hint" : "photo.other_hint")}</p>
-        <Reveal show={!!ph.problem} gap={14}>
+        <Reveal show={!!ph.problem} gap={16}>
           <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{ph.problem ? t(errorKey(ph.problem)) : ""}</p>
         </Reveal>
       </div>
@@ -325,7 +325,7 @@ export function ProductFields({ t, language, s, touch }: P) {
       <p className={styles.hint}>{t(f.price.trim() ? "price.hint" : "price.none")}</p>
       <Switch on={f.isActive} label={t("sold_now")} touch={touch} className={styles.soldNow} data-help="product-active"
         onChange={(on) => s.setField("isActive", on)} />
-      <Reveal show={!!s.problem} gap={14}>
+      <Reveal show={!!s.problem} gap={16}>
         <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.problem ? t(errorKey(s.problem)) : ""}</p>
       </Reveal>
     </div>
@@ -384,7 +384,7 @@ export function SectionModal({ t, language, s, touch }: P) {
           <p className={styles.hint}>{t("section.hint")}</p>
           <NameFields t={t} language={language} value={f.name} touch={touch} onChange={s.setSectionName} />
           {existing && existing.count > 0 && <p className={styles.hint}>{t("section.not_empty", { n: existing.count })}</p>}
-          <Reveal show={!!s.sectionProblem} gap={14}>
+          <Reveal show={!!s.sectionProblem} gap={16}>
             <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.sectionProblem ? t(errorKey(s.sectionProblem)) : ""}</p>
           </Reveal>
         </div>
@@ -405,7 +405,7 @@ export function RemoveModal({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
           {t("remove")}</Button>
       </div>}>
       <p className={styles.hint}>{t(r?.kind === "section" ? "remove.section_text" : "remove.product_text")}</p>
-      <Reveal show={!!s.removeProblem} gap={14}>
+      <Reveal show={!!s.removeProblem} gap={16}>
         <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.removeProblem ? t(errorKey(s.removeProblem)) : ""}</p>
       </Reveal>
     </Modal>

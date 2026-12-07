@@ -99,7 +99,7 @@ function Lines({ icon, tone, title, lines, aside = false, more = [], showMore = 
       <b className={styles.stageTitle}>{title}</b>
       {lines.map((l) => <p key={l} className={styles.line}>{l}</p>)}
       {/* lines that slide away while something more urgent needs the room (the network question) */}
-      {more.length > 0 && <Reveal show={showMore} gap={6}><div className={`${styles.lines} ${moreShort ? styles.moreShort : ""}`}>{more.map((l) => <p key={l} className={styles.line}>{l}</p>)}</div></Reveal>}
+      {more.length > 0 && <Reveal show={showMore} gap={8}><div className={`${styles.lines} ${moreShort ? styles.moreShort : ""}`}>{more.map((l) => <p key={l} className={styles.line}>{l}</p>)}</div></Reveal>}
     </div>
   );
 }

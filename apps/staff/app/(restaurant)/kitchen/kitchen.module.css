@@ -2,10 +2,10 @@
    2026-11-27): white tickets on the page's grey, a header row tinted when late, dish rows with a round tick, and the
    count under them. Tokens only, logical sides only. */
 .page { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg-canvas); }
-.scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px; }
+.scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; }
 .grid { display: grid; gap: 12px; align-items: start; grid-auto-rows: max-content; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
 .ticket { display: flex; flex-direction: column; border-radius: 12px; background: var(--bg-card); overflow: hidden; }
-.ticketHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border-hairline); }
+.ticketHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px; border-bottom: 1px solid var(--border-hairline); }
 .title { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .wait { flex: none; font-size: 12px; font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 /* waiting 15 minutes or more: the header tinted, its minutes in the accent */
@@ -13,7 +13,7 @@
 .late .wait { color: var(--accent-primary-text); }
 .lines { list-style: none; margin: 0; padding: 0; display: grid; }
 /* a dish: a row to tap when it is ready; a round tick at its start */
-.line { width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border: 0; border-bottom: 1px solid var(--border-hairline);
+.line { width: 100%; display: flex; align-items: flex-start; gap: 12px; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; text-align: start; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .line:hover:not(:disabled) { background: var(--bg-canvas); } }
@@ -28,21 +28,21 @@
 .lineText { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .name { overflow-wrap: anywhere; }
 .note { font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
-.allReady { align-self: flex-end; margin: 10px 12px; }
+.allReady { align-self: flex-end; margin: 12px 12px; }
 /* under the tickets: how many are left, and what the tint means */
-.legend { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px; border-top: 1px solid var(--border-hairline);
+.legend { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; border-top: 1px solid var(--border-hairline);
   background: var(--bg-surface); font-size: 12px; color: var(--text-secondary); }
-.legendLate { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 5px; color: var(--accent-primary-text); }
+.legendLate { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--accent-primary-text); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-primary); }
 /* tablet: four across, touch-sized */
-.touch .scroll { padding: 12px 18px 18px; }
+.touch .scroll { padding: 12px 20px 20px; }
 .touch .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (orientation: portrait) { .touch .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .touch .line { font-size: 16px; padding: 12px; }
 .touch .tick { width: 24px; height: 24px; }
 /* phone: one ticket under the other */
-.phone .scroll { padding: 4px 16px 10px; }
-.phone .grid { grid-template-columns: 1fr; gap: 10px; }
-.phone .line { font-size: 16px; padding: 11px 12px; }
+.phone .scroll { padding: 4px 16px 12px; }
+.phone .grid { grid-template-columns: 1fr; gap: 12px; }
+.phone .line { font-size: 16px; padding: 12px 12px; }
 .empty { display: grid; justify-items: center; gap: 12px; padding: 48px 12px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
