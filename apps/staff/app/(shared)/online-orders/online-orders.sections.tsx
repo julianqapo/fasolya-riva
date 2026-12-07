@@ -40,9 +40,9 @@ const spot = (t: T, language: Language, table: string | null, bill: number | nul
 /** Where the order goes, in one short line: its table or bill, else its address, else how it comes. */
 const where = (t: T, language: Language, o: WaitingOrder) => spot(t, language, o.table, o.idBill) ?? o.address ?? t(`type.${o.orderType}`);
 
-/** A hybrid shop: each app order the cloud says is cancelled, rejected or expired after the shop PC put it on a bill.
- *  The line is already off the bill. For a customer cancel, only the customer can send it again. Grows in and out
- *  with Reveal; none on the cloud. */
+/** A hybrid shop: each app dish the cloud approved that the shop PC's database then refused to put on a bill (the table paid
+ *  in the second between). Staff add it by hand or call the customer; Open bill when it was meant for a table's bill. Grows
+ *  in and out with Reveal; none on the cloud. */
 export function ConflictCards({ t, language, s, touch }: P) {
   return (
     <Reveal show={s.conflicts.length > 0} gap={12}>
@@ -50,20 +50,21 @@ export function ConflictCards({ t, language, s, touch }: P) {
         <h2 className={styles.sectionTitle}>{t("conflict.section")}</h2>
         {s.conflicts.map((c) => {
           const dish = pickText(c.product, language);
-          const bill = `${t("approved.col.bill")} #${formatNumber(c.idBill, language)}`;
+          const bill = c.idBill !== null ? ` · ${t("approved.col.bill")} #${formatNumber(c.idBill, language)}` : "";
           const place = c.place !== null ? t("table", { place: t("place"), n: formatNumber(c.place, language) }) : t(`type.${c.orderType}`);
           return (
             <article key={c.idPending} className={styles.conflict} role="alert">
               <span className={styles.conflictIcon}><Icon icon={TriangleAlert} size={18} /></span>
               <div className={styles.conflictText}>
-                <b>{t(`conflict.${c.status}`)}</b>
-                {c.status === "cancelled" && <span>{t("conflict.call")}</span>}
-                {c.wasted && <span>{t("conflict.wasted")}</span>}
-                <span>{t("conflict.dish", { n: formatNumber(c.quantity, language), dish: isolate(dish) })} · {bill} · {place}</span>
+                <b>{t("conflict.not_on_bill")}</b>
+                <span>{t("conflict.call")}</span>
+                <span>{t("conflict.dish", { n: formatNumber(c.quantity, language), dish: isolate(dish) })}{bill} · {place}</span>
               </div>
-              <div className={styles.conflictActions}>
-                <Button variant="primary" touch={touch} data-help="conflict-open" onClick={() => s.openBill(c.idBill)}>{t("conflict.open")}</Button>
-              </div>
+              {c.idBill !== null && (
+                <div className={styles.conflictActions}>
+                  <Button variant="primary" touch={touch} data-help="conflict-open" onClick={() => s.openBill(c.idBill!)}>{t("conflict.open")}</Button>
+                </div>
+              )}
             </article>
           );
         })}

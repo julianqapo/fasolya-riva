@@ -1,7 +1,8 @@
 -- set_pending_order_status(p_items jsonb) RETURNS jsonb
 --
 -- RUNS ON:   cloud only
--- PURPOSE:   Hybrid "Approval order" step 2, the APPROVAL CHECK and rejects: the business's own local server sets waiting app
+-- PURPOSE:   Hybrid "Approval order" step 2 (the ticked dishes approved and the unticked rejected, before any goes on a bill
+--            there, 2026-12-07), and an order whose own bill closed there set expired: the business's own local server sets waiting app
 --            orders approved or rejected on the cloud, each ONLY IF it is still waiting, and learns what each row is now.
 -- INPUTS:    [{id, status ('approved' | 'rejected' | 'expired'), id_staff, approved_at, reason}] for this business's rows
 -- OUTPUT:    [{id, status}] what each row is after the call (a row the customer cancelled meanwhile shows 'cancelled')

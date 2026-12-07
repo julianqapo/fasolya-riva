@@ -598,10 +598,11 @@ owner row, and her sign-up fails.
 - This table exists **only on the cloud**: the local server has no such table, and it is never
   synced. The local server watches it through Realtime and, after a reconnect, re-fetches it to learn
   which orders were accepted or rejected. Why: one writer per table, so it can never conflict.
-  After every reconnect it also checks the app-ordered lines on its open bills against the cloud:
-  it finishes an approval the cloud never received, and shows staff an alert for an order that
-  was cancelled or rejected on the cloud although it is already on a bill (sql/RULES.md:
-  APPROVAL CHECK). A reject is refused for an order already on a bill.
+  In hybrid the cloud answers first (owner, 2026-12-07): an accepted order is marked approved on the cloud, and only then do
+  its dishes go on the shop PC's bill and print; no internet, nothing goes on a bill and the order keeps waiting. A reply
+  lost on the way back is finished by the shop PC after every reconnect (sql/RULES.md: Approval order, APPROVAL CHECK).
+  Why: the cloud is the source of truth for an app order. Example: with the bill first, a burger accepted as the internet
+  dropped was cooked and served, the cloud expired the order, and the shop PC then took it off the bill.
 - A debt put on a customer's app account counts only once the customer confirms it in the app;
   the question and the answer live in `debt_confirmation`, cloud only, made by a cloud trigger
   that also runs for synced debts, so a debt written by hand on the shop's PC is asked about too

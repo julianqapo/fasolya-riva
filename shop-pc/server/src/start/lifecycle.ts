@@ -45,6 +45,8 @@ export type SetupStatus = { stage: string; slug: string | null; asked_by: string
 export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: string; migrationsDir: string; pairing: Pairing; cloud: Cloud; syncCloud: Cloud;
   /** ready: the work on this PC's own copy began; moved: it ended, the business works on the cloud again */
   onReady: () => void; onMoved?: () => void; log?: (m: string) => void;
+  /** true while an app order the cloud approved is not on a bill here yet: the move back to the cloud waits (sync.ts) */
+  appOrdersWaiting?: () => Promise<boolean>;
   /** prints on the printer with this hardware id (printers.ts) */
   send: (hardwareId: string, bytes: Buffer) => Promise<void>;
   /** the business's time zone, for the tickets (zone.ts) */
@@ -76,7 +78,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     sync = startSync({ db: opts.db, dbUrl: opts.dbUrl, cloud: opts.syncCloud, idBusiness: id.id_business,
       onReplaced: () => { p.markReplaced(); void sync?.stop(); sync = null; void logs?.stop(); logs = null; void printing?.stop(); printing = null;
         void photoWork?.stop(); photoWork = null; void hourly?.stop(); hourly = null; },
-      onMoved: moveOn });
+      onMoved: moveOn, appOrdersWaiting: opts.appOrdersWaiting });
     // the developer's error rows of this PC go to the cloud on their own loop (SYSTEM ERROR LOG SYNC RULE)
     logs ??= startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
     // the order tickets (a restaurant's kitchen and bar) and the bills printer's bills and receipts, from this PC's own database

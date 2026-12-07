@@ -2,9 +2,9 @@
 --
 -- RUNS ON:   local only
 -- PURPOSE:   Hybrid online orders (sql/RULES.md, Approval order): which app orders are already on a bill of this shop PC.
---            p_ids NULL: every app line on an OPEN bill, for the APPROVAL CHECK the shop PC runs after each reconnect and
---            every 5 minutes. p_ids given: those waiting orders' lines on any bill, for the reject check ("already
---            approved, it is on bill #…") and for the repair after a customer cancelled just now. Cancelled lines
+--            p_ids given: those orders' lines on any bill, for the APPROVAL CHECK (an order the cloud approved whose
+--            dishes are not on a bill yet) and for the bill an order's accepted dishes are on. p_ids NULL (every app line
+--            on an OPEN bill) is not used since 2026-12-07, when the cloud became the first step. Cancelled lines
 --            (is_deleted) are left out: they are on no bill any more. Split children have no pending id and go with their
 --            parent.
 -- INPUTS:    the business (the shop PC's own, from its device token); the waiting order ids, or NULL

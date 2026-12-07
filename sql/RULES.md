@@ -2150,9 +2150,8 @@ expire_waiting_orders, every minute, sets status 'expired' (0045). The customer'
     the wisher leaves (GIFT WISH RULE).
   - It is a compare-and-set (WHERE status = 'pending'): an approval that locked the row first
     wins and the expiry skips it.
-  - Hybrid: the local server approves on its own database first (approval step 1); if the
-    cloud has meanwhile expired the order, step 2 changes nothing and the server handles it
-    like a cancel (approval step 2, APPROVAL CHECK).
+  - Hybrid: the cloud answers before the bill (Approval order, step 2): an order the cloud expired first is never put on a
+    bill, and one already approved never expires.
   Why: nobody else ever ends an order staff do not see. Example: Riva's shop loses its
   internet at lunch; customers keep ordering from the app and see "Waiting" for two hours, or
   an order sent at 1:00 at night is approved and cooked the next morning.
@@ -2251,72 +2250,58 @@ Approval order (Mode A):
      database (SYNC CREDENTIAL RULE).
      In Mode B, approve_online_order_cloud does steps 0, 1 and 2 in one transaction on the
      cloud (approve_online_order, WHO MAY CALL IT), so step 2 can never be lost there.
-  1. LOCAL first: approve_online_order puts the approved lines on one bill, each with
-     id_reservation_order_pending = its pending row's id.
-  2. CLOUD second: set the approved rows to status='approved' and the unticked rows to
-     'rejected' with the reason, each ONLY IF it is still waiting:
+  The cloud is the source of truth for an app order, so it answers before the bill (owner, 2026-12-07): a dish goes on a bill
+  here only once the cloud said it is approved, and an approved order never changes on the cloud. So the shop PC never takes a
+  dish off a bill because of the cloud.
+  Why: with the bill first, the bill and the cloud could disagree, and the bill was made to follow the cloud. Example: at 20:05
+  Riva accepted Sara's burger at table 4 as the internet dropped; it printed, was cooked and served; the cloud never heard it
+  and expired the order at 20:30; at 20:40 the internet came back and the shop PC took the burger off the bill as wasted:
+  7,000 IQD lost, and Sara's phone said "The place didn't answer". (Replaced 2026-12-07: "LOCAL first, CLOUD second", with
+  "Cloud first would be worse: if the local step then failed, the customer would see 'approved' but nothing would reach the
+  bill". Step 1 below answers that: every check of the bill runs before the cloud is asked.)
+  1. TRY here: approve_online_order runs on the shop PC's database with the values of step 0 and is undone at once. Every
+     check of the bill answers (not enough stock, the price shown changed, the table's bill closed, a dish no longer sold)
+     before the customer is told anything, and nothing is saved, printed or synced. Refused: the waiter sees why, and the
+     cloud is not touched.
+     Why: otherwise a dish the shop cannot sell would show "approved" on the customer's phone, then nothing would come.
+  2. CLOUD: set the ticked rows to status='approved' and the unticked rows to 'rejected' with the reason, each ONLY IF it is
+     still waiting:
        UPDATE ... SET status = 'approved', ... WHERE id = X AND status = 'pending';
-     If 0 rows changed for a line because the customer cancelled between step 0 and now
-     (status 'cancelled'), or the order expired (status 'expired', WAITING ORDER TIMEOUT
-     RULE), the local server immediately cancels the line it just added
-     (cancel_order_line with is_wasted = false: nothing was cooked yet, so stock returns)
-     and tells the waiter "the customer cancelled just
-     now". If 0 rows changed because it is already 'approved' (a repeated approval), that
-     is fine: nothing to do.
-     Why: without the condition, a dish the customer cancelled a second earlier would be
-     cooked and billed.
+     No answer (the internet is gone): nothing goes on a bill and nothing prints; the waiter sees CLOUD_UNREACHABLE and the
+     order keeps waiting on the cloud (and expires after 30 minutes if the internet stays away, WAITING ORDER TIMEOUT RULE:
+     then "The place didn't answer" is true). A row the customer cancelled (or that expired) between step 0 and now stays as
+     it is and never reaches the bill; the waiter sees CUSTOMER_CANCELLED, also when only part of the order was cancelled
+     (the rest goes on the bill).
+     Why: without the condition, a dish the customer cancelled a second earlier would be cooked and billed.
      The local server does this step with set_pending_order_status, which refuses a business that
      is not hybrid (SYNC_NOT_HYBRID, 0078). Why: in Mode B approve_online_order_cloud sets the status
      in the same transaction as the bill lines; without the refusal, the printer PC's login of a
      cloud-mode business could mark an order approved that is on no bill. Example: Sara's 2 burgers
      show "approved", no ticket prints, nobody is charged, and staff can no longer approve them.
-  If step 2 fails (internet drops), the order still shows 'pending' on the cloud. The
-  local server finishes step 2 by itself (step 3 below); staff may also approve it again:
-  each line already on the bill is skipped and only lines not there yet are added
-  (approve_online_order, steps 1 and 3), then step 2 is tried again.
-  Why this order: the two steps are on different servers and cannot be one
-  transaction. Cloud first would be worse: if the local step then failed, the
-  customer would see 'approved' but nothing would reach the bill or the kitchen.
-  Local first plus the UNIQUE on reservation_order.id_reservation_order_pending (lines not cancelled)
-  makes a repeated approval harmless.
-  THE UNTICKED LINES are on no bill, so nothing on the shop PC says they were refused: it keeps them, with their reason, in a file
-  (app-order-refusals.json) from before step 1 until the cloud heard them, also across a restart, and sends them in step 3 once
-  a ticked line of that order is on a bill. Why: forgotten, they stayed 'pending' beside an approved dish; the customer's
-  phone said "waiting" for them, and staff could no longer refuse them (part of the order was handled already). Example: Riva
-  accepts Sara's burger and refuses the fries as the internet drops; once it is back, Sara reads "out of fries".
-  3. CHECK AFTER RECONNECT (APPROVAL CHECK): right after every reconnect to the cloud, and
-     every 5 minutes, the local server takes every reservation_order line on an OPEN bill
-     (Reservation.is_discharged = false) that came from the app
-     (id_reservation_order_pending is set; split children have none and go with their
-     parent) and reads that pending row's status on the cloud:
-       - 'approved'  → nothing to do.
-       - 'pending'   → step 2 never reached the cloud: it sets 'approved' now (the same
-                       conditional UPDATE as step 2), with id_staff_approved = the line's
-                       id_staff (the approver, fn_place_order_line) and approved_at = the
-                       line's created_at.
-       - 'cancelled', 'rejected' or 'expired' → the cloud and the bill disagree. The shop PC takes
-                       the line off the bill (remove_app_line_after_cancel). Stock goes back, unless
-                       the kitchen ticket already printed or the line is done, in which case it is
-                       wasted. Staff cannot change the cloud row. The Online orders page shows what
-                       happened (GET /orders/v1/conflicts, staff with online_orders): for a customer
-                       cancel it says only the customer can change it, so call them if they still
-                       want the order. The customer sets that row back to pending
-                       (restore_cancelled_order). Staff accept it again onto a bill (ORDER SENT AGAIN
-                       RULE, below). The old line stays deleted. The message stays while the bill is open and the cloud row is
-                       still cancelled, rejected or expired, and it is read from the database, so a
-                       restart does not need a file.
-     Why: while step 2 has not reached the cloud, the customer still sees "waiting" and may
-     cancel, and the cloud accepts it. Once cancelled, the order is no longer in the waiting
-     list, so nothing else would ever notice. Example: at 20:01 the waiter approves Sara's
-     pizza for delivery (reservation_order.price_sell 15,000 on a new delivery bill,
-     customer_order_tracking.status 'preparing') and the internet drops; at 20:25 Sara, still
-     seeing "waiting", cancels (reservation_order_pending.status 'cancelled'); at 20:30 the
-     internet is back and the check shows staff the alert, before a driver takes a pizza
-     nobody wants. If the internet had come back before she cancelled, the check would have
-     set 'approved' at once and her Cancel button would be gone.
-     It uses only fields that exist; no new table or field. Mode B needs no such check:
-     approve_online_order_cloud sets the status in the same transaction as the bill lines.
-     (Replaced: in Mode B the cloud API ran the same check whenever its step 2 failed.)
+  3. BILL here: approve_online_order puts only the dishes the cloud approved on one bill, each with
+     id_reservation_order_pending = its pending row's id; their ticket prints. A retry adds nothing twice (the UNIQUE on
+     reservation_order.id_reservation_order_pending, lines not cancelled; approve_online_order step 1).
+  BETWEEN 2 AND 3 the cloud's reply can be lost, or the power cut: the cloud says approved and the bill has nothing. So the
+  shop PC keeps the order in a file (app-order-accepting.json: the order, the ticked dishes, the staff member, the time) from
+  just before step 2 until step 3 is done, also across a restart.
+  4. CHECK AFTER RECONNECT (APPROVAL CHECK): right after every reconnect to the cloud, every 5 minutes, and first thing when
+     a waiter taps Accept on that order again, the shop PC reads each order kept in the file from the cloud:
+       - dishes 'approved' there that are on no bill here (list_app_order_lines) → step 3 now, as the staff member who
+         accepted them; the ticket prints then;
+       - none approved (the cloud never got step 2, or the customer cancelled) → forgotten, but only a minute after step 2, as
+         a reply still on its way may land late;
+       - the bill refuses them (the table paid and closed in the second between, the last one was sold): the Online orders
+         page shows "Approved in the app, but it could not go on the bill" for each dish (GET /orders/v1/conflicts, staff
+         with online_orders), with Open bill for a table's bill; staff add it by hand or call the customer. It is tried again
+         at each check and shown for 12 hours.
+     Before the move back to the cloud locks the shop (SYNC BARRIER), the check runs and the lock waits while an order kept
+     in the file may still go on a bill here (sync.ts, appOrdersWaiting). Why: locked, the bill could no longer take it.
+     Example: a reply lost at 21:00, the owner moves back to the cloud at 21:01: Sara's phone says approved and no kitchen
+     ever gets it.
+  The cloud's own repairs for "a line on a bill whose order still waits" (BILL CLOSED, ORDERS WAITING's "already on the
+  bill", the LEAVING RULE's exception, switch_step's last APPROVAL CHECK at the move back) find nothing since 2026-12-07; they
+  are kept, harmless, because the schema only grows. So are remove_app_line_after_cancel and list_removed_app_order_lines,
+  which the shop PC no longer calls.
 ORDER SENT AGAIN RULE (0218, 0219): a cancelled line is on no bill. An app order whose line was taken off and that the
   customer sends back to waiting is accepted like a new one: at a table, on the table's bill; a takeaway or delivery, on its own
   bill while that one is open and still 'preparing', otherwise on a new bill with a new 'preparing' step (its first bill was
@@ -2329,37 +2314,25 @@ ORDER SENT AGAIN RULE (0218, 0219): a cancelled line is on no bill. An app order
   (fn_reservation_order_pending_guard, whatever the writer gave), so it waits a fresh 30 minutes (WAITING ORDER TIMEOUT RULE)
   and the staff app counts its minutes from then. Why: the expiry counts from created_at. Example: Sara orders at 20:00,
   cancels at 20:25 and sends it again at 20:35; with the first time kept, it expired at 20:36 before any waiter saw it.
-  A dish STAFF took off the bill before the cloud heard of its approval also waits again; staff refuse it there.
-On reject: the local server first checks that none of the lines refused is already on
-  a bill (reservation_order.id_reservation_order_pending), also when other lines of the order
-  are accepted in the same answer. If one is, the whole answer is refused, nothing is saved,
-  and the waiter sees "already approved, it is on bill #<id>". Otherwise nothing is inserted
-  into reservation_order, and the pending row stays as history with status 'rejected'.
-  Why also with lines accepted: before, only an answer refusing every line was checked. Example:
-  Riva's burger printed as the cloud failed; a waiter accepted the fries and unticked the burger;
-  Sara's app said "refused", the PC's check took the cooked burger off the bill as wasted, and
-  the fries opened a second bill. Answered again with the burger left ticked, both are on one bill.
-  Why: a waiter who still sees an order "waiting" after an internet drop may reject it,
-  although it is already on a bill and in the kitchen; the customer would see "rejected"
-  and still receive (and be billed for) the dish.
+  A dish STAFF took off the bill before the cloud heard of its approval also waits again; staff refuse it there. (Since
+  2026-12-07 the cloud hears of an approval before the bill, so both cases come only from lines made before: Approval order.)
+On reject: the unticked rows are set 'rejected' on the cloud in step 2, with the ticked ones, each only if still waiting;
+  nothing is inserted into reservation_order, and the pending row stays as history with status 'rejected'. No internet: the
+  refusal waits too (CLOUD_UNREACHABLE), so a refused dish never stays "waiting" on the customer's phone while the shop thinks
+  it answered. (Replaced 2026-12-07: a refused dish already on a bill here was refused with ALREADY_ON_BILL, and refusals
+  waited in app-order-refusals.json; with the cloud first, a waiting dish is never on a bill.)
 How the shop PC does it (built 2026-11-30, shop-pc/server/src/cloud/orders.ts). The tablet calls exactly what it calls in
   Mode B, approve_online_order_cloud(p_order_group, p_rejected), so the staff app has one code path; the shop PC answers
   it itself and never passes it to the cloud:
   - Step 0 reads the rows from the cloud with the PC's device token (reservation_order_pending_server_read); the
     tablet's login must hold online_orders on the local database (fn_rls_staff_business_with, as the cloud's staff
     policy), and its business must be the device token's. A body with any other input is refused.
-  - Which waiting orders are already on a bill here (the reject check, the APPROVAL CHECK, the repair below) comes from
+  - Which dishes are already on a bill here (the APPROVAL CHECK, the bill an order's accepted dishes are on) comes from
     list_app_order_lines (0158), the PC program's own function; a cancelled line counts as on no bill.
-  - Step 2 finding the order cancelled, expired or rejected: the line comes off with cancel_order_line as the waiter's
-    own login (put back, not wasted); the waiter sees CUSTOMER_CANCELLED. A waiter without cancel_order_line keeps the
-    line and sees CUSTOMER_CANCELLED_ON_BILL with the bill's number, to take it off there (or ask someone who may).
   - BILL_CLOSED from step 1 for an order whose own bill (the table's, or a wish's wisher's) is closed here: the PC sets it
     'expired' at once (GIFT WISH RULE step 4). A closed gifter's bill is left to the cloud, which reopens the wish when
     that bill arrives by sync (GIFT WISH RULE step 5).
-  - One answer per order at a time on the PC (two tablets, a "Try again"); step 2 failing for no internet returns the
-    bill anyway, and the APPROVAL CHECK finishes it after the next reconnection (Realtime subscribed again) and every 5
-    minutes. A cancelled, rejected or expired row takes its line off the bill
-    (remove_app_line_after_cancel); the page shows that from list_removed_app_order_lines.
+  - One answer per order at a time on the PC (two tablets, a "Try again", the APPROVAL CHECK).
   - The Online orders page's reads (the waiting rows, the customers' nicknames) are passed on to the cloud for the PC's
     business only, with the staff policies' own limits: no online_orders → no rows; a wish nobody gifted stays hidden;
     only the dish, the bill and its table may be joined.
@@ -2464,7 +2437,8 @@ GIFT WISH RULE (closed decision, restaurant business type only):
          id_reservation_order_pending = it): the local server approved it but step 2 of the
          approval never reached the cloud → status 'approved', id_staff_approved = that
          line's id_staff (the staff member who approved it, fn_place_order_line), approved_at = that line's created_at (the same result as the
-         APPROVAL CHECK, which only looks at open bills);
+         APPROVAL CHECK, which only looks at open bills; since 2026-12-07 a dish is on a bill only once the cloud approved
+         it, so this finds nothing: Approval order);
        - not on the bill → status 'expired'. The customer's app shows "Not served: the
          table's bill was closed first", and it leaves the staff's waiting list.
        And the other way round, for every app order whose line is on the closed bill
@@ -4252,7 +4226,7 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
    {username}@{organization_slug}.invalid, with the bcrypt hash imported.)
    Then, in this order:
      a. On the cloud: Business.sync_type = 'cloud'. From this moment the cloud is the source of truth, cloud writes are allowed (SYNC LOCK GUARD) and apply_sync_batch() rejects any further push for this business.
-        In the same transaction, first, the APPROVAL CHECK runs one last time on the cloud (switch_step('finish_to_cloud'), 0078): every waiting app order whose line is already on a bill is set 'approved', with id_staff_approved = the line's id_staff and approved_at = the line's created_at. Why: from this moment set_pending_order_status refuses the business (it is not hybrid), so a line approved on the local server while its step 2 never reached the cloud would stay "waiting" and expire after 30 minutes while the dish is on a bill. The lines were drained and compared in step 4, so the cloud reads them itself.
+        In the same transaction, first, the APPROVAL CHECK runs one last time on the cloud (switch_step('finish_to_cloud'), 0078; since 2026-12-07 it finds nothing, as the cloud answers before the bill, and the shop PC finishes the orders on their way to a bill before it locks, Approval order step 4): every waiting app order whose line is already on a bill is set 'approved', with id_staff_approved = the line's id_staff and approved_at = the line's created_at. Why: from this moment set_pending_order_status refuses the business (it is not hybrid), so a line approved on the local server while its step 2 never reached the cloud would stay "waiting" and expire after 30 minutes while the dish is on a bill. The lines were drained and compared in step 4, so the cloud reads them itself.
      b. On the local server: Business.sync_type = 'cloud', switch_requested_to = NULL, consecutive_failed_lockdowns = 0. is_lockdown_mode stays true. The local database now rejects every write for good, and the same PC carries on as the cloud business's shop PC (AFTER THE MOVE, below).
    If the worker stops between a and b, it repeats b on its next run: the cloud already says 'cloud', so it only has to finish the local side.
 5. If there is no progress for 5 minutes, the barrier unlocks automatically (is_lockdown_mode = false; sync_type was never changed, so the business is back to normal hybrid work), consecutive_failed_lockdowns is increased, and SYNC_BARRIER_TIMEOUT is logged. After 2 failures in a row, the barrier does not engage again for 1 hour. The switch request stays in place and is retried later.

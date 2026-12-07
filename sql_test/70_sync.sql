@@ -158,7 +158,8 @@ SELECT test.eq((SELECT string_agg(relname, ', ' ORDER BY relname) FROM guard_tab
 DROP TABLE guard_tables;
 
 -- HYBRID ONLINE ORDERS (0158), local: the shop PC learns which app orders are already on one of its bills
--- (Approval order: APPROVAL CHECK, On reject). Adam's takeaway above put waiting order 9100001 on a new open bill.
+-- (Approval order: APPROVAL CHECK). remove_app_line_after_cancel and list_removed_app_order_lines below are not called since
+-- 2026-12-07 (the cloud approves before the bill); they stay, and so do their tests, while the functions exist. Adam's takeaway above put waiting order 9100001 on a new open bill.
 \if :is_local
 SELECT test.eq((public.list_app_order_lines(2, NULL) -> 0 ->> 'id_pending')::bigint, 9100001::bigint, 'the open bill''s app line is listed');
 SELECT test.eq((public.list_app_order_lines(2, NULL) -> 0 ->> 'is_open')::boolean, true, 'on an open bill');

@@ -23,7 +23,8 @@
 //     compares each synced table's row count here with the cloud's (get_sync_checksum, a count since 0240); a table that differs writes the
 //     developer's SYNC_CHECKSUM_MISMATCH row. A change saved meanwhile throws the result away; it tries again in an hour.
 //   - The move back to the cloud (SYNC BARRIER): when the cloud says the owner asked (get_sync_position), it sends what
-//     waits while the restaurant keeps working, locks the business once at most 100 changes wait (sync_barrier_lock), sends
+//     waits while the restaurant keeps working, locks the business once at most 100 changes wait and no app order the cloud
+//     approved is still on its way to a bill here (appOrdersWaiting, orders.ts) (sync_barrier_lock), sends
 //     the rest, compares every table with the cloud, repairs a table that differs once, and only then lets the cloud take
 //     over (switch_step 'finish_to_cloud') and locks this PC's copy for good (sync_barrier_end). No progress for 5 minutes unlocks
 //     (sync_barrier_progress), also without internet, and also when the comparison never gets to its end; never once the cloud may
@@ -55,7 +56,9 @@ type Barrier = { state: string; reason?: string; pending?: number; total?: numbe
 export type MoveState = { stage: "moving" | "locked" | "moved" | "refused"; sent: number; total: number } | null;
 
 export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idBusiness: number; onReplaced: () => void;
-  onMoved?: () => void; log?: (message: string) => void; sleepMs?: number; reportMs?: number; compareMs?: number; barrierMs?: number; relockMs?: number; lockHeldMs?: number }) {
+  onMoved?: () => void;
+  /** true while an app order the cloud approved is not on a bill here yet (orders.ts): the move waits before it locks */
+  appOrdersWaiting?: () => Promise<boolean>; log?: (message: string) => void; sleepMs?: number; reportMs?: number; compareMs?: number; barrierMs?: number; relockMs?: number; lockHeldMs?: number }) {
   const say = opts.log ?? ((m: string) => console.log(`sync: ${m}`));
   const asPc = <T>(sql: string, params: unknown[], limitMs?: number) =>
     opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T, limitMs);
@@ -173,6 +176,9 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
       move = null; moveTotal = 0; repaired = false; compared = 0;
       return "idle";
     }
+    // an app order the cloud approved whose dishes are not on a bill here yet is finished first: locked, the bill could no
+    // longer take them, and the cloud would say approved for food nobody cooks or bills. A minute at most (orders.ts, settle)
+    if (await opts.appOrdersWaiting?.()) return "idle";
     const l = await asPc<Barrier>("SELECT public.sync_barrier_lock($1, $2::timestamptz) AS r", [id, pos.switch_requested_at ?? null]);
     if (l.state === "refused") { move = { stage: "refused", sent: 0, total: 0 }; return "idle"; }
     mayBeLocked = true;

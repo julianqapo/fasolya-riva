@@ -62,10 +62,10 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
   return {
     async conflicts() {
       if (!shopPc) return null;
-      const rows = await askPc<{ id_pending: number; id_reservation: number; status: "cancelled" | "rejected" | "expired"; product: LocalText;
-        quantity: number; order_type: OrderType; place: number | null; is_wasted: boolean }[]>("/orders/v1/conflicts");
-      return rows.map((c) => ({ idPending: c.id_pending, idBill: c.id_reservation, status: c.status, product: c.product, quantity: Number(c.quantity),
-        orderType: c.order_type, place: c.place, wasted: c.is_wasted }));
+      const rows = await askPc<{ id_pending: number; id_reservation: number | null; product: LocalText; quantity: number; order_type: OrderType;
+        place: number | null }[]>("/orders/v1/conflicts");
+      return rows.map((c) => ({ idPending: c.id_pending, idBill: c.id_reservation, product: c.product, quantity: Number(c.quantity),
+        orderType: c.order_type, place: c.place }));
     },
     async listWaiting() {
       const [data, currency] = await Promise.all([

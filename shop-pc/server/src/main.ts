@@ -145,7 +145,7 @@ const cloudAs = (kind: "server" | "sync") => (pairing ? createCloud({ url: confi
   token: () => pairing.login(kind), business: () => pairing.identity()?.id_business ?? null }) : null);
 const cloud = cloudAs("server"), syncCloud = cloudAs("sync");
 const zone = createBusinessZone({ adminUrl: config.adminDbUrl, cloud });   // for the tickets
-const orders = cloud ? createOrders({ db, cloud, refusalsFile: join(config.dataDir, "app-order-refusals.json") }) : undefined;
+const orders = cloud ? createOrders({ db, cloud, acceptingFile: join(config.dataDir, "app-order-accepting.json") }) : undefined;
 // a hybrid tablet's push sign-up, passed on for the staff member this PC checked (push.ts)
 const push = cloud ? createPushRelay({ db, cloud }) : undefined;
 // a hybrid tablet's debt requests, passed on to the cloud, and the cloud's answers for closing a bill (debts.ts)
@@ -166,6 +166,7 @@ if (pairing && cloud && syncCloud) {
     onOlder: () => void updates?.check(),
     onOtherBusiness: () => { console.log("this PC serves another business now: starting the program again for it"); void stop(SWAP); },
     onReady: () => { if (!stopOrders && orders) stopOrders = keepHybridWork(); },
+    appOrdersWaiting: orders ? () => orders.waiting() : undefined,
     // moved back to the cloud: the cloud approves the app orders itself now
     onMoved: () => { stopOrders?.(); stopOrders = null; } });
   console.log(`this PC's setup page: http://localhost:${config.port}/setup/`);

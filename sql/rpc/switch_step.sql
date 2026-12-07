@@ -6,7 +6,8 @@
 --            again, SYNC POSITION RULE, because the fresh local database numbers its queue from 1), 'hybrid_started' (step 3: the local
 --            server finished its download; the request is cleared), 'finish_to_cloud' (SYNC BARRIER step 4a: the cloud becomes
 --            the source of truth; the request is cleared; an app order already on a bill whose approval never reached the
---            cloud is set approved, as the APPROVAL CHECK would have, 0078; first, every id counter of a synced table is moved
+--            cloud is set approved, as the APPROVAL CHECK would have, 0078 (since 2026-12-07 there is none: the cloud approves
+--            before the bill, sql/RULES.md Approval order); first, every id counter of a synced table is moved
 --            past this business's highest id, fn_move_cloud_counters, 0142, so the cloud never hands it a number its local
 --            server already used).
 -- INPUTS:    the step

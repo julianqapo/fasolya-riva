@@ -42,15 +42,16 @@ even when the shop is offline; nothing touches money or stock until someone insi
 - **Approve:** one tap, spinner, and the order leaves the list with "Sara's order is on a new bill".
 - **Reject:** asks for the reason in a window: four common ones with one tap, or typed; Reject stays off until a reason
   is there. It cannot be undone; the help warns.
-- **Taken off the bill (a hybrid shop only):** above the list, under its own grey title, one message for each app
-  order the cloud says is cancelled, rejected or expired after the shop PC had already put it on a bill (the PC's
-  APPROVAL CHECK, sql/RULES.md). The dish is already off the bill. For a customer cancel the message says only the
-  customer can change that, so call them if they still want it. **Open bill** opens that bill, to stop the kitchen if
-  the ticket already printed. If the ticket had printed or the line was done, the message also says the food counts
-  as wasted. Why: the customer cancelled because the phone still said waiting. Staff cannot undo that. Example: at
-  20:01 Sara's pizza is accepted and the internet drops; at 20:25 she cancels; at 20:30 the pizza comes off the bill
-  and the message appears. She taps "I still want it" in her app, and staff accept it again. On the cloud there is
-  never this message: an approval there is one transaction.
+- **Not on a bill (a hybrid shop only):** above the list, under its own grey title, one card for each app dish the cloud
+  approved that the shop PC's database then refused to put on a bill (the PC's APPROVAL CHECK, sql/RULES.md, Approval
+  order step 4): "Approved in the app, but it could not go on the bill. Add it to the bill by hand, or call the customer."
+  **Open bill** opens the table's bill it was meant for (none for a takeaway or delivery). Why: the shop PC asks the cloud
+  first and puts the dish on the bill second (owner, 2026-12-07); if the cloud's reply was lost and the table paid and left
+  before the PC learned it, the customer's phone says approved and nothing comes. Example: at 21:00 the cloud approves Ali's
+  tea but its reply is lost; Ali pays at 21:01; at 21:02 the PC's check finds the tea approved and the bill closed, and the
+  card appears. It stays 12 hours. On the cloud there is never this card: an approval there is one transaction.
+  (Replaced 2026-12-07: "Taken off the bill", for a dish the shop PC took off because the cloud said cancelled, rejected or
+  expired after the bill had it.)
 
 ## Approved: orders on their way (owner, 2026-11-27, as designed in the studio)
 - **The table (large screen) or list (tablet, phone):** every approved takeaway and delivery order not finished yet:
@@ -76,11 +77,11 @@ even when the shop is offline; nothing touches money or stock until someone insi
 - An item is no longer on the menu, or stock is short (PRODUCT_UNAVAILABLE, INSUFFICIENT_STOCK): leave it out or
   reject.
 - On the shop PC (hybrid), each of these also leaves the list with a red message (sql/RULES.md, How the shop PC does it):
-  already on a bill, so it cannot be rejected (ALREADY_ON_BILL, with the bill's number); the customer cancelled at that
-  same second and it came off the bill again (CUSTOMER_CANCELLED), or it is still on the bill because this waiter may not
-  cancel items (CUSTOMER_CANCELLED_ON_BILL, with the number); the table's bill is already closed (BILL_CLOSED).
-  Example: the internet drops as Ali approves Sara's pizza; Huda, still seeing it waiting, taps Reject and reads
-  "Already approved: it is on bill #412".
+  the customer cancelled at that same second, so what they cancelled is not on the bill (CUSTOMER_CANCELLED; the rest of
+  the order is); the table's bill is already closed (BILL_CLOSED).
+- On the shop PC, accepting or refusing needs the internet: the cloud answers before anything goes on a bill
+  (CLOUD_UNREACHABLE, below). The order keeps waiting, with nothing printed. Example: the internet drops as Ali accepts
+  Sara's pizza; nothing prints, and he accepts it again once the internet is back.
 - The shop PC cannot reach the cloud (CLOUD_UNREACHABLE), is not connected to it yet (CLOUD_NOT_PAIRED), its
   login to the cloud ran out and it is getting a new one, a minute at most (CLOUD_LOGIN_REFUSED), or another computer became the server (SERVER_REPLACED): the shared messages,
   with "Try again" for the list.

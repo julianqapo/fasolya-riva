@@ -1,8 +1,8 @@
 // shop-pc/server/src/cloud/orders.int.test.ts — app orders in hybrid (orders.ts) through the whole server, against the development
 // shop PC database (fasolya_dev, scripts/dev-setup.sh: Riva is business 1) and a pretend cloud that keeps the waiting orders
 // the way the real one does (set_pending_order_status: each only if still waiting). Runs only when FASOLYA_DEV_DB_URL and
-// FASOLYA_DEV_ADMIN_URL are set. Each case is a real one: approve, reject, part of an order, two tablets, the customer
-// cancelling at the same second, the internet dropping between the two steps, and every refusal saving nothing.
+// FASOLYA_DEV_ADMIN_URL are set. Each case is a real one: approve, reject, part of an order, the customer cancelling at the same
+// second, the internet gone when the cloud is asked, its reply lost after it approved, and every refusal saving nothing.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
@@ -31,7 +31,7 @@ type Row = { id: number; id_business: number; order_group: string; status: strin
 
 const rows: Row[] = [];
 const reads: { table: string; search: string }[] = [];
-const cloudState = { business: 1 as number | null, down: false, downOnSet: false, beforeSet: null as null | (() => void) };
+const cloudState = { business: 1 as number | null, down: false, downOnSet: false, loseReply: false, beforeSet: null as null | (() => void) };
 // the real ids of the dev database persist between runs, so every waiting order gets an id never used before
 let nextId = Date.now() * 1000;   // by the millisecond: two runs in the same second must not share ids
 
@@ -59,15 +59,16 @@ const fakeCloud: Cloud = {
       const r = rows.find((y) => y.id === x.id && y.id_business === cloudState.business);
       if (r && r.status === "pending") Object.assign(r, { status: x.status, id_staff_approved: x.id_staff ?? null, approved_at: x.approved_at ?? null, rejected_reason: x.reason ?? null });
     }
+    if (cloudState.loseReply) throw new CloudError("CLOUD_UNREACHABLE", 502);   // saved on the cloud, the reply lost on the way back
     return items.map((x) => ({ id: x.id, status: rows.find((y) => y.id === x.id)?.status })) as T;
   },
   watch: () => () => undefined,
   fn: async () => { throw new Error("no cloud functions in this test"); },
 };
 
-const folder = mkdtempSync(join(tmpdir(), "orders-")), refusalsFile = join(folder, "app-order-refusals.json");
+const folder = mkdtempSync(join(tmpdir(), "orders-")), acceptingFile = join(folder, "app-order-accepting.json");
 /** The same shop PC after a restart: only its database and its file are left. */
-const afterRestart = () => createOrders({ db, cloud: fakeCloud, refusalsFile });
+const afterRestart = () => createOrders({ db, cloud: fakeCloud, acceptingFile });
 let db: Database, server: Server, base = "", admin: pg.Client, orders: Orders, owner = "", waiter = "", adam = "";
 
 before(async () => {
@@ -113,7 +114,7 @@ function order(lines: Partial<Row>[] = [{}], common: Partial<Row> = {}) {
 const linesOn = async (ids: number[]) => (await admin.query(
   `SELECT id, id_reservation, id_customer::text, price_sell, quantity::float AS quantity, is_deleted, id_staff, id_reservation_order_pending AS id_pending
      FROM public.reservation_order WHERE id_business = 1 AND id_reservation_order_pending = ANY ($1::bigint[]) ORDER BY id_reservation_order_pending`, [ids])).rows;
-const reset = () => { cloudState.down = false; cloudState.downOnSet = false; cloudState.beforeSet = null; cloudState.business = 1; };
+const reset = () => { cloudState.down = false; cloudState.downOnSet = false; cloudState.loseReply = false; cloudState.beforeSet = null; cloudState.business = 1; };
 
 test("approve: the lines go on one new bill with the cloud's values; the cloud hears it, as approved by this staff member", { skip }, async () => {
   reset();
@@ -157,24 +158,13 @@ test("part of an order: the ticked line on the bill, the unticked one rejected w
   assert.deepEqual(o.rows.map((r) => [r.status, r.rejected_reason]), [["approved", null], ["rejected", "out of burgers"]]);
 });
 
-test("reject: every line unticked, nothing on a bill; refused once a line is already on one", { skip }, async () => {
+test("reject: every line unticked, nothing on a bill", { skip }, async () => {
   reset();
   const o = order();
   const r = await approve(o.group, [{ id: o.rows[0].id, reason: "closed early" }]);
   assert.equal(r.status, 200);
   assert.equal((await r.json()).id_reservation, undefined, "no bill");
   assert.equal(o.rows[0].status, "rejected");
-  // approved here while the internet was down: the cloud still says waiting, a second tablet tries to reject it
-  const p = order();
-  cloudState.downOnSet = true;
-  assert.equal((await approve(p.group)).status, 200, "on the bill; the cloud is told later");
-  cloudState.downOnSet = false;
-  assert.equal(p.rows[0].status, "pending");
-  const refused = await approve(p.group, [{ id: p.rows[0].id, reason: "changed my mind" }]);
-  const body = await refused.json();
-  assert.equal(JSON.parse(body.details).code, "ALREADY_ON_BILL");
-  assert.equal(JSON.parse(body.details).id_reservation, Number((await linesOn([p.rows[0].id]))[0].id_reservation), "with the bill it is on");
-  assert.equal(p.rows[0].status, "pending", "the customer never sees rejected for a dish on the way");
 });
 
 // before, a dish still waiting could not be answered once the rest of its order was accepted ("handled already"), and it waited 30
@@ -196,30 +186,6 @@ test("a dish still waiting after the rest of its order was accepted: staff answe
   assert.deepEqual(on.map((l) => Number(l.id_pending)), [o.rows[0].id, o.rows[2].id]);
   assert.equal(on[1].id_reservation, on[0].id_reservation, "the order's own bill, never a second takeaway");
   assert.equal(await codeOf(await approve(o.group)), "ORDER_NOT_PENDING", "nothing left waiting");
-});
-
-// before, only an answer refusing every dish was checked against the bills here. Example: Riva's burger printed as the cloud failed;
-// a waiter ticked the fries and unticked the burger: Sara's app said "refused", the check took the cooked burger off as wasted, and
-// the fries opened a second bill
-test("a dish already on a bill here cannot be unticked, also with other dishes ticked; answered again, all on one bill", { skip }, async () => {
-  reset();
-  const o = order([{}, { quantity: 2 }]);
-  o.rows[1].order_group = randomUUID();   // only the first is answered at first
-  cloudState.downOnSet = true;
-  const first = (await (await approve(o.group)).json()).id_reservation as number;
-  cloudState.downOnSet = false;
-  o.rows[1].order_group = o.group;
-  assert.deepEqual(o.rows.map((r) => r.status), ["pending", "pending"], "the cloud never heard the first");
-  const refused = await approve(o.group, [{ id: o.rows[0].id, reason: "out of bread" }]);
-  assert.equal(refused.status, 409);
-  const details = JSON.parse((await refused.json()).details);
-  assert.deepEqual([details.code, details.id_reservation], ["ALREADY_ON_BILL", first], "with the bill it is on");
-  assert.deepEqual(await linesOn([o.rows[1].id]), [], "nothing saved: the ticked one is not on a bill");
-  assert.deepEqual(o.rows.map((r) => r.status), ["pending", "pending"], "the customer never sees refused for a dish on the way");
-  const again = await approve(o.group);
-  assert.equal(again.status, 200, await again.clone().text());
-  assert.deepEqual((await linesOn(o.rows.map((r) => r.id))).map((l) => Number(l.id_reservation)), [first, first], "one bill, never a second");
-  assert.deepEqual(o.rows.map((r) => r.status), ["approved", "approved"]);
 });
 
 // 0225: before, the dish still waiting was sent to the accepted dishes' bill even once it was paid and closed; a closed bill takes no
@@ -266,149 +232,116 @@ test("a dish still waiting after the rest of its order is done: accepted, it get
   assert.equal(o.rows[1].status, "approved");
 });
 
-test("the internet drops between the two steps: a retry adds nothing twice, and the APPROVAL CHECK tells the cloud", { skip }, async () => {
+// owner, 2026-12-07: the cloud is the source of truth for an app order, so it answers before the bill. Before, the bill came
+// first: Riva accepted Sara's burger as the internet dropped, the cloud expired the order 30 minutes later, and once the internet
+// was back this PC took the cooked burger off table 4's bill
+test("the internet is gone when the cloud is asked: nothing on a bill, nothing printed, the order still waits; refusing waits too", { skip }, async () => {
   reset();
   const o = order();
   cloudState.downOnSet = true;
-  const first = await (await approve(o.group)).json();
-  const again = await (await approve(o.group)).json();
-  assert.equal(again.id_reservation, first.id_reservation, "the same bill");
-  assert.equal((await linesOn([o.rows[0].id])).length, 1, "one line, not two");
+  assert.equal(await codeOf(await approve(o.group)), "CLOUD_UNREACHABLE");
+  assert.equal(await codeOf(await approve(o.group, [{ id: o.rows[0].id, reason: "closed early" }])), "CLOUD_UNREACHABLE");
   cloudState.downOnSet = false;
+  assert.deepEqual(await linesOn([o.rows[0].id]), [], "never on a bill without the cloud's yes");
+  assert.equal(o.rows[0].status, "pending");
   await orders.check();
-  const [line] = await linesOn([o.rows[0].id]);
-  const created = (await admin.query("SELECT created_at FROM public.reservation_order WHERE id_business = 1 AND id = $1", [line.id])).rows[0].created_at as Date;
-  assert.equal(o.rows[0].status, "approved");
-  assert.equal(o.rows[0].id_staff_approved, Number(line.id_staff), "by the staff member who approved it");
-  assert.equal(new Date(o.rows[0].approved_at!).getTime(), created.getTime(), "at the time it went on the bill");
+  assert.deepEqual(await linesOn([o.rows[0].id]), [], "the cloud approved nothing: the check adds nothing");
+  assert.equal((await approve(o.group)).status, 200, "accepted once the internet is back");
+  assert.equal((await linesOn([o.rows[0].id])).length, 1);
 });
 
-test("the customer cancels at the same second: the line comes off the bill again and the waiter is told", { skip }, async () => {
+test("the order expired on the cloud after it went on a bill: the dish stays on the bill", { skip }, async () => {
+  reset();
+  const o = order();
+  assert.equal((await approve(o.group)).status, 200);
+  o.rows[0].status = "expired";   // what the cloud showed before for an accept it never heard
+  await orders.check();
+  const [line] = await linesOn([o.rows[0].id]);
+  assert.equal(line.is_deleted, false, "a dish on a bill is never taken off because of the cloud");
+});
+
+test("the cloud approves but its reply is lost: the check puts it on the bill, once, also after a restart; Accept again does it at once", { skip }, async () => {
+  reset();
+  const o = order([{ quantity: 2, note: "no ice" }]);
+  cloudState.loseReply = true;
+  assert.equal(await codeOf(await approve(o.group)), "CLOUD_UNREACHABLE");
+  cloudState.loseReply = false;
+  assert.equal(o.rows[0].status, "approved", "the cloud has it");
+  assert.deepEqual(await linesOn([o.rows[0].id]), [], "the bill not yet");
+  cloudState.down = true;
+  assert.equal(await orders.waiting(), true, "the move back to the cloud waits for it");
+  cloudState.down = false;
+  await afterRestart().check();
+  const on = await linesOn([o.rows[0].id]);
+  assert.equal(on.length, 1, "on the bill, after a restart too");
+  assert.equal(Number(on[0].id_staff), o.rows[0].id_staff_approved, "as the staff member who accepted it");
+  await afterRestart().check();
+  await orders.check();
+  assert.equal((await linesOn([o.rows[0].id])).length, 1, "never twice");
+
+  // a waiter who taps Accept again does not wait for the check
+  const p = order();
+  cloudState.loseReply = true;
+  await approve(p.group);
+  cloudState.loseReply = false;
+  const again = await approve(p.group);
+  assert.equal(again.status, 200, await again.clone().text());
+  assert.equal((await again.json()).id_reservation, Number((await linesOn([p.rows[0].id]))[0].id_reservation));
+  assert.equal((await linesOn([p.rows[0].id])).length, 1);
+});
+
+test("the cloud approved, then the bill refuses it (the table paid meanwhile): a card for staff who handle app orders", { skip }, async () => {
+  reset();
+  const opened = await (await post("/rest/v1/rpc/open_bill", { p_request_key: randomUUID(), p_id_place: null, p_order_type: "takeaway" }, owner)).json();
+  const o = order([{ quantity: 2 }], { order_type: "on_site", id_reservation: opened.id_reservation });
+  cloudState.loseReply = true;
+  await approve(o.group);
+  cloudState.loseReply = false;
+  // as a real day runs: the table pays and leaves before the internet is back
+  assert.equal((await post("/rest/v1/rpc/close_bill", { p_request_key: randomUUID(), p_id_reservation: opened.id_reservation }, owner)).status, 200);
+  await assert.rejects(orders.check(), "the bill refuses it");
+  assert.deepEqual(await linesOn([o.rows[0].id]), []);
+  const cards = async (token = owner) => fetch(`${base}/orders/v1/conflicts`, { headers: { authorization: `Bearer ${token}` } });
+  const mine = (await (await cards()).json() as { id_pending: number }[]).find((c) => c.id_pending === o.rows[0].id) as Record<string, unknown>;
+  assert.deepEqual({ ...mine, product: (mine.product as { en: string }).en }, { id_pending: o.rows[0].id, id_reservation: opened.id_reservation,
+    quantity: 2, product: "Cola", order_type: "on_site", place: null });
+  assert.equal(await codeOf(await cards(waiter)), "NO_PERMISSION", "a waiter without online_orders");
+  assert.equal(await codeOf(await cards(adam)), "NO_PERMISSION", "this PC serves Riva only");
+  assert.equal((await fetch(`${base}/orders/v1/conflicts`)).status, 401, "no login");
+  assert.equal((await post("/orders/v1/conflicts/keep", { id_pending: o.rows[0].id }, owner)).status, 405);
+  const restarted = afterRestart();
+  await restarted.check().catch(() => undefined);
+  assert.ok(restarted.stuck().some((x) => x.row.id === o.rows[0].id), "a restart finds it again from its file");
+  assert.equal(await restarted.waiting(), false, "a dish the bill refused never holds the move back to the cloud");
+});
+
+test("the customer cancels at the same second: never on the bill, the stock never moves, the waiter is told", { skip }, async () => {
   reset();
   const o = order();
   cloudState.beforeSet = () => { o.rows[0].status = "cancelled"; };
   assert.equal(await codeOf(await approve(o.group)), "CUSTOMER_CANCELLED");
-  const [line] = (await admin.query("SELECT is_deleted, is_wasted FROM public.reservation_order WHERE id_business = 1 AND id_reservation_order_pending = $1", [o.rows[0].id])).rows;
-  assert.deepEqual(line, { is_deleted: true, is_wasted: false });
-  // the stock went out with the line and came back with its cancel: its own movements add up to nothing (counted per
-  // line, since the other test file sells colas at the same time)
-  const moved = (await admin.query(`SELECT count(*)::int AS n, sum(m.quantity)::float AS net FROM public.product_finish_movement m
-      JOIN public.reservation_order o ON o.id_business = m.id_business AND o.id = m.id_reservation_order
-     WHERE o.id_business = 1 AND o.id_reservation_order_pending = $1`, [o.rows[0].id])).rows[0];
-  assert.ok(moved.n >= 2, "a sale and its return");
-  assert.equal(moved.net, 0, "the cola is back in stock");
-});
-
-test("APPROVAL CHECK: an order cancelled on the cloud after it went on a bill comes off the bill", { skip }, async () => {
+  assert.deepEqual(await linesOn([o.rows[0].id]), [], "no line, not even a cancelled one");
+  // part of an order: the rest goes on the bill, the waiter still hears it
   reset();
-  const o = order();
-  cloudState.downOnSet = true;
-  const bill = (await (await approve(o.group)).json()).id_reservation;
-  cloudState.downOnSet = false;
-  o.rows[0].status = "cancelled";   // the customer still saw "waiting" and cancelled it
-  await orders.check();
-  const [line] = (await admin.query("SELECT is_deleted, is_wasted FROM public.reservation_order WHERE id_business = 1 AND id_reservation_order_pending = $1", [o.rows[0].id])).rows;
-  assert.equal(line.is_deleted, true, "the customer's cancel takes the dish off the bill");
-  assert.equal(line.is_wasted, false, "nothing was cooked: the stock goes back");
-  assert.ok(orders.disagreements().some((d) => d.id_pending === o.rows[0].id && d.id_reservation === bill && d.status === "cancelled" && !d.wasted));
-  // the Online orders page's message: the dish, how many, the bill; for staff who handle app orders only
-  const cards = async (token = owner) => fetch(`${base}/orders/v1/conflicts`, { headers: { authorization: `Bearer ${token}` } });
-  const mine = (await (await cards()).json() as { id_pending: number }[]).find((c) => c.id_pending === o.rows[0].id) as Record<string, unknown>;
-  assert.deepEqual({ ...mine, product: (mine.product as { en: string }).en }, { id_pending: o.rows[0].id, id_reservation: bill, status: "cancelled",
-    quantity: 1, product: "Cola", order_type: "takeaway", place: null, is_wasted: false });
-  assert.equal(await codeOf(await cards(waiter)), "NO_PERMISSION", "a waiter without online_orders");
-  assert.equal(await codeOf(await cards(adam)), "NO_PERMISSION", "this PC serves Riva only");
-  assert.equal((await fetch(`${base}/orders/v1/conflicts`)).status, 401, "no login");
-  assert.equal((await post("/orders/v1/conflicts/keep", { id_pending: o.rows[0].id }, owner)).status, 405, "staff cannot keep a cancelled order");
-  // the customer sends it back to waiting: the message goes, the old line stays off the bill
-  o.rows[0].status = "pending";
-  const restarted = afterRestart();
-  await restarted.check();
-  assert.equal(restarted.disagreements().some((d) => d.id_pending === o.rows[0].id), false, "a restart reads the cloud, not a file");
-  assert.equal((await linesOn([o.rows[0].id]))[0].is_deleted, true, "the old line stays off the bill");
-  cloudState.down = true;
-  await assert.rejects(orders.check(), /CLOUD_UNREACHABLE/, "no internet: the check waits for the next reconnection");
-});
-
-test("ORDER SENT AGAIN: cancelled, taken off the bill, sent again by the customer and accepted again: it is cooked", { skip }, async () => {
-  const cooked = async (id: number) => (await linesOn([id])).filter((l) => !l.is_deleted);
-  const steps = async (bill: number) => (await admin.query(`SELECT t.status::text FROM public.customer_order_tracking t WHERE t.id_business = 1 AND t.id_reservation = $1`, [bill])).rows.map((r) => r.status);
-  // a takeaway: its bill had nothing left and was cancelled, so the order gets a new bill and is "preparing" again
-  reset();
-  const o = order();
-  cloudState.downOnSet = true;
-  const first = (await (await approve(o.group)).json()).id_reservation;
-  cloudState.downOnSet = false;
-  o.rows[0].status = "cancelled";
-  await orders.check();
-  assert.deepEqual([(await cooked(o.rows[0].id)).length, await steps(first)], [0, ["cancelled"]]);
-  o.rows[0].status = "pending";
-  const again = await approve(o.group);
-  assert.equal(again.status, 200, await again.clone().text());
-  const second = (await again.json()).id_reservation;
-  assert.notEqual(second, first);
-  assert.deepEqual([(await cooked(o.rows[0].id)).map((l) => Number(l.id_reservation)), await steps(second), o.rows[0].status], [[second], ["preparing"], "approved"]);
-  // a repeated approval still adds nothing
-  o.rows[0].status = "pending";
-  assert.equal((await (await approve(o.group)).json()).id_reservation, second);
-  assert.equal((await cooked(o.rows[0].id)).length, 1);
-  // cancelled once more: one message for one order, about the newest bill
-  o.rows[0].status = "cancelled";
-  await orders.check();
-  assert.deepEqual(orders.disagreements().filter((d) => d.id_pending === o.rows[0].id).map((d) => d.id_reservation), [second]);
-
-  // cancelled at the very second of the approval: its bill is empty but still "preparing", so it goes back on that one
-  reset();
-  const p = order();
-  cloudState.beforeSet = () => { p.rows[0].status = "cancelled"; };
-  assert.equal(await codeOf(await approve(p.group)), "CUSTOMER_CANCELLED");
-  const empty = Number((await linesOn([p.rows[0].id]))[0].id_reservation);
-  reset();
-  p.rows[0].status = "pending";
-  assert.equal((await (await approve(p.group)).json()).id_reservation, empty);
-  assert.equal((await cooked(p.rows[0].id)).length, 1);
-
-  // at a table: on the table's bill, both times
-  const table = (await (await post("/rest/v1/rpc/open_bill", { p_request_key: randomUUID(), p_id_place: null, p_order_type: "takeaway" }, owner)).json()).id_reservation;
-  const t = order([{}], { order_type: "on_site", id_reservation: table });
-  cloudState.downOnSet = true;
-  await approve(t.group);
-  reset();
-  t.rows[0].status = "cancelled";
-  await orders.check();
-  t.rows[0].status = "pending";
-  assert.equal((await approve(t.group)).status, 200);
-  assert.deepEqual((await cooked(t.rows[0].id)).map((l) => Number(l.id_reservation)), [Number(table)]);
-});
-
-test("a dish refused while the internet drops: the cloud hears it later, also after a restart; never for an order that did not go on a bill", { skip }, async () => {
-  reset();
-  const o = order([{}, { id_product: 1001, price_shown: 15000 }]);
-  cloudState.downOnSet = true;
-  assert.equal((await approve(o.group, [{ id: o.rows[1].id, reason: "out of burgers" }])).status, 200);
-  await orders.check().catch(() => undefined);   // still no internet: nothing is forgotten
-  cloudState.downOnSet = false;
-  assert.deepEqual(o.rows.map((r) => r.status), ["pending", "pending"], "the cloud heard nothing yet");
-  await afterRestart().check();
-  assert.deepEqual(o.rows.map((r) => [r.status, r.rejected_reason]), [["approved", null], ["rejected", "out of burgers"]]);
-  o.rows[1].status = "pending";   // only to see that it is sent once
-  await afterRestart().check();
-  assert.equal(o.rows[1].status, "pending", "told once, then forgotten");
-
-  // the second time staff tick it after all: the old refusal is gone
   const p = order([{}, {}]);
-  cloudState.downOnSet = true;
-  await approve(p.group, [{ id: p.rows[1].id, reason: "out of colas" }]);
-  await approve(p.group);
-  cloudState.downOnSet = false;
-  await afterRestart().check();
-  assert.deepEqual(p.rows.map((r) => r.status), ["approved", "approved"]);
+  cloudState.beforeSet = () => { p.rows[1].status = "cancelled"; };
+  assert.equal(await codeOf(await approve(p.group)), "CUSTOMER_CANCELLED");
+  assert.deepEqual((await linesOn(p.rows.map((r) => r.id))).map((l) => Number(l.id_pending)), [p.rows[0].id]);
+  // sent again by the customer and accepted: it is cooked, once
+  reset();
+  o.rows[0].status = "pending";
+  assert.equal((await approve(o.group)).status, 200);
+  assert.equal((await linesOn([o.rows[0].id])).length, 1);
+});
 
-  // refused by this PC's own database (the price changed): no bill, so the cloud is told nothing
+test("refused by this PC's own database (the price changed, not enough stock): the cloud is not touched", { skip }, async () => {
+  reset();
   const q = order([{ price_shown: 1 }, {}]);
   assert.equal(await codeOf(await approve(q.group, [{ id: q.rows[1].id, reason: "no ice" }])), "PRICE_CHANGED");
-  await afterRestart().check();
-  assert.deepEqual(q.rows.map((r) => r.status), ["pending", "pending"], "still waiting whole, so staff can answer it");
+  const r = order([{ quantity: 1_000_000 }]);
+  assert.equal(await codeOf(await approve(r.group)), "INSUFFICIENT_STOCK");
+  assert.deepEqual([...q.rows, ...r.rows].map((x) => x.status), ["pending", "pending", "pending"], "still waiting whole, so staff can answer it");
+  assert.deepEqual(await linesOn([...q.rows, ...r.rows].map((x) => x.id)), [], "the try saved nothing");
 });
 
 test("the order's own bill is already closed here: refused, and the order ends at once on the cloud", { skip }, async () => {

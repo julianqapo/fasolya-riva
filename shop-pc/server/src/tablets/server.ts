@@ -614,8 +614,8 @@ export function createHandler(deps: Deps) {
         json(res, 200, {});
         return;
       }
-      // the Online orders page's messages: app orders the customer cancelled after this PC put them on a bill, now taken
-      // off (APPROVAL CHECK, orders.ts); a staff login only
+      // the Online orders page's cards: app dishes the cloud approved that this PC's database then refused to put on a bill
+      // (APPROVAL CHECK, orders.ts); a staff login only
       if (path === "/orders/v1/conflicts") {
         const claims = await staff(req);
         if (!deps.orders || deps.identity().mode === "cloud") { json(res, 200, []); return; }   // on the cloud no order waits for this PC

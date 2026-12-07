@@ -776,8 +776,9 @@ test("moving back to the cloud: sent, locked, compared; refused while the copies
   Object.assign(cloudState, { switchTo: "cloud", switchAt: new Date().toISOString(), checksumsFrom: "cloud" });
   reports.length = 0;
   const said: string[] = [];
-  let moved = false;
+  let moved = false, ordersWaiting = false, asked = 0;
   const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, onMoved: () => { moved = true; },
+    appOrdersWaiting: async () => { asked++; return ordersWaiting; },
     log: (m) => said.push(m), sleepMs: 100, reportMs: 0, compareMs: 3_600_000, barrierMs: 20 });
   const until = async (ok: () => boolean | Promise<boolean>) => { for (let i = 0; i < 400 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 50)); };
   await until(() => sync.move()?.stage === "refused");
@@ -789,8 +790,16 @@ test("moving back to the cloud: sent, locked, compared; refused while the copies
   assert.equal((await shop.query("SELECT is_lockdown_mode AS l FROM public.business_sync WHERE id_business = 1")).rows[0].l, false, "back to normal work");
   assert.ok(await open(), "the restaurant keeps taking orders");
   assert.ok(reports.some((r) => r.p_to_copy !== null && r.p_copied !== null), "the owner's card was told how far the move was");
-  // someone looked, the owner asks again; this time the cloud holds what the PC holds: moved
+  // someone looked, the owner asks again; this time the cloud holds what the PC holds. An app order the cloud approved is still
+  // on its way to a bill here (orders.ts): never locked meanwhile, so the bill can still take it; then moved
+  ordersWaiting = true; asked = 0;
   Object.assign(cloudState, { switchAt: new Date(Date.now() + 1000).toISOString(), checksumsFrom: "shop" });
+  sync.wake();
+  await until(() => asked >= 3);
+  assert.equal((await shop.query("SELECT is_lockdown_mode AS l FROM public.business_sync WHERE id_business = 1")).rows[0].l, false,
+    "not locked while an approved app order is not on a bill yet");
+  assert.equal(moved, false);
+  ordersWaiting = false;
   sync.wake();
   await until(() => moved);
   await sync.stop();

@@ -1,14 +1,14 @@
 // apps/staff/app/(shared)/online-orders/online-orders.logic.ts — the Online orders page's state and actions: Waiting or
 // Approved (the switch in the top bar); the app orders waiting for staff, which one is open, the lines staff unticked with
 // their reasons, approving and rejecting; the approved orders on their way (online-orders.approved.ts). On a hybrid shop's
-// PC also the app orders the customer cancelled after they went on a bill (its APPROVAL CHECK): the line is already off
-// the bill, and the page says only the customer can send it again.
+// PC also the app dishes the cloud approved that its database then refused to put on a bill (its APPROVAL CHECK): staff add
+// them by hand or call the customer.
 // Data only through useServices() (CLAUDE.md section 5). No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
-import { DbError, errorCode, withTimeout } from "@fasolya/services/errors";
+import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { OrderConflict, RejectedLine, WaitingOrder, WaitingOrders } from "@fasolya/services/online-orders";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useApproved } from "./online-orders.approved.ts";
@@ -17,12 +17,12 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for; anything else shows the general message (error.UNKNOWN). */
 const KNOWN = ["ORDER_NOT_PENDING", "PRICE_CHANGED", "NOTE_REQUIRED", "PRODUCT_UNAVAILABLE", "INSUFFICIENT_STOCK",
-  "ALREADY_ON_BILL", "CUSTOMER_CANCELLED", "CUSTOMER_CANCELLED_ON_BILL", "BILL_CLOSED", "CLOUD_NOT_PAIRED", "CLOUD_LOGIN_REFUSED", "CLOUD_UNREACHABLE",
+  "CUSTOMER_CANCELLED", "BILL_CLOSED", "CLOUD_NOT_PAIRED", "CLOUD_LOGIN_REFUSED", "CLOUD_UNREACHABLE",
   "SERVER_REPLACED",
   "STATUS_ALREADY_CHANGED", "STATUS_NOT_ALLOWED", "REFUND_FIRST", "NOT_FOUND",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED"];
 /** Answers after which the order is no longer waiting for this staff member (sql/RULES.md, Approval order). */
-const LEFT_THE_LIST = ["ORDER_NOT_PENDING", "ALREADY_ON_BILL", "CUSTOMER_CANCELLED", "CUSTOMER_CANCELLED_ON_BILL", "BILL_CLOSED"];
+const LEFT_THE_LIST = ["ORDER_NOT_PENDING", "CUSTOMER_CANCELLED", "BILL_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 const MINUTE = 60_000;
@@ -32,7 +32,7 @@ export function useOnlineOrders(t: T) {
   const toast = useToast();
   const router = useRouter();
   const [data, setData] = useState<WaitingOrders | null>(null);
-  // a hybrid shop's PC: the app orders cancelled after they went on a bill here (none on the cloud)
+  // a hybrid shop's PC: the app dishes the cloud approved that could not go on a bill here (none on the cloud)
   const [conflicts, setConflicts] = useState<OrderConflict[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -121,9 +121,8 @@ export function useOnlineOrders(t: T) {
     } catch (e) {
       const code = errorCode(e);
       if (LEFT_THE_LIST.includes(code)) {
-        // another tablet answered it, the customer cancelled it, it expired, or (on the shop PC) it is already on a bill or
-        // its table's bill closed: say so, with the bill to open when there is one, and refresh the list
-        toast(t(`error.${code}`, { bill: e instanceof DbError ? e.bill ?? "" : "" }), "danger");
+        // another tablet answered it, the customer cancelled it, it expired, or its table's bill closed: say so and refresh the list
+        toast(t(`error.${code}`), "danger");
         setRejecting(null);
         void load(true);
       } else {
@@ -148,7 +147,7 @@ export function useOnlineOrders(t: T) {
     void answer(o, o.lines.map((l) => ({ id: l.id, reason: rejectReason.trim() })));
   }, [orders, rejecting, rejectReason, answer]);
 
-  /** Open bill: the bill the dish was on, so staff can stop the kitchen if the ticket already printed. */
+  /** Open bill: the table's bill the dish was meant for, so staff can add it there by hand. */
   const openBill = useCallback((id: number) => router.push(`/bill/?id=${id}`), [router]);
 
   const pick = useCallback((group: string | null) => {

@@ -14,7 +14,9 @@
 --            compare-and-set (… AND is_deleted = false). The cancel trigger then locks the product (bill → tracking → product)
 -- CHECKS:    the line is in this business, came from an app order, and its bill is open. A missing line, a line of
 --            another business, a split child, a closed bill or a line already off returns removed false and writes nothing
--- CALLED BY: the local server program (shop-pc/server/src/cloud/orders.ts), its own role
+-- CALLED BY: nothing since 2026-12-07 (owner): an app dish goes on a bill only once the cloud approved it, and an approved
+--            order never changes on the cloud, so no line is taken off because of the cloud any more (sql/RULES.md,
+--            Approval order). Kept because the schema only grows (CLAUDE.md section 2, Database rules 1).
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins: it takes the business as an input.
 --            SET search_path = ''.
 -- ERRORS:    those of fn_block_on_lockdown
