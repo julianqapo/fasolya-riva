@@ -21,7 +21,7 @@ import styles from "./bill.module.css";
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; rtl: boolean; s: BillState; touch: boolean; phone?: boolean };   // phone: a window folds its number keys when it needs their room
 
-export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, c.decimals, language) : "");
+export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, language) : "");
 const MONEY_TYPES = ["payment", "debt", "write_off", "refund", "tip", "debt_payment"];
 export const moneyType = (t: T, m: BillMoney) => t(MONEY_TYPES.includes(m.type) ? `money.${m.type}` : "money.other");
 const count = (n: number, language: Language) => formatNumber(n, language, Number.isInteger(n) ? 0 : 2);
@@ -93,7 +93,7 @@ export function SectionChips({ t, language, s }: Omit<P, "touch" | "rtl">) {
 /** The dishes as cards (a picture area, the name, the price); a tap puts one under "Not sent yet". */
 export function DishGrid({ t, language, s }: Omit<P, "touch" | "rtl">) {
   const m = s.menu;
-  const cur = m ? { id: 0, code: m.currency.code, symbol: "", decimals: m.currency.decimals, isBase: true } : s.base;
+  const cur = m ? { id: 0, code: m.currency.code, symbol: "", isBase: true } : s.base;
   if (s.bill?.isClosed) return <div className={styles.empty}><Icon icon={Lock} /><p>{t("closed_note")}</p></div>;
   if (s.menuError) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.menuError)}</p></div>;
   if (!m) return <div className={styles.grid}>{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} height={160} radius={10} />)}</div>;
@@ -119,7 +119,7 @@ export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
       <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>
   );
   const c = s.base;
-  const cur = s.menu ? { id: 0, code: s.menu.currency.code, symbol: "", decimals: s.menu.currency.decimals, isBase: true } : c;
+  const cur = s.menu ? { id: 0, code: s.menu.currency.code, symbol: "", isBase: true } : c;
   const priceOf = (id: number) => s.menu?.products.find((p) => p.id === id);
   const waiting = s.cart.reduce((n, l) => n + l.quantity, 0);
   const rows = b ? b.money.filter((m) => !m.isReversal && !m.isChange) : [];
@@ -185,7 +185,7 @@ export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
         {b && b.paid > 0 && <div><span>{t("paid")}</span><span className="numeric">{money(Math.min(b.paid, b.finalTotal), c, language)}</span></div>}
         <div className={styles.big}><span>{t(b && b.paid > 0 ? "left" : "total")}</span>
           <span className="numeric">{b && c ? <AnimatedNumber value={b.paid > 0 ? s.left : b.finalTotal}
-            format={(n) => money(Math.round(n), c, language)} /> : "…"}</span></div>
+            format={(n) => money(n, c, language)} /> : "…"}</span></div>
       </div>
       <div className={styles.acts}>
         <Button touch={touch} data-help="pay" disabled={!b || b.isClosed || s.left === 0}

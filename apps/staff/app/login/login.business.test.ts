@@ -12,6 +12,6 @@ test("the same rule as register_business (SLUG RULE)", () => {
   for (const ok of ["riva", "riva-2", "abc"]) assert.ok(slugOk(ok), ok);
   for (const bad of ["ab", "Riva", "ri va", "-riva", "riva-", "2riva", "login", "x".repeat(41), "ريڤا"]) assert.ok(!slugOk(bad), bad);
 });
-test("every currency has a 3-letter code, a symbol and 0 to 4 decimals (register_business's check)", () => {
-  for (const c of CURRENCIES) assert.ok(/^[A-Z]{3}$/.test(c.code) && c.symbol.trim() && c.decimals >= 0 && c.decimals <= 4, c.code);
+test("every currency has a 3-letter code and a symbol (register_business's check); no decimals to choose", () => {
+  for (const c of CURRENCIES) assert.ok(/^[A-Z]{3}$/.test(c.code) && c.symbol.trim() && !("decimals" in c), c.code);
 });

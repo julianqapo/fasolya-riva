@@ -116,15 +116,16 @@ test("payments: change only in cash; closing only when settled exactly; a write-
   assert.equal(await code(waiter.send(newRequestKey(), id, [{ idProduct: burger, quantity: 1 }])), "BILL_CLOSED");
 });
 
-test("a discount takes money off (whole percents); a cancelled payment counts no more; a cancelled line leaves the bill", { skip }, async () => {
+test("a discount takes money off (a percent may have decimals); a cancelled payment counts no more; a cancelled line leaves the bill", { skip }, async () => {
   const id = await open(places[92].id);
   await waiter.send(newRequestKey(), id, [{ idProduct: burger, quantity: 1 }]);
   await waiter.setDiscount(id, { type: "percent", value: 10 });
   assert.equal((await waiter.bill(id)).finalTotal, Math.round(price * 0.9));
   assert.equal(await code(waiter.setDiscount(id, { type: "percent", value: 120 })), "INVALID_VALUE");
-  // a percent is a whole number: the Bill page refuses 12.5 before sending (PERCENT_INVALID); the database refuses it too
-  assert.notEqual(await code(waiter.setDiscount(id, { type: "percent", value: 12.5 })), "OK");
-  assert.equal((await waiter.bill(id)).finalTotal, Math.round(price * 0.9), "the refused one saved nothing");
+  // a percent may have decimals (MONEY IS A NUMBER RULE): 12.5% takes 12.5% off, rounded to 3 decimals as discount_applied does
+  await waiter.setDiscount(id, { type: "percent", value: 12.5 });
+  assert.equal((await waiter.bill(id)).finalTotal, Math.round((price - Math.round(price * 0.125 * 1000) / 1000) * 1000) / 1000);
+  assert.equal(await code(waiter.setDiscount(id, { type: "percent", value: 12.5005 })), "AMOUNT_DECIMALS", "more than 3 decimals");
   await waiter.removeDiscount(id);
   assert.equal((await waiter.bill(id)).finalTotal, price);
   await waiter.pay(newRequestKey(), id, { amount: 1000, idCurrency: base, method: "cash", change: 0 });
@@ -240,16 +241,16 @@ test("closing with a debt typed: the payment pays the share left, its extra a ti
 
 test("the extra on screen is the database's own: toBase gives what fn_to_base gives, digit for digit, and rates come as exact text", { skip }, async () => {
   // awkward rates (16+ digits, halves, a currency worth less than the base) and amounts, against the database itself
-  const cases: [number, string, number, number][] = [[3000, "1309.983333333333333", 2, 0], [39300, "0.000763358778626", 0, 2],
-    [1, "0.5", 0, 0], [3, "0.5", 0, 0], [12, "1310", 0, 0], [99999, "1234.567890123456789", 2, 0], [7, "0.000000000000001", 0, 3]];
-  for (let i = 0; i < 300; i++) {   // and many more, made at random each run
+  const cases: [number, string][] = [[30, "1309.983333333333333"], [39300, "0.000763358778626"], [0.001, "0.5"], [0.003, "0.5"],
+    [12, "1310"], [999.99, "1234.567890123456789"], [7, "0.000000000000001"], [10.25, "1310"]];
+  for (let i = 0; i < 300; i++) {   // and many more, made at random each run: amounts with up to 3 decimals
     const whole = String(Math.floor(Math.random() * 100000)), frac = String(Math.floor(Math.random() * 1e15)).padStart(15, "0");
-    cases.push([Math.floor(Math.random() * 1e7), `${whole}.${frac}`, Math.floor(Math.random() * 4), Math.floor(Math.random() * 4)]);
+    cases.push([Math.floor(Math.random() * 1e7) / 10 ** Math.floor(Math.random() * 4), `${whole}.${frac}`]);
   }
   const { rows: db } = await dev.admin.query<{ v: string }>(
-    `SELECT public.fn_to_base(a, r::numeric, f, t)::text AS v FROM unnest($1::bigint[], $2::text[], $3::int[], $4::int[]) WITH ORDINALITY u(a, r, f, t, n) ORDER BY n`,
-    [cases.map((c) => c[0]), cases.map((c) => c[1]), cases.map((c) => c[2]), cases.map((c) => c[3])]);
-  cases.forEach((c, i) => assert.equal(String(toBase(...c)), db[i].v, `${c[0]} at ${c[1]} (${c[2]}→${c[3]} decimals)`));
+    `SELECT public.fn_to_base(a, r::numeric)::text AS v FROM unnest($1::numeric[], $2::text[]) WITH ORDINALITY u(a, r, n) ORDER BY n`,
+    [cases.map((c) => String(c[0])), cases.map((c) => c[1])]);
+  cases.forEach((c, i) => assert.equal(toBase(...c), Number(db[i].v), `${c[0]} at ${c[1]}`));
   // the bill carries each rate exactly as saved
   const id = await open(null);
   const b = await waiter.bill(id);

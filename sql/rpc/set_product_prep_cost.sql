@@ -1,4 +1,4 @@
--- set_product_prep_cost(p_id_product bigint, p_cost bigint) RETURNS jsonb
+-- set_product_prep_cost(p_id_product bigint, p_cost numeric) RETURNS jsonb
 --
 -- RUNS ON:   both
 -- PURPOSE:   Sets the cost of one unit of a product made in the kitchen (base currency), used as the line cost.
@@ -13,7 +13,7 @@
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, NEGATIVE_VALUE, NUMBER_TOO_BIG
 
-CREATE FUNCTION public.set_product_prep_cost(p_id_product bigint, p_cost bigint)
+CREATE FUNCTION public.set_product_prep_cost(p_id_product bigint, p_cost numeric)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -34,6 +34,6 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('id', v_id);
 END
 $$;
-ALTER FUNCTION public.set_product_prep_cost(bigint, bigint) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.set_product_prep_cost(bigint, bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.set_product_prep_cost(bigint, bigint) TO authenticated;
+ALTER FUNCTION public.set_product_prep_cost(bigint, numeric) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.set_product_prep_cost(bigint, numeric) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.set_product_prep_cost(bigint, numeric) TO authenticated;

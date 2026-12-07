@@ -52,7 +52,7 @@
 --                     - fn_product_finish_apply_movement (AFTER INSERT/UPDATE/DELETE
 --                       on product_finish_movement) recomputes on every movement
 --                   Also constrained by CHECK (item_left >= 0).)
---   -total_cost (bigint, NATIVE currency, smallest unit, 0 or more: CHECK (total_cost >= 0), 0087 NOT VALID.
+--   -total_cost (numeric(19,3), NATIVE currency, 0 or more: CHECK (total_cost >= 0), 0087 NOT VALID.
 --               What the supplier charged for the WHOLE batch, typed from the paper (receive_stock, correct_batch):
 --               source='purchase'   → INVOICE currency (matches Invoice.total unit)
 --               source='production' → BASE currency (no invoice exists)
@@ -62,23 +62,23 @@
 --               correct_batch (trg_product_finish_lock_fields, BATCH CORRECTION RULE). A row saved without it gets
 --               ROUND(quantity × cost) (trg_product_finish_set_cost_base); rows from before 0087 were filled so.
 --               Nullable only for a row pushed by a shop still on a version before 0087.)
---     Why: the cost of one unit is a whole number, so a total that does not divide by the quantity could not
+--     Why: the cost of one unit is rounded (to 3 decimals since 0244), so a total that does not divide by the quantity could not
 --     be typed, and the invoice never matched the paper. Example: "3 cartons of cola, 10,000 IQD": at 3,333
 --     each the invoice was 9,999 and paying the 10,000 on the paper was refused (OVERPAY); at 3,334 each 2 IQD
 --     stayed owed for good. Saved at total_cost 10,000, the invoice is 10,000; each carton costs 3,333.
---   -cost      (NATIVE currency, smallest unit, for ONE Product.unit. Never written by the app: derived,
---               ROUND(total_cost ÷ quantity), by trg_product_finish_set_cost_base (BATCH TOTAL RULE), in the
+--   -cost      (NATIVE currency, for ONE Product.unit. Never written by the app: derived,
+--               ROUND(total_cost ÷ quantity, 3), by trg_product_finish_set_cost_base (BATCH TOTAL RULE), in the
 --               same currency as total_cost. Shown on the stock screen. 0 or more: CHECK (cost >= 0) below.)
---     Type: bigint.
---   -cost_base (BASE currency, smallest unit, for ONE unit. Never written by the app (trg_product_finish_lock_fields).
---               source='purchase'   → ROUND(total_cost × invoice.exchange_rate × 10^(base_dec − invoice_dec)
---                                     ÷ quantity), one rounding from the exact total
+--     Type: numeric(19,3).
+--   -cost_base (BASE currency, for ONE unit. Never written by the app (trg_product_finish_lock_fields).
+--               source='purchase'   → ROUND(total_cost × invoice.exchange_rate ÷ quantity, 3),
+--                                     one rounding from the exact total
 --                                     (MONEY MATH RULE: exact decimals, rounded half away from zero)
---               source='production' → = cost (already base smallest units)
+--               source='production' → = cost (already in the base currency)
 --               Written ONLY by fn_product_finish_set_cost_base (BEFORE INSERT, and BEFORE UPDATE
 --               when correct_batch changes the quantity or the total).
 --               Consumed by reservation_order.price_buy and Invoice.total_base.)
---     Type: bigint.
+--     Type: numeric(19,3).
 --   -expiry_date (date, nullable. Can be corrected after saving; it changes which batch
 --                 sales take first, never the stock count (product.item_left).)
 --   created_at   (timestamptz) FIFO order for batches without an expiry date
@@ -217,23 +217,19 @@
 --                                      WHEN total_cost, quantity, cost or cost_base changes: only correct_batch)
 --       BATCH TOTAL RULE (0087): total_cost is the source; first
 --         NEW.total_cost := COALESCE(NEW.total_cost, ROUND(NEW.quantity × NEW.cost));
---         NEW.cost       := ROUND(NEW.total_cost ÷ NEW.quantity);
+--         NEW.cost       := ROUND(NEW.total_cost ÷ NEW.quantity, 3);
 --       so a cost of one typed by hand is put back. On UPDATE it converts with the same saved
 --       invoice.exchange_rate as at insert, so a corrected batch costs exactly what it would have
 --       cost if typed right the first time.
 --       PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
 --       IF NEW.source = 'purchase' THEN
 --         Fetch invoice currency, base currency, and invoice's locked rate.
---         SELECT i.exchange_rate, ci.decimal_places, cb.decimal_places
---           INTO v_rate, v_inv_dec, v_base_dec
---           FROM Invoice i
---           JOIN currency ci ON ci.id_business = i.id_business AND ci.id = i.id_currency
---           JOIN currency cb ON cb.id_business = i.id_business AND cb.is_base = true
---           WHERE i.id_business = NEW.id_business AND i.id = NEW.id_invoice;
---         Convert the INVOICE-currency total to BASE smallest units, then one unit, rounded once:
---         NEW.cost_base := ROUND(NEW.total_cost × v_rate × 10^(v_base_dec − v_inv_dec) ÷ NEW.quantity);   -- MONEY MATH RULE
+--         SELECT i.exchange_rate INTO v_rate
+--           FROM Invoice i WHERE i.id_business = NEW.id_business AND i.id = NEW.id_invoice;
+--         Convert the INVOICE-currency total to the BASE currency, then one unit, rounded once to 3 decimals:
+--         NEW.cost_base := ROUND(NEW.total_cost × v_rate ÷ NEW.quantity, 3);   -- MONEY MATH RULE
 --       ELSE  -- production
---         NEW.cost_base := NEW.cost;   -- already base smallest units
+--         NEW.cost_base := NEW.cost;   -- already in the base currency
 --       END IF;
 
 CREATE TABLE public.product_finish (
@@ -244,11 +240,11 @@ CREATE TABLE public.product_finish (
   id_invoice  bigint        NULL,
   quantity    numeric(14,3) NOT NULL,
   item_left   numeric(14,3) NOT NULL,
-  cost        bigint        NOT NULL,
-  cost_base   bigint        NOT NULL,
+  cost        numeric(19,3)        NOT NULL,
+  cost_base   numeric(19,3)        NOT NULL,
   expiry_date date          NULL,
   created_at  timestamptz   NOT NULL DEFAULT pg_catalog.now(),
-  total_cost  bigint        NULL,
+  total_cost  numeric(19,3)        NULL,
   CONSTRAINT product_finish_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT product_finish_product_fkey FOREIGN KEY (id_business, id_product)
     REFERENCES public.product (id_business, id) ON DELETE RESTRICT,

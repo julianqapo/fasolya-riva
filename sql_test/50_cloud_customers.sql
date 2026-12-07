@@ -14,16 +14,16 @@ INSERT INTO auth.users VALUES ('aaaaaaaa-0000-0000-0000-000000000001', 'owner@ho
 SELECT test.customer('aaaaaaaa-0000-0000-0000-000000000001');
 SELECT set_config('request.headers', '{"origin": "https://hotel.fasolya.com"}', false);
 SET ROLE authenticated;
-SELECT (public.register_business('Hotel Nur', 'nur', 'Asia/Baghdad', 'USD', '$', 2) ->> 'id_business')::bigint AS nur \gset
-SELECT test.expect_error($$SELECT public.register_business('Hotel Two', 'nur-two', 'Asia/Baghdad', 'USD', '$', 2)$$, 'EMAIL_TAKEN');
-SELECT test.expect_error($$SELECT public.register_business('Bad', 'orders', 'Asia/Baghdad', 'IQD', 'IQD', 0)$$, 'INVALID_VALUE');  -- a reserved link name
+SELECT (public.register_business('Hotel Nur', 'nur', 'Asia/Baghdad', 'USD', '$') ->> 'id_business')::bigint AS nur \gset
+SELECT test.expect_error($$SELECT public.register_business('Hotel Two', 'nur-two', 'Asia/Baghdad', 'USD', '$')$$, 'EMAIL_TAKEN');
+SELECT test.expect_error($$SELECT public.register_business('Bad', 'orders', 'Asia/Baghdad', 'IQD', 'IQD')$$, 'INVALID_VALUE');  -- a reserved link name
 RESET ROLE;
 SELECT test.eq((SELECT t.name FROM public.business b JOIN public.business_type t ON t.id = b.id_business_type WHERE b.id = :nur), 'hotel'::varchar, 'type from the address');
 SELECT test.eq((SELECT sync_type::text FROM public.business WHERE id = :nur), 'cloud', 'every business starts in cloud');
 SELECT test.eq((SELECT count(*) FROM public.staff WHERE id_business = :nur AND is_admin), 1::bigint, 'owner row made at sign-up');
 SELECT test.customer('aaaaaaaa-0000-0000-0000-000000000002');
 SET ROLE authenticated;
-SELECT test.expect_error($$SELECT public.register_business('Late', 'late', 'Asia/Baghdad', 'IQD', 'IQD', 0)$$, 'EMAIL_NOT_VERIFIED');
+SELECT test.expect_error($$SELECT public.register_business('Late', 'late', 'Asia/Baghdad', 'IQD', 'IQD')$$, 'EMAIL_NOT_VERIFIED');
 RESET ROLE;
 
 -- Sara and Omar have the app; table 5 of Riva is open (bill from 30_settings)

@@ -22,7 +22,7 @@ import styles from "./expenses.module.css";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: ExpensesState; touch: boolean };
-export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, c.decimals, language) : "");
+export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, language) : "");
 // dates in the business's own time zone (zone.ts), wherever the device is
 const zone = () => businessZone();
 const day = (d: Date, language: Language) => formatDateTime(d, language, zone(), { day: "numeric", month: "short" });

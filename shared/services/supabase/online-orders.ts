@@ -81,7 +81,7 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
           if (r.error) throw fail(r.error);
           return (r.data ?? []) as unknown as Row[];
         }),
-        client.from("currency").select("code, decimal_places").eq("is_base", true).maybeSingle(),
+        client.from("currency").select("code").eq("is_base", true).maybeSingle(),
       ]);
       if (currency.error) throw fail(currency.error);
 
@@ -107,7 +107,7 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
         o.lines.push({ id: r.id, product: r.product?.name ?? {}, quantity: Number(r.quantity), priceShown: Number(r.price_shown), note: r.note });
       }
       return {
-        currency: { code: currency.data?.code ?? "IQD", decimals: currency.data?.decimal_places ?? 0 },
+        currency: { code: currency.data?.code ?? "IQD" },
         orders: [...orders.values()],
       };
     },

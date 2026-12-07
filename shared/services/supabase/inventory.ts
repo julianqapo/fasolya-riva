@@ -10,8 +10,8 @@ import { errorCode } from "../errors.ts";
 import { allPages, PAGE } from "./pages.ts";
 import { caller } from "./rpc.ts";
 
-type CurrencyRow = { id: number; code: string; symbol: string; decimal_places: number; is_base: boolean };
-const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: c.is_base });
+type CurrencyRow = { id: number; code: string; symbol: string; is_base: boolean };
+const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, isBase: c.is_base });
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
 type StockRow = { id: number; name: LocalText; section: LocalText | null; unit: Unit; is_active: boolean; left: number | string;
   share: number | string; batches: number; expiry: string | null; cost_each: number | string | null; value: number | string | null };
@@ -23,7 +23,7 @@ const FN: Record<LossKind, string> = { damaged: "record_damage", write_off: "rec
 export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: string) => void): InventoryDb {
   const { call, rows } = caller(client, onLoginGone);
   const currencies = async () => (await allPages((from) => rows<CurrencyRow[]>(client.from("currency")
-    .select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1)))).map(currency);
+    .select("id, code, symbol, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1)))).map(currency);
   return {
     async load() {
       const [items, live, cur] = await Promise.all([

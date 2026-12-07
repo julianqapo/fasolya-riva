@@ -73,14 +73,14 @@ export interface PlacesService {
 }
 
 /** The money unit a place's prices are in: its base currency (CURRENCY RULE). */
-export type Currency = { code: string; symbol: string; decimals: number };
+export type Currency = { code: string; symbol: string };
 type Words = Record<"en" | "ar" | "syr" | "ku", string>;
 
 /** One place, opened by its link (get_business). */
 export type PlaceInfo = { id: number; slug: string; name: string; type: string; isClosed: boolean; takesOrders: boolean;
   city: Words | null; currency: Currency };
 
-/** One dish (get_menu): its section, name and line under it in each language, price (smallest unit), photos. */
+/** One dish (get_menu): its section, name and line under it in each language, price (a plain number, MONEY IS A NUMBER RULE), photos. */
 export type Dish = { id: number; idSection: number; section: Words; name: Words; description: Partial<Words> | null;
   price: number; available: boolean; photos: string[] };
 
@@ -106,7 +106,7 @@ export interface PlacePageService {
   checkout(key: string, idBusiness: number, lines: CheckoutLine[], type: OrderType, contact?: number | null, location?: number | null): Promise<string>;
 }
 
-/** A line of an order or a bill: the dish's name in each language, how many, the price of one (smallest unit). */
+/** A line of an order or a bill: the dish's name in each language, how many, the price of one. */
 export type Line = { product: Words | null; quantity: number; price: number; note?: string | null };
 /** An order sent from the app, still waiting for the place (one checkout = one group). */
 export type WaitingOrder = { idBusiness: number; group: string; type: OrderType; lines: Line[]; status: "pending" | "approved" | "rejected" | "expired" | "cancelled";

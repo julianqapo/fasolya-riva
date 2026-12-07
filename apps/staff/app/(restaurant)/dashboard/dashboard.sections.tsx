@@ -16,7 +16,7 @@ import styles from "./dashboard.module.css";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; rtl: boolean; s: DashboardState; touch: boolean };
-const money = (n: number, c: { code: string; decimals: number } | null | undefined, language: Language) => (c ? formatMoney(n, c.code, c.decimals, language) : "—");
+const money = (n: number, c: { code: string } | null | undefined, language: Language) => (c ? formatMoney(n, c.code, language) : "—");
 const minutes = (from: number, now: number) => Math.max(0, Math.floor((now - from) / 60_000));
 
 /** One card: its icon and small title, then what it holds; loading and a refusal look the same on every card. */

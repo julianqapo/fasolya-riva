@@ -122,7 +122,7 @@ export function useLogin() {
     const c = CURRENCIES.find((x) => x.code === currency);
     if (!c) { setError(loginErrorKey("CURRENCY_REQUIRED")); return; }
     void run(async () => {
-      await auth.registerBusiness({ name: bizName, slug: bizSlug, timezone, currency: { code: c.code, symbol: c.symbol, decimals: c.decimals } });
+      await auth.registerBusiness({ name: bizName, slug: bizSlug, timezone, currency: { code: c.code, symbol: c.symbol } });
       go();
     });
   }, [auth, bizName, bizSlug, currency, timezone, run, go]);

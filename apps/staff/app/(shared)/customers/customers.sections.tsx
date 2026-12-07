@@ -26,7 +26,7 @@ import styles from "./customers.module.css";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: CustomersState; touch: boolean };
-const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, c.decimals, language) : "");
+const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, language) : "");
 // dates in the business's own time zone (zone.ts), wherever the device is
 const day = (d: Date, language: Language) => formatDateTime(d, language, businessZone(), { day: "numeric", month: "short" });
 
@@ -221,7 +221,7 @@ export function Windows({ t, language, s, touch }: P) {
               {dw.kind === "pay" && !c.isBase && <p className={styles.hint}>{t("other_currency")}</p>}
               <Problem t={t} code={s.problem} />
             </div>
-            <AmountPad value={s.pay.amount} onChange={(v) => s.setPay("amount", v)} label={t("amount")} currency={c.code} decimals={c.decimals}
+            <AmountPad value={s.pay.amount} onChange={(v) => s.setPay("amount", v)} label={t("amount")} currency={c.code}
               eraseLabel={t("erase")} touch={touch} currencyLabel={t("currency")}
               {...(dw.kind === "pay" ? { currencies: s.currencies, currencyId: s.pay.idCurrency, onCurrency: (id: number) => s.setPay("idCurrency", id) } : {})} />
           </div></div>

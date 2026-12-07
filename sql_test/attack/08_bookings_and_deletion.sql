@@ -70,11 +70,11 @@ SELECT is(atk.run('{"role":"fasolya_api"}', x), c, 'L01 the function owner: ' ||
 SELECT atk.allowed(atk.owner(901), $$SELECT public.update_product(5000, 5000, '{"en":"Cola","ar":"-","syr":"-","ku":"-"}', 'piece', false, false, true)$$, 'L02 remove the cola');
 SELECT is((SELECT count(*) FROM public.reservation_order WHERE id_business = 901 AND id_product = 5000), 2::bigint, 'L02 its two bill lines are still there');
 SELECT ok((SELECT is_deleted FROM public.product WHERE id_business = 901 AND id = 5000), 'L02 the product row is kept, marked removed');
-SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.record_payment(gen_random_uuid(), 5000, 100, 5001, 'cash')$$, 'L02 setup: a dollar payment');
+SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.record_payment(gen_random_uuid(), 5000, 1, 5001, 'cash')$$, 'L02 setup: a dollar payment');
 SELECT atk.refused(atk.owner(901), 'SELECT public.delete_currency(5001)', 'CURRENCY_IN_USE', 'L02 delete a currency money was paid in');
 SELECT atk.refused(atk.owner(901), 'SELECT public.delete_currency(5000)', 'BASE_CURRENCY_DELETE',
   'L02 delete the base currency: refused with its own reason, never "in use" (0194; the trigger refuses it too: L01)');
-SELECT (atk.val(atk.owner(902), $$SELECT public.add_currency('EUR', 'E', 2)$$) ->> 'id') AS eur \gset
+SELECT (atk.val(atk.owner(902), $$SELECT public.add_currency('EUR', 'E')$$) ->> 'id') AS eur \gset
 SELECT atk.allowed(atk.owner(902), format('SELECT public.delete_currency(%s)', :eur), 'L02 allowed: delete a currency nothing used');
 
 -- L03: a customer with an order in progress cannot delete the account
@@ -121,7 +121,7 @@ SELECT ok(atk.run(atk.cust(atk.c(5)), $$SELECT public.checkout_order(gen_random_
   'L06 an app order to a closed business');
 INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (atk.c(6), 'c6@atk.test', now()) ON CONFLICT DO NOTHING;
 SELECT set_config('request.headers', '{"origin":"https://retailer.fasolya.com"}', true);
-SELECT atk.refused(atk.cust(atk.c(6)), $$SELECT public.register_business('Shop', 'atk-shop', 'Asia/Baghdad', 'IQD', 'IQD', 0)$$, 'SLUG_TAKEN', 'L06 a new business takes the closed one''s link');
+SELECT atk.refused(atk.cust(atk.c(6)), $$SELECT public.register_business('Shop', 'atk-shop', 'Asia/Baghdad', 'IQD', 'IQD')$$, 'SLUG_TAKEN', 'L06 a new business takes the closed one''s link');
 
 -- M03: after everything above, every stored total still equals its true count (the nightly check finds nothing)
 -- L07 (owner, 2026-11-22, CUSTOMER ACCOUNT DELETION RULE point 4): a debt customer linked from the app keeps the

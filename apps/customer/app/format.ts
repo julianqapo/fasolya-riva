@@ -4,7 +4,7 @@
 import { formatMoney, type Language } from "@fasolya/ui/i18n";
 import type { Currency } from "@fasolya/services/customer";
 
-export const money = (amount: number, c: Currency, lang: Language) => formatMoney(amount, c.code || c.symbol, c.decimals, lang);
+export const money = (amount: number, c: Currency, lang: Language) => formatMoney(amount, c.code || c.symbol, lang);
 
 /** A word in four languages: the reader's own, else the first one written. */
 export function word(w: Partial<Record<Language, string>> | null | undefined, lang: Language): string {

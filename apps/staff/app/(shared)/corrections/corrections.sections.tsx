@@ -60,7 +60,7 @@ function Failed({ t, text, retry, touch }: { t: T; text: string; retry: () => vo
 const empty = (t: T, s: CorrectionsState) => <div className={styles.empty}><Icon icon={Receipt} /><p>{t(s.search.trim() ? "empty_search" : "empty")}</p></div>;
 const total = (s: CorrectionsState, b: ClosedBill, language: Language) => {
   const n = s.detail && s.detail.id === b.id ? s.detail.finalTotal : b.finalTotal;   // the bill picked shows its total after a correction
-  return s.base ? formatMoney(n, s.base.code, s.base.decimals, language) : formatNumber(n, language);
+  return s.base ? formatMoney(n, s.base.code, language) : formatNumber(n, language);
 };
 
 /** The large screen: the closed bills in the shared Table, as designed. */
@@ -125,7 +125,7 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
   const c = s.current;
   if (!c) return <aside className={styles.detail}>{!s.loading && <div className={styles.empty}><Icon icon={Receipt} /><p>{t("pick")}</p></div>}</aside>;
   const d = s.detail?.id === c.id ? s.detail : null;
-  const money = (n: number, cur = d?.base) => (cur ? formatMoney(n, cur.code, cur.decimals, language) : formatNumber(n, language));
+  const money = (n: number, cur = d?.base) => (cur ? formatMoney(n, cur.code, language) : formatNumber(n, language));
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
@@ -192,7 +192,7 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
               <p className={styles.hint}>{t("money_back_hint")}</p>
               <Problem t={t} code={s.problem} />
             </div>
-            <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("give_back")} currency={d.base.code} decimals={d.base.decimals}
+            <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("give_back")} currency={d.base.code}
               eraseLabel={t("erase")} touch={touch} />
           </div></div>
         )}
@@ -233,14 +233,14 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
         {fix && (
           <div className={styles.wrap}><div className={styles.grid2}>
             <div className={styles.form}>
-              <p className={styles.hint}>{t("fix_was", { what: t(`method.${fix.method}`), amount: formatMoney(fix.amount, fix.currency.code, fix.currency.decimals, language),
+              <p className={styles.hint}>{t("fix_was", { what: t(`method.${fix.method}`), amount: formatMoney(fix.amount, fix.currency.code, language),
                 at: when(fix.createdAt, language) })}</p>
               <Method t={t} s={s} touch={touch} label={t("paid_by")} />
               {why}
               <p className={styles.hint}>{t("fix_hint")}</p>
               <Problem t={t} code={s.problem} />
             </div>
-            <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("amount")} currency={fix.currency.code} decimals={fix.currency.decimals}
+            <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("amount")} currency={fix.currency.code}
               eraseLabel={t("erase")} touch={touch} />
           </div></div>
         )}

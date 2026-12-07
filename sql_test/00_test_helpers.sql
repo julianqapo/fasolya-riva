@@ -39,7 +39,7 @@ BEGIN
   END;
   RAISE EXCEPTION 'FAIL expected % but it succeeded: %', p_code, p_sql;
 END $$;
-CREATE FUNCTION test.eq(p_actual anyelement, p_expected anyelement, p_label text) RETURNS void LANGUAGE plpgsql AS $$
+CREATE FUNCTION test.eq(p_actual anycompatible, p_expected anycompatible, p_label text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
   IF p_actual IS DISTINCT FROM p_expected THEN
     RAISE EXCEPTION 'FAIL %: expected %, got %', p_label, p_expected, p_actual;

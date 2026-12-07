@@ -33,7 +33,7 @@ const FEATURE_ICON: Record<Feature, LucideIcon> = {
   backup: CloudUpload, history: ShieldCheck, remote: MonitorSmartphone,
 };
 const host = (url: string) => url.replace(/^https:\/\//, "");
-const usd = (dollars: number, lang: Language) => formatMoney(dollars, "USD", 0, lang);
+const usd = (dollars: number, lang: Language) => formatMoney(dollars, "USD", lang);
 
 /** Fasolya's logo and name: the brand of every business type. */
 export function Brand({ t }: { t: T }) {

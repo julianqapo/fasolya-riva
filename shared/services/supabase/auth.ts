@@ -87,7 +87,7 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
     async registerBusiness(b) {
       const { error } = await withTimeout(Promise.resolve(dataClient.rpc("register_business", {
         p_name: b.name.trim(), p_organization_slug: b.slug.trim().toLowerCase(), p_timezone: b.timezone,
-        p_base_code: b.currency.code, p_base_symbol: b.currency.symbol, p_base_decimal_places: b.currency.decimals })));
+        p_base_code: b.currency.code, p_base_symbol: b.currency.symbol })));
       if (error) throw toDbError(error);
       // a fresh login, now with the business in it (custom_access_token_hook)
       const { data, error: refreshError } = await withTimeout(authClient.auth.refreshSession());

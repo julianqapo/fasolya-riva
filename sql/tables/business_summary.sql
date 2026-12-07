@@ -21,7 +21,7 @@
 --   id_business    (bigint) the business
 --   -id_currency (FOREIGN KEY, references currency(id_business, id) ON DELETE CASCADE)
 --     Type: bigint.
---   -balance       (bigint cache, THIS ROW'S currency (id_currency), smallest unit.
+--   -balance       (numeric(19,3) cache, THIS ROW'S currency (id_currency).
 --                   NEVER written by the app. written ONLY by fn_business_summary_recompute.
 --                   The cash of this currency physically in the drawer: SUM of the
 --                   native `amount` (not amount_in_base_currency) of payments, refunds,
@@ -30,14 +30,14 @@
 --                   only (payment_method = 'cash', PAYMENT METHOD RULE).)
 --     Why native: the USD row must show the dollars actually in the drawer. A
 --     customer who pays $50 adds $50 to the USD row, not 65,500 to the IQD row.
---   -tips          (bigint cache, THIS ROW'S currency, smallest unit. NEVER written by the app.
+--   -tips          (numeric(19,3) cache, THIS ROW'S currency. NEVER written by the app.
 --                   written ONLY by fn_business_summary_recompute. Tip money not yet handed
 --                   to staff (TIP RULE): SUM of the native amount of 'tip' rows (any payment
 --                   method) plus add_take_money rows with is_tip_payout = true (negative), in
 --                   this currency. Never below 0 (trg_business_summary_no_negative_tips).)
 --     Why apart from balance: tips are the staff's money. balance still counts cash tips,
 --     because the cash is in the drawer; tips says how much of it belongs to the staff.
---   -debt          (bigint cache, THIS ROW'S currency. NEVER written by the app.
+--   -debt          (numeric(19,3) cache, THIS ROW'S currency. NEVER written by the app.
 --                   written ONLY by fn_business_summary_recompute.
 --                   truth = SUM(business_supplier_summary.total_due
 --                               WHERE id_currency = this row's id_currency).)
@@ -45,7 +45,7 @@
 --     business_supplier_summary.total_due already counts payments made in other
 --     currencies in the invoice currency, at the rate of the day each was paid
 --     (INVOICE SETTLEMENT RULE).
---   -customer_debt (bigint cache, BASE currency. NEVER written by the app.
+--   -customer_debt (numeric(19,3) cache, BASE currency. NEVER written by the app.
 --                   written ONLY by fn_business_summary_recompute.
 --                   Set ONLY on the base-currency row (currency.is_base = true);
 --                   0 on every other row.
@@ -182,10 +182,10 @@ CREATE TABLE public.business_summary (
   id            bigserial NOT NULL,
   id_business   bigint    NOT NULL,
   id_currency   bigint    NOT NULL,
-  balance       bigint    NOT NULL DEFAULT 0,
-  tips          bigint    NOT NULL DEFAULT 0,
-  debt          bigint    NOT NULL DEFAULT 0,
-  customer_debt bigint    NOT NULL DEFAULT 0,
+  balance       numeric(19,3)    NOT NULL DEFAULT 0,
+  tips          numeric(19,3)    NOT NULL DEFAULT 0,
+  debt          numeric(19,3)    NOT NULL DEFAULT 0,
+  customer_debt numeric(19,3)    NOT NULL DEFAULT 0,
   CONSTRAINT business_summary_pkey PRIMARY KEY (id_business, id_currency),
   CONSTRAINT business_summary_currency_fkey FOREIGN KEY (id_business, id_currency)
     REFERENCES public.currency (id_business, id) ON DELETE CASCADE

@@ -53,17 +53,17 @@
 --                     Set only by open_booking_bill: this bill holds that booking's deposit
 --                     (BOOKING DEPOSIT RULE). NULL on every other bill. Never changes.)
 --     Type: bigint.
---   -total         (bigint cache, BASE currency, NOT NULL, default 0. written ONLY by fn_reservation_apply_line:
+--   -total         (numeric(19,3) cache, BASE currency, NOT NULL, default 0. written ONLY by fn_reservation_apply_line:
 --                   + ROUND(quantity * price_sell) when a reservation_order row is added,
 --                   − the same amount when that row is cancelled (is_deleted false → true).
 --                   truth = SUM of ROUND(quantity * price_sell) of the bill's active lines, 0 with none)
---   -final_total   (bigint cache, BASE currency, NOT NULL, default 0. written ONLY by fn_reservation_apply_line and
+--   -final_total   (numeric(19,3) cache, BASE currency, NOT NULL, default 0. written ONLY by fn_reservation_apply_line and
 --                   fn_reservation_recompute_discount triggers.
 --                   truth = discount_applied(total, reservation_discount) — see DISCOUNT CALCULATION section)
---   -profit        (bigint cache, BASE currency, NOT NULL, default 0. written ONLY by fn_reservation_apply_line,
+--   -profit        (numeric(19,3) cache, BASE currency, NOT NULL, default 0. written ONLY by fn_reservation_apply_line,
 --                   the same way as total, with ROUND(quantity * price_sell) − ROUND(quantity * price_buy) per line.
 --                   truth = total − SUM of ROUND(quantity * price_buy) of the active lines)
---   -final_profit  (bigint cache, BASE currency, NOT NULL, default 0. truth = final_total − the same cost)
+--   -final_profit  (numeric(19,3) cache, BASE currency, NOT NULL, default 0. truth = final_total − the same cost)
 --     Why NOT NULL, default 0, and add / subtract per line: a new bill starts at 0, and a
 --     money check that compares with an empty value gets no answer and lets the action
 --     through. Example: table 4's only line, a 25,000 shisha (reservation_order.quantity 1,
@@ -72,7 +72,7 @@
 --     refuses until the money is refunded. (Replaced: these columns had no default, and the
 --     trigger added up every active line again on each change; with no active line left the
 --     sum was empty, not 0, and the overpay and closed-bill checks let everything through.)
---   -paid (bigint cache, BASE currency, NOT NULL, default 0. What has been paid on this bill:
+--   -paid (numeric(19,3) cache, BASE currency, NOT NULL, default 0. What has been paid on this bill:
 --          SUM(amount_in_base_currency) of its 'payment', 'refund', 'write_off' and 'debt' rows,
 --          cancellation rows included. Written ONLY by fn_reservation_recompute_paid; the app
 --          never writes it (PAID FLAG RULE). debt_payment is not in it: paying a debt later
@@ -202,11 +202,11 @@ CREATE TABLE public.reservation (
   order_type    public.order_type NOT NULL,
   id_place      bigint      NULL,
   id_booking    bigint      NULL,
-  total         bigint      NOT NULL DEFAULT 0,
-  final_total   bigint      NOT NULL DEFAULT 0,
-  profit        bigint      NOT NULL DEFAULT 0,
-  final_profit  bigint      NOT NULL DEFAULT 0,
-  paid          bigint      NOT NULL DEFAULT 0,
+  total         numeric(19,3)      NOT NULL DEFAULT 0,
+  final_total   numeric(19,3)      NOT NULL DEFAULT 0,
+  profit        numeric(19,3)      NOT NULL DEFAULT 0,
+  final_profit  numeric(19,3)      NOT NULL DEFAULT 0,
+  paid          numeric(19,3)      NOT NULL DEFAULT 0,
   is_paid       boolean     NOT NULL DEFAULT true,
   is_discharged boolean     NOT NULL DEFAULT false,
   discharged_at timestamptz NULL,

@@ -10,7 +10,7 @@ import { createCanvas } from "@napi-rs/canvas";
 import { billWords, type BillWords, type TicketWords } from "../business-types/index.ts";
 import { dishName, fonts, paint, qty, wrap, type Mark } from "./ticket.ts";
 
-export type Money = { code: string; symbol: string; decimal_places: number };
+export type Money = { code: string; symbol: string };
 export type BillPrint = {
   id_reservation: number; kind: "bill" | "receipt"; since: string; place: string | null; order_type: string; business: string;
   opened_at: string; closed_at: string | null; currency: Money;
@@ -19,10 +19,11 @@ export type BillPrint = {
   money: { type: string; method: string | null; change: boolean; amount: number | string; currency: Money | null; customer: string | null }[];
 };
 
-/** An amount kept in the smallest unit of its currency (fils, cents), as people read it: "45,000 IQD", "20.50 USD". */
-export function amount(units: number | string, c: Money | null): string {
-  const dec = c?.decimal_places ?? 0;
-  const text = (Number(units) / 10 ** dec).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+/** An amount, a plain number in its currency (MONEY IS A NUMBER RULE), as people read it and as the apps write it
+ *  (formatMoney): "45,000 IQD", "20.50 USD", "6,666.667 IQD". The database sends numeric as text ("45000.000"). */
+export function amount(value: number | string, c: Money | null): string {
+  const n = Math.round(Number(value) * 1000) / 1000, whole = Number.isInteger(n);
+  const text = n.toLocaleString("en-US", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 3 });
   return c ? `${text} ${c.code}` : text;
 }
 const when = (iso: string, zone: string | undefined) => new Date(iso).toLocaleString("en-GB",

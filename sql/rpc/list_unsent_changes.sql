@@ -12,7 +12,7 @@
 -- INPUTS:    none (the business and the staff member from the login)
 -- OUTPUT:    {"total": entries, "cards": [{"id_reservation": n | null, "place": table number | null, "order_type", "opened_at",
 --            "entries": [{"id", "table_name", "record_id", "action", "details", "id_staff", "username", "is_owner",
---            "created_at", "product": names | null, "currency": {"code", "decimals"}}]}]}
+--            "created_at", "product": names | null, "currency": {"code"}}]}]} (no decimals since 0244)
 -- TABLES:    sync_queue, log, staff, business_sync, reservation, reservation_order, reservation_transaction,
 --            reservation_discount, place, product, currency (read)
 -- LOCKS:     none: a read, on a PC that takes no write any more
@@ -59,7 +59,7 @@ BEGIN
            END AS bill,
            CASE WHEN g.table_name = 'reservation_order' THEN (SELECT p.name FROM public.reservation_order x JOIN public.product p
                   ON p.id_business = x.id_business AND p.id = x.id_product WHERE x.id_business = v_biz AND x.id = g.record_id) END AS product,
-           (SELECT pg_catalog.jsonb_build_object('code', c.code, 'decimals', c.decimal_places) FROM public.currency c
+           (SELECT pg_catalog.jsonb_build_object('code', c.code) FROM public.currency c
              WHERE c.id_business = v_biz AND (c.id = NULLIF(g.details ->> 'id_currency', '')::bigint
                                               OR (g.details ->> 'id_currency' IS NULL AND c.is_base)) LIMIT 1) AS currency
       FROM public.sync_queue q

@@ -21,7 +21,7 @@ export const HIDDEN_FIELD = (k: string) => k === "old_value" || k === "new_value
 /** Words the database saves (payment, damaged, cash…) shown in the person's language. */
 export const VALUES = ["payment", "debt", "debt_payment", "write_off", "debt_write_off", "refund", "tip", "damaged", "consumed", "returned_to_supplier", "sold",
   "purchase", "production", "cash", "card", "transfer", "percent", "on_site", "takeaway", "delivery", "available", "not_available"];
-/** Fields that hold money in a currency's smallest unit: shown with the currency's decimals. */
+/** Fields that hold money, a plain number in its currency (MONEY IS A NUMBER RULE): shown with the currency. */
 export const MONEY_FIELDS = new Set(["amount", "price", "price_sell", "total", "final_total", "total_cost", "cost", "balance", "paid", "value",
   "amount_in_base_currency", "change_amount", "tips", "debt"]);
 

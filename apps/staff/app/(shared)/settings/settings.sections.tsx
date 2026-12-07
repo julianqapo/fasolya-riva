@@ -1,8 +1,8 @@
 // apps/staff/app/(shared)/settings/settings.sections.tsx — the Settings page's parts and windows, as designed in
 // parked/apple-design/studio.html (owner, 2026-11-27): + Currency at the end of the top bar; the currencies as the shared
-// Table (Currency, Symbol, Decimals, Rate, and Base or Off; sorted by the heading tapped, 50 at a time), on the tablet and
+// Table (Currency, Symbol, Rate, and Base or Off; sorted by the heading tapped, 50 at a time), on the tablet and
 // phone a list; "3 of 3 currencies" under it; closing the business set apart at the foot, in red; the currency picked in
-// the detail column (its symbol, decimals and rate, "Taken at the counter" saved at once; Remove, Set rate, Edit); and the
+// the detail column (its symbol and rate, "Taken at the counter" saved at once; Remove, Set rate, Edit); and the
 // windows (add or edit a currency, remove one, its rate, close the business). Props in, callbacks out; no data access.
 import { useViewOnly } from "@fasolya/ui/view-only";
 import { AnimatePresence } from "motion/react";
@@ -48,7 +48,7 @@ export function AddCurrency({ t, s }: Pick<P, "t" | "s">) {
 }
 
 const columns = (t: T): Column[] => [{ id: "code", label: t("col.currency"), sortable: true }, { id: "symbol", label: t("col.symbol"), sortable: true },
-  { id: "decimals", label: t("col.decimals"), end: true, sortable: true }, { id: "rate", label: t("col.rate"), end: true, sortable: true },
+  { id: "rate", label: t("col.rate"), end: true, sortable: true },
   { id: "state", label: "" }];
 function Failed({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "error.UNKNOWN")}</p>
@@ -62,13 +62,12 @@ export function CurrencyTable({ t, language, s }: Omit<P, "touch">) {
   if (s.loadError) return <Failed t={t} s={s} touch={false} />;
   return (
     <Table t={t} language={language} columns={columns(t)} sort={s.sort} onSort={s.setSort} paging={s.paging}>
-      {s.loading && [0, 1, 2].map((i) => <tr key={i}><td colSpan={5}><Skeleton height={20} radius={6} /></td></tr>)}
+      {s.loading && [0, 1, 2].map((i) => <tr key={i}><td colSpan={4}><Skeleton height={20} radius={6} /></td></tr>)}
       {s.list.map((c) => (
         <tr key={c.id} className={c.isActive ? "" : styles.faded} data-help="currency" aria-selected={s.current?.id === c.id} tabIndex={0}
           onClick={() => s.pick(c.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(c.id); } }}>
           <td><b className={styles.cellName} dir="ltr">{c.code}</b></td>
           <td>{isolate(c.symbol)}</td>
-          <td className={`numeric ${styles.r}`}>{formatNumber(c.decimals, language)}</td>
           <td className={`numeric ${styles.r}`}>{rateText(t, language, s, c)}</td>
           <td className={styles.r}>{badge(t, c)}</td>
         </tr>
@@ -142,7 +141,6 @@ export function CurrencyDetail({ t, language, s, touch, back }: P & { back?: { r
       </div>
       <div className={styles.lines}>
         <div className={styles.line}><span className={styles.key}>{t("col.symbol")}</span><b>{isolate(c.symbol)}</b></div>   {/* isolated: "CA$" read as "$CA" in Arabic */}
-        <div className={styles.line}><span className={styles.key}>{t("col.decimals")}</span><b className="numeric">{formatNumber(c.decimals, language)}</b></div>
         <div className={styles.line}><span className={styles.key}>{t("col.rate")}</span>
           <b className="numeric">{c.isBase ? t("all_totals", { code: c.code }) : c.rate && s.base ? rateLine(t, language, c.code, s.base.code, c.rate) : t("no_rate_short")}</b></div>
         <div className={styles.line}>
@@ -183,9 +181,6 @@ export function SettingsWindows({ t, s, touch }: P) {
             <Input label={t("field.code")} touch={touch} dir="ltr" maxLength={3} autoCapitalize="characters" value={s.form.code} onChange={(e) => s.setForm("code", e.target.value)} />
             <Input label={t("field.symbol")} touch={touch} maxLength={10} value={s.form.symbol} onChange={(e) => s.setForm("symbol", e.target.value)} />
           </div>
-          <Choice label={t("field.decimals")} value={s.form.decimals} data-help="currency-decimals" touch={touch} fill onPick={(v) => s.setForm("decimals", v)}
-            options={[0, 1, 2, 3, 4].map((n) => ({ id: n, label: String(n) }))} />
-          <p className={styles.hint}>{t("field.decimals_hint")}</p>
           {cw?.currency && <p className={styles.hint}>{t("field.locked_hint")}</p>}
           <Problem t={t} code={s.problem} />
         </div>

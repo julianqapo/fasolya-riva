@@ -54,34 +54,39 @@ export function formatNumber(value: number, language: Language, fractionDigits =
     .format(value);
 }
 
-/** A money amount always shows its currency (CLAUDE.md section 6, Multi-currency). Amounts are stored in the
- *  currency's smallest unit (CURRENCY RULE), so 150 with 2 decimal places is 1.50. The currency code is isolated, so
+/** A money amount always shows its currency (CLAUDE.md section 6, Multi-currency). Amounts are plain numbers, as typed
+ *  (MONEY IS A NUMBER RULE): 1.5 USD is 1.5, 15000 IQD is 15000. A whole amount shows no decimals; one with a fraction
+ *  shows 2 or 3 (1.50, 6,666.667), never more, since the database keeps 3. The currency code is isolated, so
  *  "1,500 IQD" keeps its order inside right-to-left text. */
-export function formatMoney(amountInSmallestUnit: number, currencyCode: string, decimalPlaces: number,
-                            language: Language): string {
-  const value = formatNumber(amountInSmallestUnit / 10 ** decimalPlaces, language, decimalPlaces);
+export function formatMoney(amount: number, currencyCode: string, language: Language): string {
+  const whole = Number.isInteger(roundMoney(amount));
+  const value = new Intl.NumberFormat(LOCALE[language], { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 3 })
+    .format(roundMoney(amount));
   return isolate(`${value} ${currencyCode}`);
 }
 
-/** What a person typed as an amount, in the currency's smallest unit (CURRENCY RULE), or null when it is not one.
- *  Takes the digits of every language (Arabic ١٥٠٠٠, Persian ۱۵۰۰۰) and the Arabic separators (٫ ٬). With 0 decimal
- *  places (IQD) every "." "," or space is a thousands mark, so "15.000" and "15,000" are both 15000; with decimals,
- *  "." or "٫" is the decimal point and "," a thousands mark. More decimals than the currency has: null. */
-export function parseAmount(text: string, decimalPlaces: number): number | null {
-  const plain = text.trim()
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
-    .replace(/٫/g, ".").replace(/[٬\s]/g, ",");
-  const normal = decimalPlaces === 0 ? plain.replace(/[.,]/g, "") : plain.replace(/,/g, "");
-  if (!/^\d+(\.\d*)?$/.test(normal)) return null;
-  const [whole, fraction = ""] = normal.split(".");
-  if (fraction.length > decimalPlaces) return null;
-  const value = Number(whole) * 10 ** decimalPlaces + Number(fraction.padEnd(decimalPlaces, "0") || 0);
-  return Number.isSafeInteger(value) ? value : null;
+/** An amount rounded to the 3 decimals the database keeps (MONEY IS A NUMBER RULE), for sums made on screen. Why: 0.1 + 0.2
+ *  is 0.30000000000000004 in JavaScript; rounded, the screen shows and sends what the database would save. */
+export function roundMoney(amount: number): number {
+  return Math.round(amount * 1000) / 1000;
 }
 
-/** An amount in the smallest unit as a person types it back (no thousands marks): 150 with 2 decimals is "1.50". */
-export function amountText(amountInSmallestUnit: number, decimalPlaces: number): string {
-  return decimalPlaces === 0 ? String(amountInSmallestUnit) : (amountInSmallestUnit / 10 ** decimalPlaces).toFixed(decimalPlaces);
+/** What a person typed as an amount, as a plain number (MONEY IS A NUMBER RULE), or null when it is not one. Takes the
+ *  digits of every language (Arabic ١٥٠٠٠, Persian ۱۵۰۰۰). "." or "٫" is the decimal point; "," "٬" and spaces are
+ *  thousands marks, so "15,000" is 15000 and "1.5" is 1.5. More than 3 decimals: null, as the database refuses them
+ *  (AMOUNT_DECIMALS). */
+export function parseAmount(text: string): number | null {
+  const normal = text.trim()
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/٫/g, ".").replace(/[٬,\s]/g, "");
+  if (!/^\d+(\.\d{0,3})?$/.test(normal)) return null;
+  const value = Number(normal);
+  return Number.isFinite(value) && value <= 1e15 ? value : null;   // NUMBER LIMIT RULE
+}
+
+/** An amount as a person types it back (no thousands marks, no trailing zeros): 1.5 is "1.5", 15000 is "15000". */
+export function amountText(amount: number): string {
+  return String(roundMoney(amount));
 }
 
 /** A date and time in the user's language and the business's time zone (TIME RULE: every time is saved in UTC). */

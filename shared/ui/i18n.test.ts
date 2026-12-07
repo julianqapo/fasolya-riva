@@ -2,7 +2,7 @@
 // (ui-instructions.txt section 4).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTranslator, applyLanguage, parseAmount, amountText, formatMoney, formatNumber, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
+import { createTranslator, applyLanguage, parseAmount, amountText, formatMoney, roundMoney, formatNumber, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
 
 test("Arabic is the default; ar, syr and ku are right to left, en left to right", () => {
   assert.equal(DEFAULT_LANGUAGE, "ar");
@@ -29,11 +29,15 @@ test("switching language sets lang and dir on the page, with no reload", () => {
   applyLanguage(root, "ku"); assert.deepEqual(root, { lang: "ku", dir: "rtl" });
   applyLanguage(root, "en"); assert.deepEqual(root, { lang: "en", dir: "ltr" });
 });
-test("money always shows its currency, from the smallest unit, in Western digits in every language", () => {
-  assert.equal(formatMoney(1845000, "IQD", 0, "en"), isolate("1,845,000 IQD"));
-  assert.equal(formatMoney(150, "USD", 2, "en"), isolate("1.50 USD"));
+test("money always shows its currency, as a plain number, in Western digits in every language", () => {
+  assert.equal(formatMoney(1845000, "IQD", "en"), isolate("1,845,000 IQD"));
+  assert.equal(formatMoney(1.5, "USD", "en"), isolate("1.50 USD"));
+  assert.equal(formatMoney(10.25, "USD", "en"), isolate("10.25 USD"));
+  assert.equal(formatMoney(6666.667, "IQD", "en"), isolate("6,666.667 IQD"));
+  assert.equal(formatMoney(0.1 + 0.2, "KWD", "en"), isolate("0.30 KWD"));          // a float's tail never shows
+  assert.equal(formatMoney(20, "USD", "en"), isolate("20 USD"));
   for (const lang of ["ar", "syr", "ku"] as const) {
-    assert.match(formatMoney(1845000, "IQD", 0, lang), /1.845.000 IQD/, lang);
+    assert.match(formatMoney(1845000, "IQD", lang), /1.845.000 IQD/, lang);
     assert.doesNotMatch(formatNumber(1234567, lang), /[٠-٩۰-۹]/, `${lang}: no Arabic-Indic digits`);
   }
 });
@@ -46,20 +50,26 @@ test("dates are written in the business's time zone", () => {
   assert.match(formatDateTime(d, "en", "America/Toronto", { hour: "2-digit", minute: "2-digit", hour12: false }), /14:30/);
 });
 
-test("an amount is read as people type it, in any language's digits", () => {
-  assert.equal(parseAmount("15000", 0), 15000);
-  assert.equal(parseAmount("15,000", 0), 15000);
-  assert.equal(parseAmount("15.000", 0), 15000);                 // a thousands mark in IQD, never a decimal
-  assert.equal(parseAmount("١٥٬٠٠٠", 0), 15000);                 // Arabic digits and thousands mark
-  assert.equal(parseAmount("۱۵۰۰۰", 0), 15000);                  // Persian digits (Kurdish keyboards)
-  assert.equal(parseAmount("2.5", 2), 250);
-  assert.equal(parseAmount("٢٫٥", 2), 250);
-  assert.equal(parseAmount("1,250.75", 2), 125075);
-  assert.equal(parseAmount("0", 0), 0);                          // free
-  assert.equal(parseAmount("2.555", 2), null);                   // more decimals than the currency has
-  assert.equal(parseAmount("-5", 0), null);
-  assert.equal(parseAmount("abc", 0), null);
-  assert.equal(parseAmount("", 0), null);
-  assert.equal(amountText(250, 2), "2.50");
-  assert.equal(amountText(15000, 0), "15000");
+test("an amount is read as people type it, in any language's digits, as a plain number", () => {
+  assert.equal(parseAmount("15000"), 15000);
+  assert.equal(parseAmount("15,000"), 15000);
+  assert.equal(parseAmount("15 000"), 15000);
+  assert.equal(parseAmount("١٥٬٠٠٠"), 15000);                   // Arabic digits and thousands mark
+  assert.equal(parseAmount("۱۵۰۰۰"), 15000);                    // Persian digits (Kurdish keyboards)
+  assert.equal(parseAmount("1.5"), 1.5);                        // 1.5 = 1.5, whatever the currency
+  assert.equal(parseAmount("٢٫٥"), 2.5);
+  assert.equal(parseAmount("1,250.75"), 1250.75);
+  assert.equal(parseAmount("0.125"), 0.125);                    // 3 decimals: what the database keeps
+  assert.equal(parseAmount("2."), 2);                           // still typing
+  assert.equal(parseAmount("0"), 0);                            // free
+  assert.equal(parseAmount("2.5555"), null);                    // more than 3 decimals (AMOUNT_DECIMALS)
+  assert.equal(parseAmount("1000000000000001"), null);          // NUMBER LIMIT RULE
+  assert.equal(parseAmount("-5"), null);
+  assert.equal(parseAmount("abc"), null);
+  assert.equal(parseAmount(""), null);
+  assert.equal(parseAmount("1.2.3"), null);
+  assert.equal(amountText(2.5), "2.5");
+  assert.equal(amountText(15000), "15000");
+  assert.equal(amountText(0.1 + 0.2), "0.3");
+  assert.equal(roundMoney(6666.6666), 6666.667);
 });

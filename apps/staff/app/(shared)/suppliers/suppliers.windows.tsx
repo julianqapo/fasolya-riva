@@ -103,7 +103,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
                 <Input label={t("expiry")} touch={touch} type="date" dir="ltr" value={s.receive.expiry} onChange={(e) => s.setReceive("expiry", e.target.value)} />
               </div>
               <AmountPad value={s.receive.total} onChange={(v) => s.setReceive("total", v)} label={t("paper_total")} currency={inv.currency.code}
-                decimals={inv.currency.decimals} eraseLabel={t("erase")} touch={touch} />
+                eraseLabel={t("erase")} touch={touch} />
               <Problem t={t} code={s.problem} />
             </div>
           </div></div>
@@ -130,10 +130,10 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
               <Problem t={t} code={s.problem} />
             </div>
             <AmountPad value={s.pay.amount} onChange={(v) => s.setPay("amount", v)} label={t("amount")} currency={s.payCurrency.code}
-              decimals={s.payCurrency.decimals} eraseLabel={t("erase")} touch={touch} currencies={s.currencies} currencyId={s.pay.idCurrency}
+              eraseLabel={t("erase")} touch={touch} currencies={s.currencies} currencyId={s.pay.idCurrency}
               onCurrency={(id) => s.setPay("idCurrency", id)} currencyLabel={t("currency")}>
               {s.left > 0 && s.pay.idCurrency === inv.currency.id && <button type="button" className={styles.exact} data-help="pay-left"
-                onClick={() => s.setPay("amount", amountText(s.left, inv.currency.decimals))}>{t("exact", { n: money(s.left, inv.currency, language) })}</button>}
+                onClick={() => s.setPay("amount", amountText(s.left))}>{t("exact", { n: money(s.left, inv.currency, language) })}</button>}
             </AmountPad>
           </div></div>
         )}
@@ -166,9 +166,9 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
             <Choice label={t("kind")} value={s.discount.type} data-help="discount-type" touch={touch} fill onPick={(v) => s.setDiscountForm("type", v)}
               options={[{ id: "percent", label: t("percent") }, { id: "amount", label: t("amount") }]} />
             {s.discount.type === "percent"
-              ? <Input label={t("percent_value")} touch={touch} inputMode="numeric" dir="ltr" value={s.discount.value} onChange={(e) => s.setDiscountForm("value", e.target.value)} />
+              ? <Input label={t("percent_value")} touch={touch} inputMode="decimal" dir="ltr" value={s.discount.value} onChange={(e) => s.setDiscountForm("value", e.target.value)} />
               : <AmountPad value={s.discount.value} onChange={(v) => s.setDiscountForm("value", v)} label={t("amount_off")} currency={inv.currency.code}
-                  decimals={inv.currency.decimals} eraseLabel={t("erase")} touch={touch} />}
+                  eraseLabel={t("erase")} touch={touch} />}
             <Problem t={t} code={s.problem} />
           </div>
         )}

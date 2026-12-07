@@ -18,7 +18,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE d_balance bigint := 0; d_tips bigint := 0; d_debt bigint := 0; d_cdebt bigint := 0;
+DECLARE d_balance numeric := 0; d_tips numeric := 0; d_debt numeric := 0; d_cdebt numeric := 0;
 BEGIN
   IF TG_TABLE_NAME = 'business_supplier_summary' THEN
     d_debt := NEW.total_due - OLD.total_due;

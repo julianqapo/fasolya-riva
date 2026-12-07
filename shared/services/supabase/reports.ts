@@ -7,13 +7,13 @@ import type { ReportsDb } from "../reports.ts";
 import { allPages, PAGE } from "./pages.ts";
 import { caller } from "./rpc.ts";
 
-type CurrencyRow = { id: number; code: string; symbol: string; decimal_places: number; is_base: boolean };
-const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: c.is_base });
+type CurrencyRow = { id: number; code: string; symbol: string; is_base: boolean };
+const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, isBase: c.is_base });
 
 export function supabaseReports(client: SupabaseClient, onLoginGone: (code: string) => void): ReportsDb {
   const { call, rows } = caller(client, onLoginGone);
   const currencies = async () => {
-    const list = (await allPages((from) => rows<CurrencyRow[]>(client.from("currency").select("id, code, symbol, decimal_places, is_base").order("id").range(from, from + PAGE - 1)))).map(currency);
+    const list = (await allPages((from) => rows<CurrencyRow[]>(client.from("currency").select("id, code, symbol, is_base").order("id").range(from, from + PAGE - 1)))).map(currency);
     const base = list.find((c) => c.isBase) ?? list[0];
     return { list, base, of: (id: number) => list.find((c) => c.id === id) ?? base };
   };

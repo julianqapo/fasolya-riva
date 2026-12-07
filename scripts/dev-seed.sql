@@ -46,7 +46,7 @@ BEGIN
 
   -- sign-up, as the owner (BUSINESS REGISTRATION RULE)
   v_b := (pg_temp.as_login(jsonb_build_object('sub', v_uid, 'role', 'authenticated', 'email', v_email),
-    $q$SELECT public.register_business('Riva Test Restaurant', 'riva-test', 'Asia/Baghdad', 'IQD', 'IQD', 0)$q$) ->> 'id_business')::bigint;
+    $q$SELECT public.register_business('Riva Test Restaurant', 'riva-test', 'Asia/Baghdad', 'IQD', 'IQD')$q$) ->> 'id_business')::bigint;
   SELECT id INTO v_staff FROM public.staff WHERE id_business = v_b AND is_admin;
   -- the owner's login as the access token hook makes it (custom_access_token_hook)
   v_owner := jsonb_build_object('sub', v_uid, 'role', 'authenticated', 'email', v_email, 'id_business', v_b, 'id_staff', v_staff);

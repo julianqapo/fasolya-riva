@@ -22,7 +22,7 @@ import styles from "./inventory.module.css";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: InventoryState; touch: boolean };
-export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, c.decimals, language) : "");
+export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, language) : "");
 /** A quantity with only the decimals it has (2, 2.5, 0.125), up to the 3 the database keeps. */
 const places = (n: number) => (Number.isInteger(n) ? 0 : Number.isInteger(n * 10) ? 1 : Number.isInteger(n * 100) ? 2 : 3);
 export const qty = (n: number, language: Language) => formatNumber(n, language, places(n));

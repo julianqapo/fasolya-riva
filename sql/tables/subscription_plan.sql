@@ -21,8 +21,8 @@
 -- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id             (bigint) the plan
 --   name           (varchar 40) the plan's fixed name, e.g. 'regular'; the apps translate it. Unique.
---   fee            (bigint) the price of one month, in the smallest unit of currency_code (cents for USD), like every
---                  money amount (CURRENCY RULE); the payment provider counts it the same way
+--   fee            (bigint) the price of one month, in cents of currency_code: the one amount kept in cents
+--                  (MONEY IS A NUMBER RULE), because the payment provider counts it that way and no person types it
 --   currency_code  (char 3) the ISO code of the price, e.g. 'USD'. A global price, so not a business's own currency row.
 --   is_default     (boolean) the plan a new business gets its free month on (exactly one plan)
 --   created_at     (timestamptz)

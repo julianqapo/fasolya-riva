@@ -18,7 +18,7 @@ AS $$
 DECLARE
   v_biz bigint := COALESCE(NEW.id_business, OLD.id_business);
   v_res bigint := COALESCE(NEW.id_reservation, OLD.id_reservation);
-  r public.reservation%ROWTYPE; dsc public.reservation_discount%ROWTYPE; v_final bigint;
+  r public.reservation%ROWTYPE; dsc public.reservation_discount%ROWTYPE; v_final numeric;
 BEGIN
   SELECT * INTO r FROM public.reservation WHERE id_business = v_biz AND id = v_res FOR UPDATE;
   SELECT * INTO dsc FROM public.reservation_discount WHERE id_business = v_biz AND id_reservation = v_res;

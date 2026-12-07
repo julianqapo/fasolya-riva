@@ -213,8 +213,8 @@ const WINS={
  'printer-forget':()=>fwin('minus','Forget '+sel(D.printers)[0],'Printers',fwarn('Its name goes and it stops printing its sections. If it is found again, it has no name.'),'Forget it',1),
  'printer-name':()=>{const p=sel(D.printers);return fwin('printer',p[0]?'Name and paper':'Name the printer','Printers',fi('Name',p[0],!p[0])+`<div class="sub">Paper width</div>`+seg(['80 mm','58 mm'],p[5]===58?1:0,'x')+fnote('Most printers use 80 mm. If the test is cut at the side, choose 58 mm.'),'Save')},
  'staff-remove':()=>fwin('minus','Remove '+sel(D.staff)[0],'Staff',fwarn('They can no longer log in. What they did stays in the history.'),'Remove',1),
- cur:()=>fwin('wallet','New currency','Settings',fp(fi('Code','EUR',1),fi('Symbol','€',1))+fi('Decimals','2',1),'Add currency'),
- 'cur-edit':()=>fwin('wallet','Edit '+sel(D.currencies)[0],'Settings',fp(fi('Code',sel(D.currencies)[0]),fi('Symbol',sel(D.currencies)[1]))+fi('Decimals',sel(D.currencies)[2]),'Save'),
+ cur:()=>fwin('wallet','New currency','Settings',fp(fi('Code','EUR',1),fi('Symbol','€',1)),'Add currency'),
+ 'cur-edit':()=>fwin('wallet','Edit '+sel(D.currencies)[0],'Settings',fp(fi('Code',sel(D.currencies)[0]),fi('Symbol',sel(D.currencies)[1])),'Save'),
  'cur-remove':()=>fwin('minus','Remove '+sel(D.currencies)[0],'Settings',fwarn('Only a currency never used can be removed.'),'Remove',1),
  rate:()=>fwin('wallet','Rate — '+sel(D.currencies)[0],'Settings',seg([`IQD for 1 ${sel(D.currencies)[0]}`,`${sel(D.currencies)[0]} for 1 IQD`],0,'x')+fpad('Rate',(sel(D.currencies)[3]||0).toLocaleString('en'))+fnote('New payments use it; past ones keep theirs.'),'Save rate'),
  loc:()=>fwin('map','Where the business is','Settings',fi('City','Erbil')+fp(fi('Street','Gulan Street'),fi('Building','Shop 4, ground floor'))+fi('Directions','Next to the pharmacy')+`<button class="btn btn-s" data-a="toast:Map point set">Use my current location</button>`+fnote('Stand at the business when you tap it. Customers searching near you find you by it.'),'Save'),
@@ -496,14 +496,14 @@ const PAGES={
       <div class="chips" style="padding:0;border:0;background:none;flex-wrap:wrap;overflow:visible">${D.notes.map((n,k)=>`<span class="chip">${n} <span data-a="note-x:${k}" style="opacity:.6;margin-inline-start:4px">✕</span></span>`).join('')}</div>
       <div class="sub" style="font-size:12px">On the Bill, tap one under a dish's note to add it.</div></div></div>`};
    }
-   const cols=[['c','Currency'],['s','Symbol'],['d','Decimals',1],['r','Rate',1],['st','',0,false]];
-   const rows=D.currencies.map(([c,s,d,r,b,on],i)=>({i,cls:on?'':'faded',v:{c,s,d,r},c:{c:`<b style="font-weight:600">${c}</b>`,s,d,r:b?'Base':r?`1 ${c} = ${r.toLocaleString('en')} IQD`:'—',st:b?'<span class="badge b-g">Base</span>':on?'':'<span class="badge b-r">Off</span>'}}));
+   const cols=[['c','Currency'],['s','Symbol'],['r','Rate',1],['st','',0,false]];
+   const rows=D.currencies.map(([c,s,d,r,b,on],i)=>({i,cls:on?'':'faded',v:{c,s,r},c:{c:`<b style="font-weight:600">${c}</b>`,s,r:b?'Base':r?`1 ${c} = ${r.toLocaleString('en')} IQD`:'—',st:b?'<span class="badge b-g">Base</span>':on?'':'<span class="badge b-r">Off</span>'}}));
    const [c,s,d,r,b,on]=sel(D.currencies);
    return {tools:seg3+`<button class="btn btn-p" data-a="fw:cur">+ Currency</button>`,
     body:table('settings',cols,rows,v,{main:'c',sub:['s'],end:'r'}),
     legend:`<span>${loaded(D.currencies.length)} currencies</span>`,dtitle:c,
     detail:`<div class="head"><div class="sub">${b?'Base currency':on?'Taken at the counter':'Switched off'}</div><b>${c} ${s}</b></div>
-     <div class="lines">${kv([['Symbol',s],['Decimals',d],['Rate',b?'All totals are in IQD':r?`1 ${c} = ${r.toLocaleString('en')} IQD`:'No rate yet']])}
+     <div class="lines">${kv([['Symbol',s],['Rate',b?'All totals are in IQD':r?`1 ${c} = ${r.toLocaleString('en')} IQD`:'No rate yet']])}
      <div class="row">Taken at the counter<span class="sw ${on?'on':''}" style="margin-inline-start:auto"></span></div></div>
      <div class="acts">${b?'':'<button class="btn btn-d" data-a="fw:cur-remove">Remove</button><button class="btn btn-s" data-a="fw:rate">Set rate</button>'}<button class="btn btn-p" data-a="fw:cur-edit">Edit</button></div>`};
   }},

@@ -44,7 +44,7 @@ function Failed({ t, s, touch }: Pick<P, "t" | "s"> & { touch: boolean }) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.approved.loadError ?? "error.UNKNOWN")}</p>
     <Button touch={touch} data-help="retry" onClick={s.approved.retry}>{t("try_again")}</Button></div>;
 }
-const money = (s: OnlineOrdersState, n: number, language: Language) => formatMoney(n, s.currency.code, s.currency.decimals, language);
+const money = (s: OnlineOrdersState, n: number, language: Language) => formatMoney(n, s.currency.code, language);
 
 /** The large screen: the approved orders in the shared Table, as designed. */
 export function ApprovedTable({ t, language, s }: P) {

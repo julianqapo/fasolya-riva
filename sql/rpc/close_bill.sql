@@ -1,8 +1,8 @@
--- close_bill(p_request_key uuid, p_id_reservation bigint, p_settle_way text DEFAULT NULL, p_amount bigint DEFAULT NULL,
---   p_id_currency bigint DEFAULT NULL, p_payment_method public.payment_method DEFAULT NULL, p_change_amount bigint DEFAULT 0,
---   p_change_id_currency bigint DEFAULT NULL, p_tip_amount bigint DEFAULT 0, p_keep_change boolean DEFAULT false,
+-- close_bill(p_request_key uuid, p_id_reservation bigint, p_settle_way text DEFAULT NULL, p_amount numeric DEFAULT NULL,
+--   p_id_currency bigint DEFAULT NULL, p_payment_method public.payment_method DEFAULT NULL, p_change_amount numeric DEFAULT 0,
+--   p_change_id_currency bigint DEFAULT NULL, p_tip_amount numeric DEFAULT 0, p_keep_change boolean DEFAULT false,
 --   p_id_business_customer bigint DEFAULT NULL, p_refund_method public.payment_method DEFAULT 'cash', p_note text DEFAULT NULL,
---   p_debt_amount bigint DEFAULT NULL, p_write_off_amount bigint DEFAULT NULL, p_id_debt_request bigint DEFAULT NULL,
+--   p_debt_amount numeric DEFAULT NULL, p_write_off_amount numeric DEFAULT NULL, p_id_debt_request bigint DEFAULT NULL,
 --   p_name text DEFAULT NULL) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
@@ -42,11 +42,11 @@
 --            CUSTOMER_INACTIVE, BILL_UNPAID, ORDER_NOT_READY, CASH_BACK_TOO_BIG, DEBT_NEEDS_CONFIRMATION, DEBT_NOT_CONFIRMED,
 --            DEBT_DENIED, DEBT_AMOUNT_CHANGED, CUSTOMER_NAME_TAKEN, DEBT_NEEDS_INTERNET (the shop PC), and those of fn_take_payment
 
-CREATE FUNCTION public.close_bill(p_request_key uuid, p_id_reservation bigint, p_settle_way text DEFAULT NULL, p_amount bigint DEFAULT NULL,
-  p_id_currency bigint DEFAULT NULL, p_payment_method public.payment_method DEFAULT NULL, p_change_amount bigint DEFAULT 0,
-  p_change_id_currency bigint DEFAULT NULL, p_tip_amount bigint DEFAULT 0, p_keep_change boolean DEFAULT false,
+CREATE FUNCTION public.close_bill(p_request_key uuid, p_id_reservation bigint, p_settle_way text DEFAULT NULL, p_amount numeric DEFAULT NULL,
+  p_id_currency bigint DEFAULT NULL, p_payment_method public.payment_method DEFAULT NULL, p_change_amount numeric DEFAULT 0,
+  p_change_id_currency bigint DEFAULT NULL, p_tip_amount numeric DEFAULT 0, p_keep_change boolean DEFAULT false,
   p_id_business_customer bigint DEFAULT NULL, p_refund_method public.payment_method DEFAULT 'cash', p_note text DEFAULT NULL,
-  p_debt_amount bigint DEFAULT NULL, p_write_off_amount bigint DEFAULT NULL, p_id_debt_request bigint DEFAULT NULL,
+  p_debt_amount numeric DEFAULT NULL, p_write_off_amount numeric DEFAULT NULL, p_id_debt_request bigint DEFAULT NULL,
   p_name text DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -54,8 +54,8 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
-  l record; v_prev jsonb; r public.reservation%ROWTYPE; v_left bigint; v_base bigint; v_settled jsonb := '{}'::jsonb;
-  c public.business_customer%ROWTYPE; t public.customer_order_tracking%ROWTYPE; v_debt bigint := 0; v_wo bigint := 0;
+  l record; v_prev jsonb; r public.reservation%ROWTYPE; v_left numeric; v_base bigint; v_settled jsonb := '{}'::jsonb;
+  c public.business_customer%ROWTYPE; t public.customer_order_tracking%ROWTYPE; v_debt numeric := 0; v_wo numeric := 0;
   v_req jsonb; v_name text;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('take_payment');
@@ -119,7 +119,7 @@ BEGIN
     ELSIF v_req ->> 'status' = 'denied' THEN
       PERFORM public.fn_raise('DEBT_DENIED', 'the customer said they do not owe this debt', 'debt_request', p_id_debt_request);
     END IF;
-    IF (v_req ->> 'amount')::bigint <> v_debt THEN
+    IF (v_req ->> 'amount')::numeric <> v_debt THEN
       PERFORM public.fn_raise('DEBT_AMOUNT_CHANGED', pg_catalog.format('the customer confirmed %s, the debt is %s', v_req ->> 'amount', v_debt), 'debt_request', p_id_debt_request);
     END IF;
     SELECT * INTO c FROM public.business_customer WHERE id_business = l.o_id_business AND id_customer = (v_req ->> 'id_customer')::uuid
@@ -219,6 +219,6 @@ BEGIN
     pg_catalog.jsonb_build_object('id_reservation', p_id_reservation, 'settled', v_settled));
 END
 $$;
-ALTER FUNCTION public.close_bill(uuid, bigint, text, bigint, bigint, public.payment_method, bigint, bigint, bigint, boolean, bigint, public.payment_method, text, bigint, bigint, bigint, text) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.close_bill(uuid, bigint, text, bigint, bigint, public.payment_method, bigint, bigint, bigint, boolean, bigint, public.payment_method, text, bigint, bigint, bigint, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.close_bill(uuid, bigint, text, bigint, bigint, public.payment_method, bigint, bigint, bigint, boolean, bigint, public.payment_method, text, bigint, bigint, bigint, text) TO authenticated;
+ALTER FUNCTION public.close_bill(uuid, bigint, text, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, bigint, public.payment_method, text, numeric, numeric, bigint, text) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.close_bill(uuid, bigint, text, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, bigint, public.payment_method, text, numeric, numeric, bigint, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.close_bill(uuid, bigint, text, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, bigint, public.payment_method, text, numeric, numeric, bigint, text) TO authenticated;

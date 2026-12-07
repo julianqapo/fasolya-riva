@@ -1,5 +1,5 @@
 -- correct_transaction(p_request_key uuid, p_id_transaction bigint, p_payment_method public.payment_method,
---   p_id_business_customer bigint, p_id_currency bigint, p_amount bigint, p_settle_way text, p_note text) RETURNS jsonb   [K]
+--   p_id_business_customer bigint, p_id_currency bigint, p_amount numeric, p_settle_way text, p_note text) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
 -- PURPOSE:   Fixes a bill money row saved with the wrong method (payment, refund, debt payment, tip), on the wrong customer
@@ -21,11 +21,11 @@
 -- CALLED BY: bill history screen
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, ALREADY_CANCELLED, CUSTOMER_INACTIVE,
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, ALREADY_CANCELLED, CUSTOMER_INACTIVE,, AMOUNT_DECIMALS
 --            DEBT_OVERPAY, DEBT_NEEDS_CONFIRMATION (moving a debt onto an app customer: DEBT CONFIRMED FIRST RULE), DEBT_NEEDS_INTERNET (the shop PC), INSUFFICIENT_FUNDS, RATE_MISSING, DEBT_ALREADY_PAID, CUSTOMER_REMOVED
 
 CREATE FUNCTION public.correct_transaction(p_request_key uuid, p_id_transaction bigint, p_payment_method public.payment_method,
-  p_id_business_customer bigint, p_id_currency bigint, p_amount bigint, p_settle_way text, p_note text)
+  p_id_business_customer bigint, p_id_currency bigint, p_amount numeric, p_settle_way text, p_note text)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -33,7 +33,7 @@ SET search_path = ''
 AS $$
 DECLARE
   l record; v_prev jsonb; o public.reservation_transaction%ROWTYPE; r public.reservation%ROWTYPE; ch record;
-  v_method public.payment_method; v_cust bigint; v_cur bigint; v_amt bigint; v_new bigint; v_gap bigint; v_base bigint;
+  v_method public.payment_method; v_cust bigint; v_cur bigint; v_amt numeric; v_new bigint; v_gap numeric; v_base bigint;
   v_settled jsonb := '{}'::jsonb; v_moves boolean; p_id_reservation bigint;
   v_con text;
 BEGIN
@@ -42,6 +42,8 @@ BEGIN
     v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'correct_transaction', pg_catalog.jsonb_build_object(
       't', p_id_transaction, 'm', p_payment_method, 'bc', p_id_business_customer, 'c', p_id_currency, 'a', p_amount, 'w', p_settle_way));
     IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
+    -- NUMBER LIMIT RULE (0144), MONEY IS A NUMBER RULE (0244): refused here, before the column would round it
+    PERFORM public.fn_check_amount(p_amount, NULL, NULL);
     SELECT * INTO o FROM public.reservation_transaction WHERE id_business = l.o_id_business AND id = p_id_transaction;
     IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', 'row not found', 'reservation_transaction', p_id_transaction); END IF;
     p_id_reservation := o.id_reservation;
@@ -136,6 +138,6 @@ EXCEPTION WHEN check_violation THEN
 END;
 END
 $$;
-ALTER FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, bigint, text, text) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, bigint, text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, bigint, text, text) TO authenticated;
+ALTER FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text) TO authenticated;

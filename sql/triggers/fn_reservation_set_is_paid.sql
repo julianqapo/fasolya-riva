@@ -15,7 +15,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE v_unpaid bigint := COALESCE(NEW.final_total, 0) - COALESCE(NEW.paid, 0);
+DECLARE v_unpaid numeric := COALESCE(NEW.final_total, 0) - COALESCE(NEW.paid, 0);
 BEGIN
   NEW.is_paid := v_unpaid <= 0;
   IF NEW.is_discharged AND (TG_OP = 'INSERT' OR NOT OLD.is_discharged) AND v_unpaid <> 0 THEN

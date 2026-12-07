@@ -39,7 +39,7 @@ export function CartWindow({ t, language, s, touch }: P) {
   const id = s.win?.kind === "cart" ? s.win.idProduct : null;
   const l = id === null ? null : s.cart.find((x) => x.idProduct === id) ?? null;
   const p = id === null ? null : s.menu?.products.find((x) => x.id === id) ?? null;
-  const cur = s.menu ? { id: 0, code: s.menu.currency.code, symbol: "", decimals: s.menu.currency.decimals, isBase: true } : s.base;
+  const cur = s.menu ? { id: 0, code: s.menu.currency.code, symbol: "", isBase: true } : s.base;
   return (
     <Modal open={id !== null} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={p ? pickText(p.name, language) : ""} icon={Receipt} context={t("not_sent")}
       closeLabel={t("close")} origin={s.origin}
@@ -188,10 +188,10 @@ export function DiscountWindow({ t, language, s, touch }: P) {
             options={[{ id: "percent", label: t("discount.percent") }, { id: "amount", label: t("discount.amount") }]}
             onPick={(v) => s.setDiscountForm("type", v)} />
           {s.discount.type === "percent"
-            ? <Input label={t("discount.percent_value")} touch={touch} inputMode="numeric" dir="ltr" value={s.discount.value}
+            ? <Input label={t("discount.percent_value")} touch={touch} inputMode="decimal" dir="ltr" value={s.discount.value}
                 onChange={(e) => s.setDiscountForm("value", e.target.value)} />
             : <AmountPad value={s.discount.value} onChange={(v) => s.setDiscountForm("value", v)} label={t("discount.amount_value")}
-                currency={b.base.code} decimals={b.base.decimals} eraseLabel={t("erase")} touch={touch} />}
+                currency={b.base.code} eraseLabel={t("erase")} touch={touch} />}
           <div className={styles.facts}>
             <Fact label={t("discount.before")} value={money(b.total, b.base, language)} />
             <Fact label={t("discount.after")} value={s.discountPreview === null ? "—" : money(s.discountPreview, b.base, language)} />
@@ -235,7 +235,7 @@ function PayFields({ t, language, s, touch, phone, top }: P & { top?: ReactNode 
         <Problem t={t} s={s} />
       </div>
       {pad && <AmountPad value={s.pay.amount} onChange={(v) => s.setPayField("amount", v)} label={t("pay.amount")} currency={c.code}
-        decimals={c.decimals} eraseLabel={t("erase")} touch={touch} currencies={b.currencies} currencyId={s.pay.idCurrency}
+        eraseLabel={t("erase")} touch={touch} currencies={b.currencies} currencyId={s.pay.idCurrency}
         onCurrency={(id) => s.setPayField("idCurrency", id)} currencyLabel={t("pay.currency")}
         fold={phone && s.extra > 0 && s.canGiveBack}>
         {c.isBase && s.due > 0 && <button type="button" className={styles.exact} data-help="pay-left"
@@ -322,15 +322,15 @@ export function CloseWindow(p: P) {
               </div>
               {/* the phone folds the debt's keys: the customer list needs the room, and "Exactly …" fills the usual amount */}
               {s.way === "debt"
-                ? <AmountPad value={s.debt} onChange={s.setDebt} label={t("close.debt_amount")} currency={b.base.code} decimals={b.base.decimals}
+                ? <AmountPad value={s.debt} onChange={s.setDebt} label={t("close.debt_amount")} currency={b.base.code}
                     eraseLabel={t("erase")} touch={touch} fold={p.phone}>
                     {rest(s.debtAmount) > 0 && <button type="button" className={styles.exact} data-help="close-rest"
-                      onClick={() => s.setDebt(amountText(rest(s.debtAmount), b.base.decimals))}>{t("pay.exact", { n: money(rest(s.debtAmount), b.base, language) })}</button>}
+                      onClick={() => s.setDebt(amountText(rest(s.debtAmount)))}>{t("pay.exact", { n: money(rest(s.debtAmount), b.base, language) })}</button>}
                   </AmountPad>
-                : <AmountPad value={s.writeOff} onChange={s.setWriteOff} label={t("close.write_off_amount")} currency={b.base.code} decimals={b.base.decimals}
+                : <AmountPad value={s.writeOff} onChange={s.setWriteOff} label={t("close.write_off_amount")} currency={b.base.code}
                     eraseLabel={t("erase")} touch={touch}>
                     {rest(s.writeOffAmount) > 0 && <button type="button" className={styles.exact} data-help="close-rest"
-                      onClick={() => s.setWriteOff(amountText(rest(s.writeOffAmount), b.base.decimals))}>{t("pay.exact", { n: money(rest(s.writeOffAmount), b.base, language) })}</button>}
+                      onClick={() => s.setWriteOff(amountText(rest(s.writeOffAmount)))}>{t("pay.exact", { n: money(rest(s.writeOffAmount), b.base, language) })}</button>}
                   </AmountPad>}
             </div></div>)}
     </Modal>

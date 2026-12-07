@@ -22,7 +22,7 @@ Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
 
 const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
 const stamp = Date.now(), email = `owner.${stamp}@test.io`, slug = `t${stamp}`, POS = "Boss#2026pos";
-const business = { name: "Tigris Grill", slug, timezone: "Asia/Baghdad", currency: { code: "IQD", symbol: "IQD", decimals: 0 } };
+const business = { name: "Tigris Grill", slug, timezone: "Asia/Baghdad", currency: { code: "IQD", symbol: "IQD" } };
 let cloud: DevCloud, app: Services;
 
 before(async () => {

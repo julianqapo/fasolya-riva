@@ -15,7 +15,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE v_due bigint; v_due_base bigint;
+DECLARE v_due numeric; v_due_base numeric;
 BEGIN
   PERFORM 1 FROM public.business_supplier_summary
    WHERE id_business = NEW.id_business AND id_supplier = NEW.id_supplier AND id_currency = NEW.id_currency FOR UPDATE;

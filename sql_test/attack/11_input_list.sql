@@ -25,7 +25,7 @@ SELECT * FROM no_plan();
 CREATE TEMP TABLE input_list (fn text PRIMARY KEY, inputs text NOT NULL, json_keys text[]) ON COMMIT DROP;
 INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('add_contact', 'p_phone_number:text', NULL),
-  ('add_currency', 'p_code:text p_symbol:text p_decimal_places:choice', NULL),
+  ('add_currency', 'p_code:text p_symbol:text', NULL),
   ('set_business_location', 'p_id_city:row p_street:text p_unit_number:text p_directions:text p_latitude:device p_longitude:device', NULL),   -- the point is what the owner's device knows
   ('search_businesses', 'p_text:text p_type:choice p_id_city:row p_latitude:device p_longitude:device p_offset:count', NULL),   -- the phone's point, for this search only
   ('add_favourite_business', 'p_id_business:row', NULL),
@@ -150,7 +150,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('record_return_to_supplier', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),
   ('record_write_off', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),
   ('refund_bill', 'p_request_key:key p_id_reservation:row p_amount:money p_refund_way:choice p_note:text', NULL),
-  ('register_business', 'p_name:text p_organization_slug:text p_timezone:choice p_base_code:text p_base_symbol:text p_base_decimal_places:choice', NULL),
+  ('register_business', 'p_name:text p_organization_slug:text p_timezone:choice p_base_code:text p_base_symbol:text', NULL),
   ('register_customer', 'p_name:text p_nickname:text', NULL),
   ('remove_contact', 'p_id:row', NULL),
   ('remove_discount', 'p_id_reservation:row p_id_invoice:row', NULL),
@@ -194,7 +194,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('unblock_customer', 'p_id_customer_block:row', NULL),
   ('update_booking', 'p_id_booking:row p_id_place:row p_booked_for:choice p_people_count:count p_booker_name:text p_booker_phone:text p_departure_at:choice p_note:text', NULL),
   ('update_business_customer', 'p_id_business_customer:row p_name:text p_phone_number:text p_note:text p_is_active:choice p_is_deleted:choice', NULL),
-  ('update_currency', 'p_id_currency:row p_code:text p_symbol:text p_decimal_places:choice p_is_active:choice', NULL),
+  ('update_currency', 'p_id_currency:row p_code:text p_symbol:text p_is_active:choice', NULL),
   ('update_expenditure_type', 'p_id_expenditure_type:row p_name:text p_is_deleted:choice', NULL),
   ('update_menu', 'p_id_menu:row p_name:text p_is_deleted:choice', NULL),
   ('update_my_profile', 'p_name:text p_nickname:text p_theme_id:choice p_color_mode:choice', NULL),   -- p_theme_id: not saved since 0197

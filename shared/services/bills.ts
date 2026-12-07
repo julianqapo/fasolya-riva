@@ -2,13 +2,13 @@
 // open bills (place, reservation), a bill with its items, discount and money (reservation_order, reservation_discount,
 // reservation_transaction), the kitchen's items still to cook, and the functions that change them (create_place,
 // update_place, open_bill, send_order, cancel_order_line, set_discount, remove_discount, record_payment,
-// cancel_transaction, close_bill, set_line_done). Money in each currency's smallest unit. The page knows only this
+// cancel_transaction, close_bill, set_line_done). Money is a plain number in its currency (MONEY IS A NUMBER RULE). The page knows only this
 // interface; services.container.ts gives it the Supabase one.
 import type { LocalText } from "./text.ts";
 import type { OrderType } from "./online-orders.ts";
 
 export type PaymentMethod = "cash" | "card" | "transfer";
-export type Currency = { id: number; code: string; symbol: string; decimals: number; isBase: boolean };
+export type Currency = { id: number; code: string; symbol: string; isBase: boolean };
 
 /** A table, room or counter spot. `available` false: closed for repair (not_available). */
 export type Place = { id: number; number: number; label: string | null; available: boolean };
@@ -135,20 +135,20 @@ export interface BillsDb {
   watch(onChange: () => void): () => void;
 }
 
-/** What is still to pay on a bill (base currency): its final total less what was paid; never below 0. */
-/** An amount in a currency's smallest unit, in the base currency's smallest unit at `rate` (exact decimal text, base major
- *  units per 1 major unit), exactly as the database's fn_to_base: amount × rate × 10^(toDec − fromDec), rounded half away
- *  from zero, in whole-number arithmetic. Why not floats: $30 at 1,309.983333333333333 is 39,299.49999… exactly, so the
- *  database makes it 39,299, while a float can land on 39,299.5 and round to 39,300, and "give all back" left the bill 1
- *  dinar off. null for a rate that is not a plain decimal. */
-export function toBase(amount: number, rate: string, fromDec: number, toDec: number): number | null {
+/** An amount in the base currency at `rate` (exact decimal text, base units per 1 unit), exactly as the database's
+ *  fn_to_base: amount × rate, rounded to 3 decimals half away from zero (MONEY IS A NUMBER RULE), in whole-number
+ *  arithmetic on thousandths. Why not floats: $30 at 1,309.983333333333333 is 39,299.49999… exactly; a float can land on
+ *  39,299.5 and round the other way, and "give all back" left the bill off. null for a rate that is not a plain decimal or
+ *  an amount with more than 3 decimals. */
+export function toBase(amount: number, rate: string): number | null {
   const m = /^(\d+)(?:\.(\d+))?$/.exec(rate.trim());
-  if (!m || !Number.isSafeInteger(amount)) return null;
+  const milli = Math.round(amount * 1000);
+  if (!m || !Number.isSafeInteger(milli) || Math.abs(amount * 1000 - milli) > 1e-6) return null;
   const frac = m[2] ?? "";
-  let num = BigInt(amount) * BigInt(m[1] + frac), den = 10n ** BigInt(frac.length);
-  if (toDec >= fromDec) num *= 10n ** BigInt(toDec - fromDec); else den *= 10n ** BigInt(fromDec - toDec);
+  const num = BigInt(milli) * BigInt(m[1] + frac), den = 10n ** BigInt(frac.length);
   const neg = num < 0n, abs = neg ? -num : num;
-  const r = (abs * 2n + den) / (2n * den);   // half away from zero, as Postgres rounds numeric
-  return Number(neg ? -r : r);
+  const r = (abs * 2n + den) / (2n * den);   // thousandths, half away from zero, as Postgres rounds numeric
+  return Number(neg ? -r : r) / 1000;
 }
-export const leftToPay = (b: { finalTotal: number; paid: number }) => Math.max(0, b.finalTotal - b.paid);
+/** What is still to pay on a bill (base currency): its final total less what was paid; never below 0. */
+export const leftToPay = (b: { finalTotal: number; paid: number }) => Math.max(0, Math.round((b.finalTotal - b.paid) * 1000) / 1000);

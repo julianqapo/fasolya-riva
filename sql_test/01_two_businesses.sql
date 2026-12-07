@@ -19,8 +19,8 @@ BEGIN
       EXECUTE 'INSERT INTO public.business_subscription (id_business, id_subscription_plan, fee, currency_code, starts_at, expire_at)
                SELECT $1, id, 0, currency_code, now(), now() FROM public.subscription_plan WHERE is_default' USING b;
     END IF;
-    INSERT INTO public.currency (id, id_business, code, symbol, decimal_places, is_base) VALUES (1000, b, 'IQD', 'IQD', 0, true);
-    INSERT INTO public.currency (id, id_business, code, symbol, decimal_places) VALUES (1001, b, 'USD', '$', 2);
+    INSERT INTO public.currency (id, id_business, code, symbol, is_base) VALUES (1000, b, 'IQD', 'IQD', true);
+    INSERT INTO public.currency (id, id_business, code, symbol) VALUES (1001, b, 'USD', '$');
     INSERT INTO public.exchange_rate (id_business, id_currency_from, id_currency_to, rate) VALUES (b, 1001, 1000, 1310);
     INSERT INTO public.staff (id, id_business, username, password_hash) VALUES (1000, b, 'waiter', 'x');
     INSERT INTO public.access_permission (id_business, id_staff, id_access_list)

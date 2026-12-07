@@ -45,7 +45,7 @@ const named = (names: Record<string, string> | null, language: Language) =>
 function detail(t: T, language: Language, e: UnsentEntry): string {
   const fields = Object.entries(e.details).filter(([k, v]) => !HIDDEN_FIELD(k) && v !== null && v !== "" && typeof v !== "object").slice(0, 3)
     .map(([k, v]) => `${fieldName(t, k)}: ${MONEY_FIELDS.has(k) && typeof v === "number" && e.currency
-      ? formatMoney(v, e.currency.code, e.currency.decimals, language)
+      ? formatMoney(v, e.currency.code, language)
       : typeof v === "string" && VALUES.includes(v) ? t(`value.${v}`) : valueText(v, t("yes"), t("no"), "—")}`);
   return [named(e.product, language), ...fields].filter(Boolean).join(" · ");
 }

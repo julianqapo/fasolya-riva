@@ -18,7 +18,7 @@ import { newRequestKey } from "@fasolya/services/request-key";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["REQUEST_KEY_REUSED", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_STOCK", "INVALID_VALUE", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL",
+const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_STOCK", "INVALID_VALUE", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL",
   "MOVEMENT_LINKED", "BATCH_TOO_SMALL", "BATCH_BUSY", "OVERPAY", "BATCH_HAS_MOVEMENTS", "PRODUCT_IS_PREPARED", "QUANTITY_REQUIRED",
   "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
@@ -117,7 +117,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w); key.current = null;
     if (w.kind === "correct") setForm({ kind: "damaged", quantity: String(w.batch.quantity), note: "", expiry: "",
-      total: w.batch.totalCost === null ? "" : amountText(w.batch.totalCost, w.batch.currency.decimals) });
+      total: w.batch.totalCost === null ? "" : amountText(w.batch.totalCost) });
     else setForm({ kind: "damaged", quantity: "", total: "", expiry: "", note: "" });
   }, []);
   const close = useCallback(() => setWin(null), []);
@@ -141,7 +141,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     if (win?.kind !== "correct") return;
     const q = quantityOf(form.quantity);
     if (q === null) return setProblem("QUANTITY_REQUIRED");
-    const total = parseAmount(form.total, win.batch.currency.decimals);
+    const total = parseAmount(form.total);
     if (total === null) return setProblem("AMOUNT_REQUIRED");
     const b = win.batch;
     await run(() => db.inventory.correct(b.id, q, total, form.note.trim() || null), t("toast.corrected"));
@@ -160,7 +160,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     if (!current || !data) return;
     const q = quantityOf(form.quantity);
     if (q === null) return setProblem("QUANTITY_REQUIRED");
-    const total = parseAmount(form.total, data.base.decimals);
+    const total = parseAmount(form.total);
     if (total === null) return setProblem("AMOUNT_REQUIRED");
     await run(() => db.inventory.produce(keyNow(), current.id, q, total, form.expiry || null), t("toast.produced"));
   }, [current, data, form, run, db, t]);

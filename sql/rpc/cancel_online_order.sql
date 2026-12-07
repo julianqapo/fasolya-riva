@@ -21,7 +21,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb; v_bill bigint; v_paid bigint; v_status public.order_step;
+DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb; v_bill bigint; v_paid numeric; v_status public.order_step;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('online_orders');
 

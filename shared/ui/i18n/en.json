@@ -55,6 +55,7 @@
   "error.DATABASE_BUSY": "The shop PC is busy right now. Try again in a moment.",
   "error.TOO_MANY_ITEMS": "One order can have at most 1,000 different items. Send the rest as a second order.",
   "error.QUANTITY_DECIMALS": "A quantity can have at most 3 decimals. Check it and type it again.",
+  "error.AMOUNT_DECIMALS": "An amount can have at most 3 decimals. Check it and type it again.",
   "error.NUMBER_TOO_BIG": "This number is too big. Check it and type it again.",
   "theme": "Theme",
   "help.notes": "Good to know",

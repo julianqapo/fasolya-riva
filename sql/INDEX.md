@@ -264,7 +264,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 
 - [fn_raise](rpc/fn_raise.sql) — raises a coded business error (DETAIL {code, table, id})
 - [fn_check_quantity](rpc/fn_check_quantity.sql) — a quantity a person sends has at most 3 decimals and is below 100,000,000,000 (QUANTITY_DECIMALS, NUMBER_TOO_BIG, NUMBER LIMIT RULE)
-- [fn_check_amount](rpc/fn_check_amount.sql) — a money amount, typed or worked out, is at most 10^15 in its smallest unit (NUMBER_TOO_BIG, NUMBER LIMIT RULE)
+- [fn_check_amount](rpc/fn_check_amount.sql) — a money amount, typed or worked out, is at most 10^15 and has at most 3 decimals (NUMBER_TOO_BIG, AMOUNT_DECIMALS, NUMBER LIMIT RULE, MONEY IS A NUMBER RULE)
 - [fn_block_on_lockdown](rpc/fn_block_on_lockdown.sql) — the business lock, then refuses writes on a closed, locked or replaced business
 - [fn_require_subscription](rpc/fn_require_subscription.sql) — on the cloud, refuses with SUBSCRIPTION_EXPIRED when the business has no paid time left; does nothing on the local server (SUBSCRIPTION RULE)
 - [fn_staff_login](rpc/fn_staff_login.sql) — first step of every staff function: login, business lock, still active, permission
@@ -349,7 +349,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [create_expenditure_type](rpc/create_expenditure_type.sql) — [K] adds a kind of expense (rent, electricity)
 - [update_expenditure_type](rpc/update_expenditure_type.sql) — renames or removes a kind of expense (soft delete)
 - [add_currency](rpc/add_currency.sql) — the owner adds another currency the business accepts (never a second base)
-- [update_currency](rpc/update_currency.sql) — the owner corrects a currency's code or decimal places (only while no money row uses it, BASE CURRENCY CHANGE RULE and trg_currency_lock_fields), changes its symbol, or stops offering it
+- [update_currency](rpc/update_currency.sql) — the owner corrects a currency's code (only while no money row uses it, BASE CURRENCY CHANGE RULE and trg_currency_lock_fields), changes its symbol, or stops offering it
 - [delete_currency](rpc/delete_currency.sql) — the owner deletes a currency nothing uses (never the base)
 - [set_exchange_rate](rpc/set_exchange_rate.sql) — the owner sets a currency's rate to the base currency, typed the way it is read: "1 <stronger> = X <weaker>" (RATE PRECISION RULE)
 - [find_or_create_business_customer](rpc/find_or_create_business_customer.sql) — finds the business's customer with this phone, or adds one under a name no other customer has (BUSINESS_CUSTOMER — FIND OR CREATE, CUSTOMER NAME RULE)
@@ -425,7 +425,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [get_my_profile](rpc/get_my_profile.sql) — the customer's own name, email, nickname, look (color_mode) and language (CUSTOMER NAME READ RULE)
 - [get_my_bill](rpc/get_my_bill.sql) — (cloud) the bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the join code for friends
 - [get_my_seat](rpc/get_my_seat.sql) — where the customer sits now, at any business: the place, the table and since when (0147)
-- [list_my_debts](rpc/list_my_debts.sql) — (cloud) the customer's "My debts": each debt put on their account, what is still owed and their answer (DEBT CONFIRMATION RULE), with the currency's code, symbol and decimal places (0191); only the current account's (0082)
+- [list_my_debts](rpc/list_my_debts.sql) — (cloud) the customer's "My debts": each debt put on their account, what is still owed and their answer (DEBT CONFIRMATION RULE), with the currency's code and symbol (0191; no decimal places since 0244); only the current account's (0082)
 - [answer_debt](rpc/answer_debt.sql) — (cloud) the customer confirms or denies a debt; final; never changes the business's books (DEBT CONFIRMATION RULE); only the current account's (0082)
 - [list_my_orders](rpc/list_my_orders.sql) — (cloud) the customer's own app orders: waiting ones (and why one was rejected or expired) and approved delivery / takeaway orders with their current step; only the current account's (0082)
 - [list_my_visits](rpc/list_my_visits.sql) — the customer's History: every closed bill they were on, with its dishes and total, 20 a page (0147)
@@ -566,7 +566,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_currency_create_summaries](triggers/fn_currency_create_summaries.sql) — A new currency gets its drawer row (business_summary) and one zero row per existing supplier (business_supplier_summary), so no total is ever missing for it
 - [fn_currency_guard_delete](triggers/fn_currency_guard_delete.sql) — A currency may be deleted only when it is not the base and all its totals are 0; then its all-zero summary rows go with it (ON DELETE CASCADE)
 - [fn_currency_lock_base](triggers/fn_currency_lock_base.sql) — BASE CURRENCY CHANGE RULE: the base row always stays the base (is_base never goes false)
-- [fn_currency_lock_fields](triggers/fn_currency_lock_fields.sql) — A currency's code and decimal places never change once anything uses it: every amount is stored in its smallest unit, so changing decimals would make $50.00 read $5,000
+- [fn_currency_lock_fields](triggers/fn_currency_lock_fields.sql) — A currency's code never changes once anything uses it (decimal places are gone since 0244, MONEY IS A NUMBER RULE)
 - [fn_exchange_rate_history](triggers/fn_exchange_rate_history.sql) — Every rate set is appended to exchange_rate_history (the audit trail of rates)
 - [fn_expenditure_fill_base](triggers/fn_expenditure_fill_base.sql) — Sets a new expenditure row's rate (today's, fn_current_rate) and base amount; the app never sends them
 - [fn_expenditure_reverse](triggers/fn_expenditure_reverse.sql) — A cancellation row of expenditure copies currency, rate, staff and the rest from the original and the amounts × −1 (REVERSAL RULE)
@@ -892,3 +892,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0239_name_table_rule](migrations/0239_name_table_rule.sql) — both: menu and product hold the name rule themselves (fn_name_valid, NOT VALID), every older name that breaks it repaired first
 - [0240_sync_compares_counts](migrations/0240_sync_compares_counts.sql) — both: the daily comparison and the move back to the cloud compare each table's row count, no longer a hash of every row (no size limit for a big shop)
 - [0241_bill_printing](migrations/0241_bill_printing.sql) — both: one printer prints bills and receipts; the bill when asked for, the receipt when it closes, "Print" on the Bill page (BILL PRINT RULE)
+- [0242_money_is_a_number_cloud](migrations/0242_money_is_a_number_cloud.sql) — cloud: the cloud-only money (debt_request.amount, reservation_order_pending.price_shown) becomes numeric(19,3), converted from the smallest unit, and the cloud functions stop reading decimal places (MONEY IS A NUMBER RULE)
+- [0243_money_is_a_number_local](migrations/0243_money_is_a_number_local.sql) — local: list_unsent_changes and the local debt join trigger without decimal places (MONEY IS A NUMBER RULE)
+- [0244_money_is_a_number](migrations/0244_money_is_a_number.sql) — both: every money column becomes numeric(19,3), its rows converted from the smallest unit; currency.decimal_places is removed; more than 3 decimals is refused (AMOUNT_DECIMALS); conversions round to 3 decimals and the keep-the-change split steps by 0.01 (MONEY IS A NUMBER RULE, CENT STEP RULE)

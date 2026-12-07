@@ -194,7 +194,7 @@
   "help.retry.step.1": "تحقّق من الإنترنت ثم اضغطه.",
   "pay_short": "ادفع",
   "close_short": "أغلق",
-  "error.PERCENT_INVALID": "النسبة عدد صحيح من 1 إلى 100.",
+  "error.PERCENT_INVALID": "النسبة لا تزيد على 100.",
   "floor": "الصالة",
   "menu_title": "{name} · القائمة",
   "menu_subtitle": "اضغط طبقاً لإضافته إلى الفاتورة",

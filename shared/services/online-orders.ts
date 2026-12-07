@@ -7,7 +7,7 @@ export type OrderType = "on_site" | "takeaway" | "delivery";
 
 import type { LocalText } from "./text.ts";
 
-/** One line of a waiting order, at the price the customer was shown (SHOWN PRICE RULE), in the currency's smallest unit;
+/** One line of a waiting order, at the price the customer was shown (SHOWN PRICE RULE), in the base currency;
  *  the product's name in the business's languages. */
 export type WaitingLine = { id: number; product: LocalText; quantity: number; priceShown: number; note: string | null };
 
@@ -28,7 +28,7 @@ export type WaitingOrder = {
   lines: WaitingLine[];
 };
 
-export type WaitingOrders = { currency: { code: string; decimals: number }; orders: WaitingOrder[] };
+export type WaitingOrders = { currency: { code: string }; orders: WaitingOrder[] };
 
 /** A line staff unticked, with the reason the customer will see (NOTE_REQUIRED without one). */
 export type RejectedLine = { id: number; reason: string };

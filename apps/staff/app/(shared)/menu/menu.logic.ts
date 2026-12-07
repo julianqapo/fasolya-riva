@@ -18,7 +18,7 @@ import { newRequestKey } from "@fasolya/services/request-key";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (its i18n or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["REQUEST_KEY_REUSED", "MAX_IMAGES", "UPLOAD_FAILED", "PHOTO_REQUIRED", "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "NAME_REQUIRED", "SECTION_REQUIRED", "SECTION_NOT_EMPTY", "SECTION_REMOVED", "PRICE_INVALID", "COST_INVALID", "PRICE_KEEP", "PRODUCT_LOCKED", "DESCRIPTION_TOO_LONG",
+const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "MAX_IMAGES", "UPLOAD_FAILED", "PHOTO_REQUIRED", "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "NAME_REQUIRED", "SECTION_REQUIRED", "SECTION_NOT_EMPTY", "SECTION_REMOVED", "PRICE_INVALID", "COST_INVALID", "PRICE_KEEP", "PRODUCT_LOCKED", "DESCRIPTION_TOO_LONG",
   "NOT_FOUND", "NEGATIVE_VALUE", "INVALID_VALUE", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -115,7 +115,6 @@ export function useMenu(t: T, language: Language) {
   const shown = products.find((p) => p.id === picked) ?? products[0] ?? null;
   const current = typeof editing === "number" ? products.find((p) => p.id === editing) ?? null : null;
   const name = (n: LocalText) => pickText(n, language);
-  const decimals = data?.currency.decimals ?? 0;
 
   const photos = usePhotos(t, shown?.id ?? null, shown ? name(shown.name) : "");
 
@@ -125,8 +124,8 @@ export function useMenu(t: T, language: Language) {
     setEditing(p.id);
     setProblem(null);
     setForm({ idMenu: p.idMenu, name: { ...p.name }, description: { ...(p.description ?? {}) }, unit: p.unit, isPrepared: p.isPrepared, isActive: p.isActive,
-      price: p.price === null ? "" : amountText(p.price, decimals), cost: p.cost === null ? "" : amountText(p.cost, decimals) });
-  }, [decimals]);
+      price: p.price === null ? "" : amountText(p.price), cost: p.cost === null ? "" : amountText(p.cost) });
+  }, []);
   const newProduct = useCallback(() => {
     setEditing("new");
     setProblem(null);
@@ -147,10 +146,10 @@ export function useMenu(t: T, language: Language) {
     const f = form;
     if (!hasName(f.name)) return setProblem("NAME_REQUIRED");
     if (f.idMenu === null) return setProblem("SECTION_REQUIRED");
-    const price = f.price.trim() ? parseAmount(f.price, decimals) : null;
+    const price = f.price.trim() ? parseAmount(f.price) : null;
     if (f.price.trim() && price === null) return setProblem("PRICE_INVALID");
     if (current?.price != null && price === null) return setProblem("PRICE_KEEP");
-    const cost = f.isPrepared && f.cost.trim() ? parseAmount(f.cost, decimals) : null;
+    const cost = f.isPrepared && f.cost.trim() ? parseAmount(f.cost) : null;
     if (f.isPrepared && f.cost.trim() && cost === null) return setProblem("COST_INVALID");
     setBusy(true);
     setProblem(null);
@@ -187,7 +186,7 @@ export function useMenu(t: T, language: Language) {
     } finally {
       setBusy(false);
     }
-  }, [form, decimals, current, editing, db, toast, t, load, loadPage, language, openProduct]);   // name() reads language
+  }, [form, current, editing, db, toast, t, load, loadPage, language, openProduct]);   // name() reads language
 
   // the "sold now" switch in the list: one tap turns the product on or off at once (sold out for today)
   const toggleActive = useCallback(async (p: MenuProduct) => {
@@ -275,7 +274,7 @@ export function useMenu(t: T, language: Language) {
 
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(),
-    currency: data?.currency ?? { code: "IQD", decimals: 0 }, sections, section, pickSection, query, setQuery, products,
+    currency: data?.currency ?? { code: "IQD" }, sections, section, pickSection, query, setQuery, products,
     tableLoading: page === null && pageError === null, pageError, retryPage: () => void loadPage(), costsSeen: page?.costsSeen ?? false,
     sort, setSort, shown, pick: setPicked, picked,
     paging: { loaded: products.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },

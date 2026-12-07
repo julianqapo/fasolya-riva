@@ -10,9 +10,9 @@ export function supabaseCustomers(client: SupabaseClient, onLoginGone: (code: st
   const { call, rows } = caller(client, onLoginGone);
   return {
     async currencies() {
-      const data = await allPages((from) => rows<{ id: number; code: string; symbol: string; decimal_places: number; is_base: boolean }[]>(
-        client.from("currency").select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1)));
-      return data.map((c) => ({ id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: c.is_base }));
+      const data = await allPages((from) => rows<{ id: number; code: string; symbol: string; is_base: boolean }[]>(
+        client.from("currency").select("id, code, symbol, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1)));
+      return data.map((c) => ({ id: c.id, code: c.code, symbol: c.symbol, isBase: c.is_base }));
     },
     async list() {
       const data = await allPages((from) => rows<{ id: number; name: string; phone_number: string | null; note: string | null; debt: number | string; is_active: boolean }[]>(

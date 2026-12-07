@@ -38,7 +38,7 @@ function fieldsOf(s: LogsState, e: LogEntry): [string, unknown][] {
 /** One value as words: money with its currency, a saved word in the person's language, yes or no. */
 function shown(t: T, language: Language, s: LogsState, e: LogEntry, field: string, v: unknown) {
   const cur = s.currencies.find((c) => c.id === Number(e.details.id_currency)) ?? s.base;
-  return MONEY_FIELDS.has(field) && typeof v === "number" && cur ? formatMoney(v, cur.code, cur.decimals, language)
+  return MONEY_FIELDS.has(field) && typeof v === "number" && cur ? formatMoney(v, cur.code, language)
     : typeof v === "string" && VALUES.includes(v) ? t(`value.${v}`) : valueText(v, t("yes"), t("no"), "—");
 }
 /** The Change column: the first field with a value, "14,000 → 15,000 IQD" when it changed, else "Price: 15,000 IQD". */

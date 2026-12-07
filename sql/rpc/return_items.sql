@@ -35,7 +35,7 @@ AS $$
 DECLARE
   l record; v_prev jsonb; it jsonb; v_line bigint; v_qty numeric; v_total numeric; v_keep numeric; v_take numeric;
   row_ record; v_new bigint; v_parent bigint; r public.reservation%ROWTYPE; v_back jsonb;
-  v_old_total bigint; v_dsc_old bigint; v_dsc_new bigint;
+  v_old_total numeric; v_dsc_old numeric; v_dsc_new numeric;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('corrections');
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'return_items',
@@ -105,14 +105,14 @@ BEGIN
     END LOOP;
   END LOOP;
   -- RETURN DISCOUNT RULE: a fixed discount was given for the items bought together, so it shrinks by the bill's share
-  -- (at least 1, the table refuses 0); a bill that is now 0 keeps it, it is 0 either way. A percent discount already shrinks.
+  -- (at least 0.001, the table refuses 0; MONEY IS A NUMBER RULE, 0244); a bill that is now 0 keeps it, it is 0 either way. A percent discount already shrinks.
   SELECT * INTO r FROM public.reservation WHERE id_business = l.o_id_business AND id = p_id_reservation;
   IF r.total > 0 AND r.total < v_old_total THEN
     SELECT value INTO v_dsc_old FROM public.reservation_discount
      WHERE id_business = l.o_id_business AND id_reservation = p_id_reservation AND type = 'amount';
     IF FOUND THEN
       UPDATE public.reservation_discount
-         SET value = GREATEST(pg_catalog.round(v_dsc_old::numeric * r.total / v_old_total)::bigint, 1)
+         SET value = GREATEST(pg_catalog.round(v_dsc_old * r.total / v_old_total, 3), 0.001)
        WHERE id_business = l.o_id_business AND id_reservation = p_id_reservation
       RETURNING value INTO v_dsc_new;
       SELECT * INTO r FROM public.reservation WHERE id_business = l.o_id_business AND id = p_id_reservation;

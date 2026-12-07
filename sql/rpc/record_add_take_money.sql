@@ -1,4 +1,4 @@
--- record_add_take_money(p_request_key uuid, p_amount bigint, p_id_currency bigint, p_is_tip_payout boolean DEFAULT false,
+-- record_add_take_money(p_request_key uuid, p_amount numeric, p_id_currency bigint, p_is_tip_payout boolean DEFAULT false,
 --   p_note text DEFAULT NULL) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
@@ -13,9 +13,9 @@
 -- CALLED BY: drawer page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, INSUFFICIENT_FUNDS, TIPS_EXCEEDED, RATE_MISSING, REQUEST_KEY_*
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, INSUFFICIENT_FUNDS, TIPS_EXCEEDED, RATE_MISSING, REQUEST_KEY_*, AMOUNT_DECIMALS
 
-CREATE FUNCTION public.record_add_take_money(p_request_key uuid, p_amount bigint, p_id_currency bigint, p_is_tip_payout boolean DEFAULT false,
+CREATE FUNCTION public.record_add_take_money(p_request_key uuid, p_amount numeric, p_id_currency bigint, p_is_tip_payout boolean DEFAULT false,
   p_note text DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -27,6 +27,8 @@ BEGIN
   SELECT * INTO l FROM public.fn_staff_login('cash_drawer');
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'record_add_take_money', pg_catalog.jsonb_build_object('a', p_amount, 'c', p_id_currency, 't', p_is_tip_payout));
   IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
+  -- NUMBER LIMIT RULE (0144), MONEY IS A NUMBER RULE (0244): refused here, before the column would round it
+  PERFORM public.fn_check_amount(p_amount, 'add_take_money', NULL);
 
   IF p_amount IS NULL OR p_amount = 0 OR (COALESCE(p_is_tip_payout, false) AND p_amount > 0) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'an amount that is not 0; handing out tips takes money out', 'add_take_money', NULL);
@@ -39,6 +41,6 @@ BEGIN
   RETURN public.fn_request_key_finish(l.o_id_business, p_request_key, pg_catalog.jsonb_build_object('id', v_id));
 END
 $$;
-ALTER FUNCTION public.record_add_take_money(uuid, bigint, bigint, boolean, text) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.record_add_take_money(uuid, bigint, bigint, boolean, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.record_add_take_money(uuid, bigint, bigint, boolean, text) TO authenticated;
+ALTER FUNCTION public.record_add_take_money(uuid, numeric, bigint, boolean, text) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.record_add_take_money(uuid, numeric, bigint, boolean, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.record_add_take_money(uuid, numeric, bigint, boolean, text) TO authenticated;

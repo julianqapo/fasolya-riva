@@ -16,8 +16,8 @@
 --   id           (bigint) row number
 --   id_business  (bigint) the business
 --   id_product   (bigint) the product
---   -price (BASE currency, smallest unit. 0 or more: a copy of product_price.price)
---     Type: bigint.
+--   -price (BASE currency. 0 or more: a copy of product_price.price)
+--     Type: numeric(19,3).
 --   -id_staff (nullable. who changed it; NULL for system-triggered changes)
 --     Type: bigint.
 --   -changed_at (timestamp)
@@ -42,7 +42,7 @@ CREATE TABLE public.product_price_history (
   id          bigserial   NOT NULL,
   id_business bigint      NOT NULL,
   id_product  bigint      NOT NULL,
-  price       bigint      NOT NULL,
+  price       numeric(19,3)      NOT NULL,
   id_staff    bigint      NULL,
   changed_at  timestamptz NOT NULL DEFAULT pg_catalog.now(),
   CONSTRAINT product_price_history_pkey PRIMARY KEY (id_business, id),

@@ -47,7 +47,7 @@ export function useSettings(t: T) {
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [form, setForm] = useState({ code: "", symbol: "", decimals: 2, isActive: true, rate: "", direction: "base_per_unit" as RateDirection, confirm: "" });
+  const [form, setForm] = useState({ code: "", symbol: "", isActive: true, rate: "", direction: "base_per_unit" as RateDirection, confirm: "" });
   // the Business and Notes parts
   const [part, setPart] = useState<Part>("currencies");
   const [biz, setBiz] = useState<BusinessSettings | null>(null);
@@ -98,7 +98,7 @@ export function useSettings(t: T) {
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w);
     const c = "currency" in w ? w.currency : null;
-    setForm({ code: c?.code ?? "", symbol: c?.symbol ?? "", decimals: c?.decimals ?? 2, isActive: c?.isActive ?? true, confirm: "",
+    setForm({ code: c?.code ?? "", symbol: c?.symbol ?? "", isActive: c?.isActive ?? true, confirm: "",
       rate: w.kind === "rate" && c?.rate ? String(c.rate) : "", direction: "base_per_unit" });
   }, []);
   const close = useCallback(() => setWin(null), []);
@@ -233,8 +233,8 @@ export function useSettings(t: T) {
     const code = form.code.trim().toUpperCase();
     if (!/^[A-Z]{3}$/.test(code) || !form.symbol.trim()) return setProblem("CODE_REQUIRED");
     const c = win.currency;
-    if (c) return run(() => db.settings.updateCurrency(c, { code, symbol: form.symbol, decimals: form.decimals, isActive: form.isActive }), t("toast.saved", { code }));
-    return run(() => db.settings.addCurrency(code, form.symbol, form.decimals), t("toast.added", { code }));
+    if (c) return run(() => db.settings.updateCurrency(c, { code, symbol: form.symbol, isActive: form.isActive }), t("toast.saved", { code }));
+    return run(() => db.settings.addCurrency(code, form.symbol), t("toast.added", { code }));
   }, [win, form, run, db, t]);
   const saveRate = useCallback(async () => {
     if (win?.kind !== "rate") return;
@@ -247,7 +247,7 @@ export function useSettings(t: T) {
   const setOffered = useCallback(async (c: SettingsCurrency, on: boolean) => {
     if (saving) return;
     setSaving(true);
-    try { await withTimeout(db.settings.updateCurrency(c, { code: c.code, symbol: c.symbol, decimals: c.decimals, isActive: on })); toast(t(on ? "toast.on" : "toast.off", { code: c.code })); }
+    try { await withTimeout(db.settings.updateCurrency(c, { code: c.code, symbol: c.symbol, isActive: on })); toast(t(on ? "toast.on" : "toast.off", { code: c.code })); }
     catch (e) { toast(t(errorKey(errorCode(e)))); }
     finally { await load(true); setSaving(false); }
   }, [saving, db, toast, t, load]);

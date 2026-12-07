@@ -1,4 +1,4 @@
--- record_expenditure(p_request_key uuid, p_id_expenditure_type bigint, p_amount bigint, p_id_currency bigint,
+-- record_expenditure(p_request_key uuid, p_id_expenditure_type bigint, p_amount numeric, p_id_currency bigint,
 --   p_payment_method public.payment_method, p_id_staff_receiver bigint DEFAULT NULL, p_recipient_name text DEFAULT NULL,
 --   p_note text DEFAULT NULL) RETURNS jsonb   [K]
 --
@@ -15,9 +15,9 @@
 -- CALLED BY: expenses page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, INSUFFICIENT_FUNDS, RATE_MISSING, REQUEST_KEY_*
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, INSUFFICIENT_FUNDS, RATE_MISSING, REQUEST_KEY_*, AMOUNT_DECIMALS
 
-CREATE FUNCTION public.record_expenditure(p_request_key uuid, p_id_expenditure_type bigint, p_amount bigint, p_id_currency bigint,
+CREATE FUNCTION public.record_expenditure(p_request_key uuid, p_id_expenditure_type bigint, p_amount numeric, p_id_currency bigint,
   p_payment_method public.payment_method, p_id_staff_receiver bigint DEFAULT NULL, p_recipient_name text DEFAULT NULL,
   p_note text DEFAULT NULL)
 RETURNS jsonb
@@ -30,6 +30,8 @@ BEGIN
   SELECT * INTO l FROM public.fn_staff_login('expenses');
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'record_expenditure', pg_catalog.jsonb_build_object('t', p_id_expenditure_type, 'a', p_amount, 'c', p_id_currency, 'm', p_payment_method, 'r', p_id_staff_receiver, 'n', p_recipient_name));
   IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
+  -- NUMBER LIMIT RULE (0144), MONEY IS A NUMBER RULE (0244): refused here, before the column would round it
+  PERFORM public.fn_check_amount(p_amount, 'expenditure', NULL);
 
   PERFORM 1 FROM public.expenditure_type WHERE id_business = l.o_id_business AND id = p_id_expenditure_type AND NOT is_deleted;
   IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', 'expense type not found', 'expenditure_type', p_id_expenditure_type); END IF;
@@ -51,6 +53,6 @@ BEGIN
   RETURN public.fn_request_key_finish(l.o_id_business, p_request_key, pg_catalog.jsonb_build_object('id', v_id));
 END
 $$;
-ALTER FUNCTION public.record_expenditure(uuid, bigint, bigint, bigint, public.payment_method, bigint, text, text) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.record_expenditure(uuid, bigint, bigint, bigint, public.payment_method, bigint, text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.record_expenditure(uuid, bigint, bigint, bigint, public.payment_method, bigint, text, text) TO authenticated;
+ALTER FUNCTION public.record_expenditure(uuid, bigint, numeric, bigint, public.payment_method, bigint, text, text) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.record_expenditure(uuid, bigint, numeric, bigint, public.payment_method, bigint, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.record_expenditure(uuid, bigint, numeric, bigint, public.payment_method, bigint, text, text) TO authenticated;

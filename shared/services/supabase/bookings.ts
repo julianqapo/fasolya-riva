@@ -26,12 +26,12 @@ export function supabaseBookings(client: SupabaseClient, onLoginGone: (code: str
       const [places, cur] = await Promise.all([
         allPages((from) => rows<{ id: number; number: number; characters: string | null; status: string }[]>(client.from("place").select("id, number, characters, status")
           .eq("is_deleted", false).order("number").order("id").range(from, from + PAGE - 1))),
-        rows<{ id: number; code: string; symbol: string; decimal_places: number }[]>(client.from("currency").select("id, code, symbol, decimal_places")
+        rows<{ id: number; code: string; symbol: string }[]>(client.from("currency").select("id, code, symbol")
           .eq("is_base", true).limit(1)),
       ]);
       const c = cur[0]!;
       return { places: places.map((p) => ({ id: p.id, number: p.number, label: p.characters, available: p.status === "available" })),
-        base: { id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: true } };
+        base: { id: c.id, code: c.code, symbol: c.symbol, isBase: true } };
     },
     async create(requestKey, b) { return (await call<{ id: number }>("create_booking", { p_request_key: requestKey, ...args(b) })).id; },
     async update(id, b) { await call("update_booking", { p_id_booking: id, ...args(b) }); },

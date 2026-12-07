@@ -28,7 +28,7 @@ SELECT test.eq((SELECT final_total = paid FROM public.reservation WHERE id_busin
 -- a 15,000 burger paid "cash" that was really card: the IQD drawer goes down, the bill stays balanced
 SELECT (public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation')::bigint AS bb \gset
 SELECT public.send_order(gen_random_uuid(), :bb, '[{"id_product":1001,"quantity":1}]');
-SELECT (public.record_payment(gen_random_uuid(), :bb, 15000, 1000, 'cash') ->> 'payment')::bigint AS pay \gset
+SELECT (public.record_payment(gen_random_uuid(), :bb, 15000, 1000, 'cash') ->> 'payment')::numeric AS pay \gset
 SELECT public.close_bill(gen_random_uuid(), :bb);
 SELECT balance AS drawer_before FROM public.business_summary WHERE id_business = 1 AND id_currency = 1000 \gset
 SELECT public.correct_transaction(gen_random_uuid(), :pay, 'card', NULL, NULL, NULL, NULL, 'was card');
@@ -48,38 +48,38 @@ SELECT test.eq((SELECT tips FROM public.business_summary WHERE id_business = 1 A
 -- list_expenses: the Expenses table, sorted, counted and paged by the database (TABLE READ RULE, 0133); 55 more, paid by transfer
 SELECT count(public.record_expenditure(gen_random_uuid(), :et, 100 * i, 1000, 'transfer', NULL, 'Shop ' || lpad(i::text, 2, '0'))) FROM generate_series(1, 55) i;
 SELECT public.list_expenses('date', true, 0) AS le \gset
-SELECT test.eq((:'le'::jsonb ->> 'total')::bigint, (SELECT count(*) FROM public.expenditure WHERE id_business = 1 AND id_reversed_transaction IS NULL),
+SELECT test.eq((:'le'::jsonb ->> 'total')::numeric, (SELECT count(*) FROM public.expenditure WHERE id_business = 1 AND id_reversed_transaction IS NULL),
   'list_expenses counts every expense, never a reversal row');
 SELECT test.eq(jsonb_array_length(:'le'::jsonb -> 'rows')::bigint, 50::bigint, 'a page holds 50 expenses');
 SELECT test.eq((SELECT count(DISTINCT r ->> 'id') FROM (SELECT jsonb_array_elements(public.list_expenses('method', false, 0) -> 'rows') r
-  UNION ALL SELECT jsonb_array_elements(public.list_expenses('method', false, 50) -> 'rows')) t), (:'le'::jsonb ->> 'total')::bigint,
+  UNION ALL SELECT jsonb_array_elements(public.list_expenses('method', false, 50) -> 'rows')) t), (:'le'::jsonb ->> 'total')::numeric,
   'the two pages hold every expense once, even where the method ties');
-SELECT test.eq((SELECT (r ->> 'amount')::bigint FROM jsonb_array_elements(public.list_expenses('amount', true, 0) -> 'rows') r LIMIT 1),
+SELECT test.eq((SELECT (r ->> 'amount')::numeric FROM jsonb_array_elements(public.list_expenses('amount', true, 0) -> 'rows') r LIMIT 1),
   (SELECT max(amount_in_base_currency) FROM public.expenditure WHERE id_business = 1 AND id_reversed_transaction IS NULL), 'sorted by amount, largest first');
 SELECT test.eq((SELECT (r ->> 'cancelled')::boolean FROM jsonb_array_elements(public.list_expenses('amount', true, 0) -> 'rows') r WHERE (r ->> 'id')::bigint = :ex),
   true, 'the cancelled plumber stays, marked cancelled');
-SELECT test.eq((:'le'::jsonb ->> 'month')::bigint, (SELECT sum(e.amount_in_base_currency) FROM public.expenditure e WHERE e.id_business = 1
+SELECT test.eq((:'le'::jsonb ->> 'month')::numeric, (SELECT sum(e.amount_in_base_currency) FROM public.expenditure e WHERE e.id_business = 1
   AND e.id_reversed_transaction IS NULL AND NOT EXISTS (SELECT 1 FROM public.expenditure r WHERE r.id_business = 1 AND r.id_reversed_transaction = e.id))::bigint,
   'this month leaves the cancelled expense out');
 SELECT test.expect_error($$SELECT public.list_expenses('colour', false, 0)$$, 'INVALID_VALUE');
 -- list_logs: the Change history table, sorted, counted and paged by the database (TABLE READ RULE, 0134); the 55 expenses above are 55 rows
 SELECT public.list_logs('today', NULL, 'when', true, 0) AS lg \gset
-SELECT test.eq((:'lg'::jsonb ->> 'total')::bigint, (SELECT count(*) FROM public.log WHERE id_business = 1 AND created_at >=
+SELECT test.eq((:'lg'::jsonb ->> 'total')::numeric, (SELECT count(*) FROM public.log WHERE id_business = 1 AND created_at >=
   (date_trunc('day', now() AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1))) AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1)),
   'list_logs counts every change of today');
 SELECT test.eq(jsonb_array_length(:'lg'::jsonb -> 'rows')::bigint, 50::bigint, 'a page holds 50 changes');
 SELECT test.eq((SELECT count(DISTINCT r ->> 'id') FROM (SELECT jsonb_array_elements(public.list_logs('today', NULL, 'what', false, 0) -> 'rows') r
   UNION ALL SELECT jsonb_array_elements(public.list_logs('today', NULL, 'what', false, 50) -> 'rows')) t),
-  least((:'lg'::jsonb ->> 'total')::bigint, 100), 'the two pages never share a change, even where the table ties');
+  least((:'lg'::jsonb ->> 'total')::numeric, 100), 'the two pages never share a change, even where the table ties');
 SELECT test.eq((SELECT (r ->> 'id')::bigint FROM jsonb_array_elements(:'lg'::jsonb -> 'rows') r LIMIT 1),
   (SELECT max(id) FROM public.log WHERE id_business = 1), 'newest first');
-SELECT test.eq((public.list_logs('30_days', :owner, 'who', false, 0) ->> 'total')::bigint,
+SELECT test.eq((public.list_logs('30_days', :owner, 'who', false, 0) ->> 'total')::numeric,
   (SELECT count(*) FROM public.log WHERE id_business = 1 AND id_staff = :owner AND created_at >=
     (date_trunc('day', now() AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1)) - interval '29 days') AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1)),
   'one person: only their changes');
 SELECT test.expect_error($$SELECT public.list_logs('year', NULL, 'when', true, 0)$$, 'INVALID_VALUE');
 -- list_currencies: the Settings currency table, sorted, counted and paged by the database (TABLE READ RULE, 0136)
-SELECT test.eq((public.list_currencies('code', false, 0) ->> 'total')::bigint, (SELECT count(*) FROM public.currency WHERE id_business = 1), 'list_currencies counts every currency');
+SELECT test.eq((public.list_currencies('code', false, 0) ->> 'total')::numeric, (SELECT count(*) FROM public.currency WHERE id_business = 1), 'list_currencies counts every currency');
 SELECT test.eq((SELECT bool_and((r ->> 'rate') IS NULL) FROM jsonb_array_elements(public.list_currencies('code', false, 0) -> 'rows') r WHERE (r ->> 'is_base')::boolean),
   true, 'the base has no rate');
 SELECT test.eq((SELECT (r ->> 'rate')::numeric FROM jsonb_array_elements(public.list_currencies('code', false, 0) -> 'rows') r WHERE (r ->> 'id')::bigint = 1001),
@@ -95,7 +95,7 @@ SELECT public.set_menu_printer(1000, :kitchen_printer);
 SELECT public.set_menu_printer(:bar, :kitchen_printer);
 SELECT public.set_menu_printer(:bar, :bar_printer);
 SELECT public.list_printers('sections', true, 0) AS lp \gset
-SELECT test.eq((:'lp'::jsonb ->> 'total')::bigint, 2::bigint, 'list_printers counts every printer once');
+SELECT test.eq((:'lp'::jsonb ->> 'total')::numeric, 2::bigint, 'list_printers counts every printer once');
 SELECT test.eq(:'lp'::jsonb -> 'rows' -> 0 ->> 'name', 'Kitchen printer', 'sorted by how many sections it prints, most first');
 SELECT test.eq(jsonb_array_length(:'lp'::jsonb -> 'rows' -> 0 -> 'sections')::bigint, 2::bigint, 'a printer carries the sections it prints');
 SELECT test.eq((SELECT count(*) FROM jsonb_array_elements(:'lp'::jsonb -> 'unprinted')),
@@ -105,7 +105,7 @@ SELECT test.eq((:'lp'::jsonb -> 'rows' -> 1) - 'sections' - 'id', '{"hardware_id
 SELECT public.remove_menu_printer((SELECT id FROM public.menu_printer WHERE id_business = 1 AND id_printer = :bar_printer));
 SELECT test.eq(public.list_printers('name', false, 0) -> 'rows' -> 0 -> 'sections', '[]'::jsonb, 'a printer with no section left keeps its name and is still listed');
 SELECT public.remove_printer(:bar_printer);
-SELECT test.eq((public.list_printers('name', false, 0) ->> 'total')::bigint, 1::bigint, 'a forgotten printer is gone');
+SELECT test.eq((public.list_printers('name', false, 0) ->> 'total')::numeric, 1::bigint, 'a forgotten printer is gone');
 SELECT test.expect_error($$SELECT public.list_printers('colour', false, 0)$$, 'INVALID_VALUE');
 
 -- a booking with a 10,000 deposit: it cannot be cancelled while the deposit bill is open
@@ -123,7 +123,7 @@ SELECT public.send_order(gen_random_uuid(), :bd, '[{"id_product":1001,"quantity"
 SELECT public.set_discount(:bd, NULL, 'amount', 10000);
 SELECT public.close_bill(gen_random_uuid(), :bd, 'payment', 20000, 1000, 'cash');
 SELECT test.eq((public.return_items(gen_random_uuid(), :bd, ('[{"id_reservation_order": ' || :ld || ', "quantity": 1}]')::jsonb, true, 'cash', 'returned')
-                -> 'money_back' ->> 'refund')::bigint, 10000::bigint, 'a returned burger gives back what was paid for it, not its menu price');
+                -> 'money_back' ->> 'refund')::numeric, 10000::numeric, 'a returned burger gives back what was paid for it, not its menu price');
 SELECT test.eq((SELECT value FROM public.reservation_discount WHERE id_business = 1 AND id_reservation = :bd), 5000::bigint, 'the fixed discount halved with the bill');
 SELECT test.eq((SELECT final_total = paid AND final_total = 10000 FROM public.reservation WHERE id_business = 1 AND id = :bd), true, 'the kept burger cost 10,000, balanced');
 -- a complaint first: 30,000 paid, 20,000 back, then 1 of 2 burgers back → 5,000 back (before: 10,000, the kept burger free)
@@ -132,22 +132,22 @@ SELECT public.send_order(gen_random_uuid(), :bc, '[{"id_product":1001,"quantity"
 SELECT public.close_bill(gen_random_uuid(), :bc, 'payment', 30000, 1000, 'cash');
 SELECT public.refund_bill(gen_random_uuid(), :bc, 20000, 'cash', 'complaint');
 SELECT test.eq((public.return_items(gen_random_uuid(), :bc, ('[{"id_reservation_order": ' || :lc || ', "quantity": 1}]')::jsonb, true, 'cash', 'returned')
-                -> 'money_back' ->> 'refund')::bigint, 5000::bigint, 'after a complaint the kept burger still costs 5,000');
+                -> 'money_back' ->> 'refund')::numeric, 5000::numeric, 'after a complaint the kept burger still costs 5,000');
 -- list_bookings (0138): the deposit booking above is in 'later' (in 2 days), with its deposit bill
-SELECT test.eq((SELECT (r ->> 'deposit')::bigint FROM jsonb_array_elements(public.list_bookings('later', 'when', false, 0) -> 'rows') r WHERE (r ->> 'id')::bigint = :bk),
+SELECT test.eq((SELECT (r ->> 'deposit')::numeric FROM jsonb_array_elements(public.list_bookings('later', 'when', false, 0) -> 'rows') r WHERE (r ->> 'id')::bigint = :bk),
   10000::bigint, 'a booking carries what was paid on its deposit bill');
-SELECT test.eq((public.list_bookings('later', 'when', false, 0) ->> 'total')::bigint,
+SELECT test.eq((public.list_bookings('later', 'when', false, 0) ->> 'total')::numeric,
   (SELECT count(*) FROM public.booking WHERE id_business = 1 AND booked_for >= (((now() AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1))::date + 2)::timestamp
      AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1))),
   'later counts every booking from the day after tomorrow');
 SELECT test.expect_error($$SELECT public.list_bookings('yesterday', 'when', false, 0)$$, 'INVALID_VALUE');
 -- list_closed_bills (0139): the closed bills of today, and one found by its number
-SELECT test.eq((public.list_closed_bills('today', NULL, 'closed', true, 0) ->> 'total')::bigint,
+SELECT test.eq((public.list_closed_bills('today', NULL, 'closed', true, 0) ->> 'total')::numeric,
   (SELECT count(*) FROM public.reservation WHERE id_business = 1 AND is_discharged AND COALESCE(discharged_at, updated_at) >=
     (date_trunc('day', now() AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1))) AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1)),
   'list_closed_bills counts the bills closed today');
 SELECT test.eq((public.list_closed_bills('today', :bc, 'closed', true, 0) -> 'rows' -> 0 ->> 'id')::bigint, :bc::bigint, 'a bill number finds its bill');
-SELECT test.eq((SELECT bool_and(a >= b) FROM (SELECT (r ->> 'final_total')::bigint a, lead((r ->> 'final_total')::bigint) OVER (ORDER BY o) b
+SELECT test.eq((SELECT bool_and(a >= b) FROM (SELECT (r ->> 'final_total')::numeric a, lead((r ->> 'final_total')::numeric) OVER (ORDER BY o) b
   FROM jsonb_array_elements(public.list_closed_bills('30_days', NULL, 'total', true, 0) -> 'rows') WITH ORDINALITY x(r, o)) t WHERE b IS NOT NULL), true, 'sorted by total, largest first');
 SELECT test.expect_error($$SELECT public.list_closed_bills('year', NULL, 'closed', true, 0)$$, 'INVALID_VALUE');
 RESET ROLE;

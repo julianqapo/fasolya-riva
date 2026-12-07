@@ -287,5 +287,5 @@ test("a garbled QR code is refused as not found, never as \"something went wrong
 
 test("a debt shows in the currency of the place that gave it", { skip }, async () => {
   const [debt] = await sara.account.debts();
-  assert.deepEqual([debt.currency.code, debt.currency.decimals], ["IQD", 0]);
+  assert.equal(debt.currency.code, "IQD");
 });

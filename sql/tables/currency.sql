@@ -3,7 +3,6 @@
 -- -id_business
 -- -code
 -- -symbol
--- -decimal_places
 -- -is_base
 -- -is_active
 -- -created_at
@@ -11,8 +10,10 @@
 -- EXISTS ON:     both, synced
 -- PURPOSE:       The currencies one business uses. Each business owns its own rows (two businesses
 --                can both have IQD). Exactly one is the base currency, chosen at sign-up: every
---                price, total, cost and report is counted in it. Its code and decimals can be
---                corrected until the first money row uses it (BASE CURRENCY CHANGE RULE).
+--                price, total, cost and report is counted in it. Its code can be corrected until
+--                the first money row uses it (BASE CURRENCY CHANGE RULE). A currency has no decimal
+--                places: money is a plain number, at most 3 digits after the point, whatever the
+--                currency (MONEY IS A NUMBER RULE, 0244).
 -- USED BY:       sign-up (register_business, the base currency); the currency settings page
 --                (add_currency, update_currency, delete_currency); every money row and its
 --                fill_base trigger; fn_current_rate.
@@ -29,11 +30,9 @@
 --     The ISO code.
 --   -symbol (VARCHAR(10))
 --     Shown next to amounts, e.g. 'IQD', '$'.
---   -decimal_places (INT, NOT NULL. CHECK (decimal_places BETWEEN 0 AND 4): 4 is the most any real
---                    currency uses (IQD 0, USD 2, KWD 3).
---                    Why: amounts are stored in the smallest unit, so a wrong value makes every amount
---                    the wrong size. Example: IQD saved with 9 decimal places shows a 15,000 burger as
---                    0.000015, and once the first sale is saved the base can never change again.)
+--   (decimal_places was removed in 0244, MONEY IS A NUMBER RULE: amounts are plain numbers, so no currency needs
+--    one. Why: the owner had to know and type each currency's decimals, and a wrong one made every amount the wrong
+--    size. Example: IQD saved with 2 decimal places showed a 15,000 burger as 150.00.)
 --   is_base         (boolean) true only on the base currency
 --   is_active       (boolean) false = no longer offered on payment screens; old rows keep it
 --   created_at      (timestamptz)
@@ -44,7 +43,7 @@
 --   trg_currency_block_on_lockdown BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 --   trg_currency_create_summaries      AFTER INSERT → triggers/fn_currency_create_summaries.sql
 --   trg_currency_lock_base             BEFORE UPDATE OF is_base → triggers/fn_currency_lock_base.sql
---   trg_currency_lock_fields           BEFORE UPDATE (code / decimals change) → triggers/fn_currency_lock_fields.sql
+--   trg_currency_lock_fields           BEFORE UPDATE (the code changes) → triggers/fn_currency_lock_fields.sql
 --   trg_currency_base_only_at_signup   BEFORE INSERT WHEN is_base → triggers/fn_currency_base_only_at_signup.sql
 --   trg_currency_guard_delete          BEFORE DELETE → triggers/fn_currency_guard_delete.sql
 -- FUNCTIONS:     rpc/register_business.sql, rpc/add_currency.sql, rpc/update_currency.sql,
@@ -106,25 +105,25 @@
 --         USING ERRCODE = 'check_violation',
 --               DETAIL  = json_build_object('code','BASE_CURRENCY_LOCKED','table','currency','id',NEW.id)::text;
 --       BASE CURRENCY CHANGE RULE (closed decision, owner's decision 2026-11-22): the owner corrects a
---       wrong base currency by editing the base row's code and decimal places (trg_currency_lock_fields),
+--       wrong base currency by editing the base row's code (trg_currency_lock_fields),
 --       and that is allowed exactly like for any other currency: as long as no money row uses it, i.e.
 --       no payment (reservation_transaction), supplier payment (invoice_transaction), expense, cash in /
 --       out (add_take_money), invoice and exchange rate is saved in or to it. From the first one on, it
 --       can never change.
 --         Prices, prep costs and in-house batch costs do NOT block it: they are plain numbers in the base
 --         currency, so after a correction the owner must enter them again. The currency screen says so
---         before saving: "Your prices and costs stay the same numbers. 15,000 IQD becomes 15,000 cents =
---         $150.00. Check and correct your prices after this change."
+--         before saving: "Your prices and costs stay the same numbers. 15,000 IQD becomes $15,000. Check and
+--         correct your prices after this change."
 --         Example: Riva sets up her menu in IQD (burger 15,000), then sees she meant USD. No payment,
---         invoice or rate exists yet, so she corrects the base to USD (2 decimal places); the burger now
---         reads $150.00 and she sets it to $11.50 before opening.
+--         invoice or rate exists yet, so she corrects the base to USD; the burger now reads $15,000 and
+--         she sets it to $11.50 before opening.
 --         Why money rows lock it: each holds amounts and rates counted in the base of the moment it was
---         saved. Example: a $50 payment saved as 65,500 IQD would read as $655.00 after the change.
+--         saved. Example: a $50 payment saved as 65,500 IQD would read as $65,500 after the change.
 --         (Replaced: BASE CURRENCY NEVER CHANGES, which locked the base as soon as anything at all was
 --         saved: a product, a table, a staff member, a Log row.)
 --
 --     trg_currency_lock_fields (BEFORE UPDATE ON currency)
---       Fires: WHEN (OLD.code IS DISTINCT FROM NEW.code OR OLD.decimal_places IS DISTINCT FROM NEW.decimal_places)
+--       Fires: WHEN (OLD.code IS DISTINCT FROM NEW.code)
 --       LOCK BEFORE READ: FOR UPDATE on this row waits for any row being saved in this
 --       currency right now (its foreign key holds the currency FOR KEY SHARE).
 --       PERFORM 1 FROM currency WHERE id_business = NEW.id_business AND id = NEW.id FOR UPDATE;
@@ -136,17 +135,15 @@
 --       OR EXISTS (SELECT 1 FROM exchange_rate           WHERE id_business = NEW.id_business
 --                                                          AND NEW.id IN (id_currency_from, id_currency_to))
 --       THEN
---         RAISE EXCEPTION 'currency %.%: code and decimal places cannot change once it is used',
+--         RAISE EXCEPTION 'currency %.%: the code cannot change once it is used',
 --           NEW.id_business, NEW.code
 --           USING ERRCODE = 'check_violation',
 --                 DETAIL  = json_build_object('code','CURRENCY_LOCKED','table','currency','id',NEW.id)::text,
 --                 HINT    = 'Add a new currency instead.';
 --       END IF;
---       Why: every amount in a currency is stored in its smallest unit, and decimal_places
---       says how big that unit is. Example: USD is changed from 2 decimal places to 0 because
---       "dollars have no cents"; a $50.00 payment stored as 5000 now reads $5,000 and the
---       dollar drawer jumps 100 times. The symbol and is_active stay editable; a currency that
---       nothing uses yet can still be changed or deleted.
+--       Why: every amount saved in a currency is read in its code. Example: USD is changed to EUR;
+--       a $50 payment now reads 50 EUR and the drawer's dollars become euros. The symbol and
+--       is_active stay editable; a currency that nothing uses yet can still be changed or deleted.
 --
 --     trg_currency_base_only_at_signup (BEFORE INSERT ON currency, WHEN (NEW.is_base = true))
 --       PERFORM 1 FROM Business WHERE id = NEW.id_business FOR UPDATE;      -- BASE CURRENCY LOCK
@@ -159,7 +156,7 @@
 --       the base. Every currency added later is saved with is_base = false.
 --       Why: the base lock above watches a currency being changed to base, not one added as
 --       base. Example: Riva's menu is saved in IQD (burger 15,000); a USD added as the base
---       would make the same 15000 mean cents, a $150 burger.
+--       would make the same 15000 mean dollars, a $15,000 burger.
 --
 --     trg_currency_guard_delete (BEFORE DELETE)
 --       0. The base currency can never be deleted.
@@ -170,7 +167,7 @@
 --                 DETAIL  = json_build_object('code','BASE_CURRENCY_DELETE','table','currency','id',OLD.id)::text;
 --       END IF;
 --       So every business always has at least one currency, its base. The base can still be
---       edited (code, decimal places) while nothing references it (trg_currency_lock_fields).
+--       edited (its code) while nothing references it (trg_currency_lock_fields).
 --       Why: the money checks only stopped a delete once a payment, invoice or rate used it,
 --       but prices are numbers in the base currency with no link to it. Example: Riva enters
 --       her whole menu in IQD, then deletes IQD in the currency screen; on opening day the
@@ -211,7 +208,6 @@ CREATE TABLE public.currency (
   id_business    bigint      NOT NULL,
   code           varchar(3)  NOT NULL,
   symbol         varchar(10) NOT NULL,
-  decimal_places integer     NOT NULL,
   is_base        boolean     NOT NULL DEFAULT false,
   is_active      boolean     NOT NULL DEFAULT true,
   created_at     timestamptz NOT NULL DEFAULT pg_catalog.now(),
@@ -219,7 +215,6 @@ CREATE TABLE public.currency (
   CONSTRAINT currency_code_key UNIQUE (id_business, code),
   CONSTRAINT currency_id_business_fkey FOREIGN KEY (id_business)
     REFERENCES public.business (id) ON DELETE RESTRICT,
-  CONSTRAINT currency_decimal_places_check CHECK (decimal_places BETWEEN 0 AND 4),
   CONSTRAINT currency_code_format_check CHECK (code ~ '^[A-Z]{3}$')
 );
 

@@ -19,8 +19,8 @@ LANGUAGE plpgsql
 STABLE
 SET search_path = ''
 AS $$
-DECLARE v jsonb; v_tot bigint; v_cost bigint; dsc public.reservation_discount%ROWTYPE; idsc public.invoice_discount%ROWTYPE;
-  i public.invoice%ROWTYPE; v_fin bigint; v_paid bigint; v_idec integer; v_bdec integer; v_base bigint; v_cur bigint;
+DECLARE v jsonb; v_tot numeric; v_cost numeric; dsc public.reservation_discount%ROWTYPE; idsc public.invoice_discount%ROWTYPE;
+  i public.invoice%ROWTYPE; v_fin numeric; v_paid numeric; v_base numeric; v_cur bigint;
 BEGIN
   IF p_kind = 'batch' THEN
     SELECT pg_catalog.jsonb_build_object('item_left', pf.quantity - COALESCE((SELECT SUM(m.quantity) FROM public.product_finish_movement m
@@ -31,7 +31,7 @@ BEGIN
              WHERE pf.id_business = p.id_business AND pf.id_product = p.id), 0)) INTO v
       FROM public.product p WHERE p.id_business = p_id_business AND p.id = p_id;
   ELSIF p_kind = 'bill' THEN
-    SELECT COALESCE(SUM(pg_catalog.round(quantity * price_sell)), 0)::bigint, COALESCE(SUM(pg_catalog.round(quantity * price_buy)), 0)::bigint
+    SELECT COALESCE(SUM(pg_catalog.round(quantity * price_sell, 3)), 0), COALESCE(SUM(pg_catalog.round(quantity * price_buy, 3)), 0)
       INTO v_tot, v_cost FROM public.reservation_order WHERE id_business = p_id_business AND id_reservation = p_id AND NOT is_deleted;
     SELECT * INTO dsc FROM public.reservation_discount WHERE id_business = p_id_business AND id_reservation = p_id;
     v_fin := public.discount_applied(v_tot, dsc.type, dsc.value);
@@ -41,25 +41,23 @@ BEGIN
   ELSIF p_kind = 'invoice' THEN
     SELECT * INTO i FROM public.invoice WHERE id_business = p_id_business AND id = p_id;
     SELECT * INTO idsc FROM public.invoice_discount WHERE id_business = p_id_business AND id_invoice = p_id;
-    SELECT ci.decimal_places, cb.decimal_places INTO v_idec, v_bdec FROM public.currency ci
-      JOIN public.currency cb ON cb.id_business = ci.id_business AND cb.is_base WHERE ci.id_business = p_id_business AND ci.id = i.id_currency;
     -- BATCH TOTAL RULE: each batch at its total_cost; its returns as one rounding of the net units
     -- (a reversal counts negative), the same figure fn_invoice_apply_stock keeps. total_base stays
     -- each movement's own ROUND(units × cost_base).
-    SELECT COALESCE(SUM(pf.total_cost), 0)::bigint - COALESCE(SUM(r.ret), 0)::bigint,
-           COALESCE(SUM(pg_catalog.round(pf.quantity * pf.cost_base)), 0)::bigint - COALESCE(SUM(r.ret_base), 0)::bigint
+    SELECT COALESCE(SUM(pf.total_cost), 0) - COALESCE(SUM(r.ret), 0),
+           COALESCE(SUM(pg_catalog.round(pf.quantity * pf.cost_base, 3)), 0) - COALESCE(SUM(r.ret_base), 0)
       INTO v_tot, v_cost
       FROM public.product_finish pf
-      LEFT JOIN LATERAL (SELECT pg_catalog.round(COALESCE(SUM(m.quantity), 0) * pf.total_cost / pf.quantity)::bigint ret,
-                                COALESCE(SUM(pg_catalog.round(m.quantity * pf.cost_base)), 0)::bigint ret_base
+      LEFT JOIN LATERAL (SELECT pg_catalog.round(COALESCE(SUM(m.quantity), 0) * pf.total_cost / pf.quantity, 3) ret,
+                                COALESCE(SUM(pg_catalog.round(m.quantity * pf.cost_base, 3)), 0) ret_base
                            FROM public.product_finish_movement m WHERE m.id_business = pf.id_business AND m.id_product_finish = pf.id
                             AND m.type = 'returned_to_supplier') r ON true
      WHERE pf.id_business = p_id_business AND pf.id_invoice = p_id;
     v_fin := public.discount_applied(v_tot, idsc.type, idsc.value);
     v_paid := COALESCE((SELECT SUM(amount_in_invoice_currency) FROM public.invoice_transaction WHERE id_business = p_id_business AND id_invoice = p_id), 0);
     v := pg_catalog.jsonb_build_object('total', v_tot, 'total_base', v_cost, 'final_total', v_fin,
-      'final_total_base', public.fn_to_base(v_fin, i.exchange_rate, v_idec, v_bdec), 'amount_paid', v_paid,
-      'amount_paid_base', public.fn_to_base(v_paid, i.exchange_rate, v_idec, v_bdec));
+      'final_total_base', public.fn_to_base(v_fin, i.exchange_rate), 'amount_paid', v_paid,
+      'amount_paid_base', public.fn_to_base(v_paid, i.exchange_rate));
   ELSIF p_kind = 'supplier_summary' THEN
     SELECT pg_catalog.jsonb_build_object(
       'total_due', COALESCE((SELECT SUM(final_total - amount_paid) FROM public.invoice iv WHERE iv.id_business = s.id_business

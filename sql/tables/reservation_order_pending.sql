@@ -70,7 +70,7 @@
 --   -quantity (NUMERIC(14,3), > 0, in Product.unit. A fraction is allowed for every unit,
 --              including piece, portion and tray: checking a counted item is the business's
 --              job, owner 2026-11-24, product.unit.)
---   -price_shown (bigint, base currency, per unit. The price the person who pays was shown: the product's
+--   -price_shown (numeric(19,3), base currency, per unit. The price the person who pays was shown: the product's
 --                 product_price.price when the order was placed, or for a gift wish when someone gifted it.
 --                 Filled only by trg_reservation_order_pending_price, never by a function or the app; it never
 --                 changes otherwise. SHOWN PRICE RULE.)
@@ -242,7 +242,7 @@ CREATE TABLE public.reservation_order_pending (
   order_type            public.order_type NOT NULL,
   id_product            bigint        NOT NULL,
   quantity              numeric(14,3) NOT NULL,
-  price_shown           bigint        NULL,
+  price_shown           numeric(19,3)        NULL,
   note                  text          NULL,
   id_customer           uuid          NOT NULL,
   id_contact            bigint        NULL,

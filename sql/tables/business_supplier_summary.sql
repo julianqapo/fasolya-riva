@@ -22,7 +22,7 @@
 --     summary for it is zero. The BEFORE DELETE trigger on currency
 --     (below) is what stops the cascade while any total_due <> 0.
 --     Type: bigint.
---   -total_due       (bigint, IN id_currency. written ONLY by fn_supplier_summary_recompute.
+--   -total_due       (numeric(19,3), IN id_currency. written ONLY by fn_supplier_summary_recompute.
 --                     truth = SUM(Invoice.final_total - Invoice.amount_paid) of this supplier's
 --                             invoices in currency C: what is still owed, in the invoices' own
 --                             currency (INVOICE SETTLEMENT RULE). A payment in another currency
@@ -31,7 +31,7 @@
 --     (Replaced: an older version converted payments in another currency at the invoice's
 --     own rate, "historic value preserved". A dollar debt is worth dollars, so a dinar payment
 --     settles what it is worth on the day it is paid.)
---   -total_due_base  (bigint, BASE currency, NOT NULL, default 0. written ONLY by fn_supplier_summary_recompute.
+--   -total_due_base  (numeric(19,3), BASE currency, NOT NULL, default 0. written ONLY by fn_supplier_summary_recompute.
 --                     Why default 0: trg_supplier_create_business_supplier_summary and
 --                     trg_currency_create_summaries create the row with total_due only; without a
 --                     default the new row would have no value here and a new supplier or currency
@@ -66,8 +66,8 @@ CREATE TABLE public.business_supplier_summary (
   id_business    bigint    NOT NULL,
   id_supplier    bigint    NOT NULL,
   id_currency    bigint    NOT NULL,
-  total_due      bigint    NOT NULL DEFAULT 0,
-  total_due_base bigint    NOT NULL DEFAULT 0,
+  total_due      numeric(19,3)    NOT NULL DEFAULT 0,
+  total_due_base numeric(19,3)    NOT NULL DEFAULT 0,
   CONSTRAINT business_supplier_summary_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT business_supplier_summary_key UNIQUE (id_business, id_supplier, id_currency),
   CONSTRAINT business_supplier_summary_supplier_fkey FOREIGN KEY (id_business, id_supplier)

@@ -112,10 +112,10 @@ test("money: never above the invoice, never a refund above what was paid; a writ
   assert.equal(await code(owner.cancelMoney(after.money.find((m) => m.isReversal)!.id, "")), "ALREADY_A_REVERSAL");
 });
 
-test("a discount: never leaving the invoice overpaid, a whole percent, taken off again", { skip }, async () => {
+test("a discount: never leaving the invoice overpaid (a percent may have decimals), taken off again", { skip }, async () => {
   await owner.pay(newRequestKey(), invoice, "payment", 14800, base, "transfer", null);
   assert.equal(await code(owner.setDiscount(invoice, { type: "percent", value: 10 })), "OVERPAY");
-  assert.notEqual(await code(owner.setDiscount(invoice, { type: "percent", value: 12.5 })), "OK");
+  assert.equal(await code(owner.setDiscount(invoice, { type: "percent", value: 12.5 })), "OVERPAY", "12.5% is read as 12.5%: 13,125 is below the 14,800 paid");
   assert.equal((await owner.invoice(invoice)).discount, null, "a refused discount saves nothing");
   await owner.cancelMoney((await owner.invoice(invoice)).money.filter((m) => !m.cancelled && m.type === "payment").at(-1)!.id, "paid after the discount");
   await owner.setDiscount(invoice, { type: "amount", value: 1000 });

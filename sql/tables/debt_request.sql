@@ -34,7 +34,7 @@
 --   id_business   (bigint) the business that asks
 --   id_join_table (bigint) the customer's seat at the bill: which bill, which app customer
 --   id_staff      (bigint) who asked
---   amount        (bigint) the debt asked, in the business's base currency (close_bill puts a debt in the base currency)
+--   amount        (numeric(19,3)) the debt asked, in the business's base currency (close_bill puts a debt in the base currency)
 --   status        (varchar(10)) 'pending' (asked, not answered), 'confirmed', 'denied', 'removed' (staff took it back),
 --                 'closed' (the bill closed without it, or the customer deleted the account), 'used' (it is the bill's debt)
 --   name          (varchar(200)) the customer's name, copied when they confirm (the name the business customer gets); NULL
@@ -75,7 +75,7 @@ CREATE TABLE public.debt_request (
   id_business   bigint       NOT NULL,
   id_join_table bigint       NOT NULL,
   id_staff      bigint       NOT NULL,
-  amount        bigint       NOT NULL,
+  amount        numeric(19,3)       NOT NULL,
   status        varchar(10)  NOT NULL DEFAULT 'pending',
   name          varchar(200) NULL,
   phone_number  varchar(30)  NULL,

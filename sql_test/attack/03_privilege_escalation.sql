@@ -30,8 +30,8 @@ SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.update_staff(%s, 
 SELECT atk.refused(atk.staff(901, 5003), f, 'NO_PERMISSION', 'C04 staff with every permission: ' || f) FROM unnest(ARRAY[
   $$SELECT public.add_staff('evil', 'Pass#1234')$$,
   $$SELECT public.update_staff(5002, NULL, NULL, false, NULL)$$,
-  $$SELECT public.add_currency('EUR', 'E', 2)$$,
-  $$SELECT public.update_currency(5001, NULL, NULL, NULL, false)$$,
+  $$SELECT public.add_currency('EUR', 'E')$$,
+  $$SELECT public.update_currency(5001, NULL, NULL, false)$$,
   $$SELECT public.delete_currency(5001)$$,
   $$SELECT public.set_exchange_rate(5001, 1, 'base_per_unit')$$,
   $$SELECT public.request_mode_switch('hybrid')$$,
@@ -112,28 +112,28 @@ SELECT atk.refused(atk.owner(903), $$SELECT public.record_add_take_money(gen_ran
 -- C12: register_business only for a fresh login with a confirmed email, a free and valid slug
 INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (atk.c(6), 'c6@atk.test', now()), (atk.c(7), 'c7@atk.test', NULL);
 SELECT set_config('request.headers', '{"origin":"https://restaurant.fasolya.com"}', true);
-SELECT atk.refused(atk.cust(atk.c(7)), $$SELECT public.register_business('X', 'atk-new', 'Asia/Baghdad', 'IQD', 'IQD', 0)$$, 'EMAIL_NOT_VERIFIED',
+SELECT atk.refused(atk.cust(atk.c(7)), $$SELECT public.register_business('X', 'atk-new', 'Asia/Baghdad', 'IQD', 'IQD')$$, 'EMAIL_NOT_VERIFIED',
   'C12 an email that was never confirmed');
-SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.register_business('X', 'atk-new', 'Asia/Baghdad', 'IQD', 'IQD', 0)$$, 'NO_PERMISSION',
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.register_business('X', 'atk-new', 'Asia/Baghdad', 'IQD', 'IQD')$$, 'NO_PERMISSION',
   'C12 a staff login registers another business');
-SELECT atk.refused(atk.cust(atk.c(6)), $$SELECT public.register_business('X', 'atk-rest', 'Asia/Baghdad', 'IQD', 'IQD', 0)$$, 'SLUG_TAKEN', 'C12 a taken slug');
-SELECT ok(atk.run(atk.cust(atk.c(6)), format($$SELECT public.register_business('X', %L, 'Asia/Baghdad', 'IQD', 'IQD', 0)$$, s)) = 'INVALID_VALUE',
+SELECT atk.refused(atk.cust(atk.c(6)), $$SELECT public.register_business('X', 'atk-rest', 'Asia/Baghdad', 'IQD', 'IQD')$$, 'SLUG_TAKEN', 'C12 a taken slug');
+SELECT ok(atk.run(atk.cust(atk.c(6)), format($$SELECT public.register_business('X', %L, 'Asia/Baghdad', 'IQD', 'IQD')$$, s)) = 'INVALID_VALUE',
   'C12 a bad or reserved slug: ' || s) FROM unnest(ARRAY['login', 'ab', 'Riva', 'ri va', 'ريڤا', 'x--' || repeat('a', 40), 'riva;drop', 'atk-rest-']) s;
-SELECT atk.allowed(atk.cust(atk.c(6)), $$SELECT public.register_business('X', 'atk-new', 'Asia/Baghdad', 'IQD', 'IQD', 0)$$, 'C12 allowed: c6 registers atk-new');
+SELECT atk.allowed(atk.cust(atk.c(6)), $$SELECT public.register_business('X', 'atk-new', 'Asia/Baghdad', 'IQD', 'IQD')$$, 'C12 allowed: c6 registers atk-new');
 SELECT is((SELECT bt.name FROM public.business b JOIN public.business_type bt ON bt.id = b.id_business_type WHERE b.organization_slug = 'atk-new'),
   'restaurant', 'C12 the type comes from the address, not an input');
-SELECT atk.refused(atk.cust(atk.c(6)), $$SELECT public.register_business('Y', 'atk-new2', 'Asia/Baghdad', 'IQD', 'IQD', 0)$$, 'EMAIL_TAKEN',
+SELECT atk.refused(atk.cust(atk.c(6)), $$SELECT public.register_business('Y', 'atk-new2', 'Asia/Baghdad', 'IQD', 'IQD')$$, 'EMAIL_TAKEN',
   'C12 the same email registers a second business');
 -- C12 the type's address (0122): https://<type>.fasolya.com, or a developer's http://<type>.localhost; nothing else
 INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (atk.c(8), 'c8@atk.test', now());
-SELECT ok(atk.run(atk.cust(atk.c(8)), $$SELECT public.register_business('Z', 'atk-new3', 'Asia/Baghdad', 'IQD', 'IQD', 0)$$) = 'INVALID_VALUE',
+SELECT ok(atk.run(atk.cust(atk.c(8)), $$SELECT public.register_business('Z', 'atk-new3', 'Asia/Baghdad', 'IQD', 'IQD')$$) = 'INVALID_VALUE',
   'C12 a wrong address: ' || o)
   FROM unnest(ARRAY['http://restaurant.fasolya.com', 'https://restaurant.fasolya.com.evil.example', 'https://evil.example',
                     'https://restaurant.localhost', 'http://restaurant.localhost.evil.example', 'http://localhost:3100',
                     'http://shop.localhost:3100', '']) o,
        LATERAL set_config('request.headers', jsonb_build_object('origin', o)::text, true);
 SELECT set_config('request.headers', '{"origin":"http://hotel.localhost:3100"}', true);
-SELECT atk.allowed(atk.cust(atk.c(8)), $$SELECT public.register_business('Z', 'atk-new3', 'Asia/Baghdad', 'IQD', 'IQD', 0)$$,
+SELECT atk.allowed(atk.cust(atk.c(8)), $$SELECT public.register_business('Z', 'atk-new3', 'Asia/Baghdad', 'IQD', 'IQD')$$,
   'C12 allowed: sign-up from a developer''s http://hotel.localhost');
 SELECT is((SELECT bt.name FROM public.business b JOIN public.business_type bt ON bt.id = b.id_business_type WHERE b.organization_slug = 'atk-new3'),
   'hotel', 'C12 the type comes from the localhost address too');

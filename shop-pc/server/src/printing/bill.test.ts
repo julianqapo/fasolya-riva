@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { amount, drawBill, type BillPrint } from "./bill.ts";
 import { billWords } from "../business-types/index.ts";
 
-const IQD = { code: "IQD", symbol: "IQD", decimal_places: 0 }, USD = { code: "USD", symbol: "$", decimal_places: 2 };
+const IQD = { code: "IQD", symbol: "IQD" }, USD = { code: "USD", symbol: "$" };
 const base: BillPrint = { id_reservation: 412, kind: "bill", since: "2026-12-06T19:00:00Z", place: "5", order_type: "on_site", business: "Riva",
   opened_at: "2026-12-06T18:00:00Z", closed_at: null, currency: IQD, total: 45000, final_total: 40000, paid: 0,
   lines: [{ product: { ar: "برغر", en: "Burger" }, quantity: 2, price: 15000, amount: 30000 }, { product: { en: "Juice" }, quantity: 1.5, price: 10000, amount: 15000 }],
@@ -15,7 +15,9 @@ const same = (a: { dots: Uint8Array }, b: { dots: Uint8Array }) => a.dots.length
 
 test("amounts read as people write them, in their currency's units", () => {
   assert.equal(amount(45000, IQD), "45,000 IQD");
-  assert.equal(amount(2050, USD), "20.50 USD");
+  assert.equal(amount(20.5, USD), "20.50 USD");
+  assert.equal(amount("45000.000", IQD), "45,000 IQD", "numeric comes from the database as text");
+  assert.equal(amount("6666.667", IQD), "6,666.667 IQD");
   assert.equal(amount(-1500, IQD), "-1,500 IQD");
   assert.equal(amount("30000", null), "30,000", "a dish's line: no currency, the total says it");
 });
@@ -26,7 +28,7 @@ test("a bill and its receipt are different papers; each dish and each payment ad
   assert.ok(bill.dots.some((d) => d === 1), "something printed");
   const receipt = drawBill({ ...base, kind: "receipt", closed_at: "2026-12-06T19:30:00Z", paid: 40000,
     money: [{ type: "payment", method: "cash", change: false, amount: 20000, currency: IQD, customer: null },
-            { type: "payment", method: "cash", change: false, amount: 2000, currency: USD, customer: null },
+            { type: "payment", method: "cash", change: false, amount: 20, currency: USD, customer: null },
             { type: "refund", method: "cash", change: true, amount: -6200, currency: IQD, customer: null },
             { type: "debt", method: null, change: false, amount: 1000, currency: IQD, customer: "Karim" }] });
   assert.ok(!same(bill, receipt), "a receipt is not the bill");

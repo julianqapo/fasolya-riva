@@ -47,7 +47,7 @@ SELECT test.expect_error($$SELECT public.fn_place_order_line(1, 1000, 1, 1000, 1
 -- discount, then pay: $10 (13,100 IQD) now, the rest at closing with "keep the change"
 SELECT public.set_discount(:bill, NULL, 'percent', 10);
 SELECT test.eq((SELECT final_total FROM public.reservation WHERE id_business = 1 AND id = :bill), 25650::bigint, 'final total after 10%');
-SELECT public.record_payment(gen_random_uuid(), :bill, 1000, 1001, 'cash');
+SELECT public.record_payment(gen_random_uuid(), :bill, 10, 1001, 'cash');
 SELECT test.eq((SELECT paid FROM public.reservation WHERE id_business = 1 AND id = :bill), 13100::bigint, '$10 counted as 13,100');
 SELECT public.close_bill(gen_random_uuid(), :bill, 'payment', 15000, 1000, 'cash', p_keep_change => true);
 SELECT test.eq((SELECT bill_requested_at IS NULL FROM public.reservation WHERE id_business = 1 AND id = :bill), true, 'paid and closed: "wants bill" ended by itself');
@@ -55,7 +55,7 @@ SELECT test.eq((SELECT is_discharged FROM public.reservation WHERE id_business =
 RESET ROLE;   -- the waiter may not read the drawer (FINANCE READ RULE); the test reads it directly
 SELECT test.eq((SELECT tips FROM public.business_summary WHERE id_business = 1 AND id_currency = 1000), 2450::bigint, 'the rest of 15,000 is the tip');
 SELECT test.eq((SELECT balance FROM public.business_summary WHERE id_business = 1 AND id_currency = 1000), 15000::bigint, 'IQD drawer holds the 15,000 handed over');
-SELECT test.eq((SELECT balance FROM public.business_summary WHERE id_business = 1 AND id_currency = 1001), 1000::bigint, 'USD drawer holds $10');
+SELECT test.eq((SELECT balance FROM public.business_summary WHERE id_business = 1 AND id_currency = 1001), 10::numeric, 'USD drawer holds $10');
 SELECT test.login(1, 1000);
 
 -- after closing: nothing may be added, cancelled or paid

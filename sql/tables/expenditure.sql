@@ -29,10 +29,10 @@
 --   -id_currency (FOREIGN KEY, NOT NULL. always set by the app, never NULL)
 --     Type: bigint.
 --   -exchange_rate (NUMERIC(30, 15), NOT NULL, > 0. Set by trg_expenditure_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
---   -amount (bigint, PAYMENT currency, smallest unit, never 0. Positive for an expense; negative only
+--   -amount (numeric(19,3), PAYMENT currency, never 0. Positive for an expense; negative only
 --            on a cancellation row. CHECK enforces this.)
---   -amount_in_base_currency (BASE currency, smallest unit. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
---     Type: bigint.
+--   -amount_in_base_currency (BASE currency. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
+--     Type: numeric(19,3).
 --   -payment_method (ENUM: 'cash', 'card', 'transfer', NOT NULL. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
 --   -id_staff (who recorded this expenditure)
 --     Type: bigint.
@@ -108,17 +108,12 @@
 --       PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
 --       IF NEW.id_reversed_transaction IS NULL THEN
 --         NEW.exchange_rate := fn_current_rate(NEW.id_business, NEW.id_currency);   -- EXCHANGE RATE RULE
---         SELECT ci.decimal_places, cb.decimal_places
---           INTO v_pay_dec, v_base_dec
---           FROM currency ci
---           JOIN currency cb ON cb.id_business = ci.id_business AND cb.is_base = true
---           WHERE ci.id_business = NEW.id_business AND ci.id = NEW.id_currency;
 --         NEW.amount_in_base_currency :=
---           fn_to_base(NEW.amount, NEW.exchange_rate, v_pay_dec, v_base_dec);   -- MONEY MATH RULE
+--           fn_to_base(NEW.amount, NEW.exchange_rate);   -- MONEY MATH RULE
 --       END IF;
 --       The app never sends amount_in_base_currency; this trigger always sets it.
---       The exact result often has decimals ($50.01 at 1310 = 65,513.1 IQD) and the
---       column is a whole number, so it must be rounded. Calculating it here means
+--       The exact result can have more decimals than the 3 the column keeps ($50.0001 is not
+--       allowed, but 1.234 at 1,310.0333 = 1,616.581 IQD), so it must be rounded. Calculating it here means
 --       the app and the database can never round differently.
 --       Reversal rows are skipped: the reversal trigger sets
 --       original.amount_in_base_currency × -1.
@@ -129,8 +124,8 @@ CREATE TABLE public.expenditure (
   id_expenditure_type     bigint         NOT NULL,
   id_currency             bigint         NOT NULL,
   exchange_rate           numeric(30,15) NOT NULL,
-  amount                  bigint         NOT NULL,
-  amount_in_base_currency bigint         NOT NULL,
+  amount                  numeric(19,3)         NOT NULL,
+  amount_in_base_currency numeric(19,3)         NOT NULL,
   payment_method          public.payment_method NOT NULL,
   id_staff                bigint         NOT NULL,
   id_staff_receiver       bigint         NULL,

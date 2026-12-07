@@ -6,7 +6,7 @@ import { itemsOf, pick } from "./orders.items.ts";
 import type { MyOrders } from "../../../../shared/services/customer.ts";
 
 const NOW = Date.parse("2026-11-27T20:00:00Z");
-const place = { id: 1, slug: "riva", name: "Riva", currency: { code: "IQD", symbol: "IQD", decimals: 0 } };
+const place = { id: 1, slug: "riva", name: "Riva", currency: { code: "IQD", symbol: "IQD" } };
 const line = { product: null, quantity: 2, price: 1500 };
 
 test("waiting, refused today, and on its way show; old, finished and wishes do not", () => {

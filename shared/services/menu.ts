@@ -13,7 +13,7 @@ export type Unit = (typeof UNITS)[number];
 /** A menu section: it prints its own tickets (kitchen, bar). */
 export type MenuSection = { id: number; name: LocalText };
 
-/** A product. Money in the base currency's smallest unit. `price` null: not sold yet. `cost` only for one made in the
+/** A product. Money is a plain number in the base currency. `price` null: not sold yet. `cost` only for one made in the
  *  kitchen (isPrepared). `stock`: units left, only for one sold from stock. `locked`: its unit and kind can no longer
  *  change (it has stock, a cost or a sale: PRODUCT_LOCKED). */
 export type MenuProduct = {
@@ -23,7 +23,7 @@ export type MenuProduct = {
   description: LocalText | null;
 };
 
-export type MenuData = { currency: { code: string; decimals: number }; sections: MenuSection[]; products: MenuProduct[] };
+export type MenuData = { currency: { code: string }; sections: MenuSection[]; products: MenuProduct[] };
 
 /** What the person chooses for a product (MINIMUM INPUT RULE: never a total, a business or a staff member). */
 export type ProductInput = { idMenu: number; name: LocalText; unit: Unit; isPrepared: boolean };

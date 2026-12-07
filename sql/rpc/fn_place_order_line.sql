@@ -35,7 +35,7 @@ LANGUAGE plpgsql
 SET search_path = ''
 AS $$
 DECLARE
-  v_line bigint; v_closed boolean; p public.product%ROWTYPE; v_price bigint; v_cost bigint; v_prep bigint;
+  v_line bigint; v_closed boolean; p public.product%ROWTYPE; v_price numeric; v_cost numeric; v_prep bigint;
   v_avail numeric; v_need numeric; v_take numeric; v_parent bigint; b record;
 BEGIN
   IF p_id_reservation_order_pending IS NOT NULL THEN
@@ -80,14 +80,14 @@ BEGIN
   IF NOT FOUND THEN
     PERFORM public.fn_raise('PRICE_MISSING', pg_catalog.format('product %s has no price', p_id_product), 'product', p_id_product);
   END IF;
-  PERFORM public.fn_check_amount(p_quantity * v_price, 'product', p_id_product);   -- the line's value (NUMBER LIMIT RULE, 0144)
+  PERFORM public.fn_check_amount(pg_catalog.round(p_quantity * v_price, 3), 'product', p_id_product);   -- the line's value (NUMBER LIMIT RULE, 0144)
 
   IF p.is_prepared THEN
     SELECT id, cost INTO v_prep, v_cost FROM public.product_prep WHERE id_business = p_id_business AND id_product = p_id_product;
     IF NOT FOUND THEN
       PERFORM public.fn_raise('COST_MISSING', pg_catalog.format('prepared product %s has no cost', p_id_product), 'product', p_id_product);
     END IF;
-    PERFORM public.fn_check_amount(p_quantity * v_cost, 'product', p_id_product);
+    PERFORM public.fn_check_amount(pg_catalog.round(p_quantity * v_cost, 3), 'product', p_id_product);
     INSERT INTO public.reservation_order (id_business, id_reservation, id_product, quantity, price_buy, price_sell, note,
       customer_number, id_staff, id_customer, id_product_prep, id_menu, id_reservation_order_pending, id_reservation_gift_receiver)
     VALUES (p_id_business, p_id_reservation, p_id_product, p_quantity, v_cost, v_price, p_note, p_customer_number, p_id_staff,
@@ -110,7 +110,7 @@ BEGIN
   LOOP
     EXIT WHEN v_need <= 0;
     v_take := LEAST(v_need, b.item_left);
-    PERFORM public.fn_check_amount(v_take * b.cost_base, 'product_finish', b.id);
+    PERFORM public.fn_check_amount(pg_catalog.round(v_take * b.cost_base, 3), 'product_finish', b.id);
     INSERT INTO public.reservation_order (id_business, id_reservation, id_product, quantity, price_buy, price_sell, note,
       customer_number, id_staff, id_customer, id_product_finish, parent_order_id, is_printed, id_menu,
       id_reservation_order_pending, id_reservation_gift_receiver)

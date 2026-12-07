@@ -98,13 +98,13 @@ test("paying back: per bill, never above what is owed, once per key; another cur
   assert.equal((await me()).debt, 2000);
   // another currency the owner set a rate for: what it is worth in the base comes off
   const s = await supabaseSettings(await dev.owner(1), () => {}).currencies();
-  const b = s.find((c) => c.isBase)!, other = s.find((c) => !c.isBase && c.isActive && c.rate !== null);
+  const other = s.find((c) => !c.isBase && c.isActive && c.rate !== null);
   assert.ok(other, "Riva takes a second currency with a rate (USD)");
-  const amount = 10 ** other.decimals / 2;   // half of one
-  const worth = (amount / 10 ** other.decimals) * other.rate! * 10 ** b.decimals;
+  const amount = 0.5;   // half of one, typed as people say it (MONEY IS A NUMBER RULE)
+  const worth = Math.round(amount * other.rate! * 1000) / 1000;
   assert.ok(worth < 2000, `half a ${other.code} is under what is still owed`);
   await owner.payDebt(newRequestKey(), guest, idBill, amount, other.id, "cash");
-  assert.ok(Math.abs((await me()).debt - (2000 - worth)) <= 1, `${other.code} at ${other.rate}`);
+  assert.ok(Math.abs((await me()).debt - (2000 - worth)) < 0.001, `${other.code} at ${other.rate}`);
   const left = (await me()).debt;
   assert.equal(await code(owner.writeOff(newRequestKey(), guest, idBill, left, " ")), "NOTE_REQUIRED");
   assert.equal(await code(waiter.writeOff(newRequestKey(), guest, idBill, left, "moved away")), "NO_PERMISSION");

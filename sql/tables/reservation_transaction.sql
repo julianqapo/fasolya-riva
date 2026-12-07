@@ -60,8 +60,8 @@
 --     payment with 500 IQD change saved on the wrong bill is removed in one call; without the
 --     link, cancelling the payment alone would leave the 500 IQD change on the bill.
 --     Type: bigint.
---   -amount (bigint, never 0. For normal rows: refund is negative; debt, write_off and debt_write_off are positive (or negative when MONEY BACK takes value back off them); all other types are positive. For cancellation rows: the opposite sign of the row it cancels. CHECK enforces this. Never use the sign to mean debt)
---   -amount_in_base_currency (bigint, converted amount in the tenant's base currency. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
+--   -amount (numeric(19,3), never 0. For normal rows: refund is negative; debt, write_off and debt_write_off are positive (or negative when MONEY BACK takes value back off them); all other types are positive. For cancellation rows: the opposite sign of the row it cancels. CHECK enforces this. Never use the sign to mean debt)
+--   -amount_in_base_currency (numeric(19,3), converted amount in the tenant's base currency. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
 --   -id_business_customer (nullable. who owes the money. REQUIRED when type is debt, debt_payment or debt_write_off, null for all other types.)
 --     Type: bigint.
 --   -id_staff (nullable. the staff member who received or recorded the money. this is what feeds the staff balance. On a cancellation row it is the ORIGINAL row's staff member, see REVERSAL RULE)
@@ -122,14 +122,11 @@
 --     (tips are not in it: they are the staff's money, TIP RULE)
 --
 --   Examples
---     (A) base IQD (0 dec), pay $50 USD (2 dec), rate 1310:
---         amount = 5000 (USD cents), payment_dec = 2, base_dec = 0
---         → amount_in_base_currency = 5000 × 1310 × 1 / 100 = 65,500 IQD. ✓
+--     (A) base IQD, pay $50.25 USD, rate 1310 (MONEY IS A NUMBER RULE: amounts as typed):
+--         amount = 50.25 → amount_in_base_currency = ROUND(50.25 × 1310, 3) = 65,827.5 IQD. ✓
 --
---     (B) base USD (2 dec), pay €1000 EUR (2 dec), rate 1.1 (USD per EUR):
---         amount = 100000 (EUR cents), payment_dec = 2, base_dec = 2
---         → amount_in_base_currency = 100000 × 1.1 × 100 / 100 = 110,000 USD cents
---           (= $1100). ✓
+--     (B) base USD, pay €1000 EUR, rate 1.1 (USD per EUR):
+--         amount = 1000 → amount_in_base_currency = ROUND(1000 × 1.1, 3) = 1,100 USD. ✓
 --
 --   PRIMARY KEY (id_business, id) because restaurant might produce the same id locally and push to the cloud, to avoid any conflict. Same for (reservation, reservation_transaction, invoice, invoice_transaction,
 --   add_take_money, expenditure, reservation_order, product_finish,
@@ -168,13 +165,8 @@
 --          WHERE id_business = NEW.id_business AND id = NEW.id_corrected_transaction;
 --       ELSIF NEW.id_reversed_transaction IS NULL THEN
 --         NEW.exchange_rate := fn_current_rate(NEW.id_business, NEW.id_currency);   -- EXCHANGE RATE RULE
---         SELECT ci.decimal_places, cb.decimal_places
---           INTO v_pay_dec, v_base_dec
---           FROM currency ci
---           JOIN currency cb ON cb.id_business = ci.id_business AND cb.is_base = true
---           WHERE ci.id_business = NEW.id_business AND ci.id = NEW.id_currency;
 --         NEW.amount_in_base_currency :=
---           fn_to_base(NEW.amount, NEW.exchange_rate, v_pay_dec, v_base_dec);   -- MONEY MATH RULE
+--           fn_to_base(NEW.amount, NEW.exchange_rate);   -- MONEY MATH RULE
 --
 --         Rounding cap for the payment that settles a bill: the same idea as the debt cap below.
 --         IF NEW.type = 'payment' THEN
@@ -182,7 +174,7 @@
 --           SELECT final_total - paid INTO v_left FROM Reservation
 --            WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
 --           IF NEW.amount_in_base_currency > v_left
---              AND fn_to_base(NEW.amount - 1, NEW.exchange_rate, v_pay_dec, v_base_dec) < v_left THEN
+--              AND fn_to_base(NEW.amount - 0.01, NEW.exchange_rate) < v_left THEN
 --             NEW.amount_in_base_currency := v_left;
 --           END IF;
 --         END IF;
@@ -207,12 +199,12 @@
 --            WHERE id_business = NEW.id_business AND id = NEW.id_business_customer FOR UPDATE;
 --           v_owed := fn_bill_open_debt(NEW.id_business, NEW.id_reservation, NEW.id_business_customer);
 --           IF NEW.amount_in_base_currency > v_owed
---              AND fn_to_base(NEW.amount - 1, NEW.exchange_rate, v_pay_dec, v_base_dec) < v_owed THEN
+--              AND fn_to_base(NEW.amount - 0.01, NEW.exchange_rate) < v_owed THEN
 --             NEW.amount_in_base_currency := v_owed;
 --           END IF;
 --         END IF;
 --         Why: the customer owes in base currency but may pay in another one, and
---         one smallest unit of that currency can be worth many base units
+--         one cent of that currency can be worth many base units (CENT STEP RULE)
 --         (1 US cent = 13.1 IQD at 1310). If the bill's debt is 65,514 IQD, $50.01 is
 --         65,513 (1 IQD left owing forever) and $50.02 is 65,526 (rejected as
 --         overpay). When the payment is the smallest amount in its currency that
@@ -222,8 +214,8 @@
 --         rejected by the debt overpay trigger.
 --       END IF;
 --       The app never sends amount_in_base_currency; this trigger always sets it.
---       The exact result often has decimals ($50.01 at 1310 = 65,513.1 IQD) and the
---       column is a whole number, so it must be rounded. Calculating it here means
+--       The exact result can have more decimals than the 3 the column keeps ($50.0001 is not
+--       allowed, but 1.234 at 1,310.0333 = 1,616.581 IQD), so it must be rounded. Calculating it here means
 --       the app and the database can never round differently.
 --       Reversal rows are skipped: the reversal trigger sets
 --       original.amount_in_base_currency × -1.
@@ -299,8 +291,8 @@ CREATE TABLE public.reservation_transaction (
   payment_method           public.payment_method NULL,
   is_change                boolean        NOT NULL DEFAULT false,
   id_payment_transaction   bigint         NULL,
-  amount                   bigint         NOT NULL,
-  amount_in_base_currency  bigint         NOT NULL,
+  amount                   numeric(19,3)         NOT NULL,
+  amount_in_base_currency  numeric(19,3)         NOT NULL,
   id_business_customer     bigint         NULL,
   id_staff                 bigint         NULL,
   id_reversed_transaction  bigint         NULL,

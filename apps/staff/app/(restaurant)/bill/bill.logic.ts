@@ -15,7 +15,7 @@ import { leftToPay, toBase, type BillDebts, type BillDetail, type BillLine, type
 import type { MenuData } from "@fasolya/services/menu";
 import type { Customer } from "@fasolya/services/customers";
 import { pickText } from "@fasolya/services/text";
-import { amountText, parseAmount } from "@fasolya/ui/i18n";
+import { amountText, parseAmount, roundMoney } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "../../session.tsx";
 import { newRequestKey } from "@fasolya/services/request-key";
@@ -23,7 +23,7 @@ import { newRequestKey } from "@fasolya/services/request-key";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["REQUEST_KEY_REUSED", "BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
+const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
   "LINE_ALREADY_CANCELLED", "CHANGE_NEEDS_CASH", "RATE_MISSING", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "CHANGE_LINKED",
   "BILL_UNPAID", "BILL_CHANGED", "NOTHING_DUE", "SAVE_PAYMENT_FIRST", "TOO_MUCH_SETTLED", "EXTRA_REQUIRED", "BACK_TOO_BIG", "ORDER_NOT_READY", "NOTE_REQUIRED", "CUSTOMER_INACTIVE", "DEBT_NEEDS_CONFIRMATION", "DEBT_NOT_CONFIRMED", "DEBT_DENIED", "DEBT_AMOUNT_CHANGED", "DEBT_ALREADY_ASKED", "DEBT_NOT_ASKED",
   "CUSTOMER_LEFT", "DEBT_ALREADY_USED", "DEBT_REQUEST_ENDED", "NUMBER_TOO_BIG", "DEBT_NEEDS_INTERNET", "DEBT_ALREADY_PAID", "CUSTOMER_REMOVED", "CASH_BACK_TOO_BIG", "NOT_FOUND", "BILL_MISSING",
@@ -145,11 +145,11 @@ export function useBill(t: T, language: string) {
       if (!menu) loadMenu();
     }
     if (w.kind === "discount") setDiscountForm(bill?.discount
-      ? { type: bill.discount.type, value: bill.discount.type === "percent" ? String(bill.discount.value) : amountText(bill.discount.value, base?.decimals ?? 0) }
+      ? { type: bill.discount.type, value: bill.discount.type === "percent" ? String(bill.discount.value) : amountText(bill.discount.value) }
       : { type: "percent", value: "" });
     if (w.kind === "pay" || w.kind === "close") {
       keys.current.delete("pay"); keys.current.delete("close");
-      setPay({ idCurrency: base?.id ?? 0, method: "cash", amount: left ? amountText(left, base?.decimals ?? 0) : "" }); setPayAuto(true);
+      setPay({ idCurrency: base?.id ?? 0, method: "cash", amount: left ? amountText(left) : "" }); setPayAuto(true);
       setExtraWay(null); setBack(""); setDebt(""); setWriteOff(""); setRefundMethod("cash");
       setWay("pay"); setNote(""); setCustomer(null); setCustomerSearch(""); setNewCustomer({ name: "", phone: "" });
       setDebts(null); setSeatState(null); setSeatName("");
@@ -229,7 +229,7 @@ export function useBill(t: T, language: string) {
   }), []);
   const setCartNote = useCallback((idProduct: number, text: string) =>
     setCart((c) => c.map((l) => (l.idProduct === idProduct ? { ...l, note: text } : l))), []);
-  const cartTotal = useMemo(() => cart.reduce((s, l) => s + (menu?.products.find((p) => p.id === l.idProduct)?.price ?? 0) * l.quantity, 0), [cart, menu]);
+  const cartTotal = useMemo(() => roundMoney(cart.reduce((s, l) => s + (menu?.products.find((p) => p.id === l.idProduct)?.price ?? 0) * l.quantity, 0)), [cart, menu]);
   const send = useCallback(async () => {
     if (!bill) return;
     if (cart.length === 0) return setProblem("CART_EMPTY");
@@ -253,26 +253,20 @@ export function useBill(t: T, language: string) {
   }, [win, db, toast, t, load]);
 
   // ── the discount ──
-  const discountValue = (): number | null => {
-    if (discount.type === "percent") {
-      // a percent is a whole number (reservation_discount.value is bigint): 12.5 is refused, never rounded silently
-      const n = Number(discount.value.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace("٫", "."));
-      return discount.value.trim() && Number.isFinite(n) && n > 0 ? n : null;
-    }
-    return parseAmount(discount.value, base?.decimals ?? 0);
-  };
+  // a percent is read like an amount (MONEY IS A NUMBER RULE): 12.5 is 12.5%, at most 3 decimals; above 100 is PERCENT_INVALID
+  const discountValue = (): number | null => parseAmount(discount.value);
   const discountPreview = useMemo(() => {
     if (!bill) return null;
     const v = discountValue();
     if (v === null) return null;
-    const off = discount.type === "amount" ? v : Math.round(bill.total * v / 100);
-    return Math.max(0, bill.total - off);
+    const off = discount.type === "amount" ? v : roundMoney(bill.total * v / 100);   // as discount_applied rounds it
+    return Math.max(0, roundMoney(bill.total - off));
   }, [bill, discount]);
   const saveDiscount = useCallback(async () => {
     if (!bill) return;
     const value = discountValue();
     if (value === null || value <= 0) return setProblem("AMOUNT_REQUIRED");
-    if (discount.type === "percent" && (value > 100 || !Number.isInteger(value))) return setProblem("PERCENT_INVALID");
+    if (discount.type === "percent" && value > 100) return setProblem("PERCENT_INVALID");
     setBusy(true); setProblem(null);
     try { await withTimeout(db.bills.setDiscount(bill.id, { type: discount.type, value })); toast(t("toast.discount")); done(); await load(true); }
     catch (e) { fail(e); } finally { setBusy(false); }
@@ -286,9 +280,9 @@ export function useBill(t: T, language: string) {
 
   // ── closing: what the debt and the write-off take, and what is still to settle: Close only at exactly 0 (the database
   // refuses anything else, BILL_UNPAID). Example: 15,000 left, 10,000 on Omar's debt and 5,000 written off. ──
-  const debtAmount = parseAmount(debt, base?.decimals ?? 0) ?? 0;
-  const writeOffAmount = parseAmount(writeOff, base?.decimals ?? 0) ?? 0;
-  const still = left - debtAmount - writeOffAmount;
+  const debtAmount = parseAmount(debt) ?? 0;
+  const writeOffAmount = parseAmount(writeOff) ?? 0;
+  const still = roundMoney(left - debtAmount - writeOffAmount);
   // what a payment is for: what is left, and while closing, what is left after the debt and the write-off typed (0232).
   // Example: 31,500 left, 10,000 on Omar's debt: Sara's payment is for 21,500, and her 25,000 is 3,500 over it.
   const closing = win?.kind === "close";
@@ -296,22 +290,21 @@ export function useBill(t: T, language: string) {
 
   // ── a payment: what was handed over; beyond what is due, the cashier chooses what happens to the extra ──
   const payCurrency = currencyOf(pay.idCurrency);
-  const payAmount = payCurrency ? parseAmount(pay.amount, payCurrency.decimals) : null;
+  const payAmount = payCurrency ? parseAmount(pay.amount) : null;
   const rate = payCurrency ? (payCurrency.isBase ? "1" : bill?.rates[payCurrency.id] ?? null) : null;
   // what was handed over, in the base currency, rounded exactly as the database rounds it (fn_to_base, whole-number
-  // arithmetic: a float could differ by 1 at a half); null without a rate
-  const handedBase = payAmount !== null && rate !== null && payCurrency && base
-    ? toBase(payAmount, rate, payCurrency.decimals, base.decimals) : null;
-  const extra = handedBase !== null && handedBase > due ? handedBase - due : 0;
+  // arithmetic: a float could differ at a half); null without a rate
+  const handedBase = payAmount !== null && rate !== null && payCurrency ? toBase(payAmount, rate) : null;
+  const extra = handedBase !== null && handedBase > due ? roundMoney(handedBase - due) : 0;
   // change is cash out of the drawer: only for cash, and only while something is due (CHANGE GIVEN BACK RULE); else the
   // extra is a tip. Example: a 16,000 card payment on 15,000: the card is charged 16,000, 1,000 is the tip.
   const canGiveBack = extra > 0 && pay.method === "cash" && due > 0;
-  const backAmount = parseAmount(back, base?.decimals ?? 0);
+  const backAmount = parseAmount(back);
   const change = !canGiveBack ? 0 : extraWay === "change" ? extra : extraWay === "part" ? backAmount ?? 0 : 0;
   const setPayField = useCallback(<K extends keyof PayForm>(k: K, v: PayForm[K]) => {
     setPay((p) => {
       const next = { ...p, [k]: v };
-      if (k === "idCurrency") { const c = bill?.currencies.find((x) => x.id === v); next.amount = c?.isBase && due ? amountText(due, c.decimals) : ""; }
+      if (k === "idCurrency") { const c = bill?.currencies.find((x) => x.id === v); next.amount = c?.isBase && due ? amountText(due) : ""; }
       return next;
     });
     if (k === "amount") setPayAuto(false);
@@ -321,12 +314,12 @@ export function useBill(t: T, language: string) {
   /** "Exactly …": the amount is what is due, and keeps following it. */
   const payDue = useCallback(() => {
     if (!payCurrency?.isBase) return;
-    setPay((p) => ({ ...p, amount: due ? amountText(due, payCurrency.decimals) : "" })); setPayAuto(true); setProblem(null);
+    setPay((p) => ({ ...p, amount: due ? amountText(due) : "" })); setPayAuto(true); setProblem(null);
   }, [payCurrency, due]);
   // an amount the window filled in follows what is due (a debt or write-off typed, another tablet paid)
-  const autoBase = payAuto && !!payCurrency?.isBase ? payCurrency.decimals : null;
+  const autoBase = payAuto && !!payCurrency?.isBase;
   useEffect(() => {
-    if (autoBase !== null) setPay((p) => ({ ...p, amount: due ? amountText(due, autoBase) : "" }));
+    if (autoBase) setPay((p) => ({ ...p, amount: due ? amountText(due) : "" }));
   }, [due, autoBase]);
   /** The payment to save, or the code of what is still missing. The change is in the base currency (the extra is shown in
    *  it); "part back" keeps the change, so the rest of the extra is the tip (TIP RULE, 0229). */
@@ -356,8 +349,8 @@ export function useBill(t: T, language: string) {
         // closing: the window stays for the next part; the form starts again on what is left now
         const next = await withTimeout(db.bills.bill(bill.id));
         setBill(next);
-        const l = Math.max(0, leftToPay(next) - debtAmount - writeOffAmount);
-        setPay((f) => ({ ...f, idCurrency: next.base.id, amount: l ? amountText(l, next.base.decimals) : "" })); setPayAuto(true);
+        const l = Math.max(0, roundMoney(leftToPay(next) - debtAmount - writeOffAmount));
+        setPay((f) => ({ ...f, idCurrency: next.base.id, amount: l ? amountText(l) : "" })); setPayAuto(true);
         setExtraWay(null); setBack("");
       } else { done(); await load(true); }
     } catch (e) {
@@ -407,7 +400,7 @@ export function useBill(t: T, language: string) {
   const seatRequest = seat === null ? null : requestOf(seat);
   const confirmedAmount = seatRequest?.status === "confirmed" ? seatRequest.amount : null;
   useEffect(() => {
-    if (confirmedAmount !== null && base) setDebt(amountText(confirmedAmount, base.decimals));
+    if (confirmedAmount !== null && base) setDebt(amountText(confirmedAmount));
   }, [confirmedAmount, base]);
   const setSeat = useCallback((idJoin: number) => { setSeatState(idJoin); setCustomer(null); setSeatName(""); setProblem(null); }, []);
   /** Asks the chosen guest to confirm the debt typed; their phone asks them, and the bill waits for the answer. */

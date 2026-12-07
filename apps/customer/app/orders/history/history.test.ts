@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { againOf, placesOf } from "./history.places.ts";
 
-const c = { code: "IQD", symbol: "IQD", decimals: 0 };
+const c = { code: "IQD", symbol: "IQD" };
 const riva = { id: 1, slug: "riva", name: "Riva", currency: c }, adam = { id: 2, slug: "adam", name: "Adam Grill", currency: c };
 const v = (place: typeof riva, at: string, total: number) => ({ place, idReservation: total, closedAt: at, type: "on_site" as const, table: "5", total, lines: [] });
 

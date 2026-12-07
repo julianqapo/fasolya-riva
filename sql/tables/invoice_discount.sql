@@ -18,8 +18,8 @@
 --   -type (ENUM: 'amount', 'percent')
 --       amount = take this many INVOICE-currency units off
 --       percent = take this % off
---   -value (bigint, never 0. INVOICE currency — same unit as Invoice.total.
---           If type is percent, it must be between 1 and 100)
+--   -value (numeric(19,3), never 0. INVOICE currency — same unit as Invoice.total.
+--           If type is percent, it is more than 0 and at most 100, decimals allowed)
 --   created_at   (timestamptz)
 -- TRIGGERS:
 --   a_sync_enqueue              AFTER INSERT/UPDATE/DELETE, local server only → triggers/fn_sync_enqueue.sql
@@ -33,15 +33,14 @@
 --     is recomputed at once, and the overpay check still applies.
 --   PRIMARY KEY (id_business, id)
 --   UNIQUE (id_business, id_invoice)         # only one discount per invoice
---   CHECK (type = 'amount' OR (type = 'percent' AND value BETWEEN 1 AND 100))
---   CHECK (value > 0)
+--   CHECK (value > 0 AND (type = 'amount' OR value <= 100))   # a percent may have decimals: 12.5 is 12.5% (MONEY IS A NUMBER RULE)
 
 CREATE TABLE public.invoice_discount (
   id          bigserial   NOT NULL,
   id_business bigint      NOT NULL,
   id_invoice  bigint      NOT NULL,
   type        public.discount_type NOT NULL,
-  value       bigint      NOT NULL,
+  value       numeric(19,3)      NOT NULL,
   created_at  timestamptz NOT NULL DEFAULT pg_catalog.now(),
   CONSTRAINT invoice_discount_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT invoice_discount_invoice_key UNIQUE (id_business, id_invoice),

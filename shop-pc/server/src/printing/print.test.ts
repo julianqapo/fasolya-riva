@@ -534,7 +534,7 @@ test("Print test: prints the name on the printer picked, with a staff login only
 // BILL PRINT RULE: the bills printer's bills and receipts, after the tickets; cleared by the time they waited since
 test("bills: printed on the bills printer after the tickets, oldest first, cleared once taken; a failed one waits for the next round", async () => {
   const bill = (id: number, since: string) => ({ id_reservation: id, kind: "bill" as const, since, place: "5", order_type: "on_site", business: "Riva",
-    opened_at: "2026-12-06T18:00:00Z", closed_at: null, currency: { code: "IQD", symbol: "IQD", decimal_places: 0 }, total: 30000, final_total: 30000, paid: 0,
+    opened_at: "2026-12-06T18:00:00Z", closed_at: null, currency: { code: "IQD", symbol: "IQD" }, total: 30000, final_total: 30000, paid: 0,
     lines: [{ product: { ar: "برغر" }, quantity: 2, price: 15000, amount: 30000 }], money: [] });
   let waiting = [bill(7, "2026-12-06T19:00:00Z"), bill(8, "2026-12-06T19:00:01Z")], tickets = [{ id_reservation: 9, place: 6, order_type: "on_site", lines: [line(1, ["counter"])] }];
   let works = true;
@@ -558,9 +558,9 @@ test("bills: printed on the bills printer after the tickets, oldest first, clear
 
 test("bills: no bills printer, nothing printed; a bill taken whose clearing failed is cleared next round without printing again", async () => {
   const one = { id_reservation: 7, kind: "receipt" as const, since: "2026-12-06T19:00:00Z", place: null, order_type: "takeaway", business: "Riva",
-    opened_at: "2026-12-06T18:00:00Z", closed_at: "2026-12-06T19:00:00Z", currency: { code: "IQD", symbol: "IQD", decimal_places: 0 }, total: 15000,
+    opened_at: "2026-12-06T18:00:00Z", closed_at: "2026-12-06T19:00:00Z", currency: { code: "IQD", symbol: "IQD" }, total: 15000,
     final_total: 15000, paid: 15000, lines: [{ product: { ar: "برغر" }, quantity: 1, price: 15000, amount: 15000 }],
-    money: [{ type: "payment", method: "cash", change: false, amount: 15000, currency: { code: "IQD", symbol: "IQD", decimal_places: 0 }, customer: null }] };
+    money: [{ type: "payment", method: "cash", change: false, amount: 15000, currency: { code: "IQD", symbol: "IQD" }, customer: null }] };
   let printer: { hardware_id: string; name: string; paper_mm: number } | null = null, waiting = [one], tries = 0;
   const sent: string[] = [];
   const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 20, log: () => undefined,

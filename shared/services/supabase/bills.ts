@@ -13,18 +13,18 @@ import { caller } from "./rpc.ts";
 
 type StaffName = { username: string | null; is_admin: boolean };
 type PlaceRow = { id: number; number: number; characters: string | null; status: string };
-type CurrencyRow = { id: number; code: string; symbol: string; decimal_places: number; is_base: boolean };
+type CurrencyRow = { id: number; code: string; symbol: string; is_base: boolean };
 type BillRow = { id: number; id_place: number | null; order_type: OrderType; total: number | string; final_total: number | string;
   paid: number | string; is_discharged: boolean; created_at: string };
 
 const place = (p: PlaceRow): Place => ({ id: p.id, number: p.number, label: p.characters, available: p.status === "available" });
-const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: c.is_base });
+const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, isBase: c.is_base });
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
 
 export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string) => void): BillsDb {
   const { call, rows } = caller(client, onLoginGone);
   const currencies = async () => (await allPages((from) => rows<CurrencyRow[]>(client.from("currency")
-    .select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1)))).map(currency);
+    .select("id, code, symbol, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1)))).map(currency);
 
   return {
     async floor() {

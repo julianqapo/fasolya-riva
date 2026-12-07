@@ -1,11 +1,11 @@
--- set_discount(p_id_reservation bigint, p_id_invoice bigint, p_type public.discount_type, p_value bigint) RETURNS jsonb
+-- set_discount(p_id_reservation bigint, p_id_invoice bigint, p_type public.discount_type, p_value numeric) RETURNS jsonb
 --
 -- RUNS ON:   both
 -- PURPOSE:   Sets the one discount of a bill (permission 'give_discount') or of a supplier invoice
 --            (permission 'receive_stock'): adds it or changes it. The totals follow by trigger. On a closed
 --            bill it fails at the end (BILL_CLOSED): money back after closing is refund_bill. On an invoice
 --            it is refused when the invoice would then be paid more than its new total (OVERPAY).
--- INPUTS:    exactly one of the bill and the invoice; 'amount' (smallest units off) or 'percent' (1–100)
+-- INPUTS:    exactly one of the bill and the invoice; 'amount' (how much off, as typed) or 'percent' (above 0, at most 100; 12.5 is 12.5%)
 -- OUTPUT:    {"id": the discount row}
 -- TABLES:    reservation or invoice (lock), reservation_discount or invoice_discount (upsert), log
 -- LOCKS:     business lock and staff row; the bill or the invoice FOR UPDATE; the one-discount UNIQUE rule
@@ -17,13 +17,13 @@
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, INVALID_VALUE, NOT_FOUND, NEGATIVE_VALUE, OVERPAY, BILL_CLOSED, NUMBER_TOO_BIG
 
-CREATE FUNCTION public.set_discount(p_id_reservation bigint, p_id_invoice bigint, p_type public.discount_type, p_value bigint)
+CREATE FUNCTION public.set_discount(p_id_reservation bigint, p_id_invoice bigint, p_type public.discount_type, p_value numeric)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; v_id bigint; v_paid bigint; v_final bigint; v_closed boolean;
+DECLARE l record; v_id bigint; v_paid numeric; v_final numeric; v_closed boolean;
 BEGIN
   IF (p_id_reservation IS NULL) = (p_id_invoice IS NULL) OR p_type IS NULL THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'give exactly one bill or invoice, and a type', NULL, NULL);
@@ -70,6 +70,6 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('id', v_id);
 END
 $$;
-ALTER FUNCTION public.set_discount(bigint, bigint, public.discount_type, bigint) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.set_discount(bigint, bigint, public.discount_type, bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.set_discount(bigint, bigint, public.discount_type, bigint) TO authenticated;
+ALTER FUNCTION public.set_discount(bigint, bigint, public.discount_type, numeric) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.set_discount(bigint, bigint, public.discount_type, numeric) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.set_discount(bigint, bigint, public.discount_type, numeric) TO authenticated;

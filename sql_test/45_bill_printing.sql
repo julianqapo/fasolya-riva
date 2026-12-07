@@ -37,7 +37,7 @@ SELECT test.eq(:'p1'::jsonb ->> 'kind', 'bill', 'an open bill prints as a bill')
 SELECT test.eq((SELECT (l ->> 'quantity')::numeric FROM jsonb_array_elements(:'p1'::jsonb -> 'lines') l WHERE l ->> 'price' =
   (SELECT price_sell::text FROM public.reservation_order WHERE id_business = 1 AND id_reservation = :b1 AND id_product = 1001 LIMIT 1)
   AND l -> 'product' = (SELECT name FROM public.product WHERE id_business = 1 AND id = 1001)), 2::numeric, 'the same dish sent twice is one line of 2');
-SELECT test.eq((SELECT sum((l ->> 'amount')::bigint)::bigint FROM jsonb_array_elements(:'p1'::jsonb -> 'lines') l), (:'p1'::jsonb ->> 'total')::bigint,
+SELECT test.eq((SELECT sum((l ->> 'amount')::numeric)::numeric FROM jsonb_array_elements(:'p1'::jsonb -> 'lines') l), (:'p1'::jsonb ->> 'total')::numeric,
   'the lines add up to the total');
 SELECT test.eq(:'p1'::jsonb -> 'currency' ->> 'code', (SELECT code::text FROM public.currency WHERE id_business = 1 AND is_base), 'in the base currency');
 SELECT test.eq(:'p1'::jsonb ->> 'business', (SELECT name::text FROM public.business WHERE id = 1), 'with the business name');
@@ -79,7 +79,7 @@ SET ROLE authenticated;
 SELECT (public.find_or_create_business_customer('Karim', '0771') ->> 'id')::bigint AS karim \gset
 SELECT (public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation')::bigint AS b2 \gset
 SELECT public.send_order(gen_random_uuid(), :b2, '[{"id_product":1001,"quantity":1}]');
-SELECT (public.record_payment(gen_random_uuid(), :b2, 1000, 1000, 'card') ->> 'payment')::bigint AS pay \gset
+SELECT (public.record_payment(gen_random_uuid(), :b2, 1000, 1000, 'card') ->> 'payment')::numeric AS pay \gset
 SELECT public.cancel_transaction(:pay, 'wrong bill');
 SELECT public.close_bill(gen_random_uuid(), :b2, 'debt', p_id_business_customer => :karim);
 RESET ROLE;

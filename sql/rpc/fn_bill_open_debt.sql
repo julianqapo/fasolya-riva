@@ -1,5 +1,5 @@
 -- fn_bill_open_debt(p_id_business bigint, p_id_reservation bigint, p_id_business_customer bigint)
---   RETURNS bigint
+--   RETURNS numeric
 --
 -- RUNS ON:   both
 -- PURPOSE:   What a customer still owes on ONE bill (BILL DEBT RULE): its 'debt' rows minus its
@@ -16,13 +16,13 @@
 -- ERRORS:    none.
 
 CREATE FUNCTION public.fn_bill_open_debt(p_id_business bigint, p_id_reservation bigint, p_id_business_customer bigint)
-RETURNS bigint
+RETURNS numeric
 LANGUAGE sql
 STABLE
 SET search_path = ''
 AS $$
   SELECT COALESCE(SUM(CASE WHEN type = 'debt' THEN amount_in_base_currency
-                           ELSE -amount_in_base_currency END), 0)::bigint
+                           ELSE -amount_in_base_currency END), 0)
     FROM public.reservation_transaction
    WHERE id_business = p_id_business AND id_reservation = p_id_reservation
      AND id_business_customer = p_id_business_customer

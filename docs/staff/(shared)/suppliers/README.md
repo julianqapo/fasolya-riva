@@ -27,7 +27,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   rate is kept for it; the Receive stock window opens right after); receive stock (the products kept in stock to pick
   from, how many, expiry, and the total from the supplier's paper on the number pad: the unit cost is worked out by the
   database, BATCH TOTAL RULE); pay (payment, refund or write-off; paid by; the pad with the currency beside the amount
-  and "Exactly …"; a note); cancel a money row (a reason, a warning); the discount (a whole percent or an amount).
+  and "Exactly …"; a note); cancel a money row (a reason, a warning); the discount (a percent, decimals allowed like 12.5, or an amount).
 - Every add and payment carries a request key; a double tap or "Try again" saves it once.
 
 ## Each device

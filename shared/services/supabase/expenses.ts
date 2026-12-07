@@ -7,15 +7,15 @@ import type { ExpensesDb } from "../expenses.ts";
 import { allPages, PAGE } from "./pages.ts";
 import { caller } from "./rpc.ts";
 
-type CurrencyRow = { id: number; code: string; symbol: string; decimal_places: number; is_base: boolean };
-const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: c.is_base });
+type CurrencyRow = { id: number; code: string; symbol: string; is_base: boolean };
+const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, isBase: c.is_base });
 
 export function supabaseExpenses(client: SupabaseClient, onLoginGone: (code: string) => void): ExpensesDb {
   const { call, rows } = caller(client, onLoginGone);
   return {
     async load() {
       const [cur, types, summary, moves] = await Promise.all([
-        allPages((from) => rows<CurrencyRow[]>(client.from("currency").select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1))),
+        allPages((from) => rows<CurrencyRow[]>(client.from("currency").select("id, code, symbol, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1))),
         allPages((from) => rows<{ id: number; name: string }[]>(client.from("expenditure_type").select("id, name").eq("is_deleted", false).order("name").order("id").range(from, from + PAGE - 1))),
         allPages((from) => rows<{ id_currency: number; balance: number | string; tips: number | string }[]>(client.from("business_summary").select("id_currency, balance, tips").order("id_currency").range(from, from + PAGE - 1))),
         allPages((from) => rows<{ id: number; id_currency: number; amount: number | string; is_tip_payout: boolean; note: string | null; id_reversed_transaction: number | null;
@@ -38,7 +38,7 @@ export function supabaseExpenses(client: SupabaseClient, onLoginGone: (code: str
     },
     async page(q) {
       const [cur, r] = await Promise.all([
-        allPages((from) => rows<CurrencyRow[]>(client.from("currency").select("id, code, symbol, decimal_places, is_base").order("id").range(from, from + PAGE - 1))),
+        allPages((from) => rows<CurrencyRow[]>(client.from("currency").select("id, code, symbol, is_base").order("id").range(from, from + PAGE - 1))),
         call<{ rows: { id: number; id_type: number; kind: string; amount: number | string; id_currency: number; method: PaymentMethod; recipient: string | null;
           note: string | null; cancelled: boolean; created_at: string }[]; total: number; month: number | string }>("list_expenses",
           { p_sort: q.sort, p_descending: q.descending, p_offset: q.offset }),

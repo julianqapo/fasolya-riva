@@ -42,7 +42,7 @@
 --   -inv_num (invoice number starting from 1 for each id_business. Set ONLY by fn_invoice_assign_number,
 --            INVOICE NUMBER RULE; the app never sends it.)
 --     Type: bigint.
---   -total        (bigint cache, INVOICE currency, NOT NULL, default 0. written ONLY by fn_invoice_apply_stock:
+--   -total        (numeric(19,3) cache, INVOICE currency, NOT NULL, default 0. written ONLY by fn_invoice_apply_stock:
 --                  + product_finish.total_cost (what the supplier charged for the batch, BATCH TOTAL
 --                  RULE) when a batch of this invoice is saved, − the same when that batch is deleted,
 --                  and − the change in ROUND(net returned × product_finish.total_cost / quantity) for
@@ -51,41 +51,41 @@
 --                  and the invoice goes back up. Several returns add up to the same as one, and
 --                  returning the whole batch takes off exactly total_cost. So the invoice matches the
 --                  supplier's paper.
---                  (Replaced: + ROUND(quantity * cost), from a cost of one that is a whole number, so
+--                  (Replaced: + ROUND(quantity * cost), from a rounded cost of one, so
 --                  "3 for 10,000" made 9,999.)
---                  truth = each batch's total_cost minus ROUND(net returned × total_cost ÷ quantity);
+--                  truth = each batch's total_cost minus ROUND(net returned × total_cost ÷ quantity, 3);
 --                  an empty invoice is 0. App never writes it.)
---   -total_base   (bigint cache, BASE currency (smallest units), NOT NULL, default 0. written ONLY by
---                  fn_invoice_apply_stock. A batch adds ROUND(quantity × cost_base); a return subtracts
---                  ROUND(that movement's quantity × cost_base). Not the one rounding used for total.
+--   -total_base   (numeric(19,3) cache, BASE currency, NOT NULL, default 0. written ONLY by
+--                  fn_invoice_apply_stock. A batch adds ROUND(quantity × cost_base, 3); a return subtracts
+--                  ROUND(that movement's quantity × cost_base, 3). Not the one rounding used for total.
 --                  The STOCK COST of the invoice's goods in base currency: each batch's
 --                  cost per unit was converted and rounded (cost_base), and that is what
 --                  profit uses (reservation_order.price_buy). It is NOT what is owed: per-unit
 --                  rounding makes it differ from the invoice's own value, and the gap grows
---                  with cheap items in large quantities. Example: 100 screws at $0.07, rate
---                  1,310: one screw is 91.7 → 92 IQD, so total_base is 9,200, while the
---                  invoice ($7.00) is worth 9,170 (final_total_base).
+--                  with cheap items in large quantities. Example: 3 screws for $1, rate 1,310: one
+--                  screw is 436.667 IQD (rounded to 3 decimals), so total_base is 1,310.001, while the
+--                  invoice ($1) is worth 1,310 (final_total_base).
 --                  (Replaced: this field was called "the actual value used for accounting"
 --                  and the one-step conversion "MUST NOT be used", while final_total_base,
 --                  which is the one-step conversion, decides what is owed.))
---   -final_total  (bigint cache, INVOICE currency, NOT NULL, default 0. written ONLY by fn_invoice_recompute_final_total.
+--   -final_total  (numeric(19,3) cache, INVOICE currency, NOT NULL, default 0. written ONLY by fn_invoice_recompute_final_total.
 --                  truth = discount_applied(total, invoice_discount). App never writes it.)
---   -final_total_base (bigint cache, BASE currency (smallest units), NOT NULL, default 0. written ONLY by
+--   -final_total_base (numeric(19,3) cache, BASE currency, NOT NULL, default 0. written ONLY by
 --                  fn_invoice_recompute_final_total.
---                  truth = fn_to_base(final_total, exchange_rate, invoice_dec, base_dec)
+--                  truth = fn_to_base(final_total, exchange_rate)
 --                          (MONEY MATH RULE).
 --                  What the invoice is worth in base currency at its own rate: the value
 --                  used for what is owed (total_due_base, amount_paid_base) and reports.
 --                  Stock cost is total_base, above.
 --                  App never writes it.)
---   -amount_paid  (bigint cache, INVOICE currency (smallest units), NOT NULL, default 0. SOURCE OF TRUTH for is_paid.
+--   -amount_paid  (numeric(19,3) cache, INVOICE currency, NOT NULL, default 0. SOURCE OF TRUTH for is_paid.
 --                  written ONLY by fn_invoice_recompute_amount_paid.
 --                  truth = SUM(invoice_transaction.amount_in_invoice_currency)
 --                          WHERE id_invoice = this AND type IN ('payment','refund','write_off'):
 --                          what the payments have settled, in the invoice's own currency
 --                          (INVOICE SETTLEMENT RULE). App never writes it.)
---   -amount_paid_base (bigint cache, BASE currency, NOT NULL, default 0. written ONLY by fn_invoice_recompute_amount_paid.
---                  truth = fn_to_base(amount_paid, exchange_rate, invoice_dec, base_dec)
+--   -amount_paid_base (numeric(19,3) cache, BASE currency, NOT NULL, default 0. written ONLY by fn_invoice_recompute_amount_paid.
+--                  truth = fn_to_base(amount_paid, exchange_rate)
 --                          (MONEY MATH RULE): what has been settled, valued at the invoice's own
 --                          rate, like final_total_base. Used for total_due_base. App never writes it.)
 --     Why NOT NULL, default 0 on these six: a new invoice has no batch yet, and a check that
@@ -223,12 +223,12 @@ CREATE TABLE public.invoice (
   id_currency      bigint         NOT NULL,
   exchange_rate    numeric(30,15) NOT NULL,
   inv_num          bigint         NOT NULL,
-  total            bigint         NOT NULL DEFAULT 0,
-  total_base       bigint         NOT NULL DEFAULT 0,
-  final_total      bigint         NOT NULL DEFAULT 0,
-  final_total_base bigint         NOT NULL DEFAULT 0,
-  amount_paid      bigint         NOT NULL DEFAULT 0,
-  amount_paid_base bigint         NOT NULL DEFAULT 0,
+  total            numeric(19,3)         NOT NULL DEFAULT 0,
+  total_base       numeric(19,3)         NOT NULL DEFAULT 0,
+  final_total      numeric(19,3)         NOT NULL DEFAULT 0,
+  final_total_base numeric(19,3)         NOT NULL DEFAULT 0,
+  amount_paid      numeric(19,3)         NOT NULL DEFAULT 0,
+  amount_paid_base numeric(19,3)         NOT NULL DEFAULT 0,
   is_paid          boolean        NOT NULL DEFAULT true,
   created_at       timestamptz    NOT NULL DEFAULT pg_catalog.now(),
   CONSTRAINT invoice_pkey PRIMARY KEY (id_business, id),

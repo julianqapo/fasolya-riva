@@ -194,7 +194,7 @@
   "help.retry.step.1": "ܒܨܝ ܐܝܢܛܪܢܛ، ܘܕܘܫ ܠܗ.",
   "pay_short": "ܦܪܘܥ",
   "close_short": "ܐܚܘܕ",
-  "error.PERCENT_INVALID": "ܡܢܬܐ ܡܢܝܢܐ ܫܠܡܐ ܗܝ ܡܢ 1 ܥܕܡܐ 100.",
+  "error.PERCENT_INVALID": "ܡܢܬܐ ܥܕܡܐ 100 ܗܝ.",
   "floor": "ܐܕܪܐ",
   "menu_title": "{name} · ܡܐܢܝܘ",
   "menu_subtitle": "ܕܘܫ ܥܠ ܡܐܟܘܠܬܐ ܠܡܘܣܦܘܬܗ ܠܚܘܫܒܢܐ",

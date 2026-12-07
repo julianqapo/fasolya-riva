@@ -181,10 +181,10 @@ SELECT is(atk.q(pg_temp.pos(901, 5003, '0', '30 days'), 'SELECT count(*) FROM pu
 SELECT atk.allowed(pg_temp.pos(901, 5003, '0', '12 hours'), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'S09 allowed: exactly 12 hours');
 -- the owner: a new POS password logs out the POS devices, never the owner's email login
 SELECT atk.allowed(atk.owner_email(901), $$SELECT public.set_owner_pos_login('boss', 'Boss#2027')$$, 'S09 setup: the owner changes the POS password');
-SELECT atk.refused(pg_temp.pos(901, (SELECT id FROM public.staff WHERE id_business = 901 AND is_admin), '1 hour'), 'SELECT public.add_currency(''EUR'', ''E'', 2)',
+SELECT atk.refused(pg_temp.pos(901, (SELECT id FROM public.staff WHERE id_business = 901 AND is_admin), '1 hour'), 'SELECT public.add_currency(''EUR'', ''E'')',
   'LOGIN_AGAIN', 'S09 the owner''s old POS token (seen by someone else) stops at once');
 SELECT atk.allowed(atk.owner_email(901) || jsonb_build_object('iat', floor(extract(epoch FROM now() - interval '1 hour'))),
-  'SELECT public.add_currency(''EUR'', ''E'', 2)', 'S09 allowed: the owner''s email login from an hour ago still works');
+  'SELECT public.add_currency(''EUR'', ''E'')', 'S09 allowed: the owner''s email login from an hour ago still works');
 SELECT is(atk.run(atk.owner(901), 'UPDATE public.staff SET login_valid_from = NULL WHERE id_business = 901'), '42501', 'S09 a login cannot clear login_valid_from itself');
 -- S09 the time of a logout (0221): only the shop PC gives one (app.login_now, its clock corrected by the cloud's); the cloud keeps its
 -- own clock, whatever a connection sets. Why: an old time would keep a stolen login alive after the password changed

@@ -194,7 +194,7 @@
   "help.retry.step.1": "Check the internet, then tap it.",
   "pay_short": "Pay",
   "close_short": "Close",
-  "error.PERCENT_INVALID": "A percent is a whole number from 1 to 100.",
+  "error.PERCENT_INVALID": "A percent is at most 100.",
   "floor": "Floor",
   "menu_title": "{name} · Menu",
   "menu_subtitle": "Tap a dish to add it to the bill",

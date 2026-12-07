@@ -18,7 +18,7 @@ import { newRequestKey } from "@fasolya/services/request-key";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "BOOKING_OVERLAP", "BOOKING_NOT_PENDING", "BOOKING_BILL_OPEN", "PLACE_UNAVAILABLE", "PLACE_TAKEN",
+const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "BOOKING_OVERLAP", "BOOKING_NOT_PENDING", "BOOKING_BILL_OPEN", "PLACE_UNAVAILABLE", "PLACE_TAKEN",
   "NEGATIVE_VALUE", "BILL_CLOSED", "TIME_REQUIRED", "WHO_REQUIRED", "PEOPLE_REQUIRED", "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE",
   "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
@@ -118,7 +118,7 @@ export function useBookings(t: T) {
   }, [win, form, run, db, t]);
   const saveDeposit = useCallback(async () => {
     if (win?.kind !== "deposit" || !setup) return;
-    const amount = parseAmount(form.amount, setup.base.decimals);
+    const amount = parseAmount(form.amount);
     if (!amount) return setProblem("AMOUNT_REQUIRED");
     const b = win.booking;
     await run(async () => {

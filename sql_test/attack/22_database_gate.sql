@@ -85,8 +85,8 @@ SELECT is(pg_temp.direct($$INSERT INTO public.reservation_transaction (id_busine
             amount_in_base_currency, id_business_customer, note) VALUES (902, 5001, 5000, 1, 'debt_write_off', 100, 0, 5000, '  ')$$), '23514',
   'T06 a forgiven debt with a blank note');
 -- T07: change is cancelled only after its payment
-SELECT atk.allowed(atk.staff(902, 5003), 'SELECT public.record_add_take_money(gen_random_uuid(), 1000, 5001)', 'T07 setup: $10 in the USD drawer');
-SELECT atk.allowed(atk.staff(902, 5003), $$SELECT public.record_payment(gen_random_uuid(), 5000, 2000, 5000, 'cash', 100, 5001)$$, 'T07 setup: pay 2,000 IQD, get $1 back');
+SELECT atk.allowed(atk.staff(902, 5003), 'SELECT public.record_add_take_money(gen_random_uuid(), 10, 5001)', 'T07 setup: $10 in the USD drawer');
+SELECT atk.allowed(atk.staff(902, 5003), $$SELECT public.record_payment(gen_random_uuid(), 5000, 2000, 5000, 'cash', 1, 5001)$$, 'T07 setup: pay 2,000 IQD, get $1 back');
 SELECT is((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 902 AND id_reservation = 5000 AND is_change)::int, 1, 'T07 setup: one change row');
 SELECT is(pg_temp.direct($$INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount,
             amount_in_base_currency, id_reversed_transaction) SELECT 902, 5000, 5000, 1, 'refund', 0, 0, id FROM public.reservation_transaction
@@ -231,8 +231,8 @@ SELECT is(pg_temp.direct($$UPDATE public.business_sync SET pending_local_server 
 SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS t27 \gset
 SELECT atk.val(atk.staff(901, 5003), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":5001,"quantity":1}]'')', :t27));
 SELECT atk.val(atk.owner(901), $$SELECT public.record_add_take_money(gen_random_uuid(), 200000, 5000)$$);
-SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 10000, 5001, 'card')$$, :t27)) ->> 'payment')::bigint AS t27card \gset
-SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 2000, 5001, 'cash')$$, :t27)) ->> 'payment')::bigint AS t27cash \gset
+SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 100, 5001, 'card')$$, :t27)) ->> 'payment')::bigint AS t27card \gset
+SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 20, 5001, 'cash')$$, :t27)) ->> 'payment')::bigint AS t27cash \gset
 SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type,
   payment_method, is_change, id_payment_transaction, amount, amount_in_base_currency) VALUES (901, %s, 5000, 1, 'refund', 'cash', true, %s, -116000, 0)$$,
   :t27, :t27card)), 'CHANGE_NEEDS_CASH', 'T27 cash change for a card payment written straight in the table');

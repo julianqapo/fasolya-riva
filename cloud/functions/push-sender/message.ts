@@ -7,14 +7,16 @@ export type Event = "online_order" | "order_done" | "order_cancelled" | "debt_qu
 export type Audience = "staff" | "owner" | "customer";
 /** What push_batch sends for one notification (only what the text says). */
 export type Data = { business?: string; bill?: number; order_type?: "takeaway" | "delivery" | "on_site"; lines?: number; reason?: string;
-  amount?: number; currency?: string; decimals?: number; days?: number };
+  amount?: number; currency?: string; days?: number };
 export type Message = { title: string; body: string; url: string };
 
 // numbers as the apps write them (shared/ui/i18n.ts LOCALE): Latin digits in every language
 const LOCALE: Record<Language, string> = { ar: "ar-IQ-u-nu-latn", en: "en-IQ", syr: "ar-IQ-u-nu-latn", ku: "ckb-IQ-u-nu-latn" };
+// the amount is a plain number (MONEY IS A NUMBER RULE), written as the apps write it (formatMoney): no decimals when whole,
+// else 2 or 3
 const money = (d: Data, l: Language) => {
-  const n = (d.amount ?? 0) / 10 ** (d.decimals ?? 0);
-  return `${new Intl.NumberFormat(LOCALE[l], { minimumFractionDigits: d.decimals ?? 0, maximumFractionDigits: d.decimals ?? 0 }).format(n)} ${d.currency ?? ""}`.trim();
+  const n = Math.round((d.amount ?? 0) * 1000) / 1000, whole = Number.isInteger(n);
+  return `${new Intl.NumberFormat(LOCALE[l], { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 3 }).format(n)} ${d.currency ?? ""}`.trim();
 };
 
 const W = {

@@ -76,7 +76,7 @@ SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.set_discount(5000, NULL
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.set_discount(5000, NULL, 'amount', -1)$$, 'NEGATIVE_VALUE', 'I07 a negative discount');
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.set_discount(5000, 5000, 'amount', 1)$$, 'INVALID_VALUE', 'I07 one discount for a bill and an invoice at once');
 SELECT is(atk.run(atk.staff(901, 5003), $$SELECT public.set_discount(5000, NULL, 'amount', 999999)$$) || '/' || COALESCE(pg_temp.bill(5000, 'final_total'), '?'),
-  'ok/0', 'I07 an amount above the bill: the bill costs 0, never less');
+  'ok/0.000', 'I07 an amount above the bill: the bill costs 0, never less');
 SELECT atk.allowed(atk.staff(901, 5003), 'SELECT public.remove_discount(5000, NULL)', 'I07 remove it again');
 
 -- I07 (0046): the kitchen's ready / not ready works on an open bill only
@@ -88,7 +88,7 @@ SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.close_bill(gen_random_u
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.refund_bill(gen_random_uuid(), 5000, 100, 'cash', 'x')$$, 'INVALID_VALUE', 'K01 refund an open bill');
 SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.close_bill(gen_random_uuid(), 5000, 'payment', 2000, 5000, 'cash', 500, 5000)$$,
   'K10 allowed: pay 2,000, get 500 back, close');
-SELECT is(pg_temp.bill(5000, 'paid') || '/' || pg_temp.bill(5000, 'is_discharged'), '1500/true', 'K10 the bill closed exactly paid');
+SELECT is(pg_temp.bill(5000, 'paid') || '/' || pg_temp.bill(5000, 'is_discharged'), '1500.000/true', 'K10 the bill closed exactly paid');
 SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.send_order(gen_random_uuid(), 5000, ''[{"id_product":5000,"quantity":1}]'')', 'BILL_CLOSED', 'I06 add a line to a closed bill');
 SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.set_line_done(%s, false)', :done_line), 'BILL_CLOSED', 'I07 mark a closed bill''s line not ready');
 SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.cancel_order_line(%s, false)', :done_line), 'BILL_CLOSED', 'I07 cancel a closed bill''s line');
@@ -121,7 +121,7 @@ SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.refund_bill(gen_random_
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.refund_bill(gen_random_uuid(), 5000, 1000, 'cash', 'again')$$, 'INVALID_VALUE', 'K01 refund 1,000 again (the bill is 500 now)');
 
 -- K03: cancel a payment once; the change cannot be cancelled alone
-SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 100, 5001, 'cash', 300, 5000)$$, :appbill),
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 1, 5001, 'cash', 300, 5000)$$, :appbill),
   'K03 setup: $1.00 handed over, 300 IQD change');
 SELECT (SELECT max(id) FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :appbill AND type = 'payment') AS pay \gset
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.cancel_transaction(%s, 'wrong bill')$$, :pay), 'K03 allowed: cancel the app order''s payment');
@@ -144,7 +144,7 @@ SELECT atk.allowed(atk.owner(901), $$SELECT public.record_add_take_money('eeeeee
 SELECT atk.refused(atk.owner(901), $$SELECT public.record_add_take_money('eeeeeeee-0000-4000-8000-000000000001', 9000, 5000)$$, 'REQUEST_KEY_REUSED', 'K06 key K again with 9,000');
 SELECT (SELECT balance FROM public.business_summary WHERE id_business = 901 AND id_currency = 5000) AS d1 \gset
 SELECT atk.allowed(atk.owner(901), $$SELECT public.record_add_take_money('eeeeeeee-0000-4000-8000-000000000001', 1000, 5000)$$, 'K06 key K again, same inputs ("Try again")');
-SELECT is((SELECT balance FROM public.business_summary WHERE id_business = 901 AND id_currency = 5000), :d1::bigint, 'K06 the retry added nothing');
+SELECT is((SELECT balance FROM public.business_summary WHERE id_business = 901 AND id_currency = 5000), :d1::numeric, 'K06 the retry added nothing');
 SELECT atk.refused(atk.owner(901), $$SELECT public.record_add_take_money(NULL, 1000, 5000)$$, 'REQUEST_KEY_MISSING', 'K06 no key');
 
 -- K15 (0106, REQUEST KEY RULE): "Try again" on a takeaway bill returns the first bill instead of opening a second one
@@ -169,7 +169,7 @@ SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.record_debt_payment(gen
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.write_off_debt(gen_random_uuid(), 5000, 5001, 1501, 'x')$$, 'DEBT_OVERPAY', 'K02 forgive more than is owed');
 SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.record_debt_payment(gen_random_uuid(), 5000, 5001, 1000, 5000, 'cash')$$, 'K02 allowed: Ahmed pays 1,000');
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.write_off_debt(gen_random_uuid(), 5000, 5001, 501, 'x')$$, 'DEBT_OVERPAY', 'K02 forgive 501 of the 500 left');
-SELECT is((SELECT debt FROM public.business_customer WHERE id_business = 901 AND id = 5000), 500::bigint, 'K02 Ahmed owes exactly 500');
+SELECT is((SELECT debt FROM public.business_customer WHERE id_business = 901 AND id = 5000), 500::numeric, 'K02 Ahmed owes exactly 500');
 
 -- K07: invoice numbers come from the database, one after the other
 SELECT atk.allowed(atk.owner(902), 'SELECT public.create_invoice(gen_random_uuid(), 5000, 5000)', 'K07 setup: two invoices')
@@ -207,7 +207,7 @@ SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order(gen_random
   'I05 setup: c5 orders a dish shown at 15,000');
 SELECT (SELECT order_group FROM public.reservation_order_pending WHERE id_business = 901 AND id_customer = atk.c(5) AND status = 'pending'
          ORDER BY id DESC LIMIT 1) AS grp5 \gset
-SELECT is((SELECT price_shown FROM public.reservation_order_pending WHERE id_business = 901 AND order_group = :'grp5'), 15000::bigint,
+SELECT is((SELECT price_shown FROM public.reservation_order_pending WHERE id_business = 901 AND order_group = :'grp5'), 15000::numeric,
   'I05 the waiting line keeps the price c5 was shown');
 SELECT is(atk.run(atk.cust(atk.c(5)), format($$UPDATE public.reservation_order_pending SET price_shown = 1 WHERE order_group = %L$$, :'grp5')), '42501',
   'I05 the customer cannot change the price kept on the order');
@@ -219,7 +219,7 @@ SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.approve_online_o
 -- the table itself: a row written past the functions with a price of its own gets the product's real price
 INSERT INTO public.reservation_order_pending (id_business, order_group, order_type, id_product, quantity, id_customer, price_shown)
 VALUES (901, gen_random_uuid(), 'takeaway', 5001, 1, atk.c(5), 1) RETURNING price_shown AS i05_forged \gset
-SELECT is(:i05_forged::bigint, 18000::bigint, 'I05 a direct write cannot save a price of its own');
+SELECT is(:i05_forged::numeric, 18000::numeric, 'I05 a direct write cannot save a price of its own');
 UPDATE public.product_price SET price = 15000 WHERE id_business = 901 AND id_product = 5001;
 
 -- K11: a return shrinks a fixed discount by the bill's share (RETURN DISCOUNT RULE). Each fails on the code before 0086.
@@ -253,33 +253,34 @@ SELECT atk.refused(atk.staff(901, 5001), pg_temp.ret(gen_random_uuid(), :k11, :k
 SELECT atk.refused(atk.staff(902, 5003), pg_temp.ret(gen_random_uuid(), :k11, :k11l1), 'NOT_FOUND', 'K11 another business returns it');
 SELECT is(atk.run(atk.staff(901, 5003), format('UPDATE public.reservation_discount SET value = 1 WHERE id_business = 901 AND id_reservation = %s', :k11)),
   '42501', 'K11 a login cannot change the discount itself');
-SELECT is(atk.val(atk.staff(901, 5003), pg_temp.ret('dddddddd-0000-4000-8000-0000000000b1', :k11, :k11l1)) -> 'money_back' ->> 'refund', '10000',
+SELECT is(atk.val(atk.staff(901, 5003), pg_temp.ret('dddddddd-0000-4000-8000-0000000000b1', :k11, :k11l1)) -> 'money_back' ->> 'refund', '10000.000',
   'K11 allowed: 1 of 2 dishes back gives back the 10,000 paid for it, not 15,000');
-SELECT is(pg_temp.dsc(:k11) || ' / ' || pg_temp.bill(:k11, 'final_total') || ' / ' || pg_temp.bill(:k11, 'paid'), 'amount 5000 / 10000 / 10000',
+SELECT is(pg_temp.dsc(:k11) || ' / ' || pg_temp.bill(:k11, 'final_total') || ' / ' || pg_temp.bill(:k11, 'paid'), 'amount 5000.000 / 10000.000 / 10000.000',
   'K11 the discount is halved with the bill, which stays balanced');
 SELECT is((SELECT (details -> 'discount')::text FROM public.log WHERE id_business = 901 AND table_name = 'reservation' AND record_id = :k11
-            AND details ? 'return_items' ORDER BY id DESC LIMIT 1), '{"new_value": 5000, "old_value": 10000}', 'K11 the Log row names the discount change');
+            AND details ? 'return_items' ORDER BY id DESC LIMIT 1), '{"new_value": 5000.000, "old_value": 10000.000}', 'K11 the Log row names the discount change');
 SELECT atk.refused(atk.staff(901, 5003), pg_temp.ret('dddddddd-0000-4000-8000-0000000000b1', :k11, :k11l1), 'ok',
   'K11 "Try again" with the same key returns the first answer and shrinks nothing twice');
-SELECT is(atk.val(atk.staff(901, 5003), pg_temp.ret(gen_random_uuid(), :k11, :k11l2)) -> 'money_back' ->> 'refund', '10000',
+SELECT is(atk.val(atk.staff(901, 5003), pg_temp.ret(gen_random_uuid(), :k11, :k11l2)) -> 'money_back' ->> 'refund', '10000.000',
   'K11 allowed: the last dish back gives back its 10,000 (the bill is 0, the discount stays)');
-SELECT is(pg_temp.dsc(:k11) || ' / ' || pg_temp.bill(:k11, 'final_total') || ' / ' || pg_temp.bill(:k11, 'paid'), 'amount 5000 / 0 / 0',
+SELECT is(pg_temp.dsc(:k11) || ' / ' || pg_temp.bill(:k11, 'final_total') || ' / ' || pg_temp.bill(:k11, 'paid'), 'amount 5000.000 / 0.000 / 0.000',
   'K11 everything back: all 20,000 paid came back, never more');
 -- a percent discount is not touched: 2 dishes at 50% off, paid 15,000, 1 back gives 7,500
 SELECT pg_temp.k11_bill(2, 'percent', 50) AS k11p \gset
-SELECT is(atk.val(atk.staff(901, 5003), pg_temp.ret(gen_random_uuid(), :k11p, pg_temp.line(:k11p, 1))) -> 'money_back' ->> 'refund', '7500',
+SELECT is(atk.val(atk.staff(901, 5003), pg_temp.ret(gen_random_uuid(), :k11p, pg_temp.line(:k11p, 1))) -> 'money_back' ->> 'refund', '7500.000',
   'K11 allowed: a percent discount already shrinks with the bill');
-SELECT is(pg_temp.dsc(:k11p), 'percent 50', 'K11 the percent discount is left as it was');
--- 1 IQD off 3 dishes: a third of 1 rounds to 0, which the table refuses, so it stays 1
+SELECT is(pg_temp.dsc(:k11p), 'percent 50.000', 'K11 the percent discount is left as it was');
+-- 1 IQD off 3 dishes: a third of 1 is 0.333 (3 digits after the point, MONEY IS A NUMBER RULE, 0244); a share that would
+-- round to 0, which the table refuses, stays at 0.001
 SELECT pg_temp.k11_bill(3, 'amount', 1) AS k11r \gset
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.return_items(gen_random_uuid(), %s, '[{"id_reservation_order": %s, "quantity": 1},
   {"id_reservation_order": %s, "quantity": 1}]', true, 'cash', 'back')$$, :k11r, pg_temp.line(:k11r, 1), pg_temp.line(:k11r, 2)), 'K11 allowed: 2 of 3 dishes back in one call');
-SELECT is(pg_temp.dsc(:k11r) || ' / ' || pg_temp.bill(:k11r, 'final_total') || ' / ' || pg_temp.bill(:k11r, 'paid'), 'amount 1 / 14999 / 14999',
-  'K11 a discount that would round to 0 stays at 1');
+SELECT is(pg_temp.dsc(:k11r) || ' / ' || pg_temp.bill(:k11r, 'final_total') || ' / ' || pg_temp.bill(:k11r, 'paid'), 'amount 0.333 / 14999.667 / 14999.667',
+  'K11 a discount keeps its share of the bill, 0.333 of 1');
 -- a complaint first (refund_bill saves it as an amount discount), then a return: the kept dish never ends up free
 SELECT pg_temp.k11_bill(2, NULL, NULL) AS k11c \gset
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.refund_bill(gen_random_uuid(), %s, 20000, 'cash', 'cold food')$$, :k11c), 'K11 allowed: 20,000 back for a complaint');
-SELECT is(atk.val(atk.staff(901, 5003), pg_temp.ret(gen_random_uuid(), :k11c, pg_temp.line(:k11c, 1))) -> 'money_back' ->> 'refund', '5000',
+SELECT is(atk.val(atk.staff(901, 5003), pg_temp.ret(gen_random_uuid(), :k11c, pg_temp.line(:k11c, 1))) -> 'money_back' ->> 'refund', '5000.000',
   'K11 after a complaint, 1 of 2 dishes back gives back 5,000 (before 0086: 10,000, and the kept dish cost nothing)');
 SELECT is(atk.drift(), '', 'K11 every cache still matches its rows after the returns');
 
@@ -325,7 +326,7 @@ SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.close_bill(gen_ra
   'K12 5,000 back in cash when only 2,000 came in cash');
 -- dollars in cash count as cash: $20 (26,200 IQD) on 15,000 gives 11,200 IQD back
 SELECT pg_temp.k12_bill() AS k12u \gset
-SELECT pg_temp.pay(:k12u, 2000, 5001, 'cash');
+SELECT pg_temp.pay(:k12u, 20, 5001, 'cash');
 SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.close_bill(gen_random_uuid(), %s)', :k12u), 'K12 allowed: dollars paid in cash, dinars back in cash');
 SELECT is(atk.drift(), '', 'K12 every cache still matches its rows');
 
@@ -339,7 +340,7 @@ SELECT is(atk.val(atk.staff(901, 5003), format($$SELECT public.return_items('ddd
   '[{"id_reservation_order": %s, "quantity": 1}]', true, 'cash', 'did not take it')$$, :k13, :k13o)) -> 'money_back' ->> 'refund', '0',
   'K13 allowed: returning the 1,500 cola on an open bill paid 100,000 gives nothing back');
 SELECT is(pg_temp.bill(:k13, 'paid') || ' / ' || pg_temp.bill(:k13, 'final_total') || ' / ' || pg_temp.bill(:k13, 'is_discharged'),
-  '100000 / 0 / false', 'K13 reservation.paid stays 100,000 and reservation.final_total is 0');
+  '100000.000 / 0.000 / false', 'K13 reservation.paid stays 100,000 and reservation.final_total is 0');
 SELECT is((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :k13 AND type = 'refund'), 0::bigint,
   'K13 no reservation_transaction refund while the bill is open');
 SELECT is(pg_temp.drawer(), :k13d::bigint, 'K13 the 100,000 stays in the drawer');
@@ -352,10 +353,10 @@ SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.send_order(gen_ra
   'K13 allowed: a 15,000 dish goes on the same open bill');
 SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.close_bill(gen_random_uuid(), %s)', :k13),
   'K13 allowed: close_bill gives back only what is still above the total');
-SELECT is(pg_temp.bill(:k13, 'paid') || ' / ' || pg_temp.bill(:k13, 'final_total'), '15000 / 15000',
+SELECT is(pg_temp.bill(:k13, 'paid') || ' / ' || pg_temp.bill(:k13, 'final_total'), '15000.000 / 15000.000',
   'K13 the closed bill is balanced at the dish');
 SELECT is((SELECT amount FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :k13 AND type = 'refund'),
-  -85000::bigint, 'K13 the refund is 85,000, not the 100,000 deposit');
+  -85000::numeric, 'K13 the refund is 85,000, not the 100,000 deposit');
 SELECT is(pg_temp.drawer(), (:k13d - 85000)::bigint, 'K13 the drawer loses 85,000 only at closing');
 -- a card deposit is not turned into cash by the return
 SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS k13c \gset
@@ -417,16 +418,16 @@ SELECT is(atk.drift(), '', 'I09 every cache still matches its rows');
 -- 0096, where "$100 by card" with 116,000 IQD change closed a 15,000 bill and 116,000 cash left the drawer.
 SELECT pg_temp.k12_bill() AS k14 \gset
 SELECT pg_temp.drawer() AS k14d \gset
-SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 10000, 5001, 'card', 116000, 5000)$$, :k14),
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 100, 5001, 'card', 116000, 5000)$$, :k14),
   'CHANGE_NEEDS_CASH', 'K14 a card payment in dollars with dinar change in cash');
-SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 10000, 5001, 'card', 116000, 5000)$$, :k14),
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 100, 5001, 'card', 116000, 5000)$$, :k14),
   'CHANGE_NEEDS_CASH', 'K14 the same at closing');
-SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 10000, 5001, 'transfer', 116000, 5000)$$, :k14),
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 100, 5001, 'transfer', 116000, 5000)$$, :k14),
   'CHANGE_NEEDS_CASH', 'K14 a transfer with change in cash');
 SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 20000, 5000, 'card', 5000)$$, :k14),
   'CHANGE_NEEDS_CASH', 'K14 a card payment with change in the same currency');
 SELECT is(pg_temp.drawer(), :k14d::bigint, 'K14 no cash left the drawer');
-SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 2000, 5001, 'cash', 11200, 5000)$$, :k14),
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 20, 5001, 'cash', 11200, 5000)$$, :k14),
   'K14 allowed: $20 cash with 11,200 IQD change');
 SELECT is(pg_temp.drawer(), (:k14d - 11200)::bigint, 'K14 the dinar drawer gives the 11,200 change');
 SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.close_bill(gen_random_uuid(), %s)', :k14), 'K14 allowed: the bill closes');
@@ -457,7 +458,7 @@ SELECT atk.allowed(atk.cust(atk.c(5)), 'SELECT public.leave_table(901)', 'I10 se
 SELECT is(pg_temp.i10_status(:'i10a'), 'expired', 'I10 her waiting order expired when she left');
 SELECT atk.refused(atk.owner(901), format($q$SELECT public.approve_online_order_cloud(%L, '[]')$q$, :'i10a'), 'ORDER_NOT_PENDING',
   'I10 staff cannot approve it onto the table she left');
-SELECT is(pg_temp.bill(:i10x, 'final_total'), '0', 'I10 the table''s bill did not change');
+SELECT is(pg_temp.bill(:i10x, 'final_total'), '0.000', 'I10 the table''s bill did not change');
 -- joining another table ends the old join the same way
 SELECT is(pg_temp.i10_join(:i10x), 'ok', 'I10 setup: Sara sits at table X again');
 SELECT pg_temp.i10_order(5001, 1) AS i10b \gset
@@ -492,7 +493,7 @@ SELECT is((SELECT status::text || ' / ' || COALESCE(id_reservation_gifter::text,
             WHERE id_business = 901 AND id = :i11w), 'pending / no gifter', 'I11 the gift went back to an open wish when Omar left');
 SELECT atk.refused(atk.owner(901), format($q$SELECT public.approve_online_order_cloud((SELECT order_group FROM public.reservation_order_pending
   WHERE id_business = 901 AND id = %s), '[]')$q$, :i11w), 'ORDER_NOT_PENDING', 'I11 staff cannot approve it onto the table Omar left');
-SELECT is(pg_temp.bill(:i11y, 'final_total'), '0', 'I11 table Y''s bill did not change');
+SELECT is(pg_temp.bill(:i11y, 'final_total'), '0.000', 'I11 table Y''s bill did not change');
 -- an approved gift stays approved when the gifter leaves
 SELECT is(pg_temp.i11_omar(format('SELECT public.join_reservation(901, %s, %L)', :i11y,
   (SELECT join_token FROM public.reservation WHERE id_business = 901 AND id = :i11y))), 'ok', 'I11 setup: Omar comes back to table Y');
@@ -512,7 +513,7 @@ SELECT atk.val(atk.staff(901, 5001), format($$SELECT public.send_order('f0000000
 SELECT is((SELECT count(*) FROM public.reservation_order WHERE id_business = 901 AND id_reservation = :i12 AND parent_order_id IS NULL),
   2::bigint, 'I12 allowed: one send puts the dish and the colas on the bill');
 SELECT is((SELECT id_product || '/' || quantity || '/' || note || '/' || customer_number || '/' || price_sell FROM public.reservation_order
-            WHERE id_business = 901 AND id = (:'i12out'::jsonb -> 'id_reservation_order' ->> 0)::bigint), '5001/1.000/no onion/2/15000',
+            WHERE id_business = 901 AND id = (:'i12out'::jsonb -> 'id_reservation_order' ->> 0)::bigint), '5001/1.000/no onion/2/15000.000',
   'I12 the reply gives each item''s line in the order sent, with its note, person and the database''s price');
 SELECT is((SELECT id_product FROM public.reservation_order WHERE id_business = 901 AND id_reservation = :i12 ORDER BY id LIMIT 1), 5000::bigint,
   'I12 the items are saved in product-id order, so two sends always lock their products in the same order');
@@ -678,7 +679,7 @@ SELECT atk.allowed(atk.owner(903), format('SELECT public.cancel_transaction(%s, 
 SELECT atk.allowed(atk.owner(903), format('SELECT public.correct_transaction(gen_random_uuid(), %s, NULL, %s, NULL, NULL, NULL, ''wrong customer'')',
   :debt_row, :omar), 'I16 then the debt moves to Omar');
 SELECT is((SELECT string_agg(name || ':' || debt, ' ' ORDER BY name) FROM public.business_customer WHERE id_business = 903 AND id IN (5000, :omar)),
-  'Ahmed:0 Omar:1500', 'I16 Ahmed owes nothing, Omar owes 1,500');
+  'Ahmed:0.000 Omar:1500.000', 'I16 Ahmed owes nothing, Omar owes 1,500');
 -- a removed customer: Omar pays it all, is removed, then his payment is cancelled
 SELECT atk.allowed(atk.owner(903), format('SELECT public.record_debt_payment(gen_random_uuid(), %s, 5000, 1500, 5000, ''cash'')', :omar), 'I16 setup: Omar pays 1,500');
 SELECT atk.allowed(atk.owner(903), format('SELECT public.update_business_customer(%s, ''Omar'', NULL, NULL, false, true)', :omar), 'I16 setup: Omar is removed');
@@ -707,13 +708,13 @@ SELECT atk.allowed(atk.owner(902), format('SELECT public.correct_transaction(gen
   :debt2, :omar2), 'I17 then the debt moves to Omar');
 SELECT atk.allowed(atk.owner(902), 'SELECT public.record_debt_payment(gen_random_uuid(), 5000, 5000, 1000, 5000, ''cash'')', 'I17 Ahmed''s 1,000 recorded on his own bill');
 SELECT is(public.fn_bill_open_debt(902, 5000, 5000) || '/' || public.fn_bill_open_debt(902, 5001, 5000) || '/' || public.fn_bill_open_debt(902, 5001, :omar2)
-  || '/' || (SELECT debt FROM public.business_customer WHERE id_business = 902 AND id = 5000), '500/0/1500/500',
+  || '/' || (SELECT debt FROM public.business_customer WHERE id_business = 902 AND id = 5000), '500.000/0.000/1500.000/500.000',
   'I17 every bill adds up: Ahmed owes 500 on his own bill and nothing on Omar''s, Omar owes 1,500, Ahmed''s total 500');
 SELECT atk.allowed(atk.owner(902), 'SELECT public.record_debt_payment(gen_random_uuid(), 5000, 5000, 500, 5000, ''cash'')', 'I17 Ahmed pays the rest in full');
 -- money back still lowers a partly paid debt by what is still owed on it (MONEY BACK step 1 stays within the bill)
 SELECT atk.allowed(atk.owner(902), format('SELECT public.record_debt_payment(gen_random_uuid(), %s, 5001, 600, 5000, ''cash'')', :omar2), 'I17 setup: Omar pays 600');
 SELECT atk.allowed(atk.owner(902), 'SELECT public.refund_bill(gen_random_uuid(), 5001, 1500, ''cash'', ''complaint'')', 'I17 a full refund on Omar''s partly paid bill');
-SELECT is(public.fn_bill_open_debt(902, 5001, :omar2), 0::bigint, 'I17 the refund took off only what Omar still owed, never below 0');
+SELECT is(public.fn_bill_open_debt(902, 5001, :omar2), 0::numeric, 'I17 the refund took off only what Omar still owed, never below 0');
 SELECT is(atk.drift(), '', 'I17 every cache still matches its rows');
 
 -- I18 ORDER SENT AGAIN RULE (0218, 0219, cloud): a cancelled line is on no bill. An order whose line was taken off and that waits
@@ -894,7 +895,7 @@ SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_r
   p_debt_amount => 6000, p_write_off_amount => 4000, p_note => 'regular')$$, :k15), 'K15 allowed: 6,000 on Ahmed''s debt, 4,000 written off');
 SELECT is((SELECT string_agg(type || ':' || amount || ':' || COALESCE(id_business_customer::text, '-'), ' ' ORDER BY type::text)
              FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :k15 AND type IN ('debt', 'write_off')),
-  'debt:6000:5000 write_off:4000:-', 'K15 one debt row on Ahmed and one write-off row');
+  'debt:6000.000:5000 write_off:4000.000:-', 'K15 one debt row on Ahmed and one write-off row');
 SELECT is(pg_temp.bill(:k15, 'is_discharged'), 'true', 'K15 the bill is closed');
 -- a waiter may still split with no write-off: all of it on the debt
 SELECT pg_temp.k12_bill() AS k15b \gset
@@ -907,7 +908,7 @@ SELECT pg_temp.k12_bill() AS k16 \gset
 SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 20000, 5000, 'cash', 2000, 5000, 0, true)$$, :k16),
   'K16 allowed: 20,000 on 15,000, 2,000 back, the rest a tip');
 SELECT is((SELECT string_agg(type || ':' || amount, ' ' ORDER BY type::text) FROM public.reservation_transaction
-            WHERE id_business = 901 AND id_reservation = :k16), 'payment:15000 tip:3000', 'K16 a 15,000 payment and a 3,000 tip');
+            WHERE id_business = 901 AND id_reservation = :k16), 'payment:15000.000 tip:3000.000', 'K16 a 15,000 payment and a 3,000 tip');
 SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 5000, 5000, 'cash', 1000, 5000, 0, true)$$, :k16),
   'INVALID_VALUE', 'K16 change out of a tip on a bill with nothing left');
 SELECT pg_temp.k12_bill() AS k16b \gset
@@ -920,19 +921,19 @@ SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(g
 
 -- K17 (0229): a whole-unit currency with dinar change. A euro with no cents at 1,310: €12 (15,720) on 15,000 with 720 back.
 -- Fails on the code before 0229, where the rounding cap cut the payment to 15,000 and the change left the bill 720 short.
-SELECT (atk.val(atk.owner(901), $$SELECT public.add_currency('EUR', '€', 0)$$) ->> 'id')::bigint AS eur \gset
+SELECT (atk.val(atk.owner(901), $$SELECT public.add_currency('EUR', '€')$$) ->> 'id')::bigint AS eur \gset
 SELECT atk.allowed(atk.owner(901), format($$SELECT public.set_exchange_rate(%s, 1310, 'base_per_unit')$$, :eur), 'K17 setup: 1 EUR = 1,310 IQD');
 SELECT pg_temp.k12_bill() AS k17 \gset
 SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 12, %s, 'cash', 720, 5000)$$, :k17, :eur),
   'K17 allowed: €12 with 720 IQD back closes a 15,000 bill');
-SELECT is(pg_temp.bill(:k17, 'paid'), '15000', 'K17 the bill is paid exactly');
+SELECT is(pg_temp.bill(:k17, 'paid'), '15000.000', 'K17 the bill is paid exactly');
 SELECT pg_temp.k12_bill() AS k17b \gset
 SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 13, %s, 'cash', 720, 5000, 0, true)$$, :k17b, :eur),
   'K17 allowed: €13 with 720 IQD back, the rest a tip');
 SELECT is((SELECT string_agg(type || ':' || amount || ':' || id_currency, ' ' ORDER BY type::text, amount) FROM public.reservation_transaction
-            WHERE id_business = 901 AND id_reservation = :k17b), format('payment:12:%s refund:-720:5000 tip:1:%s', :eur, :eur),
+            WHERE id_business = 901 AND id_reservation = :k17b), format('payment:12.000:%s refund:-720.000:5000 tip:1.000:%s', :eur, :eur),
   'K17 €12 pays, 720 IQD back, €1 tip');
-SELECT is(pg_temp.bill(:k17b, 'paid'), '15000', 'K17 the bill is paid exactly');
+SELECT is(pg_temp.bill(:k17b, 'paid'), '15000.000', 'K17 the bill is paid exactly');
 -- K18 (0230): change in another currency worth as much as the money handed over or more is refused, whatever the call,
 -- and nothing is saved. €1 is 1,310 IQD. Fails on the code before 0230, which saved "€1 cash, 100,000 IQD change".
 SELECT pg_temp.k12_bill() AS k18 \gset
@@ -946,7 +947,7 @@ SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(g
   'INVALID_VALUE', 'K18 the same with keep the change');
 SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 1, %s, 'cash', 1300, 5000)$$, :k18, :eur),
   'K18 allowed: €1 cash with 1,300 IQD back');
-SELECT is(pg_temp.bill(:k18, 'paid'), '10', 'K18 the bill counts the 10 IQD that stayed');
+SELECT is(pg_temp.bill(:k18, 'paid'), '10.000', 'K18 the bill counts the 10 IQD that stayed');
 -- K19 (0231): cancelling a payment with a request key. "Try again" with the same key returns the first result instead of
 -- ALREADY_CANCELLED and saves nothing again; the same key on another payment is refused. Fails on the code before 0231,
 -- which had no key and answered the retry with ALREADY_CANCELLED.
@@ -965,7 +966,7 @@ SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.cancel_transacti
   'ALREADY_CANCELLED', 'K19 a new tap on a cancelled payment');
 SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.cancel_transaction(%s, 'no right', %L)$$, :k19b, gen_random_uuid()),
   'NO_PERMISSION', 'K19 a login without cancel_payment, with a key');
-SELECT is(pg_temp.bill(:k19, 'paid'), '2000', 'K19 only the first payment is cancelled');
+SELECT is(pg_temp.bill(:k19, 'paid'), '2000.000', 'K19 only the first payment is cancelled');
 SELECT is(atk.drift(), '', 'K15-K19 every cache still matches its rows');
 
 -- K20 (0232): a payment's share. Closing a 15,000 bill with 5,000 on a debt or written off, the money handed over pays the
@@ -978,7 +979,7 @@ CREATE FUNCTION pg_temp.rows(p_bill bigint) RETURNS text LANGUAGE sql AS
 SELECT pg_temp.k12_bill() AS k20 \gset
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 12000, 5000, 'cash', 0, NULL, 0, true,
   p_pay_for => 10000)$$, :k20), 'K20 allowed: 12,000 cash for a 10,000 share, keep the change');
-SELECT is(pg_temp.rows(:k20), 'payment:10000 tip:2000', 'K20 a 10,000 payment and a 2,000 tip');
+SELECT is(pg_temp.rows(:k20), 'payment:10000.000 tip:2000.000', 'K20 a 10,000 payment and a 2,000 tip');
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split', p_id_business_customer => 5000,
   p_debt_amount => 5000, p_write_off_amount => 0)$$, :k20), 'K20 allowed: the other 5,000 on Ahmed''s debt closes the bill');
 SELECT is(pg_temp.bill(:k20, 'is_discharged'), 'true', 'K20 the bill is closed');
@@ -986,19 +987,20 @@ SELECT is(pg_temp.bill(:k20, 'is_discharged'), 'true', 'K20 the bill is closed')
 SELECT pg_temp.k12_bill() AS k20b \gset
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 14000, 5000, 'cash', 1000, 5000, 0, true,
   p_pay_for => 10000)$$, :k20b), 'K20 allowed: 14,000 cash for a 10,000 share, 1,000 back');
-SELECT is(pg_temp.rows(:k20b), 'payment:10000 tip:3000', 'K20 a 10,000 payment (change netted) and a 3,000 tip');
+SELECT is(pg_temp.rows(:k20b), 'payment:10000.000 tip:3000.000', 'K20 a 10,000 payment (change netted) and a 3,000 tip');
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split', p_debt_amount => 0,
   p_write_off_amount => 5000, p_note => 'staff meal')$$, :k20b), 'K20 allowed: the other 5,000 written off closes the bill');
 -- a card: the card is charged 12,000, 2,000 of it the tip
 SELECT pg_temp.k12_bill() AS k20c \gset
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 12000, 5000, 'card', 0, NULL, 0, true,
   p_pay_for => 10000)$$, :k20c), 'K20 allowed: 12,000 by card for a 10,000 share');
-SELECT is(pg_temp.rows(:k20c), 'payment:10000 tip:2000', 'K20 the card pays 10,000 and tips 2,000');
--- another currency: €10 (13,100) for a 10,000 share: €8 (10,480) pays it, €2 is the tip
+SELECT is(pg_temp.rows(:k20c), 'payment:10000.000 tip:2000.000', 'K20 the card pays 10,000 and tips 2,000');
+-- another currency: €10 (13,100) for a 10,000 share: €7.64 (10,008.4) pays it, €2.36 is the tip (CENT STEP RULE, 0244: the
+-- smallest amount in steps of 0.01 that covers the share; before 0244 the euro had 0 decimal places, so €8 and €2)
 SELECT pg_temp.k12_bill() AS k20d \gset
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 10, %s, 'cash', 0, NULL, 0, true,
   p_pay_for => 10000)$$, :k20d, :eur), 'K20 allowed: €10 for a 10,000 share');
-SELECT is(pg_temp.rows(:k20d), 'payment:8 tip:2', 'K20 €8 pays the share, €2 is the tip');
+SELECT is(pg_temp.rows(:k20d), 'payment:7.640 tip:2.360', 'K20 €7.64 pays the share, €2.36 is the tip');
 -- the share is checked: only with keep the change, above 0, and at most what is left now
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 12000, 5000, 'cash', 2000, 5000, 0, false,
   p_pay_for => 10000)$$, :k20c), 'INVALID_VALUE', 'K20 a share without keep the change');
@@ -1019,7 +1021,7 @@ SELECT atk.val(atk.staff(901, 5003), format($$SELECT public.record_payment(%L, %
   :'k20key', :k20e)) AS k20first \gset
 SELECT is(atk.val(atk.staff(901, 5003), format($$SELECT public.record_payment(%L, %s, 8000, 5000, 'cash', 0, NULL, 0, true, p_pay_for => 7000)$$,
   :'k20key', :k20e))::text, :'k20first', 'K20 allowed: Try again returns the first result');
-SELECT is(pg_temp.rows(:k20e), 'payment:7000 tip:1000', 'K20 saved once');
+SELECT is(pg_temp.rows(:k20e), 'payment:7000.000 tip:1000.000', 'K20 saved once');
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_payment(%L, %s, 8000, 5000, 'cash', 0, NULL, 0, true, p_pay_for => 6000)$$,
   :'k20key', :k20e), 'REQUEST_KEY_REUSED', 'K20 the same key with another share');
 SELECT is(atk.drift(), '', 'K20 every cache still matches its rows');

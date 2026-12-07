@@ -99,7 +99,7 @@
   "error.AMOUNT_REQUIRED": "Type the amount, like 15000.",
   "error.QUANTITY_REQUIRED": "Write how many, like 20 or 2.5.",
   "error.PRODUCT_REQUIRED": "Tap the product you received.",
-  "error.PERCENT_INVALID": "A percent is a whole number from 1 to 100.",
+  "error.PERCENT_INVALID": "A percent is at most 100.",
   "help.title": "Help: Suppliers",
   "help.purpose": "Who you buy from, what you received on each invoice and what you still owe.",
   "help.step.1": "Tap a supplier, then New invoice when goods arrive.",

@@ -19,8 +19,8 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
-  o public.invoice_transaction%ROWTYPE; v_type public.invoice_transaction_type; v_inv bigint; v_amt bigint;
-  v_final bigint; v_paid bigint;
+  o public.invoice_transaction%ROWTYPE; v_type public.invoice_transaction_type; v_inv bigint; v_amt numeric;
+  v_final numeric; v_paid numeric;
 BEGIN
   IF NEW.id_reversed_transaction IS NOT NULL THEN
     SELECT * INTO o FROM public.invoice_transaction WHERE id_business = NEW.id_business AND id = NEW.id_reversed_transaction;

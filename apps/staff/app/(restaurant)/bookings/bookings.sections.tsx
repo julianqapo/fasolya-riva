@@ -123,7 +123,7 @@ export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
 export function BookingDetail({ t, language, s, touch, back }: P & { back?: { rtl: boolean } }) {
   const b = s.current;
   if (!b) return <aside className={styles.detail}>{!s.loading && <div className={styles.empty}><Icon icon={CalendarDays} /><p>{t("pick")}</p></div>}</aside>;
-  const money = (n: number) => (s.base ? formatMoney(n, s.base.code, s.base.decimals, language) : formatNumber(n, language));
+  const money = (n: number) => (s.base ? formatMoney(n, s.base.code, language) : formatNumber(n, language));
   const line = (k: string, v: React.ReactNode) => <div className={styles.line}><span className={styles.key}>{k}</span><b>{v}</b></div>;
   const pend = b.status === "pending";
   return (
@@ -212,7 +212,7 @@ export function BookingWindows({ t, language, s, touch }: P) {
               <p className={styles.hint}>{t("deposit_hint")}</p>
               <Problem t={t} code={s.problem} />
             </div>
-            <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("deposit")} currency={s.base.code} decimals={s.base.decimals}
+            <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("deposit")} currency={s.base.code}
               eraseLabel={t("erase")} touch={touch} />
           </div></div>
         )}

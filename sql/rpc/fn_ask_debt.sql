@@ -1,4 +1,4 @@
--- fn_ask_debt(p_id_business bigint, p_id_staff bigint, p_id_join_table bigint, p_amount bigint) RETURNS jsonb
+-- fn_ask_debt(p_id_business bigint, p_id_staff bigint, p_id_join_table bigint, p_amount numeric) RETURNS jsonb
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   DEBT CONFIRMED FIRST RULE (0235): staff ask a guest at the table, picked by their seat, to confirm a debt of
@@ -15,7 +15,7 @@
 -- ACCESS:    internal, never granted. SET search_path = ''.
 -- ERRORS:    INVALID_VALUE, NEGATIVE_VALUE, NUMBER_TOO_BIG, NOT_FOUND, BILL_CLOSED, CUSTOMER_LEFT, DEBT_ALREADY_ASKED
 
-CREATE FUNCTION public.fn_ask_debt(p_id_business bigint, p_id_staff bigint, p_id_join_table bigint, p_amount bigint)
+CREATE FUNCTION public.fn_ask_debt(p_id_business bigint, p_id_staff bigint, p_id_join_table bigint, p_amount numeric)
 RETURNS jsonb
 LANGUAGE plpgsql
 SET search_path = ''
@@ -40,5 +40,5 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('id', v_id);
 END
 $$;
-ALTER FUNCTION public.fn_ask_debt(bigint, bigint, bigint, bigint) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.fn_ask_debt(bigint, bigint, bigint, bigint) FROM PUBLIC;
+ALTER FUNCTION public.fn_ask_debt(bigint, bigint, bigint, numeric) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.fn_ask_debt(bigint, bigint, bigint, numeric) FROM PUBLIC;

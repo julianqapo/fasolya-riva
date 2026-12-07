@@ -11,10 +11,10 @@ import { caller } from "./rpc.ts";
 import { allPages, PAGE } from "./pages.ts";
 import { errorCode } from "../errors.ts";
 
-type CurrencyRow = { id: number; code: string; symbol: string; decimal_places: number; is_base: boolean };
+type CurrencyRow = { id: number; code: string; symbol: string; is_base: boolean };
 type InvoiceRow = { id: number; inv_num: number; id_supplier: number; id_currency: number; total: number | string; final_total: number | string;
   amount_paid: number | string; is_paid: boolean; created_at: string };
-const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: c.is_base });
+const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, isBase: c.is_base });
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
 
 export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: string) => void): SuppliersDb {
@@ -31,7 +31,7 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
     return out;
   };
   const currencies = async () => (await allPages((from) => rows<CurrencyRow[]>(client.from("currency")
-    .select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1)))).map(currency);
+    .select("id, code, symbol, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1)))).map(currency);
   const invoice = (r: InvoiceRow, cur: Currency[]): Invoice => ({ id: r.id, number: r.inv_num, idSupplier: r.id_supplier,
     currency: cur.find((c) => c.id === r.id_currency) ?? cur[0], total: Number(r.total), finalTotal: Number(r.final_total),
     paid: Number(r.amount_paid), isPaid: r.is_paid, createdAt: new Date(r.created_at) });

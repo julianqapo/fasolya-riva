@@ -51,13 +51,13 @@
 --              sold by weight or volume, e.g. 0.5 kg, and a fraction is also allowed for
 --              piece, portion and tray (owner, 2026-11-24, product.unit). It must match
 --              the decimal movement quantities it takes from stock.)
---   -price_buy  (bigint, NOT NULL, BASE currency, per unit. What one unit cost us. Set ONLY by fn_place_order_line
+--   -price_buy  (numeric(19,3), NOT NULL, BASE currency, per unit. What one unit cost us. Set ONLY by fn_place_order_line
 --               (LINE PRICE RULE): the batch's cost_base, or product_prep.cost for a prepared product.
 --               correct_batch changes it to the corrected batch's new cost_base (BATCH CORRECTION RULE);
 --               nothing else ever changes it.
 --               return_items copies each batch's own price_buy unchanged onto the kept part of a
 --               returned line, one row per batch.)
---   -price_sell (bigint, NOT NULL, BASE currency, per unit. What the customer pays for one unit. Set ONLY by
+--   -price_sell (numeric(19,3), NOT NULL, BASE currency, per unit. What the customer pays for one unit. Set ONLY by
 --               fn_place_order_line from product_price.price at that moment (LINE PRICE RULE); the app
 --               never sends it. A product with no price is refused (PRICE_MISSING), never saved
 --               with an empty price. return_items copies it unchanged onto the kept part of a
@@ -336,8 +336,8 @@ CREATE TABLE public.reservation_order (
   id_reservation               bigint        NOT NULL,
   id_product                   bigint        NOT NULL,
   quantity                     numeric(14,3) NOT NULL,
-  price_buy                    bigint        NOT NULL,
-  price_sell                   bigint        NOT NULL,
+  price_buy                    numeric(19,3)        NOT NULL,
+  price_sell                   numeric(19,3)        NOT NULL,
   note                         text          NULL,
   customer_number              integer       NULL,
   id_staff                     bigint        NULL,

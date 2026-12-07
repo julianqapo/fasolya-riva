@@ -97,7 +97,7 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
     },
     async unsentChanges() {
       type E = { id: number; table_name: string; record_id: number | null; action: string; details: Record<string, unknown>; id_staff: number | null;
-        username: string | null; is_owner: boolean; created_at: string; product: Record<string, string> | null; currency: { code: string; decimals: number } | null };
+        username: string | null; is_owner: boolean; created_at: string; product: Record<string, string> | null; currency: { code: string } | null };
       const r = await call<{ total: number; cards: { id_reservation: number | null; place: number | null; order_type: string | null; opened_at: string | null;
         entries: E[] }[] }>("list_unsent_changes", {});
       const cards: UnsentCard[] = r.cards.map((c) => ({

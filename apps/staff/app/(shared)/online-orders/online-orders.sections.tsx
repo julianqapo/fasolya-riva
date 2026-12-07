@@ -30,7 +30,7 @@ export const typeIcon = (type: OrderType) => TYPE_ICON[type];
 const iconOf = (o: WaitingOrder) => (o.gift ? Gift : TYPE_ICON[o.orderType]);
 const kindOf = (t: T, o: WaitingOrder) => t(o.gift ? "type.gift" : `type.${o.orderType}`);
 
-const money = (s: OnlineOrdersState, language: Language) => (n: number) => formatMoney(n, s.currency.code, s.currency.decimals, language);
+const money = (s: OnlineOrdersState, language: Language) => (n: number) => formatMoney(n, s.currency.code, language);
 /** The customer's nickname, or "App customer" when they have none (staff never read names: CUSTOMER NAME READ RULE). */
 const nameOf = (t: T, n: string) => n || t("approved.no_name");
 /** A table, else a bill's number (a bill from a booking has no table: staff find it by number), else null. */

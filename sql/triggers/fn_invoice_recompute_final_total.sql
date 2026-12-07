@@ -6,7 +6,7 @@
 -- KIND:     COMPUTE
 -- ATTACHED: A: trg_invoice_recompute_final_total AFTER UPDATE ON invoice WHEN total changes;
 --           B: trg_invoice_discount_recompute AFTER INSERT OR UPDATE OR DELETE ON invoice_discount
--- TABLES:   invoice (lock, update), invoice_discount, currency (read)
+-- TABLES:   invoice (lock, update), invoice_discount (read)
 -- LOCKS:    the invoice row FOR UPDATE
 -- ERRORS:   none.
 
@@ -18,7 +18,7 @@ SET search_path = ''
 AS $$
 DECLARE
   v_biz bigint; v_inv bigint; i public.invoice%ROWTYPE; dsc public.invoice_discount%ROWTYPE;
-  v_final bigint; v_inv_dec integer; v_base_dec integer;
+  v_final numeric;
 BEGIN
   IF TG_TABLE_NAME = 'invoice' THEN v_biz := NEW.id_business; v_inv := NEW.id;
   ELSIF TG_OP = 'DELETE' THEN v_biz := OLD.id_business; v_inv := OLD.id_invoice;
@@ -27,11 +27,8 @@ BEGIN
   SELECT * INTO i FROM public.invoice WHERE id_business = v_biz AND id = v_inv FOR UPDATE;
   SELECT * INTO dsc FROM public.invoice_discount WHERE id_business = v_biz AND id_invoice = v_inv;
   v_final := public.discount_applied(i.total, dsc.type, dsc.value);
-  SELECT ci.decimal_places, cb.decimal_places INTO v_inv_dec, v_base_dec
-    FROM public.currency ci JOIN public.currency cb ON cb.id_business = ci.id_business AND cb.is_base
-   WHERE ci.id_business = v_biz AND ci.id = i.id_currency;
   UPDATE public.invoice SET final_total = v_final,
-         final_total_base = public.fn_to_base(v_final, i.exchange_rate, v_inv_dec, v_base_dec)
+         final_total_base = public.fn_to_base(v_final, i.exchange_rate)
    WHERE id_business = v_biz AND id = v_inv;
   RETURN NULL;
 END

@@ -462,13 +462,13 @@ WRITE-FLOW RULE:
 
   NUMBER LIMIT RULE (0144, 0145): a quantity a person sends has at most 3 decimals and is below 100,000,000,000 (every
   quantity column is numeric(14,3)); a money amount, typed or worked out (a payment, change, tip, price, cost, discount, a
-  line's price times its quantity, a batch's total or its cost of one), is at most 1,000,000,000,000,000 in its currency's
-  smallest unit. Otherwise QUANTITY_DECIMALS or NUMBER_TOO_BIG, and nothing is saved. Held by fn_check_quantity and
+  line's price times its quantity, a batch's total or its cost of one), is at most 1,000,000,000,000,000 and has at most 3
+  decimals (MONEY IS A NUMBER RULE). Otherwise QUANTITY_DECIMALS, AMOUNT_DECIMALS or NUMBER_TOO_BIG, and nothing is saved. Held by fn_check_quantity and
   fn_check_amount, called by every function that takes such a number, and for money rows and batches by the tables' own
   triggers (the four ledgers' fill_base triggers, fn_product_finish_set_cost_base).
     Why: such numbers got a bare database error or were rounded quietly. Example: 0.0004 of a dish became 0.000 and was
     refused with "Something went wrong"; 1.0006 was sold as 1.001; a slip of the finger with 19 digits failed deep in a
-    total with "bigint out of range". The limit is far above any real bill, and keeps every total far inside bigint.
+    total with "bigint out of range". The limit is far above any real bill, and keeps every total far inside numeric(19,3).
 
   MINIMUM INPUT RULE (closed decision, STRICT — no exceptions): a function takes only the
   minimum: what the user alone can know. Everything the database already knows is read from
@@ -1828,8 +1828,8 @@ so a forged or local one can do nothing more.
         Why here: the counter exists the moment the business exists, so any code that reads
         it (dashboards, reconciliation, admin tools) never meets a missing row.
      c. trg_business_create_sync_state: the business_sync row (see business_sync below).
-  2. Insert the BASE CURRENCY the owner chose (p_base_currency: code, symbol, decimal places,
-     is_base = true). Its trigger trg_currency_create_summaries creates the business_summary
+  2. Insert the BASE CURRENCY the owner chose (p_base_currency: code and symbol, no
+     decimal places: MONEY IS A NUMBER RULE; is_base = true). Its trigger trg_currency_create_summaries creates the business_summary
      row.
   If any step fails, nothing is saved: no business, no staff, no counter, no business_sync,
   no currency, no business_summary.
@@ -2084,46 +2084,62 @@ check_staff_password; it carries no email) must carry its issue time (iat) and e
 
 Three rules to write at the top of the schema
 
-    Every money field is bigint in the smallest unit of its currency.
-    (IQD = 0 decimals, USD = 2, EUR = 2, KWD = 3, etc.)
+    MONEY IS A NUMBER RULE (owner, 2026-12-06; 0242, 0243, 0244): every money field is
+    numeric(19,3) and holds the amount as people say it: 1.5 USD is 1.5, 15,000 IQD is 15000,
+    6,666.667 IQD is 6666.667. A currency has no "decimal places" setting: the owner and staff
+    never choose how many digits a currency has, they just type the amount.
+      - An amount has at most 3 decimals; a function refuses more with AMOUNT_DECIMALS, before
+        anything is saved (fn_check_amount, called first by every function that takes money:
+        the table column would otherwise round a 4th decimal quietly). The apps' number pad
+        never lets a 4th one in.
+      - Arithmetic stays in exact decimals (numeric) and is rounded to 3 decimals, half away from
+        zero, only where a value is divided or converted (fn_to_base, fn_from_base, a batch's
+        cost of one unit, a percent discount, a returned dish's share of a discount).
+      - The subscription fee (subscription_plan.fee, business_subscription.fee) stays bigint in
+        cents: Stripe charges in cents, and no person types it.
+      Why: each currency carried its decimal places, and every amount was saved in its smallest
+      unit; one wrong setting broke every amount of that currency, and the screens, the printer
+      and the push texts each had to divide again. Example: IQD saved with 2 decimal places
+      showed a 15,000 burger as 150.00, and the owner had to know what "decimal places" means to
+      sign up. Now 1.5 = 1,965 at a rate of 1,310 is all anyone types.
+      (Replaced 2026-12-06, owner: "Every money field is bigint in the smallest unit of its
+      currency (IQD = 0 decimals, USD = 2, …)", with currency.decimal_places 0–4.)
 
-    exchange_rate = base major units per 1 payment major unit.
+    exchange_rate = base units per 1 unit of the other currency.
     Example: USD→IQD at 1310 → exchange_rate = 1310.
 
-    Conversion — payment smallest units → base smallest units:
-      amount_in_base_currency =
-        ROUND( amount × exchange_rate × 10^base_decimal_places
-               / 10^payment_decimal_places )
+    Conversion — an amount in another currency → the base currency:
+      amount_in_base_currency = ROUND( amount × exchange_rate , 3 )
       Always computed by fn_to_base (MONEY MATH RULE below), never written out by hand.
 
     MONEY MATH RULE (closed decision): money is never calculated in floating point.
       Every conversion between currencies uses one of these two functions, the ONLY place
       the conversion math is written:
-        fn_to_base(p_amount bigint, p_rate numeric, p_from_dec int, p_to_dec int) RETURNS bigint
-          = ROUND( p_amount::numeric * p_rate * POWER(10::numeric, p_to_dec - p_from_dec) )
+        fn_to_base(p_amount numeric, p_rate numeric) RETURNS numeric
+          = ROUND( p_amount * p_rate, 3 )
           -- an amount in another currency → base currency (rate = base per 1 of that currency)
-        fn_from_base(p_amount_base bigint, p_rate numeric, p_base_dec int, p_to_dec int) RETURNS bigint
-          = ROUND( p_amount_base::numeric / p_rate * POWER(10::numeric, p_to_dec - p_base_dec) )
+        fn_from_base(p_amount_base numeric, p_rate numeric) RETURNS numeric
+          = ROUND( p_amount_base / p_rate, 3 )
           -- a base amount → another currency, at that currency's rate
       Both work in exact decimals (numeric) and end with ROUND on numeric, which rounds half
-      away from zero (ROUNDING RULE). Never write POWER(10, n) with plain whole numbers: in
-      Postgres that returns double precision (floating point), which turns the whole formula
-      into floating point, rounds halves to the EVEN neighbour and is not exact.
-      Why: a $0.15 payment at 1,310 is exactly 196.5 IQD; the ROUNDING RULE says 197, floating
-      point gives 196. And if the triggers rounded one way and the daily reconciliation
-      another, the nightly job would "correct" correct totals by 1 and raise false alerts.
+      away from zero (ROUNDING RULE). The apps do the same in whole thousandths where they show a
+      converted amount before it is saved (shared/services/bills.ts toBase), never in floats.
+      Why: a $0.15 payment at 1,310.0333 is exactly 196.504995 IQD; floating point can land on
+      either side of a half. And if the triggers rounded one way and the daily reconciliation
+      another, the nightly job would "correct" correct totals and raise false alerts.
 
-    ROUNDING RULE: the result is rounded to a whole smallest unit with
-    Postgres ROUND (half away from zero: 65,513.1 → 65,513, 0.5 → 1, -0.5 → -1).
-    For reservation_transaction, invoice_transaction, Expenditure and
+    ROUNDING RULE: a converted or divided amount is rounded to 3 decimals with
+    Postgres ROUND (half away from zero: 65,513.1234 → 65,513.123, 0.0005 → 0.001,
+    -0.0005 → -0.001). For reservation_transaction, invoice_transaction, Expenditure and
     add_take_money, a BEFORE INSERT trigger calculates amount_in_base_currency
     itself; the app never sends it.
 
-    Where:
-      payment_decimal_places = currency.decimal_places for the row's id_currency
-      base_decimal_places    = currency.decimal_places for is_base = true
-    Every formula that crosses currencies uses this exact factor.
-    Every trigger that computes a _base field must SELECT both decimal_places.
+    CENT STEP RULE (owner, 2026-12-06; 0244): where the database must find the smallest payment
+    that covers a share (keep the change as a tip: fn_take_payment; a cap on what a payment in
+    another currency may settle), it steps by 0.01 of the paying currency, never by 0.001.
+      Why: no one hands over a tenth of a cent. Example: 1,572.5 IQD is left on a 15,000 bill, 1 USD
+      = 1,310 IQD, and $5 is handed over with "keep the change": $1.20 is 1,572 (0.5 short), so the
+      payment is $1.21 and $3.79 is the tip; the bill is paid exactly 15,000.
 
 WAITING ORDER TIMEOUT RULE (closed decision, 2026-11-22): an app order that staff have not
 answered (approved or rejected) 30 minutes after the customer sent it expires: the cloud job
@@ -3092,8 +3108,8 @@ ERROR LAYERS RULE (closed decision):
   (approve_local_server for a PC that is already another business's server, SHOP PC SECRET RULE), SWITCH_BUSY
   (switch_step('finish_to_cloud') or go_back_to_cloud while another business held a synced table: try again, 0142),
   TOO_MANY_ITEMS (checkout_order: more than 1,000 different items in one checkout, INPUT SIZE RULE, 0143),
-  QUANTITY_DECIMALS and NUMBER_TOO_BIG (a quantity with more than 3 decimals or too big, an amount above 10^15: NUMBER
-  LIMIT RULE, 0144, 0145), REAUTH_NEEDED (closing the business, pairing a
+  QUANTITY_DECIMALS, AMOUNT_DECIMALS and NUMBER_TOO_BIG (a quantity with more than 3 decimals or too big, an amount with
+  more than 3 decimals (0244) or above 10^15: NUMBER LIMIT RULE, MONEY IS A NUMBER RULE, 0144, 0145), REAUTH_NEEDED (closing the business, pairing a
   server, switching modes or changing the email without the owner's email login made in the last 10 minutes, with an
   email code, OWNER REAUTH RULE), WEAK_PASSWORD (a new staff or owner POS password that is too weak,
   STAFF PASSWORD RULE),
@@ -3123,7 +3139,7 @@ ERROR LAYERS RULE (closed decision):
   BATCH_TOO_SMALL (correct_batch: the new quantity is smaller than what already left the
   batch), BATCH_BUSY (correct_batch: a sale used the batch at the same second; try again),
   BATCH_LOCKED and INVOICE_LOCKED (a saved batch's or invoice's fixed fields), CURRENCY_LOCKED
-  and PRODUCT_LOCKED (a used currency's code or decimal places, a used product's unit or
+  and PRODUCT_LOCKED (a used currency's code, a used product's unit or
   prepared flag), LINE_LOCKED (a saved order line's bill, product, quantity, prices or batch),
   ORDER_NOT_READY (close_bill on a takeaway or delivery order still 'preparing'),
   LINE_ALREADY_CANCELLED (cancel_order_line on a line that is already
@@ -4457,10 +4473,10 @@ Trigger A — fn_reservation_apply_line
     -- price_buy 7,500 → 750: profit −6,000 → +750, final_total stays 1,500.
   On INSERT or cancel:
   v_sign  := CASE TG_OP WHEN 'INSERT' THEN 1 ELSE -1 END;
-  v_sell  := ROUND(NEW.quantity * NEW.price_sell);   -- this line's amount
-  v_cost  := ROUND(NEW.quantity * NEW.price_buy);    -- this line's cost
-  -- Why ROUND per line: quantity is a decimal and money is a whole number in the smallest
-  -- unit, so a line can produce a fraction (0.333 kg × 12,500 = 4,162.5 → 4,163). The line is
+  v_sell  := ROUND(NEW.quantity * NEW.price_sell, 3);   -- this line's amount
+  v_cost  := ROUND(NEW.quantity * NEW.price_buy, 3);    -- this line's cost
+  -- Why ROUND per line: quantity and money both keep 3 decimals (MONEY IS A NUMBER RULE),
+  -- so a line can produce more (0.333 kg × 12,500.5 = 4,162.6665 → 4,162.667). The line is
   -- rounded once when it is added, and exactly that rounded amount is subtracted when it is
   -- cancelled, so the total always returns to where it was.
   Every statement below filters by NEW.id_business too (BUSINESS ISOLATION RULE).
@@ -5085,7 +5101,7 @@ Applies to: reservation_discount, invoice_discount
 
 No stacking. At most ONE discount row per reservation (or invoice).
 
-Given `total` in the row's NATIVE currency, smallest unit, and one discount row:
+Given `total` in the row's NATIVE currency (a plain number, MONEY IS A NUMBER RULE), and one discount row:
 
   Native currency per table:
     reservation_discount  → BASE currency  (Reservation.total is base;
@@ -5105,12 +5121,12 @@ Given `total` in the row's NATIVE currency, smallest unit, and one discount row:
       final_total = MAX(0, total - discount.value)
 
   if discount.type = 'percent':
-      final_total = total - ROUND(total * discount.value / 100)
-      # ROUND half-up to nearest smallest unit (IQD → 1, USD → 1 cent)
+      final_total = total - ROUND(total * discount.value / 100, 3)
+      # ROUND half away from zero to 3 decimals (ROUNDING RULE)
 
 final_profit (reservations only):
     = final_total - cost
-    where cost = SUM of ROUND(reservation_order.quantity × reservation_order.price_buy)
+    where cost = SUM of ROUND(reservation_order.quantity × reservation_order.price_buy, 3)
                  per line, WHERE is_deleted = false (0 with no active line; kept on the
                  bill as total − profit by fn_reservation_apply_line)
     — price_buy is always base currency (see fn_place_order_line rule), so

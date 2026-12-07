@@ -105,7 +105,7 @@ SELECT ok(atk.run(atk.owner(901), format('SELECT public.add_staff(%L, ''Pass#123
   FROM unnest(ARRAY['', '   ', 'ab', repeat('a', 51), 'Waiter', 'wai ter', 'وائل', 'waiter' || chr(8203), 'a@b']) v;
 SELECT ok(atk.run(atk.owner(901), format('SELECT public.create_supplier(gen_random_uuid(), %L, NULL)', v)) <> 'ok', 'G04 supplier name ' || quote_literal(left(v, 10)) || ' refused')
   FROM unnest(ARRAY['', '   ', NULL]) v;
-SELECT ok(atk.run(atk.owner(901), format('SELECT public.add_currency(%L, ''X'', 2)', v)) <> 'ok', 'G04 currency code ' || v || ' refused')
+SELECT ok(atk.run(atk.owner(901), format('SELECT public.add_currency(%L, ''X'')', v)) <> 'ok', 'G04 currency code ' || v || ' refused')
   FROM unnest(ARRAY['usd', 'US', 'USDD', 'IQD', '12$']) v;
 
 -- G05: rows that were removed

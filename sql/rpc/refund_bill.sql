@@ -1,4 +1,4 @@
--- refund_bill(p_request_key uuid, p_id_reservation bigint, p_amount bigint, p_refund_way public.payment_method, p_note text) RETURNS jsonb   [K]
+-- refund_bill(p_request_key uuid, p_id_reservation bigint, p_amount numeric, p_refund_way public.payment_method, p_note text) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
 -- PURPOSE:   Money back on a closed bill with no item coming back (a complaint): raises the bill's discount by the
@@ -13,9 +13,9 @@
 -- CALLED BY: bill history screen
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, INSUFFICIENT_FUNDS
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, INSUFFICIENT_FUNDS, AMOUNT_DECIMALS
 
-CREATE FUNCTION public.refund_bill(p_request_key uuid, p_id_reservation bigint, p_amount bigint, p_refund_way public.payment_method, p_note text)
+CREATE FUNCTION public.refund_bill(p_request_key uuid, p_id_reservation bigint, p_amount numeric, p_refund_way public.payment_method, p_note text)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -27,6 +27,8 @@ BEGIN
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'refund_bill',
     pg_catalog.jsonb_build_object('r', p_id_reservation, 'a', p_amount, 'w', p_refund_way));
   IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
+  -- NUMBER LIMIT RULE (0144), MONEY IS A NUMBER RULE (0244): refused here, before the column would round it
+  PERFORM public.fn_check_amount(p_amount, 'reservation', NULL);
   IF pg_catalog.btrim(COALESCE(p_note, '')) = '' THEN
     PERFORM public.fn_raise('NOTE_REQUIRED', 'a correction needs a note saying why', 'reservation', p_id_reservation);
   END IF;
@@ -48,6 +50,6 @@ BEGIN
     pg_catalog.jsonb_build_object('id_reservation', p_id_reservation, 'money_back', v_back));
 END
 $$;
-ALTER FUNCTION public.refund_bill(uuid, bigint, bigint, public.payment_method, text) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.refund_bill(uuid, bigint, bigint, public.payment_method, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.refund_bill(uuid, bigint, bigint, public.payment_method, text) TO authenticated;
+ALTER FUNCTION public.refund_bill(uuid, bigint, numeric, public.payment_method, text) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.refund_bill(uuid, bigint, numeric, public.payment_method, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.refund_bill(uuid, bigint, numeric, public.payment_method, text) TO authenticated;

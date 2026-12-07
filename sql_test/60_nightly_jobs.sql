@@ -98,12 +98,12 @@ SELECT id AS owner1 FROM public.staff WHERE id_business = 1 AND is_admin \gset
 SELECT test.login(1, :owner1);
 SET ROLE authenticated;
 SELECT public.list_month_ends('month', true, 0) AS me \gset
-SELECT test.eq((:'me'::jsonb ->> 'total')::bigint, (SELECT count(*) FROM public.monthly_business_summary_snapshot WHERE id_business = 1), 'list_month_ends counts every month-end');
+SELECT test.eq((:'me'::jsonb ->> 'total')::numeric, (SELECT count(*) FROM public.monthly_business_summary_snapshot WHERE id_business = 1), 'list_month_ends counts every month-end');
 SELECT test.eq(jsonb_array_length(:'me'::jsonb -> 'rows')::bigint, 50::bigint, 'a page holds 50 month-ends');
 SELECT test.eq((:'me'::jsonb -> 'rows' -> 0 ->> 'period_month')::date, :'last_month'::date, 'the newest month first: the one that just ended');
 SELECT test.eq((SELECT count(DISTINCT (r ->> 'period_month') || (r ->> 'id_currency')) FROM (SELECT jsonb_array_elements(public.list_month_ends('debt', false, 0) -> 'rows') r
   UNION ALL SELECT jsonb_array_elements(public.list_month_ends('debt', false, 50) -> 'rows')
-  UNION ALL SELECT jsonb_array_elements(public.list_month_ends('debt', false, 100) -> 'rows')) t), (:'me'::jsonb ->> 'total')::bigint,
+  UNION ALL SELECT jsonb_array_elements(public.list_month_ends('debt', false, 100) -> 'rows')) t), (:'me'::jsonb ->> 'total')::numeric,
   'the pages together hold every month-end once, even where what was owed ties (one per month for each currency)');
 SELECT test.eq((public.list_month_ends('cash', true, 0) -> 'rows' -> 0 ->> 'balance')::numeric,
   (SELECT max(balance)::numeric FROM public.monthly_business_summary_snapshot WHERE id_business = 1), 'sorted by cash, largest first');

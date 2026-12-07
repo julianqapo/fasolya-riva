@@ -158,7 +158,7 @@ export function useOnlineOrders(t: T) {
 
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(),
-    currency: data?.currency ?? { code: "IQD", decimals: 0 }, orders, shown, counts, filter, setFilter, selected, selectedOrder, pick, fresh,
+    currency: data?.currency ?? { code: "IQD" }, orders, shown, counts, filter, setFilter, selected, selectedOrder, pick, fresh,
     minutesWaiting, minutesLeft, usedShare, isTicked, totalOf, countOf, allUnticked, linesOf, toggleLine, setLineReason,
     busy, problem, approve, openReject, closeReject, rejecting, rejectReason, setRejectReason, rejectAll,
     view, setView, approved: approvedPart, conflicts, openBill,

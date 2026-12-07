@@ -40,7 +40,7 @@ BEGIN
          AND pg_catalog.lower(pg_catalog.btrim(name)) = pg_catalog.lower(pg_catalog.btrim(p_name))) THEN
     PERFORM public.fn_raise('CUSTOMER_NAME_TAKEN', 'another customer has this name: type the full name', 'business_customer', p_id_business_customer);
   END IF;
-  IF COALESCE(p_is_deleted, false) AND (v_old ->> 'debt')::bigint > 0 THEN
+  IF COALESCE(p_is_deleted, false) AND (v_old ->> 'debt')::numeric > 0 THEN
     PERFORM public.fn_raise('CUSTOMER_HAS_DEBT', 'this customer still owes money', 'business_customer', p_id_business_customer);
   END IF;
   UPDATE public.business_customer SET name = pg_catalog.btrim(p_name), phone_number = NULLIF(pg_catalog.btrim(p_phone_number), ''), note = p_note,

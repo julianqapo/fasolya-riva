@@ -18,7 +18,7 @@ import { newRequestKey } from "@fasolya/services/request-key";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "CUSTOMER_HAS_DEBT", "DEBT_OVERPAY", "NEGATIVE_VALUE", "RATE_MISSING", "NOTE_REQUIRED",
+const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "CUSTOMER_HAS_DEBT", "DEBT_OVERPAY", "NEGATIVE_VALUE", "RATE_MISSING", "NOTE_REQUIRED",
   "NAME_REQUIRED", "CUSTOMER_NAME_TAKEN", "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -106,7 +106,7 @@ export function useCustomers(t: T) {
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w); key.current = null;
     if (w.kind === "customer") setForm({ name: w.customer?.name ?? "", phone: w.customer?.phone ?? "", note: w.customer?.note ?? "", isActive: w.customer?.isActive ?? true });
-    else setPay({ idCurrency: base?.id ?? 0, method: "cash", amount: amountText(w.debt.owed, base?.decimals ?? 0), note: "" });
+    else setPay({ idCurrency: base?.id ?? 0, method: "cash", amount: amountText(w.debt.owed), note: "" });
   }, [base]);
   const close = useCallback(() => setWin(null), []);
   const after = async (message: string, id: number | null) => {
@@ -138,7 +138,7 @@ export function useCustomers(t: T) {
   const payCurrency = currencies.find((c) => c.id === pay.idCurrency) ?? base;
   const saveDebt = useCallback(async () => {
     if (!win || win.kind === "customer" || !current || !payCurrency) return;
-    const amount = parseAmount(pay.amount, payCurrency.decimals);
+    const amount = parseAmount(pay.amount);
     if (!amount) return setProblem("AMOUNT_REQUIRED");
     if (win.kind === "write_off" && !pay.note.trim()) return setProblem("NOTE_REQUIRED");
     setBusy(true); setProblem(null);

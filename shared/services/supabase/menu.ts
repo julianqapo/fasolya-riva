@@ -43,11 +43,11 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
         allPages((from) => read(client.from("product").select("id, id_menu, name, description, unit, is_prepared, is_active, item_left," +
           " product_price!product_price_product_fkey(price), product_prep!product_prep_product_fkey(cost)")
           .eq("is_deleted", false).order("id").range(from, from + PAGE - 1))),
-        withTimeout(Promise.resolve(client.from("currency").select("code, decimal_places").eq("is_base", true).maybeSingle())),
+        withTimeout(Promise.resolve(client.from("currency").select("code").eq("is_base", true).maybeSingle())),
       ]);
       if (currency.error) throw fail(currency.error);
       return {
-        currency: { code: currency.data?.code ?? "IQD", decimals: currency.data?.decimal_places ?? 0 },
+        currency: { code: currency.data?.code ?? "IQD" },
         sections: sections.map((s) => ({ id: s.id, name: s.name as LocalText })),
         products: (products as unknown as ProductRow[]).map((p) => {
           const price = one(p.product_price)?.price;
@@ -69,13 +69,13 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
       };
       const [sections, currency, held] = await Promise.all([
         allPages((from) => read(client.from("menu").select("id, name").eq("is_deleted", false).order("id").range(from, from + PAGE - 1))),
-        withTimeout(Promise.resolve(client.from("currency").select("code, decimal_places").eq("is_base", true).maybeSingle())),
+        withTimeout(Promise.resolve(client.from("currency").select("code").eq("is_base", true).maybeSingle())),
         // only each product's section: how many each one holds (SECTION EMPTY RULE)
         allPages((from) => read(client.from("product").select("id_menu").eq("is_deleted", false).order("id").range(from, from + PAGE - 1))),
       ]);
       if (currency.error) throw fail(currency.error);
       const count = (id: number) => held.filter((p) => p.id_menu === id).length;
-      return { currency: { code: currency.data?.code ?? "IQD", decimals: currency.data?.decimal_places ?? 0 },
+      return { currency: { code: currency.data?.code ?? "IQD" },
         sections: sections.map((s) => ({ id: s.id, name: s.name as LocalText, count: count(s.id) })) };
     },
     // the Menu table: one page sorted, searched and counted by the database (list_menu_products, TABLE READ RULE)

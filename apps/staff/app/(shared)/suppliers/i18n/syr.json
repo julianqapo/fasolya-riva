@@ -99,7 +99,7 @@
   "error.AMOUNT_REQUIRED": "ܟܬܘܒ ܡܢܝܢܐ، ܐܝܟ 15000.",
   "error.QUANTITY_REQUIRED": "ܟܬܘܒ ܟܡܐ، ܐܝܟ 20 ܐܘ 2.5.",
   "error.PRODUCT_REQUIRED": "ܕܘܫ ܡܥܒܕܐ ܕܩܒܠܬ.",
-  "error.PERCENT_INVALID": "ܡܢܬܐ ܡܢܝܢܐ ܫܠܡܐ ܗܝ ܡܢ 1 ܥܕܡܐ 100.",
+  "error.PERCENT_INVALID": "ܡܢܬܐ ܥܕܡܐ 100 ܗܝ.",
   "help.title": "ܥܘܕܪܢܐ: ܡܛܝܒܢ̈ܐ",
   "help.purpose": "ܡܢ ܡܢ ܙܒܢܬ، ܡܐ ܕܩܒܠܬ ܒܟܠ ܦܬܩܐ ܘܡܐ ܕܦܫ ܥܠܝܟ.",
   "help.step.1": "ܕܘܫ ܡܛܝܒܢܐ، ܘܦܬܩܐ ܚܕܬܐ ܟܕ ܓܙܐ ܡܛܐ.",

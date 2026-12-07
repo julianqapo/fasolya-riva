@@ -2,6 +2,7 @@
 // invoice payment; CLAUDE.md rule 16: a window made for what it records). The amount shows big over the keys, with its
 // currency; a key adds a digit, ⌫ takes one back. On a touch screen the phone's own keyboard stays closed (the pad is the
 // keyboard); with a keyboard the amount can be typed. With several currencies, the codes beside the amount pick one. The value is the text typed; the page reads it with parseAmount.
+// Every currency gets the "." key: the amount is a plain number, 1.5 is 1.5 (MONEY IS A NUMBER RULE).
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Delete } from "lucide-react";
 import { Icon } from "./Icon.tsx";
@@ -13,7 +14,6 @@ type Props = {
   onChange: (value: string) => void;
   label: string;            // what the amount is ("Amount handed over")
   currency: string;         // its code, shown beside it
-  decimals: number;         // 0: the "00" key; more: the "." key
   eraseLabel: string;       // the translated "Erase one digit"
   touch?: boolean;
   children?: ReactNode;     // a quick amount at the end of the label's line ("Exactly 25,000")
@@ -27,16 +27,15 @@ type Props = {
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
-export function AmountPad({ value, onChange, label, currency, decimals, eraseLabel, touch = false, children, currencies, currencyId, onCurrency, currencyLabel, fold = false }: Props) {
+export function AmountPad({ value, onChange, label, currency, eraseLabel, touch = false, children, currencies, currencyId, onCurrency, currencyLabel, fold = false }: Props) {
   const id = useId();
   const [unfolded, setUnfolded] = useState(false);
   useEffect(() => { if (!fold) setUnfolded(false); }, [fold]);   // folded again next time it is needed
   const press = (k: string) => {
-    if (k === "." && (decimals === 0 || value.includes("."))) return;
-    if (k === "00" && !value) return;
-    const next = value === "0" && k !== "." ? k : value + k;
+    if (k === "." && value.includes(".")) return;
+    const next = value === "0" && k !== "." ? k : (k === "." && !value ? "0." : value + k);
     const fraction = next.split(".")[1];
-    if (fraction && fraction.length > decimals) return;   // never more decimals than the currency has
+    if (fraction && fraction.length > 3) return;   // never more than the 3 decimals the database keeps (MONEY IS A NUMBER RULE)
     if (next.replace(/\D/g, "").length > 12) return;
     onChange(next);
   };
@@ -58,8 +57,7 @@ export function AmountPad({ value, onChange, label, currency, decimals, eraseLab
       </div>
       <Reveal show={!fold || unfolded} gap={4} className={styles.fold}><div className={styles.keys} dir="ltr">
         {KEYS.map((k) => <button key={k} type="button" className={styles.key} onClick={() => press(k)}>{k}</button>)}
-        <button type="button" className={styles.key} onClick={() => press(decimals === 0 ? "00" : ".")}>
-          {decimals === 0 ? "00" : "."}</button>
+        <button type="button" className={styles.key} onClick={() => press(".")}>.</button>
         <button type="button" className={styles.key} onClick={() => press("0")}>0</button>
         <button type="button" className={`${styles.key} ${styles.erase}`} aria-label={eraseLabel} title={eraseLabel}
           onClick={() => onChange(value.slice(0, -1))}><Icon icon={Delete} /></button>

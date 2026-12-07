@@ -16,7 +16,7 @@
 --   id           (bigint) row number
 --   id_business  (bigint) the business
 --   id_product   (bigint) the prepared product
---   -cost (bigint, BASE currency, smallest unit. The cost of ONE unit of the product
+--   -cost (numeric(19,3), BASE currency. The cost of ONE unit of the product
 --          (Product.unit). 0 or more: CHECK (cost >= 0) below.)
 --     Why defined this way: "cost" alone did not say per what or in which currency.
 --     Base currency matches product_finish.cost for source = 'production'.
@@ -47,7 +47,7 @@ CREATE TABLE public.product_prep (
   id          bigserial NOT NULL,
   id_business bigint    NOT NULL,
   id_product  bigint    NOT NULL,
-  cost        bigint    NOT NULL,
+  cost        numeric(19,3)    NOT NULL,
   CONSTRAINT product_prep_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT product_prep_product_key UNIQUE (id_business, id_product),
   CONSTRAINT product_prep_product_fkey FOREIGN KEY (id_business, id_product)

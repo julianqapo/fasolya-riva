@@ -40,7 +40,7 @@ before(async () => {
   phone = supabaseServices(cloud.url, cloud.publishableKey);
   await phone.auth.sendOwnerCode(email);
   await phone.auth.verifyOwnerCode(email, cloud.codeFor(email)!);
-  await phone.auth.registerBusiness({ name: "Shop PC Grill", slug, timezone: "Asia/Baghdad", currency: { code: "IQD", symbol: "IQD", decimals: 0 } });
+  await phone.auth.registerBusiness({ name: "Shop PC Grill", slug, timezone: "Asia/Baghdad", currency: { code: "IQD", symbol: "IQD" } });
 });
 after(async () => {
   if (skip) return;

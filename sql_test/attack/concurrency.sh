@@ -90,8 +90,8 @@ race "two gifters on one wish: one gifter" \
 # 10. two sign-ups take the same link name: one business
 "${P[@]}" -c "INSERT INTO auth.users (id, email, email_confirmed_at) VALUES ('00000000-0000-4000-8000-0000000000f1', 'f1@atk.test', now()), ('00000000-0000-4000-8000-0000000000f2', 'f2@atk.test', now())" >/dev/null
 race "two sign-ups with the same link name: one business" \
-  "(SELECT set_config('request.headers', '{\"origin\":\"https://hotel.fasolya.com\"}', true)) || $R(atk.cust('00000000-0000-4000-8000-0000000000f1'), 'SELECT public.register_business(''A'', ''atk-race'', ''Asia/Baghdad'', ''IQD'', ''IQD'', 0)')" \
-  "(SELECT set_config('request.headers', '{\"origin\":\"https://hotel.fasolya.com\"}', true)) || $R(atk.cust('00000000-0000-4000-8000-0000000000f2'), 'SELECT public.register_business(''B'', ''atk-race'', ''Asia/Baghdad'', ''IQD'', ''IQD'', 0)')" \
+  "(SELECT set_config('request.headers', '{\"origin\":\"https://hotel.fasolya.com\"}', true)) || $R(atk.cust('00000000-0000-4000-8000-0000000000f1'), 'SELECT public.register_business(''A'', ''atk-race'', ''Asia/Baghdad'', ''IQD'', ''IQD'')')" \
+  "(SELECT set_config('request.headers', '{\"origin\":\"https://hotel.fasolya.com\"}', true)) || $R(atk.cust('00000000-0000-4000-8000-0000000000f2'), 'SELECT public.register_business(''B'', ''atk-race'', ''Asia/Baghdad'', ''IQD'', ''IQD'')')" \
   "SELECT count(*) = 1 FROM public.business WHERE organization_slug = 'atk-race'"
 
 # 11. a permission given while the owner suspends the same member

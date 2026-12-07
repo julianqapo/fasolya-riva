@@ -14,7 +14,7 @@
 -- KIND:     GUARD
 -- ATTACHED: trg_reservation_transaction_change_cash BEFORE INSERT ON reservation_transaction FOR EACH ROW WHEN a change
 --           row that is not a cancellation (skips sync pushes: a shop on the old version must not stop its sync)
--- TABLES:   reservation_transaction (read: the linked payment, same business); currency, exchange_rate (read)
+-- TABLES:   reservation_transaction (read: the linked payment, same business); exchange_rate (read)
 -- LOCKS:    none (the payment row is append-only, and the calling function holds the bill FOR UPDATE)
 -- ERRORS:   CHANGE_NEEDS_CASH, INVALID_VALUE (change worth as much as the payment or more).
 
@@ -24,7 +24,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE p public.reservation_transaction%ROWTYPE; v_bdec integer; v_cbase bigint;
+DECLARE p public.reservation_transaction%ROWTYPE; v_cbase numeric;
 BEGIN
   SELECT * INTO p FROM public.reservation_transaction WHERE id_business = NEW.id_business AND id = NEW.id_payment_transaction;
   IF NOT FOUND OR p.type <> 'payment' OR p.payment_method <> 'cash' THEN
@@ -34,15 +34,12 @@ BEGIN
   -- this fires before trg_reservation_transaction_fill_base, so the change's base value is worked out here: a change row
   -- copied by correct_transaction keeps the value saved on the row it copies (as fill_base does), a new one takes the
   -- owner's rate now; the payment is valued at the rate saved on it
-  SELECT decimal_places INTO v_bdec FROM public.currency WHERE id_business = NEW.id_business AND is_base;
   SELECT pg_catalog.abs(amount_in_base_currency) INTO v_cbase FROM public.reservation_transaction
    WHERE id_business = NEW.id_business AND id = NEW.id_corrected_transaction AND id_currency = NEW.id_currency AND amount = NEW.amount;
   IF v_cbase IS NULL THEN
-    v_cbase := public.fn_to_base(pg_catalog.abs(NEW.amount), public.fn_current_rate(NEW.id_business, NEW.id_currency),
-      (SELECT decimal_places FROM public.currency WHERE id_business = NEW.id_business AND id = NEW.id_currency), v_bdec);
+    v_cbase := public.fn_to_base(pg_catalog.abs(NEW.amount), public.fn_current_rate(NEW.id_business, NEW.id_currency));
   END IF;
-  IF v_cbase >= public.fn_to_base(p.amount, p.exchange_rate,
-       (SELECT decimal_places FROM public.currency WHERE id_business = NEW.id_business AND id = p.id_currency), v_bdec) THEN
+  IF v_cbase >= public.fn_to_base(p.amount, p.exchange_rate) THEN
     PERFORM public.fn_raise('INVALID_VALUE', pg_catalog.format('change for payment %s must be worth less than the money handed over', p.id),
       'reservation_transaction', p.id);
   END IF;

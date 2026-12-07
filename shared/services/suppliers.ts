@@ -2,7 +2,7 @@
 // still due to each (supplier, business_supplier_summary), their invoices (invoice, invoice_discount), the stock
 // received on an invoice (product_finish) and the money paid on it (invoice_transaction), and the functions that change
 // them (create_supplier, update_supplier, create_invoice, receive_stock, record_invoice_payment,
-// cancel_invoice_transaction, set_discount, remove_discount). Money in each currency's smallest unit. The page knows
+// cancel_invoice_transaction, set_discount, remove_discount). Money is a plain number in its currency (MONEY IS A NUMBER RULE). The page knows
 // only this interface; services.container.ts gives it the Supabase one.
 import type { Currency, Discount, PaymentMethod } from "./bills.ts";
 import type { Unit } from "./menu.ts";

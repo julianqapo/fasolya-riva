@@ -20,7 +20,7 @@ export type SavedNote = { id: number; text: string };
 export type BusinessSettings = { location: BusinessLocation | null; posUsername: string | null; notes: SavedNote[] };
 
 /** The currency table: the column sorted by and the rows already shown. */
-export type CurrencySort = "code" | "symbol" | "decimals" | "rate";
+export type CurrencySort = "code" | "symbol" | "rate";
 export type CurrencyQuery = { sort: CurrencySort; descending: boolean; offset: number };
 export type CurrencyPage = { rows: SettingsCurrency[]; total: number };
 
@@ -28,10 +28,10 @@ export interface SettingsDb {
   currencies(): Promise<SettingsCurrency[]>;
   /** One page of the currency table, sorted and counted by the database (list_currencies, TABLE READ RULE). */
   page(q: CurrencyQuery): Promise<CurrencyPage>;
-  /** Errors: INVALID_VALUE (a 3-letter code, a symbol, 0–4 decimals, not already one). */
-  addCurrency(code: string, symbol: string, decimals: number): Promise<void>;
-  /** Errors: CURRENCY_LOCKED (code or decimals once money uses it), INVALID_VALUE (the base stays on), NOT_FOUND. */
-  updateCurrency(c: SettingsCurrency, next: { code: string; symbol: string; decimals: number; isActive: boolean }): Promise<void>;
+  /** Errors: INVALID_VALUE (a 3-letter code, a symbol, not already one). */
+  addCurrency(code: string, symbol: string): Promise<void>;
+  /** Errors: CURRENCY_LOCKED (the code once money uses it), INVALID_VALUE (the base stays on), NOT_FOUND. */
+  updateCurrency(c: SettingsCurrency, next: { code: string; symbol: string; isActive: boolean }): Promise<void>;
   /** Errors: BASE_CURRENCY_DELETE, CURRENCY_IN_USE, NOT_FOUND. */
   deleteCurrency(c: SettingsCurrency): Promise<void>;
   /** The number as the owner reads it: "1 USD = 1,310 IQD" is 1310 with base_per_unit (base IQD). Errors: INVALID_VALUE. */

@@ -17,7 +17,7 @@ import { newRequestKey } from "@fasolya/services/request-key";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "NOTE_REQUIRED", "INSUFFICIENT_FUNDS", "ALREADY_CANCELLED", "RATE_MISSING", "AMOUNT_REQUIRED",
+const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "NOTE_REQUIRED", "INSUFFICIENT_FUNDS", "ALREADY_CANCELLED", "RATE_MISSING", "AMOUNT_REQUIRED",
   "ITEMS_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -84,7 +84,7 @@ export function useCorrections(t: T) {
 
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w); key.current = null;
-    setForm({ amount: w.kind === "fix" ? amountText(w.money.amount, w.money.currency.decimals) : "", method: w.kind === "fix" ? w.money.method ?? "cash" : "cash",
+    setForm({ amount: w.kind === "fix" ? amountText(w.money.amount) : "", method: w.kind === "fix" ? w.money.method ?? "cash" : "cash",
       note: "", back: {}, toStock: true });
   }, []);
   const close = useCallback(() => setWin(null), []);
@@ -107,7 +107,7 @@ export function useCorrections(t: T) {
 
   const saveMoneyBack = useCallback(async () => {
     if (!detail) return;
-    const amount = parseAmount(form.amount, detail.base.decimals);
+    const amount = parseAmount(form.amount);
     if (!amount) return setProblem("AMOUNT_REQUIRED");
     if (!form.note.trim()) return setProblem("NOTE_REQUIRED");
     const id = detail.id;
@@ -124,7 +124,7 @@ export function useCorrections(t: T) {
   const saveFix = useCallback(async () => {
     if (win?.kind !== "fix") return;
     const m = win.money;
-    const amount = parseAmount(form.amount, m.currency.decimals);
+    const amount = parseAmount(form.amount);
     if (!amount) return setProblem("AMOUNT_REQUIRED");
     if (!form.note.trim()) return setProblem("NOTE_REQUIRED");
     await run(() => db.corrections.fixPayment(keyNow(), m.id, form.method, amount, m.amount, form.note), t("toast.fixed"));

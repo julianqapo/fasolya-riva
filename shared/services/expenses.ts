@@ -2,7 +2,7 @@
 // (expenditure_type), the expenses (expenditure, read through list_expenses), the cash in the drawer and the staff's tips per currency
 // (business_summary), the cash put in or taken out (add_take_money), and the functions that change them
 // (create_expenditure_type, update_expenditure_type, record_expenditure, cancel_expenditure, record_add_take_money,
-// cancel_add_take_money). Money in each currency's smallest unit. The page knows only this interface.
+// cancel_add_take_money). Money is a plain number in its currency (MONEY IS A NUMBER RULE). The page knows only this interface.
 import type { Currency, PaymentMethod } from "./bills.ts";
 
 export type ExpenseType = { id: number; name: string };

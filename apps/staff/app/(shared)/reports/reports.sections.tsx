@@ -21,7 +21,7 @@ import styles from "./reports.module.css";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: ReportsState; touch: boolean };
-const money = (n: number, c: Currency, language: Language) => formatMoney(n, c.code, c.decimals, language);
+const money = (n: number, c: Currency, language: Language) => formatMoney(n, c.code, language);
 
 export function PeriodStrip({ t, s }: Pick<P, "t" | "s">) {
   const tiles = (["today", "week", "month", "year"] as const).map((p) => ({ id: p, label: t(`period.${p}`) }));

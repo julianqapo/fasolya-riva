@@ -20,7 +20,7 @@ import { newRequestKey } from "@fasolya/services/request-key";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "RATE_MISSING", "PRODUCT_IS_PREPARED", "NEGATIVE_VALUE", "OVERPAY", "REFUND_TOO_BIG",
+const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "RATE_MISSING", "PRODUCT_IS_PREPARED", "NEGATIVE_VALUE", "OVERPAY", "REFUND_TOO_BIG",
   "INSUFFICIENT_FUNDS", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "NAME_REQUIRED", "AMOUNT_REQUIRED", "QUANTITY_REQUIRED",
   "PRODUCT_REQUIRED", "PERCENT_INVALID", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
@@ -137,10 +137,10 @@ export function useSuppliers(t: T, language: string) {
       setReceive({ idProduct: 0, quantity: "", total: "", expiry: "" }); setProductSearch("");
       if (!products) void withTimeout(db.suppliers.stockProducts()).then(setProducts).catch((e) => setProblem(errorCode(e)));
     }
-    if (w.kind === "pay" && inv) setPay({ type: "payment", method: "cash", idCurrency: inv.currency.id, amount: left ? amountText(left, inv.currency.decimals) : "", note: "" });
+    if (w.kind === "pay" && inv) setPay({ type: "payment", method: "cash", idCurrency: inv.currency.id, amount: left ? amountText(left) : "", note: "" });
     if (w.kind === "money") setPay((p) => ({ ...p, note: "" }));
     if (w.kind === "discount") setDiscountForm(detail?.discount
-      ? { type: detail.discount.type, value: detail.discount.type === "percent" ? String(detail.discount.value) : amountText(detail.discount.value, inv?.currency.decimals ?? 0) }
+      ? { type: detail.discount.type, value: detail.discount.type === "percent" ? String(detail.discount.value) : amountText(detail.discount.value) }
       : { type: "percent", value: "" });
   }, [data, products, db, inv, left, detail]);
   const close = useCallback(() => setWin(null), []);
@@ -192,7 +192,7 @@ export function useSuppliers(t: T, language: string) {
     if (!receive.idProduct) return setProblem("PRODUCT_REQUIRED");
     const quantity = quantityOf(receive.quantity);
     if (quantity === null) return setProblem("QUANTITY_REQUIRED");
-    const total = parseAmount(receive.total, inv.currency.decimals);
+    const total = parseAmount(receive.total);
     if (total === null) return setProblem("AMOUNT_REQUIRED");
     const name = pickText(products?.find((p) => p.id === receive.idProduct)?.name, language);
     await run(() => db.suppliers.receive(keyNow(), inv.id, receive.idProduct, quantity, total, receive.expiry || null), t("toast.received", { name }));
@@ -202,7 +202,7 @@ export function useSuppliers(t: T, language: string) {
   const payCurrency = data?.currencies.find((c) => c.id === pay.idCurrency) ?? inv?.currency ?? null;
   const savePay = useCallback(async () => {
     if (!inv || !payCurrency) return;
-    const amount = parseAmount(pay.amount, payCurrency.decimals);
+    const amount = parseAmount(pay.amount);
     if (!amount) return setProblem("AMOUNT_REQUIRED");
     await run(() => db.suppliers.pay(keyNow(), inv.id, pay.type, amount, payCurrency.id, pay.type === "write_off" ? null : pay.method, pay.note.trim() || null),
       t(`toast.${pay.type}`));
@@ -214,14 +214,13 @@ export function useSuppliers(t: T, language: string) {
   }, [win, pay.note, run, db, t]);
 
   // ── the invoice's discount ──
-  const discountValue = () => (discount.type === "percent"
-    ? (() => { const n = Number(discount.value.trim().replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))); return discount.value.trim() && n > 0 ? n : null; })()
-    : parseAmount(discount.value, inv?.currency.decimals ?? 0));
+  // a percent is read like an amount (MONEY IS A NUMBER RULE): 12.5 is 12.5%; above 100 is PERCENT_INVALID
+  const discountValue = () => parseAmount(discount.value);
   const saveDiscount = useCallback(async () => {
     if (!inv) return;
     const value = discountValue();
     if (!value) return setProblem("AMOUNT_REQUIRED");
-    if (discount.type === "percent" && (value > 100 || !Number.isInteger(value))) return setProblem("PERCENT_INVALID");
+    if (discount.type === "percent" && value > 100) return setProblem("PERCENT_INVALID");
     await run(() => db.suppliers.setDiscount(inv.id, { type: discount.type, value }), t("toast.discount"));
   }, [inv, discount, run, db, t]);   // discountValue reads the same discount and inv
   const removeDiscount = useCallback(async () => { if (inv) await run(() => db.suppliers.removeDiscount(inv.id), t("toast.discount_removed")); },

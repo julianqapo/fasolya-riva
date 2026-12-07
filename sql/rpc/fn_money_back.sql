@@ -1,4 +1,4 @@
--- fn_money_back(p_id_business bigint, p_id_staff bigint, p_id_reservation bigint, p_amount bigint,
+-- fn_money_back(p_id_business bigint, p_id_staff bigint, p_id_reservation bigint, p_amount numeric,
 --   p_refund_way public.payment_method, p_note text) RETURNS jsonb
 --
 -- RUNS ON:   both
@@ -16,15 +16,15 @@
 -- ACCESS:    internal, never granted. SET search_path = ''. 
 -- ERRORS:    INVALID_VALUE, INSUFFICIENT_FUNDS (by trigger)
 
-CREATE FUNCTION public.fn_money_back(p_id_business bigint, p_id_staff bigint, p_id_reservation bigint, p_amount bigint,
+CREATE FUNCTION public.fn_money_back(p_id_business bigint, p_id_staff bigint, p_id_reservation bigint, p_amount numeric,
   p_refund_way public.payment_method, p_note text)
 RETURNS jsonb
 LANGUAGE plpgsql
 SET search_path = ''
 AS $$
 DECLARE
-  v_rest bigint := COALESCE(p_amount, 0); v_base bigint; v_cust bigint; v_take bigint; v_open bigint; v_owes bigint;
-  r1 bigint := 0; r2 bigint := 0; r3 bigint := 0;
+  v_rest numeric := COALESCE(p_amount, 0); v_base bigint; v_cust bigint; v_take numeric; v_open numeric; v_owes numeric;
+  r1 numeric := 0; r2 numeric := 0; r3 numeric := 0;
 BEGIN
   IF v_rest <= 0 THEN RETURN pg_catalog.jsonb_build_object('debt', 0, 'write_off', 0, 'forgiven', 0, 'refund', 0); END IF;
   SELECT id INTO v_base FROM public.currency WHERE id_business = p_id_business AND is_base;
@@ -74,5 +74,5 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('debt', r1, 'write_off', r2, 'forgiven', r3, 'refund', v_rest);
 END
 $$;
-ALTER FUNCTION public.fn_money_back(bigint, bigint, bigint, bigint, public.payment_method, text) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.fn_money_back(bigint, bigint, bigint, bigint, public.payment_method, text) FROM PUBLIC;
+ALTER FUNCTION public.fn_money_back(bigint, bigint, bigint, numeric, public.payment_method, text) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.fn_money_back(bigint, bigint, bigint, numeric, public.payment_method, text) FROM PUBLIC;

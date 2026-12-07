@@ -2,12 +2,12 @@
 // currencies to choose from, the link name suggested from the business's name, and the same link-name rule the
 // database holds (register_business, SLUG RULE), so a wrong one is shown before sending. Its own file so it is tested.
 
-/** The base currencies offered at sign-up (code, symbol, decimal places: CURRENCY RULE). */
+/** The base currencies offered at sign-up (code and symbol; an amount is a plain number in any of them: MONEY IS A NUMBER RULE). */
 export const CURRENCIES = [
-  { code: "IQD", symbol: "IQD", decimals: 0 }, { code: "USD", symbol: "$", decimals: 2 }, { code: "EUR", symbol: "€", decimals: 2 },
-  { code: "SAR", symbol: "SAR", decimals: 2 }, { code: "AED", symbol: "AED", decimals: 2 }, { code: "KWD", symbol: "KWD", decimals: 3 },
-  { code: "JOD", symbol: "JOD", decimals: 3 }, { code: "TRY", symbol: "₺", decimals: 2 }, { code: "GBP", symbol: "£", decimals: 2 },
-  { code: "CAD", symbol: "CA$", decimals: 2 },
+  { code: "IQD", symbol: "IQD" }, { code: "USD", symbol: "$" }, { code: "EUR", symbol: "€" },
+  { code: "SAR", symbol: "SAR" }, { code: "AED", symbol: "AED" }, { code: "KWD", symbol: "KWD" },
+  { code: "JOD", symbol: "JOD" }, { code: "TRY", symbol: "₺" }, { code: "GBP", symbol: "£" },
+  { code: "CAD", symbol: "CA$" },
 ] as const;
 
 /** The time zones offered (the device's own is added first when it is not one of them). */

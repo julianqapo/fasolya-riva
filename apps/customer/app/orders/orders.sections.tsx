@@ -46,7 +46,7 @@ export function OrderList({ t, s, large }: { t: T; s: OrdersState; large: boolea
 export function OrderDetail({ t, lang, s }: Omit<ViewProps, "rtl">) {
   const i = s.item;
   if (!i) return <div className={ui.lines}><Empty icon={ShoppingBag} title={t("none.title")} line={t("none.line")} /></div>;
-  const c = i.place?.currency ?? { code: "", symbol: "", decimals: 0 };
+  const c = i.place?.currency ?? { code: "", symbol: "" };
   return (
     <>
       <div className={ui.head}><div className={ui.sub}>{i.place?.name} · {t(`kind.${i.type}`)}</div><b>{t("your_order")}</b></div>

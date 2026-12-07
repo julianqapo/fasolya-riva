@@ -25,17 +25,17 @@ before(async () => {
 after(async () => { if (!skip) await dev.close(); });
 
 test("a currency: added once with a 3-letter code and deleted while nothing uses it; the base stays", { skip }, async () => {
-  assert.equal(await code(owner.addCurrency("us", "£", 2)), "INVALID_VALUE");
-  assert.equal(await code(owner.addCurrency("USD", "$", 2)), "INVALID_VALUE");   // Riva already has dollars
-  assert.equal(await code(waiter.addCurrency("gbp", "£", 2)), "NO_PERMISSION");
-  await owner.addCurrency(" gbp ", "£", 2);
+  assert.equal(await code(owner.addCurrency("us", "£")), "INVALID_VALUE");
+  assert.equal(await code(owner.addCurrency("USD", "$")), "INVALID_VALUE");   // Riva already has dollars
+  assert.equal(await code(waiter.addCurrency("gbp", "£")), "NO_PERMISSION");
+  await owner.addCurrency(" gbp ", "£");
   const gbp = (await owner.currencies()).find((c) => c.code === "GBP")!;
-  assert.deepEqual({ ...gbp, id: 0 }, { id: 0, code: "GBP", symbol: "£", decimals: 2, isBase: false, isActive: true, rate: null });
+  assert.deepEqual({ ...gbp, id: 0 }, { id: 0, code: "GBP", symbol: "£", isBase: false, isActive: true, rate: null });
   await owner.deleteCurrency(gbp);
   assert.equal((await owner.currencies()).some((c) => c.code === "GBP"), false);
   const iqd = (await owner.currencies()).find((c) => c.isBase)!;
   assert.notEqual(await code(owner.deleteCurrency(iqd)), "OK");
-  assert.equal(await code(owner.updateCurrency(iqd, { code: iqd.code, symbol: iqd.symbol, decimals: iqd.decimals, isActive: false })), "INVALID_VALUE");
+  assert.equal(await code(owner.updateCurrency(iqd, { code: iqd.code, symbol: iqd.symbol, isActive: false })), "INVALID_VALUE");
 });
 
 test("a rate: typed the way it is read, either way round; a currency with a rate is in use and is turned off, never deleted", { skip }, async () => {

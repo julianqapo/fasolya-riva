@@ -99,7 +99,7 @@
   "error.AMOUNT_REQUIRED": "اكتب المبلغ، مثل 15000.",
   "error.QUANTITY_REQUIRED": "اكتب العدد، مثل 20 أو 2.5.",
   "error.PRODUCT_REQUIRED": "اضغط المنتج الذي استلمته.",
-  "error.PERCENT_INVALID": "النسبة عدد صحيح من 1 إلى 100.",
+  "error.PERCENT_INVALID": "النسبة لا تزيد على 100.",
   "help.title": "مساعدة: الموردون",
   "help.purpose": "من تشتري منهم، ما استلمته في كل فاتورة وما بقي عليك.",
   "help.step.1": "اضغط مورداً، ثم فاتورة جديدة حين تصل البضاعة.",

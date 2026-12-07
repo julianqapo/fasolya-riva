@@ -24,8 +24,8 @@ export type StaffSession = {
     timeZone: string };
 };
 
-/** What the owner types to create their business. The base currency's decimals: IQD 0, USD 2, KWD 3. */
-export type NewBusiness = { name: string; slug: string; timezone: string; currency: { code: string; symbol: string; decimals: number } };
+/** What the owner types to create their business. */
+export type NewBusiness = { name: string; slug: string; timezone: string; currency: { code: string; symbol: string } };
 
 export interface AuthService {
   /** The person signed in on this device, or null. When that cannot be read it fails, it never says null: OFFLINE, TIMEOUT,

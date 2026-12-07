@@ -1,4 +1,4 @@
--- write_off_debt(p_request_key uuid, p_id_business_customer bigint, p_id_reservation bigint, p_amount bigint, p_note text) RETURNS jsonb   [K]
+-- write_off_debt(p_request_key uuid, p_id_business_customer bigint, p_id_reservation bigint, p_amount numeric, p_note text) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
 -- PURPOSE:   Forgives all or part of a customer's debt on one bill (a customer who will never pay): a 'debt_write_off'
@@ -12,9 +12,9 @@
 -- CALLED BY: customers page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, NEGATIVE_VALUE, DEBT_OVERPAY
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, NEGATIVE_VALUE, DEBT_OVERPAY, AMOUNT_DECIMALS
 
-CREATE FUNCTION public.write_off_debt(p_request_key uuid, p_id_business_customer bigint, p_id_reservation bigint, p_amount bigint, p_note text)
+CREATE FUNCTION public.write_off_debt(p_request_key uuid, p_id_business_customer bigint, p_id_reservation bigint, p_amount numeric, p_note text)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -26,6 +26,8 @@ BEGIN
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'write_off_debt',
     pg_catalog.jsonb_build_object('bc', p_id_business_customer, 'r', p_id_reservation, 'a', p_amount));
   IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
+  -- NUMBER LIMIT RULE (0144), MONEY IS A NUMBER RULE (0244): refused here, before the column would round it
+  PERFORM public.fn_check_amount(p_amount, 'reservation', NULL);
   IF pg_catalog.btrim(COALESCE(p_note, '')) = '' THEN
     PERFORM public.fn_raise('NOTE_REQUIRED', 'a correction needs a note saying why', 'reservation', p_id_reservation);
   END IF;
@@ -44,6 +46,6 @@ BEGIN
   RETURN public.fn_request_key_finish(l.o_id_business, p_request_key, pg_catalog.jsonb_build_object('id', v_id));
 END
 $$;
-ALTER FUNCTION public.write_off_debt(uuid, bigint, bigint, bigint, text) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.write_off_debt(uuid, bigint, bigint, bigint, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.write_off_debt(uuid, bigint, bigint, bigint, text) TO authenticated;
+ALTER FUNCTION public.write_off_debt(uuid, bigint, bigint, numeric, text) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.write_off_debt(uuid, bigint, bigint, numeric, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.write_off_debt(uuid, bigint, bigint, numeric, text) TO authenticated;

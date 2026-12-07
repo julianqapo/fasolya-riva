@@ -11,10 +11,10 @@
 -- INPUTS:    the business (from the caller: the shop PC's own, or the server login's on the cloud)
 -- OUTPUT:    {"printer": {"hardware_id", "name", "paper_mm"} or null,
 --             "bills": [{"id_reservation", "kind": "bill" | "receipt", "since", "place", "order_type", "business",
---                        "opened_at", "closed_at", "currency": {"code", "symbol", "decimal_places"} (the base currency),
+--                        "opened_at", "closed_at", "currency": {"code", "symbol"} (the base currency),
 --                        "total", "final_total", "paid", "lines": [{"product", "quantity", "price", "amount"}],
 --                        "money": [{"type", "method", "change", "amount", "currency": {…}, "customer"}]}]}
---            amounts in the smallest unit of their currency (the bill's in the base currency), as the tables keep them
+--            amounts as plain numbers in their currency (the bill's in the base currency), as the tables keep them (MONEY IS A NUMBER RULE)
 -- TABLES:    printer, reservation, reservation_order, product, reservation_transaction, currency, business_customer, place,
 --            business (read)
 -- LOCKS:     none: a read; marking is compare-and-set on the time it waits since (mark_bill_printed)
@@ -47,13 +47,13 @@ AS $$
       'place', (SELECT COALESCE(pl.characters, '') || pl.number FROM public.place pl WHERE pl.id_business = w.id_business AND pl.id = w.id_place),
       'business', (SELECT b.name FROM public.business b WHERE b.id = w.id_business),
       'opened_at', w.created_at, 'closed_at', w.discharged_at,
-      'currency', (SELECT pg_catalog.jsonb_build_object('code', c.code, 'symbol', c.symbol, 'decimal_places', c.decimal_places)
+      'currency', (SELECT pg_catalog.jsonb_build_object('code', c.code, 'symbol', c.symbol)
                      FROM public.currency c WHERE c.id_business = w.id_business AND c.is_base),
       'total', w.total, 'final_total', w.final_total, 'paid', w.paid,
       -- one line per dish and price; "amount" adds each row's own rounding, so the lines add up to the total exactly
       'lines', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('product', p.name, 'quantity', x.q, 'price', x.price_sell,
                   'amount', x.amount) ORDER BY x.first)
-                FROM (SELECT o.id_product, o.price_sell, pg_catalog.sum(o.quantity) AS q, pg_catalog.sum(pg_catalog.round(o.quantity * o.price_sell)) AS amount,
+                FROM (SELECT o.id_product, o.price_sell, pg_catalog.sum(o.quantity) AS q, pg_catalog.sum(pg_catalog.round(o.quantity * o.price_sell, 3)) AS amount,
                              pg_catalog.min(o.id) AS first
                         FROM public.reservation_order o
                        WHERE o.id_business = w.id_business AND o.id_reservation = w.id AND NOT o.is_deleted
@@ -62,7 +62,7 @@ AS $$
       -- a cancelled row and the row that cancels it share type, method, currency and customer, so they add up to 0
       'money', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('type', m.type, 'method', m.payment_method, 'change', m.is_change,
                   'amount', m.amount,
-                  'currency', (SELECT pg_catalog.jsonb_build_object('code', c.code, 'symbol', c.symbol, 'decimal_places', c.decimal_places)
+                  'currency', (SELECT pg_catalog.jsonb_build_object('code', c.code, 'symbol', c.symbol)
                                  FROM public.currency c WHERE c.id_business = w.id_business AND c.id = m.id_currency),
                   'customer', (SELECT bc.name FROM public.business_customer bc WHERE bc.id_business = w.id_business AND bc.id = m.id_business_customer))
                   ORDER BY m.first)

@@ -1,4 +1,4 @@
--- ask_debt(p_id_join_table bigint, p_amount bigint) RETURNS jsonb
+-- ask_debt(p_id_join_table bigint, p_amount numeric) RETURNS jsonb
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   DEBT CONFIRMED FIRST RULE (0235): staff ask a guest who joined the table to confirm a debt (fn_ask_debt). The
@@ -13,7 +13,7 @@
 --            staff / customer from the login, never from inputs (RPC ONLY RULE).
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, HYBRID_READ_ONLY, and those of fn_ask_debt
 
-CREATE FUNCTION public.ask_debt(p_id_join_table bigint, p_amount bigint)
+CREATE FUNCTION public.ask_debt(p_id_join_table bigint, p_amount numeric)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -31,6 +31,6 @@ BEGIN
   RETURN v;
 END
 $$;
-ALTER FUNCTION public.ask_debt(bigint, bigint) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.ask_debt(bigint, bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.ask_debt(bigint, bigint) TO authenticated;
+ALTER FUNCTION public.ask_debt(bigint, numeric) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.ask_debt(bigint, numeric) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ask_debt(bigint, numeric) TO authenticated;

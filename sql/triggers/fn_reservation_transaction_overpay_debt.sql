@@ -20,7 +20,7 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE o public.reservation_transaction%ROWTYPE; v_type public.reservation_transaction_type; v_res bigint; v_cust bigint;
-        v_amt bigint; v_owed bigint;
+        v_amt numeric; v_owed numeric;
 BEGIN
   IF NEW.id_reversed_transaction IS NOT NULL THEN
     SELECT * INTO o FROM public.reservation_transaction WHERE id_business = NEW.id_business AND id = NEW.id_reversed_transaction;

@@ -18,8 +18,8 @@
 --   id                (bigint) row number (sync addresses rows by id)
 --   id_business       (bigint) the business
 --   id_product        (bigint) the product
---   -price (BASE currency, smallest unit. 0 or more, never negative: CHECK below)
---     Type: bigint.
+--   -price (BASE currency. 0 or more, never negative: CHECK below)
+--     Type: numeric(19,3).
 --     0 = free.
 --   updated_at        (timestamptz)
 --   -updated_by_staff (nullable. who set the current price)
@@ -69,7 +69,7 @@ CREATE TABLE public.product_price (
   id               bigserial   NOT NULL,
   id_business      bigint      NOT NULL,
   id_product       bigint      NOT NULL,
-  price            bigint      NOT NULL,
+  price            numeric(19,3)      NOT NULL,
   updated_at       timestamptz NOT NULL DEFAULT pg_catalog.now(),
   updated_by_staff bigint      NULL,
   CONSTRAINT product_price_pkey PRIMARY KEY (id_business, id),

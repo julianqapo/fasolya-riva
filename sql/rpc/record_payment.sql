@@ -1,12 +1,12 @@
--- record_payment(p_request_key uuid, p_id_reservation bigint, p_amount bigint, p_id_currency bigint,
---   p_payment_method public.payment_method, p_change_amount bigint DEFAULT 0, p_change_id_currency bigint DEFAULT NULL,
---   p_tip_amount bigint DEFAULT 0, p_keep_change boolean DEFAULT false, p_note text DEFAULT NULL, p_pay_for bigint DEFAULT NULL)
+-- record_payment(p_request_key uuid, p_id_reservation bigint, p_amount numeric, p_id_currency bigint,
+--   p_payment_method public.payment_method, p_change_amount numeric DEFAULT 0, p_change_id_currency bigint DEFAULT NULL,
+--   p_tip_amount numeric DEFAULT 0, p_keep_change boolean DEFAULT false, p_note text DEFAULT NULL, p_pay_for numeric DEFAULT NULL)
 --   RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
 -- PURPOSE:   A payment on a bill before it closes (paying in parts), with change and tip (fn_take_payment).
 --            An open bill may be paid above its total; close_bill gives the extra back (OPEN BILL RULE).
--- INPUTS:    p_request_key; the bill; the money handed over (amount in the currency's smallest unit, currency,
+-- INPUTS:    p_request_key; the bill; the money handed over (amount as typed, a plain number with at most 3 decimals, MONEY IS A NUMBER RULE; currency,
 --            method); change given back; a tip, or keep the change; a note; with keep the change, what this money
 --            pays for (0232: the rest of the bill goes on a debt, a write-off or another payer)
 -- OUTPUT:    see fn_take_payment
@@ -18,9 +18,9 @@
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, and those of fn_take_payment
 
-CREATE FUNCTION public.record_payment(p_request_key uuid, p_id_reservation bigint, p_amount bigint, p_id_currency bigint,
-  p_payment_method public.payment_method, p_change_amount bigint DEFAULT 0, p_change_id_currency bigint DEFAULT NULL,
-  p_tip_amount bigint DEFAULT 0, p_keep_change boolean DEFAULT false, p_note text DEFAULT NULL, p_pay_for bigint DEFAULT NULL)
+CREATE FUNCTION public.record_payment(p_request_key uuid, p_id_reservation bigint, p_amount numeric, p_id_currency bigint,
+  p_payment_method public.payment_method, p_change_amount numeric DEFAULT 0, p_change_id_currency bigint DEFAULT NULL,
+  p_tip_amount numeric DEFAULT 0, p_keep_change boolean DEFAULT false, p_note text DEFAULT NULL, p_pay_for numeric DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -40,6 +40,6 @@ BEGIN
   RETURN public.fn_request_key_finish(l.o_id_business, p_request_key, v_res);
 END
 $$;
-ALTER FUNCTION public.record_payment(uuid, bigint, bigint, bigint, public.payment_method, bigint, bigint, bigint, boolean, text, bigint) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.record_payment(uuid, bigint, bigint, bigint, public.payment_method, bigint, bigint, bigint, boolean, text, bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.record_payment(uuid, bigint, bigint, bigint, public.payment_method, bigint, bigint, bigint, boolean, text, bigint) TO authenticated;
+ALTER FUNCTION public.record_payment(uuid, bigint, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, text, numeric) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.record_payment(uuid, bigint, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, text, numeric) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.record_payment(uuid, bigint, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, text, numeric) TO authenticated;

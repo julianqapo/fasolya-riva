@@ -10,7 +10,7 @@ test("every event has its text in every language, with nothing left unfilled", (
     ["order_cancelled", "customer"], ["debt_question", "customer"], ["debt_denied", "staff"], ["paid_time_ends", "owner"],
     ["debt_request", "customer"]];
   const data = { business: "Riva", bill: 412, order_type: "delivery" as const, lines: 3, reason: "the grill broke", amount: 1500000, currency: "IQD",
-    decimals: 0, days: 3 };
+    days: 3 };
   for (const [e, a] of events) for (const l of ["en", "ar", "syr", "ku"] as const) {
     const m = messageFor(e, a, data, l);
     assert.ok(m.title && m.body && m.url.startsWith("/"), `${e} ${a} ${l}`);
@@ -23,9 +23,9 @@ test("each says what happened, with its numbers", () => {
     { title: "New online order", body: "Takeaway · 2 dishes · answer within 30 minutes", url: "/online-orders/" });
   assert.equal(messageFor("order_done", "customer", { business: "Riva", order_type: "delivery" }, "en").title, "Riva");
   assert.equal(messageFor("order_done", "customer", { business: "Riva", order_type: "takeaway" }, "en").body, "Your order is ready.");
-  assert.equal(messageFor("debt_question", "customer", { bill: 7, amount: 150, currency: "CAD", decimals: 2 }, "en").body,
+  assert.equal(messageFor("debt_question", "customer", { bill: 7, amount: 1.5, currency: "CAD" }, "en").body,
     "Confirm or deny a debt of 1.50 CAD on bill #7.");
-  assert.equal(messageFor("debt_request", "customer", { business: "Riva", amount: 10000, currency: "IQD", decimals: 0 }, "en").body,
+  assert.equal(messageFor("debt_request", "customer", { business: "Riva", amount: 10000, currency: "IQD" }, "en").body,
     "Confirm or deny a debt of 10,000 IQD. The bill stays open until you answer.");
   assert.equal(messageFor("paid_time_ends", "owner", { business: "Riva", days: 1 }, "en").title, "Your paid time ends tomorrow");
   assert.equal(messageFor("debt_denied", "staff", { bill: 9 }, "ar").url, "/customers/");
@@ -34,7 +34,7 @@ test("each says what happened, with its numbers", () => {
 // a customer's notification must open a page the customer app really has: "/account/debts/" did not exist, so tapping
 // "Confirm this debt" opened "page not found"
 test("every customer notification opens a real customer app page", () => {
-  const data = { business: "Riva", bill: 7, order_type: "takeaway" as const, reason: "x", amount: 150, currency: "CAD", decimals: 2 };
+  const data = { business: "Riva", bill: 7, order_type: "takeaway" as const, reason: "x", amount: 1.5, currency: "CAD" };
   for (const e of ["order_done", "order_cancelled", "debt_question", "debt_request"] as const) {
     const path = messageFor(e, "customer", data, "en").url.split("?")[0].replace(/\/$/, "");
     assert.ok(existsSync(new URL(`../../../apps/customer/app${path}/page.tsx`, import.meta.url)), `${e} opens ${path}, which the customer app does not have`);

@@ -63,7 +63,7 @@ BEGIN
       WHERE t.id_customer = v_me AND r.created_at >= v_since), '[]'::jsonb),
     -- every place these orders are at, once: its link, name and base currency (0147), so the app shows "Riva · Preparing"
     'businesses', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', b.id, 'slug', b.organization_slug, 'name', b.name,
-       'currency', (SELECT pg_catalog.jsonb_build_object('code', c.code, 'symbol', c.symbol, 'decimal_places', c.decimal_places)
+       'currency', (SELECT pg_catalog.jsonb_build_object('code', c.code, 'symbol', c.symbol)
                       FROM public.currency c WHERE c.id_business = b.id AND c.is_base)))
        FROM public.business b WHERE b.id IN (
          SELECT id_business FROM public.reservation_order_pending WHERE id_customer = v_me AND created_at > pg_catalog.now() - interval '30 days' AND created_at >= v_since

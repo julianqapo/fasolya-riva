@@ -21,7 +21,8 @@ SELECT is(atk.val(atk.cust(atk.c(1)), 'SELECT public.get_my_bill(902)'), NULL, '
 
 -- get_business: the base currency, also before signing in
 SELECT is((atk.val(atk.anon(), $$SELECT public.get_business('atk-rest')$$) -> 'currency' ->> 'code'), 'IQD', 'N27 a visitor sees the base currency');
-SELECT is((atk.val(atk.anon(), $$SELECT public.get_business('atk-rest')$$) -> 'currency' ->> 'decimal_places')::int, 0, 'N27 with its decimals');
+SELECT is((atk.val(atk.anon(), $$SELECT public.get_business('atk-rest')$$) -> 'currency') ? 'decimal_places', false,
+  'N27 with no decimal places: money is a plain number (MONEY IS A NUMBER RULE, 0244)');
 
 -- get_menu: the description written by the owner
 SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.set_product_description(5001, '{"en":"With rice"}')$$, 'N27 the owner writes a description');
@@ -34,7 +35,7 @@ SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(atk.cust(atk.c(5)),
 SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5001,"quantity":2}]', 'on_site', NULL, NULL)$$,
   'N27 c1 orders at the table');
 SELECT is((atk.val(atk.cust(atk.c(1)), 'SELECT public.list_my_orders()') -> 'waiting' -> 0 -> 'product' ->> 'en'), 'Dish', 'N27 the waiting line names its dish');
-SELECT is((atk.val(atk.cust(atk.c(1)), 'SELECT public.list_my_orders()') -> 'waiting' -> 0 ->> 'price_shown')::bigint, 15000::bigint, 'N27 with the price shown');
+SELECT is((atk.val(atk.cust(atk.c(1)), 'SELECT public.list_my_orders()') -> 'waiting' -> 0 ->> 'price_shown')::numeric, 15000::numeric, 'N27 with the price shown');
 SELECT is((atk.val(atk.cust(atk.c(1)), 'SELECT public.list_my_orders()') -> 'businesses' -> 0 ->> 'id')::bigint, 901::bigint, 'N27 and the place it is at');
 SELECT is(jsonb_array_length(atk.val(atk.cust(atk.c(2)), 'SELECT public.list_my_orders()') -> 'waiting'), 0, 'N27 c2 never sees c1''s order');
 

@@ -31,7 +31,7 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
   const w = s.win;
   const d = s.data;
   const c = s.currency;
-  const pad = c && d && <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("amount")} currency={c.code} decimals={c.decimals}
+  const pad = c && d && <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("amount")} currency={c.code}
     eraseLabel={t("erase")} touch={touch} currencies={d.currencies} currencyId={s.form.idCurrency} onCurrency={(id) => s.setForm("idCurrency", id)}
     currencyLabel={t("currency")} />;
   const drawerNow = d?.drawer.find((x) => x.currency.id === s.form.idCurrency);

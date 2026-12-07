@@ -29,7 +29,7 @@
 --   id                    (bigint) the row
 --   id_business           (bigint) the business that may use the cloud during this month
 --   id_subscription_plan  (bigint) the plan of this month (the default plan for the free month)
---   fee                   (bigint) what was paid, in the smallest unit of currency_code, copied from the plan at payment;
+--   fee                   (bigint) what was paid, in cents of currency_code (MONEY IS A NUMBER RULE: the one amount kept in cents), copied from the plan at payment;
 --                         0 for the free month
 --   currency_code         (char 3) the currency of fee, copied from the plan
 --   payment_ref           (varchar 255) the payment provider's own id of the payment (e.g. a Stripe payment id); NULL

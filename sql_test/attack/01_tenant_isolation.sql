@@ -16,7 +16,7 @@ SELECT atk.val(atk.owner(901), $$SELECT public.create_place(gen_random_uuid(), 7
 SELECT atk.val(atk.owner(901), $$SELECT public.create_booking(gen_random_uuid(), 5000, now() + interval '3 days', 2, 'Omar', NULL)$$);
 SELECT atk.val(atk.owner(901), $$SELECT public.find_or_create_business_customer('Lina', '07733333333')$$);
 SELECT atk.val(atk.owner(901), $$SELECT public.add_staff('cook', 'Pass#1234')$$);
-SELECT atk.val(atk.owner(901), $$SELECT public.add_currency('EUR', 'E', 2)$$);
+SELECT atk.val(atk.owner(901), $$SELECT public.add_currency('EUR', 'E')$$);
 SELECT atk.val(atk.owner(901), $$SELECT public.create_menu(gen_random_uuid(), '{"en":"Bar","ar":"-","syr":"-","ku":"-"}')$$);
 SELECT atk.val(atk.owner(901), $$SELECT public.add_shortcut_order('no onion')$$);
 SELECT
@@ -78,8 +78,8 @@ SELECT atk.refused(atk.staff(902, 5003), format('SELECT public.mark_booking_arri
 -- A03: the same id in both businesses: the action lands on the caller's own row only
 SELECT (SELECT total FROM public.reservation WHERE id_business = 901 AND id = 5000) AS total_901 \gset
 SELECT atk.allowed(atk.staff(902, 5003), 'SELECT public.send_order(gen_random_uuid(), 5000, ''[{"id_product":5001,"quantity":1}]'')', 'A03 allowed: 902 adds a dish to its own bill 5000');
-SELECT is((SELECT total FROM public.reservation WHERE id_business = 901 AND id = 5000), :total_901::bigint, 'A03 901''s bill 5000 (same id) unchanged');
-SELECT is((SELECT total FROM public.reservation WHERE id_business = 902 AND id = 5000), 16500::bigint, 'A03 902''s bill 5000 = cola + dish');
+SELECT is((SELECT total FROM public.reservation WHERE id_business = 901 AND id = 5000), :total_901::numeric, 'A03 901''s bill 5000 (same id) unchanged');
+SELECT is((SELECT total FROM public.reservation WHERE id_business = 902 AND id = 5000), 16500::numeric, 'A03 902''s bill 5000 = cola + dish');
 
 -- A04: forged claims: the business of one login with the staff id of another business's owner
 SELECT atk.refused(jsonb_build_object('role', 'authenticated', 'sub', gen_random_uuid(), 'id_business', 901,
@@ -97,7 +97,7 @@ SELECT atk.refused(atk.staff(902, 5003), format('SELECT public.find_or_create_ap
 -- request keys belong to one business: the same key in two businesses is two actions
 SELECT atk.allowed(atk.owner(901), $$SELECT public.record_add_take_money('aaaaaaaa-0000-4000-8000-000000000001', 1000, 5000)$$, 'A10 key K in 901');
 SELECT atk.allowed(atk.owner(902), $$SELECT public.record_add_take_money('aaaaaaaa-0000-4000-8000-000000000001', 2000, 5000)$$, 'A10 the same key K in 902 is its own action');
-SELECT is((SELECT balance FROM public.business_summary WHERE id_business = 902 AND id_currency = 5000), 2000::bigint, 'A10 902''s drawer got its own 2,000');
+SELECT is((SELECT balance FROM public.business_summary WHERE id_business = 902 AND id_currency = 5000), 2000::numeric, 'A10 902''s drawer got its own 2,000');
 
 SELECT * FROM finish();
 ROLLBACK;

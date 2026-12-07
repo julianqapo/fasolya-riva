@@ -21,10 +21,10 @@
 --   id             (bigint) a plain row number; sync needs a column named id
 --   id_business    (bigint) the business
 --   id_currency    (bigint) the currency
---   balance        (bigint) drawer cash at the month's end
---   debt           (bigint) owed to suppliers at the month's end
---   customer_debt  (bigint) owed by customers at the month's end (base row only)
---   tips           (bigint) tips not yet handed out at the month's end
+--   balance        (numeric(19,3)) drawer cash at the month's end
+--   debt           (numeric(19,3)) owed to suppliers at the month's end
+--   customer_debt  (numeric(19,3)) owed by customers at the month's end (base row only)
+--   tips           (numeric(19,3)) tips not yet handed out at the month's end
 --   -period_month (date, NOT NULL. The 1st day of the month this snapshot covers, in the
 --                  business's time zone.)
 --   created_at, updated_at (timestamptz)
@@ -50,10 +50,10 @@ CREATE TABLE public.monthly_business_summary_snapshot (
   id            bigserial   NOT NULL,
   id_business   bigint      NOT NULL,
   id_currency   bigint      NOT NULL,
-  balance       bigint      NOT NULL,
-  debt          bigint      NOT NULL,
-  customer_debt bigint      NOT NULL,
-  tips          bigint      NOT NULL,
+  balance       numeric(19,3)      NOT NULL,
+  debt          numeric(19,3)      NOT NULL,
+  customer_debt numeric(19,3)      NOT NULL,
+  tips          numeric(19,3)      NOT NULL,
   period_month  date        NOT NULL,
   created_at    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   updated_at    timestamptz NOT NULL DEFAULT pg_catalog.now(),

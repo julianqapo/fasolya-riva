@@ -13,6 +13,6 @@ What it is for: what the Suppliers page needs from the database, as one interfac
   no payment method), `cancelMoney` (cancel_invoice_transaction), `setDiscount`/`removeDiscount` (on the invoice only).
 - `supabase/suppliers.ts`, tested on real rows in `supabase/suppliers.int.test.ts`: Riva's owner adds a supplier on the
   development database, receives stock on an invoice from the paper, pays, writes off the rounding, gives a discount and
-  cancels, every check against the database's totals (OVERPAY, REFUND_TOO_BIG, PRODUCT_IS_PREPARED, a whole percent, a
+  cancels, every check against the database's totals (OVERPAY, REFUND_TOO_BIG, PRODUCT_IS_PREPARED, a percent above 100, a
   request key counted once; NO DUMMY DATA RULE). Names and columns are checked
   against `sql/` by `supabase/contract.test.ts`.

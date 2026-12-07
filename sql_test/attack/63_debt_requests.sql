@@ -43,7 +43,7 @@ SELECT is((SELECT count(*) FROM public.log WHERE id_business = 901 AND table_nam
 -- the customer sees their own request only
 SELECT is((atk.val(atk.cust(atk.c(1)), 'SELECT public.list_my_debt_requests()') -> 0) - 'asked_at',
   jsonb_build_object('id_business', 901, 'id', :r1, 'business', 'Attack 901', 'slug', (SELECT organization_slug FROM public.business WHERE id = 901),
-    'amount', 1500, 'currency', 'IQD', 'decimals', (SELECT decimal_places FROM public.currency WHERE id_business = 901 AND is_base)),
+    'amount', 1500, 'currency', 'IQD'),
   'N36 c1 sees which place asks how much');
 SELECT is(atk.val(atk.cust(atk.c(2)), 'SELECT public.list_my_debt_requests()'), '[]'::jsonb, 'N36 c2 sees nobody else''s');
 
@@ -92,7 +92,7 @@ SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_r
   'CUSTOMER_NAME_TAKEN', 'N36 the same name typed again, in other capitals');
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill('63636363-0000-4000-8000-000000000001', 5000, 'debt', p_id_debt_request => %s, p_name => 'Customer c1 Hassan')$$, :r1),
   'N36 bill 5000 closes on c1''s confirmed debt, under the full name typed');
-SELECT is((SELECT name || '|' || phone_number || '|' || debt FROM public.business_customer WHERE id_business = 901 AND id_customer = atk.c(1)),
+SELECT is((SELECT name || '|' || phone_number || '|' || trim_scale(debt) FROM public.business_customer WHERE id_business = 901 AND id_customer = atk.c(1)),
   'Customer c1 Hassan|07722222222|1500', 'N36 c1 is the business''s customer, with the phone they chose and the debt');
 SELECT is((SELECT id_debt_request FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = 5000 AND type = 'debt'), :r1::bigint,
   'N36 the debt names the request');

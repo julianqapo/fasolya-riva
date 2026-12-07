@@ -12,13 +12,14 @@ find it by it), the owner's own username and password login, the saved order not
 As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 - **Top bar:** **Currencies / Business / Notes** (Apple's segmented switch), with **+ Currency** or **+ Note** at its end (the
   phone: under the large title). Why three parts: one page with all of it would scroll; each part fits the screen.
-- **Currencies:** the shared Table (Currency, Symbol, Decimals, Rate read the natural way: "1 USD = 1,310 IQD"; Base or
+- **Currencies:** the shared Table (Currency, Symbol, Rate read the natural way: "1 USD = 1,310 IQD"; Base or
   Off at the end), sorted by the heading tapped, 50 at a time; "2 of 2 currencies" under it. A switched-off one is faded.
 - **The currency picked** (the detail column; the first until one is tapped): Base currency, Taken at the counter or
-  Switched off; its symbol, decimals and rate; **Taken at the counter** as a switch saved the moment it is turned (the
+  Switched off; its symbol and rate; **Taken at the counter** as a switch saved the moment it is turned (the
   base always stays on); **Remove**, **Set rate**, **Edit**.
-- **Windows** (ADD AND CHANGE IN A WINDOW): a currency (code, symbol, decimals 0–4 as pills; the code and decimals stay
-  once money uses it: CURRENCY_LOCKED), remove (a warning; a currency money uses cannot be removed: CURRENCY_IN_USE), its
+- **Windows** (ADD AND CHANGE IN A WINDOW): a currency (code and symbol; the code stays once money uses it:
+  CURRENCY_LOCKED. No decimal places: an amount is typed as it is said, 1.5 is 1.5, MONEY IS A NUMBER RULE. Why: the owner
+  had to choose "decimals" without knowing what it meant, and a wrong choice broke every amount of that currency), remove (a warning; a currency money uses cannot be removed: CURRENCY_IN_USE), its
   rate (which way round you say it, then the number: the database keeps it with 15 decimals, RATE PRECISION RULE), closing
   (a warning, the email re-sign-in it needs: OWNER REAUTH RULE, and typing a word to confirm). The studio's closing window
   asks for an email password, but owners have none (EMAIL CODE LOGIN RULE), so the word and the fresh email sign-in stay.

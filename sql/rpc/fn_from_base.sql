@@ -1,13 +1,11 @@
--- fn_from_base(p_amount_base bigint, p_rate numeric, p_base_dec integer, p_to_dec integer) RETURNS bigint
+-- fn_from_base(p_amount_base numeric, p_rate numeric) RETURNS numeric
 --
 -- RUNS ON:   both
--- PURPOSE:   Converts a base amount to another currency at that currency's rate, exact decimals,
---            rounded half away from zero (MONEY MATH RULE).
--- INPUTS:    p_amount_base  base smallest units
---            p_rate         base major units per 1 major unit of the other currency
---            p_base_dec     decimal places of the base currency
---            p_to_dec       decimal places of the other currency
--- OUTPUT:    the amount in the other currency's smallest unit.
+-- PURPOSE:   Converts a base amount to another currency at that currency's rate: the amount divided by the rate, rounded
+--            to 3 digits after the point, half away from zero (MONEY MATH RULE, MONEY IS A NUMBER RULE).
+-- INPUTS:    p_amount_base  the amount in the base currency
+--            p_rate         base units per 1 unit of the other currency
+-- OUTPUT:    the amount in the other currency. Example: 1,965 IQD at 1,310 → 1.5 USD.
 -- TABLES:    none
 -- LOCKS:     none
 -- CHECKS:    none
@@ -15,14 +13,13 @@
 -- ACCESS:    internal. SET search_path = ''.
 -- ERRORS:    division by zero only if a rate were 0, which every rate CHECK refuses.
 
-CREATE FUNCTION public.fn_from_base(p_amount_base bigint, p_rate numeric, p_base_dec integer, p_to_dec integer)
-RETURNS bigint
+CREATE FUNCTION public.fn_from_base(p_amount_base numeric, p_rate numeric)
+RETURNS numeric
 LANGUAGE sql
 IMMUTABLE
 SET search_path = ''
 AS $$
-  SELECT pg_catalog.round(p_amount_base::numeric / p_rate
-           * pg_catalog.power(10::numeric, (p_to_dec - p_base_dec)::numeric))::bigint
+  SELECT pg_catalog.round(p_amount_base / p_rate, 3)
 $$;
-ALTER FUNCTION public.fn_from_base(bigint, numeric, integer, integer) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.fn_from_base(bigint, numeric, integer, integer) FROM PUBLIC;
+ALTER FUNCTION public.fn_from_base(numeric, numeric) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.fn_from_base(numeric, numeric) FROM PUBLIC;

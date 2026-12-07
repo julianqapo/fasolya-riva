@@ -69,7 +69,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
               <Problem t={t} code={s.problem} />
             </div>
             <AmountPad value={s.form.total} onChange={(v) => s.setForm("total", v)} label={t("paper_total")} currency={batch.currency.code}
-              decimals={batch.currency.decimals} eraseLabel={t("erase")} touch={touch} />
+              eraseLabel={t("erase")} touch={touch} />
           </div></div>
         )}
       </Modal>
@@ -111,7 +111,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
               <Problem t={t} code={s.problem} />
             </div>
             <AmountPad value={s.form.total} onChange={(v) => s.setForm("total", v)} label={t("produce_cost")} currency={s.base.code}
-              decimals={s.base.decimals} eraseLabel={t("erase")} touch={touch} />
+              eraseLabel={t("erase")} touch={touch} />
           </div></div>
         )}
       </Modal>

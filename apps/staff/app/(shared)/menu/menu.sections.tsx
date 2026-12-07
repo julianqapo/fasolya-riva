@@ -26,7 +26,7 @@ import styles from "./menu.module.css";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: MenuState; touch: boolean };
 
-const money = (s: MenuState, language: Language, n: number) => formatMoney(n, s.currency.code, s.currency.decimals, language);
+const money = (s: MenuState, language: Language, n: number) => formatMoney(n, s.currency.code, language);
 const qty = (n: number, language: Language) => formatNumber(n, language, Number.isInteger(n) ? 0 : 3);
 
 /** The search, + Section and + Product, small, at the end of the top bar (large screen, tablet); the phone has the search

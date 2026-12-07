@@ -1,4 +1,4 @@
--- receive_stock(p_request_key uuid, p_id_product bigint, p_quantity numeric, p_total_cost bigint, p_source public.batch_source,
+-- receive_stock(p_request_key uuid, p_id_product bigint, p_quantity numeric, p_total_cost numeric, p_source public.batch_source,
 --   p_id_invoice bigint DEFAULT NULL, p_expiry_date date DEFAULT NULL) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
@@ -20,7 +20,7 @@
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, PRODUCT_IS_PREPARED, NEGATIVE_VALUE, INVALID_VALUE,
 --            QUANTITY_DECIMALS, NUMBER_TOO_BIG (the quantity, the total or the cost of one: NUMBER LIMIT RULE, 0144)
 
-CREATE FUNCTION public.receive_stock(p_request_key uuid, p_id_product bigint, p_quantity numeric, p_total_cost bigint, p_source public.batch_source,
+CREATE FUNCTION public.receive_stock(p_request_key uuid, p_id_product bigint, p_quantity numeric, p_total_cost numeric, p_source public.batch_source,
   p_id_invoice bigint DEFAULT NULL, p_expiry_date date DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -64,6 +64,6 @@ BEGIN
   RETURN public.fn_request_key_finish(l.o_id_business, p_request_key, pg_catalog.jsonb_build_object('id_product_finish', v_id));
 END
 $$;
-ALTER FUNCTION public.receive_stock(uuid, bigint, numeric, bigint, public.batch_source, bigint, date) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.receive_stock(uuid, bigint, numeric, bigint, public.batch_source, bigint, date) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.receive_stock(uuid, bigint, numeric, bigint, public.batch_source, bigint, date) TO authenticated;
+ALTER FUNCTION public.receive_stock(uuid, bigint, numeric, numeric, public.batch_source, bigint, date) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.receive_stock(uuid, bigint, numeric, numeric, public.batch_source, bigint, date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.receive_stock(uuid, bigint, numeric, numeric, public.batch_source, bigint, date) TO authenticated;

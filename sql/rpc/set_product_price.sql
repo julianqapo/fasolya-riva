@@ -1,9 +1,9 @@
--- set_product_price(p_id_product bigint, p_price bigint) RETURNS jsonb
+-- set_product_price(p_id_product bigint, p_price numeric) RETURNS jsonb
 --
 -- RUNS ON:   both
 -- PURPOSE:   Sets a product's current price in the base currency (0 = free). The history row is written by trigger.
 --            Lines already on bills keep the price they were sold at.
--- INPUTS:    the product; the price in the base currency's smallest unit
+-- INPUTS:    the product; the price in the base currency, as typed (MONEY IS A NUMBER RULE)
 -- OUTPUT:    {"id": the row}
 -- TABLES:    product (read), product_price (upsert), log
 -- LOCKS:     business lock and staff row; the product's price row FOR UPDATE
@@ -14,7 +14,7 @@
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, NEGATIVE_VALUE, NUMBER_TOO_BIG
 
-CREATE FUNCTION public.set_product_price(p_id_product bigint, p_price bigint)
+CREATE FUNCTION public.set_product_price(p_id_product bigint, p_price numeric)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -37,6 +37,6 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('id', v_id);
 END
 $$;
-ALTER FUNCTION public.set_product_price(bigint, bigint) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.set_product_price(bigint, bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.set_product_price(bigint, bigint) TO authenticated;
+ALTER FUNCTION public.set_product_price(bigint, numeric) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.set_product_price(bigint, numeric) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.set_product_price(bigint, numeric) TO authenticated;

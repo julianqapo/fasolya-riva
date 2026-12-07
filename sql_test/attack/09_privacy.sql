@@ -180,13 +180,13 @@ SELECT is(atk.q(atk.staff(901, 5003), 'SELECT count(*) FROM public.product_prep'
 SELECT is(atk.q(atk.staff(901, 5002), 'SELECT sum(item_left) FROM public.product_finish WHERE id IN (5000, 5001)'), atk.q(atk.owner(901), 'SELECT sum(item_left) FROM public.product_finish WHERE id IN (5000, 5001)'),
   'N14 allowed: every staff member still reads how much stock is left');
 SELECT is(atk.q(atk.staff(901, 5001), 'SELECT count(price_sell) FROM public.reservation_order WHERE id_reservation = 5000'), '1', 'N14 allowed: the waiter reads the line and its price');
-SELECT is(atk.q(atk.staff(901, 5001), 'SELECT final_total FROM public.reservation WHERE id = 5000'), '1500', 'N14 allowed: the waiter reads the bill''s total');
+SELECT is(atk.q(atk.staff(901, 5001), 'SELECT final_total FROM public.reservation WHERE id = 5000'), '1500.000', 'N14 allowed: the waiter reads the bill''s total');
 -- read_costs: who may ask
 SELECT atk.refused(atk.staff(901, w), format('SELECT public.read_costs(%L, ARRAY[5000])', k), 'NO_PERMISSION', 'N14 ' || n || ' asks read_costs for ' || k)
   FROM (VALUES (5001, 'the waiter'), (5002, 'a login with no permission')) l(w, n), unnest(ARRAY['batch', 'line', 'bill']) k;
 SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.read_costs('batch', ARRAY[5000])$$, 'STAFF_INACTIVE', 'N14 a suspended login asks read_costs');
 SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.read_costs('bill', ARRAY[5000])$$, 'NO_PERMISSION', 'N14 a customer asks read_costs');
-SELECT is(atk.val(atk.owner(901), $$SELECT public.read_costs('batch', ARRAY[5000, 5001])$$) -> 0 ->> 'cost', '750', 'N14 allowed: the owner reads batch 5000''s cost');
+SELECT is(atk.val(atk.owner(901), $$SELECT public.read_costs('batch', ARRAY[5000, 5001])$$) -> 0 ->> 'cost', '750.000', 'N14 allowed: the owner reads batch 5000''s cost');
 SELECT is(jsonb_array_length(atk.val(atk.owner(901), $$SELECT public.read_costs('batch', ARRAY[5000, 5001])$$)), 2, 'N14 ... and both batches');
 SELECT is(jsonb_array_length(atk.val(atk.staff(901, 5003), $$SELECT public.read_costs('line', ARRAY(SELECT id FROM public.reservation_order WHERE id_business = 901 AND id_reservation = 5000))$$)), 1,
   'N14 allowed: view_reports reads the cost of a bill''s line');
@@ -232,7 +232,7 @@ SELECT is(atk.val(atk.staff(901, 5001), $$SELECT public.list_menu_products(NULL,
 SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(atk.staff(901, 5001), $$SELECT public.list_menu_products(NULL, '', 'name', false, 'en', 0)$$) -> 'rows') r
   WHERE r ->> 'cost' IS NOT NULL), 0::bigint, 'N16 ... and no row carries a kitchen cost');
 SELECT is((SELECT r ->> 'cost' FROM jsonb_array_elements(atk.val(atk.owner(901), $$SELECT public.list_menu_products(NULL, '', 'cost', true, 'en', 0)$$) -> 'rows') r
-  WHERE (r ->> 'id')::bigint = 5001), '5000', 'N16 allowed: the owner sees the dish''s kitchen cost');
+  WHERE (r ->> 'id')::bigint = 5001), '5000.000', 'N16 allowed: the owner sees the dish''s kitchen cost');
 SELECT is(atk.val(atk.staff(901, 5003), $$SELECT public.list_menu_products(NULL, '', 'cost', false, 'ar', 0)$$) ->> 'costs_seen', 'true', 'N16 allowed: view_reports sorts by cost');
 SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_menu_products(NULL, '', 'name', false, 'en', 0)$$, 'STAFF_INACTIVE', 'N16 a suspended login lists the menu');
 SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_menu_products(NULL, '', 'name', false, 'en', 0)$$, 'NO_PERMISSION', 'N16 a customer lists the menu');
@@ -250,8 +250,8 @@ SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_customers('all', '
 SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_customers('all', '', 'name', false, 0)$$, 'NO_PERMISSION', 'N17 a customer reads the customer list');
 SELECT is((atk.val(atk.staff(901, 5001), $$SELECT public.list_customers('all', '', 'debt', true, 0)$$) ->> 'total')::bigint,
   (SELECT count(*) FROM public.business_customer WHERE id_business = 901 AND NOT is_deleted), 'N17 allowed: take_payment reads 901''s customers, and only 901''s');
-SELECT is((atk.val(atk.owner(901), $$SELECT public.list_customers('all', '', 'name', false, 0)$$) ->> 'owed')::bigint,
-  (SELECT COALESCE(sum(debt), 0) FROM public.business_customer WHERE id_business = 901 AND NOT is_deleted)::bigint, 'N17 what they owe together, 901''s only');
+SELECT is((atk.val(atk.owner(901), $$SELECT public.list_customers('all', '', 'name', false, 0)$$) ->> 'owed')::numeric,
+  (SELECT COALESCE(sum(debt), 0) FROM public.business_customer WHERE id_business = 901 AND NOT is_deleted)::numeric, 'N17 what they owe together, 901''s only');
 SELECT atk.refused(atk.owner(901), format('SELECT public.list_customers(%s)', a), 'INVALID_VALUE', 'N17 list_customers(' || a || ')')
   FROM unnest(ARRAY[$$'some', '', 'name', false, 0$$, $$NULL, '', 'name', false, 0$$, $$'all', '', 'colour', false, 0$$, $$'all', '', NULL, false, 0$$,
     $$'all', '', 'name', NULL, 0$$, $$'all', '', 'name', false, -1$$, $$'all', '', 'name', false, 100001$$, $$'all', repeat('x', 101), 'name', false, 0$$]) a;
@@ -263,8 +263,8 @@ SELECT is(atk.val(atk.staff(901, 5001), $$SELECT public.list_suppliers('', 'name
 SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(atk.staff(901, 5001), $$SELECT public.list_suppliers('', 'name', false, 0)$$) -> 'rows') r
   WHERE r ->> 'due' IS NOT NULL OR r ->> 'invoices' IS NOT NULL), 0::bigint, 'N18 ... and no row carries what is owed or the invoices');
 SELECT is(atk.val(atk.staff(901, 5001), $$SELECT public.list_suppliers('', 'name', false, 0)$$) ->> 'due', NULL, 'N18 ... nor the footer');
-SELECT is((atk.val(atk.staff(901, 5003), $$SELECT public.list_suppliers('', 'due', true, 0)$$) ->> 'due')::bigint,
-  (SELECT COALESCE(sum(total_due_base), 0) FROM public.business_supplier_summary WHERE id_business = 901)::bigint, 'N18 allowed: a money permission sees what 901 owes, 901''s only');
+SELECT is((atk.val(atk.staff(901, 5003), $$SELECT public.list_suppliers('', 'due', true, 0)$$) ->> 'due')::numeric,
+  (SELECT COALESCE(sum(total_due_base), 0) FROM public.business_supplier_summary WHERE id_business = 901)::numeric, 'N18 allowed: a money permission sees what 901 owes, 901''s only');
 SELECT is((atk.val(atk.owner(901), $$SELECT public.list_suppliers('', 'name', false, 0)$$) ->> 'total')::bigint,
   (SELECT count(*) FROM public.supplier WHERE id_business = 901 AND NOT is_deleted), 'N18 901 counts only its own suppliers');
 SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_suppliers('', 'name', false, 0)$$, 'STAFF_INACTIVE', 'N18 a suspended login lists the suppliers');

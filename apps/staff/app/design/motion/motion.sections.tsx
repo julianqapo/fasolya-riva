@@ -22,7 +22,7 @@ const TONE: Record<Status, Tone> = { new: "primary", waiting: "highlight", done:
 /** The bill: rows that slide in, leave, reorder; statuses that cross-fade; the total that counts. On tablet and
  *  desktop it has its own space and its rows scroll inside it, while its buttons stay in view below them. */
 export function Lines({ t, language, s, touch, withButtons = true }: P & { withButtons?: boolean }) {
-  const money = (n: number) => formatMoney(n, "IQD", 0, language);
+  const money = (n: number) => formatMoney(n, "IQD", language);
   return (
     <Panel page="design/motion" id="lines" title={t("lines.title")} t={t} size={3}
       actions={<span className={styles.total}>{t("total")} <AnimatedNumber value={s.total} format={money} /></span>}
@@ -75,7 +75,7 @@ export function Reload({ t, language, s, touch }: P) {
   return (
     <Panel page="design/motion" id="loading" title={t("loading.title")} t={t}>
       <Loading loading={s.loading} label={t("loading.label")} placeholder={placeholder}>
-        <div className={styles.stats}>{stat(t("open_bills"), "12")}{stat(t("today"), formatMoney(1845000, "IQD", 0, language))}</div>
+        <div className={styles.stats}>{stat(t("open_bills"), "12")}{stat(t("today"), formatMoney(1845000, "IQD", language))}</div>
       </Loading>
       <div className={styles.row} style={{ marginTop: 14 }}><Button touch={touch} onClick={s.reload} loading={s.loading} data-help="reload">{t("reload")}</Button></div>
     </Panel>

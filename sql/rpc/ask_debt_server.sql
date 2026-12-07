@@ -1,4 +1,4 @@
--- ask_debt_server(p_id_staff bigint, p_id_join_table bigint, p_amount bigint) RETURNS jsonb
+-- ask_debt_server(p_id_staff bigint, p_id_join_table bigint, p_amount numeric) RETURNS jsonb
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   DEBT CONFIRMED FIRST RULE, hybrid (0235): ask_debt for a tablet on a hybrid shop PC. The shop PC checks the
@@ -17,7 +17,7 @@
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted to authenticated; refuses every login that is not the active local server.
 -- ERRORS:    NO_PERMISSION, SERVER_REPLACED, BUSINESS_CLOSED, SYNC_NOT_HYBRID, NOT_FOUND, STAFF_INACTIVE, and those of fn_ask_debt
 
-CREATE FUNCTION public.ask_debt_server(p_id_staff bigint, p_id_join_table bigint, p_amount bigint)
+CREATE FUNCTION public.ask_debt_server(p_id_staff bigint, p_id_join_table bigint, p_amount numeric)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -34,6 +34,6 @@ BEGIN
   RETURN public.fn_ask_debt(v_biz, p_id_staff, p_id_join_table, p_amount);
 END
 $$;
-ALTER FUNCTION public.ask_debt_server(bigint, bigint, bigint) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.ask_debt_server(bigint, bigint, bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.ask_debt_server(bigint, bigint, bigint) TO authenticated;
+ALTER FUNCTION public.ask_debt_server(bigint, bigint, numeric) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.ask_debt_server(bigint, bigint, numeric) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ask_debt_server(bigint, bigint, numeric) TO authenticated;

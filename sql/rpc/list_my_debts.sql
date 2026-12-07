@@ -8,8 +8,8 @@
 --            Only the current customer account's debts: an account opened again after deletion starts empty (0082).
 -- INPUTS:    none
 -- OUTPUT:    [{id, id_business, business_name, id_reservation, amount, still_owed, currency, status, created_at,
---            answered_at}], newest first; amounts in the business's base currency, in its smallest unit, and currency
---            {code, symbol, decimal_places} as get_business gives it, so the app shows "15,000 IQD" and "$12.50" (0191)
+--            answered_at}], newest first; amounts in the business's base currency, as plain numbers (MONEY IS A NUMBER RULE), and currency
+--            {code, symbol} as get_business gives it, so the app shows "15,000 IQD" and "$12.50" (0191)
 -- TABLES:    debt_confirmation, reservation_transaction, business, currency (read)
 -- LOCKS:     none (a read)
 -- CHECKS:    a customer login; only their own rows
@@ -31,7 +31,7 @@ BEGIN
     SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', d.id, 'id_business', d.id_business, 'business_name', b.name,
              'id_reservation', t.id_reservation, 'amount', t.amount_in_base_currency,
              'still_owed', public.fn_bill_open_debt(t.id_business, t.id_reservation, t.id_business_customer),
-             'currency', pg_catalog.jsonb_build_object('code', c.code, 'symbol', c.symbol, 'decimal_places', c.decimal_places), 'status', d.status, 'created_at', d.created_at, 'answered_at', d.answered_at)
+             'currency', pg_catalog.jsonb_build_object('code', c.code, 'symbol', c.symbol), 'status', d.status, 'created_at', d.created_at, 'answered_at', d.answered_at)
              ORDER BY d.created_at DESC, d.id DESC)
       FROM public.debt_confirmation d
       JOIN public.reservation_transaction t ON t.id_business = d.id_business AND t.id = d.id_reservation_transaction

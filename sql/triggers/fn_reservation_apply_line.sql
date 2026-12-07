@@ -19,20 +19,20 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
-  v_sign integer; v_sell bigint; v_cost bigint; v_dcost bigint; r public.reservation%ROWTYPE;
-  dsc public.reservation_discount%ROWTYPE; v_total bigint; v_final bigint;
+  v_sign integer; v_sell numeric; v_cost numeric; v_dcost numeric; r public.reservation%ROWTYPE;
+  dsc public.reservation_discount%ROWTYPE; v_total numeric; v_final numeric;
 BEGIN
   SELECT * INTO r FROM public.reservation WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
   IF TG_OP = 'UPDATE' AND NOT (OLD.is_deleted = false AND NEW.is_deleted = true) THEN
     -- correct_batch changed price_buy: only the profit moves (the customer pays price_sell)
-    v_dcost := pg_catalog.round(NEW.quantity * NEW.price_buy)::bigint - pg_catalog.round(OLD.quantity * OLD.price_buy)::bigint;
+    v_dcost := pg_catalog.round(NEW.quantity * NEW.price_buy, 3) - pg_catalog.round(OLD.quantity * OLD.price_buy, 3);
     UPDATE public.reservation SET profit = profit - v_dcost, final_profit = final_profit - v_dcost, updated_at = pg_catalog.now()
      WHERE id_business = NEW.id_business AND id = NEW.id_reservation;
     RETURN NULL;
   END IF;
   v_sign := CASE WHEN TG_OP = 'INSERT' THEN 1 ELSE -1 END;
-  v_sell := pg_catalog.round(NEW.quantity * NEW.price_sell)::bigint;
-  v_cost := pg_catalog.round(NEW.quantity * NEW.price_buy)::bigint;
+  v_sell := pg_catalog.round(NEW.quantity * NEW.price_sell, 3);
+  v_cost := pg_catalog.round(NEW.quantity * NEW.price_buy, 3);
   SELECT * INTO dsc FROM public.reservation_discount WHERE id_business = NEW.id_business AND id_reservation = NEW.id_reservation;
   v_total := r.total + v_sign * v_sell;
   v_final := public.discount_applied(v_total, dsc.type, dsc.value);

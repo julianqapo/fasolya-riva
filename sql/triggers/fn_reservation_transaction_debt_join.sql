@@ -40,7 +40,7 @@ BEGIN
   IF v ->> 'status' IS DISTINCT FROM 'confirmed' THEN
     PERFORM public.fn_raise('DEBT_NOT_CONFIRMED', 'the customer has not confirmed this debt', 'debt_request', NEW.id_debt_request);
   END IF;
-  IF (v ->> 'amount')::bigint IS DISTINCT FROM NEW.amount
+  IF (v ->> 'amount')::numeric IS DISTINCT FROM NEW.amount
      OR NOT EXISTS (SELECT 1 FROM public.currency WHERE id_business = NEW.id_business AND id = NEW.id_currency AND is_base) THEN
     PERFORM public.fn_raise('DEBT_AMOUNT_CHANGED', 'the customer confirmed another amount', 'debt_request', NEW.id_debt_request);
   END IF;

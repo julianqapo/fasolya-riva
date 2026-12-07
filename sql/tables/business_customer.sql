@@ -32,7 +32,7 @@
 --     Nullable: most people who take debt have no app account; only name / phone are known.
 --     No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
 --   note          (text)
---   -debt (bigint cache, BASE currency, NOT NULL, default 0, CHECK (debt >= 0). What this customer
+--   -debt (numeric(19,3) cache, BASE currency, NOT NULL, default 0, CHECK (debt >= 0). What this customer
 --          owes in total. Written ONLY by fn_business_customer_debt (DEBT RULE); the app and the
 --          functions never write it. The nightly reconcile_business_summary recounts it.)
 --   is_active     (boolean) false = no new debt
@@ -92,7 +92,7 @@ CREATE TABLE public.business_customer (
   phone_number varchar(30)  NULL,
   id_customer  uuid         NULL,
   note         text         NULL,
-  debt         bigint       NOT NULL DEFAULT 0,
+  debt         numeric(19,3)       NOT NULL DEFAULT 0,
   is_active    boolean      NOT NULL DEFAULT true,
   is_deleted   boolean      NOT NULL DEFAULT false,
   deleted_at   timestamptz  NULL,

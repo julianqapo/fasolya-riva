@@ -1,4 +1,4 @@
--- record_debt_payment(p_request_key uuid, p_id_business_customer bigint, p_id_reservation bigint, p_amount bigint,
+-- record_debt_payment(p_request_key uuid, p_id_business_customer bigint, p_id_reservation bigint, p_amount numeric,
 --   p_id_currency bigint, p_payment_method public.payment_method, p_note text DEFAULT NULL) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
@@ -13,9 +13,9 @@
 -- CALLED BY: customers page, payment screen
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, DEBT_OVERPAY, RATE_MISSING
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, DEBT_OVERPAY, RATE_MISSING, AMOUNT_DECIMALS
 
-CREATE FUNCTION public.record_debt_payment(p_request_key uuid, p_id_business_customer bigint, p_id_reservation bigint, p_amount bigint,
+CREATE FUNCTION public.record_debt_payment(p_request_key uuid, p_id_business_customer bigint, p_id_reservation bigint, p_amount numeric,
   p_id_currency bigint, p_payment_method public.payment_method, p_note text DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -28,6 +28,8 @@ BEGIN
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'record_debt_payment', pg_catalog.jsonb_build_object(
     'bc', p_id_business_customer, 'r', p_id_reservation, 'a', p_amount, 'c', p_id_currency, 'm', p_payment_method));
   IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
+  -- NUMBER LIMIT RULE (0144), MONEY IS A NUMBER RULE (0244): refused here, before the column would round it
+  PERFORM public.fn_check_amount(p_amount, 'reservation', NULL);
   PERFORM 1 FROM public.reservation WHERE id_business = l.o_id_business AND id = p_id_reservation FOR UPDATE;
   IF NOT FOUND THEN
     PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('bill %s not found', p_id_reservation), 'reservation', p_id_reservation);
@@ -56,6 +58,6 @@ BEGIN
   RETURN public.fn_request_key_finish(l.o_id_business, p_request_key, pg_catalog.jsonb_build_object('id', v_id));
 END
 $$;
-ALTER FUNCTION public.record_debt_payment(uuid, bigint, bigint, bigint, bigint, public.payment_method, text) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.record_debt_payment(uuid, bigint, bigint, bigint, bigint, public.payment_method, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.record_debt_payment(uuid, bigint, bigint, bigint, bigint, public.payment_method, text) TO authenticated;
+ALTER FUNCTION public.record_debt_payment(uuid, bigint, bigint, numeric, bigint, public.payment_method, text) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.record_debt_payment(uuid, bigint, bigint, numeric, bigint, public.payment_method, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.record_debt_payment(uuid, bigint, bigint, numeric, bigint, public.payment_method, text) TO authenticated;

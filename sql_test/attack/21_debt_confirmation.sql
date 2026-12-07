@@ -20,9 +20,8 @@ SELECT is((SELECT status || '/' || (answered_at IS NULL) FROM public.debt_confir
   'D01 c1 is asked to confirm the debt');
 SELECT is((atk.val(atk.cust(atk.c(1)), 'SELECT public.list_my_debts()') -> 0) - 'created_at' - 'answered_at' - 'id',
   jsonb_build_object('id_business', 901, 'business_name', 'Attack 901', 'id_reservation', 5000, 'amount', 1500, 'still_owed', 1500,
-                     'currency', jsonb_build_object('code', 'IQD', 'symbol', (SELECT symbol FROM public.currency WHERE id_business = 901 AND is_base),
-                     'decimal_places', (SELECT decimal_places FROM public.currency WHERE id_business = 901 AND is_base)), 'status', 'pending'),
-  'D01 c1''s "My debts" shows it: who, which bill, how much in which currency (code, symbol, decimal places: 0191), not answered');
+                     'currency', jsonb_build_object('code', 'IQD', 'symbol', (SELECT symbol FROM public.currency WHERE id_business = 901 AND is_base)), 'status', 'pending'),
+  'D01 c1''s "My debts" shows it: who, which bill, how much in which currency (code and symbol: 0191; no decimal places, 0244), not answered');
 SELECT is(atk.val(atk.cust(atk.c(2)), 'SELECT public.list_my_debts()'), '[]'::jsonb, 'D01 c2 sees no debt of c1''s');
 
 -- D02: a customer without the app (Ahmed, by name and phone) is not asked
@@ -64,7 +63,7 @@ SELECT atk.fp() AS books_before \gset
 SELECT is((atk.val(atk.cust(atk.c(1)), format('SELECT public.answer_debt(901, %s, false)', :q1))) ->> 'status', 'denied', 'D06 c1 denies the debt');
 SELECT is((SELECT status || '/' || (answered_at IS NOT NULL) FROM public.debt_confirmation WHERE id_business = 901 AND id = :q1), 'denied/true',
   'D06 the denial is saved with its time');
-SELECT is((SELECT debt FROM public.business_customer WHERE id_business = 901 AND id = :bc1), 1500::bigint,
+SELECT is((SELECT debt FROM public.business_customer WHERE id_business = 901 AND id = :bc1), 1500::numeric,
   'D06 the business''s books still hold the debt (marked disputed on the owner''s screen, corrected only by the owner)');
 SELECT atk.allowed(atk.cust(atk.c(1)), format('SELECT public.answer_debt(901, %s, false)', :q1), 'D06 allowed: the same answer again ("Try again")');
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt(901, %s, true)', :q1), 'DEBT_ALREADY_ANSWERED', 'D06 confirm after denying');
@@ -72,7 +71,7 @@ SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt(901, %s
 -- D07: what is still owed follows payments
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_debt_payment(gen_random_uuid(), %s, 5000, 1000, 5000, 'cash')$$, :bc1),
   'D07 setup: c1 pays 1,000');
-SELECT is(atk.val(atk.cust(atk.c(1)), 'SELECT public.list_my_debts()') -> 0 ->> 'still_owed', '500', 'D07 "My debts" shows 500 still owed');
+SELECT is(atk.val(atk.cust(atk.c(1)), 'SELECT public.list_my_debts()') -> 0 ->> 'still_owed', '500.000', 'D07 "My debts" shows 500 still owed');
 
 -- D08 (Q): the shop's PC pushes a debt (made there, or written there by hand) on c2's account: c2 is asked too
 SELECT (atk.val(atk.staff(901, 5003), format('SELECT public.find_or_create_app_business_customer(%s)', atk.ctx('join_c2'))) ->> 'id') AS bc2 \gset

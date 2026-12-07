@@ -1,4 +1,4 @@
--- correct_batch(p_id_product_finish bigint, p_quantity numeric, p_total_cost bigint, p_note text DEFAULT NULL) RETURNS jsonb
+-- correct_batch(p_id_product_finish bigint, p_quantity numeric, p_total_cost numeric, p_note text DEFAULT NULL) RETURNS jsonb
 --
 -- RUNS ON:   both
 -- PURPOSE:   Fixes a batch saved with the wrong quantity or total, even after sales, and everything that came
@@ -19,13 +19,13 @@
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, NEGATIVE_VALUE, BATCH_TOO_SMALL, BATCH_BUSY, OVERPAY, QUANTITY_DECIMALS,
 --            NUMBER_TOO_BIG (the quantity, the total or the cost of one: NUMBER LIMIT RULE, 0144)
 
-CREATE FUNCTION public.correct_batch(p_id_product_finish bigint, p_quantity numeric, p_total_cost bigint, p_note text DEFAULT NULL)
+CREATE FUNCTION public.correct_batch(p_id_product_finish bigint, p_quantity numeric, p_total_cost numeric, p_note text DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; b public.product_finish%ROWTYPE; v_bills bigint[]; v_prod bigint; v_moved numeric; v_paid bigint; v_final bigint;
+DECLARE l record; b public.product_finish%ROWTYPE; v_bills bigint[]; v_prod bigint; v_moved numeric; v_paid numeric; v_final numeric;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('receive_stock');
   SELECT pg_catalog.array_agg(DISTINCT id_reservation ORDER BY id_reservation) INTO v_bills FROM public.reservation_order
@@ -75,6 +75,6 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('id_product_finish', p_id_product_finish);
 END
 $$;
-ALTER FUNCTION public.correct_batch(bigint, numeric, bigint, text) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.correct_batch(bigint, numeric, bigint, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.correct_batch(bigint, numeric, bigint, text) TO authenticated;
+ALTER FUNCTION public.correct_batch(bigint, numeric, numeric, text) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.correct_batch(bigint, numeric, numeric, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.correct_batch(bigint, numeric, numeric, text) TO authenticated;

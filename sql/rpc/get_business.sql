@@ -7,7 +7,7 @@
 --            directions, map point; NULL until the owner sets it). Never the owner's email.
 -- INPUTS:    the slug
 -- OUTPUT:    {id, name, type, is_closed, takes_orders, location, currency} or NULL
---            currency: the base currency {code, symbol, decimal_places} every price is in (0147)
+--            currency: the base currency {code, symbol} every price is in (0147; no decimal places since 0244, MONEY IS A NUMBER RULE)
 --            location: {city: {id, name_en, name_ar, name_syr, name_ku, province_en, …}, country: {code, name_en, …},
 --                       street, unit_number, directions, latitude, longitude} or NULL
 -- TABLES:    currency (read, 0147);
@@ -35,7 +35,7 @@ BEGIN
   RETURN (SELECT pg_catalog.jsonb_build_object('id', b.id, 'name', b.name, 'type', t.name, 'is_closed', b.closed_at IS NOT NULL,
                                             'takes_orders', b.closed_at IS NULL AND COALESCE(b.subscribed_until > pg_catalog.now(), false),
                                             'location', public.fn_business_location_json(b.id),
-                                            'currency', (SELECT pg_catalog.jsonb_build_object('code', c.code, 'symbol', c.symbol, 'decimal_places', c.decimal_places) FROM public.currency c WHERE c.id_business = b.id AND c.is_base))
+                                            'currency', (SELECT pg_catalog.jsonb_build_object('code', c.code, 'symbol', c.symbol) FROM public.currency c WHERE c.id_business = b.id AND c.is_base))
             FROM public.business b JOIN public.business_type t ON t.id = b.id_business_type WHERE b.organization_slug = p_organization_slug);
 END
 $$;

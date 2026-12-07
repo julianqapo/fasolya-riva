@@ -59,7 +59,7 @@ export function NotHere({ t, s }: { t: T; s: TableState }) {
   return <Empty icon={Armchair} title={t("not_here.title")} line={t("not_here.line")} />;
 }
 
-const money0 = (s: TableState) => s.o.place?.currency ?? { code: "", symbol: "", decimals: 0 };
+const money0 = (s: TableState) => s.o.place?.currency ?? { code: "", symbol: "" };
 const dishName = (s: TableState, id: number, lang: Language) => word(s.o.dishes.find((d) => d.id === id)?.name, lang) || `#${id}`;
 
 export function Waiting({ t, lang, s }: P) {

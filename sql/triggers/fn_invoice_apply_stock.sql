@@ -25,8 +25,8 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
-  v_biz bigint; v_inv bigint; d_total bigint := 0; d_base bigint := 0;
-  b public.product_finish%ROWTYPE; v_net numeric; v_old_base bigint; v_new_base bigint;
+  v_biz bigint; v_inv bigint; d_total numeric := 0; d_base numeric := 0;
+  b public.product_finish%ROWTYPE; v_net numeric; v_old_base numeric; v_new_base numeric;
 BEGIN
   IF TG_TABLE_NAME = 'product_finish_movement' THEN                      -- B: a return
     SELECT * INTO b FROM public.product_finish WHERE id_business = NEW.id_business AND id = NEW.id_product_finish;
@@ -34,29 +34,29 @@ BEGIN
     -- net includes this movement (AFTER INSERT). The invoice moves by the change in the one rounded share.
     SELECT COALESCE(SUM(quantity), 0) INTO v_net FROM public.product_finish_movement
      WHERE id_business = NEW.id_business AND id_product_finish = NEW.id_product_finish AND type = 'returned_to_supplier';
-    d_total := -(pg_catalog.round(v_net * b.total_cost / b.quantity)::bigint
-               - pg_catalog.round((v_net - NEW.quantity) * b.total_cost / b.quantity)::bigint);
-    d_base  := -pg_catalog.round(NEW.quantity * b.cost_base)::bigint;
+    d_total := -(pg_catalog.round(v_net * b.total_cost / b.quantity, 3)
+               - pg_catalog.round((v_net - NEW.quantity) * b.total_cost / b.quantity, 3));
+    d_base  := -pg_catalog.round(NEW.quantity * b.cost_base, 3);
     v_biz := NEW.id_business; v_inv := b.id_invoice;
   ELSIF TG_OP = 'INSERT' THEN                                             -- A: batch saved
     d_total := NEW.total_cost;
-    d_base  := pg_catalog.round(NEW.quantity * NEW.cost_base)::bigint;
+    d_base  := pg_catalog.round(NEW.quantity * NEW.cost_base, 3);
     v_biz := NEW.id_business; v_inv := NEW.id_invoice;
   ELSIF TG_OP = 'DELETE' THEN                                             -- A: batch deleted
     d_total := -OLD.total_cost;
-    d_base  := -pg_catalog.round(OLD.quantity * OLD.cost_base)::bigint;
+    d_base  := -pg_catalog.round(OLD.quantity * OLD.cost_base, 3);
     v_biz := OLD.id_business; v_inv := OLD.id_invoice;
   ELSE                                                                    -- C: corrected batch
     SELECT COALESCE(SUM(quantity), 0),
-           COALESCE(SUM(pg_catalog.round(quantity * OLD.cost_base)), 0)::bigint,
-           COALESCE(SUM(pg_catalog.round(quantity * NEW.cost_base)), 0)::bigint
+           COALESCE(SUM(pg_catalog.round(quantity * OLD.cost_base, 3)), 0),
+           COALESCE(SUM(pg_catalog.round(quantity * NEW.cost_base, 3)), 0)
       INTO v_net, v_old_base, v_new_base FROM public.product_finish_movement
      WHERE id_business = NEW.id_business AND id_product_finish = NEW.id AND type = 'returned_to_supplier';
     d_total := NEW.total_cost - OLD.total_cost
-             + pg_catalog.round(v_net * OLD.total_cost / OLD.quantity)::bigint
-             - pg_catalog.round(v_net * NEW.total_cost / NEW.quantity)::bigint;
-    d_base := pg_catalog.round(NEW.quantity * NEW.cost_base)::bigint
-            - pg_catalog.round(OLD.quantity * OLD.cost_base)::bigint
+             + pg_catalog.round(v_net * OLD.total_cost / OLD.quantity, 3)
+             - pg_catalog.round(v_net * NEW.total_cost / NEW.quantity, 3);
+    d_base := pg_catalog.round(NEW.quantity * NEW.cost_base, 3)
+            - pg_catalog.round(OLD.quantity * OLD.cost_base, 3)
             + v_old_base - v_new_base;
     v_biz := NEW.id_business; v_inv := NEW.id_invoice;
   END IF;

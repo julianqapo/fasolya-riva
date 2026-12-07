@@ -96,7 +96,7 @@ export type SetupStatus = {
  *  dish's names (an order line) and the currency of its money. */
 export type UnsentEntry = { id: number; table: string; recordId: number | null; action: string; details: Record<string, unknown>;
   who: { id: number | null; name: string | null; isOwner: boolean }; at: Date; product: Record<string, string> | null;
-  currency: { code: string; decimals: number } | null };
+  currency: { code: string } | null };
 /** One card: a bill's actions together (its table number, kind and opening time), or one other action alone. */
 export type UnsentCard = { bill: { id: number; place: number | null; orderType: string | null; openedAt: Date | null } | null; entries: UnsentEntry[] };
 

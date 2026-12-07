@@ -1,6 +1,6 @@
--- fn_take_payment(p_id_business bigint, p_id_staff bigint, p_id_reservation bigint, p_amount bigint,
---   p_id_currency bigint, p_payment_method public.payment_method, p_change_amount bigint, p_change_id_currency bigint,
---   p_tip_amount bigint, p_keep_change boolean, p_note text, p_pay_for bigint DEFAULT NULL) RETURNS jsonb
+-- fn_take_payment(p_id_business bigint, p_id_staff bigint, p_id_reservation bigint, p_amount numeric,
+--   p_id_currency bigint, p_payment_method public.payment_method, p_change_amount numeric, p_change_id_currency bigint,
+--   p_tip_amount numeric, p_keep_change boolean, p_note text, p_pay_for numeric DEFAULT NULL) RETURNS jsonb
 --
 -- RUNS ON:   both
 -- PURPOSE:   The one payment logic, shared by record_payment and close_bill: the payment row, change given
@@ -18,7 +18,7 @@
 --            method); change given back (amount, currency); a tip amount, or keep the change; a note; with keep the
 --            change, what this money pays for (base currency, empty = all that is left)
 -- OUTPUT:    {"payment": id or null, "change": id or null, "tip": id or null}
--- TABLES:    reservation (lock), currency (read), reservation_transaction (insert)
+-- TABLES:    reservation (lock), currency (read: active), reservation_transaction (insert)
 -- LOCKS:     the bill FOR UPDATE; the money rows' triggers lock the rate, the customer and the drawer rows
 -- CHECKS:    bill in this business (NOT_FOUND); amount > 0, change and tip >= 0 (NEGATIVE_VALUE); a method, and
 --            never keep the change with a tip typed apart (INVALID_VALUE); no change with keep the change when nothing
@@ -34,17 +34,17 @@
 -- ERRORS:    NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, CHANGE_NEEDS_CASH, BILL_CLOSED, BILL_CHANGED, RATE_MISSING, INSUFFICIENT_FUNDS,
 --            NUMBER_TOO_BIG (an amount, change or tip above 10^15, NUMBER LIMIT RULE, 0144)
 
-CREATE FUNCTION public.fn_take_payment(p_id_business bigint, p_id_staff bigint, p_id_reservation bigint, p_amount bigint,
-  p_id_currency bigint, p_payment_method public.payment_method, p_change_amount bigint, p_change_id_currency bigint,
-  p_tip_amount bigint, p_keep_change boolean, p_note text, p_pay_for bigint DEFAULT NULL)
+CREATE FUNCTION public.fn_take_payment(p_id_business bigint, p_id_staff bigint, p_id_reservation bigint, p_amount numeric,
+  p_id_currency bigint, p_payment_method public.payment_method, p_change_amount numeric, p_change_id_currency bigint,
+  p_tip_amount numeric, p_keep_change boolean, p_note text, p_pay_for numeric DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SET search_path = ''
 AS $$
 DECLARE
-  r public.reservation%ROWTYPE; v_pay bigint := p_amount; v_tip bigint := COALESCE(p_tip_amount, 0);
-  v_change bigint := COALESCE(p_change_amount, 0); v_ccur bigint := COALESCE(p_change_id_currency, p_id_currency);
-  v_left bigint; v_target bigint; v_cbase bigint := 0; v_rate numeric; v_pdec integer; v_bdec integer; v_cdec integer;
+  r public.reservation%ROWTYPE; v_pay numeric := p_amount; v_tip numeric := COALESCE(p_tip_amount, 0);
+  v_change numeric := COALESCE(p_change_amount, 0); v_ccur bigint := COALESCE(p_change_id_currency, p_id_currency);
+  v_left numeric; v_target numeric; v_cbase numeric := 0; v_rate numeric;
   v_pay_id bigint; v_change_id bigint; v_tip_id bigint;
 BEGIN
   SELECT * INTO r FROM public.reservation WHERE id_business = p_id_business AND id = p_id_reservation FOR UPDATE;
@@ -88,16 +88,12 @@ BEGIN
       PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('currency %s not found', v_ccur), 'currency', v_ccur);
     END IF;
   END IF;
-  SELECT ci.decimal_places, cb.decimal_places INTO v_pdec, v_bdec
-    FROM public.currency ci JOIN public.currency cb ON cb.id_business = ci.id_business AND cb.is_base
-   WHERE ci.id_business = p_id_business AND ci.id = p_id_currency;
   -- change in another currency, in the base: the payment covers what is left plus it (the rounding cap aims there too)
   IF v_change > 0 AND v_ccur <> p_id_currency THEN
-    SELECT decimal_places INTO v_cdec FROM public.currency WHERE id_business = p_id_business AND id = v_ccur;
-    v_cbase := public.fn_to_base(v_change, public.fn_current_rate(p_id_business, v_ccur), v_cdec, v_bdec);
+    v_cbase := public.fn_to_base(v_change, public.fn_current_rate(p_id_business, v_ccur));
     -- change worth as much as the money handed over or more, both at the owner's rates, is refused (0230): the table's
     -- trg_reservation_transaction_change_cash holds it too. Why: "$1 cash, 100,000 IQD change" took cash from the drawer.
-    IF v_cbase >= public.fn_to_base(p_amount, public.fn_current_rate(p_id_business, p_id_currency), v_pdec, v_bdec) THEN
+    IF v_cbase >= public.fn_to_base(p_amount, public.fn_current_rate(p_id_business, p_id_currency)) THEN
       PERFORM public.fn_raise('INVALID_VALUE', 'the change must be less than the money handed over', 'reservation', p_id_reservation);
     END IF;
   END IF;
@@ -125,11 +121,12 @@ BEGIN
       -- (change in the same currency is netted from the payment below, so here it is only taken off what was handed over)
       v_target := v_left + v_cbase;
       v_rate := public.fn_current_rate(p_id_business, p_id_currency);
-      IF public.fn_to_base(p_amount - CASE WHEN v_ccur = p_id_currency THEN v_change ELSE 0 END, v_rate, v_pdec, v_bdec) > v_target THEN
-        -- the smallest amount in this currency that covers the target; the rest is the tip
-        v_pay := pg_catalog.ceil(v_target::numeric / (v_rate * pg_catalog.power(10::numeric, (v_bdec - v_pdec)::numeric)))::bigint;
-        WHILE v_pay > 1 AND public.fn_to_base(v_pay - 1, v_rate, v_pdec, v_bdec) >= v_target LOOP v_pay := v_pay - 1; END LOOP;
-        WHILE public.fn_to_base(v_pay, v_rate, v_pdec, v_bdec) < v_target LOOP v_pay := v_pay + 1; END LOOP;
+      IF public.fn_to_base(p_amount - CASE WHEN v_ccur = p_id_currency THEN v_change ELSE 0 END, v_rate) > v_target THEN
+        -- the smallest amount in this currency, in steps of 0.01 (CENT STEP RULE, 0244), that covers the target; the rest
+        -- is the tip. Example: 65,000 IQD left at 1,310, $60 handed over: payment $49.62, tip $10.38.
+        v_pay := pg_catalog.ceil(v_target / v_rate * 100) / 100;
+        WHILE v_pay > 0.01 AND public.fn_to_base(v_pay - 0.01, v_rate) >= v_target LOOP v_pay := v_pay - 0.01; END LOOP;
+        WHILE public.fn_to_base(v_pay, v_rate) < v_target LOOP v_pay := v_pay + 0.01; END LOOP;
         IF v_ccur = p_id_currency THEN v_pay := v_pay + v_change; END IF;   -- handed over = payment + change + tip
         v_pay := LEAST(v_pay, p_amount);
         v_tip := p_amount - v_pay;
@@ -172,5 +169,5 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('payment', v_pay_id, 'change', v_change_id, 'tip', v_tip_id);
 END
 $$;
-ALTER FUNCTION public.fn_take_payment(bigint, bigint, bigint, bigint, bigint, public.payment_method, bigint, bigint, bigint, boolean, text, bigint) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.fn_take_payment(bigint, bigint, bigint, bigint, bigint, public.payment_method, bigint, bigint, bigint, boolean, text, bigint) FROM PUBLIC;
+ALTER FUNCTION public.fn_take_payment(bigint, bigint, bigint, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, text, numeric) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.fn_take_payment(bigint, bigint, bigint, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, text, numeric) FROM PUBLIC;

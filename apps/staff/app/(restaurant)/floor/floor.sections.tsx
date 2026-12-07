@@ -65,7 +65,7 @@ export function FloorActions({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
 }
 
 function TileCard({ t, language, s, x, phone }: Omit<P, "touch"> & { x: Tile; phone: boolean }) {
-  const money = (n: number) => (s.base ? formatMoney(n, s.base.code, s.base.decimals, language) : "");
+  const money = (n: number) => (s.base ? formatMoney(n, s.base.code, language) : "");
   const state = stateOf(x);
   const chosen = !phone && s.selected && tileKey(s.selected) === tileKey(x);
   const opening = s.opening === (x.kind === "table" ? x.place.id : -1);
@@ -114,7 +114,7 @@ export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
   return (
     <div className={styles.legend}>
       {(["busy", "free", "bill", "reserved", "closed"] as const).map((k) => <span key={k} className={`${styles.state} ${styles[k]}`}><i className={styles.dot} />{t(`legend.${k}`)}</span>)}
-      <span className={styles.legendTotal}>{t("legend.open_bills", { amount: s.base ? formatMoney(s.openBills, s.base.code, s.base.decimals, language) : "" })}</span>
+      <span className={styles.legendTotal}>{t("legend.open_bills", { amount: s.base ? formatMoney(s.openBills, s.base.code, language) : "" })}</span>
     </div>
   );
 }
@@ -123,7 +123,7 @@ export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
  *  waiter, how many items, what is paid); the kitchen (what is cooking, what is ready); the total; Edit and Open bill. */
 export function TableDetail({ t, language, s, touch }: P) {
   const x = s.selected;
-  const money = (n: number) => (s.base ? formatMoney(n, s.base.code, s.base.decimals, language) : "");
+  const money = (n: number) => (s.base ? formatMoney(n, s.base.code, language) : "");
   if (!x) return <aside className={styles.detail}><div className={styles.empty}><Icon icon={Armchair} /><p>{t("selected.none")}</p></div></aside>;
   const state = stateOf(x);
   const b = x.bill;

@@ -186,7 +186,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
     async debtRequests() {
       return ((await call<Record<string, unknown>[]>("list_my_debt_requests")) ?? []).map((d) => ({ id: Number(d.id), idBusiness: Number(d.id_business),
         placeName: String(d.business ?? ""), slug: String(d.slug ?? ""), amount: Number(d.amount ?? 0),
-        currency: currencyFrom({ code: d.currency, decimal_places: d.decimals }), askedAt: String(d.asked_at) }));
+        currency: currencyFrom({ code: d.currency }), askedAt: String(d.asked_at) }));
     },
     async answerDebtRequest(d, confirm, idContact) {
       await api("answer_debt_request", { p_id_business: d.idBusiness, p_id_debt_request: d.id, p_confirm: confirm, p_id_customer_contact: confirm ? idContact : null });
@@ -310,7 +310,7 @@ export function chatFrom(c: Record<string, unknown>): Chat {
 }
 
 export function currencyFrom(c: Record<string, unknown> | null | undefined): Currency {
-  return { code: String(c?.code ?? ""), symbol: String(c?.symbol ?? ""), decimals: Number(c?.decimal_places ?? 0) };
+  return { code: String(c?.code ?? ""), symbol: String(c?.symbol ?? "") };
 }
 
 export function placeInfoFrom(slug: string, r: Record<string, unknown>): PlaceInfo {
