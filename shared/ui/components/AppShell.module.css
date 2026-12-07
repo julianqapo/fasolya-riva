@@ -81,13 +81,15 @@
 
 /* ---------- the page: the slim top bar, then its parts edge to edge ---------- */
 .main { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; }
-.topBar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 52px; padding: 8px 12px;
+.topBar { container: topbar / inline-size; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 52px; padding: 8px 12px;
   background: var(--bg-surface); border-bottom: 1px solid var(--border-hairline); position: relative; z-index: 1; }
 .heading { min-width: 0; display: grid; }
 .title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; color: var(--text-primary); }
 .subtitle { margin: 0; font-size: 12px; line-height: 1.35; color: var(--text-secondary); overflow-wrap: anywhere; }
 /* the page's own tools (a filter, sections, search) sit in the bar; on a narrow window they wrap under the title */
 .tools { min-width: 0; max-width: 100%; display: flex; align-items: center; gap: 8px; }
+/* too wide for one line: the tools take a row of their own under the title, the "?" stays at the title line's end */
+.toolsRow { order: 2; flex-basis: 100%; flex-wrap: wrap; }
 .spacer { flex: 1; }
 .iconButton { flex: none; width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent;
   color: var(--text-secondary); display: grid; place-items: center; cursor: pointer;

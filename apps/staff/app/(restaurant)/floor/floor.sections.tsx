@@ -32,7 +32,7 @@ const clock = (d: Date, language: Language) => formatDateTime(d, language, busin
   { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const nameOf = (x: Tile, t: T, language: Language) => (x.kind === "table"
   ? t("table", { n: `${formatNumber(x.place.number, language)}${x.place.label ? ` ${x.place.label}` : ""}` })
-  : t("takeaway_bill", { n: formatNumber(x.bill.id, language) }));
+  : t("takeaway_bill", { n: String(x.bill.id) }));   // a bill number is an id, written as Kitchen writes it: no thousands comma
 
 /** How long a bill is open, as the playground writes it: "38 min", "1 h 10", and past a day "2 d 6 h" (shared elapsed). */
 export const openFor = (min: number, t: T, language: Language) => elapsed(min, t, language);
@@ -81,7 +81,8 @@ function TileCard({ t, language, s, x, phone }: Omit<P, "touch"> & { x: Tile; ph
         {state === "closed" ? t("state.closed") : state === "bill" ? t("state.bill") : x.bill ? openFor(s.minutesOpen(x.bill), t, language)
           : state === "reserved" && x.kind === "table" && x.booking ? t("reserved_at", { time: clock(x.booking.at, language) }) : t("state.free")}
       </span>
-      {x.kind === "takeaway" && <span className={styles.kind}>{t("takeaway")}</span>}
+      {/* a takeaway is told apart by its number, the same one Kitchen's ticket shows (owner, 2026-12-06) */}
+      {x.kind === "takeaway" && <span className={styles.kind}>{t("takeaway_bill", { n: String(x.bill.id) })}</span>}
       {x.bill && <span className={`numeric ${styles.money}`}>{money(x.bill.finalTotal)}</span>}
     </button>
   );

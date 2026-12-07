@@ -9,6 +9,7 @@
 //   off    buttons, links and titles outside the screen and not inside a part that scrolls (rule 15)
 //   crowd  stacked fields, lists or notes in an open window closer than 6px (rule 25)
 //   touch  two buttons or links side by side or stacked less than 4px apart (rule 19; Expenses' Kinds and + Expense touched)
+//   help   the page's "?" not on its title's line in the top bar (rule 6; the Floor's fell under its title at 1280, 2026-12-06)
 // Every list must be empty, and no `moving` answer. Why a script: checking by eye that a page does not scroll let a squashed card, touching fields
 // and a blank label reach the owner, one at a time (owner, 2026-12-01).
 // First it checks that nothing is still moving: a page slides up 8px as it fades in (customer-shell.tsx `enter`), and a
@@ -79,6 +80,13 @@
       if (Math.abs(a.left - b.left) < 40 && gap >= 0 && gap < 6) out.crowd.push(`${name(kids[i - 1])} | ${name(kids[i])} gap ${Math.round(gap)}`);
     }
   }
-  for (const k of ["squash", "overlap", "cut", "off", "crowd", "touch"]) out[k] = [...new Set(out[k])].slice(0, 15);
+  // the "?" is the last thing on the title's line (a large screen's or tablet's top bar; the phone's sits above its large title)
+  const h1 = document.querySelector("header h1"), help = h1 && h1.closest("header").querySelector('[data-help="page-help"]');
+  out.help = [];
+  if (h1 && help && h1.closest("header") === help.closest("header") && getComputedStyle(h1.closest("header")).flexWrap === "wrap") {
+    const a = h1.parentElement.getBoundingClientRect(), b = help.getBoundingClientRect();
+    if (b.top > a.bottom - 2) out.help.push(`"?" ${Math.round(b.top - a.top)}px under the title`);
+  }
+  for (const k of ["squash", "overlap", "cut", "off", "crowd", "touch", "help"]) out[k] = [...new Set(out[k])].slice(0, 15);
   return JSON.stringify(out);
 })();

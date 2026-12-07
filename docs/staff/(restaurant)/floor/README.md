@@ -13,11 +13,15 @@ restaurant's menu (the home page is the Dashboard, `business-types/restaurant.ts
 As designed in `parked/apple-design/` (owner, 2026-11-27).
 - **The top bar:** at its end, beside the `?`, as designed: All, Open and Free as a segmented switch with their counts
   (the chosen one shows only those tables), and Wants bill, the search (a table's number or label, a takeaway's number), then Add table
-  and Takeaway as small buttons.
+  and Takeaway as small buttons. On a narrow bar (a 1280 laptop, a tablet) the search is its magnifier, and its field drops
+  under it when tapped, kept open while it holds text; where even that does not fit, the tools take a row of their own under
+  the title (owner, 2026-12-06). Why: the bar was 10px too wide at 1280, and the `?` fell alone under the title.
 - **The tables:** small white tiles on the page's grey under "Tables · 9": the table's number, a dot and its state (orange
   with how long its bill has been open, "38 min" or "1 h 10", raspberry "Wants bill" (someone asked for the bill:
   reservation.bill_requested_at; a customer's ask in the app reaches a hybrid shop's tablets through its shop PC, a few
-  seconds later: shop-pc/server/src/cloud/bill-requests.ts), grey "Reserved 21:00" (its next booking still waiting today), green Free, grey Closed) and the bill's total; a takeaway bill shows a bag.
+  seconds later: shop-pc/server/src/cloud/bill-requests.ts), grey "Reserved 21:00" (its next booking still waiting today), green Free, grey Closed) and the bill's total; a takeaway bill shows a bag and its number, "Takeaway 12", the number Kitchen's ticket
+  shows (owner, 2026-12-06: forty tiles all saying "Takeaway" made a waiter open them one by one). The tiles of one row are
+  all as tall as the tallest, so a free table beside a takeaway lines up.
 - **Under them:** what each colour means, and all open bills together.
 - **The chosen table (large screen, tablet):** on the right, as designed: who serves it (the waiter who put its first dish
   on, or Owner) over its name; Now: Opened ("19:42 · 38 min"), Waiter, Items, Paid when something is paid; Kitchen: what

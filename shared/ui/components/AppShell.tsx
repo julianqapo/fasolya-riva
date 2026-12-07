@@ -90,6 +90,38 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
   const activeHref = nav.find((n) => n.active)?.href;
   useEffect(() => { navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" }); }, [activeHref]);
 
+  // When the top bar's parts do not fit on one line, the page's tools take a row of their own under the title, so the
+  // "?" stays the last thing on the title's line (HELP AT THE END OF THE TOP BAR; owner, 2026-12-06). Why: wrapping
+  // freely dropped the "?" alone under the title on the Floor at 1280 and on an upright tablet. While on their own row,
+  // the tools' own width is measured again at every change, so they go back on one line as soon as they fit again (a
+  // wider window, a shorter language, a count that got shorter).
+  const barRef = useRef<HTMLElement>(null);
+  const [toolsRow, setToolsRow] = useState(false);
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar || typeof ResizeObserver === "undefined") return;
+    const check = () => {
+      const css = getComputedStyle(bar), gap = parseFloat(css.columnGap) || 0;
+      const parts = ([...bar.children] as HTMLElement[]).filter((k) => !k.classList.contains(styles.spacer) && k.offsetWidth > 0);
+      if (!toolsRow) {
+        const mids = parts.map((k) => k.offsetTop + k.offsetHeight / 2);
+        if (Math.max(...mids) - Math.min(...mids) > 4) setToolsRow(true);
+        return;
+      }
+      // the width one line would need: each part as wide as it is, the tools as wide as their contents
+      const width = (k: HTMLElement) => (k.classList.contains(styles.tools)
+        ? ([...k.children] as HTMLElement[]).reduce((n, c) => n + c.offsetWidth, 0) + (parseFloat(getComputedStyle(k).columnGap) || 0) * Math.max(0, k.children.length - 1)
+        : k.offsetWidth);
+      const need = parts.reduce((n, k) => n + width(k), 0) + gap * (parts.length - 1) + parseFloat(css.paddingInlineStart) + parseFloat(css.paddingInlineEnd);
+      if (need + 2 <= bar.clientWidth) setToolsRow(false);   // 2px to spare: widths are rounded, and a line that only just fits would flicker
+    };
+    check();
+    const watch = new ResizeObserver(check);
+    watch.observe(bar);
+    for (const k of bar.children) { watch.observe(k); for (const c of k.children) watch.observe(c); }
+    return () => watch.disconnect();
+  }, [toolsRow, band]);
+
   // a click on another page's link: the page starts leaving, and the next one is asked for 50ms before it is gone
   const go = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
     setMenuOpen(false);
@@ -236,7 +268,7 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
       </m.aside>}
       <main className={styles.main}>
         {/* the slim top bar: collapse the menu, the title and what the page is for, the page's tools, the "?" last */}
-        <header className={styles.topBar}>
+        <header ref={barRef} className={styles.topBar}>
           {focus && layout === "tablet" ? (
             <button type="button" className={styles.iconButton} data-help={sidebarHelp.id} aria-expanded={!hidden}
               aria-label={t(hidden ? "expand_sidebar" : "collapse_sidebar")} title={t(hidden ? "expand_sidebar" : "collapse_sidebar")}
@@ -251,9 +283,9 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
             <h1 className={styles.title}>{title}</h1>
             <p className={styles.subtitle}>{subtitle}</p>
           </div>
-          {band && !bandEnd && <div className={styles.tools}>{band}</div>}
+          {band && !bandEnd && <div className={`${styles.tools} ${toolsRow ? styles.toolsRow : ""}`}>{band}</div>}
           <span className={styles.spacer} />
-          {band && bandEnd && <div className={styles.tools}>{band}</div>}
+          {band && bandEnd && <div className={`${styles.tools} ${toolsRow ? styles.toolsRow : ""}`}>{band}</div>}
           {headerActions}
         </header>
         {notices}

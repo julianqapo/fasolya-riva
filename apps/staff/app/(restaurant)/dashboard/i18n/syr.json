@@ -33,9 +33,6 @@
   "products": "ܡܥܒܕܢܘ̈ܬܐ",
   "owner": "ܡܪܐ",
   "system": "ܛܟܣܐ",
-  "act.insert": "ܐܘܣܦ",
-  "act.update": "ܫܚܠܦ",
-  "act.delete": "ܫܩܠ",
   "minutes": "{n} ܩ",
   "hours": "{h} ܫ {m}",
   "days": "{d} ܝ {h} ܫ"

@@ -13,17 +13,20 @@ after login and on `/` (owner's decision, 2026-11-27), and it is first in the me
 ## The cards (as designed in `parked/apple-design/studio.html`, owner 2026-11-27)
 Each card: a small grey title with its icon, one big number, two lines (a label and its value).
 - Sales today: the total; Bills, Discounts → Reports.
-- Floor: "3 of 16" tables open; Tables open, Wants bill → Floor.
+- Floor: "3 of 16" tables open; Tables open, Wants bill → Floor. Both lines count tables only (owner, 2026-12-06): counting
+  takeaways too showed "Wants bill 8" beside "Tables open 1".
 - Kitchen: "10 dishes" waiting; Tickets, Oldest (minutes) → Kitchen.
 - Online orders: "3 waiting"; Oldest (minutes), Expire after 30 min → Online orders.
 - Stock: "1 out"; Low, Products → Inventory.
-- Latest changes, across the width: the four newest today, who, what they did and to which number, and the time →
-  Change history.
+- Latest changes, under the cards: the twenty newest today, in Change history's own words ("waiter · Changed a bill
+  #1000", the number with no thousands comma, since it is an id), and the time → Change history. It takes the rest of the
+  height and its lines scroll inside it (owner, 2026-12-06; replaced: the four newest, "changed #1,000").
 The cash in the drawer and what customers and suppliers owe are on Reports. (Replaced: nine cards, with those three.)
 
 ## Each device
-As many 220px cards to a row as fit (five on a large screen, three on a tablet held sideways), two on a phone; the latest
-changes always across the width. The big number stays on one line.
+The five cards with no empty place (owner, 2026-12-06): one row on a large screen, three over two on a tablet, two by two
+on a phone with Stock across the width; the latest changes always across the width, under them. Why: Stock alone on its
+row left three empty places beside it, and half the screen was empty. The big number stays on one line.
 
 ## Known limit
 "Today" starts at midnight in the business's own time zone (`shared/services/zone.ts`), wherever the device is. Why: an owner abroad must see their restaurant's day, not the day where they are.

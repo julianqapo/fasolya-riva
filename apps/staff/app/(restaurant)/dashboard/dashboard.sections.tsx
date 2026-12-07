@@ -9,6 +9,7 @@ import type { LucideIcon } from "lucide-react";
 import { Boxes, ChefHat, History, LayoutGrid, ShoppingBag, TrendingUp } from "lucide-react";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
+import { sentence } from "@fasolya/ui/log-words";
 import { elapsed, formatMoney, formatNumber, formatDateTime, isolate, type Language } from "@fasolya/ui/i18n";
 import { isLow } from "@fasolya/services/inventory";
 import type { DashboardState, Part } from "./dashboard.logic.ts";
@@ -46,7 +47,9 @@ export function Cards({ t, language, s }: Omit<P, "touch">) {
   const n = (x: number) => formatNumber(x, language);
   const c = { t, s };
   const zone = businessZone();   // the business's own time zone (zone.ts)
+  // the five cards in one grid, and the latest changes under them taking the rest of the height (owner, 2026-12-06)
   return (
+    <>
     <div className={styles.grid}>
       <Card {...c} index={0} part={s.sales} icon={TrendingUp} title={t("sales")} href="/reports/">
         {(d) => <Big value={money(d.sales.total, d.base, language)} lines={[[t("bills"), n(d.sales.bills)], [t("discounts"), money(d.sales.discounts, d.base, language)]]} />}
@@ -55,7 +58,9 @@ export function Cards({ t, language, s }: Omit<P, "touch">) {
         {(d) => {
           const open = d.bills.filter((b) => b.idPlace !== null).length;
           return <Big value={t("of", { n: n(open), all: n(d.places.length) })}
-            lines={[[t("tables_open"), n(open)], [t("wants_bill"), n(d.bills.filter((b) => b.billRequestedAt).length)]]} />;
+            lines={[[t("tables_open"), n(open)], [t("wants_bill"), n(d.bills.filter((b) => b.idPlace !== null && b.billRequestedAt).length)]]} />;
+          // both lines count tables only, as the big "1 of 4" does (owner, 2026-12-06): counting takeaways too read as
+          // "8 tables want the bill" while 1 table was open
         }}
       </Card>
       <Card {...c} index={2} part={s.kitchen} icon={ChefHat} title={t("kitchen")} href="/kitchen/">
@@ -76,18 +81,21 @@ export function Cards({ t, language, s }: Omit<P, "touch">) {
         {(d) => <Big value={t("out", { n: n(d.items.filter((i) => i.isActive && i.left <= 0).length) })}
           lines={[[t("low"), n(d.items.filter((i) => i.isActive && isLow(i)).length)], [t("products"), n(d.items.length)]]} />}
       </Card>
+    </div>
       <Card {...c} index={5} part={s.latest} icon={History} title={t("latest")} href="/logs/" wide>
         {(d) => d.length === 0 ? <span className={styles.line}>{t("latest_none")}</span> : (
           <span className={styles.changes}>
-            {d.slice(0, 4).map((e) => (
+            {d.map((e) => (
               <span key={e.id} className={styles.line}>
-                <span>{isolate(e.who.name ?? t(e.who.isOwner ? "owner" : "system"))} · {t(`act.${e.action}`)}{e.recordId !== null ? ` #${n(e.recordId)}` : ""}</span>
+                {/* "waiter · Changed a bill #1000": the same words as Change history (shared log-words), the id with no thousands
+                    comma, since it is a number to find, not an amount (owner, 2026-12-06) */}
+                <span>{isolate(e.who.name ?? t(e.who.isOwner ? "owner" : "system"))} · {sentence(t, e.action, e.table)}{e.recordId !== null ? ` #${e.recordId}` : ""}</span>
                 <span className="numeric">{formatDateTime(e.at, language, zone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</span>
               </span>
             ))}
           </span>
         )}
       </Card>
-    </div>
+    </>
   );
 }

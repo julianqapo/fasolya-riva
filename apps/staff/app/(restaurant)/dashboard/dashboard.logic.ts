@@ -49,7 +49,7 @@ export function useDashboard() {
     loadLive();
     part(() => db.reports.load(today()), setSales);
     part(() => db.inventory.load(), setStock);
-    part(() => db.logs.list({ from: today(), who: null, table: null, before: null, limit: 4 }), setLatest);   // the four newest, for the latest changes card
+    part(() => db.logs.list({ from: today(), who: null, table: null, before: null, limit: 20 }), setLatest);   // the twenty newest: the latest changes card fills the rest of the screen and scrolls inside
   }, [db, part, loadLive]);
   useEffect(() => { loadAll(); }, [loadAll]);
   useEffect(() => db.bills.watch(() => loadLive(true)), [db, loadLive]);

@@ -6,8 +6,9 @@
 .tables { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 16px 16px; background: var(--bg-canvas); }
 .area { padding: 12px 2px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); grid-auto-rows: max-content; gap: 12px; }
-/* a table: a small white tile, its number, a dot and its state, and its bill's total */
-.tile { width: 100%; min-height: 92px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 12px;
+/* a table: a small white tile, its number, a dot and its state, and its bill's total; as tall as its row, so a free table and a
+   takeaway beside it line up (owner, 2026-12-06) */
+.tile { width: 100%; height: 100%; min-height: 92px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 12px;
   border: 0; border-radius: 12px; background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start; cursor: pointer;
   transition: transform var(--dur-instant) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .tile:hover:not(:disabled) { box-shadow: var(--elev-1); } }
@@ -74,6 +75,17 @@
 .search { width: 160px; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 7px;
   background: var(--bg-canvas); color: var(--text-muted); }
 .searchInput { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; outline: none; }
+/* a narrow top bar (a 1280 laptop, a tablet): the search is its icon, and its field drops under it when tapped, kept open
+   while it holds text (owner, 2026-12-06). Why: at full width the bar was 10px too wide and the "?" fell under the title */
+@container topbar (max-width: 1120px) {
+  .search { position: relative; width: 28px; padding: 0; justify-content: center; cursor: pointer; }
+  .search:has(:focus-visible) { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+  .searchInput { position: absolute; inset-block-start: calc(100% + 8px); inset-inline-end: 0; z-index: 2; width: 240px; height: 36px; padding: 0 12px;
+    border: 1px solid var(--border-hairline); border-radius: 10px; background: var(--bg-card); box-shadow: var(--elev-3); font-size: 14px;
+    opacity: 0; transform: translateY(-4px); pointer-events: none;
+    transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+  .search:focus-within .searchInput, .searchInput:not(:placeholder-shown) { opacity: 1; transform: none; pointer-events: auto; }
+}
 /* "Wants bill" in raspberry, so it never looks like a button (ui-instructions.txt section 1); reserved in grey, as no
    colour token is left for it */
 .bill .state, .state.bill { color: var(--accent-highlight-text); } .bill .dot, .state.bill .dot { background: var(--accent-highlight); }

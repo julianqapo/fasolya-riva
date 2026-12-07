@@ -170,7 +170,9 @@ animated smoothly. Built once in the shared `Panel` and `AppShell`. (CLAUDE.md s
       Light / Dark / Automatic, the language, Reduce animations, and Log out (CLAUDE.md STRICT SCREEN RULES 9).
   - The page: the rest of the width. Its **top bar**: `52px`, `--bg-surface`, a hairline under it: the page's title
     (`15px`, weight `600`) with one line under it (`12px`, `--text-secondary`), then the page's own tools (a segmented
-    filter, search), then the `?` at its end (CLAUDE.md section 7). Under it, the page's parts edge to edge: a working
+    filter, search), then the `?` at its end (CLAUDE.md section 7). When they do not fit on one line, the tools take a
+    row of their own under the title and the `?` stays at the title line's end (shared `AppShell`, owner 2026-12-06;
+    `scripts/ui-sweep.js` reports a `?` under its title). Under it, the page's parts edge to edge: a working
     area on `--bg-canvas` and, where the page has one, a detail column (`340px`, `--bg-surface`) split by a hairline,
     with its own title row and its actions at its foot.
   - Reading pages (settings, reports, help) center their content at most `896px` wide inside the working area.

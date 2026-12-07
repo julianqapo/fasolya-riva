@@ -1,18 +1,23 @@
 /* apps/staff/app/(restaurant)/dashboard/dashboard.module.css — the Dashboard's cards, as designed in
    parked/apple-design/studio.html. Tokens only, logical sides only. */
 /* the cards on the page's grey, edge to edge; the page scrolls inside itself only if a short screen needs it */
-.page { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; background: var(--bg-canvas); container-type: inline-size; }
+.page { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; background: var(--bg-canvas); container-type: inline-size;
+  display: flex; flex-direction: column; gap: 12px; }
 .phone { padding: 8px 16px 16px; }
-/* as many 220px columns as fit; two on a phone */
-.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); align-content: start; }
-@container (max-width: 460px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
+/* the five cards with no hole (owner, 2026-12-06): one row on a large screen; three over two on a tablet; two by two on a
+   phone with the fifth across the width. Why: Stock alone on its own row left three empty places beside it */
+.grid { flex: none; display: grid; gap: 12px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@container (max-width: 899px) { .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } .grid > * { grid-column: span 2; } .grid > :nth-child(n + 4) { grid-column: span 3; } }
+@container (max-width: 460px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid > *, .grid > :nth-child(n + 4) { grid-column: auto; } .grid > :nth-child(5) { grid-column: 1 / -1; } }
 .card { min-width: 0; display: grid; gap: 8px; align-content: start; padding: 16px; border-radius: 12px; border: 0; background: var(--bg-card);
   color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; box-shadow: var(--elev-1);
   transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .card:hover { box-shadow: var(--elev-2); transform: translateY(-2px); } }
 .card:active { transform: scale(0.98); }
 .card:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.wide { grid-column: 1 / -1; }
+/* the latest changes: the rest of the height under the cards, its lines scrolling inside it */
+.wide { flex: 1 0 160px; min-height: 160px; grid-template-rows: auto minmax(0, 1fr); }
+.wide .changes { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
 /* the small grey title with its icon */
 .title { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase;
   color: var(--text-secondary); }

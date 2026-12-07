@@ -53,7 +53,7 @@ computer 1280×800, 1440×900, 1920×1080; a short screen 1366×600.
       in with real data, at every size above, in Arabic and English; it reports nothing. How: open the page in the test
       browser, paste the file's text into the console (or the browser tool's JavaScript), read its answer. It finds a
       page that scrolls, sideways scroll, a squashed part (content taller than a box that clips), parts on top of each
-      other, cut text, a control off the screen, fields in a window closer than 6px, and buttons touching (less than 4px apart). Open each window and run it
+      other, cut text, a control off the screen, fields in a window closer than 6px, buttons touching (less than 4px apart), and a `?` that fell under its page title. Open each window and run it
       again. Why: checking only that the page fits let a squashed card and touching fields reach the owner.
       While anything is still sliding or fading in, it measures nothing and answers `moving` with "run it again" (owner,
       2026-12-02). Why: a hidden test browser pauses animations, so a page caught mid slide-in sits 8px low and showed

@@ -33,9 +33,6 @@
   "products": "المنتجات",
   "owner": "المالك",
   "system": "النظام",
-  "act.insert": "أضاف",
-  "act.update": "غيّر",
-  "act.delete": "أزال",
   "minutes": "{n} د",
   "hours": "{h} س {m}",
   "days": "{d} ي {h} س"

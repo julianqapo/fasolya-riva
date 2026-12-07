@@ -94,9 +94,12 @@ for (const file of wordFiles) {
 // an animation and never floats over the page (owner, 2026-11-27).
 test("the help button sits at the end of the shell's top bar, outside the sliding page", () => {
   const shell = readFileSync("shared/ui/components/AppShell.tsx", "utf8");
-  const bar = shell.slice(shell.indexOf("<header className={styles.topBar}>"), shell.indexOf("</header>", shell.indexOf("<header className={styles.topBar}>")));
-  // the page's tools may sit at the end, just before the "?" (bandEnd: Floor, Kitchen and Bill as designed); the "?" stays last
-  assert.match(bar, /<span className=\{styles\.spacer\} \/>\s*(\{band && bandEnd && <div className=\{styles\.tools\}>\{band\}<\/div>\}\s*)?\{headerActions\}\s*$/,
+  const open = "<header ref={barRef} className={styles.topBar}>";
+  const bar = shell.slice(shell.indexOf(open), shell.indexOf("</header>", shell.indexOf(open)));
+  // the page's tools may sit at the end, just before the "?" (bandEnd: Floor, Kitchen and Bill as designed); the "?" stays
+  // last. On a narrow bar the tools take a row of their own (toolsRow, owner 2026-12-06), so the "?" stays on the title's line
+  assert.ok(shell.includes(open), "the top bar is the shell's measured header");
+  assert.match(bar, /<span className=\{styles\.spacer\} \/>\s*(\{band && bandEnd && <div className=\{`\$\{styles\.tools\} \$\{toolsRow \? styles\.toolsRow : ""\}`\}>\{band\}<\/div>\}\s*)?\{headerActions\}\s*$/,
     "the top bar must end with {headerActions}");
   const help = readFileSync("shared/ui/components/HelpButton.tsx", "utf8");
   assert.doesNotMatch(help, /createPortal|position:\s*fixed/, "the ? is drawn in place, not floated");

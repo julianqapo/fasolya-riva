@@ -33,9 +33,6 @@
   "products": "Products",
   "owner": "Owner",
   "system": "System",
-  "act.insert": "added",
-  "act.update": "changed",
-  "act.delete": "removed",
   "minutes": "{n} min",
   "hours": "{h} h {m}",
   "days": "{d} d {h} h"
