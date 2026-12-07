@@ -37,6 +37,7 @@
 .dish:active { transform: scale(0.97); }
 .dish:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .photo { aspect-ratio: 4 / 3; border-radius: 4px; display: grid; place-items: center; background: var(--bg-canvas); color: var(--text-muted); }
+.dishText { display: grid; gap: 8px; min-width: 0; }
 .dishName { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .dishPrice { font-size: 12px; color: var(--text-secondary); }
 /* the bill: a white column, its heading, sections of rows split by hairlines, the totals and two buttons */
@@ -83,9 +84,19 @@
 .touchPage .dishPrice { font-size: 14px; }
 @media (orientation: portrait) { .touchPage { grid-template-columns: minmax(0, 1fr) 300px; } }
 /* phone: the dishes two to a row; the floating bar with the count, the total and Send */
-.phoneMenu { padding: 0 16px 12px; }
+.phoneMenu { padding: 12px 16px; }
 .phoneMenu .grid { grid-template-columns: 1fr 1fr; gap: 12px; }
-.phoneMenu .photo { aspect-ratio: 16 / 10; }
+/* a phone dish: the icon square at the start, the name and price beside it, so three times as many dishes fit */
+.phoneMenu .dish { flex-direction: row; align-items: center; min-height: 64px; }
+.phoneMenu .photo { flex: none; width: 48px; height: 48px; aspect-ratio: auto; border-radius: 8px; }
+.phoneMenu .photo svg { width: 22px; height: 22px; }
+.phoneMenu .dishText { gap: 4px; }
+.phoneMenu .dishName { font-size: 15px; }
+.phoneMenu .dishPrice { font-size: 13px; }
+/* the phone's chips: the full width of the tool row, scrolling sideways, with no strip of their own and 48px touch areas */
+.chipsPhone { flex: 1 1 100%; min-width: 0; padding: 4px; margin-inline: -4px; border: 0; background: transparent; }   /* 4px so the focus ring is not cut */
+.chipsPhone .chip { min-height: 36px; padding: 8px 16px; font-size: 14px; }
+.chipsPhone .chip:not(.chipOn) { background: var(--bg-card); }   /* the row sits on the page colour, so a grey chip would vanish into it */
 .phoneBar { width: 100%; display: flex; align-items: center; gap: 12px; }
 .phoneBarOpen { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: transparent; color: var(--text-primary);
   font: inherit; text-align: start; cursor: pointer; }

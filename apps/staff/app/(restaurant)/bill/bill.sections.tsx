@@ -76,11 +76,12 @@ export function BillSearch({ t, s }: Pick<P, "t" | "s">) {
 }
 
 /** The menu's sections as chips: All, then each section; the chosen one orange. */
-export function SectionChips({ t, language, s }: Omit<P, "touch" | "rtl">) {
+export function SectionChips({ t, language, s, phone = false }: Omit<P, "touch" | "rtl"> & { phone?: boolean }) {
   const m = s.menu;
   if (!m) return null;
+  // on the phone the chips sit in the shell's tool row under the title: the full width, with no strip of their own around them
   return (
-    <div className={styles.chips}>
+    <div className={`${styles.chips} ${phone ? styles.chipsPhone : ""}`}>
       {[{ id: null as number | null, name: t("sections.all") }, ...m.sections.map((x) => ({ id: x.id as number | null, name: pickText(x.name, language) }))]
         .map((x) => (
           <button key={x.id ?? "all"} type="button" data-help="picker-section" aria-pressed={s.section === x.id}
@@ -90,21 +91,24 @@ export function SectionChips({ t, language, s }: Omit<P, "touch" | "rtl">) {
   );
 }
 
-/** The dishes as cards (a picture area, the name, the price); a tap puts one under "Not sent yet". */
-export function DishGrid({ t, language, s }: Omit<P, "touch" | "rtl">) {
+/** The dishes as cards (a picture area, the name, the price); a tap puts one under "Not sent yet". On the phone each card is
+ *  compact: a small icon square beside the name and price, so about three times as many dishes fit on the screen. */
+export function DishGrid({ t, language, s, phone = false }: Omit<P, "touch" | "rtl"> & { phone?: boolean }) {
   const m = s.menu;
   const cur = m ? { id: 0, code: m.currency.code, symbol: "", isBase: true } : s.base;
   if (s.bill?.isClosed) return <div className={styles.empty}><Icon icon={Lock} /><p>{t("closed_note")}</p></div>;
   if (s.menuError) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.menuError)}</p></div>;
-  if (!m) return <div className={styles.grid}>{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} height={160} radius={10} />)}</div>;
+  if (!m) return <div className={styles.grid}>{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} height={phone ? 64 : 160} radius={10} />)}</div>;
   if (s.products.length === 0) return <div className={styles.empty}><Icon icon={ChefHat} /><p>{t("empty.dishes")}</p></div>;
   return (
     <div className={styles.grid}>
       {s.products.map((p) => (
         <button key={p.id} type="button" data-help="picker-dish" className={styles.dish} onClick={() => s.addToCart(p.id)}>
           <span className={styles.photo}><Icon icon={p.isPrepared ? ChefHat : Package} size={26} /></span>
-          <span className={styles.dishName}>{pickText(p.name, language)}</span>
-          <span className={`numeric ${styles.dishPrice}`}>{money(p.price ?? 0, cur, language)}</span>
+          <span className={styles.dishText}>
+            <span className={styles.dishName}>{pickText(p.name, language)}</span>
+            <span className={`numeric ${styles.dishPrice}`}>{money(p.price ?? 0, cur, language)}</span>
+          </span>
         </button>
       ))}
     </div>

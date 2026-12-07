@@ -22,13 +22,14 @@ export function AppearanceCard({ t }: { t: (key: string) => string }) {
         <span className={styles.appearanceTitle}>{t("appearance")}</span>
         <span className={styles.chosenName}>{chosen ? chosen.name[language] : t("automatic")}</span>
       </div>
-      {/* each theme by its name, then Automatic (follows the device); the chosen one raised */}
-      <div className={styles.segment}>
+      {/* each theme by its name, then Automatic (follows the device); the chosen one raised; one choice of three, so screen
+          readers hear it as one radio group */}
+      <div className={styles.segment} role="radiogroup" aria-label={t("appearance")}>
         {list.themes.map((th) => (
-          <button key={th.id} type="button" className={styles.segmentOption} aria-pressed={choice === th.id}
+          <button key={th.id} type="button" role="radio" className={styles.segmentOption} aria-checked={choice === th.id}
             onClick={() => choose(th.id)}>{th.name[language]}</button>
         ))}
-        <button type="button" className={styles.segmentOption} aria-pressed={choice === "automatic"} onClick={() => choose("automatic")}>
+        <button type="button" role="radio" className={styles.segmentOption} aria-checked={choice === "automatic"} onClick={() => choose("automatic")}>
           <Icon icon={SunMoon} />{t("automatic")}
         </button>
       </div>

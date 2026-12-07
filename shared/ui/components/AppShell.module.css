@@ -144,7 +144,7 @@
 .segmentOption { flex: 1; min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0;
   border-radius: 7px; background: transparent; color: var(--text-primary); font-size: 13px; font-weight: 500; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
-.segmentOption[aria-pressed="true"] { background: var(--bg-card); box-shadow: var(--elev-1); font-weight: 600; }
+.segmentOption[aria-checked="true"] { background: var(--bg-card); box-shadow: var(--elev-1); font-weight: 600; }
 .segmentOption:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 12px;
   border-radius: 10px; border: 0; background: var(--bg-canvas); color: var(--text-primary);

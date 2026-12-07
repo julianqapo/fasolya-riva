@@ -14,8 +14,11 @@ kitchen, what was paid, what is left, and closing it.
 
 ## What staff see and do (as designed in `parked/apple-design/`, owner 2026-11-27)
 - **Top bar:** as designed: a Back chevron to the Floor before "Table 5 · Menu", and the dish search at the end beside
-  the `?` (the phone: "← Floor" with its word); under it the sections as chips. The bill's heading: "Open since 19:42".
-- **The menu:** the dishes as small white cards (a photo area, the name, the price). A tap puts one under **Not sent
+  the `?` (the phone: "← Floor" with its word); under it the sections as chips (on the phone across the full width, white
+  on the page colour, with no strip of their own: owner, 2026-12-06; a strip there stopped halfway and looked broken). The bill's heading: "Open since 19:42".
+- **The menu:** the dishes as small white cards (a photo area, the name, the price); on the phone each is a compact row card,
+  a small icon square beside the name and price (owner, 2026-12-06), so about three times as many dishes fit: the tall
+  picture area showed two dishes per screen, mostly empty black. A tap puts one under **Not sent
   yet** in the bill beside it (CLAUDE.md section 6, rule 16's one exception: a waiter taps dish after dish, and a window
   per dish would hide the bill they are building). Prices come from the menu: the page never sends a price (MINIMUM
   INPUT RULE).

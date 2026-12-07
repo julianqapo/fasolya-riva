@@ -199,3 +199,16 @@ for (const file of styles.filter((f) => !f.startsWith("apps/website/"))) {
     }
   });
 }
+
+// A segmented switch is one choice (owner, 2026-12-06): its strip is a radiogroup and each option a radio with
+// aria-checked, never separate toggle buttons. Why: the login's Light / Dark / Automatic was read out as three
+// unrelated buttons, so a screen reader user could not tell they pick one of three.
+test("every segmented switch is one radio group", () => {
+  const views = globSync(["apps/*/app/**/*.tsx", "shared/ui/**/*.tsx"]).filter((f) => !f.includes("/out/") && !f.includes(".next"));
+  for (const file of views) {
+    const source = readFileSync(file, "utf8");
+    if (/\.segment\}/.test(source)) assert.match(source, /\.segment\} role="radiogroup"/, `${file}: the segment strip needs role="radiogroup"`);
+    for (const line of source.split("\n").filter((l) => l.includes(".segmentOption}")))
+      assert.ok(line.includes('role="radio"') && line.includes("aria-checked=") && !line.includes("aria-pressed"), `${file}: ${line.trim()}`);
+  }
+});

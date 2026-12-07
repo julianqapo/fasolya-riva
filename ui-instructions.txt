@@ -222,7 +222,9 @@ its edge, the 272px rounded side menu with the Appearance card, and the white ta
 - **Secondary button:** a grey fill (`--bg-canvas`), text `--accent-primary-text`, same shape.
 - **Delete / cancel button:** `background: var(--danger-solid)`, text `--on-danger`, same shape.
 - **Segmented switch** (a filter of 2 to 4 options): a strip of `--bg-canvas`, radius `9px`, `2px` inside; the chosen
-  option raised on `--bg-card` with `--elev-1`.
+  option raised on `--bg-card` with `--elev-1`. It is one choice: the strip is `role="radiogroup"` with a label, each
+  option `role="radio"` with `aria-checked` (owner, 2026-12-06; checked by design-rules.test.ts). Why: as separate
+  toggle buttons a screen reader read Light, Dark and Automatic as three unrelated buttons.
 - **Chips** (menu sections): `28px` high, fully rounded, `--bg-canvas` with `--text-primary`; the chosen one
   `--accent-primary` with `--on-accent-primary`.
 - **Inputs:** `background: var(--bg-canvas)`, `border: 1px solid var(--border-input)`, radius `10px`.

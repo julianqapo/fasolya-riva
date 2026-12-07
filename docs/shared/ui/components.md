@@ -76,7 +76,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   app passes it through `apps/staff/app/staff-shell.tsx` (`StaffShell`), so no page forgets it; its help is
   `signOutHelp` (`help.ts`), required by the help check on every page that uses `StaffShell`.
 - `AppearanceCard` — in the user card's window (and the phone's More): the business's themes (Light, Dark) and
-  "Automatic" as one segmented switch, the chosen one raised and named; "Reduce animations" (a switch); the language.
+  "Automatic" as one segmented switch (one radio group), the chosen one raised and named; "Reduce animations" (a switch); the language.
 - `PreferencesBar` — the theme and the language in their own card, two labelled rows split by a line, for pages outside
   the menu (the login);
   the same choices as the user card's window, saved in this browser (`fasolya:appearance`, `fasolya:language`). A
