@@ -103,6 +103,16 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-07 (the whole customer app signed in, and every staff page signed in as Riva Test's owner, on the dev cloud database):
+customer Places, Orders, History, Account and a business page at all 13 sizes of section 3 in English, Arabic, Syriac and Kurdish;
+its windows (Account's eight and the ones inside them, a dish's note, the order's phone and address) at 360×600, 390×844, 820×1180
+and 1280×800 in English and Arabic; light theme by eye. All 16 staff pages at all 13 sizes in English and Arabic (the owner's account
+set to Arabic for it, then back to English), and their add and change windows (menu, expenses, suppliers, staff, settings, floor,
+bookings, customers) at 390×844, 820×1180 and 1280×800 in both. Found and fixed: Syriac's long tab names pushed the customer's `?` off
+an upright tablet; the staff top bar swapped without end between one line and two (Arabic, 820). Not checked: the customer table
+page and its windows (needs a seat at a table), the scan window (asks for the camera), Inventory's windows (no stock in that business),
+Kitchen with tickets, staff pages in Syriac and Kurdish, a real phone.
+
 2026-12-06 (staff Printers page: the bills printer's switch; Bill page: Print the bill or receipt; the "Printer problem" line for a
 bill, BILL PRINT RULE): the staff dev server on the local copy of the cloud database, Riva's owner signed in, the printers and bill 1 on
 table 5 made through the real functions. Printers (Counter picked, prints bills): all 13 sizes of section 3, English and Arabic, and the
