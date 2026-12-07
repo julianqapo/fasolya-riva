@@ -93,6 +93,8 @@
   "can_log_in": "يستطيع الدخول",
   "may_do": "يحق له",
   "then_switch": "ثم شغّل ما يحق له.",
+  "signs_in_with": "يسجّل الدخول بـ",
+  "signs_in_hint": "يسجّل الدخول باسم الرابط {slug} واسم المستخدم هذا.",
   "toast.on": "{name} يستطيع الدخول",
   "toast.off": "{name} لم يعد يستطيع الدخول",
   "toast.perm_on": "{perm}: مفعّلة لـ {name}",

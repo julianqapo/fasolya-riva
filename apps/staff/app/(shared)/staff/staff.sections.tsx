@@ -82,6 +82,9 @@ export function PersonDetail({ t, language, s, touch, back }: P & { back?: { rtl
         <b className={styles.headTitle} dir="ltr">{nameOf(t, c)}</b>
       </div>
       <div className={styles.lines}>
+        {/* what this person types to sign in: the business's link name and their username (owner, 2026-12-06) */}
+        {s.slug && c.username && <div className={`${styles.line} ${styles.signIn}`}><span>{t("signs_in_with")}</span>
+          <span dir="ltr">{s.slug} · {c.username}</span></div>}
         <div className={styles.line}>
           <Switch on={c.isActive} label={t("can_log_in")} touch={touch} data-help="person-active" disabled={c.isOwner || s.saving !== null}
             onChange={(on) => s.setActive(c, on)} className={styles.switchRow} />
@@ -132,6 +135,7 @@ export function StaffWindows({ t, s, touch }: P) {
           </div>
           <PasswordRules checks={s.pwChecks} />
           <p className={styles.hint}>{t(pw?.person ? "field.logout_hint" : "then_switch")}</p>
+          {s.slug && <p className={styles.hint}>{t("signs_in_hint", { slug: s.slug })}</p>}
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>

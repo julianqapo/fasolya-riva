@@ -24,6 +24,11 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   (a warning, the email re-sign-in it needs: OWNER REAUTH RULE, and typing a word to confirm). The studio's closing window
   asks for an email password, but owners have none (EMAIL CODE LOGIN RULE), so the word and the fresh email sign-in stay.
 
+- **Your link** (owner, 2026-12-06): a card with the business's link name, which staff type at sign-in on
+  `<type>.fasolya.com`, and the link customers open (`go.fasolya.com/<link>`, on its own line under its label), with
+  **Copy link**. Read from the login (`session.business.slug`), so it never needs loading. Why: once signed in, nothing
+  showed the link name. Example: the owner adds a waiter and cannot tell her what to type in "Business link name".
+  Copy needs a padlock page; on the shop PC's emergency page it says to write the link down instead.
 - **Business:** three small cards, each changed in its window (ADD AND CHANGE IN A WINDOW), then **Close the business**
   set apart in red ("Everything is kept; no one can sell any more"; moved here from under the currencies):
   - Where the business is (BUSINESS DIRECTORY RULE): city, street, building, directions, map point set or not; until it is

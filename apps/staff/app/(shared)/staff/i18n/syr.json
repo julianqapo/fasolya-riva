@@ -93,6 +93,8 @@
   "can_log_in": "ܡܨܐ ܥܐܠ",
   "may_do": "ܫܠܝܛ",
   "then_switch": "ܘܒܬܪܟܢ ܐܕܠܩ ܡܐ ܕܫܠܝܛ.",
+  "signs_in_with": "ܥܐܠ ܒ",
+  "signs_in_hint": "ܥܐܠ ܒܫܡܐ ܕܐܣܘܪܐ {slug} ܘܒܫܡܐ ܗܢܐ ܕܡܦܠܚܢܐ.",
   "toast.on": "{name} ܡܨܐ ܥܐܠ",
   "toast.off": "{name} ܬܘܒ ܠܐ ܡܨܐ ܥܐܠ",
   "toast.perm_on": "{perm}: ܕܠܝܩܐ ܠ{name}",

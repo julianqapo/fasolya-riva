@@ -93,6 +93,8 @@
   "can_log_in": "Can log in",
   "may_do": "May do",
   "then_switch": "Then switch on what they may do.",
+  "signs_in_with": "Signs in with",
+  "signs_in_hint": "They sign in with the link name {slug} and this username.",
   "toast.on": "{name} can log in",
   "toast.off": "{name} can no longer log in",
   "toast.perm_on": "{perm}: on for {name}",

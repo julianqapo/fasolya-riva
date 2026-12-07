@@ -6,7 +6,7 @@
 // windows (add or edit a currency, remove one, its rate, close the business). Props in, callbacks out; no data access.
 import { useViewOnly } from "@fasolya/ui/view-only";
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, ArrowLeftRight, ChevronLeft, ChevronRight, Coins, DoorClosed, KeyRound, LocateFixed, MapPin, MessageSquareText, Plus,
+import { ArrowLeft, ArrowRight, ArrowLeftRight, ChevronLeft, ChevronRight, Coins, DoorClosed, KeyRound, Link2, LocateFixed, MapPin, MessageSquareText, Plus,
   Server, Trash2, TriangleAlert, X } from "lucide-react";
 import { businessZone } from "@fasolya/services/zone";
 import { photoBar } from "@fasolya/services/shop-pc";
@@ -281,6 +281,12 @@ export function BusinessPart({ t, language, s, touch }: P) {
             ? <Button touch={touch} viewOnlyOk data-help="pos-reset" onClick={(e) => s.openBiz("pos_reset", e.currentTarget.getBoundingClientRect())}>{t("pos.reset")}</Button>
             : <Button touch={touch} data-help="pos-change" onClick={(e) => s.openBiz("pos", e.currentTarget.getBoundingClientRect())}>{t(s.biz.posUsername ? "change" : "set_it")}</Button>}
         </Card>
+        {/* the link name staff type at sign-in, and the link customers open (owner, 2026-12-06) */}
+        {s.slug && <Card icon={Link2} title={t("link.title")} lines={[[t("link.name"), isolate(s.slug)]]}
+          extra={<span className={styles.cardLink}><span>{t("link.customers")}</span>
+            <b dir="ltr">go.fasolya.com/<wbr />{s.slug}</b></span>}>
+          <Button touch={touch} viewOnlyOk data-help="link-copy" onClick={() => void s.copyLink()}>{t("link.copy")}</Button>
+        </Card>}
         <ShopPcCard t={t} language={language} s={s} touch={touch} />
       </div>
       <DangerZone t={t} s={s} touch={touch} />

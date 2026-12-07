@@ -23,6 +23,7 @@ export const settingsHelp: PageHelp = {
     { id: "close-business", title: "close.button", summary: "help.close.summary", steps: ["help.close.step.1"], warnings: ["help.close.warning"] },
     { id: "close-confirm", title: "close.confirm", summary: "help.close_confirm.summary", steps: ["help.close_confirm.step.1"], warnings: ["help.close.warning"] },
     { id: "part", title: "part.label", summary: "help.part.summary", steps: ["help.part.step.1"] },
+    { id: "link-copy", title: "link.copy", summary: "help.link.summary", steps: ["help.link.step.1"] },
     { id: "location-change", title: "location.title", summary: "help.location.summary", steps: ["help.location.step.1"] },
     { id: "city-pick", title: "location.city", summary: "help.city.summary", steps: ["help.city.step.1"] },
     { id: "city-change", title: "location.city", summary: "help.city.summary", steps: ["help.city.step.1"] },

@@ -33,7 +33,7 @@ export type Part = "currencies" | "business" | "notes";
 
 export function useSettings(t: T) {
   const { db } = useServices();
-  const { retry: readSession } = useSession();
+  const { retry: readSession, session } = useSession();
   const toast = useToast();
   const [page, setPage] = useState<CurrencyPage | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -256,7 +256,15 @@ export function useSettings(t: T) {
     await run(() => db.settings.closeBusiness(), t("toast.closed"));
   }, [form.confirm, run, db, t]);
 
+  // the business's addresses, from its link name (owner, 2026-12-06: nothing showed it once signed in)
+  const slug = session?.business.slug ?? null;
+  const copyLink = async () => {
+    if (!slug) return;
+    try { await navigator.clipboard.writeText(`https://go.fasolya.com/${slug}`); toast(t("toast.copied")); }
+    catch { toast(t("toast.copy_failed")); }   // a plain http page (emergency mode) has no clipboard: the link stays on screen
+  };
   return {
+    slug, copyLink,
     loading: page === null && loadError === null, loadError, retry: () => void load(), list, base, current, picked, pick: setPicked,
     sort, setSort, paging: { loaded: list.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     saving, setOffered,

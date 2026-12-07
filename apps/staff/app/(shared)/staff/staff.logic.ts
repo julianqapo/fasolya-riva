@@ -9,6 +9,7 @@ import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import { passwordChecks, passwordProblem, type StaffData, type StaffMember } from "@fasolya/services/staff";
 import { useToast } from "@fasolya/ui/components/Toast";
+import { useSession } from "../../session.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -29,6 +30,7 @@ export const GROUPS: { id: string; codes: string[] }[] = [
 
 export function useStaff(t: T) {
   const { db } = useServices();
+  const { session } = useSession();
   const toast = useToast();
   const [data, setData] = useState<StaffData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -101,6 +103,8 @@ export function useStaff(t: T) {
     () => db.staff.setPermission(p.id, id, on), t(on ? "toast.perm_on" : "toast.perm_off", { perm: name, name: p.username })), [flip, db, t]);
 
   return {
+    // the business's link name, typed at sign-in with the username (owner, 2026-12-06: the owner could not tell a waiter what to type)
+    slug: session?.business.slug ?? null,
     loading: data === null && loadError === null, loadError, retry: () => void load(), data,
     shown, canLogIn, picked, pick, back: () => setPicked(null), current,
     win, origin, open, close, busy, problem,
