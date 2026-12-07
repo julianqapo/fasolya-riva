@@ -13,7 +13,7 @@ history.)
 As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 - **Top bar:** Today, 7 days, 30 days (from midnight where the business is), and **Everyone ▾** (everyone's changes, the
   nightly check's included, or one person's).
-- **Changes:** the shared Table (large screen: When, Who, What, Which, Change), newest first with its arrow from the first
+- **Changes:** the shared Table (large screen: When, Who, What, Which, Change; Which is the record's number as staff see it, "#1000", never with a thousands comma), newest first with its arrow from the first
   load; a tap on a heading sorts every change of the period by it in the database, 50 load at a time. Change shows the
   first field with a value ("14,000 → 15,000 IQD", or "Name: Kebab"). Under it: "50 of 312 changes". Why: the page used
   to load 60 at a time with Load older, so a sort or a count saw only what was loaded.

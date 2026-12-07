@@ -23,6 +23,7 @@ import { formatDateTime, formatMoney, formatNumber, isolate, type Language } fro
 import type { Currency } from "@fasolya/services/bills";
 import { errorKey, type CustomersState } from "./customers.logic.ts";
 import styles from "./customers.module.css";
+import { retryHelps } from "@fasolya/services/errors";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: CustomersState; touch: boolean };
@@ -62,7 +63,7 @@ function Problem({ t, code }: { t: T; code: string | null }) {
 }
 function LoadFailed({ t, s, touch }: Omit<P, "language">) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "")}</p>
-    <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>;
+    {retryHelps(s.loadError) && <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button>}</div>;
 }
 const empty = (t: T, s: CustomersState) => <div className={styles.empty}><Icon icon={Users} /><p>{t(s.search ? "empty.search" : `empty.${s.filter}`)}</p></div>;
 
@@ -147,7 +148,7 @@ export function CustomerDetail({ t, language, s, touch, back }: P & { back?: { r
         {c.note && <><div className={styles.sec}>{t("col.note")}</div><div className={styles.row}><span className={styles.value}>{isolate(c.note)}</span></div></>}
         <div className={styles.sec}>{t("debts")}</div>
         {s.debtsError && <div className={styles.empty} role="alert"><p>{t(s.debtsError)}</p>
-          <Button touch={touch} data-help="retry" onClick={() => s.retryDebts()}>{t("retry")}</Button></div>}
+          {retryHelps(s.debtsError) && <Button touch={touch} data-help="retry" onClick={() => s.retryDebts()}>{t("retry")}</Button>}</div>}
         {!s.debtsError && s.debts === null && [0, 1].map((i) => <div key={i} className={styles.row}><Skeleton height={20} radius={6} /></div>)}
         {s.debts?.length === 0 && <div className={styles.row}><span>{t("empty.debts")}</span></div>}
         <AnimatePresence mode="popLayout" initial={false}>

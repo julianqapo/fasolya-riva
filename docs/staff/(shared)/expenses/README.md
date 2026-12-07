@@ -13,7 +13,7 @@ type uses it.
 
 ## What staff see and do
 As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
-- **Top bar:** **Kinds** and **+ Expense** at its end (the phone: under the large title, after Expenses / Drawer).
+- **Top bar:** **Kinds** and **+ Expense** at its end (the phone: Kinds under the large title, after Expenses / Drawer; + Expense in the action bar at the bottom while Expenses is chosen, owner, 2026-12-06). A list it may not read says so once, with no Try again and no "0 of 0" under it. Why: a refusal for who the person is answers the same every time, and "0 of 0" reads as "no expenses".
 - **Expenses:** the shared Table (large screen: Date, Kind, Paid to with the note under it, How, Amount), newest first
   with its arrow from the first load; a tap on a heading sorts every expense by it in the database, 50 load at a time
   (TABLE READ RULE). A cancelled one stays, faded, with "Cancelled"; tapping another opens Cancel. Under it: "50 of 80

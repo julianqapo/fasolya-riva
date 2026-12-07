@@ -57,7 +57,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 ## Each device (THREE APPS, ONE PER SCREEN; measured, page never scrolls)
 - **Large screen:** the chips and the table beside a 340px detail column; each scrolls inside itself.
 - **Tablet:** the same, touch-sized; the products as one rounded list with its sort (two chips) and "50 of 120" above it.
-- **Phone:** + Section and + Product under the large title, the chips, the search and the list; a tap slides the
+- **Phone:** + Section under the large title and + Product in the action bar at the bottom (owner, 2026-12-06: the page's main action under the thumb, as on every phone page), the chips, the search and the list; a tap slides the
   product in as its own screen with Back.
 
 ## Answers

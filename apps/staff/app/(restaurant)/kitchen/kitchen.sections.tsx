@@ -14,6 +14,7 @@ import { elapsed, formatNumber, type Language } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import { LATE_MINUTES, type KitchenState, type Ticket } from "./kitchen.logic.ts";
 import styles from "./kitchen.module.css";
+import { retryHelps } from "@fasolya/services/errors";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: KitchenState; touch: boolean };
@@ -75,7 +76,7 @@ export function Legend({ t, language, s }: Omit<P, "touch">) {
 export function Tickets({ t, language, s, touch }: P) {
   if (s.loadError) return (
     <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
-      <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>
+      {retryHelps(s.loadError) && <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button>}</div>
   );
   if (s.loading) return <div className={styles.grid}>{[0, 1, 2].map((i) => <Skeleton key={i} height={200} radius={12} />)}</div>;
   if (s.tickets.length === 0) return (

@@ -22,6 +22,7 @@ import { UNITS, type MenuProduct } from "@fasolya/services/menu";
 import type { LocalText } from "@fasolya/services/text";
 import { errorKey, type MenuState } from "./menu.logic.ts";
 import styles from "./menu.module.css";
+import { retryHelps } from "@fasolya/services/errors";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: MenuState; touch: boolean };
@@ -31,16 +32,21 @@ const qty = (n: number, language: Language) => formatNumber(n, language, Number.
 
 /** The search, + Section and + Product, small, at the end of the top bar (large screen, tablet); the phone has the search
  *  above its list and the two buttons in its row. */
-export function TopTools({ t, s, search = true }: Pick<P, "t" | "s"> & { search?: boolean }) {
+export function TopTools({ t, s, search = true, add = true }: Pick<P, "t" | "s"> & { search?: boolean; add?: boolean }) {
   return (
     <div className={styles.tools}>
       {search && <SearchField t={t} s={s} />}
       <Button className={styles.small} data-help="section-add" onClick={(e) => s.openSection(null, e.currentTarget.getBoundingClientRect())}>
         <Icon icon={FolderPlus} />{t("section.add")}</Button>
-      <Button variant="primary" className={styles.small} data-help="product-add" disabled={s.sections.length === 0} onClick={s.newProduct}>
-        <Icon icon={Plus} />{t("product.add")}</Button>
+      {add && <AddProduct t={t} s={s} />}
     </div>
   );
+}
+
+/** + Product: small in the top bar, or under the thumb in the phone's action bar. */
+export function AddProduct({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
+  return <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="product-add" disabled={s.sections.length === 0} onClick={s.newProduct}>
+    <Icon icon={Plus} />{t("product.add")}</Button>;
 }
 
 /** The search over every section: Apple's grey field. */
@@ -83,7 +89,7 @@ const columns = (t: T, s: MenuState): Column[] => [
 function Problem({ t, s, touch }: Omit<P, "language">) {
   const err = s.loadError ?? s.pageError;
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(err ?? "")}</p>
-    <Button touch={touch} data-help="retry" onClick={() => { if (s.loadError) s.retry(); s.retryPage(); }}>{t("retry")}</Button></div>;
+    {retryHelps(err) && <Button touch={touch} data-help="retry" onClick={() => { if (s.loadError) s.retry(); s.retryPage(); }}>{t("retry")}</Button>}</div>;
 }
 function Empty({ t, s }: Pick<P, "t" | "s">) {
   return <div className={styles.empty}><Icon icon={UtensilsCrossed} /><p>{t(s.query.trim() ? "empty.search" : s.sections.length ? "empty.section" : "empty.menu")}</p></div>;

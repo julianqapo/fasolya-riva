@@ -17,6 +17,7 @@ import { fieldChange, type LogEntry, type LogPeriod } from "@fasolya/services/lo
 import { HIDDEN_FIELD, MONEY_FIELDS, VALUES, fieldName, sentence as logSentence, valueText } from "@fasolya/ui/log-words";
 import type { LogsState } from "./logs.logic.ts";
 import styles from "./logs.module.css";
+import { retryHelps } from "@fasolya/services/errors";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: LogsState; touch: boolean };
@@ -49,7 +50,7 @@ function summary(t: T, language: Language, s: LogsState, e: LogEntry) {
   const c = fieldChange(f[1]);
   return c.changed ? `${shown(t, language, s, e, f[0], c.old)} → ${shown(t, language, s, e, f[0], c.now)}` : `${fieldName(t, f[0])}: ${shown(t, language, s, e, f[0], c.now)}`;
 }
-const which = (language: Language, e: LogEntry) => (e.recordId === null ? "—" : `#${formatNumber(e.recordId, language)}`);
+const which = (language: Language, e: LogEntry) => (e.recordId === null ? "—" : `#${e.recordId}`);
 
 /** Today, 7 days or 30 days, as Apple's segmented switch. */
 export function PeriodStrip({ t, s }: Pick<P, "t" | "s">) {
@@ -68,7 +69,7 @@ const columns = (t: T): Column[] => [{ id: "when", label: t("col.when"), sortabl
 const empty = (t: T) => <div className={styles.empty}><Icon icon={History} /><p>{t("empty")}</p></div>;
 function Failed({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "error.UNKNOWN")}</p>
-    <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>;
+    {retryHelps(s.loadError) && <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button>}</div>;
 }
 
 /** The large screen: the changes in the shared Table, as designed. */

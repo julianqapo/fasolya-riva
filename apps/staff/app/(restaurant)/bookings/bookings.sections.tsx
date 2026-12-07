@@ -23,6 +23,7 @@ import { formatDateTime, formatMoney, formatNumber, isolate, type Language } fro
 import type { Booking, BookingDay } from "@fasolya/services/bookings";
 import { errorKey, type BookingsState } from "./bookings.logic.ts";
 import styles from "./bookings.module.css";
+import { retryHelps } from "@fasolya/services/errors";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: BookingsState; touch: boolean };
@@ -56,7 +57,7 @@ function Badges({ t, b }: { t: T; b: Booking }) {
 }
 function Failed({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "error.UNKNOWN")}</p>
-    <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>;
+    {retryHelps(s.loadError) && <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button>}</div>;
 }
 const empty = (t: T) => <div className={styles.empty}><Icon icon={CalendarDays} /><p>{t("empty")}</p></div>;
 const faded = (b: Booking) => (b.status === "cancelled" || b.status === "no_show" ? styles.faded : "");

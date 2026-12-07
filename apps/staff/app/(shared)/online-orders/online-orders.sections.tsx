@@ -21,6 +21,7 @@ import type { OrderType, WaitingOrder } from "@fasolya/services/online-orders";
 import { pickText } from "@fasolya/services/text";
 import { errorKey, type OnlineOrdersState } from "./online-orders.logic.ts";
 import styles from "./online-orders.module.css";
+import { retryHelps } from "@fasolya/services/errors";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: OnlineOrdersState; touch: boolean };
@@ -92,7 +93,7 @@ export function OrderList({ t, language, s, rtl, chosen }: Omit<P, "touch"> & { 
   if (s.loading) return <div className={styles.inset}>{[0, 1, 2].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}</div>;
   if (s.loadError) return (
     <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
-      <Button onClick={s.retry} data-help="retry">{t("try_again")}</Button></div>
+      {retryHelps(s.loadError) && <Button onClick={s.retry} data-help="retry">{t("try_again")}</Button>}</div>
   );
   if (s.shown.length === 0) return <div className={styles.empty}><Icon icon={Inbox} /><p>{t(s.orders.length ? "empty.filter" : "empty")}</p></div>;
   return (

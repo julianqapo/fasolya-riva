@@ -31,7 +31,7 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
     per product, and a bar under a quarter already tells the cook to reorder. Example: 3 kg left of a 20 kg batch.
 - **The chosen product (on the right):** its section and what it is kept in, its name, what is left and its value; then
   **Stock out**, **Correct** and **Delete** as three grey buttons for the chosen batch (Delete only for an untouched one);
-  its batches, newest first: invoice N and its supplier (the same number Suppliers shows) or made here, the date, a bar,
+  its batches, newest first: invoice N and its supplier (the same number Suppliers shows; "Bought" for a login that may not read invoices, never "Invoice 0", owner, 2026-12-06) or made here, the date, a bar,
   how many of how many, the cost of one unit and the expiry. A tap chooses a batch (an orange edge); the newest that
   still holds some is chosen first. Under them the stock outs, each with its kind, how many and the note (a cancelled
   one stays, faded).

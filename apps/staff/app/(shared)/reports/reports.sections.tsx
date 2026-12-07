@@ -18,6 +18,7 @@ import type { Currency } from "@fasolya/services/bills";
 import type { MonthSnapshot } from "@fasolya/services/reports";
 import type { ReportsState } from "./reports.logic.ts";
 import styles from "./reports.module.css";
+import { retryHelps } from "@fasolya/services/errors";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: ReportsState; touch: boolean };
@@ -39,10 +40,14 @@ function Card({ icon, title, value, lines, index }: { icon: LucideIcon; title: s
   );
 }
 
+/** The person may not see reports at all: the page says it once, in its middle, instead of once per part (owner, 2026-12-06:
+ *  the refusal showed twice, the second time inside the month-ends' empty card). */
+export const refused = (s: P["s"]) => s.loadError !== null && !retryHelps(s.loadError);
+
 /** The four cards: the sales of the period, and the money now (the drawer, what you owe, what you are owed). */
 export function Cards({ t, language, s, touch }: P) {
   if (s.loadError) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
-    <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>;
+    {retryHelps(s.loadError) && <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button>}</div>;
   if (!s.data) return <div className={styles.cards}>{[0, 1, 2, 3].map((i) => <Skeleton key={i} height={104} radius={12} />)}</div>;
   const { sales, base, totals } = s.data;
   const home = totals.find((x) => x.currency.id === base.id);
@@ -73,7 +78,7 @@ const monthCell = (language: Language, x: MonthSnapshot) => (
 const empty = (t: T) => <div className={styles.empty}><Icon icon={CalendarDays} /><p>{t("empty.months")}</p></div>;
 function Failed({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.pageError ?? "error.UNKNOWN")}</p>
-    <Button touch={touch} data-help="retry" onClick={s.retryMonths}>{t("retry")}</Button></div>;
+    {retryHelps(s.pageError) && <Button touch={touch} data-help="retry" onClick={s.retryMonths}>{t("retry")}</Button>}</div>;
 }
 
 /** The large screen and the tablet: the month-ends in the shared Table, as designed. */

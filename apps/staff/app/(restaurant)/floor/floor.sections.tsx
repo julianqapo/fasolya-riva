@@ -20,6 +20,7 @@ import { elapsed, formatDateTime, formatMoney, formatNumber, type Language } fro
 import { pickText } from "@fasolya/services/text";
 import { errorKey, tileKey, type FloorState, type Tile } from "./floor.logic.ts";
 import styles from "./floor.module.css";
+import { retryHelps } from "@fasolya/services/errors";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: FloorState; touch: boolean };
@@ -92,7 +93,7 @@ function TileCard({ t, language, s, x, phone }: Omit<P, "touch"> & { x: Tile; ph
 export function TileGrid({ t, language, s, touch, phone = false }: P & { phone?: boolean }) {
   if (s.loadError) return (
     <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
-      <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>
+      {retryHelps(s.loadError) && <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button>}</div>
   );
   if (s.loading) return <div className={styles.grid}>{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} height={92} radius={12} />)}</div>;
   if (s.tiles.length === 0) return <div className={styles.empty}><Icon icon={Armchair} /><p>{t(s.filter === "all" ? "empty.all" : `empty.${s.filter}`)}</p></div>;

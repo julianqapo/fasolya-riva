@@ -21,6 +21,7 @@ import { pickText } from "@fasolya/services/text";
 import { invoiceLeft } from "@fasolya/services/suppliers";
 import type { SuppliersState } from "./suppliers.logic.ts";
 import styles from "./suppliers.module.css";
+import { retryHelps } from "@fasolya/services/errors";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: SuppliersState; touch: boolean };
@@ -30,7 +31,7 @@ export const day = (d: Date, language: Language) => formatDateTime(d, language, 
 
 function Failed({ t, text, retry, touch }: { t: T; text: string; retry: () => void; touch: boolean }) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(text)}</p>
-    <Button touch={touch} data-help="retry" onClick={retry}>{t("retry")}</Button></div>;
+    {retryHelps(text) && <Button touch={touch} data-help="retry" onClick={retry}>{t("retry")}</Button>}</div>;
 }
 
 /** + Supplier: small, at the end of the top bar (the phone: under the large title). */

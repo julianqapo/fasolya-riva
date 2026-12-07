@@ -13,6 +13,7 @@
   "batches": "الدفعات، الأحدث أولاً",
   "losses": "إخراج من المخزون",
   "bought": "فاتورة {n}",
+  "bought_plain": "مُشترى",
   "made_here": "صُنع هنا",
   "expires": "تنتهي {date}",
   "of": "من {n} {unit}",

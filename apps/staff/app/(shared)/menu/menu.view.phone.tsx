@@ -7,7 +7,7 @@ import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { staffNav } from "../../../business-types/nav.ts";
 import { menuHelp } from "./menu.help.ts";
-import { AddPhotoWindow, MenuList, PhotoWindow, ProductDetail, ProductWindow, RemoveModal, SearchField, SectionChips, SectionModal, TopTools } from "./menu.sections.tsx";
+import { AddPhotoWindow, MenuList, PhotoWindow, ProductDetail, ProductWindow, RemoveModal, SearchField, SectionChips, SectionModal, TopTools, AddProduct } from "./menu.sections.tsx";
 import type { ViewProps } from "./menu.view.shared.ts";
 import styles from "./menu.module.css";
 
@@ -16,7 +16,8 @@ export function MenuPhone({ t, language, rtl, s }: ViewProps) {
   const level = s.picked !== null && s.products.some((p) => p.id === s.picked) ? 1 : 0;
   return (
     <StaffShell nav={staffNav(t, "/menu/")} title={t("title")} subtitle={t("subtitle")} t={t}
-      headerActions={<HelpButton help={menuHelp} t={t} rtl={rtl} />} band={level === 0 ? <TopTools t={t} s={s} search={false} /> : undefined}>
+      headerActions={<HelpButton help={menuHelp} t={t} rtl={rtl} />} band={level === 0 ? <TopTools t={t} s={s} search={false} add={false} /> : undefined}
+      phoneActions={level === 0 ? <AddProduct t={t} s={s} touch /> : undefined}>   {/* the page's main action under the thumb, in the phone's action bar (owner, 2026-12-06) */}
       {/* a new key slides the next level in from the reading end: the list, or the chosen product */}
       <m.div key={level} className={styles.level} initial={{ opacity: 0, x: reduce ? 0 : (rtl ? -28 : 28) }} animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.22 }}>

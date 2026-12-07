@@ -24,6 +24,7 @@ import { pickText } from "@fasolya/services/text";
 import type { ClosedBill, ClosedPeriod } from "@fasolya/services/corrections";
 import { errorKey, fixable, type CorrectionsState } from "./corrections.logic.ts";
 import styles from "./corrections.module.css";
+import { retryHelps } from "@fasolya/services/errors";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: CorrectionsState; touch: boolean };
@@ -55,7 +56,7 @@ const columns = (t: T): Column[] => [{ id: "bill", label: t("col.bill"), sortabl
   { id: "where", label: t("col.where"), sortable: true }, { id: "total", label: t("col.total"), end: true, sortable: true }];
 function Failed({ t, text, retry, touch }: { t: T; text: string; retry: () => void; touch: boolean }) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(text)}</p>
-    <Button touch={touch} data-help="retry" onClick={retry}>{t("retry")}</Button></div>;
+    {retryHelps(text) && <Button touch={touch} data-help="retry" onClick={retry}>{t("retry")}</Button>}</div>;
 }
 const empty = (t: T, s: CorrectionsState) => <div className={styles.empty}><Icon icon={Receipt} /><p>{t(s.search.trim() ? "empty_search" : "empty")}</p></div>;
 const total = (s: CorrectionsState, b: ClosedBill, language: Language) => {
@@ -116,7 +117,7 @@ export function BillList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"
 
 /** Under the table: how many are loaded of how many. */
 export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
-  return <div className={styles.legend}><span>{t("legend", { n: loadedOf(t, language, s.paging) })}</span></div>;
+  return <div className={styles.legend}>{!s.loadError && <span>{t("legend", { n: loadedOf(t, language, s.paging) })}</span>}</div>;   // a list that could not load has no count: "0 of 0" read as "none"
 }
 
 /** The bill picked, in the detail column (on the phone, its own screen with Back): its items and total, its money rows (a

@@ -13,6 +13,7 @@
   "batches": "ܡܢܘ̈ܬܐ، ܚܕܬܐ ܠܘܩܕܡ",
   "losses": "ܡܦܩܢܐ ܡܢ ܓܙܐ",
   "bought": "ܦܬܩܐ {n}",
+  "bought_plain": "ܙܒܝܢܐ",
   "made_here": "ܥܒܝܕ ܗܪܟܐ",
   "expires": "ܫܠܡ {date}",
   "of": "ܡܢ {n} {unit}",

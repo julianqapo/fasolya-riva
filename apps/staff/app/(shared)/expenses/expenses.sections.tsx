@@ -19,6 +19,7 @@ import type { Currency } from "@fasolya/services/bills";
 import type { ExpenseRow } from "@fasolya/services/expenses";
 import type { ExpensesState } from "./expenses.logic.ts";
 import styles from "./expenses.module.css";
+import { retryHelps } from "@fasolya/services/errors";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: ExpensesState; touch: boolean };
@@ -30,19 +31,24 @@ const when = (d: Date, language: Language) => formatDateTime(d, language, zone()
 
 function Failed({ t, text, retry, touch }: { t: T; text: string; retry: () => void; touch: boolean }) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(text)}</p>
-    <Button touch={touch} data-help="retry" onClick={retry}>{t("retry")}</Button></div>;
+    {retryHelps(text) && <Button touch={touch} data-help="retry" onClick={retry}>{t("retry")}</Button>}</div>;
 }
 
-/** Kinds and + Expense: small, at the end of the top bar (the phone: under the large title). */
-export function TopTools({ t, s }: Pick<P, "t" | "s">) {
+/** Kinds and + Expense: small, at the end of the top bar (the phone: Kinds under the large title, + Expense in the action bar). */
+export function TopTools({ t, s, add = true }: Pick<P, "t" | "s"> & { add?: boolean }) {
   return (
     <>
       <Button className={styles.small} data-help="kinds" disabled={!s.data} onClick={(e) => s.open({ kind: "types" }, e.currentTarget.getBoundingClientRect())}>
         {t("kinds")}</Button>
-      <Button variant="primary" className={styles.small} data-help="expense-add" disabled={!s.data}
-        onClick={(e) => s.open({ kind: "expense" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("add_short")}</Button>
+      {add && <AddExpense t={t} s={s} />}
     </>
   );
+}
+
+/** + Expense: small in the top bar, or under the thumb in the phone's action bar. */
+export function AddExpense({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
+  return <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="expense-add" disabled={!s.data}
+    onClick={(e) => s.open({ kind: "expense" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("add_short")}</Button>;
 }
 
 /** The phone: the expenses or the drawer, as Apple's segmented switch. */
@@ -114,7 +120,7 @@ export function ExpenseList({ t, language, s }: Omit<P, "touch">) {
 /** Under the table: how many are loaded of how many, and what this month's expenses not cancelled come to. */
 export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
   return (
-    <div className={styles.legend}><span>{t("legend", { n: loadedOf(t, language, s.paging) })}</span>
+    <div className={styles.legend}>{!s.pageError && <span>{t("legend", { n: loadedOf(t, language, s.paging) })}</span>}   {/* a list that could not load has no count: "0 of 0" read as "none" */}
       {s.month !== null && <span className={`numeric ${styles.legendEnd}`}>{t("this_month", { amount: money(s.month, s.base, language) })}</span>}</div>
   );
 }

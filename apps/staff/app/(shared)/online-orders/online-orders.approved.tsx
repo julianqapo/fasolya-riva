@@ -20,6 +20,7 @@ import { formatDateTime, formatMoney, formatNumber, isolate, type Language } fro
 import { nextStep, type ApprovedOrder } from "@fasolya/services/online-orders";
 import { errorKey, type OnlineOrdersState } from "./online-orders.logic.ts";
 import styles from "./online-orders.module.css";
+import { retryHelps } from "@fasolya/services/errors";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: OnlineOrdersState };
@@ -42,7 +43,7 @@ const columns = (t: T): Column[] => [{ id: "bill", label: t("approved.col.bill")
 const empty = (t: T) => <div className={styles.empty}><Icon icon={PackageCheck} /><p>{t("approved.empty")}</p></div>;
 function Failed({ t, s, touch }: Pick<P, "t" | "s"> & { touch: boolean }) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.approved.loadError ?? "error.UNKNOWN")}</p>
-    <Button touch={touch} data-help="retry" onClick={s.approved.retry}>{t("try_again")}</Button></div>;
+    {retryHelps(s.approved.loadError) && <Button touch={touch} data-help="retry" onClick={s.approved.retry}>{t("try_again")}</Button>}</div>;
 }
 const money = (s: OnlineOrdersState, n: number, language: Language) => formatMoney(n, s.currency.code, language);
 

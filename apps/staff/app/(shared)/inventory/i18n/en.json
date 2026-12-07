@@ -13,6 +13,7 @@
   "batches": "Batches, newest first",
   "losses": "Stock out",
   "bought": "Invoice {n}",
+  "bought_plain": "Bought",
   "made_here": "Made here",
   "expires": "expires {date}",
   "of": "of {n} {unit}",

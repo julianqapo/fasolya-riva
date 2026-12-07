@@ -21,6 +21,7 @@ import { isolate, type Language } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import { errorKey, type PrinterRow, type PrintersState } from "./printers.logic.ts";
 import styles from "./printers.module.css";
+import { retryHelps } from "@fasolya/services/errors";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: PrintersState; touch: boolean };
@@ -37,7 +38,7 @@ const badge = (t: T, r: PrinterRow) => (r.found === false ? <span className={sty
   : r.id === null ? <span className={styles.badge}>{t("no_name")}</span> : null);
 function Failed({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "error.UNKNOWN")}</p>
-    <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>;
+    {retryHelps(s.loadError) && <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button>}</div>;
 }
 const empty = (t: T, s: PrintersState) => <div className={styles.empty}><Icon icon={Printer} /><p>{t(s.cloud ? "empty" : "empty_found")}</p></div>;
 /** Nothing to show yet: the printers as set, or (a shop with none set) while the shop computer still looks for them. */

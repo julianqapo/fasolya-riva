@@ -19,6 +19,7 @@ import { isLow, type StockItem } from "@fasolya/services/inventory";
 import { pickText } from "@fasolya/services/text";
 import type { InventoryState } from "./inventory.logic.ts";
 import styles from "./inventory.module.css";
+import { retryHelps } from "@fasolya/services/errors";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: InventoryState; touch: boolean };
@@ -70,7 +71,7 @@ const shortDay = (d: Date, language: Language) => formatDateTime(d, language, bu
 
 function Problem({ t, s, touch }: Omit<P, "language">) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "")}</p>
-    <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>;
+    {retryHelps(s.loadError) && <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button>}</div>;
 }
 
 /** The table's columns: each sorts the whole table when its heading is tapped (STRICT SCREEN RULES 18); cost and value only
@@ -183,7 +184,7 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
       <div className={styles.lines}>
         {s.detailError ? (
           <div className={styles.empty} role="alert"><p>{t(s.detailError)}</p>
-            <Button touch={touch} data-help="retry" onClick={() => s.retryDetail()}>{t("retry")}</Button></div>
+            {retryHelps(s.detailError) && <Button touch={touch} data-help="retry" onClick={() => s.retryDetail()}>{t("retry")}</Button>}</div>
         ) : (
           <>
             <div className={styles.sec}>{t("batches")}</div>
@@ -193,7 +194,7 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
               {d?.batches.map((b, i) => {
                 const share = b.quantity > 0 ? Math.min(1, Math.max(0, b.left / b.quantity)) : 0;
                 const name = b.source === "purchase"
-                  ? [t("bought", { n: formatNumber(b.invoiceNumber ?? 0, language) }), b.supplier].filter(Boolean).join(" · ") : t("made_here");
+                  ? [b.invoiceNumber === null ? t("bought_plain") : t("bought", { n: formatNumber(b.invoiceNumber, language) }), b.supplier].filter(Boolean).join(" · ") : t("made_here");
                 return (
                   <ListRow key={b.id} index={i}>
                     <button type="button" className={`${styles.batch} ${b0?.id === b.id ? styles.batchOn : ""} ${b.left <= 0 ? styles.batchEmpty : ""}`}

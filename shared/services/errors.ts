@@ -30,3 +30,8 @@ export function withTimeout<T>(request: Promise<T>, ms = 10_000): Promise<T> {
   const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new DbError("TIMEOUT")), ms); });
   return Promise.race([request, timeout]).finally(() => clearTimeout(timer));
 }
+
+/** Whether "Try again" can help with this error (an `error.CODE` key): a refusal for who the person is (no right to it, an
+ *  account switched off) answers the same every time, so the page shows only its words. Example: a waiter opens Expenses,
+ *  is told to ask the owner, and a Try again beside it only refused again (owner, 2026-12-06). */
+export const retryHelps = (key: string | null | undefined) => !/(^|\.)(NO_PERMISSION|STAFF_INACTIVE)$/.test(key ?? "");

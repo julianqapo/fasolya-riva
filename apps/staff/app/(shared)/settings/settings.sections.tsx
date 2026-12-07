@@ -28,6 +28,7 @@ import { formatDateTime, formatNumber, isolate, type Language } from "@fasolya/u
 import type { SettingsCurrency } from "@fasolya/services/settings";
 import { errorKey, type Part, type SettingsState } from "./settings.logic.ts";
 import styles from "./settings.module.css";
+import { retryHelps } from "@fasolya/services/errors";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: SettingsState; touch: boolean };
@@ -52,7 +53,7 @@ const columns = (t: T): Column[] => [{ id: "code", label: t("col.currency"), sor
   { id: "state", label: "" }];
 function Failed({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "error.UNKNOWN")}</p>
-    <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>;
+    {retryHelps(s.loadError) && <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button>}</div>;
 }
 const badge = (t: T, c: SettingsCurrency) => (c.isBase ? <span className={styles.badgeOn}>{t("base_short")}</span>
   : c.isActive ? null : <span className={styles.badgeOff}>{t("off")}</span>);
@@ -93,7 +94,7 @@ export function CurrencyList({ t, language, s, rtl, chosen = true }: Omit<P, "to
             <ListRow key={c.id} index={i}>
               <button type="button" className={`${styles.insetRow} ${chosen && s.current?.id === c.id ? styles.sel : ""} ${c.isActive ? "" : styles.faded}`}
                 data-help="currency" aria-pressed={chosen ? s.current?.id === c.id : undefined} onClick={() => s.pick(c.id)}>
-                <span className={styles.rowText}><b className={styles.cellName} dir="ltr">{c.code} {c.symbol}</b>
+                <span className={styles.rowText}><b className={styles.cellName} dir="ltr">{c.symbol === c.code ? c.code : `${c.code} ${c.symbol}`}</b>
                   <span className={styles.subCell}>{rateText(t, language, s, c)}</span></span>
                 {badge(t, c)}
                 <span className={styles.chev}><Icon icon={Next} size={16} /></span>
@@ -137,7 +138,8 @@ export function CurrencyDetail({ t, language, s, touch, back }: P & { back?: { r
         {back && <button type="button" className={styles.back} data-help="back" onClick={() => s.pick(null)}>
           <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
         <span className={styles.headSub}>{t(c.isBase ? "state.base" : c.isActive ? "state.on" : "state.off")}</span>
-        <b className={styles.headTitle} dir="ltr">{c.code} {c.symbol}</b>
+        {/* a symbol the same as its code is said once: "IQD", never "IQD IQD" */}
+        <b className={styles.headTitle} dir="ltr">{c.symbol === c.code ? c.code : `${c.code} ${c.symbol}`}</b>
       </div>
       <div className={styles.lines}>
         <div className={styles.line}><span className={styles.key}>{t("col.symbol")}</span><b>{isolate(c.symbol)}</b></div>   {/* isolated: "CA$" read as "$CA" in Arabic */}
@@ -259,7 +261,7 @@ function Card({ icon, title, lines, extra, children }: { icon: typeof MapPin; ti
  *  set apart in red. Each is changed in its window. */
 export function BusinessPart({ t, language, s, touch }: P) {
   if (s.bizError && !s.biz) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.bizError)}</p>
-    <Button touch={touch} data-help="retry" onClick={s.retryBiz}>{t("retry")}</Button></div>;
+    {retryHelps(s.bizError) && <Button touch={touch} data-help="retry" onClick={s.retryBiz}>{t("retry")}</Button>}</div>;
   if (!s.biz) return <div className={styles.cards}>{[0, 1].map((i) => <Skeleton key={i} height={150} radius={12} />)}</div>;
   const viewOnly = useViewOnly();   // a hybrid business on its cloud address (shared/ui/view-only.ts)
   const l = s.biz.location;
@@ -371,7 +373,7 @@ function ShopPcCard({ t, language, s, touch }: P) {
 export function NotesPart({ t, s, touch }: P) {
   const viewOnly = useViewOnly();   // a hybrid business on its cloud address changes nothing (shared/ui/view-only.ts)
   if (s.bizError && !s.biz) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.bizError)}</p>
-    <Button touch={touch} data-help="retry" onClick={s.retryBiz}>{t("retry")}</Button></div>;
+    {retryHelps(s.bizError) && <Button touch={touch} data-help="retry" onClick={s.retryBiz}>{t("retry")}</Button>}</div>;
   if (!s.biz) return <div className={styles.partBody}><Skeleton height={120} radius={12} /></div>;
   return (
     <div className={styles.partBody}>

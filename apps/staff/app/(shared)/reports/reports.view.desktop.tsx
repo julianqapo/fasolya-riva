@@ -5,7 +5,7 @@ import { StaffShell } from "../../staff-shell.tsx";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { staffNav } from "../../../business-types/nav.ts";
 import { reportsHelp } from "./reports.help.ts";
-import { Cards, MonthTable, PeriodStrip } from "./reports.sections.tsx";
+import { refused, Cards, MonthTable, PeriodStrip } from "./reports.sections.tsx";
 import type { ViewProps } from "./reports.view.shared.ts";
 import styles from "./reports.module.css";
 
@@ -15,10 +15,12 @@ export function ReportsDesktop({ t, language, rtl, s }: ViewProps) {
       headerActions={<HelpButton help={reportsHelp} t={t} rtl={rtl} />} bandEnd band={<PeriodStrip t={t} s={s} />}>
       <div className={styles.body}>
         <Cards t={t} language={language} s={s} touch={false} />
+        {!refused(s) && <>
         <section className={styles.months}>
           <div className={styles.sec}>{t("months")}</div>
           <div className={styles.tableArea}><MonthTable t={t} language={language} s={s} /></div>
         </section>
+        </>}
       </div>
     </StaffShell>
   );
