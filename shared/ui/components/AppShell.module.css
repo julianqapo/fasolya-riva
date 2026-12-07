@@ -18,16 +18,16 @@
 .rail .sideInner { padding: 14px 6px 12px; align-items: center; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 4px 6px 16px; color: var(--text-primary); }
 .brandText { flex: 1; min-width: 0; display: grid; }
-.brandName { font-size: 15px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; overflow-wrap: anywhere; }
+.brandName { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; overflow-wrap: anywhere; }
 .brandDetail { font-size: 11.5px; font-weight: 500; color: var(--text-secondary); }
 /* the small section titles of the menu (Service, Business) */
-.group { padding: 12px 8px 6px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+.group { padding: 12px 8px 6px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--text-muted); }
 /* how many wait on a page (Kitchen, Online orders): an orange pill at the end of its row; a dot on the rail's icon */
-.count { margin-inline-start: auto; flex: none; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
+.count { margin-inline-start: auto; flex: none; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
   background: var(--accent-primary); color: var(--on-accent-primary); font-variant-numeric: tabular-nums; }
 .railCount { position: absolute; top: -4px; inset-inline-end: 6px; min-width: 18px; padding: 1px 5px; border-radius: 999px;
-  font-size: 10px; font-weight: 700; text-align: center; background: var(--accent-primary); color: var(--on-accent-primary); }
+  font-size: 10px; font-weight: 600; text-align: center; background: var(--accent-primary); color: var(--on-accent-primary); }
 .rail .brand { padding: 4px 0 14px; }
 .nav { flex: 0 1 auto; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; grid-auto-rows: max-content; gap: 2px;
   margin-inline: -4px; padding-inline: 4px; scrollbar-width: thin; }
@@ -64,11 +64,11 @@
 .you:active { transform: scale(0.97); }
 .you:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .youCompact { width: auto; justify-content: center; background: transparent; padding: 4px; }
-.avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700;
+.avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600;
   background: var(--accent-primary); color: var(--on-accent-primary); }
 /* the label wraps to a second line rather than being cut (NOTHING CUT) */
 .youText { flex: 1; min-width: 0; display: grid; }
-.youLabel { font-size: 13px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.youLabel { font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .youDetail { font-size: 11.5px; color: var(--text-secondary); line-height: 1.3; overflow-wrap: anywhere; }
 .youMore { flex: none; display: grid; color: var(--text-muted); }
 .prefs { display: grid; gap: 12px; margin-top: 12px; }
@@ -84,7 +84,7 @@
 .topBar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 52px; padding: 8px 12px;
   background: var(--bg-surface); border-bottom: 1px solid var(--border-hairline); position: relative; z-index: 1; }
 .heading { min-width: 0; display: grid; }
-.title { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; color: var(--text-primary); }
+.title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; color: var(--text-primary); }
 .subtitle { margin: 0; font-size: 12px; line-height: 1.35; color: var(--text-secondary); overflow-wrap: anywhere; }
 /* the page's own tools (a filter, sections, search) sit in the bar; on a narrow window they wrap under the title */
 .tools { min-width: 0; max-width: 100%; display: flex; align-items: center; gap: 8px; }

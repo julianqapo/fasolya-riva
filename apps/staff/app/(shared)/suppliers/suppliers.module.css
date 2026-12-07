@@ -21,19 +21,19 @@
 .docIcon { flex: none; width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .docIcon { background: var(--bg-surface); color: var(--text-secondary); }
 .rowText { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.name { font-weight: 700; overflow-wrap: anywhere; }
+.name { font-weight: 600; overflow-wrap: anywhere; }
 .meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
-.amount { flex: none; font-weight: 800; }
+.amount { flex: none; font-weight: 600; }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
 .facts .fact { padding: 8px 10px; }
 .fact { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 10px; background: var(--bg-surface); color: var(--text-secondary); font-size: 13px; }
 .fact strong { color: var(--text-primary); font-size: clamp(14px, 2dvh, 17px); white-space: nowrap; }
 .factDue strong { color: var(--accent-highlight-text); }
 .factDone strong { color: var(--accent-secondary-text); }
-.sub { margin: 8px 0 0; font-size: 14px; font-weight: 700; color: var(--text-secondary); }
+.sub { margin: 8px 0 0; font-size: 14px; font-weight: 600; color: var(--text-secondary); }
 .item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card); }
 .qty { flex: none; min-width: 44px; height: 44px; padding-inline: 6px; border-radius: 22px; display: grid; place-items: center;
-  background: var(--accent-secondary-tint); color: var(--accent-secondary-text); font-weight: 800; }
+  background: var(--accent-secondary-tint); color: var(--accent-secondary-text); font-weight: 600; }
 .discountRow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--border-input); color: var(--accent-highlight-text); }
 .discountRow .name { flex: 1; }
 .empty { display: grid; justify-items: center; gap: 10px; padding: 32px 12px; color: var(--text-muted); text-align: center; }
@@ -59,7 +59,7 @@
 /* the phone: one level at a time, sliding in */
 .level { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .exact { min-height: 32px; padding-inline: 12px; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-card);
-  color: var(--accent-primary-text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }
+  color: var(--accent-primary-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }
 .exact:active { transform: scale(0.96); }
 .exact:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 

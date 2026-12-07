@@ -13,5 +13,5 @@
 /* the emergency page's own line: the business's name big, so staff see they reached the right PC */
 .notice { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; padding: 8px 14px;
   border-block-end: 1px solid var(--border-hairline); background: var(--danger-tint); color: var(--danger-text); font-size: 13px; font-weight: 600; }
-.business { font-size: 20px; font-weight: 800; }
+.business { font-size: 20px; font-weight: 700; }
 .back { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }

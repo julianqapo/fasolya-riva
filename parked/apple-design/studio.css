@@ -60,10 +60,10 @@ svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .side{background:var(--side);border-inline-end:1px solid var(--side-line);display:flex;flex-direction:column;padding:14px 10px 12px;overflow:hidden;min-width:0}
 .brand{display:flex;align-items:center;gap:10px;padding:4px 6px 14px;white-space:nowrap}
 .brand i{font-style:normal;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);
-  font:800 15px var(--f);box-shadow:0 8px 18px -8px rgba(242,107,29,.8);flex:none}
-.brand b{display:block;font:800 15px var(--f);letter-spacing:-.02em}
+  font:600 15px var(--f);box-shadow:0 8px 18px -8px rgba(242,107,29,.8);flex:none}
+.brand b{display:block;font:600 15px var(--f);letter-spacing:-.02em}
 .brand small{font:500 11.5px var(--f);color:var(--side-t)}
-.side h6{font:700 10.5px var(--f);letter-spacing:.08em;text-transform:uppercase;color:var(--side-h);padding:12px 8px 6px;white-space:nowrap;transition:opacity .2s}
+.side h6{font:600 10.5px var(--f);letter-spacing:.08em;text-transform:uppercase;color:var(--side-h);padding:12px 8px 6px;white-space:nowrap;transition:opacity .2s}
 .nav{display:flex;align-items:center;gap:10px;height:38px;padding:0 8px;border-radius:11px;font:600 13.5px var(--f);color:var(--side-t);cursor:pointer;
   white-space:nowrap;transition:background .2s,color .2s}
 .ipad .nav{height:44px;font-size:15px}
@@ -71,7 +71,7 @@ svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .nav svg{width:28px;height:28px;padding:6px;border-radius:9px;background:var(--side-ic);box-sizing:border-box;font-size:inherit;transition:background .2s,color .2s}
 .nav.on{background:var(--accent-tint);color:var(--accent-text)}
 .nav.on svg{background:var(--accent);color:var(--on-accent)}
-.nav .ct{margin-inline-start:auto;font:700 11px var(--f);padding:2px 7px;border-radius:99px;background:var(--accent);color:var(--on-accent)}
+.nav .ct{margin-inline-start:auto;font:600 11px var(--f);padding:2px 7px;border-radius:99px;background:var(--accent);color:var(--on-accent)}
 .nav span.lb,.brand div,.me .who{transition:opacity .2s}
 .col .nav span.lb,.col .brand div,.col h6,.col .me .who,.col .nav .ct{opacity:0;pointer-events:none}
 .me{margin-top:auto;display:flex;gap:8px;align-items:center;padding:10px 8px;border-radius:12px;background:var(--side-ic);font:600 13px var(--f);white-space:nowrap;cursor:pointer}
@@ -83,7 +83,7 @@ svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 /* the iPad's top bar wraps its tools onto a second row when the title and the tools do not fit side by side, so the
    tools never run under the detail column and nothing is cut (STRICT SCREEN RULES 14) */
 .ipad .tb{height:auto;min-height:62px;flex-wrap:wrap;row-gap:6px;padding-block:8px}.tb{min-width:0}
-.tb .t{font:700 15px var(--f);white-space:nowrap}.ipad .tb .t{font-size:19px}
+.tb .t{font:600 15px var(--f);white-space:nowrap}.ipad .tb .t{font-size:19px}
 .tb .s{font:12px var(--f);color:var(--label2);white-space:nowrap}.ipad .tb .s{font-size:13px}
 .tb .tools{margin-inline-start:auto;display:flex;gap:10px;align-items:center}
 .tool{width:32px;height:30px;border-radius:7px;display:grid;place-items:center;color:var(--label2);font-size:17px;cursor:pointer;flex:none;transition:background .15s,transform .15s}
@@ -188,7 +188,7 @@ svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .kgrid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));align-items:start}.ipad .kgrid{grid-template-columns:repeat(4,1fr)}.iphone .kgrid{grid-template-columns:1fr}
 .tk{overflow:hidden;display:flex;flex-direction:column;cursor:default}
 .tk:hover{transform:none}
-.tk .th{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:.5px solid var(--sep);font:700 15px var(--f)}
+.tk .th{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:.5px solid var(--sep);font:600 15px var(--f)}
 .tk.late .th{background:rgba(184,58,99,.12)}.tk.late .th .sub{color:var(--hl);font-weight:600}
 .dish{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-bottom:.5px solid var(--sep);font:14px var(--f);cursor:pointer;transition:color .2s}
 .ipad .dish,.iphone .dish{font-size:16px;padding:12px}
@@ -220,7 +220,7 @@ svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .wh{display:flex;align-items:center;gap:10px;padding:14px 14px 12px 16px;border-bottom:.5px solid var(--sep)}
 .wh .wi{width:34px;height:34px;border-radius:10px;background:var(--accent-tint);color:var(--accent);display:grid;place-items:center;font-size:18px;flex:none}
 .wh .wi.red{background:rgba(255,59,48,.14);color:var(--red-t)}
-.wh b{display:block;font:700 16px var(--f)}
+.wh b{display:block;font:600 16px var(--f)}
 .wb{padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
 .wf{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:.5px solid var(--sep);background:var(--bg-grouped)}.wf .btn{padding:9px 14px}.iphone .wf .btn{flex:1;padding:12px}
 .big-amt{font:700 30px var(--f);text-align:center;letter-spacing:-.02em}
@@ -229,7 +229,7 @@ svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .pad span:active{transform:scale(.94)}
 .kv{display:flex;justify-content:space-between;font:14px var(--f);color:var(--label2)}.kv b{color:var(--label)}
 .steps{display:flex;flex-direction:column;gap:8px;font:14px var(--f)}
-.steps div{display:flex;gap:10px}.steps i{font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--accent-tint);color:var(--accent-text);display:grid;place-items:center;font:700 12px var(--f);flex:none}
+.steps div{display:flex;gap:10px}.steps i{font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--accent-tint);color:var(--accent-text);display:grid;place-items:center;font:600 12px var(--f);flex:none}
 .toast{position:absolute;inset-inline-start:50%;bottom:24px;translate:-50%;z-index:30;background:var(--label);color:var(--bg);font:600 13px var(--f);padding:10px 16px;border-radius:99px;
   box-shadow:var(--e3);animation:toast 2.4s var(--ease) forwards;white-space:nowrap}
 [dir=rtl] .toast{translate:50%}
@@ -245,7 +245,7 @@ svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 
 /* ===== added 2026-11-27: the 12 pages designed in the studio ===== */
 /* sortable table headings (CLAUDE.md STRICT SCREEN RULES 18): the arrow on the sorted column, faint on hover */
-.mlist th[data-a]{cursor:pointer;white-space:nowrap}.mlist th .arw{display:inline-block;margin-inline-start:4px;opacity:0;color:var(--accent);font-weight:700}
+.mlist th[data-a]{cursor:pointer;white-space:nowrap}.mlist th .arw{display:inline-block;margin-inline-start:4px;opacity:0;color:var(--accent);font-weight:600}
 .mlist th[data-a]:hover .arw{opacity:.4}.mlist th.on{color:var(--label)}.mlist th.on .arw{opacity:1}.mlist th.r .arw{margin-inline:0 4px}
 .tend{padding:12px;text-align:center;font:500 11px var(--f);color:var(--label3)}
 .sortchip{display:inline-flex;gap:6px;align-items:center;margin:0 0 8px;font:600 12px var(--f);color:var(--accent)}
@@ -267,7 +267,7 @@ svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .sw{width:34px;height:20px;border-radius:10px;background:var(--fill);position:relative;flex:none;transition:background .2s}
 .sw::after{content:"";position:absolute;top:2px;inset-inline-start:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:inset-inline-start .2s}
 .sw.on{background:var(--green,#34C759)}.sw.on::after{inset-inline-start:16px}
-.chk{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--label3);flex:none;display:grid;place-items:center;font:700 12px var(--f);color:#fff}
+.chk{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--label3);flex:none;display:grid;place-items:center;font:600 12px var(--f);color:#fff}
 .chk.on{background:var(--accent);border-color:var(--accent)}
 .faded{opacity:.5}
 .danger{color:var(--red,#FF3B30)}.btn-d{background:var(--fill);color:var(--red,#FF3B30)}
@@ -275,7 +275,7 @@ svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .bare{height:100%;display:grid;place-items:center;background:var(--bg-grouped);padding:20px;box-sizing:border-box}
 .lcard{width:min(400px,100%);display:grid;gap:14px}
 .lcard .box{background:var(--bg);border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.06);display:grid;gap:14px}
-.lmark{display:grid;justify-items:center;gap:8px;text-align:center}.lmark i{width:56px;height:56px;border-radius:14px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:800 26px var(--f);font-style:normal}
+.lmark{display:grid;justify-items:center;gap:8px;text-align:center}.lmark i{width:56px;height:56px;border-radius:14px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:700 26px var(--f);font-style:normal}
 .lmark b{font:700 20px var(--f)}.lmark .sub{font-size:13px}
 .swatch{width:26px;height:26px;border-radius:8px;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.15)}
 /* a button never wraps its words, and in a top bar it is small, like Apple's toolbar buttons (STRICT SCREEN RULES 17) */

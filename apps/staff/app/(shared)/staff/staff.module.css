@@ -19,7 +19,7 @@
 .insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .insetRow.sel { background: var(--accent-primary-tint); }
 .faded { opacity: 0.55; }
-.av { flex: none; width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; font-size: 13px; font-weight: 700;
+.av { flex: none; width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; font-size: 13px; font-weight: 600;
   background: var(--bg-canvas); color: var(--text-secondary); }
 .rowText { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .name { overflow-wrap: anywhere; text-align: start; }

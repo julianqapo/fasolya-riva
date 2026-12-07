@@ -4,7 +4,7 @@
    Tokens only, logical sides only. */
 .cover { display: flex; align-items: center; gap: 16px; padding: 16px 0 8px; }
 .cover .logo { width: 64px; height: 64px; font-size: 22px; border-radius: 18px; }
-.coverName { display: flex; align-items: center; gap: 6px; font-size: 30px; font-weight: 800; letter-spacing: -0.025em; }
+.coverName { display: flex; align-items: center; gap: 6px; font-size: 30px; font-weight: 700; letter-spacing: -0.025em; }
 .how { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
 /* large screens: the switch is as wide as its words, small, as designed (the phone's fills the width) */
 .how [role="radiogroup"] { display: flex; }
@@ -61,7 +61,7 @@
   color: var(--accent-primary-text); text-align: start; cursor: pointer; overflow-wrap: anywhere; }
 .noteSet { color: var(--text-secondary); font-style: italic; }
 [data-layout="phone"] .noteBtn::after, [data-layout="tablet"] .noteBtn::after { content: ""; position: absolute; inset: -15px -4px; }
-.qn { min-width: 18px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.qn { min-width: 18px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* the phone's floating bar: how many, the total, View order */
 .pbar { flex: none; margin: 0 10px 8px; border-radius: 16px; background: var(--bg-card); display: flex; align-items: center; gap: 10px; padding: 10px 12px;
   box-shadow: var(--elev-3); border: 1px solid var(--border-hairline); cursor: pointer; text-align: start; color: inherit; }

@@ -16,7 +16,7 @@
 .faded { opacity: 0.55; }
 .badgeOff { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--danger-tint); color: var(--danger-text); }
 .small { min-height: 28px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
-.amount { flex: none; font-weight: 700; }
+.amount { flex: none; font-weight: 600; }
 .key { color: var(--text-secondary); }
 /* the list on the tablet and the phone */
 .listHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 2px 8px; }

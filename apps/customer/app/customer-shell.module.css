@@ -10,7 +10,7 @@
 .nb { display: flex; justify-content: space-between; align-items: center; height: 34px; color: var(--accent-primary-text); font-size: 17px; }
 .bk { display: flex; align-items: center; gap: 2px; cursor: pointer; border: 0; background: none; color: inherit; font-size: 17px; font-weight: 400; padding: 0; }
 .nbt { display: flex; gap: 6px; align-items: center; }
-.lt { margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+.lt { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
 /* a title with a button after it (a place's pin star) starts 4px lower, so the star's touch is below the scan button's */
 .lt.ltAfter { margin-top: 4px; }
 .psub { margin: 0; font-size: 13px; color: var(--text-secondary); padding: 1px 0 8px; }
@@ -43,7 +43,7 @@
   padding: 0 28px; border-bottom: 0.5px solid var(--border-hairline); }
 .cbrand { justify-self: start; }
 .cshell[data-layout="tablet"] .ctop { height: 70px; }
-.cbrand { display: flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; color: var(--text-primary); text-decoration: none; }
+.cbrand { display: flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); text-decoration: none; }
 .cbrand i { width: 34px; height: 34px; border-radius: 9px; overflow: hidden; flex: none; box-shadow: var(--elev-1); }   /* the shared AppLogo fills it */
 .ctabs { display: flex; gap: 4px; background: var(--bg-canvas); border-radius: 99px; padding: 4px; }
 .ctabs a { font-size: 14px; font-weight: 600; padding: 7px 20px; border-radius: 99px; color: var(--text-secondary); text-decoration: none;
@@ -62,7 +62,7 @@
 .cpage { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; container-type: inline-size; }
 .chead { padding: 22px 0 6px; }
 .chead.chNo { padding-bottom: 0; }
-.chead h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.025em; display: flex; align-items: center; gap: 6px; }
+.chead h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.025em; display: flex; align-items: center; gap: 6px; }
 .chead p { margin: 2px 0 0; font-size: 15px; color: var(--text-secondary); }
 .cback { display: inline-flex; align-items: center; gap: 2px; color: var(--accent-primary-text); font-size: 14px; font-weight: 600;
   cursor: pointer; margin-bottom: 6px; border: 0; background: none; padding: 0; }
@@ -84,7 +84,7 @@
 .side.rail { width: 68px; align-items: center; padding-inline: 10px; }
 .sbrand { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 6px; margin-bottom: 10px; color: var(--text-primary); text-decoration: none; }
 .sbrand i { width: 30px; height: 30px; border-radius: 8px; overflow: hidden; flex: none; box-shadow: var(--elev-1); }
-.sbrand b { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+.sbrand b { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
 .snav { display: flex; flex-direction: column; gap: 2px; }
 .snav a { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 8px; color: var(--text-primary); text-decoration: none;
   font-size: 14px; font-weight: 500; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
@@ -115,7 +115,7 @@
 .mbody { flex: 1; min-height: 0; display: flex; }
 .mpage { padding: 0 28px 20px; }
 .mhead { padding: 4px 0 8px; }
-.mhead h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.025em; display: flex; align-items: center; gap: 6px; }
+.mhead h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; display: flex; align-items: center; gap: 6px; }
 .mhead p { margin: 2px 0 0; font-size: 14px; color: var(--text-secondary); }
 /* the inspector: the chosen thing's detail at the end, full height, split off by a hairline (no floating card) */
 .insp { flex: none; width: clamp(300px, 26vw, 380px); display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-card);

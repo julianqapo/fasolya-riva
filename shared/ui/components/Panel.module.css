@@ -13,7 +13,7 @@
   background: var(--bg-surface); }
 /* an open part's title bar is set off from its content by a line, like a window's */
 .panel:not(.collapsed) > .header { border-bottom: 1px solid var(--border-hairline); }
-.title { margin: 0; flex: 1; min-width: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.title { margin: 0; flex: 1; min-width: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 .toggle { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent;
   color: var(--text-secondary); display: grid; place-items: center; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }

@@ -165,3 +165,22 @@ test("base.css: no letter spacing on a right-to-left screen", () => {
   assert.match(base, /:dir\(rtl\)[^{]*\{\s*letter-spacing:\s*0 !important;\s*\}/,
     "base.css must set letter-spacing: 0 !important on every right-to-left element");
 });
+
+// Bold (ui-instructions.txt section 1, owner 2026-12-06): 700 only for titles and totals of 17px or more, never 800 or 900.
+// Why: bold small text everywhere shouts, so the title and the total stop leading. The two apps and the shared parts only:
+// the product website (apps/website) sets large display headlines of its own.
+for (const file of styles.filter((f) => !f.startsWith("apps/website/"))) {
+  test(`${file}: bold only on titles and totals of 17px or more`, () => {
+    const source = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const m of source.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+      const body = m[2];
+      const weight = body.match(/font-weight:\s*(\d00)\b/)?.[1] ?? body.match(/font:\s*(\d00)\s/)?.[1];
+      if (!weight || +weight < 700) continue;
+      const size = body.match(/font-size:\s*([^;}]+)/)?.[1] ?? body.match(/font:\s*\d00\s+([^\s;}/]+)/)?.[1] ?? "";
+      const px = Math.max(0, ...[...size.matchAll(/([\d.]+)px/g)].map((x) => +x[1]));
+      const at = `${file}: ${m[1].trim().split("\n").pop()} font-weight ${weight}`;
+      assert.ok(+weight <= 700, `${at} — never heavier than 700`);
+      assert.ok(px >= 17, `${at} — 700 is for titles and totals of 17px or more; smaller text is 600`);
+    }
+  });
+}

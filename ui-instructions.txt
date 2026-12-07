@@ -55,6 +55,9 @@ grey surfaces, `1px` hairlines, soft thin shadows, the device's own font.
   (shared/ui/base.css, one rule for the whole app; owner, 2026-12-06): Arabic, Syriac and Kurdish letters join, and any
   spacing pulls a word apart.
 - Buttons, navigation items and labels: weight `500`.
+- Bold (owner, 2026-12-06): weight `700` only for titles and totals of `17px` or more (the large title, a bill's total,
+  a window's big amount); every smaller bold text is `600`, and nothing is `800`. Why: bold small text everywhere
+  shouts, so nothing stands out; the big title and the total still lead.
 - Body text: weight `400`, line-height `1.55`.
 
 ### Theme tokens
@@ -154,8 +157,8 @@ animated smoothly. Built once in the shared `Panel` and `AppShell`. (CLAUDE.md s
   - Side menu (Blanc's), `220px` wide (inline-start, so it moves to the right in RTL), background `--bg-surface`, a
     hairline on its inner edge. It holds:
     - at the top, the business's initials in a `34px` square, radius `11px`, `--accent-primary` with
-      `--on-accent-primary` letters, beside the business's name (weight `800`) with its type and city under it;
-    - small section titles (`10.5px`, weight `700`, capitals, `--text-muted`);
+      `--on-accent-primary` letters, beside the business's name (weight `600`) with its type and city under it;
+    - small section titles (`10.5px`, weight `600`, capitals, `--text-muted`);
     - the navigation links, `38px` high, radius `11px`, weight `600`, `--text-secondary`: each page's icon in a `28px`
       square (radius `9px`) of `--bg-canvas`; the chosen page has `--accent-primary-tint` with its text in
       `--accent-primary-text`, and its icon square in `--accent-primary` with `--on-accent-primary`; counts are small
@@ -163,7 +166,7 @@ animated smoothly. Built once in the shared `Panel` and `AppShell`. (CLAUDE.md s
     - at the bottom, the user card (avatar, name, role) on `--bg-canvas`, radius `12px`. Tapped, it opens a small menu:
       Light / Dark / Automatic, the language, Reduce animations, and Log out (CLAUDE.md STRICT SCREEN RULES 9).
   - The page: the rest of the width. Its **top bar**: `52px`, `--bg-surface`, a hairline under it: the page's title
-    (`15px`, weight `700`) with one line under it (`12px`, `--text-secondary`), then the page's own tools (a segmented
+    (`15px`, weight `600`) with one line under it (`12px`, `--text-secondary`), then the page's own tools (a segmented
     filter, search), then the `?` at its end (CLAUDE.md section 7). Under it, the page's parts edge to edge: a working
     area on `--bg-canvas` and, where the page has one, a detail column (`340px`, `--bg-surface`) split by a hairline,
     with its own title row and its actions at its foot.

@@ -62,7 +62,7 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 .sclear { width: 24px; height: 24px; border-radius: 50%; background: var(--bg-canvas); display: grid; place-items: center; color: var(--text-secondary);
   cursor: pointer; flex: none; border: 0; padding: 0; }
 /* a place's logo: its initials on its colour (logoTone), and its pin star */
-.logo { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 15px; font-weight: 800; color: var(--on-accent-primary); flex: none; }
+.logo { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 15px; font-weight: 600; color: var(--on-accent-primary); flex: none; }
 .tone0 { background: var(--accent-primary); } .tone1 { background: var(--accent-highlight); } .tone2 { background: var(--accent-secondary-text); } .tone3 { background: var(--text-secondary); }
 /* dark: the design keeps each place's deep colour with white initials (it never turns them bright with dark letters);
    the dark theme's bright tones are deepened toward black, so the near-white initials stay readable (AA) */
@@ -117,7 +117,7 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
   color: var(--text-primary); }   /* the design's steps are in the main text colour, not the window body's grey */
 .steps li { display: flex; gap: 10px; align-items: flex-start; counter-increment: step; }
 .steps li::before { content: counter(step); flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--accent-primary-tint); color: var(--accent-primary-text); font-size: 12px; font-weight: 700; }
+  background: var(--accent-primary-tint); color: var(--accent-primary-text); font-size: 12px; font-weight: 600; }
 /* phone and tablet: the chips and the segmented switches (how you order, the table's tabs, the theme) keep their look, but
    take a 48px tall touch (they measured 31 and 27); the extra area reaches above and below, never onto a neighbour */
 [data-layout="phone"] .chip, [data-layout="tablet"] .chip { position: relative; }
