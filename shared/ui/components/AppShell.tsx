@@ -18,6 +18,7 @@ import { m } from "motion/react";
 import { Download, Menu, LogOut, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, type LucideIcon, MoreHorizontal, UserRound,
   ChevronsUpDown } from "lucide-react";
 import { Icon } from "./Icon.tsx";
+import { fitsOneLine } from "../top-bar.ts";
 import { Modal } from "./Modal.tsx";
 import { MonogramBadge, initials } from "./MonogramBadge.tsx";
 import { AppearanceCard } from "./AppearanceCard.tsx";
@@ -112,8 +113,8 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
       const width = (k: HTMLElement) => (k.classList.contains(styles.tools)
         ? ([...k.children] as HTMLElement[]).reduce((n, c) => n + c.offsetWidth, 0) + (parseFloat(getComputedStyle(k).columnGap) || 0) * Math.max(0, k.children.length - 1)
         : k.offsetWidth);
-      const need = parts.reduce((n, k) => n + width(k), 0) + gap * (parts.length - 1) + parseFloat(css.paddingInlineStart) + parseFloat(css.paddingInlineEnd);
-      if (need + 2 <= bar.clientWidth) setToolsRow(false);   // 2px to spare: widths are rounded, and a line that only just fits would flicker
+      const items = ([...bar.children] as HTMLElement[]).filter((k) => getComputedStyle(k).display !== "none").length;   // the spacer too
+      if (fitsOneLine(parts.map(width), items, gap, parseFloat(css.paddingInlineStart) + parseFloat(css.paddingInlineEnd), bar.clientWidth)) setToolsRow(false);
     };
     check();
     const watch = new ResizeObserver(check);

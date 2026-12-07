@@ -61,7 +61,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `MonogramBadge` — the business's initials (`monogram.ts`) in an orange square, the image-free stand-in for a logo.
 - `AppShell` top bar — when the page's tools do not fit beside the title, they take a row of their own under it, so the
   `?` stays at the end of the title's line; it measures itself again at every change and goes back to one line once they
-  fit (owner, 2026-12-06). Its container is named `topbar`, so a page can make its tools smaller on a narrow bar (the
+  fit (owner, 2026-12-06). The sum it uses for "fits" (`shared/ui/top-bar.ts`) counts a gap beside the empty spacer too:
+  without it the sum came 16px short and Online orders in Arabic at 820 swapped between one line and two without end
+  (2026-12-07). Its container is named `topbar`, so a page can make its tools smaller on a narrow bar (the
   Floor's search becomes its magnifier).
 - `AppShell` — the shell, in the look "Apple-like + Blanc menu" (owner, 2026-11-27). Desktop: Blanc's white 220px side
   menu (the business's initials in an orange square and its name; each page's icon in a small square, the chosen page
