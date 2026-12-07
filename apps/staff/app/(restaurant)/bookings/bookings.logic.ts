@@ -100,7 +100,11 @@ export function useBookings(t: T) {
   const run = useCallback(async (work: () => Promise<unknown>, message: string) => {
     setBusy(true); setProblem(null);
     try { await withTimeout(work()); toast(message); setWin(null); key.current = null; await load(true); }
-    catch (e) { setProblem(errorCode(e)); if (errorCode(e) === "BOOKING_NOT_PENDING" || errorCode(e) === "NOT_FOUND") await load(true); }
+    catch (e) {
+      const c = errorCode(e); setProblem(c);
+      if (c === "REQUEST_KEY_REUSED") key.current = null;   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key
+      if (c === "BOOKING_NOT_PENDING" || c === "NOT_FOUND" || c === "REQUEST_KEY_REUSED") await load(true);
+    }
     finally { setBusy(false); }
   }, [toast, load]);
 

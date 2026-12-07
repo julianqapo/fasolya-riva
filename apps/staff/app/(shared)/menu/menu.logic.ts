@@ -182,7 +182,8 @@ export function useMenu(t: T, language: Language) {
     } catch (e) {
       const code = errorCode(e);
       setProblem(code);
-      if (code === "NOT_FOUND") void load(true);   // removed on another device: show the menu as it is now
+      if (code === "REQUEST_KEY_REUSED") productKey.current = null;   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key
+      if (code === "NOT_FOUND" || code === "REQUEST_KEY_REUSED") void load(true);   // removed on another device, or saved before: show the menu as it is now
     } finally {
       setBusy(false);
     }
@@ -235,7 +236,8 @@ export function useMenu(t: T, language: Language) {
     } catch (e) {
       const code = errorCode(e);
       setSectionProblem(code);
-      if (code === "NOT_FOUND") void load(true);   // removed on another device: show the menu as it is now
+      if (code === "REQUEST_KEY_REUSED") sectionKey.current = null;   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key
+      if (code === "NOT_FOUND" || code === "REQUEST_KEY_REUSED") void load(true);   // removed on another device: show the menu as it is now
     } finally {
       setBusy(false);
     }

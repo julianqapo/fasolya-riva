@@ -27,6 +27,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     one saved; paid short is written off, paid above goes back by the right method (correct_transaction).
 - Every correction carries a request key: a double tap or "Try again" saves it once. After it, the bill's detail and its
   total in the list are read again.
+  Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:
+  the page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: with the old list
+  still showing, staff would type the same thing again by hand.
 
 ## Each device
 Large screen: the table beside the bill picked (340px column). Tablet: the bills as one list with its sort picker. Phone:

@@ -100,7 +100,7 @@ export function useExpenses(t: T) {
   const run = useCallback(async (work: () => Promise<unknown>, message: string, keepOpen = false) => {
     setBusy(true); setProblem(null);
     try { await withTimeout(work()); toast(message); if (!keepOpen) setWin(null); key.current = null; await load(true); return true; }
-    catch (e) { setProblem(errorCode(e)); return false; }
+    catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void load(true); } return false; }   // REQUEST KEY RULE: show what was saved, next tap a new key
     finally { setBusy(false); }
   }, [toast, load]);
 

@@ -24,6 +24,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   (cancelled or no-show and a note; refused while the deposit bill is open: BOOKING_BILL_OPEN, and the window says so).
 - Every add carries a request key: a double tap or "Try again" saves it once. A booking changed on another device
   refreshes the list (BOOKING_NOT_PENDING).
+  Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:
+  the page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: with the old list
+  still showing, staff would type the same thing again by hand.
 
 ## Each device
 Large screen: the table beside the booking picked (340px column). Tablet: the bookings as one list with its sort picker.

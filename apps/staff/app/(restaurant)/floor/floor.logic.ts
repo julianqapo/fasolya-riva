@@ -162,7 +162,7 @@ export function useFloor(t: T) {
       toast(t(removed ? "toast.removed" : form.place ? "toast.saved" : "toast.added", { n: label ? `${number} ${label}` : number }));
       setForm(null);
       await load(true);
-    } catch (e) { setProblem(errorCode(e)); }
+    } catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { keys.current.delete("add-table"); void load(true); } }   // REQUEST KEY RULE: show the table saved, next tap a new key
     finally { setBusy(false); }
   }, [form, db, toast, t, load]);
 

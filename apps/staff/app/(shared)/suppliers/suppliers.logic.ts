@@ -153,7 +153,7 @@ export function useSuppliers(t: T, language: string) {
   const run = useCallback(async (work: () => Promise<unknown>, message: string) => {
     setBusy(true); setProblem(null);
     try { await withTimeout(work()); toast(message); setWin(null); key.current = null; await refresh(); }
-    catch (e) { setProblem(errorCode(e)); }
+    catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void refresh(); } }   // REQUEST KEY RULE: show what was saved, next tap a new key
     finally { setBusy(false); }
   }, [toast, refresh]);
 
@@ -172,7 +172,7 @@ export function useSuppliers(t: T, language: string) {
       try {
         const id = await withTimeout(db.suppliers.addSupplier(keyNow(), name, email));
         toast(t("toast.added", { name })); setWin(null); key.current = null; await load(true); pick(id);
-      } catch (e) { setProblem(errorCode(e)); } finally { setBusy(false); }
+      } catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void load(true); } } finally { setBusy(false); }
     }
   }, [win, supplierForm, run, db, t, toast, load, pick]);
 
@@ -185,7 +185,7 @@ export function useSuppliers(t: T, language: string) {
       toast(t("toast.invoice")); setWin(null); key.current = null;
       await loadInvoices(current.id); pickInvoice(id);
       setTimeout(() => open({ kind: "receive" }, null), 0);   // a new invoice is filled at once: its first batch
-    } catch (e) { setProblem(errorCode(e)); } finally { setBusy(false); }
+    } catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void loadInvoices(current.id); } } finally { setBusy(false); }
   }, [current, idCurrency, db, t, toast, loadInvoices, pickInvoice, open]);
 
   // ── receive stock on the picked invoice ──

@@ -26,6 +26,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   handed out; what is in the drawer now; the pad); cancel (a reason; the cash comes back to the drawer).
 - Every add carries a request key; a double tap or "Try again" saves it once. The drawer never goes below zero and tips
   handed out never above the tips (the database refuses: INSUFFICIENT_FUNDS, TIPS_EXCEEDED).
+  Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:
+  the page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: with the old list
+  still showing, staff would type the same thing again by hand.
 
 ## Each device
 Large screen: the table beside the drawer (340px). Tablet: the expenses as one list with its sort picker beside the

@@ -146,7 +146,9 @@ export function useCustomers(t: T) {
       if (win.kind === "pay") await withTimeout(db.customers.payDebt(keyNow(), current.id, win.debt.idBill, amount, payCurrency.id, pay.method));
       else await withTimeout(db.customers.writeOff(keyNow(), current.id, win.debt.idBill, amount, pay.note.trim()));
       await after(t(win.kind === "pay" ? "toast.paid" : "toast.written_off"), current.id);
-    } catch (e) { setProblem(errorCode(e)); } finally { setBusy(false); }
+    } catch (e) {   // REQUEST KEY RULE: the first try was saved; show it, and give the next tap a new key
+      const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void load(true); void loadDebts(current.id); }
+    } finally { setBusy(false); }
   }, [win, current, pay, payCurrency, db, t]);
 
   return {

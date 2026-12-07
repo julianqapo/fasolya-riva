@@ -28,6 +28,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   Edit (also the note, Active, Remove: someone who owes cannot be removed, CUSTOMER_HAS_DEBT); Take payment (paid by,
   the number pad with the currency beside the amount, what is owed in view; part of it is allowed, never more:
   DEBT_OVERPAY); Write off (amount, a required reason, a warning). Each payment and write-off carries a request key.
+  Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:
+  the page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: with the old list
+  still showing, staff would type the same thing again by hand.
 
 ## Each device
 Large screen: the table beside a 340px detail column, each scrolling inside itself. Tablet: the same, touch-sized, the

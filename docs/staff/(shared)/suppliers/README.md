@@ -30,6 +30,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   2026-12-07, a slow database left the window pulsing with no way out); pay (payment, refund or write-off; paid by; the pad with the currency beside the amount
   and "Exactly …"; a note); cancel a money row (a reason, a warning); the discount (a percent, decimals allowed like 12.5, or an amount).
 - Every add and payment carries a request key; a double tap or "Try again" saves it once.
+  Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:
+  the page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: with the old list
+  still showing, staff would type the same thing again by hand.
 
 ## Each device
 - Large screen: the table beside a 340px detail column, each scrolling inside itself; an invoice in a wide window.

@@ -83,7 +83,8 @@ kitchen, what was paid, what is left, and closing it.
   asks Sara for 60,000; Sara taps Confirm and shares 0770…; only then does the bill close, and the phone shows on her row.
 - Every send, payment and close carries a request key: a double tap or "Try again" saves it once. Changed and tapped
   again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved: the screen says so in
-  plain words (a shared message, on every staff page that sends a key), the bill reloads to show what was saved, the
+  plain words (a shared message; every staff page that sends a key reloads and gives the next tap a new key the same way,
+  guarded by apps/staff/app/request-key.test.ts), the bill reloads to show what was saved, the
   dishes waiting are cleared and the payment's amount goes back to what is due. Why: a new key would save it twice.
   Example: 20,000 is saved but its reply is lost; changed to 25,000 and tapped again, the bill shows the 20,000 instead
   of taking 45,000.

@@ -91,7 +91,7 @@ export function useCorrections(t: T) {
   const run = useCallback(async (work: () => Promise<unknown>, message: string) => {
     setBusy(true); setProblem(null);
     try { await withTimeout(work()); toast(message); setWin(null); key.current = null; if (current) await loadDetail(current.id); await reloadRow(); }
-    catch (e) { setProblem(errorCode(e)); }
+    catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; if (current) void loadDetail(current.id); void reloadRow(); } }   // REQUEST KEY RULE
     finally { setBusy(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toast, current, loadDetail]);
