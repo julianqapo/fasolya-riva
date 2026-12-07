@@ -52,11 +52,13 @@
     const r = e.getBoundingClientRect();
     if (!r.width && !r.height) continue;
     if (/hidden|clip/.test(c.overflowY) && e.children.length && e.scrollHeight > e.clientHeight + 2) out.squash.push(`${name(e)} ${e.clientHeight}<${e.scrollHeight}`);
-    if (/hidden|clip/.test(c.overflowX) && e.textContent.trim() && e.scrollWidth > e.clientWidth + 2) out.cut.push(`${name(e)} w${e.clientWidth}<${e.scrollWidth}`);
+    // a word kept only for screen readers is clipped to 1px on purpose (the password rules' "missing", 2026-12-07)
+    if (/hidden|clip/.test(c.overflowX) && e.clientWidth > 1 && e.textContent.trim() && e.scrollWidth > e.clientWidth + 2) out.cut.push(`${name(e)} w${e.clientWidth}<${e.scrollWidth}`);
     if (e.matches("button,a,input,select,[role=radio],h1,h2") && (r.bottom > H + 1 || r.right > W + 1 || r.left < -1) && !inScroller(e)) out.off.push(name(e));
   }
   for (const p of all) {
-    const kids = [...p.children].filter((k) => { const c = getComputedStyle(k), r = k.getBoundingClientRect(); return c.position !== "absolute" && c.position !== "fixed" && c.display !== "none" && r.width > 0 && r.height > 0; });
+    // a part not seen (opacity 0) may wait on top of another: the password rules' tick over its empty circle (2026-12-07)
+    const kids = [...p.children].filter((k) => { const c = getComputedStyle(k), r = k.getBoundingClientRect(); return c.position !== "absolute" && c.position !== "fixed" && c.display !== "none" && +c.opacity > 0 && r.width > 0 && r.height > 0; });
     for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {
       const a = kids[i].getBoundingClientRect(), b = kids[j].getBoundingClientRect();
       if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 6 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 6) out.overlap.push(`${name(kids[i])} X ${name(kids[j])}`);
