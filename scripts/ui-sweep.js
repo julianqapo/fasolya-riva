@@ -68,7 +68,12 @@
     if (pressable[i].contains(pressable[j]) || pressable[j].contains(pressable[i])) continue;
     const vOver = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top), hOver = Math.min(a.right, b.right) - Math.max(a.left, b.left);
     const hGap = Math.max(a.left, b.left) - Math.min(a.right, b.right), vGap = Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom);
-    const listRows = hOver > 8 && Math.abs(a.width - b.width) < 2;   // rows of one list sit together on purpose (rule 19)
+    // rows of one list sit together on purpose (rule 19): seen from the list that holds both, each sits in its own row of
+    // one width; a switch inside its row counts as that row (Account's notifications switch between Language and Install, 2026-12-07)
+    const rowOf = (e, list) => { while (e.parentElement !== list) e = e.parentElement; return e.getBoundingClientRect(); };
+    let list = pressable[i].parentElement; while (!list.contains(pressable[j])) list = list.parentElement;
+    const ra = rowOf(pressable[i], list), rb = rowOf(pressable[j], list);
+    const listRows = hOver > 8 && Math.abs(ra.width - rb.width) < 2 && Math.abs(Math.max(ra.top, rb.top) - Math.min(ra.bottom, rb.bottom)) < 2;
     if ((vOver > 8 && hGap >= 0 && hGap < 4) || (!listRows && hOver > 8 && vGap >= 0 && vGap < 4)) out.touch.push(`${name(pressable[i])} | ${name(pressable[j])}`);
   }
   const win = document.querySelector("dialog[open], [role=dialog]");

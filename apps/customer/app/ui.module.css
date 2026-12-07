@@ -134,8 +134,9 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 [data-layout="phone"] :global([role="radio"]), [data-layout="tablet"] :global([role="radio"]) { min-width: 48px; }
 [data-layout="phone"] .hrow, [data-layout="tablet"] .hrow { row-gap: 20px; }
 /* the phone: lists of cards leave 16px at their sides (the page's own margin), so a pin star's 48px touch area at a
-   card's end and a dish's + with its shadow at its start are not cut; 10px above and under, the room the page body has */
-[data-layout="phone"] .cards { padding: 12px 16px; margin: -12px -16px; }
+   card's end and a dish's + with its shadow at its start are not cut; 12px under, and 4px above as on every size: more
+   reached over the section title above the list (owner, 2026-12-07: "All places" sat 12px under Places' first card) */
+[data-layout="phone"] .cards { padding: 4px 16px 12px; margin: -4px -16px -12px; }
 
 /* a button inside a row or a card under a finger: its normal 34px look, in proportion to the row, and a 48px touch around
    it (7px above and below, 4px at the sides, so two buttons 8px apart never cover each other; STRICT SCREEN RULES 21) */
