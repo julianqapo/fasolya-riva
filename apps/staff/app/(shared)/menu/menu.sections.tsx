@@ -17,7 +17,7 @@ import { Select } from "@fasolya/ui/components/Select";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
-import { formatMoney, formatNumber, isolate, LANGUAGES, type Language } from "@fasolya/ui/i18n";
+import { formatMoney, formatNumber, groupAmount, isolate, LANGUAGES, ungroupAmount, type Language } from "@fasolya/ui/i18n";
 import { UNITS, type MenuProduct } from "@fasolya/services/menu";
 import type { LocalText } from "@fasolya/services/text";
 import { errorKey, type MenuState } from "./menu.logic.ts";
@@ -321,11 +321,11 @@ export function ProductFields({ t, language, s, touch }: P) {
       <Select label={t("field.unit")} touch={touch} value={f.unit} disabled={locked} onChange={(e) => s.setField("unit", e.target.value as typeof f.unit)}
         options={UNITS.map((u) => ({ value: u, label: t(`unit.${u}`) }))} />
       <div className={styles.pair}>
-        <Input label={t("field.price", { code })} touch={touch} inputMode="decimal" dir="ltr" value={f.price}
-          onChange={(e) => s.setField("price", e.target.value)} />
+        <Input label={t("field.price", { code })} touch={touch} inputMode="decimal" dir="ltr" value={groupAmount(f.price)}
+          onChange={(e) => s.setField("price", ungroupAmount(e.target.value))} />
         <Reveal show={f.isPrepared}>
-          <Input label={t("field.cost", { code })} touch={touch} inputMode="decimal" dir="ltr" value={f.cost}
-            onChange={(e) => s.setField("cost", e.target.value)} />
+          <Input label={t("field.cost", { code })} touch={touch} inputMode="decimal" dir="ltr" value={groupAmount(f.cost)}
+            onChange={(e) => s.setField("cost", ungroupAmount(e.target.value))} />
         </Reveal>
       </div>
       <p className={styles.hint}>{t(f.price.trim() ? "price.hint" : "price.none")}</p>

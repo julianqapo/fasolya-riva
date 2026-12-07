@@ -86,7 +86,7 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
           return { id: b.id, source: b.source, idInvoice: b.id_invoice, invoiceNumber: one(b.invoice)?.inv_num ?? null,
             supplier: one(one(b.invoice)?.supplier ?? null)?.name ?? null, quantity: q, left: Number(b.item_left),
             currency: cur.find((x) => x.id === one(b.invoice)?.id_currency) ?? base,
-            totalCost: c ? (c.total_cost === null ? Math.round(Number(c.cost) * q) : Number(c.total_cost)) : null,
+            totalCost: c ? (c.total_cost === null ? Math.round(Number(c.cost) * q * 1000) / 1000 : Number(c.total_cost)) : null,   // 3 decimals, as the database keeps money
             costBase: c ? Number(c.cost_base) : null, expiry: b.expiry_date, createdAt: new Date(b.created_at) };
         }),
         movements: moves.map((m) => ({ id: m.id, idBatch: m.id_product_finish, type: m.type, quantity: Math.abs(Number(m.quantity)),

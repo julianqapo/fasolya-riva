@@ -16,7 +16,7 @@ import { Modal } from "@fasolya/ui/components/Modal";
 import { QrCode } from "@fasolya/ui/components/QrCode";
 import { Reveal, SmoothHeight } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
-import { amountText, formatNumber } from "@fasolya/ui/i18n";
+import { amountText, formatNumber, groupAmount, ungroupAmount } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import type { DebtRequest, PaymentMethod } from "@fasolya/services/bills";
 import { errorKey, type ExtraWay } from "./bill.logic.ts";
@@ -223,7 +223,7 @@ function PayFields({ t, language, s, touch, phone, top }: P & { top?: ReactNode 
               options={[{ id: "tip", label: t("pay.extra.tip") }, { id: "change", label: t("pay.extra.change") }, { id: "part", label: t("pay.extra.part") }]}
               onPick={(v) => s.setExtraWay(v as ExtraWay)} />
             <Reveal show={s.extraWay === "part"} gap={0}>
-              <Input label={t("pay.back", { c: b.base.code })} touch={touch} inputMode="decimal" dir="ltr" value={s.giveBack} onChange={(e) => s.setGiveBack(e.target.value)} />
+              <Input label={t("pay.back", { c: b.base.code })} touch={touch} inputMode="decimal" dir="ltr" value={groupAmount(s.giveBack)} onChange={(e) => s.setGiveBack(ungroupAmount(e.target.value))} />
             </Reveal>
             <Reveal show={s.change > 0} gap={0}>
               <p className={styles.change}><Icon icon={HandCoins} size={18} />{t("pay.change", { n: money(s.change, b.base, language) })}</p>

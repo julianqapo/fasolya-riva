@@ -89,6 +89,21 @@ export function amountText(amount: number): string {
   return String(roundMoney(amount));
 }
 
+/** A typed amount shown with thousands marks while it is typed: "15000" shows "15,000", "15.000" stays "15.000" (fifteen),
+ *  so a person sees at once which one they typed (MONEY IS A NUMBER RULE: "." is always the decimal point). Every language
+ *  of the app writes Western digits with "," and "." (LOCALE above). Text that is not a plain amount is left as typed. */
+export function groupAmount(text: string): string {
+  const [whole, ...fraction] = ungroupAmount(text).split(".");
+  if (!/^\d*$/.test(whole) || fraction.length > 1) return text;
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return fraction.length ? `${grouped}.${fraction[0]}` : grouped;
+}
+
+/** The amount text back without the marks groupAmount added, as the page keeps it: "15,000" is "15000". */
+export function ungroupAmount(text: string): string {
+  return text.replace(/,/g, "");
+}
+
 /** A date and time in the user's language and the business's time zone (TIME RULE: every time is saved in UTC). */
 export function formatDateTime(date: Date, language: Language, timeZone: string,
                                options: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" }): string {

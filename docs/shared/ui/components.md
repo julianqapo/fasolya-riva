@@ -159,7 +159,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   `tone="danger"`, `back`) and draws its header band and footer band; `Panel` draws a line under an open part's title.
 - `AmountPad` — the number pad of every money window (CLAUDE.md rule 16): the amount big with its currency, keys 1–9,
   ".", 0 and erase, the same for every currency; never more than 3 decimals (MONEY IS A NUMBER RULE: 1.5 is 1.5). With several
-  currencies, the codes beside the amount switch between them. On a touch screen the phone's keyboard stays closed;
+  currencies, the codes beside the amount switch between them. The amount shows with thousands marks as it is typed (15000 as
+  "15,000", `groupAmount`; the same in the Bill's "give back" box and the Menu's price and cost). Why: "." is always the decimal
+  point, so "15.000" is fifteen; seeing "15,000" for fifteen thousand tells the person at once which one they typed. On a touch screen the phone's keyboard stays closed;
   with a keyboard the amount can be typed. Compact: at most 264px wide (300px touch), keys 40px high (48px on touch screens, never under), never stretched (rule 17). A quick amount ("Exactly 25,000") sits at the end of its label line. `fold`: only the amount shows and the keys glide away
   until the amount is tapped; a phone window uses it when it needs the room (the Bill's extra question and debt). Why: the
   window then fits a 390x844 phone without scrolling (rule 15).

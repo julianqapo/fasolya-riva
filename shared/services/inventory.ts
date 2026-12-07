@@ -32,11 +32,13 @@ export type Movement = { id: number; idBatch: number; type: LossKind | "sold"; q
 export function summary(p: Pick<StockItem, "id" | "name" | "section" | "unit" | "isActive" | "left">,
   live: { quantity: number; left: number; expiry: string | null; costBase: number | null }[], costsSeen: boolean): StockItem {
   const held = live.reduce((s, b) => s + b.quantity, 0);
-  const value = costsSeen ? Math.round(live.reduce((s, b) => s + b.left * (b.costBase ?? 0), 0)) : null;
+  // money to 3 decimals, as list_stock rounds it (MONEY IS A NUMBER RULE): a $0.40 bag stays $0.40, never $0
+  const milli = (n: number) => Math.round(n * 1000) / 1000;
+  const value = costsSeen ? milli(live.reduce((s, b) => s + b.left * (b.costBase ?? 0), 0)) : null;
   const leftLive = live.reduce((s, b) => s + b.left, 0);
   const expiry = live.map((b) => b.expiry).filter((e): e is string => !!e).sort()[0] ?? null;
   return { ...p, share: held > 0 ? Math.min(1, leftLive / held) : 0, batches: live.length, expiry, value,
-    costEach: value !== null && leftLive > 0 ? Math.round(value / leftLive) : null };
+    costEach: value !== null && leftLive > 0 ? milli(value / leftLive) : null };
 }
 
 export type InventoryData = { base: Currency; items: StockItem[] };

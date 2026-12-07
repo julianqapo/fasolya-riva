@@ -1,10 +1,12 @@
 // shared/ui/components/AmountPad.tsx — the number pad every money window uses (a payment, a debt payment, an expense, an
 // invoice payment; CLAUDE.md rule 16: a window made for what it records). The amount shows big over the keys, with its
 // currency; a key adds a digit, ⌫ takes one back. On a touch screen the phone's own keyboard stays closed (the pad is the
-// keyboard); with a keyboard the amount can be typed. With several currencies, the codes beside the amount pick one. The value is the text typed; the page reads it with parseAmount.
+// keyboard); with a keyboard the amount can be typed. With several currencies, the codes beside the amount pick one. The value is the text typed; the page reads it with parseAmount. It shows with thousands marks (15000 as "15,000",
+// groupAmount), so "15.000" (fifteen) never looks like fifteen thousand.
 // Every currency gets the "." key: the amount is a plain number, 1.5 is 1.5 (MONEY IS A NUMBER RULE).
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Delete } from "lucide-react";
+import { groupAmount, ungroupAmount } from "../i18n.ts";
 import { Icon } from "./Icon.tsx";
 import { Reveal } from "./Reveal.tsx";
 import styles from "./AmountPad.module.css";
@@ -44,8 +46,8 @@ export function AmountPad({ value, onChange, label, currency, eraseLabel, touch 
       <div className={styles.display}>
         <span className={styles.top}><label htmlFor={id} className={styles.label}>{label}</label>{children}</span>
         <span className={styles.row}>
-          <input id={id} className={`numeric ${styles.value}`} dir="ltr" value={value} inputMode={touch ? "none" : "decimal"} autoComplete="off"
-            placeholder="0" onChange={(e) => onChange(e.target.value)} onFocus={() => setUnfolded(true)} />
+          <input id={id} className={`numeric ${styles.value}`} dir="ltr" value={groupAmount(value)} inputMode={touch ? "none" : "decimal"} autoComplete="off"
+            placeholder="0" onChange={(e) => onChange(ungroupAmount(e.target.value))} onFocus={() => setUnfolded(true)} />
           {currencies && currencies.length > 1 && onCurrency
             ? <span className={styles.codes} role="radiogroup" aria-label={currencyLabel}>
                 {currencies.map((c) => <button key={c.id} type="button" role="radio" aria-checked={c.id === currencyId}

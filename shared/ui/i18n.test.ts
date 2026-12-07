@@ -2,7 +2,7 @@
 // (ui-instructions.txt section 4).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTranslator, applyLanguage, parseAmount, amountText, formatMoney, roundMoney, formatNumber, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
+import { createTranslator, applyLanguage, parseAmount, amountText, groupAmount, ungroupAmount, formatMoney, roundMoney, formatNumber, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
 
 test("Arabic is the default; ar, syr and ku are right to left, en left to right", () => {
   assert.equal(DEFAULT_LANGUAGE, "ar");
@@ -72,4 +72,16 @@ test("an amount is read as people type it, in any language's digits, as a plain 
   assert.equal(amountText(15000), "15000");
   assert.equal(amountText(0.1 + 0.2), "0.3");
   assert.equal(roundMoney(6666.6666), 6666.667);
+});
+
+test("a typed amount shows its thousands marks, so 15000 and 15.000 never look alike", () => {
+  assert.equal(groupAmount("15000"), "15,000");
+  assert.equal(groupAmount("15.000"), "15.000");                 // fifteen, as typed
+  assert.equal(groupAmount("1234567.5"), "1,234,567.5");
+  assert.equal(groupAmount("1000."), "1,000.");                  // the point just typed stays
+  assert.equal(groupAmount("15,0000"), "150,000");               // a mark typed in the wrong place is moved
+  assert.equal(groupAmount(""), "");
+  assert.equal(groupAmount("١٥٠٠٠"), "١٥٠٠٠");                   // other digits are left as typed; parseAmount reads them
+  assert.equal(ungroupAmount("1,234,567.5"), "1234567.5");
+  for (const typed of ["15000", "15.000", "1234567.5", "0.5"]) assert.equal(parseAmount(groupAmount(typed)), parseAmount(typed));
 });

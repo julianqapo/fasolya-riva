@@ -8,8 +8,17 @@ const p = { id: 1, name: { en: "Chicken" }, section: null, unit: "kg" as const, 
 
 test("value is each live batch at its own cost; cost each is that value per unit left; the soonest expiry wins", () => {
   const x = summary(p, [{ quantity: 20, left: 12, expiry: "2026-11-28", costBase: 9000 }, { quantity: 25, left: 6.5, expiry: "2026-11-27", costBase: 8800 }], true);
-  assert.deepEqual([x.value, x.costEach, x.expiry, x.batches], [165200, 8930, "2026-11-27", 2]);
+  assert.deepEqual([x.value, x.costEach, x.expiry, x.batches], [165200, 8929.73, "2026-11-27", 2]);   // 165,200 ÷ 18.5, to 3 decimals
   assert.equal(x.share, 18.5 / 45);
+});
+
+test("money keeps 3 decimals, as list_stock rounds it: a $0.40 bag is $0.40, never $0 (MONEY IS A NUMBER RULE)", () => {
+  const x = summary(p, [{ quantity: 10, left: 10, expiry: null, costBase: 0.4 }], true);
+  assert.deepEqual([x.value, x.costEach], [4, 0.4]);
+  const y = summary(p, [{ quantity: 3, left: 3, expiry: null, costBase: 0.333 }], true);
+  assert.deepEqual([y.value, y.costEach], [0.999, 0.333]);
+  const z = summary(p, [{ quantity: 3, left: 3, expiry: null, costBase: 3333.333 }, { quantity: 1, left: 1, expiry: null, costBase: 0.0005 }], true);
+  assert.deepEqual([z.value, z.costEach], [10000, 2500]);
 });
 
 test("a login that may not see costs gets no cost each and no value; no live batch is an empty bar", () => {
