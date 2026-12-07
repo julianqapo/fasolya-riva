@@ -5,7 +5,8 @@
 -- INPUTS:    p_request_key; its name; an optional email
 -- OUTPUT:    {"id": the row}
 -- TABLES:    supplier (insert), log
--- LOCKS:     business lock and staff row, request_key; the changed row FOR UPDATE
+-- LOCKS:     business lock and staff row, request_key; nothing more: it only adds a row (the business lock keeps two
+--            adds in order)
 -- CHECKS:    permission 'receive_stock'; a name of 1–200 characters (INVALID_VALUE); no active supplier with that email, capitals ignored
 --            (EMAIL_TAKEN, LOOK-ALIKE NAME RULE)
 -- CALLED BY: suppliers page

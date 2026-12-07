@@ -7,7 +7,8 @@
 -- INPUTS:    p_request_key; the amount with its sign; the currency; whether it is tip money handed out; a note
 -- OUTPUT:    {"id": the row}
 -- TABLES:    currency (read), add_take_money (insert), log
--- LOCKS:     business lock and staff row, request_key; the changed row FOR UPDATE
+-- LOCKS:     business lock and staff row, request_key; nothing more: it only adds a row (the business lock keeps two
+--            adds in order)
 -- CHECKS:    permission 'cash_drawer'; amount <> 0 (INVALID_VALUE); a tip payout takes money out (INVALID_VALUE); an active currency (NOT_FOUND);
 --            drawer and tips never below 0 (INSUFFICIENT_FUNDS, TIPS_EXCEEDED, by trigger)
 -- CALLED BY: drawer page
@@ -22,7 +23,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb;
+DECLARE l record; v_prev jsonb; v_id bigint;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('cash_drawer');
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'record_add_take_money', pg_catalog.jsonb_build_object('a', p_amount, 'c', p_id_currency, 't', p_is_tip_payout));

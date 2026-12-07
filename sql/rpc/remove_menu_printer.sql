@@ -5,7 +5,7 @@
 -- INPUTS:    the mapping row
 -- OUTPUT:    {"id": the row}
 -- TABLES:    menu_printer (delete), log
--- LOCKS:     business lock and staff row; the changed row FOR UPDATE
+-- LOCKS:     business lock and staff row; the row is removed in one statement (DELETE … RETURNING)
 -- CHECKS:    permission 'manage_printers'; the row is in this business (NOT_FOUND)
 -- CALLED BY: printers page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and

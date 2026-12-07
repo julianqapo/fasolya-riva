@@ -5,7 +5,8 @@
 -- INPUTS:    p_request_key; its name in en, ar, syr, ku
 -- OUTPUT:    {"id": the row}
 -- TABLES:    menu (insert), log
--- LOCKS:     business lock and staff row, request_key; the changed row FOR UPDATE
+-- LOCKS:     business lock and staff row, request_key; nothing more: it only adds a row (the business lock keeps two
+--            adds in order)
 -- CHECKS:    permission 'manage_menu'; a name of exactly the four languages, each text of at most 120 characters (INVALID_VALUE, fn_name_valid, 0193), filled in at least one (NAME_REQUIRED,
 --            NAME FILLED RULE, 0123; trg_menu_guard holds it in the table too)
 -- CALLED BY: menu page

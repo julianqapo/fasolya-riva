@@ -5,7 +5,7 @@
 -- INPUTS:    the type; its name; removed
 -- OUTPUT:    {"id": the row}
 -- TABLES:    expenditure_type (update), log
--- LOCKS:     business lock and staff row; the changed row FOR UPDATE
+-- LOCKS:     business lock and staff row; the row is changed in one statement (UPDATE … RETURNING)
 -- CHECKS:    permission 'expenses'; type in this business (NOT_FOUND); a valid name not used by another active type (INVALID_VALUE)
 -- CALLED BY: expenses page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and

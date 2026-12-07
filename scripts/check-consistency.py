@@ -217,6 +217,14 @@ def check_sql_files():
                 if header_value(text, label) in (None, ""):
                     problems.append(f"{rel}: header line '{label}:' is missing or empty "
                                     f"(see sql/{folder}/_template.sql).")
+            # LOCK BEFORE READ RULE: a LOCKS line must say what the body really locks. Why: the copied phrase
+            # "the changed row FOR UPDATE" sat on 14 functions that lock no row, so a reader trusted a lock
+            # that was not there (cancel_expenditure reads the row it cancels without one).
+            locks = re.search(r"(?m)^-- LOCKS:.*(?:\n--\s{4,}\S.*)*", text)
+            body = "\n".join(x for x in text.splitlines() if not x.lstrip().startswith("--"))
+            if locks and "the changed row FOR UPDATE" in " ".join(locks.group(0).split()) and "FOR UPDATE" not in body:
+                problems.append(f"{rel}: 'LOCKS:' says 'the changed row FOR UPDATE' but the body takes no "
+                                f"FOR UPDATE. Write what it really locks (LOCK BEFORE READ RULE).")
             if folder == "tables":
                 name = f.stem.lower()
                 listed = groups.get(name, set())

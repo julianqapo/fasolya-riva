@@ -6,7 +6,8 @@
 -- INPUTS:    p_request_key; the place or NULL; when; how many; the booker's name and / or phone; departure (hotels); a note
 -- OUTPUT:    {"id": the row}
 -- TABLES:    place (read), booking (insert), log
--- LOCKS:     business lock and staff row, request_key; the place FOR UPDATE (fn_booking_overlap_check); the changed row FOR UPDATE
+-- LOCKS:     business lock and staff row, request_key; the place FOR UPDATE (fn_booking_overlap_check); the new
+--            booking needs no lock
 -- CHECKS:    permission 'take_orders'; valid time, people and booker (INVALID_VALUE); a place of this business (NOT_FOUND); no overlap with another active booking of the place
 --            that has an end time (BOOKING_OVERLAP, BOOKING OVERLAP RULE)
 -- CALLED BY: bookings page

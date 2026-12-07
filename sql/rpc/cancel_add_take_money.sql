@@ -5,7 +5,8 @@
 -- INPUTS:    the row; a note
 -- OUTPUT:    {"id": the row}
 -- TABLES:    add_take_money (read, insert), log
--- LOCKS:     business lock and staff row; the changed row FOR UPDATE
+-- LOCKS:     business lock and staff row; a second cancel waits on the business lock, then sees ALREADY_CANCELLED
+--            (UNIQUE (id_business, id_reversed_transaction) holds it on the table)
 -- CHECKS:    permission 'cancel_cash_drawer'; row in this business (NOT_FOUND), not a cancellation (ALREADY_A_REVERSAL), not already cancelled
 --            (ALREADY_CANCELLED); cash in the drawer (INSUFFICIENT_FUNDS) and tips (TIPS_EXCEEDED), by trigger
 -- CALLED BY: expenses / drawer page
@@ -19,7 +20,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb;
+DECLARE l record; v_id bigint; v_old jsonb;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('cancel_cash_drawer');
 

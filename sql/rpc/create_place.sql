@@ -5,7 +5,8 @@
 -- INPUTS:    p_request_key; its number; an optional short label ("A12")
 -- OUTPUT:    {"id": the row}
 -- TABLES:    place (insert), log
--- LOCKS:     business lock and staff row, request_key; the changed row FOR UPDATE
+-- LOCKS:     business lock and staff row, request_key; nothing more: it only adds a row (the business lock keeps two
+--            adds in order)
 -- CHECKS:    permission 'manage_places'; number > 0 (INVALID_VALUE); label at most 10 characters (INVALID_VALUE); no place in
 --            use with the same number and label, ignoring capitals (PLACE_NUMBER_TAKEN, PLACE NUMBER RULE)
 -- CALLED BY: floor / rooms page

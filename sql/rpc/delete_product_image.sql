@@ -6,7 +6,7 @@
 -- INPUTS:    the photo
 -- OUTPUT:    {"cloud_path", "local_path"} of the deleted file
 -- TABLES:    product_img (delete), log
--- LOCKS:     business lock and staff row; the changed row FOR UPDATE
+-- LOCKS:     business lock and staff row; the row is removed in one statement (DELETE … RETURNING)
 -- CHECKS:    permission 'manage_menu'; photo in this business (NOT_FOUND)
 -- CALLED BY: menu page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and

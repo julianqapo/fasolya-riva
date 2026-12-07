@@ -5,7 +5,7 @@
 -- INPUTS:    username; password
 -- OUTPUT:    {"id": the row}
 -- TABLES:    staff (update), log
--- LOCKS:     business lock and staff row; the changed row FOR UPDATE
+-- LOCKS:     business lock and staff row; then those of update_staff (the owner's staff row FOR UPDATE)
 -- CHECKS:    owner only; as update_staff
 -- CALLED BY: settings
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and

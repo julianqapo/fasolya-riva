@@ -5,7 +5,7 @@
 -- INPUTS:    the note
 -- OUTPUT:    {"id": the row}
 -- TABLES:    shortcut_order (delete), log
--- LOCKS:     business lock and staff row; the changed row FOR UPDATE
+-- LOCKS:     business lock and staff row; the row is removed in one statement (DELETE … RETURNING)
 -- CHECKS:    permission 'manage_menu'; the note is in this business (NOT_FOUND)
 -- CALLED BY: settings
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and

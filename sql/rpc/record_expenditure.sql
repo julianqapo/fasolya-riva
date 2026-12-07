@@ -8,7 +8,8 @@
 -- INPUTS:    p_request_key; the kind; the amount (positive); its currency and method; who got it: a staff member or a name; a note
 -- OUTPUT:    {"id": the row}
 -- TABLES:    expenditure_type, staff, currency (read), expenditure (insert), log
--- LOCKS:     business lock and staff row, request_key; the changed row FOR UPDATE
+-- LOCKS:     business lock and staff row, request_key; nothing more: it only adds a row (the business lock keeps two
+--            adds in order)
 -- CHECKS:    permission 'expenses'; an active type (NOT_FOUND); amount > 0 (NEGATIVE_VALUE); a method and a receiver (INVALID_VALUE); an active
 --            currency (NOT_FOUND); a receiving staff member of this business (NOT_FOUND); cash in the drawer
 --            (INSUFFICIENT_FUNDS, by trigger)
@@ -25,7 +26,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb;
+DECLARE l record; v_prev jsonb; v_id bigint;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('expenses');
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'record_expenditure', pg_catalog.jsonb_build_object('t', p_id_expenditure_type, 'a', p_amount, 'c', p_id_currency, 'm', p_payment_method, 'r', p_id_staff_receiver, 'n', p_recipient_name));

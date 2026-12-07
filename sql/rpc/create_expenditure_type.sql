@@ -5,7 +5,8 @@
 -- INPUTS:    p_request_key; its name
 -- OUTPUT:    {"id": the row}
 -- TABLES:    expenditure_type (insert), log
--- LOCKS:     business lock and staff row, request_key; the changed row FOR UPDATE
+-- LOCKS:     business lock and staff row, request_key; nothing more: it only adds a row (the business lock keeps two
+--            adds in order)
 -- CHECKS:    permission 'expenses'; a name of 1–200 characters not used by another active type (INVALID_VALUE)
 -- CALLED BY: expenses page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
