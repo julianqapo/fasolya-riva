@@ -30,7 +30,7 @@ kitchen, what was paid, what is left, and closing it.
   RULE). Any staff member may; each print leaves a Log row. Faded on a bill with no dishes and on a view-only screen. Why: the
   paper got wet, the customer wants a copy, or the printer was off when they asked. The bill prints by itself when someone
   asks for it (Wants bill, or the customer's app) and the receipt when the bill closes; this button is only for again.
-- **The bill column (right):** "Bill — Table 5", then **Not sent yet** (each with how many and "New"; tapping one opens
+- **The bill column (right):** "Bill — Table 5", then **Not sent yet** (each with how many; no "New" badge, since the heading already says it (owner, 2026-12-06: the same fact twice per dish is noise); tapping one opens
   its window: − / +, a note for the kitchen with the saved notes as chips under it (a tap adds one: Settings, Notes),
   Remove, Done), **In the kitchen** (each sent line with Cooking or Ready;
   tapping one opens **Cancel, not made** (stock goes back) or **Cancel, wasted** (stays used), with the warning that it

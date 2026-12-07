@@ -128,7 +128,7 @@ svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .mseg span.on{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .dark .mseg span.on{background:#636366}
 .iphone .mseg{width:100%}.iphone .mseg span{flex:1;text-align:center;font-size:13px;padding:6px 0}
-.chips{display:flex;gap:6px;padding:10px 14px;border-bottom:.5px solid var(--sep);background:var(--bg);overflow:auto;flex:none}
+.chips{display:flex;gap:8px;padding:12px 16px;border-bottom:.5px solid var(--sep);background:var(--bg);overflow:auto;flex:none}
 .iphone .chips{padding:0;border:0;background:none}
 .chip{font:500 12px var(--f);padding:5px 12px;border-radius:99px;background:var(--fill);cursor:pointer;white-space:nowrap;transition:background .2s,color .2s}
 .ipad .chip,.iphone .chip{font-size:14px;padding:7px 14px}
@@ -146,10 +146,11 @@ svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .badge{font:600 11px var(--f);padding:2px 8px;border-radius:99px;white-space:nowrap}
 .b-g{background:rgba(52,199,89,.16);color:var(--green-t)}.b-o{background:rgba(255,149,0,.16);color:var(--warn-t)}
 .b-r{background:rgba(255,59,48,.14);color:var(--red-t)}.b-p{background:rgba(175,82,222,.14);color:var(--res-t)}
-.sec{font:600 11px var(--f);color:var(--label2);text-transform:uppercase;padding:14px 16px 6px;letter-spacing:.02em}
+.sec{font:600 11px var(--f);color:var(--label2);text-transform:uppercase;padding:16px 16px 8px;letter-spacing:.02em}
+.sec:dir(rtl){letter-spacing:0} /* joined letters: no spacing right to left */
 .tot{border-top:.5px solid var(--sep);padding:12px 16px 4px;display:flex;flex-direction:column;gap:6px;font:13px var(--f);color:var(--label2)}
 .tot div{display:flex;justify-content:space-between}
-.tot .big{font:700 22px var(--f);color:var(--label)}
+.tot .big{font:600 22px var(--f);color:var(--label)}
 .inset{background:var(--bg);border-radius:12px;overflow:hidden;box-shadow:var(--e1)}
 .bar{height:5px;border-radius:3px;background:var(--fill);overflow:hidden;width:70px;display:inline-block;vertical-align:middle;flex:none}
 .bar i{display:block;height:100%;background:var(--green);border-radius:3px;transition:width .4s var(--ease)}

@@ -246,7 +246,7 @@ const PAGES={
   render(v){
    const t=tbl();
    const prods=FOOD.map(([e,n,p,s],i)=>U.sec&&s!==U.sec?'':`<div class="card prod" data-a="add:${i}"><div class="ph">${e}</div><div class="pn">${n}</div><div class="pp amt">${f(p)}</div></div>`).join('');
-   const row=(l,i)=>`<div class="row" ${l.s?'':`data-a="rm:${i}"`}><span class="qty">${l.q}</span><div class="grow">${l.n}${l.no?`<div class="sub">${l.no}</div>`:''}</div>${l.s?'<span class="badge b-g">Sent</span>':'<span class="badge b-o">New</span>'}<span class="amt">${f(l.q*l.p)}</span></div>`;
+   const row=(l,i)=>`<div class="row" ${l.s?'':`data-a="rm:${i}"`}><span class="qty">${l.q}</span><div class="grow">${l.n}${l.no?`<div class="sub">${l.no}</div>`:''}</div>${l.s?'<span class="badge b-g">Sent</span>':''}<span class="amt">${f(l.q*l.p)}</span></div>`;
    const L=t.lines.map((l,i)=>[l,i]),nw=L.filter(([l])=>!l.s),sn=L.filter(([l])=>l.s);
    const lines=(nw.length?`<div class="sec">Not sent yet · tap to remove</div>${nw.map(x=>row(...x)).join('')}`:'')+(sn.length?`<div class="sec">In the kitchen</div>${sn.map(x=>row(...x)).join('')}`:'')
     +(t.lines.length?'':'<div class="empty" style="height:auto;padding:40px 16px"><div class="sub">Tap a dish in the menu to start this bill.</div></div>');
