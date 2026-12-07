@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fieldWords, valueText, TABLES } from "./log-words.ts";
+import { changeAbout, fieldWords, valueText, TABLES } from "./log-words.ts";
 
 const root = join(new URL(".", import.meta.url).pathname, "../..");
 
@@ -33,4 +33,17 @@ test("every table the change history can hold has its words, in every language",
       assert.ok(words[`table.${t}`], `${lang}.json has no words for table.${t}`);
     }
   }
+});
+
+test("a change says what it was about: its name, else the fields changed, never an id", () => {
+  const t = (k: string) => (k === "field.name" ? "Name" : k);
+  const pick = (n: unknown) => (typeof n === "string" ? n : typeof n === "object" && n ? String((n as Record<string, unknown>).en ?? "") : "");
+  assert.equal(changeAbout(t, "insert", { name: "Water bottle", price: 1000 }, pick), "Water bottle");
+  assert.equal(changeAbout(t, "insert", { name: { en: "Kebab", ar: "كباب" } }, pick), "Kebab");
+  assert.equal(changeAbout(t, "update", { name: { old_value: "Tea", new_value: "Black tea" } }, pick), "Black tea");
+  assert.equal(changeAbout(t, "update", { price: { old_value: 1000, new_value: 1500 }, note: { old_value: "", new_value: "x" } }, pick), "field.price, field.note");
+  // a field with no words of its own is left out, never shown in English on an Arabic screen
+  assert.equal(changeAbout(t, "update", { color_mode: { old_value: "dark", new_value: "system" } }, pick), "");
+  assert.equal(changeAbout(t, "update", { id_product: 5, id_menu: 2 }, pick), "");
+  assert.equal(changeAbout(t, "insert", { number: "15", characters: 4 }, pick), "");   // an added row without a name: nothing
 });

@@ -94,12 +94,12 @@ export function SectionChips({ t, language, s, phone = false }: Omit<P, "touch" 
 
 /** The dishes as cards (a picture area, the name, the price); a tap puts one under "Not sent yet". On the phone each card is
  *  compact: a small icon square beside the name and price, so about three times as many dishes fit on the screen. */
-export function DishGrid({ t, language, s, phone = false }: Omit<P, "touch" | "rtl"> & { phone?: boolean }) {
+export function DishGrid({ t, language, s }: Omit<P, "touch" | "rtl">) {
   const m = s.menu;
   const cur = m ? { id: 0, code: m.currency.code, symbol: "", isBase: true } : s.base;
   if (s.bill?.isClosed) return <div className={styles.empty}><Icon icon={Lock} /><p>{t("closed_note")}</p></div>;
   if (s.menuError) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.menuError)}</p></div>;
-  if (!m) return <div className={styles.grid}>{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} height={phone ? 64 : 160} radius={10} />)}</div>;
+  if (!m) return <div className={styles.grid}>{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} height={64} radius={10} />)}</div>;
   if (s.products.length === 0) return <div className={styles.empty}><Icon icon={ChefHat} /><p>{t("empty.dishes")}</p></div>;
   return (
     <div className={styles.grid}>
@@ -218,7 +218,7 @@ export function BillHead({ t, language, s }: Omit<P, "touch" | "rtl">) {
   );
 }
 
-/** The phone's floating bar: how many dishes, the total, what is not sent yet; Send. Tapped, the bill opens as a sheet. */
+/** The phone's floating bar: how many dishes, the total, what is not sent yet; Send, or Close bill once nothing waits. Tapped, the bill opens as a sheet. */
 export function PhoneBar({ t, language, s }: Omit<P, "touch" | "rtl">) {
   const b = s.bill;
   const waiting = s.cart.reduce((n, l) => n + l.quantity, 0);
@@ -230,8 +230,12 @@ export function PhoneBar({ t, language, s }: Omit<P, "touch" | "rtl">) {
         <span className={styles.grow}><b className="numeric">{b ? money(b.finalTotal, s.base, language) : "…"}</b>
           <span className={styles.sub}>{waiting ? t("bar.not_sent", { n: formatNumber(waiting, language) }) : t("bar.see")}</span></span>
       </button>
-      <Button variant="primary" touch data-help="send" disabled={waiting === 0} loading={s.busy} onClick={() => void s.send()}>
-        <Icon icon={Send} />{t("send")}</Button>
+      {/* nothing waiting: the same Close bill as the large screen, never a dead Send (owner, 2026-12-07) */}
+      {waiting > 0 || !b || b.isClosed
+        ? <Button variant="primary" touch data-help="send" disabled={waiting === 0} loading={s.busy} onClick={() => void s.send()}>
+            <Icon icon={Send} />{t("send")}</Button>
+        : <Button variant="primary" touch data-help="close-bill"
+            onClick={(e) => s.open({ kind: "close" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Lock} />{t("close_bill")}</Button>}
     </div>
   );
 }

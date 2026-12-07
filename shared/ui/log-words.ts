@@ -1,5 +1,5 @@
 // shared/ui/log-words.ts — how one change-history (Log) row reads in words, for every screen that shows Log rows: the
-// Change history page (apps/staff/app/(shared)/logs/) and the switched-off shop PC's list of changes never sent
+// Change history page (apps/staff/app/(shared)/logs/), the Dashboard's latest changes and the switched-off shop PC's list of changes never sent
 // (apps/staff/app/shop-pc-unsent.tsx). Their words are the shared table.*, action.*, field.* and value.* keys
 // (shared/ui/i18n). Why shared: both screens must say "Added a payment: 11,500 IQD" the same way; two copies would drift.
 // No React, tested on its own (log-words.test.ts).
@@ -42,3 +42,19 @@ export const tableName = (t: T, table: string) => (TABLES.includes(table) ? t(`t
 export const sentence = (t: T, action: string, table: string) => t(`action.${action}`, { what: tableName(t, table) });
 /** A field's name: "Amount", or its own name as words. */
 export const fieldName = (t: T, k: string) => (FIELDS.includes(k) ? t(`field.${k}`) : fieldWords(k));
+
+/** What one change was about, in a few words, for a one-line list (the Dashboard's latest changes): the record's name
+ *  when the change holds one ("Water bottle"), otherwise, for a change ("update"), the fields changed ("Price, Note"), only those with words of their own; "" when neither: an added row's field names ("number, characters") say
+ *  nothing to the owner.
+ *  Why: "Changed a staff member #7143" gave the owner a number to look up (owner, 2026-12-07). */
+export function changeAbout(t: T, action: string, details: Record<string, unknown>, pick: (name: unknown) => string): string {
+  const name = details.name;
+  if (name !== undefined && name !== null) {
+    const now = typeof name === "object" && !Array.isArray(name) && "new_value" in name ? (name as { new_value: unknown }).new_value : name;
+    const text = pick(now);
+    if (text) return text;
+  }
+  if (action !== "update") return "";
+  // only fields with words of their own in every language: a raw "color mode" would show in English on an Arabic screen
+  return Object.keys(details).filter((k) => FIELDS.includes(k) && !HIDDEN_FIELD(k)).slice(0, 2).map((k) => fieldName(t, k)).join(", ");
+}

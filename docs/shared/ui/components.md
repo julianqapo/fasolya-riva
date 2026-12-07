@@ -120,7 +120,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   the label floats up (it never disappears like a placeholder).
 - `log-words.ts` (not a component) — how one change-history row reads in words (table, action, field and value words, money
   fields, the fields left out), shared by the Change history page and the switched-off shop PC's list of changes never sent
-  (apps/staff/app/shop-pc-unsent.tsx), so both say an action the same way; tested in `log-words.test.ts`.
+  (apps/staff/app/shop-pc-unsent.tsx), so both say an action the same way; `changeAbout` says in a few words what one change
+  was about (its name, or the fields changed) for the Dashboard's latest changes; tested in `log-words.test.ts`.
 - `ProgressBar` — a long job as it goes (owner, 2026-12-01): a bar filling from the reading start, the percentage in big
   type, what is counted ("1,240 of 3,000 records") and the time left ("About 3 min left"), worked out on the device from
   how fast the count rose since the screen first saw it (shared/ui/progress.ts, tested in progress.test.ts); "Working out

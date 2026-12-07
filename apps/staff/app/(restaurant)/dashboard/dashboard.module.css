@@ -21,6 +21,9 @@
 /* the small grey title with its icon */
 .title { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase;
   color: var(--text-secondary); }
+/* the › at the title's end: the card opens its page; it points the reading way (mirrored right to left) */
+.go { margin-inline-start: auto; display: inline-flex; color: var(--text-muted); }
+:global([dir="rtl"]) .go { transform: scaleX(-1); }
 /* the big number: when it does not fit, its currency goes to a second line; never cut (STRICT SCREEN RULES 14) */
 .big { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: break-word; }
 @container (max-width: 460px) { .big { font-size: 19px; } }

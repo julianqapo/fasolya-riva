@@ -6,10 +6,11 @@ import { businessZone } from "@fasolya/services/zone";
 import type { ReactNode } from "react";
 import { m } from "motion/react";
 import type { LucideIcon } from "lucide-react";
-import { Boxes, ChefHat, History, LayoutGrid, ShoppingBag, TrendingUp } from "lucide-react";
+import { Boxes, ChefHat, ChevronRight, History, LayoutGrid, ShoppingBag, TrendingUp } from "lucide-react";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
-import { sentence } from "@fasolya/ui/log-words";
+import { changeAbout, sentence } from "@fasolya/ui/log-words";
+import { pickText } from "@fasolya/services/text";
 import { elapsed, formatMoney, formatNumber, formatDateTime, isolate, type Language } from "@fasolya/ui/i18n";
 import { isLow } from "@fasolya/services/inventory";
 import type { DashboardState, Part } from "./dashboard.logic.ts";
@@ -20,13 +21,14 @@ export type P = { t: T; language: Language; rtl: boolean; s: DashboardState; tou
 const money = (n: number, c: { code: string } | null | undefined, language: Language) => (c ? formatMoney(n, c.code, language) : "—");
 const minutes = (from: number, now: number) => Math.max(0, Math.floor((now - from) / 60_000));
 
-/** One card: its icon and small title, then what it holds; loading and a refusal look the same on every card. */
+/** One card: its icon and small title, a › at its end that says it opens its page (owner, 2026-12-07: nothing showed
+ *  the cards could be tapped), then what it holds; loading and a refusal look the same on every card. */
 function Card<D>({ t, part, icon, title, href, s, wide, index, children }: Pick<P, "t" | "s"> & { part: Part<D>; icon: LucideIcon; title: string;
   href: string; wide?: boolean; index: number; children: (d: D) => ReactNode }) {
   return (
     <m.button type="button" className={`${styles.card} ${wide ? styles.wide : ""}`} data-help="card" onClick={() => s.go(href)}
       initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index, 8) * 0.035, duration: 0.22 }}>
-      <span className={styles.title}><Icon icon={icon} size={14} />{title}</span>
+      <span className={styles.title}><Icon icon={icon} size={14} />{title}<span className={styles.go}><Icon icon={ChevronRight} size={14} /></span></span>
       {part.error ? <span className={styles.refused}>{t(part.error)}</span>
         : part.data === undefined ? <Skeleton height={56} radius={8} /> : children(part.data)}
     </m.button>
@@ -47,6 +49,10 @@ export function Cards({ t, language, s }: Omit<P, "touch">) {
   const n = (x: number) => formatNumber(x, language);
   const c = { t, s };
   const zone = businessZone();   // the business's own time zone (zone.ts)
+  const about = (action: string, d: Record<string, unknown>) => {
+    const x = changeAbout(t, action, d, (name) => pickText(name as Parameters<typeof pickText>[0], language));
+    return x ? `: ${isolate(x)}` : "";
+  };
   // the five cards in one grid, and the latest changes under them taking the rest of the height (owner, 2026-12-06)
   return (
     <>
@@ -87,9 +93,9 @@ export function Cards({ t, language, s }: Omit<P, "touch">) {
           <span className={styles.changes}>
             {d.map((e) => (
               <span key={e.id} className={styles.line}>
-                {/* "waiter · Changed a bill #1000": the same words as Change history (shared log-words), the id with no thousands
-                    comma, since it is a number to find, not an amount (owner, 2026-12-06) */}
-                <span>{isolate(e.who.name ?? t(e.who.isOwner ? "owner" : "system"))} · {sentence(t, e.action, e.table)}{e.recordId !== null ? ` #${e.recordId}` : ""}</span>
+                {/* "waiter · Added a product: Water bottle": the same words as Change history (shared log-words), then what it was
+                    about, never the row's #id, a number the owner cannot use at a glance (owner, 2026-12-07) */}
+                <span>{isolate(e.who.name ?? t(e.who.isOwner ? "owner" : "system"))} · {sentence(t, e.action, e.table)}{about(e.action, e.details)}</span>
                 <span className="numeric">{formatDateTime(e.at, language, zone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</span>
               </span>
             ))}

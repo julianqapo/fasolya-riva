@@ -23,8 +23,8 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   shows (owner, 2026-12-06: forty tiles all saying "Takeaway" made a waiter open them one by one). The tiles of one row are
   all as tall as the tallest, so a free table beside a takeaway lines up.
 - **Under them:** what each colour means, and all open bills together.
-- **The chosen table (large screen, tablet):** on the right, as designed: who serves it (the waiter who put its first dish
-  on, or Owner) over its name; Now: Opened ("19:42 · 38 min"), Waiter, Items, Paid when something is paid; Kitchen: what
+- **The chosen table (large screen, tablet):** on the right: its state (Open, Takeaway, Free, Closed, Reserved at …) over its
+  name, never the waiter, who has a row of their own under Now (owner, 2026-12-07: the name showed twice); Now: Opened ("19:42 · 38 min"), Waiter, Items, Paid when something is paid; Kitchen: what
   is Cooking and what is Ready; when the bill was asked for; for a reserved table, the booking's time and how many come;
   Left to pay (when something is paid) and the Total; **Wants bill** (the waiter marks the table, or takes the mark off;
   it ends by itself once the bill is paid in full or closed, set_bill_request), **Move** (a window with the free tables:

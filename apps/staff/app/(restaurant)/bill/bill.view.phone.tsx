@@ -16,7 +16,7 @@ export function BillPhone({ t, language, rtl, s }: ViewProps) {
     <StaffShell nav={staffNav(t, "/floor/")} title={billTitle(t, language, s)} subtitle={t("menu_subtitle")} t={t}
       headerActions={<><BillBack t={t} rtl={rtl} s={s} /><PrintButton t={t} s={s} /><JoinQrButton t={t} s={s} /><HelpButton help={billHelp} t={t} rtl={rtl} /></>}
       band={<SectionChips t={t} language={language} s={s} phone />} phoneActions={<PhoneBar t={t} language={language} s={s} />}>
-      <div className={`${styles.menu} ${styles.phoneMenu}`}><DishGrid t={t} language={language} s={s} phone /></div>
+      <div className={`${styles.menu} ${styles.phoneMenu}`}><DishGrid t={t} language={language} s={s} /></div>
       <BillWindows t={t} language={language} rtl={rtl} s={s} touch phone />
     </StaffShell>
   );

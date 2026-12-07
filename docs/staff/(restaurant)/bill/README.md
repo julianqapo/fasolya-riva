@@ -16,9 +16,9 @@ kitchen, what was paid, what is left, and closing it.
 - **Top bar:** as designed: a Back chevron to the Floor before "Table 5 · Menu", and the dish search at the end beside
   the `?` (the phone: "← Floor" with its word); under it the sections as chips (on the phone across the full width, white
   on the page colour, with no strip of their own: owner, 2026-12-06; a strip there stopped halfway and looked broken). The bill's heading: "Open since 19:42".
-- **The menu:** the dishes as small white cards (a photo area, the name, the price); on the phone each is a compact row card,
-  a small icon square beside the name and price (owner, 2026-12-06), so about three times as many dishes fit: the tall
-  picture area showed two dishes per screen, mostly empty black. A tap puts one under **Not sent
+- **The menu:** the dishes as compact row cards on every screen: a small icon square beside the name and price (the phone
+  owner, 2026-12-06; the large screen and tablet owner, 2026-12-07), so about three times as many dishes fit: the tall
+  picture area showed two dishes per screen on a phone, and ten where thirty fit on a large screen, mostly empty black. A tap puts one under **Not sent
   yet** in the bill beside it (CLAUDE.md section 6, rule 16's one exception: a waiter taps dish after dish, and a window
   per dish would hide the bill they are building). Prices come from the menu: the page never sends a price (MINIMUM
   INPUT RULE).
@@ -92,7 +92,8 @@ kitchen, what was paid, what is left, and closing it.
 - Large screen and tablet: the menu fills the page, the bill is a fixed 340px column beside it split by a hairline;
   each scrolls inside itself, the page never scrolls.
 - Phone: the large title with Floor and `?` above it, the sections as chips, the dishes in two columns; a floating bar
-  shows the total and what is not sent yet ("tap to see the bill") and Send to kitchen. Tapping it opens the bill as a
+  shows the total and what is not sent yet ("tap to see the bill") and Send to kitchen; once nothing waits, Send becomes
+  **Close bill**, as on the large screen (owner, 2026-12-07: a greyed-out Send made the waiter open the sheet to close). Tapping it opens the bill as a
   sheet; a window opened from the sheet has Back ("Bill") and returns to the sheet when done.
   At the top of the sheet: **Wants bill** (the waiter marks the table, or takes the mark off; it ends by itself once the
   bill is paid, set_bill_request) and, for a bill at a table, **Move** (a window with the free tables; a tap moves the

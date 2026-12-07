@@ -121,7 +121,7 @@ export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
   );
 }
 
-/** The chosen table in the details column, as designed: who serves it and its name; now (opened when and how long, the
+/** The chosen table in the details column, as designed: its state and its name; now (opened when and how long, the
  *  waiter, how many items, what is paid); the kitchen (what is cooking, what is ready); the total; Edit and Open bill. */
 export function TableDetail({ t, language, s, touch }: P) {
   const x = s.selected;
@@ -140,7 +140,8 @@ export function TableDetail({ t, language, s, touch }: P) {
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
-        <span className={styles.headSub}>{state === "closed" ? t("state.closed") : b ? (waiter ?? t(x.kind === "takeaway" ? "takeaway" : "filter.busy"))
+        {/* the line above the name says its state ("Open"), never the waiter, who has a row of their own under Now (owner, 2026-12-07) */}
+        <span className={styles.headSub}>{state === "closed" ? t("state.closed") : b ? t(x.kind === "takeaway" ? "takeaway" : "filter.busy")
           : state === "reserved" && x.kind === "table" && x.booking ? t("reserved_at", { time: at(x.booking.at) }) : t("state.free")}</span>
         <b className={styles.headTitle}>{nameOf(x, t, language)}</b>
       </div>
