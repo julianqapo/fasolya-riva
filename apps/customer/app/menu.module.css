@@ -18,7 +18,13 @@
 .rail > button { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 600;
   color: var(--text-secondary); cursor: pointer; border: 0; background: none; text-align: start;
   transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out); }
-.rail > button.on { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
+.rail > button { position: relative; isolation: isolate; }
+.rail > button.on { background: transparent; color: var(--accent-primary-text); }
+/* the chosen section's colour as its own part, behind the words, gliding to the next one chosen (SlideMark) */
+.railMark { position: absolute; inset: 0; z-index: -1; border-radius: 10px; background: var(--accent-primary-tint); }
+.slideChip { position: relative; isolation: isolate; }
+.slideChip.slideChip[aria-pressed="true"] { background: transparent; }
+.chipMark { position: absolute; inset: 0; z-index: -1; border-radius: 99px; background: var(--accent-primary); }
 .rail > button:focus-visible, .dishTap:focus-visible, .ctxt:focus-visible, .phBtn:focus-visible, .slide:focus-visible { outline-offset: -2px; }   /* inside itself: the list and the card clip outside */
 .rail em { font-style: normal; font-size: 12px; font-weight: 400; color: var(--text-muted); }
 /* the dishes of one view and section: switching list / cards or the section slides the new ones in (MenuList) */

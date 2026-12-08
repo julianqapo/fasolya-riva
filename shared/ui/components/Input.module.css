@@ -12,3 +12,5 @@
 :global([dir="rtl"]) .label { transform-origin: 100% 0; }
 .input:focus + .label, .input:not(:placeholder-shown) + .label { transform: translateY(-9px) scale(0.78); }
 .input:focus + .label { color: var(--accent-primary-text); }
+/* a button inside the field at its end (Input `end`), centred in its height */
+.end { position: absolute; inset-inline-end: 8px; top: 50%; transform: translateY(-50%); display: flex; }

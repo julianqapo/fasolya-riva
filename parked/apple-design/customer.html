@@ -424,6 +424,8 @@
 .lg-field input{height:44px;border-radius:12px;border:1px solid var(--sep);background:var(--bg);padding:0 12px;font:16px var(--f);color:var(--label);outline:0}
 .iphone .lg-field input,.ipad .lg-field input{height:48px}
 .lg-field input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-tint)}
+/* the note's Save inside its field, at its end (owner, 2026-12-07: no footer band for one field) */
+.in-end{position:relative;display:block}.in-end input{width:100%;padding-inline-end:84px}.in-end .btn{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);height:32px}
 .lg-field small{font:12px var(--f);color:var(--label2)}
 .lg-code input{font:700 24px var(--f);letter-spacing:.4em;text-align:center}
 .lg-sent{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--accent-tint);color:var(--accent-text);font:14px var(--f)}
@@ -893,8 +895,8 @@ function modal(){
   `<button class="btn btn-s" data-a="close">Not now</button><button class="btn btn-p" data-a="giftok:${x.id}">Gift it</button>`)}
  if(m.k==='leave')return win('x','Leave the table?',`Table ${S.seat.table}`,`<div class="steps"><div><i>1</i><span>Your chats here are deleted for both people.</span></div><div><i>2</i><span>Your open wish ends.</span></div><div><i>3</i><span>Your table's bill stays open for the others.</span></div></div>`,
   `<button class="btn btn-s" data-a="close">Stay</button><button class="btn btn-p" data-a="leaveok" style="background:var(--red);color:#fff">Leave table</button>`,1);
- if(m.k==='note'){const slug=U.page==='table'?S.seat.slug:U.slug;return win('chat','Note for the kitchen','Your order',`<label class="lg-field">For ${FOOD[m.i][1]}<input data-focus="note" maxlength="200" value="${(m.d||'').replace(/"/g,'&quot;')}"></label>
-  <div class="sub" style="margin-top:12px">For example: no onions, well done. Leave it empty for no note.</div>`,'<button class="btn btn-p" data-a="noteok">Save</button>')}
+ if(m.k==='note'){const slug=U.page==='table'?S.seat.slug:U.slug;return win('chat','Note for the kitchen','Your order',`<label class="lg-field">For ${FOOD[m.i][1]}<span class="in-end"><input data-focus="note" maxlength="200" value="${(m.d||'').replace(/"/g,'&quot;')}"><button class="btn btn-p" data-a="noteok">Save</button></span></label>
+  <div class="sub" style="margin-top:12px">For example: no onions, well done. Leave it empty for no note.</div>`,'')}
  if(m.k==='photo')return win('user','Your photo','Account',`<div style="display:grid;place-items:center;gap:12px;padding:8px 0">${meAv('huge')}<div class="sub">Choose a photo, or none to show your initials.</div></div>`,
   `${S.me.photo?'<button class="btn btn-s" data-a="nophoto">Remove photo</button>':''}<button class="btn btn-p" data-a="pickphoto">Choose photo</button>`);
  if(m.k==='delacc')return win('trash','Delete my account','Account',`<div style="font:600 15px var(--f)">This cannot be undone.</div>

@@ -1198,7 +1198,8 @@ One line each; the full rule with its why is below in this section (and section 
 4. **CLEAR CONTAINERS:** related things sit together in a clear container (a `Panel` with its title bar, or a card)
    split from its neighbours by a hairline; a lone form is centred on the screen; nothing floats loose on the page.
 5. **CLEAR HEADERS:** every page has its slim top bar: title and a one-line subtitle (its icon is in the side menu);
-   every window has icon, title, where you are, Back when opened from a window, Close, and a footer band for its buttons.
+   every window has icon, title, where you are, Back when opened from a window, Close, and a footer band for its buttons
+   (a window of one field may hold its one button inside the field instead, as the note's Save: owner, 2026-12-07).
    The bell's notification cards are not a window and have none of these (section 8, The bell).
 6. **HELP AT THE END OF THE TOP BAR:** the shared `HelpButton` (`?`) is the last thing in the page's top bar, at its
    reading end, on every page and size; every button has its help entry.

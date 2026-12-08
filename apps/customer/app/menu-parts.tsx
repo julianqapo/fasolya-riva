@@ -6,6 +6,7 @@
 // and its window, a delivery's phone and address (chosen by the customer in their windows, never picked for them), the
 // phone's floating bar.
 // Props in, callbacks out; no data access. Their words: the app dictionary app/i18n/ (withMenu); their help: menuHelp (menu-help.ts).
+import { useId } from "react";
 import { AnimatePresence, m } from "motion/react";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { duration, easing } from "@fasolya/ui/motion";
@@ -72,13 +73,22 @@ export function Cover({ t, lang, o, star }: P & { star?: React.ReactNode }) {
   );
 }
 
+/** The chosen section's colour, behind its words: it glides to the next one chosen (owner, 2026-12-07: the chips and the
+ *  rail slide as the switches do). One per list (`id`), so the phone's chips and the rail never trade theirs. */
+function SlideMark({ id, className }: { id: string; className: string }) {
+  const reduce = useReduceMotion();
+  return <m.span layoutId={id} className={className} transition={{ duration: (reduce ? 0 : duration.base) / 1000, ease: easing.out }} aria-hidden />;
+}
+
 export function SectionChips({ t, lang, o }: P) {
+  const mark = useId();
   if (!o.dishes.length) return null;   // nothing to choose from yet
   return (
     <>
       {[{ id: 0, name: null as never, count: 0 }, ...o.sections].map((s) => (
-        <button key={s.id} type="button" className={`${ui.chip} ${o.section === s.id ? ui.on : ""}`} data-help="section"
-          aria-pressed={o.section === s.id} onClick={() => o.setSection(s.id)}>{s.id ? word(s.name, lang) : t("all")}</button>
+        <button key={s.id} type="button" className={`${ui.chip} ${o.section === s.id ? ui.on : ""} ${styles.slideChip}`} data-help="section"
+          aria-pressed={o.section === s.id} onClick={() => o.setSection(s.id)}>
+          {o.section === s.id && <SlideMark id={mark} className={styles.chipMark} />}{s.id ? word(s.name, lang) : t("all")}</button>
       ))}
     </>
   );
@@ -104,14 +114,16 @@ export function ChipRow(props: P) {
 }
 
 export function SectionRail({ t, lang, o }: P) {
+  const mark = useId();
   if (!o.dishes.length) return null;
   return (
     <nav className={styles.rail} aria-label={t("sections")}>
       <ViewSwitch t={t} o={o} />
-      <button type="button" className={o.section === 0 ? styles.on : ""} data-help="section" onClick={() => o.setSection(0)}>{t("all")}<em>{o.dishes.length}</em></button>
+      <button type="button" className={o.section === 0 ? styles.on : ""} data-help="section" onClick={() => o.setSection(0)}>
+        {o.section === 0 && <SlideMark id={mark} className={styles.railMark} />}{t("all")}<em>{o.dishes.length}</em></button>
       {o.sections.map((s) => (
         <button key={s.id} type="button" className={o.section === s.id ? styles.on : ""} data-help="section" onClick={() => o.setSection(s.id)}>
-          {word(s.name, lang)}<em>{s.count}</em>
+          {o.section === s.id && <SlideMark id={mark} className={styles.railMark} />}{word(s.name, lang)}<em>{s.count}</em>
         </button>
       ))}
     </nav>
@@ -329,16 +341,17 @@ function DeliverWindow({ t, lang, o }: P) {
 }
 
 /** A dish's note for the kitchen, in its own window (STRICT SCREEN RULES 16: a change is made in a window): one line of
- *  text, at most NOTE_MAX characters, and Save; saved empty, the dish has no note. */
+ *  text, at most NOTE_MAX characters, with Save inside the field at its end (owner, 2026-12-07; replaced: Save in a footer
+ *  band under it), so the window is one field and its hint; Enter saves too. Saved empty, the dish has no note. */
 function NoteWindow({ t, lang, o, from }: P & { from: "menu" | "order" }) {
   const d = o.noteFor;
   return (
     <Modal open={!!d && o.noteFrom === from} onClose={o.closeNote} title={t("note.title")} icon={MessageSquareText}
-      context={from === "menu" ? o.place?.name ?? "" : t("your_order")} closeLabel={t("close")}
-      footer={<Button touch variant="primary" data-help="save-note" onClick={o.saveNote}>{t("note.save")}</Button>}>
+      context={from === "menu" ? o.place?.name ?? "" : t("your_order")} closeLabel={t("close")}>
       <form className={ui.form} onSubmit={(e) => { e.preventDefault(); o.saveNote(); }}>
         <Input label={t("note.for", { dish: d ? word(d.name, lang) : "" })} touch dir="auto" value={o.noteDraft} maxLength={NOTE_MAX} autoFocus
-          onChange={(e) => o.setNoteDraft(e.target.value)} />
+          onChange={(e) => o.setNoteDraft(e.target.value)}
+          end={<Button touch variant="primary" data-help="save-note" onClick={o.saveNote}>{t("note.save")}</Button>} />
         <p className={`${ui.sub} ${ui.flush}`}>{t("note.hint")}</p>
       </form>
     </Modal>

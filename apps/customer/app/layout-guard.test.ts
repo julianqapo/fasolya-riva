@@ -107,3 +107,15 @@ test("every dish in the order has its note on the menu, in one window", () => {
   assert.match(parts, /<NoteWindow t=\{t\} lang=\{lang\} o=\{o\} from="menu" \/>/, "the menu draws its own window");
   assert.match(parts, /<Modal open=\{!!d && o\.noteFrom === from\}/, "only the window it was opened from opens");
 });
+
+// the sections slide and the note saves inside its field (owner, 2026-12-07). Why a guard: a chip drawn again with its own
+// orange would jump between sections; Save put back in a footer band would bring back the long button under one field.
+test("the chosen section slides; the note's Save sits inside its field", () => {
+  const parts = readFileSync("apps/customer/app/menu-parts.tsx", "utf8");
+  assert.equal((parts.match(/<SlideMark /g) ?? []).length, 3, "the phone's chips, the rail's All and each rail section");
+  assert.match(parts, /<m\.span layoutId=\{id\}/, "the mark glides to the next one chosen");
+  const note = parts.slice(parts.indexOf("function NoteWindow"), parts.indexOf("export function OrderBar"));
+  assert.doesNotMatch(note, /footer=/, "no footer band under the one field");
+  assert.match(note, /end=\{<Button touch variant="primary" data-help="save-note"/, "Save inside the field");
+  assert.match(readFileSync("shared/ui/components/Choice.tsx", "utf8"), /layoutId=\{thumb\}/, "the segmented switch slides too");
+});
