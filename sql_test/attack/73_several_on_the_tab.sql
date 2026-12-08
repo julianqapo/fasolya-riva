@@ -111,6 +111,14 @@ SELECT atk.allowed(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), 5000, 'split', p_debts => '[{"id_debt_request":%s,"amount":1000},{"id_debt_request":%s,"amount":500}]')$$, :r1, :r5),
   'DEBT_NOT_CONFIRMED', 'ST07 c5 has not confirmed yet');
 SELECT atk.allowed(atk.cust(atk.c(5)), format('SELECT public.answer_debt_request(901, %s, true, 5000)', :r5), 'ST07 setup: c5 confirms 500');
+-- each person once (0255): refused with INVALID_VALUE before anything is saved. The first fails before 0255: the second debt
+-- of the same request hit its unique index, a raw 23505 the screen showed as "Something went wrong"
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), 5000, 'split', p_debts => '[{"id_debt_request":%s,"amount":500},{"id_debt_request":%s,"amount":500},{"id_business_customer":5000,"amount":500}]')$$, :r5, :r5),
+  'INVALID_VALUE', 'ST07 the same confirmed request twice (fails before 0255)');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), 5000, 'split', p_debts => '[{"id_debt_request":"0%s","amount":500},{"id_debt_request":%s,"amount":500},{"id_business_customer":5000,"amount":500}]')$$, :r5, :r5),
+  'INVALID_VALUE', 'ST07 the same request twice, once written with a leading 0');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), 5000, 'split', p_debts => '[{"id_debt_request":%s,"amount":1000},{"id_business_customer":5000,"amount":250},{"id_business_customer":5000,"amount":250}]')$$, :r1),
+  'INVALID_VALUE', 'ST07 the same customer twice');
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), 5000, 'split', p_debts => '[{"id_debt_request":%s,"amount":1000},{"id_debt_request":%s,"amount":400},{"id_business_customer":5000,"amount":100}]')$$, :r1, :r5),
   'DEBT_AMOUNT_CHANGED', 'ST07 c5 confirmed 500, not 400');
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), 5000, 'split', p_debts => '[{"id_debt_request":%s,"amount":1000},{"id_debt_request":%s,"amount":500}]')$$, :r1, :r5),

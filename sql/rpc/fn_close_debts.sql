@@ -13,7 +13,10 @@
 -- TABLES:    business_customer (lock), and those of fn_close_debt
 -- LOCKS:     the caller holds the bill FOR UPDATE; the business customers named and those of the guests whose requests are
 --            named, FOR UPDATE in id order (bill → customer)
--- CHECKS:    each person once (INVALID_VALUE), and every check of fn_close_debt for each
+-- CHECKS:    each person once (INVALID_VALUE): the same request or customer twice in the list is refused before anything is
+--            read or saved (0255; why first: a request's second debt hit its unique index, a raw error the screen showed as
+--            "Something went wrong"; example: Sara's confirmed 20,000 sent twice); the same customer reached two ways (a new
+--            app customer's row made by an earlier part) after each part; and every check of fn_close_debt for each
 -- CALLED BY: close_bill
 -- ACCESS:    internal, never granted. SET search_path = ''.
 -- ERRORS:    INVALID_VALUE, and those of fn_close_debt
@@ -26,6 +29,12 @@ SET search_path = ''
 AS $$
 DECLARE e jsonb; v_id bigint; v_ids bigint[] := '{}'; v_out jsonb := '[]'::jsonb;
 BEGIN
+  -- each request and each customer once (close_bill checked every id is digits, so the casts cannot fail)
+  IF EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(p_debts) x
+              GROUP BY x ? 'id_debt_request', COALESCE(x ->> 'id_debt_request', x ->> 'id_business_customer')::bigint
+             HAVING pg_catalog.count(*) > 1) THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'the same person is on the tab twice: one part per person', 'reservation', p_id_reservation);
+  END IF;
   PERFORM 1 FROM public.business_customer b
    WHERE b.id_business = p_id_business
      AND (b.id IN (SELECT (x ->> 'id_business_customer')::bigint FROM pg_catalog.jsonb_array_elements(p_debts) x

@@ -1333,6 +1333,11 @@ WRITE-FLOW RULE:
                                    Omar's (Omar confirmed it on his phone). Before 0253
                                    close_bill took one person only, so the cashier had to
                                    put Omar's 10,000 on Ali too.
+                                   Each person once is checked before anything is read
+                                   or saved (0255): the same request or customer twice
+                                   is INVALID_VALUE. Why: checked after each part, a
+                                   request's second debt hit its unique index and the
+                                   screen said "Something went wrong".
                                    WRITE-OFF PERMISSION RULE (closed decision): a
                                    write_off row needs the caller to hold the
                                    'write_off_bill' permission (an access_list entry
