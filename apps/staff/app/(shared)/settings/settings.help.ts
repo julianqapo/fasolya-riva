@@ -12,7 +12,7 @@ export const settingsHelp: PageHelp = {
     { id: "currency-add", title: "add_currency", summary: "help.add.summary", steps: ["help.add.step.1"] },
     { id: "currency", title: "help.currency.title", summary: "help.currency.summary", steps: ["help.currency.step.1"] },
     { id: "currency-edit", title: "edit", summary: "help.edit.summary", steps: ["help.edit.step.1"] },
-    { id: "currency-offered", title: "field.offered", summary: "help.offered.summary", steps: ["help.offered.step.1"] },
+    { id: "currency-offered", title: "field.offered", summary: "help.offered.summary", steps: ["help.offered.step.1", "help.offered.step.2"] },
     { id: "currency-save", title: "save", summary: "help.save.summary", steps: ["help.save.step.1"] },
     { id: "currency-delete", title: "remove", summary: "help.delete.summary", steps: ["help.delete.step.1"], warnings: ["help.delete.warning"] },
     { id: "currency-delete-confirm", title: "remove", summary: "help.delete_confirm.summary", steps: ["help.delete_confirm.step.1"], warnings: ["help.delete.warning"] },

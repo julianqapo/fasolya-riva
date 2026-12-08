@@ -17,7 +17,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   line says "All totals are in IQD"), sorted by the heading tapped, 50 at a time; "2 of 2 currencies" under it. A switched-off one is faded.
 - **The currency picked** (the detail column; the first until one is tapped): Base currency, Taken at the counter or
   Switched off; its symbol and rate; **Taken at the counter** as a switch saved the moment it is turned (the
-  base always stays on); **Remove**, **Set rate**, **Edit**.
+  base always stays on; it turns off only once no cash, tips or supplier debt is left in that currency:
+  CURRENCY_HAS_MONEY, CURRENCY OFF RULE, 0250. Why: cash out, tips and invoice payments take only a currency still taken,
+  so $200 left in dollars turned off could not be taken out of the drawer); **Remove**, **Set rate**, **Edit**.
 - **Windows** (ADD AND CHANGE IN A WINDOW): a currency (code and symbol; the code stays once money uses it:
   CURRENCY_LOCKED. No decimal places: an amount is typed as it is said, 1.5 is 1.5, MONEY IS A NUMBER RULE. Why: the owner
   had to choose "decimals" without knowing what it meant, and a wrong choice broke every amount of that currency), remove (a warning; a currency money uses cannot be removed: CURRENCY_IN_USE), its
@@ -111,7 +113,7 @@ currencies as one list with its sort picker. Phone: the list and closing the bus
 Measured with no page scroll at 390×844, 820×1180 and 1180×820, on each of the three parts.
 
 ## Answers
-INVALID_VALUE, NOT_FOUND, CURRENCY_LOCKED, BASE_CURRENCY_DELETE, CURRENCY_IN_USE, REAUTH_NEEDED, LOGIN_AGAIN, and the
+INVALID_VALUE, NOT_FOUND, CURRENCY_LOCKED, BASE_CURRENCY_DELETE, CURRENCY_IN_USE, CURRENCY_HAS_MONEY, REAUTH_NEEDED, LOGIN_AGAIN, and the
 page's own RATE_REQUIRED, CODE_REQUIRED, CONFIRM_REQUIRED; for Business and Notes LOCATION_TOO_FAR, BUSINESS_CLOSED,
 WEAK_PASSWORD, USERNAME_TAKEN, SERVER_NOT_PENDING, SERVER_ELSEWHERE, CLOUD_ONLY and the page's own CITY_REQUIRED, STREET_REQUIRED, NAME_REQUIRED, PASSWORD_REQUIRED,
 NOTE_REQUIRED, GPS_DENIED, GPS_FAILED; plus the shared ones; anything else UNKNOWN.

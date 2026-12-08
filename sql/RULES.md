@@ -14,6 +14,15 @@ invoice_transaction, add_take_money, expenditure.
 The app must explicitly pass the currency on every insert.
 Never rely on "NULL means base currency" — that convention is banned.
 
+CURRENCY OFF RULE (owner, 2026-12-07, 0250): a currency stops being offered (is_active goes false) only once nothing is
+left in it: its drawer cash, its tips and its supplier debt are all 0. Otherwise CURRENCY_HAS_MONEY and nothing changes.
+Held by the table itself (trg_currency_guard_deactivate, the same totals trg_currency_guard_delete checks), on both
+servers; a synced row is not checked again (the server that saved it did). Turning it back on is always allowed.
+Why: taking cash out, handing out tips and paying an invoice all take only an offered currency, so money left in a
+currency turned off could not be moved. Example: Riva stops taking dollars with $200 in the drawer; at closing, "Take
+out $200" answered "Currency not found" until someone thought to turn dollars back on. Now Settings says to take the
+$200 out first.
+
 EXCHANGE RATE RULE (closed decision): the app never sends an exchange rate. The database
 uses the rate the owner set, the same way fn_place_order_line reads the price (LINE PRICE RULE).
   fn_current_rate(p_id_business bigint, p_id_currency bigint) RETURNS numeric is the ONLY
@@ -3057,7 +3066,8 @@ ERROR LAYERS RULE (closed decision):
   on an append-only table, fn_raise_immutable),
   HARD_DELETE_BLOCKED (a DELETE on a bill, an order line or a business customer, SOFT-DELETE RULE),
   BATCH_HAS_MOVEMENTS (deleting a batch stock already moved from), CURRENCY_IN_USE (deleting a
-  currency whose totals are not 0), ALREADY_A_REVERSAL (cancelling a cancellation row),
+  currency whose totals are not 0), CURRENCY_HAS_MONEY (turning off a currency whose drawer cash, tips or supplier
+  debt is not 0, CURRENCY OFF RULE), ALREADY_A_REVERSAL (cancelling a cancellation row),
   MOVEMENT_LINKED (reversing a sale on its own; cancel the line), SPLIT_CHILD
   (cancelling a split child line on its own, SPLIT-PRINTING RULE), INSUFFICIENT_FUNDS (the drawer
   would go below 0, trg_business_summary_no_negative_balance), SYNC_LOCKDOWN (local server: the business is locked for a switch to cloud, or has

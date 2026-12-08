@@ -9,11 +9,12 @@
 -- TABLES:    currency (update), log
 -- LOCKS:     business lock and staff row; the changed row FOR UPDATE
 -- CHECKS:    owner only; currency in this business (NOT_FOUND); valid values (INVALID_VALUE); the base stays active (INVALID_VALUE);
---            CURRENCY_LOCKED (by trigger)
+--            CURRENCY_LOCKED (by trigger); turned off only while nothing is left in it (CURRENCY_HAS_MONEY, by trigger,
+--            CURRENCY OFF RULE, 0250)
 -- CALLED BY: currency settings
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, CURRENCY_LOCKED
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, CURRENCY_LOCKED, CURRENCY_HAS_MONEY
 
 CREATE FUNCTION public.update_currency(p_id_currency bigint, p_code text, p_symbol text, p_is_active boolean)
 RETURNS jsonb

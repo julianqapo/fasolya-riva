@@ -7,17 +7,20 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { startDevServer, devSkip as skip, type DevServer } from "./dev-server.int.ts";
 import { supabaseSettings } from "./settings.ts";
+import { supabaseExpenses } from "./expenses.ts";
+import { newRequestKey } from "../request-key.ts";
 import { errorCode } from "../errors.ts";
 import type { SettingsDb } from "../settings.ts";
 
 const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
-let dev: DevServer, owner: SettingsDb, waiter: SettingsDb;
+let dev: DevServer, owner: SettingsDb, waiter: SettingsDb, cash: ReturnType<typeof supabaseExpenses>;
 
 before(async () => {
   if (skip) return;
   dev = await startDevServer();
   owner = supabaseSettings(await dev.owner(1), () => {});
   waiter = supabaseSettings(await dev.waiter("riva"), () => {});
+  cash = supabaseExpenses(await dev.owner(1), () => {});
   // a run that stopped halfway left its pound behind: the owner deletes it, as they would on the page
   const left = (await owner.currencies()).find((c) => c.code === "GBP");
   if (left) await owner.deleteCurrency(left);
@@ -51,6 +54,19 @@ test("a rate: typed the way it is read, either way round; a currency with a rate
     assert.equal(await code(owner.deleteCurrency(usd)), "CURRENCY_IN_USE");
   } finally {
     await owner.setRate(usd.id, 1310, "base_per_unit");   // the owner puts the day's rate back
+  }
+});
+
+// CURRENCY OFF RULE (0250): money left in a currency turned off could not be moved, since cash out, tips and invoice payments
+// take only an offered currency. Example: Riva stopped taking dollars with $5 in the drawer and could not take it out.
+test("a currency with cash in the drawer is not turned off; the owner is told to move it first", { skip }, async () => {
+  const usd = (await owner.currencies()).find((c) => c.code === "USD")!;
+  await cash.moveCash(newRequestKey(), 5, usd.id, false, "test float");
+  try {
+    assert.equal(await code(owner.updateCurrency(usd, { code: usd.code, symbol: usd.symbol, isActive: false })), "CURRENCY_HAS_MONEY");
+    assert.equal((await owner.currencies()).find((c) => c.id === usd.id)!.isActive, true, "still taken at the counter");
+  } finally {
+    await cash.moveCash(newRequestKey(), -5, usd.id, false, "test float back");   // the owner takes the $5 out again
   }
 });
 

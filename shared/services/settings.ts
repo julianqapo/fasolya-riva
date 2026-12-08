@@ -30,7 +30,8 @@ export interface SettingsDb {
   page(q: CurrencyQuery): Promise<CurrencyPage>;
   /** Errors: INVALID_VALUE (a 3-letter code, a symbol, not already one). */
   addCurrency(code: string, symbol: string): Promise<void>;
-  /** Errors: CURRENCY_LOCKED (the code once money uses it), INVALID_VALUE (the base stays on), NOT_FOUND. */
+  /** Errors: CURRENCY_LOCKED (the code once money uses it), INVALID_VALUE (the base stays on), CURRENCY_HAS_MONEY (turned off
+   *  while cash, tips or a supplier debt is left in it, 0250), NOT_FOUND. */
   updateCurrency(c: SettingsCurrency, next: { code: string; symbol: string; isActive: boolean }): Promise<void>;
   /** Errors: BASE_CURRENCY_DELETE, CURRENCY_IN_USE, NOT_FOUND. */
   deleteCurrency(c: SettingsCurrency): Promise<void>;

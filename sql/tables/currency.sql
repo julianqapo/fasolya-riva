@@ -46,6 +46,7 @@
 --   trg_currency_lock_fields           BEFORE UPDATE (the code changes) → triggers/fn_currency_lock_fields.sql
 --   trg_currency_base_only_at_signup   BEFORE INSERT WHEN is_base → triggers/fn_currency_base_only_at_signup.sql
 --   trg_currency_guard_delete          BEFORE DELETE → triggers/fn_currency_guard_delete.sql
+--   trg_currency_guard_deactivate      BEFORE UPDATE (is_active goes false) → triggers/fn_currency_guard_deactivate.sql
 -- FUNCTIONS:     rpc/register_business.sql, rpc/add_currency.sql, rpc/update_currency.sql,
 --                rpc/delete_currency.sql (owner only); fn_current_rate, every fill_base trigger and rpc/list_currencies.sql read it.
 -- RULES:
@@ -56,6 +57,9 @@
 --     uses it (SOFT-DELETE RULE); its business_summary and business_supplier_summary rows go with
 --     it (ON DELETE CASCADE on their side).
 --   FK to business ON DELETE RESTRICT: a business is never deleted.
+--   Stops being offered (is_active false) only while its drawer cash, tips and supplier debt are all 0
+--     (CURRENCY_HAS_MONEY, CURRENCY OFF RULE, 0250). Why: cash out, tips and invoice payments take only an offered
+--     currency; $200 left in dollars turned off could not be taken out.
 --   #######################################
 --   		Currency
 --   #######################################

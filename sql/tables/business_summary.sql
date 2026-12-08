@@ -73,7 +73,8 @@
 --   PRIMARY KEY (id_business, id_currency): one row per currency (sync addresses it by this key,
 --     PRIMARY KEY RULE FOR SYNC point 3).
 --   FK to currency ON DELETE CASCADE: deleting an unused currency removes its all-zero row;
---     trg_currency_guard_delete refuses the delete while any total is not 0.
+--     trg_currency_guard_delete refuses the delete while any total is not 0, and trg_currency_guard_deactivate
+--     refuses turning the currency off then (CURRENCY OFF RULE, 0250).
 --   PRIMARY KEY (id_business, id_currency)
 --
 --   Note: this table is a cache, not the source of truth. The real numbers are in the four money ledgers: reservation_transaction, invoice_transaction, add_take_money and expenditure. If a number looks wrong, rebuild it by summing the ledgers.
