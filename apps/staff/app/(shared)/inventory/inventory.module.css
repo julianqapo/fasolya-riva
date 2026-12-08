@@ -22,7 +22,7 @@
 .legendEnd { margin-inline-start: auto; }
 .subCell { font-size: 12px; color: var(--text-secondary); }
 .off { opacity: 0.6; }
-.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--bg-canvas); color: var(--text-secondary); white-space: nowrap; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--bg-canvas); color: var(--text-secondary); white-space: nowrap; }
 .badgeOut, .kind_damaged { background: var(--danger-tint); color: var(--danger-text); }
 .badgeLow { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .kind_write_off, .kind_returned_to_supplier { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
@@ -48,11 +48,11 @@
 .head { flex: none; display: grid; padding: 16px 16px 12px; border-bottom: 1px solid var(--border-hairline); }
 .headSub { font-size: 12px; color: var(--text-secondary); }
 .headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
-.headLine { margin-top: 4px; font-size: 13px; font-weight: 600; }
+.headLine { margin-top: 4px; font-size: 13px; font-weight: 500; }
 .back { justify-self: start; display: inline-flex; align-items: center; gap: 4px; margin-bottom: 8px; padding: 4px 8px; border: 0; border-radius: 8px;
   background: transparent; color: var(--accent-primary-text); font: inherit; font-weight: 500; cursor: pointer; }
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.sec { padding: 16px 16px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
+.sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
 /* Stock out, Correct, Delete: three grey buttons in a row under the heading, for the chosen batch */
 .tools { flex: none; display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-hairline); }
 .tools > .tool { flex: none; min-height: 30px; padding: 0 12px; font-size: 12px; }
@@ -87,7 +87,7 @@
    whole height: at 100% it pushed the count 44px under the screen (2026-12-07, 1440x900) */
 .problem { min-height: 0; }
 /* tablet: touch-sized */
-.touchPage .insetRow { min-height: 56px; font-size: 16px; }
+.touchPage .insetRow { min-height: 56px; font-size: 15px; }
 @media (orientation: portrait) { .touchPage { grid-template-columns: minmax(0, 1fr) 320px; } }
 
 /* the windows */

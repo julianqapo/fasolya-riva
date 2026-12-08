@@ -91,14 +91,21 @@ export function Cards({ t, language, s }: Omit<P, "touch">) {
       <Card {...c} index={5} part={s.latest} icon={History} title={t("latest")} href="/logs/" wide>
         {(d) => d.length === 0 ? <span className={styles.line}>{t("latest_none")}</span> : (
           <span className={styles.changes}>
-            {d.map((e) => (
-              <span key={e.id} className={styles.line}>
-                {/* "waiter · Added a product: Water bottle": the same words as Change history (shared log-words), then what it was
-                    about, never the row's #id, a number the owner cannot use at a glance (owner, 2026-12-07) */}
-                <span>{isolate(e.who.name ?? t(e.who.isOwner ? "owner" : "system"))} · {sentence(t, e.action, e.table)}{about(e.action, e.details)}</span>
+            {d.map((e, i) => {
+              const who = e.who.name ?? t(e.who.isOwner ? "owner" : "system");
+              const prev = d[i - 1];
+              const same = prev !== undefined && (prev.who.name ?? t(prev.who.isOwner ? "owner" : "system")) === who;
+              return (
+              <span key={e.id} className={styles.change}>
+                {/* who, in a column of its own and only on the first of their changes in a row (owner, 2026-12-07, unslop pass:
+                    "riva ·" on every line hid what changed); then the same words as Change history (shared log-words) and
+                    what it was about, never the row's #id, a number the owner cannot use at a glance (owner, 2026-12-07) */}
+                <span className={styles.who}>{same ? "" : isolate(who)}</span>
+                <span className={styles.what}>{sentence(t, e.action, e.table, e.details)}{about(e.action, e.details)}</span>
                 <span className="numeric">{formatDateTime(e.at, language, zone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</span>
               </span>
-            ))}
+              );
+            })}
           </span>
         )}
       </Card>

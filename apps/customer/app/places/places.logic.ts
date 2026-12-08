@@ -15,11 +15,6 @@ const KNOWN = ["OFFLINE", "TIMEOUT", "INVALID_VALUE", "NOT_FOUND", "NO_PERMISSIO
   "BUSINESS_CLOSED"];   // pinning a place that closed while the list was open
 export const placesErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
-/** "Good morning / afternoon / evening": from the device's own hour. */
-export function greetingKey(hour: number): string {
-  return hour < 5 ? "greet.evening" : hour < 12 ? "greet.morning" : hour < 18 ? "greet.afternoon" : "greet.evening";
-}
-
 export function usePlaces(t: (k: string) => string) {
   const { places } = useCustomerServices();
   const toast = useToast();

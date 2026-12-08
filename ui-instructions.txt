@@ -50,11 +50,23 @@ grey surfaces, `1px` hairlines, soft thin shadows, the device's own font.
   downloaded. The two Noto fonts come last because Apple's system fonts have no Syriac letters: without them, Syriac
   shows as empty boxes and Arabic falls back to a random font (section 4).
 - Smoothing: `-webkit-font-smoothing: antialiased;` and `-moz-osx-font-smoothing: grayscale;`.
-- Headings and numbers (totals, counters, timers): weight `600`, letter-spacing `-0.02em`, `tabular-nums` (digits keep
-  their width, so a running timer does not jiggle), color `--text-primary`. Right to left, letter-spacing is always 0
+- Headings and numbers (totals, counters, timers): weight `600`, `tabular-nums` (digits keep their width, so a running
+  timer does not jiggle), color `--text-primary`. Letter-spacing `0` below `20px`; a title of `20px` or more may tighten
+  to `-0.01em` (owner, 2026-12-07, unslop pass). Why: small figures and labels squeezed together read worse, not sharper. Right to left, letter-spacing is always 0
   (shared/ui/base.css, one rule for the whole app; owner, 2026-12-06): Arabic, Syriac and Kurdish letters join, and any
   spacing pulls a word apart.
 - Buttons, navigation items and labels: weight `500`.
+- Sizes (owner, 2026-12-07, unslop pass): `12`, `13`, `14`, `15`, `17`, `20`, `24`, `28` and `32px` (the phone's large
+  title), and the `clamp()` sizes that follow the screen's height; nothing else (10, 10.5, 11, 16, 18, 19, 22, 26, 30px
+  went). Text of `13px` or less is weight `500` at most. Why: sixteen sizes and semibold everywhere gave nothing a lead;
+  a few sizes and quieter small text let the title and the total stand out.
+- Section titles (owner, 2026-12-07, unslop pass): one style for every app, `shared/ui/components/SectionTitle.module.css`
+  (`13px`, weight `500`, `--text-secondary`, sentence case, no letter-spacing); a page's own class takes it with
+  `composes` and adds only its padding. Why: small spaced capitals shouted on every page, meant nothing in Arabic, Syriac
+  and Kurdish (no capitals), and were copied by hand into 20 pages, so one could drift. (Replaced: `11px`, weight `600`,
+  capitals, `0.02em`.)
+- No italic (owner, 2026-12-07): Arabic, Syriac and Kurdish have none, so the browser only slants the letters; a note
+  is set apart by `--text-secondary`.
 - Spacing (owner, 2026-12-06): every gap, padding, margin and inset is a multiple of 4px (4, 8, 12, 16, 20, 24…); only a
   1-2px nudge inside a small control is allowed. Why: 6, 10 and 14 beside 8, 12 and 16 made the rhythm uneven, so rows,
   titles and cards stopped lining up. Example: the Bill's rows started at 14px under section titles at 16px.
@@ -161,7 +173,7 @@ animated smoothly. Built once in the shared `Panel` and `AppShell`. (CLAUDE.md s
     hairline on its inner edge. It holds:
     - at the top, the business's initials in a `34px` square, radius `11px`, `--accent-primary` with
       `--on-accent-primary` letters, beside the business's name (weight `600`) with its type and city under it;
-    - small section titles (`10.5px`, weight `600`, capitals, `--text-muted`);
+    - small section titles, the shared section title (Typography, above);
     - the navigation links, `38px` high, radius `11px`, weight `600`, `--text-secondary`: each page's icon in a `28px`
       square (radius `9px`) of `--bg-canvas`; the chosen page has `--accent-primary-tint` with its text in
       `--accent-primary-text`, and its icon square in `--accent-primary` with `--on-accent-primary`; counts are small
@@ -224,7 +236,8 @@ its edge, the 272px rounded side menu with the Appearance card, and the white ta
   white chips (the column, its arrow) and "50 of 64" above the list.
 - **Number pad** (`AmountPad`): at most `264px` wide (`300px` on touch), keys `40px` high (`48px` on touch), `18px`
   digits; never stretched to fill its column.
-- **Secondary button:** a grey fill (`--bg-canvas`), text `--accent-primary-text`, same shape.
+- **Secondary button:** a grey fill (`--fill`), text `--text-primary`, same shape (owner, 2026-12-07: orange words on every
+  quiet button put eight orange things on one page, so orange stopped meaning "press here").
 - **Delete / cancel button:** `background: var(--danger-solid)`, text `--on-danger`, same shape.
 - **Segmented switch** (a filter of 2 to 4 options): a strip of `--bg-canvas`, radius `9px`, `2px` inside; the chosen
   option raised on `--bg-card` with `--elev-1`. It is one choice: the strip is `role="radiogroup"` with a label, each

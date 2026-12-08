@@ -12,7 +12,7 @@
 .track { display: flex; gap: 4px; margin-top: 8px; }
 .track i { flex: 1; height: 4px; border-radius: 2px; background: var(--fill); transition: background-color var(--dur-base) var(--ease-out); }
 .track i.on { background: var(--accent-primary); }
-.ended { font-size: 12px; font-weight: 600; color: var(--accent-highlight-text); }
+.ended { font-size: 12px; font-weight: 500; color: var(--accent-highlight-text); }
 /* the arrow at a card's end points the reading direction */
 .next { display: grid; }
 :global([dir="rtl"]) .next { transform: scaleX(-1); }

@@ -1,0 +1,7 @@
+/* shared/ui/components/SectionTitle.module.css — the one section title of every app (STRICT SCREEN RULES 20 and 28): the
+   small grey line over a group ("Tables", "Photos", "Sales today", the side menu's "Service"). Each page's own class takes
+   it with `composes: title from "…/SectionTitle.module.css"` and adds only its own padding.
+   Why one file: the same style was copied by hand into 20 pages, so one page could drift from the others.
+   Why sentence case at 13px, weight 500 (owner, 2026-12-07, unslop pass): small spaced capitals shouted on every page and
+   meant nothing in Arabic, Syriac and Kurdish, which have no capitals; the grey and the size set it apart from the rows. */
+.title { font-size: 13px; font-weight: 500; line-height: 1.3; color: var(--text-secondary); }

@@ -8,7 +8,7 @@
 .step.now i { border-color: var(--accent-primary); }
 .step.now b { color: var(--accent-primary-text); }
 .step span { display: block; }   /* what happens now, under the step's name */
-.reason { margin: 12px 16px; padding: 12px 16px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 600; }
+.reason { margin: 12px 16px; padding: 12px 16px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 500; }
 /* a tablet and a large screen: the orders as cards side by side, as many as fit (owner, 2026-11-29: each card used to
    stretch across the whole page, one per row) */
 [data-layout="tablet"] .grid, [data-layout="desktop"] .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--space-item); }

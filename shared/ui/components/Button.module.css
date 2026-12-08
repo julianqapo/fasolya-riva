@@ -1,5 +1,7 @@
 /* shared/ui/components/Button.module.css — the shared button in Apple's style (ui-instructions.txt section 3; owner,
-   2026-11-27): 10px corners; the main one orange, the others a grey fill with orange words. Tokens only. */
+   2026-11-27): 10px corners; the main one orange, the others a grey fill with dark words (owner, 2026-12-07,
+   unslop pass: orange words on every quiet button put eight orange things on the Menu page, so orange stopped meaning
+   "press here"). Tokens only. */
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 34px; padding: 0 16px; border-radius: 10px; border: 1px solid transparent;
@@ -13,7 +15,7 @@
 .button:disabled { opacity: 0.45; cursor: not-allowed; }
 .primary { background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-1); }
 .primary:hover:not(:disabled) { background: var(--accent-primary-hover); }
-.subtle { background: var(--fill); color: var(--accent-primary-text); }   /* see-through, as designed (base.css --fill) */
+.subtle { background: var(--fill); color: var(--text-primary); }   /* see-through, as designed (base.css --fill) */
 @media (hover: hover) { .subtle:hover:not(:disabled) { border-color: var(--border-hairline); } }
 .danger { background: var(--danger-solid); color: var(--on-danger); }
 .quietDanger { background: var(--fill); color: var(--danger-text); }

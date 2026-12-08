@@ -181,6 +181,7 @@
   "owner": "المالك",
   "action.insert": "أضاف {what}",
   "action.update": "غيّر {what}",
+  "action.close": "أغلق {what}",
   "action.delete": "حذف {what}",
   "yes": "نعم",
   "no": "لا",

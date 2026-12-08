@@ -13,7 +13,7 @@
 .chosen { position: absolute; inset: 0; border-radius: 7px; background: var(--bg-card); box-shadow: var(--elev-1); }
 .label, .count { position: relative; white-space: nowrap; }
 .label { font-size: 13px; font-weight: 500; }
-.count { font-size: 12px; font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.count { font-size: 12px; font-weight: 500; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .tile[aria-selected="true"] .label { font-weight: 600; }
 .tile[aria-selected="true"] .count { color: var(--accent-primary-text); }
 /* on the phone the strip takes the whole width, every option the same share */

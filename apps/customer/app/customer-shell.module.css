@@ -30,7 +30,7 @@
   display: flex; justify-content: space-around; align-items: center;
   background: color-mix(in srgb, var(--bg-card) 82%, transparent); backdrop-filter: blur(20px);
   box-shadow: var(--elev-3); border: 1px solid var(--border-hairline); }
-.tab { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: 500;
+.tab { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 500;
   color: var(--text-secondary); width: 70px; text-decoration: none; transition: color var(--dur-fast) var(--ease-out); }
 .tab.on { color: var(--accent-primary); }
 
@@ -43,12 +43,12 @@
   padding: 0 28px; border-bottom: 0.5px solid var(--border-hairline); }
 .cbrand { justify-self: start; }
 .cshell[data-layout="tablet"] .ctop { height: 70px; }
-.cbrand { display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); text-decoration: none; }
+.cbrand { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); text-decoration: none; }
 .cbrand i { width: 34px; height: 34px; border-radius: 9px; overflow: hidden; flex: none; box-shadow: var(--elev-1); }   /* the shared AppLogo fills it */
 .ctabs { display: flex; gap: 4px; background: var(--bg-canvas); border-radius: 99px; padding: 4px; }
 .ctabs a { font-size: 14px; font-weight: 600; padding: 8px 20px; border-radius: 99px; color: var(--text-secondary); text-decoration: none;
   display: flex; gap: 8px; align-items: center; transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
-.cshell[data-layout="tablet"] .ctabs a { font-size: 16px; padding: 8px 24px; }
+.cshell[data-layout="tablet"] .ctabs a { font-size: 15px; padding: 8px 24px; }
 .ctabs a.on { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--elev-1); }
 .ctools { display: flex; align-items: center; gap: 12px; justify-self: end; min-width: 0; max-width: 100%; }
 .ctools > * { flex-shrink: 0; }
@@ -65,7 +65,7 @@
 .cpage { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; container-type: inline-size; }
 .chead { padding: 24px 0 8px; }
 .chead.chNo { padding-bottom: 0; }
-.chead h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.025em; display: flex; align-items: center; gap: 8px; }
+.chead h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; display: flex; align-items: center; gap: 8px; }
 .chead p { margin: 2px 0 0; font-size: 15px; color: var(--text-secondary); }
 .cback { display: inline-flex; align-items: center; gap: 2px; color: var(--accent-primary-text); font-size: 14px; font-weight: 600;
   cursor: pointer; margin-bottom: 8px; border: 0; background: none; padding: 0; }
@@ -87,7 +87,7 @@
 .side.rail { width: 68px; align-items: center; padding-inline: 12px; }
 .sbrand { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 8px; margin-bottom: 12px; color: var(--text-primary); text-decoration: none; }
 .sbrand i { width: 30px; height: 30px; border-radius: 8px; overflow: hidden; flex: none; box-shadow: var(--elev-1); }
-.sbrand b { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+.sbrand b { font-size: 17px; font-weight: 700; white-space: nowrap; }
 .snav { display: flex; flex-direction: column; gap: 2px; }
 .snav a { display: flex; align-items: center; gap: 12px; height: 34px; padding: 0 12px; border-radius: 8px; color: var(--text-primary); text-decoration: none;
   font-size: 14px; font-weight: 500; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
@@ -101,8 +101,8 @@
 .sme:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
 .smeText { display: flex; flex-direction: column; min-width: 0; }
 /* a long name or email wraps onto a second line, never cut (STRICT SCREEN RULES 14) */
-.smeText b { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
-.smeText em { font-style: normal; font-size: 11px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.smeText b { font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+.smeText em { font-style: normal; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
 /* the content: a slim toolbar, then the page and its inspector, edge to edge */
 .mmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .mbar { flex: none; height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 20px 0 16px; }

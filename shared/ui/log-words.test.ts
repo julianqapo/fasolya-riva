@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { changeAbout, fieldWords, logValue, settledParts, valueText, FIELDS, TABLES, UNITS } from "./log-words.ts";
+import { changeAbout, closesBill, sentence, fieldWords, logValue, settledParts, valueText, FIELDS, TABLES, UNITS } from "./log-words.ts";
 
 const root = join(new URL(".", import.meta.url).pathname, "../..");
 
@@ -72,4 +72,19 @@ test("every field and unit the change history shows has its words, in every lang
     for (const f of FIELDS) assert.ok(words[`field.${f}`], `${lang}.json has no words for field.${f}`);
     for (const u of UNITS) assert.ok(words[`value.unit.${u}`], `${lang}.json has no words for value.unit.${u}`);
   }
+});
+
+// A closed bill says "Closed a bill: Payment", not "Changed a bill: Closed by, Closed" (owner, 2026-12-07); the details are
+// close_bill's own (sql/rpc/close_bill.sql: is_discharged old/new, settled as a plain object).
+test("a closed bill reads as closed, with how it was settled", () => {
+  const t = (k: string, v?: Record<string, string | number>) => (v?.what ? `${k}(${v.what})` : k);
+  const closed = { is_discharged: { old_value: false, new_value: true }, settled: { payment: 3342, debt: 5000, id_business_customer: 7 } };
+  assert.equal(closesBill("update", closed), true);
+  assert.equal(sentence(t, "update", "reservation", closed), "action.close(table.reservation)");
+  assert.equal(changeAbout(t, "update", closed, () => ""), "value.payment, value.debt");
+  // any other change keeps its own words
+  assert.equal(closesBill("update", { note: { old_value: "", new_value: "x" } }), false);
+  assert.equal(closesBill("insert", closed), false);
+  assert.equal(sentence(t, "update", "reservation", { note: {} }), "action.update(table.reservation)");
+  assert.equal(sentence(t, "update", "reservation"), "action.update(table.reservation)");
 });

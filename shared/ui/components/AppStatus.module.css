@@ -16,10 +16,10 @@
 .noticeIcon { inline-size: 34px; block-size: 34px; flex: none; display: grid; place-items: center; border-radius: 8px;
   background: var(--bg-surface); color: var(--accent-primary-text); }
 .noticeText { flex: 1; min-inline-size: 0; display: grid; }
-.noticeText b { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.noticeText b { font-size: 13px; font-weight: 500; color: var(--text-primary); }
 .noticeText span { font-size: 12px; color: var(--text-secondary); }
 /* a narrow screen keeps the notice to one line: the second line steps aside (FITS THE SCREEN) */
 @media (max-width: 600px) { .noticeText span { display: none; } }
 /* the offline strap: one thin line at the top of the page, the highlight colour (a state, not a button) */
-.strap { display: flex; gap: 8px; align-items: center; justify-content: center; padding: 8px 16px; font-size: 13px; font-weight: 600;
+.strap { display: flex; gap: 8px; align-items: center; justify-content: center; padding: 8px 16px; font-size: 13px; font-weight: 500;
   background: var(--accent-highlight-tint); color: var(--accent-highlight-text); border-block-end: 1px solid var(--border-hairline); }

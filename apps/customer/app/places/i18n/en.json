@@ -1,10 +1,6 @@
 {
   "title": "Places",
-  "subtitle": "What would you like today?",
-  "subtitle.large": "What would you like today? Order from any place on Fasolya.",
-  "greet.morning": "Good morning, {name}",
-  "greet.afternoon": "Good afternoon, {name}",
-  "greet.evening": "Good evening, {name}",
+  "subtitle": "Order from any place on Fasolya",
   "search": "Search places or cities",
   "type.all": "All",
   "type.restaurant": "Restaurants",

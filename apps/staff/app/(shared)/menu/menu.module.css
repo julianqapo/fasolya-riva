@@ -68,7 +68,7 @@
 .r { text-align: end; }
 .noPrice { color: var(--accent-highlight-text); font-weight: 600; }
 .off { opacity: 0.55; }
-.badgeOff { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--danger-tint);
+.badgeOff { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--danger-tint);
   color: var(--danger-text); white-space: nowrap; }
 /* the list on the tablet and the phone */
 .listHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 2px 8px; }
@@ -89,12 +89,12 @@
 .head { flex: none; display: grid; padding: 16px 16px 12px; border-bottom: 1px solid var(--border-hairline); }
 .headSub { font-size: 12px; color: var(--text-secondary); }
 .headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
-.headLine { margin-top: 4px; font-size: 13px; font-weight: 600; }
+.headLine { margin-top: 4px; font-size: 13px; font-weight: 500; }
 .back { justify-self: start; display: inline-flex; align-items: center; gap: 4px; margin-bottom: 8px; padding: 4px 8px; border: 0; border-radius: 8px;
   background: transparent; color: var(--accent-primary-text); font: inherit; font-weight: 600; cursor: pointer; }
 .back:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.sec { padding: 16px 16px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
+.sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 16px;
   border-bottom: 1px solid var(--border-hairline); font-size: 14px; }
 .row > span:not(.value) { color: var(--text-secondary); }
@@ -111,14 +111,14 @@
 @media (hover: hover) { .ph:hover { transform: translateY(-2px); box-shadow: var(--elev-2); } }
 .ph:active { transform: scale(0.97); box-shadow: var(--elev-1); }
 .ph:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.phMain { position: absolute; inset-block-end: 4px; inset-inline-start: 4px; padding: 1px 4px; border-radius: 6px; font-size: 10px;
-  font-weight: 600; background: var(--bg-surface); color: var(--accent-primary-text); }
+.phMain { position: absolute; inset-block-end: 4px; inset-inline-start: 4px; padding: 1px 4px; border-radius: 6px; font-size: 12px;
+  font-weight: 500; background: var(--bg-surface); color: var(--accent-primary-text); }
 .phAdd { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-style: dashed;
-  box-shadow: none; color: var(--accent-primary-text); font: inherit; font-size: 11px; font-weight: 600; }
+  box-shadow: none; color: var(--accent-primary-text); font: inherit; font-size: 12px; font-weight: 500; }
 .phAdd:disabled { opacity: 0.45; cursor: default; transform: none; }
 /* a photo whose file is nowhere (IMAGE_LOST): its place says so, in the muted text colour, until it is removed */
 .phLost { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; inline-size: 100%; block-size: 100%;
-  padding: 4px; color: var(--text-secondary); font-size: 11px; font-weight: 600; text-align: center; }
+  padding: 4px; color: var(--text-secondary); font-size: 12px; font-weight: 500; text-align: center; }
 .phBig .phLost { gap: 8px; font-size: 14px; }
 .phBig { display: grid; place-items: center; block-size: min(40dvh, 260px); border-radius: 12px; overflow: hidden;
   border: 1px solid var(--border-hairline); background: var(--bg-canvas); }

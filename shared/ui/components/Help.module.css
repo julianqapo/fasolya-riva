@@ -14,7 +14,7 @@
 .section h3 { margin: 0 0 8px; font-size: 15px; }
 .section p, .section li { margin: 0; color: var(--text-secondary); }
 .section ul, .section ol { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
-.purpose { margin: 0 0 16px; font-size: 16px; line-height: 1.5; color: var(--text-primary); }
+.purpose { margin: 0 0 16px; font-size: 15px; line-height: 1.5; color: var(--text-primary); }
 /* good to know: set apart, so the one or two things that matter are not missed */
 .notes { padding: 12px 12px; border-radius: 12px; background: var(--bg-surface); border: 1px solid var(--border-hairline); }
 .notes ul { padding-inline-start: 20px; }
@@ -23,7 +23,7 @@
   font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; text-align: start; }
 .fold:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding-inline: 8px; border-radius: 11px;
-  background: var(--bg-surface); color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+  background: var(--bg-surface); color: var(--text-secondary); font-size: 12px; font-weight: 500; }
 .chevron { display: grid; color: var(--text-secondary); }
 .buttons { display: grid; gap: 8px; padding-top: 8px; }
 .entry { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: start; width: 100%;

@@ -4,7 +4,7 @@
 .page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: 100%; }
 .main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-canvas); }
 .tables { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 16px 16px; background: var(--bg-canvas); }
-.area { padding: 12px 2px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
+.area { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 12px 2px 8px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); grid-auto-rows: max-content; gap: 12px; }
 /* a table: a small white tile, its number, a dot and its state, and its bill's total; as tall as its row, so a free table and a
    takeaway beside it line up (owner, 2026-12-06) */
@@ -25,7 +25,7 @@
 .busy .state, .state.busy { color: var(--accent-primary-text); } .busy .dot, .state.busy .dot { background: var(--accent-primary); }
 .closed .state, .state.closed { color: var(--text-muted); } .closed .dot, .state.closed .dot { background: var(--text-muted); }
 .kind { font-size: 12px; color: var(--text-secondary); }
-.money { margin-top: auto; font-size: 13px; font-weight: 600; }
+.money { margin-top: auto; font-size: 13px; font-weight: 500; }
 /* the legend: what each colour means, and all open bills together */
 .legend { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; border-top: 1px solid var(--border-hairline);
   background: var(--bg-surface); font-size: 12px; color: var(--text-secondary); }
@@ -36,12 +36,12 @@
 .headSub { font-size: 12px; color: var(--text-secondary); }
 .headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .lines { flex: 1; min-height: 0; overflow: auto; }
-.sec { padding: 16px 16px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
+.sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 16px;
   border-bottom: 1px solid var(--border-hairline); font-size: 14px; }
 .row > span { color: var(--text-secondary); }
 .tot { flex: none; padding: 12px 16px; border-top: 1px solid var(--border-hairline); }
-.big { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 22px; font-weight: 700; }
+.big { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 20px; font-weight: 700; }
 .acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 0 16px 16px; }
 .tot + .acts, .lines + .acts { padding-top: 12px; }
 /* the two actions in the top bar: small, like Apple's toolbar buttons */
@@ -51,13 +51,13 @@
 /* tablet: touch-sized */
 .touchPage .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .touchPage .tile { min-height: 104px; }
-.touchPage .row { min-height: 50px; font-size: 16px; }
+.touchPage .row { min-height: 50px; font-size: 15px; }
 @media (orientation: portrait) { .touchPage { grid-template-columns: minmax(0, 1fr) 300px; } }
 /* phone: three tiles to a row */
 .phone { padding: 0 16px 12px; }
 .phone .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .phone .tile { min-height: 84px; padding: 8px 12px; }
-.phone .number { font-size: 18px; }
+.phone .number { font-size: 17px; }
 /* nothing to show, or it could not load: centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28;
    owner, 2026-12-06: it sat at the top of its list with a padding of its own on each page) */
 .empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--text-muted); text-align: center; }
@@ -68,7 +68,7 @@
 .hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
 /* the details column's kitchen: "Cooking" or "Ready" beside the dishes, as the Bill marks them */
-.badge { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.badge { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
 .cooking { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
 .ready { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
 .row > .dishes { flex: 1; min-width: 0; color: var(--text-primary); overflow-wrap: anywhere; }

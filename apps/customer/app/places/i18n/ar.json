@@ -1,10 +1,6 @@
 {
   "title": "الأماكن",
-  "subtitle": "ماذا تحب اليوم؟",
-  "subtitle.large": "ماذا تحب اليوم؟ اطلب من أي مكان على فاصوليا.",
-  "greet.morning": "صباح الخير، {name}",
-  "greet.afternoon": "مساء الخير، {name}",
-  "greet.evening": "مساء الخير، {name}",
+  "subtitle": "اطلب من أي مكان على فاصوليا",
   "search": "ابحث عن مكان أو مدينة",
   "type.all": "الكل",
   "type.restaurant": "مطاعم",

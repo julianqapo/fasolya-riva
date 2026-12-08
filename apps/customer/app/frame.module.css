@@ -12,7 +12,7 @@ button.help { width: 32px; height: 30px; border-radius: 7px; color: var(--accent
 button.help:hover { color: var(--accent-primary-text); }
 button.help svg { width: 22px; height: 22px; }
 .bell em { position: absolute; top: -2px; inset-inline-end: -4px; min-width: 17px; height: 17px; border-radius: 99px; background: var(--accent-primary);
-  color: var(--on-accent-primary); font-size: 10px; font-weight: 600; font-style: normal; line-height: 17px; text-align: center; padding: 0 4px; }
+  color: var(--on-accent-primary); font-size: 12px; font-weight: 500; font-style: normal; line-height: 17px; text-align: center; padding: 0 4px; }
 /* the notification cards themselves are the shared Notifications (shared/ui/components/Notifications.module.css) */
 /* the camera: a square with a frame to aim at; blocked, it turns grey */
 .cam { position: relative; aspect-ratio: 1; width: min(100%, 300px); margin: 0 auto; border-radius: 18px; background: var(--text-primary); overflow: hidden; display: grid; place-items: center; }
@@ -27,7 +27,7 @@ button.help svg { width: 22px; height: 22px; }
 :global(html[data-theme="dark"]) .cam { background: var(--shadow); }
 :global(html[data-theme="dark"]) .frame { border-color: var(--text-primary); }
 .camLine { margin: 12px 0 0; text-align: center; font-size: 13px; color: var(--text-secondary); }
-.problem { margin: 12px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 600; }
+.problem { margin: 12px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 500; }
 /* phone and tablet: scan, the bell and the "?" keep their 32×30 look, but a finger can hit them anywhere in 48×48 around
    them (CLAUDE.md section 6: touch targets at least 48px; they measured 32×30) */
 :global([data-layout="phone"]) .tool::after, :global([data-layout="tablet"]) .tool::after,

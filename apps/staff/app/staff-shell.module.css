@@ -2,4 +2,4 @@
 /* a line under the top bar: view only (a hybrid business on its cloud address changes nothing here), and the shop PC's
    downloaded version waiting for the owner (update-notice.tsx) */
 .viewOnly, .notice { flex: none; display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 16px; border-bottom: 1px solid var(--border-hairline);
-  background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 600; }
+  background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 500; }

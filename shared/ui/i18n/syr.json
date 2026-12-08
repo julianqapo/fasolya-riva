@@ -181,6 +181,7 @@
   "owner": "ܡܪܐ",
   "action.insert": "ܐܘܣܦ {what}",
   "action.update": "ܫܚܠܦ {what}",
+  "action.close": "ܚܬܡ {what}",
   "action.delete": "ܥܒܪ {what}",
   "yes": "ܐܝܢ",
   "no": "ܠܐ",

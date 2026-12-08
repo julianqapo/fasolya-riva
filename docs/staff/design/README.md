@@ -8,7 +8,7 @@ before real pages use it (ui-instructions.txt deliverables 5 and 6). It saves no
 - Business types: built with the restaurant's themes and words.
 - As designed in `parked/apple-design/studio.html` (owner, 2026-11-27): every kind of part the pages are built from, each
   in a small white card of its own on the grey page colour (help entries in `design.help.ts`, words in `i18n/`):
-  - Buttons — Main (the accent), Other (grey with orange words), Cannot be undone (red: shows its spinner for 1.5s and
+  - Buttons — Main (the accent), Other (grey with dark words), Cannot be undone (red: shows its spinner for 1.5s and
     cannot be tapped twice), Off (disabled).
   - Switches and choices — Apple's segmented switch (`TileStrip`) and two `Switch`es, one on, one off.
   - Chips — a filter chip row as the pages draw it, the chosen one orange.

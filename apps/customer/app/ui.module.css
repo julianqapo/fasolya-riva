@@ -2,7 +2,7 @@
    draws them (studio.css + the Fresh block): section titles, grouped lists and their rows, chips that wrap,
    the search field, a place's logo and pin star, empty states. Tokens only, logical sides only. */
 /* a section's title: a group gap above it (it starts a new group), 10px to its own content */
-.area { font-size: 17px; font-weight: 700; color: var(--text-primary); padding: var(--space-group) 2px 12px; margin: 0; letter-spacing: -0.01em; }
+.area { font-size: 17px; font-weight: 700; color: var(--text-primary); padding: var(--space-group) 2px 12px; margin: 0; }
 /* the first thing on the page needs no gap above it: the body already starts a group gap down */
 main > .area:first-child, main > :first-child > .area:first-child, main > :first-child > :first-child > .area:first-child { padding-top: 0; }
 /* a card keeps its own height in the page's column too: the list beside it gives way (.list, below, undoes it for a card that
@@ -34,12 +34,13 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
    "You're at" card was cut on hover.) */
 .cards { padding: 4px 16px 24px; margin: -4px -16px -24px; }
 .sub { font-size: 12px; color: var(--text-secondary); }
-/* a dish's note for the kitchen under its name, the same grey italic line as in the order being built (menu.module.css
-   .noteSet); a long note wraps, never cut */
-.lineNote { display: block; margin-top: 2px; font-size: 13px; font-style: italic; color: var(--text-secondary); overflow-wrap: anywhere; }
+/* a dish's note for the kitchen under its name, the same grey line as in the order being built (menu.module.css
+   .noteSet), never italic: Arabic, Syriac and Kurdish have none, so the browser only slants the letters; a long note wraps,
+   never cut */
+.lineNote { display: block; margin-top: 2px; font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.qty { min-width: 26px; height: 22px; border-radius: 6px; background: var(--bg-canvas); display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; }
-.sec { font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; padding: 16px 16px 8px; letter-spacing: 0.02em; }
+.qty { min-width: 26px; height: 22px; border-radius: 6px; background: var(--bg-canvas); display: grid; place-items: center; font-size: 12px; font-weight: 500; flex: none; }
+.sec { composes: title from "../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
 /* a row of chips wraps onto more lines, never slides sideways with a chip cut at the edge (owner, 2026-11-30: "wrap
    them", STRICT SCREEN RULES 14; replaced: chips that slid sideways, 2026-11-27) */
 .hrow { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -79,7 +80,7 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 .empty { height: 100%; min-height: 220px; display: grid; place-items: center; text-align: center; padding: 24px; }
 .emptyBox { max-width: 360px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .emptyIc { width: 56px; height: 56px; border-radius: 16px; background: var(--accent-primary-tint); color: var(--accent-primary); display: grid; place-items: center; margin-bottom: 8px; }
-.emptyBox > b { font-size: 18px; font-weight: 700; }
+.emptyBox > b { font-size: 17px; font-weight: 700; }
 .emptyBox > span { font-size: 14px; color: var(--text-secondary); }
 /* a short grey line under a section (one fact, a link to another page, "Loading…" at a list's end): one style on every page */
 .note { padding: 16px 2px; margin: 0; font-size: 13px; color: var(--text-secondary); }
@@ -108,16 +109,16 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
    SCREEN RULES 4 and 20; History's visits read as loose lines of text before) */
 .lines > section + section { border-top: 0.5px solid var(--border-hairline); }
 .tot { border-top: 0.5px solid var(--border-hairline); padding: 12px 16px 4px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--text-secondary); flex: none; }
-.big { display: flex; justify-content: space-between; font-size: 22px; font-weight: 700; color: var(--text-primary); }
+.big { display: flex; justify-content: space-between; font-size: 20px; font-weight: 700; color: var(--text-primary); }
 .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 16px 16px; flex: none; }
 .err { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 12px 16px; margin: 8px 0; border-radius: 12px;
-  background: var(--danger-tint); color: var(--danger-text); font-size: 13px; font-weight: 600; }
+  background: var(--danger-tint); color: var(--danger-text); font-size: 13px; font-weight: 500; }
 /* numbered steps in a window, as designed (.steps): each number in a small orange-tinted circle */
 .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; counter-reset: step;
   color: var(--text-primary); }   /* the design's steps are in the main text colour, not the window body's grey */
 .steps li { display: flex; gap: 12px; align-items: flex-start; counter-increment: step; }
 .steps li::before { content: counter(step); flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--accent-primary-tint); color: var(--accent-primary-text); font-size: 12px; font-weight: 600; }
+  background: var(--accent-primary-tint); color: var(--accent-primary-text); font-size: 12px; font-weight: 500; }
 /* phone and tablet: the chips and the segmented switches (how you order, the table's tabs, the theme) keep their look, but
    take a 48px tall touch (they measured 31 and 27); the extra area reaches above and below, never onto a neighbour */
 [data-layout="phone"] .chip, [data-layout="tablet"] .chip { position: relative; }

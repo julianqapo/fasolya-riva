@@ -15,7 +15,7 @@
 .r { text-align: end; }
 .faded { opacity: 0.55; }
 .badges { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-.badge { flex: none; display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.badge { flex: none; display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
 .badgeWait { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .badgeOn { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
 .badgeOff { background: var(--danger-tint); color: var(--danger-text); }
@@ -67,11 +67,11 @@
 .grid2 > * { min-width: 0; }
 @container (min-width: 640px) { .grid2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
 .hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
-.label { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.label { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
 /* the tables to pick, as chips that wrap: grey, the chosen one orange */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--bg-canvas); color: var(--text-primary); font: inherit; font-size: 13px;
-  font-weight: 600; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+  font-weight: 500; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 .chip:active { transform: scale(0.96); }
 .chip:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .chipOn { background: var(--accent-primary); color: var(--on-accent-primary); }

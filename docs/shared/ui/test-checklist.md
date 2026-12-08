@@ -103,6 +103,11 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-07, unslop pass (type scale, one section title, quiet buttons, Dashboard, customer Places title): `ui-sweep.js` on
+every staff page (16) at 1280×800, 1024×768, 768×1024, 390×844 and 360×600, and the customer's Places, Orders, History,
+Account and a place page at those sizes and 375×667, in English and Arabic, signed in on the dev database: no fault. Not
+run this time: windows, the Bill (it needs a bill open), the other checklist sizes, dark theme.
+
 2026-12-07, second run (what the first run below left out, on the dev cloud database, rows made through the app): staff pages and
 windows in Syriac and Kurdish; the customer table page (Julian seated at table 15) on its four tabs at all 13 sizes in English and
 Arabic, and its Invite, Leave, Make a wish and scan windows at 360×600, 390×844, 768×1024, 1180×820 and 1440×900 in Arabic; a stock

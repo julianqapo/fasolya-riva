@@ -26,9 +26,10 @@ body {
   transition: background-color var(--dur-theme) ease, color var(--dur-theme) ease, border-color var(--dur-theme) ease;
 }
 
+/* no tight tracking here: small headings and figures read worse squeezed (owner, 2026-12-07, unslop pass); a title of
+   20px or more may set its own */
 h1, h2, h3, h4 {
   font-weight: 600;
-  letter-spacing: -0.02em;
   color: var(--text-primary);
 }
 
@@ -54,7 +55,6 @@ h1, h2, h3, h4 {
 /* Numbers that change (totals, counters, timers) keep each digit's width, so they never jiggle. */
 .numeric {
   font-weight: 600;
-  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 

@@ -4,10 +4,10 @@
 **Who:** a signed-in customer (`<SignedIn>` sends others to the login page).
 
 As drawn in the studio (Fresh):
-- **Phone:** "Good evening, Lana" as the large title, one line under it, the search and the type chips (All,
-  Restaurants, Hotels, Clinics, Shops, Near me) under it, then every place as a plain row: its logo, name, kind ·
+- **Phone:** "Places" as the large title, "Order from any place on Fasolya" under it, the search with Near me beside
+  it, and the type chips (All, Restaurants, Hotels, Clinics, Shops) under them, then every place as a plain row: its logo, name, kind ·
   city · km, "Not taking orders now", its pin star.
-- **Tablet / desktop:** the search in the top bar, the chips under the greeting, each place as a card (two or three
+- **Tablet / desktop:** the search in the top bar, the chips (Near me last) under the title, each place as a card (two or three
   across), and "Right now · Your orders" beside the list: each order on its way (opens it on Orders), and Order again
   with the places of finished orders and table visits (History's places), newest first, as designed.
 - **Every size:** while the customer sits at a table, "You're at <place> · Table N" comes first and opens the table page;
@@ -30,4 +30,7 @@ not come, the line saying why, with Try again, is at the list's end, where the c
 until they tap it. Why: on a weak signal the list asked over and over, and the message stood at the top, out of view
 (`places.test.ts`).
 Logic: `usePlaces()` (`places.logic.ts`) → `places` (`shared/services/customer.ts`).
-The greeting follows the device's hour (morning before 12, afternoon before 18, evening after).
+The title is the page's name, never a greeting (owner, 2026-12-07, unslop pass). Why: "Good evening, Lana" said nothing
+about where she is, and every other tab is titled by its name. Near me sits beside the search on the phone. Why: as the
+last chip it wrapped onto a row of its own on a 375px phone and looked left behind. (Replaced: a greeting by the device's
+hour, and Near me as the last chip on every size.)

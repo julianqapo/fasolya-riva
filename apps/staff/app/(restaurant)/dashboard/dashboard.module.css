@@ -4,11 +4,14 @@
 .page { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; background: var(--bg-canvas); container-type: inline-size;
   display: flex; flex-direction: column; gap: 12px; }
 .phone { padding: 8px 16px 16px; }
-/* the five cards with no hole (owner, 2026-12-06): one row on a large screen; three over two on a tablet; two by two on a
-   phone with the fifth across the width. Why: Stock alone on its own row left three empty places beside it */
-.grid { flex: none; display: grid; gap: 12px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-@container (max-width: 899px) { .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } .grid > * { grid-column: span 2; } .grid > :nth-child(n + 4) { grid-column: span 3; } }
-@container (max-width: 460px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid > *, .grid > :nth-child(n + 4) { grid-column: auto; } .grid > :nth-child(5) { grid-column: 1 / -1; } }
+/* the five cards with no hole (owner, 2026-12-06), Sales today first and twice as wide (owner, 2026-12-07, unslop pass:
+   five equal cards said every number matters as much; today's sales is the one the owner opens the page for). Large: one
+   row, Sales over two of six columns. Tablet: Sales beside Floor, then the other three. Phone: Sales across the width,
+   then two by two. Why: Stock alone on its own row left three empty places beside it */
+.grid { flex: none; display: grid; gap: 12px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.grid > :first-child { grid-column: span 2; }
+@container (max-width: 899px) { .grid > * { grid-column: span 2; } .grid > :first-child { grid-column: span 4; } }
+@container (max-width: 460px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid > * { grid-column: auto; } .grid > :first-child { grid-column: 1 / -1; } }
 .card { min-width: 0; display: grid; gap: 8px; align-content: start; padding: 16px; border-radius: 12px; border: 0; background: var(--bg-card);
   color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; box-shadow: var(--elev-1);
   transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
@@ -19,16 +22,22 @@
 .wide { flex: 1 0 160px; min-height: 160px; grid-template-rows: auto minmax(0, 1fr); }
 .wide .changes { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
 /* the small grey title with its icon */
-.title { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase;
-  color: var(--text-secondary); }
+.title { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; display: flex; align-items: center; gap: 8px; }
 /* the › at the title's end: the card opens its page; it points the reading way (mirrored right to left) */
 .go { margin-inline-start: auto; display: inline-flex; color: var(--text-muted); }
 :global([dir="rtl"]) .go { transform: scaleX(-1); }
 /* the big number: when it does not fit, its currency goes to a second line; never cut (STRICT SCREEN RULES 14) */
 .big { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: break-word; }
-@container (max-width: 460px) { .big { font-size: 19px; } }
+/* today's sales, the page's one large figure */
+.grid > :first-child .big { font-size: 28px; }
+@container (max-width: 460px) { .big, .grid > :first-child .big { font-size: 20px; } }
 /* a line: its label, and its value at the reading end */
 .line { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
 .line > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .changes { display: grid; gap: 8px; }
+/* one change: who (only on the first of their run), what, and the time at the reading end */
+.change { display: grid; grid-template-columns: minmax(0, 8em) minmax(0, 1fr) auto; gap: 12px; font-size: 12px; color: var(--text-secondary); }
+.who { min-width: 0; overflow-wrap: anywhere; color: var(--text-muted); }
+.what { min-width: 0; overflow-wrap: anywhere; color: var(--text-primary); }
+@container (max-width: 460px) { .change { grid-template-columns: minmax(0, 5em) minmax(0, 1fr) auto; } }
 .refused { font-size: 13px; color: var(--text-muted); }

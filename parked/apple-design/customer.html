@@ -419,7 +419,7 @@
 .lg-brand b{font:800 30px var(--f);letter-spacing:-.02em}.lg-brand span{font:15px var(--f);color:var(--label2)}
 .lg-card{background:var(--bg);border-radius:18px;box-shadow:var(--e2),0 0 0 .5px var(--sep);padding:16px 18px 18px;display:flex;flex-direction:column;gap:12px}
 .lg-head{display:flex;align-items:center;gap:8px}.lg-head .grow b{display:block;font:700 20px var(--f)}.lg-head .grow span{font:13px var(--f);color:var(--label2)}
-.note-btn{display:block;margin-top:4px;font:13px var(--f);color:var(--accent-text);cursor:pointer;overflow-wrap:anywhere}.note-btn.set{color:var(--label2);font-style:italic}
+.note-btn{display:block;margin-top:4px;font:13px var(--f);color:var(--accent-text);cursor:pointer;overflow-wrap:anywhere}.note-btn.set{color:var(--label2)}
 .lg-field{display:grid;gap:5px;font:600 13px var(--f);color:var(--label2)}
 .lg-field input{height:44px;border-radius:12px;border:1px solid var(--sep);background:var(--bg);padding:0 12px;font:16px var(--f);color:var(--label);outline:0}
 .iphone .lg-field input,.ipad .lg-field input{height:48px}
@@ -795,7 +795,7 @@ function draw(){
  dev.style.setProperty('--pc',place(U.slug).col); // the open place's colour (Pass look)
  let h='';
  if(v==='iphone'){
-  const det=U.pd&&R.detail,back=det?U.page:R.back,title=det?(U.page==='place'?'Your order':U.page==='history'?place(U.hsel).n:U.page==='table'?(U.ttab===0?'Your order':who(U.chat)?.n||'Chat'):'Order #'+S.orders[U.osel].id):U.page==='home'?'Good evening, Lana':pg.title;
+  const det=U.pd&&R.detail,back=det?U.page:R.back,title=det?(U.page==='place'?'Your order':U.page==='history'?place(U.hsel).n:U.page==='table'?(U.ttab===0?'Your order':who(U.chat)?.n||'Chat'):'Order #'+S.orders[U.osel].id):U.page==='home'?'Places':pg.title;
   h=`<div class="island"></div><div class="sbar"><span>9:41</span><span>●●● 100%</span></div><div class="pshell">
    <div class="ptop"><div class="nb">${back?`<span class="bk flip" data-a="${det?'pdx':'go:'+back}">${ic('back')} ${det?pg.title:PAGES[back].title}</span>`:'<span></span>'}<span class="nbt">${scan}${bell}${help}</span></div>
     <div class="lt">${title}${!det&&R.tafter?R.tafter:''}</div><div class="psub">${det?'':U.page==='home'?'What would you like today?':pg.sub}</div>${!det&&R.ptools?`<div class="ptools">${R.ptools}</div>`:''}</div>
@@ -814,7 +814,7 @@ function draw(){
     <span class="msme" data-a="go:account">${meAv()}<span><b>Lana</b><em>lana@example.com</em></span></span></aside>
    <div class="mmain"><header class="mbar">${R.back?`<span class="cback flip" data-a="go:${R.back}">${ic('back')} ${PAGES[R.back].title}</span>`:''}<span style="flex:1"></span>
      <div class="ctools">${R.tools||''}${scan}${bell}${help}</div></header>
-    <div class="mbody"><section class="cpage mpage"><div class="chead"><h1>${greet?'Good evening, Lana':pg.title}</h1><p>${greet?'What would you like today? Order from any place on Fasolya.':pg.sub}</p></div>
+    <div class="mbody"><section class="cpage mpage"><div class="chead"><h1>${greet?'Places':pg.title}</h1><p>${greet?'Order from any place on Fasolya':pg.sub}</p></div>
      ${R.top||''}<div class="body ${enter}" data-k="b">${R.body}</div></section>
     ${R.detail?`<aside class="minsp ${enter}" data-k="d">${R.detail}</aside>`:''}</div></div></div>`;
   }else
@@ -823,7 +823,7 @@ function draw(){
     <nav class="ctabs">${nav().map(([k,i,t])=>`<span class="${k===navOn?'on':''}" data-a="go:${k}">${t}${k==='orders'&&activeOrders()?`<em>${activeOrders()}</em>`:''}</span>`).join('')}</nav>
     <div class="ctools">${R.tools||''}${scan}${bell}<span class="av-me" data-a="go:account" title="Account">${meAv()}</span>${help}</div></header>
    <div class="cmain"><section class="cpage"><div class="chead">${R.back?`<span class="cback flip" data-a="go:${R.back}">${ic('back')} ${PAGES[R.back].title}</span>`:''}
-     <h1>${greet?'Good evening, Lana':pg.title}</h1><p>${greet?'What would you like today? Order from any place on Fasolya.':pg.sub}</p></div>
+     <h1>${greet?'Places':pg.title}</h1><p>${greet?'Order from any place on Fasolya':pg.sub}</p></div>
     ${R.top||''}<div class="body ${enter}" data-k="b">${R.body}</div></section>
    ${R.detail?`<aside class="cdetail ${enter}" data-k="d">${R.detail}</aside>`:''}</div></div>`;
  }

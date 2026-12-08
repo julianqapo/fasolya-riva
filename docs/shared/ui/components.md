@@ -52,13 +52,16 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   app's own `/icon.svg`, so the customer app shows the brand and each staff type its own logo ([brand.md](brand.md)).
   Why one component: three pages once typed a letter "F", and a new logo never reached them (guard: `AppLogo.test.ts`).
 - `Icon` — Lucide icons at a 1.8px stroke; decorative unless given a label; never squashed by the words beside it.
-- `Button` — Apple's style, `10px` corners, `34px` high (`36px` touch), as wide as its words (CLAUDE.md rule 17): primary (orange), subtle (a grey fill with orange words) or danger; `loading`
+- `Button` — Apple's style, `10px` corners, `34px` high (`36px` touch), as wide as its words (CLAUDE.md rule 17): primary (orange), subtle (a grey fill with dark words; owner, 2026-12-07: orange words on every quiet button meant orange stopped meaning "press here") or danger; `loading`
   keeps its size, shows a spinner and blocks a second tap (one tap = one request, CLAUDE.md section 9); `touch` makes it
   36px tall with a 48px touch area that does not show (owner, 2026-12-07: drawn 48px tall it looked bigger than the bar or
   header around it); the chips (`Choice`) and the table's sort pickers do the same.
 - `AppShell`'s **Install app** row: under the pages, above the user card (an icon on the narrow rail, a row in the
   phone's More), while the app is not installed; it opens `InstallGuide`. Every page lists `installHelp` (the help check
   refuses one that does not). The shell also draws the install window, the banner and "New version ready".
+- `SectionTitle.module.css` — the one section title of every app (`13px`, weight `500`, grey, sentence case): each page's
+  own class takes it with `composes: title from "…/SectionTitle.module.css"` and adds its padding (owner, 2026-12-07; it
+  was copied by hand into 20 pages as spaced capitals).
 - `MonogramBadge` — the business's initials (`monogram.ts`) in an orange square, the image-free stand-in for a logo.
 - `AppShell` top bar — when the page's tools do not fit beside the title, they take a row of their own under it, so the
   `?` stays at the end of the title's line; it measures itself again at every change and goes back to one line once they

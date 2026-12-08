@@ -1,10 +1,6 @@
 {
   "title": "شوێنەکان",
-  "subtitle": "ئەمڕۆ چیت دەوێت؟",
-  "subtitle.large": "ئەمڕۆ چیت دەوێت؟ لە هەر شوێنێکی فاسۆلیا داوا بکە.",
-  "greet.morning": "بەیانی باش، {name}",
-  "greet.afternoon": "ڕۆژ باش، {name}",
-  "greet.evening": "ئێوارە باش، {name}",
+  "subtitle": "لە هەر شوێنێکی فاسۆلیا داوا بکە",
   "search": "گەڕان بۆ شوێن یان شار",
   "type.all": "هەموو",
   "type.restaurant": "چێشتخانەکان",

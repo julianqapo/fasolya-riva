@@ -14,7 +14,7 @@
 .subCell { font-size: 12px; color: var(--text-secondary); text-align: start; }
 .r { text-align: end; }
 .faded { opacity: 0.55; }
-.badgeOff { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--danger-tint); color: var(--danger-text); }
+.badgeOff { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--danger-tint); color: var(--danger-text); }
 .small { min-height: 28px; padding: 0 12px; font-size: 12px; border-radius: 8px; }
 .amount { flex: none; font-weight: 600; }
 .key { color: var(--text-secondary); }
@@ -43,7 +43,7 @@
   background: transparent; color: var(--accent-primary-text); font: inherit; font-weight: 600; cursor: pointer; }
 .back:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.sec { padding: 16px 16px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
+.sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
 .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 2px 12px 2px 16px;
   border-bottom: 1px solid var(--border-hairline); font-size: 14px; }
 .acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border-hairline); }
@@ -63,7 +63,7 @@
 .grid2 > * { min-width: 0; }
 @container (min-width: 640px) { .grid2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
 .hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
-.label { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.label { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
 .tools { display: inline-flex; align-items: center; gap: 8px; }
 /* the bill-number search, as the Customers page's */
 .search { width: 150px; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 7px; background: var(--bg-canvas); color: var(--text-muted); }

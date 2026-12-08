@@ -28,7 +28,7 @@ const when = (d: Date, language: Language) => formatDateTime(d, language, busine
 
 const who = (t: T, e: LogEntry) => (e.who.id === null ? t("system") : e.who.name || t("owner"));
 /** "Added a payment", "Changed a product price". */
-const sentence = (t: T, e: LogEntry) => logSentence(t, e.action, e.table);
+const sentence = (t: T, e: LogEntry) => logSentence(t, e.action, e.table, e.details);
 
 /** A change's fields a person reads: a whole old row (old_value: {…}) and internal row numbers are left out; the currency
  *  shows by its code. */

@@ -17,22 +17,30 @@ import { useRouter } from "next/navigation";
 import ui from "../ui.module.css";
 import styles from "./places.module.css";
 
-export type ViewProps = { t: T; rtl: boolean; lang: Language; greeting: string; s: PlacesState; now: NowState };
+export type ViewProps = { t: T; rtl: boolean; lang: Language; s: PlacesState; now: NowState };
 
 export function Search_({ t, s }: { t: T; s: PlacesState }) {
   return <SearchField value={s.text} onChange={s.setText} onClear={s.clear} placeholder={t("search")} t={t} />;
 }
 
-export function Chips({ t, s }: { t: T; s: PlacesState }) {
+/** "Near me": sorts the places by distance. On the phone it sits beside the search (owner, 2026-12-07, unslop pass: as the
+ *  last chip it wrapped onto a row of its own and looked left behind); on larger screens it ends the chips' row. */
+export function Near({ t, s }: { t: T; s: PlacesState }) {
+  return (
+    <button type="button" className={`${ui.chip} ${s.near ? ui.on : ""}`} data-help="near" aria-pressed={s.near} onClick={s.toggleNear}>
+      <Icon icon={MapPin} size={14} />{t("near")}
+    </button>
+  );
+}
+
+export function Chips({ t, s, near = true }: { t: T; s: PlacesState; near?: boolean }) {
   return (
     <>
       {TYPES.map((k) => (
         <button key={k || "all"} type="button" className={`${ui.chip} ${s.type === k ? ui.on : ""}`} data-help="type" aria-pressed={s.type === k}
           onClick={() => s.setType(k)}>{t(k ? `type.${k}` : "type.all")}</button>
       ))}
-      <button type="button" className={`${ui.chip} ${s.near ? ui.on : ""}`} data-help="near" aria-pressed={s.near} onClick={s.toggleNear}>
-        <Icon icon={MapPin} size={14} />{t("near")}
-      </button>
+      {near && <Near t={t} s={s} />}
     </>
   );
 }

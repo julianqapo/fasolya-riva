@@ -84,8 +84,15 @@ export function logValue(t: T, field: string, v: unknown,
 
 /** "Order line", "Payment": the record's name. */
 export const tableName = (t: T, table: string) => (TABLES.includes(table) ? t(`table.${table}`) : fieldWords(table));
-/** "Added a payment", "Changed a product price". */
-export const sentence = (t: T, action: string, table: string) => t(`action.${action}`, { what: tableName(t, table) });
+/** A change that closed a bill: close_bill sets is_discharged to true (its details hold { old_value, new_value }). */
+export const closesBill = (action: string, details: Record<string, unknown> | undefined) => {
+  const d = details?.is_discharged;
+  return action === "update" && !!d && typeof d === "object" && (d as { new_value?: unknown }).new_value === true;
+};
+/** "Added a payment", "Changed a product price", "Closed a bill". Why "Closed": a closed bill read "Changed a bill: Closed
+ *  by, Closed", two field names instead of what happened (owner, 2026-12-07, unslop pass). */
+export const sentence = (t: T, action: string, table: string, details?: Record<string, unknown>) =>
+  t(closesBill(action, details) ? "action.close" : `action.${action}`, { what: tableName(t, table) });
 /** A field's name: "Amount", or its own name as words. */
 export const fieldName = (t: T, k: string) => (FIELDS.includes(k) ? t(`field.${k}`) : fieldWords(k));
 
@@ -101,6 +108,12 @@ export function changeAbout(t: T, action: string, details: Record<string, unknow
     if (text) return text;
   }
   if (action !== "update") return "";
+  // a closed bill: how it was settled ("Payment", "Debt, Tip"), never its field names
+  if (closesBill(action, details)) {
+    const s = details.settled;
+    const now = s && typeof s === "object" && "new_value" in s ? (s as { new_value: unknown }).new_value : s;
+    return settledParts(now).map((x) => t(`value.${x.kind}`)).join(", ");
+  }
   // only fields with words of their own in every language: a raw "color mode" would show in English on an Arabic screen
   return Object.keys(details).filter((k) => FIELDS.includes(k) && !HIDDEN_FIELD(k)).slice(0, 2).map((k) => fieldName(t, k)).join(", ");
 }

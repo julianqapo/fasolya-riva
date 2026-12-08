@@ -48,7 +48,7 @@
 .headSub { font-size: 12px; color: var(--text-secondary); }
 .headTitle { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.sec { padding: 16px 16px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
+.sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
 .row { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; text-align: start; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out); }
@@ -56,10 +56,10 @@
 .row:disabled { cursor: default; }
 .row:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .qty { flex: none; min-width: 26px; height: 22px; padding-inline: 4px; border-radius: 6px; display: grid; place-items: center; background: var(--bg-canvas);
-  font-size: 12px; font-weight: 600; }
+  font-size: 12px; font-weight: 500; }
 .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .sub { display: block; font-size: 12px; color: var(--text-secondary); }
-.badge { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.badge { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
 .badgeCooking { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
 .badgeDone { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
 .cancelled { opacity: 0.55; }
@@ -73,7 +73,7 @@
 .totButton:disabled { cursor: default; }
 .totButton:disabled > :last-child { color: var(--text-muted); }
 .totButton:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.big { align-items: baseline; font-size: 22px; font-weight: 600; color: var(--text-primary); }
+.big { align-items: baseline; font-size: 20px; font-weight: 600; color: var(--text-primary); }
 /* Pay as wide as its word, Send (or Close bill) the rest */
 .acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 0 16px 16px; }
 /* nothing to show, or it could not load: centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28;
@@ -82,7 +82,7 @@
 .empty p { margin: 0; max-width: 34ch; }
 /* tablet: touch-sized words */
 .touchPage .grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-.touchPage .row { min-height: 50px; font-size: 16px; }
+.touchPage .row { min-height: 50px; font-size: 15px; }
 .touchPage .chip { padding: 8px 16px; font-size: 14px; }
 .touchPage .dishName { font-size: 15px; }
 .touchPage .dishPrice { font-size: 14px; }
@@ -103,7 +103,7 @@
   font: inherit; text-align: start; cursor: pointer; }
 .phoneBarOpen b { display: block; font-size: 15px; font-weight: 600; }
 .count { flex: none; min-width: 26px; height: 22px; padding-inline: 4px; border-radius: 6px; display: grid; place-items: center; background: var(--accent-primary);
-  color: var(--on-accent-primary); font-size: 12px; font-weight: 600; }
+  color: var(--on-accent-primary); font-size: 12px; font-weight: 500; }
 .sheet { display: flex; flex-direction: column; margin: -20px -20px -20px; }
 .sheet .lines { overflow: visible; }
 
@@ -114,7 +114,7 @@
 .form { display: grid; gap: 16px; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
-.fieldLabel { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.fieldLabel { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
 .warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--accent-highlight-tint);
   color: var(--accent-highlight-text); font-size: 14px; }
@@ -152,7 +152,7 @@
 .customer.choiceOn { background: var(--accent-primary); color: var(--on-accent-primary); border-color: var(--accent-primary); }
 .customer.choiceOn .rowNote { color: var(--on-accent-primary); }
 /* a guest at the table with the app: the row chooses them, ✕ beside it takes their request back */
-.sectionTitle { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.sectionTitle { margin: 0; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
 .guest { display: flex; align-items: stretch; gap: 8px; }
 .guestPick { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
 .guestRemove { flex: none; width: 48px; min-height: 48px; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-card);
@@ -170,7 +170,7 @@
 .payGrid > * { min-width: 0; }
 /* "Exactly …" at the end of the amount's label line */
 .exact { min-height: 32px; padding-inline: 12px; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-card);
-  color: var(--accent-primary-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  color: var(--accent-primary-text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
   transition: transform var(--dur-fast) var(--ease-out); }
 .exact:active { transform: scale(0.96); }
 .exact:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
@@ -190,7 +190,7 @@
 /* the saved notes under a dish's note: tap one to add it (Settings, Notes) */
 .noteChips { display: flex; flex-wrap: wrap; gap: 8px; }
 .noteChip { min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--bg-canvas); color: var(--text-primary); font: inherit; font-size: 13px;
-  font-weight: 600; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+  font-weight: 500; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 .noteChip:active { transform: scale(0.96); }
 .noteChip:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .noteChipOn { background: var(--accent-primary-tint); color: var(--accent-primary-text); }

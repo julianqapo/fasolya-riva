@@ -28,7 +28,7 @@
   background: var(--bg-canvas); border: 1px solid var(--border-hairline); box-shadow: var(--elev-1);
   transition: box-shadow var(--dur-base) var(--ease-out); }
 @media (hover: hover) { .stat:hover { box-shadow: var(--elev-3); } }
-.big { font-size: 22px; margin: 0; }
+.big { font-size: 20px; margin: 0; }
 .priceUnder { display: none; }
 /* phone: the price goes under the name, so nothing is squeezed */
 .narrow .line { grid-template-columns: minmax(0, 1fr) auto 40px; }

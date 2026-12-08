@@ -181,6 +181,7 @@
   "owner": "Owner",
   "action.insert": "Added {what}",
   "action.update": "Changed {what}",
+  "action.close": "Closed {what}",
   "action.delete": "Removed {what}",
   "yes": "Yes",
   "no": "No",

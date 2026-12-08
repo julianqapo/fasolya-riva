@@ -181,6 +181,7 @@
   "owner": "خاوەن",
   "action.insert": "{what}ی زیاد کرد",
   "action.update": "{what}ی گۆڕی",
+  "action.close": "{what}ی داخست",
   "action.delete": "{what}ی سڕییەوە",
   "yes": "بەڵێ",
   "no": "نەخێر",

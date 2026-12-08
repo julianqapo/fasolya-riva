@@ -19,4 +19,4 @@
 .noticeIcon { inline-size: 34px; block-size: 34px; flex: none; display: grid; place-items: center; border-radius: 8px;
   background: var(--bg-surface); color: var(--accent-primary-text); }
 .noticeText { flex: 1; min-inline-size: 0; display: grid; gap: 4px; }
-.noticeText b { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.noticeText b { font-size: 13px; font-weight: 500; color: var(--text-primary); }

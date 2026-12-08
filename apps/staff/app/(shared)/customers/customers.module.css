@@ -11,7 +11,7 @@
   color: var(--accent-highlight-text); font-size: 14px; }
 .fact { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 10px; background: var(--bg-surface);
   color: var(--text-secondary); }
-.fact strong { color: var(--text-primary); font-size: 18px; }
+.fact strong { color: var(--text-primary); font-size: 17px; }
 .payWrap { container-type: inline-size; }
 .payGrid { display: grid; gap: 16px; }
 .payGrid > * { min-width: 0; }
@@ -62,12 +62,12 @@
 .head { flex: none; display: grid; padding: 16px 16px 12px; border-bottom: 1px solid var(--border-hairline); }
 .headSub { font-size: 12px; color: var(--text-secondary); text-align: start; }
 .headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
-.headLine { margin-top: 4px; font-size: 13px; font-weight: 600; }
+.headLine { margin-top: 4px; font-size: 13px; font-weight: 500; }
 .back { justify-self: start; display: inline-flex; align-items: center; gap: 4px; margin-bottom: 8px; padding: 4px 8px; border: 0; border-radius: 8px;
   background: transparent; color: var(--accent-primary-text); font: inherit; font-weight: 600; cursor: pointer; }
 .back:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.sec { padding: 16px 16px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
+.sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 16px;
   border-bottom: 1px solid var(--border-hairline); font-size: 14px; }
 .row > span:not(.value) { color: var(--text-secondary); }

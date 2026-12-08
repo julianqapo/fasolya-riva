@@ -43,7 +43,7 @@
   .edit { display: block; margin-top: 12px; font-size: 14px; font-weight: 600; color: var(--accent-primary-text); }
 }
 .me { min-height: 72px; }
-.me b { display: block; font-size: 16px; font-weight: 600; }
+.me b { display: block; font-size: 15px; font-weight: 600; }
 .page .danger { color: var(--danger-text); }   /* beats the shared button row's colour: inherit */
 .photo { display: grid; place-items: center; gap: 12px; padding: 8px 0; }
 .photoActs { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }

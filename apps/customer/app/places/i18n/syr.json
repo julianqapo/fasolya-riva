@@ -1,10 +1,6 @@
 {
   "title": "ܕܘܟ̈ܝܬܐ",
-  "subtitle": "ܡܢܐ ܨܒܐ ܐܢܬ ܝܘܡܢܐ؟",
-  "subtitle.large": "ܡܢܐ ܨܒܐ ܐܢܬ ܝܘܡܢܐ؟ ܦܩܘܕ ܡܢ ܟܠ ܕܘܟܬܐ ܒܦܐܣܘܠܝܐ.",
-  "greet.morning": "ܨܦܪܐ ܛܒܐ، {name}",
-  "greet.afternoon": "ܛܗܪܐ ܛܒܐ، {name}",
-  "greet.evening": "ܪܡܫܐ ܛܒܐ، {name}",
+  "subtitle": "ܦܩܘܕ ܡܢ ܟܠ ܕܘܟܬܐ ܒܦܐܣܘܠܝܐ",
   "search": "ܒܨܝ ܕܘܟ̈ܝܬܐ ܐܘ ܡܕܝܢ̈ܬܐ",
   "type.all": "ܟܠ",
   "type.restaurant": "ܡܐܟܘܠ̈ܬܐ",

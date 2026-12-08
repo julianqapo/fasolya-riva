@@ -18,7 +18,7 @@
   background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .badgeDanger { background: var(--danger-tint); color: var(--danger-text); }
 .heading { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.title { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.title { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
 .context { margin: 0; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }   /* wraps, never cut (STRICT SCREEN RULES 14) */
 .back { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding-inline: 8px 12px; border-radius: 10px;
   border: 0; background: transparent; color: var(--accent-primary-text); font-weight: 500; cursor: pointer;

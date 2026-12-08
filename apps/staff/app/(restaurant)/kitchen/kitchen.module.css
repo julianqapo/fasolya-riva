@@ -7,7 +7,7 @@
 .ticket { display: flex; flex-direction: column; border-radius: 12px; background: var(--bg-card); overflow: hidden; }
 .ticketHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px; border-bottom: 1px solid var(--border-hairline); }
 .title { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
-.wait { flex: none; font-size: 12px; font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.wait { flex: none; font-size: 12px; font-weight: 500; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 /* waiting 15 minutes or more: the header tinted, its minutes in the accent */
 .late .ticketHead { background: var(--accent-primary-tint); }
 .late .wait { color: var(--accent-primary-text); }
@@ -38,12 +38,12 @@
 .touch .scroll { padding: 12px 20px 20px; }
 .touch .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (orientation: portrait) { .touch .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.touch .line { font-size: 16px; padding: 12px; }
+.touch .line { font-size: 15px; padding: 12px; }
 .touch .tick { width: 24px; height: 24px; }
 /* phone: one ticket under the other */
 .phone .scroll { padding: 4px 16px 12px; }
 .phone .grid { grid-template-columns: 1fr; gap: 12px; }
-.phone .line { font-size: 16px; padding: 12px 12px; }
+.phone .line { font-size: 15px; padding: 12px 12px; }
 /* nothing to show, or it could not load: centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28;
    owner, 2026-12-06: it sat at the top of its list with a padding of its own on each page) */
 .empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--text-muted); text-align: center; }

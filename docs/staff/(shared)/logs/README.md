@@ -18,7 +18,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   first field with a value ("14,000 → 15,000 IQD", or "Name: Kebab"). Under it: "50 of 312 changes". Why: the page used
   to load 60 at a time with Load older, so a sort or a count saw only what was loaded.
 - **The change picked** (the detail column; the first until one is tapped): when and who, "Changed a price #12", then
-  field by field: a value saved, or was → now (crossed out → bold). Amounts in their currency, the currency by its code,
+  field by field: a value saved, or was → now (crossed out → bold). A change that closed a bill reads "Closed a bill"
+  (log-words `closesBill`; owner, 2026-12-07: "Changed a bill" hid that it was closed). Amounts in their currency, the currency by its code,
   the database's words in the person's language. Internal row numbers, whole old rows and photo file paths are left out.
   The words are shared (`shared/ui/log-words.ts`, keys table.*, action.*, field.*, value.* in shared/ui/i18n) with the
   switched-off shop PC's list of changes never sent, so both say an action the same way; one function (`logValue`) reads

@@ -3,14 +3,14 @@
    on large screens), each dish as a line with its photo at the end and +, the order card, the phone's floating bar.
    Tokens only, logical sides only. */
 .cover { display: flex; align-items: center; gap: 16px; padding: 16px 0 8px; }
-.cover .logo { width: 64px; height: 64px; font-size: 22px; border-radius: 18px; }
-.coverName { display: flex; align-items: center; gap: 8px; font-size: 30px; font-weight: 700; letter-spacing: -0.025em; }
+.cover .logo { width: 64px; height: 64px; font-size: 20px; border-radius: 18px; }
+.coverName { display: flex; align-items: center; gap: 8px; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; }
 .how { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
 /* large screens: the switch is as wide as its words, small, as designed (the phone's fills the width) */
 .how [role="radiogroup"] { display: flex; }
 .how [role="radio"] { min-height: 28px; font-size: 13px; padding-inline: 12px; }
 .where { font-size: 12px; color: var(--text-secondary); }
-.closed { margin: 8px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 600; }
+.closed { margin: 8px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 500; }
 /* the sections beside the dishes: each scrolls inside itself, the place's band stays in view */
 .split { display: flex; gap: var(--space-group); flex: 0 1 auto; min-height: 0; }
 .rail { width: 150px; flex: none; display: flex; flex-direction: column; gap: 2px; padding-top: 12px; overflow-y: auto; }
@@ -42,7 +42,7 @@
   background: none; color: inherit; text-align: start; cursor: pointer; transition: transform var(--dur-base) var(--ease-out); }
 .dishTap:disabled { cursor: default; }
 .dishTap:active:not(:disabled), .ctxt:active:not(:disabled) { transform: scale(0.97); }
-.dishTap b { display: block; font-size: 16px; font-weight: 600; }
+.dishTap b { display: block; font-size: 15px; font-weight: 600; }
 .desc { display: block; font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
 .price { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* the row's words: the name and its line (the tap that adds one), then the price with the amount at its end */
@@ -50,7 +50,7 @@
 .priceLine { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 32px; }
 /* the price never breaks ("14,000 / IQD" in a narrow card on a large screen); with no room, − and + go under it */
 .priceLine .price { white-space: nowrap; }
-.ph { position: relative; width: 84px; height: 84px; border-radius: 16px; display: grid; place-items: center; font-size: 30px; font-weight: 700;
+.ph { position: relative; width: 84px; height: 84px; border-radius: 16px; display: grid; place-items: center; font-size: 28px; font-weight: 700;
   flex: none; background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .phBtn { width: 100%; height: 100%; padding: 0; border: 0; border-radius: 16px; background: none; cursor: zoom-in; overflow: hidden;
   transition: transform var(--dur-base) var(--ease-out); }
@@ -60,13 +60,13 @@
    an 84px tile of one letter made each row 110px tall: four dishes on a phone, two columns of grey squares on a large
    screen (owner, 2026-12-07, as the staff Bill's dishes). A real photo keeps its 84px; the small tile keeps the same 84px
    column (36px before it), so every row's − and + line up under each other. */
-.noPhoto { width: 48px; height: 48px; border-radius: 12px; background: var(--bg-canvas); color: var(--text-muted); font-size: 18px; font-weight: 600; margin-inline-start: 36px; }
+.noPhoto { width: 48px; height: 48px; border-radius: 12px; background: var(--bg-canvas); color: var(--text-muted); font-size: 17px; font-weight: 600; margin-inline-start: 36px; }
 /* a dish's amount: an orange pill with − count + (only + until the dish is in the order), a button's resting shadow
    (DEPTH AND SHADOWS); 28px buttons with a 48px touch under a finger that does not show (STRICT SCREEN RULES 21) */
 .amount { display: inline-flex; align-items: center; height: 32px; padding: 2px; border-radius: 99px; background: var(--accent-primary);
   color: var(--on-accent-primary); box-shadow: var(--elev-1); flex: none; }
 .step { position: relative; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 99px; background: none;
-  color: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
+  color: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
 .step:disabled { opacity: 0.5; cursor: default; }
 [data-layout="phone"] .step::after, [data-layout="tablet"] .step::after { content: ""; position: absolute; inset: -8px -2px; }
 .count { position: relative; min-width: 20px; height: 28px; overflow: hidden; display: grid; place-items: center; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -132,7 +132,7 @@
 /* the big view's footer: the price beside its amount, at the reading end like every window's buttons (Modal .footer > div);
    the window's own button rule (any width, stretched on the phone's sheet) must not reach the amount's round 28px buttons */
 .bigFoot { align-items: center; }
-.bigFoot .amount .step { flex: none; width: 28px; min-width: 28px; min-height: 0; height: 28px; font-size: 18px; }
+.bigFoot .amount .step { flex: none; width: 28px; min-width: 28px; min-height: 0; height: 28px; font-size: 17px; }
 /* the list / cards switch: two icons in a small grey strip, the chosen one raised in white (Apple's segmented switch) */
 .vsw { display: flex; flex: none; align-self: flex-start; gap: 0; padding: 2px; border-radius: 8px; background: var(--bg-canvas); }
 .vsw button { position: relative; width: 36px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none;
@@ -157,7 +157,7 @@
    tapped to open its window; a long note wraps, never cut (STRICT SCREEN RULES 14); a 48px touch under a finger */
 .noteBtn { position: relative; display: block; margin-top: 4px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px;
   color: var(--accent-primary-text); text-align: start; cursor: pointer; overflow-wrap: anywhere; }
-.noteSet { color: var(--text-secondary); font-style: italic; }
+.noteSet { color: var(--text-secondary); }   /* grey, never italic (ui.module.css .lineNote) */
 [data-layout="phone"] .noteBtn::after, [data-layout="tablet"] .noteBtn::after { content: ""; position: absolute; inset: -16px -4px; }
 
 .qn { min-width: 18px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -165,7 +165,7 @@
 .pbar { flex: none; margin: 0 12px 8px; border-radius: 16px; background: var(--bg-card); display: flex; align-items: center; gap: 12px; padding: 12px 12px;
   box-shadow: var(--elev-3); border: 1px solid var(--border-hairline); cursor: pointer; text-align: start; color: inherit; }
 .pbar b { display: block; font-size: 15px; font-weight: 600; }
-.pcount { min-width: 26px; height: 22px; border-radius: 6px; background: var(--accent-primary); color: var(--on-accent-primary); display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+.pcount { min-width: 26px; height: 22px; border-radius: 6px; background: var(--accent-primary); color: var(--on-accent-primary); display: grid; place-items: center; font-size: 12px; font-weight: 500; }
 /* an upright tablet: beside the order card the page is narrow, so the sections become a row of pills over the dishes
    (as the phone's chips) and how you order goes under the place's name; before, the name broke in two and each dish's
    price broke into four lines */

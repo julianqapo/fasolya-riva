@@ -13,7 +13,7 @@
 .currency { font-size: 15px; font-weight: 600; color: var(--text-secondary); }
 .codes { flex: none; display: flex; gap: 4px; }
 .code { min-height: 34px; padding-inline: 12px; border-radius: 17px; border: 1px solid var(--border-hairline); background: var(--bg-card);
-  color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 .code:active { transform: scale(0.95); }
 .code:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
@@ -25,7 +25,7 @@
 .fold { margin-inline: -8px; margin-bottom: -8px; padding: 8px; }
 .keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .key { height: 40px; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-card);
-  color: var(--text-primary); font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; box-shadow: var(--elev-1);
+  color: var(--text-primary); font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; box-shadow: var(--elev-1);
   display: grid; place-items: center; touch-action: manipulation;
   transition: transform var(--dur-instant) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .key:hover { box-shadow: var(--elev-2); transform: translateY(-1px); } }

@@ -23,7 +23,7 @@
 .insetRow:active { transform: scale(0.99); }
 .insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .insetRow.sel { background: var(--accent-primary-tint); }
-.touchPage .insetRow { min-height: 64px; font-size: 16px; }
+.touchPage .insetRow { min-height: 64px; font-size: 15px; }
 .typeIcon { flex: none; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--bg-canvas);
   color: var(--accent-primary-text); }
 .rowText { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
@@ -34,13 +34,13 @@
 .amount { flex: none; font-weight: 600; white-space: nowrap; }
 .chev { display: grid; color: var(--text-muted); }
 /* the minutes left of the 30: orange, raspberry in the last 10 */
-.badge { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap;
+.badge { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap;
   background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .badgeLate { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
 /* a hybrid shop's app orders cancelled after they went on a bill: one raspberry card each, above the list (the highlight
    colour says "decide", never a button), set apart by its own section title */
 .conflicts { display: grid; gap: 12px; }
-.sectionTitle { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.sectionTitle { margin: 0; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
 .conflict { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; border-radius: 12px;
   border: 1px solid var(--border-hairline); background: var(--accent-highlight-tint); box-shadow: var(--elev-1); }
 .conflictIcon { flex: none; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--bg-surface);
@@ -70,7 +70,7 @@
   background: transparent; color: var(--accent-primary-text); font: inherit; font-weight: 600; cursor: pointer; }
 .back:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.sec { padding: 16px 16px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
+.sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 16px;
   border-bottom: 1px solid var(--border-hairline); font-size: 14px; }
 .row > span { color: var(--text-secondary); }
@@ -86,13 +86,13 @@
 .box { flex: none; width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; border: 1.5px solid var(--border-input); }
 .dish[aria-pressed="true"] .box { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--on-accent-primary); }
 .qty { flex: none; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 6px; display: grid; place-items: center; background: var(--bg-canvas);
-  font-size: 12px; font-weight: 600; }
+  font-size: 12px; font-weight: 500; }
 .off .dish .rowText, .off .dish .amount { text-decoration: line-through; color: var(--text-muted); }
 .reason { padding: 8px 16px 12px; border-bottom: 1px solid var(--border-hairline); }
 .problem { display: flex; gap: 12px; margin: 12px 16px; padding: 12px 16px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
 .problemText { color: var(--danger-text); margin: 12px 0 0; }
 .tot { flex: none; padding: 12px 16px; border-top: 1px solid var(--border-hairline); }
-.big { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 22px; font-weight: 700; }
+.big { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 20px; font-weight: 700; }
 .acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 0 16px 16px; }
 
 /* the Reject window's common reasons */

@@ -15,7 +15,7 @@
 .subCell { font-size: 12px; color: var(--text-secondary); text-align: start; }
 .r { text-align: end; }
 .faded { opacity: 0.55; }
-.badgeOn, .badgeOff { flex: none; display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.badgeOn, .badgeOff { flex: none; display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
 .badgeOn { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
 .badgeOff { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
 /* the list on the tablet and the phone */
@@ -71,7 +71,7 @@
 .partBody { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: grid; gap: 12px; align-content: start; padding: 16px; background: var(--bg-canvas); }
 .cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; }
 .card { display: grid; gap: 8px; padding: 16px; border-radius: 12px; background: var(--bg-surface); box-shadow: var(--elev-1); }
-.cardTitle { margin: 0 0 4px; display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-secondary); }
+.cardTitle { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
 .cardLine { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--text-secondary); }
 .cardLine > :last-child { color: var(--text-primary); text-align: end; overflow-wrap: anywhere; }
 .cardLink { display: grid; gap: 4px; font-size: 13px; color: var(--text-secondary); }   /* the link under its label: a card too narrow for both on one line broke it mid-word */
@@ -80,7 +80,7 @@
 .partBody .danger { padding: 0; border: 0; background: transparent; }
 /* saved notes as chips, each with its ✕ */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px 0 12px; border-radius: 999px; background: var(--bg-canvas); font-size: 13px; font-weight: 600; }
+.chip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px 0 12px; border-radius: 999px; background: var(--bg-canvas); font-size: 13px; font-weight: 500; }
 .chipX { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 999px; background: transparent; color: var(--text-muted); cursor: pointer; }
 .chipX:hover:not(:disabled) { background: var(--border-hairline); color: var(--text-primary); }
 .chipX:focus-visible { outline: 2px solid var(--accent-primary); }

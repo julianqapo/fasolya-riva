@@ -11,7 +11,7 @@
 .steps li { display: flex; gap: 12px; align-items: center; font-size: 15px; color: var(--text-primary); }
 .steps li svg { color: var(--accent-primary-text); flex: none; }
 .num { inline-size: 22px; block-size: 22px; flex: none; display: grid; place-items: center; border-radius: 999px;
-  background: var(--accent-primary-tint); color: var(--accent-primary-text); font-size: 12px; font-weight: 600; }
+  background: var(--accent-primary-tint); color: var(--accent-primary-text); font-size: 12px; font-weight: 500; }
 .line { margin: 0; display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-radius: 10px; font-size: 14px; color: var(--text-secondary); }
 .line svg { flex: none; }
 .hl { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
@@ -20,7 +20,7 @@
 .banner { display: flex; gap: 12px; align-items: center; padding: 8px 16px; border-block-end: 1px solid var(--border-hairline);
   background: var(--bg-surface); }
 .bannerText { flex: 1; min-inline-size: 0; display: grid; }
-.bannerText b { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.bannerText b { font-size: 13px; font-weight: 500; color: var(--text-primary); }
 .bannerText span { font-size: 12px; color: var(--text-secondary); }
 /* a narrow screen keeps the banner to one line: the second line steps aside (FITS THE SCREEN) */
 @media (max-width: 600px) { .bannerText span { display: none; } }

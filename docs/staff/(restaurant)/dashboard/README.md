@@ -13,22 +13,27 @@ after login and on `/` (owner's decision, 2026-11-27), and it is first in the me
 ## The cards (as designed in `parked/apple-design/studio.html`, owner 2026-11-27)
 Each card: a small grey title with its icon and a › at its end, one big number, two lines (a label and its value); tapped,
 it opens its page. Why the ›: nothing showed the cards could be tapped (owner, 2026-12-07).
-- Sales today: the total; Bills, Discounts → Reports.
+- Sales today: the total; Bills, Discounts → Reports. Twice as wide as the others, its total the page's one large figure
+  (owner, 2026-12-07, unslop pass). Why: five equal cards said every number matters as much; today's sales is the one
+  the owner opens the page for.
 - Floor: "3 of 16" tables open; Tables open, Wants bill → Floor. Both lines count tables only (owner, 2026-12-06): counting
   takeaways too showed "Wants bill 8" beside "Tables open 1".
 - Kitchen: "10 dishes" waiting; Tickets, Oldest (minutes) → Kitchen.
 - Online orders: "3 waiting"; Oldest (minutes), Expire after 30 min → Online orders.
 - Stock: "1 out"; Low, Products → Inventory.
 - Latest changes, under the cards: the twenty newest today, in Change history's own words, then what the change was about:
-  the name it holds ("riva · Added a product: Water bottle"), or for a change the fields that have words of their own
+  the name it holds ("Added a product: Water bottle"), or for a change the fields that have words of their own
   ("Changed a product price: Price"), else nothing (shared log-words `changeAbout`), and the time → Change history. Never the
   row's #id: a number the owner cannot use at a glance (owner, 2026-12-07; replaced: "Changed a bill #1000"). It takes the
-  rest of the height and its lines scroll inside it (owner, 2026-12-06).
+  rest of the height and its lines scroll inside it (owner, 2026-12-06). Who made it sits in a column of its own, only on
+  the first of their changes in a row, and a closed bill reads "Closed a bill: Payment" (shared log-words `closesBill`)
+  (owner, 2026-12-07, unslop pass). Why: "riva ·" on every line hid what changed, and "Changed a bill: Closed by, Closed"
+  named two fields instead of what happened.
 The cash in the drawer and what customers and suppliers owe are on Reports. (Replaced: nine cards, with those three.)
 
 ## Each device
-The five cards with no empty place (owner, 2026-12-06): one row on a large screen, three over two on a tablet, two by two
-on a phone with Stock across the width; the latest changes always across the width, under them. Why: Stock alone on its
+The five cards with no empty place (owner, 2026-12-06): one row on a large screen (Sales over two of six columns), Sales
+beside Floor over the other three on a tablet, Sales across the width over two by two on a phone (owner, 2026-12-07); the latest changes always across the width, under them. Why: Stock alone on its
 row left three empty places beside it, and half the screen was empty. The big number stays on one line.
 
 ## Known limit
