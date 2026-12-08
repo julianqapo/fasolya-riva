@@ -21,8 +21,12 @@ const INPUTS = {
 export type DebtCall = keyof typeof INPUTS;
 export const DEBT_CALLS = Object.keys(INPUTS) as DebtCall[];
 
-/** A whole number the database can hold, or null. */
+/** A whole number the database can hold, or null: every id. */
 const whole = (v: unknown): number | null => (typeof v === "number" && Number.isSafeInteger(v) ? v : null);
+/** Any real number, or null: the debt's amount. Its range and decimals are the cloud's to check, with its own codes (0 is
+ *  INVALID_VALUE, below 0 NEGATIVE_VALUE: fn_ask_debt), so a hybrid tablet gets the answer a cloud one gets. Why not whole():
+ *  a debt of 42.50 dollars was refused here and taken on the cloud (2026-12-07). */
+const money = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 export function createDebtRelay(deps: { db: Database; cloud: Cloud }) {
   /** The tablet's login on this PC's database: an active staff member of this PC's business who may take payments. */
@@ -39,8 +43,8 @@ export function createDebtRelay(deps: { db: Database; cloud: Cloud }) {
     /** list_bill_debts, ask_debt or remove_debt_request from a tablet, read strictly, passed on for its staff member. */
     async relay(claims: Claims, name: DebtCall, body: Record<string, unknown>) {
       if (Object.keys(body).some((k) => !(INPUTS[name] as readonly string[]).includes(k))) throw new RequestError(404, "PGRST202", "no such inputs");
-      const ids = INPUTS[name].map((k) => whole(body[k]));
-      if (ids.some((v) => v === null)) throw new OrderError(400, "INVALID_VALUE", "a whole number is needed");
+      const ids = INPUTS[name].map((k) => (k === "p_amount" ? money : whole)(body[k]));
+      if (ids.some((v) => v === null)) throw new OrderError(400, "INVALID_VALUE", "an id is a whole number, an amount a number");
       await checked(claims);
       // the cloud checks the rest (the bill and the seat in this business, the amount's range) and answers its own codes
       if (name === "list_bill_debts") return deps.cloud.rpc("list_bill_debts_server", { p_id_reservation: ids[0] });

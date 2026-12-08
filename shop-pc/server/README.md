@@ -372,7 +372,9 @@ granted to staff logins.
   - Why: a login lasts 12 hours. Example: a waiter switched off at 6 pm could make the kitchen printer print until 5 am.
 - **A debt on a customer with the app** (DEBT CONFIRMED FIRST RULE, 0235–0237): the requests and the customer's answer live
   only on the cloud. A tablet's list_bill_debts, ask_debt and remove_debt_request are checked here first (an active staff
-  member of this business with take_payment; inputs whole numbers, nothing else) and passed on as the `_server` functions with
+  member of this business with take_payment; the ids whole numbers, the amount any number, nothing else; the amount's
+  range and decimals are the cloud's to check, so a hybrid tablet gets the answer a cloud one gets, and 42.50 dollars goes
+  through on both: 2026-12-07) and passed on as the `_server` functions with
   this PC's login (`debts.ts`). When a bill closes on a debt, the database saves nothing and names the bill
   (DEBT_NEEDS_INTERNET); the PC asks the cloud (`read_bill_debts`) and runs the same call once more with the answer in
   `app.bill_debts`; no answer → DEBT_NEEDS_INTERNET to the tablet. Example: Ali's 50,000 bill can be put on Sara only once her

@@ -607,10 +607,17 @@ test("a hybrid tablet's debt requests: passed on for the staff member this PC ch
   assert.deepEqual(sent, [["list_bill_debts_server", { p_id_reservation: 5 }], ["ask_debt_server", { p_id_staff: idOwner, p_id_join_table: 3, p_amount: 1500 }],
     ["remove_debt_request_server", { p_id_debt_request: 9 }]], "for the staff member of the login, never one the tablet names");
   sent.length = 0;
+  // the amount is money, not an id: 42.50 dollars goes on as it was typed, and 0, below 0 or too big get the cloud's own
+  // answer (INVALID_VALUE, NEGATIVE_VALUE: fn_ask_debt), the one a cloud tablet gets (2026-12-07: whole numbers only here)
+  for (const amount of [42.5, 0.01, 0, -5, 1e300])
+    assert.deepEqual(await answer(await call("ask_debt", { p_id_join_table: 3, p_amount: amount })), { asked: "ask_debt_server" }, `amount ${amount}`);
+  assert.deepEqual(sent.map(([, b]) => (b as { p_amount: number }).p_amount), [42.5, 0.01, 0, -5, 1e300], "each amount reaches the cloud unchanged");
+  sent.length = 0;
   // NOTHING STOPS THE PROGRAM: what no app sends is refused here, the cloud is never asked, and a real call is still answered
   for (const [fn, body, want] of [["ask_debt", "{", "400 PGRST102"], ["ask_debt", "[]", "400 PGRST102"], ["ask_debt", "null", "400 PGRST102"],
-    ["ask_debt", { p_id_join_table: "3", p_amount: 1500 }, "400 INVALID_VALUE"], ["ask_debt", { p_id_join_table: 3, p_amount: 1.5 }, "400 INVALID_VALUE"],
-    ["ask_debt", { p_id_join_table: 3 }, "400 INVALID_VALUE"], ["ask_debt", { p_id_join_table: 3, p_amount: 1e300 }, "400 INVALID_VALUE"],
+    ["ask_debt", { p_id_join_table: "3", p_amount: 1500 }, "400 INVALID_VALUE"], ["ask_debt", { p_id_join_table: 3.5, p_amount: 1500 }, "400 INVALID_VALUE"],
+    ["ask_debt", { p_id_join_table: 3 }, "400 INVALID_VALUE"], ["ask_debt", { p_id_join_table: 3, p_amount: "42.5" }, "400 INVALID_VALUE"],
+    ["ask_debt", { p_id_join_table: 3, p_amount: null }, "400 INVALID_VALUE"], ["ask_debt", { p_id_join_table: 3, p_amount: [1] }, "400 INVALID_VALUE"],
     ["ask_debt", { p_id_join_table: 3, p_amount: 1500, p_id_staff: 1 }, "404 PGRST202"], ["list_bill_debts", { p_id_reservation: { a: 1 } }, "400 INVALID_VALUE"],
     ["remove_debt_request", {}, "400 INVALID_VALUE"], ["remove_debt_request", "x".repeat(5000), "400 PGRST102"]] as [string, unknown, string][])
     assert.equal(await answer(await call(fn, body)), want, `${fn} ${JSON.stringify(body).slice(0, 40)}`);
