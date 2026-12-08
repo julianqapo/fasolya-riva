@@ -20,6 +20,7 @@ import { useInstall } from "@fasolya/ui/install-state";
 import { useSession } from "../session.tsx";
 import { useCustomerPush } from "../customer-push.ts";
 import { useNewContact } from "../contact.logic.ts";
+import { canDelete, emailMatches } from "./delete-confirm.ts";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "CUSTOMER_INACTIVE", "PHOTO_NOT_UPLOADED", "UPLOAD_FAILED",
   "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "DEBT_ALREADY_ANSWERED", "ORDER_ACTIVE", "NAME_REQUIRED", "NICKNAME_LONG", "PHONE_REQUIRED", "ADDRESS_REQUIRED"];
@@ -42,6 +43,10 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
   const [blocks, setBlocks] = useState<{ id: number; nickname: string }[]>([]);
   const [name, setName] = useState(me?.name ?? "");
   const [nickname, setNickname] = useState(me?.nickname ?? "");
+  // Delete my account: the email typed and "I understand" ticked, both cleared each time the window opens (delete-confirm.ts)
+  const [deleteEmail, setDeleteEmail] = useState("");
+  const [deleteSure, setDeleteSure] = useState(false);
+  const [deleteTyping, setDeleteTyping] = useState(false);   // "not your email" waits until they leave the field, never mid-word
   const sending = useRef(false);
   const appearance = useAppearance();
   const { language, setLanguage } = useLanguage();
@@ -71,9 +76,11 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
 
   return {
     me, win, theme: appearance.choice, setTheme: (c: string) => appearance.choose(c), themes: appearance.list.themes, language,
-    setLanguage: (l: Language) => { setLanguage(l); setWin(null); }, open: (w: Window) => { setError(null); setWin(w); }, close: () => setWin(null), busy, error,
+    setLanguage: (l: Language) => { setLanguage(l); setWin(null); }, open: (w: Window) => { setError(null); if (w === "delete") { setDeleteEmail(""); setDeleteSure(false); setDeleteTyping(false); } setWin(w); }, close: () => setWin(null), busy, error,
     push, install, contacts, addresses, debts, pendingDebts: debts.filter((d) => d.status === "pending"), blocks,
     name, setName, nickname, setNickname, fresh,
+    deleteEmail, setDeleteEmail, deleteSure, setDeleteSure, canDelete: canDelete(deleteEmail, me?.email, deleteSure),
+    deleteEmailWrong: !deleteTyping && deleteEmail.trim() !== "" && !emailMatches(deleteEmail, me?.email), setDeleteTyping,
 
     saveProfile: () => run(async () => {
       if (!me) return;
@@ -108,7 +115,10 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
       setProfile({ ...me, enableChat: on });
     }, on ? "chat_turned_on" : "chat_turned_off"),
     unblock: (id: number) => run(async () => { await account.unblock(id); setBlocks(await account.blocks()); }, "unblocked"),
-    deleteAccount: () => run(async () => { await account.deleteAccount(); router.replace("/login"); }),
+    deleteAccount: () => run(async () => {
+      if (!canDelete(deleteEmail, me?.email, deleteSure)) return;   // the button is off until then; a stray call does nothing
+      await account.deleteAccount(); router.replace("/login");
+    }),
     logOut: async () => { await signOut(); router.replace("/login"); },
   };
 }

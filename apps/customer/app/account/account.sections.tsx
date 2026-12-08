@@ -9,6 +9,7 @@ import { BellRing, ChevronRight, ChevronLeft, Download, Globe, MapPin, MessageCi
 import { Button } from "../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
+import { Checkbox } from "@fasolya/ui/components/Checkbox";
 import { Input } from "@fasolya/ui/components/Input";
 import { Modal } from "@fasolya/ui/components/Modal";
 import { Switch } from "@fasolya/ui/components/Switch";
@@ -204,10 +205,20 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
 
       <Modal open={s.win === "delete"} onClose={s.close} title={t("delete_account")} icon={Trash2} tone="danger" context={t("title")} closeLabel={close}
         footer={<><Button touch data-help="keep-account" onClick={s.close}>{t("keep_account")}</Button>
-          <Button touch variant="danger" data-help="delete-account" loading={s.busy} onClick={() => void s.deleteAccount()}>{t("delete")}</Button></>}>
-        <b>{t("cannot_undo")}</b>
-        <ol className={ui.steps}><li>{t("delete.1")}</li><li>{t("delete.2")}</li><li>{t("delete.3")}</li></ol>
-        {err}
+          <Button touch variant="danger" data-help="delete-account" loading={s.busy} disabled={!s.canDelete} onClick={() => void s.deleteAccount()}>{t("delete")}</Button></>}>
+        <div className={ui.form}>
+          <b>{t("cannot_undo")}</b>
+          <ol className={ui.steps}><li>{t("delete.1")}</li><li>{t("delete.2")}</li><li>{t("delete.3")}</li></ol>
+          {/* owner, 2026-12-08: Delete works only once the account's own email is typed and "I understand" is ticked */}
+          <div>
+            <Input touch type="email" autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" label={t("delete.email")}
+              value={s.deleteEmail} onChange={(e) => s.setDeleteEmail(e.currentTarget.value)}
+              onFocus={() => s.setDeleteTyping(true)} onBlur={() => s.setDeleteTyping(false)} />
+            <Reveal show={s.deleteEmailWrong}><p className={ui.err} role="status">{t("delete.email_wrong")}</p></Reveal>
+          </div>
+          <Checkbox touch data-help="delete-sure" label={t("delete.sure")} checked={s.deleteSure} onChange={s.setDeleteSure} />
+          {err}
+        </div>
       </Modal>
     </>
   );

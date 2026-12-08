@@ -1,0 +1,16 @@
+/* shared/ui/components/Checkbox.module.css — the tick box. Tokens only, logical properties only. */
+.row { display: flex; align-items: center; gap: 12px; min-height: 36px; cursor: pointer; color: var(--text-primary); font-weight: 500; }
+.touch { min-height: 48px; }
+.label { text-align: start; }
+.box { appearance: none; flex: none; width: 22px; height: 22px; margin: 0; border-radius: 6px; cursor: pointer;
+  border: 1.5px solid var(--border-input); background: var(--bg-card); display: grid; place-items: center;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+/* the check: two borders of a small turned box, shown by scale so it draws in (only transform and opacity animate) */
+.box::after { content: ""; width: 6px; height: 11px; border: solid var(--on-accent-primary);
+  border-width: 0 2.5px 2.5px 0; transform: translateY(-1px) rotate(45deg) scale(0); opacity: 0;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
+.box:checked { background: var(--accent-primary); border-color: var(--accent-primary); }
+.box:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); opacity: 1; }
+.box:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.row:active .box { transform: scale(0.9); }
+@media (hover: hover) { .row:hover .box { box-shadow: var(--elev-2); } }
