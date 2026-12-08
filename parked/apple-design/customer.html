@@ -797,8 +797,8 @@ function draw(){
  if(v==='iphone'){
   const det=U.pd&&R.detail,back=det?U.page:R.back,title=det?(U.page==='place'?'Your order':U.page==='history'?place(U.hsel).n:U.page==='table'?(U.ttab===0?'Your order':who(U.chat)?.n||'Chat'):'Order #'+S.orders[U.osel].id):U.page==='home'?'Places':pg.title;
   h=`<div class="island"></div><div class="sbar"><span>9:41</span><span>●●● 100%</span></div><div class="pshell">
-   <div class="ptop"><div class="nb">${back?`<span class="bk flip" data-a="${det?'pdx':'go:'+back}">${ic('back')} ${det?pg.title:PAGES[back].title}</span>`:'<span></span>'}<span class="nbt">${scan}${bell}${help}</span></div>
-    <div class="lt">${title}${!det&&R.tafter?R.tafter:''}</div><div class="psub">${det?'':U.page==='home'?'What would you like today?':pg.sub}</div>${!det&&R.ptools?`<div class="ptools">${R.ptools}</div>`:''}</div>
+   <div class="ptop"><div class="nb">${back?`<span class="bk flip" data-a="${det?'pdx':'go:'+back}">${ic('back')} ${det?pg.title:PAGES[back].title}</span>`:`<div class="lt">${title}${!det&&R.tafter?R.tafter:''}</div>`}<span class="nbt">${scan}${bell}${help}</span></div>
+    ${back?`<div class="lt">${title}${!det&&R.tafter?R.tafter:''}</div>`:''}<div class="psub">${det?'':U.page==='home'?'What would you like today?':pg.sub}</div>${!det&&R.ptools?`<div class="ptools">${R.ptools}</div>`:''}</div>
    <div class="body ${enter} ${det?'detail-in':''}" data-k="pb" style="${det?'padding:0;background:var(--bg);display:flex;flex-direction:column':''}">${det?R.detail:R.body}</div>
    ${!det&&R.pbar?R.pbar:''}
    <nav class="tabs">${nav().map(([k,i,t])=>`<div class="tab ${k===navOn?'on':''}" data-a="go:${k}">${k==='account'&&S.me.photo?meAv('tab'):ic(i)}${t}</div>`).join('')}</nav></div><div class="home"></div>`;

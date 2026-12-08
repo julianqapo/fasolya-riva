@@ -1,8 +1,8 @@
 "use client";
 // apps/customer/app/customer-shell.tsx — the frame of every customer page, exactly as designed in
 // parked/apple-design/customer.html ("Fresh", owner 2026-11-27): never the staff side menu (CLAUDE.md section 0, parked/).
-//   Phone: a row with Back (when opened from another page) and the page's buttons (scan, the bell, the "?" last), the
-//   large title with one line under it, the page's own tools, the page scrolling inside itself, the page's floating bar,
+//   Phone: one row with the large title (or Back, when opened from another page, with the title under it) and the
+//   page's buttons (scan, the bell, the "?" last), one line under the title, the page's own tools, the page scrolling inside itself, the page's floating bar,
 //   and a floating tab bar with the four tabs (Places, Orders, History, Account; Account shows the customer's photo).
 //   A detail (your order, a chat, a visit) opens over the page on the phone, with Back to the page.
 //   Tablet, as iPadOS draws it: a top bar (Fasolya, the four tabs floating in a pill, the page's tools, scan, the bell,
@@ -56,7 +56,7 @@ export type ShellProps = {
   help: PageHelp;
   title: string;
   subtitle: string;
-  /** Opened from another page: Back above the title (phone) or before it (large screens). */
+  /** Opened from another page: Back above the title, on the buttons' row (phone), or before it (large screens). */
   back?: { label: string; onBack: () => void };
   /** Right after the large title (a place's pin star, beside its name). */
   titleAfter?: ReactNode;
@@ -111,15 +111,17 @@ function Shell(p: ShellProps) {
     const det = p.phoneDetail && p.detail;
     const BackIcon = p.rtl ? ChevronRight : ChevronLeft;
     const back = det ? { label: p.title, onBack: p.phoneDetail!.onBack } : p.back;
+    const heading = <h1 className={`${styles.lt} ${back && !det && p.titleAfter ? styles.ltAfter : ""}`}>{det ? p.phoneDetail!.title : p.title}{!det && p.titleAfter}</h1>;
     return (
       <div className={`${styles.pshell} ${det ? styles.pdet : ""}`} data-layout="phone">
         <OfflineStrap />   {/* no internet: one line on top, the page moves down under it */}
         <header className={styles.ptop}>
+          {/* no Back: the large title sits on the buttons' row, so no empty row is left above it (owner, 2026-12-08) */}
           <div className={styles.nb}>
-            {back ? <button type="button" className={styles.bk} onClick={back.onBack} data-help="back"><Icon icon={BackIcon} size={22} />{back.label}</button> : <span />}
+            {back ? <button type="button" className={styles.bk} onClick={back.onBack} data-help="back"><Icon icon={BackIcon} size={22} />{back.label}</button> : heading}
             <span className={styles.nbt}>{p.buttons}{help}</span>
           </div>
-          <h1 className={`${styles.lt} ${!det && p.titleAfter ? styles.ltAfter : ""}`}>{det ? p.phoneDetail!.title : p.title}{!det && p.titleAfter}</h1>
+          {back && heading}
           {!det && <p className={styles.psub}>{p.subtitle}</p>}
           {!det && p.phoneTools && <div className={styles.ptools}>{p.phoneTools}</div>}
         </header>

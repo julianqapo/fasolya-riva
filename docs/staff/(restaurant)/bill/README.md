@@ -107,7 +107,8 @@ kitchen, what was paid, what is left, and closing it.
 ## Each device
 - Large screen and tablet: the menu fills the page, the bill is a fixed 340px column beside it split by a hairline;
   each scrolls inside itself, the page never scrolls.
-- Phone: the large title with Floor and `?` above it, the sections as chips, the dishes in two columns; a floating bar
+- Phone: Floor, Print, the QR and `?` on the top row and the large title under it (owner, 2026-12-08: a page opened
+  from another keeps Back on that row, so "Table 15" never breaks onto two lines beside four buttons), the sections as chips, the dishes in two columns; a floating bar
   shows the total and what is not sent yet ("tap to see the bill") and Send to kitchen; once nothing waits, Send becomes
   **Close bill**, as on the large screen (owner, 2026-12-07: a greyed-out Send made the waiter open the sheet to close). Tapping it opens the bill as a
   sheet; a window opened from the sheet has Back ("Bill") and returns to the sheet when done.

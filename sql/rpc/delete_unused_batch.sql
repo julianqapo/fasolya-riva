@@ -11,7 +11,8 @@
 -- CALLED BY: stock page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, BATCH_HAS_MOVEMENTS
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, BATCH_HAS_MOVEMENTS, OVERPAY (its invoice is paid more than it
+--            would come to: the supplier's refund first, trg_invoice_paid_above_total, 0254)
 
 CREATE FUNCTION public.delete_unused_batch(p_id_product_finish bigint)
 RETURNS jsonb

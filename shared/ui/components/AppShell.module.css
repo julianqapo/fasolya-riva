@@ -109,7 +109,7 @@
   background: var(--bg-canvas); }
 .phoneRow { display: flex; align-items: center; gap: 8px; min-height: 40px; }
 .largeTitle { margin: 0; font-size: clamp(26px, 4dvh, 32px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15;
-  color: var(--text-primary); overflow-wrap: anywhere; }
+  color: var(--text-primary); overflow-wrap: anywhere; flex: 1; min-width: 0; }
 .phoneHead .subtitle { font-size: 13px; }
 /* the page's tools under the phone's large title (a switch, then its buttons) wrap as a row with 8px between them, lined up
    on their middles (STRICT SCREEN RULES 19, 21). Before, they ran together as plain inline boxes: Expenses' Kinds and

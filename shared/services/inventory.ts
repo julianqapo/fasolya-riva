@@ -65,13 +65,13 @@ export interface InventoryDb {
   /** A batch made in-house, its total in the base currency. Errors: PRODUCT_IS_PREPARED, NEGATIVE_VALUE, NOT_FOUND. */
   produce(requestKey: string, idProduct: number, quantity: number, totalCost: number, expiry: string | null): Promise<void>;
   /** Units out of the batch staff found. Errors: NEGATIVE_VALUE, INSUFFICIENT_STOCK, INVALID_VALUE (a return from a batch
-   *  made in-house), NOT_FOUND. */
+   *  made in-house), OVERPAY (a return on a paid invoice before the supplier's refund), NOT_FOUND. */
   loss(requestKey: string, kind: LossKind, idBatch: number, quantity: number, note: string | null): Promise<void>;
   /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, MOVEMENT_LINKED (a sale), NOT_FOUND, REQUEST_KEY_REUSED. The same
    *  key again ("Try again" after a lost reply) returns the first result instead of ALREADY_CANCELLED (0248). */
   cancelMovement(requestKey: string, id: number, note: string): Promise<void>;
   /** The right quantity and total (the batch's currency). Errors: BATCH_TOO_SMALL, BATCH_BUSY, OVERPAY, NEGATIVE_VALUE. */
   correct(idBatch: number, quantity: number, totalCost: number, note: string | null): Promise<void>;
-  /** Only a batch nothing was taken from. Errors: BATCH_HAS_MOVEMENTS, NOT_FOUND. */
+  /** Only a batch nothing was taken from. Errors: BATCH_HAS_MOVEMENTS, OVERPAY (its invoice is paid: the supplier's refund first), NOT_FOUND. */
   removeBatch(idBatch: number): Promise<void>;
 }

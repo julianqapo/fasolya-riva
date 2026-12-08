@@ -1498,7 +1498,9 @@ error line pops in (rule 8), a window with two fields spaces them (rule 25), and
   has a clear header, set apart from its content by a line:
   - a page: its slim top bar: its title, one short line saying what the page is for, its own tools, and its help
     button at the end; the page's icon is the one lit in the side menu (owner, 2026-11-27: no coloured band); on the
-    phone, the large title with that line under it, and Back above it when the page was opened from another;
+    phone, the large title on the same row as the page's buttons and its `?`, with that line under it; when the page
+    was opened from another, Back takes the title's place on that row and the title sits under it (owner, 2026-12-08: an empty row above the
+    title only wasted the phone's height. Example: Account's title sat a full row under the scan, bell and `?`);
   - a window (modal or sheet): an icon for what kind of window it is (help, a warning, an order…), with a red one
     when it leads to something that cannot be undone, its title, one line saying where you are (the page, or the
     window it was opened from), Back when it was opened from another window, and Close; its buttons sit in a
@@ -1519,7 +1521,8 @@ error line pops in (rule 8), a window with two fields spaces them (rule 25), and
     tables, hover states, keyboard shortcuts.
   - **Tablet:** the same; in portrait the side menu narrows to a rail of icons with their names under them;
     list + detail split view, touch-first.
-  - **Phone:** the large title at the top (Back above it when opened from another page), one column, full-screen
+  - **Phone:** the large title at the top, on the row of the page's buttons (Back there instead, and the title under
+    it, when opened from another page), one column, full-screen
     sheets, the page's main action in a floating bar above a frosted tab bar with the first four pages and More (the
     rest, theme, language and Log out); the chosen tab sits on an orange pill; touch targets at least 48px.
 - The breakpoints live in one place (`useLayoutClass()` in `shared/ui/`). `page.tsx` picks the
@@ -1628,7 +1631,7 @@ Goal: anyone can understand any page in a few seconds, with no training.
 
 - **HELP AT THE END OF THE TOP BAR — strict (owner, 2026-11-27).** Every page has its `?` (shared `HelpButton`) in
   exactly the same place on every page and every size: the last thing in the page's top bar, at its reading end (right
-  in English, left in Arabic, Syriac and Kurdish); on the phone, at the end of the row above the large title. The shared
+  in English, left in Arabic, Syriac and Kurdish); on the phone, at the end of the large title's row. The shared
   `AppShell` puts it there, so no page can move it. Why: help that moves from page to page has to be searched for, and
   a person who needs help is exactly the one who will not find it. (Replaced 2026-11-27: fixed in the screen's top
   corner, floating over the page; the new look has a top bar for it.)

@@ -7,7 +7,8 @@ WHO LOGS A FAILED ACTION). Why: a failed write must be logged for the developer,
 
 **The frame** (`app/customer-shell.tsx`): a white page, never the staff side menu. Why: a customer must never feel they
 opened a tool for staff.
-- Phone: Back and the page's buttons (the `?` last), the large title, the page's tools, the page scrolling inside
+- Phone: the large title and the page's buttons (the `?` last) on one row (owner, 2026-12-08: no empty row above the
+  title); opened from another page, Back takes the title's place there and the title sits under it; then the page's tools, the page scrolling inside
   itself, its floating bar, and a floating tab bar with Places, Orders, History, Account.
 - Large screen (desktop, 1200px+), as a Mac app (owner, 2026-11-29: "as if designed by Apple", the Mac sidebar
   chosen over the top tabs): the sidebar in the system grey (Fasolya, Places, Orders, History, Account, the customer's

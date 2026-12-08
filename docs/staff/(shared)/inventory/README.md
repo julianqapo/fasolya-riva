@@ -56,3 +56,6 @@ window measured at 390×844 with no scroll.
 NOT_FOUND, NEGATIVE_VALUE, INSUFFICIENT_STOCK, INVALID_VALUE, ALREADY_CANCELLED, ALREADY_A_REVERSAL, MOVEMENT_LINKED,
 BATCH_TOO_SMALL, BATCH_BUSY, OVERPAY, BATCH_HAS_MOVEMENTS, PRODUCT_IS_PREPARED, and the page's own QUANTITY_REQUIRED,
 AMOUNT_REQUIRED, plus the shared ones; anything else UNKNOWN.
+OVERPAY also answers a return to the supplier, a batch deleted or corrected on an invoice that is paid: staff record
+the supplier's refund on the invoice first (sql/RULES.md: INVOICE PAID ABOVE TOTAL RULE). Why: the invoice must never say
+the supplier owes us money we never asked back.

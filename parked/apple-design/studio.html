@@ -565,8 +565,8 @@ function draw(){
   const det=U.pd&&R.detail,back=det?U.page:R.back;
   const title=det?(U.page==='bill'?`Bill — Table ${U.tsel}`:U.page==='inventory'?S.inv[U.psel].n:(R.dtitle||pg.title)):U.page==='bill'?`Table ${U.tsel}`:pg.title;
   h=`<div class="island"></div><div class="sbar"><span>9:41</span><span>●●● 100%</span></div><div class="pshell">
-   <div class="ptop"><div class="nb">${back?`<span class="bk flip" data-a="${det?'pdx':'go:'+back}">${ic('back')} ${det?pg.title:PAGES[back].title}</span>`:'<span></span>'}${help}</div>
-    <div class="lt">${title}</div><div class="psub">${det?'':pg.sub}</div>${!det&&R.tools?`<div class="ptools">${R.tools}</div>`:''}</div>
+   <div class="ptop"><div class="nb">${back?`<span class="bk flip" data-a="${det?'pdx':'go:'+back}">${ic('back')} ${det?pg.title:PAGES[back].title}</span>`:`<div class="lt">${title}</div>`}${help}</div>
+    ${back?`<div class="lt">${title}</div>`:''}<div class="psub">${det?'':pg.sub}</div>${!det&&R.tools?`<div class="ptools">${R.tools}</div>`:''}</div>
    ${det?'':notes}<div class="body ${enter} ${det?'detail-in':''}" data-k="pb" style="${det?'padding:0;background:var(--bg);display:flex;flex-direction:column':''}">${det?R.detail:R.body}</div>
    ${!det&&R.pbar?R.pbar:''}
    <nav class="tabs">${[...TABS.map(k=>ALL.find(x=>x[0]===k)),['more','more','More']].map(([k,i,t])=>`<div class="tab ${k===navOn||(k==='more'&&!TABS.includes(navOn)&&navOn!=='floor')?'on':''}" data-a="go:${k}">${ic(i)}${t==='Online orders'?'Online':t}</div>`).join('')}</nav></div><div class="home"></div>`;

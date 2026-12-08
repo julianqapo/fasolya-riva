@@ -3,8 +3,9 @@
 // (owner, 2026-11-27; ui-instructions.txt section 2). Desktop: Blanc's white side menu (the business's initials, the
 // pages, the user card) and the page: a slim top bar (title, what the page is for, the page's own tools, the "?" at its
 // end) over the page's parts, edge to edge. Tablet: the same; upright, the side menu narrows to a rail of icons with
-// their names. Phone: a row with the page's tools and the "?", the large title, the page, its main action in a floating
-// bar, and a frosted tab bar whose chosen tab sits on an orange pill.
+// their names. Phone: one row with the business's initials, the large title (or Back, with the title under it), the
+// page's buttons and the "?", then the page, its main action in a floating bar, and a frosted tab bar whose chosen tab
+// sits on an orange pill.
 // Moving between pages (ui-instructions.txt section 6, Page changes): the active item's highlight slides to the new
 // item; the page's content fades and moves 12px away, and the new one comes in from 12px, overlapping by 50ms; mirrored
 // in right-to-left. The top bar stays put (only its words change), so the "?" never moves with an animation.
@@ -57,7 +58,7 @@ type Props = {
   bandEnd?: boolean;          // the tools sit at the top bar's end, beside the "?", as the playground's Floor, Kitchen and
                               // Bill have them (parked/apple-design/); otherwise right after the title
   back?: ReactNode;           // a Back button before the title on a large screen and a tablet (the Bill, opened from the
-                              // Floor, as designed); the phone has its own Back above the large title
+                              // Floor, as designed); on the phone it keeps the badge's row and the large title goes under it
   phoneActions?: ReactNode;   // the page's main actions, in the floating bar above the tab bar on phones
   width?: "reading" | "full"; // reading pages center at 896px; working pages use the full width
   focus?: boolean;            // a tablet hides the side menu so the work gets the whole width (the Kitchen, as in the
@@ -223,8 +224,12 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
     return (
       <div className={`${styles.shell} ${styles.phone} ${styles.fit}`}>
         <header className={styles.phoneHead}>
-          <div className={styles.phoneRow}><MonogramBadge name={businessName} /><span className={styles.spacer} />{headerActions}</div>
-          <h1 className={styles.largeTitle}>{title}</h1>
+          {/* the large title on the badge's row, so no empty row sits above it (owner, 2026-12-08); a page opened from
+              another keeps its Back on that row and the title under it, as the customer app does (the Bill's "Table 15"
+              broke onto two lines beside Floor, Print, QR and "?") */}
+          <div className={styles.phoneRow}><MonogramBadge name={businessName} />
+            {back ? <>{back}<span className={styles.spacer} /></> : <h1 className={styles.largeTitle}>{title}</h1>}{headerActions}</div>
+          {back && <h1 className={styles.largeTitle}>{title}</h1>}
           <p className={styles.subtitle}>{subtitle}</p>
           {band && <div className={styles.phoneTools}>{band}</div>}
         </header>

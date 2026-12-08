@@ -10,7 +10,8 @@
 -- CALLED BY: stock page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    those of fn_record_movement
+-- ERRORS:    those of fn_record_movement, and OVERPAY when its invoice is paid more than it would come to: the
+--            supplier's refund first (trg_invoice_paid_above_total, 0254)
 
 CREATE FUNCTION public.record_return_to_supplier(p_request_key uuid, p_id_product_finish bigint, p_quantity numeric, p_note text DEFAULT NULL)
 RETURNS jsonb

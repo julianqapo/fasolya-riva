@@ -149,6 +149,10 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `Switch` — an on/off switch (sold now, a setting): the knob slides (transform only), the track takes the accent;
   `hideLabel` keeps the words for screen readers only; `touch` makes it a 48px target. The help check treats it as a
   button (it needs a `data-help`).
+- `Checkbox` — a tick box beside its words, the whole row tappable (owner, 2026-12-08, first for Delete my account): a box
+  in tokens that takes the accent when ticked, its check drawn in by scale; a real checkbox underneath for keyboards and
+  screen readers; `touch` makes the row 48px. The help check treats it as a button (it needs a `data-help`). Why shared:
+  a page never builds its own input.
 - `TileStrip` / `TileAdd` — a page's sections or filters in its top bar, as Apple's segmented switch: a grey strip, each
   option a name and its count, the chosen one a white chip that glides from option to option; with more options than room it
   wraps onto another line, never sliding with an option cut at its edge (owner, 2026-11-30, STRICT SCREEN RULES 14;
@@ -211,8 +215,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   shrink back into it on a tap outside. The app gives the notices and what their buttons do (the customer app:
   frame.tsx, alerts.logic.ts). Why shared: one bell, the same on every page of every app.
 - `HelpButton` — the "?" of every page, always the last thing in the page's top bar (HELP AT THE END OF THE TOP BAR;
-  pages pass it as `headerActions`, and `AppShell` puts it there, on the phone at the end of the row above the large
-  title): turns, then opens the page's help with only what matters (the purpose in one line, at most 3
+  pages pass it as `headerActions`, and `AppShell` puts it there, on the phone at the end of the large
+  title's row): turns, then opens the page's help with only what matters (the purpose in one line, at most 3
   steps, at most 2 things good to know, the buttons folded behind one row); each button opens its own explanation on
   top, with a red warning when it cannot be undone.
   The help's shape is `PageHelp` / `HelpEntry` in `help.ts`; every text is a translation key. Until its help has been

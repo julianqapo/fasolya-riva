@@ -116,6 +116,8 @@
 --   trg_invoice_lock_fields          BEFORE UPDATE (supplier, currency, rate, number) → triggers/fn_invoice_lock_fields.sql
 --   trg_invoice_recompute_final_total AFTER UPDATE WHEN total changes → triggers/fn_invoice_recompute_final_total.sql (A)
 --   trg_invoice_supplier_summary     AFTER UPDATE WHEN final_total or amount_paid change → triggers/fn_supplier_summary_recompute.sql
+--   trg_invoice_paid_above_total     BEFORE UPDATE WHEN final_total goes down below amount_paid, skips sync pushes
+--                                    → triggers/fn_invoice_paid_above_total.sql (OVERPAY, 0254)
 -- FUNCTIONS:     rpc/create_invoice.sql, rpc/record_invoice_payment.sql, rpc/receive_stock.sql,
 --                rpc/fn_reconcile_fix.sql (nightly recount, run_daily_jobs)
 -- RULES:
@@ -123,6 +125,9 @@
 --     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   Supplier, currency, rate and number never change (INVOICE_LOCKED).
 --   Never hard-deleted (SOFT-DELETE RULE).
+--   Its total never goes down below what is paid on it (OVERPAY; sql/RULES.md: INVOICE PAID ABOVE TOTAL RULE, 0254):
+--     a delete, return, correction or discount waits for the supplier's refund. Why: a deleted paid batch left
+--     Abu Ali's invoice at 0 owed and 100,000 paid, so the same crates entered again could be paid twice.
 --   No currency-match constraint on invoice_transaction.
 --     The invoice currency and the payment currency are independent.
 --     A USD invoice can be paid with IQD cash; a base-IQD invoice can be paid

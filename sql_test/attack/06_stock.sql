@@ -90,7 +90,12 @@ SELECT atk.refused(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid
 SELECT atk.refused(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 3, NULL, 'production', NULL)$$, 'NEGATIVE_VALUE', 'H11 no total');
 SELECT atk.refused(atk.owner(902), format('SELECT public.correct_batch(%s, 3, -1, %L)', :h11b, 'x'), 'NEGATIVE_VALUE', 'H11 a correction to a negative total');
 SELECT atk.refused(atk.owner(901), format('SELECT public.correct_batch(%s, 3, 9000, %L)', :h11b, 'x'), 'NOT_FOUND', 'H11 another business corrects the batch');
--- a return takes its share of the total off: 1 of 3 → 3,333.333; the last 2 → 6,666.667, so all 3 come off as exactly 10,000
+-- a return takes its share of the total off: 1 of 3 → 3,333.333; the last 2 → 6,666.667, so all 3 come off as exactly 10,000.
+-- The invoice is paid, so the supplier's refund comes first (INVOICE PAID ABOVE TOTAL RULE, 0254)
+SELECT atk.refused(atk.owner(902), format('SELECT public.record_return_to_supplier(gen_random_uuid(), %s, 1)', :h11b), 'OVERPAY',
+  'H11 a carton back before the supplier''s refund (0254)');
+SELECT atk.allowed(atk.owner(902), format($$SELECT public.record_invoice_payment(gen_random_uuid(), %s, 'refund', 10000, 5000, 'cash')$$, :h11inv),
+  'H11 allowed: the supplier gives the 10,000 back');
 SELECT atk.allowed(atk.owner(902), format('SELECT public.record_return_to_supplier(gen_random_uuid(), %s, 1)', :h11b), 'H11 allowed: 1 carton back to the supplier');
 SELECT is((SELECT total FROM public.invoice WHERE id_business = 902 AND id = :h11inv), 6666.667, 'H11 the return took its share, 3,333.333, off the invoice');
 SELECT atk.allowed(atk.owner(902), format('SELECT public.record_return_to_supplier(gen_random_uuid(), %s, 2)', :h11b), 'H11 allowed: the last 2 back');

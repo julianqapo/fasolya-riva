@@ -833,7 +833,9 @@ WRITE-FLOW RULE:
                                    and business_summary.
                                 5. If the invoice is now paid more than its new final_total, it
                                    raises OVERPAY and saves nothing: staff record the supplier's
-                                   refund first (record_invoice_payment, type 'refund').
+                                   refund first (record_invoice_payment, type 'refund'). The
+                                   invoice table holds the same rule for every other way its
+                                   total goes down (INVOICE PAID ABOVE TOTAL RULE).
                                 6. UPDATE reservation_order SET price_buy = the new cost_base
                                    WHERE id_business = this business AND id_product_finish = this
                                    batch. fn_reservation_apply_line then fixes each active line's
@@ -3074,7 +3076,7 @@ ERROR LAYERS RULE (closed decision):
   Why: a fixed key is needed to translate, and the row is needed to debug; reading them from
   the English message text would break whenever a message is reworded.
   Codes in use: OVERPAY (a supplier invoice that already has goods paid more than its total,
-  PAYING A SUPPLIER IN ADVANCE; a bill may be paid more
+  PAYING A SUPPLIER IN ADVANCE; its total lowered below what is paid, INVOICE PAID ABOVE TOTAL RULE; a bill may be paid more
   while it is open, OPEN BILL RULE), DEBT_OVERPAY (a debt payment or forgiveness more than is still owed on its bill, BILL
   DEBT RULE), INSUFFICIENT_STOCK, BILL_CLOSED (no new items on a
   closed bill, and it must stay balanced: CLOSED BILL BALANCE RULE), BILL_UNPAID (close_bill on
@@ -4936,6 +4938,27 @@ cancellations of refunds (a refund is negative, so cancelling it adds the money 
     Safe against two tablets: the check reads "has a batch" after locking the invoice, and
     every new batch locks the same invoice first (fn_invoice_apply_stock), so a batch saved
     at the same second waits (LOCK BEFORE READ).
+
+INVOICE PAID ABOVE TOTAL RULE (closed decision, owner 2026-12-08; 0254): a supplier invoice's total
+may never go DOWN below what is already paid on it, whatever lowers it: a batch deleted
+(delete_unused_batch), goods returned to the supplier (record_return_to_supplier), a batch
+corrected (correct_batch), a discount (set_discount), or a row written straight into a table.
+It is refused with OVERPAY and nothing is saved: staff record the supplier's refund first
+(record_invoice_payment, type 'refund'), then make the change. Held by the table:
+trg_invoice_paid_above_total, BEFORE UPDATE ON invoice WHEN final_total goes down and
+amount_paid > the new final_total (DATABASE IS THE GATE RULE). It skips sync pushes (the shop
+PC already checked it) and lets only the nightly recount through (app.reconcile, which writes
+the true values whatever they are).
+  Why: before 0254 only correct_batch and set_discount checked it, so a delete or a return left
+  an invoice paid above its total. Example: Abu Ali's invoice of 100,000 is paid in full by card;
+  staff delete its unused batch to enter it again under the right product; the invoice said 0
+  owed, 100,000 paid, "paid", the Suppliers page showed Abu Ali owing us 100,000, and the
+  crates entered again on a new invoice looked unpaid, so he could be paid twice.
+  Also for money paid in advance: once goods are on the invoice its total never goes further
+  down until the refund, not even by deleting or returning its last batch. Why: "no goods
+  left" cannot tell money paid before the goods came from money paid for goods that were then
+  deleted, and Abu Ali's invoice above has exactly one batch. A total that only goes up (goods
+  received below what was paid in advance, PAYING A SUPPLIER IN ADVANCE) is never refused.
 
 BEFORE INSERT on invoice_transaction,
 if v_type IN ('payment','refund','write_off') AND v_amount_inv > 0:

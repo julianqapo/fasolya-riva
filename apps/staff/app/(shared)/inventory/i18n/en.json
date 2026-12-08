@@ -79,7 +79,7 @@
   "error.MOVEMENT_LINKED": "A sale is undone from its bill, not here.",
   "error.BATCH_TOO_SMALL": "More than that already left this batch. Write a bigger number.",
   "error.BATCH_BUSY": "A bill used this batch just now. Try again.",
-  "error.OVERPAY": "The invoice was paid more than this new total. Check the amount.",
+  "error.OVERPAY": "The invoice is already paid more than it would come to. Record the supplier's refund on the invoice first.",
   "error.BATCH_HAS_MOVEMENTS": "Something already left this batch, so it cannot be deleted. Correct it instead.",
   "error.PRODUCT_IS_PREPARED": "This product is made to order in the kitchen; it has no stock.",
   "error.QUANTITY_REQUIRED": "Write how many, like 2 or 0.5.",
