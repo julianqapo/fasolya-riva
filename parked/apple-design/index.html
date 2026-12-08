@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- parked/apple-design/index.html — the redesign preview page: every look on one page. Drawn here and clickable: Fasolya, Mono, Graphite, Apple-like and Apple-like + Blanc menu (the owner's favourite: exactly Apple-like, only the side menu from Blanc). Live from signature.html in a frame: Saffron, Bento, Maison, Trio, Navy x orange, Navy x yellow, Blanc. Not decided yet. Open through a local server; jakarta.woff2 must sit next to it. -->
+<!-- parked/apple-design/index.html — the redesign preview page: every look on one page. Drawn here and clickable: Fasolya, Mono, Graphite, Apple-like and Apple-like + Blanc menu (the owner's favourite: exactly Apple-like, only the side menu from Blanc), and its two dark variants to compare, midnight and navy. Live from signature.html in a frame: Saffron, Bento, Maison, Trio, Navy x orange, Navy x yellow, Blanc. Not decided yet. Open through a local server; jakarta.woff2 must sit next to it. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -194,6 +194,18 @@ body.ab .device.dark .tab.on svg{background:#FF7A2E;color:#120F0C}
 /* orange now means open or press here, so "wants bill" turns raspberry as in Blanc */
 body.ab .s-bill{color:#B83A63}body.ab .s-bill .dot{background:#B83A63}
 body.ab .device.dark .s-bill{color:#E8679A}body.ab .device.dark .s-bill .dot{background:#E8679A}
+/* Two dark variants of Apple-like + Blanc menu (owner, 2026-12-08: "would navy look better than black?"); light is unchanged.
+   Midnight: blacks with a hint of blue, still neutral. Navy: a real navy, to compare. */
+body.mid .device.dark{--bg-grouped:#0B0D12;--bg:#171A21;--bg2:#171A21;--sidebar:#12141A;--toolbar:rgba(23,26,33,.86);
+  --sep:#2A2E37;--fill:rgba(130,140,160,.2);--label2:rgba(230,233,242,.66);--label3:rgba(230,233,242,.34)}
+body.mid .device.dark .side{background:#12141A;border-inline-end-color:rgba(230,233,242,.08)}
+body.mid .device.dark .nav,body.mid .device.dark .abrand small{color:#9A9DA6}
+body.mid .device.dark .nav svg,body.mid .device.dark .me{background:#1E222B;color:#9A9DA6}
+body.nvy .device.dark{--bg-grouped:#0B1530;--bg:#142247;--bg2:#142247;--sidebar:#0F1A3A;--toolbar:rgba(20,34,71,.88);
+  --sep:#26365F;--fill:rgba(120,140,190,.22);--label2:rgba(225,232,250,.68);--label3:rgba(225,232,250,.36)}
+body.nvy .device.dark .side{background:#0F1A3A;border-inline-end-color:rgba(225,232,250,.1)}
+body.nvy .device.dark .nav,body.nvy .device.dark .abrand small{color:#9AA6C4}
+body.nvy .device.dark .nav svg,body.nvy .device.dark .me{background:#1B2B55;color:#9AA6C4}
 *{box-sizing:border-box;margin:0}
 body{background:#d9dbe0;min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:18px;padding:18px}
 body.dk{background:#2a2b2f}
@@ -380,7 +392,7 @@ tr.sel .bar{background:rgba(255,255,255,.3)}tr.sel .bar i{background:#fff}
 <body class="own">
 <div class="pick">
   <div class="seg"><button class="on" onclick="location.href='index.html'">Staff looks</button><button onclick="location.href='studio.html'">Staff studio</button><button onclick="location.href='customer.html'">Customer looks</button></div>
-  <div class="seg" id="look"><button class="on" data-l="own">Fasolya look</button><button data-l="mono">Mono (Apple × X × Grok)</button><button data-l="graph">Graphite (my pick)</button><button data-l="apple">Apple-like</button><button data-l="ab">Apple-like + Blanc menu</button><button data-l="saffron">Saffron (live)</button><button data-l="bento">Bento (live)</button><button data-l="maison">Maison (live)</button><button data-l="trio">Trio: Bento × Mono × Apple (live)</button><button data-l="navy">Navy × orange (live)</button><button data-l="navyy">Navy × yellow (live)</button><button data-l="blanc">Blanc: white × orange (live)</button></div>
+  <div class="seg" id="look"><button class="on" data-l="own">Fasolya look</button><button data-l="mono">Mono (Apple × X × Grok)</button><button data-l="graph">Graphite (my pick)</button><button data-l="apple">Apple-like</button><button data-l="ab">Apple-like + Blanc menu</button><button data-l="abmid">Apple-like + Blanc, dark midnight</button><button data-l="abnvy">Apple-like + Blanc, dark navy</button><button data-l="saffron">Saffron (live)</button><button data-l="bento">Bento (live)</button><button data-l="maison">Maison (live)</button><button data-l="trio">Trio: Bento × Mono × Apple (live)</button><button data-l="navy">Navy × orange (live)</button><button data-l="navyy">Navy × yellow (live)</button><button data-l="blanc">Blanc: white × orange (live)</button></div>
   <div class="seg" id="scr"><button class="on" data-s="">Bill</button><button data-s="F">Floor</button><button data-s="I">Inventory</button><button data-s="K">Kitchen</button></div>
   <div class="seg" id="dev">
     <button class="on" data-d="mac">MacBook</button><button data-d="ipad">iPad</button><button data-d="iphone">iPhone</button>
@@ -749,7 +761,7 @@ dev.onclick=e=>{const b=e.target.closest('button');if(!b)return;dev.querySelecto
 scr.onclick=e=>{const b=e.target.closest('button');if(!b)return;scr.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));S=b.dataset.s;show();};
 mode.onclick=e=>{const b=e.target.closest('button');if(!b)return;mode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
  const dk=b.dataset.m==='dark';document.querySelectorAll('.device').forEach(x=>x.classList.toggle('dark',dk));document.body.classList.toggle('dk',dk);};
-look.onclick=e=>{const b=e.target.closest('button');if(!b)return;look.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));document.body.classList.toggle('own',!['apple','ab'].includes(b.dataset.l));document.body.classList.toggle('ab',b.dataset.l==='ab');document.body.classList.toggle('mono',b.dataset.l==='mono');document.body.classList.toggle('graph',b.dataset.l==='graph');};
+look.onclick=e=>{const b=e.target.closest('button');if(!b)return;look.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));const ab=['ab','abmid','abnvy'].includes(b.dataset.l);document.body.classList.toggle('own',!ab&&b.dataset.l!=='apple');document.body.classList.toggle('ab',ab);document.body.classList.toggle('mid',b.dataset.l==='abmid');document.body.classList.toggle('nvy',b.dataset.l==='abnvy');document.body.classList.toggle('mono',b.dataset.l==='mono');document.body.classList.toggle('graph',b.dataset.l==='graph');};
 note.textContent=notes.mac;addEventListener('resize',fit);fit();
 
 // Live designs (Saffron, Bento) run in signature.html inside the frame; this page's switches drive it.
