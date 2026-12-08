@@ -9,6 +9,7 @@ import { startDevServer, devSkip as skip, type DevServer } from "./dev-server.in
 import { supabaseCorrections } from "./corrections.ts";
 import { supabaseBills } from "./bills.ts";
 import { supabaseMenu } from "./menu.ts";
+import { supabaseCustomers } from "./customers.ts";
 import { newRequestKey } from "../request-key.ts";
 import { errorCode } from "../errors.ts";
 import { leftToPay, type BillsDb } from "../bills.ts";
@@ -102,4 +103,28 @@ test("a payment saved wrong: the right method and amount; the old row is cancell
   const b = await balanced();
   assert.equal((await pay()).amount, second.amount - 500);
   assert.ok(b.money.some((m) => m.type === "write_off" && m.amount === 500 && !m.cancelled), "the 500 short is written off");
+});
+
+test("money back off the tabs staff leave ticked (SEVERAL ON THE TAB RULE, 0253): an unticked tab stays, the rest goes back by card", { skip }, async () => {
+  const customers = supabaseCustomers(await dev.owner(1), () => {});
+  const find = async (name: string) => (await customers.list()).find((c) => c.name === name)?.id ?? await customers.findOrAdd(name, null);
+  const ali = await find("Tab test Ali"), omar = await find("Tab test Omar");
+  const id = await bills.openBill(newRequestKey(), null, "takeaway");
+  opened.push(id);
+  await bills.send(newRequestKey(), id, [{ idProduct: dish, quantity: 2 }]);
+  await ownerBills.pay(newRequestKey(), id, { amount: price, idCurrency: base, method: "card", change: 0 });
+  await ownerBills.close(newRequestKey(), id, { way: "split", debts: [{ idCustomer: ali, amount: price - 1000 }, { idCustomer: omar, amount: 1000 }], writeOff: 0, note: "" });
+  const onTab = async (who: number) => (await ownerBills.bill(id)).money.filter((m) => m.type === "debt" && m.customer?.id === who).reduce((n, m) => n + m.amount, 0);
+  assert.equal(await code(owner.refund(newRequestKey(), id, 1500, "card", "cold", [{ idCustomer: omar, amount: 1001 }])), "BILL_CHANGED", "more than Omar owes");
+  assert.equal(await code(owner.refund(newRequestKey(), id, 1500, "card", "cold", [{ idCustomer: omar, amount: 1600 }])), "INVALID_VALUE", "more than goes back");
+  assert.equal(await code(owner.refund(newRequestKey(), id, price + 1, "card", "cold", [])), "REFUND_MORE_THAN_PAID", "only the card's money came in");
+  // Ali unticked, 500 off Omar's tab: the other 1,000 goes back by card
+  await owner.refund(newRequestKey(), id, 1500, "card", "cold", [{ idCustomer: omar, amount: 500 }]);
+  assert.deepEqual([await onTab(ali), await onTab(omar)], [price - 1000, 500], "Ali's tab stays; 500 came off Omar's");
+  const b = await ownerBills.bill(id);
+  assert.deepEqual(b.money.filter((m) => m.type === "refund").map((m) => [m.method, m.amount]), [["card", -1000]]);
+  assert.equal(b.paid, b.finalTotal, "the closed bill stays balanced");
+  // nobody chosen: everyone on the tab, the first put on it first
+  await owner.refund(newRequestKey(), id, 300, "card", "cold");
+  assert.equal(await onTab(ali), price - 1300, "off Ali's tab first");
 });

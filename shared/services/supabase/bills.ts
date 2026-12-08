@@ -82,8 +82,10 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
           .select("id, parent_order_id, id_product, quantity, price_sell, note, is_done, created_at, product:product!reservation_order_product_fkey(name), staff:staff!reservation_order_staff_fkey(username, is_admin)")
           .eq("id_reservation", id).eq("is_deleted", false).order("id").range(from, from + PAGE - 1))).then(fullLines),
         allPages((from) => rows<{ id: number; type: string; payment_method: string | null; amount: number | string; id_currency: number; is_change: boolean;
-          id_reversed_transaction: number | null; created_at: string }[]>(client.from("reservation_transaction")
-          .select("id, type, payment_method, amount, id_currency, is_change, id_reversed_transaction, created_at").eq("id_reservation", id).order("id").range(from, from + PAGE - 1))),
+          id_reversed_transaction: number | null; created_at: string; amount_in_base_currency: number | string; id_business_customer: number | null;
+          customer: { name: string } | { name: string }[] | null }[]>(client.from("reservation_transaction")
+          .select("id, type, payment_method, amount, id_currency, is_change, id_reversed_transaction, created_at, amount_in_base_currency, id_business_customer, customer:business_customer!reservation_transaction_customer_fkey(name)")
+          .eq("id_reservation", id).order("id").range(from, from + PAGE - 1))),
         rows<{ type: "amount" | "percent"; value: number | string } | null>(client.from("reservation_discount")
           .select("type, value").eq("id_reservation", id).maybeSingle()),
         currencies(),
@@ -104,7 +106,8 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
           price: Number(l.price_sell), note: l.note, isDone: l.is_done, createdAt: new Date(l.created_at) })),
         money: money.map((m): BillMoney => ({ id: m.id, type: m.type, method: m.payment_method as BillMoney["method"], amount: Number(m.amount),
           currency: cur.find((c) => c.id === m.id_currency) ?? base, isChange: m.is_change, isReversal: m.id_reversed_transaction !== null,
-          cancelled: reversed.has(m.id), createdAt: new Date(m.created_at) })),
+          cancelled: reversed.has(m.id), createdAt: new Date(m.created_at), base: Number(m.amount_in_base_currency),
+          customer: m.id_business_customer !== null ? { id: m.id_business_customer, name: one(m.customer)?.name ?? "" } : null })),
         currencies: cur, base,
         // only rates into the base count: a base switched later leaves old rows into the old base (fn_current_rate)
         rates: Object.fromEntries(rates.filter((r) => r.id_currency_from !== base.id).map((r) => [r.id_currency_from, String(r.rate)])),
@@ -133,8 +136,10 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
         p_keep_change: s.keepChange ?? false });
       if (s.way === "debt") Object.assign(args, { p_settle_way: "debt", p_id_business_customer: s.idCustomer });
       if (s.way === "write_off") Object.assign(args, { p_settle_way: "write_off", p_note: s.note });
-      if (s.way === "split") Object.assign(args, { p_settle_way: "split", p_debt_amount: s.debt, p_write_off_amount: s.writeOff,
-        p_id_business_customer: s.idCustomer, p_note: s.note || null, p_id_debt_request: s.debtRequest ?? null, p_name: s.name?.trim() || null });
+      // SEVERAL ON THE TAB RULE (0253): every person's part in p_debts, in the order staff added them; nobody on a tab: 0
+      if (s.way === "split") Object.assign(args, { p_settle_way: "split", p_write_off_amount: s.writeOff, p_note: s.note || null,
+        ...(s.debts.length ? { p_debts: s.debts.map((d) => ("idCustomer" in d ? { id_business_customer: d.idCustomer, amount: d.amount }
+          : { id_debt_request: d.debtRequest, amount: d.amount, ...(d.name?.trim() ? { name: d.name.trim() } : {}) })) } : { p_debt_amount: 0 }) });
       // every input named, so the call matches close_bill's one signature whatever was left out
       await call("close_bill", { p_request_key: args.p_request_key, p_id_reservation: args.p_id_reservation, p_settle_way: args.p_settle_way ?? null,
         p_amount: args.p_amount ?? null, p_id_currency: args.p_id_currency ?? null, p_payment_method: args.p_payment_method ?? null,
@@ -142,7 +147,7 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
         p_keep_change: args.p_keep_change ?? false, p_id_business_customer: args.p_id_business_customer ?? null,
         p_refund_method: args.p_refund_method ?? "cash", p_note: args.p_note ?? null,
         p_debt_amount: args.p_debt_amount ?? null, p_write_off_amount: args.p_write_off_amount ?? null,
-        p_id_debt_request: args.p_id_debt_request ?? null, p_name: args.p_name ?? null });
+        p_id_debt_request: args.p_id_debt_request ?? null, p_name: args.p_name ?? null, p_debts: args.p_debts ?? null });
     },
     async debts(idBill) {
       const d = await call<{ people: { id_join: number; nickname: string | null }[]; requests: { id: number; id_join: number; nickname: string | null;

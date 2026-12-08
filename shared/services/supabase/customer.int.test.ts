@@ -213,7 +213,7 @@ test("chat: Lana asks Sara, Sara accepts, they write; a block ends it and Lana c
 
 test("a debt: staff ask Sara at table 5 by her nickname; she denies, is asked again and confirms with her phone; only then the bill closes on her", { skip }, async () => {
   const five = opened[0];
-  const split = (debtRequest: number) => ({ way: "split" as const, debt: 15000, idCustomer: null, writeOff: 0, note: "", debtRequest });
+  const split = (debtRequest: number) => ({ way: "split" as const, debts: [{ debtRequest, amount: 15000 }], writeOff: 0, note: "" });
   const seat = (await bills.debts(five)).people.find((p) => p.nickname === "Sara")!;
   assert.deepEqual(Object.keys(seat).sort(), ["idJoin", "nickname"], "staff see who sits there, never a phone or an email");
   // her own customer row picked by hand is refused: joining is not agreeing to pay later

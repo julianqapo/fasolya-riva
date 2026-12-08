@@ -24,10 +24,12 @@ test("Suppliers: one currency is said, not asked", () => {
   for (const l of LANGS) assert.match(json(`(shared)/suppliers/i18n/${l}.json`).invoice_in, /\{code\}/, l);
 });
 
-test("Corrections: both refund windows say the debt and write-off come off first", () => {
+test("Corrections: every money-back window lists the people on the bill's debt; both refund windows say the write-off comes off first", () => {
   const src = read("(shared)/corrections/corrections.sections.tsx");
   assert.equal(src.match(/t\("debt_first"/g)?.length, 2);
-  assert.match(read("(shared)/corrections/corrections.logic.ts"), /m\.type === "debt" \|\| m\.type === "write_off"/);
+  // SEVERAL ON THE TAB RULE (0253): money back, items back and a payment fixed upwards each list everyone on the bill's debt
+  assert.equal(src.match(/<TabChoice /g)?.length, 3);
+  assert.match(read("(shared)/corrections/corrections.logic.ts"), /m\.type === "write_off" \|\| m\.type === "debt_write_off"/);
   for (const l of LANGS) assert.match(json(`(shared)/corrections/i18n/${l}.json`).debt_first, /\{amount\}/, l);
 });
 

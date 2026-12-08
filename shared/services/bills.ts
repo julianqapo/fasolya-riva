@@ -27,9 +27,10 @@ export type FloorData = { base: Currency; places: Place[]; bills: OpenBill[]; bo
 export type BillLine = { id: number; idProduct: number; name: LocalText; quantity: number; price: number; note: string | null;
   isDone: boolean; createdAt: Date };
 
-/** One money row of a bill: a payment, a debt, a write-off, a refund, a tip… `cancelled`: a reversal row undid it. */
+/** One money row of a bill: a payment, a debt, a write-off, a refund, a tip… `cancelled`: a reversal row undid it.
+ *  `base`: the amount in the base currency; `customer`: whose tab a debt, a debt paid back or a debt forgiven is on. */
 export type BillMoney = { id: number; type: string; method: PaymentMethod | null; amount: number; currency: Currency;
-  isChange: boolean; isReversal: boolean; cancelled: boolean; createdAt: Date };
+  isChange: boolean; isReversal: boolean; cancelled: boolean; createdAt: Date; base: number; customer: { id: number; name: string } | null };
 
 export type Discount = { type: "amount" | "percent"; value: number };
 
@@ -68,14 +69,17 @@ export type SendLine = { idProduct: number; quantity: number; note?: string };
 export type Payment = { amount: number; idCurrency: number; method: PaymentMethod; change: number; changeIdCurrency?: number; keepChange?: boolean;
   payFor?: number };
 
+/** One person's part of a bill on their tab when it closes (SEVERAL ON THE TAB RULE, 0253): a customer without the app, or a
+ *  guest with the app through the request they confirmed for exactly this amount (DEBT CONFIRMED FIRST RULE), with their full
+ *  name when the account's name is already another customer's (CUSTOMER NAME RULE). Base currency. */
+export type DebtPart = { idCustomer: number; amount: number } | { debtRequest: number; amount: number; name?: string };
+
 /** How close_bill settles what is still open: nothing left (an overpaid bill gives the extra back by `refundMethod`, cash
- *  when not given), a payment, a debt on a customer, a write-off, or 'split': part on a customer's debt and part written
- *  off, the two exactly what is left (0229). */
-/** debtRequest: the request a customer with the app confirmed (DEBT CONFIRMED FIRST RULE), instead of idCustomer; name: their
- *  full name when the account's name is already another customer's (CUSTOMER NAME RULE). */
+ *  when not given), a payment, a debt on a customer, a write-off, or 'split': parts on the tabs of the people at the table
+ *  and part written off, together exactly what is left (0229, 0253). */
 export type Settle = { way: "none"; refundMethod?: PaymentMethod } | ({ way: "payment" } & Payment) | { way: "debt"; idCustomer: number }
   | { way: "write_off"; note: string }
-  | { way: "split"; debt: number; idCustomer: number | null; writeOff: number; note: string; debtRequest?: number; name?: string };
+  | { way: "split"; debts: DebtPart[]; writeOff: number; note: string };
 
 /** A debt asked of a customer with the app who sits at the bill (DEBT CONFIRMED FIRST RULE, 0235): their nickname, never a
  *  phone or an email; the name and the phone they shared only once they confirmed. */
@@ -119,6 +123,7 @@ export interface BillsDb {
    *  key again ("Try again" after a lost reply) returns the first result instead of ALREADY_CANCELLED (0231). */
   cancelMoney(requestKey: string, id: number, note: string): Promise<void>;
   /** Errors: BILL_UNPAID (also a split that is not exactly what is left), ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE,
+   *  INVALID_VALUE (one person twice on the tab), NEGATIVE_VALUE,
    *  CASH_BACK_TOO_BIG, NO_PERMISSION (a write-off without write_off_bill), BILL_CLOSED; for a debt on a
    *  customer with the app: DEBT_NEEDS_CONFIRMATION (picked from the list, not asked), DEBT_NOT_CONFIRMED, DEBT_DENIED,
    *  DEBT_AMOUNT_CHANGED, NOT_FOUND (the request was taken back), CUSTOMER_NAME_TAKEN (their name is another customer's: give

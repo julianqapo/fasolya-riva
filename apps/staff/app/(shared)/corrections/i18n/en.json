@@ -28,6 +28,7 @@
   "kind.payment": "Payment",
   "kind.change": "Change",
   "kind.debt": "Debt",
+  "kind.debt_off": "Off the debt",
   "kind.debt_payment": "Debt paid",
   "kind.write_off": "Written off",
   "kind.debt_write_off": "Debt written off",
@@ -44,7 +45,7 @@
   "given_back_by": "Given back by",
   "money_back_title": "Money back — Bill #{n}",
   "money_back_hint": "The bill stays; its discount grows by what goes back.",
-  "debt_first": "Up to {amount} comes off this bill's debt and write-off first; only the rest is handed back.",
+  "debt_first": "Up to {amount} written off on this bill comes off that first; only the rest is handed back.",
   "erase": "Erase one digit",
   "items_back_title": "Items back — Bill #{n}",
   "take_back": "Take back",
@@ -101,5 +102,15 @@
   "help.back.summary": "Goes back to the bills on the phone.",
   "help.back.step.1": "Your place in the list is kept.",
   "help.retry.summary": "Loads it again after a problem.",
-  "help.retry.step.1": "Check the internet, then tap it."
+  "help.retry.step.1": "Check the internet, then tap it.",
+  "tab.title": "Off their debt first",
+  "tab.owes": "owes {amount}",
+  "tab.amount": "How much off their debt",
+  "tab.hint": "Empty: all they owe. Untick to leave a debt as it is.",
+  "error.REFUND_MORE_THAN_PAID": "More would go back as money than came in on this bill. Take the rest off a debt.",
+  "error.BILL_CHANGED": "Someone paid part of their debt meanwhile. The bill was refreshed; check the amounts.",
+  "error.MORE_THAN_OWED": "A part is more than that person still owes on this bill.",
+  "error.TAB_MORE_THAN_BACK": "The parts off the debts add up to more than goes back.",
+  "help.tab.summary": "Takes the money back off this person's debt first.",
+  "help.tab.step.1": "Type a part, or leave it empty for all they owe."
 }

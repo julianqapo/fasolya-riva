@@ -103,6 +103,13 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-08, several on the tab (SEVERAL ON THE TAB RULE, 0253), on the dev database with rows made through the app (bills
+6349 and 6369 at table 15, closed on Omar and Ali): `ui-sweep.js` at all 13 sizes in English and Arabic on the Bill's Close
+window (the "On their debt" list with two people and the New customer fields), and on Corrections' Money back (two people,
+MORE_THAN_OWED shown), Items back (two people, "choose how many" shown) and Fix a payment (the debt list revealed, "write the
+reason" shown): no fault. Found and fixed: a debt row below 0 read "Debt 500"; it now says "Off the debt" with the person's
+name under it. Not run: Syriac and Kurdish (by rule), light theme.
+
 2026-12-07, unslop pass (type scale, one section title, quiet buttons, Dashboard, customer Places title): `ui-sweep.js` on
 every staff page (16) at 1280×800, 1024×768, 768×1024, 390×844 and 360×600, and the customer's Places, Orders, History,
 Account and a place page at those sizes and 375×667, in English and Arabic, signed in on the dev database: no fault. Not

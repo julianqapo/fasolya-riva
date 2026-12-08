@@ -1,5 +1,6 @@
 -- correct_transaction(p_request_key uuid, p_id_transaction bigint, p_payment_method public.payment_method,
---   p_id_business_customer bigint, p_id_currency bigint, p_amount numeric, p_settle_way text, p_note text) RETURNS jsonb   [K]
+--   p_id_business_customer bigint, p_id_currency bigint, p_amount numeric, p_settle_way text, p_note text,
+--   p_debts jsonb DEFAULT NULL) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
 -- PURPOSE:   Fixes a bill money row saved with the wrong method (payment, refund, debt payment, tip), on the wrong customer
@@ -9,6 +10,8 @@
 --            settled in the same call: paid short → 'write_off' (needs 'write_off_bill') or 'debt' (p_id_business_customer);
 --            paid above → MONEY BACK with p_settle_way as the refund method.
 -- INPUTS:    p_request_key; the row; the right method / customer / currency / amount (NULL = keep); how a gap is settled; a note
+-- INPUTS (0253): p_debts, whose tab the money comes off and how much: [{"id_business_customer", "amount"}] (base currency);
+--            NULL = everyone on the bill's tab, the first put on it first; [] = nobody's (SEVERAL ON THE TAB RULE, fn_money_back)
 -- OUTPUT:    {"cancelled": id, "corrected": id, "settled": …}
 -- TABLES:    reservation, business_customer (lock), reservation_transaction (read, insert), log
 -- LOCKS:     business lock and staff row, request_key; the bill FOR UPDATE, then the customers FOR UPDATE
@@ -21,11 +24,13 @@
 -- CALLED BY: bill history screen
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, ALREADY_CANCELLED, CUSTOMER_INACTIVE,, AMOUNT_DECIMALS
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, ALREADY_CANCELLED, CUSTOMER_INACTIVE, AMOUNT_DECIMALS, BILL_CHANGED,
+--            REFUND_MORE_THAN_PAID (fn_money_back, 0253)
 --            DEBT_OVERPAY, DEBT_NEEDS_CONFIRMATION (moving a debt onto an app customer: DEBT CONFIRMED FIRST RULE), DEBT_NEEDS_INTERNET (the shop PC), INSUFFICIENT_FUNDS, RATE_MISSING, DEBT_ALREADY_PAID, CUSTOMER_REMOVED
 
 CREATE FUNCTION public.correct_transaction(p_request_key uuid, p_id_transaction bigint, p_payment_method public.payment_method,
-  p_id_business_customer bigint, p_id_currency bigint, p_amount numeric, p_settle_way text, p_note text)
+  p_id_business_customer bigint, p_id_currency bigint, p_amount numeric, p_settle_way text, p_note text,
+  p_debts jsonb DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -40,7 +45,7 @@ BEGIN
 BEGIN
     SELECT * INTO l FROM public.fn_staff_login('corrections');
     v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'correct_transaction', pg_catalog.jsonb_build_object(
-      't', p_id_transaction, 'm', p_payment_method, 'bc', p_id_business_customer, 'c', p_id_currency, 'a', p_amount, 'w', p_settle_way));
+      't', p_id_transaction, 'm', p_payment_method, 'bc', p_id_business_customer, 'c', p_id_currency, 'a', p_amount, 'w', p_settle_way, 'ds', p_debts));
     IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
     -- NUMBER LIMIT RULE (0144), MONEY IS A NUMBER RULE (0244): refused here, before the column would round it
     PERFORM public.fn_check_amount(p_amount, NULL, NULL);
@@ -116,7 +121,7 @@ BEGIN
         IF p_settle_way NOT IN ('cash', 'card', 'transfer') THEN
           PERFORM public.fn_raise('INVALID_VALUE', 'choose how the extra goes back: cash, card or transfer', 'reservation', o.id_reservation);
         END IF;
-        v_settled := public.fn_money_back(l.o_id_business, l.o_id_staff, o.id_reservation, -v_gap, p_settle_way::public.payment_method, p_note);
+        v_settled := public.fn_money_back(l.o_id_business, l.o_id_staff, o.id_reservation, -v_gap, p_settle_way::public.payment_method, p_note, p_debts);
       ELSIF v_gap > 0 THEN
         PERFORM public.fn_raise('INVALID_VALUE', 'the bill is now short: settle it as write_off or debt', 'reservation', o.id_reservation);
       END IF;
@@ -138,6 +143,6 @@ EXCEPTION WHEN check_violation THEN
 END;
 END
 $$;
-ALTER FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text) TO authenticated;
+ALTER FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text, jsonb) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text, jsonb) TO authenticated;

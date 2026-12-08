@@ -2,7 +2,8 @@
 // parked/apple-design/studio.html (owner, 2026-11-27): Today / 7 days / 30 days and the bill-number search at the end of the
 // top bar; the closed bills as the shared Table (Bill, Closed, Where, Total; newest first, 50 at a time), on the tablet and
 // phone a list; the bill picked in the detail column (its items and total, its money rows: a payment taps open its fix;
-// Items back and Money back); and the windows (money back, items back, fix a payment). Props in, callbacks out.
+// Items back and Money back); and the windows (money back, items back, fix a payment), each listing the people on the bill's
+// tab, ticked, with what they still owe (SEVERAL ON THE TAB RULE). Props in, callbacks out.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, Banknote, ChevronLeft, ChevronRight, CreditCard, Landmark, Minus, Plus, Receipt, RotateCcw, Search, TriangleAlert,
@@ -19,8 +20,9 @@ import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
-import { formatDateTime, formatMoney, formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
+import { formatDateTime, formatMoney, formatNumber, isolate, parseAmount, type Language } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
+import type { Currency } from "@fasolya/services/bills";
 import type { ClosedBill, ClosedPeriod } from "@fasolya/services/corrections";
 import { errorKey, fixable, type CorrectionsState } from "./corrections.logic.ts";
 import styles from "./corrections.module.css";
@@ -149,8 +151,9 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
           <div className={styles.sec}>{t("money")}</div>
           {d.money.filter((m) => !m.isReversal).map((m) => {
             const body = <>
-              <span className={styles.rowText}><span>{t(`kind.${m.isChange ? "change" : m.type}`)}{m.cancelled && <> <span className={styles.badgeOff}>{t("cancelled")}</span></>}</span>
-                {m.method && <span className={styles.subCell}>{t(`method.${m.method}`)}</span>}</span>
+              {/* a debt row below 0 is what money back took off that person's debt; the name says whose debt it is */}
+              <span className={styles.rowText}><span>{t(`kind.${m.isChange ? "change" : m.type === "debt" && m.amount < 0 ? "debt_off" : m.type}`)}{m.cancelled && <> <span className={styles.badgeOff}>{t("cancelled")}</span></>}</span>
+                {(m.method || m.customer) && <span className={styles.subCell}>{[m.method && t(`method.${m.method}`), m.customer?.name].filter(Boolean).join(" · ")}</span>}</span>
               <span className="numeric">{m.isChange ? "−" : ""}{money(Math.abs(m.amount), m.currency)}</span></>;
             return fixable(m)
               ? <button key={m.id} type="button" className={styles.moneyRow} data-help="fix-payment" onClick={(e) => s.open({ kind: "fix", money: m }, e.currentTarget.getBoundingClientRect())}>
@@ -170,6 +173,35 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
 function Problem({ t, code }: { t: T; code: string | null }) {
   return <Reveal show={!!code} gap={12}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{code ? t(errorKey(code)) : ""}</p></Reveal>;
 }
+/** Off whose tab the money comes first (SEVERAL ON THE TAB RULE, 0253): everyone on the bill's tab who still owes on it, ticked,
+ *  the first put on it first. Untick to leave a tab as it is; a part typed comes off exactly, an empty one takes all they owe of
+ *  what goes back. Example: Ali owes 40,000 and Omar 10,000; 30,000 back with Omar unticked comes off Ali's tab only. */
+function TabChoice({ t, language, s, touch, base }: P & { base: Currency }) {
+  if (s.tab.length === 0) return null;
+  return (
+    <div className={styles.tab}>
+      <span className={styles.label}>{t("tab.title")}</span>
+      <div className={styles.tabList}>
+        {s.tab.map((p) => {
+          const f = s.form.tab[p.id] ?? {};
+          return (
+            <div key={p.id} className={styles.tabRow}>
+              <div className={styles.tabHead}>
+                <Switch on={!f.off} label={isolate(p.name)} touch={touch} data-help="tab-person" onChange={(on) => s.setTab(p.id, { off: !on })} />
+                <span className={`numeric ${styles.subCell}`}>{t("tab.owes", { amount: formatMoney(p.owes, base.code, language) })}</span>
+              </div>
+              <Reveal show={!f.off} gap={8}>
+                <Input label={t("tab.amount")} touch={touch} inputMode="decimal" maxLength={20} value={f.amount ?? ""}
+                  onChange={(e) => s.setTab(p.id, { amount: e.target.value })} />
+              </Reveal>
+            </div>
+          );
+        })}
+      </div>
+      <p className={styles.hint}>{t("tab.hint")}</p>
+    </div>
+  );
+}
 function Method({ t, s, touch, label }: Pick<P, "t" | "s" | "touch"> & { label: string }) {
   return <Choice label={label} value={s.form.method} data-help="method" touch={touch} fill onPick={(v) => s.setForm("method", v)}
     options={METHODS.map((m) => ({ id: m.id, label: t(`method.${m.id}`), icon: m.icon }))} />;
@@ -188,6 +220,7 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
         {d && (
           <div className={styles.wrap}><div className={styles.grid2}>
             <div className={styles.form}>
+              <TabChoice t={t} language={language} s={s} touch={touch} base={d.base} />
               <Method t={t} s={s} touch={touch} label={t("given_back_by")} />
               {why}
               <p className={styles.hint}>{t("money_back_hint")}</p>
@@ -222,6 +255,7 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
               })}
             </div>
             <Switch on={s.form.toStock} label={t("to_stock")} touch={touch} data-help="to-stock" onChange={(on) => s.setForm("toStock", on)} />
+            <TabChoice t={t} language={language} s={s} touch={touch} base={d.base} />
             <Reveal gap={12} show={s.offFirst > 0}><p className={styles.hint}>{t("debt_first", { amount: d ? formatMoney(s.offFirst, d.base.code, language) : "" })}</p></Reveal>
             <Method t={t} s={s} touch={touch} label={t("money_given_back_by")} />
             {why}
@@ -239,6 +273,7 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
               <p className={styles.hint}>{t("fix_was", { what: t(`method.${fix.method}`), amount: formatMoney(fix.amount, fix.currency.code, language),
                 at: when(fix.createdAt, language) })}</p>
               <Method t={t} s={s} touch={touch} label={t("paid_by")} />
+              {d && <Reveal show={(parseAmount(s.form.amount) ?? 0) > fix.amount} gap={12}><TabChoice t={t} language={language} s={s} touch={touch} base={d.base} /></Reveal>}
               {why}
               <p className={styles.hint}>{t("fix_hint")}</p>
               <Problem t={t} code={s.problem} />

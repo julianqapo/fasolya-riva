@@ -12,18 +12,26 @@ export type ClosedSort = "bill" | "closed" | "where" | "total";
 /** `number`: a bill's number typed (it finds that bill in any period), or null for every bill of the period. */
 export type ClosedQuery = { period: ClosedPeriod; number: number | null; sort: ClosedSort; descending: boolean; offset: number };
 export type ClosedPage = { rows: ClosedBill[]; total: number };
+/** Whose tab money back comes off first, and how much (SEVERAL ON THE TAB RULE, 0253), in the order given: without an amount, as
+ *  much as they still owe on the bill of what is left, after the parts typed. Base currency. A list (even empty: nobody's tab)
+ *  instead of null, which takes it off everyone on the tab, the first put on it first. */
+export type TabPart = { idCustomer: number; amount?: number };
 
 export interface CorrectionsDb {
   /** One page of closed bills, sorted and counted by the database (list_closed_bills, TABLE READ RULE). Errors: NO_PERMISSION. */
   page(q: ClosedQuery): Promise<ClosedPage>;
-  /** Money back on a closed bill, nothing coming back (base currency). Errors: NOTE_REQUIRED, INVALID_VALUE (more than the
-   *  bill), INSUFFICIENT_FUNDS (cash: the drawer has less). */
-  refund(requestKey: string, idBill: number, amount: number, way: PaymentMethod, note: string): Promise<void>;
+  /** Money back on a closed bill, nothing coming back (base currency): off the tabs first (`tab`), then what was forgiven,
+   *  the rest by `way`. Errors: NOTE_REQUIRED, INVALID_VALUE (more than the bill; more off the tabs than goes back),
+   *  INSUFFICIENT_FUNDS (cash: the drawer has less), REFUND_MORE_THAN_PAID (more money than came in on the bill), NOT_FOUND
+   *  (a person not on its tab), BILL_CHANGED (more than they still owe), CUSTOMER_REMOVED. */
+  refund(requestKey: string, idBill: number, amount: number, way: PaymentMethod, note: string, tab?: TabPart[] | null): Promise<void>;
   /** Items back: each line and how many units of it. `backToStock`: they can be sold again (else recorded as damaged).
-   *  Errors: NOTE_REQUIRED, INVALID_VALUE (more units than the line had), INSUFFICIENT_FUNDS. */
-  returnItems(requestKey: string, idBill: number, items: { idLine: number; quantity: number }[], backToStock: boolean, way: PaymentMethod, note: string): Promise<void>;
+   *  Errors: NOTE_REQUIRED, INVALID_VALUE (more units than the line had), INSUFFICIENT_FUNDS, and those of refund. */
+  returnItems(requestKey: string, idBill: number, items: { idLine: number; quantity: number }[], backToStock: boolean, way: PaymentMethod, note: string,
+    tab?: TabPart[] | null): Promise<void>;
   /** A payment saved wrong: the right method and amount (in its own currency). A gap is settled in the same call: paid
-   *  short is written off, paid above goes back by `method`. Errors: NOTE_REQUIRED, INVALID_VALUE (nothing changes),
-   *  ALREADY_CANCELLED, NO_PERMISSION (a write-off needs write_off_bill), INSUFFICIENT_FUNDS. */
-  fixPayment(requestKey: string, idMoney: number, method: PaymentMethod, amount: number, oldAmount: number, note: string): Promise<void>;
+   *  short is written off, paid above goes back by `method` (off the tabs first, `tab`). Errors: NOTE_REQUIRED, INVALID_VALUE
+   *  (nothing changes), ALREADY_CANCELLED, NO_PERMISSION (a write-off needs write_off_bill), INSUFFICIENT_FUNDS, and those of
+   *  refund. */
+  fixPayment(requestKey: string, idMoney: number, method: PaymentMethod, amount: number, oldAmount: number, note: string, tab?: TabPart[] | null): Promise<void>;
 }

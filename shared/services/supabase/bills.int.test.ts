@@ -240,7 +240,7 @@ test("closing with a mix: a payment, then part on a customer's debt and part wri
   await waiter.send(newRequestKey(), id, [{ idProduct: burger, quantity: 3 }]);
   await waiter.pay(newRequestKey(), id, { amount: price * 3 - 3000, idCurrency: base, method: "card", change: 0 });
   assert.equal(leftToPay(await waiter.bill(id)), 3000);
-  const split = (debt: number, writeOff: number, note = "waited too long") => ({ way: "split" as const, debt, idCustomer, writeOff, note });
+  const split = (debt: number, writeOff: number, note = "waited too long") => ({ way: "split" as const, debts: [{ idCustomer, amount: debt }], writeOff, note });
   assert.equal(await code(owner.close(newRequestKey(), id, split(2500, 1000))), "BILL_UNPAID", "more than is left");
   assert.equal(await code(owner.close(newRequestKey(), id, split(1000, 1000))), "BILL_UNPAID", "less than is left");
   assert.equal(await code(waiter.close(newRequestKey(), id, split(2000, 1000))), "NO_PERMISSION", "writing off is the owner's");
@@ -249,6 +249,23 @@ test("closing with a mix: a payment, then part on a customer's debt and part wri
   const b = await owner.bill(id);
   assert.equal(b.isClosed, true);
   assert.deepEqual(b.money.filter((m) => m.type === "debt" || m.type === "write_off").map((m) => `${m.type}:${m.amount}`), ["debt:2000", "write_off:1000"]);
+});
+
+test("several people on the tab (SEVERAL ON THE TAB RULE, 0253): each takes a part, together with the write-off exactly what is left", { skip }, async () => {
+  const customers = supabaseCustomers(await dev.owner(), () => {});
+  const other = (await customers.list()).find((c) => c.name === "Split test 2")?.id ?? await customers.findOrAdd("Split test 2", null);
+  const id = await open(null);
+  await waiter.send(newRequestKey(), id, [{ idProduct: burger, quantity: 2 }]);
+  const total = price * 2;
+  const two = (a: number, b: number) => ({ way: "split" as const, debts: [{ idCustomer, amount: a }, { idCustomer: other, amount: b }], writeOff: 0, note: "" });
+  assert.equal(await code(owner.close(newRequestKey(), id, two(total - 1000, 500))), "BILL_UNPAID", "the parts are less than is left");
+  assert.equal(await code(owner.close(newRequestKey(), id, { way: "split", debts: [{ idCustomer, amount: 1000 }, { idCustomer, amount: total - 1000 }],
+    writeOff: 0, note: "" })), "INVALID_VALUE", "one person twice");
+  await owner.close(newRequestKey(), id, two(total - 1000, 1000));
+  const b = await owner.bill(id);
+  assert.equal(b.isClosed, true);
+  assert.deepEqual(b.money.filter((m) => m.type === "debt").map((m) => [m.customer?.id, m.amount]), [[idCustomer, total - 1000], [other, 1000]],
+    "one debt row each, named on the bill");
 });
 
 test("closing with a debt typed: the payment pays the share left, its extra a tip or part back; a stale share is BILL_CHANGED", { skip }, async () => {
@@ -266,7 +283,7 @@ test("closing with a debt typed: the payment pays the share left, its extra a ti
     "BILL_CHANGED");
   b = await owner.bill(id);
   assert.equal(leftToPay(b), debt, "the refused payment saved nothing");
-  await owner.close(newRequestKey(), id, { way: "split", debt, idCustomer, writeOff: 0, note: "" });
+  await owner.close(newRequestKey(), id, { way: "split", debts: [{ idCustomer, amount: debt }], writeOff: 0, note: "" });
   assert.equal((await owner.bill(id)).isClosed, true, "the debt closes it exactly");
 });
 

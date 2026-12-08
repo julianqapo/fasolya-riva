@@ -16,6 +16,7 @@ export const correctionsHelp: PageHelp = {
     { id: "items-back", title: "items_back", summary: "help.items_back.summary", steps: ["help.items_back.step.1"] },
     { id: "items-count", title: "help.count.title", summary: "help.count.summary", steps: ["help.count.step.1"] },
     { id: "to-stock", title: "to_stock", summary: "help.to_stock.summary", steps: ["help.to_stock.step.1"] },
+    { id: "tab-person", title: "tab.title", summary: "help.tab.summary", steps: ["help.tab.step.1"] },
     { id: "method", title: "paid_by", summary: "help.method.summary", steps: ["help.method.step.1"] },
     { id: "money-back-save", title: "give_back", summary: "help.money_back.summary", steps: ["help.money_back.step.1"], warnings: ["help.warning"] },
     { id: "items-back-save", title: "take_back", summary: "help.items_back.summary", steps: ["help.items_back.step.1"], warnings: ["help.warning"] },

@@ -3,8 +3,12 @@
 // correct_transaction (RPC ONLY RULE).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OrderType } from "../online-orders.ts";
-import type { CorrectionsDb } from "../corrections.ts";
+import type { CorrectionsDb, TabPart } from "../corrections.ts";
 import { caller } from "./rpc.ts";
+
+/** Whose tab, as refund_bill, return_items and correct_transaction take it (p_debts); null: everyone on the tab. */
+const debts = (tab: TabPart[] | null = null) =>
+  tab && tab.map((p) => ({ id_business_customer: p.idCustomer, ...(p.amount !== undefined ? { amount: p.amount } : {}) }));
 
 export function supabaseCorrections(client: SupabaseClient, onLoginGone: (code: string) => void): CorrectionsDb {
   const { call } = caller(client, onLoginGone);
@@ -15,18 +19,20 @@ export function supabaseCorrections(client: SupabaseClient, onLoginGone: (code: 
       return { total: r.total, rows: r.rows.map((b) => ({ id: b.id, closedAt: new Date(b.closed_at), orderType: b.order_type, placeNumber: b.place_number,
         finalTotal: Number(b.final_total) })) };
     },
-    async refund(requestKey, idBill, amount, way, note) {
-      await call("refund_bill", { p_request_key: requestKey, p_id_reservation: idBill, p_amount: amount, p_refund_way: way, p_note: note.trim() });
+    async refund(requestKey, idBill, amount, way, note, tab) {
+      await call("refund_bill", { p_request_key: requestKey, p_id_reservation: idBill, p_amount: amount, p_refund_way: way, p_note: note.trim(),
+        p_debts: debts(tab) });
     },
-    async returnItems(requestKey, idBill, items, backToStock, way, note) {
+    async returnItems(requestKey, idBill, items, backToStock, way, note, tab) {
       await call("return_items", { p_request_key: requestKey, p_id_reservation: idBill,
-        p_items: items.map((i) => ({ id_reservation_order: i.idLine, quantity: i.quantity })), p_back_to_stock: backToStock, p_refund_way: way, p_note: note.trim() });
+        p_items: items.map((i) => ({ id_reservation_order: i.idLine, quantity: i.quantity })), p_back_to_stock: backToStock, p_refund_way: way, p_note: note.trim(),
+        p_debts: debts(tab) });
     },
-    async fixPayment(requestKey, idMoney, method, amount, oldAmount, note) {
+    async fixPayment(requestKey, idMoney, method, amount, oldAmount, note, tab) {
       // a payment made smaller leaves the bill paid short: written off; made larger, the extra goes back by the right method
       const settle = amount < oldAmount ? "write_off" : amount > oldAmount ? method : null;
       await call("correct_transaction", { p_request_key: requestKey, p_id_transaction: idMoney, p_payment_method: method, p_id_business_customer: null,
-        p_id_currency: null, p_amount: amount === oldAmount ? null : amount, p_settle_way: settle, p_note: note.trim() });
+        p_id_currency: null, p_amount: amount === oldAmount ? null : amount, p_settle_way: settle, p_note: note.trim(), p_debts: debts(tab) });
     },
   };
 }

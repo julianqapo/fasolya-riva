@@ -11,7 +11,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import { leftToPay, toBase, type BillDebts, type BillDetail, type BillLine, type BillMoney, type Currency, type Payment, type PaymentMethod, type Place, type Settle } from "@fasolya/services/bills";
+import { leftToPay, toBase, type BillDebts, type BillDetail, type BillLine, type BillMoney, type Currency, type DebtPart, type DebtRequest, type Payment, type PaymentMethod,
+  type Place, type Settle } from "@fasolya/services/bills";
 import type { MenuData, MenuProduct } from "@fasolya/services/menu";
 import type { Customer } from "@fasolya/services/customers";
 import { pickText } from "@fasolya/services/text";
@@ -98,10 +99,13 @@ export function useBill(t: T, language: string) {
   const [newCustomer, setNewCustomer] = useState({ name: "", phone: "" });
   // DEBT CONFIRMED FIRST RULE (0235): the guests with the app at this bill, by nickname, and the debts asked of them; a debt
   // goes on one of them only once they confirmed it on their phone. seat: the guest chosen (their join), instead of a customer
-  // from the list; seatName: their full name, typed only when the account's name is already another customer's.
+  // from the list; seatNames: a guest's full name, typed only when the account's name is already another customer's.
   const [debts, setDebts] = useState<BillDebts | null>(null);
   const [seat, setSeatState] = useState<number | null>(null);
-  const [seatName, setSeatName] = useState("");
+  const [seatNames, setSeatNames] = useState<Record<number, string>>({});
+  // SEVERAL ON THE TAB RULE (0253): the customers without the app added to the tab so far, each with their part; the guests with
+  // the app are on it through the requests they confirmed. Example: table 5 closes with 40,000 on Ali's tab and 10,000 on Omar's.
+  const [tabList, setTabList] = useState<{ idCustomer: number; name: string; amount: number }[]>([]);
   // REQUEST KEY RULE: one key per action, kept in memory; "Try again" reuses it, a new action gets a new one. The same key
   // with changed values is refused (REQUEST_KEY_REUSED) only when the first try was saved (a refused try saves no key), so
   // it is never sent again: the bill reloads to show what was saved, and the next tap gets a new key. Why: a new key for an
@@ -155,7 +159,7 @@ export function useBill(t: T, language: string) {
       setPay({ idCurrency: base?.id ?? 0, method: "cash", amount: left ? amountText(left) : "" }); setPayAuto(true);
       setExtraWay(null); setBack(""); setDebt(""); setWriteOff(""); setRefundMethod("cash");
       setWay("pay"); setNote(""); setCustomer(null); setCustomerSearch(""); setNewCustomer({ name: "", phone: "" });
-      setDebts(null); setSeatState(null); setSeatName("");
+      setDebts(null); setSeatState(null); setSeatNames({}); setTabList([]);
     }
     if (w.kind === "money") setNote("");
   }, [win, menu, loadMenu, bill, base, left]);
@@ -296,7 +300,14 @@ export function useBill(t: T, language: string) {
 
   // ── closing: what the debt and the write-off take, and what is still to settle: Close only at exactly 0 (the database
   // refuses anything else, BILL_UNPAID). Example: 15,000 left, 10,000 on Omar's debt and 5,000 written off. ──
-  const debtAmount = parseAmount(debt) ?? 0;
+  // what goes on tabs: every guest's open request (waiting or confirmed; a denial counts for nothing), the customers added, and
+  // the amount typed for whoever is chosen now, unless that is a guest already asked (their request counts instead)
+  const typedDebt = parseAmount(debt) ?? 0;
+  const guestRequests = useMemo(() => [...new Set((debts?.requests ?? []).map((r) => r.idJoin))]
+    .map((j) => { const all = (debts?.requests ?? []).filter((r) => r.idJoin === j); return all.find((r) => r.status !== "denied") ?? null; })
+    .filter((r): r is DebtRequest => r !== null), [debts]);
+  const typedCounts = seat !== null && guestRequests.some((r) => r.idJoin === seat) ? 0 : typedDebt;
+  const debtAmount = roundMoney(guestRequests.reduce((n, r) => n + r.amount, 0) + tabList.reduce((n, c) => n + c.amount, 0) + typedCounts);
   const writeOffAmount = parseAmount(writeOff) ?? 0;
   const still = roundMoney(left - debtAmount - writeOffAmount);
   // what a payment is for: what is left, and while closing, what is left after the debt and the write-off typed (0232).
@@ -414,22 +425,38 @@ export function useBill(t: T, language: string) {
     const timer = setInterval(() => { void withTimeout(db.bills.debts(bill!.id)).then(setDebts).catch(() => undefined); }, 10_000);
     return () => clearInterval(timer);
   }, [waiting, db, bill]);
-  // a guest confirmed what they were asked: the debt is exactly that amount (the database refuses another, DEBT_AMOUNT_CHANGED)
-  const seatRequest = seat === null ? null : requestOf(seat);
-  const confirmedAmount = seatRequest?.status === "confirmed" ? seatRequest.amount : null;
-  useEffect(() => {
-    if (confirmedAmount !== null && base) setDebt(amountText(confirmedAmount));
-  }, [confirmedAmount, base]);
-  const setSeat = useCallback((idJoin: number) => { setSeatState(idJoin); setCustomer(null); setSeatName(""); setProblem(null); }, []);
-  /** Asks the chosen guest to confirm the debt typed; their phone asks them, and the bill waits for the answer. */
+  const setSeat = useCallback((idJoin: number) => { setSeatState(idJoin); setCustomer(null); setProblem(null); }, []);
+  /** Asks the chosen guest to confirm the debt typed; their phone asks them, and the bill waits for the answer. Each guest is
+   *  asked their own part (SEVERAL ON THE TAB RULE): the amount is cleared for the next one. */
   const askDebt = useCallback(async () => {
     if (seat === null) return setProblem("CUSTOMER_REQUIRED");
-    if (debtAmount <= 0) return setProblem("AMOUNT_REQUIRED");
+    if (typedDebt <= 0) return setProblem("AMOUNT_REQUIRED");
     setBusy(true); setProblem(null);
-    try { await withTimeout(db.bills.askDebt(seat, debtAmount)); toast(t("toast.debt_asked")); }
+    try { await withTimeout(db.bills.askDebt(seat, typedDebt)); toast(t("toast.debt_asked")); setDebt(""); }
     catch (e) { setProblem(errorCode(e)); }
     finally { await loadDebts(); setBusy(false); }
-  }, [seat, debtAmount, db, toast, t, loadDebts]);
+  }, [seat, typedDebt, db, toast, t, loadDebts]);
+  /** Puts the customer chosen on the tab with the amount typed, so the next person can be chosen (SEVERAL ON THE TAB RULE). A
+   *  new customer is saved first, outside the close: if the close is then refused, they are on the list already. Choosing
+   *  them again takes them off the list, to change their part. */
+  const addToTab = useCallback(async () => {
+    if (customer === null) return setProblem("CUSTOMER_REQUIRED");
+    if (typedDebt <= 0) return setProblem("AMOUNT_REQUIRED");
+    const name = newCustomer.name.trim();
+    if (customer === "new" && !name) return setProblem("NAME_REQUIRED");
+    // CUSTOMER NAME RULE: a name already in the list (capitals ignored) is that customer; the database refuses it too
+    if (customer === "new" && (customers ?? []).some((c) => c.name.trim().toLowerCase() === name.toLowerCase())) return setProblem("CUSTOMER_NAME_TAKEN");
+    setBusy(true); setProblem(null);
+    try {
+      const id = customer === "new" ? await withTimeout(db.customers.findOrAdd(name, newCustomer.phone.trim() || null)) : customer;
+      if (customer === "new") void withTimeout(db.customers.list()).then(setCustomers).catch(() => {});
+      const shown = customer === "new" ? name : (customers ?? []).find((c) => c.id === customer)?.name ?? "";
+      setTabList((l) => [...l.filter((c) => c.idCustomer !== id), { idCustomer: id, name: shown, amount: typedDebt }]);
+      setCustomer(null); setDebt(""); setNewCustomer({ name: "", phone: "" }); setCustomerSearch("");
+    } catch (e) { setProblem(errorCode(e)); }
+    finally { setBusy(false); }
+  }, [customer, typedDebt, newCustomer, customers, db]);
+  const removeFromTab = useCallback((id: number) => { setTabList((l) => l.filter((c) => c.idCustomer !== id)); setProblem(null); }, []);
   /** Takes a request back (waiting, confirmed or denied) while the bill is open, so the guest can be asked again. */
   const removeDebt = useCallback(async (id: number) => {
     setBusy(true); setProblem(null);
@@ -455,19 +482,15 @@ export function useBill(t: T, language: string) {
     // what else stops Close, each with its own words: money still to settle, or a debt and write-off bigger than what is left
     if (still > 0 && !payFirst) return setProblem("BILL_UNPAID");
     if (still < 0) return setProblem("TOO_MUCH_SETTLED");
-    if (debtAmount > 0 && customer === null && seat === null) return setProblem("CUSTOMER_REQUIRED");
-    // a guest with the app: only a debt they confirmed, for exactly what they confirmed (the database checks it again)
-    if (debtAmount > 0 && seat !== null) {
-      const r = requestOf(seat);
-      if (!r) return setProblem("DEBT_NOT_ASKED");
-      if (r.status === "pending") return setProblem("DEBT_NOT_CONFIRMED");
-      if (r.status === "denied") return setProblem("DEBT_DENIED");
-      if (r.amount !== debtAmount) return setProblem("DEBT_AMOUNT_CHANGED");
-    }
-    if (debtAmount > 0 && customer === "new" && !newCustomer.name.trim()) return setProblem("NAME_REQUIRED");
+    if (typedCounts > 0 && customer === null && seat === null) return setProblem("CUSTOMER_REQUIRED");
+    // a guest with the app: only a debt they confirmed, for what they confirmed (the database checks it again); an amount
+    // typed for the guest chosen must be asked first
+    if (typedCounts > 0 && seat !== null) return setProblem(requestOf(seat)?.status === "denied" ? "DEBT_DENIED" : "DEBT_NOT_ASKED");
+    if (guestRequests.some((r) => r.status === "pending")) return setProblem("DEBT_NOT_CONFIRMED");
+    if (typedCounts > 0 && customer === "new" && !newCustomer.name.trim()) return setProblem("NAME_REQUIRED");
     // CUSTOMER NAME RULE: a name already in the list (capitals ignored) is that customer; the database refuses it too
     const typed = newCustomer.name.trim().toLowerCase();
-    if (debtAmount > 0 && customer === "new" && (customers ?? []).some((c) => c.name.trim().toLowerCase() === typed)) return setProblem("CUSTOMER_NAME_TAKEN");
+    if (typedCounts > 0 && customer === "new" && (customers ?? []).some((c) => c.name.trim().toLowerCase() === typed)) return setProblem("CUSTOMER_NAME_TAKEN");
     if (writeOffAmount > 0 && !note.trim()) return setProblem("NOTE_REQUIRED");
     setBusy(true);
     try {
@@ -483,17 +506,22 @@ export function useBill(t: T, language: string) {
       }
       let settle: Settle = payInClose ? { way: "payment", ...typedPayment } : { way: "none", refundMethod };
       if (debtAmount > 0 || writeOffAmount > 0) {
-        const request = debtAmount > 0 && seat !== null ? requestOf(seat) : null;
-        let idCustomer = debtAmount === 0 || request ? null : customer === "new" ? null : (customer as number);
-        if (debtAmount > 0 && customer === "new") {
-          // saved before the close, outside it: if the close is then refused, the new customer stays chosen, so Try again
-          // closes on them instead of adding them a second time (the database would refuse: CUSTOMER_NAME_TAKEN)
-          idCustomer = await withTimeout(db.customers.findOrAdd(newCustomer.name.trim(), newCustomer.phone.trim() || null));
-          setCustomer(idCustomer); setCustomerSearch(newCustomer.name.trim());
-          void withTimeout(db.customers.list()).then(setCustomers).catch(() => {});
+        // SEVERAL ON THE TAB RULE (0253): each guest's confirmed part, each customer added, then whoever is chosen now
+        const parts: DebtPart[] = [
+          ...guestRequests.map((r) => ({ debtRequest: r.id, amount: r.amount, name: seatNames[r.idJoin]?.trim() || undefined })),
+          ...tabList.map((c) => ({ idCustomer: c.idCustomer, amount: c.amount }))];
+        if (typedCounts > 0 && customer !== null) {
+          let idCustomer = customer;
+          if (idCustomer === "new") {
+            // saved before the close, outside it: if the close is then refused, the new customer stays chosen, so Try again
+            // closes on them instead of adding them a second time (the database would refuse: CUSTOMER_NAME_TAKEN)
+            idCustomer = await withTimeout(db.customers.findOrAdd(newCustomer.name.trim(), newCustomer.phone.trim() || null));
+            setCustomer(idCustomer); setCustomerSearch(newCustomer.name.trim());
+            void withTimeout(db.customers.list()).then(setCustomers).catch(() => {});
+          }
+          parts.push({ idCustomer, amount: typedCounts });
         }
-        settle = { way: "split", debt: debtAmount, idCustomer, writeOff: writeOffAmount, note: note.trim(),
-          ...(request ? { debtRequest: request.id, name: seatName.trim() || undefined } : {}) };
+        settle = { way: "split", debts: parts, writeOff: writeOffAmount, note: note.trim() };
       }
       await withTimeout(db.bills.close(keyFor("close"), bill.id, settle));
       keys.current.delete("close");
@@ -502,10 +530,17 @@ export function useBill(t: T, language: string) {
       fail(e, keys.current.has("pay") ? "pay" : "close");
       // another tablet paid meanwhile: show the bill as it is now, so the cashier sees what is left
       if (errorCode(e) === "BILL_CHANGED") await load(true).catch(() => undefined);
-      // the guest's answer changed meanwhile (taken back, denied, another amount): show the list as it is now
-      if (seat !== null) await loadDebts();
+      // a guest's answer changed meanwhile (taken back, denied, another amount): show the list as it is now
+      if (guestRequests.length > 0 || seat !== null) await loadDebts();
+      // a guest's account name is already another customer's: choose that guest, so their full name can be typed
+      if (errorCode(e) === "CUSTOMER_NAME_TAKEN") {
+        const clash = guestRequests.find((r) => r.status === "confirmed" && !seatNames[r.idJoin]?.trim()
+          && (customers ?? []).some((c) => c.name.trim().toLowerCase() === (r.name ?? "").trim().toLowerCase()));
+        if (clash) { setSeatState(clash.idJoin); setCustomer(null); }
+      }
     } finally { setBusy(false); }
-  }, [bill, still, way, payAmount, payAuto, handedBase, pay, change, extraWay, back, load, debtAmount, writeOffAmount, refundMethod, note, customer, customers, newCustomer, seat, seatName, requestOf,
+  }, [bill, still, way, payAmount, payAuto, handedBase, pay, change, extraWay, back, load, debtAmount, writeOffAmount, refundMethod, note, customer, customers, newCustomer, seat, seatNames, requestOf,
+    guestRequests, tabList, typedCounts,
     loadDebts, db, toast, t, router]);
 
   // the table's join link, for its QR: only an open bill at a table; a takeaway has nobody seated to join
@@ -527,8 +562,15 @@ export function useBill(t: T, language: string) {
     debtAmount, writeOffAmount, still, overpaid, refundMethod, setRefundMethod,
     note, setNote: (v: string) => { setNote(v); setProblem(null); }, cancelMoney,
     way, chooseWay, customers, customerSearch, setCustomerSearch, shownCustomers, customer,
-    setCustomer: (c: number | "new") => { setCustomer(c); setSeatState(null); setProblem(null); },
-    debts, seat, setSeat, requestOf, askDebt, removeDebt, seatName, setSeatName: (v: string) => { setSeatName(v); setProblem(null); },
+    setCustomer: (c: number | "new") => {
+      // a customer already on the tab: back into the pad, to change their part
+      const on = tabList.find((x) => x.idCustomer === c);
+      if (on) { setTabList((l) => l.filter((x) => x.idCustomer !== c)); setDebt(amountText(on.amount)); }
+      setCustomer(c); setSeatState(null); setProblem(null);
+    },
+    debts, seat, setSeat, requestOf, askDebt, removeDebt, tabList, addToTab, removeFromTab, typedCounts,
+    seatName: seat === null ? "" : seatNames[seat] ?? "",
+    setSeatName: (v: string) => { if (seat !== null) setSeatNames((n) => ({ ...n, [seat]: v })); setProblem(null); },
     newCustomer, setNewCustomer: (k: "name" | "phone", v: string) => { setNewCustomer((n) => ({ ...n, [k]: v })); setProblem(null); },
     canWriteOff, closeBill, back: () => router.push("/floor/"), requestBill, printing, printBill, freePlaces, moveTo,
   };

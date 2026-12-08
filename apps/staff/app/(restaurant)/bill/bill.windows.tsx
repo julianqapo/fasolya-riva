@@ -1,8 +1,8 @@
 // apps/staff/app/(restaurant)/bill/bill.windows.tsx — the Bill page's windows (ADD AND CHANGE IN A WINDOW), each made for
 // what it records: one dish not sent yet (how many, its note), the phone's bill as a sheet, one item (cancel:
 // put back or wasted), the discount (percent or amount, the new total in view), a payment (currency, method, a number
-// pad, what happens to the extra), one money row (cancel it), and closing the bill (payments, a debt, a write-off, in any
-// mix). Props in, callbacks out; no data access.
+// pad, what happens to the extra), one money row (cancel it), and closing the bill (payments, parts on the tabs of several
+// people, a write-off, in any mix). Props in, callbacks out; no data access.
 import { useViewOnly } from "@fasolya/ui/view-only";
 import { ArrowRightLeft, Banknote, BadgePercent, Ban, CreditCard, HandCoins, Landmark, Lock, Minus, PackageX, Plus, Receipt, Send,
   ShoppingBasket, Smartphone, Trash2, TriangleAlert, Undo2, UserPlus, Users, X, QrCode as QrIcon } from "lucide-react";
@@ -280,9 +280,9 @@ export function MoneyWindow({ t, language, s, touch }: P) {
   );
 }
 
-// ── closing the bill: Total / Paid / Still to settle at the top; payments (saved at once), a debt and a write-off in any
-// mix below; Close only once nothing is still to settle (0229). Example: Sara pays $50, Omar 20,000 by card, 10,000 goes
-// on Omar's debt and 5,000 is written off ──────────────────────────────────────────────────────────────────────────────
+// ── closing the bill: Total / Paid / Still to settle at the top; payments (saved at once), parts on the tabs of several
+// people and a write-off in any mix below; Close only once nothing is still to settle (0229, 0253). Example: Sara pays $50,
+// Omar 20,000 by card, 10,000 goes on Omar's tab, 6,000 on Ali's, and 5,000 is written off ─────────────────────────────
 export function CloseWindow(p: P) {
   const { t, language, s, touch } = p;
   const viewOnly = useViewOnly();   // a hybrid business on its cloud address asks nothing (HYBRID_READ_ONLY)
@@ -298,6 +298,9 @@ export function CloseWindow(p: P) {
         {/* a guest with the app chosen who has no open request: ask them on their phone first (DEBT CONFIRMED FIRST RULE) */}
         {open && s.way === "debt" && s.seat !== null && !open_(s.requestOf(s.seat)) && <Button touch={touch} data-help="close-ask" loading={s.busy}
           disabled={viewOnly} onClick={() => void s.askDebt()}><Icon icon={Smartphone} />{t("close.ask")}</Button>}
+        {/* a customer chosen: on the tab with the amount typed, so the next person can be chosen (SEVERAL ON THE TAB RULE) */}
+        {open && s.way === "debt" && s.customer !== null && <Button touch={touch} data-help="close-add-tab" loading={s.busy}
+          onClick={() => void s.addToTab()}><Icon icon={Plus} />{t("close.add_tab")}</Button>}
         <Button variant="primary" touch={touch} data-help="close-confirm" disabled={s.busy} onClick={() => void s.closeBill()}>
           <Icon icon={Lock} />{t("close_bill")}</Button>
       </div>}>
@@ -324,8 +327,8 @@ export function CloseWindow(p: P) {
               {s.way === "debt"
                 ? <AmountPad value={s.debt} onChange={s.setDebt} label={t("close.debt_amount")} currency={b.base.code}
                     eraseLabel={t("erase")} touch={touch} fold={p.phone}>
-                    {rest(s.debtAmount) > 0 && <button type="button" className={styles.exact} data-help="close-rest"
-                      onClick={() => s.setDebt(amountText(rest(s.debtAmount)))}>{t("pay.exact", { n: money(rest(s.debtAmount), b.base, language) })}</button>}
+                    {rest(s.typedCounts) > 0 && <button type="button" className={styles.exact} data-help="close-rest"
+                      onClick={() => s.setDebt(amountText(rest(s.typedCounts)))}>{t("pay.exact", { n: money(rest(s.typedCounts), b.base, language) })}</button>}
                   </AmountPad>
                 : <AmountPad value={s.writeOff} onChange={s.setWriteOff} label={t("close.write_off_amount")} currency={b.base.code}
                     eraseLabel={t("erase")} touch={touch}>
@@ -406,11 +409,37 @@ function Guests({ t, language, s, touch }: P) {
   );
 }
 
-/** Who owes it: a guest at this table with the app, a customer from the list (search by name or phone), or a new one. */
+/** The customers without the app put on the tab so far, each with their part (SEVERAL ON THE TAB RULE): tapped, back into the
+ *  pad to change it; ✕ takes them off. The guests with the app are on it through their requests, listed with the guests. */
+function OnTab({ t, language, s }: P) {
+  const b = s.bill!;
+  if (s.tabList.length === 0) return null;
+  return (
+    <div className={styles.form}>
+      <h3 className={styles.sectionTitle}>{t("close.on_tab")}</h3>
+      <div className={`${styles.customers} ${styles.guests}`}>
+        {s.tabList.map((c) => (
+          <div key={c.idCustomer} className={styles.guest}>
+            <button type="button" data-help="close-tab-person" className={`${styles.customer} ${styles.guestPick}`} onClick={() => s.setCustomer(c.idCustomer)}>
+              <span className={styles.rowTitle}>{c.name}</span>
+              <span className={styles.rowNote}>{money(c.amount, b.base, language)}</span>
+            </button>
+            <button type="button" className={styles.guestRemove} data-help="close-tab-remove" aria-label={t("close.tab_remove")}
+              disabled={s.busy} onClick={() => s.removeFromTab(c.idCustomer)}><Icon icon={X} size={18} /></button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Who owes it: guests at this table with the app, customers from the list (search by name or phone), or a new one; several
+ *  of them, each with their own part. */
 function CustomerPick(p: P) {
   const { t, s, touch } = p;
   return (
     <div className={styles.form}>
+      <OnTab {...p} />
       <Guests {...p} />
       <h3 className={styles.sectionTitle}>{t("close.your_customers")}</h3>
       <Input label={t("close.customer_search")} touch={touch} type="search" value={s.customerSearch} onChange={(e) => s.setCustomerSearch(e.target.value)} />

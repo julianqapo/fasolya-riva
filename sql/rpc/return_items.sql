@@ -1,5 +1,5 @@
 -- return_items(p_request_key uuid, p_id_reservation bigint, p_items jsonb, p_back_to_stock boolean,
---   p_refund_way public.payment_method, p_note text) RETURNS jsonb   [K]
+--   p_refund_way public.payment_method, p_note text, p_debts jsonb DEFAULT NULL) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
 -- PURPOSE:   A customer brings items back (above all a shop's return the next day). Each returned line is cancelled
@@ -11,6 +11,8 @@
 --            reservation.paid stays, and close_bill settles it (OPEN BILL RULE).
 -- INPUTS:    p_request_key; the bill; p_items = [{"id_reservation_order": parent line, "quantity": units back}]; whether
 --            the units can be sold again; how money goes back; a note saying why
+-- INPUTS (0253): p_debts, whose tab the money comes off and how much: [{"id_business_customer", "amount"}] (base currency);
+--            NULL = everyone on the bill's tab, the first put on it first; [] = nobody's (SEVERAL ON THE TAB RULE, fn_money_back)
 -- OUTPUT:    {"id_reservation", "money_back"}
 -- TABLES:    reservation (lock), reservation_order (update, insert), product_finish_movement (insert), reservation_discount
 --            (update), reservation_transaction (insert, only when the bill is closed), log
@@ -23,10 +25,11 @@
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, INSUFFICIENT_FUNDS,
---            QUANTITY_DECIMALS, NUMBER_TOO_BIG (a quantity back, NUMBER LIMIT RULE, 0144), CUSTOMER_REMOVED (fn_money_back, 0252)
+--            QUANTITY_DECIMALS, NUMBER_TOO_BIG (a quantity back, NUMBER LIMIT RULE, 0144), CUSTOMER_REMOVED (fn_money_back, 0252), BILL_CHANGED,
+--            REFUND_MORE_THAN_PAID (fn_money_back, 0253)
 
 CREATE FUNCTION public.return_items(p_request_key uuid, p_id_reservation bigint, p_items jsonb, p_back_to_stock boolean,
-  p_refund_way public.payment_method, p_note text)
+  p_refund_way public.payment_method, p_note text, p_debts jsonb DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -39,7 +42,7 @@ DECLARE
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('corrections');
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'return_items',
-    pg_catalog.jsonb_build_object('r', p_id_reservation, 'i', p_items, 'b', p_back_to_stock, 'w', p_refund_way));
+    pg_catalog.jsonb_build_object('r', p_id_reservation, 'i', p_items, 'b', p_back_to_stock, 'w', p_refund_way, 'ds', p_debts));
   IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
   IF pg_catalog.btrim(COALESCE(p_note, '')) = '' THEN
     PERFORM public.fn_raise('NOTE_REQUIRED', 'a correction needs a note saying why', 'reservation', p_id_reservation);
@@ -121,7 +124,7 @@ BEGIN
   PERFORM pg_catalog.set_config('app.bill_correction', 'off', true);
   -- OPEN BILL RULE: a deposit is a payment. Giving back paid − final_total here would hand it out while the guest is still here.
   IF r.is_discharged THEN
-    v_back := public.fn_money_back(l.o_id_business, l.o_id_staff, p_id_reservation, GREATEST(r.paid - r.final_total, 0), p_refund_way, p_note);
+    v_back := public.fn_money_back(l.o_id_business, l.o_id_staff, p_id_reservation, GREATEST(r.paid - r.final_total, 0), p_refund_way, p_note, p_debts);
   ELSE
     v_back := pg_catalog.jsonb_build_object('debt', 0, 'write_off', 0, 'forgiven', 0, 'refund', 0);
   END IF;
@@ -133,6 +136,6 @@ BEGIN
     pg_catalog.jsonb_build_object('id_reservation', p_id_reservation, 'money_back', v_back));
 END
 $$;
-ALTER FUNCTION public.return_items(uuid, bigint, jsonb, boolean, public.payment_method, text) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.return_items(uuid, bigint, jsonb, boolean, public.payment_method, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.return_items(uuid, bigint, jsonb, boolean, public.payment_method, text) TO authenticated;
+ALTER FUNCTION public.return_items(uuid, bigint, jsonb, boolean, public.payment_method, text, jsonb) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.return_items(uuid, bigint, jsonb, boolean, public.payment_method, text, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.return_items(uuid, bigint, jsonb, boolean, public.payment_method, text, jsonb) TO authenticated;

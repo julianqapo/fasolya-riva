@@ -84,3 +84,10 @@
 .stepper { flex: none; display: inline-flex; align-items: center; gap: 8px; }
 .count { min-width: 2ch; text-align: center; }
 :global([dir="rtl"]) .flip { transform: scaleX(-1); }   /* the chevron points to the reading end */
+/* the people on the bill's tab, in a money-back window: each ticked, with what they owe and a part to type; the list scrolls
+   inside itself past a few people, with room for the fields' focus ring */
+.tab { display: grid; gap: 8px; }
+.tabList { display: grid; gap: 12px; max-height: min(320px, 40dvh); overflow: auto; overscroll-behavior: contain; padding: 2px; }
+.tabRow { display: grid; padding-bottom: 12px; border-bottom: 1px solid var(--border-hairline); }
+.tabRow:last-child { border-bottom: 0; padding-bottom: 0; }
+.tabHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }

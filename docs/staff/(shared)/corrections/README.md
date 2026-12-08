@@ -17,15 +17,27 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   twice on one small screen was noise).
 - **The bill picked** (the detail column; the first until one is tapped): its items and total (and its discount), then
   its money rows. A payment not cancelled shows a chevron: a tap opens its fix. A change row goes with its payment and is
-  never fixed alone (the database refuses it), so it has no chevron; nor do debts, refunds and tips. **Items back** and
-  **Money back** at the foot.
+  never fixed alone (the database refuses it), so it has no chevron; nor do debts, refunds and tips. A debt row shows whose
+  debt it is under its name, and a debt row below 0 says "Off the debt": what money back took off that person (SEVERAL ON
+  THE TAB RULE). Why: with two people on one bill, "Debt 8,000" twice, one of them really −8,000, read as 16,000 more owed.
+  **Items back** and **Money back** at the foot.
 - **Windows** (ADD AND CHANGE IN A WINDOW), each needing a why (NOTE_REQUIRED):
   - Money back: how it is given back and the amount on the pad (base currency); the bill stays and its discount grows by
     it (refund_bill; MONEY BACK). Never more than the bill (INVALID_VALUE).
-  - On a bill settled partly by debt or write-off, both windows say "Up to X comes off this bill's debt and write-off
-    first; only the rest is handed back" (X: the bill's debt and write-off rows; at most, since part of the debt may be
-    paid since). Why: the database takes it off those first (fn_money_back), but the windows only asked "given back by
-    cash", so a cashier could hand over cash that only came off Omar's debt (owner, 2026-12-07).
+  - **Off their debt first** (SEVERAL ON THE TAB RULE, 0253): on a bill some of which went on people's debt, Money back,
+    Items back and Fix a payment (when the amount goes up) list everyone who still owes on this bill, the first put on it
+    first, each ticked with "owes X" and a field "How much off their debt". Untick a person to leave their debt as it is;
+    type a part to take exactly that off; leave it empty to take all they owe of what goes back. The rest goes back by the
+    way chosen. Checked first on the screen: a part above what they owe (MORE_THAN_OWED), parts above what goes back
+    (TAB_MORE_THAN_BACK); then by the database: someone paid part meanwhile (BILL_CHANGED, the bill is read again), more
+    money back than came in on the bill (REFUND_MORE_THAN_PAID: take the rest off a debt). Why: before 0253 only the
+    first person on the bill's debt was looked at, so with Ali 40,000 and Omar 10,000 on it, 50,000 back took Ali's 40,000
+    and handed 10,000 from the drawer while Omar still owed 10,000. Example: 30,000 back with Omar unticked comes off Ali's
+    debt only.
+  - On a bill settled partly by a write-off, both refund windows say "Up to X written off on this bill comes off that
+    first; only the rest is handed back" (X: the bill's write-off and forgiven debt rows). Why: the database takes it off
+    those after the debts (fn_money_back), but the windows only asked "given back by cash", so a cashier could hand over
+    cash for a meal that was never paid (owner, 2026-12-07).
   - On a bill whose debt was forgiven and whose customer was then removed, Money back and Items back say "This customer
     was removed" (CUSTOMER_REMOVED, 0252), and so does Fix a payment on their debt. Why: what goes back comes off what was
     forgiven, which a removed customer's debt can no longer change; before 0252 it showed "Something went wrong".

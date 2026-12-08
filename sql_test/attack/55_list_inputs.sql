@@ -78,7 +78,8 @@ SELECT atk.refused(atk.owner(901), format($q$SELECT public.send_order(gen_random
 -- list is checked. A new one fails until someone decides how each of its items is checked.
 CREATE TEMP TABLE list_checked (fn text PRIMARY KEY, where_checked text NOT NULL) ON COMMIT DROP;
 INSERT INTO list_checked VALUES
-  ('approve_online_order_cloud', 'L01'), ('checkout_order', 'L02; 07_orders_and_payments I01'), ('return_items', 'L03'),
+  ('approve_online_order_cloud', 'L01'), ('checkout_order', 'L02; 07_orders_and_payments I01'), ('return_items', 'L03; 73_several_on_the_tab ST08'), ('close_bill', '73_several_on_the_tab ST02'),
+  ('refund_bill', '73_several_on_the_tab ST08'), ('correct_transaction', '73_several_on_the_tab ST06'),
   ('create_menu', 'L04'), ('update_menu', 'L04'), ('create_product', 'L04'), ('update_product', 'L04'),
   ('send_order', 'L05; 07_orders_and_payments I15'), ('set_product_description', '32_product_description'),
   ('read_costs', 'a read of this business only: an id of another business or none gives nothing; 1 to 1000 ids'),

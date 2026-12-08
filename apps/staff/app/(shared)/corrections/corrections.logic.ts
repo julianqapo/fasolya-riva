@@ -2,15 +2,16 @@
 // parked/apple-design/studio.html: the bills closed in a period (or the one of a number typed) as a table sorted by the
 // column tapped, newest first at the start (the database does it: list_closed_bills, TABLE READ RULE); the bill picked (the
 // first until one is tapped) with its items and money rows (bills.bill); and the windows (ADD AND CHANGE IN A WINDOW):
-// money back, items back, fix a payment. Data only through useServices(); every correction carries a request key. No JSX.
+// money back, items back, fix a payment, each first off the tabs of the people on the bill's tab that staff leave ticked
+// (SEVERAL ON THE TAB RULE). Data only through useServices(); every correction carries a request key. No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { BillDetail, BillMoney, Currency, PaymentMethod } from "@fasolya/services/bills";
-import type { ClosedPage, ClosedPeriod, ClosedSort } from "@fasolya/services/corrections";
+import type { ClosedPage, ClosedPeriod, ClosedSort, TabPart } from "@fasolya/services/corrections";
 import type { Sort } from "@fasolya/ui/components/Table";
-import { amountText, parseAmount } from "@fasolya/ui/i18n";
+import { amountText, parseAmount, roundMoney } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
 
@@ -18,11 +19,26 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
 const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "NOTE_REQUIRED", "INSUFFICIENT_FUNDS", "ALREADY_CANCELLED", "RATE_MISSING", "AMOUNT_REQUIRED",
-  "ITEMS_REQUIRED", "CUSTOMER_REMOVED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
+  "ITEMS_REQUIRED", "CUSTOMER_REMOVED", "REFUND_MORE_THAN_PAID", "BILL_CHANGED", "MORE_THAN_OWED", "TAB_MORE_THAN_BACK", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 /** A money row staff may fix here: a payment not cancelled and not itself a cancellation (its change rows go with it). */
 export const fixable = (m: BillMoney) => m.type === "payment" && !m.isChange && !m.isReversal && !m.cancelled && m.method !== null;
+
+/** Who is on a bill's tab (SEVERAL ON THE TAB RULE, 0253): each person whose debt rows on it add up to more than 0, with what
+ *  they still owe on it (BILL DEBT RULE: debts minus what was paid back or forgiven, base currency), the first put on it first,
+ *  as fn_money_back reads them. Only those who still owe something can have money back taken off their tab. */
+export function tabOf(money: BillMoney[]) {
+  const by = new Map<number, { id: number; name: string; first: number; debt: number; owes: number }>();
+  for (const m of money) {
+    if (!m.customer || !["debt", "debt_payment", "debt_write_off"].includes(m.type)) continue;
+    const p = by.get(m.customer.id) ?? { id: m.customer.id, name: m.customer.name, first: Infinity, debt: 0, owes: 0 };
+    if (m.type === "debt") { p.debt += m.base; p.owes += m.base; p.first = Math.min(p.first, m.id); } else p.owes -= m.base;
+    by.set(p.id, p);
+  }
+  return [...by.values()].filter((p) => roundMoney(p.debt) > 0 && roundMoney(p.owes) > 0).sort((a, b) => a.first - b.first)
+    .map((p) => ({ id: p.id, name: p.name, owes: roundMoney(p.owes) }));
+}
 
 type Win = { kind: "money_back" } | { kind: "items_back" } | { kind: "fix"; money: BillMoney };
 
@@ -46,7 +62,10 @@ export function useCorrections(t: T) {
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [form, setForm] = useState({ amount: "", method: "cash" as PaymentMethod, note: "", back: {} as Record<number, number>, toStock: true });
+  // tab: per person on the bill's tab, whether money back comes off their tab (ticked unless staff untick them) and how much
+  // (empty: as much as they still owe of what goes back)
+  const [form, setForm] = useState({ amount: "", method: "cash" as PaymentMethod, note: "", back: {} as Record<number, number>, toStock: true,
+    tab: {} as Record<number, { off?: boolean; amount?: string }> });
   // REQUEST KEY RULE: one key per open window, kept in memory; "Try again" reuses it
   const key = useRef<string | null>(null);
   const keyNow = () => (key.current ??= newRequestKey());
@@ -85,13 +104,17 @@ export function useCorrections(t: T) {
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w); key.current = null;
     setForm({ amount: w.kind === "fix" ? amountText(w.money.amount) : "", method: w.kind === "fix" ? w.money.method ?? "cash" : "cash",
-      note: "", back: {}, toStock: true });
+      note: "", back: {}, toStock: true, tab: {} });
   }, []);
   const close = useCallback(() => setWin(null), []);
   const run = useCallback(async (work: () => Promise<unknown>, message: string) => {
     setBusy(true); setProblem(null);
     try { await withTimeout(work()); toast(message); setWin(null); key.current = null; if (current) await loadDetail(current.id); await reloadRow(); }
-    catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; if (current) void loadDetail(current.id); void reloadRow(); } }   // REQUEST KEY RULE
+    catch (e) {
+      const c = errorCode(e); setProblem(c);
+      if (c === "REQUEST_KEY_REUSED") { key.current = null; if (current) void loadDetail(current.id); void reloadRow(); }   // REQUEST KEY RULE
+      if (c === "BILL_CHANGED" && current) void loadDetail(current.id);   // someone paid part of their tab: show what they owe now
+    }
     finally { setBusy(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toast, current, loadDetail]);
@@ -105,37 +128,63 @@ export function useCorrections(t: T) {
     } catch { /* the list keeps the old total; the detail shows the new one */ }
   };
 
+  // the people on the bill's tab, and whose tab the money comes off as the window shows it: the ticked ones, in the order they
+  // were put on it, each with the amount typed or none (as much as they owe); null with nobody on the tab, so nothing changes
+  // for a bill without one. A part typed above what they owe is caught here first (the database says BILL_CHANGED).
+  const tab = useMemo(() => tabOf(detail?.money ?? []), [detail]);
+  const tabParts = (): TabPart[] | string | null => {
+    if (tab.length === 0) return null;
+    const parts: TabPart[] = [];
+    for (const p of tab) {
+      const f = form.tab[p.id] ?? {};
+      if (f.off) continue;
+      if (!f.amount?.trim()) { parts.push({ idCustomer: p.id }); continue; }
+      const amount = parseAmount(f.amount);
+      if (!amount) return "AMOUNT_REQUIRED";
+      if (amount > p.owes) return "MORE_THAN_OWED";
+      parts.push({ idCustomer: p.id, amount });
+    }
+    return parts;
+  };
   const saveMoneyBack = useCallback(async () => {
     if (!detail) return;
     const amount = parseAmount(form.amount);
     if (!amount) return setProblem("AMOUNT_REQUIRED");
     if (!form.note.trim()) return setProblem("NOTE_REQUIRED");
+    const parts = tabParts();
+    if (typeof parts === "string") return setProblem(parts);
+    if ((parts ?? []).reduce((sum, p) => sum + (p.amount ?? 0), 0) > amount) return setProblem("TAB_MORE_THAN_BACK");
     const id = detail.id;
-    await run(() => db.corrections.refund(keyNow(), id, amount, form.method, form.note), t("toast.money_back", { n: id }));
-  }, [detail, form, run, db, t]);
+    await run(() => db.corrections.refund(keyNow(), id, amount, form.method, form.note, parts), t("toast.money_back", { n: id }));
+  }, [detail, form, run, db, t]);   // eslint-disable-line react-hooks/exhaustive-deps
   const saveItemsBack = useCallback(async () => {
     if (!detail) return;
     const items = Object.entries(form.back).filter(([, q]) => q > 0).map(([id, q]) => ({ idLine: Number(id), quantity: q }));
     if (items.length === 0) return setProblem("ITEMS_REQUIRED");
     if (!form.note.trim()) return setProblem("NOTE_REQUIRED");
+    const parts = tabParts();
+    if (typeof parts === "string") return setProblem(parts);
     const id = detail.id;
-    await run(() => db.corrections.returnItems(keyNow(), id, items, form.toStock, form.method, form.note), t("toast.items_back", { n: id }));
-  }, [detail, form, run, db, t]);
+    await run(() => db.corrections.returnItems(keyNow(), id, items, form.toStock, form.method, form.note, parts), t("toast.items_back", { n: id }));
+  }, [detail, form, run, db, t]);   // eslint-disable-line react-hooks/exhaustive-deps
   const saveFix = useCallback(async () => {
     if (win?.kind !== "fix") return;
     const m = win.money;
     const amount = parseAmount(form.amount);
     if (!amount) return setProblem("AMOUNT_REQUIRED");
     if (!form.note.trim()) return setProblem("NOTE_REQUIRED");
-    await run(() => db.corrections.fixPayment(keyNow(), m.id, form.method, amount, m.amount, form.note), t("toast.fixed"));
-  }, [win, form, run, db, t]);
+    const parts = tabParts();
+    if (typeof parts === "string") return setProblem(parts);
+    await run(() => db.corrections.fixPayment(keyNow(), m.id, form.method, amount, m.amount, form.note, parts), t("toast.fixed"));
+  }, [win, form, run, db, t]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Money back comes off the bill's debt and write-offs before any is handed over (fn_money_back), so the windows say how
-  // much at most. "At most": the customer may have paid part of the debt since, and the database takes only what is still owed.
-  const offFirst = (detail?.money ?? []).filter((m) => (m.type === "debt" || m.type === "write_off") && !m.cancelled && !m.isReversal)
-    .reduce((sum, m) => sum + m.amount, 0);
+  // After the tabs, money back comes off what was written off or forgiven on the bill before any is handed over (fn_money_back),
+  // so the windows say how much at most. Example: 5,000 of table 4's bill was forgiven; 3,000 back for a complaint is no money
+  // from the drawer, only 3,000 less forgiven.
+  const offFirst = (detail?.money ?? []).filter((m) => m.type === "write_off" || m.type === "debt_write_off").reduce((sum, m) => sum + m.base, 0);
   return {
-    offFirst: Math.max(0, offFirst),
+    offFirst: Math.max(0, roundMoney(offFirst)), tab,
+    setTab: (id: number, v: { off?: boolean; amount?: string }) => { setForm((f) => ({ ...f, tab: { ...f.tab, [id]: { ...f.tab[id], ...v } } })); setProblem(null); },
     base, period, setPeriod, search, setSearch, loading: page === null && loadError === null, loadError, retry: () => void load(), rows, current, picked, pick: setPicked,
     detail, detailError, retryDetail: () => { if (current) void loadDetail(current.id); },
     sort, setSort, paging: { loaded: rows.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },

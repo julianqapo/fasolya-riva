@@ -73,6 +73,14 @@ kitchen, what was paid, what is left, and closing it.
   extra question, a debt's customer list); tapping the amount brings them back, so the window fits a 390x844 phone.
   Why: the customer may pay part, owe part and get part forgiven on one bill. Example: Sara pays $50, Omar 20,000 by
   card, 10,000 goes on Omar's debt and 5,000 is written off. After closing, the floor opens.
+- **Several people on the debt** (SEVERAL ON THE TAB RULE, 0253): the Debt part takes as many people as the table needs, each
+  with their own part. A customer without the app: choose them, type their part, tap **Add to debts**; they go under "On their
+  debt" (tap one to change their part, ✕ takes them off; nothing is saved before Close), and the next person can be chosen.
+  A guest with the app is asked their own part on their phone (the amount clears for the next guest) and is on it once they
+  confirm. Close sends every part in one call (p_debts; the person still chosen with an amount typed is the last part), so a
+  one-person debt is still: choose, type, Close. Still to settle counts every part, also a guest still waiting; Close then
+  says DEBT_NOT_CONFIRMED. Why: friends at one table each take their share home; before 0253 the bill went on one person
+  only. Example: table 5's 50,000: Sara pays 10,000, 30,000 on Ali's debt, 10,000 on Omar's (he confirms on his phone).
 - **A debt on a guest with the app** (DEBT CONFIRMED FIRST RULE): the Debt part lists first "At this table": everyone who
   joined the bill, by the nickname the other guests see, never a phone or an email (list_bill_debts; on a hybrid shop PC the
   PC passes it on, shop-pc/server/src/cloud/debts.ts). Tapping a guest and **Ask to confirm** sends the amount typed to their
@@ -81,8 +89,8 @@ kitchen, what was paid, what is left, and closing it.
   made from the request; if that name is another customer's, the full name is asked: CUSTOMER_NAME_TAKEN). A denial says
   so. **✕** takes the request back while the bill is open (remove_debt_request), waiting, confirmed or denied; a shared
   phone is erased. "Your customers" below lists the customers without the app, as before. Close is refused, each in its
-  own words: DEBT_NOT_ASKED, DEBT_NOT_CONFIRMED, DEBT_DENIED, DEBT_AMOUNT_CHANGED (the amount typed is not the one they
-  confirmed), DEBT_NEEDS_INTERNET (a shop PC that cannot reach the cloud), and picking a guest's own customer row by hand
+  own words: DEBT_NOT_ASKED (an amount typed for the guest chosen, not asked yet), DEBT_NOT_CONFIRMED (a guest still waiting),
+  DEBT_DENIED, DEBT_AMOUNT_CHANGED (their request changed meanwhile; each guest's part is the amount they confirmed), DEBT_NEEDS_INTERNET (a shop PC that cannot reach the cloud), and picking a guest's own customer row by hand
   is DEBT_NEEDS_CONFIRMATION. Why: joining proves someone sat there, not that they agreed to pay later; and staff must not
   collect guests' numbers, but must have the number of someone who owes. Example: four friends leave table 5; the cashier
   asks Sara for 60,000; Sara taps Confirm and shares 0770…; only then does the bill close, and the phone shows on her row.

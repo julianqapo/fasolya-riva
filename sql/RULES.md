@@ -1312,6 +1312,25 @@ WRITE-FLOW RULE:
                                    permission. Payments are saved before, by
                                    record_payment. Example: 31,500 left; 20,000 on Omar's
                                    debt and 11,500 written off.
+                                   SEVERAL ON THE TAB RULE (owner, 2026-12-07, 0253): with
+                                   'split', p_debts puts the debt on several people at
+                                   once instead of p_debt_amount and one customer:
+                                   [{"id_business_customer" or "id_debt_request" (with
+                                   "name"), "amount"}], 1 to 50, each person once
+                                   (INVALID_VALUE), each part above 0 (NEGATIVE_VALUE,
+                                   INVALID_VALUE); the parts and the write-off together
+                                   exactly what is left (BILL_UNPAID). Each part is
+                                   checked as one debt is (fn_close_debt: a customer
+                                   without the app, or a guest's confirmed request for
+                                   exactly that amount, DEBT CONFIRMED FIRST RULE), the
+                                   customers locked first in id order (fn_close_debts).
+                                   One 'debt' row each; the receipt names each person and
+                                   their part. Why: friends at one table each take their
+                                   share home. Example: table 5's 50,000; Sara pays
+                                   10,000 cash, 30,000 goes on Ali's tab and 10,000 on
+                                   Omar's (Omar confirmed it on his phone). Before 0253
+                                   close_bill took one person only, so the cashier had to
+                                   put Omar's 10,000 on Ali too.
                                    WRITE-OFF PERMISSION RULE (closed decision): a
                                    write_off row needs the caller to hold the
                                    'write_off_bill' permission (an access_list entry
@@ -1396,19 +1415,29 @@ WRITE-FLOW RULE:
     was settled without money, and only the rest is given back as money. Four steps, in this
     order, all in the base currency; each takes the smallest of what is still to go back and
     its own limit, and the next step gets what is left:
-      1. WHAT THE CUSTOMER STILL OWES. If the bill has a debt (its 'debt' rows add up to more
-         than 0) and that customer still owes something (business_customer.debt > 0): one
-         'debt' row with a NEGATIVE amount, for that customer. Limit: the bill's debt and what
-         the customer still owes. The triggers lower business_customer.debt
+      1. WHAT THE PEOPLE ON THE TAB STILL OWE. Everyone on the bill's tab (their 'debt' rows on
+         it add up to more than 0), the first put on it first: for each, one 'debt' row with a
+         NEGATIVE amount. Limit: what they still owe on this bill (BILL DEBT RULE) and in all
+         (business_customer.debt). The triggers lower business_customer.debt
          (fn_business_customer_debt) and the bill's paid (fn_reservation_recompute_paid) by
-         the same amount.
+         the same amount. SEVERAL ON THE TAB RULE (0253): staff may choose instead whose tab
+         and how much (p_debts of refund_bill, return_items, correct_transaction:
+         [{"id_business_customer", "amount"}], the window lists everyone on the tab, ticked):
+         a part typed comes off exactly (more than they owe: BILL_CHANGED, someone paid
+         meanwhile; together more than goes back: INVALID_VALUE); a person listed without an
+         amount gives as much as they owe of what is left, after the parts typed; an empty
+         list takes nothing off any tab. A person not on the tab is NOT_FOUND. (Before 0253
+         only the first person on the tab was looked at: Ali 40,000 and Omar 10,000 on table
+         5's tab, 50,000 given back, took Ali's 40,000 and handed 10,000 from the drawer while
+         Omar still owed 10,000.)
       2. WHAT THE OWNER FORGAVE ON THIS BILL. If the bill's 'write_off' rows add up to more
          than 0: one 'write_off' row with a NEGATIVE amount. Limit: the bill's write-offs. It
          lowers the bill's paid.
-      3. WHAT WAS FORGIVEN OF THIS BILL'S DEBT. If this bill's 'debt_write_off' rows (for the
-         bill's debt customer) add up to more than 0: one 'debt_write_off' row and one 'debt'
-         row, both NEGATIVE, of the same amount, for that customer. Limit: this bill's debt
-         write-offs, and what is left of the bill's debt after step 1. The 'debt_write_off'
+      3. WHAT WAS FORGIVEN OF THIS BILL'S DEBT. For each person on the tab, the first put on it
+         first, whose 'debt_write_off' rows on this bill add up to more than 0: one
+         'debt_write_off' row and one 'debt' row, both NEGATIVE, of the same amount, for that
+         person. Limit: their debt write-offs on this bill, and what is left of their debt on
+         it after step 1. The 'debt_write_off'
          row is saved first, so business_customer.debt goes up before the 'debt' row brings it
          back down and never passes below 0 (its CHECK is checked at once, row by row). The
          bill's paid goes down; business_customer.debt ends where it was. A removed customer may
@@ -1416,7 +1445,13 @@ WRITE-FLOW RULE:
          (0252). Example: Ahmed's forgiven bill 12, refunded after Ahmed was removed, said
          "Something went wrong" before 0252.
       4. The rest, if any, is given back as a 'refund' row with the method chosen on the
-         screen: refund_way 'cash', 'card' or 'transfer' (cash first).
+         screen: refund_way 'cash', 'card' or 'transfer' (cash first). Never more than the
+         money that really came in on this bill (its payments and refunds, change included,
+         and what was paid back of its debts, base currency): more is REFUND_MORE_THAN_PAID,
+         also held by the table (trg_reservation_transaction_refund_cap, DATABASE IS THE GATE
+         RULE, 0253). Why: what is on a tab or was forgiven never came in, so it can never
+         leave the drawer. Example: table 5 paid 10,000 cash and put 90,000 on tabs; 50,000
+         back as cash would hand out 40,000 nobody paid.
     Only MONEY BACK writes negative 'write_off' and 'debt_write_off' rows.
     Why: someone who returns an item gets back exactly what they paid for it, a debt is never
     kept alive while the shop owes the customer money, and money that never came in is never
@@ -3044,7 +3079,8 @@ ERROR LAYERS RULE (closed decision):
   DEBT RULE), INSUFFICIENT_STOCK, BILL_CLOSED (no new items on a
   closed bill, and it must stay balanced: CLOSED BILL BALANCE RULE), BILL_UNPAID (close_bill on
   a bill that is not fully paid), BILL_CHANGED (a payment's share is more than is left now: another tablet paid
-  meanwhile, TIP RULE), CASH_BACK_TOO_BIG (close_bill would give back in cash more than the cash paid on the
+  meanwhile, TIP RULE; money back off a person's tab more than they still owe: SEVERAL ON THE TAB RULE),
+  REFUND_MORE_THAN_PAID (money back as money more than came in on the bill, MONEY BACK step 4), CASH_BACK_TOO_BIG (close_bill would give back in cash more than the cash paid on the
   bill, CASH BACK RULE), CHANGE_NEEDS_CASH (change given back for a card or transfer payment, CHANGE GIVEN BACK
   RULE), REFUND_TOO_BIG (a bill's or invoice's paid would go below
   0), CHANGE_LINKED (cancel_transaction on a change row alone; it is cancelled only with its
