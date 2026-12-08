@@ -1411,7 +1411,10 @@ WRITE-FLOW RULE:
          write-offs, and what is left of the bill's debt after step 1. The 'debt_write_off'
          row is saved first, so business_customer.debt goes up before the 'debt' row brings it
          back down and never passes below 0 (its CHECK is checked at once, row by row). The
-         bill's paid goes down; business_customer.debt ends where it was.
+         bill's paid goes down; business_customer.debt ends where it was. A removed customer may
+         never owe, not even for that moment, so for one the step is refused with CUSTOMER_REMOVED
+         (0252). Example: Ahmed's forgiven bill 12, refunded after Ahmed was removed, said
+         "Something went wrong" before 0252.
       4. The rest, if any, is given back as a 'refund' row with the method chosen on the
          screen: refund_way 'cash', 'card' or 'transfer' (cash first).
     Only MONEY BACK writes negative 'write_off' and 'debt_write_off' rows.
@@ -3145,7 +3148,8 @@ ERROR LAYERS RULE (closed decision):
   customer), CUSTOMER_HAS_DEBT (removing a customer who still owes), DEBT_ALREADY_PAID (cancel_transaction /
   correct_transaction: cancelling or moving a debt part of which was already paid; cancel that payment first; 0130, and
   on each bill by trg_reservation_transaction_overpay_debt, 0140: BILL DEBT RULE, PAID DEBT STAYS),
-  CUSTOMER_REMOVED (the same two: a change to a removed customer's debt, 0130), ORDER_NOT_PENDING
+  CUSTOMER_REMOVED (the same two: a change to a removed customer's debt, 0130; and refund_bill / return_items through
+  fn_money_back, giving back what was forgiven of a removed customer's debt, 0252), ORDER_NOT_PENDING
   (approve_online_order_cloud: no line of the order is still waiting, a line refused is not (0223), or a gift
   wish has no gifter), NOT_FOUND (an
   id the caller sent is not in the caller's business, BUSINESS ISOLATION RULE). A new

@@ -13,7 +13,8 @@
 -- CALLED BY: bill history screen
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, INSUFFICIENT_FUNDS, AMOUNT_DECIMALS
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, INSUFFICIENT_FUNDS, AMOUNT_DECIMALS,
+--            CUSTOMER_REMOVED (fn_money_back: what was forgiven of a removed customer's debt, 0252)
 
 CREATE FUNCTION public.refund_bill(p_request_key uuid, p_id_reservation bigint, p_amount numeric, p_refund_way public.payment_method, p_note text)
 RETURNS jsonb

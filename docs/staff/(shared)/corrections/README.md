@@ -26,6 +26,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     first; only the rest is handed back" (X: the bill's debt and write-off rows; at most, since part of the debt may be
     paid since). Why: the database takes it off those first (fn_money_back), but the windows only asked "given back by
     cash", so a cashier could hand over cash that only came off Omar's debt (owner, 2026-12-07).
+  - On a bill whose debt was forgiven and whose customer was then removed, Money back and Items back say "This customer
+    was removed" (CUSTOMER_REMOVED, 0252), and so does Fix a payment on their debt. Why: what goes back comes off what was
+    forgiven, which a removed customer's debt can no longer change; before 0252 it showed "Something went wrong".
   - Items back: a −/+ count per item (never more than sold), "Can be sold again" (off: counted as damaged), how the money
     goes back (return_items).
   - Fix a payment: what it was, the right method and amount (in its own currency); the old row is cancelled and a right

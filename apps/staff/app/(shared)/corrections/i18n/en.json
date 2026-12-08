@@ -70,6 +70,7 @@
   "error.RATE_MISSING": "This currency has no exchange rate. The owner sets it in Settings.",
   "error.AMOUNT_REQUIRED": "Type the amount, like 5000.",
   "error.ITEMS_REQUIRED": "Choose how many of an item come back.",
+  "error.CUSTOMER_REMOVED": "This customer was removed, so their debt can no longer change. Nothing was changed.",
   "help.title": "Help: Corrections",
   "help.purpose": "Closed bills, and the ways to fix one.",
   "help.step.1": "Find the bill by its number, or tap it.",
