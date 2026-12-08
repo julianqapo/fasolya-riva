@@ -194,7 +194,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   for a window with a list beside its form, such as a payment's choices beside its pad), sized as designed in
   parked/apple-design/studio.css (.win): a 34px icon, a 16px title with a 12px line under it, a plain 32x30 Close, a grey
   footer band, 22px corners on the phone's sheet with its 39px buttons, and a 28% dark veil behind it. Why the design's
-  sizes: the owner compares every window with the design; a 560px window with bigger type looked like another app. Its footer's buttons are as wide as their words at the reading end; a page class cannot stretch them; on the phone's sheet they share the width (rule 17). Opening: a point of light at the button that opened it, a line,
+  sizes: the owner compares every window with the design; a 560px window with bigger type looked like another app. Its footer's buttons are as wide as their words at the reading end; a page class cannot stretch them, and the phone's sheet does not either (rule 17; owner, 2026-12-07: a Save stretched across the sheet looked ugly). Opening: a point of light at the button that opened it, a line,
   then the card; content fades in. Closing: the content fades in 0.1s and the card collapses in 0.3s; the moment
   closing starts, the modal stops catching taps and gives back focus and scrolling (a waiter taps again at once).
   A modal opened from a modal sits on top; the one under it moves back; Escape closes the top one only; Tab stays

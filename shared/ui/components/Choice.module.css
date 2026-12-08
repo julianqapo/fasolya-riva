@@ -23,10 +23,13 @@
 /* segmented: Apple's switch (the design's .mseg, measured): a grey strip (8px corners), the chosen one raised in white with a
    soft shadow, 27px tall with 6px corners, the same weight as the others */
 .seg { gap: 0; padding: 2px; border-radius: 8px; background: var(--bg-canvas); flex-wrap: nowrap; }
-.seg .pill { min-height: 27px; font-size: 13px; border-radius: 6px; background: transparent; padding-inline: 12px; font-weight: 500; white-space: nowrap; }
-.seg .on { background: var(--bg-card); color: var(--text-primary); font-weight: 500; box-shadow: var(--elev-1); }
+.seg .pill { position: relative; isolation: isolate; min-height: 27px; font-size: 13px; border-radius: 6px; background: transparent;
+  padding-inline: 12px; font-weight: 500; white-space: nowrap; }
+.seg .on { background: transparent; color: var(--text-primary); font-weight: 500; }
+/* the raised part behind the chosen one's words; it slides to the next choice (Choice.tsx: layoutId) */
+.thumb { position: absolute; inset: 0; z-index: -1; border-radius: 6px; background: var(--bg-card); box-shadow: var(--elev-1); }
 /* dark: the design raises the chosen option in a lighter grey (#636366); bg-card is darker than the strip and hid it */
-:global(html[data-theme="dark"]) .seg .on { background: color-mix(in srgb, var(--text-primary) 27%, var(--bg-canvas)); }
+:global(html[data-theme="dark"]) .thumb { background: color-mix(in srgb, var(--text-primary) 27%, var(--bg-canvas)); }
 .seg .touch { min-height: 36px; }
 /* a count after an option's words (Chat 1): a small accent pill */
 .count { font-style: normal; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px;

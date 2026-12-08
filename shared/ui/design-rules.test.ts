@@ -106,11 +106,12 @@ test("the help button sits at the end of the shell's top bar, outside the slidin
   assert.doesNotMatch(readFileSync("shared/ui/components/Help.module.css", "utf8"), /position:\s*fixed/, "the ? never floats over the page");
 });
 
-// rule 17, WORD-WIDE BUTTONS: a window's buttons are as wide as their words (the phone's sheet shares its width), and the
+// rule 17, WORD-WIDE BUTTONS: a window's buttons are as wide as their words (the phone's sheet too: owner, 2026-12-07), and the
 // number pad keeps its compact size; held once in the shared Modal and AmountPad, so a page class can never stretch them
 test("window buttons are word-wide and the number pad is compact", () => {
   const modal = readFileSync("shared/ui/components/Modal.module.css", "utf8");
   assert.match(modal, /\.footer button \{ flex: 0 0 auto; width: auto; \}/, "Modal footer buttons must stay as wide as their words");
+  assert.doesNotMatch(modal, /\.sheet \.footer button \{[^}]*flex: 1/, "the phone's sheet never stretches its buttons across its width");
   assert.match(modal, /\.wide \{ width: min\(760px, 100%\); \}/, "a wide window is at most 760px");
   const pad = readFileSync("shared/ui/components/AmountPad.module.css", "utf8");
   assert.match(pad, /\.pad \{[^}]*width: min\(100%, 264px\)/, "the number pad is at most 264px wide");

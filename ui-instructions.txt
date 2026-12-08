@@ -210,7 +210,7 @@ its edge, the 272px rounded side menu with the Appearance card, and the white ta
   2026-12-07, drawn 48px tall they looked bigger than the bars and headers around them); hover `--accent-primary-hover`.
 - **WORD-WIDE BUTTONS (owner, 2026-11-27: "no button should be that big"):** a button is as wide as its words. A
   window's buttons sit at the reading end of its footer band (the shared `Modal` holds this, so no page can stretch
-  them); only on the phone's sheet do they share the width, under the thumb. A page's buttons (an action row, the phone's
+  them), the phone's sheet too (owner, 2026-12-07: a Save stretched across the sheet looked ugly). A page's buttons (an action row, the phone's
   action bar, a list's last button) sit at the reading end of their row, as wide as their words. A lone button under a
   centred form (the login's "Send me a code", the staff Log in, "Create my business") is centred, still word-wide (owner,
   2026-11-28). Why: alone at one side of a centred card it looked off, as if something was missing beside it.

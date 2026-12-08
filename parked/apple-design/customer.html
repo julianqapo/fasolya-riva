@@ -275,6 +275,10 @@
 .amt-pill{position:absolute;bottom:-8px;inset-inline-end:-8px;display:flex;align-items:center;height:32px;padding:2px;border-radius:99px;background:var(--accent);color:var(--on-accent);box-shadow:var(--e2);font:700 13px var(--f)}
 .amt-pill span{width:28px;height:28px;display:grid;place-items:center;font-size:18px;cursor:pointer}.amt-pill b{min-width:20px;text-align:center}
 .fr-cph .amt-pill{bottom:auto;top:8px;inset-inline-end:8px}
+.amt-top{position:absolute;top:8px;inset-inline-end:8px;display:flex;align-items:center;gap:8px}.amt-top .amt-pill{position:static}
+.amt-g{display:flex;align-items:center;gap:8px}
+.n-ic{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;background:var(--bg);color:var(--label2);cursor:pointer}.n-ic svg{width:16px;height:16px}
+.amt-top .n-ic{border-radius:99px;box-shadow:var(--e2)}.n-ic.on{background:var(--accent-tint);color:var(--accent-text)}
 /* a row's amount ends its price line, quiet grey buttons as the order's own lines (owner, 2026-12-07: pills on the photo looked stuck on) */
 .fr-pl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}.fr-pl .amt{white-space:nowrap}
 .amt-q{display:flex;align-items:center;gap:8px;font:600 15px var(--f)}.amt-q span{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;background:var(--bg);color:var(--accent);font-size:17px;cursor:pointer}
@@ -443,7 +447,7 @@
 </div>
 <div class="stage" id="stage"><div class="device iphone" id="device"></div></div>
 <script>
-const P={home:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+const P={note:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M13 8H7"/><path d="M17 12H7"/>',home:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
  bag:'<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
  star:'<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
@@ -627,16 +631,17 @@ const FRESH={
    const c=cart(p.slug),L=cartLines(p.slug),n=cartQty(p.slug);
    const {kinds,where,detail,pbar}=orderBits(p);
    // a dish's picture: its photo, or its first letter on a grey tile when the place has none (the "Photos" switch above)
-   // a dish in the order shows its note for the kitchen under it (owner, 2026-12-07), so View order is only a last look
+   // a dish in the order shows a note icon just before its − and + (owner, 2026-12-07: "why waste space?"), orange once written
+   const nIc=i=>p.open&&c[i]?`<span class="n-ic ${notes(p.slug)[i]?'on':''}" data-a="note:${i}" title="${notes(p.slug)[i]?notes(p.slug)[i].replace(/"/g,'&quot;'):'Add note'}">${ic('note')}</span>`:'';
    // a dish's amount (owner, 2026-12-07): + alone, then − 2 + once it is in the order; on a row at the end of its price line, on a card at the photo's top corner,
    // since the dots take its bottom centre. A card's photo shows a dot per photo (here three, the first chosen)
    const badge=i=>!p.open?'':c[i]?`<span class="amt-pill"><span data-a="dec:${i}">−</span><b>${c[i]}</b><span data-a="add:${i}">+</span></span>`:`<span class="amt-pill" data-a="add:${i}"><span>+</span></span>`;
    const qa=i=>!p.open?'':`<span class="amt-q">${c[i]?`<span data-a="dec:${i}">−</span><b>${c[i]}</b>`:''}<span data-a="add:${i}">+</span></span>`;
-   const pic=(i,cls)=>{const [e,nm]=FOOD[i];const bd=cls==='fr-cph'?badge(i):'';const dots=cls==='fr-cph'&&U.photos?'<span class="pdots"><i class="on"></i><i></i><i></i></span>':'';
+   const pic=(i,cls)=>{const [e,nm]=FOOD[i];const bd=cls==='fr-cph'?`<span class="amt-top">${nIc(i)}${badge(i)}</span>`:'';const dots=cls==='fr-cph'&&U.photos?'<span class="pdots"><i class="on"></i><i></i><i></i></span>':'';
      return U.photos?`<div class="${cls}" style="background:color-mix(in srgb,${p.col} 14%,var(--bg))">${e}${dots}${bd}</div>`:`<div class="${cls} nop">${nm[0]}${bd}</div>`};
    const tap=i=>p.open?'add:'+i:'toast:'+p.n+' is not taking orders right now';
-   const dish=i=>{const [,nm,pr]=FOOD[i];return `<div class="fr-dish" data-a="${tap(i)}"><div class="grow"><b>${nm}</b><span class="sub">${DESC[i]}</span><span class="fr-pl"><span class="amt">${f(pr)}</span>${qa(i)}</span>${p.open&&c[i]?noteLink(p.slug,i):''}</div>${pic(i,'fr-ph')}</div>`};
-   const card=i=>{const [,nm,pr]=FOOD[i];return `<div class="fr-card" data-a="${tap(i)}">${pic(i,'fr-cph')}<div class="txt"><b>${nm}</b><span class="amt">${f(pr)}</span>${p.open&&c[i]?noteLink(p.slug,i):''}</div></div>`};
+   const dish=i=>{const [,nm,pr]=FOOD[i];return `<div class="fr-dish" data-a="${tap(i)}"><div class="grow"><b>${nm}</b><span class="sub">${DESC[i]}</span><span class="fr-pl"><span class="amt">${f(pr)}</span><span class="amt-g">${nIc(i)}${qa(i)}</span></span></div>${pic(i,'fr-ph')}</div>`};
+   const card=i=>{const [,nm,pr]=FOOD[i];return `<div class="fr-card" data-a="${tap(i)}">${pic(i,'fr-cph')}<div class="txt"><b>${nm}</b><span class="amt">${f(pr)}</span></div></div>`};
    // first view: cards when at least half the dishes have a photo, else rows; the customer's own choice wins, kept per place on the device
    const view=U.mview[p.slug]||(U.photos?'cards':'rows');
    const vsw=`<div class="vsw">${['rows','cards'].map(x=>`<span class="${x===view?'on':''}" data-a="mview:${x}" title="${x==='rows'?'List':'Cards'}">${ic(x)}</span>`).join('')}</div>`;

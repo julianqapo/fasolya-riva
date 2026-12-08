@@ -44,7 +44,8 @@
 .close:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 /* phone: a sheet rising from the bottom edge, with the same line of light along its top */
 .sheetLayer { place-items: end stretch; padding: 0; }
-/* the phone's one exception: under the thumb the buttons share the sheet's width (never taller than 48px) */
-.sheet .footer button { flex: 1 1 0; min-width: 0; min-height: 39px; font-size: 13px; }   /* as designed: 39px, 13px words */
+/* the phone's sheet too: its buttons as wide as their words, at the reading end, as designed 39px with 13px words (owner,
+   2026-12-07: a Save stretched across the whole sheet looked ugly; replaced: they shared the sheet's width) */
+.sheet .footer button { min-height: 39px; font-size: 13px; }
 .sheet { width: 100%; max-height: 92dvh; border-radius: 22px 22px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
 .sheetLine { position: absolute; top: 0; inset-inline: 0; height: 2px; background: var(--glow); pointer-events: none; }

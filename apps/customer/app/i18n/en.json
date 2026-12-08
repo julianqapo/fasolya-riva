@@ -136,7 +136,7 @@
   "help.place_order.warning": "Once the place approves it, you cannot cancel it from the app.",
   "help.note.title": "Note for the kitchen",
   "help.note.summary": "Tells the kitchen how you want this dish.",
-  "help.note.step.1": "Add the dish, tap Add note under it or in your order, write it, then Save.",
+  "help.note.step.1": "Add the dish, tap the note icon beside its − and +, write it, then Save.",
   "help.save_note.summary": "Keeps the note on this dish.",
   "help.save_note.step.1": "Saved empty, the dish has no note.",
   "step.sent": "Sent",

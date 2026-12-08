@@ -146,16 +146,24 @@ function Amount({ t, o, id, name, className, quiet }: { t: T; o: OrderState; id:
   );
 }
 
-/** A dish's note for the kitchen, right under it on the menu (owner, 2026-12-07): once the dish is in the order, "Add
- *  note" slides in under its price (or the note itself, in grey), and opens the note window; taken out of the order, it
- *  slides away with its note. So the customer writes "no onions" as they choose, and the order is only a last look. */
-function DishNote({ t, o, id, name, className, gap }: { t: T; o: OrderState; id: number; name: string; className?: string; gap?: number }) {
+/** A dish's note for the kitchen, as a small note icon just before its − and + (owner, 2026-12-07: "why waste space?";
+ *  replaced: "Add note" on a line of its own under the price). It pops in once the dish is in the order and out when it
+ *  leaves, and opens the note window; with a note written it is tinted orange, the note in its label and tooltip, and the
+ *  order shows the words. So the customer writes "no onions" as they choose, and the order is only a last look. */
+function DishNote({ t, o, id, name }: { t: T; o: OrderState; id: number; name: string }) {
+  const reduce = useReduceMotion();
   const note = o.notes[id];
+  const show = !!o.place?.takesOrders && (o.basket[id] ?? 0) > 0;
+  const move = { duration: (reduce ? 0 : duration.base) / 1000, ease: easing.out };
   return (
-    <Reveal show={!!o.place?.takesOrders && (o.basket[id] ?? 0) > 0} gap={gap}>
-      <button type="button" className={`${styles.noteBtn} ${styles.dishNote} ${note ? styles.noteSet : ""} ${className ?? ""}`} data-help="note"
-        dir="auto" aria-label={t("note.edit", { dish: name })} onClick={() => o.openNote(id, "menu")}>{note || t("note.add")}</button>
-    </Reveal>
+    <AnimatePresence initial={false} mode="popLayout">
+      {show && (
+        <m.button key="note" layout="position" transition={move} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.6 }} type="button" className={`${styles.noteIcon} ${note ? styles.noteOn : ""}`} data-help="note"
+          aria-label={note ? `${t("note.edit", { dish: name })}: ${note}` : t("note.edit", { dish: name })} title={note || t("note.add")}
+          onClick={(e) => { e.stopPropagation(); o.openNote(id, "menu"); }}><MessageSquareText aria-hidden /></m.button>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -194,10 +202,9 @@ export function MenuList({ t, lang, o }: P) {
                     <div key={d.id} className={`${styles.dishCard} ${d.available ? "" : styles.off}`}>
                       <div className={`${styles.cph} ${urls.length ? "" : styles.noPhoto}`}>
                         {urls.length ? <Slides t={t} urls={urls} name={name} onOpen={(i) => o.openPhotos(d.id, i)} /> : letter}
-                        <Amount t={t} o={o} id={d.id} name={name} className={styles.onCard} />
+                        <span className={styles.onCard}><DishNote t={t} o={o} id={d.id} name={name} /><Amount t={t} o={o} id={d.id} name={name} /></span>
                       </div>
                       <button {...tap} className={styles.ctxt}><b>{name}</b><span className={styles.price}>{money(d.price, p.currency, lang)}</span></button>
-                      <DishNote t={t} o={o} id={d.id} name={name} className={styles.cardNote} />
                     </div>
                   );
                   return (
@@ -212,9 +219,8 @@ export function MenuList({ t, lang, o }: P) {
                         </button>
                         <div className={styles.priceLine}>
                           <span className={styles.price}>{money(d.price, p.currency, lang)}</span>
-                          <Amount t={t} o={o} id={d.id} name={name} quiet />
+                          <span className={styles.qtyGroup}><DishNote t={t} o={o} id={d.id} name={name} /><Amount t={t} o={o} id={d.id} name={name} quiet /></span>
                         </div>
-                        <DishNote t={t} o={o} id={d.id} name={name} gap={4} />
                       </div>
                       <span className={`${styles.ph} ${urls.length ? "" : styles.noPhoto}`}>
                         {urls.length
