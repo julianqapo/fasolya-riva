@@ -88,6 +88,7 @@
   "toast.paid": "حُفظت الدفعة",
   "toast.money_cancelled": "أُلغيت الدفعة",
   "toast.closed": "أُغلقت الفاتورة",
+  "error.COST_MISSING_named": "{name} بلا كلفة مطبخ بعد. حدّدها في القائمة أولاً.",
   "error.BILL_CLOSED": "أُغلقت هذه الفاتورة من جهاز آخر. لم يتغيّر شيء.",
   "error.PRODUCT_UNAVAILABLE": "طبق نفد أو خارج القائمة. احذفه وأرسل مجدداً.",
   "error.PRICE_MISSING": "طبق بلا سعر بعد. حدّده في القائمة أولاً.",

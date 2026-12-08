@@ -49,7 +49,8 @@ kitchen, what was paid, what is left, and closing it.
   dollars always closes. Example: $30 for a 31,500 bill; the cashier gives 7,000 back and the rest is the waiter's tip.
 - **Send to kitchen · n** sends every line not sent yet in one go (SEND ORDER RULE); refused, it says why in a red toast (inside the
   phone's bill sheet, in the sheet), the dishes stay waiting. Why: the button sits on the page, where no window shows a problem;
-  before, a dish with no kitchen cost (COST_MISSING) made Send do nothing at all (2026-12-07). When nothing waits it becomes
+  before, a dish with no kitchen cost (COST_MISSING) made Send do nothing at all (2026-12-07); the message names the dish, read from the menu's costs ("Tea has no
+  kitchen cost yet"), so the waiter knows which of eight to fix. When nothing waits it becomes
   **Close bill**: Total, Paid and Still to settle at the top, then three parts in any mix: Payment (each one saved at once
   with Save payment), Debt (a customer and an amount; the list narrows as a name or phone is typed, and a new customer's name may not be another's, capitals ignored:
   CUSTOMER_NAME_TAKEN, CUSTOMER NAME RULE, so staff pick that one or write the full name. A new customer is saved before

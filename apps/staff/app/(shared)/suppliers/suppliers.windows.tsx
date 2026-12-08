@@ -37,6 +37,8 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
   const sw = w?.kind === "supplier" ? w : null;
   const inv = s.inv;
   const where = s.current ? (inv ? `${s.current.name} · ${t("invoice", { n: formatNumber(inv.number, language) })}` : s.current.name) : t("title");
+  // Opened over the invoice's own window (CLEAR HEADERS: a window from a window has Back), Back returns to that invoice.
+  const toInvoice = s.pickedInvoice !== null && inv ? { label: t("invoice", { n: formatNumber(inv.number, language) }), onBack: s.close } : undefined;
   return (
     <>
       {/* a supplier */}
@@ -65,15 +67,18 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="invoice-save" onClick={() => void s.saveInvoice()}>
           <Icon icon={FilePlus2} />{t("open_invoice")}</Button>}>
         <div className={styles.form}>
-          <Choice label={t("invoice_currency")} value={s.idCurrency} data-help="invoice-currency" touch={touch} fill
-            options={s.currencies.map((c) => ({ id: c.id, label: c.code }))} onPick={s.setIdCurrency} />
-          <p className={styles.hint}>{t("invoice_currency_hint")}</p>
+          {/* one currency: nothing to choose, so it is only said (owner, 2026-12-07) */}
+          {s.currencies.length > 1
+            ? <><Choice label={t("invoice_currency")} value={s.idCurrency} data-help="invoice-currency" touch={touch} fill
+                options={s.currencies.map((c) => ({ id: c.id, label: c.code }))} onPick={s.setIdCurrency} />
+              <p className={styles.hint}>{t("invoice_currency_hint")}</p></>
+            : <p className={styles.hint}>{t("invoice_in", { code: s.currencies[0]?.code ?? "" })}</p>}
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
 
       {/* receive stock */}
-      <Modal open={w?.kind === "receive"} onClose={s.close} title={t("receive")} icon={PackagePlus} context={where} closeLabel={t("close")}
+      <Modal open={w?.kind === "receive"} onClose={s.close} title={t("receive")} icon={PackagePlus} context={where} back={toInvoice} closeLabel={t("close")}
         origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="receive-save" onClick={() => void s.saveReceive()}>
           <Icon icon={PackagePlus} />{t("receive_save")}</Button>}>
@@ -115,7 +120,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
       </Modal>
 
       {/* money on the invoice */}
-      <Modal open={w?.kind === "pay"} onClose={s.close} title={t("pay")} icon={HandCoins} context={where} closeLabel={t("close")} origin={s.origin} wide
+      <Modal open={w?.kind === "pay"} onClose={s.close} title={t("pay")} icon={HandCoins} context={where} back={toInvoice} closeLabel={t("close")} origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="pay-save" onClick={() => void s.savePay()}>
           <Icon icon={HandCoins} />{t(`save.${s.pay.type}`)}</Button>}>
         {inv && s.payCurrency && (
@@ -145,7 +150,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
 
       {/* cancel a money row */}
       <Modal open={w?.kind === "money"} onClose={s.close} title={w?.kind === "money" ? t(`type.${w.money.type}`) : ""} icon={Ban} tone="danger"
-        context={where} closeLabel={t("close")} origin={s.origin}
+        context={where} back={toInvoice} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="money-cancel" onClick={() => void s.cancelMoney()}>
           <Icon icon={Ban} />{t("cancel_money")}</Button>}>
         {w?.kind === "money" && (
@@ -159,7 +164,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
       </Modal>
 
       {/* the invoice's discount */}
-      <Modal open={w?.kind === "discount"} onClose={s.close} title={t("discount")} icon={BadgePercent} context={where} closeLabel={t("close")} origin={s.origin}
+      <Modal open={w?.kind === "discount"} onClose={s.close} title={t("discount")} icon={BadgePercent} context={where} back={toInvoice} closeLabel={t("close")} origin={s.origin}
         footer={<div className={styles.actions}>
           {s.detail?.discount && <Button variant="quietDanger" touch={touch} data-help="discount-remove" disabled={s.busy} onClick={() => void s.removeDiscount()}>
             <Icon icon={Trash2} />{t("remove")}</Button>}

@@ -191,6 +191,7 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
               <Method t={t} s={s} touch={touch} label={t("given_back_by")} />
               {why}
               <p className={styles.hint}>{t("money_back_hint")}</p>
+              <Reveal gap={12} show={s.offFirst > 0}><p className={styles.hint}>{t("debt_first", { amount: d ? formatMoney(s.offFirst, d.base.code, language) : "" })}</p></Reveal>
               <Problem t={t} code={s.problem} />
             </div>
             <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("give_back")} currency={d.base.code}
@@ -221,6 +222,7 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
               })}
             </div>
             <Switch on={s.form.toStock} label={t("to_stock")} touch={touch} data-help="to-stock" onChange={(on) => s.setForm("toStock", on)} />
+            <Reveal gap={12} show={s.offFirst > 0}><p className={styles.hint}>{t("debt_first", { amount: d ? formatMoney(s.offFirst, d.base.code, language) : "" })}</p></Reveal>
             <Method t={t} s={s} touch={touch} label={t("money_given_back_by")} />
             {why}
             <Problem t={t} code={s.problem} />

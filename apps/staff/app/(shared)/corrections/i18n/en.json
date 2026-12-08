@@ -44,6 +44,7 @@
   "given_back_by": "Given back by",
   "money_back_title": "Money back — Bill #{n}",
   "money_back_hint": "The bill stays; its discount grows by what goes back.",
+  "debt_first": "Up to {amount} comes off this bill's debt and write-off first; only the rest is handed back.",
   "erase": "Erase one digit",
   "items_back_title": "Items back — Bill #{n}",
   "take_back": "Take back",

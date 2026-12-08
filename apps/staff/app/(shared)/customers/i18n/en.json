@@ -33,6 +33,7 @@
   "field.phone_hint": "A phone already saved finds that customer instead of adding a second one.",
   "field.note": "Note (optional)",
   "field.active": "Active",
+  "field.active_hint": "An inactive customer gets no new debt.",
   "save": "Save",
   "remove": "Remove",
   "close": "Close",

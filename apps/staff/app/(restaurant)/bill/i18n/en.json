@@ -88,6 +88,7 @@
   "toast.paid": "Payment saved",
   "toast.money_cancelled": "Payment cancelled",
   "toast.closed": "Bill closed",
+  "error.COST_MISSING_named": "{name} has no kitchen cost yet. Set it in Menu first.",
   "error.BILL_CLOSED": "This bill was closed on another device. Nothing was changed.",
   "error.PRODUCT_UNAVAILABLE": "A dish is sold out or off the menu. Take it out and send again.",
   "error.PRICE_MISSING": "A dish has no price yet. Set it in Menu first.",

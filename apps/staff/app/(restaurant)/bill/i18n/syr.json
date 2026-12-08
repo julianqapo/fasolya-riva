@@ -88,6 +88,7 @@
   "toast.paid": "ܦܘܪܥܢܐ ܐܬܢܛܪ",
   "toast.money_cancelled": "ܦܘܪܥܢܐ ܐܬܒܛܠ",
   "toast.closed": "ܦܬܩܐ ܐܬܐܚܕ",
+  "error.COST_MISSING_named": "{name} ܠܝܬ ܠܗ ܢܦܩܬܐ ܕܒܝܬ ܒܘܫܠܐ. ܣܝܡܝܗ ܒܩܘܝܡܐ ܠܘܩܕܡ.",
   "error.BILL_CLOSED": "ܦܬܩܐ ܗܢܐ ܐܬܐܚܕ ܡܢ ܡܐܢܐ ܐܚܪܢܐ. ܡܕܡ ܠܐ ܐܫܬܚܠܦ.",
   "error.PRODUCT_UNAVAILABLE": "ܡܐܟܘܠܬܐ ܫܠܡܬ ܐܘ ܠܝܬܝܗ ܒܩܘܝܡܐ. ܥܒܪܝܗ ܘܫܕܪ ܬܘܒ.",
   "error.PRICE_MISSING": "ܡܐܟܘܠܬܐ ܠܝܬ ܠܗ ܛܝܡܐ. ܣܝܡܝܗ ܒܩܘܝܡܐ ܠܘܩܕܡ.",

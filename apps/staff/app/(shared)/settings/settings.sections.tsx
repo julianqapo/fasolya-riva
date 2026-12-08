@@ -447,6 +447,8 @@ export function BusinessWindows({ t, language, s, touch }: P) {
               value={s.pos.password} onChange={(e) => s.setPos("password", e.target.value)} />
           </div>
           <PasswordRules checks={s.posChecks} />
+          {/* said here, not in the label: "(empty keeps it)" made the label two lines that spilled out of its field */}
+          {s.biz?.posUsername && <p className={styles.hint}>{t("pos.keep_password")}</p>}
           <p className={styles.hint}>{t("pos.hint")}</p>
           <Problem t={t} code={s.problem} />
         </div>

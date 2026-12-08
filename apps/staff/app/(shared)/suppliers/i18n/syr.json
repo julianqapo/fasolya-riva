@@ -43,6 +43,7 @@
   "open_invoice": "ܦܬܚ ܦܬܩܐ",
   "invoice_currency": "ܙܘܙܐ ܕܦܬܩܐ",
   "invoice_currency_hint": "ܓܒܝ ܙܘܙܐ ܕܥܠ ܟܪܛܝܣܐ ܕܡܛܝܒܢܐ. ܛܝܡܐ ܕܝܘܡܢܐ ܡܬܢܛܪ ܠܦܬܩܐ ܗܢܐ.",
+  "invoice_in": "ܦܬܩܐ ܒ{code}، ܙܘܙܐ ܝܚܝܕܝܐ ܕܝܠܟ.",
   "search_product": "ܒܥܝ ܡܥܒܕܐ",
   "empty.products": "ܠܝܬ ܡܥܒܕܐ ܒܓܙܐ ܥܕܡܐ ܠܗܫܐ. ܐܘܣܦܝܗ ܒܩܘܝܡܐ.",
   "quantity": "ܟܡܐ ({unit})",

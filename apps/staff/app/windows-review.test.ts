@@ -1,0 +1,59 @@
+// apps/staff/app/windows-review.test.ts — the second window review (owner, 2026-12-07): each fix read from the source, so
+// it cannot quietly come back. Why one file: seven small fixes on six pages, each one check.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const read = (p: string) => readFileSync(join(import.meta.dirname, p), "utf8");
+const json = (p: string) => JSON.parse(read(p)) as Record<string, string>;
+const LANGS = ["en", "ar", "syr", "ku"];
+
+test("Suppliers: the windows opened over an invoice have Back to it", () => {
+  const src = read("(shared)/suppliers/suppliers.windows.tsx");
+  for (const kind of ["receive", "pay", "money", "discount"]) {
+    const at = src.indexOf(`w?.kind === "${kind}"`);
+    assert.ok(at > 0, kind);
+    assert.match(src.slice(at, src.indexOf(">", src.indexOf("origin=", at))), /back=\{toInvoice\}/, kind);
+  }
+});
+
+test("Suppliers: one currency is said, not asked", () => {
+  const src = read("(shared)/suppliers/suppliers.windows.tsx");
+  assert.match(src, /s\.currencies\.length > 1\s*\? <><Choice label=\{t\("invoice_currency"\)\}/);
+  for (const l of LANGS) assert.match(json(`(shared)/suppliers/i18n/${l}.json`).invoice_in, /\{code\}/, l);
+});
+
+test("Corrections: both refund windows say the debt and write-off come off first", () => {
+  const src = read("(shared)/corrections/corrections.sections.tsx");
+  assert.equal(src.match(/t\("debt_first"/g)?.length, 2);
+  assert.match(read("(shared)/corrections/corrections.logic.ts"), /m\.type === "debt" \|\| m\.type === "write_off"/);
+  for (const l of LANGS) assert.match(json(`(shared)/corrections/i18n/${l}.json`).debt_first, /\{amount\}/, l);
+});
+
+test("Bookings: at arrival the no-table chip says No table, with its own hint", () => {
+  const src = read("(restaurant)/bookings/bookings.sections.tsx");
+  assert.match(src, /noneKey="no_table"/);
+  assert.match(src, /"arrived_hint_none" : "arrived_hint"/);
+  for (const l of LANGS) assert.ok(json(`(restaurant)/bookings/i18n/${l}.json`).no_table, l);
+});
+
+test("Settings: the new password label is short; keeping it is a line of its own", () => {
+  for (const l of LANGS) {
+    const w = json(`(shared)/settings/i18n/${l}.json`);
+    assert.doesNotMatch(w["pos.new_password"], /\(/, l);
+    assert.ok(w["pos.keep_password"], l);
+  }
+});
+
+test("Bill: Send's COST_MISSING names the dish, in the toast and in the sheet", () => {
+  const logic = read("(restaurant)/bill/bill.logic.ts");
+  assert.match(logic, /p\.isPrepared && p\.cost === null/);
+  assert.match(logic, /toast\(words\(errorCode\(e\), names \|\| null\), "danger"\)/);
+  assert.match(read("(restaurant)/bill/bill.windows.tsx"), /s\.problemText\(s\.problem\)/);
+  for (const l of LANGS) assert.match(json(`(restaurant)/bill/i18n/${l}.json`)["error.COST_MISSING_named"], /\{name\}/, l);
+});
+
+test("Customers: the Active switch says what inactive means", () => {
+  assert.match(read("(shared)/customers/customers.sections.tsx"), /t\("field\.active_hint"\)/);
+});

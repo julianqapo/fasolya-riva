@@ -43,6 +43,7 @@
   "open_invoice": "Open invoice",
   "invoice_currency": "The invoice's currency",
   "invoice_currency_hint": "Choose the currency on the supplier's paper. Today's rate is kept for this invoice.",
+  "invoice_in": "The invoice is in {code}, your only currency.",
   "search_product": "Search products",
   "empty.products": "No product is kept in stock yet. Add one in Menu.",
   "quantity": "How many ({unit})",

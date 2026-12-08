@@ -21,6 +21,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 - **Windows** (ADD AND CHANGE IN A WINDOW), each needing a why (NOTE_REQUIRED):
   - Money back: how it is given back and the amount on the pad (base currency); the bill stays and its discount grows by
     it (refund_bill; MONEY BACK). Never more than the bill (INVALID_VALUE).
+  - On a bill settled partly by debt or write-off, both windows say "Up to X comes off this bill's debt and write-off
+    first; only the rest is handed back" (X: the bill's debt and write-off rows; at most, since part of the debt may be
+    paid since). Why: the database takes it off those first (fn_money_back), but the windows only asked "given back by
+    cash", so a cashier could hand over cash that only came off Omar's debt (owner, 2026-12-07).
   - Items back: a −/+ count per item (never more than sold), "Can be sold again" (off: counted as damaged), how the money
     goes back (return_items).
   - Fix a payment: what it was, the right method and amount (in its own currency); the old row is cancelled and a right

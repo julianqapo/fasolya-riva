@@ -199,6 +199,7 @@ export function Windows({ t, language, s, touch }: P) {
           {!cw?.customer && <p className={styles.hint}>{t("field.phone_hint")}</p>}
           {cw?.customer && <Input label={t("field.note")} touch={touch} maxLength={500} value={s.form.note} onChange={(e) => s.setForm("note", e.target.value)} />}
           {cw?.customer && <Switch on={s.form.isActive} label={t("field.active")} touch={touch} data-help="customer-active" onChange={(on) => s.setForm("isActive", on)} />}
+          {cw?.customer && <p className={styles.hint}>{t("field.active_hint")}</p>}
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>

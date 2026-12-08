@@ -40,7 +40,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   - Username and password login (the owner's POS login): the owner's own username and password to log in without their
     email (set_owner_pos_login), needed to log in on the shop PC, which allows only a username and password (LOCAL LOGIN
     RULE); a first login needs a password. Under the password, the shared `PasswordRules` ticks each part of the STAFF
-    PASSWORD RULE as it is typed. Why the name: "POS login" told an owner nothing; this says what it is and why.
+    PASSWORD RULE as it is typed. Changing it, the field says only "New password" and a line under the rules says that an
+    empty one keeps the old one (owner, 2026-12-07: "(empty keeps it)" in the label spilled out of the field). Why the name: "POS login" told an owner nothing; this says what it is and why.
     (Replaced 2026-11-30: "Your POS login".)
     On the cloud address of a business working on its shop PC (view only), the button is **New password** instead: its
     window takes only a new password (with the same checklist) and the fresh email sign-in; the shop PC takes it within a

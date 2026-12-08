@@ -20,7 +20,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 - **Windows** (ADD AND CHANGE IN A WINDOW): a booking (day, time, name, phone, people 1–7 or 8+ typed, a table or "chosen
   when they arrive", a note; a table booked at an overlapping stay is refused: BOOKING_OVERLAP); the deposit (cash, card
   or transfer and the pad: it is a payment on the booking's own bill, BOOKING DEPOSIT RULE); they arrived (the table,
-  the booked one first; a table with an open bill is refused: PLACE_TAKEN; the deposit bill becomes their bill); cancel
+  the booked one first; a booking with no table offers "No table" first, since "chosen when they arrive" means nothing
+  once they are here, owner 2026-12-07; a table with an open bill is refused: PLACE_TAKEN; the deposit bill becomes their bill); cancel
   (cancelled or no-show and a note; refused while the deposit bill is open: BOOKING_BILL_OPEN, and the window says so).
 - Every add carries a request key: a double tap or "Try again" saves it once. A booking changed on another device
   refreshes the list (BOOKING_NOT_PENDING).

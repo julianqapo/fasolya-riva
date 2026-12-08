@@ -159,13 +159,14 @@ function Problem({ t, code }: { t: T; code: string | null }) {
   return <Reveal show={!!code} gap={12}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{code ? t(errorKey(code)) : ""}</p></Reveal>;
 }
 
-/** The tables to choose from, as chips that wrap; `none` adds "Choose on the day" first. */
-function Tables({ t, language, s, none }: Pick<P, "t" | "language" | "s"> & { none: boolean }) {
+/** The tables to choose from, as chips that wrap; `none` adds the no-table chip first, named by `noneKey`: "Chosen when they
+ *  arrive" while booking, "No table" once they are here (owner, 2026-12-07: "when they arrive" made no sense at arrival). */
+function Tables({ t, language, s, none, noneKey = "on_the_day" }: Pick<P, "t" | "language" | "s"> & { none: boolean; noneKey?: string }) {
   const pick = (id: number | null) => s.setForm("idPlace", id);
   return (
     <div className={styles.chips} role="radiogroup" aria-label={t("col.table")}>
       {none && <button type="button" role="radio" aria-checked={s.form.idPlace === null} data-help="table-pick"
-        className={`${styles.chip} ${s.form.idPlace === null ? styles.chipOn : ""}`} onClick={() => pick(null)}>{t("on_the_day")}</button>}
+        className={`${styles.chip} ${s.form.idPlace === null ? styles.chipOn : ""}`} onClick={() => pick(null)}>{t(noneKey)}</button>}
       {s.places.filter((p) => p.available).map((p) => (
         <button key={p.id} type="button" role="radio" aria-checked={s.form.idPlace === p.id} data-help="table-pick"
           className={`${styles.chip} ${s.form.idPlace === p.id ? styles.chipOn : ""}`} onClick={() => pick(p.id)}>{t("table_n", { n: formatNumber(p.number, language) })}</button>
@@ -225,8 +226,8 @@ export function BookingWindows({ t, language, s, touch }: P) {
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="arrived-save" onClick={() => void s.saveArrived()}>{t("seat_them")}</Button>}>
         <div className={styles.form}>
           <span className={styles.label}>{t("seat_at")}</span>
-          <Tables t={t} language={language} s={s} none={w?.kind === "arrived" && w.booking.idPlace === null} />
-          <p className={styles.hint}>{t("arrived_hint")}</p>
+          <Tables t={t} language={language} s={s} none={w?.kind === "arrived" && w.booking.idPlace === null} noneKey="no_table" />
+          <p className={styles.hint}>{t(w?.kind === "arrived" && w.booking.idPlace === null ? "arrived_hint_none" : "arrived_hint")}</p>
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>

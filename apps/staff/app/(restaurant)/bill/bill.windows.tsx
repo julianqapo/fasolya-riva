@@ -29,7 +29,7 @@ const METHODS: { id: PaymentMethod; icon: typeof Banknote }[] = [
 function Problem({ t, s }: Pick<P, "t" | "s">) {
   return (
     <Reveal show={!!s.problem} gap={12}>
-      <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.problem ? t(errorKey(s.problem)) : ""}</p>
+      <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.problem ? s.problemText(s.problem) : ""}</p>
     </Reveal>
   );
 }

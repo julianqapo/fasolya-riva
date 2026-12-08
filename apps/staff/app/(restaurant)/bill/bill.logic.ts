@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import { leftToPay, toBase, type BillDebts, type BillDetail, type BillLine, type BillMoney, type Currency, type Payment, type PaymentMethod, type Place, type Settle } from "@fasolya/services/bills";
-import type { MenuData } from "@fasolya/services/menu";
+import type { MenuData, MenuProduct } from "@fasolya/services/menu";
 import type { Customer } from "@fasolya/services/customers";
 import { pickText } from "@fasolya/services/text";
 import { amountText, parseAmount, roundMoney } from "@fasolya/ui/i18n";
@@ -74,6 +74,9 @@ export function useBill(t: T, language: string) {
   const [section, setSection] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
+  /** The made-here dishes of the last refused Send that have no kitchen cost, named in its message (owner, 2026-12-07: "A
+   *  dish has no kitchen cost" left the waiter guessing which of eight dishes). */
+  const [noCost, setNoCost] = useState<string | null>(null);
   // the other windows' forms
   const [discount, setDiscountForm] = useState<{ type: "amount" | "percent"; value: string }>({ type: "percent", value: "" });
   const [pay, setPay] = useState<PayForm>({ idCurrency: 0, method: "cash", amount: "" });
@@ -158,6 +161,9 @@ export function useBill(t: T, language: string) {
   }, [win, menu, loadMenu, bill, base, left]);
   const close = useCallback(() => { fromSheet.current = false; setWin(null); }, []);
   const done = useCallback(() => { setWin(fromSheet.current ? { kind: "sheet" } : null); fromSheet.current = false; }, []);
+  /** A code's words; COST_MISSING names the dishes when the menu shows which ones have no kitchen cost. */
+  const words = (code: string, names: string | null) =>
+    code === "COST_MISSING" && names ? t("error.COST_MISSING_named", { name: names }) : t(errorKey(code));
   const fail = (e: unknown, what?: string) => {
     const c = errorCode(e); setProblem(c);
     if (c !== "REQUEST_KEY_REUSED") return;
@@ -241,11 +247,14 @@ export function useBill(t: T, language: string) {
       setCart([]); setWin((w) => (w?.kind === "sheet" ? w : null)); await load(true);
     } catch (e) {
       fail(e, "send");
+      const names = [...new Set(cart.map((l) => menu?.products.find((p) => p.id === l.idProduct))
+        .filter((p): p is MenuProduct => !!p && p.isPrepared && p.cost === null).map((p) => pickText(p.name, language)))].join(", ");
+      setNoCost(names || null);
       // Send sits on the page (beside the menu, or the phone's bar), where no window shows the problem: a red toast does,
       // as the Floor's do. Before: the database refused (COST_MISSING) and the button did nothing at all (2026-12-07)
-      if (win?.kind !== "sheet") toast(t(errorKey(errorCode(e))), "danger");
+      if (win?.kind !== "sheet") toast(words(errorCode(e), names || null), "danger");
     } finally { setBusy(false); }
-  }, [bill, cart, db, toast, t, load, win]);
+  }, [bill, cart, db, toast, t, load, win, menu, language]);
 
   // ── one item: cancel it, put back in stock or wasted ──
   const cancelLine = useCallback(async (wasted: boolean) => {
@@ -503,6 +512,7 @@ export function useBill(t: T, language: string) {
     ? `${CUSTOMER_URL}/${session.business.slug}/join/${bill.id}/${bill.joinToken}` : null;
 
   return {
+    problemText: (code: string) => words(code, noCost),
     id, bill, joinLink, loading: bill === null && loadError === null, loadError, retry: () => void load(), base, left, currencyOf,
     win, origin, open, close, done, fromSheet: fromSheet.current, busy, problem,
     menu, menuError, section, setSection, search, setSearch, products, cart, addToCart, setCartNote, savedNotes, cartTotal, send,

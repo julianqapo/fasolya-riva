@@ -130,7 +130,12 @@ export function useCorrections(t: T) {
     await run(() => db.corrections.fixPayment(keyNow(), m.id, form.method, amount, m.amount, form.note), t("toast.fixed"));
   }, [win, form, run, db, t]);
 
+  // Money back comes off the bill's debt and write-offs before any is handed over (fn_money_back), so the windows say how
+  // much at most. "At most": the customer may have paid part of the debt since, and the database takes only what is still owed.
+  const offFirst = (detail?.money ?? []).filter((m) => (m.type === "debt" || m.type === "write_off") && !m.cancelled && !m.isReversal)
+    .reduce((sum, m) => sum + m.amount, 0);
   return {
+    offFirst: Math.max(0, offFirst),
     base, period, setPeriod, search, setSearch, loading: page === null && loadError === null, loadError, retry: () => void load(), rows, current, picked, pick: setPicked,
     detail, detailError, retryDetail: () => { if (current) void loadDetail(current.id); },
     sort, setSort, paging: { loaded: rows.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },

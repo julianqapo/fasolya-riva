@@ -25,7 +25,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   name another customer has, capitals ignored, is refused and staff write the full name, CUSTOMER_NAME_TAKEN: CUSTOMER
   NAME RULE. Why: with two "Omar", nobody knows whose debt is whose. Example: "omar" is refused while Omar is in the
   list; "Omar Saleh" is added);
-  Edit (also the note, Active, Remove: someone who owes cannot be removed, CUSTOMER_HAS_DEBT); Take payment (paid by,
+  Edit (also the note, Active with "An inactive customer gets no new debt" under it, Remove: someone who owes cannot be removed, CUSTOMER_HAS_DEBT); Take payment (paid by,
   the number pad with the currency beside the amount, what is owed in view; part of it is allowed, never more:
   DEBT_OVERPAY); Write off (amount, a required reason, a warning). Each payment and write-off carries a request key.
   Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:
