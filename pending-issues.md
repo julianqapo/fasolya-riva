@@ -23,19 +23,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
-## Customer app: History's "More" counts visits twice on a double tap, and is silent when it fails (owner, 2026-12-03: later)
-
-- **What goes wrong:** "More" on History loads the next 20 visits with no check that a load is already running, so two quick
-  taps load the same 20 twice; and when the load fails while visits already show, nothing is said
-  (`apps/customer/app/orders/history/history.logic.ts`: `more`, `error`).
-- **Example:** Lana taps More twice on slow internet; Riva says 8 visits, she was there 4 times, and each dinner is listed
-  twice. With no internet, More does nothing at all, and she thinks she has seen everything.
-- **Proposed fix:** one load at a time (a busy flag that also shows the button as loading), and the failure as one line with
-  Try again beside More, as Places does since 2026-12-03 (`moreError`). A test for both.
-- **What it changes:** the History page only. Nothing saved is wrong: it is only what the screen shows until it is opened again.
-
----
-
 ## Iraqi cards declined by Stripe
 
 - **What goes wrong:** the subscription is paid only through Stripe, on the owner's account in Canada (SUBSCRIPTION

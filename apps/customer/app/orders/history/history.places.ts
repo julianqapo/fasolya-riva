@@ -31,3 +31,24 @@ export function againOf(mine: MyOrders | null, visits: Visit[]): PlaceRef[] {
   for (const x of mine?.tracking ?? []) if (x.status === "delivered" || x.status === "picked_up") seen(mine!.places.find((p) => p.id === x.idBusiness), x.createdAt);
   return [...last.values()].sort((a, b) => b.at - a.at).map((x) => x.place);
 }
+
+/** The next page of visits added under the ones shown, each visit once. A visit is known by its place and its bill: bill
+ *  numbers repeat across businesses (each counts from 1), so the bill alone would drop Adam's bill 412 as Riva's.
+ *  Why: a bill that closes while the list is open moves every visit down one, so the next 20 start with the last one
+ *  already shown; it was listed twice (owner, 2026-12-07). */
+export function addPage(shown: Visit[], page: Visit[]): Visit[] {
+  const seen = new Set(shown.map((v) => `${v.place.id}:${v.idReservation}`));
+  return [...shown, ...page.filter((v) => !seen.has(`${v.place.id}:${v.idReservation}`))];
+}
+
+/** Runs one call at a time: a call made while one is still running is dropped. Why a plain flag and not React state: two
+ *  taps in the same moment both run before the button can turn disabled, so each loaded the same 20 visits and Riva
+ *  showed 8 visits for 4 dinners (owner, 2026-12-07). */
+export function oneAtATime<A extends unknown[]>(run: (...a: A) => Promise<void>): (...a: A) => Promise<void> {
+  let busy = false;
+  return async (...a: A) => {
+    if (busy) return;
+    busy = true;
+    try { await run(...a); } finally { busy = false; }
+  };
+}

@@ -4,7 +4,8 @@
 import { Clock } from "lucide-react";
 import { Button } from "../../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import type { Language } from "@fasolya/ui/i18n";
-import { Empty, Loading, Logo, PageFailure } from "../../ui.tsx";
+import { Empty, Failure, Loading, Logo, PageFailure } from "../../ui.tsx";
+import { Reveal } from "@fasolya/ui/components/Reveal";
 import { dayTime, money, word } from "../../format.ts";
 import type { T } from "../../customer-shell.tsx";
 import type { HistoryState } from "./history.logic.ts";
@@ -30,7 +31,9 @@ export function PlaceList({ t, lang, s, large }: Omit<ViewProps, "rtl"> & { larg
           </button>
         ))}
       </div>
-      {s.hasMore && <div className={styles.more}><Button data-help="more" onClick={s.more}>{t("more")}</Button></div>}
+      {/* the next 20 could not load: said here with Try again, in place of More (owner, 2026-12-07) */}
+      <Reveal show={!!s.moreError}>{s.moreError && <Failure text={t(s.moreError)} onRetry={s.more} t={t} />}</Reveal>
+      {s.hasMore && !s.moreError && <div className={styles.more}><Button data-help="more" loading={s.moreBusy} onClick={s.more}>{t("more")}</Button></div>}
     </div>
   );
 }
