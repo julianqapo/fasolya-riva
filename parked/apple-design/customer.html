@@ -909,26 +909,27 @@ let toastT;
 const toast=s=>{U.toast=s;clearTimeout(toastT);toastT=setTimeout(()=>{U.toast='';draw()},2400)};
 dev.addEventListener('input',e=>{if(e.target.dataset.focus==='q'){U.q=e.target.value;draw()}if(e.target.dataset.focus==='msg')U.msg=e.target.value;if(e.target.dataset.focus==='note')U.modal.d=e.target.value});
 dev.addEventListener('keydown',e=>{if(e.target.dataset.focus==='msg'&&e.key==='Enter')dev.querySelector('[data-a="send"]')?.click()});
-// the chosen section's colour glides to the next one (owner, 2026-12-07), on the chips and on the rail, as the app does:
-// the page is drawn again on every tap, so the old place is read first, and after drawing a copy of the colour slides
-// from there to the new one behind its words
-function glideSec(){
+// the chosen one glides to the next (owner, 2026-12-07), as the app does: the section chips and rail, and the switches
+// (how you order, theme). The page is drawn again on every tap, so the old places are read first, and after drawing a
+// copy of the chosen look (its colour and shadow) slides from there to the new one, behind its words
+function glide(key){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- const old=[...dev.querySelectorAll('[data-a^="sec:"].on')].map(e=>({chip:e.classList.contains('chip'),r:e.getBoundingClientRect()}));
- requestAnimationFrame(()=>{for(const e of dev.querySelectorAll('[data-a^="sec:"].on')){
-  const o=old.find(x=>x.chip===e.classList.contains('chip'));if(!o)continue;
+ const sel=`[data-a^="${key}:"].on`,kind=e=>e.classList.contains('chip')?'c':e.parentElement.className;
+ const old=[...dev.querySelectorAll(sel)].map(e=>({k:kind(e),r:e.getBoundingClientRect()}));
+ requestAnimationFrame(()=>{const used=new Set();for(const e of dev.querySelectorAll(sel)){
+  const o=old.find(x=>!used.has(x)&&x.k===kind(e));if(!o)continue;used.add(o);
   const r=e.getBoundingClientRect(),c=getComputedStyle(e),g=document.createElement('i');
-  g.style.cssText=`position:absolute;inset:0;z-index:-1;border-radius:${c.borderRadius};background:${c.backgroundColor};transform-origin:0 0`;
-  e.style.position='relative';e.style.isolation='isolate';e.style.background='transparent';e.prepend(g);
+  g.style.cssText=`position:absolute;inset:0;z-index:-1;border-radius:${c.borderRadius};background:${c.backgroundColor};box-shadow:${c.boxShadow};transform-origin:0 0`;
+  e.style.position='relative';e.style.isolation='isolate';e.style.background='transparent';e.style.boxShadow='none';e.prepend(g);
   g.animate([{transform:`translate(${o.r.left-r.left}px,${o.r.top-r.top}px) scale(${o.r.width/r.width},${o.r.height/r.height})`},{transform:'none'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'})
-   .onfinish=()=>{e.style.background='';g.remove()};
+   .onfinish=()=>{e.style.background='';e.style.boxShadow='';g.remove()};
  }});
 }
 dev.addEventListener('click',e=>{
  const el=e.target.closest('[data-a]');if(!el)return;
  if(el.classList.contains('veil')&&e.target.closest('.win,.ncard'))return; // a tap inside the window is not a tap on the veil
  const [a,x]=el.dataset.a.split(':'),n=+x;
- if(a==='sec')glideSec();
+ if(a==='sec'||a==='kind'||a==='theme')glide(a);
  switch(a){
   case 'go':U.page=x;U.pd=false;break;
   case 'open':U.page='place';U.slug=x;U.sec=0;U.pd=false;break;
