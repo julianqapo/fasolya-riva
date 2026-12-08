@@ -118,4 +118,7 @@ test("the chosen section slides; the note's Save sits inside its field", () => {
   assert.doesNotMatch(note, /footer=/, "no footer band under the one field");
   assert.match(note, /end=\{<Button touch variant="primary" data-help="save-note"/, "Save inside the field");
   assert.match(readFileSync("shared/ui/components/Choice.tsx", "utf8"), /layoutId=\{thumb\}/, "the segmented switch slides too");
+  // the button beside the text area in one box, never laid over it: English typed in Arabic ran under Save (2026-12-07)
+  assert.match(readFileSync("shared/ui/components/Input.module.css", "utf8"), /\.withEnd \{ display: flex;/, "text area and button side by side");
+  assert.doesNotMatch(readFileSync("shared/ui/components/Input.tsx", "utf8"), /paddingInlineEnd/, "no room kept on one side only");
 });

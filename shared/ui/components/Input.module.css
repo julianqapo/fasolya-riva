@@ -12,5 +12,10 @@
 :global([dir="rtl"]) .label { transform-origin: 100% 0; }
 .input:focus + .label, .input:not(:placeholder-shown) + .label { transform: translateY(-9px) scale(0.78); }
 .input:focus + .label { color: var(--accent-primary-text); }
-/* a button inside the field at its end (Input `end`), centred in its height */
-.end { position: absolute; inset-inline-end: 8px; top: 50%; transform: translateY(-50%); display: flex; }
+/* a button inside the field at its end (Input `end`): the box (edge, fill, focus ring) is drawn around the text area and
+   the button side by side, so typed words stop before the button in either direction */
+.withEnd { display: flex; align-items: center; gap: 8px; padding-inline-end: 8px; border-radius: 10px; border: 1px solid var(--border-input);
+  background: var(--bg-canvas); transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.withEnd:focus-within { border-color: var(--accent-primary); box-shadow: 0 0 0 2px var(--accent-primary-tint); }
+.withEnd .input, .withEnd .input:focus { flex: 1; min-width: 0; border: 0; background: transparent; box-shadow: none; }
+.end { flex: none; display: flex; }

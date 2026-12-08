@@ -120,8 +120,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `Select` — the dropdown, matching `Input` (label always shown, the ring on focus); `placeholder` for a choice the
   person must make themselves (the base currency at sign-up).
 - `Input` — the text field: its edge always visible, the border blends to the accent and a 2px ring grows on focus,
-  the label floats up (it never disappears like a placeholder). `end` puts a button inside the field at its end, the words
-  and label kept clear of it (owner, 2026-12-07: the note's Save, as a message box's Send). Why: one field with one button
+  the label floats up (it never disappears like a placeholder). `end` puts a button inside the field at its end: the box is
+  drawn around the text area and the button side by side, so typing never runs under it in either direction (owner,
+  2026-12-07: the note's Save, as a message box's Send; laid over the field, English typed in Arabic ran under it). Why: one field with one button
   needs no footer band under it.
 - `log-words.ts` (not a component) — how one change-history row reads in words (table, action, field and value words, money
   fields, the fields left out), shared by the Change history page and the switched-off shop PC's list of changes never sent
