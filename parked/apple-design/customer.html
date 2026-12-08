@@ -272,7 +272,14 @@
 .fr-card:hover{transform:translateY(-2px);box-shadow:var(--e2),0 0 0 .5px var(--sep)}.fr-card:active{transform:scale(.97)}
 .fr-cph{position:relative;aspect-ratio:1;display:grid;place-items:center;font-size:64px}
 .fr-cph.nop{font:600 40px var(--f);color:var(--label2);background:var(--fill)!important}
-.fr-cph .add,.fr-cph .inc{top:auto;bottom:8px;inset-inline-end:8px}
+.amt-pill{position:absolute;bottom:-8px;inset-inline-end:-8px;display:flex;align-items:center;height:32px;padding:2px;border-radius:99px;background:var(--accent);color:var(--on-accent);box-shadow:var(--e2);font:700 13px var(--f)}
+.amt-pill span{width:28px;height:28px;display:grid;place-items:center;font-size:18px;cursor:pointer}.amt-pill b{min-width:20px;text-align:center}
+.fr-cph .amt-pill{bottom:auto;top:8px;inset-inline-end:8px}
+/* a row's amount ends its price line, quiet grey buttons as the order's own lines (owner, 2026-12-07: pills on the photo looked stuck on) */
+.fr-pl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}.fr-pl .amt{white-space:nowrap}
+.amt-q{display:flex;align-items:center;gap:8px;font:600 15px var(--f)}.amt-q span{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;background:var(--bg);color:var(--accent);font-size:17px;cursor:pointer}
+.pdots{position:absolute;bottom:8px;inset-inline:0;margin:auto;width:max-content;display:flex;gap:6px;padding:4px 8px;border-radius:99px;background:var(--bg);opacity:.85}
+.pdots i{width:6px;height:6px;border-radius:99px;background:var(--label3)}.pdots i.on{background:var(--accent);transform:scale(1.35)}
 .fr-cph .inc{position:absolute;min-width:28px;height:28px;border-radius:99px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:700 13px var(--f);padding:0 8px;box-shadow:var(--e2)}
 .fr-card .txt{display:flex;flex-direction:column;gap:4px;padding:10px 12px 12px}
 .fr-card b{font:600 15px var(--f);line-height:1.25}.fr-card .amt{font:600 14px var(--f);color:var(--label2)}
@@ -620,10 +627,14 @@ const FRESH={
    const c=cart(p.slug),L=cartLines(p.slug),n=cartQty(p.slug);
    const {kinds,where,detail,pbar}=orderBits(p);
    // a dish's picture: its photo, or its first letter on a grey tile when the place has none (the "Photos" switch above)
-   const pic=(i,cls)=>{const [e,nm]=FOOD[i];const badge=c[i]?`<span class="inc">${c[i]}</span>`:p.open?'<span class="add">+</span>':'';
-     return U.photos?`<div class="${cls}" style="background:color-mix(in srgb,${p.col} 14%,var(--bg))">${e}${badge}</div>`:`<div class="${cls} nop">${nm[0]}${badge}</div>`};
+   // a dish's amount (owner, 2026-12-07): + alone, then − 2 + once it is in the order; on a row at the end of its price line, on a card at the photo's top corner,
+   // since the dots take its bottom centre. A card's photo shows a dot per photo (here three, the first chosen)
+   const badge=i=>!p.open?'':c[i]?`<span class="amt-pill"><span data-a="dec:${i}">−</span><b>${c[i]}</b><span data-a="add:${i}">+</span></span>`:`<span class="amt-pill" data-a="add:${i}"><span>+</span></span>`;
+   const qa=i=>!p.open?'':`<span class="amt-q">${c[i]?`<span data-a="dec:${i}">−</span><b>${c[i]}</b>`:''}<span data-a="add:${i}">+</span></span>`;
+   const pic=(i,cls)=>{const [e,nm]=FOOD[i];const bd=cls==='fr-cph'?badge(i):'';const dots=cls==='fr-cph'&&U.photos?'<span class="pdots"><i class="on"></i><i></i><i></i></span>':'';
+     return U.photos?`<div class="${cls}" style="background:color-mix(in srgb,${p.col} 14%,var(--bg))">${e}${dots}${bd}</div>`:`<div class="${cls} nop">${nm[0]}${bd}</div>`};
    const tap=i=>p.open?'add:'+i:'toast:'+p.n+' is not taking orders right now';
-   const dish=i=>{const [,nm,pr]=FOOD[i];return `<div class="fr-dish" data-a="${tap(i)}"><div class="grow"><b>${nm}</b><span class="sub">${DESC[i]}</span><span class="amt">${f(pr)}</span></div>${pic(i,'fr-ph')}</div>`};
+   const dish=i=>{const [,nm,pr]=FOOD[i];return `<div class="fr-dish" data-a="${tap(i)}"><div class="grow"><b>${nm}</b><span class="sub">${DESC[i]}</span><span class="fr-pl"><span class="amt">${f(pr)}</span>${qa(i)}</span></div>${pic(i,'fr-ph')}</div>`};
    const card=i=>{const [,nm,pr]=FOOD[i];return `<div class="fr-card" data-a="${tap(i)}">${pic(i,'fr-cph')}<div class="txt"><b>${nm}</b><span class="amt">${f(pr)}</span></div></div>`};
    // first view: cards when at least half the dishes have a photo, else rows; the customer's own choice wins, kept per place on the device
    const view=U.mview[p.slug]||(U.photos?'cards':'rows');

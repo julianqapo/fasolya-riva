@@ -1,12 +1,16 @@
 // apps/customer/app/menu-parts.tsx — a place's menu and the order being built, drawn the same on the place's page and
 // the table page's Menu tab, exactly as the Fresh layout draws them (parked/apple-design/customer.html): the place's band
 // (large screens), how you order and where it goes, the sections (chips on the phone, a list on the side on large
-// screens), the list / cards switch, each dish (a row: name, the line under it, price, photo with +; or a card: the photo
-// on top, name and price), the order card with each dish's note for the kitchen
+// screens), the list / cards switch, each dish (a row: name, the line under it, price, photo; or a card: its photos to
+// slide on top, name and price), its amount (+, then − 2 +), the big view of its photos (photo-parts.tsx), the order card with each dish's note for the kitchen
 // and its window, a delivery's phone and address (chosen by the customer in their windows, never picked for them), the
 // phone's floating bar.
 // Props in, callbacks out; no data access. Their words: the app dictionary app/i18n/ (withMenu); their help: menuHelp (menu-help.ts).
+import { AnimatePresence, m } from "motion/react";
 import { Reveal } from "@fasolya/ui/components/Reveal";
+import { duration, easing } from "@fasolya/ui/motion";
+import { useReduceMotion } from "@fasolya/ui/reduce-motion";
+import { PhotoWindow, Slides } from "./photo-parts.tsx";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Button } from "./ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import { Modal } from "@fasolya/ui/components/Modal";
@@ -114,52 +118,104 @@ export function SectionRail({ t, lang, o }: P) {
   );
 }
 
-/** Every section with its dishes (only the chosen one, when one is chosen). A tap on a dish adds one; the count shows on
- *  its photo. A dish with no photo shows its first letter on a plain grey tile, so it never looks like a photo that
- *  failed to load. A place not taking orders shows its menu without the +, and
- *  NotTaking says why. While it is read, placeholder rows; a menu that could not be read says so, with Try again; a place with
- *  no dishes yet says that (STRICT SCREEN RULES 23: never a blank page). */
+/** A dish's amount, on its photo: + alone, which grows into − 2 + once it is in the order; the − and the count slide
+ *  in and the pill glides to its new width, and a new count slides up over the old one (owner, 2026-12-07: nothing
+ *  changes at once). Gone while the place takes no orders; a dish no longer sold keeps its − to take it out. */
+function Amount({ t, o, id, name, className, quiet }: { t: T; o: OrderState; id: number; name: string; className?: string; quiet?: boolean }) {
+  const reduce = useReduceMotion();
+  const d = o.dishes.find((x) => x.id === id), n = o.basket[id] ?? 0;
+  if (!o.place?.takesOrders || !d || (!d.available && n === 0)) return null;
+  const move = { duration: (reduce ? 0 : duration.base) / 1000, ease: easing.out };
+  const pop = { initial: { opacity: 0, scale: 0.6 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0, scale: 0.6 }, transition: move };
+  return (
+    <m.span layout transition={move} className={`${styles.amount} ${quiet ? styles.quiet : ""} ${className ?? ""}`} onClick={(e) => e.stopPropagation()}>
+      <AnimatePresence initial={false} mode="popLayout">
+        {n > 0 && <m.button key="less" layout="position" {...pop} type="button" className={styles.step} data-help="qty"
+          aria-label={t("less_of", { name })} onClick={() => o.remove(id)}>−</m.button>}
+        {n > 0 && (
+          <m.span key="n" layout="position" {...pop} className={styles.count}>
+            <AnimatePresence initial={false} mode="popLayout">
+              <m.b key={n} initial={{ y: reduce ? 0 : 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: reduce ? 0 : -10, opacity: 0 }} transition={move}>{n}</m.b>
+            </AnimatePresence>
+          </m.span>
+        )}
+      </AnimatePresence>
+      <m.button layout="position" transition={move} type="button" className={styles.step} data-help="qty" disabled={!d.available}
+        aria-label={t("add_dish", { name })} onClick={() => o.add(id)}>+</m.button>
+    </m.span>
+  );
+}
+
+/** Every section with its dishes (only the chosen one, when one is chosen), as rows or as cards (o.view). Tapping a
+ *  dish's name and price adds one; its − and + change the amount; tapping its photo opens the big view (PhotoWindow),
+ *  which a card's photos also slide through, with a dot per photo. A dish with no photo shows its first letter on a plain
+ *  grey tile, so it never looks like a photo that failed to load. Switching list / cards or the section slides the new
+ *  dishes in. A place not taking orders shows its menu without − and +, and NotTaking says why. While it is read,
+ *  placeholder rows; a menu that could not be read says so, with Try again; a place with no dishes yet says that (STRICT
+ *  SCREEN RULES 23: never a blank page). */
 export function MenuList({ t, lang, o }: P) {
+  const reduce = useReduceMotion();
   const p = o.place!;
   if (!o.menuRead) return o.loadError ? <PageFailure text={t(o.loadError)} onRetry={() => void o.retry()} t={t} /> : <Loading t={t} count={6} />;
   if (!o.dishes.length) return <Empty icon={UtensilsCrossed} title={t("menu_empty")} line={t("menu_empty.line")} />;
   const shown = o.sections.filter((s) => !o.section || s.id === o.section);
+  const slide = { duration: (reduce ? 120 : duration.base) / 1000, ease: easing.out };
   return (
     <div className={`${ui.list} ${ui.cards}`}>
-      {shown.map((s) => (
-        <section key={s.id}>
-          <h2 className={ui.area}>{word(s.name, lang)}</h2>
-          <div className={o.view === "cards" ? styles.cardGrid : styles.dishes}>
-            {o.dishes.filter((d) => d.idSection === s.id).map((d) => {
-              const n = o.basket[d.id] ?? 0;
-              const photo = d.photos[0] ? o.photos[d.photos[0]] : undefined;
-              const name = word(d.name, lang);
-              const pic = (cls: string) => (
-                <span className={`${cls} ${photo ? "" : styles.noPhoto}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- a photo already made small on upload */}
-                  {photo ? <img src={photo} alt="" /> : name.slice(0, 1)}
-                  {n > 0 ? <span className={styles.inc}>{n}</span> : p.takesOrders && d.available ? <span className={styles.add}>+</span> : null}
-                </span>
-              );
-              const tap = { type: "button" as const, "data-help": "dish", disabled: !d.available,
-                onClick: () => (p.takesOrders ? o.add(d.id) : undefined), "aria-label": t("add_dish", { name }) };
-              // a card: the photo on top, then the name and price; the line under the name stays in the list view
-              return o.view === "cards"
-                ? <button key={d.id} {...tap} className={styles.dishCard}>{pic(styles.cph)}<span className={styles.ctxt}><b>{name}</b><span className={styles.price}>{money(d.price, p.currency, lang)}</span></span></button>
-                : (
-                <button key={d.id} {...tap} className={styles.dish}>
-                  <span className={ui.grow}>
-                    <b>{name}</b>
-                    {d.description && <span className={styles.desc}>{word(d.description, lang)}</span>}
-                    <span className={styles.price}>{money(d.price, p.currency, lang)}</span>
-                  </span>
-                  {pic(styles.ph)}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+      <AnimatePresence initial={false} mode="wait">
+        <m.div key={`${o.view}:${o.section}`} className={styles.menuSlide} transition={slide}
+          initial={{ opacity: 0, y: reduce ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reduce ? 0 : -8 }}>
+          {shown.map((s) => (
+            <section key={s.id}>
+              <h2 className={ui.area}>{word(s.name, lang)}</h2>
+              <div className={o.view === "cards" ? styles.cardGrid : styles.dishes}>
+                {o.dishes.filter((d) => d.idSection === s.id).map((d) => {
+                  const name = word(d.name, lang);
+                  const urls = d.photos.map((x) => o.photos[x]).filter(Boolean);
+                  const tap = { type: "button" as const, "data-help": "dish", disabled: !d.available || !p.takesOrders,
+                    onClick: () => o.add(d.id), "aria-label": t("add_dish", { name }) };
+                  const letter = <span className={styles.letter}>{name.slice(0, 1)}</span>;
+                  if (o.view === "cards") return (
+                    // a card: its photos on top (slide, dots, tap for the big view), the amount on the photo's top corner,
+                    // then the name and price; the line under the name stays in the list view
+                    <div key={d.id} className={`${styles.dishCard} ${d.available ? "" : styles.off}`}>
+                      <div className={`${styles.cph} ${urls.length ? "" : styles.noPhoto}`}>
+                        {urls.length ? <Slides t={t} urls={urls} name={name} onOpen={(i) => o.openPhotos(d.id, i)} /> : letter}
+                        <Amount t={t} o={o} id={d.id} name={name} className={styles.onCard} />
+                      </div>
+                      <button {...tap} className={styles.ctxt}><b>{name}</b><span className={styles.price}>{money(d.price, p.currency, lang)}</span></button>
+                    </div>
+                  );
+                  return (
+                    // a row: the name and its line (tapped: one more), under them the price with the amount at its end,
+                    // in the order card's quiet look (owner, 2026-12-07: a pill over the photo looked pasted on); the
+                    // photo stays clean, tapped for the big view
+                    <div key={d.id} className={`${styles.dish} ${d.available ? "" : styles.off}`}>
+                      <div className={styles.rowText}>
+                        <button {...tap} className={styles.dishTap}>
+                          <b>{name}</b>
+                          {d.description && <span className={styles.desc}>{word(d.description, lang)}</span>}
+                        </button>
+                        <div className={styles.priceLine}>
+                          <span className={styles.price}>{money(d.price, p.currency, lang)}</span>
+                          <Amount t={t} o={o} id={d.id} name={name} quiet />
+                        </div>
+                      </div>
+                      <span className={`${styles.ph} ${urls.length ? "" : styles.noPhoto}`}>
+                        {urls.length
+                          // eslint-disable-next-line @next/next/no-img-element -- a photo already made small on upload
+                          ? <button type="button" className={styles.phBtn} data-help="dish-photo" aria-label={t("photo.open", { name })} onClick={() => o.openPhotos(d.id, 0)}><img src={urls[0]} alt="" /></button>
+                          : letter}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </m.div>
+      </AnimatePresence>
+      <PhotoWindow t={t} lang={lang} o={o} amount={(id) => { const d = o.dishes.find((x) => x.id === id); return d ? <Amount t={t} o={o} id={id} name={word(d.name, lang)} /> : null; }} />
     </div>
   );
 }

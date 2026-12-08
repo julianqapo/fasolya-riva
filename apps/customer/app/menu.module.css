@@ -19,50 +19,102 @@
   color: var(--text-secondary); cursor: pointer; border: 0; background: none; text-align: start;
   transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out); }
 .rail > button.on { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
-.rail > button:focus-visible, .dish:focus-visible { outline-offset: -2px; }   /* inside itself: the list clips outside (ui.module.css) */
+.rail > button:focus-visible, .dishTap:focus-visible, .ctxt:focus-visible, .phBtn:focus-visible, .slide:focus-visible { outline-offset: -2px; }   /* inside itself: the list and the card clip outside */
 .rail em { font-style: normal; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+/* the dishes of one view and section: switching list / cards or the section slides the new ones in (MenuList) */
+.menuSlide { display: block; }
 .dishes { display: flex; flex-direction: column; }
-.dish { display: flex; gap: 16px; align-items: center; padding: 12px 2px; border: 0; border-bottom: 1px solid var(--border-hairline); background: none;
-  cursor: pointer; text-align: start; color: inherit; width: 100%; transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
+/* a row: the name, line and price (tapped: one more), then the photo (tapped: the big view); the amount ends the price line */
+.dish { display: flex; gap: 16px; align-items: center; padding: 12px 2px; border-bottom: 1px solid var(--border-hairline); }
 .dish:last-child { border-bottom: 0; }
-.dish:disabled { cursor: default; opacity: 0.55; }
-.dish b { display: block; font-size: 16px; font-weight: 600; }
-.desc { display: block; font-size: 12px; color: var(--text-secondary); margin: 2px 0 8px; }
+.off { opacity: 0.55; }
+[data-layout="tablet"] .dishes, [data-layout="desktop"] .dishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: var(--space-item); }   /* min(): one column never wider than its space */
+[data-layout="tablet"] .dish, [data-layout="desktop"] .dish { border: 1px solid var(--border-hairline); padding: 12px 12px 12px 16px; border-radius: 18px;
+  background: var(--bg-card); box-shadow: var(--elev-1); transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
+@media (hover: hover) { [data-layout="desktop"] .dish:hover { transform: translateY(-2px); box-shadow: var(--elev-2); } }   /* a dish not sold now: shown, not ordered */
+.dishTap { display: flex; flex-direction: column; padding: 0; border: 0; border-radius: 12px;
+  background: none; color: inherit; text-align: start; cursor: pointer; transition: transform var(--dur-base) var(--ease-out); }
+.dishTap:disabled { cursor: default; }
+.dishTap:active:not(:disabled), .ctxt:active:not(:disabled) { transform: scale(0.97); }
+.dishTap b { display: block; font-size: 16px; font-weight: 600; }
+.desc { display: block; font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
 .price { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* the row's words: the name and its line (the tap that adds one), then the price with the amount at its end */
+.rowText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.priceLine { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 32px; }
+/* the price never breaks ("14,000 / IQD" in a narrow card on a large screen); with no room, − and + go under it */
+.priceLine .price { white-space: nowrap; }
 .ph { position: relative; width: 84px; height: 84px; border-radius: 16px; display: grid; place-items: center; font-size: 30px; font-weight: 700;
   flex: none; background: var(--accent-primary-tint); color: var(--accent-primary-text); }
-.ph img { width: 100%; height: 100%; object-fit: cover; border-radius: 16px; }
+.phBtn { width: 100%; height: 100%; padding: 0; border: 0; border-radius: 16px; background: none; cursor: zoom-in; overflow: hidden;
+  transition: transform var(--dur-base) var(--ease-out); }
+.phBtn:active { transform: scale(0.97); }
+.ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* no photo: the first letter on a small plain grey tile (a tinted tile read as a photo that failed to load). Small, since
    an 84px tile of one letter made each row 110px tall: four dishes on a phone, two columns of grey squares on a large
-   screen (owner, 2026-12-07, as the staff Bill's dishes). A real photo keeps its 84px. */
-.noPhoto { width: 48px; height: 48px; border-radius: 12px; background: var(--bg-canvas); color: var(--text-muted); font-size: 18px; font-weight: 600; }
-/* the + hangs off the photo's corner as designed, with a button's resting shadow (DEPTH AND SHADOWS); the list leaves
-   16px beside it, so neither is cut (ui.module.css .cards; STRICT SCREEN RULES 14) */
-.add, .inc { position: absolute; bottom: -6px; inset-inline-end: -8px; min-width: 28px; height: 28px; border-radius: 99px; background: var(--accent-primary);
-  color: var(--on-accent-primary); display: grid; place-items: center; font-size: 17px; font-weight: 700; padding: 0 8px; box-shadow: var(--elev-1); }
-.inc { font-size: 13px; }   /* a count stays 13px; only the + is the design's 17px */
-/* on the small no-photo tile the + is smaller and closer, so it marks the tile without covering it */
-.noPhoto .add, .noPhoto .inc { min-width: 24px; height: 24px; bottom: -4px; inset-inline-end: -4px; font-size: 15px; padding: 0 4px; }
-.noPhoto .inc { font-size: 12px; }
+   screen (owner, 2026-12-07, as the staff Bill's dishes). A real photo keeps its 84px; the small tile keeps the same 84px
+   column (36px before it), so every row's − and + line up under each other. */
+.noPhoto { width: 48px; height: 48px; border-radius: 12px; background: var(--bg-canvas); color: var(--text-muted); font-size: 18px; font-weight: 600; margin-inline-start: 36px; }
+/* a dish's amount: an orange pill with − count + (only + until the dish is in the order), a button's resting shadow
+   (DEPTH AND SHADOWS); 28px buttons with a 48px touch under a finger that does not show (STRICT SCREEN RULES 21) */
+.amount { display: inline-flex; align-items: center; height: 32px; padding: 2px; border-radius: 99px; background: var(--accent-primary);
+  color: var(--on-accent-primary); box-shadow: var(--elev-1); flex: none; }
+.step { position: relative; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 99px; background: none;
+  color: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
+.step:disabled { opacity: 0.5; cursor: default; }
+[data-layout="phone"] .step::after, [data-layout="tablet"] .step::after { content: ""; position: absolute; inset: -8px -2px; }
+.count { position: relative; min-width: 20px; height: 28px; overflow: hidden; display: grid; place-items: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+.count b { grid-area: 1 / 1; font-weight: 600; }
+/* on a row, quiet as the order card's − and +: grey rounded squares with the accent's symbols and the count between,
+   no orange pill, so it sits in the line like the price beside it */
+.quiet { height: auto; padding: 0; gap: 8px; background: none; color: var(--text-primary); box-shadow: none; }
+.quiet .step { width: 32px; height: 32px; border-radius: 9px; background: var(--bg-canvas); color: var(--accent-primary-text); font-size: 17px; }
+.quiet .count { min-width: 16px; font-size: 15px; }
+/* on a card it sits inside the photo's top corner: the dots take the bottom centre, and the card clips what hangs out */
+.onCard { position: absolute; top: 8px; inset-inline-end: 8px; }
 /* the menu's second view (owner, 2026-12-07): cards with the photo on top, as many in a row as fit (at least 160px each:
    two on a phone, more as the space grows); chosen with the list / cards switch, cards first when most dishes have photos */
 .cardGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: var(--space-item); }
-.dishCard { display: flex; flex-direction: column; padding: 0; border: 1px solid var(--border-hairline); border-radius: 18px; background: var(--bg-card);
-  box-shadow: var(--elev-1); cursor: pointer; text-align: start; color: inherit; overflow: hidden;
-  transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
-.dishCard:disabled { cursor: default; opacity: 0.55; }
-.dishCard:focus-visible { outline-offset: -2px; }   /* inside itself: the card clips outside */
-@media (hover: hover) { .dishCard:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--elev-2); } }
-.dishCard:active:not(:disabled) { transform: scale(0.97); }
+.dishCard { display: flex; flex-direction: column; border: 1px solid var(--border-hairline); border-radius: 18px; background: var(--bg-card);
+  box-shadow: var(--elev-1); overflow: hidden; transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
+@media (hover: hover) { .dishCard:hover { transform: translateY(-2px); box-shadow: var(--elev-2); } }
 .cph { position: relative; aspect-ratio: 1; display: grid; place-items: center; background: var(--accent-primary-tint); color: var(--accent-primary-text); }
-.cph img { width: 100%; height: 100%; object-fit: cover; }
-.cph.noPhoto { width: auto; height: auto; border-radius: 0; font-size: 40px; background: var(--bg-canvas); color: var(--text-secondary); }
-/* the + and the count sit inside the photo's corner here: the card clips what hangs outside it */
-.cph .add, .cph .inc, .cph.noPhoto .add, .cph.noPhoto .inc { bottom: 8px; inset-inline-end: 8px; min-width: 28px; height: 28px; padding: 0 8px; font-size: 17px; }
-.cph .inc, .cph.noPhoto .inc { font-size: 13px; }
-.ctxt { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 12px; }
+.cph.noPhoto { margin-inline-start: 0; width: auto; height: auto; border-radius: 0; font-size: 40px; background: var(--bg-canvas); color: var(--text-secondary); }
+.ctxt { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 12px; border: 0; background: none; color: inherit; text-align: start;
+  cursor: pointer; flex: 1; transition: transform var(--dur-base) var(--ease-out); }
+.ctxt:disabled { cursor: default; }
 .ctxt b { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .ctxt .price { font-size: 14px; color: var(--text-secondary); }
+/* a dish's photos side by side, sliding under a finger and snapping to each, the browser's own smooth scroll; no bar */
+.slidesWrap { position: absolute; inset: 0; }
+.slides { display: flex; width: 100%; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+  scrollbar-width: none; }
+.slides::-webkit-scrollbar { display: none; }
+.slide { flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.slide img { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; }
+/* a dot per photo, centred at the bottom; the shown one grows (transform only, smoothly) */
+.dotsRow { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.slidesWrap .dotsRow { position: absolute; inset-inline: 0; bottom: 8px; pointer-events: none; }
+.dots { display: flex; gap: 4px; padding: 4px 8px; border-radius: 99px; }
+.slidesWrap .dots { background: var(--bg-card); opacity: 0.85; box-shadow: var(--elev-1); }
+.dots i { width: 6px; height: 6px; border-radius: 99px; background: var(--text-muted); opacity: 0.5;
+  transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
+.dots i.on { opacity: 1; transform: scale(1.35); background: var(--accent-primary); }
+/* the big view: the photo as large as the window allows, whole (never cropped), sliding the same way */
+.bigSlides { display: flex; flex-direction: column; gap: 12px; }
+.bigSlides .slides { height: clamp(220px, 58dvh, 620px); border-radius: 14px; background: var(--bg-canvas); }
+.bigSlides .slide { cursor: default; }
+.bigSlides .slide img { object-fit: contain; }
+.nav { position: relative; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 99px; background: var(--bg-canvas);
+  color: var(--text-primary); cursor: pointer; transition: opacity var(--dur-base) var(--ease-out); }
+.nav:disabled { opacity: 0.35; cursor: default; }
+.nav svg { width: 18px; height: 18px; }
+[data-layout="phone"] .nav::after, [data-layout="tablet"] .nav::after { content: ""; position: absolute; inset: -8px; }
+:global([dir="rtl"]) .flip { transform: scaleX(-1); }   /* Previous points to the start side in Arabic too */
+/* the big view's footer: the price beside its amount, at the reading end like every window's buttons (Modal .footer > div);
+   the window's own button rule (any width, stretched on the phone's sheet) must not reach the amount's round 28px buttons */
+.bigFoot { align-items: center; }
+.bigFoot .amount .step { flex: none; width: 28px; min-width: 28px; min-height: 0; height: 28px; font-size: 18px; }
 /* the list / cards switch: two icons in a small grey strip, the chosen one raised in white (Apple's segmented switch) */
 .vsw { display: flex; flex: none; align-self: flex-start; gap: 0; padding: 2px; border-radius: 8px; background: var(--bg-canvas); }
 .vsw button { position: relative; width: 36px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none;
@@ -73,11 +125,6 @@
 .chipRow { display: flex; gap: 12px; align-items: flex-start; }
 .chipRow > :first-child { flex: 1; min-width: 0; }
 .rail .vsw { margin-block-end: 8px; }
-[data-layout="tablet"] .dishes, [data-layout="desktop"] .dishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: var(--space-item); }   /* min(): one column never wider than its space */
-[data-layout="tablet"] .dish, [data-layout="desktop"] .dish { border: 1px solid var(--border-hairline); padding: 12px 12px 12px 16px; border-radius: 18px;
-  background: var(--bg-card); box-shadow: var(--elev-1); }
-@media (hover: hover) { [data-layout="desktop"] .dish:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--elev-2); } }
-.dish:active:not(:disabled) { transform: scale(0.97); }
 /* the order card (beside the menu on large screens, full screen on the phone) */
 .card { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 /* − and +: 32px, the size of the app's other round buttons (STRICT SCREEN RULES 21), and under a finger a 48px touch that

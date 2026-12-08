@@ -7,6 +7,8 @@ export const menuHelp: HelpEntry[] = [
   { id: "section", title: "help.section.title", summary: "help.section.summary", steps: ["help.section.step.1"] },
   { id: "menu-view", title: "help.menu_view.title", summary: "help.menu_view.summary", steps: ["help.menu_view.step.1"] },
   { id: "dish", title: "help.dish.title", summary: "help.dish.summary", steps: ["help.dish.step.1"] },
+  { id: "dish-photo", title: "help.dish_photo.title", summary: "help.dish_photo.summary", steps: ["help.dish_photo.step.1"] },
+  { id: "photo-nav", title: "help.photo_nav.title", summary: "help.photo_nav.summary", steps: ["help.photo_nav.step.1"] },
   { id: "qty", title: "help.qty.title", summary: "help.qty.summary", steps: ["help.qty.step.1"] },
   { id: "note", title: "help.note.title", summary: "help.note.summary", steps: ["help.note.step.1"] },
   { id: "save-note", title: "note.save", summary: "help.save_note.summary", steps: ["help.save_note.step.1"] },

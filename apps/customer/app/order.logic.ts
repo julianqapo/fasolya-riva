@@ -65,6 +65,7 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   const fresh = useNewContact(deliverWin === "address");
   const [kind, setKindValue] = useState<OrderType>(opts.atTable ? "on_site" : "takeaway");
   const [section, setSection] = useState(0);   // 0 = All
+  const [viewer, setViewer] = useState<{ id: number; index: number } | null>(null);   // the dish whose photos are shown big
   const [viewChosen, setViewChosen] = useState<MenuView | null>(null);   // null = the menu decides (autoView)
   useEffect(() => { try { const v = localStorage.getItem(viewKey(slug)); setViewChosen(v === "rows" || v === "cards" ? v : null); } catch { /* private */ } }, [slug]);
   const chose = useRef(false);   // the customer picked how they order: a later read never changes it
@@ -83,8 +84,9 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
       if (!p || p.isClosed) return;
       const ds = await svc.menu(p.id);
       setDishes(ds); setMenuRead(true);
-      // the dish photos, also for a visitor who is not signed in: each at its public address (0224)
-      const shots = svc.photos(ds.flatMap((d) => d.photos.slice(0, 1))).then(setPhotos, () => {});   // no photo: the dish's letter tile
+      // every photo of every dish (a card slides through them, the big view shows them all), also for a visitor who is not
+      // signed in: each at its public address (0224)
+      const shots = svc.photos(ds.flatMap((d) => d.photos)).then(setPhotos, () => {});   // no photo: the dish's letter tile
       if (signedIn) {
         const [s, c, a] = await Promise.all([svc.seat(), account.contacts(), account.addresses()]);
         setSeat(s); setContacts(c); setAddresses(a);
@@ -153,6 +155,8 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
     /** List or cards: the customer's choice for this place, kept on the device; until they choose, autoView. */
     view: viewChosen ?? autoView(dishes),
     setView: (v: MenuView) => { setViewChosen(v); try { localStorage.setItem(viewKey(slug), v); } catch { /* private mode: this visit only */ } },
+    /** The big view of a dish's photos: which dish and which photo it opens on; swiped there, closed with Close. */
+    viewer, openPhotos: (id: number, index: number) => setViewer({ id, index }), closePhotos: () => setViewer(null),
     seat, seatedHere, atTable, signedIn,
     basket, notes, count, total, lines, kinds, kind, setKind: (k: OrderType) => { chose.current = true; setKindValue(k); setError(null); },
     /** Just before the login opens: how they order is kept for the way back. Without it, Delivery came back as Takeaway. */

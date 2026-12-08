@@ -35,6 +35,19 @@ As drawn in the studio (Fresh):
   The first view is cards when at least half the dishes have a photo, else rows; the customer's own choice wins and is kept
   on the device for that place (`fasolya:menu-view:<slug>`, `order.logic.ts`: `view`). Why: photos sell dishes, and a row
   shows them at 84px; but cards of letter tiles would be a wall of grey squares, so a menu without photos opens as rows.
+- **A dish's amount and photos (owner, 2026-12-07):** each dish has its amount: + alone, which grows into − 2 + once
+  it is in the order. On a row it ends the price line, as quiet grey buttons like the order's own lines, and every row
+  keeps the same photo column, so the amounts line up under each other; in a narrow card the price stays on one line and
+  − and + go under it. Why: orange pills hung over the photos' corners looked stuck on and out of line (owner,
+  2026-12-07). On a card it sits on the photo's top corner, since the dots take its bottom centre. Tapping the dish's name and price still adds one. A card shows every photo of the dish (at most
+  3, as the staff Menu allows): a finger slides through them, snapping to each, with a dot per photo centred at the bottom.
+  Tapping a photo (a row's or a card's) opens it big in the shared window: the dish's name and the place, the photos to
+  slide (Previous and Next for a mouse, the arrow keys), and in the footer the price with − and +. Why: photos sell a dish,
+  and a customer who likes what they see adds it there; before, + was the only control and a second burger could not be
+  taken back without opening the order.
+- **Nothing changes at once (owner, 2026-12-07):** switching list / cards or the section slides the new dishes in; the
+  − and the count slide in as the pill grows, and a new count slides over the old one; the chosen dot grows; the big
+  window opens with its light. With Reduce animations, a short fade.
 - **An empty order** shows a bag, "Your order is empty" and "Tap a dish to add it to your order." (the shared `Empty`).
   Why: on a large screen the order column is a third of the screen, and one small grey line in it looked unfinished.
 
@@ -43,7 +56,8 @@ As drawn in the studio (Fresh):
 | How you order | At my table, Takeaway, Delivery (Apple's segmented switch, as designed). At my table is always offered at a restaurant; it sends only once you sit here (scanned its QR code), and until then says "Scan the QR code on your table first" (Why: the design shows it on every restaurant, and an order to a table nobody sits at would reach no one). |
 | A section | Jumps to its dishes. |
 | List / Cards | Shows the dishes as rows or as cards with big photos; kept on this device for this place. |
-| A dish / − + | Adds one, or changes how many. − and + are 32px with a 48px touch under a finger (they were 26px with none: a thumb missed them). |
+| A dish's photo | Opens its photos big; slide, or Previous / Next, to see the others. |
+| A dish / − + | Tapping a dish's name and price adds one; − and + on its photo change how many (in the order card too). − and + are 32px with a 48px touch under a finger (they were 26px with none: a thumb missed them). |
 | Add note (under a dish in the order) | Opens the note window for that dish: one line for the kitchen ("no onions"), at most 200 characters as on the staff Bill, and Save; saved empty, the dish has no note. Once written, the note itself shows there in grey, and a tap opens it again. One note covers all of that dish ("2 burgers, one without onions" is written in the note). The note is kept on the device with the basket, and leaves when its dish leaves the order. Why: a customer allergic to onions had no way to say so (the database, the staff's Online orders, the Kitchen and the ticket already showed notes). |
 | Phone / Address (Delivery, signed in) | Two rows under the dishes, each showing "Choose…" until the customer taps it and chooses. Each opens its window: the saved phones (or addresses) to tap, the chosen one tinted, and under them the same form as Account's to add a new one, which this order then uses. Place order stays off until both are chosen. Nothing is chosen for the customer, not even when only one is saved, and nothing is remembered for next time (owner, 2026-12-01: "the app should not pick anything, the user must choose the number"). Why: the app used to pick the first saved ones, so Lana's lunch order went to her home address while she was at work. A visitor who is not signed in sees "Choose a phone and an address"; Place order sends them to sign in, then back to choose. The form is shared with Account (`app/contact-parts.tsx`, `app/contact.logic.ts`). |
 | How you order, after signing in | A visitor who chose Delivery and then signs in comes back to Delivery (2026-12-03; kept on the device only while the login is open), and a choice made by hand is never changed by a later read. Why: it came back as Takeaway, so the food waited at the place. |

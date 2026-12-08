@@ -79,3 +79,17 @@ test("every menu has the list / cards switch, and cards fill the row", () => {
   const logic = readFileSync("apps/customer/app/order.logic.ts", "utf8");
   assert.match(logic, /filter\(\(d\) => d\.photos\.length > 0\)\.length \* 2 >= dishes\.length \? "cards" : "rows"/, "first view: cards when at least half have a photo");
 });
+
+// a dish's amount and photos (owner, 2026-12-07): − beside + on every dish, every photo loaded for the slider, the big view
+// in the shared window, and the menu's switches sliding instead of jumping. Why a guard: a row or card drawn again without
+// the − would leave a customer unable to take a second burger back from the menu.
+test("every dish has − and +, all its photos, and the big view; switching slides", () => {
+  const parts = readFileSync("apps/customer/app/menu-parts.tsx", "utf8");
+  const amount = parts.slice(parts.indexOf("function Amount"), parts.indexOf("export function MenuList"));
+  assert.match(amount, /onClick=\{\(\) => o\.remove\(id\)\}>−/, "the amount has its −");
+  assert.equal((parts.match(/<Amount /g) ?? []).length, 3, "on a card, on a row and in the big view's footer");
+  assert.match(parts, /<AnimatePresence initial=\{false\} mode="wait">\s*<m\.div key=\{`\$\{o\.view\}:\$\{o\.section\}`\}/, "list / cards and the section slide in");
+  assert.match(readFileSync("apps/customer/app/photo-parts.tsx", "utf8"), /<Modal open=\{!!o\.viewer\}/, "the big view is the shared Modal");
+  const logic = readFileSync("apps/customer/app/order.logic.ts", "utf8");
+  assert.match(logic, /svc\.photos\(ds\.flatMap\(\(d\) => d\.photos\)\)/, "every photo of a dish is loaded, not only the first");
+});
