@@ -85,6 +85,8 @@ SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.set_line_done(%s,
 -- K10, K01: closing and refunding
 SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.close_bill(gen_random_uuid(), 5000)', 'INVALID_VALUE', 'K10 close without saying how it is settled');
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.close_bill(gen_random_uuid(), 5000, 'payment', 100, 5000, 'cash')$$, 'BILL_UNPAID', 'K10 close a 1,500 bill with 100 paid');
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.close_bill(gen_random_uuid(), 5000, 'payment', 2000, 5000, 'cash')$$, 'PAID_TOO_MUCH',
+  'K10 close a 1,500 bill with 2,000 and no change typed: paid too much, not unpaid (0256; fails before 0256: BILL_UNPAID)');
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.refund_bill(gen_random_uuid(), 5000, 100, 'cash', 'x')$$, 'INVALID_VALUE', 'K01 refund an open bill');
 SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.close_bill(gen_random_uuid(), 5000, 'payment', 2000, 5000, 'cash', 500, 5000)$$,
   'K10 allowed: pay 2,000, get 500 back, close');

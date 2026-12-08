@@ -34,7 +34,7 @@
 --            RULE, NOTE_REQUIRED); bill in this business (NOT_FOUND) and still open (BILL_CLOSED); a valid
 --            way (INVALID_VALUE); amounts only with 'split', each 0 or more (INVALID_VALUE, NEGATIVE_VALUE), together
 --            exactly what is left (BILL_UNPAID); a debt only on an active customer (CUSTOMER_INACTIVE); settled exactly
---            (BILL_UNPAID); a takeaway / delivery no longer 'preparing' (ORDER_NOT_READY); cash given back at most
+--            (BILL_UNPAID; paid more than the total, PAID_TOO_MUCH); a takeaway / delivery no longer 'preparing' (ORDER_NOT_READY); cash given back at most
 --            the cash paid on the bill (CASH_BACK_TOO_BIG, CASH BACK RULE); a debt on a customer with the app only from
 --            a request of this bill (NOT_FOUND) the customer confirmed (DEBT_NOT_CONFIRMED, DEBT_DENIED) for exactly this
 --            amount (DEBT_AMOUNT_CHANGED), never with a business customer as well, nor a name without a request
@@ -45,7 +45,7 @@
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, BILL_CLOSED, INVALID_VALUE, NOTE_REQUIRED,
---            CUSTOMER_INACTIVE, BILL_UNPAID, ORDER_NOT_READY, CASH_BACK_TOO_BIG, DEBT_NEEDS_CONFIRMATION, DEBT_NOT_CONFIRMED,
+--            CUSTOMER_INACTIVE, BILL_UNPAID, PAID_TOO_MUCH, ORDER_NOT_READY, CASH_BACK_TOO_BIG, DEBT_NEEDS_CONFIRMATION, DEBT_NOT_CONFIRMED,
 --            DEBT_DENIED, DEBT_AMOUNT_CHANGED, CUSTOMER_NAME_TAKEN, DEBT_NEEDS_INTERNET (the shop PC), and those of fn_take_payment
 
 CREATE FUNCTION public.close_bill(p_request_key uuid, p_id_reservation bigint, p_settle_way text DEFAULT NULL, p_amount numeric DEFAULT NULL,
@@ -176,7 +176,12 @@ BEGIN
   END IF;
 
   SELECT * INTO r FROM public.reservation WHERE id_business = l.o_id_business AND id = p_id_reservation;
-  IF r.paid <> r.final_total THEN
+  -- more money than the bill (a payment with no change typed and the change not kept) has its own code (0256, CLEAR
+  -- ERRORS): it is not unpaid. Example: 50,000 cash on a 45,000 bill; type the 5,000 change, or keep it as a tip
+  IF r.paid > r.final_total THEN
+    PERFORM public.fn_raise('PAID_TOO_MUCH', pg_catalog.format('bill %s: total %s, paid %s: type the change or keep it as a tip',
+      r.id, r.final_total, r.paid), 'reservation', r.id);
+  ELSIF r.paid <> r.final_total THEN
     PERFORM public.fn_raise('BILL_UNPAID', pg_catalog.format('bill %s: total %s, settled %s', r.id, r.final_total, r.paid), 'reservation', r.id);
   END IF;
 

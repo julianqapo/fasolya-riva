@@ -3085,7 +3085,8 @@ ERROR LAYERS RULE (closed decision):
   while it is open, OPEN BILL RULE), DEBT_OVERPAY (a debt payment or forgiveness more than is still owed on its bill, BILL
   DEBT RULE), INSUFFICIENT_STOCK, BILL_CLOSED (no new items on a
   closed bill, and it must stay balanced: CLOSED BILL BALANCE RULE), BILL_UNPAID (close_bill on
-  a bill that is not fully paid), BILL_CHANGED (a payment's share is more than is left now: another tablet paid
+  a bill that is not fully paid), PAID_TOO_MUCH (close_bill on a bill paid more than its total: type the change or keep
+  it as a tip, 0256), BILL_CHANGED (a payment's share is more than is left now: another tablet paid
   meanwhile, TIP RULE; money back off a person's tab more than they still owe: SEVERAL ON THE TAB RULE),
   REFUND_MORE_THAN_PAID (money back as money more than came in on the bill, MONEY BACK step 4), CASH_BACK_TOO_BIG (close_bill would give back in cash more than the cash paid on the
   bill, CASH BACK RULE), CHANGE_NEEDS_CASH (change given back for a card or transfer payment, CHANGE GIVEN BACK
