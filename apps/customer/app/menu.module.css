@@ -141,6 +141,12 @@
   color: var(--accent-primary-text); text-align: start; cursor: pointer; overflow-wrap: anywhere; }
 .noteSet { color: var(--text-secondary); font-style: italic; }
 [data-layout="phone"] .noteBtn::after, [data-layout="tablet"] .noteBtn::after { content: ""; position: absolute; inset: -16px -4px; }
+/* the same note under a dish on the menu, once it is in the order: no gap of its own (the row's 4px gap holds it); on a
+   card under its price, inside the card's padding. Its ring inside itself: the part that slides it in clips outside */
+.dishNote { margin-top: 0; padding-block: 8px; }   /* its own 32px to tap: a touch area hanging out would be clipped */
+[data-layout] .dishNote::after { content: none; }
+.dishNote:focus-visible { outline-offset: -2px; }
+.cardNote { padding: 0 12px 8px; }
 .qn { min-width: 18px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* the phone's floating bar: how many, the total, View order */
 .pbar { flex: none; margin: 0 12px 8px; border-radius: 16px; background: var(--bg-card); display: flex; align-items: center; gap: 12px; padding: 12px 12px;

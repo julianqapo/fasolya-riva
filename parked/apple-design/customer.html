@@ -627,6 +627,7 @@ const FRESH={
    const c=cart(p.slug),L=cartLines(p.slug),n=cartQty(p.slug);
    const {kinds,where,detail,pbar}=orderBits(p);
    // a dish's picture: its photo, or its first letter on a grey tile when the place has none (the "Photos" switch above)
+   // a dish in the order shows its note for the kitchen under it (owner, 2026-12-07), so View order is only a last look
    // a dish's amount (owner, 2026-12-07): + alone, then − 2 + once it is in the order; on a row at the end of its price line, on a card at the photo's top corner,
    // since the dots take its bottom centre. A card's photo shows a dot per photo (here three, the first chosen)
    const badge=i=>!p.open?'':c[i]?`<span class="amt-pill"><span data-a="dec:${i}">−</span><b>${c[i]}</b><span data-a="add:${i}">+</span></span>`:`<span class="amt-pill" data-a="add:${i}"><span>+</span></span>`;
@@ -634,8 +635,8 @@ const FRESH={
    const pic=(i,cls)=>{const [e,nm]=FOOD[i];const bd=cls==='fr-cph'?badge(i):'';const dots=cls==='fr-cph'&&U.photos?'<span class="pdots"><i class="on"></i><i></i><i></i></span>':'';
      return U.photos?`<div class="${cls}" style="background:color-mix(in srgb,${p.col} 14%,var(--bg))">${e}${dots}${bd}</div>`:`<div class="${cls} nop">${nm[0]}${bd}</div>`};
    const tap=i=>p.open?'add:'+i:'toast:'+p.n+' is not taking orders right now';
-   const dish=i=>{const [,nm,pr]=FOOD[i];return `<div class="fr-dish" data-a="${tap(i)}"><div class="grow"><b>${nm}</b><span class="sub">${DESC[i]}</span><span class="fr-pl"><span class="amt">${f(pr)}</span>${qa(i)}</span></div>${pic(i,'fr-ph')}</div>`};
-   const card=i=>{const [,nm,pr]=FOOD[i];return `<div class="fr-card" data-a="${tap(i)}">${pic(i,'fr-cph')}<div class="txt"><b>${nm}</b><span class="amt">${f(pr)}</span></div></div>`};
+   const dish=i=>{const [,nm,pr]=FOOD[i];return `<div class="fr-dish" data-a="${tap(i)}"><div class="grow"><b>${nm}</b><span class="sub">${DESC[i]}</span><span class="fr-pl"><span class="amt">${f(pr)}</span>${qa(i)}</span>${p.open&&c[i]?noteLink(p.slug,i):''}</div>${pic(i,'fr-ph')}</div>`};
+   const card=i=>{const [,nm,pr]=FOOD[i];return `<div class="fr-card" data-a="${tap(i)}">${pic(i,'fr-cph')}<div class="txt"><b>${nm}</b><span class="amt">${f(pr)}</span>${p.open&&c[i]?noteLink(p.slug,i):''}</div></div>`};
    // first view: cards when at least half the dishes have a photo, else rows; the customer's own choice wins, kept per place on the device
    const view=U.mview[p.slug]||(U.photos?'cards':'rows');
    const vsw=`<div class="vsw">${['rows','cards'].map(x=>`<span class="${x===view?'on':''}" data-a="mview:${x}" title="${x==='rows'?'List':'Cards'}">${ic(x)}</span>`).join('')}</div>`;

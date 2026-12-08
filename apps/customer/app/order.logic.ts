@@ -55,6 +55,8 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   const [notes, setNotes] = useState<Notes>({});
   const [noteFor, setNoteFor] = useState<number | null>(null);   // the dish whose note window is open
   const [noteDraft, setNoteDraft] = useState("");
+  // where its window was opened: under the dish on the menu, or in the order (each draws its own window; only that one opens)
+  const [noteFrom, setNoteFrom] = useState<"menu" | "order">("order");
   // the delivery's phone and address: none until the customer taps one (owner, 2026-12-01: "the app should not pick
   // anything"). Why: picking the first saved one sent Lana's lunch to her home while she was at work.
   const [contactId, setContactId] = useState<number | null>(null);
@@ -191,9 +193,11 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
     },
     add: (id: number) => save({ ...basket, [id]: (basket[id] ?? 0) + 1 }),
     remove: (id: number) => save({ ...basket, [id]: Math.max(0, (basket[id] ?? 0) - 1) }),
-    /** The note window of one dish: open with its note, type, Save (an empty note removes it), or close unsaved. */
-    noteFor: lines.find((l) => l.dish.id === noteFor)?.dish ?? null, noteDraft,
-    openNote: (id: number) => { setNoteDraft(notes[id] ?? ""); setNoteFor(id); },
+    /** The note window of one dish: open with its note, type, Save (an empty note removes it), or close unsaved. Opened
+     *  from the dish on the menu once it is in the order, or from the order itself (owner, 2026-12-07: the order is then
+     *  only a last look). */
+    noteFor: lines.find((l) => l.dish.id === noteFor)?.dish ?? null, noteDraft, noteFrom,
+    openNote: (id: number, from: "menu" | "order" = "order") => { setNoteDraft(notes[id] ?? ""); setNoteFrom(from); setNoteFor(id); },
     setNoteDraft: (v: string) => setNoteDraft(v.slice(0, NOTE_MAX)),
     saveNote: () => { if (noteFor != null) save(basket, { ...notes, [noteFor]: noteDraft }); setNoteFor(null); },
     closeNote: () => setNoteFor(null),

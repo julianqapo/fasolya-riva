@@ -146,6 +146,19 @@ function Amount({ t, o, id, name, className, quiet }: { t: T; o: OrderState; id:
   );
 }
 
+/** A dish's note for the kitchen, right under it on the menu (owner, 2026-12-07): once the dish is in the order, "Add
+ *  note" slides in under its price (or the note itself, in grey), and opens the note window; taken out of the order, it
+ *  slides away with its note. So the customer writes "no onions" as they choose, and the order is only a last look. */
+function DishNote({ t, o, id, name, className, gap }: { t: T; o: OrderState; id: number; name: string; className?: string; gap?: number }) {
+  const note = o.notes[id];
+  return (
+    <Reveal show={!!o.place?.takesOrders && (o.basket[id] ?? 0) > 0} gap={gap}>
+      <button type="button" className={`${styles.noteBtn} ${styles.dishNote} ${note ? styles.noteSet : ""} ${className ?? ""}`} data-help="note"
+        dir="auto" aria-label={t("note.edit", { dish: name })} onClick={() => o.openNote(id, "menu")}>{note || t("note.add")}</button>
+    </Reveal>
+  );
+}
+
 /** Every section with its dishes (only the chosen one, when one is chosen), as rows or as cards (o.view). Tapping a
  *  dish's name and price adds one; its − and + change the amount; tapping its photo opens the big view (PhotoWindow),
  *  which a card's photos also slide through, with a dot per photo. A dish with no photo shows its first letter on a plain
@@ -184,6 +197,7 @@ export function MenuList({ t, lang, o }: P) {
                         <Amount t={t} o={o} id={d.id} name={name} className={styles.onCard} />
                       </div>
                       <button {...tap} className={styles.ctxt}><b>{name}</b><span className={styles.price}>{money(d.price, p.currency, lang)}</span></button>
+                      <DishNote t={t} o={o} id={d.id} name={name} className={styles.cardNote} />
                     </div>
                   );
                   return (
@@ -200,6 +214,7 @@ export function MenuList({ t, lang, o }: P) {
                           <span className={styles.price}>{money(d.price, p.currency, lang)}</span>
                           <Amount t={t} o={o} id={d.id} name={name} quiet />
                         </div>
+                        <DishNote t={t} o={o} id={d.id} name={name} gap={4} />
                       </div>
                       <span className={`${styles.ph} ${urls.length ? "" : styles.noPhoto}`}>
                         {urls.length
@@ -216,6 +231,7 @@ export function MenuList({ t, lang, o }: P) {
         </m.div>
       </AnimatePresence>
       <PhotoWindow t={t} lang={lang} o={o} amount={(id) => { const d = o.dishes.find((x) => x.id === id); return d ? <Amount t={t} o={o} id={id} name={word(d.name, lang)} /> : null; }} />
+      <NoteWindow t={t} lang={lang} o={o} from="menu" />
     </div>
   );
 }
@@ -234,7 +250,7 @@ export function OrderCard({ t, lang, o, onPlace, withKind }: P & { onPlace: () =
           <div key={l.dish.id} className={ui.row}>
             <div className={ui.grow}>{word(l.dish.name, lang)}<div className={`${ui.sub} ${ui.amt}`}>{money(l.dish.price, p.currency, lang)}</div>
               <button type="button" className={`${styles.noteBtn} ${o.notes[l.dish.id] ? styles.noteSet : ""}`} data-help="note" dir="auto"
-                aria-label={t("note.edit", { dish: word(l.dish.name, lang) })} onClick={() => o.openNote(l.dish.id)}>
+                aria-label={t("note.edit", { dish: word(l.dish.name, lang) })} onClick={() => o.openNote(l.dish.id, "order")}>
                 {o.notes[l.dish.id] || t("note.add")}
               </button>
             </div>
@@ -254,7 +270,7 @@ export function OrderCard({ t, lang, o, onPlace, withKind }: P & { onPlace: () =
       <div className={ui.acts}>
         <Button touch variant="primary" data-help="place-order" disabled={!o.canOrder} loading={o.sending} onClick={onPlace}>{t("place_order")}</Button>
       </div>
-      <NoteWindow t={t} lang={lang} o={o} />
+      <NoteWindow t={t} lang={lang} o={o} from="order" />
       <DeliverWindow t={t} lang={lang} o={o} />
     </div>
   );
@@ -308,10 +324,11 @@ function DeliverWindow({ t, lang, o }: P) {
 
 /** A dish's note for the kitchen, in its own window (STRICT SCREEN RULES 16: a change is made in a window): one line of
  *  text, at most NOTE_MAX characters, and Save; saved empty, the dish has no note. */
-function NoteWindow({ t, lang, o }: P) {
+function NoteWindow({ t, lang, o, from }: P & { from: "menu" | "order" }) {
   const d = o.noteFor;
   return (
-    <Modal open={!!d} onClose={o.closeNote} title={t("note.title")} icon={MessageSquareText} context={t("your_order")} closeLabel={t("close")}
+    <Modal open={!!d && o.noteFrom === from} onClose={o.closeNote} title={t("note.title")} icon={MessageSquareText}
+      context={from === "menu" ? o.place?.name ?? "" : t("your_order")} closeLabel={t("close")}
       footer={<Button touch variant="primary" data-help="save-note" onClick={o.saveNote}>{t("note.save")}</Button>}>
       <form className={ui.form} onSubmit={(e) => { e.preventDefault(); o.saveNote(); }}>
         <Input label={t("note.for", { dish: d ? word(d.name, lang) : "" })} touch dir="auto" value={o.noteDraft} maxLength={NOTE_MAX} autoFocus

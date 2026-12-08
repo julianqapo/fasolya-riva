@@ -93,3 +93,16 @@ test("every dish has − and +, all its photos, and the big view; switching slid
   const logic = readFileSync("apps/customer/app/order.logic.ts", "utf8");
   assert.match(logic, /svc\.photos\(ds\.flatMap\(\(d\) => d\.photos\)\)/, "every photo of a dish is loaded, not only the first");
 });
+
+// a dish's note on the menu (owner, 2026-12-07): once the dish is in the order, "Add note" slides in under it, on a row and
+// on a card, and opens its own window, so View order is only a last look. Why a guard: a row or card drawn again without
+// it would send the customer back to the order to say "no onions"; two windows open at once would stack on a large screen.
+test("every dish in the order has its note on the menu, in one window", () => {
+  const parts = readFileSync("apps/customer/app/menu-parts.tsx", "utf8");
+  assert.equal((parts.match(/<DishNote /g) ?? []).length, 2, "on a row and on a card");
+  const note = parts.slice(parts.indexOf("function DishNote"), parts.indexOf("export function MenuList"));
+  assert.match(note, /<Reveal show=\{!!o\.place\?\.takesOrders && \(o\.basket\[id\] \?\? 0\) > 0\}/, "slides in only once the dish is in the order");
+  assert.match(note, /o\.openNote\(id, "menu"\)/, "opened from the menu");
+  assert.match(parts, /<NoteWindow t=\{t\} lang=\{lang\} o=\{o\} from="menu" \/>/, "the menu draws its own window");
+  assert.match(parts, /<Modal open=\{!!d && o\.noteFrom === from\}/, "only the window it was opened from opens");
+});
