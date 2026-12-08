@@ -32,6 +32,14 @@ export type DeliverWindow = null | "phone" | "address";
 const basketKey = (slug: string) => `fasolya:basket:${slug}`;
 const notesKey = (slug: string) => `fasolya:notes:${slug}`;
 const kindKey = (slug: string) => `fasolya:kind:${slug}`;   // only while the login is open (keepKind)
+const viewKey = (slug: string) => `fasolya:menu-view:${slug}`;   // the customer's own choice of list or cards, kept on the device
+
+/** How the dishes are drawn: rows (name and line beside a small photo) or cards (the photo on top, as many in a row as fit). */
+export type MenuView = "rows" | "cards";
+/** The first view of a menu: cards when at least half its dishes have a photo, else rows (owner, 2026-12-07). Why: cards
+ *  show photos large, but a menu of letter tiles in cards is a wall of grey squares. */
+export const autoView = (dishes: Pick<Dish, "photos">[]): MenuView =>
+  dishes.length && dishes.filter((d) => d.photos.length > 0).length * 2 >= dishes.length ? "cards" : "rows";
 
 export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   const { place: svc, account } = useCustomerServices();
@@ -57,6 +65,8 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   const fresh = useNewContact(deliverWin === "address");
   const [kind, setKindValue] = useState<OrderType>(opts.atTable ? "on_site" : "takeaway");
   const [section, setSection] = useState(0);   // 0 = All
+  const [viewChosen, setViewChosen] = useState<MenuView | null>(null);   // null = the menu decides (autoView)
+  useEffect(() => { try { const v = localStorage.getItem(viewKey(slug)); setViewChosen(v === "rows" || v === "cards" ? v : null); } catch { /* private */ } }, [slug]);
   const chose = useRef(false);   // the customer picked how they order: a later read never changes it
   const [error, setError] = useState<string | null>(null);   // why the order was not sent
   const [loadError, setLoadError] = useState<string | null>(null);   // why the place or its menu could not be read
@@ -139,7 +149,11 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   }, [place, kind, contact, address, lines, notes, svc]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
-    place, dishes, menuRead, photos, sections, section, setSection, seat, seatedHere, atTable, signedIn,
+    place, dishes, menuRead, photos, sections, section, setSection,
+    /** List or cards: the customer's choice for this place, kept on the device; until they choose, autoView. */
+    view: viewChosen ?? autoView(dishes),
+    setView: (v: MenuView) => { setViewChosen(v); try { localStorage.setItem(viewKey(slug), v); } catch { /* private mode: this visit only */ } },
+    seat, seatedHere, atTable, signedIn,
     basket, notes, count, total, lines, kinds, kind, setKind: (k: OrderType) => { chose.current = true; setKindValue(k); setError(null); },
     /** Just before the login opens: how they order is kept for the way back. Without it, Delivery came back as Takeaway. */
     keepKind: () => { if (chose.current) try { sessionStorage.setItem(kindKey(slug), kind); } catch { /* private */ } },

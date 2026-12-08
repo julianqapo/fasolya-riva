@@ -1,7 +1,8 @@
 // apps/customer/app/menu-parts.tsx — a place's menu and the order being built, drawn the same on the place's page and
 // the table page's Menu tab, exactly as the Fresh layout draws them (parked/apple-design/customer.html): the place's band
 // (large screens), how you order and where it goes, the sections (chips on the phone, a list on the side on large
-// screens), each dish (name, the line under it, price, photo with +), the order card with each dish's note for the kitchen
+// screens), the list / cards switch, each dish (a row: name, the line under it, price, photo with +; or a card: the photo
+// on top, name and price), the order card with each dish's note for the kitchen
 // and its window, a delivery's phone and address (chosen by the customer in their windows, never picked for them), the
 // phone's floating bar.
 // Props in, callbacks out; no data access. Their words: the app dictionary app/i18n/ (withMenu); their help: menuHelp (menu-help.ts).
@@ -15,7 +16,7 @@ import type { OrderType } from "@fasolya/services/customer";
 import type { OrderState } from "./order.logic.ts";
 import { money, word } from "./format.ts";
 import { Empty, Loading, Logo, PageFailure } from "./ui.tsx";
-import { MapPin, MessageSquareText, Phone, ShoppingBag, UtensilsCrossed } from "lucide-react";
+import { LayoutGrid, List, MapPin, MessageSquareText, Phone, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { AddressFields, PhoneFields } from "./contact-parts.tsx";
 import type { Address } from "@fasolya/services/customer";
 import { NOTE_MAX } from "./order.notes.ts";
@@ -79,10 +80,30 @@ export function SectionChips({ t, lang, o }: P) {
   );
 }
 
+/** List or cards: two icons in a small switch, at the end of the phone's chips and at the top of the large screens'
+ *  sections (owner, 2026-12-07). The choice is kept on the device for this place (order.logic.ts: view). */
+export function ViewSwitch({ t, o }: { t: T; o: OrderState }) {
+  if (!o.dishes.length) return null;
+  return (
+    <div role="radiogroup" aria-label={t("view")} className={styles.vsw}>
+      {([["rows", List], ["cards", LayoutGrid]] as const).map(([v, Icon]) => (
+        <button key={v} type="button" role="radio" aria-checked={o.view === v} aria-label={t(`view.${v}`)} title={t(`view.${v}`)}
+          className={o.view === v ? styles.on : ""} data-help="menu-view" onClick={() => o.setView(v)}><Icon aria-hidden /></button>
+      ))}
+    </div>
+  );
+}
+
+/** The phone's sections as chips, with the list / cards switch at the row's end. */
+export function ChipRow(props: P) {
+  return <div className={styles.chipRow}><div className={ui.hrow}><SectionChips {...props} /></div><ViewSwitch t={props.t} o={props.o} /></div>;
+}
+
 export function SectionRail({ t, lang, o }: P) {
   if (!o.dishes.length) return null;
   return (
     <nav className={styles.rail} aria-label={t("sections")}>
+      <ViewSwitch t={t} o={o} />
       <button type="button" className={o.section === 0 ? styles.on : ""} data-help="section" onClick={() => o.setSection(0)}>{t("all")}<em>{o.dishes.length}</em></button>
       {o.sections.map((s) => (
         <button key={s.id} type="button" className={o.section === s.id ? styles.on : ""} data-help="section" onClick={() => o.setSection(s.id)}>
@@ -108,23 +129,31 @@ export function MenuList({ t, lang, o }: P) {
       {shown.map((s) => (
         <section key={s.id}>
           <h2 className={ui.area}>{word(s.name, lang)}</h2>
-          <div className={styles.dishes}>
+          <div className={o.view === "cards" ? styles.cardGrid : styles.dishes}>
             {o.dishes.filter((d) => d.idSection === s.id).map((d) => {
               const n = o.basket[d.id] ?? 0;
               const photo = d.photos[0] ? o.photos[d.photos[0]] : undefined;
-              return (
-                <button key={d.id} type="button" className={styles.dish} data-help="dish" disabled={!d.available}
-                  onClick={() => (p.takesOrders ? o.add(d.id) : undefined)} aria-label={t("add_dish", { name: word(d.name, lang) })}>
+              const name = word(d.name, lang);
+              const pic = (cls: string) => (
+                <span className={`${cls} ${photo ? "" : styles.noPhoto}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a photo already made small on upload */}
+                  {photo ? <img src={photo} alt="" /> : name.slice(0, 1)}
+                  {n > 0 ? <span className={styles.inc}>{n}</span> : p.takesOrders && d.available ? <span className={styles.add}>+</span> : null}
+                </span>
+              );
+              const tap = { type: "button" as const, "data-help": "dish", disabled: !d.available,
+                onClick: () => (p.takesOrders ? o.add(d.id) : undefined), "aria-label": t("add_dish", { name }) };
+              // a card: the photo on top, then the name and price; the line under the name stays in the list view
+              return o.view === "cards"
+                ? <button key={d.id} {...tap} className={styles.dishCard}>{pic(styles.cph)}<span className={styles.ctxt}><b>{name}</b><span className={styles.price}>{money(d.price, p.currency, lang)}</span></span></button>
+                : (
+                <button key={d.id} {...tap} className={styles.dish}>
                   <span className={ui.grow}>
-                    <b>{word(d.name, lang)}</b>
+                    <b>{name}</b>
                     {d.description && <span className={styles.desc}>{word(d.description, lang)}</span>}
                     <span className={styles.price}>{money(d.price, p.currency, lang)}</span>
                   </span>
-                  <span className={`${styles.ph} ${photo ? "" : styles.noPhoto}`}>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- a photo already made small on upload */}
-                    {photo ? <img src={photo} alt="" /> : word(d.name, lang).slice(0, 1)}
-                    {n > 0 ? <span className={styles.inc}>{n}</span> : p.takesOrders && d.available ? <span className={styles.add}>+</span> : null}
-                  </span>
+                  {pic(styles.ph)}
                 </button>
               );
             })}

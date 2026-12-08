@@ -28,6 +28,13 @@ As drawn in the studio (Fresh):
   owner, 2026-12-07). Why grey: the orange tile read as a photo that failed to load. Why small: an 84px tile of one letter
   made each row 110px tall, so a phone showed four dishes and a large screen two columns of grey squares; now six fit. Its +
   is smaller and closer, so it marks the tile without covering it.
+- **List or cards (owner, 2026-12-07; designed in `parked/apple-design/customer.html`):** a small switch with two icons
+  shows the dishes as rows (as before) or as cards: the photo on top, then the name and price, the + on the photo's corner,
+  as many cards in a row as fit (each at least 160px: two on a phone, more as the space grows). It sits at the end of the
+  phone's section chips, and at the top of the sections on the side on large screens; the table page's Menu tab has it too.
+  The first view is cards when at least half the dishes have a photo, else rows; the customer's own choice wins and is kept
+  on the device for that place (`fasolya:menu-view:<slug>`, `order.logic.ts`: `view`). Why: photos sell dishes, and a row
+  shows them at 84px; but cards of letter tiles would be a wall of grey squares, so a menu without photos opens as rows.
 - **An empty order** shows a bag, "Your order is empty" and "Tap a dish to add it to your order." (the shared `Empty`).
   Why: on a large screen the order column is a third of the screen, and one small grey line in it looked unfinished.
 
@@ -35,6 +42,7 @@ As drawn in the studio (Fresh):
 |---|---|
 | How you order | At my table, Takeaway, Delivery (Apple's segmented switch, as designed). At my table is always offered at a restaurant; it sends only once you sit here (scanned its QR code), and until then says "Scan the QR code on your table first" (Why: the design shows it on every restaurant, and an order to a table nobody sits at would reach no one). |
 | A section | Jumps to its dishes. |
+| List / Cards | Shows the dishes as rows or as cards with big photos; kept on this device for this place. |
 | A dish / − + | Adds one, or changes how many. − and + are 32px with a 48px touch under a finger (they were 26px with none: a thumb missed them). |
 | Add note (under a dish in the order) | Opens the note window for that dish: one line for the kitchen ("no onions"), at most 200 characters as on the staff Bill, and Save; saved empty, the dish has no note. Once written, the note itself shows there in grey, and a tap opens it again. One note covers all of that dish ("2 burgers, one without onions" is written in the note). The note is kept on the device with the basket, and leaves when its dish leaves the order. Why: a customer allergic to onions had no way to say so (the database, the staff's Online orders, the Kitchen and the ticket already showed notes). |
 | Phone / Address (Delivery, signed in) | Two rows under the dishes, each showing "Choose…" until the customer taps it and chooses. Each opens its window: the saved phones (or addresses) to tap, the chosen one tinted, and under them the same form as Account's to add a new one, which this order then uses. Place order stays off until both are chosen. Nothing is chosen for the customer, not even when only one is saved, and nothing is remembered for next time (owner, 2026-12-01: "the app should not pick anything, the user must choose the number"). Why: the app used to pick the first saved ones, so Lana's lunch order went to her home address while she was at work. A visitor who is not signed in sees "Choose a phone and an address"; Place order sends them to sign in, then back to choose. The form is shared with Account (`app/contact-parts.tsx`, `app/contact.logic.ts`). |

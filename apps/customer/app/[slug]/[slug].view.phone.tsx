@@ -4,7 +4,7 @@
 import { CustomerShell } from "../customer-shell.tsx";
 import { Frame } from "../frame.tsx";
 import { SeatCard } from "../live-parts.tsx";
-import { KindSwitch, MenuList, NotTaking, OrderBar, OrderCard, SectionChips, whereLine } from "../menu-parts.tsx";
+import { KindSwitch, MenuList, NotTaking, OrderBar, OrderCard, ChipRow, whereLine } from "../menu-parts.tsx";
 import { word } from "../format.ts";
 import { placeHelp } from "./[slug].help.ts";
 import { Star, Status, type ViewProps } from "./[slug].sections.tsx";
@@ -22,7 +22,7 @@ export function PlacePhone({ t, rtl, lang, s, seat }: ViewProps) {
       phoneTools={ready ? <div className={styles.tools}>
         <NotTaking t={t} o={o} />
         <KindSwitch t={t} o={o} /><span className={menu.where}>{whereLine({ t, lang, o })}</span>
-        <div className={ui.hrow}><SectionChips t={t} lang={lang} o={o} /></div>
+        <ChipRow t={t} lang={lang} o={o} />
       </div> : undefined}
       detail={ready ? <OrderCard t={t} lang={lang} o={o} withKind onPlace={() => void s.placeOrder()} /> : undefined}
       phoneDetail={s.orderOpen ? { title: t("your_order"), onBack: s.closeOrder } : null}

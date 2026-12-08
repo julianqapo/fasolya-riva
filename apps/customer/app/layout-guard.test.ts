@@ -65,3 +65,17 @@ test("every page that starts something new at a place has the customer's own wor
     assert.ok(mine && mine !== JSON.parse(readFileSync(`shared/ui/i18n/${lang}.json`, "utf8"))["error.SUBSCRIPTION_EXPIRED"], lang);
   }
 });
+
+// the menu's two views (owner, 2026-12-07): every menu offers list and cards, cards fit as many in a row as the space
+// allows, and the first view follows the photos. Why a guard: a new page that shows a menu without the switch would
+// leave its customers on one view only.
+test("every menu has the list / cards switch, and cards fill the row", () => {
+  const css = readFileSync("apps/customer/app/menu.module.css", "utf8");
+  assert.match(css, /\.cardGrid \{[^}]*repeat\(auto-fill, minmax\(min\(100%, 160px\), 1fr\)\)/, "cards: auto-fill, at least 160px each");
+  const parts = readFileSync("apps/customer/app/menu-parts.tsx", "utf8");
+  assert.match(parts, /export function SectionRail[\s\S]*?<ViewSwitch /, "the large screens' sections start with the switch");
+  assert.match(parts, /export function ChipRow[\s\S]*?<ViewSwitch /, "the phone's chips end with the switch");
+  for (const { f, src } of views) if (/<SectionChips /.test(src) && !f.endsWith("menu-parts.tsx")) assert.fail(`${f}: use ChipRow, which carries the switch`);
+  const logic = readFileSync("apps/customer/app/order.logic.ts", "utf8");
+  assert.match(logic, /filter\(\(d\) => d\.photos\.length > 0\)\.length \* 2 >= dishes\.length \? "cards" : "rows"/, "first view: cards when at least half have a photo");
+});

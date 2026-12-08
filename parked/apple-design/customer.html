@@ -266,7 +266,7 @@
 .vsw span{width:32px;height:28px;border-radius:6px;display:grid;place-items:center;color:var(--label2);cursor:pointer;font-size:17px;transition:background .2s,box-shadow .2s}
 .vsw span.on{background:var(--bg);color:var(--label);box-shadow:0 1px 3px rgba(0,0,0,.15)}.dark .vsw span.on{background:#636366}
 .fr-chiprow{display:flex;gap:8px;align-items:flex-start}.fr-chiprow .hrow{flex:1;min-width:0}
-.fr-tools{display:flex;gap:8px;align-items:center}
+.fr-rail .vsw{margin-bottom:8px}
 .fr-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:4px 0 8px}
 .fr-card{display:flex;flex-direction:column;border-radius:18px;background:var(--bg);box-shadow:var(--e1),0 0 0 .5px var(--sep);overflow:hidden;cursor:pointer;transition:transform .2s,box-shadow .2s}
 .fr-card:hover{transform:translateY(-2px);box-shadow:var(--e2),0 0 0 .5px var(--sep)}.fr-card:active{transform:scale(.97)}
@@ -635,8 +635,8 @@ const FRESH={
    if(v==='iphone'){const chips=SECS.map((x,i)=>`<span class="chip ${i===U.sec?'on':''}" data-a="sec:${i}">${x}</span>`).join('');
     return {back:'home',tafter:star,detail,pbar,body:`<div>${S.seat&&S.seat.slug===p.slug&&U.page!=='table'?seatCard():''}${menu}</div>`,ptools:`<div style="width:100%;display:flex;flex-direction:column;gap:8px">${closed}${seg(kinds,U.kind,'kind')}<div class="sub fr-where">${where}</div><div class="fr-chiprow"><div class="hrow">${chips}</div>${vsw}</div></div>`}}
    const rail=SECS.map((x,i)=>`<span class="${i===U.sec?'on':''}" data-a="sec:${i}">${x}<em class="sub">${i?secs[i-1].items.length:FOOD.length}</em></span>`).join('');
-   return {back:'home',tools:'',detail,top:`<div class="fr-cover">${logo(p)}<div class="grow"><b>${p.n}${star}</b><span class="sub">${TNAME[p.t]} · ${p.city} · ${p.km} km</span></div><div class="fr-how"><div class="fr-tools">${seg(kinds,U.kind,'kind')}${vsw}</div><span class="sub fr-where">${where}</span></div></div>${closed}`,
-    body:`<div class="fr-split"><nav class="fr-rail">${rail}</nav><div class="grow">${menu}</div></div>`};
+   return {back:'home',tools:'',detail,top:`<div class="fr-cover">${logo(p)}<div class="grow"><b>${p.n}${star}</b><span class="sub">${TNAME[p.t]} · ${p.city} · ${p.km} km</span></div><div class="fr-how">${seg(kinds,U.kind,'kind')}<span class="sub fr-where">${where}</span></div></div>${closed}`,
+    body:`<div class="fr-split"><nav class="fr-rail">${vsw}${rail}</nav><div class="grow">${menu}</div></div>`};
   }},
  orders:{...PAGES.orders,render(v){
    if(!S.orders.some(isLive))U.pd=false;const R=PAGES.orders.render(v);

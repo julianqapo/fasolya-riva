@@ -17,7 +17,7 @@ opened, it did nothing for a customer already sitting on the page.
 
 | Tab | Large screens | Phone |
 |---|---|---|
-| Menu | your orders at this place (below), sections on the side (a row of pills on an upright tablet), the dishes, the order card beside them | your orders at this place, section chips, dishes, the floating bar opens the order |
+| Menu | your orders at this place (below), sections on the side with the list / cards switch on top (a row of pills on an upright tablet), the dishes (rows or cards), the order card beside them | your orders at this place, section chips with the list / cards switch at their end, dishes (rows or cards, as on the place's page), the floating bar opens the order |
 | Bill | your orders at this place and the bill; beside them Ask for the bill and Leave table | the same, one column |
 | Gifts | the wishes here; beside them your gift card (used this month, gifted and waiting for staff, your wish, or Make a wish; a placeholder until your orders are loaded, so it never says "unused" by mistake) | your gift card, then the wishes |
 | Chat | Open to chat, the people here with each one's state; beside them the open chat | Open to chat, the people; a chat opens full screen with Back |
