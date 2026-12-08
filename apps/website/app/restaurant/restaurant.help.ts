@@ -5,6 +5,15 @@ import type { PageHelp } from "@fasolya/ui/help";
 const b = (id: string, title: string, steps = 1) => ({ id, title, summary: `help.${id}.summary`,
   steps: Array.from({ length: steps }, (_, i) => `help.${id}.step.${i + 1}`) });
 
+/** A window's help: the title and one line of the button that opens it (owner, 2026-12-08: each window explains itself
+ *  from its own "?"); their buttons are the shared choices and the feature's own words, so none is listed. */
+const win = (name: string, opener: ReturnType<typeof b>): PageHelp =>
+  ({ page: `website-restaurant/${name}`, title: opener.title, purpose: opener.summary, steps: [], notes: [], buttons: [] });
+
+export const restaurantWindows = {
+  windows: { choices: win("choices", b("choices", "choices")), feature: win("feature", b("feature", "help.feature.title")) },
+};
+
 export const restaurantHelp: PageHelp = {
   page: "website-restaurant",
   title: "help.title",
@@ -16,4 +25,5 @@ export const restaurantHelp: PageHelp = {
     b("staff-app", "apps.staff.open"), b("see-features", "see_features"), b("feature-group", "help.feature-group.title"),
     b("feature", "help.feature.title"), b("choices", "choices"),
   ],
+  windows: restaurantWindows.windows,
 };

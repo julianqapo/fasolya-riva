@@ -106,8 +106,6 @@
   "help.correct.summary": "Fixes a batch saved with the wrong quantity or total.",
   "help.correct.step.1": "Write the right numbers from the paper.",
   "help.correct.warning": "The cost of what was sold from it changes too.",
-  "help.correct_save.summary": "Saves the correction.",
-  "help.correct_save.step.1": "Never below what already left the batch.",
   "help.remove.summary": "Deletes a batch saved by mistake.",
   "help.remove.step.1": "Only when nothing left it yet.",
   "help.remove.warning": "It cannot be undone.",

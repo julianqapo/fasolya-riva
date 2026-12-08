@@ -19,6 +19,7 @@ import { pickText } from "@fasolya/services/text";
 import { errorKey } from "./suppliers.logic.ts";
 import { money, type P, type T } from "./suppliers.sections.tsx";
 import styles from "./suppliers.module.css";
+import { suppliersWindows } from "./suppliers.help.ts";
 
 const METHODS = [{ id: "cash" as const, icon: Banknote }, { id: "card" as const, icon: CreditCard }, { id: "transfer" as const, icon: Landmark }];
 
@@ -42,12 +43,12 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
   return (
     <>
       {/* a supplier */}
-      <Modal open={!!sw} onClose={s.close} title={t(sw?.supplier ? "edit_supplier" : "add_supplier")} icon={sw?.supplier ? Pencil : Truck}
+      <Modal help={{ of: suppliersWindows.windows.supplier, t }} open={!!sw} onClose={s.close} title={t(sw?.supplier ? "edit_supplier" : "add_supplier")} icon={sw?.supplier ? Pencil : Truck}
         context={t("title")} closeLabel={t("close")} origin={s.origin}
         footer={<div className={styles.actions}>
           {sw?.supplier && <Button variant="quietDanger" touch={touch} data-help="supplier-remove" disabled={s.busy} onClick={() => void s.saveSupplier(true)}>
             <Icon icon={Trash2} />{t("remove")}</Button>}
-          <Button variant="primary" touch={touch} loading={s.busy} data-help="supplier-save" onClick={() => void s.saveSupplier()}>
+          <Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveSupplier()}>
             {t(sw?.supplier ? "save" : "add_supplier")}</Button>
         </div>}>
         <div className={styles.form}>
@@ -62,7 +63,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
       </Modal>
 
       {/* a new invoice */}
-      <Modal open={w?.kind === "invoice"} onClose={s.close} title={t("new_invoice")} icon={FilePlus2} context={s.current?.name ?? t("title")}
+      <Modal help={{ of: suppliersWindows.windows.new_invoice, t }} open={w?.kind === "invoice"} onClose={s.close} title={t("new_invoice")} icon={FilePlus2} context={s.current?.name ?? t("title")}
         closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="invoice-save" onClick={() => void s.saveInvoice()}>
           <Icon icon={FilePlus2} />{t("open_invoice")}</Button>}>
@@ -78,7 +79,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
       </Modal>
 
       {/* receive stock */}
-      <Modal open={w?.kind === "receive"} onClose={s.close} title={t("receive")} icon={PackagePlus} context={where} back={toInvoice} closeLabel={t("close")}
+      <Modal help={{ of: suppliersWindows.windows.receive, t }} open={w?.kind === "receive"} onClose={s.close} title={t("receive")} icon={PackagePlus} context={where} back={toInvoice} closeLabel={t("close")}
         origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="receive-save" onClick={() => void s.saveReceive()}>
           <Icon icon={PackagePlus} />{t("receive_save")}</Button>}>
@@ -112,7 +113,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
               <Problem t={t} code={s.problem} />
               {/* the list of products could not be loaded: nothing can be received without it, so it is asked again here */}
               <Reveal show={s.productsFailed}>
-                <Button touch={touch} data-help="retry" onClick={s.loadProducts}>{t("retry")}</Button>
+                <Button touch={touch} data-help="obvious" onClick={s.loadProducts}>{t("retry")}</Button>
               </Reveal>
             </div>
           </div></div>
@@ -120,7 +121,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
       </Modal>
 
       {/* money on the invoice */}
-      <Modal open={w?.kind === "pay"} onClose={s.close} title={t("pay")} icon={HandCoins} context={where} back={toInvoice} closeLabel={t("close")} origin={s.origin} wide
+      <Modal help={{ of: suppliersWindows.windows.pay, t }} open={w?.kind === "pay"} onClose={s.close} title={t("pay")} icon={HandCoins} context={where} back={toInvoice} closeLabel={t("close")} origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="pay-save" onClick={() => void s.savePay()}>
           <Icon icon={HandCoins} />{t(`save.${s.pay.type}`)}</Button>}>
         {inv && s.payCurrency && (
@@ -149,7 +150,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
       </Modal>
 
       {/* cancel a money row */}
-      <Modal open={w?.kind === "money"} onClose={s.close} title={w?.kind === "money" ? t(`type.${w.money.type}`) : ""} icon={Ban} tone="danger"
+      <Modal help={{ of: suppliersWindows.windows.money, t }} open={w?.kind === "money"} onClose={s.close} title={w?.kind === "money" ? t(`type.${w.money.type}`) : ""} icon={Ban} tone="danger"
         context={where} back={toInvoice} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="money-cancel" onClick={() => void s.cancelMoney()}>
           <Icon icon={Ban} />{t("cancel_money")}</Button>}>
@@ -164,11 +165,11 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
       </Modal>
 
       {/* the invoice's discount */}
-      <Modal open={w?.kind === "discount"} onClose={s.close} title={t("discount")} icon={BadgePercent} context={where} back={toInvoice} closeLabel={t("close")} origin={s.origin}
+      <Modal help={{ of: suppliersWindows.windows.discount, t }} open={w?.kind === "discount"} onClose={s.close} title={t("discount")} icon={BadgePercent} context={where} back={toInvoice} closeLabel={t("close")} origin={s.origin}
         footer={<div className={styles.actions}>
           {s.detail?.discount && <Button variant="quietDanger" touch={touch} data-help="discount-remove" disabled={s.busy} onClick={() => void s.removeDiscount()}>
             <Icon icon={Trash2} />{t("remove")}</Button>}
-          <Button variant="primary" touch={touch} loading={s.busy} data-help="discount-save" onClick={() => void s.saveDiscount()}>{t("save")}</Button>
+          <Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveDiscount()}>{t("save")}</Button>
         </div>}>
         {inv && (
           <div className={styles.form}>

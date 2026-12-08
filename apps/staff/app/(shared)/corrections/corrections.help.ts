@@ -1,14 +1,8 @@
 // apps/staff/app/(shared)/corrections/corrections.help.ts — the help of the Corrections page and of every button on it
 // (CLAUDE.md section 7, ONLY WHAT MATTERS). Every correction carries a warning: it cannot be undone.
-import { installHelp, sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
+import { installHelp, sidebarHelp, signOutHelp, tableHelp, type HelpEntry, type PageHelp } from "@fasolya/ui/help";
 
-export const correctionsHelp: PageHelp = {
-  page: "corrections",
-  title: "help.title",
-  purpose: "help.purpose",
-  steps: ["help.step.1", "help.step.2", "help.step.3"],
-  notes: ["help.note.1", "help.note.2"],
-  buttons: [
+const entries: HelpEntry[] = [
     { id: "period", title: "period.label", summary: "help.period.summary", steps: ["help.period.step.1"] },
     { id: "bill", title: "help.bill.title", summary: "help.bill.summary", steps: ["help.bill.step.1"] },
     { id: "fix-payment", title: "help.fix.title", summary: "help.fix.summary", steps: ["help.fix.step.1"] },
@@ -22,10 +16,35 @@ export const correctionsHelp: PageHelp = {
     { id: "items-back-save", title: "take_back", summary: "help.items_back.summary", steps: ["help.items_back.step.1"], warnings: ["help.warning"] },
     { id: "fix-save", title: "fix_it", summary: "help.fix.summary", steps: ["help.fix.step.1"], warnings: ["help.warning"] },
     { id: "back", title: "title", summary: "help.back.summary", steps: ["help.back.step.1"] },
-    { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
     tableHelp,
     installHelp,
     sidebarHelp,
     signOutHelp,
-  ],
+];
+const pick = (ids: string[]) => ids.map((id) => entries.find((e) => e.id === id)!);
+/** A window's help: the title and one line of the page button that opens it, and only the buttons inside the window
+ *  (owner, 2026-12-08: each window explains itself from its own "?"; plain buttons such as Save are not explained). */
+const win = (name: string, opener: string, ids: string[]): PageHelp => {
+  const o = entries.find((e) => e.id === opener)!;
+  return { page: `corrections/${name}`, title: o.title, purpose: o.summary, steps: [], notes: [], buttons: pick(ids) };
+};
+/** Buttons drawn only inside a window: explained by that window's "?", not the page's. */
+const onlyInWindows = new Set(["fix-save", "items-back-save", "items-count", "method", "money-back-save", "tab-person", "to-stock"]);
+
+export const correctionsWindows = {
+  windows: {
+    money_back: win("money_back", "money-back", ["tab-person", "method", "money-back-save"]),
+    items_back: win("items_back", "items-back", ["tab-person", "method", "items-back-save", "items-count", "to-stock"]),
+    fix: win("fix", "fix-payment", ["tab-person", "method", "fix-save"]),
+  },
+};
+
+export const correctionsHelp: PageHelp = {
+  page: "corrections",
+  title: "help.title",
+  purpose: "help.purpose",
+  steps: ["help.step.1", "help.step.2", "help.step.3"],
+  notes: ["help.note.1", "help.note.2"],
+  buttons: entries.filter((e) => !onlyInWindows.has(e.id)),
+  windows: correctionsWindows.windows,
 };

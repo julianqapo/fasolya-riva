@@ -29,6 +29,7 @@ import type { SettingsCurrency } from "@fasolya/services/settings";
 import { errorKey, type Part, type SettingsState } from "./settings.logic.ts";
 import styles from "./settings.module.css";
 import { retryHelps } from "@fasolya/services/errors";
+import { settingsWindows } from "./settings.help.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: SettingsState; touch: boolean };
@@ -54,7 +55,7 @@ const columns = (t: T): Column[] => [{ id: "code", label: t("col.currency"), sor
   { id: "state", label: "" }];
 function Failed({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "error.UNKNOWN")}</p>
-    {retryHelps(s.loadError) && <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button>}</div>;
+    {retryHelps(s.loadError) && <Button touch={touch} data-help="obvious" onClick={s.retry}>{t("retry")}</Button>}</div>;
 }
 const badge = (t: T, c: SettingsCurrency) => (c.isBase ? <span className={styles.badgeOn}>{t("base_short")}</span>
   : c.isActive ? null : <span className={styles.badgeOff}>{t("off")}</span>);
@@ -175,9 +176,9 @@ export function SettingsWindows({ t, s, touch }: P) {
   const base = s.base?.code ?? "";
   return (
     <>
-      <Modal open={!!cw} onClose={s.close} title={cw?.currency ? t("edit_title", { code: cw.currency.code }) : t("add_currency")} icon={Coins} context={t("title")}
+      <Modal help={{ of: settingsWindows.windows.currency, t }} open={!!cw} onClose={s.close} title={cw?.currency ? t("edit_title", { code: cw.currency.code }) : t("add_currency")} icon={Coins} context={t("title")}
         closeLabel={t("close")} origin={s.origin}
-        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="currency-save" onClick={() => void s.saveCurrency()}>
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveCurrency()}>
           {t(cw?.currency ? "save" : "add_currency")}</Button>}>
         <div className={styles.form}>
           <div className={styles.pair}>
@@ -189,7 +190,7 @@ export function SettingsWindows({ t, s, touch }: P) {
         </div>
       </Modal>
 
-      <Modal open={!!xw} onClose={s.close} tone="danger" title={xw ? t("remove_title", { code: xw.currency.code }) : ""} icon={Trash2} context={t("title")}
+      <Modal help={{ of: settingsWindows.windows.currency_remove, t }} open={!!xw} onClose={s.close} tone="danger" title={xw ? t("remove_title", { code: xw.currency.code }) : ""} icon={Trash2} context={t("title")}
         closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="currency-delete-confirm" onClick={() => void s.saveCurrency()}>
           <Icon icon={Trash2} />{t("remove")}</Button>}>
@@ -199,9 +200,9 @@ export function SettingsWindows({ t, s, touch }: P) {
         </div>
       </Modal>
 
-      <Modal open={!!rw} onClose={s.close} title={t("rate_title", { code: rw?.currency.code ?? "" })} icon={ArrowLeftRight} context={t("title")}
+      <Modal help={{ of: settingsWindows.windows.rate, t }} open={!!rw} onClose={s.close} title={t("rate_title", { code: rw?.currency.code ?? "" })} icon={ArrowLeftRight} context={t("title")}
         closeLabel={t("close")} origin={s.origin}
-        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="rate-save" onClick={() => void s.saveRate()}>{t("save_rate")}</Button>}>
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveRate()}>{t("save_rate")}</Button>}>
         {rw && (
           <div className={styles.form}>
             <Choice label={t("rate_way")} value={s.form.direction} data-help="rate-way" touch={touch} fill onPick={(v) => s.setForm("direction", v)}
@@ -214,7 +215,7 @@ export function SettingsWindows({ t, s, touch }: P) {
         )}
       </Modal>
 
-      <Modal open={w?.kind === "close"} onClose={s.close} title={t("close.button")} icon={DoorClosed} tone="danger" context={t("title")} closeLabel={t("close")}
+      <Modal help={{ of: settingsWindows.windows.close, t }} open={w?.kind === "close"} onClose={s.close} title={t("close.button")} icon={DoorClosed} tone="danger" context={t("title")} closeLabel={t("close")}
         origin={s.origin}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="close-confirm" disabled={!s.closeReady} onClick={() => void s.closeBusiness()}>
           <Icon icon={DoorClosed} />{t("close.confirm")}</Button>}>
@@ -262,7 +263,7 @@ function Card({ icon, title, lines, extra, children }: { icon: typeof MapPin; ti
  *  set apart in red. Each is changed in its window. */
 export function BusinessPart({ t, language, s, touch }: P) {
   if (s.bizError && !s.biz) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.bizError)}</p>
-    {retryHelps(s.bizError) && <Button touch={touch} data-help="retry" onClick={s.retryBiz}>{t("retry")}</Button>}</div>;
+    {retryHelps(s.bizError) && <Button touch={touch} data-help="obvious" onClick={s.retryBiz}>{t("retry")}</Button>}</div>;
   if (!s.biz) return <div className={styles.cards}>{[0, 1].map((i) => <Skeleton key={i} height={150} radius={12} />)}</div>;
   const viewOnly = useViewOnly();   // a hybrid business on its cloud address (shared/ui/view-only.ts)
   const l = s.biz.location;
@@ -381,7 +382,7 @@ function ShopPcCard({ t, language, s, touch }: P) {
 export function NotesPart({ t, s, touch }: P) {
   const viewOnly = useViewOnly();   // a hybrid business on its cloud address changes nothing (shared/ui/view-only.ts)
   if (s.bizError && !s.biz) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.bizError)}</p>
-    {retryHelps(s.bizError) && <Button touch={touch} data-help="retry" onClick={s.retryBiz}>{t("retry")}</Button>}</div>;
+    {retryHelps(s.bizError) && <Button touch={touch} data-help="obvious" onClick={s.retryBiz}>{t("retry")}</Button>}</div>;
   if (!s.biz) return <div className={styles.partBody}><Skeleton height={120} radius={12} /></div>;
   return (
     <div className={styles.partBody}>
@@ -408,7 +409,7 @@ export function BusinessWindows({ t, language, s, touch }: P) {
   const w = s.win;
   return (
     <>
-      <Modal open={w?.kind === "location"} onClose={s.close} title={t("location.title")} icon={MapPin} context={t("title")} closeLabel={t("close")} origin={s.origin} wide
+      <Modal help={{ of: settingsWindows.windows.location, t }} open={w?.kind === "location"} onClose={s.close} title={t("location.title")} icon={MapPin} context={t("title")} closeLabel={t("close")} origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} viewOnlyOk loading={s.busy} data-help="location-save" onClick={() => void s.saveLocation()}>{t("save")}</Button>}>
         <div className={styles.form}>
           {s.loc.city ? (
@@ -438,8 +439,8 @@ export function BusinessWindows({ t, language, s, touch }: P) {
         </div>
       </Modal>
 
-      <Modal open={w?.kind === "pos"} onClose={s.close} title={t("pos.title")} icon={KeyRound} context={t("title")} closeLabel={t("close")} origin={s.origin}
-        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="pos-save" onClick={() => void s.savePos()}>{t("save")}</Button>}>
+      <Modal help={{ of: settingsWindows.windows.pos, t }} open={w?.kind === "pos"} onClose={s.close} title={t("pos.title")} icon={KeyRound} context={t("title")} closeLabel={t("close")} origin={s.origin}
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.savePos()}>{t("save")}</Button>}>
         <div className={styles.form}>
           <div className={styles.pair}>
             <Input label={t("pos.username")} touch={touch} dir="ltr" autoComplete="off" autoCapitalize="none" maxLength={40} value={s.pos.username}
@@ -455,7 +456,7 @@ export function BusinessWindows({ t, language, s, touch }: P) {
         </div>
       </Modal>
 
-      <Modal open={w?.kind === "pos_reset"} onClose={s.close} title={t("pos.reset_title")} icon={KeyRound} context={t("pos.title")} closeLabel={t("close")}
+      <Modal help={{ of: settingsWindows.windows.pos_reset, t }} open={w?.kind === "pos_reset"} onClose={s.close} title={t("pos.reset_title")} icon={KeyRound} context={t("pos.title")} closeLabel={t("close")}
         origin={s.origin}
         footer={<Button variant="primary" touch={touch} viewOnlyOk loading={s.busy} data-help="pos-reset-save" onClick={() => void s.savePosReset()}>{t("save")}</Button>}>
         <div className={styles.form}>
@@ -469,7 +470,7 @@ export function BusinessWindows({ t, language, s, touch }: P) {
         </div>
       </Modal>
 
-      <Modal open={w?.kind === "note"} onClose={s.close} title={t("notes.new")} icon={MessageSquareText} context={t("title")} closeLabel={t("close")} origin={s.origin}
+      <Modal help={{ of: settingsWindows.windows.note, t }} open={w?.kind === "note"} onClose={s.close} title={t("notes.new")} icon={MessageSquareText} context={t("title")} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="note-save" onClick={() => void s.saveNote()}>{t("notes.add")}</Button>}>
         <div className={styles.form}>
           <Input label={t("notes.note")} touch={touch} maxLength={100} value={s.noteText} onChange={(e) => s.setNoteText(e.target.value)} />
@@ -477,7 +478,7 @@ export function BusinessWindows({ t, language, s, touch }: P) {
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
-      <Modal open={w?.kind === "approve_pc"} onClose={s.close} title={t("shoppc.approve_title")} icon={Server} tone={s.pc?.hasServer ? "danger" : undefined}
+      <Modal help={{ of: settingsWindows.windows.pc_approve, t }} open={w?.kind === "approve_pc"} onClose={s.close} title={t("shoppc.approve_title")} icon={Server} tone={s.pc?.hasServer ? "danger" : undefined}
         context={t("shoppc.title")} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} viewOnlyOk loading={s.busy} data-help="pc-approve-confirm" onClick={() => void s.approvePc()}>
           {t("shoppc.approve")}</Button>}>
@@ -489,7 +490,7 @@ export function BusinessWindows({ t, language, s, touch }: P) {
         </div>
       </Modal>
 
-      <Modal open={w?.kind === "update_pc"} onClose={s.close} title={t("shoppc.update_now")} icon={Server} context={t("shoppc.this_pc")}
+      <Modal help={{ of: settingsWindows.windows.pc_update, t }} open={w?.kind === "update_pc"} onClose={s.close} title={t("shoppc.update_now")} icon={Server} context={t("shoppc.this_pc")}
         closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="pc-update-confirm" onClick={() => void s.updatePc()}>
           {t("shoppc.update_now")}</Button>}>
@@ -500,7 +501,7 @@ export function BusinessWindows({ t, language, s, touch }: P) {
         </div>
       </Modal>
 
-      <Modal open={w?.kind === "move_pc"} onClose={s.close} title={t("shoppc.move")} icon={Server} tone="danger" context={t("shoppc.title")}
+      <Modal help={{ of: settingsWindows.windows.pc_move, t }} open={w?.kind === "move_pc"} onClose={s.close} title={t("shoppc.move")} icon={Server} tone="danger" context={t("shoppc.title")}
         closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} viewOnlyOk loading={s.busy} data-help="pc-move-confirm"
           onClick={() => void s.movePc()}>{t("shoppc.move")}</Button>}>
@@ -513,7 +514,7 @@ export function BusinessWindows({ t, language, s, touch }: P) {
         </div>
       </Modal>
 
-      <Modal open={w?.kind === "back_pc"} onClose={s.close} title={t("shoppc.back")} icon={Server} tone="danger" context={t("shoppc.title")}
+      <Modal help={{ of: settingsWindows.windows.pc_back, t }} open={w?.kind === "back_pc"} onClose={s.close} title={t("shoppc.back")} icon={Server} tone="danger" context={t("shoppc.title")}
         closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} viewOnlyOk loading={s.busy} data-help="pc-back-confirm"
           onClick={() => void s.backPc()}>{t("shoppc.back")}</Button>}>
@@ -526,7 +527,7 @@ export function BusinessWindows({ t, language, s, touch }: P) {
         </div>
       </Modal>
 
-      <Modal open={w?.kind === "switch_pc"} onClose={s.close} title={t("shoppc.switch")} icon={Server} context={t("shoppc.title")} closeLabel={t("close")}
+      <Modal help={{ of: settingsWindows.windows.pc_switch, t }} open={w?.kind === "switch_pc"} onClose={s.close} title={t("shoppc.switch")} icon={Server} context={t("shoppc.title")} closeLabel={t("close")}
         origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} disabled={!s.pc?.ownerPosLogin} data-help="pc-switch-confirm"
           onClick={() => void s.switchPc()}>{t("shoppc.switch")}</Button>}>

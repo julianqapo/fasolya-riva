@@ -15,6 +15,7 @@ import { pickText } from "@fasolya/services/text";
 import { errorKey } from "./inventory.logic.ts";
 import { qty, type P, type T } from "./inventory.sections.tsx";
 import styles from "./inventory.module.css";
+import { inventoryWindows } from "./inventory.help.ts";
 
 function Problem({ t, code }: { t: T; code: string | null }) {
   return (
@@ -36,7 +37,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
   return (
     <>
       {/* stock out of one batch */}
-      <Modal open={w?.kind === "loss"} onClose={s.close} title={t("stock_out")} icon={PackageMinus} context={where} closeLabel={t("close")} origin={s.origin}
+      <Modal help={{ of: inventoryWindows.windows.loss, t }} open={w?.kind === "loss"} onClose={s.close} title={t("stock_out")} icon={PackageMinus} context={where} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="loss-save" onClick={() => void s.saveLoss()}>
           <Icon icon={PackageMinus} />{t("loss_save")}</Button>}>
         {batch && (
@@ -56,8 +57,8 @@ export function InventoryWindows({ t, language, s, touch }: P) {
       </Modal>
 
       {/* correct a batch */}
-      <Modal open={w?.kind === "correct"} onClose={s.close} title={t("correct_title")} icon={Pencil} context={where} closeLabel={t("close")} origin={s.origin} wide
-        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="correct-save" onClick={() => void s.saveCorrect()}>
+      <Modal help={{ of: inventoryWindows.windows.correct, t }} open={w?.kind === "correct"} onClose={s.close} title={t("correct_title")} icon={Pencil} context={where} closeLabel={t("close")} origin={s.origin} wide
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveCorrect()}>
           {t("save")}</Button>}>
         {batch && (
           <div className={styles.wrap}><div className={styles.grid2}>
@@ -75,7 +76,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
       </Modal>
 
       {/* delete an unused batch */}
-      <Modal open={w?.kind === "remove"} onClose={s.close} title={t("delete_title")} icon={Trash2} tone="danger" context={where} closeLabel={t("close")} origin={s.origin}
+      <Modal help={{ of: inventoryWindows.windows.remove, t }} open={w?.kind === "remove"} onClose={s.close} title={t("delete_title")} icon={Trash2} tone="danger" context={where} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="remove-confirm" onClick={() => void s.removeBatch()}>
           <Icon icon={Trash2} />{t("delete")}</Button>}>
         {batch && <div className={styles.form}>
@@ -84,7 +85,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
       </Modal>
 
       {/* cancel a loss */}
-      <Modal open={w?.kind === "movement"} onClose={s.close} title={w?.kind === "movement" ? t(`kind.${w.movement.type}`) : ""} icon={Ban} tone="danger"
+      <Modal help={{ of: inventoryWindows.windows.movement, t }} open={w?.kind === "movement"} onClose={s.close} title={w?.kind === "movement" ? t(`kind.${w.movement.type}`) : ""} icon={Ban} tone="danger"
         context={where} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="loss-cancel" onClick={() => void s.cancelMovement()}>
           <Icon icon={Ban} />{t("cancel_loss")}</Button>}>
@@ -99,7 +100,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
       </Modal>
 
       {/* a batch made in-house */}
-      <Modal open={w?.kind === "produce"} onClose={s.close} title={t("produce")} icon={ChefHat} context={where} closeLabel={t("close")} origin={s.origin} wide
+      <Modal help={{ of: inventoryWindows.windows.produce, t }} open={w?.kind === "produce"} onClose={s.close} title={t("produce")} icon={ChefHat} context={where} closeLabel={t("close")} origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="produce-save" onClick={() => void s.saveProduce()}>
           <Icon icon={ChefHat} />{t("produce_save")}</Button>}>
         {s.base && (

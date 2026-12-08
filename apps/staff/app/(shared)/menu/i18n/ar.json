@@ -110,8 +110,6 @@
   "help.remove_confirm.summary": "يؤكد الحذف.",
   "help.remove_confirm.step.1": "اضغط إلغاء للإبقاء عليه.",
   "help.remove_confirm.warning": "لا يمكن التراجع عنه.",
-  "help.remove_cancel.summary": "يغلق النافذة ويبقيه.",
-  "help.remove_cancel.step.1": "لا يُحذف شيء.",
   "help.retry.summary": "يحمّل القائمة مرة أخرى بعد مشكلة.",
   "help.retry.step.1": "تحقق من الإنترنت، ثم اضغط عليه.",
   "error.SECTION_NOT_EMPTY": "لا يزال فيه منتجات. انقلها أو احذفها أولاً، ثم احذف القسم.",

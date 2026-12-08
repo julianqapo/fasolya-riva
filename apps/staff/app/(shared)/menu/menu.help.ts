@@ -1,14 +1,8 @@
 // apps/staff/app/(shared)/menu/menu.help.ts — the help of the Menu page and of every button on it (CLAUDE.md section 7,
 // ONLY WHAT MATTERS). Removing a product or a section cannot be undone, so those carry a warning.
-import { installHelp, sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
+import { installHelp, sidebarHelp, signOutHelp, tableHelp, type HelpEntry, type PageHelp } from "@fasolya/ui/help";
 
-export const menuHelp: PageHelp = {
-  page: "menu",
-  title: "help.title",
-  purpose: "help.purpose",
-  steps: ["help.step.1", "help.step.2", "help.step.3"],
-  notes: ["help.note.1", "help.note.2"],
-  buttons: [
+const entries: HelpEntry[] = [
     { id: "back", title: "title", summary: "help.back.summary", steps: ["help.back.step.1"] },
     { id: "product-edit", title: "edit", summary: "help.edit.summary", steps: ["help.edit.step.1", "help.edit.step.2"] },
     { id: "section-pick", title: "help.section_pick.title", summary: "help.section_pick.summary", steps: ["help.section_pick.step.1"] },
@@ -30,16 +24,41 @@ export const menuHelp: PageHelp = {
     { id: "name-languages", title: "field.other_languages", summary: "help.languages.summary", steps: ["help.languages.step.1"] },
     { id: "kind-kitchen", title: "kind.kitchen", summary: "help.kitchen.summary", steps: ["help.kitchen.step.1"] },
     { id: "kind-stock", title: "kind.stock", summary: "help.stock.summary", steps: ["help.stock.step.1"] },
-    { id: "product-save", title: "save", summary: "help.save.summary", steps: ["help.save.step.1"] },
     { id: "product-remove", title: "help.product_remove.title", summary: "help.product_remove.summary", steps: ["help.product_remove.step.1"],
       warnings: ["help.product_remove.warning"] },
     { id: "remove-confirm", title: "help.remove_confirm.title", summary: "help.remove_confirm.summary", steps: ["help.remove_confirm.step.1"],
       warnings: ["help.remove_confirm.warning"] },
-    { id: "remove-cancel", title: "cancel", summary: "help.remove_cancel.summary", steps: ["help.remove_cancel.step.1"] },
-    { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
     tableHelp,
     installHelp,
     sidebarHelp,
     signOutHelp,
-  ],
+];
+const pick = (ids: string[]) => ids.map((id) => entries.find((e) => e.id === id)!);
+/** A window's help: the title and one line of the page button that opens it, and only the buttons inside the window
+ *  (owner, 2026-12-08: each window explains itself from its own "?"; plain buttons such as Save are not explained). */
+const win = (name: string, opener: string, ids: string[]): PageHelp => {
+  const o = entries.find((e) => e.id === opener)!;
+  return { page: `menu/${name}`, title: o.title, purpose: o.summary, steps: [], notes: [], buttons: pick(ids) };
+};
+/** Buttons drawn only inside a window: explained by that window's "?", not the page's. */
+const onlyInWindows = new Set(["description-languages", "kind-kitchen", "kind-stock", "name-languages", "photo-choose", "photo-remove", "photo-save", "remove-confirm", "section-remove", "section-save"]);
+
+export const menuWindows = {
+  windows: {
+    photo_add: win("photo_add", "photo-add", ["photo-save", "photo-choose"]),
+    photo: win("photo", "photo-open", ["photo-remove"]),
+    product: win("product", "product-edit", ["description-languages", "name-languages", "kind-kitchen", "kind-stock", "product-active", "product-remove"]),
+    section: win("section", "section-edit", ["description-languages", "name-languages", "section-remove", "section-save"]),
+    remove: win("remove", "product-remove", ["remove-confirm"]),
+  },
+};
+
+export const menuHelp: PageHelp = {
+  page: "menu",
+  title: "help.title",
+  purpose: "help.purpose",
+  steps: ["help.step.1", "help.step.2", "help.step.3"],
+  notes: ["help.note.1", "help.note.2"],
+  buttons: entries.filter((e) => !onlyInWindows.has(e.id)),
+  windows: menuWindows.windows,
 };

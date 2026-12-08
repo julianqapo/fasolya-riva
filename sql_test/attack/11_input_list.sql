@@ -10,7 +10,8 @@
 --   method    the payment or refund method
 --   choice    the user's choice (a status, a flag, a type, a booking time, a theme, a seat number)
 --   text      free text the user types (a note, a name, a phone, a password)
---   json      a list from the user; only the keys listed next to it may be read from it
+--   json      a list from the user; only the keys listed next to it may be read from it, by the function itself
+--             (F06g) and by every inner function it hands the list to (F06h)
 --   key       the request key of one tap (REQUEST KEY RULE)
 --   device    what the device itself knows (its push address and keys)
 --   server    supplied by the business's own server, never by the app (only fn_server_login / sync functions)
@@ -246,6 +247,38 @@ SELECT ok(false, 'F06g ' || g.fn || ' reads key "' || k[1] || '", not listed for
        regexp_matches(g.prosrc, '->>?\s*''([a-z_]+)''', 'g') k
  WHERE l.inputs LIKE '%:json%' AND NOT k[1] = ANY (l.json_keys);
 SELECT ok(false, 'F06g ' || fn || ' has a json input but no json_keys') FROM listed WHERE kind = 'json' AND json_keys IS NULL;
+-- F06h: the same list followed into the inner functions it is handed to (close_bill → fn_close_debts, refund_bill →
+-- fn_money_back, …): they too read only the listed keys. Why: F06g reads only the called function's own code, so an inner
+-- function reading a "rate" key from p_debts would pass it, and a tablet could refund dollars at a rate of its own.
+-- A statement that names the list and calls public.<fn>(…) hands it on to that fn's json inputs, up to 4 functions deep.
+-- shortcut: a list first copied into a local variable is not followed; follow assignments if a function ever does that.
+CREATE TEMP VIEW helper_keys AS
+  WITH RECURSIVE j AS (
+    SELECT p.oid, s.fn, s.arg, s.json_keys, 0 AS depth
+      FROM listed s JOIN pg_proc p ON p.proname = s.fn AND p.pronamespace = 'public'::regnamespace
+     WHERE s.kind = 'json' AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+    UNION
+    SELECT h.oid, j.fn, y.ha::text, j.json_keys, j.depth + 1
+      FROM j JOIN pg_proc c ON c.oid = j.oid,
+           regexp_split_to_table(c.prosrc, ';') st,
+           regexp_matches(st, 'public\.([a-z_0-9]+)\(', 'g') m
+      JOIN pg_proc h ON h.proname = m[1] AND h.pronamespace = 'public'::regnamespace,
+           unnest(h.proargnames[1:h.pronargs], h.proargtypes::oid[]) AS y(ha, ht)
+     WHERE st ~ ('\m' || j.arg || '\M') AND y.ht IN ('jsonb'::regtype, 'json'::regtype) AND j.depth < 4
+  )
+  SELECT DISTINCT j.fn, h.proname::text AS helper, k[1] AS key, j.json_keys
+    FROM j JOIN pg_proc h ON h.oid = j.oid, regexp_matches(h.prosrc, '->>?\s*''([a-z_]+)''', 'g') k
+   WHERE j.depth > 0;
+-- keys an inner function reads from the database's own answers, never from the user's list, each with its why
+CREATE TEMP TABLE helper_db_keys (helper text, key text, why text NOT NULL, PRIMARY KEY (helper, key)) ON COMMIT DROP;
+INSERT INTO helper_db_keys VALUES
+  ('fn_close_debts', 'id_customer', 'read from fn_debt_request_read, the debt request the database holds');
+SELECT ok(false, 'F06h ' || fn || ' hands its list to ' || helper || ', which reads key "' || key || '", not listed for it')
+  FROM helper_keys h
+ WHERE NOT key = ANY (json_keys) AND NOT EXISTS (SELECT 1 FROM helper_db_keys d WHERE d.helper = h.helper AND d.key = h.key);
+SELECT ok(EXISTS (SELECT 1 FROM helper_keys WHERE fn = 'close_bill' AND helper = 'fn_close_debts')
+      AND EXISTS (SELECT 1 FROM helper_keys WHERE fn = 'refund_bill' AND helper = 'fn_money_back'),
+          'F06h follows close_bill''s and refund_bill''s lists into fn_close_debts and fn_money_back');
 SELECT pass('F06 the input list was checked against the database');
 
 -- F06 self-test: the guard catches what it is for. A new function a login can call, taking a price under an
@@ -258,6 +291,16 @@ INSERT INTO input_list VALUES ('zz_sell_by_weight', 'p_id_reservation:row p_unit
 SELECT ok(EXISTS (SELECT 1 FROM listed WHERE fn = 'zz_sell_by_weight' AND arg ~ '(^p_|_)(price|cost|rate|total|totals|paid|balance|exchange|item_left|created_at|updated_at)(_|$)'
                      AND kind NOT IN ('price_setting', 'supplier_cost')),
           'F06 self-test: a price listed as a "choice" is caught');
+-- F06h self-test: a login's function hands its list to an inner function that reads a "rate" from it; it is caught
+CREATE FUNCTION public.zz_rate_from_list(p_list jsonb) RETURNS numeric LANGUAGE plpgsql AS $$
+BEGIN RETURN (p_list -> 0 ->> 'rate')::numeric; END $$;
+CREATE FUNCTION public.zz_refund_with_list(p_debts jsonb) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN PERFORM public.zz_rate_from_list(p_debts); END $$;
+GRANT EXECUTE ON FUNCTION public.zz_refund_with_list(jsonb) TO authenticated;
+INSERT INTO input_list VALUES ('zz_refund_with_list', 'p_debts:json', '{amount}');
+SELECT ok(EXISTS (SELECT 1 FROM helper_keys WHERE fn = 'zz_refund_with_list' AND helper = 'zz_rate_from_list' AND key = 'rate'
+                     AND NOT key = ANY (json_keys)),
+          'F06h self-test: a "rate" read from the list by an inner function is caught');
 
 SELECT * FROM finish();
 ROLLBACK;

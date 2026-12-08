@@ -159,8 +159,6 @@
   "help.discount.step.1": "Percent or amount.",
   "help.discount_type.summary": "Percent of the total, or a fixed amount.",
   "help.discount_type.step.1": "A percent is a whole number up to 100.",
-  "help.discount_save.summary": "Saves the discount.",
-  "help.discount_save.step.1": "Refused if the invoice is already paid more.",
   "help.discount_remove.summary": "Takes the discount off.",
   "help.discount_remove.step.1": "The total goes back to full.",
   "help.retry.summary": "Loads it again after a problem.",

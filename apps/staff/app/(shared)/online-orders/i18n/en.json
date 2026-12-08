@@ -75,8 +75,6 @@
   "help.retry.summary": "Loads the orders again after a problem.",
   "help.retry.step.1": "Check the internet, then tap it.",
   "call": "Call {phone}",
-  "help.reject_cancel.summary": "Closes the window without rejecting. What you typed stays.",
-  "help.reject_cancel.step.1": "The order stays waiting.",
   "subtitle": "Answer the orders customers send from the app",
   "help.note.1": "You cannot change an item or its price: the customer was shown that price.",
   "help.note.2": "An order not answered within 30 minutes expires, and the customer is told.",

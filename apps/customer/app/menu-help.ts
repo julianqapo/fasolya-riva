@@ -30,6 +30,6 @@ export const menuWindows: { windows: Record<string, PageHelp> } = {
       steps: ["help.win_deliver.step.1", "help.win_deliver.step.2"], notes: [],
       buttons: [e("order-add-phone", "add_phone"), e("order-add-address", "add_address")] },
     photos: { page: "photos", title: "help.win_photos.title", purpose: "help.win_photos.purpose", steps: ["help.win_photos.step.1"], notes: [],
-      buttons: [e("qty", "help.qty.title")] },
+      buttons: [] },   // its − and + are the menu's own, explained by the page's "?"
   },
 };

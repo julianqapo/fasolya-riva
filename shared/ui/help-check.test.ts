@@ -21,14 +21,8 @@ const pages = globSync("apps/*/app/**/*.help.ts");
 const CUSTOMER_PARTS: Record<string, string[]> = {
   CustomerShell: ["tabs", "brand", "back", "sidebar"], Frame: ["scan", "bell", "alert", "alert-phone"], SearchField: ["search"], PinStar: ["pin"], Failure: ["retry"], PageFailure: ["retry"],
   MenuList: ["dish", "qty", "dish-photo", "note"], SectionChips: ["section"], ChipRow: ["section", "menu-view"], SectionRail: ["section", "menu-view"], ViewSwitch: ["menu-view"], KindSwitch: ["kind"], Cover: ["kind"], OrderCard: ["qty", "note", "place-order", "pick-phone", "pick-address"],
-  Amount: ["qty"],   // inside the photos window: its − and +
   OrderBar: ["view-order"], LiveCard: ["order"], LiveCards: ["order"], SeatCard: ["seat"], NowTop: ["seat", "order"], RightNow: ["order", "again"],
 };
-
-/** Not moved to window help yet (owner, 2026-12-08: the customer app first, the staff app in the next commit): their
- *  windows' buttons are still explained by the page's "?". */
-const NOT_YET = ["apps/staff/", "apps/website/"];
-const notYet = (f: string) => NOT_YET.some((p) => f.startsWith(p));
 
 /** The help ids a shared part draws inside the place it is used (outside a window: the page; inside one: that window). */
 function partIds(tags: FoundTag[], view: string): string[] {
@@ -55,21 +49,20 @@ for (const helpFile of pages) {
 
     const views = globSync("*.tsx", { cwd: dir }).map((f) => `${dir}/${f}`);   // cwd: a [slug] folder's brackets are not a pattern
     const used = new Set<string>();
-    for (const view of views) {
-      const source = readFileSync(view, "utf8");
-      const found = scan(source, view);
-      const page = (w: string | null) => w === null || notYet(view);   // a button on the page itself, not in a window
-      for (const b of found.buttons.filter((x) => page(x.window))) {
-        assert.ok(b.help, `${view}:${b.line} <${b.tag}> has no data-help: add one and its entry in ${helpFile}, or "obvious"`);
+    const { all, where } = placesIn(views);
+    for (const f of all) {
+      const onPage = (x: { window: string | null; comp: string | null }) => where(f, x).has("page");   // not only in a window
+      for (const b of f.found.buttons.filter(onPage)) {
+        assert.ok(b.help, `${f.view}:${b.line} <${b.tag}> has no data-help: add one and its entry in ${helpFile}, or "obvious"`);
         if (b.help === OBVIOUS) continue;   // a plain button: no entry (help.ts: OBVIOUS)
-        assert.ok(ids.has(b.help), `${view}:${b.line} <${b.tag}> data-help="${b.help}" is not in ${helpFile}`);
+        assert.ok(ids.has(b.help), `${f.view}:${b.line} <${b.tag}> data-help="${b.help}" is not in ${helpFile}`);
         used.add(b.help);
       }
-      for (const id of partIds(found.tags.filter((x) => page(x.window)), view))
-        used.add(id), assert.ok(ids.has(id), `${view} uses a shared part that draws "${id}": list it in ${helpFile}`);
+      for (const id of partIds(f.found.tags.filter(onPage), f.view))
+        used.add(id), assert.ok(ids.has(id), `${f.view} uses a shared part that draws "${id}": list it in ${helpFile}`);
       // a Next.js <Link> is a link too: its data-help counts the same as an <a href>'s
-      if (view.startsWith("apps/customer/"))
-        for (const m of source.matchAll(/<Link\b[^>]*?data-help="([^"]+)"/g)) assert.ok(ids.has(m[1]), `${view}: <Link data-help="${m[1]}"> is not in ${helpFile}`), used.add(m[1]);
+      if (f.view.startsWith("apps/customer/"))
+        for (const m of f.source.matchAll(/<Link\b[^>]*?data-help="([^"]+)"/g)) assert.ok(ids.has(m[1]), `${f.view}: <Link data-help="${m[1]}"> is not in ${helpFile}`), used.add(m[1]);
     }
     for (const id of ids) assert.ok(used.has(id), `${helpFile}: "${id}" explains a button that no view of this page has`);
 
@@ -126,7 +119,43 @@ test("the check finds buttons however they are written, and refuses one without 
 // parts draw there, is in that window's help; every entry of a window's help belongs to a button in it; its words exist in
 // all four languages. Only the help windows themselves (HelpButton.tsx) pass null.
 const windowFiles = [...globSync("apps/*/app/**/*.tsx"), ...globSync("shared/ui/components/*.tsx")]
-  .filter((f) => !f.endsWith(".test.tsx") && !f.endsWith("HelpButton.tsx") && !notYet(f));
+  .filter((f) => !f.endsWith(".test.tsx") && !f.endsWith("HelpButton.tsx") && !f.endsWith("components/Modal.tsx"));   // the window itself: its × and Back are its own
+
+type Scanned = { view: string; source: string; found: ReturnType<typeof scan> };
+
+/** Where each button and part of some view files is shown: "page", or a window ("<help file>#<name>"). A part of the
+ *  files' own (a capitalised function or const) drawn only inside windows belongs to those windows, so its buttons are
+ *  explained by their "?", not the page's (owner, 2026-12-08). Example: the Bill's pay fields, drawn in Pay and in Close.
+ *  A part drawn on the page as well stays the page's: the dish photos, also in the big photo window. */
+function placesIn(views: string[]) {
+  const all: Scanned[] = views.map((view) => { const source = readFileSync(view, "utf8"); return { view, source, found: scan(source, view) }; });
+  const keyOf = (f: Scanned, win: string) => { const m = win.match(/(\w+)\.windows\.(\w+)/); return m ? `${importedFrom(f.view, f.source, m[1])}#${m[2]}` : `<no help: ${f.view}>`; };
+  const uses = new Map<string, { f: Scanned; window: string | null; comp: string | null }[]>();
+  for (const f of all) for (const x of f.found.tags) uses.set(x.tag, [...(uses.get(x.tag) ?? []), { f, window: x.window, comp: x.comp }]);
+  const memo = new Map<string, Set<string>>();
+  const placesOf = (comp: string, seen: Set<string>): Set<string> => {
+    if (memo.has(comp)) return memo.get(comp)!;
+    if (seen.has(comp)) return new Set(["page"]);
+    seen.add(comp);
+    const out = new Set<string>();
+    const u = uses.get(comp) ?? [];
+    if (!u.length) out.add("page");   // a view the page picks by name, or a part not drawn here: the page's
+    for (const x of u) {
+      if (x.window) out.add(keyOf(x.f, x.window));
+      else if (x.comp && x.comp !== comp) for (const p of placesOf(x.comp, seen)) out.add(p);
+      else out.add("page");
+    }
+    memo.set(comp, out);
+    return out;
+  };
+  // a part drawn on the page too is explained by the page's "?" only, never again in a window (less to read)
+  const where = (f: Scanned, x: { window: string | null; comp: string | null }) => {
+    if (x.window) return new Set([keyOf(f, x.window)]);
+    const p = x.comp ? placesOf(x.comp, new Set()) : new Set(["page"]);
+    return p.has("page") ? new Set(["page"]) : p;
+  };
+  return { all, where };
+}
 
 /** The module a name in a .tsx file is imported from (relative, or @fasolya/ui → shared/ui), as a file path. */
 function importedFrom(file: string, source: string, name: string): string | null {
@@ -141,35 +170,36 @@ function importedFrom(file: string, source: string, name: string): string | null
 
 test("every window has its own help, and its help explains every button in it", async () => {
   const used = new Map<string, { help: PageHelp; file: string; ids: Set<string> }>();
-  for (const view of windowFiles) {
-    const source = readFileSync(view, "utf8");
-    const found = scan(source, view);
-    for (const w of found.windows) {
+  const dirs = [...new Set(windowFiles.map((f) => dirname(f)))];
+  for (const dir of dirs) {
+    const { all, where } = placesIn(windowFiles.filter((f) => dirname(f) === dir));
+    for (const f of all) for (const w of f.found.windows) {
       const m = w.help?.match(/^\{\s*of:\s*(\w+)\.windows\.(\w+)\s*,\s*t\s*\}$/);
-      assert.ok(m, `${view}:${w.line} a window without its own help: pass help={{ of: <page>Help.windows.<name>, t }}`);
-      const from = importedFrom(view, source, m[1]);
-      assert.ok(from, `${view}:${w.line} ${m[1]} is not imported from a help file`);
+      assert.ok(m, `${f.view}:${w.line} a window without its own help: pass help={{ of: <page>Windows.windows.<name>, t }}`);
+      const from = importedFrom(f.view, f.source, m[1]);
+      assert.ok(from, `${f.view}:${w.line} ${m[1]} is not imported from a help file`);
       const mod = await import(pathToFileURL(resolve(from)).href) as Record<string, { windows?: Record<string, PageHelp> }>;
       const help = mod[m[1]]?.windows?.[m[2]];
-      assert.ok(help, `${view}:${w.line} ${m[1]}.windows.${m[2]} does not exist in ${from}`);
-      const key = `${from}#${m[2]}`;
-      if (!used.has(key)) used.set(key, { help, file: from, ids: new Set() });
+      assert.ok(help, `${f.view}:${w.line} ${m[1]}.windows.${m[2]} does not exist in ${from}`);
+      if (!used.has(`${from}#${m[2]}`)) used.set(`${from}#${m[2]}`, { help, file: from, ids: new Set() });
     }
-    const keyOf = (win: string) => { const m = win.match(/(\w+)\.windows\.(\w+)/); return m && `${importedFrom(view, source, m[1])}#${m[2]}`; };
-    for (const b of found.buttons.filter((x) => x.window !== null)) {
-      const k = keyOf(b.window!), w = k ? used.get(k) : undefined;
-      assert.ok(w, `${view}:${b.line} <${b.tag}> sits in a window without its own help`);
-      assert.ok(b.help, `${view}:${b.line} <${b.tag}> has no data-help`);
-      if (b.help === OBVIOUS) continue;
-      assert.ok(w.help.buttons.some((e) => e.id === b.help), `${view}:${b.line} <${b.tag}> data-help="${b.help}" is not in ${w.file}'s window ${k}`);
-      w.ids.add(b.help);
-    }
-    const byWindow = new Map<string, FoundTag[]>();
-    for (const x of found.tags.filter((x) => x.window !== null)) byWindow.set(x.window!, [...(byWindow.get(x.window!) ?? []), x]);
-    for (const [win, tags] of byWindow) {
-      const k = keyOf(win), w = k ? used.get(k) : undefined;
-      if (!w) continue;
-      for (const id of partIds(tags, view)) w.ids.add(id), assert.ok(w.help.buttons.some((e) => e.id === id), `${view}: a shared part in window ${k} draws "${id}": list it in its help`);
+    for (const f of all) {
+      for (const b of f.found.buttons) for (const k of where(f, b)) {
+        if (k === "page") continue;
+        const w = used.get(k);
+        assert.ok(w, `${f.view}:${b.line} <${b.tag}> sits in a window without its own help (${k})`);
+        assert.ok(b.help, `${f.view}:${b.line} <${b.tag}> has no data-help`);
+        if (b.help === OBVIOUS) continue;
+        assert.ok(w.help.buttons.some((e) => e.id === b.help), `${f.view}:${b.line} <${b.tag}> data-help="${b.help}" is not in window ${k}`);
+        w.ids.add(b.help);
+      }
+      const byWindow = new Map<string, FoundTag[]>();
+      for (const x of f.found.tags) for (const k of where(f, x)) if (k !== "page") byWindow.set(k, [...(byWindow.get(k) ?? []), x]);
+      for (const [k, tags] of byWindow) {
+        const w = used.get(k);
+        if (!w) continue;
+        for (const id of partIds(tags, f.view)) w.ids.add(id), assert.ok(w.help.buttons.some((e) => e.id === id), `${f.view}: a shared part in window ${k} draws "${id}": list it in its help`);
+      }
     }
   }
   assert.ok(used.size >= 10, "windows with help are found");

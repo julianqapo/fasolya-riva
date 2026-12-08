@@ -38,7 +38,7 @@ export function billTitle(t: T, language: Language, s: BillState) {
 /** Back to the floor: a chevron before the title on a large screen and a tablet, as designed; on the phone, with its word. */
 export function BillBack({ t, rtl, s, compact = false }: Pick<P, "t" | "rtl" | "s"> & { compact?: boolean }) {
   return (
-    <button type="button" className={compact ? styles.backIcon : styles.backButton} data-help="back" onClick={s.back}
+    <button type="button" className={compact ? styles.backIcon : styles.backButton} data-help="obvious" onClick={s.back}
       aria-label={t("to_floor")} title={t("to_floor")}>
       <Icon icon={compact ? (rtl ? ChevronRight : ChevronLeft) : (rtl ? ArrowRight : ArrowLeft)} size={16} />{!compact && t("floor")}</button>
   );
@@ -121,7 +121,7 @@ export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
   const b = s.bill;
   if (s.loadError) return (
     <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
-      {retryHelps(s.loadError) && <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button>}</div>
+      {retryHelps(s.loadError) && <Button touch={touch} data-help="obvious" onClick={s.retry}>{t("retry")}</Button>}</div>
   );
   const c = s.base;
   const cur = s.menu ? { id: 0, code: s.menu.currency.code, symbol: "", isBase: true } : c;

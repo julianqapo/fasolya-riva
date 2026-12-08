@@ -19,7 +19,7 @@ import { formatMoney, LANGUAGES, type Language } from "@fasolya/ui/i18n";
 import { duration, easing } from "@fasolya/ui/motion";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { FEATURE_GROUPS, FREE_LINES, GROUPS, LINKS, PAID_LINES, SECTIONS, type Feature, type PageState, type Section } from "./restaurant.logic.ts";
-import { restaurantHelp } from "./restaurant.help.ts";
+import { restaurantHelp, restaurantWindows } from "./restaurant.help.ts";
 import styles from "./restaurant.module.css";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -283,11 +283,11 @@ export function Price({ t, lang, touch = false }: { t: T; lang: Language; touch?
 export function Windows({ t, s, sheet = false }: { t: T; s: PageState; sheet?: boolean }) {
   return (
     <>
-      <Modal open={s.choicesOpen} onClose={s.closeChoices} title={t("choices")} icon={Globe} context={t("brand")} closeLabel={t("close")}>
+      <Modal help={{ of: restaurantWindows.windows.choices, t }} open={s.choicesOpen} onClose={s.closeChoices} title={t("choices")} icon={Globe} context={t("brand")} closeLabel={t("close")}>
         <PreferencesBar t={t} />
       </Modal>
       {sheet && (
-        <Modal open={s.featureOpen} onClose={s.closeFeature} title={t(`feature.${s.feature}.title`)} icon={FEATURE_ICON[s.feature]}
+        <Modal help={{ of: restaurantWindows.windows.feature, t }} open={s.featureOpen} onClose={s.closeFeature} title={t(`feature.${s.feature}.title`)} icon={FEATURE_ICON[s.feature]}
           context={t("section.features")} closeLabel={t("close")}>
           <FeatureDetail t={t} f={s.feature} />
         </Modal>

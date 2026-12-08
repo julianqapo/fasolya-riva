@@ -1,28 +1,18 @@
 // apps/staff/app/(restaurant)/bill/bill.help.ts — the help of the Bill page and of every button on it (CLAUDE.md section 7,
 // ONLY WHAT MATTERS). Cancelling an item or a payment and closing (a write-off cannot be undone) carry a warning.
-import { installHelp, sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
+import { installHelp, sidebarHelp, signOutHelp, type HelpEntry, type PageHelp } from "@fasolya/ui/help";
 
-export const billHelp: PageHelp = {
-  page: "bill",
-  title: "help.title",
-  purpose: "help.purpose",
-  steps: ["help.step.1", "help.step.2", "help.step.3"],
-  notes: ["help.note.1", "help.note.2"],
-  buttons: [
+const entries: HelpEntry[] = [
     { id: "bill-ask", title: "bill_ask", summary: "help.ask.summary", steps: ["help.ask.step.1"] },
     { id: "bill-move", title: "move", summary: "help.move.summary", steps: ["help.move.step.1"] },
     { id: "move-to", title: "move", summary: "help.moveto.summary", steps: ["help.moveto.step.1"] },
-    { id: "back", title: "back", summary: "help.back.summary", steps: ["help.back.step.1"] },
     { id: "print", title: "print_bill", summary: "help.print.summary", steps: ["help.print.step.1"] },
     { id: "join-qr", title: "join_qr", summary: "help.join_qr.summary", steps: ["help.join_qr.step.1"] },
     { id: "picker-section", title: "help.section.title", summary: "help.section.summary", steps: ["help.section.step.1"] },
     { id: "picker-dish", title: "help.dish.title", summary: "help.dish.summary", steps: ["help.dish.step.1"] },
     { id: "cart-line", title: "help.cart.title", summary: "help.cart.summary", steps: ["help.cart.step.1"] },
     { id: "cart-remove", title: "remove", summary: "help.cart_remove.summary", steps: ["help.cart_remove.step.1"] },
-    { id: "cart-done", title: "done", summary: "help.cart_done.summary", steps: ["help.cart_done.step.1"] },
     { id: "bill-sheet", title: "help.sheet.title", summary: "help.sheet.summary", steps: ["help.sheet.step.1"] },
-    { id: "cart-less", title: "less", summary: "help.less.summary", steps: ["help.less.step.1"] },
-    { id: "cart-more", title: "more_one", summary: "help.more.summary", steps: ["help.more.step.1"] },
     { id: "saved-note", title: "help.saved_note.title", summary: "help.saved_note.summary", steps: ["help.saved_note.step.1"] },
     { id: "send", title: "send", summary: "help.send.summary", steps: ["help.send.step.1"] },
     { id: "line", title: "help.line.title", summary: "help.line.summary", steps: ["help.line.step.1"] },
@@ -30,7 +20,6 @@ export const billHelp: PageHelp = {
     { id: "line-wasted", title: "line.wasted", summary: "help.wasted.summary", steps: ["help.wasted.step.1"], warnings: ["help.cancel.warning"] },
     { id: "discount", title: "discount", summary: "help.discount.summary", steps: ["help.discount.step.1"] },
     { id: "discount-type", title: "discount.kind", summary: "help.discount_type.summary", steps: ["help.discount_type.step.1"] },
-    { id: "discount-save", title: "save", summary: "help.discount_save.summary", steps: ["help.discount_save.step.1"] },
     { id: "discount-remove", title: "remove", summary: "help.discount_remove.summary", steps: ["help.discount_remove.step.1"] },
     { id: "pay", title: "pay", summary: "help.pay.summary", steps: ["help.pay.step.1", "help.pay.step.2"] },
     { id: "pay-method", title: "pay.method", summary: "help.method.summary", steps: ["help.method.step.1"] },
@@ -53,9 +42,40 @@ export const billHelp: PageHelp = {
     { id: "close-tab-remove", title: "close.tab_remove", summary: "help.tab_remove.summary", steps: ["help.tab_remove.step.1"] },
     { id: "close-new-customer", title: "close.new_customer", summary: "help.new_customer.summary", steps: ["help.new_customer.step.1"] },
     { id: "close-confirm", title: "help.confirm.title", summary: "help.confirm.summary", steps: ["help.confirm.step.1"], warnings: ["help.confirm.warning"] },
-    { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
     installHelp,
     sidebarHelp,
     signOutHelp,
-  ],
+];
+const pick = (ids: string[]) => ids.map((id) => entries.find((e) => e.id === id)!);
+/** A window's help: the title and one line of the page button that opens it, and only the buttons inside the window
+ *  (owner, 2026-12-08: each window explains itself from its own "?"; plain buttons such as Save are not explained). */
+const win = (name: string, opener: string, ids: string[]): PageHelp => {
+  const o = entries.find((e) => e.id === opener)!;
+  return { page: `bill/${name}`, title: o.title, purpose: o.summary, steps: [], notes: [], buttons: pick(ids) };
+};
+/** Buttons drawn only inside a window: explained by that window's "?", not the page's. */
+const onlyInWindows = new Set(["bill-ask", "bill-move", "cart-remove", "close-add-tab", "close-ask", "close-confirm", "close-customer", "close-guest", "close-new-customer", "close-pay", "close-refund", "close-rest", "close-tab-person", "close-tab-remove", "close-take-back", "close-way", "discount-remove", "discount-type", "line-put-back", "line-wasted", "money-cancel", "move-to", "pay-extra", "pay-left", "pay-method", "pay-save", "saved-note"]);
+
+export const billWindows = {
+  windows: {
+    cart: win("cart", "cart-line", ["cart-remove", "saved-note"]),
+    sheet: win("sheet", "bill-sheet", ["bill-ask", "bill-move"]),
+    join: win("join", "join-qr", []),
+    move: win("move", "bill-move", ["move-to"]),
+    line: win("line", "line", ["line-wasted", "line-put-back"]),
+    discount: win("discount", "discount", ["discount-remove", "discount-type"]),
+    pay: win("pay", "pay", ["pay-method", "pay-extra", "pay-left", "pay-save"]),
+    money: win("money", "money", ["money-cancel"]),
+    close: win("close", "close-bill", ["pay-method", "pay-extra", "pay-left", "close-pay", "close-ask", "close-add-tab", "close-confirm", "close-refund", "close-rest", "close-way", "close-guest", "close-take-back", "close-tab-person", "close-tab-remove", "close-customer", "close-new-customer"]),
+  },
+};
+
+export const billHelp: PageHelp = {
+  page: "bill",
+  title: "help.title",
+  purpose: "help.purpose",
+  steps: ["help.step.1", "help.step.2", "help.step.3"],
+  notes: ["help.note.1", "help.note.2"],
+  buttons: entries.filter((e) => !onlyInWindows.has(e.id)),
+  windows: billWindows.windows,
 };

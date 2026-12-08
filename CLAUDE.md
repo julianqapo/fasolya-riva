@@ -1650,8 +1650,11 @@ Goal: anyone can understand any page in a few seconds, with no training.
   buttons inside it, with Back to the window. The page's `?` then explains only the page itself, never a window's buttons.
   A help window has no `?` and never shows a question mark: its icon is an open book (owner: "it is describing something,
   why would it contain a question mark"). The bell's cards have no `?` (section 8). Built: the Modal's `help` prop takes
-  `{ of: <page>Windows.windows.<name>, t }` (`ModalHelp`, `shared/ui/help.ts`). Why: one help explaining every window at
-  once overwhelmed people. Example: Account's help listed 27 buttons from eight windows.
+  `{ of: <page>Windows.windows.<name>, t }` (`ModalHelp`, `shared/ui/help.ts`), a required prop, so a window without it
+  does not compile. A part drawn both on the page and in a window (the dish photos, the Bill's column on a phone) is
+  explained by the page's `?` only. A staff window's help reuses the title and line of the button that opens it, so its
+  words are already checked in four languages. Why: one help explaining every window at once overwhelmed people.
+  Example: Account's help listed 27 buttons from eight windows.
 - **PLAIN BUTTONS NEED NO HELP — strict (owner, 2026-12-08).** A button whose meaning is plain (Cancel, Stay, Not now,
   Keep, Save, Close, Back, Copy link, Previous and Next, Remove, Unblock, picking one item from a list) carries
   `data-help="obvious"` (`OBVIOUS`, `shared/ui/help.ts`) and has no help entry. It still carries the marker, so every

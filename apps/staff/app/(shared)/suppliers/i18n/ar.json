@@ -159,8 +159,6 @@
   "help.discount.step.1": "نسبة أو مبلغ.",
   "help.discount_type.summary": "نسبة من المجموع أو مبلغ ثابت.",
   "help.discount_type.step.1": "النسبة عدد صحيح حتى 100.",
-  "help.discount_save.summary": "يحفظ الخصم.",
-  "help.discount_save.step.1": "يُرفض إن دُفع على الفاتورة أكثر.",
   "help.discount_remove.summary": "يحذف الخصم.",
   "help.discount_remove.step.1": "يعود المجموع كاملاً.",
   "help.retry.summary": "يحمّل مجدداً بعد مشكلة.",

@@ -22,6 +22,7 @@ import { invoiceLeft } from "@fasolya/services/suppliers";
 import type { SuppliersState } from "./suppliers.logic.ts";
 import styles from "./suppliers.module.css";
 import { retryHelps } from "@fasolya/services/errors";
+import { suppliersWindows } from "./suppliers.help.ts";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: SuppliersState; touch: boolean };
@@ -31,7 +32,7 @@ export const day = (d: Date, language: Language) => formatDateTime(d, language, 
 
 function Failed({ t, text, retry, touch }: { t: T; text: string; retry: () => void; touch: boolean }) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(text)}</p>
-    {retryHelps(text) && <Button touch={touch} data-help="retry" onClick={retry}>{t("retry")}</Button>}</div>;
+    {retryHelps(text) && <Button touch={touch} data-help="obvious" onClick={retry}>{t("retry")}</Button>}</div>;
 }
 
 /** + Supplier: small, at the end of the top bar (the phone: under the large title). */
@@ -114,7 +115,7 @@ export function SupplierDetail({ t, language, s, touch, back }: P & { back?: { r
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
-        {back && <button type="button" className={styles.back} data-help="back" onClick={() => s.pick(null)}>
+        {back && <button type="button" className={styles.back} data-help="obvious" onClick={() => s.pick(null)}>
           <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
         <span className={styles.headSub} dir="ltr">{c.email ?? t("no_email")}</span>
         <b className={styles.headTitle}>{isolate(c.name)}</b>
@@ -155,7 +156,7 @@ export function SupplierDetail({ t, language, s, touch, back }: P & { back?: { r
  *  Discount, Pay and Receive stock open their own windows over it. */
 export function InvoiceWindow({ t, language, s, touch }: P) {
   return (
-    <Modal open={s.pickedInvoice !== null} onClose={s.closeInvoice} wide icon={FileText} closeLabel={t("close")}
+    <Modal help={{ of: suppliersWindows.windows.invoice, t }} open={s.pickedInvoice !== null} onClose={s.closeInvoice} wide icon={FileText} closeLabel={t("close")}
       title={s.inv ? t("invoice", { n: formatNumber(s.inv.number, language) }) : t("invoice_title")} context={s.current?.name ?? t("title")}
       footer={<InvoiceActions t={t} s={s} touch={touch} />}>
       <InvoiceDetail t={t} language={language} s={s} touch={touch} />

@@ -24,6 +24,7 @@ import type { Booking, BookingDay } from "@fasolya/services/bookings";
 import { errorKey, type BookingsState } from "./bookings.logic.ts";
 import styles from "./bookings.module.css";
 import { retryHelps } from "@fasolya/services/errors";
+import { bookingsWindows } from "./bookings.help.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: BookingsState; touch: boolean };
@@ -58,7 +59,7 @@ function Badges({ t, b }: { t: T; b: Booking }) {
 }
 function Failed({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "error.UNKNOWN")}</p>
-    {retryHelps(s.loadError) && <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button>}</div>;
+    {retryHelps(s.loadError) && <Button touch={touch} data-help="obvious" onClick={s.retry}>{t("retry")}</Button>}</div>;
 }
 const empty = (t: T) => <div className={styles.empty}><Icon icon={CalendarDays} /><p>{t("empty")}</p></div>;
 const faded = (b: Booking) => (b.status === "cancelled" || b.status === "no_show" ? styles.faded : "");
@@ -180,9 +181,9 @@ export function BookingWindows({ t, language, s, touch }: P) {
   const bw = w?.kind === "booking" ? w : null;
   return (
     <>
-      <Modal open={!!bw} onClose={s.close} title={bw?.booking ? t("edit_title") : t("new_title")} icon={CalendarPlus} context={t("title")} closeLabel={t("close")}
+      <Modal help={{ of: bookingsWindows.windows.booking, t }} open={!!bw} onClose={s.close} title={bw?.booking ? t("edit_title") : t("new_title")} icon={CalendarPlus} context={t("title")} closeLabel={t("close")}
         origin={s.origin} wide
-        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="booking-save" onClick={() => void s.saveBooking()}>{t(bw?.booking ? "save" : "book_it")}</Button>}>
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveBooking()}>{t(bw?.booking ? "save" : "book_it")}</Button>}>
         <div className={styles.form}>
           <div className={styles.pair}>
             <Input label={t("date")} type="date" touch={touch} value={s.form.date} onChange={(e) => s.setForm("date", e.target.value)} />
@@ -204,7 +205,7 @@ export function BookingWindows({ t, language, s, touch }: P) {
         </div>
       </Modal>
 
-      <Modal open={w?.kind === "deposit"} onClose={s.close} title={t("deposit")} icon={Wallet} context={w?.booking ? who(t, w.booking) : t("title")} closeLabel={t("close")}
+      <Modal help={{ of: bookingsWindows.windows.deposit, t }} open={w?.kind === "deposit"} onClose={s.close} title={t("deposit")} icon={Wallet} context={w?.booking ? who(t, w.booking) : t("title")} closeLabel={t("close")}
         origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="deposit-save" onClick={() => void s.saveDeposit()}>{t("take_deposit")}</Button>}>
         {s.base && (
@@ -221,7 +222,7 @@ export function BookingWindows({ t, language, s, touch }: P) {
         )}
       </Modal>
 
-      <Modal open={w?.kind === "arrived"} onClose={s.close} title={t("arrived_title")} icon={Armchair} context={w?.booking ? who(t, w.booking) : t("title")} closeLabel={t("close")}
+      <Modal help={{ of: bookingsWindows.windows.arrived, t }} open={w?.kind === "arrived"} onClose={s.close} title={t("arrived_title")} icon={Armchair} context={w?.booking ? who(t, w.booking) : t("title")} closeLabel={t("close")}
         origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="arrived-save" onClick={() => void s.saveArrived()}>{t("seat_them")}</Button>}>
         <div className={styles.form}>
@@ -232,7 +233,7 @@ export function BookingWindows({ t, language, s, touch }: P) {
         </div>
       </Modal>
 
-      <Modal open={w?.kind === "cancel"} onClose={s.close} tone="danger" title={t("cancel_title")} icon={Ban} context={w?.booking ? who(t, w.booking) : t("title")} closeLabel={t("close")}
+      <Modal help={{ of: bookingsWindows.windows.cancel, t }} open={w?.kind === "cancel"} onClose={s.close} tone="danger" title={t("cancel_title")} icon={Ban} context={w?.booking ? who(t, w.booking) : t("title")} closeLabel={t("close")}
         origin={s.origin}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="cancel-save" onClick={() => void s.saveCancel()}>{t("cancel_title")}</Button>}>
         <div className={styles.form}>

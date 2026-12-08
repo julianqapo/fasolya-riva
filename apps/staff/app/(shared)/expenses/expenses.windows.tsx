@@ -15,6 +15,7 @@ import { Select } from "@fasolya/ui/components/Select";
 import { errorKey } from "./expenses.logic.ts";
 import { money, type P, type T } from "./expenses.sections.tsx";
 import styles from "./expenses.module.css";
+import { expensesWindows } from "./expenses.help.ts";
 
 const METHODS = [{ id: "cash" as const, icon: Banknote }, { id: "card" as const, icon: CreditCard }, { id: "transfer" as const, icon: Landmark }];
 
@@ -38,7 +39,7 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
   return (
     <>
       {/* an expense */}
-      <Modal open={w?.kind === "expense"} onClose={s.close} title={t("add_expense")} icon={Receipt} context={t("title")} closeLabel={t("close")}
+      <Modal help={{ of: expensesWindows.windows.add, t }} open={w?.kind === "expense"} onClose={s.close} title={t("add_expense")} icon={Receipt} context={t("title")} closeLabel={t("close")}
         origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="expense-save" onClick={() => void s.saveExpense()}>
           <Icon icon={Save} />{t("save_expense")}</Button>}>
@@ -64,7 +65,7 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
       </Modal>
 
       {/* the kinds of expense */}
-      <Modal open={w?.kind === "types"} onClose={s.close} title={t("kinds")} icon={Settings2} context={t(w?.kind === "types" && w.back ? "add_expense" : "title")}
+      <Modal help={{ of: expensesWindows.windows.kinds, t }} open={w?.kind === "types"} onClose={s.close} title={t("kinds")} icon={Settings2} context={t(w?.kind === "types" && w.back ? "add_expense" : "title")}
         closeLabel={t("close")} origin={s.origin} back={w?.kind === "types" && w.back ? { label: t("add_expense"), onBack: s.backToExpense } : undefined}>
         {d && (
           <div className={styles.form}>
@@ -78,7 +79,7 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
                 return (
                   <div key={x.id} className={styles.typeRow}>
                     <Input label={t("name")} touch={touch} maxLength={200} value={s.typeNames[x.id] ?? x.name} onChange={(e) => s.setTypeName(x.id, e.target.value)} />
-                    <Button touch={touch} data-help="kind-save" disabled={!changed || s.busy} aria-label={t("save")} title={t("save")}
+                    <Button touch={touch} data-help="obvious" disabled={!changed || s.busy} aria-label={t("save")} title={t("save")}
                       onClick={() => void s.saveType(x, false)}><Icon icon={Save} /></Button>
                     <Button touch={touch} variant="quietDanger" data-help="kind-remove" disabled={s.busy} aria-label={t("remove")} title={t("remove")}
                       onClick={() => void s.saveType(x, true)}><Icon icon={Trash2} /></Button>
@@ -93,8 +94,8 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
       </Modal>
 
       {/* cash in or out of the drawer */}
-      <Modal open={w?.kind === "cash"} onClose={s.close} title={t("cash_in_out")} icon={Wallet} context={t("drawer")} closeLabel={t("close")} origin={s.origin} wide
-        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="cash-save" onClick={() => void s.saveCash()}>
+      <Modal help={{ of: expensesWindows.windows.cash, t }} open={w?.kind === "cash"} onClose={s.close} title={t("cash_in_out")} icon={Wallet} context={t("drawer")} closeLabel={t("close")} origin={s.origin} wide
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveCash()}>
           <Icon icon={Save} />{t(`save_${s.form.way}`)}</Button>}>
         {d && (
           <div className={styles.wrap}><div className={styles.grid2}>
@@ -114,7 +115,7 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
       </Modal>
 
       {/* cancel an expense or a cash move */}
-      <Modal open={w?.kind === "cancel_expense" || w?.kind === "cancel_cash"} onClose={s.close} tone="danger" icon={Ban} closeLabel={t("close")} origin={s.origin}
+      <Modal help={{ of: expensesWindows.windows.cancel, t }} open={w?.kind === "cancel_expense" || w?.kind === "cancel_cash"} onClose={s.close} tone="danger" icon={Ban} closeLabel={t("close")} origin={s.origin}
         title={w?.kind === "cancel_expense" ? w.expense.kind : w?.kind === "cancel_cash" ? t(w.move.isTipPayout ? "way.tips" : w.move.amount > 0 ? "way.in" : "way.out") : ""}
         context={t(w?.kind === "cancel_cash" ? "drawer" : "title")}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="cancel-confirm" onClick={() => void s.cancel()}>

@@ -22,6 +22,7 @@ import { pickText } from "@fasolya/services/text";
 import { errorKey, type PrinterRow, type PrintersState } from "./printers.logic.ts";
 import styles from "./printers.module.css";
 import { retryHelps } from "@fasolya/services/errors";
+import { printersWindows } from "./printers.help.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: PrintersState; touch: boolean };
@@ -38,7 +39,7 @@ const badge = (t: T, r: PrinterRow) => (r.found === false ? <span className={sty
   : r.id === null ? <span className={styles.badge}>{t("no_name")}</span> : null);
 function Failed({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "error.UNKNOWN")}</p>
-    {retryHelps(s.loadError) && <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button>}</div>;
+    {retryHelps(s.loadError) && <Button touch={touch} data-help="obvious" onClick={s.retry}>{t("retry")}</Button>}</div>;
 }
 const empty = (t: T, s: PrintersState) => <div className={styles.empty}><Icon icon={Printer} /><p>{t(s.cloud ? "empty" : "empty_found")}</p></div>;
 /** Nothing to show yet: the printers as set, or (a shop with none set) while the shop computer still looks for them. */
@@ -162,9 +163,9 @@ export function PrinterDetail({ t, language, s, touch, back }: P & { back?: { rt
 export function NameWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const w = s.naming;
   return (
-    <Modal open={!!w} onClose={s.closeName} title={w ? t(w.row.id === null ? "name_title" : "name_paper") : ""} icon={w?.row.id === null ? Printer : Pencil}
+    <Modal help={{ of: printersWindows.windows.name, t }} open={!!w} onClose={s.closeName} title={w ? t(w.row.id === null ? "name_title" : "name_paper") : ""} icon={w?.row.id === null ? Printer : Pencil}
       context={w ? `${t("title")} · ${isolate(w.row.name)}` : ""} closeLabel={t("close")} origin={w?.from}
-      footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="name-save" onClick={() => void s.saveName()}>{t("save")}</Button>}>
+      footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveName()}>{t("save")}</Button>}>
       <div className={styles.form}>
         <Input label={t("field.name")} touch={touch} maxLength={60} value={w?.name ?? ""} onChange={(e) => s.setName({ name: e.target.value })}
           onKeyDown={(e) => { if (e.key === "Enter" && !s.busy) void s.saveName(); }} />
@@ -181,7 +182,7 @@ export function NameWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
 export function ForgetWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const w = s.forgetting;
   return (
-    <Modal open={!!w} onClose={s.closeForget} tone="danger" title={w ? t("forget_title", { printer: w.row.name }) : ""} icon={Trash2} context={t("title")}
+    <Modal help={{ of: printersWindows.windows.forget, t }} open={!!w} onClose={s.closeForget} tone="danger" title={w ? t("forget_title", { printer: w.row.name }) : ""} icon={Trash2} context={t("title")}
       closeLabel={t("close")} origin={w?.from}
       footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="forget-confirm" onClick={() => void s.forget()}>{t("forget")}</Button>}>
       <div className={styles.form}>

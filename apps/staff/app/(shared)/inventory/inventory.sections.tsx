@@ -71,7 +71,7 @@ const shortDay = (d: Date, language: Language) => formatDateTime(d, language, bu
 
 function Problem({ t, s, touch }: Omit<P, "language">) {
   return <div className={touch ? styles.empty : `${styles.empty} ${styles.problem}`} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "")}</p>
-    {retryHelps(s.loadError) && <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button>}</div>;
+    {retryHelps(s.loadError) && <Button touch={touch} data-help="obvious" onClick={s.retry}>{t("retry")}</Button>}</div>;
 }
 
 /** The table's columns: each sorts the whole table when its heading is tapped (STRICT SCREEN RULES 18); cost and value only
@@ -167,7 +167,7 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
-        {back && <button type="button" className={styles.back} data-help="back" onClick={s.back}>
+        {back && <button type="button" className={styles.back} data-help="obvious" onClick={s.back}>
           <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("back")}</button>}
         <span className={styles.headSub}>{c.section ? t("section_kept", { section: pickText(c.section, language), unit }) : t("kept_in", { unit })}</span>
         <b className={styles.headTitle}>{pickText(c.name, language)}</b>
@@ -184,7 +184,7 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
       <div className={styles.lines}>
         {s.detailError ? (
           <div className={styles.empty} role="alert"><p>{t(s.detailError)}</p>
-            {retryHelps(s.detailError) && <Button touch={touch} data-help="retry" onClick={() => s.retryDetail()}>{t("retry")}</Button>}</div>
+            {retryHelps(s.detailError) && <Button touch={touch} data-help="obvious" onClick={() => s.retryDetail()}>{t("retry")}</Button>}</div>
         ) : (
           <>
             <div className={styles.sec}>{t("batches")}</div>

@@ -13,6 +13,7 @@ import { Switch } from "@fasolya/ui/components/Switch";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import type { DesignState } from "./design.logic.ts";
 import styles from "./design.module.css";
+import { designWindows } from "./design.help.ts";
 
 type T = (key: string) => string;
 type P = { t: T; s: DesignState; touch: boolean };
@@ -69,17 +70,17 @@ export function Cards({ t, s, touch }: P) {
 export function Modals({ t, s }: { t: T; s: DesignState }) {
   return (
     <>
-      <Modal open={s.modal !== null} onClose={s.closeModal} title={t("modal.title")} icon={Receipt} context={t("title")}
+      <Modal help={{ of: designWindows.windows.modal, t }} open={s.modal !== null} onClose={s.closeModal} title={t("modal.title")} icon={Receipt} context={t("title")}
         closeLabel={t("close")} origin={s.modal?.from}
         footer={<>
-          <Button onClick={s.closeModal} data-help="close-modal">{t("close")}</Button>
+          <Button onClick={s.closeModal} data-help="obvious">{t("close")}</Button>
           <Button variant="primary" data-help="open-sub-modal" onClick={(e) => s.openSubModal(e.currentTarget.getBoundingClientRect())}>{t("open_sub_modal")}</Button>
         </>}>
         <p>{t("modal.text")}</p>
       </Modal>
-      <Modal open={s.subModal !== null} onClose={s.closeSubModal} title={t("sub.title")} icon={TriangleAlert} tone="danger"
+      <Modal help={{ of: designWindows.windows.sub, t }} open={s.subModal !== null} onClose={s.closeSubModal} title={t("sub.title")} icon={TriangleAlert} tone="danger"
         context={t("modal.title")} back={{ label: t("back"), onBack: s.closeSubModal }} closeLabel={t("close")} origin={s.subModal?.from}
-        footer={<Button variant="primary" onClick={s.closeSubModal} data-help="close-modal">{t("close")}</Button>}>
+        footer={<Button variant="primary" onClick={s.closeSubModal} data-help="obvious">{t("close")}</Button>}>
         <p>{t("sub.text")}</p>
       </Modal>
     </>

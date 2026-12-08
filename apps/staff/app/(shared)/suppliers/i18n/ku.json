@@ -159,8 +159,6 @@
   "help.discount.step.1": "ڕێژە یان بڕ.",
   "help.discount_type.summary": "ڕێژەیەک لە کۆ، یان بڕێکی جێگیر.",
   "help.discount_type.step.1": "ڕێژە ژمارەیەکی تەواوە تا 100.",
-  "help.discount_save.summary": "داشکاندنەکە پاشەکەوت دەکات.",
-  "help.discount_save.step.1": "ڕەت دەکرێتەوە ئەگەر پسوڵەکە زیاتر درابێت.",
   "help.discount_remove.summary": "داشکاندنەکە لادەبات.",
   "help.discount_remove.step.1": "کۆ دەگەڕێتەوە بۆ تەواو.",
   "help.retry.summary": "دوای کێشەیەک دووبارە بار دەکات.",

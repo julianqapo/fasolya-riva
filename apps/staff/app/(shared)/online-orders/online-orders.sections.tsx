@@ -22,6 +22,7 @@ import { pickText } from "@fasolya/services/text";
 import { errorKey, type OnlineOrdersState } from "./online-orders.logic.ts";
 import styles from "./online-orders.module.css";
 import { retryHelps } from "@fasolya/services/errors";
+import { onlineOrdersWindows } from "./online-orders.help.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: OnlineOrdersState; touch: boolean };
@@ -94,7 +95,7 @@ export function OrderList({ t, language, s, rtl, chosen }: Omit<P, "touch"> & { 
   if (s.loading) return <div className={styles.inset}>{[0, 1, 2].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}</div>;
   if (s.loadError) return (
     <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
-      {retryHelps(s.loadError) && <Button onClick={s.retry} data-help="retry">{t("try_again")}</Button>}</div>
+      {retryHelps(s.loadError) && <Button onClick={s.retry} data-help="obvious">{t("try_again")}</Button>}</div>
   );
   if (s.shown.length === 0) return <div className={styles.empty}><Icon icon={Inbox} /><p>{t(s.orders.length ? "empty.filter" : "empty")}</p></div>;
   return (
@@ -196,10 +197,10 @@ const QUICK = ["quick.closed", "quick.busy", "quick.out", "quick.far"];
 export function RejectModal({ t, s, touch }: Omit<P, "language">) {
   const o = s.orders.find((x) => x.orderGroup === s.rejecting?.group);
   return (
-    <Modal open={s.rejecting !== null} onClose={s.closeReject} title={t("reject.title", { name: nameOf(t, o?.customerName ?? "") })}
+    <Modal help={{ of: onlineOrdersWindows.windows.reject, t }} open={s.rejecting !== null} onClose={s.closeReject} title={t("reject.title", { name: nameOf(t, o?.customerName ?? "") })}
       icon={TriangleAlert} tone="danger" context={t("title")} closeLabel={t("close")} origin={s.rejecting?.from}
       footer={<>
-        <Button touch={touch} onClick={s.closeReject} data-help="reject-cancel">{t("cancel")}</Button>
+        <Button touch={touch} onClick={s.closeReject} data-help="obvious">{t("cancel")}</Button>
         <Button variant="danger" touch={touch} loading={s.busy === s.rejecting?.group} disabled={!s.rejectReason.trim()}
           data-help="reject-confirm" onClick={s.rejectAll}>{t("reject")}</Button>
       </>}>

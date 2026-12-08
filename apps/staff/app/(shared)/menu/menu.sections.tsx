@@ -23,6 +23,7 @@ import type { LocalText } from "@fasolya/services/text";
 import { errorKey, type MenuState } from "./menu.logic.ts";
 import styles from "./menu.module.css";
 import { retryHelps } from "@fasolya/services/errors";
+import { menuWindows } from "./menu.help.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: MenuState; touch: boolean };
@@ -89,7 +90,7 @@ const columns = (t: T, s: MenuState): Column[] => [
 function Problem({ t, s, touch }: Omit<P, "language">) {
   const err = s.loadError ?? s.pageError;
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(err ?? "")}</p>
-    {retryHelps(err) && <Button touch={touch} data-help="retry" onClick={() => { if (s.loadError) s.retry(); s.retryPage(); }}>{t("retry")}</Button>}</div>;
+    {retryHelps(err) && <Button touch={touch} data-help="obvious" onClick={() => { if (s.loadError) s.retry(); s.retryPage(); }}>{t("retry")}</Button>}</div>;
 }
 function Empty({ t, s }: Pick<P, "t" | "s">) {
   return <div className={styles.empty}><Icon icon={UtensilsCrossed} /><p>{t(s.query.trim() ? "empty.search" : s.sections.length ? "empty.section" : "empty.menu")}</p></div>;
@@ -204,7 +205,7 @@ function PhotoStrip({ t, s }: Pick<P, "t" | "s">) {
       <div className={styles.sec}>{t("photos")}</div>
       <div className={styles.photos}>
         {ph.loadError
-          ? <Button className={styles.small} data-help="retry" onClick={ph.retry}>{t("retry")}</Button>
+          ? <Button className={styles.small} data-help="obvious" onClick={ph.retry}>{t("retry")}</Button>
           : ph.photos === null
             ? <Skeleton height={64} radius={10} />
             : <>
@@ -229,7 +230,7 @@ export function AddPhotoWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const ph = s.photos;
   const a = ph.adding;
   return (
-    <Modal open={a !== null} onClose={ph.closeAdd} icon={ImagePlus} closeLabel={t("close")} origin={a?.from} context={t("title")}
+    <Modal help={{ of: menuWindows.windows.photo_add, t }} open={a !== null} onClose={ph.closeAdd} icon={ImagePlus} closeLabel={t("close")} origin={a?.from} context={t("title")}
       title={t("photo.add_title", { name: s.shown ? isolate(s.name(s.shown.name)) : "" })}
       footer={<div className={styles.actions}><Button variant="primary" touch={touch} loading={ph.busy} disabled={!a?.file}
         data-help="photo-save" onClick={() => void ph.saveAdd()}>{t("photo.save")}</Button></div>}>
@@ -252,7 +253,7 @@ export function PhotoWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const ph = s.photos;
   const v = ph.viewing;
   return (
-    <Modal open={v !== null} onClose={ph.closeView} icon={ImagePlus} closeLabel={t("close")} origin={v?.from} context={t("title")}
+    <Modal help={{ of: menuWindows.windows.photo, t }} open={v !== null} onClose={ph.closeView} icon={ImagePlus} closeLabel={t("close")} origin={v?.from} context={t("title")}
       title={t("photo.title", { name: s.shown ? isolate(s.name(s.shown.name)) : "" })}
       footer={<div className={styles.actions}><Button variant="danger" touch={touch} loading={ph.busy} data-help="photo-remove"
         onClick={() => void ph.remove()}><Icon icon={Trash2} />{t("photo.remove")}</Button></div>}>
@@ -351,7 +352,7 @@ export function ProductActions({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
           </m.span>
         )}
       </AnimatePresence>
-      <Button variant="primary" touch={touch} loading={s.busy} data-help="product-save" onClick={() => void s.save()}>
+      <Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.save()}>
         {t(s.editing === "new" ? "product.create" : "save")}
       </Button>
     </div>
@@ -362,7 +363,7 @@ export function ProductActions({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
  *  page keeps the products in view; a sheet from the bottom on a phone, with Save under the thumb. */
 export function ProductWindow({ t, language, s, touch }: P) {
   return (
-    <Modal open={s.editing !== null} onClose={s.closeProduct} title={editorTitle(t, s)} icon={s.form.isPrepared ? ChefHat : Package}
+    <Modal help={{ of: menuWindows.windows.product, t }} open={s.editing !== null} onClose={s.closeProduct} title={editorTitle(t, s)} icon={s.form.isPrepared ? ChefHat : Package}
       context={t("title")} closeLabel={t("close")} footer={<ProductActions t={t} s={s} touch={touch} />}>
       <ProductFields t={t} language={language} s={s} touch={touch} />
     </Modal>
@@ -374,7 +375,7 @@ export function SectionModal({ t, language, s, touch }: P) {
   const f = s.sectionForm;
   const existing = f?.id != null ? s.sections.find((x) => x.id === f.id) ?? null : null;
   return (
-    <Modal open={f !== null} onClose={s.closeSection} title={t(existing ? "section.edit" : "section.add")} icon={FolderPlus}
+    <Modal help={{ of: menuWindows.windows.section, t }} open={f !== null} onClose={s.closeSection} title={t(existing ? "section.edit" : "section.add")} icon={FolderPlus}
       context={t("title")} closeLabel={t("close")} origin={f?.from}
       footer={<div className={styles.actions}>
         {existing && (
@@ -402,10 +403,10 @@ export function SectionModal({ t, language, s, touch }: P) {
 export function RemoveModal({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const r = s.removing;
   return (
-    <Modal open={r !== null} onClose={s.cancelRemove} title={t("remove.title", { name: isolate(s.removingName) })} icon={Trash2} tone="danger"
+    <Modal help={{ of: menuWindows.windows.remove, t }} open={r !== null} onClose={s.cancelRemove} title={t("remove.title", { name: isolate(s.removingName) })} icon={Trash2} tone="danger"
       context={t("title")} closeLabel={t("close")} origin={r?.from}
       footer={<div className={styles.actions}>
-        <Button touch={touch} data-help="remove-cancel" onClick={s.cancelRemove}>{t("cancel")}</Button>
+        <Button touch={touch} data-help="obvious" onClick={s.cancelRemove}>{t("cancel")}</Button>
         <Button variant="danger" touch={touch} loading={s.busy} data-help="remove-confirm" onClick={() => void s.confirmRemove()}>
           {t("remove")}</Button>
       </div>}>

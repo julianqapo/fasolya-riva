@@ -141,7 +141,7 @@ function Amount({ t, o, id, name, className, quiet }: { t: T; o: OrderState; id:
   const move = { duration: (reduce ? 0 : duration.base) / 1000, ease: easing.out };
   const pop = { initial: { opacity: 0, scale: 0.6 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0, scale: 0.6 }, transition: move };
   return (
-    <m.span layout transition={move} className={`${styles.amount} ${quiet ? styles.quiet : ""} ${className ?? ""}`} onClick={(e) => e.stopPropagation()}>
+    <m.span layout transition={move} className={`${styles.amount} ${quiet ? styles.quiet : ""} ${className ?? ""}`} onClick={(e) => e.stopPropagation()} data-help="obvious">{/* not a button: keeps a tap on − or + from opening the row */}
       <AnimatePresence initial={false} mode="popLayout">
         {n > 0 && <m.button key="less" layout="position" {...pop} type="button" className={styles.step} data-help="qty"
           aria-label={t("less_of", { name })} onClick={() => o.remove(id)}>−</m.button>}

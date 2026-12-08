@@ -110,8 +110,6 @@
   "help.remove_confirm.summary": "Confirms removing.",
   "help.remove_confirm.step.1": "Tap Cancel to keep it.",
   "help.remove_confirm.warning": "It cannot be undone.",
-  "help.remove_cancel.summary": "Closes the window and keeps it.",
-  "help.remove_cancel.step.1": "Nothing is removed.",
   "help.retry.summary": "Loads the menu again after a problem.",
   "help.retry.step.1": "Check the internet, then tap it.",
   "error.SECTION_NOT_EMPTY": "It still holds products. Move or remove them first, then remove the section.",

@@ -110,8 +110,6 @@
   "help.remove_confirm.summary": "سڕینەوە پشتڕاست دەکاتەوە.",
   "help.remove_confirm.step.1": "لە هەڵوەشاندنەوە بدە بۆ هێشتنەوەی.",
   "help.remove_confirm.warning": "ناگەڕێندرێتەوە.",
-  "help.remove_cancel.summary": "پەنجەرەکە دادەخات و دەیهێڵێتەوە.",
-  "help.remove_cancel.step.1": "هیچ شتێک ناسڕدرێتەوە.",
   "help.retry.summary": "دوای کێشەیەک لیستەکە دووبارە بار دەکات.",
   "help.retry.step.1": "ئینتەرنێت بپشکنە، پاشان لێی بدە.",
   "error.SECTION_NOT_EMPTY": "هێشتا بەرهەمی تێدایە. سەرەتا بیانگوازەوە یان بیانسڕەوە، پاشان بەشەکە بسڕەوە.",

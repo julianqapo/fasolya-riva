@@ -37,7 +37,7 @@ type Props = {
   footer?: ReactNode;
   wide?: boolean;                  // a window with a list beside its form or the number pad: up to 760px on a large screen
   children: ReactNode;
-  help?: ModalHelp | null;         // the window's own "?" (null only for the help windows themselves)
+  help: ModalHelp | null;          // required: the window's own "?" (null only for the help windows themselves; CLAUDE.md section 7)
 };
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';

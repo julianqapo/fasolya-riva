@@ -24,6 +24,7 @@ import type { Currency } from "@fasolya/services/bills";
 import { errorKey, type CustomersState } from "./customers.logic.ts";
 import styles from "./customers.module.css";
 import { retryHelps } from "@fasolya/services/errors";
+import { customersWindows } from "./customers.help.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: CustomersState; touch: boolean };
@@ -63,7 +64,7 @@ function Problem({ t, code }: { t: T; code: string | null }) {
 }
 function LoadFailed({ t, s, touch }: Omit<P, "language">) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "")}</p>
-    {retryHelps(s.loadError) && <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button>}</div>;
+    {retryHelps(s.loadError) && <Button touch={touch} data-help="obvious" onClick={s.retry}>{t("retry")}</Button>}</div>;
 }
 const empty = (t: T, s: CustomersState) => <div className={styles.empty}><Icon icon={Users} /><p>{t(s.search ? "empty.search" : `empty.${s.filter}`)}</p></div>;
 
@@ -148,7 +149,7 @@ export function CustomerDetail({ t, language, s, touch, back }: P & { back?: { r
         {c.note && <><div className={styles.sec}>{t("col.note")}</div><div className={styles.row}><span className={styles.value}>{isolate(c.note)}</span></div></>}
         <div className={styles.sec}>{t("debts")}</div>
         {s.debtsError && <div className={styles.empty} role="alert"><p>{t(s.debtsError)}</p>
-          {retryHelps(s.debtsError) && <Button touch={touch} data-help="retry" onClick={() => s.retryDebts()}>{t("retry")}</Button>}</div>}
+          {retryHelps(s.debtsError) && <Button touch={touch} data-help="obvious" onClick={() => s.retryDebts()}>{t("retry")}</Button>}</div>}
         {!s.debtsError && s.debts === null && [0, 1].map((i) => <div key={i} className={styles.row}><Skeleton height={20} radius={6} /></div>)}
         {s.debts?.length === 0 && <div className={styles.row}><span>{t("empty.debts")}</span></div>}
         <AnimatePresence mode="popLayout" initial={false}>
@@ -185,12 +186,12 @@ export function Windows({ t, language, s, touch }: P) {
   const c = s.payCurrency;
   return (
     <>
-      <Modal open={!!cw} onClose={s.close} title={t(cw?.customer ? "edit_title" : "add")} icon={cw?.customer ? Pencil : UserPlus} context={t("title")}
+      <Modal help={{ of: customersWindows.windows.customer, t }} open={!!cw} onClose={s.close} title={t(cw?.customer ? "edit_title" : "add")} icon={cw?.customer ? Pencil : UserPlus} context={t("title")}
         closeLabel={t("close")} origin={s.origin}
         footer={<div className={styles.actions}>
           {cw?.customer && <Button variant="quietDanger" touch={touch} data-help="customer-remove" disabled={s.busy} onClick={() => void s.saveCustomer(true)}>
             <Icon icon={Trash2} />{t("remove")}</Button>}
-          <Button variant="primary" touch={touch} loading={s.busy} data-help="customer-save" onClick={() => void s.saveCustomer()}>
+          <Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveCustomer()}>
             {t(cw?.customer ? "save" : "add")}</Button>
         </div>}>
         <div className={styles.form}>
@@ -203,7 +204,7 @@ export function Windows({ t, language, s, touch }: P) {
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
-      <Modal open={!!dw} onClose={s.close} title={t(dw?.kind === "write_off" ? "write_off_title" : "pay_title")} icon={dw?.kind === "write_off" ? Trash2 : HandCoins}
+      <Modal help={{ of: customersWindows.windows.debt, t }} open={!!dw} onClose={s.close} title={t(dw?.kind === "write_off" ? "write_off_title" : "pay_title")} icon={dw?.kind === "write_off" ? Trash2 : HandCoins}
         tone={dw?.kind === "write_off" ? "danger" : "accent"} closeLabel={t("close")} origin={s.origin} wide
         context={dw && s.current ? `${s.current.name} · ${t("bill", { n: String(dw.debt.idBill) })}` : t("title")}
         footer={dw?.kind === "write_off"

@@ -31,7 +31,7 @@ const when = (d: Date, language: Language) => formatDateTime(d, language, zone()
 
 function Failed({ t, text, retry, touch }: { t: T; text: string; retry: () => void; touch: boolean }) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(text)}</p>
-    {retryHelps(text) && <Button touch={touch} data-help="retry" onClick={retry}>{t("retry")}</Button>}</div>;
+    {retryHelps(text) && <Button touch={touch} data-help="obvious" onClick={retry}>{t("retry")}</Button>}</div>;
 }
 
 /** Kinds and + Expense: small, at the end of the top bar (the phone: Kinds under the large title, + Expense in the action bar). */
