@@ -5407,7 +5407,11 @@ Printing:
     automatically, so they are never printed separately.
   - The kitchen sees ONE ticket with the FULL quantity of the line: the parent's
     quantity plus the quantities of all its children (parent_order_id = parent.id).
-    The printer service adds them up when it builds the ticket; no extra field.
+    fn_print_jobs adds them up for the print worker (0249), and the staff app's Bill, Kitchen and Corrections pages add
+    them up the same way (fullLines, shared/services/supabase/bills.ts); no extra field. A guard checks that no function
+    and no app code reads only the parents (sql_test/attack/69_split_line_quantity.sql, shared/services/split-line-guard.test.ts).
+    Before 0249 the ticket and the Bill page showed the parent's own quantity. Example: 9 colas
+    taken as 3 from an old batch and 6 from a new one printed "Cola × 3", and the bar brought 3.
     Why: the parent holds only the first batch's part. Printing it alone would show
     "Burger × 7" for an order of 10, the kitchen would cook 7, and the bill (which
     already adds the rows) would charge 10.

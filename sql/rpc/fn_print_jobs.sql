@@ -3,7 +3,8 @@
 -- RUNS ON:   both
 -- PURPOSE:   PRINT TICKET RULE: what the print worker prints next: every bill with parent lines not printed yet
 --            (is_printed = false, parent_order_id IS NULL) whose menu section prints on a printer, oldest first, all of
---            them (0217), each line with its dish's names, full quantity (SPLIT-PRINTING RULE), note, customer number,
+--            them (0217), each line with its dish's names, full quantity (SPLIT-PRINTING RULE: the parent's own plus its
+--            split children's, 0249), note, customer number,
 --            where a gift is served, who sent it, the printers its menu section prints on (menu_printer → printer: each with the number the shop PC knows it by, its
 --            name and its paper, PRINTER RULE) and whether it was cancelled before it printed (then it
 --            prints nothing and is only marked). The worker prints one ticket per bill and per printer, then marks the
@@ -16,6 +17,9 @@
 --            took what; it takes 20 tickets per printer a round itself. Example: the bar's printer is out of paper; after 20
 --            tables with a cocktail the list was those 20 again and again, and the kitchen's next grill never printed. The
 --            list stays short by itself: the 7 am step marks closed bills printed.
+--            The quantity adds the split children here (0249). Why: the parent holds only its first batch's part, and the
+--            worker printed it as it came. Example: 9 colas taken from a batch with 3 left and a new one printed "Cola × 3";
+--            the bar brought 3 while the bill charged 9.
 -- INPUTS:    the business (from the caller: the shop PC's own, or the server login's on the cloud)
 -- OUTPUT:    [{"id_reservation", "place", "order_type", "lines": [{"id", "product", "quantity", "note", "customer_number",
 --            "gift_place", "waiter", "printers": [{"hardware_id", "name", "paper_mm"}], "cancelled", "created_at"}]}]
@@ -40,7 +44,8 @@ AS $$
      GROUP BY o.id_reservation
   )
   SELECT COALESCE(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_reservation', r.id, 'place', pl.number, 'order_type', r.order_type,
-    'lines', (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', o.id, 'product', p.name, 'quantity', o.quantity, 'note', o.note,
+    'lines', (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', o.id, 'product', p.name, 'quantity', o.quantity + COALESCE((SELECT pg_catalog.sum(c.quantity) FROM public.reservation_order c
+                                                                                   WHERE c.id_business = o.id_business AND c.parent_order_id = o.id), 0), 'note', o.note,
                 'customer_number', o.customer_number, 'waiter', st.username, 'cancelled', o.is_deleted, 'created_at', o.created_at,
                 'gift_place', (SELECT gp.number FROM public.reservation gr JOIN public.place gp ON gp.id_business = gr.id_business AND gp.id = gr.id_place
                                 WHERE gr.id_business = o.id_business AND gr.id = o.id_reservation_gift_receiver),

@@ -20,6 +20,17 @@ type BillRow = { id: number; id_place: number | null; order_type: OrderType; tot
 const place = (p: PlaceRow): Place => ({ id: p.id, number: p.number, label: p.characters, available: p.status === "available" });
 const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, isBase: c.is_base });
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
+/** SPLIT-PRINTING RULE: a sale taken from two batches is a parent row (the first batch's part) and a child row per other
+ *  batch. Staff see one line with the full quantity: each child's quantity is added to its parent and the child is dropped.
+ *  Why: the parent alone showed "Cola × 3" for 9 colas the bill charges (0249 does the same for the kitchen ticket). */
+export function fullLines<T extends { id: number; parent_order_id: number | null; quantity: number | string }>(rows: T[]): T[] {
+  const parents = new Map(rows.filter((r) => r.parent_order_id === null).map((r) => [r.id, { ...r, quantity: Number(r.quantity) }]));
+  for (const c of rows) {
+    const p = c.parent_order_id === null ? undefined : parents.get(c.parent_order_id);
+    if (p) p.quantity = Math.round((p.quantity + Number(c.quantity)) * 1000) / 1000;   // quantities have at most 3 decimals
+  }
+  return [...parents.values()];
+}
 
 export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string) => void): BillsDb {
   const { call, rows } = caller(client, onLoginGone);
@@ -66,10 +77,10 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
         rows<(BillRow & { bill_requested_at: string | null; join_token: string; place: PlaceRow | PlaceRow[] | null })>(client.from("reservation")
           .select("id, id_place, order_type, total, final_total, paid, is_discharged, created_at, bill_requested_at, join_token, place:place!reservation_place_fkey(id, number, characters, status)")
           .eq("id", id).single()),
-        allPages((from) => rows<{ id: number; id_product: number; quantity: number | string; price_sell: number | string; note: string | null; is_done: boolean;
-          created_at: string; product: { name: LocalText } | { name: LocalText }[] | null; staff: StaffName | StaffName[] | null }[]>(client.from("reservation_order")
-          .select("id, id_product, quantity, price_sell, note, is_done, created_at, product:product!reservation_order_product_fkey(name), staff:staff!reservation_order_staff_fkey(username, is_admin)")
-          .eq("id_reservation", id).is("parent_order_id", null).eq("is_deleted", false).order("id").range(from, from + PAGE - 1))),
+        allPages((from) => rows<{ id: number; parent_order_id: number | null; id_product: number; quantity: number | string; price_sell: number | string; note: string | null;
+          is_done: boolean; created_at: string; product: { name: LocalText } | { name: LocalText }[] | null; staff: StaffName | StaffName[] | null }[]>(client.from("reservation_order")
+          .select("id, parent_order_id, id_product, quantity, price_sell, note, is_done, created_at, product:product!reservation_order_product_fkey(name), staff:staff!reservation_order_staff_fkey(username, is_admin)")
+          .eq("id_reservation", id).eq("is_deleted", false).order("id").range(from, from + PAGE - 1))).then(fullLines),
         allPages((from) => rows<{ id: number; type: string; payment_method: string | null; amount: number | string; id_currency: number; is_change: boolean;
           id_reversed_transaction: number | null; created_at: string }[]>(client.from("reservation_transaction")
           .select("id, type, payment_method, amount, id_currency, is_change, id_reversed_transaction, created_at").eq("id_reservation", id).order("id").range(from, from + PAGE - 1))),
@@ -142,13 +153,13 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
     async askDebt(idJoin, amount) { return (await call<{ id: number }>("ask_debt", { p_id_join_table: idJoin, p_amount: amount })).id; },
     async removeDebt(id) { await call("remove_debt_request", { p_id_debt_request: id }); },
     async kitchen() {
-      const data = await allPages((from) => rows<{ id: number; id_reservation: number; quantity: number | string; note: string | null; created_at: string;
-        product: { name: LocalText } | { name: LocalText }[] | null;
+      const data = fullLines(await allPages((from) => rows<{ id: number; parent_order_id: number | null; id_reservation: number; quantity: number | string;
+        note: string | null; created_at: string; product: { name: LocalText } | { name: LocalText }[] | null;
         bill: { order_type: OrderType; is_discharged: boolean; place: { number: number } | { number: number }[] | null } | null }[]>(
         client.from("reservation_order")
-          .select("id, id_reservation, quantity, note, created_at, product:product!reservation_order_product_fkey(name)," +
+          .select("id, parent_order_id, id_reservation, quantity, note, created_at, product:product!reservation_order_product_fkey(name)," +
             " bill:reservation!reservation_order_bill_fkey(order_type, is_discharged, place:place!reservation_place_fkey(number))")
-          .eq("is_done", false).eq("is_deleted", false).is("parent_order_id", null).order("created_at").order("id").range(from, from + PAGE - 1)));
+          .eq("is_done", false).eq("is_deleted", false).order("created_at").order("id").range(from, from + PAGE - 1))));
       return data.filter((l) => l.bill && !l.bill.is_discharged).map((l): KitchenLine => ({ id: l.id, idBill: l.id_reservation,
         placeNumber: one(l.bill!.place)?.number ?? null, orderType: l.bill!.order_type, name: one(l.product)?.name ?? {},
         quantity: Number(l.quantity), note: l.note, createdAt: new Date(l.created_at) }));

@@ -10,14 +10,16 @@ import { supabaseBills } from "./bills.ts";
 import { supabaseMenu } from "./menu.ts";
 import { supabaseCustomers } from "./customers.ts";
 import { supabasePrinters } from "./printers.ts";
+import { supabaseSuppliers } from "./suppliers.ts";
 import { newRequestKey } from "../request-key.ts";
 import { errorCode } from "../errors.ts";
 import { leftToPay, toBase, type BillsDb, type Place } from "../bills.ts";
 import type { MenuDb } from "../menu.ts";
 import type { PrintersDb } from "../printers.ts";
+import type { SuppliersDb } from "../suppliers.ts";
 
 const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
-let dev: DevServer, waiter: BillsDb, owner: BillsDb, menu: MenuDb, adam: BillsDb, printers: PrintersDb, idCustomer = 0;
+let dev: DevServer, waiter: BillsDb, owner: BillsDb, menu: MenuDb, adam: BillsDb, printers: PrintersDb, suppliers: SuppliersDb, idCustomer = 0;
 let base = 0, burger = 0, price = 0;
 const places: Record<number, Place> = {};
 const opened: number[] = [];   // every bill this run opens, closed in after()
@@ -38,6 +40,7 @@ before(async () => {
   owner = supabaseBills(o, () => {});
   menu = supabaseMenu(o, () => {});
   printers = supabasePrinters(o, () => {});
+  suppliers = supabaseSuppliers(o, () => {});
   adam = supabaseBills(await dev.owner(2), () => {});
   // one "Split test" customer for every run: a second with the same name is refused (CUSTOMER NAME RULE)
   const customers = supabaseCustomers(o, () => {});
@@ -90,6 +93,26 @@ test("send: every item at its own price, a Try again counted once; a product not
   assert.equal(b.lines.length, 1);
   assert.deepEqual([b.lines[0].quantity, b.lines[0].price, b.lines[0].note], [2, price, "No salt"]);
   assert.equal(b.finalTotal, 2 * price);
+});
+
+test("a sale taken from two batches is one line with its full quantity, on the bill and in the kitchen (SPLIT-PRINTING RULE)", { skip }, async () => {
+  // the owner keeps a bottled drink and its supplier for this test, like real ones; each run receives two batches of it
+  const d = await menu.load();
+  const kept = d.products.find((p) => p.name.en === "Split test cola" && p.isActive);
+  const cola = kept?.id ?? await menu.addProduct(newRequestKey(), { idMenu: d.sections[0].id, name: { en: "Split test cola" }, unit: "piece", isPrepared: false });
+  if (kept?.price !== 1000) await menu.setPrice(cola, 1000);
+  const s = (await suppliers.load()).suppliers.find((x) => x.name === "Split test supplier")?.id
+    ?? await suppliers.addSupplier(newRequestKey(), "Split test supplier", null);
+  const inv = await suppliers.addInvoice(newRequestKey(), s, base);
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  await suppliers.receive(newRequestKey(), inv, cola, 2, 1000, tomorrow);   // sold first: it expires first (FEFO)
+  await suppliers.receive(newRequestKey(), inv, cola, 3, 1500, null);
+  const id = await open(null);
+  await waiter.send(newRequestKey(), id, [{ idProduct: cola, quantity: 4 }]);
+  const b = await waiter.bill(id);
+  assert.deepEqual(b.lines.map((l) => l.quantity), [4], "one line of 4, not the first batch's 2 (before 0249's fix)");
+  assert.equal(b.finalTotal, 4000, "the bill charges the same 4");
+  assert.equal((await waiter.kitchen()).find((l) => l.id === b.lines[0].id)?.quantity, 4, "the kitchen sees 4");
 });
 
 test("the kitchen sees the items not done yet, oldest first; done takes one off", { skip }, async () => {
