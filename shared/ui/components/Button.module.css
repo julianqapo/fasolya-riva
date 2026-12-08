@@ -15,10 +15,15 @@
 .button:disabled { opacity: 0.45; cursor: not-allowed; }
 .primary { background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-1); }
 .primary:hover:not(:disabled) { background: var(--accent-primary-hover); }
-.subtle { background: var(--fill); color: var(--text-primary); }   /* see-through, as designed (base.css --fill) */
-@media (hover: hover) { .subtle:hover:not(:disabled) { border-color: var(--border-hairline); } }
+/* the grey buttons keep a 1px hairline at rest (owner, 2026-12-08): on the dark theme's midnight cards their see-through
+   fill blended in, and a phone has no hover to show the edge. A hairline, never a glow (DEPTH AND SHADOWS). Made from the
+   text colour at 10%, so it is a light edge in dark and a dark one in light: --border-hairline is a solid dark grey in
+   dark, nearly the button's own grey, and did not show. */
+.subtle { --button-edge: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  background: var(--fill); color: var(--text-primary); border-color: var(--button-edge); }   /* see-through fill (base.css --fill) */
+@media (hover: hover) { .subtle:hover:not(:disabled) { border-color: var(--border-input); } }
 .danger { background: var(--danger-solid); color: var(--on-danger); }
-.quietDanger { background: var(--fill); color: var(--danger-text); }
+.quietDanger { background: var(--fill); color: var(--danger-text); border-color: color-mix(in srgb, var(--text-primary) 10%, transparent); }
 .quietDanger:hover:not(:disabled) { background: var(--danger-tint); }
 /* under a finger it looks 36px, the size of what sits around it, and takes a touch at least 48px tall that does not show (STRICT SCREEN
    RULES 21; owner, 2026-12-07: drawn 48px tall, the buttons looked bigger than the bars and headers they sit in). The

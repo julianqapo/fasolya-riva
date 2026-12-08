@@ -237,7 +237,9 @@ its edge, the 272px rounded side menu with the Appearance card, and the white ta
 - **Number pad** (`AmountPad`): at most `264px` wide (`300px` on touch), keys `40px` high (`48px` on touch), `18px`
   digits; never stretched to fill its column.
 - **Secondary button:** a grey fill (`--fill`), text `--text-primary`, same shape (owner, 2026-12-07: orange words on every
-  quiet button put eight orange things on one page, so orange stopped meaning "press here").
+  quiet button put eight orange things on one page, so orange stopped meaning "press here"), and a `1px` edge at rest made from
+  `--text-primary` at 10% (light in dark, dark in light), `--border-input` on hover (owner, 2026-12-08: in dark its see-through fill blended into the midnight
+  cards, and a phone has no hover to show the edge; a hairline, never a glow).
 - **Delete / cancel button:** `background: var(--danger-solid)`, text `--on-danger`, same shape.
 - **Segmented switch** (a filter of 2 to 4 options): a strip of `--bg-canvas`, radius `9px`, `2px` inside; the chosen
   option raised on `--bg-card` with `--elev-1`. It is one choice: the strip is `role="radiogroup"` with a label, each
