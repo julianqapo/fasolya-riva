@@ -22,7 +22,7 @@ import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { useT, useLanguage } from "@fasolya/ui/language";
 import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
 import { formatDateTime, formatMoney, formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
-import { HIDDEN_FIELD, MONEY_FIELDS, VALUES, fieldName, sentence, valueText } from "@fasolya/ui/log-words";
+import { HIDDEN_FIELD, fieldName, logValue, sentence } from "@fasolya/ui/log-words";
 import { duration, easing } from "@fasolya/ui/motion";
 import { APP_TYPE } from "../business-types/current.ts";
 import { useSession } from "./session.tsx";
@@ -43,10 +43,9 @@ const named = (names: Record<string, string> | null, language: Language) =>
 
 /** What changed, in words: the dish, then up to three fields ("Quantity: 2 · Amount: 11,500 IQD"). */
 function detail(t: T, language: Language, e: UnsentEntry): string {
+  const money = (n: number) => (e.currency ? formatMoney(n, e.currency.code, language) : formatNumber(n, language));
   const fields = Object.entries(e.details).filter(([k, v]) => !HIDDEN_FIELD(k) && v !== null && v !== "" && typeof v !== "object").slice(0, 3)
-    .map(([k, v]) => `${fieldName(t, k)}: ${MONEY_FIELDS.has(k) && typeof v === "number" && e.currency
-      ? formatMoney(v, e.currency.code, language)
-      : typeof v === "string" && VALUES.includes(v) ? t(`value.${v}`) : valueText(v, t("yes"), t("no"), "—")}`);
+    .map(([k, v]) => `${fieldName(t, k)}: ${logValue(t, k, v, { money, base: money, time: (iso) => when(new Date(iso), language) })}`);
   return [named(e.product, language), ...fields].filter(Boolean).join(" · ");
 }
 

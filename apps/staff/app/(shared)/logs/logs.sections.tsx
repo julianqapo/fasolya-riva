@@ -14,7 +14,7 @@ import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { ChipSelect, loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
 import { formatDateTime, formatMoney, formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
 import { fieldChange, type LogEntry, type LogPeriod } from "@fasolya/services/logs";
-import { HIDDEN_FIELD, MONEY_FIELDS, VALUES, fieldName, sentence as logSentence, valueText } from "@fasolya/ui/log-words";
+import { HIDDEN_FIELD, fieldName, logValue, sentence as logSentence } from "@fasolya/ui/log-words";
 import type { LogsState } from "./logs.logic.ts";
 import styles from "./logs.module.css";
 import { retryHelps } from "@fasolya/services/errors";
@@ -39,8 +39,8 @@ function fieldsOf(s: LogsState, e: LogEntry): [string, unknown][] {
 /** One value as words: money with its currency, a saved word in the person's language, yes or no. */
 function shown(t: T, language: Language, s: LogsState, e: LogEntry, field: string, v: unknown) {
   const cur = s.currencies.find((c) => c.id === Number(e.details.id_currency)) ?? s.base;
-  return MONEY_FIELDS.has(field) && typeof v === "number" && cur ? formatMoney(v, cur.code, language)
-    : typeof v === "string" && VALUES.includes(v) ? t(`value.${v}`) : valueText(v, t("yes"), t("no"), "—");
+  const as = (code: string | undefined) => (n: number) => (code ? formatMoney(n, code, language) : formatNumber(n, language));
+  return logValue(t, field, v, { money: as(cur?.code), base: as(s.base?.code), time: (iso) => when(new Date(iso), language) });
 }
 /** The Change column: the first field with a value, "14,000 → 15,000 IQD" when it changed, else "Price: 15,000 IQD". */
 function summary(t: T, language: Language, s: LogsState, e: LogEntry) {

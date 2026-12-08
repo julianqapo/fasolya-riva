@@ -4,6 +4,8 @@
 // (shared/ui/i18n). Why shared: both screens must say "Added a payment: 11,500 IQD" the same way; two copies would drift.
 // No React, tested on its own (log-words.test.ts).
 
+import { LANGUAGES } from "./i18n.ts";
+
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** The records the change history has words for; any other shows its own name as words. */
@@ -14,7 +16,10 @@ export const TABLES = ["reservation", "reservation_order", "reservation_transact
   "business_email_change", "debt_request"];
 export const FIELDS = ["amount", "price", "total", "total_cost", "quantity", "note", "type", "method", "name", "username", "is_active", "is_deleted", "status",
   "permission", "rate", "code", "balance", "id_currency", "id_product", "id_invoice", "reason", "source",
-  "printer", "paper_mm"];
+  "printer", "paper_mm",
+  // 2026-12-07: these showed their database names ("booked for", "settled") in English on every screen
+  "booked_for", "settled", "order_type", "language", "unit", "is_prepared", "is_discharged", "number", "password_changed", "phone_number",
+  "inv_num"];
 /** Internal row numbers, whole rows and file paths are left out of a change's detail (the currency is shown by its code). */
 export const HIDDEN_FIELD = (k: string) => k === "old_value" || k === "new_value" || k === "reversed_by" || k === "cloud_path" || k === "local_path"
   || (k.startsWith("id_") && k !== "id_currency");
@@ -25,6 +30,29 @@ export const VALUES = ["payment", "debt", "debt_payment", "write_off", "debt_wri
 export const MONEY_FIELDS = new Set(["amount", "price", "price_sell", "total", "final_total", "total_cost", "cost", "balance", "paid", "value",
   "amount_in_base_currency", "change_amount", "tips", "debt"]);
 
+/** A product's units (product.unit), each with words of its own (value.unit.*). */
+export const UNITS = ["portion", "piece", "kg", "g", "l", "ml", "tray"];
+
+/** A saved time ("2026-12-08T01:00:00+00:00"): shown as a date in the business's own time zone, never as that text, which
+ *  is in London time. Why: Lana's 04:00 booking read "2026-12-08T01:00:00+00:00" (owner, 2026-12-07). */
+export const isTime = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v);
+
+const SETTLED_ORDER = ["payment", "debt", "write_off", "refund", "tip"];
+/** How a bill was closed (close_bill's `settled`), in a fixed order: debt, write-off and refund carry their amount in the
+ *  base currency; payment and tip hold a record number, so they say only that there was one. The customer's number and
+ *  "change" are left out. Why: "settled: 1000, 5124" mixed Omar's debt with his customer number, and "settled: 3342" read
+ *  as 3,342 IQD though it was the payment's record number (owner, 2026-12-07). */
+export function settledParts(v: unknown): { kind: string; amount: number | null }[] {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return [];
+  const o = v as Record<string, unknown>;
+  return SETTLED_ORDER.flatMap((k): { kind: string; amount: number | null }[] => {
+    const x = o[k];
+    if (x === null || x === undefined) return [];
+    if (k === "payment" || k === "tip") return [{ kind: k, amount: null }];
+    return typeof x === "number" ? [{ kind: k, amount: Math.abs(x) }] : [];
+  });
+}
+
 /** A field name as words: "total_cost" → "total cost" (the ones with words of their own are translated first). */
 export const fieldWords = (name: string) => name.replace(/^id_/, "").replace(/_/g, " ");
 
@@ -34,6 +62,24 @@ export function valueText(v: unknown, yes: string, no: string, none: string): st
   if (typeof v === "boolean") return v ? yes : no;
   if (typeof v === "object") return Object.values(v as Record<string, unknown>).filter((x) => typeof x !== "object" && x !== "").slice(0, 3).join(", ") || none;
   return String(v);
+}
+
+/** One saved value as words, for every screen that shows Log rows: money with its currency (`money`; a closed bill's
+ *  `settled` in the base currency, `base`), a time in the business's zone (`time`), a language by its own name, a unit and
+ *  a saved word in the person's language, yes or no. Why one place: the Change history page and the shop PC's unsent list
+ *  must read a value the same way. */
+export function logValue(t: T, field: string, v: unknown,
+  show: { money: (n: number) => string; base: (n: number) => string; time: (iso: string) => string }): string {
+  if (field === "settled") {
+    const parts = settledParts(v).map((p) => (p.amount === null ? t(`value.${p.kind}`) : `${t(`value.${p.kind}`)} ${show.base(p.amount)}`));
+    return parts.length ? parts.join(", ") : "—";
+  }
+  if (isTime(v)) return show.time(v);
+  if (field === "language" && typeof v === "string" && v in LANGUAGES) return LANGUAGES[v as keyof typeof LANGUAGES].name;
+  if (field === "unit" && typeof v === "string" && UNITS.includes(v)) return t(`value.unit.${v}`);
+  if (MONEY_FIELDS.has(field) && typeof v === "number") return show.money(v);
+  if (typeof v === "string" && VALUES.includes(v)) return t(`value.${v}`);
+  return valueText(v, t("yes"), t("no"), "—");
 }
 
 /** "Order line", "Payment": the record's name. */

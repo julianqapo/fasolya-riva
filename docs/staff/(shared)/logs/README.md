@@ -21,7 +21,12 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   field by field: a value saved, or was → now (crossed out → bold). Amounts in their currency, the currency by its code,
   the database's words in the person's language. Internal row numbers, whole old rows and photo file paths are left out.
   The words are shared (`shared/ui/log-words.ts`, keys table.*, action.*, field.*, value.* in shared/ui/i18n) with the
-  switched-off shop PC's list of changes never sent, so both say an action the same way.
+  switched-off shop PC's list of changes never sent, so both say an action the same way; one function (`logValue`) reads
+  every value for both. A saved time shows as "Dec 8, 04:00" in the business's time zone; a closed bill's "Closed by"
+  says how, in the base currency ("Put on debt 1,000 IQD", "Payment"), never the customer's or the payment's record
+  number; a language by its own name and a unit in words. Every field shown has words in every language (a test checks
+  FIELDS). Why (owner, 2026-12-07): "booked for: 2026-12-08T01:00:00+00:00" was London time, "settled: 1000, 5124" mixed a
+  debt with Omar's customer number, and those field names showed in English on an Arabic screen.
   Every table a function writes to the history has its own words; a test (`shared/ui/log-words.test.ts`) reads every
   `fn_log` call in `sql/` and fails when one is missing. Why: a new photo once showed as "Added product img #1".
 - The record-kind filter is gone: the studio's design has none, and the table sorts by What.
