@@ -430,7 +430,8 @@ WRITE-FLOW RULE:
       friends paying 20,000 each to the same cashier, a second round of the same 2 beers), and
       the database cannot tell them from a retry. Only the tablet knows a tap was retried.
     - Already safe without a key: cancels (the second finds the row already cancelled, REQUEST
-      VALIDATION RULE), online approvals (UNIQUE on
+      VALIDATION RULE; the money, stock and order cancels below also take a key, so Try again shows the first result),
+      online approvals (UNIQUE on
       reservation_order.id_reservation_order_pending).
     - cancel_transaction takes a key too (0231, last input, DEFAULT NULL so an older app still cancels). Nothing was saved
       twice without it, but the retry answered ALREADY_CANCELLED although the first tap had worked. Example: on slow Wi-Fi
@@ -439,6 +440,10 @@ WRITE-FLOW RULE:
     - cancel_movement, cancel_invoice_transaction, cancel_expenditure and cancel_add_take_money take a key the same way
       (0248), so every money and stock cancel answers Try again with its first result. Example: the manager cancels a
       mistyped 50,000 expense, the Wi-Fi drops, and Try again showed "Already cancelled"; now it shows "Cancelled".
+    - cancel_order_line, cancel_online_order and remove_discount take a key the same way (0251); the same key with the
+      other wasted choice is REQUEST_KEY_REUSED, since put back and wasted move stock differently. Example: a waiter cancels
+      table 4's burger on slow Wi-Fi and Try again said "cancelled on another device"; an app order's said "Someone else
+      moved this order", read as gone out for delivery. An app order already cancelled now answers ALREADY_CANCELLED.
     - open_bill takes a key too (0106). A table's second call already returned its open bill, but a
       takeaway has no place to match, so a lost reply opened a second bill. Example: the cashier taps
       "New takeaway", the Wi-Fi drops, she taps "Try again": two empty takeaway bills were open.
@@ -2283,7 +2288,7 @@ Approval order (Mode A):
      order keeps waiting on the cloud (and expires after 30 minutes if the internet stays away, WAITING ORDER TIMEOUT RULE:
      then "The place didn't answer" is true). A row the customer cancelled (or that expired) between step 0 and now stays as
      it is and never reaches the bill; the waiter sees CUSTOMER_CANCELLED, also when only part of the order was cancelled
-     (the rest goes on the bill).
+     (the rest goes on the bill), or ORDER_EXPIRED when it ran out of time instead (each cause its own words, CLEAR ERRORS).
      Why: without the condition, a dish the customer cancelled a second earlier would be cooked and billed.
      The local server does this step with set_pending_order_status, which refuses a business that
      is not hybrid (SYNC_NOT_HYBRID, 0078). Why: in Mode B approve_online_order_cloud sets the status
@@ -3061,7 +3066,8 @@ ERROR LAYERS RULE (closed decision):
   ORDER_TYPE_NOT_ALLOWED (open_bill: staff open on-site or takeaway bills; delivery bills
   come only from approved app orders), INVALID_VALUE (an input out of range or a choice that does not
   exist, e.g. a percent above 100), NOTE_REQUIRED (a write-off or correction without its reason),
-  ALREADY_CANCELLED (cancel_transaction on a row already cancelled), USERNAME_TAKEN (a staff username already used in
+  ALREADY_CANCELLED (cancel_transaction, cancel_movement, cancel_invoice_transaction, cancel_expenditure,
+  cancel_add_take_money on a row already cancelled; cancel_online_order on an order already cancelled, 0251), USERNAME_TAKEN (a staff username already used in
   the business), EMAIL_TAKEN (a supplier email already used), APPEND_ONLY (an UPDATE or DELETE
   on an append-only table, fn_raise_immutable),
   HARD_DELETE_BLOCKED (a DELETE on a bill, an order line or a business customer, SOFT-DELETE RULE),

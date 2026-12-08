@@ -26,7 +26,7 @@ async function clearSupplier(id: number) {
   for (const inv of await owner.invoices(id)) {
     const d = await owner.invoice(inv.id);
     for (const m of d.money.filter((x) => !x.isReversal && !x.cancelled)) await owner.cancelMoney(newRequestKey(), m.id, "test day ends");
-    if (d.discount) await owner.removeDiscount(inv.id);
+    if (d.discount) await owner.removeDiscount(newRequestKey(), inv.id);
     for (const b of d.batches) await stock.removeBatch(b.id);
   }
   const s = (await owner.load()).suppliers.find((x) => x.id === id)!;
@@ -125,7 +125,9 @@ test("a discount: never leaving the invoice overpaid (a percent may have decimal
   await owner.setDiscount(invoice, { type: "amount", value: 1000 });
   const d = await owner.invoice(invoice);
   assert.deepEqual([d.discount, d.invoice.finalTotal], [{ type: "amount", value: 1000 }, 14000]);
-  await owner.removeDiscount(invoice);
+  const offKey = newRequestKey();
+  await owner.removeDiscount(offKey, invoice);
+  await owner.removeDiscount(offKey, invoice);   // "Try again" with the same key: the first result, never "no discount" (0251)
   assert.equal((await owner.invoice(invoice)).invoice.finalTotal, 15000);
 });
 

@@ -260,10 +260,11 @@ export function useBill(t: T, language: string) {
   const cancelLine = useCallback(async (wasted: boolean) => {
     if (win?.kind !== "line") return;
     setBusy(true); setProblem(null);
+    const what = `line:${win.line.id}`;   // one key per line: "Try again" gets the first result, not "cancelled on another device"
     try {
-      await withTimeout(db.bills.cancelLine(win.line.id, wasted));
-      toast(t(wasted ? "toast.wasted" : "toast.cancelled")); done(); await load(true);
-    } catch (e) { fail(e); } finally { setBusy(false); }
+      await withTimeout(db.bills.cancelLine(keyFor(what), win.line.id, wasted));
+      keys.current.delete(what); toast(t(wasted ? "toast.wasted" : "toast.cancelled")); done(); await load(true);
+    } catch (e) { fail(e, what); } finally { setBusy(false); }
   }, [win, db, toast, t, load]);
 
   // ── the discount ──
@@ -288,8 +289,9 @@ export function useBill(t: T, language: string) {
   const removeDiscount = useCallback(async () => {
     if (!bill) return;
     setBusy(true); setProblem(null);
-    try { await withTimeout(db.bills.removeDiscount(bill.id)); toast(t("toast.discount_removed")); done(); await load(true); }
-    catch (e) { fail(e); } finally { setBusy(false); }
+    const what = `discount-off:${bill.id}`;   // "Try again" gets the first result, not "this bill has no discount"
+    try { await withTimeout(db.bills.removeDiscount(keyFor(what), bill.id)); keys.current.delete(what); toast(t("toast.discount_removed")); done(); await load(true); }
+    catch (e) { fail(e, what); } finally { setBusy(false); }
   }, [bill, db, toast, t, load]);
 
   // ── closing: what the debt and the write-off take, and what is still to settle: Close only at exactly 0 (the database

@@ -32,7 +32,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   and "Exactly …"; a note); cancel a money row (a reason, a warning); the discount (a percent, decimals allowed like 12.5, or an amount).
   Receive stock, Pay, a money row and the discount open over the invoice's window, so each has **Back** ("Invoice 7") to it
   (CLEAR HEADERS; owner, 2026-12-07). Why: before, the only way back to the invoice was to close and open it again.
-- Every add, payment and cancel carries a request key; a double tap or "Try again" saves it once. Why the cancels too (0248): a cancel whose reply was lost answered Try again with
+- Every add, payment, cancel and discount removal carries a request key (the removal since 0251); a double tap or "Try again" saves it once. Why the cancels too (0248): a cancel whose reply was lost answered Try again with
   "Already cancelled", so staff could not tell whether it worked; now Try again shows it cancelled.
   Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:
   the page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: with the old list

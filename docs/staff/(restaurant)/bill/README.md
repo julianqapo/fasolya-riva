@@ -86,7 +86,9 @@ kitchen, what was paid, what is left, and closing it.
   is DEBT_NEEDS_CONFIRMATION. Why: joining proves someone sat there, not that they agreed to pay later; and staff must not
   collect guests' numbers, but must have the number of someone who owes. Example: four friends leave table 5; the cashier
   asks Sara for 60,000; Sara taps Confirm and shares 0770…; only then does the bill close, and the phone shows on her row.
-- Every send, payment and close carries a request key: a double tap or "Try again" saves it once. Changed and tapped
+- Every send, payment, close, dish cancel and discount removal carries a request key: a double tap or "Try again" saves
+  it once. Why the cancel and the discount too (0251): their Try again after a lost reply said "cancelled on another
+  device" or "no discount", so the waiter could not tell whether it worked; now it shows it done. Changed and tapped
   again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved: the screen says so in
   plain words (a shared message; every staff page that sends a key reloads and gives the next tap a new key the same way,
   guarded by apps/staff/app/request-key.test.ts), the bill reloads to show what was saved, the

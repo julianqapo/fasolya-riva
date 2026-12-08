@@ -70,7 +70,9 @@ export interface SuppliersDb {
   cancelMoney(requestKey: string, id: number, note: string): Promise<void>;
   /** Errors: NEGATIVE_VALUE, INVALID_VALUE (a percent above 100 or not whole), OVERPAY. */
   setDiscount(idInvoice: number, discount: Discount): Promise<void>;
-  removeDiscount(idInvoice: number): Promise<void>;
+  /** Errors: NOT_FOUND (no discount), REQUEST_KEY_REUSED. The same key again returns the first result instead of "no
+   *  discount" (0251). */
+  removeDiscount(requestKey: string, idInvoice: number): Promise<void>;
 }
 
 /** What is still to pay on an invoice, in its currency; never below 0. */

@@ -133,6 +133,7 @@
   "approved.toast.picked_up": "Bill #{n} was picked up.",
   "approved.toast.cancelled": "Bill #{n} was cancelled.",
   "error.STATUS_ALREADY_CHANGED": "Someone else moved this order just now. The list was refreshed.",
+  "error.ALREADY_CANCELLED": "Someone else already cancelled this order. The list was refreshed.",
   "error.STATUS_NOT_ALLOWED": "This order cannot take that step now. Check its steps.",
   "error.REFUND_FIRST": "Something was paid. Give the money back on the bill first, then cancel.",
   "error.NOT_FOUND": "This order is no longer here. The list was refreshed.",

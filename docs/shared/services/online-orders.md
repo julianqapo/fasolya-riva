@@ -12,8 +12,8 @@ What it is for: what the Online orders page needs from the database, and nothing
 - `approved(query)` — `list_app_orders`: the approved takeaway and delivery orders not finished yet (preparing, done,
   shipping), sorted by bill, type, step or total, 50 at a time with the total count; the customers' nicknames (never names: CUSTOMER NAME READ RULE) from
   `customer`. `nextStep(order)` says which step comes next.
-- `setStep(id, step)` — `set_order_status`. `cancelOrder(id, reason, wasted)` — `cancel_online_order`. Errors as codes:
-  STATUS_ALREADY_CHANGED, STATUS_NOT_ALLOWED, REFUND_FIRST, NOTE_REQUIRED, NOT_FOUND, and TIMEOUT from the app.
+- `setStep(id, step)` — `set_order_status`. `cancelOrder(requestKey, id, reason, wasted)` — `cancel_online_order`
+  (keyed, 0251). Errors as codes: STATUS_ALREADY_CHANGED, ALREADY_CANCELLED, REQUEST_KEY_REUSED, STATUS_NOT_ALLOWED, REFUND_FIRST, NOTE_REQUIRED, NOT_FOUND, and TIMEOUT from the app.
 - `watch(onChange)` — tells the page when an order arrives, is cancelled or expires (Supabase Realtime on the cloud; `supabase/live.ts`,
   the login sent before it listens: docs/shared/services/bills.md).
 - The Supabase one (`supabase/online-orders.ts`): reads the waiting lines with their product names and the bill's table

@@ -135,9 +135,9 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
       const { error } = await withTimeout(Promise.resolve(client.rpc("set_order_status", { p_id_customer_order_tracking: id, p_status: step })));
       if (error) throw fail(error);
     },
-    async cancelOrder(id, reason, wasted) {
+    async cancelOrder(requestKey, id, reason, wasted) {
       const { error } = await withTimeout(Promise.resolve(client.rpc("cancel_online_order", { p_id_customer_order_tracking: id, p_reason: reason.trim(),
-        p_is_wasted: wasted })));
+        p_is_wasted: wasted, p_request_key: requestKey })));
       if (error) throw fail(error);
     },
     // any insert or change of this business's waiting orders (RLS limits what Realtime sends)

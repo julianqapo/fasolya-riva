@@ -133,6 +133,7 @@
   "approved.toast.picked_up": "تم استلام الفاتورة #{n}.",
   "approved.toast.cancelled": "أُلغيت الفاتورة #{n}.",
   "error.STATUS_ALREADY_CHANGED": "غيّر شخص آخر هذا الطلب للتو. تم تحديث القائمة.",
+  "error.ALREADY_CANCELLED": "ألغى شخص آخر هذا الطلب من قبل. تم تحديث القائمة.",
   "error.STATUS_NOT_ALLOWED": "لا يمكن نقل هذا الطلب لهذه المرحلة الآن. راجع مراحله.",
   "error.REFUND_FIRST": "تم دفع مبلغ. أرجع المال على الفاتورة أولاً ثم ألغِ.",
   "error.NOT_FOUND": "هذا الطلب لم يعد موجوداً. تم تحديث القائمة.",

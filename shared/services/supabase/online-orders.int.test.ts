@@ -93,6 +93,21 @@ test("an approved takeaway moves only to its next step; ready, then picked up, a
   assert.equal(await code(staff.setStep(ready.id, nextStep(ready))), "STATUS_ALREADY_CHANGED", "a second tap on Picked up");
 });
 
+// REQUEST KEY RULE (0251): a cancel whose reply was lost, tapped again with its key, shows it cancelled; before, it said
+// "Someone else moved this order", read as gone out for delivery. Example: the grill breaks, Riva cancels Lana's burger on
+// slow Wi-Fi and taps Try again.
+test("cancelling an approved order: Try again with its key gives the first result; another tablet is told it is already cancelled", { skip }, async () => {
+  const group = await order();
+  const { idReservation } = await staff.approve(group, []);
+  const o = (await staff.approved({ sort: "bill", descending: true, offset: 0 })).rows.find((r) => r.idBill === idReservation)!;
+  const k = newRequestKey();
+  await staff.cancelOrder(k, o.id, "The grill broke", false);
+  await staff.cancelOrder(k, o.id, "The grill broke", false);
+  assert.equal(await code(staff.cancelOrder(k, o.id, "The grill broke", true)), "REQUEST_KEY_REUSED", "the same key, now wasted: not saved twice");
+  assert.equal(await code(staff.cancelOrder(newRequestKey(), o.id, "again", false)), "ALREADY_CANCELLED", "another tablet's tap");
+  assert.equal((await bills.bill(idReservation!)).isClosed, true, "its empty bill closed");
+});
+
 test("rejecting: each unticked line needs a reason; every line unticked rejects the order and makes no bill", { skip }, async () => {
   const group = await order();
   const line = (await waiting(group))!.lines[0];

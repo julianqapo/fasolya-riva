@@ -103,11 +103,15 @@ export interface BillsDb {
   bill(id: number): Promise<BillDetail>;
   /** Errors: BILL_CLOSED, PRODUCT_UNAVAILABLE, PRICE_MISSING, INSUFFICIENT_STOCK, INVALID_VALUE. */
   send(requestKey: string, idBill: number, lines: SendLine[]): Promise<void>;
-  /** wasted: opened or cooked (stays out of stock). Errors: LINE_ALREADY_CANCELLED, BILL_CLOSED, NO_PERMISSION. */
-  cancelLine(idLine: number, wasted: boolean): Promise<void>;
+  /** wasted: opened or cooked (stays out of stock). Errors: LINE_ALREADY_CANCELLED, BILL_CLOSED, NO_PERMISSION,
+   *  REQUEST_KEY_REUSED. The same key again ("Try again" after a lost reply) returns the first result instead of
+   *  LINE_ALREADY_CANCELLED (0251). */
+  cancelLine(requestKey: string, idLine: number, wasted: boolean): Promise<void>;
   /** Errors: NEGATIVE_VALUE, INVALID_VALUE (a percent above 100), BILL_CLOSED, NO_PERMISSION. */
   setDiscount(idBill: number, discount: Discount): Promise<void>;
-  removeDiscount(idBill: number): Promise<void>;
+  /** Errors: NOT_FOUND (no discount), BILL_CLOSED, NO_PERMISSION, REQUEST_KEY_REUSED. The same key again returns the first
+   *  result instead of "no discount" (0251). */
+  removeDiscount(requestKey: string, idBill: number): Promise<void>;
   /** Errors: NEGATIVE_VALUE, CHANGE_NEEDS_CASH, INVALID_VALUE (also: change out of a tip with nothing left), BILL_CLOSED,
    *  BILL_CHANGED (payFor more than is left now), RATE_MISSING, NO_PERMISSION. */
   pay(requestKey: string, idBill: number, payment: Payment): Promise<void>;

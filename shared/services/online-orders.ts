@@ -68,8 +68,10 @@ export interface OnlineOrdersDb {
    *  STATUS_NOT_ALLOWED, NOT_FOUND, NO_PERMISSION. */
   setStep(id: number, step: OrderStep): Promise<void>;
   /** Cancels an approved order (cancel_online_order): every line comes off its bill (stock back, or wasted), the customer
-   *  sees the reason. Errors: REFUND_FIRST (something was paid), STATUS_ALREADY_CHANGED (on the way already), NOTE_REQUIRED. */
-  cancelOrder(id: number, reason: string, wasted: boolean): Promise<void>;
+   *  sees the reason. Errors: REFUND_FIRST (something was paid), STATUS_ALREADY_CHANGED (on the way already), ALREADY_CANCELLED
+   *  (another tablet cancelled it), NOTE_REQUIRED, REQUEST_KEY_REUSED. The same key again ("Try again" after a lost reply)
+   *  returns the first result (0251). */
+  cancelOrder(requestKey: string, id: number, reason: string, wasted: boolean): Promise<void>;
   /** On a hybrid shop's PC: app dishes the cloud approved that its database then refused to put on a bill (the PC's APPROVAL
    *  CHECK, shop-pc/server/src/cloud/orders.ts). null on the cloud, where an approval is one transaction and this cannot happen.
    *  Errors: NO_PERMISSION, OFFLINE. */

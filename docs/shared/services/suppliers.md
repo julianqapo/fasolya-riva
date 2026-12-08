@@ -10,7 +10,7 @@ What it is for: what the Suppliers page needs from the database, as one interfac
 - Writes, only through the database functions: `addSupplier`/`updateSupplier` (create_supplier, update_supplier),
   `addInvoice` (create_invoice), `receive` (receive_stock with source purchase: the total from the supplier's paper,
   never a unit cost: MINIMUM INPUT RULE), `pay` (record_invoice_payment: payment, refund or write-off; a write-off sends
-  no payment method), `cancelMoney` (cancel_invoice_transaction), `setDiscount`/`removeDiscount` (on the invoice only).
+  no payment method), `cancelMoney` (cancel_invoice_transaction), `setDiscount`/`removeDiscount` (on the invoice only; `removeDiscount` takes a request key, 0251).
 - `supabase/suppliers.ts`, tested on real rows in `supabase/suppliers.int.test.ts`: Riva's owner adds a supplier on the
   development database, receives stock on an invoice from the paper, pays, writes off the rounding, gives a discount and
   cancels, every check against the database's totals (OVERPAY, REFUND_TOO_BIG, PRODUCT_IS_PREPARED, a percent above 100, a

@@ -10,6 +10,7 @@ import { errorCode, withTimeout } from "@fasolya/services/errors";
 import { nextStep, type ApprovedOrder, type ApprovedPage, type ApprovedSort } from "@fasolya/services/online-orders";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { useToast } from "@fasolya/ui/components/Toast";
+import { newRequestKey } from "@fasolya/services/request-key";
 import { errorKey } from "./online-orders.logic.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -30,6 +31,10 @@ export function useApproved(t: T, active: boolean) {
   const [wasted, setWasted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // REQUEST KEY RULE: one key per open cancel window, kept in memory; "Try again" after a lost reply reuses it and gets the
+  // first result, never "already cancelled" (0251). A refusal for a changed choice (REQUEST_KEY_REUSED) means the first try
+  // was saved: the list reloads to show it, and the next tap gets a new key.
+  const key = useRef<string | null>(null);
 
   const ask = useCallback((offset: number) => withTimeout(db.onlineOrders.approved({ sort: sort.by as ApprovedSort, descending: sort.descending, offset })),
     [db, sort]);
@@ -71,15 +76,17 @@ export function useApproved(t: T, active: boolean) {
     finally { await load(true); setMoving(false); }
   }, [moving, db, toast, t, load]);
 
-  const openCancel = useCallback((order: ApprovedOrder, from: DOMRect | null) => { setProblem(null); setReason(""); setWasted(false); setCancelling({ order, from }); }, []);
+  const openCancel = useCallback((order: ApprovedOrder, from: DOMRect | null) => {
+    setProblem(null); setReason(""); setWasted(false); key.current = null; setCancelling({ order, from });
+  }, []);
   const cancel = useCallback(async () => {
     if (!cancelling) return;
     if (!reason.trim()) return setProblem("NOTE_REQUIRED");
     setBusy(true); setProblem(null);
     try {
-      await withTimeout(db.onlineOrders.cancelOrder(cancelling.order.id, reason, wasted));
-      toast(t("approved.toast.cancelled", { n: cancelling.order.idBill })); setCancelling(null); setPicked(null);
-    } catch (e) { setProblem(errorCode(e)); }
+      await withTimeout(db.onlineOrders.cancelOrder(key.current ??= newRequestKey(), cancelling.order.id, reason, wasted));
+      key.current = null; toast(t("approved.toast.cancelled", { n: cancelling.order.idBill })); setCancelling(null); setPicked(null);
+    } catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") key.current = null; }
     finally { setBusy(false); await load(true); }
   }, [cancelling, reason, wasted, db, toast, t, load]);
 

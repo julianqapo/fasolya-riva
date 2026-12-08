@@ -65,7 +65,10 @@ even when the shop is offline; nothing touches money or stock until someone insi
 - **Cancel order** (until it is on the way): a window with the reason the customer sees (required) and "The food was
   already made" (stock counted as waste, else it goes back), through `cancel_online_order`. Refused while anything was
   paid (REFUND_FIRST): the money goes back on the bill first. It cannot be undone; the window and the help warn.
-- **Failures:** another tablet moved it first (STATUS_ALREADY_CHANGED) or it is gone (NOT_FOUND): a message and the
+  It carries a request key (0251): "Try again" after a lost reply shows it cancelled, once. Why: before, it said "on its
+  way or handed over", so staff could not tell whether the customer was told.
+- **Failures:** another tablet moved it first (STATUS_ALREADY_CHANGED), cancelled it first (ALREADY_CANCELLED) or it is
+  gone (NOT_FOUND): a message and the
   list refreshes; a step the order cannot take (STATUS_NOT_ALLOWED); no reason (NOTE_REQUIRED); TIMEOUT keeps the
   window and what was typed.
 

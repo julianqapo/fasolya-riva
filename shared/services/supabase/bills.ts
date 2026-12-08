@@ -114,9 +114,11 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
       await call("send_order", { p_request_key: requestKey, p_id_reservation: idBill,
         p_lines: lines.map((l) => ({ id_product: l.idProduct, quantity: l.quantity, ...(l.note?.trim() ? { note: l.note.trim() } : {}) })) });
     },
-    async cancelLine(idLine, wasted) { await call("cancel_order_line", { p_id_reservation_order: idLine, p_is_wasted: wasted }); },
+    async cancelLine(requestKey, idLine, wasted) {
+      await call("cancel_order_line", { p_id_reservation_order: idLine, p_is_wasted: wasted, p_request_key: requestKey });
+    },
     async setDiscount(idBill, d) { await call("set_discount", { p_id_reservation: idBill, p_id_invoice: null, p_type: d.type, p_value: d.value }); },
-    async removeDiscount(idBill) { await call("remove_discount", { p_id_reservation: idBill, p_id_invoice: null }); },
+    async removeDiscount(requestKey, idBill) { await call("remove_discount", { p_id_reservation: idBill, p_id_invoice: null, p_request_key: requestKey }); },
     async pay(requestKey, idBill, p) {
       await call("record_payment", { p_request_key: requestKey, p_id_reservation: idBill, p_amount: p.amount, p_id_currency: p.idCurrency,
         p_payment_method: p.method, p_change_amount: p.change, p_change_id_currency: p.change > 0 ? p.changeIdCurrency ?? p.idCurrency : null,

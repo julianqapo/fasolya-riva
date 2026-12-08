@@ -133,6 +133,7 @@
   "approved.toast.picked_up": "ܦܬܩܐ #{n} ܐܬܢܣܒܬ.",
   "approved.toast.cancelled": "ܦܬܩܐ #{n} ܐܬܒܛܠܬ.",
   "error.STATUS_ALREADY_CHANGED": "ܐܢܫ ܐܚܪܢܐ ܫܚܠܦ ܛܠܒܐ ܗܫܐ. ܪܫܝܡܬܐ ܐܬܚܕܬܬ.",
+  "error.ALREADY_CANCELLED": "ܐܢܫ ܐܚܪܢܐ ܒܛܠ ܛܠܒܐ ܗܢܐ ܡܢ ܩܕܡ. ܪܫܝܡܬܐ ܐܬܚܕܬܬ.",
   "error.STATUS_NOT_ALLOWED": "ܛܠܒܐ ܗܢܐ ܠܐ ܡܨܐ ܠܕܪܓܐ ܗܢܐ ܗܫܐ. ܚܙܝ ܕܪ̈ܓܘܗܝ.",
   "error.REFUND_FIRST": "ܐܬܦܪܥ ܡܕܡ. ܗܦܘܟ ܟܣܦܐ ܥܠ ܦܬܩܐ ܩܕܡ، ܘܒܬܪ ܗܕܐ ܒܛܠ.",
   "error.NOT_FOUND": "ܛܠܒܐ ܗܢܐ ܠܝܬܘܗܝ ܬܘܒ. ܪܫܝܡܬܐ ܐܬܚܕܬܬ.",

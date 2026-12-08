@@ -229,7 +229,7 @@ export function useSuppliers(t: T, language: string) {
     if (discount.type === "percent" && value > 100) return setProblem("PERCENT_INVALID");
     await run(() => db.suppliers.setDiscount(inv.id, { type: discount.type, value }), t("toast.discount"));
   }, [inv, discount, run, db, t]);   // discountValue reads the same discount and inv
-  const removeDiscount = useCallback(async () => { if (inv) await run(() => db.suppliers.removeDiscount(inv.id), t("toast.discount_removed")); },
+  const removeDiscount = useCallback(async () => { if (inv) await run(() => db.suppliers.removeDiscount(keyNow(), inv.id), t("toast.discount_removed")); },
     [inv, run, db, t]);
 
   return {

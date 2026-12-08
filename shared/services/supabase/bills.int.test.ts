@@ -149,7 +149,11 @@ test("a discount takes money off (a percent may have decimals); a cancelled paym
   await waiter.setDiscount(id, { type: "percent", value: 12.5 });
   assert.equal((await waiter.bill(id)).finalTotal, Math.round((price - Math.round(price * 0.125 * 1000) / 1000) * 1000) / 1000);
   assert.equal(await code(waiter.setDiscount(id, { type: "percent", value: 12.5005 })), "AMOUNT_DECIMALS", "more than 3 decimals");
-  await waiter.removeDiscount(id);
+  const offKey = newRequestKey();
+  await waiter.removeDiscount(offKey, id);
+  // "Try again" with the same key after a lost reply: the first result, never "no discount" (0251)
+  await waiter.removeDiscount(offKey, id);
+  assert.equal(await code(waiter.removeDiscount(newRequestKey(), id)), "NOT_FOUND", "a new tap: no discount left");
   assert.equal((await waiter.bill(id)).finalTotal, price);
   await waiter.pay(newRequestKey(), id, { amount: 1000, idCurrency: base, method: "cash", change: 0 });
   const pay = (await waiter.bill(id)).money.find((m) => !m.isReversal)!;
@@ -161,8 +165,12 @@ test("a discount takes money off (a percent may have decimals); a cancelled paym
   assert.equal((await waiter.bill(id)).money.filter((m) => m.isReversal).length, 1, "one cancellation row");
   assert.equal(await code(waiter.cancelMoney(newRequestKey(), pay.id, "")), "ALREADY_CANCELLED");
   const l = (await waiter.bill(id)).lines[0];
-  await waiter.cancelLine(l.id, false);
-  assert.equal(await code(waiter.cancelLine(l.id, false)), "LINE_ALREADY_CANCELLED");
+  const lineKey = newRequestKey();
+  await waiter.cancelLine(lineKey, l.id, false);
+  // "Try again" with the same key: the first result, never "cancelled on another device" (0251)
+  await waiter.cancelLine(lineKey, l.id, false);
+  assert.equal(await code(waiter.cancelLine(lineKey, l.id, true)), "REQUEST_KEY_REUSED", "the same key, now wasted: not saved twice");
+  assert.equal(await code(waiter.cancelLine(newRequestKey(), l.id, false)), "LINE_ALREADY_CANCELLED", "another tablet's tap");
   assert.equal((await waiter.bill(id)).finalTotal, 0);
 });
 

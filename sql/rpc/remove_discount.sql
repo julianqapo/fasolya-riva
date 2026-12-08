@@ -1,31 +1,38 @@
--- remove_discount(p_id_reservation bigint, p_id_invoice bigint) RETURNS jsonb
+-- remove_discount(p_id_reservation bigint, p_id_invoice bigint, p_request_key uuid DEFAULT NULL) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
 -- PURPOSE:   Removes the discount of a bill (only while it is open) or of a supplier invoice (any time).
 --            The totals follow by trigger. These are hard deletes on the SOFT-DELETE RULE's list.
--- INPUTS:    exactly one of the bill and the invoice
+-- INPUTS:    exactly one of the bill and the invoice; p_request_key (REQUEST KEY RULE, 0251): "Try again" after a lost reply
+--            returns the first result instead of NOT_FOUND ("no discount"). Example: the manager removes table 4's discount,
+--            the reply is lost, and Try again said "It was changed on another device". Last and with a default (Going back).
 -- OUTPUT:    {"removed": true}
--- TABLES:    reservation or invoice (lock), the discount table (delete), log
--- LOCKS:     business lock and staff row; the bill or the invoice FOR UPDATE
+-- TABLES:    request_key, reservation or invoice (lock), the discount table (delete), log
+-- LOCKS:     business lock and staff row, request_key; the bill or the invoice FOR UPDATE
 -- CHECKS:    one target (INVALID_VALUE); it is in this business (NOT_FOUND); the bill is open (BILL_CLOSED); a
 --            discount exists (NOT_FOUND)
 -- CALLED BY: bill and invoice screens
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
---            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, INVALID_VALUE, NOT_FOUND, BILL_CLOSED
+--            staff / customer from the login, never from inputs (RPC ONLY RULE). Keyed (0251).
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, INVALID_VALUE, NOT_FOUND, BILL_CLOSED, REQUEST_KEY_REUSED
 
-CREATE FUNCTION public.remove_discount(p_id_reservation bigint, p_id_invoice bigint)
+CREATE FUNCTION public.remove_discount(p_id_reservation bigint, p_id_invoice bigint, p_request_key uuid DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; v_closed boolean; v_id bigint;
+DECLARE l record; v_closed boolean; v_id bigint; v_prev jsonb; v_out jsonb := pg_catalog.jsonb_build_object('removed', true);
 BEGIN
   IF (p_id_reservation IS NULL) = (p_id_invoice IS NULL) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'give exactly one bill or invoice', NULL, NULL);
   END IF;
   SELECT * INTO l FROM public.fn_staff_login(CASE WHEN p_id_reservation IS NOT NULL THEN 'give_discount' ELSE 'receive_stock' END);
+  IF p_request_key IS NOT NULL THEN   -- a retry of the same tap returns the first result (REQUEST KEY RULE, 0251)
+    v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'remove_discount',
+      pg_catalog.jsonb_build_object('r', p_id_reservation, 'i', p_id_invoice));
+    IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
+  END IF;
   IF p_id_reservation IS NOT NULL THEN
     SELECT is_discharged INTO v_closed FROM public.reservation WHERE id_business = l.o_id_business AND id = p_id_reservation FOR UPDATE;
     IF NOT FOUND THEN
@@ -46,9 +53,10 @@ BEGIN
     IF v_id IS NULL THEN PERFORM public.fn_raise('NOT_FOUND', 'this invoice has no discount', 'invoice', p_id_invoice); END IF;
     PERFORM public.fn_log(l.o_id_business, 'invoice_discount', v_id, 'delete', pg_catalog.jsonb_build_object('id_invoice', p_id_invoice), l.o_id_staff, NULL);
   END IF;
-  RETURN pg_catalog.jsonb_build_object('removed', true);
+  IF p_request_key IS NOT NULL THEN RETURN public.fn_request_key_finish(l.o_id_business, p_request_key, v_out); END IF;
+  RETURN v_out;
 END
 $$;
-ALTER FUNCTION public.remove_discount(bigint, bigint) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.remove_discount(bigint, bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.remove_discount(bigint, bigint) TO authenticated;
+ALTER FUNCTION public.remove_discount(bigint, bigint, uuid) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.remove_discount(bigint, bigint, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.remove_discount(bigint, bigint, uuid) TO authenticated;

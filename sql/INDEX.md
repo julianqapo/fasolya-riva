@@ -291,9 +291,9 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [discharge_reservation](rpc/discharge_reservation.sql) — marks a settled bill closed and its lines done (only close_bill calls it)
 - [open_bill](rpc/open_bill.sql) — opens a bill for a place (or returns its open bill), or a bill with no place; keyed, so "Try again" never opens a second one (REQUEST KEY RULE)
 - [send_order](rpc/send_order.sql) — [K] the waiter's "Send": every chosen item on the bill in one transaction, or none (SEND ORDER RULE)
-- [cancel_order_line](rpc/cancel_order_line.sql) — cancels a line: stock put back or recorded as waste
+- [cancel_order_line](rpc/cancel_order_line.sql) — [K] cancels a line: stock put back or recorded as waste; a retry with its key returns the first result (0251)
 - [set_discount](rpc/set_discount.sql) — sets the one discount of a bill or an invoice
-- [remove_discount](rpc/remove_discount.sql) — removes a bill's (while open) or an invoice's discount
+- [remove_discount](rpc/remove_discount.sql) — [K] removes a bill's (while open) or an invoice's discount; a retry with its key returns the first result (0251)
 - [record_payment](rpc/record_payment.sql) — [K] a payment on an open bill, with change and tip; keep the change may name the share this money pays for (0232)
 - [close_bill](rpc/close_bill.sql) — [K] settles the rest (payment, debt, write-off, or a debt + write-off split, 0229), gives back any extra (cash only up to the cash paid, CASH BACK RULE), finishes the order, closes
 - [cancel_transaction](rpc/cancel_transaction.sql) — [K] cancels a bill's money row (and a payment's change); a retry with its key returns the first result (0231)
@@ -372,7 +372,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [mark_booking_arrived](rpc/mark_booking_arrived.sql) — the booked guest arrived
 - [cancel_booking](rpc/cancel_booking.sql) — marks a booking cancelled or a no-show
 - [set_order_status](rpc/set_order_status.sql) — staff tap a delivery or takeaway order's next step: done, shipping, delivered, picked_up
-- [cancel_online_order](rpc/cancel_online_order.sql) — staff cancel an approved delivery or takeaway order (the customer phoned, the kitchen ran out), in one step: refused while the customer has paid anything (refund first), every line comes off the bill (stock back, or wasted), the customer sees 'cancelled' with the reason, and the empty bill closes
+- [cancel_online_order](rpc/cancel_online_order.sql) — [K] staff cancel an approved delivery or takeaway order (the customer phoned, the kitchen ran out), in one step: refused while the customer has paid anything (refund first), every line comes off the bill (stock back, or wasted), the customer sees 'cancelled' with the reason, and the empty bill closes; a retry with its key returns the first result, an order already cancelled ALREADY_CANCELLED (0251)
 - [request_email_change](rpc/request_email_change.sql) — the owner asks to change the business's login email (password again; 1 hour)
 - [confirm_email_change](rpc/confirm_email_change.sql) — with a login proven for the new email, changes business.email; old logins are refused
 - [set_line_done](rpc/set_line_done.sql) — the kitchen marks a line ready (or not yet), only on an open bill
@@ -902,3 +902,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0248_cancel_request_keys](migrations/0248_cancel_request_keys.sql) — both: cancel_movement, cancel_invoice_transaction, cancel_expenditure and cancel_add_take_money take a request key (last, default NULL), so Try again after a lost reply returns the first result instead of ALREADY_CANCELLED (REQUEST KEY RULE)
 - [0249_split_line_full_quantity](migrations/0249_split_line_full_quantity.sql) — both: fn_print_jobs gives a split line's full quantity (the parent's own plus its children's), so a sale taken from two batches prints with what the bill charges (SPLIT-PRINTING RULE)
 - [0250_currency_off_only_when_empty](migrations/0250_currency_off_only_when_empty.sql) — both: a currency is turned off only while its drawer cash, tips and supplier debt are all 0 (trg_currency_guard_deactivate, CURRENCY_HAS_MONEY, CURRENCY OFF RULE)
+- [0251_three_cancels_request_keys](migrations/0251_three_cancels_request_keys.sql) — both: cancel_order_line, cancel_online_order and remove_discount take a request key (last, default NULL), so Try again after a lost reply returns the first result; cancel_online_order answers an order already cancelled with ALREADY_CANCELLED (REQUEST KEY RULE)
