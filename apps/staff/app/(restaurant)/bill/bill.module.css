@@ -96,7 +96,9 @@
 .chipsPhone { flex: 1 1 100%; min-width: 0; padding: 4px; margin-inline: -4px; border: 0; background: transparent; }   /* 4px so the focus ring is not cut */
 .chipsPhone .chip { min-height: 36px; padding: 8px 16px; font-size: 14px; }
 .chipsPhone .chip:not(.chipOn) { background: var(--bg-card); }   /* the row sits on the page colour, so a grey chip would vanish into it */
-.phoneBar { width: 100%; display: flex; align-items: center; gap: 12px; }
+/* the bill's bar shows the total, so it is a card of its own (the shared bar has none: AppShell.module.css) */
+.phoneBar { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 16px;
+  background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-3); }
 .phoneBarOpen { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: transparent; color: var(--text-primary);
   font: inherit; text-align: start; cursor: pointer; }
 .phoneBarOpen b { display: block; font-size: 15px; font-weight: 600; }

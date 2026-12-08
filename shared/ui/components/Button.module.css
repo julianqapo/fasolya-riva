@@ -18,7 +18,11 @@
 .danger { background: var(--danger-solid); color: var(--on-danger); }
 .quietDanger { background: var(--fill); color: var(--danger-text); }
 .quietDanger:hover:not(:disabled) { background: var(--danger-tint); }
-.touch { min-height: 48px; padding: 0 20px; font-size: 15px; }   /* the 48px touch target, never wider than its words */
+/* under a finger it looks 36px, the size of what sits around it, and takes a touch at least 48px tall that does not show (STRICT SCREEN
+   RULES 21; owner, 2026-12-07: drawn 48px tall, the buttons looked bigger than the bars and headers they sit in). The
+   touch area lies behind the content, so a sort picker's select still takes its own tap. */
+.touch { position: relative; isolation: isolate; min-height: 36px; padding: 0 16px; font-size: 15px; }
+.touch::after { content: ""; position: absolute; inset: -8px 0; z-index: -1; }
 /* while loading, the label stays in place (invisible) so the button keeps its size: the layout never jumps */
 .label { display: inline-flex; align-items: center; gap: 8px; }
 .loading .label { visibility: hidden; }

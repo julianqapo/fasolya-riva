@@ -12,7 +12,11 @@
 .pill:active { transform: scale(0.97); }
 .pill:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .on { background: var(--accent-primary); color: var(--on-accent-primary); font-weight: 600; }
-.touch { min-height: 48px; padding-inline: 20px; }
+/* under a finger it looks 36px, the size of what sits around it, and takes a touch at least 48px tall that does not show (STRICT SCREEN
+   RULES 21; owner, 2026-12-07: drawn 48px tall, the buttons looked bigger than the bars and headers they sit in). The
+   touch area lies behind the content, so a sort picker's select still takes its own tap. */
+.touch { position: relative; isolation: isolate; min-height: 36px; padding-inline: 16px; }
+.touch::after { content: ""; position: absolute; inset: -8px 0; z-index: -1; }
 /* fill: one row across the whole width, every pill the same size, its words centred */
 .fill { flex: 1 1 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .fill .pill { justify-content: center; padding-inline: 8px; gap: 4px; text-align: center; }

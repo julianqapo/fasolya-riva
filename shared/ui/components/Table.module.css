@@ -31,5 +31,8 @@
   box-shadow: var(--elev-1); }
 .select { field-sizing: content; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; appearance: none; padding: 0; }  /* as wide as the chosen word */
 .pick:focus-within, .pick:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-/* a finger needs 48px (ui-instructions.txt section 3) */
-@media (pointer: coarse) { .pick { min-height: 48px; padding: 0 16px; font-size: 14px; } }
+/* under a finger it looks 36px, the size of what sits around it, and takes a touch at least 48px tall that does not show (STRICT SCREEN
+   RULES 21; owner, 2026-12-07: drawn 48px tall, the buttons looked bigger than the bars and headers they sit in). The
+   touch area lies behind the content, so a sort picker's select still takes its own tap. */
+@media (pointer: coarse) { .pick { position: relative; isolation: isolate; min-height: 36px; padding: 0 12px; font-size: 14px; }
+  .pick::after { content: ""; position: absolute; inset: -8px 0; z-index: -1; } }

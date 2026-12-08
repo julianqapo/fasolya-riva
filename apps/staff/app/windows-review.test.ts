@@ -105,3 +105,16 @@ test("Online orders: no bare Loading line while the list loads", () => {
   assert.doesNotMatch(read("(shared)/online-orders/online-orders.sections.tsx"), /detail\.loading/);
   for (const l of LANGS) assert.equal(json(`(shared)/online-orders/i18n/${l}.json`)["detail.loading"], undefined, l);
 });
+
+// ── buttons in proportion (owner, 2026-12-07: "they are bigger than the header") ──
+test("Touch buttons, chips and sort pickers look 36px with a hidden 48px touch; the phone bar has no empty card", () => {
+  const ui = (f: string) => readFileSync(join(import.meta.dirname, "../../../shared/ui/components", f), "utf8");
+  for (const f of ["Button.module.css", "Choice.module.css", "Table.module.css"]) {
+    const css = ui(f);
+    assert.doesNotMatch(css, /\.(touch|pick) \{[^}]*min-height: 48px/, f);
+    assert.match(css, /min-height: 36px;/, f);
+    assert.match(css, /::after \{ content: ""; position: absolute; inset: -8px 0; z-index: -1; \}/, f);
+  }
+  assert.doesNotMatch(ui("AppShell.module.css").match(/\.actionBar \{[^}]*\}/)![0], /background|box-shadow|border/);
+  assert.match(read("(restaurant)/bill/bill.module.css"), /\.phoneBar \{[^}]*background: var\(--bg-card\)/);
+});

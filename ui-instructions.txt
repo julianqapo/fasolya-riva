@@ -182,7 +182,9 @@ animated smoothly. Built once in the shared `Panel` and `AppShell`. (CLAUDE.md s
   with its page's name under it. Split views (list plus detail) sit in the page. Touch-first: rows at least `48px`.
 - **Phone:** a row with Back (when opened from another page) and the page's tools, ending with the `?`; then the large
   title (`32px`, weight `700`) with its one line; the page in one column; the page's main action ("Send", "Pay", "Add")
-  in a floating bar (`--bg-card`, radius `16px`, `--elev-3`) above a frosted tab bar (`--bg-surface` at 80% with a
+  floating at the reading end with no card around it (owner, 2026-12-07: a wide empty card with one button looked bigger
+  than the page; a bar that shows something, the Bill's total, draws its own card: `--bg-card`, radius `16px`, `--elev-3`)
+  above a frosted tab bar (`--bg-surface` at 80% with a
   blur, a hairline on top): the first four pages with their names, and More (the other pages, Light / Dark /
   Automatic, the language, Reduce animations and Log out, as a sheet); the chosen tab's icon sits on an
   `--accent-primary` pill. Touch targets at least `48px`. Why: a waiter holding the phone in one hand reaches the pages
@@ -204,7 +206,8 @@ its edge, the 272px rounded side menu with the Appearance card, and the white ta
 - **Cards** (a dish, a table, a ticket): `border-radius: 12px`, `background: var(--bg-card)`,
   `box-shadow: var(--elev-1)` (its hairline is in the shadow); on hover they rise 2px and take `--elev-2`.
 - **Primary button:** `background: var(--accent-primary)`, text `--on-accent-primary`, radius `10px`, weight `600`,
-  `34px` high, `14px` words (`48px` high, `15px` on touch); hover `--accent-primary-hover`.
+  `34px` high, `14px` words (on touch `36px` high and `15px`, with a `48px` touch area that does not show: owner,
+  2026-12-07, drawn 48px tall they looked bigger than the bars and headers around them); hover `--accent-primary-hover`.
 - **WORD-WIDE BUTTONS (owner, 2026-11-27: "no button should be that big"):** a button is as wide as its words. A
   window's buttons sit at the reading end of its footer band (the shared `Modal` holds this, so no page can stretch
   them); only on the phone's sheet do they share the width, under the thumb. A page's buttons (an action row, the phone's

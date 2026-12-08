@@ -52,9 +52,10 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   app's own `/icon.svg`, so the customer app shows the brand and each staff type its own logo ([brand.md](brand.md)).
   Why one component: three pages once typed a letter "F", and a new logo never reached them (guard: `AppLogo.test.ts`).
 - `Icon` — Lucide icons at a 1.8px stroke; decorative unless given a label; never squashed by the words beside it.
-- `Button` — Apple's style, `10px` corners, `34px` high (`48px` touch), as wide as its words (CLAUDE.md rule 17): primary (orange), subtle (a grey fill with orange words) or danger; `loading`
+- `Button` — Apple's style, `10px` corners, `34px` high (`36px` touch), as wide as its words (CLAUDE.md rule 17): primary (orange), subtle (a grey fill with orange words) or danger; `loading`
   keeps its size, shows a spinner and blocks a second tap (one tap = one request, CLAUDE.md section 9); `touch` makes it
-  48px tall.
+  36px tall with a 48px touch area that does not show (owner, 2026-12-07: drawn 48px tall it looked bigger than the bar or
+  header around it); the chips (`Choice`) and the table's sort pickers do the same.
 - `AppShell`'s **Install app** row: under the pages, above the user card (an icon on the narrow rail, a row in the
   phone's More), while the app is not installed; it opens `InstallGuide`. Every page lists `installHelp` (the help check
   refuses one that does not). The shell also draws the install window, the banner and "New version ready".
@@ -75,7 +76,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   brand and the user card stay in view. Tablet: the same; in portrait an 84px rail with each page's name under its icon,
   in 48px rows that sit together, so every page fits on an upright iPad (owner, 2026-12-07: at 60px the last four had to be scrolled to).
   Phone: a row with the initials and the help button, the large title and its line, the page's tools, the page, its
-  main actions in a floating bar, and a frosted tab bar (the first four pages and More: the rest, the look and Log out)
+  main actions floating at the reading end with no card around them (the Bill's bar, which shows the total, draws its own;
+  owner, 2026-12-07), and a frosted tab bar (the first four pages and More: the rest, the look and Log out)
   whose chosen tab's icon sits on an orange pill. `width="reading"` centers a reading page at 896px; working pages use
   the full width. (Replaced 2026-11-27: the bright look's header band and rounded 272px side menu.)
 - `AppShell` `account` — on signed-in pages, the user card at the bottom of the side menu says who is signed in; tapped,
