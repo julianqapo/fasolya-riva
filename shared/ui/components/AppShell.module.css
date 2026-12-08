@@ -48,11 +48,14 @@
 .linkIcon { flex: none; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center;
   background: var(--bg-canvas); color: var(--text-secondary); transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
 .active .linkIcon { background: var(--accent-primary); color: var(--on-accent-primary); }
-.rail .link { justify-content: center; padding: 8px 2px; width: 72px; }
-.rail .linkInside { flex-direction: column; gap: 4px; }
-.rail .linkIcon { width: 40px; height: 32px; border-radius: 10px; }
+/* the rail's rows are 48px (the touch size) and sit together, so every page fits on an upright iPad (1024 tall): at 60px
+   Reports, Change history, Printers and Settings sat under the edge and had to be scrolled to (owner, 2026-12-07) */
+.rail .nav { gap: 0; }
+.rail .link { justify-content: center; min-height: 48px; padding: 2px; width: 72px; }
+.rail .linkInside { flex-direction: column; gap: 2px; }
+.rail .linkIcon { width: 36px; height: 28px; border-radius: 9px; }
 .rail .indicator { background: transparent; }
-.railLabel { font-size: 11px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+.railLabel { font-size: 10.5px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
 .bottom { margin-top: auto; padding-top: 12px; display: grid; gap: 8px; }
 /* "Install app": a menu row like the pages', drawn as a button (it opens a window, not a page) */
 .installRow { inline-size: 100%; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: start; }

@@ -94,7 +94,6 @@
   "dishes": "Dishes · untick what you cannot make",
   "approve_n": "Approve {n} of {of}",
   "empty.filter": "No orders of this kind are waiting.",
-  "detail.loading": "Loading…",
   "help.filter.summary": "Shows all orders, or only those for a table, to take away or to deliver.",
   "help.filter.step.1": "Tap a kind; the number says how many wait.",
   "help.back.summary": "Goes back to the list of waiting orders.",

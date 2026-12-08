@@ -72,7 +72,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   edge. On the phone the band sits under the large title as one wrapping row, 8px between its parts, lined up on their
   middles (2026-12-01: Expenses' Kinds and + Expense touched, 6px out of line, 2px under the switch). `bandEnd` puts the tools at the top bar's end beside the `?` (Floor, Kitchen, Bill, as designed in
   `parked/apple-design/`); `back` puts a Back button before the title (the Bill). With more pages than room, only the page list scrolls inside the menu (the open page brought into view), so the
-  brand and the user card stay in view. Tablet: the same; in portrait an 84px rail with each page's name under its icon.
+  brand and the user card stay in view. Tablet: the same; in portrait an 84px rail with each page's name under its icon,
+  in 48px rows that sit together, so every page fits on an upright iPad (owner, 2026-12-07: at 60px the last four had to be scrolled to).
   Phone: a row with the initials and the help button, the large title and its line, the page's tools, the page, its
   main actions in a floating bar, and a frosted tab bar (the first four pages and More: the rest, the look and Log out)
   whose chosen tab's icon sits on an orange pill. `width="reading"` centers a reading page at 896px; working pages use

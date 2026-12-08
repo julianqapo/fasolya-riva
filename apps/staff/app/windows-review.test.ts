@@ -73,7 +73,7 @@ test("Shop PC card and Printers say how to start when there is no shop PC", () =
 });
 
 test("Online orders: with nothing listed, Pick an order fades away instead of asking", () => {
-  assert.match(read("(shared)/online-orders/online-orders.sections.tsx"), /s\.loading \|\| s\.shown\.length > 0 \? "" : styles\.quiet/);
+  assert.match(read("(shared)/online-orders/online-orders.sections.tsx"), /!s\.loading && s\.shown\.length > 0 \? "" : styles\.quiet/);
   assert.match(read("(shared)/online-orders/online-orders.approved.tsx"), /a\.rows\.length > 0 \? "" : styles\.quiet/);
 });
 
@@ -92,4 +92,16 @@ test("Staff: the permissions sit in titled groups, each with its words in every 
 
 test("Corrections: the phone says the count once", () => {
   assert.doesNotMatch(read("(shared)/corrections/corrections.view.phone.tsx"), /<Legend/);
+});
+
+// ── the tablet review (owner, 2026-12-07) ──
+test("Side menu: the upright tablet's rail has 48px rows that sit together, so every page fits", () => {
+  const css = readFileSync(join(import.meta.dirname, "../../../shared/ui/components/AppShell.module.css"), "utf8");
+  assert.match(css, /\.rail \.nav \{ gap: 0; \}/);
+  assert.match(css, /\.rail \.link \{[^}]*min-height: 48px; padding: 2px;/);
+});
+
+test("Online orders: no bare Loading line while the list loads", () => {
+  assert.doesNotMatch(read("(shared)/online-orders/online-orders.sections.tsx"), /detail\.loading/);
+  for (const l of LANGS) assert.equal(json(`(shared)/online-orders/i18n/${l}.json`)["detail.loading"], undefined, l);
 });
