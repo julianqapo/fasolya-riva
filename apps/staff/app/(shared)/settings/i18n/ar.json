@@ -180,6 +180,7 @@
   "shoppc.title": "حاسوب المحل",
   "shoppc.server": "حاسوب هذا العمل",
   "shoppc.none": "لا يوجد بعد",
+  "shoppc.how": "ثبّت فاسوليا على حاسوب في محلّك؛ وسيطلب بعدها موافقتك هنا.",
   "shoppc.since": "تمت الموافقة {date}",
   "shoppc.waiting": "بانتظار الموافقة",
   "shoppc.asked": "طلبه {name} في {date}",

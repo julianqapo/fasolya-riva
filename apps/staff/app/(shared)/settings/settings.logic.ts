@@ -251,10 +251,12 @@ export function useSettings(t: T) {
     catch (e) { toast(t(errorKey(errorCode(e)))); }
     finally { await load(true); setSaving(false); }
   }, [saving, db, toast, t, load]);
+  /** The word typed: until then "Close it for good" is faded (owner, 2026-12-07: lit before typing, it looked like one tap closes). */
+  const closeReady = form.confirm.trim().toUpperCase() === t("close.word").toUpperCase();
   const closeBusiness = useCallback(async () => {
-    if (form.confirm.trim().toUpperCase() !== t("close.word").toUpperCase()) return setProblem("CONFIRM_REQUIRED");
+    if (!closeReady) return setProblem("CONFIRM_REQUIRED");
     await run(() => db.settings.closeBusiness(), t("toast.closed"));
-  }, [form.confirm, run, db, t]);
+  }, [closeReady, run, db, t]);
 
   // the business's addresses, from its link name (owner, 2026-12-06: nothing showed it once signed in)
   const slug = session?.business.slug ?? null;
@@ -270,7 +272,7 @@ export function useSettings(t: T) {
     saving, setOffered,
     win, origin, open, close, busy, problem,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
-    saveCurrency, saveRate, closeBusiness,
+    saveCurrency, saveRate, closeBusiness, closeReady,
     part, setPart, biz, bizError, retryBiz: () => void loadBiz(), openBiz,
     loc, setLoc: <K extends keyof typeof loc>(k: K, v: (typeof loc)[K]) => { setLoc((l) => ({ ...l, [k]: v })); setProblem(null); }, cities, locate, saveLocation,
     pos, posChecks: passwordChecks(pos.password), setPos: <K extends keyof typeof pos>(k: K, v: (typeof pos)[K]) => { setPos((p) => ({ ...p, [k]: v })); setProblem(null); }, savePos, savePosReset,

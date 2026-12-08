@@ -180,6 +180,7 @@
   "shoppc.title": "Shop PC",
   "shoppc.server": "This business's PC",
   "shoppc.none": "None yet",
+  "shoppc.how": "Install Fasolya on a computer at your business; it then asks for your approval here.",
   "shoppc.since": "Approved {date}",
   "shoppc.waiting": "Waiting",
   "shoppc.asked": "{name} asked {date}",

@@ -180,6 +180,7 @@
   "shoppc.title": "ܡܚܫܒܢܐ ܕܚܢܘܬܐ",
   "shoppc.server": "ܡܚܫܒܢܐ ܕܥܒܕܐ ܗܢܐ",
   "shoppc.none": "ܠܝܬ ܥܕܡܐ ܠܗܫܐ",
+  "shoppc.how": "ܐܣܩ ܦܣܘܠܝܐ ܥܠ ܚܫܒܢܐ ܒܬܓܘܪܬܟ؛ ܡܢ ܒܬܪ ܗܢܐ ܫܐܠ ܩܘܒܠܟ ܗܪܟܐ.",
   "shoppc.since": "ܐܬܩܒܠ {date}",
   "shoppc.waiting": "ܡܣܟܐ",
   "shoppc.asked": "{name} ܒܥܐ {date}",

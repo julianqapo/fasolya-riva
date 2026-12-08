@@ -216,7 +216,7 @@ export function SettingsWindows({ t, s, touch }: P) {
 
       <Modal open={w?.kind === "close"} onClose={s.close} title={t("close.button")} icon={DoorClosed} tone="danger" context={t("title")} closeLabel={t("close")}
         origin={s.origin}
-        footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="close-confirm" onClick={() => void s.closeBusiness()}>
+        footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="close-confirm" disabled={!s.closeReady} onClick={() => void s.closeBusiness()}>
           <Icon icon={DoorClosed} />{t("close.confirm")}</Button>}>
         <div className={styles.form}>
           <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("close.what")}</p>
@@ -361,7 +361,8 @@ function ShopPcCard({ t, language, s, touch }: P) {
       detail={t(`shoppc.photos_${photos.kind}`, { done: formatNumber(photos.done, language), total: formatNumber(photos.total, language) })} /> : null;
   return (
     <Card icon={Server} title={t("shoppc.title")} lines={lines}
-      extra={<><Reveal show={!!bar} gap={8}>{bar}</Reveal>
+      extra={<><Reveal show={!pc.hasServer && !pc.pending} gap={8}><p className={styles.hint}>{t("shoppc.how")}</p></Reveal>
+        <Reveal show={!!bar} gap={8}>{bar}</Reveal>
         <Reveal show={!!problem} gap={8}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} size={18} />{problem}</p></Reveal></>}>
       {pc.pending && <Button touch={touch} viewOnlyOk loading={s.busy} data-help="pc-reject" onClick={() => void s.rejectPc()}>{t("shoppc.reject")}</Button>}
       {pc.pending && <Button variant="primary" touch={touch} viewOnlyOk data-help="pc-approve"

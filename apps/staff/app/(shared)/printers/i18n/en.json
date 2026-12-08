@@ -22,7 +22,7 @@
   "forget_title": "Forget {printer}",
   "forget_warning": "Its name goes and it stops printing its sections. If it is found again, it has no name.",
   "pick": "Tap a printer to see its sections.",
-  "pick_cloud": "Open this page on the shop computer to set up a printer.",
+  "pick_cloud": "Printers are set up on the shop computer: install Fasolya on one at your business, then open this page there.",
   "empty": "No printer is set up yet.",
   "close": "Close",
   "retry": "Try again",

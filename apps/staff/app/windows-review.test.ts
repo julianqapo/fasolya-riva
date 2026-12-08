@@ -57,3 +57,22 @@ test("Bill: Send's COST_MISSING names the dish, in the toast and in the sheet", 
 test("Customers: the Active switch says what inactive means", () => {
   assert.match(read("(shared)/customers/customers.sections.tsx"), /t\("field\.active_hint"\)/);
 });
+
+// ── the third window review (owner, 2026-12-07) ──
+test("Settings: Close it for good stays faded until the word is typed, and the database step still checks it", () => {
+  assert.match(read("(shared)/settings/settings.sections.tsx"), /data-help="close-confirm" disabled=\{!s\.closeReady\}/);
+  assert.match(read("(shared)/settings/settings.logic.ts"), /if \(!closeReady\) return setProblem\("CONFIRM_REQUIRED"\)/);
+});
+
+test("Shop PC card and Printers say how to start when there is no shop PC", () => {
+  assert.match(read("(shared)/settings/settings.sections.tsx"), /show=\{!pc\.hasServer && !pc\.pending\}[^]*?t\("shoppc\.how"\)/);
+  for (const l of LANGS) {
+    assert.ok(json(`(shared)/settings/i18n/${l}.json`)["shoppc.how"], l);
+    assert.ok(json(`(shared)/printers/i18n/${l}.json`).pick_cloud, l);
+  }
+});
+
+test("Online orders: with nothing listed, Pick an order fades away instead of asking", () => {
+  assert.match(read("(shared)/online-orders/online-orders.sections.tsx"), /s\.loading \|\| s\.shown\.length > 0 \? "" : styles\.quiet/);
+  assert.match(read("(shared)/online-orders/online-orders.approved.tsx"), /a\.rows\.length > 0 \? "" : styles\.quiet/);
+});

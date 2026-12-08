@@ -4,7 +4,8 @@
 -- PURPOSE:   RECOUNT UNDER LOCK RULE: fixes ONE cached row in its own short transaction: takes the business lock, locks the row,
 --            recounts it again, and writes only if the stored value still differs, with a Log row (the system) and a
 --            system_error_log row. A closed bill whose true numbers would not balance is never changed: a critical alert
---            names it instead. Sets app.reconcile for its own transaction, so the true drawer may be below 0.
+--            names it instead; its total and paid amount are compared as numbers (0247). Sets app.reconcile for its own
+--            transaction, so the true drawer may be below 0.
 -- INPUTS:    the business, the kind, the row (or currency) id
 -- OUTPUT:    true if it corrected the row
 -- TABLES:    the cached table of that kind (update), log, system_error_log
@@ -52,7 +53,9 @@ BEGIN
     SELECT pg_catalog.jsonb_build_object('total', x.total, 'profit', x.profit, 'final_total', x.final_total, 'final_profit', x.final_profit, 'paid', x.paid) INTO v_old FROM public.reservation x WHERE x.id_business = p_id_business AND x.id = p_id FOR UPDATE;
     v_true := public.fn_reconcile_truth(p_id_business, p_kind, p_id);
     IF v_old IS NULL OR v_old = v_true THEN RETURN false; END IF;
-    IF (SELECT is_discharged FROM public.reservation WHERE id_business = p_id_business AND id = p_id) AND (v_true ->> 'final_total') <> (v_true ->> 'paid') THEN
+    -- as numbers (0247): as text a bill balanced at 0 was '0' (no dish left) against '0.000' (a payment and its refund)
+    IF (SELECT is_discharged FROM public.reservation WHERE id_business = p_id_business AND id = p_id)
+       AND (v_true ->> 'final_total')::numeric <> (v_true ->> 'paid')::numeric THEN
       PERFORM public.log_system_error(p_id_business, 'reconciliation', 'CLOSED_BILL_UNBALANCED', 'a closed bill would not balance with its true numbers; a person must look',
         pg_catalog.jsonb_build_object('stored', v_old, 'true', v_true), 'critical', 'reservation', p_id);
       RETURN false;

@@ -111,7 +111,7 @@ export function ApprovedLegend({ t, language, s }: Pick<P, "t" | "language" | "s
 export function ApprovedDetail({ t, language, s, touch, back }: P & { touch: boolean; back?: { rtl: boolean } }) {
   const a = s.approved;
   const o = a.current;
-  if (!o) return <aside className={styles.detail}>{!a.loading && <div className={styles.empty}><Icon icon={PackageCheck} /><p>{t("approved.pick")}</p></div>}</aside>;
+  if (!o) return <aside className={styles.detail}>{!a.loading && <div aria-hidden={a.rows.length === 0} className={`${styles.empty} ${a.rows.length > 0 ? "" : styles.quiet}`}><Icon icon={PackageCheck} /><p>{t("approved.pick")}</p></div>}</aside>;
   const steps = (["preparing", "done", ...(o.orderType === "delivery" ? ["shipping"] : [])] as const);
   const at = steps.indexOf(o.step as never);
   const line = (k: string, v: React.ReactNode) => <div className={styles.row}><span className={styles.dim}>{k}</span><b>{v}</b></div>;

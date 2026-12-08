@@ -21,7 +21,8 @@ even when the shop is offline; nothing touches money or stock until someone insi
   (orange, raspberry in the last 10, so the one about to expire stands out), and the total. At 30 minutes the cloud
   expires it and it leaves the list by itself (WAITING ORDER TIMEOUT RULE). A new order slides in, glows, and a message
   says "A new order arrived" (Realtime). Under the list: "3 waiting · an order not answered in 30 minutes expires".
-- **The chosen order (the detail column, the oldest until one is tapped):** how it comes, how long ago and the minutes
+- **The chosen order (the detail column, the oldest until one is tapped; with nothing listed the column stays empty, never
+  "Pick an order", owner 2026-12-07):** how it comes, how long ago and the minutes
   left, the customer's nickname; the table, the phone (a tap calls) and the address; "Dishes · untick what you cannot
   make": each dish with its tick, its quantity, its name and note, and its price at what the customer was shown (SHOWN
   PRICE RULE); the total of the ticked dishes; Reject (red words) and Approve, which says "Approve 2 of 3" when some are

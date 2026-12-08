@@ -31,7 +31,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   showed the link name. Example: the owner adds a waiter and cannot tell her what to type in "Business link name".
   Copy needs a padlock page; on the shop PC's emergency page it says to write the link down instead.
 - **Business:** three small cards, each changed in its window (ADD AND CHANGE IN A WINDOW), then **Close the business**
-  set apart in red ("Everything is kept; no one can sell any more"; moved here from under the currencies):
+  set apart in red ("Everything is kept; no one can sell any more"; moved here from under the currencies). Its window's
+  **Close it for good** stays faded until the word is typed (owner, 2026-12-07: lit before, it looked like one tap closes):
   - Where the business is (BUSINESS DIRECTORY RULE): city, street, building, directions, map point set or not; until it is
     set, the card says customers searching near the business cannot find it. The window: the city searched by name in any
     language from the fixed city list (CITY LIST RULE), street, building, directions, and **Use my current location** (the
@@ -52,7 +53,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     morning. The username is changed on the shop PC itself.
   - **Shop PC** (SERVER APPROVAL RULE; `db.shopPc`, `get_local_server_status`): the business's PC and since when, the PC
     waiting ("Ali asked 30 Nov, 09:10", or "You asked"), and what the business works on (the cloud, the shop PC, or
-    switching). **Reject** answers at once (reject_local_server: it switches nothing off). **Approve** opens its window: whose
+    switching). With no PC yet, a line says how to get one: install Fasolya on a computer at the business, and it then asks
+    for approval here (owner, 2026-12-07: "None yet" alone left the owner stuck). **Reject** answers at once (reject_local_server: it switches nothing off). **Approve** opens its window: whose
     PC becomes the server, a red warning when an older PC is switched off for good (what it has not sent is lost), and the
     fresh email sign-in it needs (approve_local_server, exactly the PC shown: SERVER_NOT_PENDING when another asked since, SERVER_ELSEWHERE
     when that PC is already another business's server).

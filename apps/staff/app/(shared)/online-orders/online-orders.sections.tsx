@@ -128,7 +128,8 @@ export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
  *  customer will read); the total; Reject and Approve, or "Approve 2 of 3". */
 export function OrderDetail({ t, language, s, touch, o, back }: P & { o: WaitingOrder | null; back?: { rtl: boolean } }) {
   const m = money(s, language);
-  if (!o) return <aside className={styles.detail}><div className={styles.empty}><Icon icon={Inbox} /><p>{t(s.loading ? "detail.loading" : "detail.none")}</p></div></aside>;
+  // nothing listed: the column stays empty, since "Pick an order" asks for what is not there (owner, 2026-12-07)
+  if (!o) return <aside className={styles.detail}><div aria-hidden={!(s.loading || s.shown.length > 0)} className={`${styles.empty} ${s.loading || s.shown.length > 0 ? "" : styles.quiet}`}><Icon icon={Inbox} /><p>{t(s.loading ? "detail.loading" : "detail.none")}</p></div></aside>;
   const problem = s.problem?.group === o.orderGroup ? s.problem.code : null;
   const busy = s.busy === o.orderGroup;
   const ticked = o.lines.filter((l) => s.isTicked(o, l.id)).length;

@@ -109,3 +109,42 @@ SELECT test.eq((public.list_month_ends('cash', true, 0) -> 'rows' -> 0 ->> 'bala
   (SELECT max(balance)::numeric FROM public.monthly_business_summary_snapshot WHERE id_business = 1), 'sorted by cash, largest first');
 SELECT test.expect_error($$SELECT public.list_month_ends('colour', true, 0)$$, 'INVALID_VALUE');
 RESET ROLE;
+
+-- CLOSED BILL AT ZERO (0247): every dish came back and its money went back, so the bill is closed and balanced at 0; when its
+-- numbers are wrong, the recount repairs them. Before 0247 it compared the true total and the true paid amount as text, '0'
+-- (no dish left) against '0.000' (the payment and its refund), called the bill unbalanced, logged CLOSED_BILL_UNBALANCED and
+-- left the wrong numbers. The bills are made by the real functions; only their saved numbers are broken, as a trigger bug would.
+SELECT test.login(1, :owner1);
+SET ROLE authenticated;
+SELECT (public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation')::bigint AS bz \gset
+SELECT public.send_order(gen_random_uuid(), :bz, '[{"id_product":1001,"quantity":1}]') -> 'id_reservation_order' ->> 0 AS lz \gset
+SELECT public.close_bill(gen_random_uuid(), :bz, 'payment', 15000, 1000, 'cash');
+SELECT public.return_items(gen_random_uuid(), :bz, ('[{"id_reservation_order": ' || :lz || ', "quantity": 1}]')::jsonb, true, 'cash', 'returned');
+RESET ROLE;
+SELECT test.eq((SELECT is_discharged AND final_total = 0 AND paid = 0 FROM public.reservation WHERE id_business = 1 AND id = :bz), true,
+  'setup: every dish back and the money back, closed at 0');
+SET session_replication_role = replica;
+UPDATE public.reservation SET total = 15000 WHERE id_business = 1 AND id = :bz;
+SET session_replication_role = origin;
+SELECT test.eq(public.fn_reconcile_fix(1, 'bill', :bz), true, 'the recount repairs a closed bill balanced at 0 (before 0247: called unbalanced)');
+SELECT test.eq((SELECT total FROM public.reservation WHERE id_business = 1 AND id = :bz), 0::numeric, 'its total is 0 again');
+SELECT test.eq((SELECT count(*) FROM public.system_error_log WHERE id_business = 1 AND error_code = 'CLOSED_BILL_UNBALANCED' AND record_id = :bz),
+  0::bigint, 'and no false alarm names it');
+
+-- a closed bill that would truly not balance is still never changed: a critical alert names it for a person to look at
+SELECT test.login(1, :owner1);
+SET ROLE authenticated;
+SELECT (public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation')::bigint AS bu \gset
+SELECT public.send_order(gen_random_uuid(), :bu, '[{"id_product":1001,"quantity":1}]') -> 'id_reservation_order' ->> 0 AS lu \gset
+SELECT public.close_bill(gen_random_uuid(), :bu, 'payment', 15000, 1000, 'cash');
+RESET ROLE;
+SET session_replication_role = replica;
+UPDATE public.reservation_order SET is_deleted = true, deleted_at = now() WHERE id_business = 1 AND id = :lu;   -- its dish gone, its 15,000 still paid
+SET session_replication_role = origin;
+SELECT test.eq(public.fn_reconcile_fix(1, 'bill', :bu), false, 'a closed bill that would not balance is not changed');
+SELECT test.eq((SELECT final_total FROM public.reservation WHERE id_business = 1 AND id = :bu), 15000::numeric, 'it keeps its numbers');
+SELECT test.eq((SELECT count(*) FROM public.system_error_log WHERE id_business = 1 AND error_code = 'CLOSED_BILL_UNBALANCED'
+  AND record_id = :bu AND severity = 'critical'), 1::bigint, 'a critical alert names it');
+SET session_replication_role = replica;
+UPDATE public.reservation_order SET is_deleted = false, deleted_at = NULL WHERE id_business = 1 AND id = :lu;   -- as it was, for the files after this one
+SET session_replication_role = origin;
