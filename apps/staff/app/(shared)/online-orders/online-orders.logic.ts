@@ -17,12 +17,12 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for; anything else shows the general message (error.UNKNOWN). */
 const KNOWN = ["COST_MISSING", "PRICE_MISSING", "NEGATIVE_VALUE", "INVALID_VALUE", "ORDER_NOT_PENDING", "PRICE_CHANGED", "NOTE_REQUIRED", "PRODUCT_UNAVAILABLE", "INSUFFICIENT_STOCK",
-  "CUSTOMER_CANCELLED", "BILL_CLOSED", "CLOUD_NOT_PAIRED", "CLOUD_LOGIN_REFUSED", "CLOUD_UNREACHABLE",
+  "CUSTOMER_CANCELLED", "ORDER_EXPIRED", "BILL_CLOSED", "CLOUD_NOT_PAIRED", "CLOUD_LOGIN_REFUSED", "CLOUD_UNREACHABLE",
   "SERVER_REPLACED",
   "STATUS_ALREADY_CHANGED", "STATUS_NOT_ALLOWED", "REFUND_FIRST", "NOT_FOUND", "ALREADY_CANCELLED", "REQUEST_KEY_REUSED",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED"];
 /** Answers after which the order is no longer waiting for this staff member (sql/RULES.md, Approval order). */
-const LEFT_THE_LIST = ["ORDER_NOT_PENDING", "CUSTOMER_CANCELLED", "BILL_CLOSED"];
+const LEFT_THE_LIST = ["ORDER_NOT_PENDING", "CUSTOMER_CANCELLED", "ORDER_EXPIRED", "BILL_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 const MINUTE = 60_000;

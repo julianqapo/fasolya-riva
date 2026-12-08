@@ -245,10 +245,15 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
     const after = await setStatus([...ticked.map((r) => ({ id: r.id, status: "approved", id_staff: claims.id_staff, approved_at: now().toISOString() })),
       ...rejectItems]);
     const approved = ticked.filter((r) => after.some((a) => a.id === r.id && a.status === "approved"));
-    // the customer cancelled (or it expired) a moment ago: never on the bill, nothing cooked
+    // why a ticked dish was not approved a moment ago, each with its own code (CLEAR ERRORS): the customer cancelled it, it
+    // ran out of time, or another tablet answered it. Example: an order expires as Accept is tapped; the waiter must not be
+    // told the customer cancelled it.
+    const missed = ticked.filter((r) => !approved.includes(r)).map((r) => after.find((a) => a.id === r.id)?.status);
+    const why = missed.includes("cancelled") ? "CUSTOMER_CANCELLED" : missed.includes("expired") ? "ORDER_EXPIRED" : "ORDER_NOT_PENDING";
+    // never on the bill, nothing cooked
     if (!approved.length) {
       keep(group, null);
-      throw new OrderError(409, "CUSTOMER_CANCELLED", "the customer cancelled just now; it is not on the bill");
+      throw new OrderError(409, why, `${why}: none of it was approved just now; it is not on the bill`);
     }
 
     // 3. BILL here: only what the cloud approved
@@ -262,7 +267,7 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
     }
     keep(group, null);
     if (approved.length < ticked.length) {
-      throw new OrderError(409, "CUSTOMER_CANCELLED", `the customer cancelled part of it just now; the rest is on bill #${result.id_reservation}`);
+      throw new OrderError(409, why, `${why}: part of it was not approved just now; the rest is on bill #${result.id_reservation}`);
     }
     return { ...result, rejected: [...rejectedIds] };
   }

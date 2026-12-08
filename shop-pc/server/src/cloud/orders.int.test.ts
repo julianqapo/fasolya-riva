@@ -315,7 +315,7 @@ test("the cloud approved, then the bill refuses it (the table paid meanwhile): a
   assert.equal(await restarted.waiting(), false, "a dish the bill refused never holds the move back to the cloud");
 });
 
-test("the customer cancels at the same second: never on the bill, the stock never moves, the waiter is told", { skip }, async () => {
+test("the customer cancels, or the order expires, at the same second: never on the bill, the stock never moves, the waiter is told", { skip }, async () => {
   reset();
   const o = order();
   cloudState.beforeSet = () => { o.rows[0].status = "cancelled"; };
@@ -327,6 +327,12 @@ test("the customer cancels at the same second: never on the bill, the stock neve
   cloudState.beforeSet = () => { p.rows[1].status = "cancelled"; };
   assert.equal(await codeOf(await approve(p.group)), "CUSTOMER_CANCELLED");
   assert.deepEqual((await linesOn(p.rows.map((r) => r.id))).map((l) => Number(l.id_pending)), [p.rows[0].id]);
+  // it ran out of time at that second: said so, never "the customer cancelled" (before: CUSTOMER_CANCELLED)
+  reset();
+  const e = order();
+  cloudState.beforeSet = () => { e.rows[0].status = "expired"; };
+  assert.equal(await codeOf(await approve(e.group)), "ORDER_EXPIRED");
+  assert.deepEqual(await linesOn([e.rows[0].id]), [], "an expired order is never on the bill");
   // sent again by the customer and accepted: it is cooked, once
   reset();
   o.rows[0].status = "pending";

@@ -138,6 +138,7 @@
   "error.REFUND_FIRST": "Something was paid. Give the money back on the bill first, then cancel.",
   "error.NOT_FOUND": "This order is no longer here. The list was refreshed.",
   "error.CUSTOMER_CANCELLED": "The customer cancelled just now. What they cancelled is not on the bill.",
+  "error.ORDER_EXPIRED": "This order ran out of time just now, before it was accepted. It is not on the bill.",
   "error.BILL_CLOSED": "That table's bill is already closed, so the order can't go on it.",
   "help.view.summary": "Switch between orders waiting for you and approved orders on their way.",
   "help.view.step.1": "Tap Approved to follow takeaway and delivery orders until they leave.",

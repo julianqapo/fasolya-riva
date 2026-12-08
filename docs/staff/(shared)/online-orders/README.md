@@ -82,7 +82,8 @@ even when the shop is offline; nothing touches money or stock until someone insi
   reject.
 - On the shop PC (hybrid), each of these also leaves the list with a red message (sql/RULES.md, How the shop PC does it):
   the customer cancelled at that same second, so what they cancelled is not on the bill (CUSTOMER_CANCELLED; the rest of
-  the order is); the table's bill is already closed (BILL_CLOSED).
+  the order is); it ran out of time at that same second, so it is not on the bill (ORDER_EXPIRED; before, the shop PC called
+  that CUSTOMER_CANCELLED, and the waiter thought the customer changed their mind); the table's bill is already closed (BILL_CLOSED).
 - On the shop PC, accepting or refusing needs the internet: the cloud answers before anything goes on a bill
   (CLOUD_UNREACHABLE, below). The order keeps waiting, with nothing printed. Example: the internet drops as Ali accepts
   Sara's pizza; nothing prints, and he accepts it again once the internet is back.
