@@ -23,7 +23,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   tips; the cash put in, taken out or handed out as tips (tap to cancel); **Cash in or out**.
 - **Windows** (ADD AND CHANGE IN A WINDOW): an expense (kind, paid to, a note, paid by, the number pad with the currency
   beside the amount); the kinds (add, rename, remove: old expenses keep theirs); cash in or out (put in, taken out, tips
-  handed out; what is in the drawer now; the pad); cancel (a reason; the cash comes back to the drawer).
+  paid; what is in the drawer now; the pad); cancel (a reason; the cash comes back to the drawer).
+  With no kind yet, the expense window says so and shows **Add kind**: the Kinds window opens over it with Back, and Back
+  returns to the expense with what was typed and a kind chosen (owner, 2026-12-07). Why: every expense needs a kind;
+  before, a new business typed the whole expense and Save only answered KIND_REQUIRED, with no way to make one there.
 - Every add carries a request key; a double tap or "Try again" saves it once. The drawer never goes below zero and tips
   handed out never above the tips (the database refuses: INSUFFICIENT_FUNDS, TIPS_EXCEEDED).
   Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:

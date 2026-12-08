@@ -341,6 +341,14 @@ export function useBill(t: T, language: string) {
     return { amount: payAmount, idCurrency: pay.idCurrency, method: pay.method, change, changeIdCurrency: base.id, keepChange,
       payFor: keepChange && due > 0 ? due : undefined };
   };
+  // closing, after a payment was saved: the window stays for the next part; the form starts again on what is left now
+  const payFormAgain = async (id: number) => {
+    const next = await withTimeout(db.bills.bill(id));
+    setBill(next);
+    const l = Math.max(0, roundMoney(leftToPay(next) - debtAmount - writeOffAmount));
+    setPay((f) => ({ ...f, idCurrency: next.base.id, amount: l ? amountText(l) : "" })); setPayAuto(true);
+    setExtraWay(null); setBack("");
+  };
   const savePayment = useCallback(async () => {
     if (!bill) return;
     const p = payment();
@@ -350,14 +358,8 @@ export function useBill(t: T, language: string) {
       await withTimeout(db.bills.pay(keyFor("pay"), bill.id, p));
       keys.current.delete("pay");
       toast(t("toast.paid"));
-      if (win?.kind === "close") {
-        // closing: the window stays for the next part; the form starts again on what is left now
-        const next = await withTimeout(db.bills.bill(bill.id));
-        setBill(next);
-        const l = Math.max(0, roundMoney(leftToPay(next) - debtAmount - writeOffAmount));
-        setPay((f) => ({ ...f, idCurrency: next.base.id, amount: l ? amountText(l) : "" })); setPayAuto(true);
-        setExtraWay(null); setBack("");
-      } else { done(); await load(true); }
+      if (win?.kind === "close") await payFormAgain(bill.id);
+      else { done(); await load(true); }
     } catch (e) {
       fail(e, "pay");
       // another tablet paid meanwhile: show the bill as it is now, so the cashier sees what is left
@@ -432,10 +434,15 @@ export function useBill(t: T, language: string) {
   const closeBill = useCallback(async () => {
     if (!bill) return;
     setProblem(null);
-    // what stops Close, each with its own words: a payment typed but not saved, money still to settle, or a debt and
-    // write-off bigger than what is left
-    if (still > 0 && payAmount && (way === "pay" || !payAuto)) return setProblem("SAVE_PAYMENT_FIRST");
-    if (still > 0) return setProblem("BILL_UNPAID");
+    // a payment typed and not saved yet that covers what is left is saved by Close itself, then the bill closes: one tap
+    // for the usual "the table pays it all" (owner, 2026-12-07). One that covers only part must be saved first, so the
+    // rest can be settled; without a rate the payment's own save says RATE_MISSING.
+    const payFirst = still > 0 && !!payAmount && (way === "pay" || !payAuto);
+    if (payFirst && handedBase !== null && handedBase < still) return setProblem("SAVE_PAYMENT_FIRST");
+    const typedPayment = payFirst ? payment() : null;
+    if (typeof typedPayment === "string") return setProblem(typedPayment);
+    // what else stops Close, each with its own words: money still to settle, or a debt and write-off bigger than what is left
+    if (still > 0 && !payFirst) return setProblem("BILL_UNPAID");
     if (still < 0) return setProblem("TOO_MUCH_SETTLED");
     if (debtAmount > 0 && customer === null && seat === null) return setProblem("CUSTOMER_REQUIRED");
     // a guest with the app: only a debt they confirmed, for exactly what they confirmed (the database checks it again)
@@ -453,7 +460,17 @@ export function useBill(t: T, language: string) {
     if (writeOffAmount > 0 && !note.trim()) return setProblem("NOTE_REQUIRED");
     setBusy(true);
     try {
-      let settle: Settle = { way: "none", refundMethod };
+      // the payment alone settles it: close_bill takes it in the same transaction, so a refused close saves nothing
+      const payInClose = !!typedPayment && debtAmount === 0 && writeOffAmount === 0;
+      if (typedPayment && !payInClose) {
+        // with a debt or write-off, close_bill takes only those ('split'): the payment is saved first, with the key Save
+        // payment uses, so Try again after a lost reply never pays twice
+        await withTimeout(db.bills.pay(keyFor("pay"), bill.id, typedPayment));
+        keys.current.delete("pay");
+        // saved: the typed amount must never be sent again with a new key, even if the bill cannot be read back now
+        await payFormAgain(bill.id).catch(() => { setPayAuto(false); setPay((f) => ({ ...f, amount: "" })); });
+      }
+      let settle: Settle = payInClose ? { way: "payment", ...typedPayment } : { way: "none", refundMethod };
       if (debtAmount > 0 || writeOffAmount > 0) {
         const request = debtAmount > 0 && seat !== null ? requestOf(seat) : null;
         let idCustomer = debtAmount === 0 || request ? null : customer === "new" ? null : (customer as number);
@@ -471,11 +488,13 @@ export function useBill(t: T, language: string) {
       keys.current.delete("close");
       toast(t("toast.closed")); close(); router.push("/floor/");
     } catch (e) {
-      fail(e, "close");
+      fail(e, keys.current.has("pay") ? "pay" : "close");
+      // another tablet paid meanwhile: show the bill as it is now, so the cashier sees what is left
+      if (errorCode(e) === "BILL_CHANGED") await load(true).catch(() => undefined);
       // the guest's answer changed meanwhile (taken back, denied, another amount): show the list as it is now
       if (seat !== null) await loadDebts();
     } finally { setBusy(false); }
-  }, [bill, still, way, payAmount, payAuto, debtAmount, writeOffAmount, refundMethod, note, customer, customers, newCustomer, seat, seatName, requestOf,
+  }, [bill, still, way, payAmount, payAuto, handedBase, pay, change, extraWay, back, load, debtAmount, writeOffAmount, refundMethod, note, customer, customers, newCustomer, seat, seatName, requestOf,
     loadDebts, db, toast, t, router]);
 
   // the table's join link, for its QR: only an open bill at a table; a takeaway has nobody seated to join

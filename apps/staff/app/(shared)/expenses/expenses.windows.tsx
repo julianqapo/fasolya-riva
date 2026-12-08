@@ -45,8 +45,11 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
         {d && (
           <div className={styles.wrap}><div className={styles.grid2}>
             <div className={styles.form}>
-              <Select label={t("kind")} touch={touch} value={s.form.idType ? String(s.form.idType) : ""} placeholder={t("choose")}
-                options={d.types.map((x) => ({ value: String(x.id), label: x.name }))} onChange={(e) => s.setForm("idType", Number(e.target.value))} />
+              {d.types.length > 0
+                ? <Select label={t("kind")} touch={touch} value={s.form.idType ? String(s.form.idType) : ""} placeholder={t("choose")}
+                    options={d.types.map((x) => ({ value: String(x.id), label: x.name }))} onChange={(e) => s.setForm("idType", Number(e.target.value))} />
+                : <div className={`${styles.fact} ${styles.factAction}`}><span>{t("no_kinds")}</span>
+                    <Button touch={touch} data-help="expense-kind-add" onClick={s.kindsFromExpense}><Icon icon={Plus} />{t("add_kind")}</Button></div>}
               <div className={styles.pair}>
                 <Input label={t("paid_to")} touch={touch} maxLength={200} value={s.form.recipient} onChange={(e) => s.setForm("recipient", e.target.value)} />
                 <Input label={t("note")} touch={touch} maxLength={200} value={s.form.note} onChange={(e) => s.setForm("note", e.target.value)} />
@@ -61,7 +64,8 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
       </Modal>
 
       {/* the kinds of expense */}
-      <Modal open={w?.kind === "types"} onClose={s.close} title={t("kinds")} icon={Settings2} context={t("title")} closeLabel={t("close")} origin={s.origin}>
+      <Modal open={w?.kind === "types"} onClose={s.close} title={t("kinds")} icon={Settings2} context={t(w?.kind === "types" && w.back ? "add_expense" : "title")}
+        closeLabel={t("close")} origin={s.origin} back={w?.kind === "types" && w.back ? { label: t("add_expense"), onBack: s.backToExpense } : undefined}>
         {d && (
           <div className={styles.form}>
             <div className={styles.addRow}>

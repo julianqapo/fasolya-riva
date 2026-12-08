@@ -28,7 +28,7 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   is Cooking and what is Ready; when the bill was asked for; for a reserved table, the booking's time and how many come;
   Left to pay (when something is paid) and the Total; **Wants bill** (the waiter marks the table, or takes the mark off;
   it ends by itself once the bill is paid in full or closed, set_bill_request), **Move** (a window with the free tables:
-  a tap moves the bill there with every dish, payment and joined customer, move_bill); Edit table (its window: number, label, open or closed, Remove) and Open bill (its bill, or a new one if it is free).
+  a tap moves the bill there with every dish, payment and joined customer, move_bill; faded while no table is free, since its window would only say so: owner, 2026-12-07); Edit table (its window: number, label, open or closed, Remove) and Open bill (its bill, or a new one if it is free).
   Until a table is tapped, the first busy one is shown.
 - **Phone:** the tables three to a row; a tap opens the table's bill (a free one gets a new bill). Add table and Takeaway
   sit in the bar under the thumb.

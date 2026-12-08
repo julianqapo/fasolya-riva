@@ -24,7 +24,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   view_reports and manage_menu (COST READ RULE).
 - **The chosen product (the detail column, the first until one is tapped):** its section, kind and unit, its name and
   price; its **photos** (below); its name in each of the four languages; its price and kitchen cost (made here) or what is in stock (bought);
-  On sale (a switch: sold out for today in one tap); Remove, Change price and Edit (the product window).
+  On sale (a switch: sold out for today in one tap); Remove and Edit (the product window, where the price is changed too: owner, 2026-12-07, one button, since both opened the same window).
 - **Photos (owner, 2026-11-27, as designed in the studio):** up to 3 square tiles, the main one marked "Main" (the one
   customers see first; the first photo added is the main one), and **+ Photo** while there are fewer than 3. + Photo
   opens a window: choose a photo from the device (or its camera); it is made at most 1280px and WebP before it is shown

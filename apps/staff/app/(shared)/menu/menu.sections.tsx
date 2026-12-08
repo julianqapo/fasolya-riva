@@ -157,8 +157,8 @@ export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
 }
 
 /** The chosen product in the detail column (on the phone, its own screen with Back): its section, kind and unit, its name
- *  and price; its name in each language; its money (price, and the kitchen cost or what is in stock); On sale; Remove,
- *  Change price and Edit (the product window). */
+ *  and price; its name in each language; its money (price, and the kitchen cost or what is in stock); On sale; Remove and
+ *  Edit (the product window, the price included). */
 export function ProductDetail({ t, language, s, touch, back }: P & { back?: { rtl: boolean } }) {
   const p = s.shown;
   if (!p) return <aside className={styles.detail}>{!s.tableLoading && <div className={styles.empty}><Icon icon={UtensilsCrossed} /><p>{t("detail.none")}</p></div>}</aside>;
@@ -190,7 +190,6 @@ export function ProductDetail({ t, language, s, touch, back }: P & { back?: { rt
       <div className={styles.acts}>
         <Button variant="quietDanger" touch={touch} data-help="product-remove" onClick={(e) => s.askRemove("product", p.id, e.currentTarget.getBoundingClientRect())}>
           {t("remove")}</Button>
-        <Button touch={touch} data-help="price-change" onClick={() => s.openProduct(p)}>{t("price.change")}</Button>
         <Button variant="primary" touch={touch} data-help="product-edit" onClick={() => s.openProduct(p)}>{t("edit")}</Button>
       </div>
     </aside>

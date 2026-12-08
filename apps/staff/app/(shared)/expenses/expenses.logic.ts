@@ -23,7 +23,8 @@ const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FO
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 export type CashWay = "in" | "out" | "tips";
-type Win = { kind: "expense" } | { kind: "types" } | { kind: "cash" } | { kind: "cancel_expense"; expense: ExpenseRow } | { kind: "cancel_cash"; move: CashMove };
+// types with back: opened from the expense window (no kind yet), Back returns to it with what was typed
+type Win = { kind: "expense" } | { kind: "types"; back?: boolean } | { kind: "cash" } | { kind: "cancel_expense"; expense: ExpenseRow } | { kind: "cancel_cash"; move: CashMove };
 
 export function useExpenses(t: T) {
   const { db } = useServices();
@@ -97,6 +98,18 @@ export function useExpenses(t: T) {
     if (w.kind === "types") { setTypeNames(Object.fromEntries((data?.types ?? []).map((x) => [x.id, x.name]))); setNewType(""); }
   }, [data]);
   const close = useCallback(() => setWin(null), []);
+  // Add expense with no kind yet: the Kinds window over it, keeping what was typed and the expense's own request key
+  const expenseKey = useRef<string | null>(null);
+  const kindsFromExpense = useCallback(() => {
+    expenseKey.current = key.current; key.current = null;
+    setProblem(null); setNewType(""); setTypeNames(Object.fromEntries((data?.types ?? []).map((x) => [x.id, x.name])));
+    setWin({ kind: "types", back: true });
+  }, [data]);
+  const backToExpense = useCallback(() => {
+    key.current = expenseKey.current; setProblem(null);
+    setForm((f) => (data?.types.some((x) => x.id === f.idType) ? f : { ...f, idType: data?.types[0]?.id ?? 0 }));
+    setWin({ kind: "expense" });
+  }, [data]);
   const run = useCallback(async (work: () => Promise<unknown>, message: string, keepOpen = false) => {
     setBusy(true); setProblem(null);
     try { await withTimeout(work()); toast(message); if (!keepOpen) setWin(null); key.current = null; await load(true); return true; }
@@ -142,7 +155,7 @@ export function useExpenses(t: T) {
     tableLoading: page === null && pageError === null, pageError, retryPage: () => void loadPage(), shown, month: page?.month ?? null,
     sort, setSort, paging: { loaded: shown.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     part, setPart,
-    win, origin, open, close, busy, problem,
+    win, origin, open, close, kindsFromExpense, backToExpense, busy, problem,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => {
       setForm((f) => ({ ...f, [k]: v, ...(k === "idCurrency" ? { amount: "" } : {}) })); setProblem(null);
     },

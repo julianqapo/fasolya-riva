@@ -59,8 +59,12 @@ kitchen, what was paid, what is left, and closing it.
   window filled in follows it while the debt is typed. Why: otherwise the debtor's part looked like the payer's extra, and
   the tip went into the bill. Example: 31,500 left, 10,000 on Omar's debt, Sara hands 25,000: her share is 21,500, the
   3,500 extra is a tip, all back or part back, and the payment is saved with that share (p_pay_for), so the database splits
-  the same way; another tablet paying meanwhile answers BILL_CHANGED and the bill reloads. Close says what still stops it,
-  each in its own words: a payment typed but not saved (SAVE_PAYMENT_FIRST), money still to settle (BILL_UNPAID), or a
+  the same way; another tablet paying meanwhile answers BILL_CHANGED and the bill reloads. A payment typed and not saved yet that
+  covers what is left is saved by Close itself: one tap when the table pays it all. Alone, it goes inside close_bill (its
+  'payment' way), one transaction, so a refused close saves nothing; beside a debt or write-off it is saved first, with Save
+  payment's own request key, so Try again never pays twice (owner, 2026-12-07; before, "Exactly 30,000" was filled in and Close still answered "save the payment
+  first"). Close says what still stops it,
+  each in its own words: a payment typed that covers only part (SAVE_PAYMENT_FIRST: save it, then settle the rest), money still to settle (BILL_UNPAID), or a
   debt and write-off bigger than what is left (TOO_MUCH_SETTLED, also shown under the totals before Close is tapped); a
   payment when the debt and write-off already cover everything is NOTHING_DUE. The database refuses any close that is not
   exact (BILL_UNPAID). Paid above the total (a dish cancelled after paying):

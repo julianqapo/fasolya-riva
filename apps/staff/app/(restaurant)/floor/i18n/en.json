@@ -110,6 +110,7 @@
   "help.ask.step.1": "Tap it when guests ask for the bill. It ends by itself once they pay.",
   "help.move.summary": "Moves the bill to another free table, with every dish on it.",
   "help.move.step.1": "Tap Move, then the free table the guests went to.",
+  "help.move.step.2": "Faded while no table is free: there is nowhere to move it.",
   "help.moveto.summary": "The bill moves to this table.",
   "help.moveto.step.1": "Tap the table the guests sit at now.",
   "error.move.PLACE_TAKEN": "Someone just opened a bill at this table. Pick another free table.",

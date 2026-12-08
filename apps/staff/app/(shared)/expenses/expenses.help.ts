@@ -14,6 +14,7 @@ export const expensesHelp: PageHelp = {
     { id: "expense-method", title: "paid_by", summary: "help.method.summary", steps: ["help.method.step.1"] },
     { id: "expense-save", title: "save_expense", summary: "help.save.summary", steps: ["help.save.step.1"] },
     { id: "expense", title: "help.expense.title", summary: "help.expense.summary", steps: ["help.expense.step.1"] },
+    { id: "expense-kind-add", title: "add_kind", summary: "help.kind_first.summary", steps: ["help.kind_first.step.1"] },
     { id: "kinds", title: "kinds", summary: "help.kinds.summary", steps: ["help.kinds.step.1"] },
     { id: "kind-add", title: "add", summary: "help.kind_add.summary", steps: ["help.kind_add.step.1"] },
     { id: "kind-save", title: "save", summary: "help.kind_save.summary", steps: ["help.kind_save.step.1"] },

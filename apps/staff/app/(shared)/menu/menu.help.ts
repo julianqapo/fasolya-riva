@@ -10,8 +10,7 @@ export const menuHelp: PageHelp = {
   notes: ["help.note.1", "help.note.2"],
   buttons: [
     { id: "back", title: "title", summary: "help.back.summary", steps: ["help.back.step.1"] },
-    { id: "price-change", title: "price.change", summary: "help.price.summary", steps: ["help.price.step.1"] },
-    { id: "product-edit", title: "edit", summary: "help.edit.summary", steps: ["help.edit.step.1"] },
+    { id: "product-edit", title: "edit", summary: "help.edit.summary", steps: ["help.edit.step.1", "help.edit.step.2"] },
     { id: "section-pick", title: "help.section_pick.title", summary: "help.section_pick.summary", steps: ["help.section_pick.step.1"] },
     { id: "section-add", title: "section.add", summary: "help.section_add.summary", steps: ["help.section_add.step.1", "help.section_add.step.2"] },
     { id: "section-edit", title: "section.edit", summary: "help.section_edit.summary", steps: ["help.section_edit.step.1", "help.section_edit.step.2"] },

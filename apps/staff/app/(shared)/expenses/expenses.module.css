@@ -61,6 +61,7 @@
   color: var(--accent-highlight-text); font-size: 14px; }
 .fact { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 10px; background: var(--bg-surface); color: var(--text-secondary); }
 .fact strong { color: var(--text-primary); font-size: 17px; }
+.factAction { align-items: center; }   /* a fact with its button (Add expense with no kind yet) */
 .hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
 .wrap { container-type: inline-size; }
 .grid2 { display: grid; gap: 16px; }

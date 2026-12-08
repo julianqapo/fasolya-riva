@@ -175,7 +175,8 @@ export function TableDetail({ t, language, s, touch }: P) {
       <div className={styles.acts}>
         {b && <Button touch={touch} data-help="bill-ask" disabled={s.busy} aria-pressed={!!b.billRequestedAt} onClick={() => void s.requestBill(b)}>
           <Icon icon={HandCoins} />{t(b.billRequestedAt ? "bill_unask" : "bill_ask")}</Button>}
-        {b && x.kind === "table" && <Button touch={touch} data-help="bill-move" disabled={s.busy}
+        {b && x.kind === "table" && <Button touch={touch} data-help="bill-move"
+          disabled={s.busy || s.freePlaces.length === 0} title={s.freePlaces.length === 0 ? t("move_none") : undefined}
           onClick={(e) => s.openMove(b, e.currentTarget.getBoundingClientRect())}><Icon icon={ArrowRightLeft} />{t("move")}</Button>}
         {x.kind === "table" && (
           <Button touch={touch} data-help="table-edit" onClick={(e) => s.openTable(x.place, e.currentTarget.getBoundingClientRect())}>

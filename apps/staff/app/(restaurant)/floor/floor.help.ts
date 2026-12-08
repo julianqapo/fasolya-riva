@@ -13,7 +13,7 @@ export const floorHelp: PageHelp = {
     { id: "table", title: "help.table.title", summary: "help.table.summary", steps: ["help.table.step.1", "help.table.step.2"] },
     { id: "open-bill", title: "open_bill", summary: "help.open.summary", steps: ["help.open.step.1"] },
     { id: "bill-ask", title: "bill_ask", summary: "help.ask.summary", steps: ["help.ask.step.1"] },
-    { id: "bill-move", title: "move", summary: "help.move.summary", steps: ["help.move.step.1"] },
+    { id: "bill-move", title: "move", summary: "help.move.summary", steps: ["help.move.step.1", "help.move.step.2"] },
     { id: "move-to", title: "move", summary: "help.moveto.summary", steps: ["help.moveto.step.1"] },
     { id: "table-edit", title: "table.edit", summary: "help.edit.summary", steps: ["help.edit.step.1"] },
     { id: "takeaway", title: "takeaway", summary: "help.takeaway.summary", steps: ["help.takeaway.step.1"] },
