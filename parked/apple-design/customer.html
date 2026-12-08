@@ -261,6 +261,23 @@
 .fr-ph{position:relative;width:84px;height:84px;border-radius:16px;display:grid;place-items:center;font-size:40px;flex:none}
 .fr-ph .add,.fr-ph .inc{top:auto;bottom:-6px;inset-inline-end:-6px}
 .fr-ph .inc{position:absolute;min-width:28px;height:28px;border-radius:99px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:700 13px var(--f);padding:0 8px;box-shadow:var(--e2)}
+/* the menu's two views (owner, 2026-12-07): rows as before, or cards with the photo on top, as many in a row as fit */
+.vsw{display:flex;background:var(--fill);border-radius:8px;padding:2px;flex:none;align-self:flex-start}
+.vsw span{width:32px;height:28px;border-radius:6px;display:grid;place-items:center;color:var(--label2);cursor:pointer;font-size:17px;transition:background .2s,box-shadow .2s}
+.vsw span.on{background:var(--bg);color:var(--label);box-shadow:0 1px 3px rgba(0,0,0,.15)}.dark .vsw span.on{background:#636366}
+.fr-chiprow{display:flex;gap:8px;align-items:flex-start}.fr-chiprow .hrow{flex:1;min-width:0}
+.fr-tools{display:flex;gap:8px;align-items:center}
+.fr-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:4px 0 8px}
+.fr-card{display:flex;flex-direction:column;border-radius:18px;background:var(--bg);box-shadow:var(--e1),0 0 0 .5px var(--sep);overflow:hidden;cursor:pointer;transition:transform .2s,box-shadow .2s}
+.fr-card:hover{transform:translateY(-2px);box-shadow:var(--e2),0 0 0 .5px var(--sep)}.fr-card:active{transform:scale(.97)}
+.fr-cph{position:relative;aspect-ratio:1;display:grid;place-items:center;font-size:64px}
+.fr-cph.nop{font:600 40px var(--f);color:var(--label2);background:var(--fill)!important}
+.fr-cph .add,.fr-cph .inc{top:auto;bottom:8px;inset-inline-end:8px}
+.fr-cph .inc{position:absolute;min-width:28px;height:28px;border-radius:99px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:700 13px var(--f);padding:0 8px;box-shadow:var(--e2)}
+.fr-card .txt{display:flex;flex-direction:column;gap:4px;padding:10px 12px 12px}
+.fr-card b{font:600 15px var(--f);line-height:1.25}.fr-card .amt{font:600 14px var(--f);color:var(--label2)}
+.fr-ph.nop{width:48px;height:48px;border-radius:12px;font:600 18px var(--f);color:var(--label2);background:var(--fill)!important}
+.fr-ph.nop .add,.fr-ph.nop .inc{min-width:24px;width:auto;height:24px;bottom:-4px;inset-inline-end:-4px;font-size:15px;padding:0 4px}
 .ipad .fr-dishes,.mac .fr-dishes{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
 .ipad .fr-dish,.mac .fr-dish{border:0;padding:12px 12px 12px 16px;border-radius:18px;background:var(--bg);box-shadow:var(--e1),0 0 0 .5px var(--sep)}
 .look-fresh .row .logo{width:36px;height:36px;font-size:13px;border-radius:10px}
@@ -413,6 +430,7 @@
   <div class="seg" id="look"><button class="on" data-v="fresh">Fresh (new layout)</button><button data-v="pass">Pass (new layout)</button><button data-v="blanc">Blanc shop</button><button data-v="market">Market (lists)</button><button data-v="poster">Poster (bold)</button><button data-v="soft">Soft (rounded)</button><button data-v="photo">Photo first</button><button data-v="menu">Menu card</button><button data-v="tiles">Tiles</button><button data-v="mono">Mono</button></div>
   <div class="seg" id="dev"><button data-v="mac">MacBook</button><button data-v="ipad">iPad</button><button class="on" data-v="iphone">iPhone</button></div>
   <div class="seg" id="mode"><button class="on" data-v="light">Light</button><button data-v="dark">Dark</button></div>
+  <div class="seg" id="photos"><button class="on" data-v="with">Menu with photos</button><button data-v="without">Without photos</button></div>
   <div class="seg" id="dir"><button class="on" data-v="ltr">LTR</button><button data-v="rtl">RTL</button></div>
   <div class="seg"><button id="reset">Reset data</button></div>
 </div>
@@ -440,6 +458,8 @@ const P={home:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d
  check:'<path d="M20 6 9 17l-5-5"/>',
  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
  clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+ rows:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+ cards:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
  gift:'<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>'};
 const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24">${P[n]}</svg>`;
 const f=n=>Math.round(n).toLocaleString('en')+' IQD';
@@ -477,7 +497,7 @@ function seed(){return {
   {k:'chat',j:41,t:'Sara wants to chat',s:'At Riva, table 4 · Every chat starts with a yes',time:'2 min'}]};}
 
 const STEPS=['Sent','Approved','Preparing','Ready','Done'];
-let S,U={lstep:'email',look:'fresh',ttab:0,chat:43,msg:'',hsel:'riva',v:'iphone',dark:false,rtl:false,page:'home',slug:'riva',last:'',type:0,near:false,q:'',sec:0,kind:0,osel:0,pd:false,modal:null,toast:''};
+let S,U={lstep:'email',look:'fresh',ttab:0,chat:43,msg:'',hsel:'riva',v:'iphone',dark:false,rtl:false,page:'home',slug:'riva',last:'',type:0,near:false,q:'',sec:0,kind:0,osel:0,pd:false,modal:null,toast:'',photos:true,mview:JSON.parse(localStorage.getItem('customer:mview')||'{}')};
 const place=s=>S.places.find(p=>p.slug===s);
 const ini=n=>n.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
 const cart=s=>S.cart[s]||(S.cart[s]={});
@@ -599,16 +619,23 @@ const FRESH={
    const p=place(U.slug);if(p.t!=='restaurant')return PAGES.place.render(v);
    const c=cart(p.slug),L=cartLines(p.slug),n=cartQty(p.slug);
    const {kinds,where,detail,pbar}=orderBits(p);
-   const dish=i=>{const [e,nm,pr]=FOOD[i];return `<div class="fr-dish" data-a="${p.open?'add:'+i:'toast:'+p.n+' is not taking orders right now'}"><div class="grow"><b>${nm}</b><span class="sub">${DESC[i]}</span><span class="amt">${f(pr)}</span></div>
-     <div class="fr-ph" style="background:color-mix(in srgb,${p.col} 14%,var(--bg))">${e}${c[i]?`<span class="inc">${c[i]}</span>`:p.open?'<span class="add">+</span>':''}</div></div>`};
+   // a dish's picture: its photo, or its first letter on a grey tile when the place has none (the "Photos" switch above)
+   const pic=(i,cls)=>{const [e,nm]=FOOD[i];const badge=c[i]?`<span class="inc">${c[i]}</span>`:p.open?'<span class="add">+</span>':'';
+     return U.photos?`<div class="${cls}" style="background:color-mix(in srgb,${p.col} 14%,var(--bg))">${e}${badge}</div>`:`<div class="${cls} nop">${nm[0]}${badge}</div>`};
+   const tap=i=>p.open?'add:'+i:'toast:'+p.n+' is not taking orders right now';
+   const dish=i=>{const [,nm,pr]=FOOD[i];return `<div class="fr-dish" data-a="${tap(i)}"><div class="grow"><b>${nm}</b><span class="sub">${DESC[i]}</span><span class="amt">${f(pr)}</span></div>${pic(i,'fr-ph')}</div>`};
+   const card=i=>{const [,nm,pr]=FOOD[i];return `<div class="fr-card" data-a="${tap(i)}">${pic(i,'fr-cph')}<div class="txt"><b>${nm}</b><span class="amt">${f(pr)}</span></div></div>`};
+   // first view: cards when at least half the dishes have a photo, else rows; the customer's own choice wins, kept per place on the device
+   const view=U.mview[p.slug]||(U.photos?'cards':'rows');
+   const vsw=`<div class="vsw">${['rows','cards'].map(x=>`<span class="${x===view?'on':''}" data-a="mview:${x}" title="${x==='rows'?'List':'Cards'}">${ic(x)}</span>`).join('')}</div>`;
    const secs=SECS.slice(1).map((s,k)=>({s,k:k+1,items:FOOD.map((x,i)=>x[3]===k+1?i:-1).filter(i=>i>=0)}));
-   const menu=secs.filter(x=>!U.sec||x.k===U.sec).map(x=>`<div class="fr-h">${x.s}</div><div class="fr-dishes">${x.items.map(dish).join('')}</div>`).join('');
+   const menu=secs.filter(x=>!U.sec||x.k===U.sec).map(x=>`<div class="fr-h">${x.s}</div>${view==='cards'?`<div class="fr-cards">${x.items.map(card).join('')}</div>`:`<div class="fr-dishes">${x.items.map(dish).join('')}</div>`}`).join('');
    const star=`<span class="pin ${p.pinned?'on':''}" data-a="pin:${p.slug}">${ic('star')}</span>`;
    const closed=p.open?'':`<div class="banner">${p.n} is not taking orders right now.</div>`;
    if(v==='iphone'){const chips=SECS.map((x,i)=>`<span class="chip ${i===U.sec?'on':''}" data-a="sec:${i}">${x}</span>`).join('');
-    return {back:'home',tafter:star,detail,pbar,body:`<div>${S.seat&&S.seat.slug===p.slug&&U.page!=='table'?seatCard():''}${menu}</div>`,ptools:`<div style="width:100%;display:flex;flex-direction:column;gap:8px">${closed}${seg(kinds,U.kind,'kind')}<div class="sub fr-where">${where}</div><div class="hrow">${chips}</div></div>`}}
+    return {back:'home',tafter:star,detail,pbar,body:`<div>${S.seat&&S.seat.slug===p.slug&&U.page!=='table'?seatCard():''}${menu}</div>`,ptools:`<div style="width:100%;display:flex;flex-direction:column;gap:8px">${closed}${seg(kinds,U.kind,'kind')}<div class="sub fr-where">${where}</div><div class="fr-chiprow"><div class="hrow">${chips}</div>${vsw}</div></div>`}}
    const rail=SECS.map((x,i)=>`<span class="${i===U.sec?'on':''}" data-a="sec:${i}">${x}<em class="sub">${i?secs[i-1].items.length:FOOD.length}</em></span>`).join('');
-   return {back:'home',tools:'',detail,top:`<div class="fr-cover">${logo(p)}<div class="grow"><b>${p.n}${star}</b><span class="sub">${TNAME[p.t]} · ${p.city} · ${p.km} km</span></div><div class="fr-how">${seg(kinds,U.kind,'kind')}<span class="sub fr-where">${where}</span></div></div>${closed}`,
+   return {back:'home',tools:'',detail,top:`<div class="fr-cover">${logo(p)}<div class="grow"><b>${p.n}${star}</b><span class="sub">${TNAME[p.t]} · ${p.city} · ${p.km} km</span></div><div class="fr-how"><div class="fr-tools">${seg(kinds,U.kind,'kind')}${vsw}</div><span class="sub fr-where">${where}</span></div></div>${closed}`,
     body:`<div class="fr-split"><nav class="fr-rail">${rail}</nav><div class="grow">${menu}</div></div>`};
   }},
  orders:{...PAGES.orders,render(v){
@@ -871,7 +898,7 @@ dev.addEventListener('click',e=>{
   case 'go':U.page=x;U.pd=false;break;
   case 'open':U.page='place';U.slug=x;U.sec=0;U.pd=false;break;
   case 'pin':{e.stopPropagation();const p=place(x);p.pinned=!p.pinned;toast(p.pinned?`${p.n} pinned`:`${p.n} unpinned`);break}
-  case 'type':U.type=n;break;case 'near':U.near=!U.near;break;case 'sec':U.sec=n;break;case 'kind':U.kind=n;break;
+  case 'type':U.type=n;break;case 'near':U.near=!U.near;break;case 'sec':U.sec=n;break;case 'kind':U.kind=n;break;case 'mview':U.mview[U.slug]=x;localStorage.setItem('customer:mview',JSON.stringify(U.mview));break;
   case 'add':{const c=cart(U.slug);c[n]=(c[n]||0)+1;break}
   case 'dec':{const c=cart(U.slug);c[n]--;if(!c[n])delete notes(U.slug)[n];if(!cartQty(U.slug))U.pd=false;break}
   case 'note':{const slug=U.page==='table'?S.seat.slug:U.slug;U.modal={k:'note',i:n,d:notes(slug)[n]||''};break}
@@ -938,11 +965,11 @@ function fit(){dev.style.transform='';const w=dev.offsetWidth,h=dev.offsetHeight
  const s=Math.min(1,(innerWidth-28)/w,(innerHeight-stage.offsetTop-14)/h);dev.style.transform=`scale(${s})`;stage.style.height=h*s+'px'}
 const pickSeg=(id,fn)=>document.getElementById(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.v);localStorage.setItem('customer:'+id,b.dataset.v);draw()});
-pickSeg('look',x=>U.look=x);pickSeg('dev',x=>{U.v=x;U.pd=false});pickSeg('mode',x=>U.dark=x==='dark');pickSeg('dir',x=>U.rtl=x==='rtl');
+pickSeg('look',x=>U.look=x);pickSeg('dev',x=>{U.v=x;U.pd=false});pickSeg('mode',x=>U.dark=x==='dark');pickSeg('dir',x=>U.rtl=x==='rtl');pickSeg('photos',x=>U.photos=x==='with');
 document.getElementById('reset').onclick=()=>{S=seed();U.modal=null;U.osel=0;draw()};
 addEventListener('resize',fit);
 S=seed();
-['look','dev','mode','dir'].forEach(id=>{const v=localStorage.getItem('customer:'+id);if(v)document.querySelector(`#${id} [data-v="${v}"]`)?.click()});
+['look','dev','mode','dir','photos'].forEach(id=>{const v=localStorage.getItem('customer:'+id);if(v)document.querySelector(`#${id} [data-v="${v}"]`)?.click()});
 draw();
 </script>
 </body>
