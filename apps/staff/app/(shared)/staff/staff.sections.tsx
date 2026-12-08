@@ -3,6 +3,7 @@
 // owner first, a switched-off login faded with "Off"); "5 people · 4 can log in" under it; the chosen person in the detail
 // column ("Can log in" and what they may do, each a switch saved at once; Remove and Edit); and the windows (add or edit a
 // person, remove one). Props in, callbacks out; no data access.
+import { Fragment } from "react";
 import { AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, TriangleAlert, UserMinus, UserPlus, Users } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
@@ -23,7 +24,11 @@ import { retryHelps } from "@fasolya/services/errors";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: StaffState; touch: boolean };
-const permName = (t: T, language: Language, p: Permission) => pickText(p.name, language) || t(`perm.${p.code}`);
+/** Permissions whose words depend on the business type: the database's one name says "tables and rooms" for every type,
+ *  so the page has its own, picked by type (perm.manage_places.named.restaurant: "Manage tables"; owner, 2026-12-07). */
+const TYPED = new Set(["manage_places"]);
+const permName = (t: T, language: Language, p: Permission) =>
+  TYPED.has(p.code) ? t(`perm.${p.code}.named`) : pickText(p.name, language) || t(`perm.${p.code}`);
 const nameOf = (t: T, x: StaffMember) => x.username || t("owner");
 // the two letters in the round badge: the username's first two, upper case
 const initials = (t: T, x: StaffMember) => nameOf(t, x).slice(0, 2).toUpperCase();
@@ -72,7 +77,8 @@ export function PersonDetail({ t, language, s, touch, back }: P & { back?: { rtl
   const c = s.current;
   if (!c || !s.data) return <aside className={styles.detail}>{!s.loading && <div className={styles.empty}><Icon icon={Users} /><p>{t("pick")}</p></div>}</aside>;
   const held = new Set(c.permissions);
-  const perms = GROUPS.flatMap((g) => s.data!.permissions.filter((p) => g.codes.includes(p.code)));
+  // the permissions in short titled groups, never one list of 22 (owner, 2026-12-07: STRICT SCREEN RULES 20)
+  const groups = GROUPS.map((g) => ({ id: g.id, perms: s.data!.permissions.filter((p) => g.codes.includes(p.code)) })).filter((g) => g.perms.length > 0);
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
@@ -89,14 +95,19 @@ export function PersonDetail({ t, language, s, touch, back }: P & { back?: { rtl
           <Switch on={c.isActive} label={t("can_log_in")} touch={touch} data-help="person-active" disabled={c.isOwner || s.saving !== null}
             onChange={(on) => s.setActive(c, on)} className={styles.switchRow} />
         </div>
-        <div className={styles.sec}>{t("may_do")}</div>
         {c.isOwner
-          ? <div className={styles.line}><span className={styles.subCell}>{t("owner_note")}</span></div>
-          : perms.map((p) => (
-            <div key={p.id} className={styles.line}>
-              <Switch on={held.has(p.id)} label={permName(t, language, p)} touch={touch} data-help="permission" disabled={s.saving !== null}
-                onChange={(on) => s.setPermission(c, p.id, permName(t, language, p), on)} className={styles.switchRow} />
-            </div>
+          ? <><div className={styles.sec}>{t("may_do")}</div>
+            <div className={styles.line}><span className={styles.subCell}>{t("owner_note")}</span></div></>
+          : groups.map((g) => (
+            <Fragment key={g.id}>
+              <div className={styles.sec}>{t(`group.${g.id}`)}</div>
+              {g.perms.map((p) => (
+                <div key={p.id} className={styles.line}>
+                  <Switch on={held.has(p.id)} label={permName(t, language, p)} touch={touch} data-help="permission" disabled={s.saving !== null}
+                    onChange={(on) => s.setPermission(c, p.id, permName(t, language, p), on)} className={styles.switchRow} />
+                </div>
+              ))}
+            </Fragment>
           ))}
       </div>
       {!c.isOwner && (

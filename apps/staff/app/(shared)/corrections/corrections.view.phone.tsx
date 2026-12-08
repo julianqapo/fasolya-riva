@@ -7,7 +7,7 @@ import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { staffNav } from "../../../business-types/nav.ts";
 import { correctionsHelp } from "./corrections.help.ts";
-import { BillDetailPart, BillList, CorrectionWindows, Legend, NumberSearch, PeriodStrip } from "./corrections.sections.tsx";
+import { BillDetailPart, BillList, CorrectionWindows, NumberSearch, PeriodStrip } from "./corrections.sections.tsx";
 import type { ViewProps } from "./corrections.view.shared.ts";
 import styles from "./corrections.module.css";
 
@@ -22,8 +22,8 @@ export function CorrectionsPhone({ t, language, rtl, s }: ViewProps) {
       <m.div key={level} className={styles.level} initial={{ opacity: 0, x: reduce ? 0 : (rtl ? -28 : 28) }} animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.22 }}>
         {level === 0
-          ? <><div className={`${styles.listArea} ${styles.phoneArea}`}><NumberSearch t={t} s={s} wide /><BillList t={t} language={language} s={s} rtl={rtl} chosen={false} /></div>
-            <Legend t={t} language={language} s={s} /></>
+          // no Legend line on the phone: the count above the list already says it (owner, 2026-12-07)
+          ? <div className={`${styles.listArea} ${styles.phoneArea}`}><NumberSearch t={t} s={s} wide /><BillList t={t} language={language} s={s} rtl={rtl} chosen={false} /></div>
           : <BillDetailPart {...p} back={{ rtl }} />}
       </m.div>
       <CorrectionWindows {...p} />

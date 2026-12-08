@@ -76,3 +76,20 @@ test("Online orders: with nothing listed, Pick an order fades away instead of as
   assert.match(read("(shared)/online-orders/online-orders.sections.tsx"), /s\.loading \|\| s\.shown\.length > 0 \? "" : styles\.quiet/);
   assert.match(read("(shared)/online-orders/online-orders.approved.tsx"), /a\.rows\.length > 0 \? "" : styles\.quiet/);
 });
+
+// ── the staff and corrections review (owner, 2026-12-07) ──
+test("Staff: the permissions sit in titled groups, each with its words in every language", () => {
+  const logic = read("(shared)/staff/staff.logic.ts");
+  const ids = [...logic.matchAll(/\{ id: "(\w+)", codes:/g)].map((m) => m[1]);
+  assert.deepEqual(ids, ["orders", "bills", "stock", "money", "setup"]);
+  assert.match(read("(shared)/staff/staff.sections.tsx"), /t\(`group\.\$\{g\.id\}`\)/);
+  for (const l of LANGS) {
+    const w = json(`(shared)/staff/i18n/${l}.json`);
+    for (const id of ids) assert.ok(w[`group.${id}`], `${l} ${id}`);
+    assert.ok(w["perm.manage_places.named"] && w["perm.manage_places.named.restaurant"], l);
+  }
+});
+
+test("Corrections: the phone says the count once", () => {
+  assert.doesNotMatch(read("(shared)/corrections/corrections.view.phone.tsx"), /<Legend/);
+});

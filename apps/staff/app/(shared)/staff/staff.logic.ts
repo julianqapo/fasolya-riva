@@ -20,9 +20,10 @@ export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}
 
 type Win = { kind: "person"; person: StaffMember | null } | { kind: "remove"; person: StaffMember };
 
-/** The permissions in the order the detail column lists them: bills, stock, money, setup. Codes from sql access_list. */
+/** The permissions in the order the detail column lists them, each under its title: orders, bills, stock, money, setup. Codes from sql access_list. */
 export const GROUPS: { id: string; codes: string[] }[] = [
-  { id: "bills", codes: ["take_orders", "cancel_order_line", "take_payment", "cancel_payment", "give_discount", "write_off_bill", "corrections", "online_orders"] },
+  { id: "orders", codes: ["take_orders", "cancel_order_line", "online_orders"] },
+  { id: "bills", codes: ["take_payment", "cancel_payment", "give_discount", "write_off_bill", "corrections"] },
   { id: "stock", codes: ["receive_stock", "stock_loss", "pay_suppliers", "cancel_supplier_payment"] },
   { id: "money", codes: ["expenses", "cancel_expense", "cash_drawer", "cancel_cash_drawer", "view_reports"] },
   { id: "setup", codes: ["manage_menu", "manage_places", "manage_customers", "manage_printers", "grant_permissions", "hybrid"] },

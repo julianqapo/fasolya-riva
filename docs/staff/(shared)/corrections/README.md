@@ -13,7 +13,8 @@ wrong. Every business type uses it. (A customer's debt is written off on the Cus
 As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 - **Top bar:** Today / 7 days / 30 days and a **Bill number** search (a number finds its bill in any period).
 - **Closed bills:** the shared Table (Bill, Closed, Where: a table or takeaway, Total after discounts), newest first, 50 at
-  a time; "3 of 3 closed bills" under it.
+  a time; "3 of 3 closed bills" under it (on the phone only the count above the list: owner, 2026-12-07, the same count
+  twice on one small screen was noise).
 - **The bill picked** (the detail column; the first until one is tapped): its items and total (and its discount), then
   its money rows. A payment not cancelled shows a chevron: a tap opens its fix. A change row goes with its payment and is
   never fixed alone (the database refuses it), so it has no chevron; nor do debts, refunds and tips. **Items back** and
