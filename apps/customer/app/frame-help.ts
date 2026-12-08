@@ -3,6 +3,14 @@
 // on the screen (CLAUDE.md section 7).
 import type { HelpEntry, PageHelp } from "@fasolya/ui/help";
 
+/** The frame's one window, the camera that scans a table's code (frame.tsx), with its own "?" (owner, 2026-12-08). */
+export const frameWindows: { windows: Record<string, PageHelp> } = {
+  windows: {
+    scan: { page: "scan", title: "help.win_scan.title", purpose: "help.win_scan.purpose", steps: ["help.win_scan.step.1", "help.win_scan.step.2"], notes: [],
+      buttons: [] },
+  },
+};
+
 export const frameHelp: HelpEntry[] = [
   { id: "tabs", title: "help.tabs.title", summary: "help.tabs.summary", steps: ["help.tabs.step.1"] },
   { id: "sidebar", title: "help.sidebar.title", summary: "help.sidebar.summary", steps: ["help.sidebar.step.1"] },

@@ -8,6 +8,7 @@
   "place.restaurant": "ܦܬܘܪܐ",
   "help.how": "ܐܝܟܢܐ",
   "help.buttons": "ܩܘܦ̈ܬܐ ܕܗܢܐ ܦܐܬܐ",
+  "help.window_buttons": "ܩܘܦ̈ܬܐ ܕܗܕܐ ܟܘܬܐ",
   "menu": "ܚܘܫܒܢܐ",
   "reduce_motion": "ܒܨܪ ܙܘܥܐ",
   "collapse": "ܟܢܘܫ",
@@ -35,6 +36,7 @@
   "back": "ܗܦܘܟ",
   "menu.context": "ܙܠ ܠܦܐܬܐ ܐܚܪܬܐ، ܐܘ ܫܚܠܦ ܚܙܘܐ",
   "help.context": "ܐܝܟܢ ܦܠܚ ܗܢܐ ܦܐܬܐ. ܩܪܝܢܐ ܠܐ ܡܫܚܠܦ ܡܕܡ.",
+  "help.window_context": "ܐܝܟܢ ܦܠܚܐ ܗܕܐ ܟܘܬܐ. ܩܪܝܢܐ ܠܐ ܡܫܚܠܦ ܡܕܡ.",
   "loading": "ܛܥܢܐ…",
   "wrong_type": "ܗܢܐ ܚܘܫܒܢܐ ܠܓܢܣܐ ܐܚܪܢܐ ܕܥܒܕܐ. ܦܬܘܚ {address} ܠܡܦܠܚܗ.",
   "sign_out": "ܦܘܩ",
@@ -328,5 +330,14 @@
   "help.signin_check_retry.summary": "ܒܨܐ ܡܥܠܬܟ ܬܘܒ. ܠܐ ܢܦܩܬ ܡܢ ܚܘܫܒܢܟ.",
   "help.signin_check_login.summary": "ܡܦܩ ܠܗܢܐ ܡܐܢܐ ܘܦܬܚ ܦܐܬܐ ܕܡܥܠܬܐ.",
   "help.signin_check_login.step.1": "ܕܘܫ ܥܠܘܗܝ ܒܠܚܘܕ ܐܢ ܢܣܝ ܬܘܒ ܠܐ ܥܕܪ.",
-  "help.signin_check_login.warning": "ܣܢܝܩ ܐܢܬ ܠܐܝܢܬܪܢܝܬ ܠܡܥܠ ܡܢ ܪܫ."
+  "help.signin_check_login.warning": "ܣܢܝܩ ܐܢܬ ܠܐܝܢܬܪܢܝܬ ܠܡܥܠ ܡܢ ܪܫ.",
+  "help.win_you.title": "ܥܘܕܪܢܐ: ܓܘ̈ܒܝܝܟ",
+  "help.win_you.purpose": "ܐܝܟ ܕܡܬܚܙܐ ܘܡܡܠܠ ܫܘܡܠܝܐ ܠܟ، ܒܟܠ ܡܐܢܐ ܕܥܐܠ ܐܢܬ ܒܗ.",
+  "help.win_you.step.1": "ܓܒܝ ܐܣܟܡܐ ܐܘ ܠܫܢܐ؛ ܡܫܬܚܠܦ ܡܚܕܐ.",
+  "help.win_menu.title": "ܥܘܕܪܢܐ: ܝܬܝܪ",
+  "help.win_menu.purpose": "ܦܐܬ̈ܐ ܕܠܐ ܦܣܩܢ ܒܣܪܓܐ ܕܠܬܚܬ، ܘܓܘ̈ܒܝܝܟ.",
+  "help.win_menu.step.1": "ܕܘܫ ܥܠ ܦܐܬܐ ܠܡܦܬܚܗ.",
+  "help.win_install.title": "ܥܘܕܪܢܐ: ܣܡ ܫܘܡܠܝܐ",
+  "help.win_install.purpose": "ܣܐܡ ܫܘܡܠܝܐ ܥܠ ܦܐܬܐ ܪܫܝܬܐ ܕܝܠܟ، ܘܡܬܦܬܚ ܐܝܟ ܟܠ ܫܘܡܠܝܐ.",
+  "help.win_install.step.1": "ܪܕܝ ܒܕܪ̈ܓܐ ܕܡܬܚܙܝܢ ܠܡܦܐܢܐ ܕܝܠܟ."
 }

@@ -9,6 +9,7 @@ import { AppLogo } from "./AppLogo.tsx";
 import { Button } from "./Button.tsx";
 import { Icon } from "./Icon.tsx";
 import { Modal } from "./Modal.tsx";
+import { shellWindows } from "../help.ts";
 import { useInstall } from "../install-state.tsx";
 import { useT } from "../language.tsx";
 import { useLayoutClass } from "../useLayoutClass.ts";
@@ -45,12 +46,12 @@ export function InstallWindow() {
     try { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* the address bar still has it */ }
   };
   const footer = k === "prompt"
-    ? <Button variant="primary" touch={touch} data-help="install-now" onClick={() => void s.install()}>{t("install.button")}</Button>
+    ? <Button variant="primary" touch={touch} data-help="obvious" onClick={() => void s.install()}>{t("install.button")}</Button>
     : elsewhere
-      ? <Button touch={touch} data-help="install-copy" onClick={() => void copy()}><Icon icon={Copy} size={16} />{t(copied ? "install.copied" : "install.copy")}</Button>
-      : <Button variant="primary" touch={touch} data-help="install-done" onClick={s.close}>{t("install.done")}</Button>;
+      ? <Button touch={touch} data-help="obvious" onClick={() => void copy()}><Icon icon={Copy} size={16} />{t(copied ? "install.copied" : "install.copy")}</Button>
+      : <Button variant="primary" touch={touch} data-help="obvious" onClick={s.close}>{t("install.done")}</Button>;
   return (
-    <Modal open={s.isOpen} onClose={s.close} title={t("install.title")} icon={Download} context={t("install.context")} closeLabel={t("close")}
+    <Modal open={s.isOpen} onClose={s.close} title={t("install.title")} icon={Download} context={t("install.context")} closeLabel={t("close")} help={{ of: shellWindows.windows.install, t }}
       origin={s.from} footer={<div className={styles.footer}>{footer}</div>}>
       <div className={styles.body}>
         {s.note && <p className={styles.note}>{s.note}</p>}

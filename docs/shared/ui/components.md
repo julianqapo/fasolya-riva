@@ -200,7 +200,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   64" for the footer, `ChipSelect` a filter chip in the top bar that looks the same ("Everyone ▾", a `data-help` like a
   button). The database sorts and counts (sql/RULES.md: TABLE READ RULE). Help: `tableHelp`. Why: a sorted,
   counted table is read at a glance; sorting only the rows loaded would put the wrong row on top.
-- `Modal` — every modal, sheet and confirm dialog: 440px wide with 16px corners (`wide`: up to 760px on a large screen,
+- `Modal` — every modal, sheet and confirm dialog (its `help` prop: the window's own help for its `?`, `{ of: X.windows.name, t }`;
+  `null` only for the help windows): 440px wide with 16px corners (`wide`: up to 760px on a large screen,
   for a window with a list beside its form, such as a payment's choices beside its pad), sized as designed in
   parked/apple-design/studio.css (.win): a 34px icon, a 16px title with a 12px line under it, a plain 32x30 Close, a grey
   footer band, 22px corners on the phone's sheet with its 39px buttons, and a 28% dark veil behind it. Why the design's
@@ -219,6 +220,10 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   title's row): turns, then opens the page's help with only what matters (the purpose in one line, at most 3
   steps, at most 2 things good to know, the buttons folded behind one row); each button opens its own explanation on
   top, with a red warning when it cannot be undone.
+  In a window (`inWindow`, drawn by `Modal` from its `help` prop) it is a plain 32x30 `?` just before Close: it opens that
+  window's own help (what the window is for, at most 2 steps, only its buttons), with Back to the window (CLAUDE.md
+  section 7, EVERY WINDOW EXPLAINS ITSELF). The help windows themselves have no `?` and an open-book icon, never a
+  question mark (owner, 2026-12-08). A plain button carries `data-help="obvious"` and is not listed (PLAIN BUTTONS NEED NO HELP).
   The help's shape is `PageHelp` / `HelpEntry` in `help.ts`; every text is a translation key. Until its help has been
   opened once on the device, the "?" gently pulses (remembered per page, `PageHelp.page`).
   The top bar stays put when the page changes (only the content slides), so the "?" never rides along with a page

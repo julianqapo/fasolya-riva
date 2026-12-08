@@ -8,6 +8,7 @@
   "place.restaurant": "Table",
   "help.how": "How",
   "help.buttons": "Buttons on this page",
+  "help.window_buttons": "Buttons in this window",
   "menu": "Menu",
   "reduce_motion": "Reduce animations",
   "collapse": "Collapse",
@@ -35,6 +36,7 @@
   "back": "Back",
   "menu.context": "Go to another page, or change the look",
   "help.context": "How this page works. Reading it changes nothing.",
+  "help.window_context": "How this window works. Reading it changes nothing.",
   "loading": "Loading…",
   "wrong_type": "This account is for another kind of business. Open {address} to use it.",
   "sign_out": "Log out",
@@ -328,5 +330,14 @@
   "help.signin_check_retry.summary": "Checks your sign-in again. You are not logged out.",
   "help.signin_check_login.summary": "Logs this device out and opens the login page.",
   "help.signin_check_login.step.1": "Use it only if Try again does not help.",
-  "help.signin_check_login.warning": "You need a connection to log in again."
+  "help.signin_check_login.warning": "You need a connection to log in again.",
+  "help.win_you.title": "Help: Your choices",
+  "help.win_you.purpose": "How the app looks and speaks for you, on every device you sign in on.",
+  "help.win_you.step.1": "Pick a theme or a language; it changes at once.",
+  "help.win_menu.title": "Help: More",
+  "help.win_menu.purpose": "The pages that do not fit the tab bar, and your choices.",
+  "help.win_menu.step.1": "Tap a page to open it.",
+  "help.win_install.title": "Help: Install the app",
+  "help.win_install.purpose": "Puts the app on your home screen, so it opens like any other app.",
+  "help.win_install.step.1": "Follow the steps shown for your browser."
 }

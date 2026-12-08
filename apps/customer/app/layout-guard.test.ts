@@ -89,7 +89,7 @@ test("every dish has − and +, all its photos, and the big view; switching slid
   assert.match(amount, /onClick=\{\(\) => o\.remove\(id\)\}>−/, "the amount has its −");
   assert.equal((parts.match(/<Amount /g) ?? []).length, 3, "on a card, on a row and in the big view's footer");
   assert.match(parts, /<AnimatePresence initial=\{false\} mode="wait">\s*<m\.div key=\{`\$\{o\.view\}:\$\{o\.section\}`\}/, "list / cards and the section slide in");
-  assert.match(readFileSync("apps/customer/app/photo-parts.tsx", "utf8"), /<Modal open=\{!!o\.viewer\}/, "the big view is the shared Modal");
+  assert.match(parts, /<Modal open=\{!!o\.viewer\}/, "the big view is the shared Modal (PhotoWindow)");
   const logic = readFileSync("apps/customer/app/order.logic.ts", "utf8");
   assert.match(logic, /svc\.photos\(ds\.flatMap\(\(d\) => d\.photos\)\)/, "every photo of a dish is loaded, not only the first");
 });
@@ -116,7 +116,7 @@ test("the chosen section slides; the note's Save sits inside its field", () => {
   assert.match(parts, /<m\.span layoutId=\{id\}/, "the mark glides to the next one chosen");
   const note = parts.slice(parts.indexOf("function NoteWindow"), parts.indexOf("export function OrderBar"));
   assert.doesNotMatch(note, /footer=/, "no footer band under the one field");
-  assert.match(note, /end=\{<Button touch variant="primary" data-help="save-note"/, "Save inside the field");
+  assert.match(note, /end=\{<Button touch variant="primary" data-help="obvious"/, "Save inside the field");
   assert.match(readFileSync("shared/ui/components/Choice.tsx", "utf8"), /layoutId=\{thumb\}/, "the segmented switch slides too");
   // the button beside the text area in one box, never laid over it: English typed in Arabic ran under Save (2026-12-07)
   assert.match(readFileSync("shared/ui/components/Input.module.css", "utf8"), /\.withEnd \{ display: flex;/, "text area and button side by side");

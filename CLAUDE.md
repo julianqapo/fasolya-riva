@@ -1202,7 +1202,8 @@ One line each; the full rule with its why is below in this section (and section 
    (a window of one field may hold its one button inside the field instead, as the note's Save: owner, 2026-12-07).
    The bell's notification cards are not a window and have none of these (section 8, The bell).
 6. **HELP AT THE END OF THE TOP BAR:** the shared `HelpButton` (`?`) is the last thing in the page's top bar, at its
-   reading end, on every page and size; every button has its help entry.
+   reading end, on every page and size; every window has its own `?` before Close, explaining only that window; every
+   button has its help entry, except a plain one marked `data-help="obvious"` (owner, 2026-12-08).
 7. **DEPTH AND SHADOWS:** soft, thin shadows (`--elev-1..4` only, with the `1px` hairline); hover lifts a card a
    little, press sinks it; no 3D tilt, no gradients, no raw shadows.
 8. **NOTHING POPS IN:** every appear, disappear, grow, shrink or switch animates (`Reveal`, `SmoothHeight`, motion
@@ -1502,9 +1503,10 @@ error line pops in (rule 8), a window with two fields spaces them (rule 25), and
     phone, the large title on the same row as the page's buttons and its `?`, with that line under it; when the page
     was opened from another, Back takes the title's place on that row and the title sits under it (owner, 2026-12-08: an empty row above the
     title only wasted the phone's height. Example: Account's title sat a full row under the scan, bell and `?`);
-  - a window (modal or sheet): an icon for what kind of window it is (help, a warning, an order…), with a red one
+  - a window (modal or sheet): an icon for what kind of window it is (a book for help, a warning, an order…), with a red one
     when it leads to something that cannot be undone, its title, one line saying where you are (the page, or the
-    window it was opened from), Back when it was opened from another window, and Close; its buttons sit in a
+    window it was opened from), Back when it was opened from another window, its own `?` (section 7, EVERY WINDOW
+    EXPLAINS ITSELF; not on a help window), and Close; its buttons sit in a
     footer band of their own;
   - a part of a page: on a page designed in `parked/apple-design/`, the working area is named by the page's top bar and
     the detail column by its own heading (what is chosen: "Bill — Table 5", "Chicken breast"); elsewhere the shared
@@ -1643,12 +1645,25 @@ Goal: anyone can understand any page in a few seconds, with no training.
   warning. Every help line is at most 120 characters. Why: a window with four lists and nine buttons is not read at
   all. Example: the Online orders help showed 3 "can do", 4 steps, 3 "cannot do" and 9 buttons with a line each.
   (Replaced: "what you can do here … and what you cannot do here", every button listed open.)
+- **EVERY WINDOW EXPLAINS ITSELF — strict (owner, 2026-12-08).** Every window (the shared `Modal`) has its own `?` in its
+  header, just before Close. It opens help for that window only: what it is for in one line, at most 2 steps, and only the
+  buttons inside it, with Back to the window. The page's `?` then explains only the page itself, never a window's buttons.
+  A help window has no `?` and never shows a question mark: its icon is an open book (owner: "it is describing something,
+  why would it contain a question mark"). The bell's cards have no `?` (section 8). Built: the Modal's `help` prop takes
+  `{ of: <page>Windows.windows.<name>, t }` (`ModalHelp`, `shared/ui/help.ts`). Why: one help explaining every window at
+  once overwhelmed people. Example: Account's help listed 27 buttons from eight windows.
+- **PLAIN BUTTONS NEED NO HELP — strict (owner, 2026-12-08).** A button whose meaning is plain (Cancel, Stay, Not now,
+  Keep, Save, Close, Back, Copy link, Previous and Next, Remove, Unblock, picking one item from a list) carries
+  `data-help="obvious"` (`OBVIOUS`, `shared/ui/help.ts`) and has no help entry. It still carries the marker, so every
+  button is a decision the check sees, never forgotten. Why: "some buttons are obvious; explaining simple things makes it
+  overwhelming". Example: the delete window explained "Keep my account".
 - Buttons that cannot be undone (delete, void, refund, close day) also show a clear warning.
 - Help content lives in `<page>.help.ts` (structure) and the page's `i18n/` files (text), in
   all four languages. Short, simple sentences for a non-technical person.
-- Adding, removing or changing a button means updating its help entry in the same change.
+- Adding, removing or changing a button means updating its help entry (or its `obvious` mark) in the same change.
 - Checked before every commit (`npm run check`, `shared/ui/help-check.test.ts`): every button, link and tappable
-  thing in a page's view files carries a `data-help` id its `<page>.help.ts` explains; no help entry is left for a
+  thing in a page's view files carries a `data-help` id its `<page>.help.ts` explains, or `obvious`; every window passes
+  its own help and every button in it is in that help, never the page's; no help entry is left for a
   button that is gone; a page that uses the shared `Panel` or `AppShell` lists their help (`panelHelp`, `sidebarHelp`
   in `shared/ui/help.ts`); every help text exists in en, ar, syr and ku; and every help keeps the ONLY WHAT MATTERS
   limits. The buttons the shared parts draw for
@@ -1839,7 +1854,8 @@ builds from the second file builds the wrong thing, and nobody notices until it 
       window opened from a window (CLEAR HEADERS). The bell's notification cards are the one exception (section 8).
 - [ ] On every size (phone included) the page fits the screen with no page scroll; each part scrolls inside itself, and
       every part that can collapse does (FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS).
-- [ ] Every button has a help entry; help text and all strings exist in en, ar, syr, ku.
+- [ ] Every button has a help entry (in its window's help when it sits in a window) or is marked `obvious`; help text
+      and all strings exist in en, ar, syr, ku.
 - [ ] Only the shared `Modal` and `Table` are used; tables keep column reordering, sort by every heading with its arrow,
       load 50 at a time and say how many are loaded of how many (STRICT SCREEN RULES 18).
 - [ ] The page is in the right business-type group, and what each type sees is decided only in

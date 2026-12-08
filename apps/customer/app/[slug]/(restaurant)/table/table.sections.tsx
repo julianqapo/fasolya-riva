@@ -21,6 +21,7 @@ import { clock, money, word } from "../../../format.ts";
 import type { T } from "../../../customer-shell.tsx";
 import { TABS, type Tab } from "./table.address.ts";
 import type { TableState } from "./table.logic.ts";
+import { tableWindows } from "./table.help.ts";
 import ui from "../../../ui.module.css";
 import styles from "./table.module.css";
 
@@ -289,19 +290,19 @@ export function TableWindows({ t, lang, s }: P) {
   const err = <Reveal show={!!s.winError}><p className={ui.err} role="alert">{s.winError ? t(s.winError) : ""}</p></Reveal>;   // slides in, never pops
   return (
     <>
-      <Modal open={s.win === "leave"} onClose={s.closeWin} title={t("leave_q")} icon={X} tone="danger" context={tableName(t, s.seat?.place)} closeLabel={t("close")}
-        footer={<><Button touch data-help="stay" onClick={s.closeWin}>{t("stay")}</Button>
+      <Modal open={s.win === "leave"} onClose={s.closeWin} title={t("leave_q")} icon={X} tone="danger" context={tableName(t, s.seat?.place)} closeLabel={t("close")} help={{ of: tableWindows.windows.leave, t }}
+        footer={<><Button touch data-help="obvious" onClick={s.closeWin}>{t("stay")}</Button>
           <Button touch variant="danger" data-help="leave" loading={s.busy} onClick={() => void s.leave()}>{t("leave_table")}</Button></>}>
         <ol className={ui.steps}><li>{t("leave.1")}</li><li>{t("leave.2")}</li><li>{t("leave.3")}</li></ol>
         {err}
       </Modal>
-      <Modal open={s.win === "invite"} onClose={s.closeWin} title={t("invite")} icon={QrIcon} context={tableName(t, s.seat?.place)} closeLabel={t("close")}
-        footer={<Button touch variant="primary" data-help="copy-invite" onClick={() => void s.copyInvite()}>{t("copy_link")}</Button>}>
+      <Modal open={s.win === "invite"} onClose={s.closeWin} title={t("invite")} icon={QrIcon} context={tableName(t, s.seat?.place)} closeLabel={t("close")} help={{ of: tableWindows.windows.invite, t }}
+        footer={<Button touch variant="primary" data-help="obvious" onClick={() => void s.copyInvite()}>{t("copy_link")}</Button>}>
         <div className={styles.qr}>{s.inviteLink && <QrCode text={s.inviteLink} label={t("invite_qr")} size={220} />}</div>
         <ol className={ui.steps}><li>{t("invite.1")}</li><li>{t("invite.2")}</li></ol>
       </Modal>
-      <Modal open={s.win === "wish"} onClose={s.closeWin} title={t("make_wish")} icon={Gift} context={tableName(t, s.seat?.place)} closeLabel={t("close")} wide
-        footer={<><Button touch data-help="stay" onClick={s.closeWin}>{t("cancel")}</Button>
+      <Modal open={s.win === "wish"} onClose={s.closeWin} title={t("make_wish")} icon={Gift} context={tableName(t, s.seat?.place)} closeLabel={t("close")} help={{ of: tableWindows.windows.wish, t }} wide
+        footer={<><Button touch data-help="obvious" onClick={s.closeWin}>{t("cancel")}</Button>
           <Button touch variant="primary" data-help="wish-ok" disabled={s.wishPick === null} loading={s.busy} onClick={() => void s.makeWish()}>{t("wish_for_it")}</Button></>}>
         <p className={ui.sub}>{t("wish_line")}</p>
         <div className={styles.wishgrid}>
@@ -318,8 +319,8 @@ export function TableWindows({ t, lang, s }: P) {
         {err}
       </Modal>
       <Modal open={!!gift} onClose={s.closeWin} title={t("gift_q", { dish: word(d?.name, lang), name: gift?.nickname ?? "" })} icon={Gift}
-        context={s.seat?.place ? tableName(t, s.seat.place) : t("gift_context")} closeLabel={t("close")}
-        footer={<><Button touch data-help="stay" onClick={s.closeWin}>{t("not_now")}</Button>
+        context={s.seat?.place ? tableName(t, s.seat.place) : t("gift_context")} closeLabel={t("close")} help={{ of: tableWindows.windows.gift, t }}
+        footer={<><Button touch data-help="obvious" onClick={s.closeWin}>{t("not_now")}</Button>
           <Button touch variant="primary" data-help="gift-it" loading={s.busy} onClick={() => gift && void s.gift(gift)}>{t("gift_it")}</Button></>}>
         <ol className={ui.steps}>
           {/* a bill with no table (from a booking, say) gets the lines without one, never "table ." */}

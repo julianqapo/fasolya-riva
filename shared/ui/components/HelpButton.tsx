@@ -5,12 +5,15 @@
 // one line, at most 3 steps, at most 2 things good to know, and the page's buttons folded behind one row; each button
 // opens its own explanation on top (a sub-modal), with a red warning if it cannot be undone.
 // Until its help has been opened once on this device, the "?" gently pulses (ui-instructions.txt section 6).
+// inWindow: the "?" of a window (owner, 2026-12-08: "one that explains everything becomes overwhelming"): the shared Modal
+// puts it in every window's header, just before Close; its help is that window's only, opens with Back to the window,
+// and never pulses (the page's "?" already taught where help is).
 // It sits in the top bar, which stays put when the page changes (only the page's content slides), so the "?" never rides
 // along with a page animation. (Replaced 2026-11-27: fixed in the screen's corner, drawn on the body through a portal.)
 import { useViewOnly } from "../view-only.ts";
 import { useRef, useState } from "react";
 import { m } from "motion/react";
-import { CircleHelp, ChevronRight, ChevronLeft, ChevronDown, TriangleAlert } from "lucide-react";
+import { BookOpen, CircleHelp, ChevronRight, ChevronLeft, ChevronDown, TriangleAlert } from "lucide-react";
 import { Icon } from "./Icon.tsx";
 import { useStored } from "../stored.ts";
 import { Modal } from "./Modal.tsx";
@@ -22,7 +25,7 @@ import styles from "./Help.module.css";
 type T = (key: string) => string;
 
 // className: an app may size and colour the "?" like the other buttons of its top bar (the customer app: as designed)
-export function HelpButton({ help, t, rtl, className }: { help: PageHelp; t: T; rtl: boolean; className?: string }) {
+export function HelpButton({ help, t, rtl, className, inWindow = false }: { help: PageHelp; t: T; rtl: boolean; className?: string; inWindow?: boolean }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState(0);
@@ -34,22 +37,23 @@ export function HelpButton({ help, t, rtl, className }: { help: PageHelp; t: T; 
 
   return (
     <>
-      <m.button ref={ref} type="button" className={[styles.button, seen !== "1" && styles.pulse, className].filter(Boolean).join(" ")} aria-label={t(help.title)} data-help="page-help"
+      <m.button ref={ref} type="button" className={[styles.button, inWindow ? styles.inWindow : seen !== "1" && styles.pulse, className].filter(Boolean).join(" ")} aria-label={t(help.title)} data-help="page-help"
         animate={{ rotate: turns * 180 }} transition={{ duration: duration.base / 1000, ease: easing.out }}
-        onClick={() => { setTurns((n) => n + 1); setOpen(true); setSeen("1"); }}>
-        <Icon icon={CircleHelp} />
+        onClick={() => { setTurns((n) => n + 1); setOpen(true); if (!inWindow) setSeen("1"); }}>
+        <Icon icon={CircleHelp} size={inWindow ? 17 : undefined} />
       </m.button>
 
-      <Modal open={open} onClose={() => setOpen(false)} title={t(help.title)} icon={CircleHelp} context={t("help.context")}
-        closeLabel={t("close")} origin={ref.current?.getBoundingClientRect()}>
+      <Modal open={open} onClose={() => setOpen(false)} title={t(help.title)} icon={BookOpen} context={t(inWindow ? "help.window_context" : "help.context")}
+        back={inWindow ? { label: t("back"), onBack: () => setOpen(false) } : undefined}
+        closeLabel={t("close")} origin={ref.current?.getBoundingClientRect()} help={null}>
         <p className={styles.purpose}>{t(help.purpose)}</p>
         {viewOnly && <p className={styles.viewOnly} role="note">{t("help.view_only")}</p>}
         <Section title={t("help.how")} items={help.steps.map(t)} ordered />
         <Section title={t("help.notes")} items={help.notes.map(t)} className={styles.notes} />
         {/* the buttons are there for whoever looks for one, folded so they never crowd the window */}
-        <div className={styles.section}>
+        {help.buttons.length > 0 && <div className={styles.section}>
           <button type="button" className={styles.fold} aria-expanded={showButtons} onClick={() => setShowButtons((v) => !v)}>
-            <span>{t("help.buttons")} <span className={styles.count}>{help.buttons.length}</span></span>
+            <span>{t(inWindow ? "help.window_buttons" : "help.buttons")} <span className={styles.count}>{help.buttons.length}</span></span>
             <m.span className={styles.chevron} animate={{ rotate: showButtons ? 180 : 0 }}><Icon icon={ChevronDown} /></m.span>
           </button>
           <Reveal show={showButtons}>
@@ -63,12 +67,12 @@ export function HelpButton({ help, t, rtl, className }: { help: PageHelp; t: T; 
               ))}
             </div>
           </Reveal>
-        </div>
+        </div>}
       </Modal>
 
-      <Modal open={entry !== null} onClose={() => setEntry(null)} title={entry ? t(entry.e.title) : ""} icon={CircleHelp}
+      <Modal open={entry !== null} onClose={() => setEntry(null)} title={entry ? t(entry.e.title) : ""} icon={BookOpen}
         context={t(help.title)} back={{ label: t("back"), onBack: () => setEntry(null) }} closeLabel={t("close")}
-        origin={entry?.from}>
+        origin={entry?.from} help={null}>
         {entry && (
           <>
             <div className={styles.section}><p>{t(entry.e.summary)}</p></div>

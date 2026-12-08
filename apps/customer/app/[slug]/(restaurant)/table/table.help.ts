@@ -7,6 +7,19 @@ import { menuHelp } from "../../../menu-help.ts";
 const b = (id: string, title: string, warn = false) =>
   ({ id, title, summary: `help.${id}.summary`, steps: [`help.${id}.step.1`], ...(warn ? { warnings: [`help.${id}.warning`] } : {}) });
 
+/** A window's help: what it is for, its steps, and only the buttons inside it (owner, 2026-12-08: each window has its own "?"). */
+const win = (name: string, steps: number, buttons: ReturnType<typeof b>[]): PageHelp => ({ page: `table/${name}`, title: `help.win.${name}.title`,
+  purpose: `help.win.${name}.purpose`, steps: Array.from({ length: steps }, (_, i) => `help.win.${name}.step.${i + 1}`), notes: [], buttons });
+
+export const tableWindows = {
+  windows: {
+    leave: win("leave", 1, [b("leave", "leave_table", true)]),
+    invite: win("invite", 2, []),
+    wish: win("wish", 2, [b("wish-pick", "help.wish-pick.title"), b("wish-ok", "wish_for_it")]),
+    gift: win("gift", 1, [b("gift-it", "gift_it", true)]),
+  },
+};
+
 export const tableHelp: PageHelp = {
   page: "table",
   title: "help.title",
@@ -19,12 +32,8 @@ export const tableHelp: PageHelp = {
     b("cancel-waiting", "cancel_this_order"),
     b("ask-bill", "ask_for_bill"),
     b("invite", "invite"),
-    b("copy-invite", "copy_link"),
     b("leave", "leave_table", true),
-    b("stay", "stay"),
     b("make-wish", "make_wish"),
-    b("wish-pick", "help.wish-pick.title"),
-    b("wish-ok", "wish_for_it"),
     b("cancel-wish", "cancel_wish"),
     b("gift-it", "gift_it", true),
     b("chat-switch", "chat_on"),
@@ -36,4 +45,5 @@ export const tableHelp: PageHelp = {
     { id: "retry", title: "try_again", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
     ...frameHelp,
   ],
+  windows: tableWindows.windows,
 };

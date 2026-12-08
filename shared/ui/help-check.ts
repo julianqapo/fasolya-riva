@@ -10,16 +10,42 @@ const BUTTON_TAGS = new Set(["button", "Button", "Switch", "Checkbox", "TileStri
 /** The shared help entries a button may point to by name instead of by text. */
 const NAMED: Record<string, string> = { "panelHelp.id": panelHelp.id, "sidebarHelp.id": sidebarHelp.id };
 
-export type FoundButton = { tag: string; line: number; help: string | null };
+export type FoundButton = { tag: string; line: number; help: string | null; window: string | null };
+/** A window (<Modal>) in a file: its line and what it passes as help ("X.windows.name", "null", or null when it passes none). */
+export type FoundWindow = { line: number; help: string | null };
+/** A component used in a file (a capitalised tag), and the window it sits in, if any: shared parts draw their own buttons. */
+export type FoundTag = { tag: string; window: string | null };
 
-/** Every button in one .tsx file, with its help id (null = none, which the check refuses). */
+/** The window a <Modal help={…}> is: "X.windows.name" when it names its window's help that way, else the text it passes. */
+const windowName = (text: string | null) => text === null ? "<no help>" : (text.match(/(\w+)\.windows\.(\w+)/)?.slice(0, 1)[0] ?? text);
+
+/** Every button in one .tsx file, with its help id (null = none, which the check refuses) and the window it is in
+ *  (owner, 2026-12-08: a button inside a window is explained by that window's own "?", not by the page's). */
 export function findButtons(source: string, fileName = "page.tsx"): FoundButton[] {
+  return scan(source, fileName).buttons;
+}
+
+/** Buttons, windows and components of one .tsx file, read as code. */
+export function scan(source: string, fileName = "page.tsx") {
   const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const found: FoundButton[] = [];
-  const visit = (node: ts.Node) => {
+  const buttons: FoundButton[] = [], windows: FoundWindow[] = [], tags: FoundTag[] = [];
+  const attrsOf = (node: ts.JsxOpeningElement | ts.JsxSelfClosingElement) =>
+    new Map(node.attributes.properties.filter(ts.isJsxAttribute).map((a) => [a.name.getText(file), a]));
+  const visit = (node: ts.Node, win: string | null) => {
+    let inner = win;
+    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const open = ts.isJsxElement(node) ? node.openingElement : node;
+      if (open.tagName.getText(file) === "Modal") {
+        const h = attrsOf(open).get("help")?.initializer;
+        const text = h && ts.isJsxExpression(h) && h.expression ? h.expression.getText(file) : null;
+        windows.push({ line: file.getLineAndCharacterOfPosition(open.getStart(file)).line + 1, help: text });
+        inner = windowName(text);
+      }
+    }
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText(file);
-      const attrs = new Map(node.attributes.properties.filter(ts.isJsxAttribute).map((a) => [a.name.getText(file), a]));
+      const attrs = attrsOf(node);
+      if (/^[A-Z]/.test(tag)) tags.push({ tag, window: tag === "Modal" ? win : inner });
       // a file input is tapped too (it opens the device's photo picker): it needs its help like a button
       const fileInput = tag === "input" && /"file"/.test(attrs.get("type")?.initializer?.getText(file) ?? "");
       if (BUTTON_TAGS.has(tag) || (tag === "a" && attrs.has("href")) || attrs.has("onClick") || fileInput) {
@@ -27,11 +53,11 @@ export function findButtons(source: string, fileName = "page.tsx"): FoundButton[
         let id: string | null = null;
         if (help && ts.isStringLiteral(help)) id = help.text;
         else if (help && ts.isJsxExpression(help) && help.expression) id = NAMED[help.expression.getText(file)] ?? `{${help.expression.getText(file)}}`;
-        found.push({ tag, line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1, help: id });
+        buttons.push({ tag, line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1, help: id, window: inner });
       }
     }
-    ts.forEachChild(node, visit);
+    ts.forEachChild(node, (c) => visit(c, inner));
   };
-  visit(file);
-  return found;
+  visit(file, null);
+  return { buttons, windows, tags };
 }

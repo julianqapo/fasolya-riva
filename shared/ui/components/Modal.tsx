@@ -6,12 +6,16 @@
 // Reduced motion: a plain 120ms fade. (ui-instructions.txt section 5; timings from motion.ts.)
 // Every window has a clear header band (CLAUDE.md section 6, CLEAR HEADERS): an icon for what kind of window it is, the
 // title, one line saying where you are, Back when it was opened from another window, and Close. icon and context are
-// required, so a window without them does not compile.
+// required, so a window without them does not compile. Every window also has its own "?" just before Close (owner,
+// 2026-12-08: one help that explains everything becomes overwhelming): help is that window's own help (its page's
+// help.windows), and only the help windows themselves pass null. shared/ui/help-check.test.ts checks each window's buttons.
 import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, m, useIsPresent } from "motion/react";
 import { ChevronLeft, ChevronRight, X, type LucideIcon } from "lucide-react";
 import { Icon } from "./Icon.tsx";
+import { HelpButton } from "./HelpButton.tsx";
+import type { ModalHelp } from "../help.ts";
 import { modalStack } from "./modal-stack.ts";
 import { duration, easing } from "../motion.ts";
 import { useLayoutClass } from "../useLayoutClass.ts";
@@ -33,6 +37,7 @@ type Props = {
   footer?: ReactNode;
   wide?: boolean;                  // a window with a list beside its form or the number pad: up to 760px on a large screen
   children: ReactNode;
+  help?: ModalHelp | null;         // the window's own "?" (null only for the help windows themselves)
 };
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -44,7 +49,7 @@ export function Modal(props: Props) {
   return mounted ? createPortal(<AnimatePresence>{props.open && <ModalLayer {...props} />}</AnimatePresence>, document.body) : null;
 }
 
-function ModalLayer({ onClose, title, icon, context, tone = "accent", back, closeLabel, origin, footer, wide = false, children }: Props) {
+function ModalLayer({ onClose, title, icon, context, tone = "accent", back, closeLabel, origin, footer, wide = false, children, help }: Props) {
   const rtl = LANGUAGES[useLanguage().language].dir === "rtl";
   const id = useId();
   const cardRef = useRef<HTMLDivElement>(null);
@@ -134,6 +139,7 @@ function ModalLayer({ onClose, title, icon, context, tone = "accent", back, clos
             <h2 id={`${id}-title`} className={styles.title}>{title}</h2>
             <p className={styles.context}>{context}</p>
           </div>
+          {help && <HelpButton help={help.of} t={help.t} rtl={rtl} inWindow />}
           <button type="button" className={styles.close} onClick={onClose} aria-label={closeLabel}><Icon icon={X} size={17} /></button>
         </Part>
         <Part reduce={reduce} className={styles.body}>{children}</Part>

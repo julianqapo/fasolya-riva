@@ -9,6 +9,9 @@
 .pulse { animation: helpPulse 2.4s var(--ease-in-out) infinite; }
 @keyframes helpPulse { 50% { background-color: var(--accent-primary-tint); border-color: var(--accent-primary); } }
 .button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+/* the "?" in a window's header, just before Close and drawn like it (owner, 2026-12-08: each window explains itself) */
+.inWindow { width: 32px; height: 30px; border-radius: 7px; }
+.inWindow:active { transform: scale(0.94); }
 .section { margin: 0 0 16px; }
 .section:last-child { margin-bottom: 0; }
 .section h3 { margin: 0 0 8px; font-size: 15px; }

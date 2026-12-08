@@ -8,6 +8,7 @@
   "place.restaurant": "طاولة",
   "help.how": "الطريقة",
   "help.buttons": "أزرار هذه الصفحة",
+  "help.window_buttons": "أزرار هذه النافذة",
   "menu": "القائمة",
   "reduce_motion": "تقليل الحركة",
   "collapse": "طيّ",
@@ -35,6 +36,7 @@
   "back": "رجوع",
   "menu.context": "انتقل إلى صفحة أخرى، أو غيّر المظهر",
   "help.context": "كيف تعمل هذه الصفحة. القراءة لا تغيّر شيئاً.",
+  "help.window_context": "كيف تعمل هذه النافذة. القراءة لا تغيّر شيئاً.",
   "loading": "جارٍ التحميل…",
   "wrong_type": "هذا الحساب لنوع آخر من الأعمال. افتح {address} لاستخدامه.",
   "sign_out": "تسجيل الخروج",
@@ -328,5 +330,14 @@
   "help.signin_check_retry.summary": "يتحقق من دخولك مرة أخرى. لم يُسجَّل خروجك.",
   "help.signin_check_login.summary": "يسجّل خروج هذا الجهاز ويفتح صفحة الدخول.",
   "help.signin_check_login.step.1": "استخدمه فقط إذا لم تنفع إعادة المحاولة.",
-  "help.signin_check_login.warning": "تحتاج إلى اتصال لتسجّل الدخول من جديد."
+  "help.signin_check_login.warning": "تحتاج إلى اتصال لتسجّل الدخول من جديد.",
+  "help.win_you.title": "مساعدة: اختياراتك",
+  "help.win_you.purpose": "شكل التطبيق ولغته لك، على كل جهاز تدخل منه.",
+  "help.win_you.step.1": "اختر مظهرًا أو لغة؛ يتغيّر فورًا.",
+  "help.win_menu.title": "مساعدة: المزيد",
+  "help.win_menu.purpose": "الصفحات التي لا تتسع لها الأشرطة السفلية، واختياراتك.",
+  "help.win_menu.step.1": "اضغط صفحة لفتحها.",
+  "help.win_install.title": "مساعدة: تثبيت التطبيق",
+  "help.win_install.purpose": "يضع التطبيق على شاشتك الرئيسية، فيُفتح كأي تطبيق آخر.",
+  "help.win_install.step.1": "اتبع الخطوات الظاهرة لمتصفحك."
 }

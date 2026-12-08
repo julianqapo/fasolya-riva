@@ -2,16 +2,17 @@
 // the table page's Menu tab, exactly as the Fresh layout draws them (parked/apple-design/customer.html): the place's band
 // (large screens), how you order and where it goes, the sections (chips on the phone, a list on the side on large
 // screens), the list / cards switch, each dish (a row: name, the line under it, price, photo; or a card: its photos to
-// slide on top, name and price), its amount (+, then − 2 +), the big view of its photos (photo-parts.tsx), the order card with each dish's note for the kitchen
+// slide on top, name and price), its amount (+, then − 2 +), the big view of its photos (PhotoWindow, sliding with photo-parts.tsx), the order card with each dish's note for the kitchen
 // and its window, a delivery's phone and address (chosen by the customer in their windows, never picked for them), the
 // phone's floating bar.
 // Props in, callbacks out; no data access. Their words: the app dictionary app/i18n/ (withMenu); their help: menuHelp (menu-help.ts).
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { AnimatePresence, m } from "motion/react";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { duration, easing } from "@fasolya/ui/motion";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
-import { PhotoWindow, Slides } from "./photo-parts.tsx";
+import { Slides } from "./photo-parts.tsx";
+import { menuWindows } from "./menu-help.ts";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Button } from "./ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import { Modal } from "@fasolya/ui/components/Modal";
@@ -21,7 +22,7 @@ import type { OrderType } from "@fasolya/services/customer";
 import type { OrderState } from "./order.logic.ts";
 import { money, word } from "./format.ts";
 import { Empty, Loading, Logo, PageFailure } from "./ui.tsx";
-import { LayoutGrid, List, MapPin, MessageSquareText, Phone, ShoppingBag, UtensilsCrossed } from "lucide-react";
+import { Images, LayoutGrid, List, MapPin, MessageSquareText, Phone, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { AddressFields, PhoneFields } from "./contact-parts.tsx";
 import type { Address } from "@fasolya/services/customer";
 import { NOTE_MAX } from "./order.notes.ts";
@@ -248,7 +249,7 @@ export function MenuList({ t, lang, o }: P) {
           ))}
         </m.div>
       </AnimatePresence>
-      <PhotoWindow t={t} lang={lang} o={o} amount={(id) => { const d = o.dishes.find((x) => x.id === id); return d ? <Amount t={t} o={o} id={id} name={word(d.name, lang)} /> : null; }} />
+      <PhotoWindow t={t} lang={lang} o={o} />
       <NoteWindow t={t} lang={lang} o={o} from="menu" />
     </div>
   );
@@ -317,17 +318,18 @@ function DeliverWindow({ t, lang, o }: P) {
   const saved = shown === "phone" ? o.contacts.length > 0 : o.addresses.length > 0;
   return (
     <Modal open={!!o.deliverWin} onClose={o.closeDeliver} title={t(shown === "phone" ? "deliver.phone_title" : "deliver.address_title")}
-      icon={shown === "phone" ? Phone : MapPin} context={t("your_order")} closeLabel={t("close")} wide={shown === "address"}
-      footer={<Button touch variant="primary" data-help={shown === "phone" ? "order-add-phone" : "order-add-address"} loading={o.adding}
-        onClick={() => void (shown === "phone" ? o.addPhone() : o.addAddress())}>{t(shown === "phone" ? "add_phone" : "add_address")}</Button>}>
+      icon={shown === "phone" ? Phone : MapPin} context={t("your_order")} closeLabel={t("close")} wide={shown === "address"} help={{ of: menuWindows.windows.deliver, t }}
+      footer={shown === "phone"
+        ? <Button touch variant="primary" data-help="order-add-phone" loading={o.adding} onClick={() => void o.addPhone()}>{t("add_phone")}</Button>
+        : <Button touch variant="primary" data-help="order-add-address" loading={o.adding} onClick={() => void o.addAddress()}>{t("add_address")}</Button>}>
       <form className={ui.form} onSubmit={(e) => { e.preventDefault(); void (shown === "phone" ? o.addPhone() : o.addAddress()); }}>
         {saved && <div className={ui.inset}>
           {shown === "phone" ? o.contacts.map((c) => (
-            <button key={c.id} type="button" className={`${ui.row} ${c.id === o.contact?.id ? ui.sel : ""}`} data-help="choose-phone" onClick={() => o.choosePhone(c.id)}>
+            <button key={c.id} type="button" className={`${ui.row} ${c.id === o.contact?.id ? ui.sel : ""}`} data-help="obvious" onClick={() => o.choosePhone(c.id)}>
               <span className={ui.grow} dir="ltr">{c.phone}</span>{c.id === o.contact?.id && <span className={ui.sub}>✓</span>}
             </button>
           )) : o.addresses.map((a) => (
-            <button key={a.id} type="button" className={`${ui.row} ${styles.pick} ${a.id === o.address?.id ? ui.sel : ""}`} data-help="choose-address" onClick={() => o.chooseAddress(a.id)}>
+            <button key={a.id} type="button" className={`${ui.row} ${styles.pick} ${a.id === o.address?.id ? ui.sel : ""}`} data-help="obvious" onClick={() => o.chooseAddress(a.id)}>
               <span className={ui.grow} dir="auto">{addressLine(a, lang)}</span>{a.id === o.address?.id && <span className={ui.sub}>✓</span>}
             </button>
           ))}
@@ -347,11 +349,11 @@ function NoteWindow({ t, lang, o, from }: P & { from: "menu" | "order" }) {
   const d = o.noteFor;
   return (
     <Modal open={!!d && o.noteFrom === from} onClose={o.closeNote} title={t("note.title")} icon={MessageSquareText}
-      context={from === "menu" ? o.place?.name ?? "" : t("your_order")} closeLabel={t("close")}>
+      context={from === "menu" ? o.place?.name ?? "" : t("your_order")} closeLabel={t("close")} help={{ of: menuWindows.windows.note, t }}>
       <form className={ui.form} onSubmit={(e) => { e.preventDefault(); o.saveNote(); }}>
         <Input label={t("note.for", { dish: d ? word(d.name, lang) : "" })} touch dir="auto" value={o.noteDraft} maxLength={NOTE_MAX} autoFocus
           onChange={(e) => o.setNoteDraft(e.target.value)}
-          end={<Button touch variant="primary" data-help="save-note" onClick={o.saveNote}>{t("note.save")}</Button>} />
+          end={<Button touch variant="primary" data-help="obvious" onClick={o.saveNote}>{t("note.save")}</Button>} />
         <p className={`${ui.sub} ${ui.flush}`}>{t("note.hint")}</p>
       </form>
     </Modal>
@@ -367,5 +369,25 @@ export function OrderBar({ t, lang, o, onOpen }: P & { onOpen: () => void }) {
       <span className={ui.grow}><b className={ui.amt}>{money(o.total, o.place.currency, lang)}</b><span className={ui.sub}>{t(`kind.${o.kind}`)}</span></span>
       <Button variant="primary" data-help="view-order" onClick={(e) => { e.stopPropagation(); onOpen(); }}>{t("view_order")}</Button>
     </div>
+  );
+}
+
+/** The big view of a dish's photos (STRICT SCREEN RULES 16: in the shared window, which opens and closes with its own
+ *  light): the dish's name and the place, the photos to slide, and in the footer its price with − and + (Amount), so a
+ *  customer who likes what they see adds it there. Keeps the closing dish's photos while the window shrinks away. */
+function PhotoWindow({ t, lang, o }: P) {
+  const last = useRef<{ id: number; index: number } | null>(null);
+  if (o.viewer) last.current = o.viewer;
+  const v = o.viewer ?? last.current;
+  const d = v ? o.dishes.find((x) => x.id === v.id) : undefined;
+  const p = o.place;
+  if (!d || !p) return null;
+  const name = word(d.name, lang);
+  const urls = d.photos.map((x) => o.photos[x]).filter(Boolean);
+  return (
+    <Modal open={!!o.viewer} onClose={o.closePhotos} title={name} icon={Images} context={p.name} closeLabel={t("close")} wide help={{ of: menuWindows.windows.photos, t }}
+      footer={<div className={styles.bigFoot}><span className={styles.price}>{money(d.price, p.currency, lang)}</span><Amount t={t} o={o} id={d.id} name={name} /></div>}>
+      <Slides key={`${v!.id}:${v!.index}`} t={t} urls={urls} start={v!.index} name={name} big />
+    </Modal>
   );
 }

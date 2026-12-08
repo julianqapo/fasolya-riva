@@ -22,12 +22,35 @@ export type PageHelp = {
   steps: string[];            // at most 3
   notes: string[];            // at most 2: what the person must know (a limit, what cannot be undone)
   buttons: HelpEntry[];
+  /** Each window the page opens has its own "?" with its own help (owner, 2026-12-08: "one help that explains everything
+   *  becomes overwhelming"): what the window is for, at most 2 steps, and only the buttons inside it. The page's help
+   *  then lists only the buttons on the page itself. Keyed by the window's name; its Modal passes help={{ of: X.windows.name, t }}. */
+  windows?: Record<string, PageHelp>;
 };
+
+/** A button whose meaning is plain (Cancel, Save, Close, Back, Copy link, Remove, picking one item from a list) carries
+ *  data-help="obvious" and has no help entry (owner, 2026-12-08: "some buttons are obvious, they don't need to be
+ *  explained; it makes it overwhelming"). It still carries the marker, so every button is a decision, never forgotten. */
+export const OBVIOUS = "obvious";
+
+/** The shared frame's windows: the person's own choices (look, language, notifications, Log out) and the phone's More
+ *  menu (pages, Install, the same choices). Every button in them is plain, so their help is only what they are for. */
+export const shellWindows: { windows: Record<string, PageHelp> } = {
+  windows: {
+    you: { page: "you", title: "help.win_you.title", purpose: "help.win_you.purpose", steps: ["help.win_you.step.1"], notes: [], buttons: [] },
+    menu: { page: "menu", title: "help.win_menu.title", purpose: "help.win_menu.purpose", steps: ["help.win_menu.step.1"], notes: [], buttons: [] },
+    install: { page: "install", title: "help.win_install.title", purpose: "help.win_install.purpose", steps: ["help.win_install.step.1"], notes: [], buttons: [] },
+  },
+};
+
+/** What a window hands the shared Modal for its "?": its own help, and the translate function that has its words. */
+export type ModalHelp = { of: PageHelp; t: (key: string) => string };
 
 /** Every translation key a page's help uses, so the i18n check can make sure each one exists in all four languages. */
 export function helpKeys(help: PageHelp): string[] {
   return [help.title, help.purpose, ...help.steps, ...help.notes,
-    ...help.buttons.flatMap((b) => [b.title, b.summary, ...b.steps, ...(b.warnings ?? [])])];
+    ...help.buttons.flatMap((b) => [b.title, b.summary, ...b.steps, ...(b.warnings ?? [])]),
+    ...Object.values(help.windows ?? {}).flatMap(helpKeys)];
 }
 
 /** Help for the buttons the shared parts put on every page; each page lists the ones it shows with its own buttons

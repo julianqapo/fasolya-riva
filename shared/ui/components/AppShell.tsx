@@ -30,7 +30,7 @@ import { LANGUAGES } from "../i18n.ts";
 import { duration, easing } from "../motion.ts";
 import { reduceMotionNow } from "../reduce-motion.tsx";
 import { useStored } from "../stored.ts";
-import { installHelp, sidebarHelp, signOutHelp } from "../help.ts";
+import { installHelp, shellWindows, sidebarHelp, signOutHelp } from "../help.ts";
 import { useInstall } from "../install-state.tsx";
 import { InstallBanner, InstallWindow } from "./InstallGuide.tsx";
 import { NewVersionNotice } from "./AppStatus.tsx";
@@ -196,13 +196,14 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
     </ViewOnlyProvider>
   );
   const youWindow = (
-    <Modal open={youOpen} onClose={() => setYouOpen(false)} title={youLabel} icon={UserRound} context={t("you.context")} closeLabel={t("close")}>
+    <Modal open={youOpen} onClose={() => setYouOpen(false)} title={youLabel} icon={UserRound} context={t("you.context")} closeLabel={t("close")}
+      help={{ of: shellWindows.windows.you, t }}>
       <div className={styles.prefs}>{prefs}</div>
     </Modal>
   );
   const menu = (
     <Modal open={menuOpen} onClose={() => setMenuOpen(false)} title={businessName} icon={Menu} context={t("menu.context")}
-      closeLabel={t("close")}>
+      closeLabel={t("close")} help={{ of: shellWindows.windows.menu, t }}>
       {links(false, true)}
       {installRow(false)}
       <div className={styles.prefs}>{prefs}</div>

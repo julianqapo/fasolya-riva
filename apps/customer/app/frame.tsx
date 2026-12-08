@@ -21,6 +21,7 @@ import { money, word, clock } from "./format.ts";
 import { useSession } from "./session.tsx";
 import { PageTitle, type T } from "./customer-shell.tsx";
 import { openCamera } from "./camera.ts";
+import { frameWindows } from "./frame-help.ts";
 import styles from "./frame.module.css";
 import ui from "./ui.module.css";
 
@@ -74,8 +75,8 @@ function Scan({ t }: { t: T }) {
       <button type="button" className={styles.tool} data-help="scan" aria-label={t("scan")} onClick={() => { setProblem(null); setOpen(true); }}>
         <Icon icon={ScanLine} size={22} />
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} title={t("scan.title")} icon={ScanLine} context={where || t("scan.context")} closeLabel={t("close")}
-        footer={<Button touch data-help="scan" onClick={() => setOpen(false)}>{t("cancel")}</Button>}>
+      <Modal open={open} onClose={() => setOpen(false)} title={t("scan.title")} icon={ScanLine} context={where || t("scan.context")} closeLabel={t("close")} help={{ of: frameWindows.windows.scan, t }}
+        footer={<Button touch data-help="obvious" onClick={() => setOpen(false)}>{t("cancel")}</Button>}>
         <div className={`${styles.cam} ${problem === "scan.blocked" || problem === "scan.no_reader" ? styles.off : ""}`}>
           <video ref={video} playsInline muted />
           <div className={styles.frame} />
