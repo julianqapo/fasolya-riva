@@ -118,3 +118,10 @@ test("Touch buttons, chips and sort pickers look 36px with a hidden 48px touch; 
   assert.doesNotMatch(ui("AppShell.module.css").match(/\.actionBar \{[^}]*\}/)![0], /background|box-shadow|border/);
   assert.match(read("(restaurant)/bill/bill.module.css"), /\.phoneBar \{[^}]*background: var\(--bg-card\)/);
 });
+
+// ── the customer app review (owner, 2026-12-07) ──
+test("Customer menu: a dish with no photo gets a small 48px tile, a photo keeps 84px", () => {
+  const css = readFileSync(join(import.meta.dirname, "../../customer/app/menu.module.css"), "utf8");
+  assert.match(css, /\.ph \{[^}]*width: 84px; height: 84px;/);
+  assert.match(css, /\.noPhoto \{ width: 48px; height: 48px;/);
+});

@@ -24,8 +24,10 @@ As drawn in the studio (Fresh):
   to read), with no signed link; the menu lists only the photos it shows (uploaded, on a dish sold now: `get_menu`). Why:
   a person who scanned the table's QR code saw grey letter tiles instead of food before signing in, and a signed link
   ends after an hour. (Replaced: storage let a visitor read only the menu's photos, `fn_menu_photo`, `products_read_menu`.)
-- **A dish with no photo** shows its first letter on a plain grey tile of the same size (2026-12-01). Why: the orange
-  tile read as a photo that failed to load; the same size keeps rows with and without photos in line.
+- **A dish with no photo** shows its first letter on a small plain grey tile, 48px where a photo is 84px (2026-12-01; small:
+  owner, 2026-12-07). Why grey: the orange tile read as a photo that failed to load. Why small: an 84px tile of one letter
+  made each row 110px tall, so a phone showed four dishes and a large screen two columns of grey squares; now six fit. Its +
+  is smaller and closer, so it marks the tile without covering it.
 - **An empty order** shows a bag, "Your order is empty" and "Tap a dish to add it to your order." (the shared `Empty`).
   Why: on a large screen the order column is a third of the screen, and one small grey line in it looked unfinished.
 
