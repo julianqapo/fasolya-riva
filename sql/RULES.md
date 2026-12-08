@@ -528,6 +528,11 @@ WRITE-FLOW RULE:
     batch, BATCH TOTAL RULE) only in receive_stock and correct_batch. The test reads the real database: a new function, a new input or a renamed one fails
     until it is on the list, and an input whose name speaks of a price, cost, rate, total, balance or saved
     stock fails unless it is one of those two kinds.
+    From a list the user sends (a json input), only the keys written next to it may be read: by the function itself, and
+    by every inner function it hands the list to (owner, 2026-12-08: close_bill's p_debts reaches fn_close_debts, refund_bill's
+    fn_money_back). A key an inner function reads from the database's own answer is written in the test with its why.
+    Why: an inner function reading a "rate" key from p_debts would let a tablet refund dollars at a rate of its own, while
+    the check of the called function alone still passed.
     Why a list and not only a scan of names: the scan (F01) looks for the names it expects. Example: a new
     "sell by weight" function taking p_unit_price would pass the scan, and a waiter could bill a 15,000 IQD
     grill at 1,000; on the list it must be written down with its kind, where it fails.

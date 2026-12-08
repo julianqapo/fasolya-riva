@@ -254,11 +254,11 @@ SELECT ok(false, 'F06g ' || fn || ' has a json input but no json_keys') FROM lis
 -- shortcut: a list first copied into a local variable is not followed; follow assignments if a function ever does that.
 CREATE TEMP VIEW helper_keys AS
   WITH RECURSIVE j AS (
-    SELECT p.oid, s.fn, s.arg, s.json_keys, 0 AS depth
+    SELECT p.oid, s.fn, s.arg COLLATE "C", s.json_keys, 0 AS depth
       FROM listed s JOIN pg_proc p ON p.proname = s.fn AND p.pronamespace = 'public'::regnamespace
      WHERE s.kind = 'json' AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
     UNION
-    SELECT h.oid, j.fn, y.ha::text, j.json_keys, j.depth + 1
+    SELECT h.oid, j.fn, y.ha COLLATE "C", j.json_keys, j.depth + 1
       FROM j JOIN pg_proc c ON c.oid = j.oid,
            regexp_split_to_table(c.prosrc, ';') st,
            regexp_matches(st, 'public\.([a-z_0-9]+)\(', 'g') m
