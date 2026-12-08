@@ -319,13 +319,13 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [correct_batch](rpc/correct_batch.sql) — fixes a batch's quantity or total and everything that came from it
 - [delete_unused_batch](rpc/delete_unused_batch.sql) — deletes a batch nothing was taken from
 - [record_invoice_payment](rpc/record_invoice_payment.sql) — [K] pays a supplier, records a supplier refund or write-off
-- [cancel_invoice_transaction](rpc/cancel_invoice_transaction.sql) — cancels a supplier money row
+- [cancel_invoice_transaction](rpc/cancel_invoice_transaction.sql) — [K] cancels a supplier money row; a retry with its key returns the first result (0248)
 - [fn_record_movement](rpc/fn_record_movement.sql) — shared body of the four stock-out functions
 - [record_damage](rpc/record_damage.sql) — [K] stock broken or lost, on the batch staff chose
 - [record_write_off](rpc/record_write_off.sql) — [K] stock expired or thrown away
 - [record_consumption](rpc/record_consumption.sql) — [K] stock used up while cooking (end-of-day estimate)
 - [record_return_to_supplier](rpc/record_return_to_supplier.sql) — [K] stock given back to the supplier (lowers that invoice)
-- [cancel_movement](rpc/cancel_movement.sql) — undoes a damage (including a wasted or broken line), write-off, consumption or return; a sale is undone only by cancelling the line
+- [cancel_movement](rpc/cancel_movement.sql) — [K] undoes a damage (including a wasted or broken line), write-off, consumption or return; a sale is undone only by cancelling the line; a retry with its key returns the first result (0248)
 - [create_product](rpc/create_product.sql) — [K] adds a product (a dish, a drink, a room night, an item)
 - [update_product](rpc/update_product.sql) — changes a product: its section, name, whether it is sold now, or removes it (soft delete)
 - [set_product_description](rpc/set_product_description.sql) — the owner writes a dish's short line for the customer app's menu, per language ('manage_menu')
@@ -363,9 +363,9 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [add_product_image](rpc/add_product_image.sql) — adds a photo row and builds its storage path itself (PHOTO PATH RULE): {id_business}/products/{id_product}/{id}.webp, and on the local server also local_path
 - [delete_product_image](rpc/delete_product_image.sql) — deletes a photo row (hard delete on the SOFT-DELETE RULE's list) and returns its paths, so the app or the local worker deletes exactly this business's file
 - [record_expenditure](rpc/record_expenditure.sql) — [K] records money the business spent that is not a supplier invoice (rent, a plumber)
-- [cancel_expenditure](rpc/cancel_expenditure.sql) — cancels an expense with a reversal row (REVERSAL RULE: currency, rate and staff come from the original)
+- [cancel_expenditure](rpc/cancel_expenditure.sql) — [K] cancels an expense with a reversal row (REVERSAL RULE: currency, rate and staff come from the original); a retry with its key returns the first result (0248)
 - [record_add_take_money](rpc/record_add_take_money.sql) — [K] cash put into the drawer (positive) or taken out (negative; the app sets the sign from the Put / Take button)
-- [cancel_add_take_money](rpc/cancel_add_take_money.sql) — cancels a cash in / out with a reversal row (REVERSAL RULE: currency, rate and staff come from the original)
+- [cancel_add_take_money](rpc/cancel_add_take_money.sql) — [K] cancels a cash in / out with a reversal row (REVERSAL RULE: currency, rate and staff come from the original); a retry with its key returns the first result (0248)
 - [create_booking](rpc/create_booking.sql) — [K] staff book a future visit (a calendar entry; it holds no money: a deposit goes on its bill, BOOKING DEPOSIT RULE)
 - [update_booking](rpc/update_booking.sql) — changes a booking that is still pending (place, time, people, booker, departure, note)
 - [open_booking_bill](rpc/open_booking_bill.sql) — opens a booking's deposit bill (BOOKING DEPOSIT RULE): no place yet, so no table looks taken
@@ -898,3 +898,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0245_order_sent_again_waits_afresh](migrations/0245_order_sent_again_waits_afresh.sql) — cloud: an app order the customer sends again counts as sent now (created_at set by the guard), so it waits a fresh 30 minutes instead of expiring at once (SENT AGAIN IS SENT NOW)
 - [0246_money_functions_unused_variables](migrations/0246_money_functions_unused_variables.sql) — both: the four cash in / out and expense functions lose a variable they never used; their LOCKS lines say what they really lock
 - [0247_recount_compares_numbers](migrations/0247_recount_compares_numbers.sql) — both: the nightly recount compares a closed bill's true total and paid amount as numbers, so a bill balanced at 0 ('0' against '0.000') is repaired instead of reported as unbalanced
+- [0248_cancel_request_keys](migrations/0248_cancel_request_keys.sql) — both: cancel_movement, cancel_invoice_transaction, cancel_expenditure and cancel_add_take_money take a request key (last, default NULL), so Try again after a lost reply returns the first result instead of ALREADY_CANCELLED (REQUEST KEY RULE)

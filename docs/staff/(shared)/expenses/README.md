@@ -27,7 +27,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   With no kind yet, the expense window says so and shows **Add kind**: the Kinds window opens over it with Back, and Back
   returns to the expense with what was typed and a kind chosen (owner, 2026-12-07). Why: every expense needs a kind;
   before, a new business typed the whole expense and Save only answered KIND_REQUIRED, with no way to make one there.
-- Every add carries a request key; a double tap or "Try again" saves it once. The drawer never goes below zero and tips
+- Every add and cancel carries a request key; a double tap or "Try again" saves it once. Why the cancels too (0248): a cancel whose reply was lost answered Try again with
+  "Already cancelled", so staff could not tell whether it worked; now Try again shows it cancelled.
+  The drawer never goes below zero and tips
   handed out never above the tips (the database refuses: INSUFFICIENT_FUNDS, TIPS_EXCEEDED).
   Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:
   the page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: with the old list

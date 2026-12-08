@@ -134,8 +134,8 @@ export function useExpenses(t: T) {
     await run(() => db.expenses.moveCash(keyNow(), form.way === "in" ? a : -a, form.idCurrency, form.way === "tips", form.note || null), t(`toast.cash_${form.way}`));
   }, [form, run, db, t]);
   const cancel = useCallback(async () => {
-    if (win?.kind === "cancel_expense") { const id = win.expense.id; await run(() => db.expenses.cancelExpense(id, form.note), t("toast.cancelled")); }
-    if (win?.kind === "cancel_cash") { const id = win.move.id; await run(() => db.expenses.cancelCash(id, form.note), t("toast.cancelled")); }
+    if (win?.kind === "cancel_expense") { const id = win.expense.id; await run(() => db.expenses.cancelExpense(keyNow(), id, form.note), t("toast.cancelled")); }
+    if (win?.kind === "cancel_cash") { const id = win.move.id; await run(() => db.expenses.cancelCash(keyNow(), id, form.note), t("toast.cancelled")); }
   }, [win, form.note, run, db, t]);
 
   // ── the kinds of expense, in their own window: add, rename, remove ──

@@ -1,28 +1,34 @@
--- cancel_invoice_transaction(p_id_invoice_transaction bigint, p_note text DEFAULT NULL) RETURNS jsonb
+-- cancel_invoice_transaction(p_id_invoice_transaction bigint, p_note text DEFAULT NULL, p_request_key uuid DEFAULT NULL) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
 -- PURPOSE:   Cancels one supplier money row with a reversal row (REVERSAL RULE).
--- INPUTS:    the row; a note
+-- INPUTS:    the row; a note; p_request_key (REQUEST KEY RULE, 0248): "Try again" after a lost reply returns the first result
+--            instead of ALREADY_CANCELLED. Last and with a default, so an app on the version before (no key) still cancels
+--            as before (Going back).
 -- OUTPUT:    {"cancelled": id of the reversal}
--- TABLES:    invoice (lock), invoice_transaction (read, insert), log
--- LOCKS:     business lock and staff row; the invoice FOR UPDATE
+-- TABLES:    request_key, invoice (lock), invoice_transaction (read, insert), log
+-- LOCKS:     business lock and staff row, request_key; the invoice FOR UPDATE
 -- CHECKS:    permission 'cancel_supplier_payment'; row in this business (NOT_FOUND), not a cancellation
 --            (ALREADY_A_REVERSAL), not already cancelled (ALREADY_CANCELLED); paid never below 0, no overpay,
 --            cash in the drawer (by trigger)
 -- CALLED BY: invoices page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
---            staff / customer from the login, never from inputs (RPC ONLY RULE). Not keyed: a second cancel finds the row cancelled.
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, ALREADY_A_REVERSAL, ALREADY_CANCELLED, OVERPAY, REFUND_TOO_BIG, INSUFFICIENT_FUNDS
+--            staff / customer from the login, never from inputs (RPC ONLY RULE). Keyed (0248); without a key a second cancel finds the row cancelled.
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, ALREADY_A_REVERSAL, ALREADY_CANCELLED, OVERPAY, REFUND_TOO_BIG, INSUFFICIENT_FUNDS, REQUEST_KEY_REUSED
 
-CREATE FUNCTION public.cancel_invoice_transaction(p_id_invoice_transaction bigint, p_note text DEFAULT NULL)
+CREATE FUNCTION public.cancel_invoice_transaction(p_id_invoice_transaction bigint, p_note text DEFAULT NULL, p_request_key uuid DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; o public.invoice_transaction%ROWTYPE; v_id bigint;
+DECLARE l record; o public.invoice_transaction%ROWTYPE; v_id bigint; v_prev jsonb;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('cancel_supplier_payment');
+  IF p_request_key IS NOT NULL THEN   -- a retry of the same tap returns the first result (REQUEST KEY RULE, 0248)
+    v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'cancel_invoice_transaction', pg_catalog.jsonb_build_object('t', p_id_invoice_transaction));
+    IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
+  END IF;
   SELECT * INTO o FROM public.invoice_transaction WHERE id_business = l.o_id_business AND id = p_id_invoice_transaction;
   IF NOT FOUND THEN
     PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('row %s not found', p_id_invoice_transaction), 'invoice_transaction', p_id_invoice_transaction);
@@ -40,9 +46,12 @@ BEGIN
   RETURNING id INTO v_id;
   PERFORM public.fn_log(l.o_id_business, 'invoice_transaction', o.id, 'insert',
     pg_catalog.jsonb_build_object('cancelled_by', v_id, 'note', p_note), l.o_id_staff, NULL);
+  IF p_request_key IS NOT NULL THEN
+    RETURN public.fn_request_key_finish(l.o_id_business, p_request_key, pg_catalog.jsonb_build_object('cancelled', v_id));
+  END IF;
   RETURN pg_catalog.jsonb_build_object('cancelled', v_id);
 END
 $$;
-ALTER FUNCTION public.cancel_invoice_transaction(bigint, text) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.cancel_invoice_transaction(bigint, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.cancel_invoice_transaction(bigint, text) TO authenticated;
+ALTER FUNCTION public.cancel_invoice_transaction(bigint, text, uuid) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.cancel_invoice_transaction(bigint, text, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.cancel_invoice_transaction(bigint, text, uuid) TO authenticated;

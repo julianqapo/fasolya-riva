@@ -155,7 +155,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const cancelMovement = useCallback(async () => {
     if (win?.kind !== "movement") return;
     const m = win.movement;
-    await run(() => db.inventory.cancelMovement(m.id, form.note.trim()), t("toast.cancelled"));
+    await run(() => db.inventory.cancelMovement(keyNow(), m.id, form.note.trim()), t("toast.cancelled"));
   }, [win, form.note, run, db, t]);
   const saveProduce = useCallback(async () => {
     if (!current || !data) return;

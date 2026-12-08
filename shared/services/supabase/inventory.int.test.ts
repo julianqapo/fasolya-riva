@@ -85,12 +85,16 @@ test("a loss takes units from the batch staff chose, never more than it holds, o
   assert.equal(await code(owner.loss(newRequestKey(), "returned_to_supplier", batch, 1, null)), "INVALID_VALUE", "made in-house: no supplier to return to");
   const m = (await owner.product(rice)).movements.find((x) => x.type === "damaged")!;
   assert.deepEqual([m.quantity, m.note, m.cancelled], [1.5, "Bag torn", false]);
-  await owner.cancelMovement(m.id, "found the bag");
+  const cancelKey = newRequestKey();
+  await owner.cancelMovement(cancelKey, m.id, "found the bag");
   assert.equal(await left(), 20);
-  assert.equal(await code(owner.cancelMovement(m.id, "")), "ALREADY_CANCELLED");
+  // "Try again" with the same key after a lost reply: the first result, never "Already cancelled", nothing saved again (0248)
+  await owner.cancelMovement(cancelKey, m.id, "found the bag");
+  assert.equal(await left(), 20, "the bag is back once");
+  assert.equal(await code(owner.cancelMovement(newRequestKey(), m.id, "")), "ALREADY_CANCELLED");
   const moves = (await owner.product(rice)).movements;
   assert.equal(moves.find((x) => x.id === m.id)!.cancelled, true);
-  assert.equal(await code(owner.cancelMovement(moves.find((x) => x.isReversal)!.id, "")), "ALREADY_A_REVERSAL");
+  assert.equal(await code(owner.cancelMovement(newRequestKey(), moves.find((x) => x.isReversal)!.id, "")), "ALREADY_A_REVERSAL");
 });
 
 test("a sale takes stock and is cancelled only on its bill; a correction never goes below what left; only an untouched batch is deleted", { skip }, async () => {
@@ -102,7 +106,7 @@ test("a sale takes stock and is cancelled only on its bill; a correction never g
   assert.equal(await left(), 18);
   assert.equal((await owner.product(rice)).movements.some((m) => m.type === "sold"), false, "sales are left out of the losses");
   const sale = (await dev.admin.query("SELECT id FROM public.product_finish_movement WHERE id_business = 1 AND id_product_finish = $1 AND type = 'sold'", [batch])).rows[0].id;
-  assert.equal(await code(owner.cancelMovement(Number(sale), "")), "MOVEMENT_LINKED");
+  assert.equal(await code(owner.cancelMovement(newRequestKey(), Number(sale), "")), "MOVEMENT_LINKED");
 
   assert.equal(await code(owner.correct(batch, 1, 1500, null)), "BATCH_TOO_SMALL", "2 already sold");
   await owner.correct(batch, 25, 37500, "five more on the paper");
@@ -140,6 +144,6 @@ test("on a shop PC the owner records a loss too", { skip: devSkip }, async () =>
     const k = newRequestKey();
     assert.equal(await code(o.loss(k, "damaged", b.id, Math.min(1, b.left), "test")), "OK");
     const m = (await o.product(any.id)).movements.find((x) => x.type === "damaged" && !x.cancelled && !x.isReversal);
-    if (m) await o.cancelMovement(m.id, "test");
+    if (m) await o.cancelMovement(newRequestKey(), m.id, "test");
   } finally { await pc.close(); }
 });

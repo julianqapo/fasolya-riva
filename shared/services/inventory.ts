@@ -67,8 +67,9 @@ export interface InventoryDb {
   /** Units out of the batch staff found. Errors: NEGATIVE_VALUE, INSUFFICIENT_STOCK, INVALID_VALUE (a return from a batch
    *  made in-house), NOT_FOUND. */
   loss(requestKey: string, kind: LossKind, idBatch: number, quantity: number, note: string | null): Promise<void>;
-  /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, MOVEMENT_LINKED (a sale), NOT_FOUND. */
-  cancelMovement(id: number, note: string): Promise<void>;
+  /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, MOVEMENT_LINKED (a sale), NOT_FOUND, REQUEST_KEY_REUSED. The same
+   *  key again ("Try again" after a lost reply) returns the first result instead of ALREADY_CANCELLED (0248). */
+  cancelMovement(requestKey: string, id: number, note: string): Promise<void>;
   /** The right quantity and total (the batch's currency). Errors: BATCH_TOO_SMALL, BATCH_BUSY, OVERPAY, NEGATIVE_VALUE. */
   correct(idBatch: number, quantity: number, totalCost: number, note: string | null): Promise<void>;
   /** Only a batch nothing was taken from. Errors: BATCH_HAS_MOVEMENTS, NOT_FOUND. */

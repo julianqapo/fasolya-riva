@@ -25,7 +25,7 @@ let base = 0, section = 0, oil = 0, supplier = 0, invoice = 0;
 async function clearSupplier(id: number) {
   for (const inv of await owner.invoices(id)) {
     const d = await owner.invoice(inv.id);
-    for (const m of d.money.filter((x) => !x.isReversal && !x.cancelled)) await owner.cancelMoney(m.id, "test day ends");
+    for (const m of d.money.filter((x) => !x.isReversal && !x.cancelled)) await owner.cancelMoney(newRequestKey(), m.id, "test day ends");
     if (d.discount) await owner.removeDiscount(inv.id);
     for (const b of d.batches) await stock.removeBatch(b.id);
   }
@@ -105,11 +105,15 @@ test("money: never above the invoice, never a refund above what was paid; a writ
   assert.equal(d.invoice.isPaid, true);
   assert.deepEqual(d.money.map((m) => [m.type, m.method, m.amount]), [["payment", "transfer", 14800], ["write_off", null, 200]]);
   assert.equal((await owner.load()).suppliers.find((x) => x.id === supplier)!.due, 0);
-  await owner.cancelMoney(d.money[0].id, "typed twice");
-  assert.equal(await code(owner.cancelMoney(d.money[0].id, "")), "ALREADY_CANCELLED");
+  const cancelKey = newRequestKey();
+  await owner.cancelMoney(cancelKey, d.money[0].id, "typed twice");
+  // "Try again" with the same key after a lost reply: the first result, never "Already cancelled", nothing saved again (0248)
+  await owner.cancelMoney(cancelKey, d.money[0].id, "typed twice");
+  assert.equal((await owner.invoice(invoice)).money.filter((m) => m.isReversal).length, 1, "one cancellation row");
+  assert.equal(await code(owner.cancelMoney(newRequestKey(), d.money[0].id, "")), "ALREADY_CANCELLED");
   const after = await owner.invoice(invoice);
   assert.deepEqual([after.invoice.paid, after.invoice.isPaid], [200, false]);
-  assert.equal(await code(owner.cancelMoney(after.money.find((m) => m.isReversal)!.id, "")), "ALREADY_A_REVERSAL");
+  assert.equal(await code(owner.cancelMoney(newRequestKey(), after.money.find((m) => m.isReversal)!.id, "")), "ALREADY_A_REVERSAL");
 });
 
 test("a discount: never leaving the invoice overpaid (a percent may have decimals), taken off again", { skip }, async () => {
@@ -117,7 +121,7 @@ test("a discount: never leaving the invoice overpaid (a percent may have decimal
   assert.equal(await code(owner.setDiscount(invoice, { type: "percent", value: 10 })), "OVERPAY");
   assert.equal(await code(owner.setDiscount(invoice, { type: "percent", value: 12.5 })), "OVERPAY", "12.5% is read as 12.5%: 13,125 is below the 14,800 paid");
   assert.equal((await owner.invoice(invoice)).discount, null, "a refused discount saves nothing");
-  await owner.cancelMoney((await owner.invoice(invoice)).money.filter((m) => !m.cancelled && m.type === "payment").at(-1)!.id, "paid after the discount");
+  await owner.cancelMoney(newRequestKey(), (await owner.invoice(invoice)).money.filter((m) => !m.cancelled && m.type === "payment").at(-1)!.id, "paid after the discount");
   await owner.setDiscount(invoice, { type: "amount", value: 1000 });
   const d = await owner.invoice(invoice);
   assert.deepEqual([d.discount, d.invoice.finalTotal], [{ type: "amount", value: 1000 }, 14000]);

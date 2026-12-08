@@ -52,13 +52,16 @@ test("a cash expense comes out of the drawer, never below 0, once per key; by tr
   assert.deepEqual(mine.map((r) => [r.amount, r.method]), [[20000, "transfer"], [30000, "cash"]]);
   const cash = mine[1];
   const month = (await owner.page({ sort: "date", descending: true, offset: 0 })).month;
-  await owner.cancelExpense(cash.id, "typed twice");
-  assert.equal(await code(owner.cancelExpense(cash.id, "")), "ALREADY_CANCELLED");
-  assert.equal((await drawer()).balance, start);
+  const cancelKey = newRequestKey();
+  await owner.cancelExpense(cancelKey, cash.id, "typed twice");
+  // "Try again" with the same key after a lost reply: the first result, never "Already cancelled", nothing saved again (0248)
+  await owner.cancelExpense(cancelKey, cash.id, "typed twice");
+  assert.equal(await code(owner.cancelExpense(newRequestKey(), cash.id, "")), "ALREADY_CANCELLED");
+  assert.equal((await drawer()).balance, start, "the 30,000 is back once");
   const after = await owner.page({ sort: "date", descending: true, offset: 0 });
   assert.equal(after.rows.find((r) => r.id === cash.id)!.cancelled, true, "a cancelled expense stays, marked");
   assert.equal(after.month, month - 30000, "and leaves this month's total");
-  await owner.cancelExpense(mine[0].id, "test day ends");
+  await owner.cancelExpense(newRequestKey(), mine[0].id, "test day ends");
 });
 
 test("the drawer: money in and out, tips only handed out and never beyond them; a cancelled move is undone once", { skip }, async () => {
@@ -74,8 +77,10 @@ test("the drawer: money in and out, tips only handed out and never beyond them; 
   const now = (await drawer()).balance;
   const undo = (await owner.load()).moves.filter((x) => !x.cancelled && ["to the bank", "float for the test"].includes(x.note ?? ""));
   for (const m of undo) {
-    await owner.cancelCash(m.id, "test day ends");
-    assert.equal(await code(owner.cancelCash(m.id, "")), "ALREADY_CANCELLED");
+    const cancelKey = newRequestKey();
+    await owner.cancelCash(cancelKey, m.id, "test day ends");
+    await owner.cancelCash(cancelKey, m.id, "test day ends");   // Try again with the same key: the first result, saved once (0248)
+    assert.equal(await code(owner.cancelCash(newRequestKey(), m.id, "")), "ALREADY_CANCELLED");
   }
   assert.equal((await drawer()).balance, now - undo.reduce((n, m) => n + m.amount, 0));
 });

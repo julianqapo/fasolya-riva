@@ -100,7 +100,9 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
     async loss(requestKey, kind, idBatch, quantity, note) {
       await call(FN[kind], { p_request_key: requestKey, p_id_product_finish: idBatch, p_quantity: quantity, p_note: note?.trim() || null });
     },
-    async cancelMovement(id, note) { await call("cancel_movement", { p_id_product_finish_movement: id, p_note: note?.trim() || null }); },
+    async cancelMovement(requestKey, id, note) {
+      await call("cancel_movement", { p_id_product_finish_movement: id, p_note: note?.trim() || null, p_request_key: requestKey });
+    },
     async correct(idBatch, quantity, totalCost, note) {
       await call("correct_batch", { p_id_product_finish: idBatch, p_quantity: quantity, p_total_cost: totalCost, p_note: note?.trim() || null });
     },

@@ -216,7 +216,7 @@ export function useSuppliers(t: T, language: string) {
   const cancelMoney = useCallback(async () => {
     if (win?.kind !== "money") return;
     const id = win.money.id;
-    await run(() => db.suppliers.cancelMoney(id, pay.note.trim()), t("toast.cancelled"));
+    await run(() => db.suppliers.cancelMoney(keyNow(), id, pay.note.trim()), t("toast.cancelled"));
   }, [win, pay.note, run, db, t]);
 
   // ── the invoice's discount ──

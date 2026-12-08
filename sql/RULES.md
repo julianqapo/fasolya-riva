@@ -427,6 +427,9 @@ WRITE-FLOW RULE:
       twice without it, but the retry answered ALREADY_CANCELLED although the first tap had worked. Example: on slow Wi-Fi
       the cashier cancels a mistyped payment, the reply is lost, Try again says "Already cancelled", and they call the
       manager to find out whether it worked; now Try again shows "Cancelled".
+    - cancel_movement, cancel_invoice_transaction, cancel_expenditure and cancel_add_take_money take a key the same way
+      (0248), so every money and stock cancel answers Try again with its first result. Example: the manager cancels a
+      mistyped 50,000 expense, the Wi-Fi drops, and Try again showed "Already cancelled"; now it shows "Cancelled".
     - open_bill takes a key too (0106). A table's second call already returned its open bill, but a
       takeaway has no place to match, so a lost reply opened a second bill. Example: the cashier taps
       "New takeaway", the Wi-Fi drops, she taps "Try again": two empty takeaway bills were open.

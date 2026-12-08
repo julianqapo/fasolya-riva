@@ -40,8 +40,9 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   how many; a note), correct (the right quantity and the paper's total on the number pad, with the warning that the
   cost of what was sold changes too: BATCH CORRECTION RULE), delete (a warning), cancel a stock out (the units go
   back), made here (how many, expiry, what it cost on the pad).
-- Staff choose the batch they found the units in (never the oldest by itself: only they know). Every stock out and
-  batch made carries a request key.
+- Staff choose the batch they found the units in (never the oldest by itself: only they know). Every stock out, its
+  cancel and every batch made carries a request key. Why the cancels too (0248): a cancel whose reply was lost answered Try again with
+  "Already cancelled", so staff could not tell whether it worked; now Try again shows it cancelled.
   Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:
   the page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: with the old list
   still showing, staff would type the same thing again by hand.

@@ -58,11 +58,11 @@ export function supabaseExpenses(client: SupabaseClient, onLoginGone: (code: str
       await call("record_expenditure", { p_request_key: requestKey, p_id_expenditure_type: e.idType, p_amount: e.amount, p_id_currency: e.idCurrency,
         p_payment_method: e.method, p_id_staff_receiver: null, p_recipient_name: e.recipient.trim() || null, p_note: e.note?.trim() || null });
     },
-    async cancelExpense(id, note) { await call("cancel_expenditure", { p_id: id, p_note: note.trim() || null }); },
+    async cancelExpense(requestKey, id, note) { await call("cancel_expenditure", { p_id: id, p_note: note.trim() || null, p_request_key: requestKey }); },
     async moveCash(requestKey, amount, idCurrency, isTipPayout, note) {
       await call("record_add_take_money", { p_request_key: requestKey, p_amount: amount, p_id_currency: idCurrency, p_is_tip_payout: isTipPayout,
         p_note: note?.trim() || null });
     },
-    async cancelCash(id, note) { await call("cancel_add_take_money", { p_id: id, p_note: note.trim() || null }); },
+    async cancelCash(requestKey, id, note) { await call("cancel_add_take_money", { p_id: id, p_note: note.trim() || null, p_request_key: requestKey }); },
   };
 }

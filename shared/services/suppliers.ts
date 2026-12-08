@@ -65,8 +65,9 @@ export interface SuppliersDb {
    *  INSUFFICIENT_FUNDS (not enough cash in the drawer), RATE_MISSING. */
   pay(requestKey: string, idInvoice: number, type: InvoiceMoneyType, amount: number, idCurrency: number, method: PaymentMethod | null,
     note: string | null): Promise<void>;
-  /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, NOT_FOUND. */
-  cancelMoney(id: number, note: string): Promise<void>;
+  /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, NOT_FOUND, REQUEST_KEY_REUSED. The same
+   *  key again ("Try again" after a lost reply) returns the first result instead of ALREADY_CANCELLED (0248). */
+  cancelMoney(requestKey: string, id: number, note: string): Promise<void>;
   /** Errors: NEGATIVE_VALUE, INVALID_VALUE (a percent above 100 or not whole), OVERPAY. */
   setDiscount(idInvoice: number, discount: Discount): Promise<void>;
   removeDiscount(idInvoice: number): Promise<void>;

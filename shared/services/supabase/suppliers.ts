@@ -121,7 +121,9 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
       await call("record_invoice_payment", { p_request_key: requestKey, p_id_invoice: idInvoice, p_type: type, p_amount: amount,
         p_id_currency: idCurrency, p_payment_method: type === "write_off" ? null : method, p_note: note || null });
     },
-    async cancelMoney(id, note) { await call("cancel_invoice_transaction", { p_id_invoice_transaction: id, p_note: note || null }); },
+    async cancelMoney(requestKey, id, note) {
+      await call("cancel_invoice_transaction", { p_id_invoice_transaction: id, p_note: note || null, p_request_key: requestKey });
+    },
     async setDiscount(idInvoice, d) { await call("set_discount", { p_id_reservation: null, p_id_invoice: idInvoice, p_type: d.type, p_value: d.value }); },
     async removeDiscount(idInvoice) { await call("remove_discount", { p_id_reservation: null, p_id_invoice: idInvoice }); },
   };

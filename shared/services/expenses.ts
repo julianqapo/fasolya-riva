@@ -38,10 +38,12 @@ export interface ExpensesDb {
   updateType(t: ExpenseType, name: string, removed: boolean): Promise<void>;
   /** Errors: NOT_FOUND (a removed kind), NEGATIVE_VALUE, INVALID_VALUE (no receiver), INSUFFICIENT_FUNDS (cash), RATE_MISSING. */
   addExpense(requestKey: string, e: ExpenseInput): Promise<void>;
-  /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, INSUFFICIENT_FUNDS, NOT_FOUND. */
-  cancelExpense(id: number, note: string): Promise<void>;
+  /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, INSUFFICIENT_FUNDS, NOT_FOUND, REQUEST_KEY_REUSED. The same
+   *  key again ("Try again" after a lost reply) returns the first result instead of ALREADY_CANCELLED (0248). */
+  cancelExpense(requestKey: string, id: number, note: string): Promise<void>;
   /** amount > 0 puts cash in, < 0 takes it out. Errors: INVALID_VALUE (0, or tips put in), INSUFFICIENT_FUNDS, TIPS_EXCEEDED. */
   moveCash(requestKey: string, amount: number, idCurrency: number, isTipPayout: boolean, note: string | null): Promise<void>;
-  /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, INSUFFICIENT_FUNDS, TIPS_EXCEEDED, NOT_FOUND. */
-  cancelCash(id: number, note: string): Promise<void>;
+  /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, INSUFFICIENT_FUNDS, TIPS_EXCEEDED, NOT_FOUND, REQUEST_KEY_REUSED. The same
+   *  key again ("Try again" after a lost reply) returns the first result instead of ALREADY_CANCELLED (0248). */
+  cancelCash(requestKey: string, id: number, note: string): Promise<void>;
 }
