@@ -30,7 +30,8 @@ import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField"
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: CustomersState; touch: boolean };
-const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, language) : "");
+// the base currency unknown (its read failed): a dash, never an amount with a blank where its currency should be
+const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, language) : "—");
 // dates in the business's own time zone (zone.ts), wherever the device is
 const day = (d: Date, language: Language) => formatDateTime(d, language, businessZone(), { day: "numeric", month: "short" });
 
@@ -145,6 +146,8 @@ export function CustomerDetail({ t, language, s, touch, back }: P & { back?: { r
         <span className={`numeric ${styles.headLine}`}>{c.debt > 0 ? t("owes", { amount: money(c.debt, s.base, language) }) : t("owes_nothing")}</span>
       </div>
       <div className={styles.lines}>
+        {s.moneyError && <div className={styles.empty} role="alert"><p>{t("money_failed")}</p>
+          {retryHelps(s.moneyError) && <Button touch={touch} data-help="obvious" onClick={() => s.retryMoney()}>{t("retry")}</Button>}</div>}
         {c.note && <><div className={styles.sec}>{t("col.note")}</div><div className={styles.row}><span className={styles.value}>{isolate(c.note)}</span></div></>}
         <div className={styles.sec}>{t("debts")}</div>
         {s.debtsError && <div className={styles.empty} role="alert"><p>{t(s.debtsError)}</p>
@@ -181,14 +184,15 @@ const METHODS = [{ id: "cash" as const, icon: Banknote }, { id: "card" as const,
 export function Windows({ t, language, s, touch }: P) {
   const w = s.win;
   const cw = w?.kind === "customer" ? w : null;
-  const dw = w && w.kind !== "customer" ? w : null;
+  const dw = w?.kind === "pay" || w?.kind === "write_off" ? w : null;
+  const rm = w?.kind === "remove" ? w : null;
   const c = s.payCurrency;
   return (
     <>
       <Modal help={{ of: customersWindows.windows.customer, t }} open={!!cw} onClose={s.close} title={t(cw?.customer ? "edit_title" : "add")} icon={cw?.customer ? Pencil : UserPlus} context={t("title")}
         closeLabel={t("close")} origin={s.origin}
         footer={<div className={styles.actions}>
-          {cw?.customer && <Button variant="quietDanger" touch={touch} data-help="customer-remove" disabled={s.busy} onClick={() => void s.saveCustomer(true)}>
+          {cw?.customer && <Button variant="quietDanger" touch={touch} data-help="customer-remove" disabled={s.busy} onClick={() => s.askRemove()}>
             <Icon icon={Trash2} />{t("remove")}</Button>}
           <Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveCustomer()}>
             {t(cw?.customer ? "save" : "add")}</Button>
@@ -203,14 +207,31 @@ export function Windows({ t, language, s, touch }: P) {
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
+      <Modal help={{ of: customersWindows.windows.remove, t }} open={!!rm} onClose={s.close} tone="danger" icon={Trash2}
+        title={rm ? t("remove_title", { name: rm.customer.name }) : ""} context={t("edit_title")} closeLabel={t("close")} origin={s.origin}
+        back={{ label: t("edit_title"), onBack: s.backToEdit }}
+        footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="customer-remove-confirm" onClick={() => void s.removeCustomer()}>
+          <Icon icon={Trash2} />{t("remove")}</Button>}>
+        <div className={styles.form}>
+          <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("remove_warning")}</p>
+          <Problem t={t} code={s.problem} />
+        </div>
+      </Modal>
       <Modal help={{ of: customersWindows.windows.debt, t }} open={!!dw} onClose={s.close} title={t(dw?.kind === "write_off" ? "write_off_title" : "pay_title")} icon={dw?.kind === "write_off" ? Trash2 : HandCoins}
         tone={dw?.kind === "write_off" ? "danger" : "accent"} closeLabel={t("close")} origin={s.origin} wide
         context={dw ? `${dw.customer.name} · ${t("bill", { n: String(dw.debt.idBill) })}` : t("title")}
         footer={dw?.kind === "write_off"
-          ? <Button variant="danger" touch={touch} loading={s.busy} data-help="write-off-save" onClick={() => void s.saveDebt()}>
+          ? <Button variant="danger" touch={touch} loading={s.busy} disabled={!c} data-help="write-off-save" onClick={() => void s.saveDebt()}>
               <Icon icon={Trash2} />{t("write_off_save")}</Button>
-          : <Button variant="primary" touch={touch} loading={s.busy} data-help="pay-save" onClick={() => void s.saveDebt()}>
+          : <Button variant="primary" touch={touch} loading={s.busy} disabled={!c} data-help="pay-save" onClick={() => void s.saveDebt()}>
               <Icon icon={HandCoins} />{t("pay_save")}</Button>}>
+        {/* the currencies could not be read: said, with Try again, never an empty window whose Pay does nothing */}
+        {dw && !c && (s.moneyError
+          ? <div className={styles.form} role="alert"><p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("money_failed")}</p>
+              <p className={styles.hint}>{t(s.moneyError)}</p>
+              {/* in a block of its own, so the column does not stretch it (a button is as wide as its words) */}
+              {retryHelps(s.moneyError) && <div><Button touch={touch} data-help="obvious" onClick={() => s.retryMoney()}>{t("retry")}</Button></div>}</div>
+          : <div className={styles.form}>{[0, 1, 2].map((i) => <Skeleton key={i} height={34} radius={10} />)}</div>)}
         {dw && c && (
           <div className={styles.payWrap}><div className={styles.payGrid}>
             <div className={styles.form}>

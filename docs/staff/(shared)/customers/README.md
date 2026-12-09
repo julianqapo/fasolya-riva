@@ -28,13 +28,17 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   name another customer has, capitals ignored, is refused and staff write the full name, CUSTOMER_NAME_TAKEN: CUSTOMER
   NAME RULE. Why: with two "Omar", nobody knows whose debt is whose. Example: "omar" is refused while Omar is in the
   list; "Omar Saleh" is added);
-  Edit (also the note, Active with "An inactive customer gets no new debt" under it, Remove: someone who owes cannot be removed, CUSTOMER_HAS_DEBT); Take payment (paid by,
+  Edit (also the note, Active with "An inactive customer gets no new debt" under it, Remove: someone who owes cannot be removed, CUSTOMER_HAS_DEBT. Remove asks first in a red window of its own, "Remove Sara"
+  with "They go from the list for good", Back to the edit window keeping what was typed; it removes the customer as saved,
+  never with half-typed edits. Why: one tap reaching for Save removed the customer at once, owner 2026-12-09); Take payment (paid by,
   the number pad with the currency beside the amount, what is owed in view; part of it is allowed, never more:
   DEBT_OVERPAY. Cash worth more than is owed shows "Give back 11,200 IQD", worked out in the base currency at the
   owner's rate, and saves it as change with the payment (CHANGE GIVEN BACK RULE, 0258); a card or transfer worth more
   shows "A card or transfer pays no more than is owed". Why: a debt payment has no tip, and a customer paying with a
   foreign note needs local change. Example: Ahmed owes 15,000 and hands $20 (26,200 at 1,310); Lana gives 11,200 IQD
-  back, and the night's count shows $20 in and 11,200 IQD out. An empty drawer refuses the change, INSUFFICIENT_FUNDS); Write off (amount, a required reason, a warning). Each payment and write-off carries a request key.
+  back, and the night's count shows $20 in and 11,200 IQD out. An empty drawer refuses the change, INSUFFICIENT_FUNDS); If
+  the currencies or rates could not be read, the window says so with Try again (and tries again as it opens), and Pay waits.
+  Why: it opened empty and Pay did nothing, with no message, after the line dropped for a second at page open; Write off (amount, a required reason, a warning). Each payment and write-off carries a request key.
   Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:
   the page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: with the old list
   still showing, staff would type the same thing again by hand.

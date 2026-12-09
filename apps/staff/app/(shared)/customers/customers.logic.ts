@@ -32,7 +32,9 @@ type CustomerWin = { kind: "customer"; customer: Customer | null };
 // a debt window carries the customer it was opened for: the payment goes to that customer's bill, never to whoever is
 // on screen when Save is tapped
 type DebtWin = { kind: "pay" | "write_off"; debt: CustomerDebt; customer: Customer };
-type Win = CustomerWin | DebtWin;
+// removing asks first, in a window of its own opened from the edit window (CLAUDE.md section 7: what cannot be undone warns)
+type RemoveWin = { kind: "remove"; customer: Customer };
+type Win = CustomerWin | DebtWin | RemoveWin;
 
 export function useCustomers(t: T) {
   // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
@@ -64,8 +66,17 @@ export function useCustomers(t: T) {
   const keyNow = () => (key.current ??= newRequestKey());
 
   const base = currencies.find((c) => c.isBase) ?? null;
-  useEffect(() => { void withTimeout(db.customers.currencies()).then(setCurrencies, () => undefined); }, [db]);
-  useEffect(() => { void withTimeout(db.customers.rates()).then(setRates, () => undefined); }, [db]);
+  // the currencies and rates a debt payment needs; a failure is said in the debt window with Try again, never swallowed.
+  // Why: Pay debt opened empty and Pay did nothing, with no message, after the line dropped for a second at page open.
+  const [moneyError, setMoneyError] = useState<string | null>(null);
+  const loadMoney = useCallback(async () => {
+    setMoneyError(null);
+    try {
+      const [c, r] = await Promise.all([withTimeout(db.customers.currencies()), withTimeout(db.customers.rates())]);
+      setCurrencies(c); setRates(r);
+    } catch (e) { setMoneyError(errorKey(errorCode(e))); }
+  }, [db]);
+  useEffect(() => { void loadMoney(); }, [loadMoney]);
   useEffect(() => { const id = setTimeout(() => setQuery(search.trim()), 300); return () => clearTimeout(id); }, [search]);
   const ask = useCallback((offset: number) => withTimeout(db.customers.page({ filter, search: query, sort: sort.by as CustomerSort,
     descending: sort.descending, offset })), [db, filter, query, sort]);
@@ -122,8 +133,11 @@ export function useCustomers(t: T) {
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w); key.current = null;
     if (w.kind === "customer") setForm({ name: w.customer?.name ?? "", phone: w.customer?.phone ?? "", note: w.customer?.note ?? "", isActive: w.customer?.isActive ?? true });
-    else setPay({ idCurrency: base?.id ?? 0, method: "cash", amount: amountText(w.debt.owed), note: "" });
-  }, [base]);
+    else if (w.kind !== "remove") {
+      setPay({ idCurrency: base?.id ?? 0, method: "cash", amount: amountText(w.debt.owed), note: "" });
+      if (moneyError) void loadMoney();   // the currencies failed before: try again as the window opens
+    }
+  }, [base, moneyError, loadMoney]);
   const close = useCallback(() => setWin(null), []);
   // after a save: the list, then the debts of the customer on screen (a removed one's next customer reads its own)
   const after = async (message: string) => {
@@ -133,16 +147,15 @@ export function useCustomers(t: T) {
   };
 
   // ── add or change a customer ──
-  const saveCustomer = useCallback(async (removed = false) => {
+  const saveCustomer = useCallback(async () => {
     if (win?.kind !== "customer") return;
     if (!form.name.trim()) return setProblem("NAME_REQUIRED");
     setBusy(true); setProblem(null);
     try {
       const phone = form.phone.trim() || null;
       if (win.customer) {
-        await withTimeout(db.customers.update(win.customer, { name: form.name.trim(), phone, note: form.note.trim() || null, isActive: form.isActive, removed }));
-        if (removed) setPicked(null);
-        await after(t(removed ? "toast.removed" : "toast.saved", { name: form.name.trim() }));
+        await withTimeout(db.customers.update(win.customer, { name: form.name.trim(), phone, note: form.note.trim() || null, isActive: form.isActive, removed: false }));
+        await after(t("toast.saved", { name: form.name.trim() }));
       } else {
         const id = await withTimeout(db.customers.findOrAdd(form.name.trim(), phone));
         await after(t("toast.added", { name: form.name.trim() }));
@@ -150,6 +163,25 @@ export function useCustomers(t: T) {
       }
     } catch (e) { setProblem(errorCode(e)); } finally { setBusy(false); }
   }, [win, form, db, t, pick]);   // after() reads the latest load/loadDebts
+
+  // ── remove a customer: Remove in the edit window asks first; Back returns to the edit window with what was typed ──
+  const askRemove = useCallback(() => {
+    if (win?.kind === "customer" && win.customer) { setProblem(null); setWin({ kind: "remove", customer: win.customer }); }
+  }, [win]);
+  const backToEdit = useCallback(() => {
+    if (win?.kind === "remove") { setProblem(null); setWin({ kind: "customer", customer: win.customer }); }
+  }, [win]);
+  // removed as saved, never with half-typed edits from the window before (a name cleared there must not block it)
+  const removeCustomer = useCallback(async () => {
+    if (win?.kind !== "remove") return;
+    const c = win.customer;
+    setBusy(true); setProblem(null);
+    try {
+      await withTimeout(db.customers.update(c, { name: c.name, phone: c.phone, note: c.note, isActive: c.isActive, removed: true }));
+      setPicked(null);
+      await after(t("toast.removed", { name: c.name }));
+    } catch (e) { setProblem(errorCode(e)); } finally { setBusy(false); }
+  }, [win, db, t]);   // after() reads the latest load/loadDebts
 
   // ── a debt payment or write-off, for one bill ──
   const payCurrency = currencies.find((c) => c.id === pay.idCurrency) ?? base;
@@ -162,7 +194,7 @@ export function useCustomers(t: T) {
   const extra = win?.kind === "pay" && handedBase !== null && handedBase > win.debt.owed ? roundMoney(handedBase - win.debt.owed) : 0;
   const change = pay.method === "cash" ? extra : 0;
   const saveDebt = useCallback(async () => {
-    if (!win || win.kind === "customer" || !payCurrency) return;
+    if (!win || (win.kind !== "pay" && win.kind !== "write_off") || !payCurrency) return;
     const amount = parseAmount(pay.amount);
     if (!amount) return setProblem("AMOUNT_REQUIRED");
     if (win.kind === "write_off" && !pay.note.trim()) return setProblem("NOTE_REQUIRED");
@@ -185,7 +217,7 @@ export function useCustomers(t: T) {
     paging: { loaded: shown.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     win, origin, open, close, busy, problem,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
-    saveCustomer,
+    saveCustomer, askRemove, backToEdit, removeCustomer, moneyError, retryMoney: () => void loadMoney(),
     pay, setPay: <K extends keyof typeof pay>(k: K, v: (typeof pay)[K]) => {
       setPay((p) => ({ ...p, [k]: v, ...(k === "idCurrency" ? { amount: "" } : {}) })); setProblem(null);
     },

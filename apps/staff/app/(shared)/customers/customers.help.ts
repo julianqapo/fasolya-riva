@@ -9,6 +9,7 @@ const entries: HelpEntry[] = [
     { id: "customer-edit", title: "edit", summary: "help.edit.summary", steps: ["help.edit.step.1"], needs: ["manage_customers"] },
     { id: "customer-active", title: "field.active", summary: "help.active.summary", steps: ["help.active.step.1"], needs: ["manage_customers"] },
     { id: "customer-remove", title: "remove", summary: "help.remove.summary", steps: ["help.remove.step.1"], warnings: ["help.remove.warning"], needs: ["manage_customers"] },
+    { id: "customer-remove-confirm", title: "remove", summary: "help.remove.summary", steps: ["help.remove.step.1"], warnings: ["help.remove.warning"], needs: ["manage_customers"] },
     { id: "debt-pay", title: "pay_debt", summary: "help.pay.summary", steps: ["help.pay.step.1", "help.pay.step.2"], warnings: ["help.pay.change"], needs: ["take_payment"] },
     { id: "pay-method", title: "paid_by", summary: "help.method.summary", steps: ["help.method.step.1"] },
     { id: "pay-save", title: "pay_save", summary: "help.pay_save.summary", steps: ["help.pay_save.step.1"], needs: ["take_payment"] },
@@ -29,11 +30,12 @@ const win = (name: string, opener: string, ids: string[]): PageHelp => {
   return { page: `customers/${name}`, title: o.title, purpose: o.summary, steps: [], notes: [], buttons: pick(ids) };
 };
 /** Buttons drawn only inside a window: explained by that window's "?", not the page's. */
-const onlyInWindows = new Set(["customer-active", "customer-remove", "pay-method", "pay-save", "write-off-save"]);
+const onlyInWindows = new Set(["customer-active", "customer-remove", "customer-remove-confirm", "pay-method", "pay-save", "write-off-save"]);
 
 export const customersWindows = {
   windows: {
     customer: win("customer", "customer-edit", ["customer-remove", "customer-active"]),
+    remove: win("remove", "customer-remove", ["customer-remove-confirm"]),
     debt: win("debt", "debt-pay", ["write-off-save", "pay-save", "pay-method"]),
   },
 };
