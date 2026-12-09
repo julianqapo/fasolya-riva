@@ -45,7 +45,7 @@ a closed business (`BUSINESS_CLOSED`), and on the cloud copy of a hybrid busines
 
 ### 2.1 Staff permission codes
 
-`take_orders, take_payment, give_discount, cancel_order_line, cancel_payment, write_off_bill (retired, 0261: nothing checks it), corrections,
+`take_orders, take_payment, give_discount (retired, 0262: nothing checks it), cancel_order_line, cancel_payment, write_off_bill (retired, 0261: nothing checks it), corrections,
 online_orders, manage_customers, manage_menu, manage_places, manage_printers, receive_stock, pay_suppliers,
 cancel_supplier_payment, stock_loss, expenses, cancel_expense, cash_drawer, cancel_cash_drawer,
 view_reports, grant_permissions`. The owner holds all of them.
@@ -84,7 +84,7 @@ view_reports, grant_permissions`. The owner holds all of them.
 | | send the chosen items | send_order [K] | take_orders | a list of items; for each: bill open, product active, price and cost set, stock enough (FEFO); one refused item saves nothing | SEND ORDER RULE, LINE PRICE RULE, FEFO |
 | | kitchen ready | set_line_done | take_orders | active line (see G2) | |
 | | cancel a line | cancel_order_line | cancel_order_line | parent only, once | WASTED LINE RULE |
-| | discount | set_discount / remove_discount (bill) | give_discount | bill open; percent 1–100 | DISCOUNT |
+| | discount | set_discount / remove_discount (bill) | corrections (0262) | bill open; percent 1–100 | DISCOUNT |
 | | payment (change, tip) | record_payment [K] | take_payment | rate exists; drawer of change ≥ 0 | CHANGE GIVEN BACK, TIP RULE |
 | | close | close_bill [K] | take_payment (+ corrections for a write-off, 0261) | settled exactly; debt only on an active customer; on one with the app only from the request they confirmed, for this bill and amount; takeaway not 'preparing' | CLOSED BILL BALANCE, DEBT CONFIRMED FIRST |
 | | cancel a payment | cancel_transaction | cancel_payment | once; change goes with its payment | REVERSAL RULE |

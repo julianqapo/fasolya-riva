@@ -1,7 +1,7 @@
 -- set_discount(p_id_reservation bigint, p_id_invoice bigint, p_type public.discount_type, p_value numeric) RETURNS jsonb
 --
 -- RUNS ON:   both
--- PURPOSE:   Sets the one discount of a bill (permission 'give_discount') or of a supplier invoice
+-- PURPOSE:   Sets the one discount of a bill (permission 'corrections', 0262) or of a supplier invoice
 --            (permission 'receive_stock'): adds it or changes it. The totals follow by trigger. On a closed
 --            bill it fails at the end (BILL_CLOSED): money back after closing is refund_bill. On an invoice
 --            it is refused when the invoice would then be paid more than its new total (OVERPAY).
@@ -28,7 +28,8 @@ BEGIN
   IF (p_id_reservation IS NULL) = (p_id_invoice IS NULL) OR p_type IS NULL THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'give exactly one bill or invoice, and a type', NULL, NULL);
   END IF;
-  SELECT * INTO l FROM public.fn_staff_login(CASE WHEN p_id_reservation IS NOT NULL THEN 'give_discount' ELSE 'receive_stock' END);
+  -- ONE WRITE-OFF PERMISSION RULE (0262): a bill's discount is in 'corrections' too; a 100% discount closed an eaten bill free
+  SELECT * INTO l FROM public.fn_staff_login(CASE WHEN p_id_reservation IS NOT NULL THEN 'corrections' ELSE 'receive_stock' END);
   IF p_value IS NULL OR p_value <= 0 THEN
     PERFORM public.fn_raise('NEGATIVE_VALUE', 'a discount must be more than 0', NULL, NULL);
   END IF;

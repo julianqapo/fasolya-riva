@@ -1207,5 +1207,34 @@ SELECT is(atk.drift(), '', 'K24 every cache still matches its rows');
 SELECT is((SELECT string_agg(p.proname, ', ') FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
             WHERE n.nspname = 'public' AND p.prosrc LIKE '%write_off_bill%'), NULL, 'K24 no function checks write_off_bill');
 
+-- K25 (0262, ONE WRITE-OFF PERMISSION RULE): a bill's discount needs 'corrections' too. With 'give_discount' alone, Omar
+-- (5001, its corrections taken away) set 100% off an eaten bill and closed it free, and after a cash payment the 100% off
+-- made closing hand the cash back out of the drawer.
+SELECT atk.allowed(atk.owner(901), $$SELECT public.set_staff_permission(5001, 7, false)$$, 'K25 setup: corrections taken away');
+SELECT atk.allowed(atk.owner(901), $$SELECT public.set_staff_permission(5001, 5, true)$$, 'K25 setup: Omar holds the retired give_discount');
+SELECT pg_temp.drawer() AS k25d \gset
+SELECT pg_temp.k12_bill() AS k25 \gset
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 15000, 5000, 'cash')$$, :k25),
+  'K25 setup: the table pays 15,000 cash');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.set_discount(%s, NULL, 'percent', 100)$$, :k25),
+  'NO_PERMISSION', 'K25 give_discount alone no longer sets a discount (fails before 0262: allowed, and closing gave the cash back)');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.set_discount(%s, NULL, 'amount', 15000)$$, :k25),
+  'NO_PERMISSION', 'K25 nor a fixed discount of the whole bill');
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s)$$, :k25), 'K25 the bill closes on what was paid');
+SELECT is((pg_temp.drawer() - :k25d)::numeric, 15000::numeric, 'K25 the 15,000 stays in the drawer');
+-- with 'corrections': set and remove a discount on an open bill
+SELECT atk.allowed(atk.owner(901), $$SELECT public.set_staff_permission(5001, 7, true)$$, 'K25 setup: Omar given corrections');
+SELECT pg_temp.k12_bill() AS k25b \gset
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.set_discount(%s, NULL, 'percent', 10)$$, :k25b), 'K25 allowed with corrections: 10%% off');
+SELECT is(pg_temp.bill(:k25b, 'final_total'), '13500.000', 'K25 the bill is 13,500');
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.remove_discount(%s, NULL)$$, :k25b), 'K25 allowed with corrections: the discount removed');
+SELECT is(pg_temp.bill(:k25b, 'final_total'), '15000.000', 'K25 the bill is 15,000 again');
+SELECT atk.allowed(atk.owner(901), $$SELECT public.set_staff_permission(5001, 7, false)$$, 'K25 setup: corrections taken away again');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.remove_discount(%s, NULL)$$, :k25b), 'NO_PERMISSION', 'K25 removing one needs it too');
+SELECT is(atk.drift(), '', 'K25 every cache still matches its rows');
+-- guard: no function checks the retired permission again
+SELECT is((SELECT string_agg(p.proname, ', ') FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'public' AND p.prosrc LIKE '%give_discount%'), NULL, 'K25 no function checks give_discount');
+
 SELECT * FROM finish();
 ROLLBACK;

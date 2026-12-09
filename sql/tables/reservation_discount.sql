@@ -10,7 +10,7 @@
 -- EXISTS ON:     both, synced
 -- PURPOSE:       The one discount on a bill, by amount or percent. Changing it recomputes the
 --                bill's final_total; the app never writes the total.
--- USED BY:       bill screen (set_discount, remove_discount: 'give_discount'); refund_bill; return_items (shrinks
+-- USED BY:       bill screen (set_discount, remove_discount: 'corrections', 0262); refund_bill; return_items (shrinks
 --                an 'amount' discount, RETURN DISCOUNT RULE).
 -- RELATIONSHIPS:
 --   reservation(id_business, id) → reservation_discount(id_business, id_reservation)   (one-to-one)

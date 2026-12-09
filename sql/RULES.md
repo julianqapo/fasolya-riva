@@ -268,7 +268,7 @@ WRITE-FLOW RULE:
     server's sync, upload, log and print workers) are not logins and keep their own roles.
     Why: a permission check inside a function only stops people who go through the function.
     If a login could also write a table, the check could be skipped. Example: a waiter who
-    may not give discounts is refused by set_discount, but with UPDATE rights on
+    may not give discounts ('corrections', 0262) is refused by set_discount, but with UPDATE rights on
     reservation_order he could set a saved line's price_sell to 0 himself: the bill drops to
     0, and no permission check or Log row sees it.
     (Replaced: older lines gave logins INSERT, UPDATE and DELETE policies on every table and
@@ -893,7 +893,8 @@ WRITE-FLOW RULE:
                                 again instead; its invoice or product is never changed here (a
                                 batch on the wrong invoice or product is fixed only that way).
     set_discount(id_reservation or id_invoice, type, value) / remove_discount(same)
-                              → insert or update the one discount row of that bill / invoice, or
+                              → a bill's needs 'corrections', an invoice's 'receive_stock' (0262,
+                                ONE WRITE-OFF PERMISSION RULE); insert or update the one discount row of that bill / invoice, or
                                 delete it (a bill's: only while the bill is open; an invoice's: any
                                 time, the invoice's final_total is recomputed at once and the
                                 overpay check still applies; SOFT-DELETE RULE). Locks the bill or
@@ -1395,8 +1396,8 @@ WRITE-FLOW RULE:
                                    0261): writing off a bill (here, and
                                    correct_transaction's short payment) and writing
                                    off a customer's debt (write_off_debt) need the same
-                                   permission, 'corrections' ("Write-offs, corrections
-                                   and refunds"). Why: both mean the money never comes;
+                                   permission, 'corrections' (now "Discounts, write-offs,
+                                   corrections and refunds"). Why: both mean the money never comes;
                                    with two permissions, a login refused one did the
                                    other. Example: Omar may not write off his friend's
                                    15,000 bill; he closed it as Ahmed's debt, then wrote
@@ -1404,6 +1405,16 @@ WRITE-FLOW RULE:
                                    function checks it and the staff page does not show
                                    it. (Replaced: 'write_off_bill' for a bill's
                                    write-off, 'corrections' for a debt's.)
+                                   A bill's discount is in the same permission (owner,
+                                   2026-12-09, 0262): set_discount and remove_discount
+                                   on a bill need 'corrections' ("Discounts, write-offs,
+                                   corrections and refunds"); 'give_discount' is retired
+                                   the same way. Why: a discount forgives money too.
+                                   Example: a table pays Omar 15,000 cash; with only
+                                   'give_discount' he set 100% off and closed, the app
+                                   handed the 15,000 back out of the drawer, the night
+                                   count matched, and Omar kept the cash. An invoice's
+                                   discount still needs 'receive_stock'.
                                    If remaining < 0 (paid above the total, allowed
                                    while the bill was open: OPEN BILL RULE), give
                                    the extra back: one 'refund' row of −remaining,

@@ -24,7 +24,7 @@ BEGIN
     INSERT INTO public.exchange_rate (id_business, id_currency_from, id_currency_to, rate) VALUES (b, 1001, 1000, 1310);
     INSERT INTO public.staff (id, id_business, username, password_hash) VALUES (1000, b, 'waiter', 'x');
     INSERT INTO public.access_permission (id_business, id_staff, id_access_list)
-      SELECT b, 1000, id FROM public.access_list WHERE code IN ('take_orders', 'cancel_order_line', 'give_discount')
+      SELECT b, 1000, id FROM public.access_list WHERE code IN ('take_orders', 'cancel_order_line', 'corrections')   -- corrections: a bill's discount (0262)
          OR (b = 1 AND code IN ('take_payment', 'cancel_payment'));
     INSERT INTO public.menu (id, id_business, name) VALUES (1000, b, '{"en":"Kitchen","ar":"المطبخ","syr":"-","ku":"-"}');
     INSERT INTO public.product (id, id_business, id_menu, name, unit, is_prepared) VALUES

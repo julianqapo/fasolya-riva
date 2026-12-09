@@ -17,7 +17,7 @@ INSERT INTO gate (fn, g) VALUES
   ('cancel_order_line','cancel_order_line'),
   ('record_payment','take_payment'), ('close_bill','take_payment'), ('list_bill_debts','take_payment'), ('ask_debt','take_payment'), ('remove_debt_request','take_payment'), ('record_debt_payment','take_payment'),
   ('cancel_transaction','cancel_payment'),
-  ('set_discount','receive_stock'), ('remove_discount','receive_stock'),   -- NULL bill = the invoice discount (bill: give_discount, file 11)
+  ('set_discount','receive_stock'), ('remove_discount','receive_stock'),   -- NULL bill = the invoice discount (bill: corrections since 0262, file 11)
   ('create_invoice','receive_stock'), ('receive_stock','receive_stock'), ('correct_batch','receive_stock'), ('delete_unused_batch','receive_stock'),
   ('create_supplier','receive_stock'), ('update_supplier','receive_stock'),
   ('record_invoice_payment','pay_suppliers'), ('cancel_invoice_transaction','cancel_supplier_payment'),

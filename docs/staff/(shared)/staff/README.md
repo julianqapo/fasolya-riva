@@ -18,9 +18,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   name and their username, what they type at sign-in (owner, 2026-12-06; not for an owner without a username); the add and
   edit windows say the same under the password. Why: the owner could not tell a new waiter the link name. Then "Can log in" and every permission as a switch, in short
   titled groups (Orders, Money at the table, Stock and suppliers, Cash and expenses, Running the business; owner, 2026-12-07:
-  22 switches in one list had to be read top to bottom to find one). "Write off a bill" is no longer listed: one switch,
-  "Write-offs, corrections and refunds", covers every write-off (owner, 2026-12-09, 0261; why: with two, a login refused a
-  bill's write-off closed it as a debt and wrote the debt off). "Manage tables and rooms" reads "Manage tables" in a
+  22 switches in one list had to be read top to bottom to find one). "Write off a bill" and "Give discounts" are no longer listed: one switch,
+  "Discounts, write-offs, corrections and refunds", covers every write-off and a bill's discount (owner, 2026-12-09, 0261,
+  0262; why: with separate ones, a login refused a bill's write-off closed it as a debt and wrote the debt off, or set 100% off). "Manage tables and rooms" reads "Manage tables" in a
   restaurant (a type key, perm.manage_places.named.restaurant), since a restaurant has no rooms. Each
   is saved the moment it is turned (update_staff, set_staff_permission), one at a time so a double tap is one change; a
   refusal shows its reason and the switch stays as the database has it. Why: the design says "it works at once"; a

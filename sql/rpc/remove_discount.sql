@@ -9,7 +9,7 @@
 -- OUTPUT:    {"removed": true}
 -- TABLES:    request_key, reservation or invoice (lock), the discount table (delete), log
 -- LOCKS:     business lock and staff row, request_key; the bill or the invoice FOR UPDATE
--- CHECKS:    one target (INVALID_VALUE); it is in this business (NOT_FOUND); the bill is open (BILL_CLOSED); a
+-- CHECKS:    permission 'corrections' for a bill (0262), 'receive_stock' for an invoice; one target (INVALID_VALUE); it is in this business (NOT_FOUND); the bill is open (BILL_CLOSED); a
 --            discount exists (NOT_FOUND)
 -- CALLED BY: bill and invoice screens
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
@@ -27,7 +27,8 @@ BEGIN
   IF (p_id_reservation IS NULL) = (p_id_invoice IS NULL) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'give exactly one bill or invoice', NULL, NULL);
   END IF;
-  SELECT * INTO l FROM public.fn_staff_login(CASE WHEN p_id_reservation IS NOT NULL THEN 'give_discount' ELSE 'receive_stock' END);
+  -- ONE WRITE-OFF PERMISSION RULE (0262): a bill's discount is in 'corrections' too; a 100% discount closed an eaten bill free
+  SELECT * INTO l FROM public.fn_staff_login(CASE WHEN p_id_reservation IS NOT NULL THEN 'corrections' ELSE 'receive_stock' END);
   IF p_request_key IS NOT NULL THEN   -- a retry of the same tap returns the first result (REQUEST KEY RULE, 0251)
     v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'remove_discount',
       pg_catalog.jsonb_build_object('r', p_id_reservation, 'i', p_id_invoice));
