@@ -12,6 +12,7 @@ import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { floorHelp } from "./floor.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
+import { useRecord } from "@fasolya/ui/record";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -44,7 +45,6 @@ export function useFloor(t: T) {
   const [chosen, setChosen] = useState<string | null>(null);   // the tile in the details column (large screen, tablet)
   const [search, setSearch] = useState("");   // a table's number or label
   // the chosen table's bill as the details column shows it (opened, waiter, items, cooking and ready), as designed
-  const [detail, setDetail] = useState<BillDetail | null>(null);
   const [move, setMove] = useState<{ bill: OpenBill; from: DOMRect | null } | null>(null);   // the Move window
   // REQUEST KEY RULE: one key per tap, kept in memory; "Try again" reuses it
   const keys = useRef(new Map<string, string>());
@@ -82,14 +82,13 @@ export function useFloor(t: T) {
   const minutesOpen = (b: OpenBill) => Math.max(0, Math.floor((now - b.createdAt.getTime()) / 60_000));
   // the chosen tile; until one is tapped (or when it leaves the filter), the first busy one, else the first
   const selected = useMemo(() => tiles.find((x) => tileKey(x) === chosen) ?? tiles.find((x) => x.bill) ?? tiles[0] ?? null, [tiles, chosen]);
-  // its bill's details, again whenever the floor changes (a dish sent or marked ready on another tablet)
+  // its bill's details, shown only under that table, else their placeholders (useRecord, CLAUDE.md section 9: ONE RECORD,
+  // ITS OWN ANSWER); read again quietly whenever the floor changes (a dish sent or marked ready on another tablet)
   const detailFor = selected?.bill?.id ?? null;
-  useEffect(() => {
-    if (detailFor === null) { setDetail(null); return; }
-    let live = true;
-    withTimeout(db.bills.bill(detailFor)).then((d) => { if (live) setDetail(d); }, () => { if (live) setDetail(null); });
-    return () => { live = false; };
-  }, [db, detailFor, data]);
+  const detailRecord = useRecord(detailFor, (id) => withTimeout(db.bills.bill(id)));
+  const reloadDetail = detailRecord.reload;
+  useEffect(() => { void reloadDetail(); }, [data, reloadDetail]);
+  const detail: BillDetail | null = detailRecord.data;
   const openBills = useMemo(() => (data?.bills ?? []).reduce((a, b) => a + b.finalTotal, 0), [data]);
 
   const goToBill = useCallback((id: number) => router.push(`/bill/?id=${id}`), [router]);
@@ -172,7 +171,7 @@ export function useFloor(t: T) {
 
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(), base: data?.base ?? null,
-    tiles, counts, filter, setFilter, search, setSearch, detail: detail && detail.id === detailFor ? detail : null, minutesOpen, tap, takeaway, opening, selected, select: (x: Tile) => setChosen(tileKey(x)), openBills,
+    tiles, counts, filter, setFilter, search, setSearch, detail, minutesOpen, tap, takeaway, opening, selected, select: (x: Tile) => setChosen(tileKey(x)), openBills,
     form, openTable, setField, saveTable, closeTable: () => setForm(null), busy, problem, requestBill,
     move, openMove: (bill: OpenBill, from: DOMRect | null) => { setProblem(null); setMove({ bill, from }); }, closeMove: () => setMove(null),
     freePlaces, moveTo,

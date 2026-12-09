@@ -91,9 +91,10 @@ export function useCorrections(t: T) {
   useEffect(() => { void withTimeout(db.customers.currencies()).then((c) => setBase(c.find((x) => x.isBase) ?? null), () => setBase(null)); }, [db]);
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
+    const n = asked.current;   // a filter, period or sort changed meanwhile: these 50 belong to the old list
     setLoadingMore(true); setMoreError(null);
-    try { const next = await ask(page.rows.length); setPage((p) => p && joinPage(p.rows, next)); }
-    catch (e) { setMoreError(errorKey(errorCode(e))); }
+    try { const next = await ask(page.rows.length); if (n === asked.current) setPage((p) => p && joinPage(p.rows, next)); }
+    catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
     finally { setLoadingMore(false); }
   }, [page, loadingMore, ask]);
 

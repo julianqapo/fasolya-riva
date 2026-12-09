@@ -37,40 +37,67 @@ const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
 });
 const files = ["apps/staff/app", "apps/customer/app"].flatMap((d) => walk(join(root, d)));
 
-// A record's part stored straight from a read that takes its id, or read again by an effect on the picked one: the
-// patterns every page used before useRecord. Each allowed line names why it cannot show another record.
-const OWN_WAY = [
-  /set[A-Z]\w*\(\(?await (withTimeout\()?\w+(\.\w+)?\.\w+\([^)]*\b(id|Id|current|picked|chosen)\b/,
-  /\w+\.\w+\([^)]*\b(id|current|picked|chosen)\b[^)]*\)\)?\.then\(set/,
-  /useEffect\(\(\) => \{[^\n]*(load\w*|db\.\w+\.\w+)\((current|picked|chosen)/,
-  /\b(forPicked|forProduct|detailAsked|invoicesAsked|invoicesShownFor)\b/,
-];
+// Every read of the services that takes one record's id (or a place's link name) first, found in the service interfaces
+// themselves, so a read added later is checked the day it is added: the first input names a record (id…, slug) and it
+// answers something (not Promise<void>). The few that save and answer (a printed bill, a new debt request) are listed.
+const SAVES_THAT_ANSWER = new Set(["printBill", "askDebt", "depositBill"]);
+const READS = new Set(readdirSync(join(root, "shared/services")).filter((f) => /^[a-z-]+\.ts$/.test(f)).flatMap((f) =>
+  [...readFileSync(join(root, "shared/services", f), "utf8").matchAll(/^\s+(\w+)\((id\w*|slug)\s*:[^)]*\)\s*:\s*Promise<(?!void>)/gm)]
+    .map((m) => m[1]).filter((name) => !SAVES_THAT_ANSWER.has(name))));
+// how each app names its services where it calls them (staff: db.<area>; customer: useCustomerServices())
+const CALL = new RegExp(`\\b(?:db\\.\\w+|svc|place|placeSvc|table|orders|account|places|profiles)\\.(${[...READS].join("|")})\\((?!\\))`, "g");   // with an input: a read of nothing names no record
+// Each read outside useRecord names why it cannot show another record's part.
 const ALLOWED: Record<string, string> = {
-  // one bill per page: its id comes from the address once, when the page opens; another bill is another page
-  "apps/staff/app/(restaurant)/bill/bill.logic.ts:setBill(await withTimeout(db.bills.bill(id)))": "the page's one bill",
-  "apps/staff/app/(restaurant)/bill/bill.logic.ts:setDebts(await withTimeout(db.bills.debts(bill.id)))": "the page's one bill",
-  "apps/staff/app/(restaurant)/bill/bill.logic.ts:db.bills.debts(bill!.id)).then(setDebts)": "the page's one bill",
-  // one place per page: the table page is the place of its link (go.fasolya.com/<slug>/table); another place is another page
-  "apps/customer/app/[slug]/(restaurant)/table/table.logic.ts:table.chats(id).then(setChats": "the page's one place",
+  "apps/staff/app/allowed.tsx:allowed": "the login's own permissions, never a tapped record's",
+  "apps/staff/app/(restaurant)/bill/bill.logic.ts:holds": "the login's own permission",
+  "apps/staff/app/(restaurant)/bill/bill.logic.ts:bill": "the page's one bill: its id comes from the address once; another bill is another page",
+  "apps/staff/app/(restaurant)/bill/bill.logic.ts:debts": "the page's one bill",
+  "apps/customer/app/order.logic.ts:get": "the page's one place: its link name is the address; another place is another page",
+  "apps/customer/app/order.logic.ts:menu": "the page's one place",
+  "apps/customer/app/order.logic.ts:photos": "the page's one place: its dishes' photos",
+  "apps/staff/app/setup/setup.logic.ts:ask": "the setup page's own login, never a tapped record",
+  "apps/customer/app/[slug]/(restaurant)/layout.tsx:get": "the address's one place, checked for its type",
+  "apps/customer/app/[slug]/join/[id]/[token]/[token].logic.ts:get": "the link's one place",
+  "apps/customer/app/alerts.logic.ts:chats": "the customer's own seat, never a tapped record",
+  "apps/customer/app/[slug]/(restaurant)/table/table.logic.ts:bill": "the page's one place",
+  "apps/customer/app/[slug]/(restaurant)/table/table.logic.ts:wishes": "the page's one place",
+  "apps/customer/app/[slug]/(restaurant)/table/table.logic.ts:people": "the page's one place",
+  "apps/customer/app/[slug]/(restaurant)/table/table.logic.ts:chats": "the page's one place",
+  "apps/customer/app/[slug]/(restaurant)/table/table.logic.ts:messages": "kept per chat, in a map keyed by the chat's id",
 };
 
-test("no page reads one record's part its own way: every such read goes through useRecord", () => {
+test("the reads that take a record's id are found in the service interfaces", () => {
+  for (const r of ["debts", "invoices", "invoice", "product", "photos", "bill", "allowed", "messages"]) assert.ok(READS.has(r), r);
+  assert.ok(!READS.has("setDiscount") && !READS.has("printBill"), "saves are not reads");
+});
+
+test("no page reads one record's part its own way: every such read goes through useRecord, or names why it cannot mix", () => {
   const wrong: string[] = [];
+  const used = new Set<string>();
   for (const f of files) {
     const rel = relative(root, f);
     readFileSync(f, "utf8").split("\n").forEach((line, i) => {
-      if (!OWN_WAY.some((rx) => rx.test(line))) return;
-      if (Object.keys(ALLOWED).some((k) => k.startsWith(`${rel}:`) && line.includes(k.slice(rel.length + 1)))) return;
-      wrong.push(`${rel}:${i + 1}: ${line.trim().slice(0, 140)}`);
+      for (const m of line.matchAll(CALL)) {
+        if (line.includes("useRecord(")) continue;
+        const k = `${rel}:${m[1]}`;
+        if (ALLOWED[k]) { used.add(k); continue; }
+        wrong.push(`${rel}:${i + 1}: ${m[1]} — ${line.trim().slice(0, 120)}`);
+      }
+      if (/\b(forPicked|forProduct|detailAsked|invoicesAsked|invoicesShownFor)\b/.test(line)) wrong.push(`${rel}:${i + 1}: an old per-page guard`);
     });
   }
-  assert.deepEqual(wrong, [], "read it with useRecord(key, read) from @fasolya/ui/record");
+  assert.deepEqual(wrong, [], "read it with useRecord(key, read) from @fasolya/ui/record, or list it in ALLOWED with its reason");
+  assert.deepEqual(Object.keys(ALLOWED).filter((k) => !used.has(k)), [], "an allowed read that is gone is taken off the list");
 });
 
 test("the pages that show one record's part beside a list read it with useRecord", () => {
-  const pages = { customers: ["debtsRecord"], corrections: ["detailRecord"], inventory: ["record"], suppliers: ["invoicesRecord", "detailRecord"] };
+  const pages = {
+    "(shared)/customers/customers.logic.ts": ["debtsRecord"], "(shared)/corrections/corrections.logic.ts": ["detailRecord"],
+    "(shared)/inventory/inventory.logic.ts": ["record"], "(shared)/suppliers/suppliers.logic.ts": ["invoicesRecord", "detailRecord"],
+    "(shared)/menu/menu.photos.ts": ["record"], "(restaurant)/floor/floor.logic.ts": ["detailRecord"],
+  };
   for (const [page, names] of Object.entries(pages)) {
-    const src = readFileSync(join(root, "apps/staff/app/(shared)", page, `${page}.logic.ts`), "utf8");
+    const src = readFileSync(join(root, "apps/staff/app", page), "utf8");
     for (const n of names) assert.match(src, new RegExp(`const ${n} = useRecord\\(`), `${page}: ${n}`);
   }
 });
@@ -80,4 +107,40 @@ test("a debt window pays the customer it was opened for, never whoever is on scr
   assert.match(src, /db\.customers\.payDebt\(keyNow\(\), win\.customer\.id, win\.debt\.idBill,/);
   assert.match(src, /db\.customers\.writeOff\(keyNow\(\), win\.customer\.id, win\.debt\.idBill,/);
   assert.doesNotMatch(src, /current\.id, win\.debt/);
+});
+
+// ── lists: a filter, tab, period, search or sort switched shows the new list's placeholders, never the old list ──
+const body = (src: string, start: RegExp) => {
+  const i = src.search(start);
+  return i < 0 ? null : src.slice(i, src.indexOf("}, [", i));
+};
+
+test("every paged list clears on a switch, lets only the newest request answer, and adds the next 50 only to its own list", () => {
+  const wrong: string[] = [];
+  let pages = 0;
+  for (const f of files) {
+    const src = readFileSync(f, "utf8");
+    if (!/const ask = useCallback\(/.test(src) || !/await ask\(0\)/.test(src)) continue;
+    pages++;
+    const rel = relative(root, f);
+    // the function that reads the first 50 (a page may load other things too)
+    const load = [...src.matchAll(/const \w+ = useCallback\(/g)].map((m) => body(src.slice(m.index), /const/)!).find((b) => /await ask\(0\)/.test(b));
+    const more = body(src, /const more = useCallback\(/);
+    if (!load) { wrong.push(`${rel}: no load`); continue; }
+    if (!/\+\+asked\.current/.test(load)) wrong.push(`${rel}: load does not count its requests`);
+    // the list is emptied before a loud read: either always, or in its !quiet branch
+    const clears = load.split("\n").some((l) => /set(Page|Data)\(null\)/.test(l) && (/if \(!quiet\)/.test(l) || !/quiet/.test(load.split("try")[0])));
+    if (!clears) wrong.push(`${rel}: a switch keeps the old list on screen`);
+    if (more && !/n [!=]== asked\.current/.test(more)) wrong.push(`${rel}: the next 50 can land in another list`);
+  }
+  assert.ok(pages >= 10, `found ${pages} paged lists`);
+  assert.deepEqual(wrong, []);
+});
+
+test("Reports and Places show only the newest period's or search's answer", () => {
+  const reports = readFileSync(join(root, "apps/staff/app/(shared)/reports/reports.logic.ts"), "utf8");
+  assert.match(reports, /if \(n === periodAsked\.current\) setData\(d\);/);
+  const places = readFileSync(join(root, "apps/customer/app/places/places.logic.ts"), "utf8");
+  assert.match(places, /if \(!offset\) setList\(\[\]\);/);
+  assert.match(places, /if \(n !== asked\.current\) return;/);
 });

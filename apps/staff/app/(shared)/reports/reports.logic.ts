@@ -36,9 +36,13 @@ export function useReports(t: T) {
   const [sort, setSort] = useState<Sort>({ by: "month", descending: true });   // newest first, its arrow from the first load
   const asked = useRef(0);
 
+  // only the newest period tapped may answer: a slow Today, tapped just before 7 days, never shows under "7 days"
+  const periodAsked = useRef(0);
   const load = useCallback(async () => {
+    const n = ++periodAsked.current;
     setLoadError(null); setData(null);
-    try { setData(await withTimeout(db.reports.load(periodStart(period)))); } catch (e) { setLoadError(errorKey(errorCode(e))); }
+    try { const d = await withTimeout(db.reports.load(periodStart(period))); if (n === periodAsked.current) setData(d); }
+    catch (e) { if (n === periodAsked.current) setLoadError(errorKey(errorCode(e))); }
   }, [db, period]);
   useEffect(() => { void load(); }, [load]);
 

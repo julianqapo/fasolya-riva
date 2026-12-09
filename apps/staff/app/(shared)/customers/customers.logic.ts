@@ -72,7 +72,8 @@ export function useCustomers(t: T) {
   // the first 50, or (quiet, after a change) as many as the screen had; the rows stay until the new ones come
   const load = useCallback(async (quiet = false) => {
     const n = ++asked.current;
-    if (!quiet) { setLoadError(null); setMoreError(null); }
+    // another filter, search or sort: its placeholders until its own rows come, never the old list (CLAUDE.md section 9)
+    if (!quiet) { setLoadError(null); setMoreError(null); setPage(null); }
     try {
       let p = await ask(0);
       const want = quiet ? Math.max(page?.rows.length ?? 0, p.rows.length) : p.rows.length;
@@ -101,7 +102,10 @@ export function useCustomers(t: T) {
   const pick = useCallback((id: number | null) => setPicked(id), []);
 
   const shown = useMemo(() => page?.rows ?? [], [page]);
-  const counts = page?.counts ?? { all: 0, owe: 0, off: 0 };
+  // the counts are the whole business's, the same under every filter: kept while another filter loads, never "All 0"
+  const seenCounts = useRef({ all: 0, owe: 0, off: 0 });
+  if (page) seenCounts.current = page.counts;
+  const counts = seenCounts.current;
   // the detail column: the customer tapped, else the first one (a large screen and a tablet)
   const current = shown.find((c) => c.id === picked) ?? shown[0] ?? null;
   // the debts, oldest first, so the oldest is the one Pay debt and Write off act on until another is tapped; shown only under

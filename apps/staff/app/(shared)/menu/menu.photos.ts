@@ -3,12 +3,13 @@
 // add one (a photo from this device, made small and WebP before it is saved: IMAGE SYNC RULE) and the window of one
 // photo with Remove. Data only through useServices() (CLAUDE.md section 5). No JSX.
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { MenuPhoto } from "@fasolya/services/menu";
 import { toWebp } from "@fasolya/ui/to-webp";
 import { useToast } from "@fasolya/ui/components/Toast";
+import { useRecord } from "@fasolya/ui/record";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -24,23 +25,18 @@ const UPLOAD_MS = 30_000;
 export function usePhotos(t: T, idProduct: number | null, productName: string) {
   const { db } = useServices();
   const toast = useToast();
-  const [photos, setPhotos] = useState<MenuPhoto[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const asked = useRef(0);
+  // the photos shown only under the product they were read for, else their placeholders (useRecord, CLAUDE.md section 9:
+  // ONE RECORD, ITS OWN ANSWER); no product shown: none
+  const record = useRecord(idProduct, (id) => withTimeout(db.menu.photos(id)));
+  const photos: MenuPhoto[] | null = idProduct === null ? [] : record.data;
+  const loadError = record.error ? errorCode(record.error) : null;
+  const load = record.reload;
   // the add window: the file picked and its preview, until Save
   const [adding, setAdding] = useState<{ from: DOMRect | null; file: Blob | null; preview: string | null } | null>(null);
   const [viewing, setViewing] = useState<{ photo: MenuPhoto; from: DOMRect | null } | null>(null);
   const [busy, setBusy] = useState(false);   // one tap = one request
   const [problem, setProblem] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    const n = ++asked.current;
-    if (idProduct === null) { setPhotos([]); return; }
-    setPhotos(null); setLoadError(null);
-    try { const p = await withTimeout(db.menu.photos(idProduct)); if (n === asked.current) setPhotos(p); }
-    catch (e) { if (n === asked.current) setLoadError(errorCode(e)); }
-  }, [db, idProduct]);
-  useEffect(() => { void load(); }, [load]);
   // a preview link made for the picked file is let go when the window closes or another file is picked
   useEffect(() => () => { if (adding?.preview) URL.revokeObjectURL(adding.preview); }, [adding?.preview]);
 
@@ -84,7 +80,7 @@ export function usePhotos(t: T, idProduct: number | null, productName: string) {
   }, [viewing, db, toast, t, productName, load]);
 
   return {
-    photos, loadError, retry: () => void load(), full: (photos?.length ?? 0) >= 3,
+    photos, loadError, retry: () => void record.retry(), full: (photos?.length ?? 0) >= 3,
     adding, openAdd, pickFile, saveAdd, closeAdd: () => { if (!busy) setAdding(null); },
     viewing, view: (photo: MenuPhoto, from: DOMRect | null) => { setProblem(null); setViewing({ photo, from }); },
     closeView: () => { if (!busy) setViewing(null); }, remove, busy, problem,

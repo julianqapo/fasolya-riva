@@ -1778,9 +1778,12 @@ know without watching the screen.
   page shows for one record (a customer's debts, a supplier's invoices, a product's batches, a closed bill's money) is read
   with the shared `useRecord` (`shared/ui/record.ts`): each answer is kept with the record it was read for and shown only
   under that record, else its placeholders, and a window saves on the record it was opened for, never whoever is on screen
-  at Save. Checked before every commit (`shared/ui/record.test.ts`): a page that reads such a part its own way fails.
+  at Save. A list does the same: a filter, tab, period, search or sort switched empties it to its placeholders until its
+  own rows come, only the newest request may answer, and the next 50 join only the list they were asked for. Checked
+  before every commit (`shared/ui/record.test.ts`): every read that takes a record's id, found in the service interfaces,
+  goes through `useRecord` or is listed with why it cannot mix, and every paged list clears and counts its requests.
   Why: each page kept "the latest answer". Example: a slow answer for Sara, tapped just before Ali, listed Sara's bills
-  under Ali, and Pay debt mixed the two.
+  under Ali, and Pay debt mixed the two; on Reports a slow Today showed its sales under "This month".
 - Buttons that send data are disabled while their request runs, so one tap = one request.
   Why: a double tap must never create two orders or two payments.
   "Try again" after a timeout sends the same random request key as the first try (kept in

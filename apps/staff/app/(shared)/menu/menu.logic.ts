@@ -89,7 +89,8 @@ export function useMenu(t: T, language: Language) {
   // the first 50, or (quiet, after a change) as many as the screen had; the rows stay until the new ones come
   const loadPage = useCallback(async (quiet = false) => {
     const n = ++asked.current;
-    if (!quiet) { setPageError(null); setMoreError(null); }
+    // another section, search or sort: its placeholders until its own dishes come, never the old list (CLAUDE.md section 9)
+    if (!quiet) { setPageError(null); setMoreError(null); setPage(null); }
     try {
       let p = await ask(0);
       const want = quiet ? Math.max(page?.rows.length ?? 0, p.rows.length) : p.rows.length;

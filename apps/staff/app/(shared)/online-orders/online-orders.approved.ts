@@ -42,7 +42,8 @@ export function useApproved(t: T, active: boolean) {
   // the first 50, or (quiet, after a change) as many as the screen had
   const load = useCallback(async (quiet = false) => {
     const n = ++asked.current;
-    if (!quiet) { setLoadError(null); setMoreError(null); }
+    // another filter, search or sort: its placeholders until its own rows come, never the old list (CLAUDE.md section 9)
+    if (!quiet) { setLoadError(null); setMoreError(null); setPage(null); }
     try {
       let p = await ask(0);
       const want = quiet ? Math.max(page?.rows.length ?? 0, p.rows.length) : p.rows.length;
@@ -58,9 +59,10 @@ export function useApproved(t: T, active: boolean) {
   useEffect(() => { if (active) void load(); }, [ask, active]);
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
+    const n = asked.current;   // a filter, period or sort changed meanwhile: these 50 belong to the old list
     setLoadingMore(true); setMoreError(null);
-    try { const next = await ask(page.rows.length); setPage((p) => p && joinPage(p.rows, next)); }
-    catch (e) { setMoreError(errorKey(errorCode(e))); }
+    try { const next = await ask(page.rows.length); if (n === asked.current) setPage((p) => p && joinPage(p.rows, next)); }
+    catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
     finally { setLoadingMore(false); }
   }, [page, loadingMore, ask]);
 

@@ -208,8 +208,11 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   while that record is on screen, else its placeholders; only the newest request may answer; `reload()` after a save keeps
   what is shown until the new answer comes. Why: each page kept "the latest answer", so a slow answer for Sara, tapped
   just before Ali, listed Sara's bills under Ali (owner, 2026-12-09: "everything should belong to the same record").
-  `record.test.ts` refuses any page that reads such a part its own way; the Bill page (its one bill comes from its address)
-  and the customer table page (its one place) are the listed exceptions.
+  Used by Customers, Corrections, Suppliers, Inventory, Floor (the tapped table's bill) and Menu (a product's photos).
+  `record.test.ts` finds every service read that takes a record's id and refuses any call outside `useRecord` that is not
+  listed with its reason (the Bill page's one bill, the customer app's one place per page, the login's own permissions).
+  It also checks every paged list: a switch empties it to its placeholders (the tab counts, the whole business's, stay),
+  and the next 50 join only the list they were asked for.
 - `allowed.ts` (`NotAllowedProvider`, `useNotAllowed`) — the buttons this login may not press, by their help id: the shared
   `Button` and `Switch` fade themselves for them, the same way as on a view-only screen. The staff shell fills it from the
   page's help marks (docs/staff/not-allowed.md). Why built in: a page added later cannot forget to fade a button.

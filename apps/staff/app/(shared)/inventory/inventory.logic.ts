@@ -75,7 +75,8 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   // on screen stay until the new ones come, so a new sort or filter never blanks the table or its headings
   const load = useCallback(async (quiet = false) => {
     const n = ++asked.current;
-    if (!quiet) { setLoadError(null); setMoreError(null); }
+    // another filter, search or sort: its placeholders until its own rows come, never the old list (CLAUDE.md section 9)
+    if (!quiet) { setLoadError(null); setMoreError(null); setData(null); }
     try {
       let page = await ask(0);
       const want = quiet ? Math.max(data?.rows.length ?? 0, page.rows.length) : page.rows.length;
@@ -111,7 +112,10 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const back = useCallback(() => { setPicked(null); }, []);
 
   const shown = useMemo(() => data?.rows ?? [], [data]);
-  const counts = data?.counts ?? { all: 0, in: 0, out: 0 };
+  // the counts are the whole business's, the same under every filter: kept while another filter loads, never "All 0"
+  const seenCounts = useRef({ all: 0, in: 0, out: 0 });
+  if (data) seenCounts.current = data.counts;
+  const counts = seenCounts.current;
   const current = shown.find((i) => i.id === picked) ?? null;
   const detail = record.data;
   const detailError = record.error ? errorKey(errorCode(record.error)) : null;

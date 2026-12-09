@@ -31,6 +31,7 @@ export function usePlaces(t: (k: string) => string) {
   const load = useCallback(async (offset: number) => {
     const n = ++asked.current;
     setLoading(true); setError(null); setMoreError(null);
+    if (!offset) setList([]);   // another search or type: its placeholders until its own places come, never the old list
     try {
       const r = await places.search({ text, type, near, offset });
       if (n !== asked.current) return;

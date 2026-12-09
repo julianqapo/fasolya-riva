@@ -75,7 +75,8 @@ export function useSuppliers(t: T, language: string) {
   // kept showing "Abu Ali" and New invoice would have opened for him (owner, 2026-12-09)
   const load = useCallback(async (quiet = false, until?: number) => {
     const n = ++asked.current;
-    if (!quiet) { setLoadError(null); setMoreError(null); }
+    // another filter, search or sort: its placeholders until its own rows come, never the old list (CLAUDE.md section 9)
+    if (!quiet) { setLoadError(null); setMoreError(null); setPage(null); }
     try {
       let p = await ask(0);
       const want = quiet ? Math.max(page?.rows.length ?? 0, p.rows.length) : p.rows.length;
