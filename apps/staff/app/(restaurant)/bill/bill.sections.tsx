@@ -5,7 +5,7 @@
 // Other changes open a window (bill.windows.tsx). Props in, callbacks out; no data access.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, Ban, ChefHat, ChevronLeft, ChevronRight, Lock, Package, Printer, QrCode, Search, Send, TriangleAlert, Wallet } from "lucide-react";
+import { Ban, ChefHat, Lock, Package, Printer, QrCode, Send, TriangleAlert, Wallet } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
@@ -18,6 +18,8 @@ import type { BillMoney, Currency } from "@fasolya/services/bills";
 import type { BillState } from "./bill.logic.ts";
 import styles from "./bill.module.css";
 import { retryHelps } from "@fasolya/services/errors";
+import { BackLink } from "@fasolya/ui/components/BackLink";
+import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; rtl: boolean; s: BillState; touch: boolean; phone?: boolean };   // phone: a window folds its number keys when it needs their room
@@ -38,9 +40,7 @@ export function billTitle(t: T, language: Language, s: BillState) {
 /** Back to the floor: a chevron before the title on a large screen and a tablet, as designed; on the phone, with its word. */
 export function BillBack({ t, rtl, s, compact = false }: Pick<P, "t" | "rtl" | "s"> & { compact?: boolean }) {
   return (
-    <button type="button" className={compact ? styles.backIcon : styles.backButton} data-help="obvious" onClick={s.back}
-      aria-label={t("to_floor")} title={t("to_floor")}>
-      <Icon icon={compact ? (rtl ? ChevronRight : ChevronLeft) : (rtl ? ArrowRight : ArrowLeft)} size={16} />{!compact && t("floor")}</button>
+    <BackLink compact={compact} rtl={rtl} label={compact ? t("to_floor") : t("floor")} name={t("to_floor")} data-help="obvious" onClick={s.back} />
   );
 }
 
@@ -70,9 +70,7 @@ export function PrintButton({ t, s }: Pick<P, "t" | "s">) {
 /** The dish search, at the end of the top bar beside the "?" (large screen, tablet), as designed. */
 export function BillSearch({ t, s }: Pick<P, "t" | "s">) {
   return (
-    <label className={styles.search}><Icon icon={Search} size={15} />
-      <input className={styles.searchInput} type="search" placeholder={t("search")} aria-label={t("search")} value={s.search}
-        onChange={(e) => s.setSearch(e.target.value)} /></label>
+    <SharedSearch label={t("search")} value={s.search} onChange={s.setSearch} width={220} />
   );
 }
 

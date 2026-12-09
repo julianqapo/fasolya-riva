@@ -5,7 +5,7 @@
 // its steps; Cancel order while it is not on the way, and its next step); and the cancel window. Props in, callbacks out.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, Ban, ChevronLeft, ChevronRight, PackageCheck, TriangleAlert } from "lucide-react";
+import { Ban, ChevronLeft, ChevronRight, PackageCheck, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
@@ -22,6 +22,7 @@ import { errorKey, type OnlineOrdersState } from "./online-orders.logic.ts";
 import styles from "./online-orders.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { onlineOrdersWindows } from "./online-orders.help.ts";
+import { BackLink } from "@fasolya/ui/components/BackLink";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: OnlineOrdersState };
@@ -119,8 +120,7 @@ export function ApprovedDetail({ t, language, s, touch, back }: P & { touch: boo
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
-        {back && <button type="button" className={styles.back} data-help="back" onClick={() => a.pick(null)}>
-          <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
+        {back && <BackLink className={styles.back} rtl={back.rtl} label={t("title")} data-help="back" onClick={() => a.pick(null)} />}
         <span className={styles.headSub}>{t(`type.${o.orderType}`)} · {t(`approved.step.${o.step}`)} · {time(o.since, language)}</span>
         <b className={styles.headTitle}>{isolate(who(t, o))}</b>
       </div>

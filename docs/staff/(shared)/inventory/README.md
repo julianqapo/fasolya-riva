@@ -64,7 +64,7 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
 
 ## Each device
 Large screen: products beside the batches (2 : 3); tablet: 1 : 1; each part scrolls inside itself and folds to a strip.
-Phone: the products, then the product with Back, each level sliding in; Made batch small beside the `?`. Every
+Phone: the products, then the product with Back (the shared `BackLink`, naming the page: "← Inventory"), each level sliding in; Made batch beside the `?` at the touch size, with its 48px touch that does not show (owner, 2026-12-09: drawn as a desktop button, 30px with no touch area, a cook aiming at it opened help). Stock out, Correct and Delete look 36px on a tablet and a phone, as every touch button does (drawn 40px, they looked bigger than every other page's buttons). Every
 window measured at 390×844 with no scroll.
 
 ## Answers

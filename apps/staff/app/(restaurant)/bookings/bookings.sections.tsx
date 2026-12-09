@@ -6,8 +6,7 @@
 // while it waits); and the windows (a booking, its deposit, they arrived, cancel). Props in, callbacks out; no data access.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, Ban, Banknote, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, CreditCard, Landmark, Plus, TriangleAlert,
-  Wallet, Armchair } from "lucide-react";
+import { Ban, Banknote, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, CreditCard, Landmark, Plus, TriangleAlert, Wallet, Armchair } from "lucide-react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
 import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
@@ -25,6 +24,7 @@ import { errorKey, type BookingsState } from "./bookings.logic.ts";
 import styles from "./bookings.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { bookingsWindows } from "./bookings.help.ts";
+import { BackLink } from "@fasolya/ui/components/BackLink";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: BookingsState; touch: boolean };
@@ -132,8 +132,7 @@ export function BookingDetail({ t, language, s, touch, back }: P & { back?: { rt
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
-        {back && <button type="button" className={styles.back} data-help="back" onClick={() => s.pick(null)}>
-          <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
+        {back && <BackLink className={styles.back} rtl={back.rtl} label={t("title")} data-help="back" onClick={() => s.pick(null)} />}
         <span className={styles.headSub}>{dayTime(b.at, language, "later")} · {t(`status.${b.status}`)}</span>
         <b className={styles.headTitle}>{isolate(who(t, b))}</b>
       </div>

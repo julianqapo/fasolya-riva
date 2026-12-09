@@ -122,6 +122,17 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   left-out item, and the login forms.
 - `Select` — the dropdown, matching `Input` (label always shown, the ring on focus); `placeholder` for a choice the
   person must make themselves (the base currency at sign-up).
+- `SearchField` — the staff app's one search field (owner, 2026-12-09): Apple's grey field with its magnifier, small in the
+  top bar (each page gives the `width` that fits its bar), `wide` under a large title on a tablet and a phone, `fold` to
+  only its icon in a narrow top bar (Floor: the field drops under it when tapped). Under a finger it takes a 48px touch that
+  does not show; the keyboard ring shows on the whole field. Why: six pages each built their own and they had drifted (the
+  Bill's corners 8px, the others 7px), so a fix in one never reached the others. A test refuses a page that builds its own.
+- `BackLink` — the staff app's one Back (owner, 2026-12-09): an arrow and the words of where it goes ("← Customers", from a
+  detail back to its list on a phone; "← Floor" in the Bill's top bar), or `compact`, a grey chevron before a title. It
+  lifts on hover and sinks when pressed, and under a finger takes a 48px touch that does not show. The page gives only its
+  place (`className`), never its look. Why: twelve pages each built their own, about 26px tall with no touch area, so Back
+  often took two tries on a phone; Inventory's said "Back" in lighter words while the others named the list. A test
+  refuses a page that draws its own Back arrow.
 - `Input` — the text field: its edge always visible, the border blends to the accent and a 2px ring grows on focus,
   the label floats up (it never disappears like a placeholder). `end` puts a button inside the field at its end: the box is
   drawn around the text area and the button side by side, so typing never runs under it in either direction (owner,

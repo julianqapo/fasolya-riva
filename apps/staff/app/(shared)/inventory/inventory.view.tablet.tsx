@@ -16,7 +16,7 @@ export function InventoryTablet({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/inventory/")} title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={inventoryHelp} t={t} rtl={rtl} />}
-      band={<><FilterStrip t={t} language={language} s={s} /><ProduceButton t={t} s={s} touch={false} small /></>}>
+      band={<><FilterStrip t={t} language={language} s={s} /><ProduceButton t={t} s={s} touch small /></>}>
       <div className={`${styles.page} ${styles.touchPage}`}>
         <section className={styles.main}>
           <div className={styles.listArea}><SearchField t={t} s={s} wide /><StockList {...p} rtl={rtl} /></div>

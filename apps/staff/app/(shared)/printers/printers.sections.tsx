@@ -6,7 +6,7 @@
 // receipts (BILL PRINT RULE), each saved at once, Forget it for one
 // the shop computer no longer finds); the name window and the forget window. Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Pencil, Printer, TriangleAlert, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Printer, TriangleAlert, Trash2 } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -23,6 +23,7 @@ import { errorKey, type PrinterRow, type PrintersState } from "./printers.logic.
 import styles from "./printers.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { printersWindows } from "./printers.help.ts";
+import { BackLink } from "@fasolya/ui/components/BackLink";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: PrintersState; touch: boolean };
@@ -121,8 +122,7 @@ export function PrinterDetail({ t, language, s, touch, back }: P & { back?: { rt
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
-        {back && <button type="button" className={styles.back} data-help="back" onClick={() => s.pick(null)}>
-          <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
+        {back && <BackLink className={styles.back} rtl={back.rtl} label={t("title")} data-help="back" onClick={() => s.pick(null)} />}
         <span className={styles.headSub}>{head}</span>
         <b className={styles.headTitle}>{isolate(c.name)}</b>
       </div>

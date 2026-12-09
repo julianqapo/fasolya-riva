@@ -6,7 +6,7 @@
 // Write off act on); and the windows (add or change a customer, take a debt payment, write off). Props in, callbacks out.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, Banknote, ChevronLeft, ChevronRight, CreditCard, HandCoins, Landmark, Pencil, Search, Trash2, TriangleAlert, UserPlus, Users } from "lucide-react";
+import { Banknote, ChevronLeft, ChevronRight, CreditCard, HandCoins, Landmark, Pencil, Trash2, TriangleAlert, UserPlus, Users } from "lucide-react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
 import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
@@ -25,6 +25,8 @@ import { errorKey, type CustomersState } from "./customers.logic.ts";
 import styles from "./customers.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { customersWindows } from "./customers.help.ts";
+import { BackLink } from "@fasolya/ui/components/BackLink";
+import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: CustomersState; touch: boolean };
@@ -41,9 +43,7 @@ export function FilterStrip({ t, language, s }: Omit<P, "touch">) {
 /** The search by name or phone: Apple's grey field (in the top bar; above the list on the phone). */
 export function SearchField({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?: boolean }) {
   return (
-    <label className={wide ? styles.searchWide : styles.search}><Icon icon={Search} size={15} />
-      <input className={styles.searchInput} type="search" placeholder={t("search")} aria-label={t("search")} value={s.search}
-        onChange={(e) => s.setSearch(e.target.value)} /></label>
+    <SharedSearch label={t("search")} value={s.search} onChange={s.setSearch} width={170} wide={wide} />
   );
 }
 
@@ -139,8 +139,7 @@ export function CustomerDetail({ t, language, s, touch, back }: P & { back?: { r
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
-        {back && <button type="button" className={styles.back} data-help="back" onClick={() => s.pick(null)}>
-          <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
+        {back && <BackLink className={styles.back} rtl={back.rtl} label={t("title")} data-help="back" onClick={() => s.pick(null)} />}
         <span className={styles.headSub} dir="ltr">{c.phone ?? t("no_phone")}{c.isActive ? "" : ` · ${t("off")}`}</span>
         <b className={styles.headTitle}>{isolate(c.name)}</b>
         <span className={`numeric ${styles.headLine}`}>{c.debt > 0 ? t("owes", { amount: money(c.debt, s.base, language) }) : t("owes_nothing")}</span>

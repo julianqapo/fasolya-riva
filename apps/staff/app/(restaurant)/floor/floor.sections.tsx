@@ -6,7 +6,7 @@
 import { businessZone } from "@fasolya/services/zone";
 import { useViewOnly } from "@fasolya/ui/view-only";
 import { AnimatePresence } from "motion/react";
-import { Armchair, ArrowRightLeft, HandCoins, Pencil, Plus, Search, ShoppingBag, Trash2, TriangleAlert } from "lucide-react";
+import { Armchair, ArrowRightLeft, HandCoins, Pencil, Plus, ShoppingBag, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
@@ -22,6 +22,7 @@ import { errorKey, tileKey, type FloorState, type Tile } from "./floor.logic.ts"
 import styles from "./floor.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { floorWindows } from "./floor.help.ts";
+import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: FloorState; touch: boolean };
@@ -42,9 +43,7 @@ export const openFor = (min: number, t: T, language: Language) => elapsed(min, t
 /** The search in the top bar: a table by its number or label, a takeaway by its number. */
 export function SearchField({ t, s }: Pick<P, "t" | "s">) {
   return (
-    <label className={styles.search}><Icon icon={Search} size={15} />
-      <input className={styles.searchInput} type="search" placeholder={t("search")} aria-label={t("search")} value={s.search}
-        onChange={(e) => s.setSearch(e.target.value)} /></label>
+    <SharedSearch label={t("search")} value={s.search} onChange={s.setSearch} width={160} fold />
   );
 }
 

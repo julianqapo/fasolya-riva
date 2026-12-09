@@ -1,0 +1,23 @@
+/* shared/ui/components/SearchField.module.css — the staff app's search field (SearchField.tsx). Tokens only. */
+.field { position: relative; isolation: isolate; width: var(--search-width, 180px); height: 28px; display: flex; align-items: center; gap: 8px;
+  padding: 0 8px; border-radius: 7px; background: var(--bg-canvas); color: var(--text-muted); }
+.wide { position: relative; isolation: isolate; flex: none; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  margin-bottom: 12px; border-radius: 10px; background: var(--bg-surface); color: var(--text-muted); }
+.input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; outline: none; }
+.wide .input { font-size: 15px; }
+.field:has(:focus-visible), .wide:has(:focus-visible) { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+/* under a finger: a 48px touch that does not show, behind the field (STRICT SCREEN RULES 21) */
+@media (pointer: coarse) {
+  .field::after, .wide::after { content: ""; position: absolute; inset-inline: 0; inset-block-start: 50%; height: 48px;
+    transform: translateY(-50%); z-index: -1; }
+}
+/* a narrow top bar (a 1280 laptop, a tablet): the search is its icon, and its field drops under it when tapped, kept open
+   while it holds text (owner, 2026-12-06). Why: at full width Floor's bar was 10px too wide and the "?" fell under the title */
+@container topbar (max-width: 1120px) {
+  .field.fold { width: 28px; padding: 0; justify-content: center; cursor: pointer; }
+  .fold .input { position: absolute; inset-block-start: calc(100% + 8px); inset-inline-end: 0; z-index: 2; width: 240px; height: 36px; padding: 0 12px;
+    border: 1px solid var(--border-hairline); border-radius: 10px; background: var(--bg-card); box-shadow: var(--elev-3); font-size: 14px;
+    opacity: 0; transform: translateY(-4px); pointer-events: none;
+    transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+  .fold:focus-within .input, .fold .input:not(:placeholder-shown) { opacity: 1; transform: none; pointer-events: auto; }
+}

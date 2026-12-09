@@ -7,8 +7,7 @@
 // Props in, callbacks out; no data access.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, BadgePercent, Ban, ChevronLeft, ChevronRight, FilePlus2, FileText, HandCoins, PackagePlus, Plus, Truck,
-  TriangleAlert, Undo2 } from "lucide-react";
+import { BadgePercent, Ban, ChevronLeft, ChevronRight, FilePlus2, FileText, HandCoins, PackagePlus, Plus, Truck, TriangleAlert, Undo2 } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
@@ -23,6 +22,7 @@ import type { SuppliersState } from "./suppliers.logic.ts";
 import styles from "./suppliers.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { suppliersWindows } from "./suppliers.help.ts";
+import { BackLink } from "@fasolya/ui/components/BackLink";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: SuppliersState; touch: boolean };
@@ -115,8 +115,7 @@ export function SupplierDetail({ t, language, s, touch, back }: P & { back?: { r
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
-        {back && <button type="button" className={styles.back} data-help="obvious" onClick={() => s.pick(null)}>
-          <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
+        {back && <BackLink className={styles.back} rtl={back.rtl} label={t("title")} data-help="obvious" onClick={() => s.pick(null)} />}
         <span className={styles.headSub} dir="ltr">{c.email ?? t("no_email")}</span>
         <b className={styles.headTitle}>{isolate(c.name)}</b>
         {s.moneySeen && <span className={`numeric ${styles.headLine}`}>{c.due > 0 ? t("you_owe", { amount: money(c.due, s.base, language) }) : t("nothing_owed")}</span>}

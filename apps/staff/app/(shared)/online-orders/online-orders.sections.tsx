@@ -6,7 +6,7 @@
 // a window (RejectModal). A gift (GIFT WISH RULE) shows as its own row: a gift icon, "Gift from Lana", no countdown,
 // and in its detail who gave it and that it goes on their bill. Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Gift, Inbox, ShoppingBag, Truck, TriangleAlert, UtensilsCrossed } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Gift, Inbox, ShoppingBag, Truck, TriangleAlert, UtensilsCrossed } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
@@ -23,6 +23,7 @@ import { errorKey, type OnlineOrdersState } from "./online-orders.logic.ts";
 import styles from "./online-orders.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { onlineOrdersWindows } from "./online-orders.help.ts";
+import { BackLink } from "@fasolya/ui/components/BackLink";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: OnlineOrdersState; touch: boolean };
@@ -139,8 +140,7 @@ export function OrderDetail({ t, language, s, touch, o, back }: P & { o: Waiting
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
-        {back && <button type="button" className={styles.back} data-help="back" onClick={() => s.pick(null)}>
-          <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
+        {back && <BackLink className={styles.back} rtl={back.rtl} label={t("title")} data-help="back" onClick={() => s.pick(null)} />}
         <span className={styles.headSub}>{kindOf(t, o)} · {t("ago", { n: formatNumber(s.minutesWaiting(o), language) })}
           {s.minutesLeft(o) !== null && <> · {t("left", { n: formatNumber(s.minutesLeft(o)!, language) })}</>}</span>
         <b className={styles.headTitle}>{isolate(nameOf(t, o.customerName))}</b>

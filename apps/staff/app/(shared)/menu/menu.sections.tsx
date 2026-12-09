@@ -5,7 +5,7 @@
 // the chosen product in the detail column (its photos, its name in each language, its money, On sale, Remove, Change
 // price, Edit); and the windows (the product, a section, removing, adding a photo, one photo). Props in, callbacks out; no data access.
 import { AnimatePresence, m } from "motion/react";
-import { ArrowLeft, ArrowRight, ImageOff, ImagePlus, ChefHat, ChevronDown, ChevronLeft, ChevronRight, Package, Pencil, Plus, Search, TriangleAlert, Trash2, UtensilsCrossed, FolderPlus, Languages } from "lucide-react";
+import { ImageOff, ImagePlus, ChefHat, ChevronDown, ChevronLeft, ChevronRight, Package, Pencil, Plus, TriangleAlert, Trash2, UtensilsCrossed, FolderPlus, Languages } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -24,6 +24,8 @@ import { errorKey, type MenuState } from "./menu.logic.ts";
 import styles from "./menu.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { menuWindows } from "./menu.help.ts";
+import { BackLink } from "@fasolya/ui/components/BackLink";
+import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: MenuState; touch: boolean };
@@ -53,9 +55,7 @@ export function AddProduct({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch
 /** The search over every section: Apple's grey field. */
 export function SearchField({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?: boolean }) {
   return (
-    <label className={wide ? styles.searchWide : styles.search}><Icon icon={Search} size={15} />
-      <input className={styles.searchInput} type="search" placeholder={t("search")} aria-label={t("search")} value={s.query}
-        onChange={(e) => s.setQuery(e.target.value)} /></label>
+    <SharedSearch label={t("search")} value={s.query} onChange={s.setQuery} width={180} wide={wide} />
   );
 }
 
@@ -166,8 +166,7 @@ export function ProductDetail({ t, language, s, touch, back }: P & { back?: { rt
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
-        {back && <button type="button" className={styles.back} data-help="back" onClick={() => s.pick(null)}>
-          <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
+        {back && <BackLink className={styles.back} rtl={back.rtl} label={t("title")} data-help="back" onClick={() => s.pick(null)} />}
         <span className={styles.headSub}>{isolate(s.name(p.section))} · {t(p.isPrepared ? "kind.made" : "kind.bought")} · {t(`unit.${p.unit}`)}</span>
         <b className={styles.headTitle}>{isolate(s.name(p.name))}</b>
         <span className={`numeric ${styles.headLine}`}>{p.price === null ? t("no_price") : money(s, language, p.price)}</span>

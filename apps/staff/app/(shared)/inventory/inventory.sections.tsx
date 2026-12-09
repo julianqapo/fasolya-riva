@@ -6,7 +6,7 @@
 // window (inventory.windows.tsx). Props in, callbacks out; no data access.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, Boxes, ChevronLeft, ChevronRight, Plus, Search, TriangleAlert } from "lucide-react";
+import { Boxes, ChevronLeft, ChevronRight, Plus, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
@@ -20,6 +20,8 @@ import { pickText } from "@fasolya/services/text";
 import type { InventoryState } from "./inventory.logic.ts";
 import styles from "./inventory.module.css";
 import { retryHelps } from "@fasolya/services/errors";
+import { BackLink } from "@fasolya/ui/components/BackLink";
+import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: InventoryState; touch: boolean };
@@ -37,15 +39,14 @@ export function FilterStrip({ t, language, s }: Omit<P, "touch">) {
 /** The search: Apple's grey field (in the top bar on a large screen; under the large title on a tablet and a phone). */
 export function SearchField({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?: boolean }) {
   return (
-    <label className={wide ? styles.searchWide : styles.search}><Icon icon={Search} size={15} />
-      <input className={styles.searchInput} type="search" placeholder={t("search")} aria-label={t("search")} value={s.search}
-        onChange={(e) => s.setSearch(e.target.value)} /></label>
+    <SharedSearch label={t("search")} value={s.search} onChange={s.setSearch} width={180} wide={wide} />
   );
 }
 
 /** Made batch: a batch made in-house (bought stock comes in on a supplier's invoice). Small in the top bar, or under the thumb. */
 export function ProduceButton({ t, s, touch, small = false }: Pick<P, "t" | "s" | "touch"> & { small?: boolean }) {
-  return <Button touch={touch} className={small ? styles.small : undefined} data-help="produce" disabled={!s.current || !s.can.receive}
+  // small only under a pointer: on a touch screen it is the shared touch button (36px, its 48px touch that does not show)
+  return <Button touch={touch} className={small && !touch ? styles.small : undefined} data-help="produce" disabled={!s.current || !s.can.receive}
     onClick={(e) => s.open({ kind: "produce" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("produce")}</Button>;
 }
 
@@ -167,8 +168,7 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
-        {back && <button type="button" className={styles.back} data-help="obvious" onClick={s.back}>
-          <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("back")}</button>}
+        {back && <BackLink className={styles.back} rtl={back.rtl} label={t("title")} data-help="obvious" onClick={s.back} />}
         <span className={styles.headSub}>{c.section ? t("section_kept", { section: pickText(c.section, language), unit }) : t("kept_in", { unit })}</span>
         <b className={styles.headTitle}>{pickText(c.name, language)}</b>
         <span className={`numeric ${styles.headLine}`}>{c.value === null ? left : `${left} · ${money(c.value, s.base, language)}`}</span>

@@ -45,11 +45,6 @@
 /* the top bar's tools: the search and two small buttons, as Apple's toolbar */
 .tools { display: flex; align-items: center; gap: 8px; }
 .small { min-height: 28px; padding: 0 12px; font-size: 12px; border-radius: 8px; }
-.search { width: 180px; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 7px; background: var(--bg-canvas); color: var(--text-muted); }
-.searchWide { flex: none; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; margin-bottom: 12px; border-radius: 10px;
-  background: var(--bg-surface); color: var(--text-muted); }
-.searchInput { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; outline: none; }
-.searchWide .searchInput { font-size: 15px; }
 /* the sections as chips: grey, the chosen one orange */
 .chips { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-hairline);
   background: var(--bg-surface); }
@@ -90,9 +85,7 @@
 .headSub { font-size: 12px; color: var(--text-secondary); }
 .headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .headLine { margin-top: 4px; font-size: 13px; font-weight: 500; }
-.back { justify-self: start; display: inline-flex; align-items: center; gap: 4px; margin-bottom: 8px; padding: 4px 8px; border: 0; border-radius: 8px;
-  background: transparent; color: var(--accent-primary-text); font: inherit; font-weight: 600; cursor: pointer; }
-.back:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.back { justify-self: start; margin-bottom: 8px; }   /* where the shared BackLink sits in the heading */
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 16px;

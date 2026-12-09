@@ -1,0 +1,20 @@
+/* shared/ui/components/BackLink.module.css — the staff app's Back (BackLink.tsx): the Bill's design, which already lifted
+   on hover and sank when pressed (DEPTH AND SHADOWS). Tokens only. */
+.back { position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 30px;
+  padding-inline: 8px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--accent-primary-text); font: inherit;
+  font-weight: 600; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+.icon { position: relative; isolation: isolate; flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+@media (hover: hover) { .back:hover { background: var(--bg-canvas); } .icon:hover { background: var(--bg-canvas); color: var(--text-primary); } }
+.back:active { transform: scale(0.96); }
+.icon:active { transform: scale(0.94); }
+.icon:disabled { opacity: 0.4; cursor: default; transform: none; }
+.back:focus-visible, .icon:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+/* under a finger: a 48px touch that does not show, behind its words (STRICT SCREEN RULES 21) */
+@media (pointer: coarse) {
+  .back::after, .icon::after { content: ""; position: absolute; inset-block-start: 50%; inset-inline: -4px; height: 48px;
+    transform: translateY(-50%); z-index: -1; }
+  .icon::after { inset-inline: -12px; }
+}

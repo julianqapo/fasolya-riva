@@ -5,7 +5,7 @@
 // person, remove one). Props in, callbacks out; no data access.
 import { Fragment } from "react";
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, TriangleAlert, UserMinus, UserPlus, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2, TriangleAlert, UserMinus, UserPlus, Users } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
@@ -22,6 +22,7 @@ import { GROUPS, errorKey, type StaffState } from "./staff.logic.ts";
 import styles from "./staff.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { staffWindows } from "./staff.help.ts";
+import { BackLink } from "@fasolya/ui/components/BackLink";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: StaffState; touch: boolean };
@@ -83,8 +84,7 @@ export function PersonDetail({ t, language, s, touch, back }: P & { back?: { rtl
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
-        {back && <button type="button" className={styles.back} data-help="back" onClick={s.back}>
-          <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
+        {back && <BackLink className={styles.back} rtl={back.rtl} label={t("title")} data-help="back" onClick={s.back} />}
         <span className={styles.headSub}>{t(c.isOwner ? "owner" : "staff_login")}{c.isActive ? "" : ` · ${t("switched_off")}`}</span>
         <b className={styles.headTitle} dir="ltr">{nameOf(t, c)}</b>
       </div>

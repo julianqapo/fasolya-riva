@@ -6,8 +6,8 @@
 // windows (add or edit a currency, remove one, its rate, close the business). Props in, callbacks out; no data access.
 import { useViewOnly } from "@fasolya/ui/view-only";
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, ArrowLeftRight, ChevronLeft, ChevronRight, Coins, DoorClosed, KeyRound, Link2, LocateFixed, MapPin, MessageSquareText, Plus,
-  Server, Trash2, TriangleAlert, X } from "lucide-react";
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Coins, DoorClosed, KeyRound, Link2, LocateFixed, MapPin, MessageSquareText, Plus, Server, Trash2,
+  TriangleAlert, X } from "lucide-react";
 import { businessZone } from "@fasolya/services/zone";
 import { photoBar } from "@fasolya/services/shop-pc";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
@@ -30,6 +30,7 @@ import { errorKey, type Part, type SettingsState } from "./settings.logic.ts";
 import styles from "./settings.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { settingsWindows } from "./settings.help.ts";
+import { BackLink } from "@fasolya/ui/components/BackLink";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: SettingsState; touch: boolean };
@@ -137,8 +138,7 @@ export function CurrencyDetail({ t, language, s, touch, back }: P & { back?: { r
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
-        {back && <button type="button" className={styles.back} data-help="back" onClick={() => s.pick(null)}>
-          <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
+        {back && <BackLink className={styles.back} rtl={back.rtl} label={t("title")} data-help="back" onClick={() => s.pick(null)} />}
         <span className={styles.headSub}>{t(c.isBase ? "state.base" : c.isActive ? "state.on" : "state.off")}</span>
         {/* a symbol the same as its code is said once: "IQD", never "IQD IQD" */}
         <b className={styles.headTitle} dir="ltr">{c.symbol === c.code ? c.code : `${c.code} ${c.symbol}`}</b>

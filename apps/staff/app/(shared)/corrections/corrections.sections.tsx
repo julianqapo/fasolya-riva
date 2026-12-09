@@ -6,8 +6,7 @@
 // tab, ticked, with what they still owe (SEVERAL ON THE TAB RULE). Props in, callbacks out.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, Banknote, ChevronLeft, ChevronRight, CreditCard, Landmark, Minus, Plus, Receipt, RotateCcw, Search, TriangleAlert,
-  Undo2, Wallet } from "lucide-react";
+import { Banknote, ChevronLeft, ChevronRight, CreditCard, Landmark, Minus, Plus, Receipt, RotateCcw, TriangleAlert, Undo2, Wallet } from "lucide-react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
 import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
@@ -28,6 +27,8 @@ import { errorKey, fixable, type CorrectionsState } from "./corrections.logic.ts
 import styles from "./corrections.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { correctionsWindows } from "./corrections.help.ts";
+import { BackLink } from "@fasolya/ui/components/BackLink";
+import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: CorrectionsState; touch: boolean };
@@ -49,9 +50,7 @@ export function PeriodStrip({ t, s }: Pick<P, "t" | "s">) {
 /** The bill-number search: a number finds that bill in any period. */
 export function NumberSearch({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?: boolean }) {
   return (
-    <label className={wide ? styles.searchWide : styles.search}><Icon icon={Search} size={15} />
-      <input className={styles.searchInput} type="search" inputMode="numeric" placeholder={t("search")} aria-label={t("search")} value={s.search}
-        onChange={(e) => s.setSearch(e.target.value)} /></label>
+    <SharedSearch label={t("search")} value={s.search} onChange={s.setSearch} width={150} wide={wide} inputMode="numeric" />
   );
 }
 
@@ -133,8 +132,7 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
-        {back && <button type="button" className={styles.back} data-help="back" onClick={() => s.pick(null)}>
-          <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
+        {back && <BackLink className={styles.back} rtl={back.rtl} label={t("title")} data-help="back" onClick={() => s.pick(null)} />}
         <span className={styles.headSub}>{where(t, language, c)} · {t("closed_at", { at: when(c.closedAt, language) })}</span>
         <b className={styles.headTitle}>{t("bill_n", { n: formatNumber(c.id, language) })}</b>
       </div>

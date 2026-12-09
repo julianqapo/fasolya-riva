@@ -39,9 +39,7 @@
 .head { flex: none; display: grid; padding: 16px 16px 12px; border-bottom: 1px solid var(--border-hairline); }
 .headSub { font-size: 12px; color: var(--text-secondary); text-align: start; }
 .headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; text-align: start; }
-.back { justify-self: start; display: inline-flex; align-items: center; gap: 4px; margin-bottom: 8px; padding: 4px 8px; border: 0; border-radius: 8px;
-  background: transparent; color: var(--accent-primary-text); font: inherit; font-weight: 600; cursor: pointer; }
-.back:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.back { justify-self: start; margin-bottom: 8px; }   /* where the shared BackLink sits in the heading */
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
 .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 2px 12px 2px 16px;
@@ -66,11 +64,6 @@
 .label { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
 .tools { display: inline-flex; align-items: center; gap: 8px; }
 /* the bill-number search, as the Customers page's */
-.search { width: 150px; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 7px; background: var(--bg-canvas); color: var(--text-muted); }
-.searchWide { flex: none; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; margin-bottom: 12px; border-radius: 10px;
-  background: var(--bg-surface); color: var(--text-muted); }
-.searchInput { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; outline: none; }
-.searchWide .searchInput { font-size: 15px; }
 /* a payment row: a tap opens its fix */
 .moneyRow { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 2px 12px 2px 16px; border: 0;
   border-bottom: 1px solid var(--border-hairline); background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; text-align: start; cursor: pointer;

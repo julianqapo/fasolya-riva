@@ -5,12 +5,6 @@
 .main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); }
 .level { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* the search: Apple's grey field */
-.search { width: 180px; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 7px;
-  background: var(--bg-canvas); color: var(--text-muted); }
-.searchWide { flex: none; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; margin-bottom: 12px; border-radius: 10px;
-  background: var(--bg-surface); color: var(--text-muted); }
-.searchInput { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; outline: none; }
-.searchWide .searchInput { font-size: 15px; }
 .small { min-height: 30px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
 /* the table: Product, Unit, Left and its state; alternate rows lightly shaded; the chosen row in the light orange tint */
 /* the table itself is the shared Table (shared/ui/components/Table.module.css); here only what its cells hold */
@@ -49,14 +43,15 @@
 .headSub { font-size: 12px; color: var(--text-secondary); }
 .headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .headLine { margin-top: 4px; font-size: 13px; font-weight: 500; }
-.back { justify-self: start; display: inline-flex; align-items: center; gap: 4px; margin-bottom: 8px; padding: 4px 8px; border: 0; border-radius: 8px;
-  background: transparent; color: var(--accent-primary-text); font: inherit; font-weight: 500; cursor: pointer; }
+.back { justify-self: start; margin-bottom: 8px; }   /* where the shared BackLink sits in the heading */
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
 /* Stock out, Correct, Delete: three grey buttons in a row under the heading, for the chosen batch */
 .tools { flex: none; display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-hairline); }
 .tools > .tool { flex: none; min-height: 30px; padding: 0 12px; font-size: 12px; }
-.touchPage .tools > .tool, .level .tools > .tool { min-height: 40px; font-size: 15px; }
+/* on a tablet and a phone they look 36px, as every touch button does; their 48px touch is the shared Button's and does not
+   show (STRICT SCREEN RULES 17; owner, 2026-12-09: drawn 40px, they looked bigger than the buttons of every other page) */
+.touchPage .tools > .tool, .level .tools > .tool { min-height: 36px; font-size: 15px; }
 /* a batch: tap to choose it for the three buttons; the chosen one marked by an orange edge */
 .batch { width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; text-align: start; cursor: pointer;

@@ -74,20 +74,6 @@
 .row > .dishes { flex: 1; min-width: 0; color: var(--text-primary); overflow-wrap: anywhere; }
 .tot > div:not(.big) { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 12px; color: var(--text-secondary); }
 /* the search in the top bar: Apple's grey field */
-.search { width: 160px; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 7px;
-  background: var(--bg-canvas); color: var(--text-muted); }
-.searchInput { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; outline: none; }
-/* a narrow top bar (a 1280 laptop, a tablet): the search is its icon, and its field drops under it when tapped, kept open
-   while it holds text (owner, 2026-12-06). Why: at full width the bar was 10px too wide and the "?" fell under the title */
-@container topbar (max-width: 1120px) {
-  .search { position: relative; width: 28px; padding: 0; justify-content: center; cursor: pointer; }
-  .search:has(:focus-visible) { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-  .searchInput { position: absolute; inset-block-start: calc(100% + 8px); inset-inline-end: 0; z-index: 2; width: 240px; height: 36px; padding: 0 12px;
-    border: 1px solid var(--border-hairline); border-radius: 10px; background: var(--bg-card); box-shadow: var(--elev-3); font-size: 14px;
-    opacity: 0; transform: translateY(-4px); pointer-events: none;
-    transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
-  .search:focus-within .searchInput, .searchInput:not(:placeholder-shown) { opacity: 1; transform: none; pointer-events: auto; }
-}
 /* "Wants bill" in raspberry, so it never looks like a button (ui-instructions.txt section 1); reserved in grey, as no
    colour token is left for it */
 .bill .state, .state.bill { color: var(--accent-highlight-text); } .bill .dot, .state.bill .dot { background: var(--accent-highlight); }

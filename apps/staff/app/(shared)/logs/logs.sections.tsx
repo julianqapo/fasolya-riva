@@ -5,7 +5,7 @@
 // only. Props in, callbacks out; no data access.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, History, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, History, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
@@ -18,6 +18,7 @@ import { HIDDEN_FIELD, fieldName, logValue, sentence as logSentence } from "@fas
 import type { LogsState } from "./logs.logic.ts";
 import styles from "./logs.module.css";
 import { retryHelps } from "@fasolya/services/errors";
+import { BackLink } from "@fasolya/ui/components/BackLink";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: LogsState; touch: boolean };
@@ -138,8 +139,7 @@ export function LogDetail({ t, language, s, back }: Omit<P, "touch"> & { back?: 
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
-        {back && <button type="button" className={styles.back} data-help="back" onClick={() => s.pick(null)}>
-          <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
+        {back && <BackLink className={styles.back} rtl={back.rtl} label={t("title")} data-help="back" onClick={() => s.pick(null)} />}
         <span className={styles.headSub}>{when(e.at, language)} · <span dir="auto">{who(t, e)}</span></span>
         <b className={styles.headTitle}>{sentence(t, e)} <span className="numeric">{which(language, e)}</span></b>
       </div>
