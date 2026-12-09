@@ -122,8 +122,8 @@ export function SupplierDetail({ t, language, s, touch, back }: P & { back?: { r
       </div>
       <div className={styles.lines}>
         <div className={styles.sec}>{t("invoices_newest")}</div>
-        {s.partError && s.invoices === null && <Failed t={t} text={s.partError} retry={s.retryPart} touch={touch} />}
-        {!s.partError && s.invoices === null && [0, 1].map((i) => <div key={i} className={styles.row}><Skeleton height={20} radius={6} /></div>)}
+        {s.invoicesError && <Failed t={t} text={s.invoicesError} retry={s.retryInvoices} touch={touch} />}
+        {!s.invoicesError && s.invoices === null && [0, 1].map((i) => <div key={i} className={styles.row}><Skeleton height={20} radius={6} /></div>)}
         {s.invoices?.length === 0 && <div className={styles.row}><span>{t("empty.invoices")}</span></div>}
         <AnimatePresence mode="popLayout" initial={false}>
           {s.invoices?.map((x, i) => {
@@ -166,7 +166,7 @@ export function InvoiceWindow({ t, language, s, touch }: P) {
 /** The picked invoice: its totals, the stock received on it, and the money paid. */
 export function InvoiceDetail({ t, language, s, touch }: P) {
   if (!s.pickedInvoice) return <div className={styles.empty}><Icon icon={FileText} /><p>{t("pick_invoice")}</p></div>;
-  if (s.partError && !s.detail) return <Failed t={t} text={s.partError} retry={s.retryPart} touch={touch} />;
+  if (s.detailError) return <Failed t={t} text={s.detailError} retry={s.retryDetail} touch={touch} />;
   const d = s.detail;
   if (!d) return <div className={styles.list}>{[0, 1, 2].map((i) => <Skeleton key={i} height={64} radius={18} />)}</div>;
   const c = d.invoice.currency;

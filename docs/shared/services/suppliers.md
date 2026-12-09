@@ -16,3 +16,5 @@ What it is for: what the Suppliers page needs from the database, as one interfac
   cancels, every check against the database's totals (OVERPAY, REFUND_TOO_BIG, PRODUCT_IS_PREPARED, a percent above 100, a
   request key counted once; NO DUMMY DATA RULE). Names and columns are checked
   against `sql/` by `supabase/contract.test.ts`.
+- `forPicked(answer, picked)`: an answer is shown only under the supplier or invoice it was read for (owner, 2026-12-09).
+  Why: a late answer for the supplier tapped before listed its invoices under the new one.

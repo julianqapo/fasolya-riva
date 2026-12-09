@@ -38,6 +38,21 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   the page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: with the old list
   still showing, staff would type the same thing again by hand.
 
+- **What is shown is what was read for it (owner, 2026-12-09):** the invoices are kept with the supplier they were read for,
+  and an invoice's contents with that invoice (`forPicked`, shared/services/suppliers.ts); anything else shows its
+  placeholders until its own answer comes, and an answer older than the newest request is dropped. Why: a slow answer for
+  Al-Noor, tapped just before Baghdad Meat, listed Al-Noor's invoices under "Baghdad Meat", and a cashier paid one of them
+  believing it was Baghdad Meat's. Each part has its own error and Try again.
+- **After a save** the list, then the invoices of the supplier on screen (tapped, the first one shown by itself, or the next
+  one after a removal), then the open invoice are read again, keeping what is shown until the new answer comes. Why: only a
+  tapped supplier's invoices were read again, so the first supplier's invoice still said "Owes 120,000" after it was paid.
+- **Remove** leaves the supplier's screen only once the database saved it. Why: a refused Remove moved the page to another
+  supplier behind the window that said why.
+- **A supplier just added** is loaded and opened wherever it sorts. Why: "Zain Dairy" sorted past the 50 loaded, so the page
+  kept showing "Abu Ali", and New invoice would have opened for him.
+- **Receive stock** reads the products kept in stock again every time it opens, the list held meanwhile. Why: read once, a
+  product added in Inventory meanwhile ("Saffron") could not be received until the page was reloaded.
+
 ## Each device
 - Large screen: the table beside a 340px detail column, each scrolling inside itself; an invoice in a wide window.
 - Tablet: the same, touch-sized, the suppliers as one rounded list with its sort and "50 of 80" above it.

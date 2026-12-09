@@ -113,7 +113,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
               <Problem t={t} code={s.problem} />
               {/* the list of products could not be loaded: nothing can be received without it, so it is asked again here */}
               <Reveal show={s.productsFailed}>
-                <Button touch={touch} data-help="obvious" onClick={s.loadProducts}>{t("retry")}</Button>
+                <Button touch={touch} data-help="obvious" onClick={() => s.loadProducts()}>{t("retry")}</Button>
               </Reveal>
             </div>
           </div></div>

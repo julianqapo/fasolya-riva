@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { PaymentMethod } from "@fasolya/services/bills";
-import { invoiceLeft, type Invoice, type InvoiceDetail, type InvoiceMoney, type InvoiceMoneyType, type StockProduct, type Supplier,
+import { forPicked, invoiceLeft, type Invoice, type InvoiceDetail, type InvoiceMoney, type InvoiceMoneyType, type StockProduct, type Supplier,
   type SupplierPage, type SupplierSort, type SuppliersData } from "@fasolya/services/suppliers";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { pickText } from "@fasolya/services/text";
@@ -42,10 +42,14 @@ export function useSuppliers(t: T, language: string) {
   const asked = useRef(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
-  const [invoices, setInvoices] = useState<Invoice[] | null>(null);
+  // each answer kept with the supplier or invoice it was read for, shown only while that one is on screen (forPicked)
+  const [invoiceAnswer, setInvoiceAnswer] = useState<{ id: number; list: Invoice[] | null; error: string | null } | null>(null);
   const [pickedInvoice, setPickedInvoice] = useState<number | null>(null);
-  const [detail, setDetail] = useState<InvoiceDetail | null>(null);
-  const [partError, setPartError] = useState<string | null>(null);
+  const [detailAnswer, setDetailAnswer] = useState<{ id: number; detail: InvoiceDetail | null; error: string | null } | null>(null);
+  const invoicesAsked = useRef(0);
+  const invoicesShownFor = useRef<number | null>(null);   // whose invoices the screen holds: reading them again is quiet
+  const [invoicesRound, setInvoicesRound] = useState(0);   // a save asks for the invoices of whoever is on screen then
+  const detailAsked = useRef(0);
   const [win, setWin] = useState<Win | null>(null);
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,14 +72,18 @@ export function useSuppliers(t: T, language: string) {
   useEffect(() => { void withTimeout(db.suppliers.currencies()).then(setData, () => undefined); }, [db]);
   const ask = useCallback((offset: number) => withTimeout(db.suppliers.page({ search: "", sort: sort.by as SupplierSort,
     descending: sort.descending, offset })), [db, sort]);
-  // the first 50, or (quiet, after a change) as many as the screen had; the rows stay until the new ones come
-  const load = useCallback(async (quiet = false) => {
+  // the first 50, or (quiet, after a change) as many as the screen had; the rows stay until the new ones come. `until`:
+  // a supplier just added is loaded too, wherever it sorts. Why: "Zain Dairy" sorted past the 50 loaded, so the page
+  // kept showing "Abu Ali" and New invoice would have opened for him (owner, 2026-12-09)
+  const load = useCallback(async (quiet = false, until?: number) => {
     const n = ++asked.current;
     if (!quiet) { setLoadError(null); setMoreError(null); }
     try {
       let p = await ask(0);
       const want = quiet ? Math.max(page?.rows.length ?? 0, p.rows.length) : p.rows.length;
-      while (p.rows.length < Math.min(want, p.total)) {
+      const short = (q: SupplierPage) => q.rows.length < Math.min(want, q.total)
+        || (until !== undefined && q.rows.length < q.total && !q.rows.some((r) => r.id === until));
+      while (short(p)) {
         const next = await ask(p.rows.length);
         if (next.rows.length === 0) break;
         p = joinPage(p.rows, next);
@@ -97,38 +105,55 @@ export function useSuppliers(t: T, language: string) {
     finally { setLoadingMore(false); }
   }, [page, loadingMore, ask]);
 
-  const loadInvoices = useCallback(async (id: number) => {
-    setInvoices(null); setPartError(null);
-    try { setInvoices(await withTimeout(db.suppliers.invoices(id))); } catch (e) { setPartError(errorKey(errorCode(e))); }
+  // a quiet reload (after a save) keeps what is on screen until the new answer comes; only the newest request may answer
+  const loadInvoices = useCallback(async (id: number, quiet = false) => {
+    const n = ++invoicesAsked.current;
+    if (!quiet) setInvoiceAnswer(null);
+    try { const list = await withTimeout(db.suppliers.invoices(id)); if (n === invoicesAsked.current) { invoicesShownFor.current = id; setInvoiceAnswer({ id, list, error: null }); } }
+    catch (e) { if (n === invoicesAsked.current && !quiet) setInvoiceAnswer({ id, list: null, error: errorKey(errorCode(e)) }); }
   }, [db]);
-  const loadDetail = useCallback(async (id: number) => {
-    setDetail(null); setPartError(null);
-    try { setDetail(await withTimeout(db.suppliers.invoice(id))); } catch (e) { setPartError(errorKey(errorCode(e))); }
+  const loadDetail = useCallback(async (id: number, quiet = false) => {
+    const n = ++detailAsked.current;
+    if (!quiet) setDetailAnswer(null);
+    try { const detail = await withTimeout(db.suppliers.invoice(id)); if (n === detailAsked.current) setDetailAnswer({ id, detail, error: null }); }
+    catch (e) { if (n === detailAsked.current && !quiet) setDetailAnswer({ id, detail: null, error: errorKey(errorCode(e)) }); }
   }, [db]);
-  const pick = useCallback((id: number | null) => { setPicked(id); setPickedInvoice(null); setDetail(null); }, []);
+  const pick = useCallback((id: number | null) => { setPicked(id); setPickedInvoice(null); }, []);
   // an invoice opens in its window (ADD AND CHANGE IN A WINDOW); closing it leaves the supplier as it was
   const pickInvoice = useCallback((id: number) => { setPickedInvoice(id); void loadDetail(id); }, [loadDetail]);
-  const closeInvoice = useCallback(() => { setPickedInvoice(null); setDetail(null); }, []);
+  const closeInvoice = useCallback(() => { setPickedInvoice(null); detailAsked.current++; }, []);
   // the phone shows one level at a time (suppliers, invoices, the invoice): Back goes up one
   const back = useCallback(() => {
-    if (pickedInvoice !== null) { setPickedInvoice(null); setDetail(null); } else setPicked(null);
+    if (pickedInvoice !== null) { setPickedInvoice(null); detailAsked.current++; } else setPicked(null);
   }, [pickedInvoice]);
-  const refresh = useCallback(async () => {
-    await load(true);
-    if (picked !== null) await loadInvoices(picked);
-    if (pickedInvoice !== null) await loadDetail(pickedInvoice);
-  }, [load, loadInvoices, loadDetail, picked, pickedInvoice]);
 
   const shown = useMemo(() => page?.rows ?? [], [page]);
   // the detail column: the supplier tapped, else the first one (a large screen and a tablet); its invoices follow it
   const current = shown.find((x) => x.id === picked) ?? shown[0] ?? null;
-  useEffect(() => { if (current) void loadInvoices(current.id); else setInvoices(null); }, [current?.id, loadInvoices]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (current) void loadInvoices(current.id, invoicesShownFor.current === current.id); else { invoicesAsked.current++; setInvoiceAnswer(null); } },
+    [current?.id, invoicesRound, loadInvoices]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const myInvoices = forPicked(invoiceAnswer, current?.id ?? null);
+  const invoices = myInvoices?.list ?? null;
+  const invoicesError = myInvoices?.error ?? null;
+  const myDetail = forPicked(detailAnswer, pickedInvoice);
+  const detail = myDetail?.detail ?? null;
+  const detailError = myDetail?.error ?? null;
+  // after a save: the list, then the invoices of the supplier on screen once it is drawn (tapped, or the first one shown
+  // by itself, or the next one after a removal), then the open invoice. Why the one on screen: reloading only a tapped
+  // supplier's left the first supplier's invoice showing "Owes 120,000" after it was paid in full (owner, 2026-12-09)
+  const refresh = useCallback(async () => {
+    await load(true);
+    setInvoicesRound((r) => r + 1);
+    if (pickedInvoice !== null) await loadDetail(pickedInvoice, true);
+  }, [load, loadDetail, pickedInvoice]);
   const inv = detail?.invoice ?? null;
   const left = inv ? invoiceLeft(inv) : 0;
 
-  const loadProducts = useCallback(() => {
+  // read again at every opening of Receive stock, the list held meanwhile; `quiet` (a list is already held): a failure keeps
+  // it without a word. Why: it was read once, so "Saffron" added in Inventory meanwhile could not be received (owner, 2026-12-09)
+  const loadProducts = useCallback((quiet = false) => {
     setProductsFailed(false); setProblem(null);
-    void withTimeout(db.suppliers.stockProducts()).then(setProducts).catch((e) => { setProductsFailed(true); setProblem(errorCode(e)); });
+    void withTimeout(db.suppliers.stockProducts()).then(setProducts).catch((e) => { if (!quiet) { setProductsFailed(true); setProblem(errorCode(e)); } });
   }, [db]);
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w); key.current = null;
@@ -136,7 +161,7 @@ export function useSuppliers(t: T, language: string) {
     if (w.kind === "invoice") setIdCurrency(data?.base.id ?? 0);
     if (w.kind === "receive") {
       setReceive({ idProduct: 0, quantity: "", total: "", expiry: "" }); setProductSearch("");
-      if (!products) loadProducts();
+      loadProducts(!!products);
     }
     if (w.kind === "pay" && inv) setPay({ type: "payment", method: "cash", idCurrency: inv.currency.id, amount: left ? amountText(left) : "", note: "" });
     if (w.kind === "money") setPay((p) => ({ ...p, note: "" }));
@@ -145,10 +170,11 @@ export function useSuppliers(t: T, language: string) {
       : { type: "percent", value: "" });
   }, [data, products, loadProducts, inv, left, detail]);
   const close = useCallback(() => setWin(null), []);
-  const run = useCallback(async (work: () => Promise<unknown>, message: string) => {
+  // true once saved; false when refused (the window shows why and stays open)
+  const run = useCallback(async (work: () => Promise<unknown>, message: string, after?: () => void) => {
     setBusy(true); setProblem(null);
-    try { await withTimeout(work()); toast(message); setWin(null); key.current = null; await refresh(); }
-    catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void refresh(); } }   // REQUEST KEY RULE: show what was saved, next tap a new key
+    try { await withTimeout(work()); toast(message); setWin(null); key.current = null; after?.(); await refresh(); return true; }
+    catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void refresh(); } return false; }   // REQUEST KEY RULE: show what was saved, next tap a new key
     finally { setBusy(false); }
   }, [toast, refresh]);
 
@@ -160,13 +186,15 @@ export function useSuppliers(t: T, language: string) {
     const email = supplierForm.email.trim() || null;
     const s = win.supplier;
     if (s) {
-      await run(() => db.suppliers.updateSupplier(s, { name, email, isActive: supplierForm.isActive, removed }), t(removed ? "toast.removed" : "toast.saved", { name }));
-      if (removed) { setPicked(null); setInvoices(null); setDetail(null); }
+      // a removed supplier leaves the screen only once the database saved it. Why: a refused Remove (no permission, money
+      // still owed) moved the page to another supplier behind the window that said why (owner, 2026-12-09)
+      await run(() => db.suppliers.updateSupplier(s, { name, email, isActive: supplierForm.isActive, removed }), t(removed ? "toast.removed" : "toast.saved", { name }),
+        removed ? () => setPicked(null) : undefined);
     } else {
       setBusy(true); setProblem(null);
       try {
         const id = await withTimeout(db.suppliers.addSupplier(keyNow(), name, email));
-        toast(t("toast.added", { name })); setWin(null); key.current = null; await load(true); pick(id);
+        toast(t("toast.added", { name })); setWin(null); key.current = null; await load(true, id); pick(id);
       } catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void load(true); } } finally { setBusy(false); }
     }
   }, [win, supplierForm, run, db, t, toast, load, pick]);
@@ -231,7 +259,8 @@ export function useSuppliers(t: T, language: string) {
     loading: page === null && loadError === null, loadError, retry: () => void load(), base: data?.base ?? null, currencies: data?.currencies ?? [],
     shown, picked, pick, current, back, sort, setSort, due: page?.due ?? null, moneySeen: page?.moneySeen ?? false,
     paging: { loaded: shown.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
-    invoices, pickedInvoice, pickInvoice, closeInvoice, detail, inv, left, partError, retryPart: () => void refresh(),
+    invoices, invoicesError, retryInvoices: () => { if (current) void loadInvoices(current.id); },
+    pickedInvoice, pickInvoice, closeInvoice, detail, detailError, retryDetail: () => { if (pickedInvoice !== null) void loadDetail(pickedInvoice); }, inv, left,
     win, origin, open, close, busy, problem,
     supplierForm, setSupplierForm: <K extends keyof typeof supplierForm>(k: K, v: (typeof supplierForm)[K]) => { setSupplierForm((f) => ({ ...f, [k]: v })); setProblem(null); },
     saveSupplier, idCurrency, setIdCurrency, saveInvoice,
