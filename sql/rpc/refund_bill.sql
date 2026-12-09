@@ -18,7 +18,7 @@
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, INSUFFICIENT_FUNDS, AMOUNT_DECIMALS,
 --            CUSTOMER_REMOVED (fn_money_back: what was forgiven of a removed customer's debt, 0252), BILL_CHANGED, REFUND_MORE_THAN_PAID
---            (fn_money_back, 0253)
+--            (fn_money_back, 0253), NUMBER_TOO_BIG (fn_check_amount)
 
 CREATE FUNCTION public.refund_bill(p_request_key uuid, p_id_reservation bigint, p_amount numeric, p_refund_way public.payment_method, p_note text,
   p_debts jsonb DEFAULT NULL)

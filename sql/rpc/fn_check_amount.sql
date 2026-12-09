@@ -15,9 +15,10 @@
 -- CHECKS:    -10^15 to 10^15 (NUMBER_TOO_BIG); at most 3 digits after the point (AMOUNT_DECIMALS). A missing amount is the
 --            caller's own check.
 -- CALLED BY: fn_take_payment, set_product_price, set_product_prep_cost, set_discount, receive_stock, correct_batch,
---            fn_place_order_line, fn_ask_debt, close_bill; the triggers fn_reservation_transaction_fill_base,
---            fn_invoice_transaction_fill_base, fn_expenditure_fill_base, fn_add_take_money_fill_base and
---            fn_product_finish_set_cost_base
+--            fn_place_order_line, fn_ask_debt, close_bill, correct_transaction, fn_money_back, record_add_take_money,
+--            record_debt_payment, record_expenditure, record_invoice_payment, refund_bill, write_off_debt; the triggers
+--            fn_reservation_transaction_fill_base, fn_invoice_transaction_fill_base, fn_expenditure_fill_base,
+--            fn_add_take_money_fill_base and fn_product_finish_set_cost_base
 -- ACCESS:    internal, never granted. SET search_path = ''.
 -- ERRORS:    NUMBER_TOO_BIG, AMOUNT_DECIMALS
 

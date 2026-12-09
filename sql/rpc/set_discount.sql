@@ -15,7 +15,7 @@
 -- CALLED BY: bill and invoice screens
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, INVALID_VALUE, NOT_FOUND, NEGATIVE_VALUE, OVERPAY, BILL_CLOSED, NUMBER_TOO_BIG, SUPPLIER_REMOVED (an invoice of a removed supplier, by the table: 0259)
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, INVALID_VALUE, NOT_FOUND, NEGATIVE_VALUE, OVERPAY, BILL_CLOSED, NUMBER_TOO_BIG, SUPPLIER_REMOVED (an invoice of a removed supplier, by the table: 0259), AMOUNT_DECIMALS (fn_check_amount)
 
 CREATE FUNCTION public.set_discount(p_id_reservation bigint, p_id_invoice bigint, p_type public.discount_type, p_value numeric)
 RETURNS jsonb

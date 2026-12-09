@@ -22,7 +22,7 @@
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, CHANGE_NEEDS_CASH, DEBT_OVERPAY,
---            INSUFFICIENT_FUNDS (the drawer cannot give the change), RATE_MISSING, AMOUNT_DECIMALS
+--            INSUFFICIENT_FUNDS (the drawer cannot give the change), RATE_MISSING, AMOUNT_DECIMALS, NUMBER_TOO_BIG (fn_check_amount)
 
 CREATE FUNCTION public.record_debt_payment(p_request_key uuid, p_id_business_customer bigint, p_id_reservation bigint, p_amount numeric,
   p_id_currency bigint, p_payment_method public.payment_method, p_note text DEFAULT NULL, p_change_amount numeric DEFAULT 0,

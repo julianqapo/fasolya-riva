@@ -14,7 +14,7 @@
 -- CALLED BY: drawer page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, INSUFFICIENT_FUNDS, TIPS_EXCEEDED, RATE_MISSING, REQUEST_KEY_*, AMOUNT_DECIMALS
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, INSUFFICIENT_FUNDS, TIPS_EXCEEDED, RATE_MISSING, REQUEST_KEY_*, AMOUNT_DECIMALS, NUMBER_TOO_BIG (fn_check_amount)
 
 CREATE FUNCTION public.record_add_take_money(p_request_key uuid, p_amount numeric, p_id_currency bigint, p_is_tip_payout boolean DEFAULT false,
   p_note text DEFAULT NULL)

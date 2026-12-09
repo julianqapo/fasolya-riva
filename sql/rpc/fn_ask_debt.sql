@@ -13,7 +13,7 @@
 --            this seat waits or is confirmed already (DEBT_ALREADY_ASKED: remove it to ask another amount)
 -- CALLED BY: rpc/ask_debt.sql (staff, cloud mode), rpc/ask_debt_server.sql (a hybrid shop PC)
 -- ACCESS:    internal, never granted. SET search_path = ''.
--- ERRORS:    INVALID_VALUE, NEGATIVE_VALUE, NUMBER_TOO_BIG, NOT_FOUND, BILL_CLOSED, CUSTOMER_LEFT, DEBT_ALREADY_ASKED
+-- ERRORS:    INVALID_VALUE, NEGATIVE_VALUE, NUMBER_TOO_BIG, NOT_FOUND, BILL_CLOSED, CUSTOMER_LEFT, DEBT_ALREADY_ASKED, AMOUNT_DECIMALS (fn_check_amount)
 
 CREATE FUNCTION public.fn_ask_debt(p_id_business bigint, p_id_staff bigint, p_id_join_table bigint, p_amount numeric)
 RETURNS jsonb

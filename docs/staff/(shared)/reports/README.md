@@ -26,8 +26,7 @@ one list with its sort picker, scrolling inside itself. Measured with no page sc
 1366×768.
 
 ## Known limits
-Each period starts at midnight in the business's own time zone (`shared/services/zone.ts`), wherever the device is. The sales are summed in the browser from at most 5,000
-bills (shortcut comment in the code); that moves to a database report function when a period holds more bills.
+Each period starts at midnight in the business's own time zone (`shared/services/zone.ts`), wherever the device is.
 How many customers owe is counted from the customer list, which a login with view_reports alone may not read: it then
 shows 0 (shortcut comment in the code) until a count function gives it.
 

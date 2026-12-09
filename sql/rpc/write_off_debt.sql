@@ -12,7 +12,7 @@
 -- CALLED BY: customers page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, NEGATIVE_VALUE, DEBT_OVERPAY, AMOUNT_DECIMALS
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, NEGATIVE_VALUE, DEBT_OVERPAY, AMOUNT_DECIMALS, NUMBER_TOO_BIG (fn_check_amount)
 
 CREATE FUNCTION public.write_off_debt(p_request_key uuid, p_id_business_customer bigint, p_id_reservation bigint, p_amount numeric, p_note text)
 RETURNS jsonb

@@ -9,14 +9,17 @@
 --            instead of ALREADY_CANCELLED. Last and with a default, so an app on the version before (no key) still cancels
 --            as before (Going back).
 -- OUTPUT:    {"cancelled": id of the reversal}
--- TABLES:    request_key, product_finish (lock), product_finish_movement (read, insert), log
--- LOCKS:     business lock and staff row, request_key; the product FOR UPDATE, then the batch FOR UPDATE
+-- TABLES:    request_key, product_finish (lock), product_finish_movement (read, insert), log; a return's invoice (update, by
+--            trigger: its units go back onto it)
+-- LOCKS:     business lock and staff row, request_key; the product FOR UPDATE, then the batch FOR UPDATE; for a return,
+--            the invoice FOR UPDATE, then its supplier FOR SHARE (by trigger)
 -- CHECKS:    permission 'stock_loss'; movement in this business (NOT_FOUND), not a reversal (ALREADY_A_REVERSAL), not
 --            already reversed (ALREADY_CANCELLED), not a sale (MOVEMENT_LINKED, by trigger)
 -- CALLED BY: stock page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Keyed (0248); without a key a second cancel finds the row cancelled.
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, ALREADY_A_REVERSAL, ALREADY_CANCELLED, MOVEMENT_LINKED, REQUEST_KEY_REUSED
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, ALREADY_A_REVERSAL, ALREADY_CANCELLED, MOVEMENT_LINKED, REQUEST_KEY_REUSED,
+--            SUPPLIER_REMOVED (a return on an invoice of a removed supplier, by the table: 0259)
 
 CREATE FUNCTION public.cancel_movement(p_id_product_finish_movement bigint, p_note text DEFAULT NULL, p_request_key uuid DEFAULT NULL)
 RETURNS jsonb

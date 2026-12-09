@@ -32,7 +32,7 @@
 -- CALLED BY: record_payment, close_bill
 -- ACCESS:    internal, never granted. SET search_path = ''. 
 -- ERRORS:    NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, CHANGE_NEEDS_CASH, BILL_CLOSED, BILL_CHANGED, RATE_MISSING, INSUFFICIENT_FUNDS,
---            NUMBER_TOO_BIG (an amount, change or tip above 10^15, NUMBER LIMIT RULE, 0144)
+--            NUMBER_TOO_BIG (an amount, change or tip above 10^15, NUMBER LIMIT RULE, 0144), AMOUNT_DECIMALS (fn_check_amount)
 
 CREATE FUNCTION public.fn_take_payment(p_id_business bigint, p_id_staff bigint, p_id_reservation bigint, p_amount numeric,
   p_id_currency bigint, p_payment_method public.payment_method, p_change_amount numeric, p_change_id_currency bigint,

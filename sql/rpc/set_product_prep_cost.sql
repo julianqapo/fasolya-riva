@@ -6,12 +6,12 @@
 -- OUTPUT:    {"id": the row}
 -- TABLES:    product (read), product_prep (upsert), log
 -- LOCKS:     business lock and staff row; the cost row FOR UPDATE
--- CHECKS:    permission 'manage_menu'; a prepared product of this business (NOT_FOUND, INVALID_VALUE); cost >= 0 (NEGATIVE_VALUE) and at most
---            10^15 (NUMBER_TOO_BIG, NUMBER LIMIT RULE, 0144)
+-- CHECKS:    permission 'manage_menu'; a prepared product of this business (NOT_FOUND); cost >= 0 (NEGATIVE_VALUE), at most
+--            10^15 (NUMBER_TOO_BIG, NUMBER LIMIT RULE, 0144) and at most 3 digits after the point (AMOUNT_DECIMALS, 0244)
 -- CALLED BY: menu page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, NEGATIVE_VALUE, NUMBER_TOO_BIG
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, NEGATIVE_VALUE, NUMBER_TOO_BIG, AMOUNT_DECIMALS
 
 CREATE FUNCTION public.set_product_prep_cost(p_id_product bigint, p_cost numeric)
 RETURNS jsonb

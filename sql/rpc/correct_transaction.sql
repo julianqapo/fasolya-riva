@@ -28,7 +28,7 @@
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, ALREADY_CANCELLED, CUSTOMER_INACTIVE, AMOUNT_DECIMALS, BILL_CHANGED,
 --            REFUND_MORE_THAN_PAID (fn_money_back, 0253)
 --            DEBT_OVERPAY, DEBT_NEEDS_CONFIRMATION (moving a debt onto an app customer: DEBT CONFIRMED FIRST RULE), DEBT_NEEDS_INTERNET (the shop PC), INSUFFICIENT_FUNDS, RATE_MISSING, DEBT_ALREADY_PAID, CUSTOMER_REMOVED,
---            CURRENCY_INACTIVE (the row's currency, or the one chosen, is turned off: 0260)
+--            CURRENCY_INACTIVE (the row's currency, or the one chosen, is turned off: 0260), NUMBER_TOO_BIG (fn_check_amount)
 
 CREATE FUNCTION public.correct_transaction(p_request_key uuid, p_id_transaction bigint, p_payment_method public.payment_method,
   p_id_business_customer bigint, p_id_currency bigint, p_amount numeric, p_settle_way text, p_note text,

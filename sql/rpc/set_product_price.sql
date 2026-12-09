@@ -12,7 +12,7 @@
 -- CALLED BY: menu page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, NEGATIVE_VALUE, NUMBER_TOO_BIG
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, NEGATIVE_VALUE, NUMBER_TOO_BIG, AMOUNT_DECIMALS (fn_check_amount)
 
 CREATE FUNCTION public.set_product_price(p_id_product bigint, p_price numeric)
 RETURNS jsonb

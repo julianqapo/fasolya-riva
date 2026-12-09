@@ -26,7 +26,7 @@
 --            refuses; before 0252 that showed "Something went wrong")
 -- CALLED BY: refund_bill, return_items, correct_transaction
 -- ACCESS:    internal, never granted. SET search_path = ''.
--- ERRORS:    INVALID_VALUE, NOT_FOUND, BILL_CHANGED, REFUND_MORE_THAN_PAID, CUSTOMER_REMOVED, INSUFFICIENT_FUNDS (by trigger)
+-- ERRORS:    INVALID_VALUE, NOT_FOUND, BILL_CHANGED, REFUND_MORE_THAN_PAID, CUSTOMER_REMOVED, INSUFFICIENT_FUNDS (by trigger), NUMBER_TOO_BIG, AMOUNT_DECIMALS (a tab's amount: fn_check_amount)
 
 CREATE FUNCTION public.fn_money_back(p_id_business bigint, p_id_staff bigint, p_id_reservation bigint, p_amount numeric,
   p_refund_way public.payment_method, p_note text, p_debts jsonb DEFAULT NULL)

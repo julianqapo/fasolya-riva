@@ -16,7 +16,7 @@
 -- CALLED BY: expenses page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, INSUFFICIENT_FUNDS, RATE_MISSING, REQUEST_KEY_*, AMOUNT_DECIMALS
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, INSUFFICIENT_FUNDS, RATE_MISSING, REQUEST_KEY_*, AMOUNT_DECIMALS, NUMBER_TOO_BIG (fn_check_amount)
 
 CREATE FUNCTION public.record_expenditure(p_request_key uuid, p_id_expenditure_type bigint, p_amount numeric, p_id_currency bigint,
   p_payment_method public.payment_method, p_id_staff_receiver bigint DEFAULT NULL, p_recipient_name text DEFAULT NULL,
