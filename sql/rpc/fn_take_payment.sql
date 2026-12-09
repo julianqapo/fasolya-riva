@@ -12,7 +12,7 @@
 --            (app.payment_change_base, read by trg_reservation_transaction_fill_base for this one row).
 --            What this money pays for (p_pay_for, 0232): with keep the change, the part of the bill this money settles, in
 --            the base currency, when the rest of the bill goes on a debt, a write-off or another payer; the payment covers
---            it (plus any change) and the rest is the tip. Empty = all that is left. Example: 31,500 left, 10,000 goes on
+--            it (plus any change) and the rest is the tip, and the rounding cap aims at that part (0264). Empty = all that is left. Example: 31,500 left, 10,000 goes on
 --            Omar's debt, Sara hands 25,000 for the other 21,500 and says keep the change: payment 21,500, tip 3,500.
 -- INPUTS:    the business and staff (from the caller's login); the bill; the money handed over (amount, currency,
 --            method); change given back (amount, currency); a tip amount, or keep the change; a note; with keep the
@@ -146,8 +146,12 @@ BEGIN
     IF r.is_discharged THEN
       PERFORM public.fn_raise('BILL_CLOSED', pg_catalog.format('bill %s is closed', p_id_reservation), 'reservation', p_id_reservation);
     END IF;
-    -- for this one row the rounding cap aims at what is left plus the change in another currency (fill_base, 0229)
-    PERFORM pg_catalog.set_config('app.payment_change_base', v_cbase::text, true);
+    -- for this one row the rounding cap aims at what is left plus the change in another currency (fill_base, 0229), and with
+    -- what this money pays for at that part only (0264: the cap moves down by what stays for the debt, write-off or other
+    -- payer). Why: aimed at all that was left, a dollar share was saved above its part and the bill could not close. Example:
+    -- 15,000 left, $10 keep the change for a 10,000 share: saved 10,008.4, and the 5,000 debt then found only 4,991.6 left.
+    PERFORM pg_catalog.set_config('app.payment_change_base',
+      (COALESCE(p_pay_for - (r.final_total - r.paid), 0) + v_cbase)::text, true);
     INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
       amount, amount_in_base_currency, id_staff, note)
     VALUES (p_id_business, p_id_reservation, p_id_currency, 1, 'payment', p_payment_method, v_pay, 0, p_id_staff, p_note)

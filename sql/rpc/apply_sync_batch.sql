@@ -5,13 +5,14 @@
 --            SYNC BATCH RULE). Trusts nothing in the request: the business comes from the sync account's login, the server must
 --            be the active one, the business must still be hybrid, every row must be of this business (else the whole batch is
 --            refused) and of a group-1 table (else that row is dropped and logged). Then, with the triggers skipping (SYNC PUSH SESSION
---            RULE: app.sync_push = on; trg_reservation_discharge_joins and the append-only guards still run), applies the rows strictly in queue order: upsert
+--            RULE: app.sync_push = on; trg_reservation_discharge_joins and the append-only guards still run), applies the rows strictly in queue order,
+--            skipping every row at or below its position (SYNC POSITION RULE point 3, 0263: a batch sent again after its reply was lost): upsert
 --            on the table's real primary key with only the payload's columns; append-only tables insert or, when the row exists,
 --            compare it (a retry is skipped, a different row is an id collision); deletes by primary key. In the same
 --            transaction it raises business_sync.last_applied_queue_id to the batch's highest queue id (SYNC POSITION RULE),
 --            so a restored cloud tells the local server which sent rows it lost.
 -- INPUTS:    [{queue_id, table_name, op ('upsert' | 'delete'), payload (the full row)}] in queue order
--- OUTPUT:    {"applied": n, "dropped": [...], "last_applied_queue_id": the cloud's position after this batch}
+-- OUTPUT:    {"applied": n, "skipped": rows already saved before, "dropped": [...], "last_applied_queue_id": the cloud's position after this batch}
 -- TABLES:    every group-1 table (insert, update, delete), business_sync (read; last_applied_queue_id and last_synced_at updated), business (read),
 --            system_error_log (insert)
 -- LOCKS:     the business lock; the rows themselves by their upserts; the business_sync row by its update
@@ -32,12 +33,12 @@ AS $$
 DECLARE
   v_claims jsonb := auth.jwt(); v_biz bigint; v_server uuid; v_type public.sync_type; x jsonb; v_t text; v_cols text; v_pk text;
   v_set text; v_n integer := 0; v_queue bigint; v_dropped jsonb := '[]'::jsonb; v_ins integer; v_same boolean; v_append boolean;
-  v_top bigint;
+  v_top bigint; v_pos bigint; v_skipped integer := 0;
 BEGIN
   IF COALESCE(v_claims ->> 'login_kind', '') <> 'sync' THEN PERFORM public.fn_raise('NO_PERMISSION', 'not a sync account', NULL, NULL); END IF;
   v_biz := NULLIF(v_claims ->> 'id_business', '')::bigint;
   PERFORM pg_catalog.pg_advisory_xact_lock(v_biz);
-  SELECT s.id_local_server, b.sync_type INTO v_server, v_type FROM public.business_sync s JOIN public.business b ON b.id = s.id_business
+  SELECT s.id_local_server, b.sync_type, COALESCE(s.last_applied_queue_id, 0) INTO v_server, v_type, v_pos FROM public.business_sync s JOIN public.business b ON b.id = s.id_business
    WHERE s.id_business = v_biz;
   IF v_server IS NULL OR v_server::text <> COALESCE(v_claims ->> 'id_local_server', '') THEN
     PERFORM public.fn_raise('SERVER_REPLACED', 'this server is not the business''s active server', 'business_sync', v_biz);
@@ -61,6 +62,10 @@ BEGIN
     FOR x IN SELECT * FROM pg_catalog.jsonb_array_elements(COALESCE(p_rows, '[]')) ORDER BY (value ->> 'queue_id')::bigint LOOP
       v_queue := (x ->> 'queue_id')::bigint;
       v_t := x ->> 'table_name';
+      -- SYNC POSITION RULE point 3 (0263): the cloud already has this row and every later version of it up to its position, so it is never
+      -- written again. Why: an older copy of a bill clashed with the newer rows. Example: table 5's bill closed and a new party
+      -- seated there; the batch reached the cloud, its reply was lost, and every re-send failed on "table 5 has an open bill".
+      IF v_queue <= v_pos THEN v_skipped := v_skipped + 1; CONTINUE; END IF;
       IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_trigger tg JOIN pg_catalog.pg_class c ON c.oid = tg.tgrelid
                       JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
                      WHERE n.nspname = 'public' AND c.relname = v_t AND tg.tgname = 'trg_' || v_t || '_mirror_guard') THEN
@@ -124,7 +129,7 @@ BEGIN
     PERFORM public.log_system_error(v_biz, 'sync', 'SYNC_TABLE_REFUSED', 'sync push rows for tables that never sync were dropped',
       pg_catalog.jsonb_build_object('rows', v_dropped), 'critical');
   END IF;
-  RETURN pg_catalog.jsonb_build_object('applied', v_n, 'dropped', v_dropped, 'last_applied_queue_id', v_top);
+  RETURN pg_catalog.jsonb_build_object('applied', v_n, 'skipped', v_skipped, 'dropped', v_dropped, 'last_applied_queue_id', v_top);
 END
 $$;
 -- Its own owner, which owns no other function (RPC ONLY RULE point 5): the cloud's triggers skip a sync push only

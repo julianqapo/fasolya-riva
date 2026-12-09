@@ -3,7 +3,8 @@
 -- RUNS ON:  both
 -- PURPOSE:  Sets a bill money row's rate (today's, fn_current_rate) and base amount, with the rounding caps
 --           for the payment that settles a bill (what is left, plus the change given back with it in another
---           currency: app.payment_change_base, set by fn_take_payment, 0229) and the debt payment that settles a
+--           currency: app.payment_change_base, set by fn_take_payment, 0229; less what stays for a debt, a write-off or
+--           another payer when the money pays for one part of the bill, 0264) and the debt payment that settles a
 --           bill's debt, plus the change given back with it in another currency (0258) (CENT STEP RULE, 0244: capped when one cent less, 0.01 of the paying
 --           currency, would not cover it). A correction copy with the same currency and amount keeps its original's rate and base, so the
 --           bill's paid ends exactly where it was. A cancellation row is filled by its reverse trigger.

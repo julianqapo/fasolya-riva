@@ -1022,6 +1022,18 @@ SELECT pg_temp.k12_bill() AS k20d \gset
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 10, %s, 'cash', 0, NULL, 0, true,
   p_pay_for => 10000)$$, :k20d, :eur), 'K20 allowed: €10 for a 10,000 share');
 SELECT is(pg_temp.rows(:k20d), 'payment:7.640 tip:2.360', 'K20 €7.64 pays the share, €2.36 is the tip');
+-- 0264: the payment counts as exactly its share, so the other 5,000 still fits. Fails before 0264: the cap aimed at all that
+-- was left, the €7.64 counted as 10,008.4, and closing was refused with BILL_UNPAID ("4991.6 left, the debt makes 5000").
+SELECT is((SELECT amount_in_base_currency FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :k20d
+            AND type = 'payment'), 10000.000, 'K20 €7.64 counts as exactly the 10,000 share in the base currency');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split', p_id_business_customer => 5000,
+  p_debt_amount => 5000, p_write_off_amount => 0)$$, :k20d), 'K20 allowed: the other 5,000 on Ahmed''s debt closes the euro share''s bill');
+SELECT is(pg_temp.bill(:k20d, 'is_discharged'), 'true', 'K20 the bill paid in euros and a debt is closed');
+-- without a share the cap is unchanged: €12 keep the change for the whole 15,000 counts as exactly 15,000
+SELECT pg_temp.k12_bill() AS k20f \gset
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 12, %s, 'cash', 0, NULL, 0, true)$$,
+  :k20f, :eur), 'K20 allowed: €12 for the whole bill, keep the change');
+SELECT is(pg_temp.bill(:k20f, 'paid'), '15000.000', 'K20 with no share the payment still counts as exactly what was left');
 -- the share is checked: only with keep the change, above 0, and at most what is left now
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 12000, 5000, 'cash', 2000, 5000, 0, false,
   p_pay_for => 10000)$$, :k20c), 'INVALID_VALUE', 'K20 a share without keep the change');

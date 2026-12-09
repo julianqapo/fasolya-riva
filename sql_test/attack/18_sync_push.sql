@@ -65,7 +65,38 @@ SELECT is((atk.val(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-0000000009
 SELECT is((atk.val(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'), format($$SELECT public.apply_sync_batch(%L)$$,
   jsonb_build_array(jsonb_build_object('queue_id', 1, 'table_name', 'reservation_transaction', 'op', 'upsert', 'payload',
     (SELECT to_jsonb(t) FROM public.reservation_transaction t WHERE t.id_business = 901 AND t.id = 7000))))::text)
-           ->> 'last_applied_queue_id')::bigint, 5::bigint, 'Q09 a retry of an older row is applied and never moves the position back');
+           ->> 'last_applied_queue_id')::bigint, 5::bigint, 'Q09 a retry of an older row is skipped and never moves the position back');
+-- Q10 SYNC POSITION RULE point 3 (0263): a batch the cloud saved, sent again because its reply was lost, is skipped whole.
+-- Place 7100 was number 501, then renumbered 502, and a new place 7101 took 501. Fails before 0263: the re-send wrote place
+-- 7100's older copy (501) again, which clashed with 7101 (place_number_key), and every retry failed with SYNC_ROW_FAILED.
+SELECT jsonb_build_array(
+    jsonb_build_object('queue_id', 6, 'table_name', 'place', 'op', 'upsert', 'payload',
+      jsonb_build_object('id', 7100, 'id_business', 901, 'number', 501, 'status', 'available', 'is_deleted', false)),
+    jsonb_build_object('queue_id', 7, 'table_name', 'place', 'op', 'upsert', 'payload',
+      jsonb_build_object('id', 7100, 'id_business', 901, 'number', 502, 'status', 'available', 'is_deleted', false)),
+    jsonb_build_object('queue_id', 8, 'table_name', 'place', 'op', 'upsert', 'payload',
+      jsonb_build_object('id', 7101, 'id_business', 901, 'number', 501, 'status', 'available', 'is_deleted', false)))::text AS q10 \gset
+SELECT is((atk.val(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'), format('SELECT public.apply_sync_batch(%L)', :'q10'))
+           ->> 'applied')::int, 3, 'Q10 allowed: the batch is saved the first time');
+SELECT is(atk.val(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'), format('SELECT public.apply_sync_batch(%L)', :'q10'))::jsonb
+           - 'dropped', '{"applied": 0, "skipped": 3, "last_applied_queue_id": 8}'::jsonb,
+  'Q10 the same batch sent again is skipped whole: nothing written, no clash, the position stays at 8');
+SELECT is((SELECT string_agg(id || ':' || number, ' ' ORDER BY id) FROM public.place WHERE id_business = 901 AND id IN (7100, 7101)),
+  '7100:502 7101:501', 'Q10 the newer rows stay as they were');
+-- a batch that starts with rows already saved and goes on with new ones saves only the new ones
+SELECT is(atk.val(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'), format('SELECT public.apply_sync_batch(%L)',
+  jsonb_build_array(
+    jsonb_build_object('queue_id', 8, 'table_name', 'place', 'op', 'upsert', 'payload',
+      jsonb_build_object('id', 7101, 'id_business', 901, 'number', 501, 'status', 'available', 'is_deleted', false)),
+    jsonb_build_object('queue_id', 9, 'table_name', 'place', 'op', 'upsert', 'payload',
+      jsonb_build_object('id', 7101, 'id_business', 901, 'number', 503, 'status', 'available', 'is_deleted', false)))::text))::jsonb - 'dropped',
+  '{"applied": 1, "skipped": 1, "last_applied_queue_id": 9}'::jsonb, 'Q10 only the row after the position is saved');
+SELECT is((SELECT number FROM public.place WHERE id_business = 901 AND id = 7101), 503, 'Q10 the new row is on the cloud');
+-- the skip never opens a door: a skipped row of another business still stops the whole batch
+SELECT atk.refused(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'), format($$SELECT public.apply_sync_batch(%L)$$,
+  jsonb_build_array(jsonb_build_object('queue_id', 1, 'table_name', 'place', 'op', 'upsert', 'payload',
+    jsonb_build_object('id', 7100, 'id_business', 902, 'number', 99)))::text),
+  'SYNC_WRONG_BUSINESS', 'Q10 a row of the clinic (902) below the position is still refused, nothing saved');
 SELECT is((SELECT last_applied_queue_id FROM public.business_sync WHERE id_business = 902), NULL::bigint,
   'Q09 another business''s position is untouched');
 SELECT ok((SELECT last_synced_at > now() - interval '1 minute' FROM public.business_sync WHERE id_business = 901),

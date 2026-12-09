@@ -286,7 +286,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_business_has_records](rpc/fn_business_has_records.sql) — true once a business holds anything beyond sign-up (unused since 0011, kept: additive only)
 - [log_system_error](rpc/log_system_error.sql) — writes one developer error-log row, numbered without gaps
 - [fn_has_permission](rpc/fn_has_permission.sql) — true when a staff member is the owner or holds a permission
-- [fn_take_payment](rpc/fn_take_payment.sql) — the one payment logic: payment, change in the same or another currency, tip / keep the change, what the money pays for (0232)
+- [fn_take_payment](rpc/fn_take_payment.sql) — the one payment logic: payment, change in the same or another currency, tip / keep the change, what the money pays for (0232; counted as exactly that part, 0264)
 - [fn_place_order_line](rpc/fn_place_order_line.sql) — the one sale logic: price and cost from the database, FEFO / FIFO batches, split lines
 - [discharge_reservation](rpc/discharge_reservation.sql) — marks a settled bill closed and its lines done (only close_bill calls it)
 - [open_bill](rpc/open_bill.sql) — opens a bill for a place (or returns its open bill), or a bill with no place; keyed, so "Try again" never opens a second one (REQUEST KEY RULE)
@@ -472,7 +472,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_staff_token_stale](rpc/fn_staff_token_stale.sql) — a POS token from before the last login change, or without a 12-hour lifetime, is refused (STAFF TOKEN RULE)
 - [fn_owner_reauth](rpc/fn_owner_reauth.sql) — (cloud) the owner's email login made in the last 10 minutes, with the password or an email code, for the actions that cannot be undone (OWNER REAUTH RULE)
 - [run_daily_jobs](rpc/run_daily_jobs.sql) — the hourly procedure: full recount, snapshots, cleanup, per business, and closed bills printed by 7 am; one business's failure is logged and the job goes on (MISSED NIGHT RULE)
-- [apply_sync_batch](rpc/apply_sync_batch.sql) — (cloud) the one gate for a local server's pushes (SYNC PUSH CHECK, triggers skip while app.sync_push is on, queue order); refused while the business has no paid time (SUBSCRIPTION RULE)
+- [apply_sync_batch](rpc/apply_sync_batch.sql) — (cloud) the one gate for a local server's pushes (SYNC PUSH CHECK, triggers skip while app.sync_push is on, queue order, rows already saved skipped: 0263); refused while the business has no paid time (SUBSCRIPTION RULE)
 - [get_sync_position](rpc/get_sync_position.sql) — (cloud) the active local server reads the highest queue row the cloud has applied (SYNC POSITION RULE)
 - [requeue_after_cloud_restore](rpc/requeue_after_cloud_restore.sql) — (local) after a cloud restore, sends again the sent rows the cloud lost; refuses when they were already deleted here (SYNC POSITION RULE)
 - [next_sync_batch](rpc/next_sync_batch.sql) — (local) the sync worker's next rows, oldest first, never skipping a row that waits for its retry (SYNC BATCH RULE)
@@ -920,3 +920,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0260_correct_currency_inactive](migrations/0260_correct_currency_inactive.sql) — both: correct_transaction answers CURRENCY_INACTIVE (not "currency not found") when the row's currency is turned off (CURRENCY OFF RULE)
 - [0261_one_write_off_permission](migrations/0261_one_write_off_permission.sql) — both: one permission writes off, 'corrections' ("Write-offs, corrections and refunds"): close_bill and correct_transaction ask for it instead of 'write_off_bill' (ONE WRITE-OFF PERMISSION RULE)
 - [0262_discount_in_one_permission](migrations/0262_discount_in_one_permission.sql) — both: a bill's discount needs 'corrections' ("Discounts, write-offs, corrections and refunds") instead of 'give_discount' (ONE WRITE-OFF PERMISSION RULE)
+- [0263_sync_skips_rows_saved_before](migrations/0263_sync_skips_rows_saved_before.sql) — cloud: apply_sync_batch skips rows at or below the cloud's position, so a batch sent again after a lost reply never clashes with newer rows (SYNC POSITION RULE point 3)
+- [0264_share_payment_cap](migrations/0264_share_payment_cap.sql) — both: keep the change for one part of the bill counts as exactly that part, so the debt or write-off for the rest still fits (TIP RULE)

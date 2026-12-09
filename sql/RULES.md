@@ -160,6 +160,10 @@ apart from the bill, from sales and from the business's own cash.
     paid meanwhile, so the cashier looks again. Why: the database aimed at all that was left and swallowed the tip.
     Example: 31,500 left, 10,000 on Omar's debt, Sara hands 25,000 for the other 21,500 and says keep the change: saved
     were a 25,000 payment and no tip; now a 21,500 payment and a 3,500 tip, and the 10,000 debt closes the bill.
+    The rounding cap aims at that part too (0264): one cent less would not cover the part, so the payment is that part
+    exactly. Why: aimed at all that was left, money in another currency was saved above its part and the rest no longer fitted.
+    Example: a 15,000 bill, $10 keep the change for a 10,000 share, 5,000 on Omar's tab: saved 10,008.4, and closing was
+    refused (BILL_UNPAID, "4,991.6 left, the debt makes 5,000"); now 10,000, and the bill closes.
     Why: a payment row must be above 0, so splitting off "what is left" (0) failed the whole
     action. Example: a family has paid its 65,000 bill, then hands the waiter 5,000 more with
     "keep it"; the tip was refused with "Something went wrong" and never recorded.
@@ -3982,7 +3986,7 @@ SYNC BATCH RULE (closed decision): the sync worker wakes up when a new row is qu
   SAVED THERE, NOT MARKED HERE (owner, 2026-12-07): only a batch the cloud did not save marks a row with fail_sync_row. When the
   cloud saved the batch but finish_sync_rows fails on this PC (its database slow or restarting), no row is counted as failed:
   the round ends as this PC's own fault (PROGRAM_ERROR), and the rows go again at the next round; the cloud already has them,
-  so nothing changes there. Why: it was taken for the cloud refusing the batch's first row. Example: Riva's PC was busy for a
+  so it skips them (SYNC POSITION RULE point 3, 0263) and nothing changes there. Why: it was taken for the cloud refusing the batch's first row. Example: Riva's PC was busy for a
   moment after table 7's payment reached the cloud; the log said "row 812 refused", and each repeat made that row wait longer.
   ONE WORKER: the worker holds pg_try_advisory_lock(1, id_business::integer) (a session lock, two-number name, see LOCK NAMES) for as long as it runs. A worker that cannot get the lock sends nothing and tries again every 2 seconds; it never gives up, and once the lock was held by another connection for a minute the developer is told (PROGRAM_ERROR, once an hour). The lock lives only as long as its connection: when that connection is lost (PostgreSQL restarting for its fixes, a crash), the worker takes the lock again every 2 seconds until the database answers and the lock is free. Why: without it a restart of the database stopped the shop PC program, or left a worker running with no lock, free to meet a second one. Why never give up: the lock may be the worker's own old connection, still closing. Example: the connection drops for a moment, the worker asks again before PostgreSQL has let the old lock go, and ended for good; Riva sold for days and no bill reached the cloud. (Replaced 2026-12-04: a worker that found the lock taken exited.)
   Why a two-number name and not pg_try_advisory_lock(id_business): Postgres treats locks with the same name as one lock, and every staff write takes pg_advisory_xact_lock(id_business) (fn_block_on_lockdown). A worker holding that same name for as long as it runs would make every sale, payment and order wait until the worker stops, so the business would freeze. A two-number name never clashes with a one-number name. Only the worker holding the lock may reset 'in_progress' rows to 'pending'. This stops two workers from pushing the same rows and the slower one writing old copies over newer ones. apply_sync_batch() applies them one row at a time in that same order inside a single transaction (all or nothing). It never groups rows by table or removes repeated versions of the same row, because the exact order must be kept. The table and business checks (SYNC PUSH CHECK) are done once for the whole batch before any row is written. In the same check, the batch is rejected if the cloud's Business.sync_type for this business is not 'hybrid': after a switch to cloud, a late push from the old local server must never overwrite rows the cloud has written since. It is also rejected with SERVER_REPLACED when the batch's server id is not the cloud's business_sync.id_local_server (ONE ACTIVE SERVER RULE).
@@ -3996,7 +4000,8 @@ The cloud never recalculates, never adds its own history, log or movement rows, 
   and trigger on the source side. The mirror accepts it because the
   mirror has the exact same schema, exact same constraints, exact same triggers installed but not fired during sync pushes, see SYNC PUSH SESSION RULE above — it cannot reject what the source already accepted.
 
-  Therefore, in steady-state operation, a sync push CANNOT fail on:
+  Therefore, in steady-state operation, a sync push CANNOT fail on (a batch sent again after a lost reply included, since
+  the cloud skips the rows it already saved: SYNC POSITION RULE point 3):
     - FK violations     (the parent was already pushed in a smaller id;
                          see sync_queue.id ORDER GUARANTEE, SYNC BATCH RULE, ORDER, and
                          ENQUEUE FIRST RULE)
@@ -4224,7 +4229,11 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
        in queue order (SYNC BATCH RULE, ORDER). Normally the cloud is not behind and nothing changes.
     3. Sending them again is safe. Every queue row is a full copy of the row at that moment, in commit order: a changed row
        (a bill that was opened, then closed) ends in its latest version, and an append-only row the cloud still has is
-       compared and skipped as a retry (CONFLICT HANDLING).
+       compared and skipped as a retry (CONFLICT HANDLING). A row at or below the cloud's position is never written again
+       (0263): apply_sync_batch skips it and says how many it skipped. Why: the cloud already has it and every later version
+       of it, and an older copy can clash with the newer rows. Example: table 5's bill closed and a new party was seated
+       there; the batch reached the cloud but its reply was lost, and every re-send failed on "table 5 already has an open
+       bill" (reservation_open_place_idx), so sync stopped for good.
     4. Completed rows are kept 30 days (SYNC HEALTH RULE, cleanup), and cleanup_sync_queue keeps the highest id it deleted in
        the local business_sync.last_cleaned_queue_id. If the cloud is back before that, the rows it needs are gone:
        requeue_after_cloud_restore refuses with SYNC_RESTORE_TOO_OLD and nothing is sent, so no later row lands on the
