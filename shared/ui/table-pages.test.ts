@@ -1,0 +1,40 @@
+// shared/ui/table-pages.test.ts — a table read 50 at a time keeps each row once when its pages are joined (owner,
+// 2026-12-08). Why: two page reads are two moments; a sale on another tablet between them re-sorted Inventory's "Left",
+// so Sprite came back in both pages and showed twice. The guard below keeps every staff page on joinPage.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { joinPage } from "./table-pages.ts";
+
+const ids = (rows: { id: number }[]) => rows.map((r) => r.id);
+
+test("a row that moved between two page reads shows once", () => {
+  const held = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  const next = { rows: [{ id: 3 }, { id: 4 }], total: 6 };   // 3 slid over the page's edge: it came back
+  const joined = joinPage(held, next);
+  assert.deepEqual(ids(joined.rows), [1, 2, 3, 4]);
+  assert.equal(joined.total, 6, "the newest count");
+});
+
+test("a page that brings nothing new ends the reading, never asks for it again", () => {
+  const held = [{ id: 1 }, { id: 2 }];
+  assert.equal(joinPage(held, { rows: [{ id: 2 }], total: 3 }).total, 2, "only rows already held: everything is loaded");
+  assert.equal(joinPage(held, { rows: [], total: 3 }).total, 2, "an empty page: everything is loaded");
+});
+
+test("every staff table joins its pages with joinPage", () => {
+  // Reports' months are saved past months with no id: their order never moves while the person scrolls
+  const allowed = new Set(["apps/staff/app/(shared)/reports/reports.logic.ts"]);
+  const root = join(import.meta.dirname, "..", "..");
+  const found: string[] = [];
+  const walk = (dir: string) => {
+    for (const e of readdirSync(join(root, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${e.name}`;
+      if (e.isDirectory()) { if (e.name !== "node_modules" && !e.name.startsWith(".")) walk(rel); }
+      else if (/\.tsx?$/.test(e.name) && !e.name.endsWith(".test.ts") && /\.\.\.next\.rows\b/.test(readFileSync(join(root, rel), "utf8"))) found.push(rel);
+    }
+  };
+  walk("apps");
+  assert.deepEqual(found.filter((f) => !allowed.has(f)), [], "join a table's pages with joinPage (shared/ui/table-pages.ts)");
+});

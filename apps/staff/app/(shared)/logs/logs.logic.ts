@@ -10,6 +10,7 @@ import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { Currency } from "@fasolya/services/bills";
 import type { LogPage, LogPeriod, LogPerson, LogSort } from "@fasolya/services/logs";
 import type { Sort } from "@fasolya/ui/components/Table";
+import { joinPage } from "@fasolya/ui/table-pages";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -48,7 +49,7 @@ export function useLogs(t: T) {
     try {
       const next = await ask(page.rows.length);
       if (n !== asked.current) return;
-      setPage((p) => p && { ...next, rows: [...p.rows, ...next.rows.filter((r) => !p.rows.some((x) => x.id === r.id))] });
+      setPage((p) => p && joinPage(p.rows, next));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
     finally { setLoadingMore(false); }
   }, [page, loadingMore, ask]);

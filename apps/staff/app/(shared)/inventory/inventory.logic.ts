@@ -14,6 +14,7 @@ import type { Language } from "@fasolya/ui/i18n";
 import { amountText, parseAmount, parseQuantity } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
+import { joinPage } from "@fasolya/ui/table-pages";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -77,7 +78,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
       while (page.rows.length < Math.min(want, page.total)) {
         const next = await ask(page.rows.length);
         if (next.rows.length === 0) break;
-        page = { ...next, rows: [...page.rows, ...next.rows] };
+        page = joinPage(page.rows, next);
       }
       if (n === asked.current) { setData(page); setLoadError(null); }
     } catch (e) { if (n === asked.current && !quiet) { setData(null); setLoadError(errorKey(errorCode(e))); } }
@@ -93,7 +94,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     try {
       const next = await ask(data.rows.length);
       if (n !== asked.current) return;
-      setData((d) => d && { ...next, rows: [...d.rows, ...next.rows.filter((r) => !d.rows.some((x) => x.id === r.id))] });
+      setData((d) => d && joinPage(d.rows, next));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
     finally { setLoadingMore(false); }
   }, [data, loadingMore, ask]);

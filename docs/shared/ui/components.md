@@ -200,6 +200,11 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   64" for the footer, `ChipSelect` a filter chip in the top bar that looks the same ("Everyone ▾", a `data-help` like a
   button). The database sorts and counts (sql/RULES.md: TABLE READ RULE). Help: `tableHelp`. Why: a sorted,
   counted table is read at a glance; sorting only the rows loaded would put the wrong row on top.
+  Every page joins the next 50, and the pages it reads again after a change, with `joinPage` (`shared/ui/table-pages.ts`;
+  owner, 2026-12-08): each row once, and a page that brings nothing new says everything is loaded instead of asking for
+  it again. Why: two page reads are two moments. Example: Riva sorted Inventory by Left with 100 loaded; a Pepsi sold on
+  the bar's tablet between the two reads, so Sprite came back in both and showed twice. A test refuses a page that joins
+  rows by hand (`table-pages.test.ts`); Reports' saved months are the one exception (they never re-sort and have no id).
 - `Modal` — every modal, sheet and confirm dialog (its `help` prop: the window's own help for its `?`, `{ of: X.windows.name, t }`;
   `null` only for the help windows): 440px wide with 16px corners (`wide`: up to 760px on a large screen,
   for a window with a list beside its form, such as a payment's choices beside its pad), sized as designed in

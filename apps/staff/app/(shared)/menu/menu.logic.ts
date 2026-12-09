@@ -14,6 +14,7 @@ import { amountText, parseAmount, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { usePhotos } from "./menu.photos.ts";
 import { newRequestKey } from "@fasolya/services/request-key";
+import { joinPage } from "@fasolya/ui/table-pages";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -91,7 +92,7 @@ export function useMenu(t: T, language: Language) {
       while (p.rows.length < Math.min(want, p.total)) {
         const next = await ask(p.rows.length);
         if (next.rows.length === 0) break;
-        p = { ...next, rows: [...p.rows, ...next.rows] };
+        p = joinPage(p.rows, next);
       }
       if (n === asked.current) { setPage(p); setPageError(null); }
       return p;
@@ -106,7 +107,7 @@ export function useMenu(t: T, language: Language) {
     try {
       const next = await ask(page.rows.length);
       if (n !== asked.current) return;
-      setPage((p) => p && { ...next, rows: [...p.rows, ...next.rows.filter((r) => !p.rows.some((x) => x.id === r.id))] });
+      setPage((p) => p && joinPage(p.rows, next));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
     finally { setLoadingMore(false); }
   }, [page, loadingMore, ask]);

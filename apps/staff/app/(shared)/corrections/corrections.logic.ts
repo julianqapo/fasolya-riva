@@ -14,6 +14,7 @@ import type { Sort } from "@fasolya/ui/components/Table";
 import { amountText, parseAmount, roundMoney } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
+import { joinPage } from "@fasolya/ui/table-pages";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -88,7 +89,7 @@ export function useCorrections(t: T) {
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     setLoadingMore(true); setMoreError(null);
-    try { const next = await ask(page.rows.length); setPage((p) => p && { ...next, rows: [...p.rows, ...next.rows] }); }
+    try { const next = await ask(page.rows.length); setPage((p) => p && joinPage(p.rows, next)); }
     catch (e) { setMoreError(errorKey(errorCode(e))); }
     finally { setLoadingMore(false); }
   }, [page, loadingMore, ask]);

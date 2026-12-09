@@ -23,7 +23,8 @@
     "./to-webp": "./to-webp.ts",
     "./install": "./install.ts",
     "./install-state": "./install-state.tsx",
-    "./log-words": "./log-words.ts"
+    "./log-words": "./log-words.ts",
+    "./table-pages": "./table-pages.ts"
   },
   "peerDependencies": {
     "react": "^19.3.0",

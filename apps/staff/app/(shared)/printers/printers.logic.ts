@@ -13,6 +13,7 @@ import type { MenuSection } from "@fasolya/services/menu";
 import type { FoundPrinter, PaperMm, PrinterConnection, PrinterPage, PrinterSection, PrinterSort } from "@fasolya/services/printers";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { useToast } from "@fasolya/ui/components/Toast";
+import { joinPage } from "@fasolya/ui/table-pages";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -61,7 +62,7 @@ export function usePrinters(t: T) {
       while (p.rows.length < Math.min(want, p.total)) {
         const next = await ask(p.rows.length);
         if (next.rows.length === 0) break;
-        p = { ...next, rows: [...p.rows, ...next.rows] };
+        p = joinPage(p.rows, next);
       }
       if (n === asked.current) { setPage(p); setLoadError(null); }
     } catch (e) { if (n === asked.current && !quiet) { setPage(null); setLoadError(errorKey(errorCode(e))); } }
@@ -71,7 +72,7 @@ export function usePrinters(t: T) {
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     setLoadingMore(true); setMoreError(null);
-    try { const next = await ask(page.rows.length); setPage((p) => p && { ...next, rows: [...p.rows, ...next.rows] }); }
+    try { const next = await ask(page.rows.length); setPage((p) => p && joinPage(p.rows, next)); }
     catch (e) { setMoreError(errorKey(errorCode(e))); }
     finally { setLoadingMore(false); }
   }, [page, loadingMore, ask]);
