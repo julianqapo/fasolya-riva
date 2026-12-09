@@ -40,6 +40,10 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
     the part shows its placeholders and Stock out, Correct and Delete wait (`forProduct`, owner, 2026-12-08). Why: the
     heading changes on the tap, the batches when the database answers. Example: Rice tapped, then Flour, on slow Wi-Fi;
     Rice's late answer showed Rice's batches under "Flour", and Stock out took 2 kg from a Rice batch while it said Flour.
+  - A product that leaves the list closes (`pickedGone`, owner, 2026-12-08): the phone goes back to the list, a large
+    screen and a tablet open the first product again. Why: it stayed open with no row to show. Example: on a phone with
+    "In stock" chosen, Lana took Rice's last 3 kg out; Rice left the list and her screen showed only "Pick a product",
+    with no Back. After a save the batches are read before the list, so a product the list then closes never answers late.
 - **Windows** (ADD AND CHANGE IN A WINDOW): stock out (why: damaged, expired, used, or returned for a bought batch;
   how many; a note), correct (the right quantity and the paper's total on the number pad, with the warning that the
   cost of what was sold changes too: BATCH CORRECTION RULE), delete (a warning), cancel a stock out (the units go

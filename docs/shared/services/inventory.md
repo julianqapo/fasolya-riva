@@ -12,6 +12,9 @@ What it is for: what the Inventory page needs from the database, as one interfac
 - `forProduct`: the page shows a product's batches only from an answer read for the product in its heading, else its
   placeholders (owner, 2026-12-08; tested in `apps/staff/app/(shared)/inventory/inventory.detail.test.ts`). Why: a slow
   answer for Rice, tapped just before Flour, showed Rice's batches under "Flour", and Stock out took from a Rice batch.
+- `pickedGone`: the product open on the page is no longer in the list it holds (its last unit taken out under "In
+  stock", a new filter or search), so the page closes it (owner, 2026-12-08; same test file). Why: a phone showed "Pick a
+  product" with no Back.
 - Writes, only through the database functions: `produce` (receive_stock, source production, no invoice), `loss` (one of
   record_damage, record_write_off, record_consumption, record_return_to_supplier: the batch staff chose, how many, a
   note), `cancelMovement` (cancel_movement), `correct` (correct_batch: the right quantity and the paper's total),

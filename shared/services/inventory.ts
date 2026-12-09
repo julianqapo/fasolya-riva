@@ -20,6 +20,12 @@ export const isLow = (x: StockItem) => x.left > 0 && x.share < 0.25;
  *  answer for Rice, tapped just before Flour, showed Rice's batches under "Flour", and Stock out took from a Rice batch
  *  while it said Flour (owner, 2026-12-08). */
 export const forProduct = <A extends { id: number }>(answer: A | null, picked: number | null) => (answer?.id === picked ? answer : null);
+/** The product open on the right has left the list the screen holds (its last unit taken out under "In stock", or a new
+ *  filter or search), so the page closes it; `rows` null: the list is still loading, nothing is decided yet. Why: the
+ *  page kept it open with no row to show, so a phone showed "Pick a product" with no Back and a large screen an empty
+ *  part (owner, 2026-12-08). */
+export const pickedGone = (picked: number | null, rows: { id: number }[] | null) =>
+  picked !== null && rows !== null && !rows.some((r) => r.id === picked);
 
 /** One batch: bought on an invoice (`invoiceNumber`: the number staff see, inv_num, never the row id; `supplier` its
  *  supplier's name) or made in-house. `totalCost` in its own currency (the invoice's, or the base for

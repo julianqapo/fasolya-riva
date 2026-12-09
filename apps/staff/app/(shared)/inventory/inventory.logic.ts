@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import { forProduct, type Batch, type LossKind, type Movement, type StockPage, type StockSort } from "@fasolya/services/inventory";
+import { forProduct, pickedGone, type Batch, type LossKind, type Movement, type StockPage, type StockSort } from "@fasolya/services/inventory";
 import type { Sort } from "@fasolya/ui/components/Table";
 import type { Language } from "@fasolya/ui/i18n";
 import { amountText, parseAmount, parseQuantity } from "@fasolya/ui/i18n";
@@ -120,6 +120,9 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const totals = { batches: data?.batches ?? 0, value: data?.value ?? null };
   const paging = { loaded: shown.length, total: data?.total ?? 0, loadingMore, onMore: () => void more(),
     failed: moreError ? t(moreError) : null };
+  // a product that left the list closes: the phone goes back to the list, a large screen opens the first one (below)
+  const rowsNow = data ? data.rows : loadError ? [] : null;
+  useEffect(() => { if (pickedGone(picked, rowsNow)) back(); }, [picked, rowsNow, back]);
   useEffect(() => { if (autoPick && picked === null && shown.length) pick(shown[0].id); }, [autoPick, picked, shown, pick]);
 
   const open = useCallback((w: Win, from: DOMRect | null) => {
@@ -133,9 +136,10 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     setBusy(true); setProblem(null);
     try {
       await withTimeout(work()); toast(message); setWin(null); key.current = null;
-      await load(true); if (picked !== null) await loadDetail(picked);
+      // the batches first, then the list: if the list then closes the product (pickedGone), its answer is dropped
+      if (picked !== null) await loadDetail(picked); await load(true);
     } catch (e) {   // REQUEST KEY RULE: the first try was saved; show it, and give the next tap a new key
-      const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void load(true); if (picked !== null) void loadDetail(picked); }
+      const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; if (picked !== null) void loadDetail(picked); void load(true); }
     } finally { setBusy(false); }
   }, [toast, load, loadDetail, picked]);
 
