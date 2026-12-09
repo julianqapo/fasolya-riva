@@ -113,6 +113,19 @@ the payment, in the same call (record_payment, or the payment part of close_bill
     CLOSED BILL BALANCE RULE).
   - The change belongs to its payment: cancel_transaction on the payment cancels its change
     in the same call, and a change row is never cancelled on its own (CHANGE_LINKED).
+  - A DEBT PAYMENT gives change the same way (0258, record_debt_payment's change inputs): cash only, worth less than the
+    money handed over; in the same currency one debt_payment row of what stays; in another currency the debt_payment
+    row, then the change as a NEGATIVE cash 'debt_payment' row with is_change, linked to it, of the same customer and
+    bill (trg_reservation_transaction_change_cash holds both in the table). Never a 'refund' row: a refund counts on the
+    bill's paid, and the bill was already settled by its debt. What stays (handed over − change) is what pays the debt:
+    the overpay check, the rounding cap and the customer's debt count only that for the payment row
+    (app.payment_change_base), and the change row then changes nothing, so the debt never dips below 0 between the two
+    rows; summed, the rows give the same debt fn_reconcile_truth counts. A debt payment has no tip: what stays above the
+    debt is refused (DEBT_OVERPAY). Why: a customer paying a debt with a foreign note gets local change back; refused,
+    the cashier typed the debt in dinars and both drawers were wrong at night. Example: Ahmed owes 15,000 IQD and hands
+    Lana $20 (26,200 at 1,310); she gives 11,200 IQD back: rows $20 and −11,200 IQD, the dollar drawer +20, the dinar
+    drawer −11,200, his debt 0. correct_transaction cancels the change before it saves the corrected copy, then saves it
+    again with the copy's customer.
   - Reports count is_change rows as change, never as refunds.
   Why: customers hand over more than the bill and get the difference back, often in another
   currency, and each currency has its own drawer (business_summary.balance). Example: the
@@ -728,12 +741,17 @@ WRITE-FLOW RULE:
                                 keep_change = true: the part of amount above what is left on
                                 the bill) is inserted as a 'tip' row in the payment's
                                 currency and method (TIP RULE).
-    record_debt_payment(id_business_customer, id_reservation, amount, id_currency, payment_method, note)
+    record_debt_payment(id_business_customer, id_reservation, amount, id_currency, payment_method, note,
+                        change_amount, change_id_currency)
                               → inserts one 'debt_payment' row for the customer, on the bill
                                 staff choose; the full debt of that bill or part of it. Refused
                                 with DEBT_OVERPAY if it is more than is still owed on THAT bill
                                 (its open debt, BILL DEBT RULE at DEBT RULE); a bill with no debt
                                 of this customer has 0 open, so any payment on it is refused.
+                                Cash change given back with it, as with record_payment (0258,
+                                CHANGE GIVEN BACK RULE): the same currency nets into the row;
+                                another currency adds a linked negative cash 'debt_payment'
+                                change row, and only what stays must fit what is owed.
     cancel_transaction        → insert reversal row (the trigger copies currency, rate and staff
                                 from the original, see REVERSAL RULE) + insert a Log row with
                                 id_staff = the staff member who pressed cancel.

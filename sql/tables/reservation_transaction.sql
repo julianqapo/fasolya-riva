@@ -48,9 +48,9 @@
 --       debt_write_off = we forgive all or part of what a business_customer owes (no money moves, DEBT RULE). Negative only when MONEY BACK takes back what was forgiven of a returned bill's debt
 --       tip = money the customer leaves for the staff; never part of the bill (TIP RULE)
 --   -payment_method (ENUM: 'cash', 'card', 'transfer'. Required for 'payment', 'refund', 'debt_payment' and 'tip'; NULL for 'write_off', 'debt' and 'debt_write_off'. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
---   -is_change (boolean, NOT NULL, default false. true only on a 'refund' row that is change handed back with a payment, always cash (CHANGE GIVEN BACK RULE). Reports count these as change, never as refunds. A cancellation row copies the original's.)
---   -id_payment_transaction (nullable. Set only on a change row (is_change = true): the 'payment' row of
---                the same bill this change was handed back with. FOREIGN KEY (id_business,
+--   -is_change (boolean, NOT NULL, default false. true only on a row that is change handed back, always cash (CHANGE GIVEN BACK RULE): a 'refund' row with a bill payment, or a negative 'debt_payment' row with a debt payment (0258), of the same customer and bill. Reports count these as change, never as refunds. A cancellation row copies the original's.)
+--   -id_payment_transaction (nullable. Set only on a change row (is_change = true): the 'payment' row (or the
+--                'debt_payment' row, 0258) of the same bill this change was handed back with. FOREIGN KEY (id_business,
 --                id_payment_transaction) → reservation_transaction(id_business, id). Change exists
 --                only in a currency other than the payment's: in the same currency the payment is
 --                saved net, with no change row (CHANGE GIVEN BACK RULE). A cancellation row copies
@@ -231,9 +231,12 @@
 --   CHECK (
 --     id_reversed_transaction IS NOT NULL
 --     OR (type = 'refund' AND amount < 0)
+--     OR (type = 'debt_payment' AND is_change AND amount < 0)
 --     OR (type IN ('debt', 'write_off', 'debt_write_off') AND amount <> 0)
---     OR (type NOT IN ('refund', 'debt', 'write_off', 'debt_write_off') AND amount > 0)
+--     OR (type NOT IN ('refund', 'debt', 'write_off', 'debt_write_off') AND NOT is_change AND amount > 0)
 --   )
+--     A debt payment's change (0258) is a negative 'debt_payment' row: it adds back to what is owed what was handed
+--     back, so the debt goes down by what stays. Example: $20 (26,200) for 15,000, 11,200 IQD back: −26,200 + 11,200.
 --     A 'debt' row is positive when a customer takes a debt (close_bill) and negative when a
 --     returned item or a refund takes value off that debt (MONEY BACK, at CORRECTIONS).
 --     A 'write_off' or 'debt_write_off' row is positive when something is forgiven and
@@ -259,13 +262,14 @@
 --   CHECK ((type IN ('write_off', 'debt', 'debt_write_off')) = (payment_method IS NULL))
 --     only rows that move money carry a method (PAYMENT METHOD RULE).
 --
---   CHECK (is_change = false OR (type = 'refund' AND payment_method = 'cash'))
---     change is cash handed back, so it is always a cash refund row (CHANGE GIVEN BACK RULE).
+--   CHECK (is_change = false OR (type IN ('refund', 'debt_payment') AND payment_method = 'cash'))
+--     change is cash handed back, so it is always a cash row: a refund with a bill payment, a debt payment with a debt
+--     payment (0258), never a payment counted on the bill (CHANGE GIVEN BACK RULE).
 --
 --   CHECK (is_change = (id_payment_transaction IS NOT NULL))
 --     every change row points to its payment, and only change rows do (CHANGE GIVEN BACK RULE).
 --   a new change row's payment is a cash payment (trg_reservation_transaction_change_cash, 0096; a CHECK cannot read
---     another row). Why: change is cash out of the drawer; "$100 by card, 116,000 IQD change" took cash for a card
+--     another row); a debt payment's change is a 'debt_payment' row of its customer and bill (0258). Why: change is cash out of the drawer; "$100 by card, 116,000 IQD change" took cash for a card
 --     never swiped.
 --   FOREIGN KEY (id_business, id_payment_transaction) REFERENCES reservation_transaction(id_business, id)
 --     per business, same reason as id_reversed_transaction below.
@@ -320,8 +324,9 @@ CREATE TABLE public.reservation_transaction (
   CONSTRAINT reservation_transaction_amount_sign_check CHECK (
     id_reversed_transaction IS NOT NULL
     OR (type = 'refund' AND amount < 0)
+    OR (type = 'debt_payment' AND is_change AND amount < 0)
     OR (type IN ('debt', 'write_off', 'debt_write_off') AND amount <> 0)
-    OR (type NOT IN ('refund', 'debt', 'write_off', 'debt_write_off') AND amount > 0)),
+    OR (type NOT IN ('refund', 'debt', 'write_off', 'debt_write_off') AND NOT is_change AND amount > 0)),
   CONSTRAINT reservation_transaction_base_sign_check CHECK (
     (amount >= 0 AND amount_in_base_currency >= 0) OR (amount < 0 AND amount_in_base_currency < 0)),
   CONSTRAINT reservation_transaction_customer_check CHECK (
@@ -329,7 +334,7 @@ CREATE TABLE public.reservation_transaction (
   CONSTRAINT reservation_transaction_method_check CHECK (
     (type IN ('write_off', 'debt', 'debt_write_off')) = (payment_method IS NULL)),
   CONSTRAINT reservation_transaction_change_cash_check CHECK (
-    NOT is_change OR (type = 'refund' AND payment_method = 'cash')),
+    NOT is_change OR (type IN ('refund', 'debt_payment') AND payment_method = 'cash')),
   CONSTRAINT reservation_transaction_change_link_check CHECK (is_change = (id_payment_transaction IS NOT NULL)),
   -- DATABASE IS THE GATE RULE (0068): a write-off, a forgiven debt and a correction always say why (NOTE_REQUIRED)
   CONSTRAINT reservation_transaction_note_check CHECK (

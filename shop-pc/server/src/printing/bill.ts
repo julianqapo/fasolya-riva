@@ -36,7 +36,8 @@ function label(m: BillPrint["money"][number], W: BillWords): { text: string; pla
     case "refund": return { text: m.change ? W.change : W.refund, plain: true };
     case "write_off": return { text: W.write_off, plain: false };
     case "debt": return { text: `${W.debt} ${m.customer ?? ""}`.trim(), plain: false };
-    case "debt_payment": return { text: `${W.debt_payment} ${m.customer ?? ""}`.trim(), plain: false };
+    // a debt payment's change (0258) is a negative debt payment row: printed as change, as a bill payment's
+    case "debt_payment": return m.change ? { text: W.change, plain: true } : { text: `${W.debt_payment} ${m.customer ?? ""}`.trim(), plain: false };
     case "debt_write_off": return { text: `${W.debt_write_off} ${m.customer ?? ""}`.trim(), plain: false };
     default: return { text: W.tip, plain: false };
   }

@@ -1,7 +1,7 @@
 // shared/services/supabase/customers.int.test.ts — the Customers service on real rows (NO DUMMY DATA RULE): on the development
 // shop PC database Riva's waiter sells a dish on a takeaway, the owner closes it on a customer's debt, and the customer
-// pays it back in part, in another currency, and the rest is written off, as a real regular's tab goes; the database's
-// debt answers. Each run adds its own customer and, at the end, the owner removes them once they owe nothing.
+// pays it back in part, in another currency, part is written off and the rest paid with a note worth more, change given
+// back (0258), as a real regular's tab goes; the database's debt answers. Each run adds its own customer and, at the end, the owner removes them once they owe nothing.
 // Skipped without the development database.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -10,9 +10,10 @@ import { supabaseCustomers } from "./customers.ts";
 import { supabaseBills } from "./bills.ts";
 import { supabaseMenu } from "./menu.ts";
 import { supabaseSettings } from "./settings.ts";
+import { supabaseExpenses } from "./expenses.ts";
 import { newRequestKey } from "../request-key.ts";
 import { errorCode } from "../errors.ts";
-import { leftToPay, type BillsDb } from "../bills.ts";
+import { leftToPay, toBase, type BillsDb } from "../bills.ts";
 import type { Customer, CustomersDb, CustomerQuery } from "../customers.ts";
 
 const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
@@ -108,9 +109,23 @@ test("paying back: per bill, never above what is owed, once per key; another cur
   const left = (await me()).debt;
   assert.equal(await code(owner.writeOff(newRequestKey(), guest, idBill, left, " ")), "NOTE_REQUIRED");
   assert.equal(await code(waiter.writeOff(newRequestKey(), guest, idBill, left, "moved away")), "NO_PERMISSION");
-  await owner.writeOff(newRequestKey(), guest, idBill, left, "moved away");
-  assert.equal((await me()).debt, 0);
-  assert.deepEqual(await owner.debts(guest), []);
+  await owner.writeOff(newRequestKey(), guest, idBill, 500, "moved away");
+  const rest = (await me()).debt;
+  assert.ok(Math.abs(rest - (left - 500)) < 0.001, "500 forgiven");
+  // the rest with a note worth more: cash gets the extra back in the base currency (CHANGE GIVEN BACK RULE, 0258), at the
+  // owner's rate the window reads (rates). Example: Ahmed owes 15,000 and hands $20; Lana gives 11,200 IQD back.
+  const rate = (await owner.rates())[other.id];
+  assert.ok(rate, `${other.code} has its rate`);
+  const units = Math.ceil(rest / Number(rate)) + 1;
+  const back = Math.round((toBase(units, rate)! - rest) * 1000) / 1000;
+  assert.ok(back > 0, "the note is worth more than is owed");
+  assert.equal(await code(owner.payDebt(newRequestKey(), guest, idBill, units, other.id, "cash")), "DEBT_OVERPAY", "no change typed: refused");
+  assert.equal(await code(owner.payDebt(newRequestKey(), guest, idBill, units, other.id, "card", { amount: back, idCurrency: base })),
+    "CHANGE_NEEDS_CASH");
+  await supabaseExpenses(await dev.owner(1), () => {}).moveCash(newRequestKey(), back, base, false, "change for a debt payment test");
+  await owner.payDebt(newRequestKey(), guest, idBill, units, other.id, "cash", { amount: back, idCurrency: base });
+  assert.equal((await me()).debt, 0, "only what stays came off the debt");
+  assert.deepEqual(await owner.debts(guest), [], "the change row does not leave a debt in the list");
 });
 
 test("the table: filtered, searched, sorted and counted by the database, with what everyone shown owes together", { skip }, async () => {

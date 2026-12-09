@@ -20,6 +20,9 @@ export type CustomerPage = { rows: Customer[]; total: number; counts: Record<Cus
 export interface CustomersDb {
   /** The business's currencies in use, the base one marked: a debt can be paid in any of them (CURRENCY RULE). */
   currencies(): Promise<Currency[]>;
+  /** The owner's rate of each other currency into the base, as text (fn_current_rate reads the same rows): the pay window
+   *  works out the change from it (toBase). A currency without a rate is missing. */
+  rates(): Promise<Record<number, string>>;
   /** The customers still in use, those who owe first (the Bill's "put it on a customer" window). */
   list(): Promise<Customer[]>;
   /** One page of the Customers table, filtered, sorted, searched and counted by the database (list_customers, TABLE READ
@@ -33,8 +36,11 @@ export interface CustomersDb {
   update(c: Customer, next: { name: string; phone: string | null; note: string | null; isActive: boolean; removed: boolean }): Promise<void>;
   /** The bills this customer still owes on. */
   debts(idCustomer: number): Promise<CustomerDebt[]>;
-  /** Errors: DEBT_OVERPAY, NEGATIVE_VALUE, INVALID_VALUE, RATE_MISSING, NO_PERMISSION. */
-  payDebt(requestKey: string, idCustomer: number, idBill: number, amount: number, idCurrency: number, method: PaymentMethod): Promise<void>;
+  /** `change`: cash given back with it (CHANGE GIVEN BACK RULE, 0258), its amount and currency; none when left out.
+   *  Errors: DEBT_OVERPAY (what stays is more than is owed), CHANGE_NEEDS_CASH, INSUFFICIENT_FUNDS (the drawer cannot give
+   *  the change), NEGATIVE_VALUE, INVALID_VALUE (change worth as much as the money handed over), RATE_MISSING, NO_PERMISSION. */
+  payDebt(requestKey: string, idCustomer: number, idBill: number, amount: number, idCurrency: number, method: PaymentMethod,
+    change?: { amount: number; idCurrency: number }): Promise<void>;
   /** Errors: NOTE_REQUIRED, DEBT_OVERPAY, NEGATIVE_VALUE, NO_PERMISSION. */
   writeOff(requestKey: string, idCustomer: number, idBill: number, amount: number, note: string): Promise<void>;
 }

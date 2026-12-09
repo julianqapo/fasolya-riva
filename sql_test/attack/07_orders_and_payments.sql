@@ -1073,5 +1073,81 @@ SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_r
 SELECT is(pg_temp.rows(:k21b), 'payment:16000.000 refund:-1000.000', 'K21 the payment and the 1,000 back, nothing else');
 SELECT is(atk.drift(), '', 'K21 every cache still matches its rows');
 
+-- K22 (0258, CHANGE GIVEN BACK RULE): a debt payment gives change back, as a bill payment does. Ahmed owes 15,000 IQD on a
+-- bill and hands Lana $20 (26,200 at 1,310); she gives 11,200 IQD back. Before 0258 it was refused (DEBT_OVERPAY), so the
+-- cashier typed 15,000 IQD and the dollar drawer was 20 short at night, the dinar drawer 15,000 over.
+CREATE FUNCTION pg_temp.k22_debt() RETURNS bigint LANGUAGE plpgsql AS $$
+DECLARE v bigint := pg_temp.k12_bill();
+BEGIN
+  PERFORM atk.val(atk.staff(901, 5003), format($q$SELECT public.close_bill(gen_random_uuid(), %s, 'debt', p_id_business_customer => 5000)$q$, v));
+  RETURN v;   -- 15,000 on Ahmed's tab
+END $$;
+CREATE FUNCTION pg_temp.cash(p_cur bigint) RETURNS numeric LANGUAGE sql AS
+  $$ SELECT balance FROM public.business_summary WHERE id_business = 901 AND id_currency = p_cur $$;
+CREATE FUNCTION pg_temp.owed(p_bill bigint) RETURNS numeric LANGUAGE sql AS $$ SELECT public.fn_bill_open_debt(901, p_bill, 5000) $$;
+CREATE FUNCTION pg_temp.ahmed() RETURNS numeric LANGUAGE sql AS $$ SELECT debt FROM public.business_customer WHERE id_business = 901 AND id = 5000 $$;
+SELECT atk.val(atk.owner(901), $$SELECT public.record_add_take_money(gen_random_uuid(), 100000, 5000)$$);
+SELECT pg_temp.k22_debt() AS k22 \gset
+SELECT pg_temp.cash(5000) AS k22iqd, pg_temp.cash(5001) AS k22usd, pg_temp.ahmed() AS k22ahmed \gset
+SELECT gen_random_uuid() AS k22key \gset
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_debt_payment(%L, 5000, %s, 20, 5001, 'cash', NULL, 11200, 5000)$$, :'k22key', :k22),
+  'K22 allowed: Ahmed pays his 15,000 with $20 and gets 11,200 IQD back (fails before 0258: DEBT_OVERPAY)');
+SELECT is(pg_temp.owed(:k22), 0::numeric, 'K22 nothing is owed on the bill any more');
+SELECT is(pg_temp.ahmed(), :k22ahmed - 15000, 'K22 Ahmed owes exactly 15,000 less');
+SELECT is(pg_temp.cash(5001), :k22usd + 20, 'K22 $20 into the dollar drawer');
+SELECT is(pg_temp.cash(5000), :k22iqd - 11200, 'K22 11,200 IQD out of the dinar drawer');
+SELECT is(pg_temp.rows(:k22), 'debt:15000.000 debt_payment:-11200.000 debt_payment:20.000', 'K22 the debt, the $20 and its change row');
+SELECT is((SELECT count(*)::int FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :k22 AND is_change
+            AND id_payment_transaction IS NOT NULL AND id_business_customer = 5000 AND payment_method = 'cash'), 1, 'K22 the change is cash, Ahmed''s, linked to the $20');
+SELECT is(atk.drift(), '', 'K22 every cache still matches its rows');
+SELECT is(atk.run(atk.staff(901, 5003), format($$SELECT public.record_debt_payment(%L, 5000, %s, 20, 5001, 'cash', NULL, 11200, 5000)$$, :'k22key', :k22)),
+  'ok', 'K22 "Try again" with the same key returns the first result');
+SELECT is(pg_temp.rows(:k22), 'debt:15000.000 debt_payment:-11200.000 debt_payment:20.000', 'K22 and saves nothing twice');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_debt_payment(%L, 5000, %s, 20, 5001, 'cash', NULL, 11000, 5000)$$, :'k22key', :k22),
+  'REQUEST_KEY_REUSED', 'K22 the same key with another change');
+-- cancelling the $20 cancels its change too: the debt, both drawers back where they were
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.cancel_transaction(%s, 'typed on the wrong bill')$$,
+  (SELECT id FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :k22 AND type = 'debt_payment' AND amount = 20)),
+  'K22 allowed: cancel the $20');
+SELECT is(pg_temp.owed(:k22), 15000::numeric, 'K22 the 15,000 is owed again');
+SELECT is(pg_temp.ahmed(), :k22ahmed, 'K22 Ahmed owes what he did before');
+SELECT is(pg_temp.cash(5001), :k22usd, 'K22 the dollar drawer is back');
+SELECT is(pg_temp.cash(5000), :k22iqd, 'K22 the dinar drawer is back');
+SELECT is(atk.drift(), '', 'K22 every cache still matches its rows after the cancel');
+-- what must be refused, each saving nothing
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_debt_payment(gen_random_uuid(), 5000, %s, 20, 5001, 'card', NULL, 11200, 5000)$$, :k22),
+  'CHANGE_NEEDS_CASH', 'K22 change for a debt paid by card');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_debt_payment(gen_random_uuid(), 5000, %s, 20, 5001, 'cash', NULL, 5000, 5000)$$, :k22),
+  'DEBT_OVERPAY', 'K22 too little change: 21,200 would stay for a 15,000 debt (a debt payment has no tip)');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_debt_payment(gen_random_uuid(), 5000, %s, 5, 5001, 'cash', NULL, 7000, 5000)$$, :k22),
+  'INVALID_VALUE', 'K22 7,000 IQD back for $5 (6,550)');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_debt_payment(gen_random_uuid(), 5000, %s, 20000, 5000, 'cash', NULL, 20000, 5000)$$, :k22),
+  'INVALID_VALUE', 'K22 the same currency: all of it back');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_debt_payment(gen_random_uuid(), 5000, %s, 20, 5001, 'cash', NULL, -1, 5000)$$, :k22),
+  'NEGATIVE_VALUE', 'K22 a negative change');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_debt_payment(gen_random_uuid(), 5000, %s, 20, 5001, 'cash', NULL, 11200, 999999)$$, :k22),
+  'NOT_FOUND', 'K22 change in a currency that does not exist');
+-- the same currency: one row of what stays
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_debt_payment(gen_random_uuid(), 5000, %s, 20000, 5000, 'cash', NULL, 5000)$$, :k22),
+  'K22 allowed: 20,000 IQD handed over, 5,000 back');
+SELECT is(pg_temp.rows(:k22), 'debt:15000.000 debt_payment:-11200.000 debt_payment:-20.000 debt_payment:20.000 debt_payment:11200.000 debt_payment:15000.000',
+  'K22 one debt payment of 15,000, no change row');
+SELECT is(pg_temp.owed(:k22), 0::numeric, 'K22 nothing is owed');
+-- correcting a debt payment with change keeps its change: $20 → $15 (19,650), 11,200 back, 8,450 stays
+SELECT pg_temp.k22_debt() AS k22c \gset
+SELECT atk.val(atk.staff(901, 5003), format($$SELECT public.record_debt_payment(gen_random_uuid(), 5000, %s, 20, 5001, 'cash', NULL, 11200, 5000)$$, :k22c));
+SELECT (SELECT id FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :k22c AND type = 'debt_payment' AND amount = 20) AS k22pay \gset
+SELECT atk.refused(atk.owner(901), format($$SELECT public.correct_transaction(gen_random_uuid(), %s, 'card', NULL, NULL, NULL, NULL, 'was card')$$, :k22pay),
+  'CHANGE_NEEDS_CASH', 'K22 correct it to card while change went back in cash');
+SELECT atk.refused(atk.owner(901), format($$SELECT public.correct_transaction(gen_random_uuid(), %s, NULL, NULL, NULL, 30, NULL, 'was $30')$$, :k22pay),
+  'DEBT_OVERPAY', 'K22 correct it to $30: 28,100 would stay for 15,000');
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.correct_transaction(gen_random_uuid(), %s, NULL, NULL, NULL, 15, NULL, 'it was $15')$$, :k22pay),
+  'K22 allowed: correct it to $15 (fails before 0258: DEBT_OVERPAY, the change was cancelled after the copy)');
+SELECT is(pg_temp.owed(:k22c), 6550::numeric, 'K22 6,550 is still owed (15,000 − 19,650 + 11,200)');
+SELECT is((SELECT count(*)::int FROM public.reservation_transaction c WHERE c.id_business = 901 AND c.id_reservation = :k22c AND c.is_change
+            AND c.id_reversed_transaction IS NULL AND c.id_corrected_transaction IS NOT NULL AND c.type = 'debt_payment' AND c.id_business_customer = 5000), 1,
+  'K22 the change is saved again with the corrected payment, on Ahmed');
+SELECT is(atk.drift(), '', 'K22 every cache still matches its rows after the correction');
+
 SELECT * FROM finish();
 ROLLBACK;

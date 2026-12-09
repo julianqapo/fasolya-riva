@@ -10,6 +10,9 @@
 --           currency at the owner's rates (0230; fn_take_payment checks first, INVALID_VALUE). Why: between two
 --           currencies nothing limited the change. Example: "$1 cash, 100,000 IQD change" on a bill paid by a card never
 --           swiped; the drawer count still matched and the cashier kept 100,000 IQD.
+--           A bill payment's change is a 'refund' row; a debt payment's change (0258) is a 'debt_payment' row of the same
+--           customer and the same bill. Why: the change of Ahmed's debt payment must never land on another customer's
+--           debt or a bill it was not paid on.
 -- ACCESS:   SECURITY DEFINER, owner fasolya_api, SET search_path = ''. Never granted.
 -- KIND:     GUARD
 -- ATTACHED: trg_reservation_transaction_change_cash BEFORE INSERT ON reservation_transaction FOR EACH ROW WHEN a change
@@ -27,7 +30,10 @@ AS $$
 DECLARE p public.reservation_transaction%ROWTYPE; v_cbase numeric;
 BEGIN
   SELECT * INTO p FROM public.reservation_transaction WHERE id_business = NEW.id_business AND id = NEW.id_payment_transaction;
-  IF NOT FOUND OR p.type <> 'payment' OR p.payment_method <> 'cash' THEN
+  -- a bill payment's change is a 'refund' row, a debt payment's (0258) a 'debt_payment' row of the same customer and bill
+  IF NOT FOUND OR p.payment_method <> 'cash' OR NOT ((p.type = 'payment' AND NEW.type = 'refund')
+     OR (p.type = 'debt_payment' AND NEW.type = 'debt_payment' AND NEW.id_business_customer = p.id_business_customer
+         AND NEW.id_reservation = p.id_reservation)) THEN
     PERFORM public.fn_raise('CHANGE_NEEDS_CASH', pg_catalog.format('change %s is given back only for a cash payment', NEW.id_payment_transaction),
       'reservation_transaction', NEW.id_payment_transaction);
   END IF;

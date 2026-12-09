@@ -252,6 +252,31 @@ ALTER TABLE public.reservation_transaction ENABLE TRIGGER trg_reservation_transa
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.cancel_transaction(%s, 'typed by mistake')$$, :t27card),
   'T27 allowed: an old card payment is cancelled together with its change');
 
+-- T32 (0258, CHANGE GIVEN BACK RULE): a debt payment's change is a negative cash 'debt_payment' row of the same customer
+-- and bill as its debt payment, and its debt payment was cash; anything else is refused straight in the table
+SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS t32 \gset
+SELECT atk.val(atk.staff(901, 5003), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":5001,"quantity":1}]'')', :t32));
+SELECT atk.val(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'debt', p_id_business_customer => 5000)$$, :t32));
+SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.record_debt_payment(gen_random_uuid(), 5000, %s, 5, 5001, 'card')$$, :t32)) ->> 'id')::bigint AS t32card \gset
+SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.record_debt_payment(gen_random_uuid(), 5000, %s, 5, 5001, 'cash')$$, :t32)) ->> 'id')::bigint AS t32cash \gset
+SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 1, 5001, 'cash')$$, :t27)) ->> 'payment')::bigint AS t32bill \gset
+SELECT atk.val(atk.staff(901, 5003), $$SELECT public.find_or_create_business_customer('Omar T32', NULL)$$) ->> 'id' AS t32omar \gset
+CREATE FUNCTION pg_temp.t32(p_type text, p_pay bigint, p_cust text, p_amount int) RETURNS text LANGUAGE sql AS $f$
+  SELECT pg_temp.direct(format($$INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type,
+    payment_method, is_change, id_payment_transaction, amount, amount_in_base_currency, id_business_customer)
+    VALUES (901, (SELECT id_reservation FROM public.reservation_transaction WHERE id_business = 901 AND id = %s), 5000, 1, %L, 'cash', true, %s, %s, 0, %s)$$,
+    p_pay, p_type, p_pay, p_amount, p_cust)) $f$;
+SELECT is(pg_temp.t32('debt_payment', :t32cash, '5000', -1000), 'saved', 'T32 allowed: 1,000 IQD back with Ahmed''s $5 cash debt payment (fails before 0258)');
+SELECT is(pg_temp.t32('debt_payment', :t32card, '5000', -1000), 'CHANGE_NEEDS_CASH', 'T32 change for a debt payment by card');
+SELECT is(pg_temp.t32('debt_payment', :t32cash, :'t32omar', -1000), 'CHANGE_NEEDS_CASH', 'T32 the change of Ahmed''s debt payment on Omar');
+SELECT is(pg_temp.t32('refund', :t32cash, 'NULL', -1000), 'CHANGE_NEEDS_CASH', 'T32 a debt payment''s change as a refund on the bill');
+SELECT is(pg_temp.t32('debt_payment', :t32bill, '5000', -1000), 'CHANGE_NEEDS_CASH', 'T32 a bill payment''s change as a debt payment');
+SELECT is(pg_temp.t32('debt_payment', :t32cash, '5000', 1000), '23514', 'T32 a positive change row');
+SELECT is(pg_temp.t32('debt_payment', :t32cash, '5000', -7000), 'INVALID_VALUE', 'T32 7,000 IQD back for $5 (6,550)');
+SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type,
+    payment_method, amount, amount_in_base_currency, id_business_customer) VALUES (901, %s, 5000, 1, 'debt_payment', 'cash', -1000, 0, 5000)$$, :t32)),
+  '23514', 'T32 a negative debt payment that is not change');
+
 -- T28 (0100, INPUT SIZE RULE): the order line table itself refuses a note above 500 characters
 SELECT is(pg_temp.direct(format($$UPDATE public.reservation_order SET note = %L WHERE id_business = 902 AND id_reservation = 5001$$, repeat('x', 501))),
   '23514', 'T28 a 501-character line note written straight in the table');

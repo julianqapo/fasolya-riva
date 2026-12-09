@@ -5,7 +5,8 @@
 --           RULE), and a debt that goes down (cancelled, moved to another customer, given back) never leaves less owed
 --           on its bill than that customer already paid on it (0140): the payment would stay on a bill he no longer
 --           owes, and his own other bill would show money owed that he already paid. Reads a cancellation row's values
---           from its original (EFFECTIVE VALUES).
+--           from its original (EFFECTIVE VALUES). A new debt payment with change given back in another currency (0258)
+--           may be worth the debt plus that change (app.payment_change_base, set by record_debt_payment for that row).
 -- KIND:     GUARD
 -- ATTACHED: trg_reservation_transaction_overpay_debt BEFORE INSERT ON reservation_transaction FOR EACH ROW
 --           (its name sorts after _fill_base)
@@ -48,6 +49,12 @@ BEGIN
   PERFORM 1 FROM public.reservation WHERE id_business = NEW.id_business AND id = v_res FOR UPDATE;
   PERFORM 1 FROM public.business_customer WHERE id_business = NEW.id_business AND id = v_cust FOR UPDATE;
   v_owed := public.fn_bill_open_debt(NEW.id_business, v_res, v_cust);
+  -- a new debt payment with change given back in another currency (0258): only what stays pays the debt, so the money
+  -- handed over may be worth the debt plus the change that follows it (app.payment_change_base, set by record_debt_payment
+  -- for this one row). Example: $20 (26,200) for a 15,000 debt with 11,200 IQD back.
+  IF NEW.id_reversed_transaction IS NULL AND v_type = 'debt_payment' THEN
+    v_owed := v_owed + COALESCE(NULLIF(pg_catalog.current_setting('app.payment_change_base', true), '')::numeric, 0);
+  END IF;
   IF v_amt > v_owed THEN
     PERFORM public.fn_raise('DEBT_OVERPAY', pg_catalog.format('debt overpay: bill %s owes %s, attempted %s', v_res, v_owed, v_amt),
       'business_customer', v_cust);

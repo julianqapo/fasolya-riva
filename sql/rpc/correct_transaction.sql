@@ -6,7 +6,8 @@
 -- PURPOSE:   Fixes a bill money row saved with the wrong method (payment, refund, debt payment, tip), on the wrong customer
 --            (debt, debt payment), or with the wrong currency or amount (payment, refund, debt payment, tip): cancels it
 --            and saves a corrected copy (id_corrected_transaction). Same currency and amount keep the original's rate.
---            A payment's change rows are cancelled and saved again with the new payment. On a closed bill any gap is
+--            A payment's change rows are cancelled and saved again with the new payment; a debt payment's change too (0258),
+--            cancelled before the copy is saved, and the copy then takes off the debt only what stays. On a closed bill any gap is
 --            settled in the same call: paid short → 'write_off' (needs 'write_off_bill') or 'debt' (p_id_business_customer);
 --            paid above → MONEY BACK with p_settle_way as the refund method.
 -- INPUTS:    p_request_key; the row; the right method / customer / currency / amount (NULL = keep); how a gap is settled; a note
@@ -37,9 +38,10 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
-  l record; v_prev jsonb; o public.reservation_transaction%ROWTYPE; r public.reservation%ROWTYPE; ch record;
+  l record; v_prev jsonb; o public.reservation_transaction%ROWTYPE; r public.reservation%ROWTYPE;
   v_method public.payment_method; v_cust bigint; v_cur bigint; v_amt numeric; v_new bigint; v_gap numeric; v_base bigint;
   v_settled jsonb := '{}'::jsonb; v_moves boolean; p_id_reservation bigint;
+  v_changes public.reservation_transaction[]; c public.reservation_transaction; v_cbase numeric;
   v_con text;
 BEGIN
 BEGIN
@@ -80,23 +82,34 @@ BEGIN
     PERFORM 1 FROM public.currency WHERE id_business = l.o_id_business AND id = v_cur AND is_active;
     IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', 'currency not found', 'currency', v_cur); END IF;
 
-    -- cancel the row and its change rows, then save the corrected copy and the change again with it
+    -- cancel the row and its change rows, then save the corrected copy and the change again with it. The change is
+    -- cancelled before the copy is saved (0258): a debt payment's change adds back to what is owed, so the copy is
+    -- checked against the debt as it stands with neither (DEBT_OVERPAY otherwise refused a correct copy).
+    SELECT COALESCE(pg_catalog.array_agg(c0 ORDER BY c0.id), '{}') INTO v_changes FROM public.reservation_transaction c0
+     WHERE c0.id_business = l.o_id_business AND c0.id_payment_transaction = o.id AND c0.is_change AND c0.id_reversed_transaction IS NULL
+       AND NOT EXISTS (SELECT 1 FROM public.reservation_transaction x WHERE x.id_business = c0.id_business AND x.id_reversed_transaction = c0.id);
     INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount, amount_in_base_currency,
       id_reversed_transaction, note)
     VALUES (l.o_id_business, o.id_reservation, o.id_currency, 1, o.type, -o.amount, 0, o.id, p_note);
+    FOREACH c IN ARRAY v_changes LOOP
+      INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount, amount_in_base_currency,
+        id_reversed_transaction, note)
+      VALUES (l.o_id_business, c.id_reservation, c.id_currency, 1, c.type, -c.amount, 0, c.id, p_note);
+    END LOOP;
+    -- a debt payment's copy counts only what stays once its change goes back again (app.payment_change_base, 0258)
+    SELECT COALESCE(SUM(-x.amount_in_base_currency), 0) INTO v_cbase FROM pg_catalog.unnest(v_changes) x;
+    PERFORM pg_catalog.set_config('app.payment_change_base', CASE WHEN o.type = 'debt_payment' THEN v_cbase::text ELSE '' END, true);
     INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method, amount,
       amount_in_base_currency, id_business_customer, id_staff, id_corrected_transaction, note)
     VALUES (l.o_id_business, o.id_reservation, v_cur, 1, o.type, v_method, v_amt, 0, v_cust, o.id_staff, o.id, p_note)
     RETURNING id INTO v_new;
-    FOR ch IN SELECT c.* FROM public.reservation_transaction c WHERE c.id_business = l.o_id_business AND c.id_payment_transaction = o.id
-                 AND c.is_change AND c.id_reversed_transaction IS NULL
-                 AND NOT EXISTS (SELECT 1 FROM public.reservation_transaction x WHERE x.id_business = c.id_business AND x.id_reversed_transaction = c.id) LOOP
-      INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount, amount_in_base_currency,
-        id_reversed_transaction, note)
-      VALUES (l.o_id_business, ch.id_reservation, ch.id_currency, 1, ch.type, -ch.amount, 0, ch.id, p_note);
+    PERFORM pg_catalog.set_config('app.payment_change_base', '', true);
+    -- the change again with the copy: a bill payment's as a 'refund', a debt payment's as a 'debt_payment' of the copy's customer
+    FOREACH c IN ARRAY v_changes LOOP
       INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method, is_change,
-        id_payment_transaction, amount, amount_in_base_currency, id_staff, id_corrected_transaction, note)
-      VALUES (l.o_id_business, ch.id_reservation, ch.id_currency, 1, 'refund', 'cash', true, v_new, ch.amount, 0, ch.id_staff, ch.id, p_note);
+        id_payment_transaction, amount, amount_in_base_currency, id_business_customer, id_staff, id_corrected_transaction, note)
+      VALUES (l.o_id_business, c.id_reservation, c.id_currency, 1, c.type, 'cash', true, v_new, c.amount, 0,
+        CASE WHEN c.type = 'debt_payment' THEN v_cust END, c.id_staff, c.id, p_note);
     END LOOP;
 
     SELECT * INTO r FROM public.reservation WHERE id_business = l.o_id_business AND id = o.id_reservation;

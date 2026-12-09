@@ -4,9 +4,9 @@ What it is for: the business's own customers (people without the app included) a
 Every business type uses it.
 
 - Who sees it: staff with the customer and debt permissions the database checks (NO_PERMISSION otherwise).
-- Data: `shared/services/customers.ts` (`currencies`, `list`, `findOrAdd`, `update`, `debts`, `payDebt`, `writeOff`):
+- Data: `shared/services/customers.ts` (`currencies`, `rates`, `list`, `findOrAdd`, `update`, `debts`, `payDebt`, `writeOff`):
   reads `business_customer`, `reservation_transaction` (debt, debt_payment, debt_write_off; reversals left out),
-  `currency`; writes only through find_or_create_business_customer, update_business_customer, record_debt_payment,
+  `currency`, `exchange_rate` (to work out the change); writes only through find_or_create_business_customer, update_business_customer, record_debt_payment,
   write_off_debt.
 
 ## What staff see and do
@@ -27,7 +27,11 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   list; "Omar Saleh" is added);
   Edit (also the note, Active with "An inactive customer gets no new debt" under it, Remove: someone who owes cannot be removed, CUSTOMER_HAS_DEBT); Take payment (paid by,
   the number pad with the currency beside the amount, what is owed in view; part of it is allowed, never more:
-  DEBT_OVERPAY); Write off (amount, a required reason, a warning). Each payment and write-off carries a request key.
+  DEBT_OVERPAY. Cash worth more than is owed shows "Give back 11,200 IQD", worked out in the base currency at the
+  owner's rate, and saves it as change with the payment (CHANGE GIVEN BACK RULE, 0258); a card or transfer worth more
+  shows "A card or transfer pays no more than is owed". Why: a debt payment has no tip, and a customer paying with a
+  foreign note needs local change. Example: Ahmed owes 15,000 and hands $20 (26,200 at 1,310); Lana gives 11,200 IQD
+  back, and the night's count shows $20 in and 11,200 IQD out. An empty drawer refuses the change, INSUFFICIENT_FUNDS); Write off (amount, a required reason, a warning). Each payment and write-off carries a request key.
   Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:
   the page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: with the old list
   still showing, staff would type the same thing again by hand.

@@ -14,6 +14,14 @@ export function supabaseCustomers(client: SupabaseClient, onLoginGone: (code: st
         client.from("currency").select("id, code, symbol, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1)));
       return data.map((c) => ({ id: c.id, code: c.code, symbol: c.symbol, isBase: c.is_base }));
     },
+    async rates() {
+      // only rates into the base count: a base switched later leaves old rows into the old base (fn_current_rate)
+      const [base, rates] = await Promise.all([
+        rows<{ id: number } | null>(client.from("currency").select("id").eq("is_base", true).maybeSingle()),
+        allPages((from) => rows<{ id_currency_from: number; id_currency_to: number; rate: string }[]>(client.from("exchange_rate")
+          .select("id_currency_from, id_currency_to, rate::text").order("id_currency_from").order("id_currency_to").range(from, from + PAGE - 1)))]);
+      return Object.fromEntries(rates.filter((r) => r.id_currency_to === base?.id).map((r) => [r.id_currency_from, String(r.rate)]));
+    },
     async list() {
       const data = await allPages((from) => rows<{ id: number; name: string; phone_number: string | null; note: string | null; debt: number | string; is_active: boolean }[]>(
         client.from("business_customer").select("id, name, phone_number, note, debt, is_active").eq("is_deleted", false).order("name").order("id").range(from, from + PAGE - 1)));
@@ -40,20 +48,22 @@ export function supabaseCustomers(client: SupabaseClient, onLoginGone: (code: st
         id_reversed_transaction: number | null; created_at: string }[]>(client.from("reservation_transaction")
         .select("id, id_reservation, type, amount_in_base_currency, id_reversed_transaction, created_at")
         .eq("id_business_customer", idCustomer).in("type", ["debt", "debt_payment", "debt_write_off"]).order("created_at").order("id").range(from, from + PAGE - 1)));
-      // a reversal row undoes its original (REVERSAL RULE): both leave the sum
+      // a reversal row undoes its original (REVERSAL RULE): both leave the sum. Each row counts with its own sign, as
+      // fn_bill_open_debt does: a debt payment's change (0258) and MONEY BACK are negative rows that add back.
       const reversed = new Set(data.map((r) => r.id_reversed_transaction).filter((x): x is number => x !== null));
       const byBill = new Map<number, { owed: number; since: Date }>();
       for (const r of data) {
         if (r.id_reversed_transaction !== null || reversed.has(r.id)) continue;
         const b = byBill.get(r.id_reservation) ?? { owed: 0, since: new Date(r.created_at) };
-        b.owed += (r.type === "debt" ? 1 : -1) * Math.abs(Number(r.amount_in_base_currency));
+        b.owed += (r.type === "debt" ? 1 : -1) * Number(r.amount_in_base_currency);
         byBill.set(r.id_reservation, b);
       }
       return [...byBill].filter(([, b]) => b.owed > 0).map(([idBill, b]) => ({ idBill, owed: b.owed, since: b.since }));
     },
-    async payDebt(requestKey, idCustomer, idBill, amount, idCurrency, method) {
+    async payDebt(requestKey, idCustomer, idBill, amount, idCurrency, method, change) {
       await call("record_debt_payment", { p_request_key: requestKey, p_id_business_customer: idCustomer, p_id_reservation: idBill,
-        p_amount: amount, p_id_currency: idCurrency, p_payment_method: method });
+        p_amount: amount, p_id_currency: idCurrency, p_payment_method: method,
+        ...(change ? { p_change_amount: change.amount, p_change_id_currency: change.idCurrency } : {}) });
     },
     async writeOff(requestKey, idCustomer, idBill, amount, note) {
       await call("write_off_debt", { p_request_key: requestKey, p_id_business_customer: idCustomer, p_id_reservation: idBill, p_amount: amount, p_note: note });

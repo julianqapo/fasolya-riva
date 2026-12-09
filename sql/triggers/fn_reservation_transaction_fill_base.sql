@@ -4,7 +4,7 @@
 -- PURPOSE:  Sets a bill money row's rate (today's, fn_current_rate) and base amount, with the rounding caps
 --           for the payment that settles a bill (what is left, plus the change given back with it in another
 --           currency: app.payment_change_base, set by fn_take_payment, 0229) and the debt payment that settles a
---           bill's debt (CENT STEP RULE, 0244: capped when one cent less, 0.01 of the paying
+--           bill's debt, plus the change given back with it in another currency (0258) (CENT STEP RULE, 0244: capped when one cent less, 0.01 of the paying
 --           currency, would not cover it). A correction copy with the same currency and amount keeps its original's rate and base, so the
 --           bill's paid ends exactly where it was. A cancellation row is filled by its reverse trigger.
 -- KIND:     COMPUTE
@@ -48,7 +48,9 @@ BEGIN
   ELSIF NEW.type = 'debt_payment' THEN
     PERFORM 1 FROM public.reservation WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
     PERFORM 1 FROM public.business_customer WHERE id_business = NEW.id_business AND id = NEW.id_business_customer FOR UPDATE;
-    v_owed := public.fn_bill_open_debt(NEW.id_business, NEW.id_reservation, NEW.id_business_customer);
+    -- the cap aims at what is owed plus the change given back with this debt payment in another currency (0258)
+    v_owed := public.fn_bill_open_debt(NEW.id_business, NEW.id_reservation, NEW.id_business_customer)
+      + COALESCE(NULLIF(pg_catalog.current_setting('app.payment_change_base', true), '')::numeric, 0);
     IF NEW.amount_in_base_currency > v_owed
        AND public.fn_to_base(NEW.amount - 0.01, NEW.exchange_rate) < v_owed THEN
       NEW.amount_in_base_currency := v_owed;

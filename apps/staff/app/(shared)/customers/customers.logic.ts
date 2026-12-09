@@ -2,16 +2,17 @@
 // customers as a table loaded 50 at a time, filtered (all, owe, off), searched and sorted by the column tapped (the
 // database does it: list_customers, TABLE READ RULE), the one picked with what each of their bills still owes and the
 // debt chosen for Pay debt and Write off (the oldest first), and the windows
-// (ADD AND CHANGE IN A WINDOW): add or change a customer, take a debt payment, write a debt off. Data only through
+// (ADD AND CHANGE IN A WINDOW): add or change a customer, take a debt payment (with the change given back when cash handed
+// over is worth more than is owed, CHANGE GIVEN BACK RULE), write a debt off. Data only through
 // useServices(); every payment and write-off carries a request key, so "Try again" never saves it twice. No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import type { Currency, PaymentMethod } from "@fasolya/services/bills";
+import { toBase, type Currency, type PaymentMethod } from "@fasolya/services/bills";
 import type { Customer, CustomerDebt, CustomerFilter, CustomerPage, CustomerSort } from "@fasolya/services/customers";
 import type { Sort } from "@fasolya/ui/components/Table";
-import { amountText, parseAmount } from "@fasolya/ui/i18n";
+import { amountText, parseAmount, roundMoney } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
@@ -19,7 +20,7 @@ import { joinPage } from "@fasolya/ui/table-pages";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "CUSTOMER_HAS_DEBT", "DEBT_OVERPAY", "NEGATIVE_VALUE", "RATE_MISSING", "NOTE_REQUIRED",
+const KNOWN = ["AMOUNT_DECIMALS", "CHANGE_NEEDS_CASH", "INSUFFICIENT_FUNDS", "REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "CUSTOMER_HAS_DEBT", "DEBT_OVERPAY", "NEGATIVE_VALUE", "RATE_MISSING", "NOTE_REQUIRED",
   "NAME_REQUIRED", "CUSTOMER_NAME_TAKEN", "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -39,6 +40,7 @@ export function useCustomers(t: T) {
   const [chosenDebt, setChosenDebt] = useState<number | null>(null);   // the bill Pay debt and Write off act on
   const asked = useRef(0);
   const [currencies, setCurrencies] = useState<Currency[]>([]);
+  const [rates, setRates] = useState<Record<number, string>>({});
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
@@ -57,6 +59,7 @@ export function useCustomers(t: T) {
 
   const base = currencies.find((c) => c.isBase) ?? null;
   useEffect(() => { void withTimeout(db.customers.currencies()).then(setCurrencies, () => undefined); }, [db]);
+  useEffect(() => { void withTimeout(db.customers.rates()).then(setRates, () => undefined); }, [db]);
   useEffect(() => { const id = setTimeout(() => setQuery(search.trim()), 300); return () => clearTimeout(id); }, [search]);
   const ask = useCallback((offset: number) => withTimeout(db.customers.page({ filter, search: query, sort: sort.by as CustomerSort,
     descending: sort.descending, offset })), [db, filter, query, sort]);
@@ -137,6 +140,14 @@ export function useCustomers(t: T) {
 
   // ── a debt payment or write-off, for one bill ──
   const payCurrency = currencies.find((c) => c.id === pay.idCurrency) ?? base;
+  // what the money handed over is worth beyond what is owed, in the base currency at the owner's rate (the database checks
+  // the same, record_debt_payment). A debt payment has no tip: cash gets it back as change in the base currency; a card or
+  // a transfer is charged no more than is owed. Example: $20 (26,200 at 1,310) for 15,000: give back 11,200 IQD.
+  const rate = payCurrency ? (payCurrency.isBase ? "1" : rates[payCurrency.id] ?? null) : null;
+  const handed = parseAmount(pay.amount);
+  const handedBase = win?.kind === "pay" && handed && rate ? toBase(handed, rate) : null;
+  const extra = win?.kind === "pay" && handedBase !== null && handedBase > win.debt.owed ? roundMoney(handedBase - win.debt.owed) : 0;
+  const change = pay.method === "cash" ? extra : 0;
   const saveDebt = useCallback(async () => {
     if (!win || win.kind === "customer" || !current || !payCurrency) return;
     const amount = parseAmount(pay.amount);
@@ -144,13 +155,14 @@ export function useCustomers(t: T) {
     if (win.kind === "write_off" && !pay.note.trim()) return setProblem("NOTE_REQUIRED");
     setBusy(true); setProblem(null);
     try {
-      if (win.kind === "pay") await withTimeout(db.customers.payDebt(keyNow(), current.id, win.debt.idBill, amount, payCurrency.id, pay.method));
+      if (win.kind === "pay") await withTimeout(db.customers.payDebt(keyNow(), current.id, win.debt.idBill, amount, payCurrency.id, pay.method,
+        change > 0 && base ? { amount: change, idCurrency: base.id } : undefined));
       else await withTimeout(db.customers.writeOff(keyNow(), current.id, win.debt.idBill, amount, pay.note.trim()));
       await after(t(win.kind === "pay" ? "toast.paid" : "toast.written_off"), current.id);
     } catch (e) {   // REQUEST KEY RULE: the first try was saved; show it, and give the next tap a new key
       const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void load(true); void loadDebts(current.id); }
     } finally { setBusy(false); }
-  }, [win, current, pay, payCurrency, db, t]);
+  }, [win, current, pay, payCurrency, change, base, db, t]);
 
   return {
     loading: page === null && loadError === null, loadError, retry: () => void load(), base, currencies,
@@ -163,7 +175,7 @@ export function useCustomers(t: T) {
     pay, setPay: <K extends keyof typeof pay>(k: K, v: (typeof pay)[K]) => {
       setPay((p) => ({ ...p, [k]: v, ...(k === "idCurrency" ? { amount: "" } : {}) })); setProblem(null);
     },
-    payCurrency, saveDebt,
+    payCurrency, extra, change, saveDebt,
   };
 }
 export type CustomersState = ReturnType<typeof useCustomers>;

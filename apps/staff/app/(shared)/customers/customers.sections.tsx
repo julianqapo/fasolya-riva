@@ -14,7 +14,7 @@ import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Modal } from "@fasolya/ui/components/Modal";
-import { Reveal } from "@fasolya/ui/components/Reveal";
+import { Reveal, SmoothHeight } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
@@ -220,7 +220,13 @@ export function Windows({ t, language, s, touch }: P) {
                     options={METHODS.map((m) => ({ id: m.id, label: t(`method.${m.id}`), icon: m.icon }))} onPick={(v) => s.setPay("method", v)} />
                 : <><Input label={t("write_off_reason")} touch={touch} maxLength={200} value={s.pay.note} onChange={(e) => s.setPay("note", e.target.value)} />
                     <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("write_off_warning")}</p></>}
-              {dw.kind === "pay" && !c.isBase && <p className={styles.hint}>{t("other_currency")}</p>}
+              {/* beyond what is owed: cash gets the rest back as change in the base currency (CHANGE GIVEN BACK RULE, 0258), drawn
+                  as on the Bill; a card or a transfer is charged no more than is owed */}
+              {dw.kind === "pay" && <SmoothHeight>
+                {s.change > 0 ? <p className={styles.change}><Icon icon={HandCoins} size={18} />{t("pay_change", { n: money(s.change, s.base, language) })}</p>
+                  : s.extra > 0 ? <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("pay_exact_only", { n: money(dw.debt.owed, s.base, language) })}</p>
+                  : !c.isBase ? <p className={styles.hint}>{t("other_currency")}</p> : null}
+              </SmoothHeight>}
               <Problem t={t} code={s.problem} />
             </div>
             <AmountPad value={s.pay.amount} onChange={(v) => s.setPay("amount", v)} label={t("amount")} currency={c.code}
