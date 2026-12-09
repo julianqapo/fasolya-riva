@@ -22,6 +22,9 @@ Why: taking cash out, handing out tips and paying an invoice all take only an of
 currency turned off could not be moved. Example: Riva stops taking dollars with $200 in the drawer; at closing, "Take
 out $200" answered "Currency not found" until someone thought to turn dollars back on. Now Settings says to take the
 $200 out first.
+  A money row in a currency turned off since may still need correcting (a card payment leaves the drawer at 0): then
+  correct_transaction answers CURRENCY_INACTIVE (0260), and the owner turns the currency on again to correct it. Why: it
+  answered "currency not found" while the currency was in the list as off. Example: Ahmed's $50 card payment was really cash.
 
 EXCHANGE RATE RULE (closed decision): the app never sends an exchange rate. The database
 uses the rate the owner set, the same way fn_place_order_line reads the price (LINE PRICE RULE).
@@ -3145,7 +3148,8 @@ ERROR LAYERS RULE (closed decision):
   HARD_DELETE_BLOCKED (a DELETE on a bill, an order line or a business customer, SOFT-DELETE RULE),
   BATCH_HAS_MOVEMENTS (deleting a batch stock already moved from), CURRENCY_IN_USE (deleting a
   currency whose totals are not 0), CURRENCY_HAS_MONEY (turning off a currency whose drawer cash, tips or supplier
-  debt is not 0, CURRENCY OFF RULE), ALREADY_A_REVERSAL (cancelling a cancellation row),
+  debt is not 0, CURRENCY OFF RULE), CURRENCY_INACTIVE (correct_transaction on a row whose currency is turned off,
+  0260, CURRENCY OFF RULE), ALREADY_A_REVERSAL (cancelling a cancellation row),
   MOVEMENT_LINKED (reversing a sale on its own; cancel the line), SPLIT_CHILD
   (cancelling a split child line on its own, SPLIT-PRINTING RULE), INSUFFICIENT_FUNDS (the drawer
   would go below 0, trg_business_summary_no_negative_balance), SYNC_LOCKDOWN (local server: the business is locked for a switch to cloud, or has

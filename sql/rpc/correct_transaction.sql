@@ -27,7 +27,8 @@
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, ALREADY_CANCELLED, CUSTOMER_INACTIVE, AMOUNT_DECIMALS, BILL_CHANGED,
 --            REFUND_MORE_THAN_PAID (fn_money_back, 0253)
---            DEBT_OVERPAY, DEBT_NEEDS_CONFIRMATION (moving a debt onto an app customer: DEBT CONFIRMED FIRST RULE), DEBT_NEEDS_INTERNET (the shop PC), INSUFFICIENT_FUNDS, RATE_MISSING, DEBT_ALREADY_PAID, CUSTOMER_REMOVED
+--            DEBT_OVERPAY, DEBT_NEEDS_CONFIRMATION (moving a debt onto an app customer: DEBT CONFIRMED FIRST RULE), DEBT_NEEDS_INTERNET (the shop PC), INSUFFICIENT_FUNDS, RATE_MISSING, DEBT_ALREADY_PAID, CUSTOMER_REMOVED,
+--            CURRENCY_INACTIVE (the row's currency, or the one chosen, is turned off: 0260)
 
 CREATE FUNCTION public.correct_transaction(p_request_key uuid, p_id_transaction bigint, p_payment_method public.payment_method,
   p_id_business_customer bigint, p_id_currency bigint, p_amount numeric, p_settle_way text, p_note text,
@@ -79,8 +80,14 @@ BEGIN
       PERFORM 1 FROM public.business_customer WHERE id_business = l.o_id_business AND id = v_cust AND is_active AND NOT is_deleted FOR UPDATE;
       IF NOT FOUND THEN PERFORM public.fn_raise('CUSTOMER_INACTIVE', 'choose an active customer', 'business_customer', v_cust); END IF;
     END IF;
-    PERFORM 1 FROM public.currency WHERE id_business = l.o_id_business AND id = v_cur AND is_active;
+    PERFORM 1 FROM public.currency WHERE id_business = l.o_id_business AND id = v_cur;
     IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', 'currency not found', 'currency', v_cur); END IF;
+    -- a currency the owner turned off has its own answer (0260, CLEAR ERRORS): the row's own currency may be off since. Example:
+    -- a $50 card payment, dollars turned off, then fixed to cash: "currency not found" sent the manager looking for dollars
+    PERFORM 1 FROM public.currency WHERE id_business = l.o_id_business AND id = v_cur AND is_active;
+    IF NOT FOUND THEN
+      PERFORM public.fn_raise('CURRENCY_INACTIVE', 'this currency is turned off: turn it on again in Settings to correct this row', 'currency', v_cur);
+    END IF;
 
     -- cancel the row and its change rows, then save the corrected copy and the change again with it. The change is
     -- cancelled before the copy is saved (0258): a debt payment's change adds back to what is owed, so the copy is

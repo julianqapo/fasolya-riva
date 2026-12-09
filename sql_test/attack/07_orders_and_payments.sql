@@ -1149,5 +1149,26 @@ SELECT is((SELECT count(*)::int FROM public.reservation_transaction c WHERE c.id
   'K22 the change is saved again with the corrected payment, on Ahmed');
 SELECT is(atk.drift(), '', 'K22 every cache still matches its rows after the correction');
 
+-- K23 (0260, CURRENCY OFF RULE, CLEAR ERRORS): a payment in a currency the owner turned off since answers CURRENCY_INACTIVE
+-- when it is corrected, not "currency not found". Ahmed paid £15 by card (the pound drawer stays 0), the owner turns pounds
+-- off, a week later the manager fixes it to cash. Fails before 0260: NOT_FOUND.
+SELECT (atk.val(atk.owner(901), $$SELECT public.add_currency('GBP', '£')$$) ->> 'id')::bigint AS gbp \gset
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.set_exchange_rate(%s, 1000, 'base_per_unit')$$, :gbp), 'K23 setup: 1 GBP = 1,000 IQD');
+SELECT pg_temp.k12_bill() AS k23 \gset
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 15, %s, 'card')$$, :k23, :gbp),
+  'K23 setup: £15 by card closes the 15,000 bill');
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.update_currency(%s, 'GBP', '£', false)$$, :gbp),
+  'K23 setup: pounds turned off (nothing in their drawer)');
+SELECT id AS k23pay FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :k23 AND type = 'payment' \gset
+SELECT atk.refused(atk.owner(901), format($$SELECT public.correct_transaction(gen_random_uuid(), %s, 'cash', NULL, NULL, NULL, NULL, 'was cash')$$, :k23pay),
+  'CURRENCY_INACTIVE', 'K23 fixing the method of a payment in pounds, turned off since');
+SELECT atk.refused(atk.owner(901), format($$SELECT public.correct_transaction(gen_random_uuid(), %s, NULL, NULL, 999999, NULL, NULL, 'was cash')$$, :k23pay),
+  'NOT_FOUND', 'K23 a currency that does not exist is still NOT_FOUND');
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.update_currency(%s, 'GBP', '£', true)$$, :gbp), 'K23 pounds turned on again');
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.correct_transaction(gen_random_uuid(), %s, 'cash', NULL, NULL, NULL, NULL, 'was cash')$$, :k23pay),
+  'K23 allowed once pounds are on: the payment is fixed to cash');
+SELECT is((SELECT balance FROM public.business_summary WHERE id_business = 901 AND id_currency = :gbp), 15::numeric(19,3), 'K23 £15 now in the pound drawer');
+SELECT is(atk.drift(), '', 'K23 every cache still matches its rows');
+
 SELECT * FROM finish();
 ROLLBACK;

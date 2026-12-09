@@ -65,6 +65,7 @@
   "toast.fixed": "Payment fixed",
   "error.INVALID_VALUE": "Something is not allowed, like more than the bill or nothing changed. Check it.",
   "error.NOT_FOUND": "It was changed on another device. The page has been refreshed.",
+  "error.CURRENCY_INACTIVE": "This payment's currency is turned off. Turn it on again in Settings to correct it.",
   "error.NOTE_REQUIRED": "Write why, like Cold food.",
   "error.INSUFFICIENT_FUNDS": "Not enough cash in the drawer. Give it back by card or transfer.",
   "error.ALREADY_CANCELLED": "This was already cancelled. The page has been refreshed.",
