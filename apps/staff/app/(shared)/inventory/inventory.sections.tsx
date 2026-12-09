@@ -45,7 +45,7 @@ export function SearchField({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?
 
 /** Made batch: a batch made in-house (bought stock comes in on a supplier's invoice). Small in the top bar, or under the thumb. */
 export function ProduceButton({ t, s, touch, small = false }: Pick<P, "t" | "s" | "touch"> & { small?: boolean }) {
-  return <Button touch={touch} className={small ? styles.small : undefined} data-help="produce" disabled={!s.current}
+  return <Button touch={touch} className={small ? styles.small : undefined} data-help="produce" disabled={!s.current || !s.can.receive}
     onClick={(e) => s.open({ kind: "produce" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("produce")}</Button>;
 }
 
@@ -174,11 +174,11 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
         <span className={`numeric ${styles.headLine}`}>{c.value === null ? left : `${left} · ${money(c.value, s.base, language)}`}</span>
       </div>
       <div className={styles.tools}>
-        <Button touch={touch} className={styles.tool} data-help="batch-loss" disabled={!b0 || b0.left <= 0}
+        <Button touch={touch} className={styles.tool} data-help="batch-loss" disabled={!s.can.loss || !b0 || b0.left <= 0}
           onClick={(e) => b0 && s.open({ kind: "loss", batch: b0 }, e.currentTarget.getBoundingClientRect())}>{t("stock_out")}</Button>
-        <Button touch={touch} className={styles.tool} data-help="batch-correct" disabled={!b0}
+        <Button touch={touch} className={styles.tool} data-help="batch-correct" disabled={!s.can.receive || !b0}
           onClick={(e) => b0 && s.open({ kind: "correct", batch: b0 }, e.currentTarget.getBoundingClientRect())}>{t("correct")}</Button>
-        <Button touch={touch} variant="quietDanger" className={styles.tool} data-help="batch-remove" disabled={!b0 || b0.left < b0.quantity}
+        <Button touch={touch} variant="quietDanger" className={styles.tool} data-help="batch-remove" disabled={!s.can.receive || !b0 || b0.left < b0.quantity}
           onClick={(e) => b0 && s.open({ kind: "remove", batch: b0 }, e.currentTarget.getBoundingClientRect())}>{t("delete")}</Button>
       </div>
       <div className={styles.lines}>
@@ -216,7 +216,7 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
             <AnimatePresence mode="popLayout" initial={false}>
               {d?.movements.filter((m) => !m.isReversal).map((m, i) => (
                 <ListRow key={m.id} index={i}>
-                  <button type="button" className={`${styles.loss} ${m.cancelled ? styles.cancelled : ""}`} data-help="loss" disabled={m.cancelled}
+                  <button type="button" className={`${styles.loss} ${m.cancelled ? styles.cancelled : ""}`} data-help="loss" disabled={m.cancelled || !s.can.loss}
                     onClick={(e) => s.open({ kind: "movement", movement: m }, e.currentTarget.getBoundingClientRect())}>
                     <span className={`${styles.badge} ${styles[`kind_${m.type}`] ?? ""}`}>{t(`kind.${m.type}`)}</span>
                     <span className={`numeric ${styles.rowText}`}>{[t("qty_unit", { n: qty(m.quantity, language), unit }),

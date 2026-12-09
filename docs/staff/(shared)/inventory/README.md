@@ -44,6 +44,13 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
     screen and a tablet open the first product again. Why: it stayed open with no row to show. Example: on a phone with
     "In stock" chosen, Lana took Rice's last 3 kg out; Rice left the list and her screen showed only "Pick a product",
     with no Back. After a save the batches are read before the list, so a product the list then closes never answers late.
+- **Who may press what (owner, 2026-12-09):** Stock out and cancelling one need Stock out (`stock_loss`); Correct, Delete
+  and Made batch need Receive stock (`receive_stock`). The page reads both once when it opens (the owner holds all); a
+  button without its permission stays faded, and its help names the permission and that the owner gives it on the Staff
+  page. They start faded and light up once known; if that read fails they light up, since the database checks every
+  action anyway. Why: every button showed for everyone. Example: Sara, allowed only stock outs, opened Correct, guessed a
+  total on an empty pad (she may not see costs) and got "no permission". A permission changed while the page is open
+  shows the next time it opens; until then a removed one is still refused by the database (NO_PERMISSION).
 - **Windows** (ADD AND CHANGE IN A WINDOW): stock out (why: damaged, expired, used, or returned for a bought batch;
   how many; a note), correct (the right quantity and the paper's total on the number pad, with the warning that the
   cost of what was sold changes too: BATCH CORRECTION RULE), delete (a warning), cancel a stock out (the units go
