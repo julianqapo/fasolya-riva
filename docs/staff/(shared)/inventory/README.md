@@ -36,6 +36,10 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   how many of how many, the cost of one unit and the expiry. A tap chooses a batch (an orange edge); the newest that
   still holds some is chosen first. Under them the stock outs, each with its kind, how many and the note (a cancelled
   one stays, faded).
+  - The batches shown are always the ones read for the product in the heading; until that product's own answer comes,
+    the part shows its placeholders and Stock out, Correct and Delete wait (`forProduct`, owner, 2026-12-08). Why: the
+    heading changes on the tap, the batches when the database answers. Example: Rice tapped, then Flour, on slow Wi-Fi;
+    Rice's late answer showed Rice's batches under "Flour", and Stock out took 2 kg from a Rice batch while it said Flour.
 - **Windows** (ADD AND CHANGE IN A WINDOW): stock out (why: damaged, expired, used, or returned for a bought batch;
   how many; a note), correct (the right quantity and the paper's total on the number pad, with the warning that the
   cost of what was sold changes too: BATCH CORRECTION RULE), delete (a warning), cancel a stock out (the units go

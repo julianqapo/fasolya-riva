@@ -103,6 +103,7 @@
   "error.CHANGE_LINKED": "Cancel the payment this change belongs to instead.",
   "error.BILL_UNPAID": "Money is still to settle. Add a payment, a debt or a write-off.",
   "error.PAID_TOO_MUCH": "This is more than the bill. Type the change to give back, or keep it as a tip.",
+  "error.BILL_ALREADY_PAID": "This bill was already paid on another device. The money you typed was not taken: give it back.",
   "error.BILL_CHANGED": "Another tablet took a payment on this bill just now. Check what is left, then save again.",
   "error.NOTHING_DUE": "The debt and write-off already cover what is left. Lower them to take a payment.",
   "error.SAVE_PAYMENT_FIRST": "This payment covers only part: tap Save payment, then settle the rest.",

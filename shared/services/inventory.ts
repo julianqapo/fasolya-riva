@@ -15,6 +15,11 @@ export type StockItem = { id: number; name: LocalText; section: LocalText | null
   share: number; batches: number; expiry: string | null; costEach: number | null; value: number | null };
 /** Under a quarter of what its live batches held: shown as Low (a display rule only; the database keeps no minimum). */
 export const isLow = (x: StockItem) => x.left > 0 && x.share < 0.25;
+/** The chosen product's batches the screen may show: only an answer read for the product whose heading is shown (`picked`);
+ *  anything else shows as still loading. Why: the heading changes on the tap, the batches when the database answers; a slow
+ *  answer for Rice, tapped just before Flour, showed Rice's batches under "Flour", and Stock out took from a Rice batch
+ *  while it said Flour (owner, 2026-12-08). */
+export const forProduct = <A extends { id: number }>(answer: A | null, picked: number | null) => (answer?.id === picked ? answer : null);
 
 /** One batch: bought on an invoice (`invoiceNumber`: the number staff see, inv_num, never the row id; `supplier` its
  *  supplier's name) or made in-house. `totalCost` in its own currency (the invoice's, or the base for

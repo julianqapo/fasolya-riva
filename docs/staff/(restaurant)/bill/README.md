@@ -69,7 +69,10 @@ kitchen, what was paid, what is left, and closing it.
   debt and write-off bigger than what is left (TOO_MUCH_SETTLED, also shown under the totals before Close is tapped); a
   payment when the debt and write-off already cover everything is NOTHING_DUE. The database refuses any close that is not
   exact: less than the bill is BILL_UNPAID, more with no change typed and none kept is PAID_TOO_MUCH ("type the change, or
-  keep it as a tip", 0256; why its own: "money still to settle" sent the cashier looking for a missing payment). Paid above the total (a dish cancelled after paying):
+  keep it as a tip", 0256; why its own: "money still to settle" sent the cashier looking for a missing payment). Money
+  typed when nothing is left to pay is BILL_ALREADY_PAID (0257): nothing is saved and the bill is shown again. Why: another
+  tablet paid meanwhile; before, Close dropped the money without a word. Example: Omar saves Sara's 45,000, Lana closes with
+  Ali's 45,000 cash at the same second; now Lana is told the bill is paid and gives Ali his money back. Paid above the total (a dish cancelled after paying):
   "goes back by" cash, card or transfer. On the phone the number keys fold away while the window needs their room (the
   extra question, a debt's customer list); tapping the amount brings them back, so the window fits a 390x844 phone.
   Why: the customer may pay part, owe part and get part forgiven on one bill. Example: Sara pays $50, Omar 20,000 by
@@ -120,7 +123,7 @@ kitchen, what was paid, what is left, and closing it.
 
 ## Answers
 BILL_CLOSED, PRODUCT_UNAVAILABLE, PRICE_MISSING, INSUFFICIENT_STOCK, INVALID_VALUE, NEGATIVE_VALUE,
-LINE_ALREADY_CANCELLED, CHANGE_NEEDS_CASH, RATE_MISSING, ALREADY_CANCELLED, ALREADY_A_REVERSAL, CHANGE_LINKED, BILL_UNPAID, PAID_TOO_MUCH,
+LINE_ALREADY_CANCELLED, CHANGE_NEEDS_CASH, RATE_MISSING, ALREADY_CANCELLED, ALREADY_A_REVERSAL, CHANGE_LINKED, BILL_UNPAID, PAID_TOO_MUCH, BILL_ALREADY_PAID,
 ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE, DEBT_ALREADY_PAID, CUSTOMER_REMOVED, CASH_BACK_TOO_BIG, NOT_FOUND, NO_BILL_PRINTER, plus the page's own checks before
 sending (BILL_MISSING, AMOUNT_REQUIRED, CUSTOMER_REQUIRED, NAME_REQUIRED, CUSTOMER_NAME_TAKEN, CART_EMPTY, PERCENT_INVALID: a percent above 100; it may have decimals, 12.5 is 12.5%, since the database keeps it as a number with 3 decimals: MONEY IS A NUMBER RULE) and the shared
 ones (NO_PERMISSION, SUBSCRIPTION_EXPIRED, STAFF_INACTIVE, TIMEOUT, OFFLINE); anything else UNKNOWN.

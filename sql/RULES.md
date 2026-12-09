@@ -3091,7 +3091,8 @@ ERROR LAYERS RULE (closed decision):
   DEBT RULE), INSUFFICIENT_STOCK, BILL_CLOSED (no new items on a
   closed bill, and it must stay balanced: CLOSED BILL BALANCE RULE), BILL_UNPAID (close_bill on
   a bill that is not fully paid), PAID_TOO_MUCH (close_bill on a bill paid more than its total: type the change or keep
-  it as a tip, 0256), BILL_CHANGED (a payment's share is more than is left now: another tablet paid
+  it as a tip, 0256), BILL_ALREADY_PAID (close_bill with money typed when nothing is left to pay: another tablet paid
+  meanwhile; refused, never dropped, 0257), BILL_CHANGED (a payment's share is more than is left now: another tablet paid
   meanwhile, TIP RULE; money back off a person's tab more than they still owe: SEVERAL ON THE TAB RULE),
   REFUND_MORE_THAN_PAID (money back as money more than came in on the bill, MONEY BACK step 4), CASH_BACK_TOO_BIG (close_bill would give back in cash more than the cash paid on the
   bill, CASH BACK RULE), CHANGE_NEEDS_CASH (change given back for a card or transfer payment, CHANGE GIVEN BACK
@@ -4755,7 +4756,9 @@ fn_reservation_set_is_paid).
   - Correction rows carry today's date, so a month's snapshot never changes (Locked Periods).
   - close_bill settles what is left, or gives back what was paid above the total (OPEN BILL
     RULE; in cash only up to the cash paid, CASH BACK RULE), and refuses with BILL_UNPAID if paid still does not equal the total; Trigger 3 is
-    the backstop.
+    the backstop. Money typed when nothing is left (another tablet paid meanwhile) is refused with BILL_ALREADY_PAID and
+    nothing is saved (0257). Why: skipped without a word, the money handed over was never recorded. Example: Lana closes with
+    Ali's 45,000 cash a second after Omar saved Sara's 45,000; Ali's cash sat in the drawer with no row for it.
   Why at the end of the transaction: every correction passes through an unbalanced moment
   (after the refund and before the line is cancelled, or the other way round). A check after
   every row would refuse every correction.

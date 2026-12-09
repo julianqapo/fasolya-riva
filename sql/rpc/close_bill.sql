@@ -34,7 +34,8 @@
 --            RULE, NOTE_REQUIRED); bill in this business (NOT_FOUND) and still open (BILL_CLOSED); a valid
 --            way (INVALID_VALUE); amounts only with 'split', each 0 or more (INVALID_VALUE, NEGATIVE_VALUE), together
 --            exactly what is left (BILL_UNPAID); a debt only on an active customer (CUSTOMER_INACTIVE); settled exactly
---            (BILL_UNPAID; paid more than the total, PAID_TOO_MUCH); a takeaway / delivery no longer 'preparing' (ORDER_NOT_READY); cash given back at most
+--            (BILL_UNPAID; paid more than the total, PAID_TOO_MUCH); no money typed when nothing is left to pay
+--            (BILL_ALREADY_PAID: another tablet paid meanwhile, 0257); a takeaway / delivery no longer 'preparing' (ORDER_NOT_READY); cash given back at most
 --            the cash paid on the bill (CASH_BACK_TOO_BIG, CASH BACK RULE); a debt on a customer with the app only from
 --            a request of this bill (NOT_FOUND) the customer confirmed (DEBT_NOT_CONFIRMED, DEBT_DENIED) for exactly this
 --            amount (DEBT_AMOUNT_CHANGED), never with a business customer as well, nor a name without a request
@@ -45,7 +46,7 @@
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, BILL_CLOSED, INVALID_VALUE, NOTE_REQUIRED,
---            CUSTOMER_INACTIVE, BILL_UNPAID, PAID_TOO_MUCH, ORDER_NOT_READY, CASH_BACK_TOO_BIG, DEBT_NEEDS_CONFIRMATION, DEBT_NOT_CONFIRMED,
+--            CUSTOMER_INACTIVE, BILL_UNPAID, PAID_TOO_MUCH, BILL_ALREADY_PAID, ORDER_NOT_READY, CASH_BACK_TOO_BIG, DEBT_NEEDS_CONFIRMATION, DEBT_NOT_CONFIRMED,
 --            DEBT_DENIED, DEBT_AMOUNT_CHANGED, CUSTOMER_NAME_TAKEN, DEBT_NEEDS_INTERNET (the shop PC), and those of fn_take_payment
 
 CREATE FUNCTION public.close_bill(p_request_key uuid, p_id_reservation bigint, p_settle_way text DEFAULT NULL, p_amount numeric DEFAULT NULL,
@@ -124,6 +125,13 @@ BEGIN
     v_wo := v_left;
   END IF;
 
+  -- money typed for a bill with nothing left to pay is refused, never dropped (0257, CLEAR ERRORS): another tablet paid
+  -- meanwhile, and closing would leave the money handed over unrecorded. Example: Omar records Sara's 45,000; at the same
+  -- second Lana takes Ali's 45,000 cash for the same bill and taps Close: refused, so she gives Ali his money back.
+  IF p_amount > 0 AND v_left <= 0 THEN
+    PERFORM public.fn_raise('BILL_ALREADY_PAID', pg_catalog.format('bill %s is already paid (left %s): the money typed was not taken',
+      p_id_reservation, v_left), 'reservation', p_id_reservation);
+  END IF;
   IF v_left > 0 AND p_settle_way = 'payment' THEN
     v_settled := public.fn_take_payment(l.o_id_business, l.o_id_staff, p_id_reservation, p_amount, p_id_currency,
       p_payment_method, p_change_amount, p_change_id_currency, p_tip_amount, p_keep_change, p_note);

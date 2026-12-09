@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import type { Batch, LossKind, Movement, StockPage, StockSort } from "@fasolya/services/inventory";
+import { forProduct, type Batch, type LossKind, type Movement, type StockPage, type StockSort } from "@fasolya/services/inventory";
 import type { Sort } from "@fasolya/ui/components/Table";
 import type { Language } from "@fasolya/ui/i18n";
 import { amountText, parseAmount } from "@fasolya/ui/i18n";
@@ -32,6 +32,10 @@ export const quantityOf = (text: string) => {
   return text.trim() && Number.isFinite(n) && n > 0 && Math.round(n * 1000) === n * 1000 ? n : null;
 };
 
+/** One answer for the chosen product's part: its batches and losses, or why they could not be read, with the product
+ *  they belong to. */
+type Answer = { id: number; detail: { batches: Batch[]; movements: Movement[] } | null; error: string | null };
+
 // autoPick: a large screen and a tablet show the first product's batches at once, as in parked/apple-design/; a phone
 // opens a product only when it is tapped (its batches are a second screen)
 export function useInventory(t: T, language: Language, autoPick = false) {
@@ -49,8 +53,10 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   // a newer request makes an older one's answer stale (a search typed fast, a sort tapped twice)
   const asked = useRef(0);
   const [picked, setPicked] = useState<number | null>(null);
-  const [detail, setDetail] = useState<{ batches: Batch[]; movements: Movement[] } | null>(null);
-  const [detailError, setDetailError] = useState<string | null>(null);
+  // the chosen product's batches, kept with the product they were read for (forProduct)
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  // a newer read makes an older one's answer stale (Rice tapped, then Flour, or a reload after a save)
+  const detailAsked = useRef(0);
   // the batch Stock out, Correct and Delete act on (as designed: the three buttons sit under the product's heading);
   // by default the newest that still holds some
   const [chosen, setChosen] = useState<number | null>(null);
@@ -98,15 +104,23 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     finally { setLoadingMore(false); }
   }, [data, loadingMore, ask]);
   const loadDetail = useCallback(async (id: number) => {
-    setDetail(null); setDetailError(null);
-    try { setDetail(await withTimeout(db.inventory.product(id))); } catch (e) { setDetailError(errorKey(errorCode(e))); }
+    const n = ++detailAsked.current;
+    setAnswer(null);
+    try {
+      const detail = await withTimeout(db.inventory.product(id));
+      if (n === detailAsked.current) setAnswer({ id, detail, error: null });
+    } catch (e) { if (n === detailAsked.current) setAnswer({ id, detail: null, error: errorKey(errorCode(e)) }); }
   }, [db]);
   const pick = useCallback((id: number) => { setPicked(id); setChosen(null); void loadDetail(id); }, [loadDetail]);
-  const back = useCallback(() => { setPicked(null); setDetail(null); }, []);
+  const back = useCallback(() => { detailAsked.current++; setPicked(null); setAnswer(null); }, []);
 
   const shown = useMemo(() => data?.rows ?? [], [data]);
   const counts = data?.counts ?? { all: 0, in: 0, out: 0 };
   const current = shown.find((i) => i.id === picked) ?? null;
+  // until the picked product's own answer comes, no batch: the part shows its placeholders, Stock out, Correct and Delete wait
+  const mine = forProduct(answer, picked);
+  const detail = mine?.detail ?? null;
+  const detailError = mine?.error ?? null;
   const batch = detail?.batches.find((b) => b.id === chosen) ?? detail?.batches.find((b) => b.left > 0) ?? detail?.batches[0] ?? null;
   // under the table: the live batches and their value over every matching product, not only those loaded
   const totals = { batches: data?.batches ?? 0, value: data?.value ?? null };

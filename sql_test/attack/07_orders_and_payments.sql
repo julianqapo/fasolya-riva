@@ -1047,5 +1047,31 @@ SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_payment(%
   :'k20key', :k20e), 'REQUEST_KEY_REUSED', 'K20 the same key with another share');
 SELECT is(atk.drift(), '', 'K20 every cache still matches its rows');
 
+-- K21 (0257): money typed for a bill with nothing left to pay is refused, never dropped. Two staff take money for the same
+-- bill at once: Omar saves Sara's 15,000, then Lana, whose screen still shows 15,000 left, closes with Ali's 15,000 cash.
+-- Before 0257 the close skipped Ali's money and closed the bill: his cash was in the drawer with no row for it.
+SELECT pg_temp.k12_bill() AS k21 \gset
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 15000, 5000, 'card')$$, :k21),
+  'K21 allowed: Sara pays the whole 15,000 on another tablet');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 15000, 5000, 'cash')$$, :k21),
+  'BILL_ALREADY_PAID', 'K21 close with Ali''s 15,000 typed on a bill already paid (fails before 0257: closed, Ali''s money dropped)');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 5000, 5000, 'cash', 0, NULL, 0, true)$$,
+  :k21), 'BILL_ALREADY_PAID', 'K21 the same with keep the change (a tip on a paid bill goes through record_payment)');
+SELECT is(pg_temp.bill(:k21, 'is_discharged'), 'false', 'K21 the bill is still open');
+SELECT is(pg_temp.rows(:k21), 'payment:15000.000', 'K21 only Sara''s payment is saved');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s)$$, :k21),
+  'K21 allowed: with no money typed the paid bill closes');
+SELECT is(pg_temp.bill(:k21, 'is_discharged'), 'true', 'K21 the bill is closed');
+-- paid above the total (Sara paid 16,000 on an open bill): money typed is refused too, before any money goes back
+SELECT pg_temp.k12_bill() AS k21b \gset
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 16000, 5000, 'cash')$$, :k21b),
+  'K21 allowed: 16,000 on an open 15,000 bill');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 15000, 5000, 'cash')$$, :k21b),
+  'BILL_ALREADY_PAID', 'K21 close with money typed on an overpaid bill (fails before 0257: the 1,000 went back and the money was dropped)');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, p_refund_method => 'cash')$$, :k21b),
+  'K21 allowed: with no money typed the extra 1,000 goes back and the bill closes');
+SELECT is(pg_temp.rows(:k21b), 'payment:16000.000 refund:-1000.000', 'K21 the payment and the 1,000 back, nothing else');
+SELECT is(atk.drift(), '', 'K21 every cache still matches its rows');
+
 SELECT * FROM finish();
 ROLLBACK;

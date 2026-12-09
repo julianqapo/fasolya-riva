@@ -26,7 +26,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
 const KNOWN = ["COST_MISSING", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
   "LINE_ALREADY_CANCELLED", "CHANGE_NEEDS_CASH", "RATE_MISSING", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "CHANGE_LINKED",
-  "BILL_UNPAID", "PAID_TOO_MUCH", "BILL_CHANGED", "NOTHING_DUE", "SAVE_PAYMENT_FIRST", "TOO_MUCH_SETTLED", "EXTRA_REQUIRED", "BACK_TOO_BIG", "ORDER_NOT_READY", "NOTE_REQUIRED", "CUSTOMER_INACTIVE", "DEBT_NEEDS_CONFIRMATION", "DEBT_NOT_CONFIRMED", "DEBT_DENIED", "DEBT_AMOUNT_CHANGED", "DEBT_ALREADY_ASKED", "DEBT_NOT_ASKED",
+  "BILL_UNPAID", "PAID_TOO_MUCH", "BILL_ALREADY_PAID", "BILL_CHANGED", "NOTHING_DUE", "SAVE_PAYMENT_FIRST", "TOO_MUCH_SETTLED", "EXTRA_REQUIRED", "BACK_TOO_BIG", "ORDER_NOT_READY", "NOTE_REQUIRED", "CUSTOMER_INACTIVE", "DEBT_NEEDS_CONFIRMATION", "DEBT_NOT_CONFIRMED", "DEBT_DENIED", "DEBT_AMOUNT_CHANGED", "DEBT_ALREADY_ASKED", "DEBT_NOT_ASKED",
   "CUSTOMER_LEFT", "DEBT_ALREADY_USED", "DEBT_REQUEST_ENDED", "NUMBER_TOO_BIG", "DEBT_NEEDS_INTERNET", "DEBT_ALREADY_PAID", "CUSTOMER_REMOVED", "CASH_BACK_TOO_BIG", "NOT_FOUND", "BILL_MISSING",
   "AMOUNT_REQUIRED", "CUSTOMER_REQUIRED", "NAME_REQUIRED", "CUSTOMER_NAME_TAKEN", "CART_EMPTY", "PERCENT_INVALID", "PLACE_TAKEN", "PLACE_UNAVAILABLE",
   "ORDER_TYPE_NOT_ALLOWED", "HYBRID_READ_ONLY", "NO_BILL_PRINTER",
@@ -528,8 +528,9 @@ export function useBill(t: T, language: string) {
       toast(t("toast.closed")); close(); router.push("/floor/");
     } catch (e) {
       fail(e, keys.current.has("pay") ? "pay" : "close");
-      // another tablet paid meanwhile: show the bill as it is now, so the cashier sees what is left
-      if (errorCode(e) === "BILL_CHANGED") await load(true).catch(() => undefined);
+      // another tablet paid meanwhile: show the bill as it is now, so the cashier sees what is left (or that it is paid,
+      // BILL_ALREADY_PAID, 0257: the money typed was not taken, so it goes back to the customer)
+      if (errorCode(e) === "BILL_CHANGED" || errorCode(e) === "BILL_ALREADY_PAID") await load(true).catch(() => undefined);
       // a guest's answer changed meanwhile (taken back, denied, another amount): show the list as it is now
       if (guestRequests.length > 0 || seat !== null) await loadDebts();
       // a guest's account name is already another customer's: choose that guest, so their full name can be typed
