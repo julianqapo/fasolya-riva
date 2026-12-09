@@ -14,6 +14,8 @@ import type { Language } from "@fasolya/ui/i18n";
 import { amountText, parseAmount, parseQuantity } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "../../session.tsx";
+import { usePageAllowed } from "../../allowed.tsx";
+import { inventoryHelp } from "./inventory.help.ts";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
 
@@ -38,19 +40,13 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const { db } = useServices();
   const toast = useToast();
   const { session } = useSession();
-  // what this login may change, read once with the page (the owner holds all): Stock out and its cancel need stock_loss;
-  // Correct, Delete and Made batch need receive_stock. Faded until known. Why: a waiter without them filled a whole window,
-  // then got "no permission" (owner, 2026-12-09). If the read fails they light up: the database still checks every action.
-  const [can, setCan] = useState({ loss: false, receive: false });
-  useEffect(() => {
-    if (!session) return;
-    if (session.isOwner) { setCan({ loss: true, receive: true }); return; }
-    let live = true;
-    void Promise.all([withTimeout(db.staff.holds(session.idStaff, "stock_loss")), withTimeout(db.staff.holds(session.idStaff, "receive_stock"))])
-      .then(([loss, receive]) => { if (live) setCan({ loss, receive }); })
-      .catch(() => { if (live) setCan({ loss: true, receive: true }); });
-    return () => { live = false; };
-  }, [db, session]);
+  // what this login may change, read once with the page (the owner holds all), the same way as every staff page
+  // (allowed.tsx): Stock out and its cancel need stock_loss; Correct, Delete and Made batch need receive_stock. Faded until
+  // known. Why: a waiter without them filled a whole window, then got "no permission" (owner, 2026-12-09). If the read
+  // fails they light up: the database still checks every action. `can` is kept for the stock-out rows, which are not a
+  // shared Button.
+  const allowed = usePageAllowed(inventoryHelp);
+  const can = useMemo(() => ({ loss: allowed.can("stock_loss"), receive: allowed.can("receive_stock") }), [allowed]);
   const [data, setData] = useState<StockPage | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [moreError, setMoreError] = useState<string | null>(null);

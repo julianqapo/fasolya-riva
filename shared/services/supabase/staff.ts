@@ -35,6 +35,17 @@ export function supabaseStaff(client: SupabaseClient, onLoginGone: (code: string
         .eq("id_access_list", perm[0].id).eq("is_active", true).limit(1));
       return held.length > 0;
     },
+    async allowed(idStaff) {
+      // plain reads only, as holds: the shop PC answers them as the cloud does
+      const [me, list, mine] = await Promise.all([
+        rows<{ is_admin: boolean }[]>(client.from("staff").select("is_admin").eq("id", idStaff).limit(1)),
+        allPages((from) => rows<{ id: number; code: string; name: LocalText }[]>(client.from("access_list").select("id, code, name").order("id").range(from, from + PAGE - 1))),
+        allPages((from) => rows<{ id_access_list: number }[]>(client.from("access_permission").select("id_access_list")
+          .eq("id_staff", idStaff).eq("is_active", true).order("id").range(from, from + PAGE - 1))),
+      ]);
+      const ids = new Set(mine.map((m) => m.id_access_list));
+      return { list, held: list.filter((p) => me[0]?.is_admin || ids.has(p.id)).map((p) => p.code) };
+    },
     async add(username, password) {
       return (await call<{ id: number }>("add_staff", { p_username: username, p_password: password })).id;
     },

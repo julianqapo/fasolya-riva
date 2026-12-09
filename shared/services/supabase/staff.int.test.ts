@@ -65,6 +65,20 @@ test("holds: what the Close window asks before it shows Write-off, as fn_has_per
   assert.equal(await waiter.holds(n.id, "write_off_bill"), false, "taken back");
 });
 
+test("allowed: every permission's name and the codes this login holds, as holds answers each", { skip }, async () => {
+  const { staff, permissions } = await owner.load();
+  const me = staff.find((s) => s.isOwner)!, n = await nour();
+  const all = await owner.allowed(me.id);
+  assert.deepEqual(all.list.map((p) => p.code), permissions.map((p) => p.code), "every permission, with its name");
+  assert.deepEqual(all.held, permissions.map((p) => p.code), "the owner holds every permission");
+  assert.deepEqual((await waiter.allowed(n.id)).held, [], "a new hire holds none");
+  const pay = permissions.find((p) => p.code === "pay_suppliers")!.id;
+  await owner.setPermission(n.id, pay, true);
+  assert.deepEqual((await waiter.allowed(n.id)).held, ["pay_suppliers"], "only the one given");
+  await owner.setPermission(n.id, pay, false);
+  assert.deepEqual((await waiter.allowed(n.id)).held, [], "taken back");
+});
+
 test("a change with no new password keeps it; a suspended person cannot log in; the owner is never suspended", { skip }, async () => {
   const n = await nour();
   await owner.update(n, { username: name, password: null, isActive: true, removed: false });

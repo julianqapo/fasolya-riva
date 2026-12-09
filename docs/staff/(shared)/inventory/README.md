@@ -45,7 +45,8 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
     "In stock" chosen, Lana took Rice's last 3 kg out; Rice left the list and her screen showed only "Pick a product",
     with no Back. After a save the batches are read before the list, so a product the list then closes never answers late.
 - **Who may press what (owner, 2026-12-09):** Stock out and cancelling one need Stock out (`stock_loss`); Correct, Delete
-  and Made batch need Receive stock (`receive_stock`). The page reads both once when it opens (the owner holds all); a
+  and Made batch need Receive stock (`receive_stock`). The page reads them once when it opens, as every staff page does, and
+  the line under the top bar names what is missing (docs/staff/not-allowed.md; the owner holds all); a
   button without its permission stays faded, and its help names the permission and that the owner gives it on the Staff
   page. They start faded and light up once known; if that read fails they light up, since the database checks every
   action anyway. Why: every button showed for everyone. Example: Sara, allowed only stock outs, opened Correct, guessed a

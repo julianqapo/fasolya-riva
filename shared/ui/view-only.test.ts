@@ -12,7 +12,8 @@ import { readFileSync } from "node:fs";
 const src = (p: string) => readFileSync(p, "utf8");
 
 test("the shared Button and Switch disable themselves on a view-only screen", () => {
-  assert.match(src("shared/ui/components/Button.tsx"), /useViewOnly\(\) && !viewOnlyOk/);
+  assert.match(src("shared/ui/components/Button.tsx"), /const viewOnly = useViewOnly\(\)/);
+  assert.match(src("shared/ui/components/Button.tsx"), /\(viewOnly && !viewOnlyOk\)/);
   assert.match(src("shared/ui/components/Switch.tsx"), /disabled=\{disabled \|\| blocked\}/);
   assert.match(src("shared/ui/components/AppShell.tsx"), /<ViewOnlyProvider value=\{false\}>/);   // the look, the language, Log out
   assert.match(src("apps/staff/app/staff-shell.tsx"), /syncType === "hybrid"/);

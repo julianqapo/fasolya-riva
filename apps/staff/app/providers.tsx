@@ -18,6 +18,7 @@ import { ServicesProvider } from "@fasolya/services/services";
 import themes from "../themes/index.ts";
 import { createServices } from "../services.container.ts";
 import { AccountChoices, SessionProvider } from "./session.tsx";
+import { AllowedStore } from "./allowed.tsx";
 import { AuthGate } from "./auth-gate.tsx";
 import { StaffInstall } from "./staff-install.tsx";
 import { OfflineScreen } from "@fasolya/ui/components/AppStatus";
@@ -38,7 +39,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <LazyMotion features={domMax} strict>
       <ReduceMotionProvider>
         <AppearanceProvider list={themes[BUSINESS_TYPE]}>
-          <LanguageProvider businessType={BUSINESS_TYPE}><ToastProvider><ServicesProvider services={services}><SessionProvider><AccountChoices /><StaffInstall><AuthGate>{children}</AuthGate></StaffInstall><UnsentScreen /></SessionProvider>
+          <LanguageProvider businessType={BUSINESS_TYPE}><ToastProvider><ServicesProvider services={services}><SessionProvider><AccountChoices /><AllowedStore><StaffInstall><AuthGate>{children}</AuthGate></StaffInstall></AllowedStore><UnsentScreen /></SessionProvider>
             <OfflineScreen /><MoveScreen /><UnreachableScreen /></ServicesProvider></ToastProvider></LanguageProvider>
         </AppearanceProvider>
       </ReduceMotionProvider>

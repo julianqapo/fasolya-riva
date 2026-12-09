@@ -12,6 +12,8 @@ import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { OrderConflict, RejectedLine, WaitingOrder, WaitingOrders } from "@fasolya/services/online-orders";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useApproved } from "./online-orders.approved.ts";
+import { onlineOrdersHelp } from "./online-orders.help.ts";
+import { usePageAllowed } from "../../allowed.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -28,6 +30,8 @@ export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}
 const MINUTE = 60_000;
 
 export function useOnlineOrders(t: T) {
+  // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
+  usePageAllowed(onlineOrdersHelp);
   const { db } = useServices();
   const toast = useToast();
   const router = useRouter();

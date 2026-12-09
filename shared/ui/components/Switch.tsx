@@ -3,6 +3,7 @@
 // shown beside it. Pages use this one, never their own (CLAUDE.md section 1: shared inputs only).
 import type { ButtonHTMLAttributes } from "react";
 import { useViewOnly } from "../view-only.ts";
+import { useNotAllowed } from "../allowed.ts";
 import styles from "./Switch.module.css";
 
 type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange"> & {
@@ -14,7 +15,9 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange"> & {
 };
 
 export function Switch({ on, label, hideLabel = false, touch = false, onChange, className, disabled, ...rest }: Props) {
-  const blocked = useViewOnly();   // a view-only screen changes nothing (view-only.ts)
+  // a view-only screen changes nothing (view-only.ts); nor does a login without the switch's permission (allowed.ts)
+  const notAllowed = useNotAllowed((rest as Record<string, unknown>)["data-help"]);
+  const blocked = useViewOnly() || notAllowed;
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={hideLabel ? label : undefined}
       className={[styles.switch, on && styles.on, touch && styles.touch, className].filter(Boolean).join(" ")}

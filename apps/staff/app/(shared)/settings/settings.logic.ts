@@ -15,6 +15,8 @@ import type { Sort } from "@fasolya/ui/components/Table";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "../../session.tsx";
 import { joinPage } from "@fasolya/ui/table-pages";
+import { settingsHelp } from "./settings.help.ts";
+import { usePageAllowed } from "../../allowed.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -33,6 +35,8 @@ type Win = { kind: "currency"; currency: SettingsCurrency | null } | { kind: "re
 export type Part = "currencies" | "business" | "notes";
 
 export function useSettings(t: T) {
+  // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
+  usePageAllowed(settingsHelp);
   const { db } = useServices();
   const { retry: readSession, session } = useSession();
   const toast = useToast();

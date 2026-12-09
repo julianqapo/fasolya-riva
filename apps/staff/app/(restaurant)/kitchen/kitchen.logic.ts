@@ -8,6 +8,8 @@ import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { KitchenLine } from "@fasolya/services/bills";
 import { useToast } from "@fasolya/ui/components/Toast";
+import { kitchenHelp } from "./kitchen.help.ts";
+import { usePageAllowed } from "../../allowed.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -23,6 +25,8 @@ export type Ticket = { idBill: number; placeNumber: number | null; takeaway: boo
 export const LATE_MINUTES = 15;
 
 export function useKitchen(t: T) {
+  // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
+  usePageAllowed(kitchenHelp);
   const { db } = useServices();
   const toast = useToast();
   const [lines, setLines] = useState<KitchenLine[] | null>(null);

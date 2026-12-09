@@ -41,6 +41,8 @@
   "wrong_type": "This account is for another kind of business. Open {address} to use it.",
   "sign_out": "Log out",
   "view_only": "View only: changes are made at the shop, on {address}.",
+  "not_allowed.line": "Your login can't: {list}. Ask the owner if you need it.",
+  "not_allowed.owner": "the owner's own settings",
   "account.owner": "Signed in as the owner",
   "account.staff": "Signed in as staff",
   "help.sign_out.summary": "Opens the look, the language, Reduce animations, notifications and Log out.",

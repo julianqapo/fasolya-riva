@@ -20,6 +20,8 @@ import { amountText, parseAmount, roundMoney } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "../../session.tsx";
 import { newRequestKey } from "@fasolya/services/request-key";
+import { billHelp } from "./bill.help.ts";
+import { usePageAllowed } from "../../allowed.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -47,6 +49,8 @@ type BillWindow =
 const CUSTOMER_URL = (process.env.NEXT_PUBLIC_CUSTOMER_URL || "https://go.fasolya.com").replace(/\/+$/, "");
 
 export function useBill(t: T, language: string) {
+  // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
+  usePageAllowed(billHelp);
   const { db } = useServices();
   const { session } = useSession();
   // Write-off is shown only to a login that may save it (write_off_bill; the owner holds all), read once with the page so

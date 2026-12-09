@@ -16,6 +16,8 @@ import { amountText, parseAmount, roundMoney } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
+import { customersHelp } from "./customers.help.ts";
+import { usePageAllowed } from "../../allowed.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -30,6 +32,8 @@ type DebtWin = { kind: "pay" | "write_off"; debt: CustomerDebt };
 type Win = CustomerWin | DebtWin;
 
 export function useCustomers(t: T) {
+  // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
+  usePageAllowed(customersHelp);
   const { db } = useServices();
   const toast = useToast();
   const [page, setPage] = useState<CustomerPage | null>(null);

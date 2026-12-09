@@ -12,6 +12,7 @@ Groups: `(shared)` for every business type, or `(restaurant)`, `(hotel)`, `(clin
 Add one line per page, under its group, when it is built:
 `- [Page name](staff/(<group>)/<page>/README.md) — what it is for`
 
+- [What your login can't do](staff/not-allowed.md) — on every page, the buttons a login may not press are faded and one line under the top bar names the missing permissions
 - [Error pages](staff/error-pages.md) — a crashed page shows "Something went wrong" in the shell with Try again; a crash of the whole app its own page
 
 Built:

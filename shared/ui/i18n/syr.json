@@ -41,6 +41,8 @@
   "wrong_type": "ܗܢܐ ܚܘܫܒܢܐ ܠܓܢܣܐ ܐܚܪܢܐ ܕܥܒܕܐ. ܦܬܘܚ {address} ܠܡܦܠܚܗ.",
   "sign_out": "ܦܘܩ",
   "view_only": "ܠܚܙܝܐ ܒܠܚܘܕ: ܫܘܚܠܦ̈ܐ ܡܬܥܒܕܝܢ ܒܚܢܘܬܐ، ܥܠ {address}.",
+  "not_allowed.line": "ܡܥܠܢܘܬܟ ܠܐ ܡܨܝܐ: {list}. ܫܐܠ ܠܡܪܐ ܐܢ ܣܢܝܩ ܐܢܬ ܠܗ.",
+  "not_allowed.owner": "ܛܘܟܣ̈ܐ ܕܡܪܐ ܒܠܚܘܕ",
   "account.owner": "ܥܠܝܠ ܐܝܟ ܡܪܐ",
   "account.staff": "ܥܠܝܠ ܐܝܟ ܦܠܚܐ",
   "help.sign_out.summary": "ܦܬܚ ܚܙܘܐ، ܠܫܢܐ، ܒܨܪ ܙܘܥܐ، ܡܘܕܥܢܘܬ̈ܐ ܘܦܘܩ.",

@@ -10,6 +10,8 @@ import { errorCode, withTimeout } from "@fasolya/services/errors";
 import { passwordChecks, passwordProblem, type StaffData, type StaffMember } from "@fasolya/services/staff";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "../../session.tsx";
+import { staffHelp } from "./staff.help.ts";
+import { usePageAllowed } from "../../allowed.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -30,6 +32,8 @@ export const GROUPS: { id: string; codes: string[] }[] = [
 ];
 
 export function useStaff(t: T) {
+  // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
+  usePageAllowed(staffHelp);
   const { db } = useServices();
   const { session } = useSession();
   const toast = useToast();

@@ -10,6 +10,8 @@ import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { MonthPage, MonthSort, ReportsData } from "@fasolya/services/reports";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { periodStart, type Period } from "./reports.period.ts";
+import { reportsHelp } from "./reports.help.ts";
+import { usePageAllowed } from "../../allowed.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -20,6 +22,8 @@ export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}
 export type { Period } from "./reports.period.ts";
 
 export function useReports(t: T) {
+  // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
+  usePageAllowed(reportsHelp);
   const { db } = useServices();
   const [period, setPeriod] = useState<Period>("today");
   const [data, setData] = useState<ReportsData | null>(null);

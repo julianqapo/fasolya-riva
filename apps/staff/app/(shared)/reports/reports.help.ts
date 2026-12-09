@@ -4,6 +4,7 @@ import { installHelp, sidebarHelp, signOutHelp, tableHelp, type PageHelp } from 
 
 export const reportsHelp: PageHelp = {
   page: "reports",
+  needs: ["view_reports"],   // what the page needs to show its rows, any one (allowed.tsx)
   title: "help.title",
   purpose: "help.purpose",
   steps: ["help.step.1", "help.step.2"],

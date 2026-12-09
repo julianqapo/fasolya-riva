@@ -17,6 +17,8 @@ import { amountText, parseAmount, parseQuantity } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
+import { suppliersHelp } from "./suppliers.help.ts";
+import { usePageAllowed } from "../../allowed.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -31,6 +33,8 @@ type Win =
   | { kind: "money"; money: InvoiceMoney } | { kind: "discount" };
 
 export function useSuppliers(t: T, language: string) {
+  // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
+  usePageAllowed(suppliersHelp);
   const { db } = useServices();
   const toast = useToast();
   const [data, setData] = useState<Pick<SuppliersData, "base" | "currencies"> | null>(null);

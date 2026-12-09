@@ -10,8 +10,8 @@ export const kitchenHelp: PageHelp = {
   notes: ["help.note.1"],
   buttons: [
     { id: "kitchen-filter", title: "filter.label", summary: "help.filter.summary", steps: ["help.filter.step.1"] },
-    { id: "dish-ready", title: "help.dish.title", summary: "help.dish.summary", steps: ["help.dish.step.1"] },
-    { id: "ticket-ready", title: "all_ready", summary: "help.all.summary", steps: ["help.all.step.1"] },
+    { id: "dish-ready", title: "help.dish.title", summary: "help.dish.summary", steps: ["help.dish.step.1"], needs: ["take_orders"] },
+    { id: "ticket-ready", title: "all_ready", summary: "help.all.summary", steps: ["help.all.step.1"], needs: ["take_orders"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
     installHelp,
     sidebarHelp,

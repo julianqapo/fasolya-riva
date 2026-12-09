@@ -14,6 +14,8 @@ import { parseAmount } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
+import { expensesHelp } from "./expenses.help.ts";
+import { usePageAllowed } from "../../allowed.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -28,6 +30,8 @@ export type CashWay = "in" | "out" | "tips";
 type Win = { kind: "expense" } | { kind: "types"; back?: boolean } | { kind: "cash" } | { kind: "cancel_expense"; expense: ExpenseRow } | { kind: "cancel_cash"; move: CashMove };
 
 export function useExpenses(t: T) {
+  // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
+  usePageAllowed(expensesHelp);
   const { db } = useServices();
   const toast = useToast();
   const [data, setData] = useState<ExpensesData | null>(null);

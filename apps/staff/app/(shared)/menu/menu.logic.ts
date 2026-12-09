@@ -15,6 +15,8 @@ import { useToast } from "@fasolya/ui/components/Toast";
 import { usePhotos } from "./menu.photos.ts";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
+import { menuHelp } from "./menu.help.ts";
+import { usePageAllowed } from "../../allowed.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -34,6 +36,8 @@ export const cleanText = (d: LocalText): LocalText =>
 const hasName = (n: LocalText) => Object.values(n).some((v) => v?.trim());
 
 export function useMenu(t: T, language: Language) {
+  // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
+  usePageAllowed(menuHelp);
   const { db } = useServices();
   const toast = useToast();
   const [data, setData] = useState<Awaited<ReturnType<typeof db.menu.sections>> | null>(null);

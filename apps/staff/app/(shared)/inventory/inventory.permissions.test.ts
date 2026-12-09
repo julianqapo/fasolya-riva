@@ -13,12 +13,12 @@ const read = (f: string) => readFileSync(join(import.meta.dirname, f), "utf8");
 const NEEDS: Record<string, "loss" | "receive"> = { "batch-loss": "loss", loss: "loss", "batch-correct": "receive", "batch-remove": "receive", produce: "receive" };
 const CODE = { loss: "stock_loss", receive: "receive_stock" } as const;
 
-test("the page reads both stock permissions once, the owner holding all", () => {
+// the read itself (once with the page, the owner holding all, faded until known) is the one every staff page uses:
+// apps/staff/app/allowed.test.ts
+test("the page reads both stock permissions the way every staff page does", () => {
   const src = read("inventory.logic.ts");
-  assert.match(src, /db\.staff\.holds\(session\.idStaff, "stock_loss"\)/);
-  assert.match(src, /db\.staff\.holds\(session\.idStaff, "receive_stock"\)/);
-  assert.match(src, /session\.isOwner\) \{ setCan\(\{ loss: true, receive: true \}\)/);
-  assert.match(src, /useState\(\{ loss: false, receive: false \}\)/, "faded until known: nothing lights up then goes out");
+  assert.match(src, /const allowed = usePageAllowed\(inventoryHelp\)/);
+  assert.match(src, /loss: allowed\.can\("stock_loss"\), receive: allowed\.can\("receive_stock"\)/);
 });
 
 test("each button that changes stock is faded without its own permission", () => {

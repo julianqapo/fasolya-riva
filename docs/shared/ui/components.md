@@ -203,6 +203,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   later Pay); the help window says it too. The person's own look, language and Log out keep working. A page's own plain
   button that writes reads `useViewOnly()` itself (`shared/ui/view-only.test.ts` checks the ones that do). Why built once:
   a page added later cannot forget a button.
+- `allowed.ts` (`NotAllowedProvider`, `useNotAllowed`) — the buttons this login may not press, by their help id: the shared
+  `Button` and `Switch` fade themselves for them, the same way as on a view-only screen. The staff shell fills it from the
+  page's help marks (docs/staff/not-allowed.md). Why built in: a page added later cannot forget to fade a button.
 - `Table` — every table (STRICT SCREEN RULES 18): headings lined up with their values; a sortable heading sorts the
   whole table, tapped again the other way, with an up or down arrow (the table's own order shows its arrow from the first
   load); the rows come 50 at a time as the person scrolls, and the end says "Loading more…", "All 64 loaded", or why the

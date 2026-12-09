@@ -20,6 +20,10 @@ export interface StaffDb {
   /** Whether this staff member holds a permission now (the owner holds all), as fn_has_permission answers it: for a page to
    *  hide what the login cannot save. Only a help to the person: the database function still checks it. */
   holds(idStaff: number, code: string): Promise<boolean>;
+  /** Every permission with its name, and the codes this staff member holds now (the owner: all), read once with a page so
+   *  each button can fade and the page can say what this login cannot do (apps/staff/app/allowed.tsx; owner, 2026-12-09).
+   *  Only a help to the person: the database function still checks every action. */
+  allowed(idStaff: number): Promise<{ list: Permission[]; held: string[] }>;
 }
 
 // STAFF PASSWORD RULE's character classes, the same code points as fn_check_password (sql/rpc/fn_check_password.sql), so a

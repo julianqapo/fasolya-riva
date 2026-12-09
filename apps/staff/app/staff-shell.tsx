@@ -6,7 +6,8 @@
 // no page forgets Log out. A hybrid business on its cloud address is view only (CLAUDE.md section 2): every shared button
 // and switch is disabled (shared/ui/view-only.ts) and a line under the top bar says where changes are made. On a shop PC
 // moving back to the cloud, a line under the top bar shows how far the move is (shop-pc-move.tsx); a ticket a printer
-// never took shows "Printer problem" there too (print-problem.tsx).
+// never took shows "Printer problem" there too (print-problem.tsx). Buttons this login may not press are faded, and a line
+// says what it lacks (allowed.tsx).
 import { Eye } from "lucide-react";
 import { AppShell, type AppShellProps } from "@fasolya/ui/components/AppShell";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -21,6 +22,7 @@ import { ClockProblem } from "./clock-problem.tsx";
 import { UpdateNotice } from "./update-notice.tsx";
 import { PrintProblem } from "./print-problem.tsx";
 import { EmergencyNotice } from "./shop-pc-emergency.tsx";
+import { NotAllowed, NotAllowedLine } from "./allowed.tsx";
 import styles from "./staff-shell.module.css";
 
 export function StaffShell(props: Omit<AppShellProps, "businessName" | "account">) {
@@ -33,6 +35,8 @@ export function StaffShell(props: Omit<AppShellProps, "businessName" | "account"
   const viewOnly = session?.business.syncType === "hybrid" && !onShopPc();
   return (
     <ViewOnlyProvider value={viewOnly}>
+      {/* what this login may not do here: its buttons faded on the whole page, and one line naming them (allowed.tsx) */}
+      <NotAllowed>
       <AppShell {...props} nav={nav} businessName={session?.business.name ?? TYPE.appName} notifications={session ? notifications : undefined}
         businessDetail={session ? props.t(`type.${session.business.type}`) : undefined}
         account={session ? { label: session.username ?? role,
@@ -51,8 +55,10 @@ export function StaffShell(props: Omit<AppShellProps, "businessName" | "account"
         <UpdateNotice show={!!session?.isOwner} />
         {/* a ticket a printer never took (print-problem.tsx) */}
         <PrintProblem />
+        <NotAllowedLine />
         {props.children}
       </AppShell>
+      </NotAllowed>
     </ViewOnlyProvider>
   );
 }

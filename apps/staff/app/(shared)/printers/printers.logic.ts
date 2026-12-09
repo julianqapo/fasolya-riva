@@ -14,6 +14,8 @@ import type { FoundPrinter, PaperMm, PrinterConnection, PrinterPage, PrinterSect
 import type { Sort } from "@fasolya/ui/components/Table";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { joinPage } from "@fasolya/ui/table-pages";
+import { printersHelp } from "./printers.help.ts";
+import { usePageAllowed } from "../../allowed.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -29,6 +31,8 @@ export type PrinterRow = { hardwareId: string; id: number | null; name: string; 
 type Naming = { row: PrinterRow; name: string; paperMm: PaperMm; from: DOMRect | null };
 
 export function usePrinters(t: T) {
+  // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
+  usePageAllowed(printersHelp);
   const { db } = useServices();
   const toast = useToast();
   const [page, setPage] = useState<PrinterPage | null>(null);

@@ -15,6 +15,8 @@ import { parseAmount } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
+import { bookingsHelp } from "./bookings.help.ts";
+import { usePageAllowed } from "../../allowed.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -36,6 +38,8 @@ function nextHour(tomorrow: boolean) {
 }
 
 export function useBookings(t: T) {
+  // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
+  usePageAllowed(bookingsHelp);
   const { db } = useServices();
   const toast = useToast();
   const [day, setDay] = useState<BookingDay>("today");

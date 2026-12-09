@@ -10,6 +10,9 @@ export type HelpEntry = {
   steps: string[];            // how to use it: at most 2 steps
   warnings?: string[];        // shown in red: for buttons that cannot be undone (delete, void, refund, close day)
   relatedActions?: string[];  // other help ids worth reading next
+  /** The permission the button's database function needs (access_list.code), any one of them, or OWNER for what only the
+   *  owner may do. A login without it sees the button faded and the page's line "Your login can't: …" (allowed.ts). */
+  needs?: string[];
 };
 
 /** A whole page's help: only what matters (owner, 2026-11-27: "do not overwhelm the user"): what the page is for in one
@@ -22,6 +25,8 @@ export type PageHelp = {
   steps: string[];            // at most 3
   notes: string[];            // at most 2: what the person must know (a limit, what cannot be undone)
   buttons: HelpEntry[];
+  /** What the page itself needs to show its rows (Reports: view_reports), any one of them; said in the same line. */
+  needs?: string[];
   /** Each window the page opens has its own "?" with its own help (owner, 2026-12-08: "one help that explains everything
    *  becomes overwhelming"): what the window is for, at most 2 steps, and only the buttons inside it. The page's help
    *  then lists only the buttons on the page itself. Keyed by the window's name; its Modal passes help={{ of: X.windows.name, t }}. */
@@ -32,6 +37,21 @@ export type PageHelp = {
  *  data-help="obvious" and has no help entry (owner, 2026-12-08: "some buttons are obvious, they don't need to be
  *  explained; it makes it overwhelming"). It still carries the marker, so every button is a decision, never forgotten. */
 export const OBVIOUS = "obvious";
+
+/** In a `needs` list: only the owner (fn_staff_login's p_owner_only), never a permission someone can be given. */
+export const OWNER = "owner";
+
+/** Every button of a page and of its windows that needs a permission, by help id, and what the page itself needs: what
+ *  the staff app checks against the login (apps/staff/app/allowed.tsx). */
+export function gatesOf(help: PageHelp): { buttons: Map<string, string[]>; page: string[] } {
+  const buttons = new Map<string, string[]>();
+  const walk = (h: PageHelp) => {
+    for (const b of h.buttons) if (b.needs?.length) buttons.set(b.id, b.needs);
+    for (const w of Object.values(h.windows ?? {})) walk(w);
+  };
+  walk(help);
+  return { buttons, page: help.needs ?? [] };
+}
 
 /** The shared frame's windows: the person's own choices (look, language, notifications, Log out) and the phone's More
  *  menu (pages, Install, the same choices). Every button in them is plain, so their help is only what they are for. */

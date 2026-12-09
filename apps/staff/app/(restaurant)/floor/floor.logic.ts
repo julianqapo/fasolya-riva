@@ -10,6 +10,8 @@ import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { BillDetail, FloorData, OpenBill, Place, PlaceBooking } from "@fasolya/services/bills";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
+import { floorHelp } from "./floor.help.ts";
+import { usePageAllowed } from "../../allowed.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -26,6 +28,8 @@ export type Tile = { kind: "table"; place: Place; bill: OpenBill | null; booking
 export const tileKey = (x: Tile) => (x.kind === "table" ? `p${x.place.id}` : `b${x.bill.id}`);
 
 export function useFloor(t: T) {
+  // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
+  usePageAllowed(floorHelp);
   const { db } = useServices();
   const toast = useToast();
   const router = useRouter();

@@ -1660,6 +1660,12 @@ Goal: anyone can understand any page in a few seconds, with no training.
   `data-help="obvious"` (`OBVIOUS`, `shared/ui/help.ts`) and has no help entry. It still carries the marker, so every
   button is a decision the check sees, never forgotten. Why: "some buttons are obvious; explaining simple things makes it
   overwhelming". Example: the delete window explained "Keep my account".
+- **WHAT YOUR LOGIN CAN'T DO — the same on every staff page (owner, 2026-12-09).** A button that needs a permission is
+  marked in its help entry (`needs`, `OWNER` for the owner's own), and so is a page whose rows need one; every page's logic
+  hook calls `usePageAllowed` with its help. A login without it sees those buttons faded and one line under the top bar
+  naming what it lacks ("Your login can't: Receive stock. Ask the owner if you need it."). The database still checks every
+  action. Why: buttons only looked usable. Example: a waiter filled a whole invoice, then got "no permission". Full:
+  docs/staff/not-allowed.md; checked by `apps/staff/app/allowed.test.ts`.
 - Buttons that cannot be undone (delete, void, refund, close day) also show a clear warning.
 - Help content lives in `<page>.help.ts` (structure) and the page's `i18n/` files (text), in
   all four languages. Short, simple sentences for a non-technical person.

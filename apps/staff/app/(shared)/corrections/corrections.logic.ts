@@ -15,6 +15,8 @@ import { amountText, parseAmount, roundMoney } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
+import { correctionsHelp } from "./corrections.help.ts";
+import { usePageAllowed } from "../../allowed.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -44,6 +46,8 @@ export function tabOf(money: BillMoney[]) {
 type Win = { kind: "money_back" } | { kind: "items_back" } | { kind: "fix"; money: BillMoney };
 
 export function useCorrections(t: T) {
+  // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
+  usePageAllowed(correctionsHelp);
   const { db } = useServices();
   const toast = useToast();
   const [period, setPeriod] = useState<ClosedPeriod>("today");
