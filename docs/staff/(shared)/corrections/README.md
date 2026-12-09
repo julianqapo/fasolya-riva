@@ -15,7 +15,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 - **Closed bills:** the shared Table (Bill, Closed, Where: a table or takeaway, Total after discounts), newest first, 50 at
   a time; "3 of 3 closed bills" under it (on the phone only the count above the list: owner, 2026-12-07, the same count
   twice on one small screen was noise).
-- **The bill picked** (the detail column; the first until one is tapped): its items and total (and its discount), then
+- **The bill picked** (the detail column; the first until one is tapped; only ever that bill's own answer, `useRecord`,
+  shared/ui/record.ts, owner 2026-12-09. Why: a slow answer for bill 412, tapped just before 415, showed 412's money under
+  "415", and Money back saved on 412): its items and total (and its discount), then
   its money rows. A payment not cancelled shows a chevron: a tap opens its fix. A change row goes with its payment and is
   never fixed alone (the database refuses it), so it has no chevron; nor do debts, refunds and tips. A debt row shows whose
   debt it is under its name, and a debt row below 0 says "Off the debt": what money back took off that person (SEVERAL ON

@@ -16,6 +16,7 @@ import { amountText, parseAmount, roundMoney } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
+import { useRecord } from "@fasolya/ui/record";
 import { customersHelp } from "./customers.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 
@@ -28,7 +29,9 @@ export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}
 
 export type Filter = CustomerFilter;
 type CustomerWin = { kind: "customer"; customer: Customer | null };
-type DebtWin = { kind: "pay" | "write_off"; debt: CustomerDebt };
+// a debt window carries the customer it was opened for: the payment goes to that customer's bill, never to whoever is
+// on screen when Save is tapped
+type DebtWin = { kind: "pay" | "write_off"; debt: CustomerDebt; customer: Customer };
 type Win = CustomerWin | DebtWin;
 
 export function useCustomers(t: T) {
@@ -41,7 +44,8 @@ export function useCustomers(t: T) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [sort, setSort] = useState<Sort>({ by: "name", descending: false });   // its arrow from the first load
   const [query, setQuery] = useState("");   // the search once typing pauses
-  const [chosenDebt, setChosenDebt] = useState<number | null>(null);   // the bill Pay debt and Write off act on
+  // the bill Pay debt and Write off act on, with the customer it was chosen under (another customer's choice never counts)
+  const [chosenDebt, setChosenDebt] = useState<{ customer: number; bill: number } | null>(null);
   const asked = useRef(0);
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   const [rates, setRates] = useState<Record<number, string>>({});
@@ -49,8 +53,6 @@ export function useCustomers(t: T) {
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<number | null>(null);
-  const [debts, setDebts] = useState<CustomerDebt[] | null>(null);
-  const [debtsError, setDebtsError] = useState<string | null>(null);
   const [win, setWin] = useState<Win | null>(null);
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [busy, setBusy] = useState(false);
@@ -96,20 +98,22 @@ export function useCustomers(t: T) {
     finally { setLoadingMore(false); }
   }, [page, loadingMore, ask]);
 
-  // the debts, oldest first, so the oldest is the one Pay debt and Write off act on until another is tapped
-  const loadDebts = useCallback(async (id: number) => {
-    setDebts(null); setDebtsError(null); setChosenDebt(null);
-    try { setDebts((await withTimeout(db.customers.debts(id))).sort((a, b) => a.since.getTime() - b.since.getTime())); }
-    catch (e) { setDebtsError(errorKey(errorCode(e))); }
-  }, [db]);
   const pick = useCallback((id: number | null) => setPicked(id), []);
 
   const shown = useMemo(() => page?.rows ?? [], [page]);
   const counts = page?.counts ?? { all: 0, owe: 0, off: 0 };
   // the detail column: the customer tapped, else the first one (a large screen and a tablet)
   const current = shown.find((c) => c.id === picked) ?? shown[0] ?? null;
-  useEffect(() => { if (current) void loadDebts(current.id); else setDebts(null); }, [current?.id, loadDebts]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const debt = debts?.find((d) => d.idBill === chosenDebt) ?? debts?.[0] ?? null;
+  // the debts, oldest first, so the oldest is the one Pay debt and Write off act on until another is tapped; shown only under
+  // the customer they were read for, else their placeholders (useRecord, the one way every page reads one record's part).
+  // Why: a slow answer for Sara, tapped just before Ali, listed Sara's bills under Ali, and Pay debt mixed the two.
+  const debtsRecord = useRecord(current?.id ?? null, (id) => withTimeout(db.customers.debts(id))
+    .then((list) => list.sort((a, b) => a.since.getTime() - b.since.getTime())));
+  const debts = debtsRecord.data;
+  const debtsError = debtsRecord.error ? errorKey(errorCode(debtsRecord.error)) : null;
+  const reloadDebts = debtsRecord.reload;
+  const chosenBill = current && chosenDebt?.customer === current.id ? chosenDebt.bill : null;
+  const debt = debts?.find((d) => d.idBill === chosenBill) ?? debts?.[0] ?? null;
 
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w); key.current = null;
@@ -117,10 +121,11 @@ export function useCustomers(t: T) {
     else setPay({ idCurrency: base?.id ?? 0, method: "cash", amount: amountText(w.debt.owed), note: "" });
   }, [base]);
   const close = useCallback(() => setWin(null), []);
-  const after = async (message: string, id: number | null) => {
+  // after a save: the list, then the debts of the customer on screen (a removed one's next customer reads its own)
+  const after = async (message: string) => {
     toast(message); setWin(null); key.current = null;
     await load(true);
-    if (id !== null) void loadDebts(id);
+    void reloadDebts();
   };
 
   // ── add or change a customer ──
@@ -133,10 +138,10 @@ export function useCustomers(t: T) {
       if (win.customer) {
         await withTimeout(db.customers.update(win.customer, { name: form.name.trim(), phone, note: form.note.trim() || null, isActive: form.isActive, removed }));
         if (removed) setPicked(null);
-        await after(t(removed ? "toast.removed" : "toast.saved", { name: form.name.trim() }), removed ? null : win.customer.id);
+        await after(t(removed ? "toast.removed" : "toast.saved", { name: form.name.trim() }));
       } else {
         const id = await withTimeout(db.customers.findOrAdd(form.name.trim(), phone));
-        await after(t("toast.added", { name: form.name.trim() }), null);
+        await after(t("toast.added", { name: form.name.trim() }));
         pick(id);
       }
     } catch (e) { setProblem(errorCode(e)); } finally { setBusy(false); }
@@ -153,25 +158,26 @@ export function useCustomers(t: T) {
   const extra = win?.kind === "pay" && handedBase !== null && handedBase > win.debt.owed ? roundMoney(handedBase - win.debt.owed) : 0;
   const change = pay.method === "cash" ? extra : 0;
   const saveDebt = useCallback(async () => {
-    if (!win || win.kind === "customer" || !current || !payCurrency) return;
+    if (!win || win.kind === "customer" || !payCurrency) return;
     const amount = parseAmount(pay.amount);
     if (!amount) return setProblem("AMOUNT_REQUIRED");
     if (win.kind === "write_off" && !pay.note.trim()) return setProblem("NOTE_REQUIRED");
     setBusy(true); setProblem(null);
     try {
-      if (win.kind === "pay") await withTimeout(db.customers.payDebt(keyNow(), current.id, win.debt.idBill, amount, payCurrency.id, pay.method,
+      if (win.kind === "pay") await withTimeout(db.customers.payDebt(keyNow(), win.customer.id, win.debt.idBill, amount, payCurrency.id, pay.method,
         change > 0 && base ? { amount: change, idCurrency: base.id } : undefined));
-      else await withTimeout(db.customers.writeOff(keyNow(), current.id, win.debt.idBill, amount, pay.note.trim()));
-      await after(t(win.kind === "pay" ? "toast.paid" : "toast.written_off"), current.id);
+      else await withTimeout(db.customers.writeOff(keyNow(), win.customer.id, win.debt.idBill, amount, pay.note.trim()));
+      await after(t(win.kind === "pay" ? "toast.paid" : "toast.written_off"));
     } catch (e) {   // REQUEST KEY RULE: the first try was saved; show it, and give the next tap a new key
-      const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void load(true); void loadDebts(current.id); }
+      const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void load(true); void reloadDebts(); }
     } finally { setBusy(false); }
-  }, [win, current, pay, payCurrency, change, base, db, t]);
+  }, [win, pay, payCurrency, change, base, db, t]);   // after() reads the latest load and reloadDebts
 
   return {
     loading: page === null && loadError === null, loadError, retry: () => void load(), base, currencies,
     shown, counts, filter, setFilter: (f: Filter) => { setFilter(f); setPicked(null); }, search, setSearch, picked, pick, current, debts, debtsError,
-    retryDebts: () => current && void loadDebts(current.id), debt, chooseDebt: setChosenDebt, sort, setSort, owed: page?.owed ?? 0,
+    retryDebts: () => void debtsRecord.retry(), debt,
+    chooseDebt: (bill: number) => { if (current) setChosenDebt({ customer: current.id, bill }); }, sort, setSort, owed: page?.owed ?? 0,
     paging: { loaded: shown.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     win, origin, open, close, busy, problem,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },

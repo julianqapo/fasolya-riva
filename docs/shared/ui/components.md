@@ -203,6 +203,13 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   later Pay); the help window says it too. The person's own look, language and Log out keep working. A page's own plain
   button that writes reads `useViewOnly()` itself (`shared/ui/view-only.test.ts` checks the ones that do). Why built once:
   a page added later cannot forget a button.
+- `record.ts` (`useRecord`, `ownAnswer`) — the one way a page reads one record's part (a customer's debts, a supplier's
+  invoices, a product's batches, a closed bill's money): each answer is kept with the record it was read for and shown only
+  while that record is on screen, else its placeholders; only the newest request may answer; `reload()` after a save keeps
+  what is shown until the new answer comes. Why: each page kept "the latest answer", so a slow answer for Sara, tapped
+  just before Ali, listed Sara's bills under Ali (owner, 2026-12-09: "everything should belong to the same record").
+  `record.test.ts` refuses any page that reads such a part its own way; the Bill page (its one bill comes from its address)
+  and the customer table page (its one place) are the listed exceptions.
 - `allowed.ts` (`NotAllowedProvider`, `useNotAllowed`) — the buttons this login may not press, by their help id: the shared
   `Button` and `Switch` fade themselves for them, the same way as on a view-only screen. The staff shell fills it from the
   page's help marks (docs/staff/not-allowed.md). Why built in: a page added later cannot forget to fade a button.

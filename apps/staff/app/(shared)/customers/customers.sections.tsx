@@ -167,9 +167,9 @@ export function CustomerDetail({ t, language, s, touch, back }: P & { back?: { r
       <div className={styles.acts}>
         <Button touch={touch} data-help="customer-edit" onClick={(e) => s.open({ kind: "customer", customer: c }, e.currentTarget.getBoundingClientRect())}>{t("edit")}</Button>
         {d && <Button touch={touch} variant="quietDanger" data-help="debt-write-off"
-          onClick={(e) => s.open({ kind: "write_off", debt: d }, e.currentTarget.getBoundingClientRect())}>{t("write_off")}</Button>}
+          onClick={(e) => s.open({ kind: "write_off", debt: d, customer: c }, e.currentTarget.getBoundingClientRect())}>{t("write_off")}</Button>}
         {d && <Button touch={touch} variant="primary" data-help="debt-pay"
-          onClick={(e) => s.open({ kind: "pay", debt: d }, e.currentTarget.getBoundingClientRect())}>{t("pay_debt")}</Button>}
+          onClick={(e) => s.open({ kind: "pay", debt: d, customer: c }, e.currentTarget.getBoundingClientRect())}>{t("pay_debt")}</Button>}
       </div>
     </aside>
   );
@@ -205,7 +205,7 @@ export function Windows({ t, language, s, touch }: P) {
       </Modal>
       <Modal help={{ of: customersWindows.windows.debt, t }} open={!!dw} onClose={s.close} title={t(dw?.kind === "write_off" ? "write_off_title" : "pay_title")} icon={dw?.kind === "write_off" ? Trash2 : HandCoins}
         tone={dw?.kind === "write_off" ? "danger" : "accent"} closeLabel={t("close")} origin={s.origin} wide
-        context={dw && s.current ? `${s.current.name} · ${t("bill", { n: String(dw.debt.idBill) })}` : t("title")}
+        context={dw ? `${dw.customer.name} · ${t("bill", { n: String(dw.debt.idBill) })}` : t("title")}
         footer={dw?.kind === "write_off"
           ? <Button variant="danger" touch={touch} loading={s.busy} data-help="write-off-save" onClick={() => void s.saveDebt()}>
               <Icon icon={Trash2} />{t("write_off_save")}</Button>

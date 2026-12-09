@@ -9,9 +9,6 @@ What it is for: what the Inventory page needs from the database, as one interfac
   in the base currency; `isLow` under a quarter: a display rule only). A product's batches (newest first, with their
   invoice's currency and supplier's name) and the movements on them other than sales; the batches' costs only through read_costs('batch', ids) (COST READ RULE;
   a login without the right gets none and the stock still shows).
-- `forProduct`: the page shows a product's batches only from an answer read for the product in its heading, else its
-  placeholders (owner, 2026-12-08; tested in `apps/staff/app/(shared)/inventory/inventory.detail.test.ts`). Why: a slow
-  answer for Rice, tapped just before Flour, showed Rice's batches under "Flour", and Stock out took from a Rice batch.
 - `pickedGone`: the product open on the page is no longer in the list it holds (its last unit taken out under "In
   stock", a new filter or search), so the page closes it (owner, 2026-12-08; same test file). Why: a phone showed "Pick a
   product" with no Back.

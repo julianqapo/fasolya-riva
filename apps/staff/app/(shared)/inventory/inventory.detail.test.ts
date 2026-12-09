@@ -6,29 +6,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { forProduct, pickedGone } from "../../../../../shared/services/inventory.ts";
+import { pickedGone } from "../../../../../shared/services/inventory.ts";
 
 const RICE = 1, FLOUR = 2;
-const answerFor = (id: number) => ({ id, detail: null, error: null });
 
-test("an answer for the product tapped before is never shown under the new heading", () => {
-  assert.equal(forProduct(answerFor(RICE), FLOUR), null, "Rice's late answer under Flour shows loading");
-  assert.equal(forProduct(answerFor(RICE), null), null, "nothing picked: nothing shown");
-  assert.equal(forProduct(null, FLOUR), null, "no answer yet: loading");
-});
-
-test("the picked product's own answer is shown", () => {
-  const flour = answerFor(FLOUR);
-  assert.equal(forProduct(flour, FLOUR), flour);
-});
-
-test("the page reads its batches, errors and chosen batch only through forProduct", () => {
+// that an answer shows only under its own product is the shared rule of every page: shared/ui/record.test.ts
+test("the page reads its batches, errors and chosen batch only through useRecord, keyed by the product on screen", () => {
   const src = readFileSync(join(import.meta.dirname, "inventory.logic.ts"), "utf8");
-  assert.match(src, /const mine = forProduct\(answer, picked\);/);
-  assert.match(src, /const detail = mine\?\.detail \?\? null;/);
-  assert.match(src, /const detailError = mine\?\.error \?\? null;/);
-  // the stored answer always names the product it was read for
-  for (const m of src.matchAll(/setAnswer\(\{[^}]*/g)) assert.match(m[0], /^setAnswer\(\{ id,/, m[0]);
+  assert.match(src, /const record = useRecord\(picked, \(id\) => withTimeout\(db\.inventory\.product\(id\)\)\);/);
+  assert.match(src, /const detail = record\.data;/);
+  assert.match(src, /const batch = detail\?\.batches/);
 });
 
 // A product that left the list closes (owner, 2026-12-08). Why: Rice's last 3 kg taken out under "In stock" took it out of
@@ -45,6 +32,6 @@ test("the page closes a product that left the list, and reloads its batches befo
   const src = readFileSync(join(import.meta.dirname, "inventory.logic.ts"), "utf8");
   assert.match(src, /if \(pickedGone\(picked, rowsNow\)\) back\(\);/);
   // the list after the batches: a list that closes the product then drops that product's late answer
-  assert.match(src, /if \(picked !== null\) await loadDetail\(picked\); await load\(true\);/);
-  assert.match(src, /if \(picked !== null\) void loadDetail\(picked\); void load\(true\);/);
+  assert.match(src, /await reloadDetail\(\); await load\(true\);/);
+  assert.match(src, /void reloadDetail\(\); void load\(true\);/);
 });

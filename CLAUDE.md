@@ -1774,6 +1774,13 @@ know without watching the screen.
 - Every page has an error boundary: if one page crashes, it shows "Something went wrong" with
   "Try again", and the rest of the app keeps working.
 - Never lose what the user typed: on failure, the form keeps its values.
+- **ONE RECORD, ITS OWN ANSWER — strict (owner, 2026-12-09: "everything should belong to the same record").** What a
+  page shows for one record (a customer's debts, a supplier's invoices, a product's batches, a closed bill's money) is read
+  with the shared `useRecord` (`shared/ui/record.ts`): each answer is kept with the record it was read for and shown only
+  under that record, else its placeholders, and a window saves on the record it was opened for, never whoever is on screen
+  at Save. Checked before every commit (`shared/ui/record.test.ts`): a page that reads such a part its own way fails.
+  Why: each page kept "the latest answer". Example: a slow answer for Sara, tapped just before Ali, listed Sara's bills
+  under Ali, and Pay debt mixed the two.
 - Buttons that send data are disabled while their request runs, so one tap = one request.
   Why: a double tap must never create two orders or two payments.
   "Try again" after a timeout sends the same random request key as the first try (kept in

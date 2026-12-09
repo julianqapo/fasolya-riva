@@ -39,7 +39,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   still showing, staff would type the same thing again by hand.
 
 - **What is shown is what was read for it (owner, 2026-12-09):** the invoices are kept with the supplier they were read for,
-  and an invoice's contents with that invoice (`forPicked`, shared/services/suppliers.ts); anything else shows its
+  and an invoice's contents with that invoice (`useRecord`, shared/ui/record.ts); anything else shows its
   placeholders until its own answer comes, and an answer older than the newest request is dropped. Why: a slow answer for
   Al-Noor, tapped just before Baghdad Meat, listed Al-Noor's invoices under "Baghdad Meat", and a cashier paid one of them
   believing it was Baghdad Meat's. Each part has its own error and Try again.

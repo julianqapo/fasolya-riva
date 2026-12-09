@@ -15,6 +15,7 @@ import { amountText, parseAmount, roundMoney } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
+import { useRecord } from "@fasolya/ui/record";
 import { correctionsHelp } from "./corrections.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 
@@ -61,8 +62,6 @@ export function useCorrections(t: T) {
   const asked = useRef(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [base, setBase] = useState<Currency | null>(null);   // every bill total is in it
-  const [detail, setDetail] = useState<BillDetail | null>(null);
-  const [detailError, setDetailError] = useState<string | null>(null);
   const [win, setWin] = useState<Win | null>(null);
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [busy, setBusy] = useState(false);
@@ -100,11 +99,13 @@ export function useCorrections(t: T) {
 
   const rows = useMemo(() => page?.rows ?? [], [page]);
   const current = rows.find((b) => b.id === picked) ?? rows[0] ?? null;
-  const loadDetail = useCallback(async (id: number) => {
-    setDetailError(null);
-    try { setDetail(await withTimeout(db.bills.bill(id))); } catch (e) { setDetail(null); setDetailError(errorKey(errorCode(e))); }
-  }, [db]);
-  useEffect(() => { setDetail(null); if (current) void loadDetail(current.id); }, [current?.id, loadDetail]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // the picked bill's dishes and money, shown only under that bill, else its placeholders (useRecord, the one way every page
+  // reads one record's part). Why: each answer was drawn under whichever bill was picked when it came, so a slow answer for
+  // bill 412, tapped just before 415, showed 412's money under "415", and Money back saved on 412 (its id came from it).
+  const detailRecord = useRecord(current?.id ?? null, (id) => withTimeout(db.bills.bill(id)));
+  const detail: BillDetail | null = detailRecord.data;
+  const detailError = detailRecord.error ? errorKey(errorCode(detailRecord.error)) : null;
+  const reloadDetail = detailRecord.reload;
 
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w); key.current = null;
@@ -114,15 +115,15 @@ export function useCorrections(t: T) {
   const close = useCallback(() => setWin(null), []);
   const run = useCallback(async (work: () => Promise<unknown>, message: string) => {
     setBusy(true); setProblem(null);
-    try { await withTimeout(work()); toast(message); setWin(null); key.current = null; if (current) await loadDetail(current.id); await reloadRow(); }
+    try { await withTimeout(work()); toast(message); setWin(null); key.current = null; await reloadDetail(); await reloadRow(); }
     catch (e) {
       const c = errorCode(e); setProblem(c);
-      if (c === "REQUEST_KEY_REUSED") { key.current = null; if (current) void loadDetail(current.id); void reloadRow(); }   // REQUEST KEY RULE
-      if (c === "BILL_CHANGED" && current) void loadDetail(current.id);   // someone paid part of their tab: show what they owe now
+      if (c === "REQUEST_KEY_REUSED") { key.current = null; void reloadDetail(); void reloadRow(); }   // REQUEST KEY RULE
+      if (c === "BILL_CHANGED") void reloadDetail();   // someone paid part of their tab: show what they owe now
     }
     finally { setBusy(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toast, current, loadDetail]);
+  }, [toast, current, reloadDetail]);
   // the bill's new total after a correction, without losing the list's place
   const reloadRow = async () => {
     if (!current) return;
@@ -191,7 +192,7 @@ export function useCorrections(t: T) {
     offFirst: Math.max(0, roundMoney(offFirst)), tab,
     setTab: (id: number, v: { off?: boolean; amount?: string }) => { setForm((f) => ({ ...f, tab: { ...f.tab, [id]: { ...f.tab[id], ...v } } })); setProblem(null); },
     base, period, setPeriod, search, setSearch, loading: page === null && loadError === null, loadError, retry: () => void load(), rows, current, picked, pick: setPicked,
-    detail, detailError, retryDetail: () => { if (current) void loadDetail(current.id); },
+    detail, detailError, retryDetail: () => void detailRecord.retry(),
     sort, setSort, paging: { loaded: rows.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     win, origin, open, close, busy, problem,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },

@@ -21,6 +21,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   the note; their debts, oldest first, each bill and since when: a tap chooses the bill (an orange edge), the oldest
   chosen at first; **Edit**, **Write off** and **Pay debt** for the chosen bill. Why one bill at a time: a payment and
   a write-off are recorded against a bill (record_debt_payment, write_off_debt).
+  The debts shown are always the ones read for the customer in the heading, and a Pay debt or Write off window saves on the
+  customer it was opened for (`useRecord`, shared/ui/record.ts; owner, 2026-12-09). Why: a slow answer for Sara, tapped just
+  before Ali, listed Sara's bills under Ali, and Pay debt then mixed the two and was refused.
 - **Windows** (ADD AND CHANGE IN A WINDOW): Add customer (name, phone: a phone already saved finds that customer; a
   name another customer has, capitals ignored, is refused and staff write the full name, CUSTOMER_NAME_TAKEN: CUSTOMER
   NAME RULE. Why: with two "Omar", nobody knows whose debt is whose. Example: "omar" is refused while Omar is in the

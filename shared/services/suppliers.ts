@@ -76,11 +76,6 @@ export interface SuppliersDb {
   removeDiscount(requestKey: string, idInvoice: number): Promise<void>;
 }
 
-/** An answer is shown only under the supplier or invoice it was read for (inventory.ts forProduct does the same for a
- *  product); `picked` is the one now on screen, null: none. Why: the page kept whichever answer came last, so a slow answer
- *  for Al-Noor, tapped just before Baghdad Meat, listed Al-Noor's invoices under "Baghdad Meat", and the cashier paid one
- *  of them believing it was Baghdad Meat's (owner, 2026-12-09). */
-export const forPicked = <A extends { id: number }>(answer: A | null, picked: number | null) => (answer?.id === picked ? answer : null);
 
 /** What is still to pay on an invoice, in its currency; never below 0. */
 export const invoiceLeft = (i: { finalTotal: number; paid: number }) => Math.max(0, i.finalTotal - i.paid);

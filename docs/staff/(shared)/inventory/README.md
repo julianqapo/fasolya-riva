@@ -37,7 +37,7 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   still holds some is chosen first. Under them the stock outs, each with its kind, how many and the note (a cancelled
   one stays, faded).
   - The batches shown are always the ones read for the product in the heading; until that product's own answer comes,
-    the part shows its placeholders and Stock out, Correct and Delete wait (`forProduct`, owner, 2026-12-08). Why: the
+    the part shows its placeholders and Stock out, Correct and Delete wait (`useRecord`, shared/ui/record.ts; owner, 2026-12-08). Why: the
     heading changes on the tap, the batches when the database answers. Example: Rice tapped, then Flour, on slow Wi-Fi;
     Rice's late answer showed Rice's batches under "Flour", and Stock out took 2 kg from a Rice batch while it said Flour.
   - A product that leaves the list closes (`pickedGone`, owner, 2026-12-08): the phone goes back to the list, a large

@@ -15,11 +15,6 @@ export type StockItem = { id: number; name: LocalText; section: LocalText | null
   share: number; batches: number; expiry: string | null; costEach: number | null; value: number | null };
 /** Under a quarter of what its live batches held: shown as Low (a display rule only; the database keeps no minimum). */
 export const isLow = (x: StockItem) => x.left > 0 && x.share < 0.25;
-/** The chosen product's batches the screen may show: only an answer read for the product whose heading is shown (`picked`);
- *  anything else shows as still loading. Why: the heading changes on the tap, the batches when the database answers; a slow
- *  answer for Rice, tapped just before Flour, showed Rice's batches under "Flour", and Stock out took from a Rice batch
- *  while it said Flour (owner, 2026-12-08). */
-export const forProduct = <A extends { id: number }>(answer: A | null, picked: number | null) => (answer?.id === picked ? answer : null);
 /** The product open on the right has left the list the screen holds (its last unit taken out under "In stock", or a new
  *  filter or search), so the page closes it; `rows` null: the list is still loading, nothing is decided yet. Why: the
  *  page kept it open with no row to show, so a phone showed "Pick a product" with no Back and a large screen an empty

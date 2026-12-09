@@ -21,6 +21,7 @@
     "./reduce-motion": "./reduce-motion.tsx",
     "./view-only": "./view-only.ts",
     "./allowed": "./allowed.ts",
+    "./record": "./record.ts",
     "./to-webp": "./to-webp.ts",
     "./install": "./install.ts",
     "./install-state": "./install-state.tsx",

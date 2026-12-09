@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import { forProduct, pickedGone, type Batch, type LossKind, type Movement, type StockPage, type StockSort } from "@fasolya/services/inventory";
+import { pickedGone, type Batch, type LossKind, type Movement, type StockPage, type StockSort } from "@fasolya/services/inventory";
 import type { Sort } from "@fasolya/ui/components/Table";
 import type { Language } from "@fasolya/ui/i18n";
 import { amountText, parseAmount, parseQuantity } from "@fasolya/ui/i18n";
@@ -18,6 +18,7 @@ import { usePageAllowed } from "../../allowed.tsx";
 import { inventoryHelp } from "./inventory.help.ts";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
+import { useRecord } from "@fasolya/ui/record";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -29,10 +30,6 @@ export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}
 
 export type Filter = "all" | "in" | "out";
 type Win = { kind: "loss" | "correct" | "remove"; batch: Batch } | { kind: "movement"; movement: Movement } | { kind: "produce" };
-
-/** One answer for the chosen product's part: its batches and losses, or why they could not be read, with the product
- *  they belong to. */
-type Answer = { id: number; detail: { batches: Batch[]; movements: Movement[] } | null; error: string | null };
 
 // autoPick: a large screen and a tablet show the first product's batches at once, as in parked/apple-design/; a phone
 // opens a product only when it is tapped (its batches are a second screen)
@@ -59,10 +56,6 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   // a newer request makes an older one's answer stale (a search typed fast, a sort tapped twice)
   const asked = useRef(0);
   const [picked, setPicked] = useState<number | null>(null);
-  // the chosen product's batches, kept with the product they were read for (forProduct)
-  const [answer, setAnswer] = useState<Answer | null>(null);
-  // a newer read makes an older one's answer stale (Rice tapped, then Flour, or a reload after a save)
-  const detailAsked = useRef(0);
   // the batch Stock out, Correct and Delete act on (as designed: the three buttons sit under the product's heading);
   // by default the newest that still holds some
   const [chosen, setChosen] = useState<number | null>(null);
@@ -109,24 +102,19 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
     finally { setLoadingMore(false); }
   }, [data, loadingMore, ask]);
-  const loadDetail = useCallback(async (id: number) => {
-    const n = ++detailAsked.current;
-    setAnswer(null);
-    try {
-      const detail = await withTimeout(db.inventory.product(id));
-      if (n === detailAsked.current) setAnswer({ id, detail, error: null });
-    } catch (e) { if (n === detailAsked.current) setAnswer({ id, detail: null, error: errorKey(errorCode(e)) }); }
-  }, [db]);
-  const pick = useCallback((id: number) => { setPicked(id); setChosen(null); void loadDetail(id); }, [loadDetail]);
-  const back = useCallback(() => { detailAsked.current++; setPicked(null); setAnswer(null); }, []);
+  // the chosen product's batches and losses, shown only under that product: until its own answer comes, its placeholders,
+  // and Stock out, Correct and Delete wait (useRecord, the one way every page reads one record's part). Why: a slow answer
+  // for Rice, tapped just before Flour, showed Rice's batches under "Flour", and Stock out took from a Rice batch.
+  const record = useRecord(picked, (id) => withTimeout(db.inventory.product(id)));
+  const reloadDetail = record.reload;
+  const pick = useCallback((id: number) => { setPicked(id); setChosen(null); }, []);
+  const back = useCallback(() => { setPicked(null); }, []);
 
   const shown = useMemo(() => data?.rows ?? [], [data]);
   const counts = data?.counts ?? { all: 0, in: 0, out: 0 };
   const current = shown.find((i) => i.id === picked) ?? null;
-  // until the picked product's own answer comes, no batch: the part shows its placeholders, Stock out, Correct and Delete wait
-  const mine = forProduct(answer, picked);
-  const detail = mine?.detail ?? null;
-  const detailError = mine?.error ?? null;
+  const detail = record.data;
+  const detailError = record.error ? errorKey(errorCode(record.error)) : null;
   const batch = detail?.batches.find((b) => b.id === chosen) ?? detail?.batches.find((b) => b.left > 0) ?? detail?.batches[0] ?? null;
   // under the table: the live batches and their value over every matching product, not only those loaded
   const totals = { batches: data?.batches ?? 0, value: data?.value ?? null };
@@ -149,11 +137,11 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     try {
       await withTimeout(work()); toast(message); setWin(null); key.current = null;
       // the batches first, then the list: if the list then closes the product (pickedGone), its answer is dropped
-      if (picked !== null) await loadDetail(picked); await load(true);
+      await reloadDetail(); await load(true);
     } catch (e) {   // REQUEST KEY RULE: the first try was saved; show it, and give the next tap a new key
-      const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; if (picked !== null) void loadDetail(picked); void load(true); }
+      const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void reloadDetail(); void load(true); }
     } finally { setBusy(false); }
-  }, [toast, load, loadDetail, picked]);
+  }, [toast, load, reloadDetail]);
 
   const saveLoss = useCallback(async () => {
     if (win?.kind !== "loss") return;
@@ -194,7 +182,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     loading: data === null && loadError === null, loadError, retry: () => void load(), base: data?.base ?? null,
     shown, counts, totals, paging, costsSeen: data?.costsSeen ?? false,
     sort, setSort, filter, setFilter, search, setSearch, picked, pick, back, current, batch, chooseBatch: setChosen,
-    detail, detailError, retryDetail: () => picked !== null && void loadDetail(picked),
+    detail, detailError, retryDetail: () => void record.retry(),
     can, win, origin, open, close, busy, problem,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
     saveLoss, saveCorrect, removeBatch, cancelMovement, saveProduce,
