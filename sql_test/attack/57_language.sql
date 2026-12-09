@@ -19,14 +19,17 @@ BEGIN
 END $f$;
 
 -- G01 staff: a new row has none chosen; the owner picks Kurdish, then English; a retry saves the same once more
+-- everyone else's row before: the development project has staff who chose a language (Riva Test's owner chose English)
+SELECT md5(coalesce(string_agg(id_business || '.' || id || ':' || coalesce(language::text, ''), ',' ORDER BY id_business, id), '')) AS staff_others
+  FROM public.staff WHERE NOT (id_business = 901 AND is_admin) \gset
 SELECT is((SELECT language FROM public.staff WHERE id_business = 901 AND is_admin), NULL, 'G01 none chosen yet: the device keeps its own');
 SELECT atk.allowed(atk.owner(901), $$SELECT public.set_my_language('ku')$$, 'G01 allowed: Kurdish');
 SELECT is((SELECT language FROM public.staff WHERE id_business = 901 AND is_admin)::text, 'ku', 'G01 saved on their own row');
 SELECT atk.allowed(atk.owner(901), $$SELECT public.set_my_language('en')$$, 'G01 allowed: English');
 SELECT atk.allowed(atk.owner(901), $$SELECT public.set_my_language('en')$$, 'G01 allowed: the same again ("Try again")');
 SELECT is((SELECT language FROM public.staff WHERE id_business = 901 AND is_admin)::text, 'en', 'G01 English saved');
-SELECT is((SELECT count(*) FROM public.staff WHERE language IS NOT NULL AND NOT (id_business = 901 AND is_admin)), 0::bigint,
-  'G01 nobody else''s row changed, in this business or another');
+SELECT is((SELECT md5(coalesce(string_agg(id_business || '.' || id || ':' || coalesce(language::text, ''), ',' ORDER BY id_business, id), ''))
+  FROM public.staff WHERE NOT (id_business = 901 AND is_admin)), :'staff_others', 'G01 nobody else''s row changed, in this business or another');
 SELECT is((SELECT count(*) FROM public.log WHERE id_business = 901 AND table_name = 'staff' AND details ->> 'language' = 'en'), 2::bigint,
   'G01 each change leaves a Log row');
 
