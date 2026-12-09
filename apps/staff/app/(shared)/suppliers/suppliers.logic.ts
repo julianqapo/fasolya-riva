@@ -13,7 +13,7 @@ import { invoiceLeft, type Invoice, type InvoiceDetail, type InvoiceMoney, type 
   type SupplierPage, type SupplierSort, type SuppliersData } from "@fasolya/services/suppliers";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { pickText } from "@fasolya/services/text";
-import { amountText, parseAmount } from "@fasolya/ui/i18n";
+import { amountText, parseAmount, parseQuantity } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
 
@@ -28,12 +28,6 @@ export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}
 type Win =
   | { kind: "supplier"; supplier: Supplier | null } | { kind: "invoice" } | { kind: "receive" } | { kind: "pay" }
   | { kind: "money"; money: InvoiceMoney } | { kind: "discount" };
-
-/** A quantity typed in any digits, with "." or "٫" as the decimal point (up to 3 places, product_finish.quantity). */
-const quantityOf = (text: string) => {
-  const n = Number(text.trim().replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace("٫", "."));
-  return text.trim() && Number.isFinite(n) && n > 0 && Math.round(n * 1000) === n * 1000 ? n : null;
-};
 
 export function useSuppliers(t: T, language: string) {
   const { db } = useServices();
@@ -196,7 +190,7 @@ export function useSuppliers(t: T, language: string) {
   const saveReceive = useCallback(async () => {
     if (!inv) return;
     if (!receive.idProduct) return setProblem("PRODUCT_REQUIRED");
-    const quantity = quantityOf(receive.quantity);
+    const quantity = parseQuantity(receive.quantity);
     if (quantity === null) return setProblem("QUANTITY_REQUIRED");
     const total = parseAmount(receive.total);
     if (total === null) return setProblem("AMOUNT_REQUIRED");

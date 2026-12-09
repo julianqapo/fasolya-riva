@@ -11,7 +11,7 @@ import { errorCode, withTimeout } from "@fasolya/services/errors";
 import { forProduct, type Batch, type LossKind, type Movement, type StockPage, type StockSort } from "@fasolya/services/inventory";
 import type { Sort } from "@fasolya/ui/components/Table";
 import type { Language } from "@fasolya/ui/i18n";
-import { amountText, parseAmount } from "@fasolya/ui/i18n";
+import { amountText, parseAmount, parseQuantity } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
 
@@ -25,12 +25,6 @@ export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}
 
 export type Filter = "all" | "in" | "out";
 type Win = { kind: "loss" | "correct" | "remove"; batch: Batch } | { kind: "movement"; movement: Movement } | { kind: "produce" };
-
-/** A quantity typed in any digits, "." or "٫" as the point, up to 3 places (product_finish.quantity is numeric(14,3)). */
-export const quantityOf = (text: string) => {
-  const n = Number(text.trim().replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace("٫", "."));
-  return text.trim() && Number.isFinite(n) && n > 0 && Math.round(n * 1000) === n * 1000 ? n : null;
-};
 
 /** One answer for the chosen product's part: its batches and losses, or why they could not be read, with the product
  *  they belong to. */
@@ -147,14 +141,14 @@ export function useInventory(t: T, language: Language, autoPick = false) {
 
   const saveLoss = useCallback(async () => {
     if (win?.kind !== "loss") return;
-    const q = quantityOf(form.quantity);
+    const q = parseQuantity(form.quantity);
     if (q === null) return setProblem("QUANTITY_REQUIRED");
     const b = win.batch;
     await run(() => db.inventory.loss(keyNow(), form.kind, b.id, q, form.note.trim() || null), t(`toast.${form.kind}`));
   }, [win, form, run, db, t]);
   const saveCorrect = useCallback(async () => {
     if (win?.kind !== "correct") return;
-    const q = quantityOf(form.quantity);
+    const q = parseQuantity(form.quantity);
     if (q === null) return setProblem("QUANTITY_REQUIRED");
     const total = parseAmount(form.total);
     if (total === null) return setProblem("AMOUNT_REQUIRED");
@@ -173,7 +167,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   }, [win, form.note, run, db, t]);
   const saveProduce = useCallback(async () => {
     if (!current || !data) return;
-    const q = quantityOf(form.quantity);
+    const q = parseQuantity(form.quantity);
     if (q === null) return setProblem("QUANTITY_REQUIRED");
     const total = parseAmount(form.total);
     if (total === null) return setProblem("AMOUNT_REQUIRED");

@@ -84,6 +84,20 @@ export function parseAmount(text: string): number | null {
   return Number.isFinite(value) && value <= 1e15 ? value : null;   // NUMBER LIMIT RULE
 }
 
+/** What a person typed as a quantity (every quantity column is numeric(14,3)), or null when it is not one: the digits of
+ *  every language, "." or "٫" as the point, up to 3 decimals, more than 0 and below 100,000,000,000 (NUMBER LIMIT RULE).
+ *  Unlike an amount, "," is refused, never a thousands mark: "1,5 kg" could mean 1.5 or 15. The text's shape is checked,
+ *  never n × 1000 (owner, 2026-12-08). Why: 1.005 × 1000 is 1004.999… in a computer, so 1.005 kg was refused; Persian
+ *  digits (Kurdish keyboards) were not read; and a plain Number() took "1e3" as 1000 and "0x10" as 16. */
+export function parseQuantity(text: string): number | null {
+  const normal = text.trim()
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/٫/g, ".");
+  if (!/^\d+(\.\d{0,3})?$/.test(normal)) return null;
+  const value = Number(normal);
+  return value > 0 && value < 1e11 ? value : null;
+}
+
 /** An amount as a person types it back (no thousands marks, no trailing zeros): 1.5 is "1.5", 15000 is "15000". */
 export function amountText(amount: number): string {
   return String(roundMoney(amount));

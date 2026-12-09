@@ -2,7 +2,9 @@
 // (ui-instructions.txt section 4).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTranslator, applyLanguage, parseAmount, amountText, groupAmount, ungroupAmount, formatMoney, roundMoney, formatNumber, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createTranslator, applyLanguage, parseAmount, parseQuantity, amountText, groupAmount, ungroupAmount, formatMoney, roundMoney, formatNumber, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
 
 test("Arabic is the default; ar, syr and ku are right to left, en left to right", () => {
   assert.equal(DEFAULT_LANGUAGE, "ar");
@@ -48,6 +50,39 @@ test("dates are written in the business's time zone", () => {
   const d = new Date("2026-11-26T19:30:00Z");
   assert.match(formatDateTime(d, "en", "Asia/Baghdad", { hour: "2-digit", minute: "2-digit", hour12: false }), /22:30/);
   assert.match(formatDateTime(d, "en", "America/Toronto", { hour: "2-digit", minute: "2-digit", hour12: false }), /14:30/);
+});
+
+test("a quantity is read by the shape of what was typed, in any language's digits (owner, 2026-12-08)", () => {
+  assert.equal(parseQuantity("1.005"), 1.005);                  // 1.005 × 1000 is 1004.999… in a computer: was refused
+  assert.equal(parseQuantity("1.001"), 1.001);
+  assert.equal(parseQuantity(" 12 "), 12);
+  assert.equal(parseQuantity("۳"), 3);                          // Persian digits (Kurdish keyboards): were not read
+  assert.equal(parseQuantity("٣"), 3);                          // Arabic digits
+  assert.equal(parseQuantity("۱٫۵"), 1.5);                      // the Arabic decimal point
+  assert.equal(parseQuantity("2."), 2);                         // still typing
+  assert.equal(parseQuantity("99999999999.999"), 99999999999.999);   // the largest numeric(14,3)
+  for (const bad of ["0x10", "1e3", "0b11", "0o7", "Infinity", "1,5", "1 000", "0", "0.000", "-2", "+2", "1.0005", ".5",
+    "1.2.3", "abc", "", "100000000000"])
+    assert.equal(parseQuantity(bad), null, `"${bad}" is not a quantity`);
+});
+
+test("no page reads typed numbers with its own copy of the digit reader", () => {
+  // The quantity readers of Inventory and Suppliers were two copies of one mistake (owner, 2026-12-08). These three still
+  // read a table number, an exchange rate and a bill number on their own, waiting for the owner's OK to use the shared
+  // readers; the list only shrinks.
+  const waiting = new Set(["apps/staff/app/(restaurant)/floor/floor.logic.ts", "apps/staff/app/(shared)/settings/settings.logic.ts",
+    "apps/staff/app/(shared)/corrections/corrections.logic.ts"]);
+  const root = join(import.meta.dirname, "..", "..");
+  const found: string[] = [];
+  const walk = (dir: string) => {
+    for (const e of readdirSync(join(root, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${e.name}`;
+      if (e.isDirectory()) { if (e.name !== "node_modules" && !e.name.startsWith(".")) walk(rel); }
+      else if (/\.tsx?$/.test(e.name) && !e.name.endsWith(".test.ts") && readFileSync(join(root, rel), "utf8").includes("0x0660")) found.push(rel);
+    }
+  };
+  walk("apps");
+  assert.deepEqual(found.filter((f) => !waiting.has(f)), [], "use parseQuantity or parseAmount from shared/ui/i18n.ts");
 });
 
 test("an amount is read as people type it, in any language's digits, as a plain number", () => {
