@@ -358,7 +358,7 @@ function CloseTop({ t, language, s, touch }: P) {
       </Reveal>
       <Choice label={t("close.part")} hideLabel value={s.way} data-help="close-way" touch={touch} fill onPick={s.chooseWay}
         options={[{ id: "pay", label: t("close.way.pay"), icon: Banknote }, { id: "debt", label: t("close.way.debt"), icon: Users },
-          // only for a login that may save it (write_off_bill): nobody fills in what they cannot save
+          // only for a login that may save it (corrections): nobody fills in what they cannot save
           ...(s.canWriteOff ? [{ id: "write_off" as const, label: t("close.way.write_off"), icon: Ban }] : [])]} />
     </>
   );

@@ -54,7 +54,7 @@ kitchen, what was paid, what is left, and closing it.
   **Close bill**: Total, Paid and Still to settle at the top, then three parts in any mix: Payment (each one saved at once
   with Save payment), Debt (a customer and an amount; the list narrows as a name or phone is typed, and a new customer's name may not be another's, capitals ignored:
   CUSTOMER_NAME_TAKEN, CUSTOMER NAME RULE, so staff pick that one or write the full name. A new customer is saved before
-  the close and stays chosen, so if the close is refused, Try again closes on them instead of adding them twice) and Write-off (an amount and a reason; shown only to a login that holds write_off_bill, read once with the page through
+  the close and stays chosen, so if the close is refused, Try again closes on them instead of adding them twice) and Write-off (an amount and a reason; shown only to a login that holds corrections, "Write-offs, corrections and refunds" (one permission for every write-off, owner 2026-12-09: with two, a login refused a bill's write-off closed it as a debt and wrote the debt off), read once with the page through
   the Staff service's `holds`, so nobody fills in what they cannot save: WRITE-OFF PERMISSION RULE). The debt and the write-off typed come off what is
   left first: the payment's amount, "Exactly …" and its extra are measured against what remains (0232), and an amount the
   window filled in follows it while the debt is typed. Why: otherwise the debtor's part looked like the payer's extra, and

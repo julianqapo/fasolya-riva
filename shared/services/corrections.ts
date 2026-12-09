@@ -31,7 +31,7 @@ export interface CorrectionsDb {
     tab?: TabPart[] | null): Promise<void>;
   /** A payment saved wrong: the right method and amount (in its own currency). A gap is settled in the same call: paid
    *  short is written off, paid above goes back by `method` (off the tabs first, `tab`). Errors: NOTE_REQUIRED, INVALID_VALUE
-   *  (nothing changes), ALREADY_CANCELLED, NO_PERMISSION (a write-off needs write_off_bill), INSUFFICIENT_FUNDS,
+   *  (nothing changes), ALREADY_CANCELLED, NO_PERMISSION (a write-off needs corrections), INSUFFICIENT_FUNDS,
    *  CURRENCY_INACTIVE (the payment's currency is turned off: turn it on again, 0260), and those of refund. */
   fixPayment(requestKey: string, idMoney: number, method: PaymentMethod, amount: number, oldAmount: number, note: string, tab?: TabPart[] | null): Promise<void>;
 }

@@ -8,7 +8,7 @@
 --            and saves a corrected copy (id_corrected_transaction). Same currency and amount keep the original's rate.
 --            A payment's change rows are cancelled and saved again with the new payment; a debt payment's change too (0258),
 --            cancelled before the copy is saved, and the copy then takes off the debt only what stays. On a closed bill any gap is
---            settled in the same call: paid short → 'write_off' (needs 'write_off_bill') or 'debt' (p_id_business_customer);
+--            settled in the same call: paid short → 'write_off' (with 'corrections', like the rest) or 'debt' (p_id_business_customer);
 --            paid above → MONEY BACK with p_settle_way as the refund method.
 -- INPUTS:    p_request_key; the row; the right method / customer / currency / amount (NULL = keep); how a gap is settled; a note
 -- INPUTS (0253): p_debts, whose tab the money comes off and how much: [{"id_business_customer", "amount"}] (base currency);
@@ -124,9 +124,7 @@ BEGIN
       v_gap := r.final_total - r.paid;
       SELECT id INTO v_base FROM public.currency WHERE id_business = l.o_id_business AND is_base;
       IF v_gap > 0 AND p_settle_way = 'write_off' THEN
-        IF NOT public.fn_has_permission(l.o_id_business, l.o_id_staff, 'write_off_bill') THEN
-          PERFORM public.fn_raise('NO_PERMISSION', 'permission write_off_bill needed', 'staff', l.o_id_staff);
-        END IF;
+        -- ONE WRITE-OFF PERMISSION (0261): 'corrections', which this whole function already needs, covers the write-off too
         INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount, amount_in_base_currency, id_staff, note)
         VALUES (l.o_id_business, o.id_reservation, v_base, 1, 'write_off', v_gap, 0, l.o_id_staff, p_note);
         v_settled := pg_catalog.jsonb_build_object('write_off', v_gap);

@@ -45,7 +45,7 @@ a closed business (`BUSINESS_CLOSED`), and on the cloud copy of a hybrid busines
 
 ### 2.1 Staff permission codes
 
-`take_orders, take_payment, give_discount, cancel_order_line, cancel_payment, write_off_bill, corrections,
+`take_orders, take_payment, give_discount, cancel_order_line, cancel_payment, write_off_bill (retired, 0261: nothing checks it), corrections,
 online_orders, manage_customers, manage_menu, manage_places, manage_printers, receive_stock, pay_suppliers,
 cancel_supplier_payment, stock_loss, expenses, cancel_expense, cash_drawer, cancel_cash_drawer,
 view_reports, grant_permissions`. The owner holds all of them.
@@ -86,9 +86,9 @@ view_reports, grant_permissions`. The owner holds all of them.
 | | cancel a line | cancel_order_line | cancel_order_line | parent only, once | WASTED LINE RULE |
 | | discount | set_discount / remove_discount (bill) | give_discount | bill open; percent 1–100 | DISCOUNT |
 | | payment (change, tip) | record_payment [K] | take_payment | rate exists; drawer of change ≥ 0 | CHANGE GIVEN BACK, TIP RULE |
-| | close | close_bill [K] | take_payment (+ write_off_bill for a write-off) | settled exactly; debt only on an active customer; on one with the app only from the request they confirmed, for this bill and amount; takeaway not 'preparing' | CLOSED BILL BALANCE, DEBT CONFIRMED FIRST |
+| | close | close_bill [K] | take_payment (+ corrections for a write-off, 0261) | settled exactly; debt only on an active customer; on one with the app only from the request they confirmed, for this bill and amount; takeaway not 'preparing' | CLOSED BILL BALANCE, DEBT CONFIRMED FIRST |
 | | cancel a payment | cancel_transaction | cancel_payment | once; change goes with its payment | REVERSAL RULE |
-| | correct a payment | correct_transaction [K] | corrections (+ write_off_bill) | | CORRECTIONS |
+| | correct a payment | correct_transaction [K] | corrections (its write-off too, 0261) | | CORRECTIONS |
 | | return items / refund closed bill | return_items [K], refund_bill [K] | corrections | MONEY BACK order; an open bill's return gives no money back | MONEY BACK, OPEN BILL RULE |
 | Customer debt | find / create / update customer | find_or_create_business_customer, find_or_create_app_business_customer (cloud), update_business_customer | manage_customers | app customer only from a join; remove only without debt | DEBT RULE |
 | | pay back | record_debt_payment [K] | take_payment | ≤ open debt of that bill; cash change < money handed over (0258) | BILL DEBT RULE, CHANGE GIVEN BACK RULE |

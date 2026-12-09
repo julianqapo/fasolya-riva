@@ -126,7 +126,7 @@ export interface BillsDb {
    *  change typed and none kept), BILL_ALREADY_PAID (money typed but nothing left to pay: another tablet paid meanwhile;
    *  nothing saved, 0257), ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE,
    *  INVALID_VALUE (one person twice on the tab), NEGATIVE_VALUE,
-   *  CASH_BACK_TOO_BIG, NO_PERMISSION (a write-off without write_off_bill), BILL_CLOSED; for a debt on a
+   *  CASH_BACK_TOO_BIG, NO_PERMISSION (a write-off without corrections), BILL_CLOSED; for a debt on a
    *  customer with the app: DEBT_NEEDS_CONFIRMATION (picked from the list, not asked), DEBT_NOT_CONFIRMED, DEBT_DENIED,
    *  DEBT_AMOUNT_CHANGED, NOT_FOUND (the request was taken back), CUSTOMER_NAME_TAKEN (their name is another customer's: give
    *  `name`), DEBT_NEEDS_INTERNET (the shop PC cannot ask the cloud). */

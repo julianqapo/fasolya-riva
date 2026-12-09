@@ -4,7 +4,7 @@ What it is for: fixing a bill that is already closed: money back for a complaint
 wrong. Every business type uses it. (A customer's debt is written off on the Customers page.)
 
 - Who sees it: staff with `corrections` (list_closed_bills, refund_bill, return_items and correct_transaction refuse
-  others); a payment fixed to a smaller amount writes the gap off, which also needs `write_off_bill`.
+  others); a payment fixed to a smaller amount writes the gap off, which this page's permission, `corrections`, covers too (ONE WRITE-OFF PERMISSION RULE, 0261).
 - Data: `shared/services/corrections.ts` (`page`: list_closed_bills, sorted, counted and paged by the database, TABLE READ
   RULE; `refund`, `returnItems`, `fixPayment`), `bills.bill` for the bill's items and money rows, and `customers.currencies`
   for the base currency the totals are in.

@@ -52,17 +52,17 @@ test("permissions: the owner gives one and takes it back; the owner's own are lo
   assert.equal(await code(owner.setPermission((await nour()).id, 999999, true)), "NOT_FOUND");
 });
 
-test("holds: what the Close window asks before it shows Write-off, as fn_has_permission answers it", { skip }, async () => {
+test("holds: what the Close window asks before it shows Write-off (corrections, 0261), as fn_has_permission answers it", { skip }, async () => {
   const { staff, permissions } = await owner.load();
-  const writeOff = permissions.find((p) => p.code === "write_off_bill")!.id;
+  const writeOff = permissions.find((p) => p.code === "corrections")!.id;
   const me = staff.find((s) => s.isOwner)!, n = await nour();
-  assert.equal(await owner.holds(me.id, "write_off_bill"), true, "the owner holds every permission");
-  assert.equal(await waiter.holds(n.id, "write_off_bill"), false, "a new hire holds none");
+  assert.equal(await owner.holds(me.id, "corrections"), true, "the owner holds every permission");
+  assert.equal(await waiter.holds(n.id, "corrections"), false, "a new hire holds none");
   await owner.setPermission(n.id, writeOff, true);
-  assert.equal(await waiter.holds(n.id, "write_off_bill"), true, "given");
+  assert.equal(await waiter.holds(n.id, "corrections"), true, "given");
   assert.equal(await waiter.holds(n.id, "take_orders"), false, "only the one given");
   await owner.setPermission(n.id, writeOff, false);
-  assert.equal(await waiter.holds(n.id, "write_off_bill"), false, "taken back");
+  assert.equal(await waiter.holds(n.id, "corrections"), false, "taken back");
 });
 
 test("allowed: every permission's name and the codes this login holds, as holds answers each", { skip }, async () => {

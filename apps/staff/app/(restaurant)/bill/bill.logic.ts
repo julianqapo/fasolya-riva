@@ -53,7 +53,7 @@ export function useBill(t: T, language: string) {
   usePageAllowed(billHelp);
   const { db } = useServices();
   const { session } = useSession();
-  // Write-off is shown only to a login that may save it (write_off_bill; the owner holds all), read once with the page so
+  // Write-off is shown only to a login that may save it ('corrections', the one write-off permission: ONE WRITE-OFF PERMISSION RULE; the owner holds all), read once with the page so
   // the Close window opens with its parts already right. Why: a waiter who types an amount and a reason, then gets "no
   // permission", has wasted the customer's time. The database still checks it (WRITE-OFF PERMISSION RULE).
   const [canWriteOff, setCanWriteOff] = useState(false);
@@ -61,7 +61,7 @@ export function useBill(t: T, language: string) {
     if (!session) return;
     if (session.isOwner) { setCanWriteOff(true); return; }
     let live = true;
-    void withTimeout(db.staff.holds(session.idStaff, "write_off_bill")).then((y) => { if (live) setCanWriteOff(y); }).catch(() => undefined);
+    void withTimeout(db.staff.holds(session.idStaff, "corrections")).then((y) => { if (live) setCanWriteOff(y); }).catch(() => undefined);
     return () => { live = false; };
   }, [db, session]);
   const toast = useToast();

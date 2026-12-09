@@ -30,7 +30,7 @@
 -- LOCKS:     business lock and staff row, request_key; the bill FOR UPDATE (it also holds the bill's debt requests: every
 --            staff writer of one takes the bill first); the business customer FOR UPDATE (bill → customer; several: all of
 --            them first, in id order, fn_close_debts); the tracking row FOR UPDATE (by its trigger)
--- CHECKS:    permission 'take_payment', and 'write_off_bill' for a write-off with a note (WRITE-OFF PERMISSION
+-- CHECKS:    permission 'take_payment', and 'corrections' for a write-off with a note (WRITE-OFF PERMISSION
 --            RULE, NOTE_REQUIRED); bill in this business (NOT_FOUND) and still open (BILL_CLOSED); a valid
 --            way (INVALID_VALUE); amounts only with 'split', each 0 or more (INVALID_VALUE, NEGATIVE_VALUE), together
 --            exactly what is left (BILL_UNPAID); a debt only on an active customer (CUSTOMER_INACTIVE); settled exactly
@@ -155,8 +155,9 @@ BEGIN
     v_settled := v_settled || pg_catalog.jsonb_build_object('debt', v_debt, 'id_business_customer', v_cust);
   END IF;
   IF v_wo > 0 THEN
-    IF NOT public.fn_has_permission(l.o_id_business, l.o_id_staff, 'write_off_bill') THEN
-      PERFORM public.fn_raise('NO_PERMISSION', 'permission write_off_bill needed', 'staff', l.o_id_staff);
+    -- ONE WRITE-OFF PERMISSION (0261): 'corrections', the one that also writes off a customer's debt (write_off_debt)
+    IF NOT public.fn_has_permission(l.o_id_business, l.o_id_staff, 'corrections') THEN
+      PERFORM public.fn_raise('NO_PERMISSION', 'permission corrections needed to write off', 'staff', l.o_id_staff);
     END IF;
     IF pg_catalog.btrim(COALESCE(p_note, '')) = '' THEN
       PERFORM public.fn_raise('NOTE_REQUIRED', 'a write-off needs a note saying why', 'reservation', p_id_reservation);

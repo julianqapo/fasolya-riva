@@ -37,8 +37,10 @@
 --     take_payment       payments, debt payments, tips, close a bill
 --     cancel_payment     cancel a bill's payment (cancel_transaction)
 --     give_discount      set or remove a bill's discount
---     write_off_bill     close a bill with a write-off (WRITE-OFF PERMISSION RULE)
---     corrections        correct_transaction, return_items, refund_bill, write_off_debt
+--     write_off_bill     retired (0261): no function checks it and the staff page does not show it; the row stays,
+--                        since access_permission rows point to it (ONE WRITE-OFF PERMISSION RULE)
+--     corrections        write-offs, corrections and refunds: close a bill with a write-off (WRITE-OFF PERMISSION RULE),
+--                        correct_transaction, return_items, refund_bill, write_off_debt (one permission, owner 2026-12-09)
 --     online_orders      approve or reject app orders, order status, cancel an online order
 --     grant_permissions  give or take away permissions the caller holds (GRANT LIMIT RULE)
 --     receive_stock      supplier invoices, receive stock, correct a batch
@@ -79,7 +81,7 @@ INSERT INTO public.access_list (id, code, name) VALUES
   ( 4, 'cancel_payment',          '{"en":"Cancel payments","ar":"إلغاء المدفوعات","syr":"ܒܛܠܬܐ ܕܦܘܪ̈ܥܢܐ","ku":"هەڵوەشاندنەوەی پارەدان"}'),
   ( 5, 'give_discount',           '{"en":"Give discounts","ar":"منح الخصومات","syr":"ܝܗܒܬܐ ܕܒܨܪܘܢܐ","ku":"داشکاندن"}'),
   ( 6, 'write_off_bill',          '{"en":"Write off a bill","ar":"شطب الفاتورة","syr":"ܫܒܩܬܐ ܕܚܘܫܒܢܐ","ku":"لابردنی پسوولە"}'),
-  ( 7, 'corrections',             '{"en":"Corrections and refunds","ar":"التصحيحات والاسترجاع","syr":"ܬܘܪ̈ܨܐ ܘܦܢܝ̈ܬܐ","ku":"ڕاستکردنەوە و گەڕاندنەوەی پارە"}'),
+  ( 7, 'corrections',             '{"en":"Write-offs, corrections and refunds","ar":"الشطب والتصحيحات والاسترجاع","syr":"ܫܒܩܬ̈ܐ، ܬܘܪ̈ܨܐ ܘܦܢܝ̈ܬܐ","ku":"لابردن، ڕاستکردنەوە و گەڕاندنەوەی پارە"}'),
   ( 8, 'online_orders',           '{"en":"Online orders","ar":"الطلبات عبر الإنترنت","syr":"ܛܠܒ̈ܬܐ ܡܢ ܐܦܠܝܩܐܝܫܢ","ku":"داواکاری ئۆنلاین"}'),
   ( 9, 'grant_permissions',       '{"en":"Give permissions","ar":"منح الصلاحيات","syr":"ܝܗܒܬܐ ܕܐܘ̈ܡܢܘܬܐ","ku":"پێدانی دەسەڵات"}'),
   (10, 'receive_stock',           '{"en":"Receive stock","ar":"استلام المخزون","syr":"ܩܒܠܬܐ ܕܐܘܨܪܐ","ku":"وەرگرتنی کاڵا"}'),

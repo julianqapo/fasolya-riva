@@ -944,9 +944,9 @@ WRITE-FLOW RULE:
                                   - The owner's row is never changed (ADMIN_LOCKED, OWNER ROW RULE).
                                 Why: the owner can let a trusted staff member hand out access
                                 without handing over the whole business. Example: Karim holds
-                                'take_payment' and 'grant_permissions' but not 'write_off_bill';
+                                'take_payment' and 'grant_permissions' but not 'corrections';
                                 he can let a new waiter take payments, but he can never give
-                                'write_off_bill' to anyone, himself included.
+                                'corrections' (write-offs) to anyone, himself included.
                                 (Replaced: OWN_PERMISSIONS refused every change to the caller's
                                 own permissions, and any staff member with the staff permission
                                 could give any permission.)
@@ -1367,13 +1367,13 @@ WRITE-FLOW RULE:
                                    screen said "Something went wrong".
                                    WRITE-OFF PERMISSION RULE (closed decision): a
                                    write_off row needs the caller to hold the
-                                   'write_off_bill' permission (an access_list entry
+                                   'corrections' permission (an access_list entry
                                    the owner gives), checked by the permission
                                    check on top of closing the bill, and a note saying
                                    why ("complaint", "staff meal"); without it, NO_PERMISSION
                                    and nothing is saved. A cashier closes with a
                                    payment or a debt as before. Only a login that holds
-                                   'write_off_bill' sees Write-off in the Close window
+                                   'corrections' sees Write-off in the Close window
                                    (owner, 2026-12-05); when one is needed, someone who
                                    holds it closes that bill on their own login, so the
                                    Log row names them. Why: a waiter who typed an amount
@@ -1391,6 +1391,19 @@ WRITE-FLOW RULE:
                                    matches, and the write-off hides among the comped
                                    meals. (Replaced: any staff member who could close a
                                    bill could write off any amount.)
+                                   ONE WRITE-OFF PERMISSION RULE (owner, 2026-12-09,
+                                   0261): writing off a bill (here, and
+                                   correct_transaction's short payment) and writing
+                                   off a customer's debt (write_off_debt) need the same
+                                   permission, 'corrections' ("Write-offs, corrections
+                                   and refunds"). Why: both mean the money never comes;
+                                   with two permissions, a login refused one did the
+                                   other. Example: Omar may not write off his friend's
+                                   15,000 bill; he closed it as Ahmed's debt, then wrote
+                                   off Ahmed's debt. 'write_off_bill' is retired: no
+                                   function checks it and the staff page does not show
+                                   it. (Replaced: 'write_off_bill' for a bill's
+                                   write-off, 'corrections' for a debt's.)
                                    If remaining < 0 (paid above the total, allowed
                                    while the bill was open: OPEN BILL RULE), give
                                    the extra back: one 'refund' row of −remaining,
@@ -1523,7 +1536,7 @@ WRITE-FLOW RULE:
                                   never an input). On a closed bill, any gap this leaves
                                   between paid and final_total is settled in the same call, the
                                   way close_bill settles a bill: paid short → settle_way
-                                  'write_off' (the business forgives it; needs 'write_off_bill',
+                                  'write_off' (the business forgives it; needs 'corrections',
                                   WRITE-OFF PERMISSION RULE) or 'debt' (on the
                                   id_business_customer given, an active one, DEBT RULE); paid
                                   above → the extra goes back as MONEY BACK says (off what the
@@ -2049,7 +2062,7 @@ owner and staff with permissions, owner's decision 2026-11-21.)
   triggers hold even if a function has a bug. Example: with a buggy staff function or an edit
   screen built with every field, Karim could tick is_admin on his own row and take the owner's powers, or suspend the owner's row so
   the owner is refused on every action (STAFF STILL ACTIVE RULE); or he gives himself
-  'write_off_bill'.
+  'corrections' to write off bills.
 
 FINANCE READ RULE (closed decision, 2026-11-22): staff read the money tables only with a money
 permission; the owner always can (0038). Each table opens with view_reports or the permission of
@@ -3188,7 +3201,7 @@ ERROR LAYERS RULE (closed decision):
   email code, OWNER REAUTH RULE), WEAK_PASSWORD (a new staff or owner POS password that is too weak,
   STAFF PASSWORD RULE),
   NO_PERMISSION (the staff
-  member does not hold the permission the action needs, e.g. 'write_off_bill', WRITE-OFF
+  member does not hold the permission the action needs, e.g. 'corrections' for a write-off, WRITE-OFF
   PERMISSION RULE), NEGATIVE_VALUE (a price or
   cost below 0: set_product_price, receive_stock), STAFF_INACTIVE (a suspended
   or removed staff member, or a switched-off permission, STAFF STILL ACTIVE RULE), NOT_SEATED (checkout_order:

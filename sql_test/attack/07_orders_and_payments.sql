@@ -909,7 +909,7 @@ SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_r
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split', p_id_business_customer => 5000,
   p_debt_amount => 6000, p_write_off_amount => 4000)$$, :k15), 'NOTE_REQUIRED', 'K15 a write-off with no note');
 SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split', p_id_business_customer => 5000,
-  p_debt_amount => 6000, p_write_off_amount => 4000, p_note => 'regular')$$, :k15), 'NO_PERMISSION', 'K15 a waiter without write_off_bill writes off part');
+  p_debt_amount => 6000, p_write_off_amount => 4000, p_note => 'regular')$$, :k15), 'NO_PERMISSION', 'K15 a waiter without corrections (the write-off permission) writes off part');
 SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split', p_id_business_customer => 5000,
   p_debt_amount => 6000, p_write_off_amount => 4000, p_note => 'regular')$$, :k15), 'NOT_FOUND', 'K15 another business''s staff on this bill');
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'split', p_id_business_customer => 5000,
@@ -1169,6 +1169,43 @@ SELECT atk.allowed(atk.owner(901), format($$SELECT public.correct_transaction(ge
   'K23 allowed once pounds are on: the payment is fixed to cash');
 SELECT is((SELECT balance FROM public.business_summary WHERE id_business = 901 AND id_currency = :gbp), 15::numeric(19,3), 'K23 £15 now in the pound drawer');
 SELECT is(atk.drift(), '', 'K23 every cache still matches its rows');
+
+-- K24 (0261, ONE WRITE-OFF PERMISSION RULE): every write-off needs 'corrections'. Before, a bill's write-off needed
+-- 'write_off_bill' and a debt's 'corrections', so a login refused one did the other: Omar (5001) could not write off his
+-- friend's 15,000 bill, closed it as Ahmed's debt, then wrote off Ahmed's debt.
+SELECT atk.allowed(atk.owner(901), $$SELECT public.set_staff_permission(5001, 3, true)$$, 'K24 setup: Omar takes payments');
+SELECT atk.allowed(atk.owner(901), $$SELECT public.set_staff_permission(5001, 6, true)$$, 'K24 setup: Omar holds the retired write_off_bill');
+SELECT pg_temp.k12_bill() AS k24a \gset
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'write_off', p_note => 'friend')$$, :k24a),
+  'NO_PERMISSION', 'K24 write_off_bill alone no longer writes off a bill (fails before 0261: allowed)');
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'debt', p_id_business_customer => 5000)$$, :k24a),
+  'K24 Omar closes it as Ahmed''s debt');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.write_off_debt(gen_random_uuid(), 5000, %s, 15000, 'friend')$$, :k24a),
+  'NO_PERMISSION', 'K24 and cannot write off Ahmed''s debt either');
+SELECT is(public.fn_bill_open_debt(901, :k24a, 5000), 15000::numeric, 'K24 Ahmed still owes the 15,000');
+-- with 'corrections' (write_off_bill taken away), every write-off works: a bill's, a debt's, a short payment's
+SELECT atk.allowed(atk.owner(901), $$SELECT public.set_staff_permission(5001, 6, false)$$, 'K24 setup: write_off_bill taken away');
+SELECT atk.allowed(atk.owner(901), $$SELECT public.set_staff_permission(5001, 7, true)$$, 'K24 setup: Omar given corrections');
+SELECT pg_temp.k12_bill() AS k24b \gset
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'write_off', p_note => 'complaint')$$, :k24b),
+  'K24 allowed with corrections: a bill written off (fails before 0261: NO_PERMISSION)');
+SELECT is((SELECT sum(amount) FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :k24b AND type = 'write_off'),
+  15000::numeric(19,3), 'K24 the whole 15,000 written off');
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.write_off_debt(gen_random_uuid(), 5000, %s, 15000, 'moved away')$$, :k24a),
+  'K24 allowed with corrections: Ahmed''s debt written off');
+SELECT is(public.fn_bill_open_debt(901, :k24a, 5000), 0::numeric, 'K24 Ahmed owes nothing on it');
+SELECT pg_temp.k12_bill() AS k24c \gset
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 15000, 5000, 'cash')$$, :k24c),
+  'K24 setup: 15,000 cash closes a bill');
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.correct_transaction(gen_random_uuid(), %s, NULL, NULL, NULL, 10000, 'write_off', 'typed 15,000, was 10,000')$$,
+  (SELECT id FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :k24c AND type = 'payment')),
+  'K24 allowed with corrections: a short payment''s 5,000 written off (fails before 0261: NO_PERMISSION)');
+SELECT is((SELECT sum(amount) FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :k24c AND type = 'write_off'),
+  5000::numeric(19,3), 'K24 5,000 written off');
+SELECT is(atk.drift(), '', 'K24 every cache still matches its rows');
+-- guard: no function checks the retired permission again, so a new write-off cannot slip back to it
+SELECT is((SELECT string_agg(p.proname, ', ') FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'public' AND p.prosrc LIKE '%write_off_bill%'), NULL, 'K24 no function checks write_off_bill');
 
 SELECT * FROM finish();
 ROLLBACK;

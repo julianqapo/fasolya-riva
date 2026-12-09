@@ -3,7 +3,7 @@
 SELECT id AS owner FROM public.staff WHERE id_business = 1 AND is_admin \gset
 SELECT test.login(1, :owner);
 SET ROLE authenticated;
--- owner adds Karim and gives him take_payment and grant_permissions, not write_off_bill
+-- owner adds Karim and gives him take_payment and grant_permissions, not corrections (which writes off, 0261)
 SELECT (public.add_staff('Karim', 'Karim#2026') ->> 'id')::bigint AS karim \gset
 SELECT test.expect_error($$SELECT public.add_staff('karim', 'Karim#9999')$$, 'USERNAME_TAKEN');
 SELECT public.set_staff_permission(:karim, (SELECT id FROM public.access_list WHERE code = 'take_payment'), true);
@@ -76,8 +76,8 @@ RESET ROLE;
 SELECT test.login(1, :karim);
 SET ROLE authenticated;
 SELECT public.set_staff_permission(1000, (SELECT id FROM public.access_list WHERE code = 'take_payment'), true);
-SELECT test.expect_error($$SELECT public.set_staff_permission(1000, (SELECT id FROM public.access_list WHERE code = 'write_off_bill'), true)$$, 'PERMISSION_NOT_HELD');
-SELECT test.expect_error($$SELECT public.set_staff_permission($$ || :karim || $$, (SELECT id FROM public.access_list WHERE code = 'write_off_bill'), true)$$, 'PERMISSION_NOT_HELD');
+SELECT test.expect_error($$SELECT public.set_staff_permission(1000, (SELECT id FROM public.access_list WHERE code = 'corrections'), true)$$, 'PERMISSION_NOT_HELD');
+SELECT test.expect_error($$SELECT public.set_staff_permission($$ || :karim || $$, (SELECT id FROM public.access_list WHERE code = 'corrections'), true)$$, 'PERMISSION_NOT_HELD');
 SELECT test.expect_error($$SELECT public.set_staff_permission($$ || :owner || $$, (SELECT id FROM public.access_list WHERE code = 'take_payment'), false)$$, 'ADMIN_LOCKED');
 -- owner-only actions refused for staff, whatever they hold
 SELECT test.expect_error($$SELECT public.add_staff('omar', 'Omar#2026')$$, 'NO_PERMISSION');
