@@ -99,7 +99,8 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
         discount: discount ? { type: discount.type, value: Number(discount.value) } : null,
         batches: batches.map((b) => ({ id: b.id, idProduct: b.id_product, name: one(b.product)?.name ?? {}, unit: one(b.product)?.unit ?? null,
           quantity: Number(b.quantity),
-          totalCost: ((c) => (c ? c.total ?? Math.round(c.cost * Number(b.quantity)) : null))(costs.get(b.id)), expiry: b.expiry_date, createdAt: new Date(b.created_at) })),
+          // a missing total (a shop PC before 0087): 3 decimals, as the database fills it
+          totalCost: ((c) => (c ? c.total ?? Math.round(c.cost * Number(b.quantity) * 1000) / 1000 : null))(costs.get(b.id)), expiry: b.expiry_date, createdAt: new Date(b.created_at) })),
         money: money.map((m) => ({ id: m.id, type: m.type, method: m.payment_method, amount: Math.abs(Number(m.amount)),
           currency: cur.find((c) => c.id === m.id_currency) ?? cur[0], note: m.note, isReversal: m.id_reversed_transaction !== null,
           cancelled: reversed.has(m.id), createdAt: new Date(m.created_at) })),
