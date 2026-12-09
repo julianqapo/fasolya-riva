@@ -103,6 +103,10 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-09, change on a debt payment (CHANGE GIVEN BACK RULE, 0258), on the dev database (Ali Test's bill 6369, 10,000 IQD
+owed): `ui-sweep.js` at all 13 sizes in English and Arabic on the Customers page's Debt payment window, with 20,000 typed:
+Cash shows "Give back 10,000 IQD", Card the "pays no more than is owed" line (the taller of the two, swept); no fault. Not
+run this time: dark theme, Syriac and Kurdish, a saved payment with change on screen (the database tests cover it).
 2026-12-08, several on the tab (SEVERAL ON THE TAB RULE, 0253), on the dev database with rows made through the app (bills
 6349 and 6369 at table 15, closed on Omar and Ali): `ui-sweep.js` at all 13 sizes in English and Arabic on the Bill's Close
 window (the "On their debt" list with two people and the New customer fields), and on Corrections' Money back (two people,
