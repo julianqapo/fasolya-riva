@@ -31,12 +31,17 @@
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_supplier_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 --   trg_supplier_create_business_supplier_summary  AFTER INSERT → triggers/fn_supplier_create_business_supplier_summary.sql
+--   trg_supplier_removed_owes_nothing  BEFORE UPDATE WHEN is_deleted becomes true, skips sync pushes
+--                               → triggers/fn_supplier_removed_owes_nothing.sql (SUPPLIER_OWED, SUPPLIER_OWES_US, 0259)
 -- FUNCTIONS:     rpc/create_supplier.sql, rpc/update_supplier.sql
 -- RULES:
 --   Active suppliers' emails are unique per business ignoring capitals (LOOK-ALIKE NAME RULE): the table refuses it
 --     with supplier_email_lower_key (0067, DATABASE IS THE GATE RULE); the functions check first (0057) so staff get
 --     the friendly EMAIL_TAKEN.
 --   CHECK deleted_at set exactly when is_deleted.
+--   Removed only with no money open with them, in any currency (sql/RULES.md: REMOVED SUPPLIER RULE, 0259): SUPPLIER_OWED
+--     while the business owes them, SUPPLIER_OWES_US while they owe it. Why: a removed supplier leaves the Suppliers list
+--     and its "You owe" total, so the 400,000 still owed to Fresh Farms vanished from every screen.
 --   PRIMARY KEY (id_business, id)
 --   UNIQUE (id_business, email) WHERE is_deleted = false   -- no duplicate active suppliers with same email
 --

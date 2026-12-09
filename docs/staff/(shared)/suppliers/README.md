@@ -48,6 +48,12 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   tapped supplier's invoices were read again, so the first supplier's invoice still said "Owes 120,000" after it was paid.
 - **Remove** leaves the supplier's screen only once the database saved it. Why: a refused Remove moved the page to another
   supplier behind the window that said why.
+- **Remove is refused while money is open with the supplier** (sql/RULES.md: REMOVED SUPPLIER RULE, 0259): "You still owe
+  them 400,000 IQD. Pay or write off their invoices first" (SUPPLIER_OWED), or "They still owe you … back. Record their refund
+  first" (SUPPLIER_OWES_US). The amount shows only to a login that sees money and only when the total points that way;
+  otherwise the same words without it. Why: a removed supplier leaves the list and the "You owe" total, and their invoices
+  can no longer be opened, so 400,000 owed to Fresh Farms vanished from every screen. Once removed, their invoices never
+  change again (SUPPLIER_REMOVED).
 - **A supplier just added** is loaded and opened wherever it sorts. Why: "Zain Dairy" sorted past the 50 loaded, so the page
   kept showing "Abu Ali", and New invoice would have opened for him.
 - **Receive stock** reads the products kept in stock again every time it opens, the list held meanwhile. Why: read once, a
@@ -61,7 +67,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 
 ## Answers
 INVALID_VALUE, NOT_FOUND, RATE_MISSING, PRODUCT_IS_PREPARED, NEGATIVE_VALUE, OVERPAY, REFUND_TOO_BIG, INSUFFICIENT_FUNDS,
-ALREADY_CANCELLED, ALREADY_A_REVERSAL, and the page's own NAME_REQUIRED, AMOUNT_REQUIRED, QUANTITY_REQUIRED,
+ALREADY_CANCELLED, ALREADY_A_REVERSAL, SUPPLIER_OWED, SUPPLIER_OWES_US, SUPPLIER_REMOVED (REMOVED SUPPLIER RULE), EMAIL_TAKEN (another supplier has this email: its own words since 2026-12-09, it showed "Something went wrong"), and the page's own NAME_REQUIRED, AMOUNT_REQUIRED, QUANTITY_REQUIRED,
 PRODUCT_REQUIRED, PERCENT_INVALID, plus the shared ones; anything else UNKNOWN.
 
 ## Known limits

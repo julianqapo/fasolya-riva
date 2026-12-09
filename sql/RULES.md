@@ -626,7 +626,8 @@ WRITE-FLOW RULE:
       → place (a booking's place, BOOKING OVERLAP RULE) → booking → Reservation (the bill) → its debt requests (held by the
         bill: DEBT CONFIRMED FIRST RULE point 11) → business_customer → customer_order_tracking
       → product → menu (the product's section, FOR SHARE: SECTION EMPTY RULE, 0123) → product_finish (batch)
-      → product_price (read with FOR SHARE) → Invoice
+      → product_price (read with FOR SHARE) → Invoice → supplier (FOR SHARE by an invoice change, FOR UPDATE by its
+        removal: REMOVED SUPPLIER RULE, 0259)
       → business_supplier_summary → business_summary (the row's own currency first,
         the base-currency row last).
     An app customer's own Customer row (cloud) comes right after the business lock and before any bill:
@@ -4991,6 +4992,27 @@ the true values whatever they are).
   left" cannot tell money paid before the goods came from money paid for goods that were then
   deleted, and Abu Ali's invoice above has exactly one batch. A total that only goes up (goods
   received below what was paid in advance, PAYING A SUPPLIER IN ADVANCE) is never refused.
+
+REMOVED SUPPLIER RULE (closed decision, owner 2026-12-09; 0259): a supplier is removed only once no
+money is open with them, in any currency, and a removed supplier's invoices never change again.
+  - update_supplier refuses a removal with SUPPLIER_OWED while any business_supplier_summary.total_due
+    of theirs is above 0 (the business owes them: pay or write off first), else SUPPLIER_OWES_US while
+    one is below 0 (paid in advance, or goods sent back before their refund: record the refund first).
+    The table holds it too: trg_supplier_removed_owes_nothing, BEFORE UPDATE ON supplier when
+    is_deleted becomes true. It locks the supplier's summary rows FOR SHARE, so a payment or a batch
+    saving at the same second is waited for and counted (LOCK BEFORE READ).
+  - A new invoice for a removed supplier, and anything that changes what one of their invoices is
+    worth or has paid (a batch received, corrected, deleted or sent back, a payment, refund or
+    write-off or its cancel, a discount), is refused with SUPPLIER_REMOVED by the invoice table itself:
+    trg_invoice_supplier_removed_insert and trg_invoice_supplier_removed (BEFORE UPDATE when
+    final_total or amount_paid changes), which read the supplier FOR SHARE.
+  - Both skip sync pushes (the shop PC already checked it) and the invoice guard lets only the nightly
+    recount through (app.reconcile). A supplier removed before 0259 stays as it was.
+  Why: a removed supplier leaves the Suppliers list and its "You owe" total, and their invoices can no
+  longer be opened, so the money was hidden. Example: the owner removes Fresh Farms while 400,000 IQD
+  is owed; the total drops by 400,000 and nobody can open the invoices to pay them. And without the
+  second half, a tablet that still had a paid invoice of theirs open could record a refund of 50,000,
+  so the business owes them again, out of sight.
 
 BEFORE INSERT on invoice_transaction,
 if v_type IN ('payment','refund','write_off') AND v_amount_inv > 0:

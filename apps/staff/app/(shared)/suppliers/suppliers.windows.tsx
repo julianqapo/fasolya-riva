@@ -23,10 +23,13 @@ import { suppliersWindows } from "./suppliers.help.ts";
 
 const METHODS = [{ id: "cash" as const, icon: Banknote }, { id: "card" as const, icon: CreditCard }, { id: "transfer" as const, icon: Landmark }];
 
-function Problem({ t, code }: { t: T; code: string | null }) {
+/** The refusal's words. `amount`: what is open with the supplier, when this login sees money; a Remove refused for money
+ *  owed then says how much (REMOVED SUPPLIER RULE), else the same words without it, never a blank. */
+function Problem({ t, code, amount }: { t: T; code: string | null; amount?: string }) {
+  const withAmount = !!amount && (code === "SUPPLIER_OWED" || code === "SUPPLIER_OWES_US");
   return (
     <Reveal show={!!code} gap={12}>
-      <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{code ? t(errorKey(code)) : ""}</p>
+      <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{code ? (withAmount ? t(`error.${code}_amount`, { amount }) : t(errorKey(code))) : ""}</p>
     </Reveal>
   );
 }
@@ -58,7 +61,10 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
           {sw?.supplier && <Switch on={s.supplierForm.isActive} label={t("field.active")} touch={touch} data-help="supplier-active"
             onChange={(on) => s.setSupplierForm("isActive", on)} />}
           {sw?.supplier && <p className={styles.hint}>{t("field.active_hint")}</p>}
-          <Problem t={t} code={s.problem} />
+          <Problem t={t} code={s.problem}
+            amount={sw?.supplier && s.moneySeen && s.current?.id === sw.supplier.id
+              // only when the total points the same way as the refusal: owed in one currency and owing in another can cancel out
+              && (s.problem === "SUPPLIER_OWED" ? s.current.due > 0 : s.current.due < 0) ? money(Math.abs(s.current.due), s.base, language) || undefined : undefined} />
         </div>
       </Modal>
 

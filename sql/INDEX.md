@@ -345,7 +345,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [create_place](rpc/create_place.sql) — [K] adds a table, room, counter spot or clinic room
 - [update_place](rpc/update_place.sql) — changes a place's number or label, closes it for repair (not_available) or removes it (soft delete)
 - [create_supplier](rpc/create_supplier.sql) — [K] adds a supplier; its zero summary rows per currency are made by trigger
-- [update_supplier](rpc/update_supplier.sql) — changes or removes a supplier (soft delete: invoice history stays)
+- [update_supplier](rpc/update_supplier.sql) — changes or removes a supplier (soft delete: invoice history stays); removed only with no money open with them (0259)
 - [create_expenditure_type](rpc/create_expenditure_type.sql) — [K] adds a kind of expense (rent, electricity)
 - [update_expenditure_type](rpc/update_expenditure_type.sql) — renames or removes a kind of expense (soft delete)
 - [add_currency](rpc/add_currency.sql) — the owner adds another currency the business accepts (never a second base)
@@ -581,6 +581,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_invoice_set_is_paid](triggers/fn_invoice_set_is_paid.sql) — The one writer of invoice.is_paid (PAID FLAG RULE): amount_paid >= final_total, both in the invoice's currency
 - [fn_invoice_transaction_fill_base](triggers/fn_invoice_transaction_fill_base.sql) — Sets a supplier money row's rate (today's, fn_current_rate), its base amount, and how much of the invoice it settles in the invoice's currency (INVOICE SETTLEMENT RULE), with the rounding cap for the payment that settles the invoice
 - [fn_invoice_paid_above_total](triggers/fn_invoice_paid_above_total.sql) — guard: an invoice's total never goes down below what is paid on it (a batch deleted, goods returned, a correction, a discount); OVERPAY until the supplier's refund, only the nightly recount let through (INVOICE PAID ABOVE TOTAL RULE, 0254)
+- [fn_invoice_supplier_removed](triggers/fn_invoice_supplier_removed.sql) — guard: a removed supplier gets no new invoice and their invoices never change again (SUPPLIER_REMOVED); only the nightly recount let through (REMOVED SUPPLIER RULE, 0259)
 - [fn_invoice_transaction_overpay](triggers/fn_invoice_transaction_overpay.sql) — Two guards on supplier money, in the invoice's currency: a row that raises what is paid may not pay more than is left (except a payment before any goods arrived, PAYING A SUPPLIER IN ADVANCE); a row that lowers it may not take paid below 0
 - [fn_invoice_transaction_reverse](triggers/fn_invoice_transaction_reverse.sql) — A cancellation row of a supplier money row copies type, supplier, invoice, currency, rate, method and staff from the original, and every amount × −1 (REVERSAL RULE)
 - [fn_mirror_guard](triggers/fn_mirror_guard.sql) — SYNC LOCK GUARD: the cloud copy of a hybrid business is read-only
@@ -645,6 +646,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_staff_admin_insert](triggers/fn_staff_admin_insert.sql) — An owner row (is_admin = true) can only be the first staff row of a business, the one registration creates (OWNER ROW RULE)
 - [fn_staff_admin_update](triggers/fn_staff_admin_update.sql) — is_admin never changes, and the owner's row is never suspended or removed (OWNER ROW RULE)
 - [fn_supplier_create_business_supplier_summary](triggers/fn_supplier_create_business_supplier_summary.sql) — A new supplier gets one zero summary row per currency of the business
+- [fn_supplier_removed_owes_nothing](triggers/fn_supplier_removed_owes_nothing.sql) — guard: a supplier is removed only with no money open with them (SUPPLIER_OWED, SUPPLIER_OWES_US; REMOVED SUPPLIER RULE, 0259)
 - [fn_supplier_summary_recompute](triggers/fn_supplier_summary_recompute.sql) — Keeps what is owed to a supplier in one currency (business_supplier_summary) equal to the sum of its invoices' final_total − amount_paid, and the same at each invoice's own rate
 - [fn_business_location_near_city](triggers/fn_business_location_near_city.sql) — (cloud) a business's map point is at most 50 km from the city it chose (LOCATION_TOO_FAR, BUSINESS DIRECTORY RULE)
 - [fn_sync_enqueue](triggers/fn_sync_enqueue.sql) — Hybrid mode: every change to a synced table on the local server adds a new sync_queue row with the full row, in the same transaction, so it reaches the cloud in commit order (SYNC RULES, NO COALESCING RULE); its NOTIFY wakes the sync worker and the shop PC's live updates with the business, table and change, never the row (0156)
@@ -914,3 +916,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0256_paid_too_much](migrations/0256_paid_too_much.sql) — both: close_bill refuses a bill paid more than its total with PAID_TOO_MUCH (type the change, or keep it as a tip) instead of BILL_UNPAID
 - [0257_bill_already_paid](migrations/0257_bill_already_paid.sql) — both: close_bill refuses money typed when nothing is left to pay with BILL_ALREADY_PAID and saves nothing, instead of dropping the money and closing the bill
 - [0258_debt_payment_change](migrations/0258_debt_payment_change.sql) — both: a debt payment gives cash change back like a bill payment (record_debt_payment's change inputs; the change a negative cash debt_payment row; the table rules, the change, overpay, base and debt triggers and correct_transaction follow)
+- [0259_removed_supplier_owes_nothing](migrations/0259_removed_supplier_owes_nothing.sql) — both: a supplier is removed only with no money open with them (update_supplier and a supplier guard: SUPPLIER_OWED, SUPPLIER_OWES_US), and a removed supplier's invoices never change again (an invoice guard: SUPPLIER_REMOVED)

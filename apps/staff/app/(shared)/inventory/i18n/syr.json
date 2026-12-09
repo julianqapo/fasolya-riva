@@ -83,6 +83,7 @@
   "error.PRODUCT_IS_PREPARED": "ܡܥܒܕܐ ܗܢܐ ܡܬܥܒܕ ܒܦܘܩܕܢܐ ܒܒܝܬ ܒܘܫܠܐ؛ ܠܝܬ ܠܗ ܓܙܐ.",
   "error.QUANTITY_REQUIRED": "ܟܬܘܒ ܟܡܐ، ܐܝܟ 2 ܐܘ 0.5.",
   "error.AMOUNT_REQUIRED": "ܟܬܘܒ ܡܢܝܢܐ، ܐܝܟ 15000.",
+  "error.SUPPLIER_REMOVED": "ܡܛܝܒܢܐ ܗܢܐ ܐܬܥܒܪ، ܦܬܩܘܗܝ ܘܡܐ ܕܐܬܐ ܡܢܗ ܠܐ ܡܫܬܚܠܦܝܢ ܬܘܒ.",
   "help.title": "ܥܘܕܪܢܐ: ܓܙܐ",
   "help.purpose": "ܟܡܐ ܦܫ ܡܢ ܟܠ ܡܥܒܕܐ، ܡܢܬܐ ܡܢܬܐ.",
   "help.step.1": "ܕܘܫ ܡܥܒܕܐ ܠܡܚܙܐ ܡܢܘ̈ܬܗ.",

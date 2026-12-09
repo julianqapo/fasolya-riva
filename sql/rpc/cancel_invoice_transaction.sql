@@ -14,7 +14,7 @@
 -- CALLED BY: invoices page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Keyed (0248); without a key a second cancel finds the row cancelled.
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, ALREADY_A_REVERSAL, ALREADY_CANCELLED, OVERPAY, REFUND_TOO_BIG, INSUFFICIENT_FUNDS, REQUEST_KEY_REUSED
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, ALREADY_A_REVERSAL, ALREADY_CANCELLED, OVERPAY, REFUND_TOO_BIG, INSUFFICIENT_FUNDS, REQUEST_KEY_REUSED, SUPPLIER_REMOVED (an invoice of a removed supplier, by the table: 0259)
 
 CREATE FUNCTION public.cancel_invoice_transaction(p_id_invoice_transaction bigint, p_note text DEFAULT NULL, p_request_key uuid DEFAULT NULL)
 RETURNS jsonb

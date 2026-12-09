@@ -22,7 +22,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
 const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "RATE_MISSING", "PRODUCT_IS_PREPARED", "NEGATIVE_VALUE", "OVERPAY", "REFUND_TOO_BIG",
-  "INSUFFICIENT_FUNDS", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "NAME_REQUIRED", "AMOUNT_REQUIRED", "QUANTITY_REQUIRED",
+  "INSUFFICIENT_FUNDS", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "NAME_REQUIRED", "EMAIL_TAKEN", "SUPPLIER_OWED", "SUPPLIER_OWES_US", "SUPPLIER_REMOVED", "AMOUNT_REQUIRED", "QUANTITY_REQUIRED",
   "PRODUCT_REQUIRED", "PERCENT_INVALID", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -174,7 +174,12 @@ export function useSuppliers(t: T, language: string) {
   const run = useCallback(async (work: () => Promise<unknown>, message: string, after?: () => void) => {
     setBusy(true); setProblem(null);
     try { await withTimeout(work()); toast(message); setWin(null); key.current = null; after?.(); await refresh(); return true; }
-    catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void refresh(); } return false; }   // REQUEST KEY RULE: show what was saved, next tap a new key
+    catch (e) {
+      const c = errorCode(e); setProblem(c);
+      if (c === "REQUEST_KEY_REUSED") { key.current = null; void refresh(); }   // REQUEST KEY RULE: show what was saved, next tap a new key
+      else if (c === "SUPPLIER_OWED" || c === "SUPPLIER_OWES_US" || c === "SUPPLIER_REMOVED") void refresh();   // the money or the supplier changed elsewhere: show it as it is now
+      return false;
+    }
     finally { setBusy(false); }
   }, [toast, refresh]);
 

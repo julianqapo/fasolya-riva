@@ -14,7 +14,7 @@
 -- CALLED BY: bill and invoice screens
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Keyed (0251).
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, INVALID_VALUE, NOT_FOUND, BILL_CLOSED, REQUEST_KEY_REUSED
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, INVALID_VALUE, NOT_FOUND, BILL_CLOSED, REQUEST_KEY_REUSED, SUPPLIER_REMOVED (an invoice of a removed supplier, by the table: 0259)
 
 CREATE FUNCTION public.remove_discount(p_id_reservation bigint, p_id_invoice bigint, p_request_key uuid DEFAULT NULL)
 RETURNS jsonb

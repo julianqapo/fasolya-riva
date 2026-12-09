@@ -83,6 +83,7 @@
   "error.PRODUCT_IS_PREPARED": "This product is made to order in the kitchen; it has no stock.",
   "error.QUANTITY_REQUIRED": "Write how many, like 2 or 0.5.",
   "error.AMOUNT_REQUIRED": "Type the amount, like 15000.",
+  "error.SUPPLIER_REMOVED": "This supplier was removed, so their invoices and stock from them can't change any more.",
   "help.title": "Help: Inventory",
   "help.purpose": "How much of each product is left, batch by batch.",
   "help.step.1": "Tap a product to see its batches.",

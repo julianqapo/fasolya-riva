@@ -118,6 +118,9 @@
 --   trg_invoice_supplier_summary     AFTER UPDATE WHEN final_total or amount_paid change → triggers/fn_supplier_summary_recompute.sql
 --   trg_invoice_paid_above_total     BEFORE UPDATE WHEN final_total goes down below amount_paid, skips sync pushes
 --                                    → triggers/fn_invoice_paid_above_total.sql (OVERPAY, 0254)
+--   trg_invoice_supplier_removed_insert BEFORE INSERT, skips sync pushes → triggers/fn_invoice_supplier_removed.sql
+--   trg_invoice_supplier_removed     BEFORE UPDATE WHEN final_total or amount_paid change, skips sync pushes
+--                                    → triggers/fn_invoice_supplier_removed.sql (SUPPLIER_REMOVED, 0259)
 -- FUNCTIONS:     rpc/create_invoice.sql, rpc/record_invoice_payment.sql, rpc/receive_stock.sql,
 --                rpc/fn_reconcile_fix.sql (nightly recount, run_daily_jobs)
 -- RULES:
@@ -128,6 +131,9 @@
 --   Its total never goes down below what is paid on it (OVERPAY; sql/RULES.md: INVOICE PAID ABOVE TOTAL RULE, 0254):
 --     a delete, return, correction or discount waits for the supplier's refund. Why: a deleted paid batch left
 --     Abu Ali's invoice at 0 owed and 100,000 paid, so the same crates entered again could be paid twice.
+--   A removed supplier's invoices never change again, and none is opened for them (SUPPLIER_REMOVED; sql/RULES.md:
+--     REMOVED SUPPLIER RULE, 0259). Why: a refund on a removed supplier's paid invoice would make money owed where no
+--     screen shows it.
 --   No currency-match constraint on invoice_transaction.
 --     The invoice currency and the payment currency are independent.
 --     A USD invoice can be paid with IQD cash; a base-IQD invoice can be paid

@@ -12,7 +12,7 @@
 -- CALLED BY: invoices page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, RATE_MISSING
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, RATE_MISSING, SUPPLIER_REMOVED (by the table: 0259; the function answers NOT_FOUND first)
 
 CREATE FUNCTION public.create_invoice(p_request_key uuid, p_id_supplier bigint, p_id_currency bigint)
 RETURNS jsonb
