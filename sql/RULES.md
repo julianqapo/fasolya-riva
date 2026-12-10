@@ -124,6 +124,12 @@ the payment, in the same call (record_payment, or the payment part of close_bill
     CLOSED BILL BALANCE RULE).
   - The change belongs to its payment: cancel_transaction on the payment cancels its change
     in the same call, and a change row is never cancelled on its own (CHANGE_LINKED).
+    CORRECTION CHANGE CAP RULE (owner, 2026-12-09; 0275): correct_transaction re-saves a payment with its change, and
+    the copy's rounding cap (trg_reservation_transaction_fill_base) counts that change, exactly as record_payment's
+    does (app.payment_change_base); debt payments did since 0258, bill payments since 0275. Why: without it the copy
+    kept up to one cent of its currency above what was owed, and closing then wrote a refund nobody handed back.
+    Example: a 15,000 bill, $20 (26,200 at 1,310) with 11,195 IQD back, typed as $200 and fixed to $20: the bill showed
+    15,005 paid and closing refunded 5; now the copy counts 26,195 and the bill is paid exactly 15,000.
   - A DEBT PAYMENT gives change the same way (0258, record_debt_payment's change inputs): cash only, worth less than the
     money handed over; in the same currency one debt_payment row of what stays; in another currency the debt_payment
     row, then the change as a NEGATIVE cash 'debt_payment' row with is_change, linked to it, of the same customer and

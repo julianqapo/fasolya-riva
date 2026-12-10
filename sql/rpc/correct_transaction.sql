@@ -6,7 +6,8 @@
 -- PURPOSE:   Fixes a bill money row saved with the wrong method (payment, refund, debt payment, tip), on the wrong customer
 --            (debt, debt payment), or with the wrong currency or amount (payment, refund, debt payment, tip): cancels it
 --            and saves a corrected copy (id_corrected_transaction). Same currency and amount keep the original's rate.
---            A payment's change rows are cancelled and saved again with the new payment; a debt payment's change too (0258),
+--            A payment's change rows are cancelled and saved again with the new payment, and the copy's rounding cap counts
+--            them as a new payment's does (0275, CORRECTION CHANGE CAP RULE); a debt payment's change too (0258),
 --            cancelled before the copy is saved, and the copy then takes off the debt only what stays. On a closed bill any gap is
 --            settled in the same call: paid short → 'write_off' (with 'corrections', like the rest) or 'debt' (p_id_business_customer);
 --            paid above → MONEY BACK with p_settle_way as the refund method.
@@ -129,9 +130,15 @@ BEGIN
         id_reversed_transaction, note)
       VALUES (l.o_id_business, c.id_reservation, c.id_currency, 1, c.type, -c.amount, 0, c.id, p_note);
     END LOOP;
-    -- a debt payment's copy counts only what stays once its change goes back again (app.payment_change_base, 0258)
-    SELECT COALESCE(SUM(-x.amount_in_base_currency), 0) INTO v_cbase FROM pg_catalog.unnest(v_changes) x;
-    PERFORM pg_catalog.set_config('app.payment_change_base', CASE WHEN o.type = 'debt_payment' THEN v_cbase::text ELSE '' END, true);
+    -- the copy's rounding cap counts the change that goes back again with it, as a new payment's does (app.payment_change_base):
+    -- a debt payment's since 0258, a bill payment's since 0275 (CORRECTION CHANGE CAP RULE). Each change at the rate its copy
+    -- will take: its own, or today's when the correction counts again at today's rate (0274). Example: $20 (26,200) for a
+    -- 15,000 bill with 11,195 back, saved as $200 and fixed to $20: the copy counted 26,200 and the bill 15,005; now 26,195.
+    SELECT COALESCE(SUM(public.fn_to_base(-x.amount, CASE WHEN COALESCE(p_revalue, false)
+                                                          THEN public.fn_current_rate(l.o_id_business, x.id_currency)
+                                                          ELSE x.exchange_rate END)), 0)
+      INTO v_cbase FROM pg_catalog.unnest(v_changes) x;
+    PERFORM pg_catalog.set_config('app.payment_change_base', CASE WHEN o.type IN ('payment', 'debt_payment') THEN v_cbase::text ELSE '' END, true);
     INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method, amount,
       amount_in_base_currency, id_business_customer, id_staff, id_corrected_transaction, note)
     VALUES (l.o_id_business, o.id_reservation, v_cur, 1, o.type, v_method, v_amt, 0, v_cust, o.id_staff, o.id, p_note)
