@@ -67,6 +67,8 @@
 --   trg_business_summary_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 --   trg_business_summary_no_negative_balance  BEFORE UPDATE → triggers/fn_business_summary_no_negative_balance.sql
 --   trg_business_summary_no_negative_tips     BEFORE UPDATE → triggers/fn_business_summary_no_negative_tips.sql
+--   trg_business_summary_currency_off         BEFORE UPDATE → triggers/fn_business_summary_currency_off.sql (no money
+--                               moves in a currency turned off, CURRENCY OFF RULE, 0269)
 -- FUNCTIONS:     triggers/fn_business_summary_recompute.sql (adds each new ledger row's delta),
 --                triggers/fn_currency_create_summaries.sql (creates the row), rpc/fn_reconcile_fix.sql (nightly recount, run_daily_jobs)
 -- RULES:
@@ -178,6 +180,17 @@
 --               DETAIL  = json_build_object('code','TIPS_EXCEEDED','table','business_summary','id',NEW.id_currency)::text;   -- ERROR LAYERS RULE
 --       Why: nobody can hand out more tip money than customers left (TIP RULE). Example:
 --       25,000 IQD of tips were collected; a payout of 30,000 is refused.
+--       Both guards wait inside correct_transaction (app.money_check_at_end, 0270), which applies
+--       the same two rules once, on its final result (CORRECTION CHECKED AT THE END RULE).
+--
+--   Trigger:
+--
+--     trg_business_summary_currency_off
+--       Fires: BEFORE UPDATE ON business_summary FOR EACH ROW WHEN balance, tips or debt changes
+--              (not a synced row; the nightly recount passes)
+--       Refuses it with CURRENCY_INACTIVE when the row's currency is turned off (CURRENCY OFF RULE, 0269).
+--       Why: a cancel copies the row's currency. Example: cancelling Saturday's $20 expense after
+--       dollars were turned off put $20 into a drawer "Take out" could not reach.
 
 CREATE TABLE public.business_summary (
   id            bigserial NOT NULL,

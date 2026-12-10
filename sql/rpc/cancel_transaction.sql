@@ -12,7 +12,9 @@
 -- OUTPUT:    {"cancelled": [ids of the reversal rows]}
 -- TABLES:    request_key, reservation (lock), reservation_transaction (read, insert), log
 -- LOCKS:     business lock and staff row, request_key; the bill FOR UPDATE
--- CHECKS:    permission 'cancel_payment'; the row is in this business (NOT_FOUND), not itself a cancellation
+-- CHECKS:    permission 'cancel_payment', and 'corrections' too for a write-off ('write_off', 'debt_write_off': WRITE-OFF
+--            PERMISSION RULE, 0268: undoing a write-off brings a debt back, and cancelling one changes what was forgiven, so it
+--            needs the permission that makes one; NO_PERMISSION); the row is in this business (NOT_FOUND), not itself a cancellation
 --            (ALREADY_A_REVERSAL), not already cancelled (ALREADY_CANCELLED), not a change row (CHANGE_LINKED); a customer's
 --            debt that would go below 0 because part of it was already paid (DEBT_ALREADY_PAID), or that would change on a
 --            removed customer (CUSTOMER_REMOVED): the table rules refuse both, and the function names the reason (0130); a
@@ -42,6 +44,11 @@ BEGIN
     SELECT * INTO o FROM public.reservation_transaction WHERE id_business = l.o_id_business AND id = p_id_transaction;
     IF NOT FOUND THEN
       PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('payment %s not found', p_id_transaction), 'reservation_transaction', p_id_transaction);
+    END IF;
+    -- WRITE-OFF PERMISSION RULE (0268): only who may forgive may take a forgiving back. Example: the owner forgives Ahmed's 4,500; a
+    -- waiter with only "cancel payment" cancelled that row and Ahmed owed 4,500 again.
+    IF o.type IN ('write_off', 'debt_write_off') AND NOT public.fn_has_permission(l.o_id_business, l.o_id_staff, 'corrections') THEN
+      PERFORM public.fn_raise('NO_PERMISSION', 'permission corrections needed to cancel a write-off', 'reservation_transaction', o.id);
     END IF;
     PERFORM 1 FROM public.reservation WHERE id_business = l.o_id_business AND id = o.id_reservation FOR UPDATE;
     IF o.id_reversed_transaction IS NOT NULL THEN

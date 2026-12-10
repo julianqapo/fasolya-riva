@@ -15,19 +15,23 @@
 --            NULL = everyone on the bill's tab, the first put on it first; [] = nobody's (SEVERAL ON THE TAB RULE, fn_money_back)
 -- OUTPUT:    {"cancelled": id, "corrected": id, "settled": …}
 -- TABLES:    reservation, business_customer (lock), reservation_transaction (read, insert), log
--- LOCKS:     business lock and staff row, request_key; the bill FOR UPDATE, then the customers FOR UPDATE
+-- LOCKS:     business lock and staff row, request_key; the bill FOR UPDATE, then the customers FOR UPDATE. The drawer rows
+--            (business_summary) are read before and after without a lock of their own: every writer of them holds the
+--            business lock (CORRECTION CHECKED AT THE END RULE, 0270)
 -- CHECKS:    permission 'corrections'; a note (NOTE_REQUIRED); row in this business (NOT_FOUND), not a change row, write-off,
 --            forgiven debt or cancellation, not already cancelled (INVALID_VALUE, ALREADY_CANCELLED); each change allowed
 --            for its type and something changes (INVALID_VALUE); an active customer for a debt (CUSTOMER_INACTIVE); the old
 --            customer's debt not below 0 because part of it was already paid (DEBT_ALREADY_PAID), and no change to a removed
 --            customer's debt (CUSTOMER_REMOVED): the table rules refuse both, and the function names the reason (0130); a
---            debt moved off a bill the old customer already paid part of (DEBT_ALREADY_PAID, by trigger, PAID DEBT STAYS, 0140)
+--            debt moved off a bill the old customer already paid part of (DEBT_ALREADY_PAID, by trigger, PAID DEBT STAYS, 0140);
+--            the drawer and the tips once, on the final result (INSUFFICIENT_FUNDS, TIPS_EXCEEDED: CORRECTION CHECKED AT THE
+--            END RULE, 0270)
 -- CALLED BY: bill history screen
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, ALREADY_CANCELLED, CUSTOMER_INACTIVE, AMOUNT_DECIMALS, BILL_CHANGED,
 --            REFUND_MORE_THAN_PAID (fn_money_back, 0253)
---            DEBT_OVERPAY, DEBT_NEEDS_CONFIRMATION (moving a debt onto an app customer: DEBT CONFIRMED FIRST RULE), DEBT_NEEDS_INTERNET (the shop PC), INSUFFICIENT_FUNDS, RATE_MISSING, DEBT_ALREADY_PAID, CUSTOMER_REMOVED,
+--            DEBT_OVERPAY, DEBT_NEEDS_CONFIRMATION (moving a debt onto an app customer: DEBT CONFIRMED FIRST RULE), DEBT_NEEDS_INTERNET (the shop PC), INSUFFICIENT_FUNDS, TIPS_EXCEEDED, RATE_MISSING, DEBT_ALREADY_PAID, CUSTOMER_REMOVED,
 --            CURRENCY_INACTIVE (the row's currency, or the one chosen, is turned off: 0260), NUMBER_TOO_BIG (fn_check_amount)
 
 CREATE FUNCTION public.correct_transaction(p_request_key uuid, p_id_transaction bigint, p_payment_method public.payment_method,
@@ -43,7 +47,7 @@ DECLARE
   v_method public.payment_method; v_cust bigint; v_cur bigint; v_amt numeric; v_new bigint; v_gap numeric; v_base bigint;
   v_settled jsonb := '{}'::jsonb; v_moves boolean; p_id_reservation bigint;
   v_changes public.reservation_transaction[]; c public.reservation_transaction; v_cbase numeric;
-  v_con text;
+  v_con text; v_before jsonb; sm record;
 BEGIN
 BEGIN
     SELECT * INTO l FROM public.fn_staff_login('corrections');
@@ -88,6 +92,13 @@ BEGIN
     IF NOT FOUND THEN
       PERFORM public.fn_raise('CURRENCY_INACTIVE', 'this currency is turned off: turn it on again in Settings to correct this row', 'currency', v_cur);
     END IF;
+
+    -- CORRECTION CHECKED AT THE END RULE (0270): the drawer and the tips are checked once, on the final result, never between
+    -- taking the old row out and putting the new one in. Example: a 10,000 cash debt payment moved from Ahmed to Omar after
+    -- the drawer was emptied: taking Ahmed's out made the drawer −10,000 for a moment, and the right fix was refused.
+    SELECT COALESCE(pg_catalog.jsonb_object_agg(id_currency::text, pg_catalog.jsonb_build_array(balance, tips)), '{}'::jsonb)
+      INTO v_before FROM public.business_summary WHERE id_business = l.o_id_business;
+    PERFORM pg_catalog.set_config('app.money_check_at_end', 'on', true);
 
     -- cancel the row and its change rows, then save the corrected copy and the change again with it. The change is
     -- cancelled before the copy is saved (0258): a debt payment's change adds back to what is owed, so the copy is
@@ -144,6 +155,21 @@ BEGIN
         PERFORM public.fn_raise('INVALID_VALUE', 'the bill is now short: settle it as write_off or debt', 'reservation', o.id_reservation);
       END IF;
     END IF;
+    -- the same two rules as trg_business_summary_no_negative_balance and _no_negative_tips, on the final result: a drawer
+    -- may not end lower than it was and below 0; tips may not end below 0 when they were not
+    PERFORM pg_catalog.set_config('app.money_check_at_end', '', true);
+    FOR sm IN SELECT id_currency, balance, tips FROM public.business_summary WHERE id_business = l.o_id_business LOOP
+      IF sm.balance < 0 AND sm.balance < COALESCE((v_before -> sm.id_currency::text ->> 0)::numeric, 0) THEN
+        PERFORM public.fn_raise('INSUFFICIENT_FUNDS',
+          pg_catalog.format('insufficient funds in currency %s (business %s): the drawer would be %s', sm.id_currency, l.o_id_business, sm.balance),
+          'business_summary', sm.id_currency);
+      END IF;
+      IF sm.tips < 0 AND COALESCE((v_before -> sm.id_currency::text ->> 1)::numeric, 0) >= 0 THEN
+        PERFORM public.fn_raise('TIPS_EXCEEDED',
+          pg_catalog.format('tips handed out in currency %s (business %s) would be more than collected', sm.id_currency, l.o_id_business),
+          'business_summary', sm.id_currency);
+      END IF;
+    END LOOP;
     PERFORM public.fn_log(l.o_id_business, 'reservation_transaction', o.id, 'update', pg_catalog.jsonb_build_object(
       'corrected_by', v_new, 'payment_method', v_method, 'id_business_customer', v_cust, 'id_currency', v_cur, 'amount', v_amt,
       'settled', v_settled, 'note', p_note), l.o_id_staff, NULL);

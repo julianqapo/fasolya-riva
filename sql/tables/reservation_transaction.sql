@@ -68,7 +68,7 @@
 --     Type: bigint.
 --   -id_reversed_transaction (nullable. if this row cancels a mistake, it points to the row it cancels. A cancellation row must have the same type, the same id_reservation, and the amount x -1 of the original. A trigger fills these in automatically, the cashier only says "cancel row X")
 --     Type: bigint.
---   -id_corrected_transaction (nullable. Set only by correct_transaction: this row replaces that cancelled row with the right payment_method, business customer, currency or amount. FOREIGN KEY (id_business, id_corrected_transaction) → reservation_transaction(id_business, id). When the currency and amount are the same as that row's, trg_reservation_transaction_fill_base copies its rate and base amount, so the bill's paid ends exactly where it was; when they differ, the copy is converted at today's rate and correct_transaction settles any gap on a closed bill (CLOSED BILL BALANCE RULE))
+--   -id_corrected_transaction (nullable. Set only by correct_transaction: this row replaces that cancelled row with the right payment_method, business customer, currency or amount. FOREIGN KEY (id_business, id_corrected_transaction) → reservation_transaction(id_business, id). When the currency and amount are the same as that row's, trg_reservation_transaction_fill_base copies its rate and base amount, so the bill's paid ends exactly where it was; when only the amount differs, it keeps that rate (CORRECTION RATE RULE, 0271), and in another currency it is converted at today's rate; correct_transaction settles any gap on a closed bill (CLOSED BILL BALANCE RULE))
 --     Type: bigint.
 --   -id_debt_request (nullable, 0235. On a debt put on a customer with the app: the debt request they confirmed
 --     (debt_request.id, cloud only, so no foreign key: the same plain id on both servers). Only a positive debt that is not
@@ -157,8 +157,9 @@
 --         correct_transaction's copy with the same currency and amount (only the method or the
 --         customer changed) keeps the rate and base amount of the row it replaces, so the bill's
 --         paid ends exactly where it was, whatever today's rate is (CLOSED BILL BALANCE RULE).
---         No rate lookup and no cap. A copy with another currency or amount is converted below
---         at today's rate, like any new row (correct_transaction settles any gap).
+--         No rate lookup and no cap. A copy with the same currency and another amount keeps that
+--         row's rate and is converted below with it (CORRECTION RATE RULE, 0271); only a copy in
+--         another currency takes today's rate, like any new row (correct_transaction settles any gap).
 --         SELECT exchange_rate, amount_in_base_currency
 --           INTO NEW.exchange_rate, NEW.amount_in_base_currency
 --           FROM reservation_transaction

@@ -7,7 +7,8 @@
 --           another payer when the money pays for one part of the bill, 0264) and the debt payment that settles a
 --           bill's debt, plus the change given back with it in another currency (0258) (CENT STEP RULE, 0244: capped when one cent less, 0.01 of the paying
 --           currency, would not cover it). A correction copy with the same currency and amount keeps its original's rate and base, so the
---           bill's paid ends exactly where it was. A cancellation row is filled by its reverse trigger.
+--           bill's paid ends exactly where it was; with the same currency and another amount it keeps the original's rate
+--           (CORRECTION RATE RULE, 0271); only another currency takes today's. A cancellation row is filled by its reverse trigger.
 -- KIND:     COMPUTE
 -- ATTACHED: trg_reservation_transaction_fill_base BEFORE INSERT ON reservation_transaction FOR EACH ROW
 --           WHEN (NEW.id_reversed_transaction IS NULL)
@@ -22,7 +23,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE v_left numeric; v_owed numeric; o public.reservation_transaction%ROWTYPE;
+DECLARE v_left numeric; v_owed numeric; o public.reservation_transaction%ROWTYPE; v_rate numeric;
 BEGIN
   PERFORM 1 FROM public.business WHERE id = NEW.id_business FOR KEY SHARE;
   PERFORM public.fn_check_amount(NEW.amount, 'reservation_transaction', NULL);   -- NUMBER LIMIT RULE (0144), before any arithmetic on it
@@ -33,8 +34,12 @@ BEGIN
       NEW.amount_in_base_currency := o.amount_in_base_currency;
       RETURN NEW;
     END IF;
+    IF FOUND AND o.id_currency = NEW.id_currency THEN v_rate := o.exchange_rate; END IF;
   END IF;
-  NEW.exchange_rate := public.fn_current_rate(NEW.id_business, NEW.id_currency);
+  -- CORRECTION RATE RULE (0271): a corrected amount in the same currency keeps the row's own rate, the one the money was
+  -- handed over at; only a change of currency takes today's. Example: $11.46 paid a 15,000 bill at 1,310; the dollar is now
+  -- 1,320; fixed to $11.45, today's rate made it 15,114 and refunded 114 when the guest was really 0.5 short.
+  NEW.exchange_rate := COALESCE(v_rate, public.fn_current_rate(NEW.id_business, NEW.id_currency));
   NEW.amount_in_base_currency := public.fn_to_base(NEW.amount, NEW.exchange_rate);
   IF NEW.type = 'payment' THEN
     -- the cap aims at what is left plus the change given back with this payment in another currency, which fn_take_payment

@@ -25,6 +25,14 @@ $200 out first.
   A money row in a currency turned off since may still need correcting (a card payment leaves the drawer at 0): then
   correct_transaction answers CURRENCY_INACTIVE (0260), and the owner turns the currency on again to correct it. Why: it
   answered "currency not found" while the currency was in the list as off. Example: Ahmed's $50 card payment was really cash.
+  Nothing moves in a currency turned off (0269): its drawer cash, tips and supplier debt (business_summary.balance, tips,
+  debt) may not change, so a cancel that would put money back into it (an expense, cash in or out, a tip payout, an invoice
+  payment) answers CURRENCY_INACTIVE, and the owner turns it on again in Settings to do it. Held by the table
+  (trg_business_summary_currency_off); a synced row and the nightly recount are not checked. Why: a cancel takes no currency
+  of its own, it copies the row's. Example: Riva turns dollars off on Monday; on Tuesday the cashier cancels Saturday's $20
+  expense, and the dollar drawer showed $20 that "Take out" could not reach.
+  A customer's debt is never in a currency of its own: it is counted in the base currency (business_summary.customer_debt),
+  which is always offered, so turning a currency off never leaves a customer's debt in it.
 
 EXCHANGE RATE RULE (closed decision): the app never sends an exchange rate. The database
 uses the rate the owner set, the same way fn_place_order_line reads the price (LINE PRICE RULE).
@@ -1409,6 +1417,14 @@ WRITE-FLOW RULE:
                                    function checks it and the staff page does not show
                                    it. (Replaced: 'write_off_bill' for a bill's
                                    write-off, 'corrections' for a debt's.)
+                                   Taking a write-off back needs it too (0268):
+                                   cancel_transaction on a 'write_off' or
+                                   'debt_write_off' row needs 'corrections' besides
+                                   'cancel_payment'. Why: cancelling one brings the
+                                   debt back, and cancelling a negative one lowers it.
+                                   Example: the owner forgives Ahmed's 4,500; a waiter
+                                   with only "cancel payment" cancelled that row and
+                                   Ahmed owed 4,500 again.
                                    A bill's discount is in the same permission (owner,
                                    2026-12-09, 0262): set_discount and remove_discount
                                    on a bill need 'corrections' ("Discounts, write-offs,
@@ -1546,9 +1562,10 @@ WRITE-FLOW RULE:
                                   currency, amount and rate (trg_reservation_transaction_fill_base),
                                   so the bill's paid ends exactly where it was; the drawer or the
                                   debt moves to the right place.
-                                - Currency or amount changed: the copy is converted at today's
-                                  rate, like any new money row (EXCHANGE RATE RULE; the rate is
-                                  never an input). On a closed bill, any gap this leaves
+                                - Amount changed in the same currency: the copy keeps the row's
+                                  own rate (CORRECTION RATE RULE, below). Currency changed: the
+                                  copy is converted at today's rate, like any new money row
+                                  (EXCHANGE RATE RULE; the rate is never an input). On a closed bill, any gap this leaves
                                   between paid and final_total is settled in the same call, the
                                   way close_bill settles a bill: paid short → settle_way
                                   'write_off' (the business forgives it; needs 'corrections',
@@ -1574,14 +1591,32 @@ WRITE-FLOW RULE:
                                 IQD, amount 65,500; the bill closes. The correction saves the $50
                                 instead: the IQD drawer (business_summary.balance) drops by
                                 65,500, the USD drawer gains $50, and a few dinars of rate
-                                difference are written off. Example 2: the owner typed the dollar
-                                as 13,100 instead of 1,310 (exchange_rate.rate) for 15 minutes,
-                                and a $5 payment (amount_in_base_currency 65,500) closed a 65,500
-                                bill. Once the rate is fixed, the correction saves the $5 again
-                                (6,550) and the 58,950 gap is written off or put on a customer's
-                                debt, so the loss shows in reports. Without it, only fake
-                                "money in / money out" rows (add_take_money) could make the
-                                drawers match.
+                                difference are written off. A payment saved at a mistyped rate
+                                (the owner typed 13,100 instead of 1,310 for 15 minutes) is not
+                                fixed here: the same currency keeps its rate (CORRECTION RATE
+                                RULE), and the same currency and amount is "nothing to correct"
+                                (pending-issues.md: A payment saved at a mistyped rate).
+                                CORRECTION RATE RULE (owner, 2026-12-09, 0271): a corrected amount
+                                in the same currency keeps the row's own rate, the one the money
+                                was handed over at; only a change of currency takes today's
+                                (trg_reservation_transaction_fill_base). Why: the money was handed
+                                over at that day's rate, and the bill was measured by it.
+                                Example: $11.46 paid a 15,000 bill at 1,310; the dollar is now
+                                1,320; fixed to $11.45, today's rate made it 15,114 and refunded
+                                114 when the guest was really 0.5 short. (Replaced: "currency or
+                                amount changed: today's rate".)
+                                CORRECTION CHECKED AT THE END RULE (owner, 2026-12-09, 0270): a
+                                correction checks the drawer and the tips once, on its final
+                                result, never between taking the old row out and putting the new
+                                one in (app.money_check_at_end: the two guards wait, and
+                                correct_transaction applies the same two rules at its end: a
+                                drawer may not end below 0 and lower than it was, INSUFFICIENT_FUNDS;
+                                tips may not end below 0 when they were not, TIPS_EXCEEDED). Why:
+                                halfway, the old row is gone and the new one not yet there.
+                                Example: a 10,000 cash debt payment is moved from Ahmed to Omar
+                                after the drawer was emptied; taking Ahmed's out made the drawer
+                                −10,000 for a moment, and the right fix was refused. A cash tip
+                                already handed out, fixed to card, was refused the same way.
                                 Change rows (is_change) and write-offs have nothing to
                                 correct and are refused. A payment that has change rows
                                 (id_payment_transaction points to it): in the same call each

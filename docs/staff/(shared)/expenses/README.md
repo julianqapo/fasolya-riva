@@ -43,7 +43,7 @@ design has none, and the table sorts by Kind.
 
 ## Answers
 INVALID_VALUE, NOT_FOUND, NEGATIVE_VALUE, INSUFFICIENT_FUNDS, TIPS_EXCEEDED, RATE_MISSING, ALREADY_CANCELLED,
-ALREADY_A_REVERSAL, and the page's own AMOUNT_REQUIRED, NAME_REQUIRED, KIND_REQUIRED, RECEIVER_REQUIRED, plus the shared
+ALREADY_A_REVERSAL, CURRENCY_INACTIVE (a cancel that would put money back into a currency the owner turned off: "turn it on again in Settings", CURRENCY OFF RULE, 0269; why: the money landed where "Take out" could not reach it), and the page's own AMOUNT_REQUIRED, NAME_REQUIRED, KIND_REQUIRED, RECEIVER_REQUIRED, plus the shared
 ones; anything else UNKNOWN.
 
 ## Known limits

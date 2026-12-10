@@ -13,13 +13,17 @@
 -- INPUTS:    p_id_business  the business whose table the customer sits at (a customer sits at one table per business)
 -- OUTPUT:    {"id": the bill, "bill_requested_at": the time}
 -- TABLES:    join_table (UPDATE bill_requested_at), reservation (UPDATE bill_requested_at)
--- LOCKS:     the caller's join row FOR UPDATE (a leave at the same second waits), then the bill FOR UPDATE (LOCK BEFORE READ)
--- CHECKS:    a customer login (fn_customer_login: NO_PERMISSION, CUSTOMER_INACTIVE); seated at an open table of that
+-- LOCKS:     the business lock first (fn_block_on_lockdown, 0267), then the caller's join row FOR UPDATE (a leave at the same
+--            second waits), then the bill FOR UPDATE (LOCK BEFORE READ). Why the business lock first: saving the bill takes it
+--            anyway (the synced table's trigger), and every staff writer takes it before the bill; taken after the bill, the two
+--            waited on each other. Example: Sara asks for the bill as the waiter takes her payment; Postgres cancelled one.
+-- CHECKS:    a customer login (fn_customer_login: NO_PERMISSION, CUSTOMER_INACTIVE); the business exists and is open
+--            (NOT_FOUND, BUSINESS_CLOSED); seated at an open table of that
 --            business (NOT_SEATED); the bill still open (BILL_CLOSED)
 -- CALLED BY: customer app, at the table ("Ask for the bill"), through the cloud API
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = ''; the customer is auth.uid(), never
 --            an input. Customer functions write no Log row (P10 list): the bill keeps the time itself.
--- ERRORS:    NO_PERMISSION, CUSTOMER_INACTIVE, NOT_SEATED, BILL_CLOSED
+-- ERRORS:    NO_PERMISSION, CUSTOMER_INACTIVE, NOT_FOUND, BUSINESS_CLOSED, NOT_SEATED, BILL_CLOSED
 
 CREATE FUNCTION public.ask_for_bill(p_id_business bigint)
 RETURNS jsonb
@@ -30,6 +34,7 @@ AS $$
 DECLARE v_me uuid; v_bill bigint; v_closed boolean; v_at timestamptz;
 BEGIN
   v_me := public.fn_customer_login();
+  PERFORM public.fn_block_on_lockdown(p_id_business);   -- LOCK ORDER: the business lock before the seat and the bill (0267)
   SELECT id_reservation INTO v_bill FROM public.join_table
    WHERE id_business = p_id_business AND id_customer = v_me AND NOT is_discharged FOR UPDATE;
   IF v_bill IS NULL THEN PERFORM public.fn_raise('NOT_SEATED', 'you are not seated at a table of this business', 'join_table', NULL); END IF;

@@ -66,6 +66,7 @@
   "error.NAME_REQUIRED": "Write the kind's name.",
   "error.KIND_REQUIRED": "Choose the kind of expense, or add one in Kinds.",
   "error.RECEIVER_REQUIRED": "Write who got the money.",
+  "error.CURRENCY_INACTIVE": "This money's currency is turned off. Turn it on again in Settings to cancel this.",
   "help.title": "Help: Expenses",
   "help.purpose": "Money spent that is not a supplier invoice, and the cash in the drawer.",
   "help.step.1": "Tap + Expense when you pay rent, a repair or a bill.",

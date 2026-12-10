@@ -67,7 +67,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 
 ## Answers
 INVALID_VALUE, NOT_FOUND, RATE_MISSING, PRODUCT_IS_PREPARED, NEGATIVE_VALUE, OVERPAY, REFUND_TOO_BIG, INSUFFICIENT_FUNDS,
-ALREADY_CANCELLED, ALREADY_A_REVERSAL, SUPPLIER_OWED, SUPPLIER_OWES_US, SUPPLIER_REMOVED (REMOVED SUPPLIER RULE), EMAIL_TAKEN (another supplier has this email: its own words since 2026-12-09, it showed "Something went wrong"), and the page's own NAME_REQUIRED, AMOUNT_REQUIRED, QUANTITY_REQUIRED,
+ALREADY_CANCELLED, ALREADY_A_REVERSAL, SUPPLIER_OWED, SUPPLIER_OWES_US, SUPPLIER_REMOVED (REMOVED SUPPLIER RULE), CURRENCY_INACTIVE (a cancel that would put money back into a currency the owner turned off: "turn it on again in Settings", CURRENCY OFF RULE, 0269; why: the money landed where "Take out" could not reach it), EMAIL_TAKEN (another supplier has this email: its own words since 2026-12-09, it showed "Something went wrong"), and the page's own NAME_REQUIRED, AMOUNT_REQUIRED, QUANTITY_REQUIRED,
 PRODUCT_REQUIRED, PERCENT_INVALID, plus the shared ones; anything else UNKNOWN.
 
 ## Known limits

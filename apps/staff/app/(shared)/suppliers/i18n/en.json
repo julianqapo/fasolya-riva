@@ -107,6 +107,7 @@
   "error.SUPPLIER_OWES_US": "This supplier still owes you money back. Record their refund first, then remove them.",
   "error.SUPPLIER_OWES_US_amount": "They still owe you {amount} back. Record their refund first, then remove them.",
   "error.SUPPLIER_REMOVED": "This supplier was removed, so their invoices and stock from them can't change any more.",
+  "error.CURRENCY_INACTIVE": "This money's currency is turned off. Turn it on again in Settings to cancel this.",
   "help.title": "Help: Suppliers",
   "help.purpose": "Who you buy from, what you received on each invoice and what you still owe.",
   "help.step.1": "Tap a supplier, then New invoice when goods arrive.",

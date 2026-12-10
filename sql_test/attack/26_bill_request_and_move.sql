@@ -76,7 +76,7 @@ SELECT atk.allowed(atk.cust(atk.c(1)), 'SELECT public.ask_for_bill(901)', 'C01 a
 SELECT is(pg_temp.asked(901, 5000), true, 'C01 ... the Floor sees "wants bill"');
 SELECT atk.refused(atk.cust(atk.c(3)), 'SELECT public.ask_for_bill(901)', 'NOT_SEATED', 'C02 c3 sits at 902, not 901');
 SELECT atk.refused(atk.cust(atk.c(5)), 'SELECT public.ask_for_bill(901)', 'NOT_SEATED', 'C02 c5 sits nowhere');
-SELECT atk.refused(atk.cust(atk.c(1)), 'SELECT public.ask_for_bill(NULL)', 'NOT_SEATED', 'C02 no business');
+SELECT atk.refused(atk.cust(atk.c(1)), 'SELECT public.ask_for_bill(NULL)', 'NOT_FOUND', 'C02 no business (the business lock answers first, 0267)');
 SELECT atk.refused(atk.staff(901, 5001), 'SELECT public.ask_for_bill(901)', 'NO_PERMISSION', 'C03 a staff login uses the customer''s function');
 SELECT is(pg_temp.asked(902, 5000), false, 'C04 902''s bill with the same id is untouched');
 

@@ -1,0 +1,63 @@
+-- 0271_correction_keeps_its_rate
+--
+-- RUNS ON: both
+-- WHAT:    A correction copy in the same currency keeps the original row's exchange rate also when its amount changes;
+--          only a change of currency takes today's rate (trg_reservation_transaction_fill_base).
+-- WHY:     The money was handed over at that day's rate. Example: $11.46 paid a 15,000 bill at 1,310; the dollar is now
+--          1,320; fixed to $11.45, today's rate made it 15,114 and refunded 114 when the guest was really 0.5 short
+--          (CORRECTION RATE RULE).
+-- SAFE:    Only the trigger function changes; saved rows keep their values.
+-- MATCHES: sql/triggers/fn_reservation_transaction_fill_base.sql; sql/RULES.md CORRECTION RATE RULE
+
+-- triggers/fn_reservation_transaction_fill_base.sql
+CREATE OR REPLACE FUNCTION public.fn_reservation_transaction_fill_base()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE v_left numeric; v_owed numeric; o public.reservation_transaction%ROWTYPE; v_rate numeric;
+BEGIN
+  PERFORM 1 FROM public.business WHERE id = NEW.id_business FOR KEY SHARE;
+  PERFORM public.fn_check_amount(NEW.amount, 'reservation_transaction', NULL);   -- NUMBER LIMIT RULE (0144), before any arithmetic on it
+  IF NEW.id_corrected_transaction IS NOT NULL THEN
+    SELECT * INTO o FROM public.reservation_transaction WHERE id_business = NEW.id_business AND id = NEW.id_corrected_transaction;
+    IF FOUND AND o.id_currency = NEW.id_currency AND o.amount = NEW.amount THEN
+      NEW.exchange_rate := o.exchange_rate;
+      NEW.amount_in_base_currency := o.amount_in_base_currency;
+      RETURN NEW;
+    END IF;
+    IF FOUND AND o.id_currency = NEW.id_currency THEN v_rate := o.exchange_rate; END IF;
+  END IF;
+  -- CORRECTION RATE RULE (0271): a corrected amount in the same currency keeps the row's own rate, the one the money was
+  -- handed over at; only a change of currency takes today's. Example: $11.46 paid a 15,000 bill at 1,310; the dollar is now
+  -- 1,320; fixed to $11.45, today's rate made it 15,114 and refunded 114 when the guest was really 0.5 short.
+  NEW.exchange_rate := COALESCE(v_rate, public.fn_current_rate(NEW.id_business, NEW.id_currency));
+  NEW.amount_in_base_currency := public.fn_to_base(NEW.amount, NEW.exchange_rate);
+  IF NEW.type = 'payment' THEN
+    -- the cap aims at what is left plus the change given back with this payment in another currency, which fn_take_payment
+    -- sets for this one row (app.payment_change_base, 0229). Why: aimed at what is left alone, a whole-dollar payment was cut
+    -- to the bill and the change then left it short. Example: $50 (65,500) for 65,000 with 500 IQD change closed at 64,500.
+    SELECT final_total - paid + COALESCE(NULLIF(pg_catalog.current_setting('app.payment_change_base', true), '')::numeric, 0) INTO v_left
+      FROM public.reservation WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
+    IF NEW.amount_in_base_currency > v_left
+       AND public.fn_to_base(NEW.amount - 0.01, NEW.exchange_rate) < v_left THEN
+      NEW.amount_in_base_currency := v_left;
+    END IF;
+  ELSIF NEW.type = 'debt_payment' THEN
+    PERFORM 1 FROM public.reservation WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
+    PERFORM 1 FROM public.business_customer WHERE id_business = NEW.id_business AND id = NEW.id_business_customer FOR UPDATE;
+    -- the cap aims at what is owed plus the change given back with this debt payment in another currency (0258)
+    v_owed := public.fn_bill_open_debt(NEW.id_business, NEW.id_reservation, NEW.id_business_customer)
+      + COALESCE(NULLIF(pg_catalog.current_setting('app.payment_change_base', true), '')::numeric, 0);
+    IF NEW.amount_in_base_currency > v_owed
+       AND public.fn_to_base(NEW.amount - 0.01, NEW.exchange_rate) < v_owed THEN
+      NEW.amount_in_base_currency := v_owed;
+    END IF;
+  END IF;
+  RETURN NEW;
+END
+$$;
+ALTER FUNCTION public.fn_reservation_transaction_fill_base() OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.fn_reservation_transaction_fill_base() FROM PUBLIC;
+

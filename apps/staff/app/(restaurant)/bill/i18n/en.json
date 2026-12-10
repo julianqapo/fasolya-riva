@@ -304,6 +304,7 @@
   "toast.bill_printing": "The bill is printing on the bills printer",
   "toast.receipt_printing": "The receipt is printing on the bills printer",
   "error.NO_BILL_PRINTER": "No printer prints bills. Choose one on the Printers page.",
+  "error.CURRENCY_INACTIVE": "This money's currency is turned off. Turn it on again in Settings to cancel this.",
   "help.print.summary": "Prints the bill on the bills printer, or the receipt once it is paid.",
   "help.print.step.1": "The bill prints by itself when the table asks for it; use this for another copy.",
   "close.add_tab": "Add to debts",
