@@ -7,9 +7,6 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import pg from "pg";
 import { openDatabase, type Database } from "../database/db.ts";
 import { readCatalog } from "../database/schema.ts";
@@ -66,9 +63,8 @@ const fakeCloud: Cloud = {
   fn: async () => { throw new Error("no cloud functions in this test"); },
 };
 
-const folder = mkdtempSync(join(tmpdir(), "orders-")), acceptingFile = join(folder, "app-order-accepting.json");
-/** The same shop PC after a restart: only its database and its file are left. */
-const afterRestart = () => createOrders({ db, cloud: fakeCloud, acceptingFile });
+/** The same shop PC after a restart: only its database is left. */
+const afterRestart = () => createOrders({ db, cloud: fakeCloud });
 let db: Database, server: Server, base = "", admin: pg.Client, orders: Orders, owner = "", waiter = "", adam = "";
 
 before(async () => {
@@ -91,7 +87,7 @@ before(async () => {
     p_source: "purchase", p_id_invoice: 1000 }, owner);
   assert.equal(stocked.status, 200, await stocked.text());
 });
-after(async () => { rmSync(folder, { recursive: true, force: true }); if (skip) return; server.close(); await db.close(); await admin.end(); });
+after(async () => { if (skip) return; server.close(); await db.close(); await admin.end(); });
 
 const post = (path: string, body: unknown, token: string) => fetch(base + path, { method: "POST",
   headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
@@ -260,7 +256,7 @@ test("the order expired on the cloud after it went on a bill: the dish stays on 
   assert.equal(line.is_deleted, false, "a dish on a bill is never taken off because of the cloud");
 });
 
-test("the cloud approves but its reply is lost: the check puts it on the bill, once, also after a restart; Accept again does it at once", { skip }, async () => {
+test("the cloud approves but its reply is lost: the check puts it on the bill, once; Accept again does it at once; nothing on disk", { skip }, async () => {
   reset();
   const o = order([{ quantity: 2, note: "no ice" }]);
   cloudState.loseReply = true;
@@ -272,10 +268,11 @@ test("the cloud approves but its reply is lost: the check puts it on the bill, o
   assert.equal(await orders.waiting(), true, "the move back to the cloud waits for it");
   cloudState.down = false;
   await afterRestart().check();
+  assert.deepEqual(await linesOn([o.rows[0].id]), [], "a restarted program knows nothing of it: no file keeps it (owner, 2026-12-09)");
+  await orders.check();
   const on = await linesOn([o.rows[0].id]);
-  assert.equal(on.length, 1, "on the bill, after a restart too");
+  assert.equal(on.length, 1, "on the bill");
   assert.equal(Number(on[0].id_staff), o.rows[0].id_staff_approved, "as the staff member who accepted it");
-  await afterRestart().check();
   await orders.check();
   assert.equal((await linesOn([o.rows[0].id])).length, 1, "never twice");
 
@@ -309,10 +306,9 @@ test("the cloud approved, then the bill refuses it (the table paid meanwhile): a
   assert.equal(await codeOf(await cards(adam)), "NO_PERMISSION", "this PC serves Riva only");
   assert.equal((await fetch(`${base}/orders/v1/conflicts`)).status, 401, "no login");
   assert.equal((await post("/orders/v1/conflicts/keep", { id_pending: o.rows[0].id }, owner)).status, 405);
-  const restarted = afterRestart();
-  await restarted.check().catch(() => undefined);
-  assert.ok(restarted.stuck().some((x) => x.row.id === o.rows[0].id), "a restart finds it again from its file");
-  assert.equal(await restarted.waiting(), false, "a dish the bill refused never holds the move back to the cloud");
+  await orders.check().catch(() => undefined);
+  assert.ok(orders.stuck().some((x) => x.row.id === o.rows[0].id), "the next check finds it again");
+  assert.equal(await orders.waiting(), false, "a dish the bill refused never holds the move back to the cloud");
 });
 
 test("the customer cancels, or the order expires, at the same second: never on the bill, the stock never moves, the waiter is told", { skip }, async () => {

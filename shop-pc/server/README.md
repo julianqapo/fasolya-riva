@@ -172,8 +172,9 @@ granted to staff logins.
    cloud; the PC takes the asks (list_bill_requests: on a seat change, after each reconnection and every minute), lights
    each bill here (apply_bill_request) and marks them taken (mark_bill_requests_sent).
 **Approved on the cloud, not on a bill yet** (orders.ts; hybrid): an order being accepted is kept in
-   `<data>/app-order-accepting.json` from just before the cloud is asked until its dishes are on a bill, so a reply lost on
-   the way back (or a power cut) is finished by the APPROVAL CHECK, also after a restart. A dish the bill then refuses (the
+   the program's memory from just before the cloud is asked until its dishes are on a bill, so a reply lost on the way back
+   is finished by the APPROVAL CHECK. Nothing is kept on disk (owner, 2026-12-09; replaced: `<data>/app-order-accepting.json`,
+   which kept it across a restart): a restart in that gap forgets it (pending-issues.md). A dish the bill then refuses (the
    table paid meanwhile) shows on the Online orders page for 12 hours (GET /orders/v1/conflicts, staff with online_orders):
    staff add it by hand or call the customer. The move back to the cloud waits for such an order before it locks
    (sync.ts, appOrdersWaiting). (Replaced 2026-12-07: app-order-refusals.json, and the check taking a dish off the bill

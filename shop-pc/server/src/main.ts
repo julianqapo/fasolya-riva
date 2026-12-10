@@ -145,7 +145,7 @@ const cloudAs = (kind: "server" | "sync") => (pairing ? createCloud({ url: confi
   token: () => pairing.login(kind), business: () => pairing.identity()?.id_business ?? null }) : null);
 const cloud = cloudAs("server"), syncCloud = cloudAs("sync");
 const zone = createBusinessZone({ adminUrl: config.adminDbUrl, cloud });   // for the tickets
-const orders = cloud ? createOrders({ db, cloud, acceptingFile: join(config.dataDir, "app-order-accepting.json") }) : undefined;
+const orders = cloud ? createOrders({ db, cloud }) : undefined;
 // a hybrid tablet's push sign-up, passed on for the staff member this PC checked (push.ts)
 const push = cloud ? createPushRelay({ db, cloud }) : undefined;
 // a hybrid tablet's debt requests, passed on to the cloud, and the cloud's answers for closing a bill (debts.ts)

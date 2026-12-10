@@ -8,6 +8,18 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
+## Hybrid: an app order approved on the cloud, the shop PC restarts before it is on the bill (owner, 2026-12-09: later)
+
+Where: the shop PC, hybrid mode, app orders. The shop PC keeps nothing on disk any more (owner, 2026-12-09: the file
+app-order-accepting.json was removed; only the database holds what the shop PC knows).
+What goes wrong: Accept marks `reservation_order_pending.status = 'approved'` on the cloud, then makes the
+`reservation_order` row on the shop PC. If the shop PC restarts between the two (power cut, crash), nothing remembers the
+order: the cloud says approved, the bill has no row, nothing prints.
+Example: Sara's app shows her burger accepted; the power goes off in that second; no ticket, no line on table 4's bill.
+Proposed fix: the APPROVAL CHECK reads from the cloud this business's `reservation_order_pending` rows with status
+'approved' (last 12 hours) and makes the `reservation_order` row for any with no row on the shop PC, counting a cancelled
+row (`is_deleted`) as made, so a dish staff cancelled never comes back.
+
 ## Customer app: hotels, clinics and shops have no pages yet (owner, 2026-12-01: later)
 
 - **What goes wrong:** the customer app shows only restaurants. A hotel, clinic or shop appears in Places, but its own

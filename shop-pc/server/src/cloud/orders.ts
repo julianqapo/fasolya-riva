@@ -14,14 +14,15 @@
 //   Why the cloud first: it alone decides whether an order still stands. Example (before): Riva accepted Sara's burger as the
 //   internet dropped; the bill had it, the cloud never heard it and expired the order 30 minutes later, and when the internet
 //   came back this PC took the cooked burger off table 4's bill: 7,000 IQD lost.
-//   Between 2 and 3 the reply can be lost, or the power cut: the cloud says approved and the bill has nothing. So the order is
-//   kept in a file (app-order-accepting.json) from just before 2 until 3 is done; the APPROVAL CHECK (every 5 minutes and on
-//   each reconnection) and the waiter's next Accept put the approved dishes on the bill. One this database then refuses (the
-//   table's bill closed meanwhile) shows on the Online orders page as "not on a bill", for 12 hours.
+//   Between 2 and 3 the reply can be lost: the cloud says approved and the bill has nothing. So the order is kept in this
+//   program's memory from just before 2 until 3 is done; the APPROVAL CHECK (every 5 minutes and on each reconnection) and the
+//   waiter's next Accept put the approved dishes on the bill. One this database then refuses (the table's bill closed meanwhile)
+//   shows on the Online orders page as "not on a bill", for 12 hours. Nothing is kept on disk: the shop PC keeps what it knows
+//   in its database only (owner, 2026-12-09; replaced: a file, app-order-accepting.json). A restart in that gap forgets the
+//   order (pending-issues.md).
 //   reads of reservation_order_pending and customer → passed on to the cloud, after the same permission the cloud's own
 //     staff policy needs (DELIVERY READ RULE; customer_staff_read), limited to this PC's business.
 // The PC answers one business only (BUSINESS ISOLATION RULE): the tablet's login, the device token and every read are that one.
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import type { Database } from "../database/db.ts";
 import type { Claims } from "../tablets/jwt.ts";
 import { CloudError, type Cloud, type CloudRead } from "./cloud.ts";
@@ -74,24 +75,15 @@ const say = (m: string) => console.log(`app orders: ${m}`);
 /** A refusal of the database itself (a 5-character SQLSTATE), not a database that did not answer. */
 const refusedByDb = (e: unknown) => { const c = (e as { code?: unknown }).code; return typeof c === "string" && c.length === 5; };
 
-export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Date;
-  /** where the orders the cloud may have approved before the bill got them are kept, so they survive a restart */
-  acceptingFile: string }) {
+export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Date }) {
   const now = deps.now ?? (() => new Date());
   const busy = new Map<string, Promise<unknown>>();   // one answer per order at a time on this PC (two tablets, a retry, the check)
   const stuck = new Map<string, Stuck[]>();
 
-  let accepting: Accepting = {};
-  try { accepting = Object(JSON.parse(readFileSync(deps.acceptingFile, "utf8"))) as Accepting; } catch { /* none yet */ }
-  /** Keeps (or, with null, forgets) an order being accepted. A disk that cannot save it never stops the order: it is still
-   *  finished while this program runs. */
+  const accepting: Accepting = {};
+  /** Keeps (or, with null, forgets) an order being accepted, in memory only. */
   const keep = (group: string, a: Accepting[string] | null) => {
-    if (!a && !accepting[group]) return;
     if (a) accepting[group] = a; else delete accepting[group];
-    try {
-      writeFileSync(`${deps.acceptingFile}.new`, JSON.stringify(accepting), { mode: 0o600, flush: true });
-      renameSync(`${deps.acceptingFile}.new`, deps.acceptingFile);
-    } catch (e) { jobFailed(say, "saving an app order being accepted", e); }
   };
   /** One answer per order at a time, whoever asks: the tablets and the check. */
   const serial = <T>(group: string, run: () => Promise<T>): Promise<T> => {
@@ -149,7 +141,7 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
   /** Step 3: the dishes on the bill; a retry adds nothing twice (approve_online_order, RETRY). */
   const putOn = (claims: object, inputs: unknown[]) => asPc<{ id_reservation: number; approved: number[] }>(claims, APPROVE, inputs);
 
-  /** An order kept in the file: the dishes the cloud approved that are on no bill here go on one now. Forgotten once they are,
+  /** An order kept in memory: the dishes the cloud approved that are on no bill here go on one now. Forgotten once they are,
    *  or once the cloud approved none of them (after LATE_ANSWER_MS), or after STUCK_FOR_MS. Throws when the cloud cannot be
    *  read (kept for the next look) or the database refuses (shown as stuck, tried again at the next look). */
   async function settle(group: string, claims: object) {
@@ -312,7 +304,7 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
       return deps.cloud.read(table, out, { accept: headers.accept, prefer });
     },
 
-    /** The APPROVAL CHECK, every 5 minutes and after each reconnection: every order kept in the file gets the dishes the
+    /** The APPROVAL CHECK, every 5 minutes and after each reconnection: every order kept in memory gets the dishes the
      *  cloud approved onto a bill (settle). A dish the bill refuses stays on the Online orders page. Throws the first failure
      *  (no internet: the next look tries again), after trying every order. */
     async check() {

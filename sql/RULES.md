@@ -2398,11 +2398,12 @@ Approval order (Mode A):
   3. BILL here: approve_online_order puts only the dishes the cloud approved on one bill, each with
      id_reservation_order_pending = its pending row's id; their ticket prints. A retry adds nothing twice (the UNIQUE on
      reservation_order.id_reservation_order_pending, lines not cancelled; approve_online_order step 1).
-  BETWEEN 2 AND 3 the cloud's reply can be lost, or the power cut: the cloud says approved and the bill has nothing. So the
-  shop PC keeps the order in a file (app-order-accepting.json: the order, the ticked dishes, the staff member, the time) from
-  just before step 2 until step 3 is done, also across a restart.
+  BETWEEN 2 AND 3 the cloud's reply can be lost: the cloud says approved and the bill has nothing. So the shop PC keeps the
+  order in its program's memory (the order, the ticked dishes, the staff member, the time) from just before step 2 until step 3
+  is done. Nothing is kept on disk: the shop PC keeps what it knows in its database only (owner, 2026-12-09; replaced: a file,
+  app-order-accepting.json, kept across a restart). A restart in that gap forgets the order (pending-issues.md).
   4. CHECK AFTER RECONNECT (APPROVAL CHECK): right after every reconnect to the cloud, every 5 minutes, and first thing when
-     a waiter taps Accept on that order again, the shop PC reads each order kept in the file from the cloud:
+     a waiter taps Accept on that order again, the shop PC reads each order kept in memory from the cloud:
        - dishes 'approved' there that are on no bill here (list_app_order_lines) → step 3 now, as the staff member who
          accepted them; the ticket prints then;
        - none approved (the cloud never got step 2, or the customer cancelled) → forgotten, but only a minute after step 2, as
@@ -2412,7 +2413,7 @@ Approval order (Mode A):
          with online_orders), with Open bill for a table's bill; staff add it by hand or call the customer. It is tried again
          at each check and shown for 12 hours.
      Before the move back to the cloud locks the shop (SYNC BARRIER), the check runs and the lock waits while an order kept
-     in the file may still go on a bill here (sync.ts, appOrdersWaiting). Why: locked, the bill could no longer take it.
+     in memory may still go on a bill here (sync.ts, appOrdersWaiting). Why: locked, the bill could no longer take it.
      Example: a reply lost at 21:00, the owner moves back to the cloud at 21:01: Sara's phone says approved and no kitchen
      ever gets it.
   The cloud's own repairs for "a line on a bill whose order still waits" (BILL CLOSED, ORDERS WAITING's "already on the
