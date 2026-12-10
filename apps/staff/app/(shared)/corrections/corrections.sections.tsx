@@ -272,7 +272,11 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
               <p className={styles.hint}>{t("fix_was", { what: t(`method.${fix.method}`), amount: formatMoney(fix.amount, fix.currency.code, language),
                 at: when(fix.createdAt, language) })}</p>
               <Method t={t} s={s} touch={touch} label={t("paid_by")} />
-              {d && <Reveal show={(parseAmount(s.form.amount) ?? 0) > fix.amount} gap={12}><TabChoice t={t} language={language} s={s} touch={touch} base={d.base} /></Reveal>}
+              {/* WRONG RATE CORRECTION RULE: only money in another currency has a rate to count again */}
+              <Reveal show={!fix.currency.isBase} gap={12}>
+                <Switch on={s.form.todaysRate} label={t("todays_rate")} touch={touch} data-help="todays-rate" onChange={(on) => s.setForm("todaysRate", on)} />
+              </Reveal>
+              {d && <Reveal show={(parseAmount(s.form.amount) ?? 0) > fix.amount || (s.form.todaysRate && !fix.currency.isBase)} gap={12}><TabChoice t={t} language={language} s={s} touch={touch} base={d.base} /></Reveal>}
               {why}
               <p className={styles.hint}>{t("fix_hint")}</p>
               <Problem t={t} code={s.problem} />

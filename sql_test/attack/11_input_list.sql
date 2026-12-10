@@ -68,7 +68,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('close_business', '', NULL),
   ('confirm_email_change', 'p_id_request:row', NULL),
   ('correct_batch', 'p_id_product_finish:row p_quantity:count p_total_cost:supplier_cost p_note:text', NULL),
-  ('correct_transaction', 'p_request_key:key p_id_transaction:row p_payment_method:method p_id_business_customer:row p_id_currency:currency p_amount:money p_settle_way:choice p_note:text p_debts:json', '{id_business_customer,amount}'),
+  ('correct_transaction', 'p_request_key:key p_id_transaction:row p_payment_method:method p_id_business_customer:row p_id_currency:currency p_amount:money p_settle_way:choice p_note:text p_debts:json p_revalue:choice', '{id_business_customer,amount}'),
   ('create_booking', 'p_request_key:key p_id_place:row p_booked_for:choice p_people_count:count p_booker_name:text p_booker_phone:text p_departure_at:choice p_note:text', NULL),
   ('create_expenditure_type', 'p_request_key:key p_name:text', NULL),
   ('create_gift_wish', 'p_id_business:row p_id_product:row', NULL),

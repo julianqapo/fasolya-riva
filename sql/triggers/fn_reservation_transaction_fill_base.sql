@@ -8,7 +8,9 @@
 --           bill's debt, plus the change given back with it in another currency (0258) (CENT STEP RULE, 0244: capped when one cent less, 0.01 of the paying
 --           currency, would not cover it). A correction copy with the same currency and amount keeps its original's rate and base, so the
 --           bill's paid ends exactly where it was; with the same currency and another amount it keeps the original's rate
---           (CORRECTION RATE RULE, 0271); only another currency takes today's. A cancellation row is filled by its reverse trigger.
+--           (CORRECTION RATE RULE, 0271); only another currency takes today's, or a correction that asks for today's rate
+--           (app.correction_todays_rate, set by correct_transaction: WRONG RATE CORRECTION RULE, 0274). A cancellation row is
+--           filled by its reverse trigger.
 -- KIND:     COMPUTE
 -- ATTACHED: trg_reservation_transaction_fill_base BEFORE INSERT ON reservation_transaction FOR EACH ROW
 --           WHEN (NEW.id_reversed_transaction IS NULL)
@@ -27,7 +29,9 @@ DECLARE v_left numeric; v_owed numeric; o public.reservation_transaction%ROWTYPE
 BEGIN
   PERFORM 1 FROM public.business WHERE id = NEW.id_business FOR KEY SHARE;
   PERFORM public.fn_check_amount(NEW.amount, 'reservation_transaction', NULL);   -- NUMBER LIMIT RULE (0144), before any arithmetic on it
-  IF NEW.id_corrected_transaction IS NOT NULL THEN
+  -- WRONG RATE CORRECTION RULE (0274): correct_transaction asked for today's rate (app.correction_todays_rate), for a row saved
+  -- while the owner's rate was mistyped: the copy and its change take today's rate like a new row
+  IF NEW.id_corrected_transaction IS NOT NULL AND COALESCE(pg_catalog.current_setting('app.correction_todays_rate', true), '') <> 'on' THEN
     SELECT * INTO o FROM public.reservation_transaction WHERE id_business = NEW.id_business AND id = NEW.id_corrected_transaction;
     IF FOUND AND o.id_currency = NEW.id_currency AND o.amount = NEW.amount THEN
       NEW.exchange_rate := o.exchange_rate;

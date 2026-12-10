@@ -32,6 +32,10 @@ export interface CorrectionsDb {
   /** A payment saved wrong: the right method and amount (in its own currency). A gap is settled in the same call: paid
    *  short is written off, paid above goes back by `method` (off the tabs first, `tab`). Errors: NOTE_REQUIRED, INVALID_VALUE
    *  (nothing changes), ALREADY_CANCELLED, NO_PERMISSION (a write-off needs corrections), INSUFFICIENT_FUNDS,
-   *  CURRENCY_INACTIVE (the payment's currency is turned off: turn it on again, 0260), and those of refund. */
-  fixPayment(requestKey: string, idMoney: number, method: PaymentMethod, amount: number, oldAmount: number, note: string, tab?: TabPart[] | null): Promise<void>;
+   *  CURRENCY_INACTIVE (the payment's currency is turned off: turn it on again, 0260), and those of refund.
+   *  `todaysRate`: the payment was saved while the owner's rate was mistyped: it is counted again at today's rate, and the
+   *  database settles the gap that makes (short: written off; extra: back by `method`). INVALID_VALUE when today's rate is
+   *  the one it already has (WRONG RATE CORRECTION RULE, 0274). */
+  fixPayment(requestKey: string, idMoney: number, method: PaymentMethod, amount: number, oldAmount: number, note: string, tab?: TabPart[] | null,
+    todaysRate?: boolean): Promise<void>;
 }

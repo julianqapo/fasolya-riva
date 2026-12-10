@@ -85,16 +85,3 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   (key "Supabase Integration", sender Fasolya `support@fasolya.com`, owner's choice). Checked: a code sent to a yahoo
   address was delivered.
 - **Still to do before launch:** the same Resend connection for the production project.
-
----
-
-## A payment saved at a mistyped rate (found 2026-12-09)
-
-- **What goes wrong:** a payment saved while the owner's exchange rate was mistyped keeps that rate forever. A correction
-  in the same currency keeps the row's own rate (sql/RULES.md: CORRECTION RATE RULE), and the same currency and amount is
-  "nothing to correct" (INVALID_VALUE), so the bill's paid and the reports stay wrong.
-- **Example:** the owner types the dollar as 13,100 instead of 1,310 for 15 minutes; a $5 payment counts as 65,500 and
-  closes a 65,500 bill. Fixing the rate later does not change that payment.
-- **Proposed fix:** a correction "saved at a wrong rate", for the owner only, that saves the same currency and amount again
-  at today's rate, and settles the gap like any correction (write-off or debt, so the loss shows in reports).
-- **What it changes:** correct_transaction (one more choice), the corrections window, its help in four languages.

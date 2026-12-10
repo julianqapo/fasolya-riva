@@ -47,6 +47,11 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     goes back (return_items).
   - Fix a payment: what it was, the right method and amount (in its own currency); the old row is cancelled and a right
     one saved; paid short is written off, paid above goes back by the right method (correct_transaction).
+    For money in another currency, "Count it at today's rate" (owner, 2026-12-09; WRONG RATE CORRECTION RULE, 0274): for a
+    payment saved while the owner's rate was mistyped, it is counted again at today's rate, even with the same amount; the
+    database writes off what that leaves short, or gives the extra back the way it was paid. Needs corrections, as a
+    write-off does. Why: such a payment could never be fixed. Example: the dollar typed 13,100 for 1,310 made $5 count
+    65,500; fixed, it counts 6,550 and 58,950 is written off, so the reports show the loss.
 - Every correction carries a request key: a double tap or "Try again" saves it once. After it, the bill's detail and its
   total in the list are read again.
   Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:

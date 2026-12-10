@@ -69,7 +69,7 @@ export function useCorrections(t: T) {
   // tab: per person on the bill's tab, whether money back comes off their tab (ticked unless staff untick them) and how much
   // (empty: as much as they still owe of what goes back)
   const [form, setForm] = useState({ amount: "", method: "cash" as PaymentMethod, note: "", back: {} as Record<number, number>, toStock: true,
-    tab: {} as Record<number, { off?: boolean; amount?: string }> });
+    tab: {} as Record<number, { off?: boolean; amount?: string }>, todaysRate: false });
   // REQUEST KEY RULE: one key per open window, kept in memory; "Try again" reuses it
   const key = useRef<string | null>(null);
   const keyNow = () => (key.current ??= newRequestKey());
@@ -111,7 +111,7 @@ export function useCorrections(t: T) {
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w); key.current = null;
     setForm({ amount: w.kind === "fix" ? amountText(w.money.amount) : "", method: w.kind === "fix" ? w.money.method ?? "cash" : "cash",
-      note: "", back: {}, toStock: true, tab: {} });
+      note: "", back: {}, toStock: true, tab: {}, todaysRate: false });
   }, []);
   const close = useCallback(() => setWin(null), []);
   const run = useCallback(async (work: () => Promise<unknown>, message: string) => {
@@ -182,7 +182,9 @@ export function useCorrections(t: T) {
     if (!form.note.trim()) return setProblem("NOTE_REQUIRED");
     const parts = tabParts();
     if (typeof parts === "string") return setProblem(parts);
-    await run(() => db.corrections.fixPayment(keyNow(), m.id, form.method, amount, m.amount, form.note, parts), t("toast.fixed"));
+    // today's rate only for money in another currency (WRONG RATE CORRECTION RULE): the base currency has no rate
+    const todaysRate = form.todaysRate && !m.currency.isBase;
+    await run(() => db.corrections.fixPayment(keyNow(), m.id, form.method, amount, m.amount, form.note, parts, todaysRate), t("toast.fixed"));
   }, [win, form, run, db, t]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // After the tabs, money back comes off what was written off or forgiven on the bill before any is handed over (fn_money_back),

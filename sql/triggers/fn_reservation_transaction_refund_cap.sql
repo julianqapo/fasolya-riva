@@ -7,6 +7,8 @@
 --           in, so it can never leave the drawer. Example: table 5 paid 10,000 cash and put 90,000 on tabs; a 50,000 refund
 --           paid all in cash would hand out 40,000 nobody ever paid. Cancellations of a refund are not checked (they only
 --           bring money back in).
+--           A change copy saved by a correction at today's rate is not checked (WRONG RATE CORRECTION RULE, 0274): it is
+--           cash already handed out at the mistyped rate.
 -- ACCESS:   SECURITY DEFINER, owner fasolya_api, SET search_path = ''. Never granted.
 -- KIND:     GUARD
 -- ATTACHED: trg_reservation_transaction_refund_cap BEFORE INSERT ON reservation_transaction FOR EACH ROW WHEN a 'refund' row
@@ -24,6 +26,14 @@ SET search_path = ''
 AS $$
 DECLARE v_in numeric;
 BEGIN
+  -- WRONG RATE CORRECTION RULE (0274): a change copy saved by a correction at today's rate is cash already handed out at the
+  -- mistyped rate, no money leaving now; correct_transaction writes off the gap. Only a change copy (is_change,
+  -- id_corrected_transaction), which only correct_transaction saves, and it sets app.correction_todays_rate on every call.
+  -- Example: $2 cash at 13,100 gave 11,200 IQD back; at 1,310 only 2,620 came in, and the cap refused the correction.
+  IF NEW.is_change AND NEW.id_corrected_transaction IS NOT NULL
+     AND COALESCE(pg_catalog.current_setting('app.correction_todays_rate', true), '') = 'on' THEN
+    RETURN NEW;
+  END IF;
   SELECT COALESCE(SUM(amount_in_base_currency), 0) INTO v_in FROM public.reservation_transaction
    WHERE id_business = NEW.id_business AND id_reservation = NEW.id_reservation AND type IN ('payment', 'refund', 'debt_payment');
   IF v_in + NEW.amount_in_base_currency < 0 THEN

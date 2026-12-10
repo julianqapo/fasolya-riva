@@ -1,6 +1,6 @@
 -- correct_transaction(p_request_key uuid, p_id_transaction bigint, p_payment_method public.payment_method,
 --   p_id_business_customer bigint, p_id_currency bigint, p_amount numeric, p_settle_way text, p_note text,
---   p_debts jsonb DEFAULT NULL) RETURNS jsonb   [K]
+--   p_debts jsonb DEFAULT NULL, p_revalue boolean DEFAULT false) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
 -- PURPOSE:   Fixes a bill money row saved with the wrong method (payment, refund, debt payment, tip), on the wrong customer
@@ -13,6 +13,11 @@
 -- INPUTS:    p_request_key; the row; the right method / customer / currency / amount (NULL = keep); how a gap is settled; a note
 -- INPUTS (0253): p_debts, whose tab the money comes off and how much: [{"id_business_customer", "amount"}] (base currency);
 --            NULL = everyone on the bill's tab, the first put on it first; [] = nobody's (SEVERAL ON THE TAB RULE, fn_money_back)
+-- INPUTS (0274): p_revalue, true = the row was saved while the owner's rate was mistyped: the copy (and its change) is
+--            counted at today's rate, also with the same currency and amount (WRONG RATE CORRECTION RULE). On a closed bill
+--            the gap it makes is settled as p_settle_way says; with none, short → 'write_off', extra → money back the way
+--            the row was paid. Example: the dollar typed 13,100 for 1,310; a $5 payment counted 65,500 and closed a
+--            65,500 bill; fixed at today's 1,310 it is 6,550, and 58,950 is written off so the loss shows in the reports.
 -- OUTPUT:    {"cancelled": id, "corrected": id, "settled": …}
 -- TABLES:    reservation, business_customer (lock), reservation_transaction (read, insert), log
 -- LOCKS:     business lock and staff row, request_key; the bill FOR UPDATE, then the customers FOR UPDATE. The drawer rows
@@ -20,7 +25,8 @@
 --            business lock (CORRECTION CHECKED AT THE END RULE, 0270)
 -- CHECKS:    permission 'corrections'; a note (NOTE_REQUIRED); row in this business (NOT_FOUND), not a change row, write-off,
 --            forgiven debt or cancellation, not already cancelled (INVALID_VALUE, ALREADY_CANCELLED); each change allowed
---            for its type and something changes (INVALID_VALUE); an active customer for a debt (CUSTOMER_INACTIVE); the old
+--            for its type and something changes (INVALID_VALUE; today's rate: a row of payment, refund, debt payment or
+--            tip, and a rate that differs from today's, its own or its change's); an active customer for a debt (CUSTOMER_INACTIVE); the old
 --            customer's debt not below 0 because part of it was already paid (DEBT_ALREADY_PAID), and no change to a removed
 --            customer's debt (CUSTOMER_REMOVED): the table rules refuse both, and the function names the reason (0130); a
 --            debt moved off a bill the old customer already paid part of (DEBT_ALREADY_PAID, by trigger, PAID DEBT STAYS, 0140);
@@ -36,7 +42,7 @@
 
 CREATE FUNCTION public.correct_transaction(p_request_key uuid, p_id_transaction bigint, p_payment_method public.payment_method,
   p_id_business_customer bigint, p_id_currency bigint, p_amount numeric, p_settle_way text, p_note text,
-  p_debts jsonb DEFAULT NULL)
+  p_debts jsonb DEFAULT NULL, p_revalue boolean DEFAULT false)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -47,12 +53,12 @@ DECLARE
   v_method public.payment_method; v_cust bigint; v_cur bigint; v_amt numeric; v_new bigint; v_gap numeric; v_base bigint;
   v_settled jsonb := '{}'::jsonb; v_moves boolean; p_id_reservation bigint;
   v_changes public.reservation_transaction[]; c public.reservation_transaction; v_cbase numeric;
-  v_con text; v_before jsonb; sm record;
+  v_con text; v_before jsonb; sm record; v_settle text := p_settle_way; v_rate_moves boolean := false;
 BEGIN
 BEGIN
     SELECT * INTO l FROM public.fn_staff_login('corrections');
     v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'correct_transaction', pg_catalog.jsonb_build_object(
-      't', p_id_transaction, 'm', p_payment_method, 'bc', p_id_business_customer, 'c', p_id_currency, 'a', p_amount, 'w', p_settle_way, 'ds', p_debts));
+      't', p_id_transaction, 'm', p_payment_method, 'bc', p_id_business_customer, 'c', p_id_currency, 'a', p_amount, 'w', p_settle_way, 'ds', p_debts, 'tr', p_revalue));
     IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
     -- NUMBER LIMIT RULE (0144), MONEY IS A NUMBER RULE (0244): refused here, before the column would round it
     PERFORM public.fn_check_amount(p_amount, NULL, NULL);
@@ -74,10 +80,18 @@ BEGIN
     v_cust := CASE WHEN o.type IN ('debt', 'debt_payment') THEN COALESCE(p_id_business_customer, o.id_business_customer) ELSE o.id_business_customer END;
     v_cur := CASE WHEN v_moves THEN COALESCE(p_id_currency, o.id_currency) ELSE o.id_currency END;
     v_amt := CASE WHEN v_moves AND p_amount IS NOT NULL THEN CASE WHEN o.type = 'refund' THEN -pg_catalog.abs(p_amount) ELSE pg_catalog.abs(p_amount) END ELSE o.amount END;
+    -- WRONG RATE CORRECTION RULE (0274): today's rate counts as a change only where it differs from the row's own rate, or
+    -- from the rate of a change row given back with it
+    IF COALESCE(p_revalue, false) AND v_moves THEN
+      v_rate_moves := o.exchange_rate IS DISTINCT FROM public.fn_current_rate(l.o_id_business, o.id_currency)
+        OR EXISTS (SELECT 1 FROM public.reservation_transaction c0 WHERE c0.id_business = l.o_id_business AND c0.id_payment_transaction = o.id
+                     AND c0.is_change AND c0.exchange_rate IS DISTINCT FROM public.fn_current_rate(l.o_id_business, c0.id_currency));
+    END IF;
     IF (p_payment_method IS NOT NULL AND NOT v_moves) OR ((p_id_currency IS NOT NULL OR p_amount IS NOT NULL) AND NOT v_moves)
+       OR (COALESCE(p_revalue, false) AND NOT v_moves)
        OR (p_amount IS NOT NULL AND p_amount = 0)
        OR (v_method IS NOT DISTINCT FROM o.payment_method AND v_cust IS NOT DISTINCT FROM o.id_business_customer
-           AND v_cur = o.id_currency AND v_amt = o.amount) THEN
+           AND v_cur = o.id_currency AND v_amt = o.amount AND NOT v_rate_moves) THEN
       PERFORM public.fn_raise('INVALID_VALUE', 'nothing to correct, or this change is not allowed for this kind of row', 'reservation_transaction', o.id);
     END IF;
     IF v_cust IS DISTINCT FROM o.id_business_customer THEN
@@ -99,6 +113,7 @@ BEGIN
     SELECT COALESCE(pg_catalog.jsonb_object_agg(id_currency::text, pg_catalog.jsonb_build_array(balance, tips)), '{}'::jsonb)
       INTO v_before FROM public.business_summary WHERE id_business = l.o_id_business;
     PERFORM pg_catalog.set_config('app.money_check_at_end', 'on', true);
+    PERFORM pg_catalog.set_config('app.correction_todays_rate', CASE WHEN COALESCE(p_revalue, false) THEN 'on' ELSE '' END, true);
 
     -- cancel the row and its change rows, then save the corrected copy and the change again with it. The change is
     -- cancelled before the copy is saved (0258): a debt payment's change adds back to what is owed, so the copy is
@@ -130,16 +145,23 @@ BEGIN
         CASE WHEN c.type = 'debt_payment' THEN v_cust END, c.id_staff, c.id, p_note);
     END LOOP;
 
+    PERFORM pg_catalog.set_config('app.correction_todays_rate', '', true);
+
     SELECT * INTO r FROM public.reservation WHERE id_business = l.o_id_business AND id = o.id_reservation;
     IF r.is_discharged THEN
       v_gap := r.final_total - r.paid;
+      -- WRONG RATE CORRECTION RULE (0274): only the database knows which way today's rate moved the row, so with no way
+      -- given, short is written off and extra goes back the way the row was paid
+      IF COALESCE(p_revalue, false) AND v_settle IS NULL THEN
+        v_settle := CASE WHEN v_gap > 0 THEN 'write_off' WHEN v_gap < 0 THEN v_method::text END;
+      END IF;
       SELECT id INTO v_base FROM public.currency WHERE id_business = l.o_id_business AND is_base;
-      IF v_gap > 0 AND p_settle_way = 'write_off' THEN
+      IF v_gap > 0 AND v_settle = 'write_off' THEN
         -- ONE WRITE-OFF PERMISSION (0261): 'corrections', which this whole function already needs, covers the write-off too
         INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount, amount_in_base_currency, id_staff, note)
         VALUES (l.o_id_business, o.id_reservation, v_base, 1, 'write_off', v_gap, 0, l.o_id_staff, p_note);
         v_settled := pg_catalog.jsonb_build_object('write_off', v_gap);
-      ELSIF v_gap > 0 AND p_settle_way = 'debt' THEN
+      ELSIF v_gap > 0 AND v_settle = 'debt' THEN
         PERFORM 1 FROM public.business_customer WHERE id_business = l.o_id_business AND id = p_id_business_customer AND is_active AND NOT is_deleted FOR UPDATE;
         IF NOT FOUND THEN PERFORM public.fn_raise('CUSTOMER_INACTIVE', 'choose an active customer', 'business_customer', p_id_business_customer); END IF;
         INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount, amount_in_base_currency,
@@ -147,10 +169,10 @@ BEGIN
         VALUES (l.o_id_business, o.id_reservation, v_base, 1, 'debt', v_gap, 0, p_id_business_customer, l.o_id_staff, p_note);
         v_settled := pg_catalog.jsonb_build_object('debt', v_gap);
       ELSIF v_gap < 0 THEN
-        IF p_settle_way NOT IN ('cash', 'card', 'transfer') THEN
+        IF v_settle IS NULL OR v_settle NOT IN ('cash', 'card', 'transfer') THEN
           PERFORM public.fn_raise('INVALID_VALUE', 'choose how the extra goes back: cash, card or transfer', 'reservation', o.id_reservation);
         END IF;
-        v_settled := public.fn_money_back(l.o_id_business, l.o_id_staff, o.id_reservation, -v_gap, p_settle_way::public.payment_method, p_note, p_debts);
+        v_settled := public.fn_money_back(l.o_id_business, l.o_id_staff, o.id_reservation, -v_gap, v_settle::public.payment_method, p_note, p_debts);
       ELSIF v_gap > 0 THEN
         PERFORM public.fn_raise('INVALID_VALUE', 'the bill is now short: settle it as write_off or debt', 'reservation', o.id_reservation);
       END IF;
@@ -172,7 +194,7 @@ BEGIN
     END LOOP;
     PERFORM public.fn_log(l.o_id_business, 'reservation_transaction', o.id, 'update', pg_catalog.jsonb_build_object(
       'corrected_by', v_new, 'payment_method', v_method, 'id_business_customer', v_cust, 'id_currency', v_cur, 'amount', v_amt,
-      'settled', v_settled, 'note', p_note), l.o_id_staff, NULL);
+      'settled', v_settled, 'todays_rate', COALESCE(p_revalue, false), 'note', p_note), l.o_id_staff, NULL);
     RETURN public.fn_request_key_finish(l.o_id_business, p_request_key,
       pg_catalog.jsonb_build_object('cancelled', o.id, 'corrected', v_new, 'settled', v_settled));
 EXCEPTION WHEN check_violation THEN
@@ -187,6 +209,6 @@ EXCEPTION WHEN check_violation THEN
 END;
 END
 $$;
-ALTER FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text, jsonb) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text, jsonb) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text, jsonb) TO authenticated;
+ALTER FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text, jsonb, boolean) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text, jsonb, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text, jsonb, boolean) TO authenticated;

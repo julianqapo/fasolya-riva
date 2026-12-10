@@ -10,6 +10,7 @@ const entries: HelpEntry[] = [
     { id: "items-back", title: "items_back", summary: "help.items_back.summary", steps: ["help.items_back.step.1"], needs: ["corrections"] },
     { id: "items-count", title: "help.count.title", summary: "help.count.summary", steps: ["help.count.step.1"] },
     { id: "to-stock", title: "to_stock", summary: "help.to_stock.summary", steps: ["help.to_stock.step.1"] },
+    { id: "todays-rate", title: "todays_rate", summary: "help.todays_rate.summary", steps: ["help.todays_rate.step.1"], warnings: ["help.todays_rate.warning"], needs: ["corrections"] },
     { id: "tab-person", title: "tab.title", summary: "help.tab.summary", steps: ["help.tab.step.1"] },
     { id: "method", title: "paid_by", summary: "help.method.summary", steps: ["help.method.step.1"] },
     { id: "money-back-save", title: "give_back", summary: "help.money_back.summary", steps: ["help.money_back.step.1"], warnings: ["help.warning"], needs: ["corrections"] },
@@ -29,13 +30,13 @@ const win = (name: string, opener: string, ids: string[]): PageHelp => {
   return { page: `corrections/${name}`, title: o.title, purpose: o.summary, steps: [], notes: [], buttons: pick(ids) };
 };
 /** Buttons drawn only inside a window: explained by that window's "?", not the page's. */
-const onlyInWindows = new Set(["fix-save", "items-back-save", "items-count", "method", "money-back-save", "tab-person", "to-stock"]);
+const onlyInWindows = new Set(["fix-save", "items-back-save", "items-count", "method", "money-back-save", "tab-person", "to-stock", "todays-rate"]);
 
 export const correctionsWindows = {
   windows: {
     money_back: win("money_back", "money-back", ["tab-person", "method", "money-back-save"]),
     items_back: win("items_back", "items-back", ["tab-person", "method", "items-back-save", "items-count", "to-stock"]),
-    fix: win("fix", "fix-payment", ["tab-person", "method", "fix-save"]),
+    fix: win("fix", "fix-payment", ["tab-person", "method", "todays-rate", "fix-save"]),
   },
 };
 

@@ -1591,11 +1591,8 @@ WRITE-FLOW RULE:
                                 IQD, amount 65,500; the bill closes. The correction saves the $50
                                 instead: the IQD drawer (business_summary.balance) drops by
                                 65,500, the USD drawer gains $50, and a few dinars of rate
-                                difference are written off. A payment saved at a mistyped rate
-                                (the owner typed 13,100 instead of 1,310 for 15 minutes) is not
-                                fixed here: the same currency keeps its rate (CORRECTION RATE
-                                RULE), and the same currency and amount is "nothing to correct"
-                                (pending-issues.md: A payment saved at a mistyped rate).
+                                difference are written off. A payment saved at a mistyped rate is
+                                fixed with today's rate (WRONG RATE CORRECTION RULE, below).
                                 CORRECTION RATE RULE (owner, 2026-12-09, 0271): a corrected amount
                                 in the same currency keeps the row's own rate, the one the money
                                 was handed over at; only a change of currency takes today's
@@ -1605,6 +1602,32 @@ WRITE-FLOW RULE:
                                 1,320; fixed to $11.45, today's rate made it 15,114 and refunded
                                 114 when the guest was really 0.5 short. (Replaced: "currency or
                                 amount changed: today's rate".)
+                                WRONG RATE CORRECTION RULE (owner, 2026-12-09, 0274): a row saved
+                                while the owner's rate was mistyped is corrected with "count it at
+                                today's rate" (correct_transaction p_revalue): the copy, and the
+                                change given back with it, take today's rate even with the same
+                                currency and amount (app.correction_todays_rate, read by
+                                trg_reservation_transaction_fill_base and _change_cash). It needs
+                                'corrections', the same permission as correcting a bill and writing
+                                off, because the gap it makes is settled the same way: on a closed
+                                bill short → 'write_off' (or 'debt'), extra → money back the way the
+                                row was paid. Only rows of payment, refund, debt payment and tip, and
+                                only when today's rate differs from the row's own or its change's
+                                (else "nothing to correct", INVALID_VALUE). Why: a mistyped rate
+                                counts money that never came in. Example: the dollar typed 13,100
+                                instead of 1,310; a $5 payment counted 65,500 and closed a 65,500
+                                bill. Fixed at today's 1,310, it is 6,550, and 58,950 is written
+                                off, so the loss shows in the reports instead of income that never
+                                existed. Why a choice and not every correction: the CORRECTION RATE
+                                RULE keeps the row's rate for an honest typo in the amount.
+                                The change given back with it is cash already handed out at the
+                                mistyped rate: its copy is not checked for being worth less than the
+                                payment (trg_reservation_transaction_change_cash), nor against the
+                                money that came in (trg_reservation_transaction_refund_cap): only
+                                those checks, only for a change copy, which only correct_transaction
+                                saves, and it sets app.correction_todays_rate on every call. Example: $2
+                                cash at 13,100 on a 15,000 bill gave 11,200 IQD back; at 1,310 the $2
+                                is 2,620, so 23,580 (15,000 + 8,580 of cash given out) is written off.
                                 CORRECTION CHECKED AT THE END RULE (owner, 2026-12-09, 0270): a
                                 correction checks the drawer and the tips once, on its final
                                 result, never between taking the old row out and putting the new

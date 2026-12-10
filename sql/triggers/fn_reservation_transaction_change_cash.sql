@@ -13,6 +13,8 @@
 --           A bill payment's change is a 'refund' row; a debt payment's change (0258) is a 'debt_payment' row of the same
 --           customer and the same bill. Why: the change of Ahmed's debt payment must never land on another customer's
 --           debt or a bill it was not paid on.
+--           A change copy saved by a correction at today's rate is not checked for its worth (WRONG RATE CORRECTION RULE,
+--           0274): it is cash already handed out at the mistyped rate, and the correction writes off the gap.
 -- ACCESS:   SECURITY DEFINER, owner fasolya_api, SET search_path = ''. Never granted.
 -- KIND:     GUARD
 -- ATTACHED: trg_reservation_transaction_change_cash BEFORE INSERT ON reservation_transaction FOR EACH ROW WHEN a change
@@ -36,6 +38,15 @@ BEGIN
          AND NEW.id_reservation = p.id_reservation)) THEN
     PERFORM public.fn_raise('CHANGE_NEEDS_CASH', pg_catalog.format('change %s is given back only for a cash payment', NEW.id_payment_transaction),
       'reservation_transaction', NEW.id_payment_transaction);
+  END IF;
+  -- WRONG RATE CORRECTION RULE (0274): a change row copied by a correction at today's rate is cash already handed out, worked
+  -- out at the mistyped rate; it may be worth more than the payment now, and correct_transaction writes off the gap. Only
+  -- this check is skipped, never the cash one above, and only for a copy (id_corrected_transaction), which only
+  -- correct_transaction saves; it sets app.correction_todays_rate on every call.
+  -- Example: the dollar typed 13,100; $2 cash on a 15,000 bill gave 11,200 IQD back; at 1,310 the $2 is 2,620, and the
+  -- check refused the correction although the 11,200 really left the drawer.
+  IF NEW.id_corrected_transaction IS NOT NULL AND COALESCE(pg_catalog.current_setting('app.correction_todays_rate', true), '') = 'on' THEN
+    RETURN NEW;
   END IF;
   -- this fires before trg_reservation_transaction_fill_base, so the change's base value is worked out here: a change row
   -- copied by correct_transaction keeps the value saved on the row it copies (as fill_base does), a new one takes the

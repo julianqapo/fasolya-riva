@@ -28,11 +28,13 @@ export function supabaseCorrections(client: SupabaseClient, onLoginGone: (code: 
         p_items: items.map((i) => ({ id_reservation_order: i.idLine, quantity: i.quantity })), p_back_to_stock: backToStock, p_refund_way: way, p_note: note.trim(),
         p_debts: debts(tab) });
     },
-    async fixPayment(requestKey, idMoney, method, amount, oldAmount, note, tab) {
-      // a payment made smaller leaves the bill paid short: written off; made larger, the extra goes back by the right method
-      const settle = amount < oldAmount ? "write_off" : amount > oldAmount ? method : null;
+    async fixPayment(requestKey, idMoney, method, amount, oldAmount, note, tab, todaysRate = false) {
+      // a payment made smaller leaves the bill paid short: written off; made larger, the extra goes back by the right method.
+      // At today's rate only the database knows which way the value moved, so it chooses (WRONG RATE CORRECTION RULE)
+      const settle = todaysRate ? null : amount < oldAmount ? "write_off" : amount > oldAmount ? method : null;
       await call("correct_transaction", { p_request_key: requestKey, p_id_transaction: idMoney, p_payment_method: method, p_id_business_customer: null,
-        p_id_currency: null, p_amount: amount === oldAmount ? null : amount, p_settle_way: settle, p_note: note.trim(), p_debts: debts(tab) });
+        p_id_currency: null, p_amount: amount === oldAmount ? null : amount, p_settle_way: settle, p_note: note.trim(), p_debts: debts(tab),
+        p_revalue: todaysRate });
     },
   };
 }

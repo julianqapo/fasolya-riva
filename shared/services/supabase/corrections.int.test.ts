@@ -103,6 +103,11 @@ test("a payment saved wrong: the right method and amount; the old row is cancell
   const b = await balanced();
   assert.equal((await pay()).amount, second.amount - 500);
   assert.ok(b.money.some((m) => m.type === "write_off" && m.amount === 500 && !m.cancelled), "the 500 short is written off");
+  // today's rate reaches the database (WRONG RATE CORRECTION RULE, 0274): base money has no rate to count again. The rate
+  // itself is never changed here, since the development database is shared: sql_test/attack/78 tries a mistyped one
+  const third = await pay();
+  assert.equal(await code(owner.fixPayment(newRequestKey(), third.id, "transfer", third.amount, third.amount, "rate", null, true)), "INVALID_VALUE",
+    "base money: nothing to count again");
 });
 
 test("money back off the tabs staff leave ticked (SEVERAL ON THE TAB RULE, 0253): an unticked tab stays, the rest goes back by card", { skip }, async () => {
