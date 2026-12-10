@@ -4093,7 +4093,11 @@ SYNC BATCH RULE (closed decision): the sync worker wakes up when a new row is qu
   so it skips them (SYNC POSITION RULE point 3, 0263) and nothing changes there. Why: it was taken for the cloud refusing the batch's first row. Example: Riva's PC was busy for a
   moment after table 7's payment reached the cloud; the log said "row 812 refused", and each repeat made that row wait longer.
   TOO HEAVY FOR THE CLOUD'S TIME (owner, 2026-12-10): the cloud stops a call after its time limit (Postgres 57014, statement
-  timeout). PL/pgSQL's WHEN OTHERS cannot catch it, so the answer names no row. Only on that answer the worker halves the batch
+  timeout). PL/pgSQL's WHEN OTHERS cannot catch it, so the answer names no row. The same holds when the shop PC's own wait for a
+  batch (60 seconds) runs out while the line is open but the answer is not all in: weak internet too slow for 200 rows. A line
+  that never opens (no internet: the name not found, the connection refused or never made) is not this, and only waits for its
+  retry. Example: 200 changes after an outage on a line of 6 KB a second need 70 seconds; cut off at 60 each time, they never
+  arrived. Only on those two answers the worker halves the batch
   (200, 100, 50, ... down to 1 row) and sends it again at once; no row is marked with fail_sync_row, since nothing in them was
   wrong. Once the last row of the batch that was too heavy has reached the cloud, batches are 200 again. One row alone still
   too heavy is marked like a refused row (RETRY RULE), and the SYNC_STUCK_ROWS alert points at it. Any other failure never

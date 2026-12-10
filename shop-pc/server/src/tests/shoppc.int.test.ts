@@ -34,9 +34,14 @@ import { claimsFor } from "../../../../cloud/functions/staff-login/login.ts";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseShopPc } from "../../../../shared/services/supabase/shop-pc.ts";
 import { appAddress } from "../../../../shared/services/shop-pc.ts";
+import { listCards } from "../network/network.ts";
 
 const DEV_URL = process.env.FASOLYA_DEV_DB_URL, DEV_ADMIN = process.env.FASOLYA_DEV_ADMIN_URL;
 const skip = !DEV_URL || !DEV_ADMIN ? "set FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADMIN_URL (scripts/dev-setup.sh)" : false;
+// the emergency door opens only on a card on a private network, as a shop's Wi-Fi is (network.ts: listCards). A computer without
+// one (a cloud machine, a public address) skips the two tests that open it, never fails them (CLAUDE.md section 0, point 12).
+// Example: on a cloud machine whose only card was 192.0.2.2 the door never opened, and both tests failed after 30 seconds
+const noShopNetwork = listCards().length ? false : "this computer has no card on a private network (192.168.x, 10.x, 172.16-31.x), which the emergency door needs";
 const SHOP = "fasolya_shop_test";
 const swap = (url: string, db: string) => { const u = new URL(url); u.pathname = `/${db}`; return u.toString(); };
 let shopAdmin = "", shopUrl = "", source: pg.Client, shop: pg.Client, db: Database;
@@ -1057,7 +1062,7 @@ test("after the move back to the cloud the kitchen still gets its tickets, from 
 
 // the whole program (main.ts), started as the launcher starts it on an installed PC. Before: the emergency page got its copy of
 // everything before the updates were added, so the owner was never told of a new version there and Update now had none
-test("the emergency page has everything the normal address has: this PC's version too, and Update now is the owner's", { skip }, async () => {
+test("the emergency page has everything the normal address has: this PC's version too, and Update now is the owner's", { skip: skip || noShopNetwork }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "fasolya-main-")), key = "the key of a whole shop PC, long enough to be taken";
   const free = async () => { const s = createTcp(); await new Promise<void>((r) => s.listen(0, r)); const p = (s.address() as { port: number }).port; await new Promise((r) => s.close(r)); return p; };
   const normal = await free(), door = await free();
@@ -1105,7 +1110,7 @@ test("the emergency page has everything the normal address has: this PC's versio
 // it (its adapter): the https name while the name is not yet given up on, the PC's number on the Wi-Fi once the emergency door is
 // open. Its name is one nobody has, so it is never found: an outage as the PC sees it. Before: the page showed only the emergency
 // address, also on a normal day, and a new waiter who scanned it could not install the app.
-test("the setup page's address follows the internet: the https name, then the PC's number once the emergency door opens", { skip }, async () => {
+test("the setup page's address follows the internet: the https name, then the PC's number once the emergency door opens", { skip: skip || noShopNetwork }, async () => {
   const key = "the key of a whole shop PC, long enough to be taken";
   const free = async () => { const s = createTcp(); await new Promise<void>((r) => s.listen(0, r)); const p = (s.address() as { port: number }).port; await new Promise((r) => s.close(r)); return p; };
   const built = (await ownDatabase(shopAdmin).read()).built;

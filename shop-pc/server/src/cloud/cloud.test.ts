@@ -90,6 +90,28 @@ test("weak internet: a batch that needs 12 seconds arrives; a tablet's call stil
   assert.equal(await code(slowCloud(t, 12_000_000).rpc("apply_sync_batch", {}, {})), "CLOUD_UNREACHABLE", "a dead line still ends");
 });
 
+// before, a batch too slow for weak internet was cut off after a minute and sent again whole, forever: it looked like no internet
+test("this PC's own wait running out is marked timedOut, so the sync halves; no internet and stopping the PC never are", async (t) => {
+  await assert.rejects(slowCloud(t, 12_000_000).rpc("apply_sync_batch", {}, {}), (e: CloudError) => e.code === "CLOUD_UNREACHABLE" && e.timedOut,
+    "connected, the answer not in after a minute: too slow, not gone");
+  // the answer starts but its body does not finish within the minute: the same (the clock is already 100 times faster, slowCloud)
+  const halfway = createCloud({ url, key: "k", token: () => TOKEN, business: () => 7, fetch: ((u: string, init: RequestInit) => Promise.resolve(new Response(
+    new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode("{")); init.signal!.addEventListener("abort", () => c.error(init.signal!.reason)); } })))) as typeof fetch });
+  await assert.rejects(halfway.rpc("apply_sync_batch", {}, {}), (e: CloudError) => e.code === "CLOUD_UNREACHABLE" && e.timedOut, "the answer cut off halfway by the wait");
+  const gone = createCloud({ url: "http://127.0.0.1:9", key: "k", token: () => TOKEN, business: () => 7 });
+  await assert.rejects(gone.rpc("apply_sync_batch", {}, {}), (e: CloudError) => e.code === "CLOUD_UNREACHABLE" && !e.timedOut, "a refused connection is no internet");
+  const nowhere = createCloud({ url, key: "k", token: () => TOKEN, business: () => 7,
+    fetch: (() => Promise.reject(new TypeError("fetch failed", { cause: new Error("getaddrinfo ENOTFOUND") }))) as typeof fetch });
+  await assert.rejects(nowhere.rpc("apply_sync_batch", {}, {}), (e: CloudError) => !e.timedOut, "a name not found is no internet");
+  const quit = new AbortController();
+  const hanging = createCloud({ url, key: "k", token: () => TOKEN, business: () => 7, fetch: ((u: string, init: RequestInit) => new Promise((_, reject) => {
+    init.signal!.addEventListener("abort", () => reject(init.signal!.reason));
+  })) as typeof fetch });
+  const going = hanging.rpc("apply_sync_batch", {}, { quit: quit.signal });
+  quit.abort();
+  await assert.rejects(going, (e: CloudError) => !e.timedOut, "the PC stopping is never taken for a slow line");
+});
+
 test("stopping the PC drops a slow batch at once", async () => {
   const quit = new AbortController();
   const cloud = createCloud({ url, key: "k", token: () => TOKEN, business: () => 7, fetch: ((u: string, init: RequestInit) => new Promise((_, reject) => {

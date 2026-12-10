@@ -19,9 +19,11 @@ export class CloudError extends Error {
   status: number;
   /** The row a refusal is about, when the cloud named one (fn_raise's `id`; SYNC_ROW_FAILED: the failing queue row). */
   id: number | null = null;
-  /** The cloud's database stopped the call because it ran past its time limit (Postgres 57014, statement timeout), not
-   *  because anything in it was wrong. The code stays CLOUD_UNREACHABLE, so a tablet hears the same as before; only the sync
-   *  worker reads this, to send fewer rows at a time (sync.ts, SYNC BATCH RULE: TOO HEAVY FOR THE CLOUD'S TIME). */
+  /** The call reached the cloud but ran out of time, not because anything in it was wrong: the cloud's database stopped it
+   *  at its time limit (Postgres 57014, statement timeout), or this PC's own wait (60 seconds for a bulk call) ran out with
+   *  the line open but the answer not all in. A line that never opens (no internet: the name not found, the connection
+   *  refused or never made) is not this. The code stays CLOUD_UNREACHABLE, so a tablet hears the same as before; only the
+   *  sync worker reads this, to send fewer rows at a time (sync.ts, SYNC BATCH RULE: TOO HEAVY FOR THE CLOUD'S TIME). */
   timedOut = false;
   constructor(code: string, status: number, message = code) { super(message); this.code = code; this.status = status; }
 }
@@ -83,6 +85,17 @@ function failure(cloudStatus: number, text: string): CloudError {
   return new CloudError("UNKNOWN", status, body.message ?? text.slice(0, 200));
 }
 
+/** The cloud out of reach. timedOut only when this PC's own wait ran out (AbortSignal.timeout's TimeoutError): fetch was
+ *  then connected and waiting for the answer. A line that cannot open fails before that (a name not found, a refused
+ *  connection, or undici's own 10-second connect limit, all a TypeError "fetch failed"), and the PC stopping is an
+ *  AbortError. Why: a batch too slow for weak internet was sent again whole and cut off again after a minute, forever,
+ *  while "no internet" must only wait. Example: 200 changes after an outage on a line of 6 KB a second need 70 seconds. */
+function unreachable(e: unknown): CloudError {
+  const err = new CloudError("CLOUD_UNREACHABLE", 502, (e as Error)?.message);
+  err.timedOut = (e as Error)?.name === "TimeoutError";
+  return err;
+}
+
 /** `token`: this PC's login, asked each time, since pairing renews it; `business`: the business it serves (pairing.ts). */
 export function createCloud(opts: { url: string; key: string; token: () => string | null; business: () => number | null; fetch?: typeof fetch;
   /** tests: the wait before joining again a live channel the cloud closed */ rejoinMs?: number }): Cloud {
@@ -101,13 +114,13 @@ export function createCloud(opts: { url: string; key: string; token: () => strin
       return await doFetch(base + path, { ...init, signal: quit ? AbortSignal.any([late, quit]) : late,
         headers: { apikey: opts.key, authorization: `Bearer ${t}`, ...(init.headers as Record<string, string>) } });
     } catch (e) {
-      throw new CloudError("CLOUD_UNREACHABLE", 502, (e as Error).message);
+      throw unreachable(e);
     }
   }
 
   /** The answer, whole; the line dropping halfway through it is the cloud out of reach too, not an unknown failure. Why photos too:
    *  the Wi-Fi dropped while a new PC fetched 300 photos, and the developer's log got a fault that does not exist. */
-  const whole = <T>(body: Promise<T>) => body.catch((e) => { throw new CloudError("CLOUD_UNREACHABLE", 502, (e as Error).message); });
+  const whole = <T>(body: Promise<T>) => body.catch((e) => { throw unreachable(e); });
   const textOf = (r: Response) => whole(r.text());
 
   return {

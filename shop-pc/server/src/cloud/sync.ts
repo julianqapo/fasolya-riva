@@ -15,7 +15,8 @@
 //     Saved by the cloud but not marked sent here (this PC's database slow or restarting): no row counts as refused; the rows
 //     go again next round (SAVED THERE, NOT MARKED HERE).
 //   - Too heavy for the cloud's time (SYNC BATCH RULE): the cloud stops a call after its time limit (Postgres 57014) without
-//     saying which row. Only then the batch is halved (200, 100, 50, ... down to 1 row) and sent again at once; no row counts
+//     saying which row, or this PC's own 60-second wait runs out with the line open (weak internet; cloud.ts: timedOut).
+//     No internet at all is not this. Only then the batch is halved (200, 100, 50, ... down to 1 row) and sent again at once; no row counts
 //     as refused. Once every row of the batch that was too heavy has gone, batches are 200 again. A single row still too
 //     heavy waits for its retry like any refused row, and the stale-queue alert says so. Any other failure never halves.
 //   - SERVER_REPLACED: a newer PC was approved, or the business went back to cloud: this PC switches itself off for good.
