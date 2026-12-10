@@ -2292,6 +2292,10 @@ Three rules to write at the top of the schema
       Why: no one hands over a tenth of a cent. Example: 1,572.5 IQD is left on a 15,000 bill, 1 USD
       = 1,310 IQD, and $5 is handed over with "keep the change": $1.20 is 1,572 (0.5 short), so the
       payment is $1.21 and $3.79 is the tip; the bill is paid exactly 15,000.
+      Found in one step (0273): fn_to_base rounds to 0.001, so an amount covers the target exactly when amount × rate is at
+      least target − 0.0005; fn_take_payment starts there, and its two checks only fix the last cent of the division.
+      Why: it walked one cent at a time from target ÷ rate, about 0.05 ÷ rate rounds while every tablet waited. Example: a
+      dollar business taking rials at 0.000001 ran 50,000 rounds for one payment.
 
 WAITING ORDER TIMEOUT RULE (closed decision, 2026-11-22): an app order that staff have not
 answered (approved or rejected) 30 minutes after the customer sent it expires: the cloud job
@@ -4776,6 +4780,18 @@ Why the LOCK in Trigger 1:
   serializes them; the second one re-reads the committed state. Trigger 2
   needs no lock of its own: it runs inside the UPDATE of that row, which
   already holds it.
+
+REFUND DAY RULE (owner, 2026-12-09; 0272): the Reports page's sales (report_period_sales) count a change made to a
+closed bill after it closed (a refund, items brought back, a correction) on the day it was made, never on the day the bill
+closed. A bill closed in the period counts as it was when it closed; each later change counts once, in the period it was
+made, by its own time (reservation_transaction.created_at; for an item taken off, reservation_order.deleted_at). Since a
+closed bill stays balanced (below), what it came to moves by exactly its money rows that count in reservation.paid made
+after it closed. A period holding only a refund shows sales below 0.
+  Why: the drawer is short on the day the money leaves. Example: a 30,000 bill closed Monday; on Wednesday 10,000 goes
+  back in cash. Monday stays 30,000 and Wednesday shows −10,000; before, Monday quietly fell to 20,000 and Wednesday
+  showed nothing although its drawer was 10,000 short.
+  The bills count: a bill closed in the period counts if it had something on it when it closed, even if all of it came
+  back later; a refund alone adds no bill.
 
 CLOSED BILL BALANCE RULE (closed decision): a closed bill always balances: its paid equals
 its final_total. No bill, open or closed, ever ends an action with paid below 0. Both are

@@ -286,7 +286,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_business_has_records](rpc/fn_business_has_records.sql) — true once a business holds anything beyond sign-up (unused since 0011, kept: additive only)
 - [log_system_error](rpc/log_system_error.sql) — writes one developer error-log row, numbered without gaps
 - [fn_has_permission](rpc/fn_has_permission.sql) — true when a staff member is the owner or holds a permission
-- [fn_take_payment](rpc/fn_take_payment.sql) — the one payment logic: payment, change in the same or another currency, tip / keep the change, what the money pays for (0232; counted as exactly that part, 0264)
+- [fn_take_payment](rpc/fn_take_payment.sql) — the one payment logic: payment, change in the same or another currency, tip / keep the change, what the money pays for (0232; counted as exactly that part, 0264); keep the change found in one step, not cent by cent (0273)
 - [fn_place_order_line](rpc/fn_place_order_line.sql) — the one sale logic: price and cost from the database, FEFO / FIFO batches, split lines; an app dish with a line already, cancelled too, gets nothing more (ONE LINE PER APP DISH, 0265)
 - [discharge_reservation](rpc/discharge_reservation.sql) — marks a settled bill closed and its lines done (only close_bill calls it)
 - [open_bill](rpc/open_bill.sql) — opens a bill for a place (or returns its open bill), or a bill with no place; keyed, so "Try again" never opens a second one (REQUEST KEY RULE)
@@ -308,7 +308,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [list_expenses](rpc/list_expenses.sql) — the Expenses table: expenses sorted, counted and paged by the database, 50 a page, cancelled ones marked, this month's total, for those expenditure's read policy lets in (TABLE READ RULE)
 - [list_logs](rpc/list_logs.sql) — the Change history table: log rows of today, 7 or 30 days, everyone's or one person's, sorted, counted and paged by the database, 50 a page, as the LOG READ RULE allows (TABLE READ RULE)
 - [list_month_ends](rpc/list_month_ends.sql) — the Reports month-end table: one row per month and currency, sorted, counted and paged by the database, 50 a page, for the owner and view_reports (TABLE READ RULE)
-- [report_period_sales](rpc/report_period_sales.sql) — the Reports sales of a period: how many closed bills, their total and their discounts, counted in the database, for the owner and view_reports
+- [report_period_sales](rpc/report_period_sales.sql) — the Reports sales of a period: how many closed bills, their total and their discounts, counted in the database, for the owner and view_reports; a later refund counts on its own day (0272, REFUND DAY RULE)
 - [list_currencies](rpc/list_currencies.sql) — the Settings currency table: currencies with their rate to the base, sorted, counted and paged by the database, 50 a page (TABLE READ RULE)
 - [list_printers](rpc/list_printers.sql) — the Printers table: each printer the business named, its paper, the sections it prints and whether it prints bills, sorted, counted and paged by the database, 50 a page, and the sections no printer prints (TABLE READ RULE)
 - [list_bookings](rpc/list_bookings.sql) — the Bookings table: one day's bookings (today, tomorrow, later) with their place and deposit bill, sorted, counted and paged by the database, 50 a page (TABLE READ RULE)
@@ -930,3 +930,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0269_no_money_in_a_currency_off](migrations/0269_no_money_in_a_currency_off.sql) — both: trg_business_summary_currency_off, no money moves in a currency turned off (CURRENCY OFF RULE)
 - [0270_correction_checked_at_the_end](migrations/0270_correction_checked_at_the_end.sql) — both: correct_transaction checks the drawer and the tips once, at its end (CORRECTION CHECKED AT THE END RULE)
 - [0271_correction_keeps_its_rate](migrations/0271_correction_keeps_its_rate.sql) — both: a same-currency correction keeps its row's rate (CORRECTION RATE RULE)
+- [0272_refund_counts_on_its_own_day](migrations/0272_refund_counts_on_its_own_day.sql) — both: report_period_sales counts a later change to a closed bill on its own day; index reservation_order_deleted_idx (REFUND DAY RULE)
+- [0273_keep_the_change_in_one_step](migrations/0273_keep_the_change_in_one_step.sql) — both: fn_take_payment finds keep the change's payment in one step (CENT STEP RULE)

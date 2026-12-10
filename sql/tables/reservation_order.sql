@@ -174,6 +174,9 @@
 --   Bill, product, quantity, prices and batch never change after saving (LINE_LOCKED).
 --   #activate realtime table
 --
+--   INDEX (id_business, deleted_at) WHERE deleted_at IS NOT NULL (0272)
+--     Why: the Reports page counts items brought back to a closed bill on the day they came back (REFUND DAY RULE);
+--     without it, a "Today" report read every line the business ever had.
 --   UNIQUE INDEX (id_business, id_reservation_order_pending) WHERE NOT is_deleted
 --     Why: guarantees one bill line per online order line even if two waiters approve the
 --     same order at the same moment. Cancelled lines do not count here (0218): lines made before 2026-12-07 may hold a cancelled
@@ -394,3 +397,7 @@ CREATE UNIQUE INDEX reservation_order_pending_key ON public.reservation_order (i
   WHERE NOT is_deleted;
 CREATE INDEX reservation_order_unprinted_idx ON public.reservation_order (id_business, created_at)
   WHERE NOT is_printed;
+-- 0272: the lines taken off, by when: report_period_sales finds a closed bill whose items came back in the period
+-- (REFUND DAY RULE) without reading every line of the business
+CREATE INDEX reservation_order_deleted_idx ON public.reservation_order (id_business, deleted_at)
+  WHERE deleted_at IS NOT NULL;

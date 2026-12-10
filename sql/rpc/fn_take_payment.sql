@@ -124,7 +124,11 @@ BEGIN
       IF public.fn_to_base(p_amount - CASE WHEN v_ccur = p_id_currency THEN v_change ELSE 0 END, v_rate) > v_target THEN
         -- the smallest amount in this currency, in steps of 0.01 (CENT STEP RULE, 0244), that covers the target; the rest
         -- is the tip. Example: 65,000 IQD left at 1,310, $60 handed over: payment $49.62, tip $10.38.
-        v_pay := pg_catalog.ceil(v_target / v_rate * 100) / 100;
+        -- Worked out in one step (0273): fn_to_base rounds to 0.001, so x covers the target exactly when x × rate is at least
+        -- target − 0.0005. The two loops below only fix the last cent of the division, 0 or 1 rounds. Why: started from
+        -- target ÷ rate, a currency far weaker than the base walked down about 0.05 ÷ rate cents, one round each, while
+        -- every tablet waited for the business lock. Example: base dollars, rials at 0.000001: 50,000 rounds per payment.
+        v_pay := GREATEST(pg_catalog.ceil((v_target - 0.0005) / v_rate * 100) / 100, 0.01);
         WHILE v_pay > 0.01 AND public.fn_to_base(v_pay - 0.01, v_rate) >= v_target LOOP v_pay := v_pay - 0.01; END LOOP;
         WHILE public.fn_to_base(v_pay, v_rate) < v_target LOOP v_pay := v_pay + 0.01; END LOOP;
         IF v_ccur = p_id_currency THEN v_pay := v_pay + v_change; END IF;   -- handed over = payment + change + tip

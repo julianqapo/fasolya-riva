@@ -13,7 +13,8 @@ after login and on `/` (owner's decision, 2026-11-27), and it is first in the me
 ## The cards (as designed in `parked/apple-design/studio.html`, owner 2026-11-27)
 Each card: a small grey title with its icon and a › at its end, one big number, two lines (a label and its value); tapped,
 it opens its page. Why the ›: nothing showed the cards could be tapped (owner, 2026-12-07).
-- Sales today: the total; Bills, Discounts → Reports. Twice as wide as the others, its total the page's one large figure
+- Sales today: the total (a refund made today on an older bill counts today, as a minus: REFUND DAY RULE); Bills,
+  Discounts → Reports. Twice as wide as the others, its total the page's one large figure
   (owner, 2026-12-07, unslop pass). Why: five equal cards said every number matters as much; today's sales is the one
   the owner opens the page for.
 - Floor: "3 of 16" tables open; Tables open, Wants bill → Floor. Both lines count tables only (owner, 2026-12-06): counting

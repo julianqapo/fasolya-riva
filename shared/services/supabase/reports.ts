@@ -21,7 +21,8 @@ export function supabaseReports(client: SupabaseClient, onLoginGone: (code: stri
     async load(from) {
       const [{ base, of }, sales, summary, owed, owing] = await Promise.all([
         currencies(),
-        // counted in the database (report_period_sales): the bills stay there. An empty bill is not a sale; a bill counts when it is paid.
+        // counted in the database (report_period_sales): the bills stay there. An empty bill is not a sale; a bill counts when it is paid;
+        // a later refund counts on its own day (REFUND DAY RULE).
         call<{ bills: number | string; total: number | string; discounts: number | string }>("report_period_sales", { p_from: from.toISOString() }),
         allPages((from) => rows<{ id_currency: number; balance: number | string; tips: number | string; debt: number | string; customer_debt: number | string }[]>(
           client.from("business_summary").select("id_currency, balance, tips, debt, customer_debt").order("id_currency").range(from, from + PAGE - 1))),
