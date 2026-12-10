@@ -132,7 +132,10 @@ test("a failure nobody foresaw: only that caller is refused, and the developer i
 // before, every failure was a line in a file on the shop's computer, and a request's was only that (owner, 2026-12-03)
 test("a failure goes to the error log and not to this PC's text log; a database that is away gets it once it answers, with its moment", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_800_000_000_000 });
-  const said = t.mock.method(console, "error", () => undefined), lines = () => said.mock.callCount();
+  // only the program's own lines count: Node.js itself may write its own warnings there (Node 22 says MockTimers is
+  // experimental through console.error), and the test passed on one Node.js version only
+  const said = t.mock.method(console, "error", () => undefined);
+  const lines = () => said.mock.calls.filter((c) => !String(c.arguments[0]).startsWith("(node:")).length;
   const settled = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
   const log: string[] = [];
   let answer: () => boolean = () => true;

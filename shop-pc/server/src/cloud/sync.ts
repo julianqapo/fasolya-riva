@@ -14,6 +14,10 @@
 //     the rows before it go at once on their own, the rows after it wait behind it. No internet: the oldest row waits the same way.
 //     Saved by the cloud but not marked sent here (this PC's database slow or restarting): no row counts as refused; the rows
 //     go again next round (SAVED THERE, NOT MARKED HERE).
+//   - Too heavy for the cloud's time (SYNC BATCH RULE): the cloud stops a call after its time limit (Postgres 57014) without
+//     saying which row. Only then the batch is halved (200, 100, 50, ... down to 1 row) and sent again at once; no row counts
+//     as refused. Once every row of the batch that was too heavy has gone, batches are 200 again. A single row still too
+//     heavy waits for its retry like any refused row, and the stale-queue alert says so. Any other failure never halves.
 //   - SERVER_REPLACED: a newer PC was approved, or the business went back to cloud: this PC switches itself off for good.
 //   - About every 30 seconds it tells the cloud how many changes still wait here (report_local_server), so the owner's Shop PC
 //     card shows them, and warns when this PC stops reaching the cloud or its changes stop arriving. At the same time it
@@ -73,6 +77,9 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
   // compared: the furthest a comparison under the lock got, in tables. mayHaveMoved: the cloud may have taken over without this PC
   // having heard it: not known after a start, and while the last step's answer is out
   let compared = 0, mayHaveMoved = true, mayBeLocked = true;
+  // size: rows a batch, halved while the cloud runs out of time (SYNC BATCH RULE); heavyUntil: the last row of the batch that
+  // was too heavy. Why back to 200 only after it: going back at once sent the same heavy rows again and timed out again
+  let size = BATCH, heavyUntil: number | null = null;
   const sleep = (ms: number) => new Promise<void>((resolve) => {
     const t = setTimeout(() => { wakeUp = null; resolve(); }, ms);
     wakeUp = () => { clearTimeout(t); wakeUp = null; resolve(); };
@@ -84,7 +91,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     mayHaveMoved = position.sync_type === "cloud";
     if (position.pos_reset) await ownerPassword(position.pos_reset).catch((e) => jobFailed(say, "the owner's new password", e));
     await asPc("SELECT public.requeue_after_cloud_restore($1, $2) AS r", [opts.idBusiness, position.last_applied_queue_id ?? 0]);
-    const rows = await asPc<QueueRow[]>("SELECT public.next_sync_batch($1, $2) AS r", [opts.idBusiness, BATCH]);
+    const rows = await asPc<QueueRow[]>("SELECT public.next_sync_batch($1, $2) AS r", [opts.idBusiness, size]);
     if (!rows.length) return false;
     return send(rows);
   }
@@ -96,6 +103,15 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
       if (stopped) return false;   // dropped because the PC stops: no row failed, they go again at the next start
       const err = e instanceof CloudError ? e : new CloudError("UNKNOWN", 500, (e as Error).message);
       if (err.code === "SERVER_REPLACED") throw err;
+      // TOO HEAVY FOR THE CLOUD'S TIME: nothing was wrong with the rows, so none waits for a retry; half as many go at once.
+      // The rows stay 'in_progress' here and next_sync_batch takes them again first. Why: the same 200 rows were sent again
+      // and cut off again, forever. Example: after a 3-hour outage, 200 heavy changes took 9 seconds and the cloud allows 8
+      if (err.timedOut && rows.length > 1) {
+        size = Math.ceil(rows.length / 2);
+        heavyUntil = Math.max(heavyUntil ?? 0, rows.at(-1)!.queue_id);
+        say(`the cloud ran out of time for ${rows.length} rows; sending ${size} at a time`);
+        return true;
+      }
       // FAILING ROW: the cloud named it; otherwise (no internet, the cloud down) the oldest row waits
       const failing = err.code === "SYNC_ROW_FAILED" && err.id !== null && rows.some((r) => r.queue_id === err.id) ? err.id : rows[0].queue_id;
       await asPc("SELECT public.fail_sync_row($1, $2, $3) AS r", [opts.idBusiness, failing, `${err.code}: ${err.message}`.slice(0, 2000)]);
@@ -112,6 +128,11 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     // changes nothing on the cloud. Why: it was taken for the cloud refusing row 1. Example: Riva's PC was busy for a moment
     // after table 7's payment reached the cloud; the log said "row 812 refused", and each repeat made that row wait longer
     await asPc("SELECT public.finish_sync_rows($1, $2::bigint[]) AS r", [opts.idBusiness, rows.map((r) => r.queue_id)]);
+    // every row of the batch that was too heavy has gone: full batches again
+    if (heavyUntil !== null && rows.at(-1)!.queue_id >= heavyUntil) {
+      say(`the heavy rows reached the cloud; sending ${BATCH} at a time again`);
+      size = BATCH; heavyUntil = null;
+    }
     return true;
   }
 

@@ -52,6 +52,16 @@ test("every way it fails has its own code", async () => {
   await assert.rejects(cloud.rpc("x", {}), (e: CloudError) => e.code === "SERVER_REPLACED" && e.status === 502, "a cloud 503 reaches the tablet as 502");
   answer = () => [502, "<html>bad gateway</html>"];
   assert.equal(await code(cloud.read("customer", new URLSearchParams())), "CLOUD_UNREACHABLE");
+  // the cloud's time limit cut the call off: the tablet hears CLOUD_UNREACHABLE as before; only it is marked timedOut
+  answer = () => [500, JSON.stringify({ code: "57014", message: "canceling statement due to statement timeout", details: null })];
+  await assert.rejects(cloud.rpc("apply_sync_batch", {}), (e: CloudError) => e.code === "CLOUD_UNREACHABLE" && e.timedOut && e.status === 502,
+    "a statement timeout is marked, so the sync worker sends fewer rows");
+  answer = () => [500, JSON.stringify({ code: "XX000", message: "something else broke" })];
+  await assert.rejects(cloud.rpc("apply_sync_batch", {}), (e: CloudError) => e.code === "CLOUD_UNREACHABLE" && !e.timedOut,
+    "any other failure is never taken for a timeout");
+  answer = () => [400, JSON.stringify({ code: "P0001", message: "x", details: JSON.stringify({ code: "SYNC_ROW_FAILED", id: 5 }) })];
+  await assert.rejects(cloud.rpc("apply_sync_batch", {}), (e: CloudError) => e.code === "SYNC_ROW_FAILED" && !e.timedOut,
+    "a row the cloud refused is never taken for a timeout");
   const gone = createCloud({ url: "http://127.0.0.1:9", key: "k", token: () => TOKEN, business: () => 7 });
   assert.equal(await code(gone.read("customer", new URLSearchParams())), "CLOUD_UNREACHABLE", "no answer at all");
 });

@@ -469,6 +469,73 @@ test("the cloud saved a batch but marking it sent here fails: no row counts as r
   assert.ok(!said.some((m) => m.includes("refused")), `nothing said the cloud refused a row: ${said.join(" | ")}`);
 });
 
+// before, a batch too heavy for the cloud's time limit (Postgres 57014) was sent again whole and cut off again, forever.
+// Example: after a 3-hour outage, 200 heavy changes took 9 seconds and the cloud allows 8; nothing reached the cloud again
+test("a batch the cloud runs out of time for is halved until it goes, then batches are full again; one row alone waits for its retry", { skip }, async () => {
+  cloudState.replaced = false; cloudState.failOn = null;
+  await shop.query("UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1");
+  const waiting = async () => (await shop.query("SELECT count(*)::int AS n FROM public.sync_queue WHERE status <> 'completed'")).rows[0].n as number;
+  const until = async (ok: () => Promise<boolean>) => { for (let i = 0; i < 160 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 50)); };
+  const flush = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: () => undefined, sleepMs: 100 });
+  await until(async () => (await waiting()) === 0);
+  await flush.stop();
+  assert.equal(await waiting(), 0, "nothing waits before the test");
+  const top = Number((await shop.query("SELECT COALESCE(max(id), 0) AS m FROM public.sync_queue")).rows[0].m);
+  await open(); await open();   // two waiters' bills, queued while the worker is off
+  const ids = (await shop.query("SELECT id FROM public.sync_queue WHERE id > $1 ORDER BY id", [top])).rows.map((r) => Number(r.id));
+  assert.ok(ids.length >= 4, "the two bills queued at least four rows");
+  // the cloud takes too long for any batch of more than one row that holds the heavy row; one row alone is quick enough
+  let heavy: number | null = ids[1], always = false;
+  const batches: number[][] = [];
+  const timedOut = () => { const e = new CloudError("CLOUD_UNREACHABLE", 502, "canceling statement due to statement timeout"); e.timedOut = true; return e; };
+  const cloud = { ...fakeCloud, rpc: async <T>(name: string, body: Record<string, unknown>, bulk?: { quit?: AbortSignal }) => {
+    if (name === "apply_sync_batch") {
+      const rows = (body.p_rows as { queue_id: number }[]).map((r) => r.queue_id);
+      batches.push(rows);
+      if (heavy !== null && rows.includes(heavy) && (always || rows.length > 1)) throw timedOut();
+    }
+    return fakeCloud.rpc<T>(name, body, bulk);
+  } } as Cloud;
+  const said: string[] = [];
+  const sync = startSync({ db, dbUrl: shopUrl, cloud, idBusiness: 1, onReplaced: () => undefined, log: (m) => said.push(m), sleepMs: 100 });
+  await until(async () => (await waiting()) === 0);
+  assert.equal(await waiting(), 0, "every row reached the cloud");
+  assert.deepEqual(batches[0], ids, "the first try was the whole queue");
+  for (let i = 1; i < batches.length && batches[i - 1].includes(ids[1]) && batches[i - 1].length > 1; i++)
+    assert.equal(batches[i].length, Math.ceil(batches[i - 1].length / 2), "each timeout halved the next batch");
+  assert.ok(batches.some((b) => b.length === 1 && b[0] === ids[1]), "the heavy row went alone");
+  const tries = (await shop.query("SELECT COALESCE(max(attempts), 0)::int AS n FROM public.sync_queue WHERE id = ANY($1::bigint[])", [ids])).rows[0].n;
+  assert.equal(tries, 0, "no row counted as refused: nothing in them was wrong");
+  assert.deepEqual(sent.flat().map((r) => r.queue_id).filter((id) => ids.includes(id)), ids, "in queue order, each once");
+  assert.ok(said.some((m) => m.includes("200 at a time again")), `full batches again after the heavy rows: ${said.join(" | ")}`);
+  // after the heavy rows, a new bill goes in one batch again
+  batches.length = 0;
+  const top2 = Number((await shop.query("SELECT max(id) AS m FROM public.sync_queue")).rows[0].m);
+  await open();
+  const next = (await shop.query("SELECT id FROM public.sync_queue WHERE id > $1 ORDER BY id", [top2])).rows.map((r) => Number(r.id));
+  sync.wake();
+  await until(async () => (await waiting()) === 0);
+  assert.deepEqual(batches, [next], "the next bill's rows went in one batch");
+  // one row the cloud runs out of time for even alone: it waits for its retry like a refused row, counted, and the rest wait behind it
+  batches.length = 0;
+  const top3 = Number((await shop.query("SELECT max(id) AS m FROM public.sync_queue")).rows[0].m);
+  await open();
+  const third = (await shop.query("SELECT id FROM public.sync_queue WHERE id > $1 ORDER BY id", [top3])).rows.map((r) => Number(r.id));
+  heavy = third[0]; always = true;
+  sync.wake();
+  await until(async () => Number((await shop.query("SELECT attempts FROM public.sync_queue WHERE id = $1", [third[0]])).rows[0].attempts) > 0);
+  const stuck = (await shop.query("SELECT status, attempts, next_attempt_at > now() AS later FROM public.sync_queue WHERE id = $1", [third[0]])).rows[0];
+  assert.deepEqual(stuck, { status: "pending", attempts: 1, later: true }, "one row alone that times out waits for its retry, counted");
+  assert.ok(!batches.some((b) => b.some((id) => id > third[0] && !b.includes(third[0]))), "nothing after it skipped ahead");
+  // the cloud is quick again: it goes at its retry, and the rest behind it
+  heavy = null;
+  await shop.query("UPDATE public.sync_queue SET next_attempt_at = now() WHERE id = $1", [third[0]]);
+  sync.wake();
+  await until(async () => (await waiting()) === 0);
+  await sync.stop();
+  assert.equal(await waiting(), 0, "sent once the cloud was quick again");
+});
+
 // before, a change queued while the worker was busy (its report, the daily comparison) lost its wake-up and waited the full
 // sleep. Example: a bill closed during the 2-minute comparison reached the owner's screen at home 2.5 minutes late
 test("a change queued while the worker is busy is sent right after that round, not after its sleep", { skip }, async () => {

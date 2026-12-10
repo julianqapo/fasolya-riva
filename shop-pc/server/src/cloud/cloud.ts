@@ -19,6 +19,10 @@ export class CloudError extends Error {
   status: number;
   /** The row a refusal is about, when the cloud named one (fn_raise's `id`; SYNC_ROW_FAILED: the failing queue row). */
   id: number | null = null;
+  /** The cloud's database stopped the call because it ran past its time limit (Postgres 57014, statement timeout), not
+   *  because anything in it was wrong. The code stays CLOUD_UNREACHABLE, so a tablet hears the same as before; only the sync
+   *  worker reads this, to send fewer rows at a time (sync.ts, SYNC BATCH RULE: TOO HEAVY FOR THE CLOUD'S TIME). */
+  timedOut = false;
   constructor(code: string, status: number, message = code) { super(message); this.code = code; this.status = status; }
 }
 
@@ -68,6 +72,13 @@ function failure(cloudStatus: number, text: string): CloudError {
   // the device token ran out, e.g. after a day off: lifecycle.ts asks for a new one every minute, nobody approves anything
   // (a PC that was replaced hears SERVER_REPLACED instead, ONE ACTIVE SERVER RULE)
   if (cloudStatus === 401 || body.code === "PGRST301" || body.code === "PGRST303") return new CloudError("CLOUD_LOGIN_REFUSED", 502, body.message);
+  // the cloud's time limit cut the call off (Postgres 57014): no function can catch it (PL/pgSQL's WHEN OTHERS skips it), so
+  // it never carries our own code. Why marked: a sync batch too heavy for that time failed the same way forever
+  if (body.code === "57014") {
+    const err = new CloudError("CLOUD_UNREACHABLE", 502, body.message);
+    err.timedOut = true;
+    return err;
+  }
   if (cloudStatus >= 500) return new CloudError("CLOUD_UNREACHABLE", 502, body.message);
   return new CloudError("UNKNOWN", status, body.message ?? text.slice(0, 200));
 }

@@ -134,6 +134,23 @@ and any business that sells products and manages inventory. The type is stored p
    (Replaced 2026-12-01: every service interface had a pretend version so unit tests ran with no database; every
    service is now tested on real rows in `shared/services/supabase/<area>.int.test.ts`, and `shared/services/mock/` is gone.)
 
+12. **TESTS RUN ON ANY MACHINE — strict, no exceptions (owner, 2026-12-10).** Every test passes on any computer with a fresh
+   clone of the repo and `npm install`, not only on the computer it was written on. A test checks the cases it is about, never
+   how one machine happens to be set up:
+   - never how npm laid out `node_modules` (which packages are hoisted or left out): what a program needs is worked out from
+     `package-lock.json` itself, never left to npm, whose versions differ there;
+   - never one version of Node.js, npm or the system: no test counts what the runtime itself prints (a warning on
+     `console.error`), and the supported versions are the ones `package.json` names (`engines`);
+   - never a path, user name, port, time zone, language or folder of one computer: a test makes its own temporary folder and
+     reads its settings from the environment, as the database tests do (`FASOLYA_DEV_DB_URL`);
+   - a test that needs something a machine may not have (the internet, a development database) says so and is skipped there,
+     never failed (`skip`, as `shop-pc/installer/build.test.ts` does without npm's registry).
+   A test that passes on one machine and fails on another is a bug in the test (or in the code it found), fixed like any bug.
+   Why: the commit check runs every test, so a test tied to one machine blocks every commit made anywhere else, and the only
+   way past it is skipping the check, which this file forbids. Example: on a fresh clone with npm 10 the installer test failed
+   (npm 10 put Next.js in the shop PC's package, which the build had left to npm), and the error log test failed on Node 22
+   (it counted Node's own "MockTimers is experimental" warning as a line of the program's text log).
+
 Reference notes that already exist (read when the task touches their area):
 - `ui-instructions.txt` — full UI spec: exact color tokens, modal animation, help system, a11y.
 - `pending-issues.md` — problems found and left for later by the owner, each with an example and

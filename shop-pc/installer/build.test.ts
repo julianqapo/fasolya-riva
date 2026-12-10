@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { installPackages, type Platform } from "./build.ts";
+import { installPackages, neededPackages, type Platform } from "./build.ts";
 
 const online = await fetch("https://registry.npmjs.org/ws", { method: "HEAD", signal: AbortSignal.timeout(5_000) }).then((r) => r.ok, () => false);
 const skip = online ? false : "npm's registry cannot be reached";
@@ -33,4 +33,28 @@ test("a package whose content is not the listed one, or one the list does not ha
   const missing = lock();
   delete missing.packages["node_modules/pg"];
   inFolder((dir) => assert.throws(() => installPackages("linux-x64", "1.0.0", dir, missing)));
+});
+
+// before, the build gave npm the repo's whole list and left it to npm to drop what the program does not need; npm 10 dropped
+// nothing, so the shop PC's version carried Next.js and React, and this test passed on one computer only
+test("the list given to npm holds only what the program needs, found as Node.js finds it, whatever npm's version (no internet needed)", () => {
+  const packages = {
+    "node_modules/a": { version: "1.0.0", dependencies: { b: "^1" }, optionalDependencies: { gone: "^1" }, peerDependencies: { p: "^1", q: "^1" },
+      peerDependenciesMeta: { q: { optional: true } } },
+    "node_modules/b": { version: "1.0.0", dependencies: { c: "^2" } },
+    "node_modules/b/node_modules/c": { version: "2.0.0" },   // b's own copy, found before the one at the top
+    "node_modules/c": { version: "1.0.0" },
+    "node_modules/p": { version: "1.0.0" },
+    "node_modules/q": { version: "1.0.0" },   // an optional peer nobody asks for itself
+    "node_modules/next": { version: "16.0.0", dependencies: { c: "^1" } },   // an app's package, not the program's
+    "node_modules/@fasolya/ui": { version: "1.0.0", link: true },
+  };
+  assert.deepEqual(Object.keys(neededPackages({ a: "^1" }, packages)).sort(),
+    ["node_modules/a", "node_modules/b", "node_modules/b/node_modules/c", "node_modules/p"]);
+  assert.ok(!neededPackages({ a: "^1" }, packages)["node_modules/c"], "the top c is only the app's");
+  assert.throws(() => neededPackages({ missing: "^1" }, packages), /not in package-lock.json/, "a package the list does not have stops the build");
+  // the repo's real list: the program's packages are there, the apps' are not
+  const real = neededPackages((JSON.parse(readFileSync(new URL("../server/package.json", import.meta.url), "utf8")) as { dependencies: Record<string, string> }).dependencies, lock().packages);
+  for (const x of ["node_modules/pg", "node_modules/ws", "node_modules/@napi-rs/canvas"]) assert.ok(real[x], x);
+  for (const x of ["node_modules/next", "node_modules/react", "node_modules/typescript"]) assert.ok(!real[x], x);
 });

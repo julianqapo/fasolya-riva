@@ -76,8 +76,39 @@ function unpack(file: string, to: string) {
   } else sh("tar", ["-xf", file, "-C", to]);
 }
 
-type Lock = { lockfileVersion: number; packages: Record<string, { version?: string; integrity?: string; link?: boolean }> };
+type LockEntry = { version?: string; integrity?: string; link?: boolean; dev?: boolean; dependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>; peerDependencies?: Record<string, string>; peerDependenciesMeta?: Record<string, { optional?: boolean }> };
+type Lock = { lockfileVersion: number; packages: Record<string, LockEntry> };
 const repoLock = () => JSON.parse(readFileSync(join(repo, "package-lock.json"), "utf8")) as Lock;
+
+/** The lock's entries the program needs, and nothing else: from its own dependencies, every package they need in turn
+ *  (dependencies, optional ones and the peers they require), each found the way Node.js finds it (its own node_modules
+ *  first, then each folder above). Why: the repo's list also holds the apps' packages (Next.js, React), and npm ci of
+ *  some versions (10) installs every entry it is given, reachable or not, so the shop PC carried the whole web app's
+ *  packages. Example: npm 10 put next, react and framer-motion in the shop PC's version folder; npm 11 left them out. */
+export function neededPackages(dependencies: Record<string, string>, packages: Lock["packages"]): Lock["packages"] {
+  const found = (from: string, name: string) => {
+    for (let dir = from; ; dir = dir.slice(0, Math.max(0, dir.lastIndexOf("/node_modules/")))) {
+      const key = `${dir ? `${dir}/` : ""}node_modules/${name}`;
+      if (packages[key] && !packages[key].link) return key;
+      if (!dir) return null;
+    }
+  };
+  const out: Lock["packages"] = {}, todo: [string, string, boolean][] = Object.keys(dependencies).map((n) => ["", n, false]);
+  while (todo.length) {
+    const [from, name, optional] = todo.pop()!;
+    const key = found(from, name);
+    if (!key) { if (optional) continue; throw new Error(`${name} is not in package-lock.json: run npm install`); }
+    if (out[key]) continue;
+    out[key] = packages[key];
+    const p = packages[key];
+    for (const n of Object.keys(p.dependencies ?? {})) todo.push([key, n, false]);
+    for (const n of Object.keys(p.optionalDependencies ?? {})) todo.push([key, n, true]);
+    // a peer is installed when required; an optional peer only when the program asks for it itself (then it is reached above)
+    for (const n of Object.keys(p.peerDependencies ?? {})) if (!p.peerDependenciesMeta?.[n]?.optional) todo.push([key, n, false]);
+  }
+  return out;
+}
 
 /** The program's packages for the target system, at the folder's top so every file finds them: exactly the versions of the repo's
  *  package-lock.json, the ones the tests ran on, each held to its fingerprint there. Why: npm was free to take the newest one of
@@ -87,9 +118,10 @@ export function installPackages(platform: Platform, version: string, to: string,
   const { dependencies } = JSON.parse(readFileSync(join(repo, "shop-pc/server/package.json"), "utf8")) as { dependencies: Record<string, string> };
   const own = { name: "fasolya-shop-pc", version, dependencies };
   writeFileSync(join(to, "package.json"), JSON.stringify({ ...own, private: true, type: "module" }, null, 2));
-  // the repo's list, with this folder in the repo's place; npm leaves out what the program does not need, and stops when the list does not fit
+  // the repo's list, with this folder in the repo's place, cut to what the program needs (neededPackages: never left to npm,
+  // whose versions differ there); npm stops when the list does not fit
   writeFileSync(join(to, "package-lock.json"), JSON.stringify({ name: own.name, version, lockfileVersion: lock.lockfileVersion,
-    packages: { "": own, ...Object.fromEntries(Object.entries(lock.packages).filter(([k, p]) => k.startsWith("node_modules/") && !p.link)) } }));
+    packages: { "": own, ...neededPackages(dependencies, lock.packages) } }));
   const [os, cpu] = platform.split("-");
   // --no-bin-links: no shortcut links in node_modules/.bin (the program needs none, and the shop PC unpacks files and
   // folders only: releases.ts)

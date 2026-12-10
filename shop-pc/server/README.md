@@ -84,7 +84,8 @@ granted to staff logins.
    say the copy worked. The PC looks for the new version at once, its setup page offers Update now (Updates, below), and the copy goes on after it. A PC holding another business, or an
    older copy under another PC id, is refused (LOCAL_NOT_EMPTY): the owner empties it with "Start again on this PC". Its progress ("46% · 1,380 of 3,000 records") shows on the setup page and, through report_local_server every
    2 seconds, on the owner's Shop PC card on the cloud.
-5. **Ready.** Logins and orders on the PC; the sync worker sends every change to the cloud in order, 200 at a time, woken by
+5. **Ready.** Logins and orders on the PC; the sync worker sends every change to the cloud in order, 200 at a time (halved
+   only while the cloud runs out of time for a batch, then 200 again: SYNC BATCH RULE, TOO HEAVY FOR THE CLOUD'S TIME), woken by
    the database's own wake-up (`sync.ts`, SYNC BATCH RULE, RETRY RULE), also one that comes while it is busy (its report, the
    daily comparison): the next round starts right after, never after the 30 seconds' sleep; app orders as above. A call that carries many rows (a
    batch, a page of the copy, the error rows) waits up to 60 seconds for the cloud, a call a tablet waits for 8 (`cloud.ts`:
