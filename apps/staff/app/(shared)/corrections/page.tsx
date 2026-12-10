@@ -19,7 +19,7 @@ export default function CorrectionsPage() {
   const layout = useLayoutClass();
   const { language } = useLanguage();
   const t = useT(WORDS);
-  const s = useCorrections(t);
+  const s = useCorrections(t, language);
   const props = { t, language, rtl: LANGUAGES[language].dir === "rtl", s };
   return layout === "phone" ? <CorrectionsPhone {...props} /> : layout === "tablet" ? <CorrectionsTablet {...props} /> : <CorrectionsDesktop {...props} />;
 }

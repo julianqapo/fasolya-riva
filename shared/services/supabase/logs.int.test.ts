@@ -34,7 +34,7 @@ before(async () => {
   await settings.removeNote(noteId);
   const bills = supabaseBills(waiterClient, () => {});
   billId = await bills.openBill(newRequestKey(), null, "takeaway");
-  await bills.close(newRequestKey(), billId, { way: "none" });
+  await bills.close(newRequestKey(), billId, { way: "none", refundIdCurrency: (await bills.floor()).base.id });
 });
 after(async () => { if (!skip) await dev.close(); });
 

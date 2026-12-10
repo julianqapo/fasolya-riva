@@ -4,7 +4,7 @@
 // what was handed over (MINIMUM INPUT RULE).
 import { businessZone, startOfDay } from "../zone.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { BillMoney, BillsDb, Currency, DebtRequest, KitchenLine, Place } from "../bills.ts";
+import type { BillMoney, BillsDb, Currency, DebtRequest, Handed, KitchenLine, Place } from "../bills.ts";
 import type { OrderType } from "../online-orders.ts";
 import type { LocalText } from "../text.ts";
 import { watchTables } from "./live.ts";
@@ -23,6 +23,13 @@ const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? nul
 /** SPLIT-PRINTING RULE: a sale taken from two batches is a parent row (the first batch's part) and a child row per other
  *  batch. Staff see one line with the full quantity: each child's quantity is added to its parent and the child is dropped.
  *  Why: the parent alone showed "Cola × 3" for 9 colas the bill charges (0249 does the same for the kitchen ticket). */
+/** The money handed back as the database answers it (refund_money: {amount, id_currency}, REFUND CURRENCY RULE), or null
+ *  when none went back. */
+export const handedOf = (raw: unknown): Handed | null => {
+  const h = raw as { amount?: number | string; id_currency?: number } | null | undefined;
+  return h && h.amount !== undefined && h.id_currency !== undefined ? { amount: Number(h.amount), idCurrency: Number(h.id_currency) } : null;
+};
+
 export function fullLines<T extends { id: number; parent_order_id: number | null; quantity: number | string }>(rows: T[]): T[] {
   const parents = new Map(rows.filter((r) => r.parent_order_id === null).map((r) => [r.id, { ...r, quantity: Number(r.quantity) }]));
   for (const c of rows) {
@@ -130,7 +137,7 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
     async cancelMoney(requestKey, id, note) { await call("cancel_transaction", { p_id_transaction: id, p_note: note || null, p_request_key: requestKey }); },
     async close(requestKey, idBill, s) {
       const args: Record<string, unknown> = { p_request_key: requestKey, p_id_reservation: idBill };
-      if (s.way === "none" && s.refundMethod) Object.assign(args, { p_refund_method: s.refundMethod });
+      if (s.way === "none") Object.assign(args, { p_refund_id_currency: s.refundIdCurrency, ...(s.refundMethod ? { p_refund_method: s.refundMethod } : {}) });
       if (s.way === "payment") Object.assign(args, { p_settle_way: "payment", p_amount: s.amount, p_id_currency: s.idCurrency,
         p_payment_method: s.method, p_change_amount: s.change, p_change_id_currency: s.change > 0 ? s.changeIdCurrency ?? s.idCurrency : null,
         p_keep_change: s.keepChange ?? false });
@@ -141,13 +148,15 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
         ...(s.debts.length ? { p_debts: s.debts.map((d) => ("idCustomer" in d ? { id_business_customer: d.idCustomer, amount: d.amount }
           : { id_debt_request: d.debtRequest, amount: d.amount, ...(d.name?.trim() ? { name: d.name.trim() } : {}) })) } : { p_debt_amount: 0 }) });
       // every input named, so the call matches close_bill's one signature whatever was left out
-      await call("close_bill", { p_request_key: args.p_request_key, p_id_reservation: args.p_id_reservation, p_settle_way: args.p_settle_way ?? null,
+      const r = await call<{ settled?: { refund_money?: unknown } }>("close_bill", { p_request_key: args.p_request_key, p_id_reservation: args.p_id_reservation, p_settle_way: args.p_settle_way ?? null,
         p_amount: args.p_amount ?? null, p_id_currency: args.p_id_currency ?? null, p_payment_method: args.p_payment_method ?? null,
         p_change_amount: args.p_change_amount ?? 0, p_change_id_currency: args.p_change_id_currency ?? null, p_tip_amount: 0,
         p_keep_change: args.p_keep_change ?? false, p_id_business_customer: args.p_id_business_customer ?? null,
         p_refund_method: args.p_refund_method ?? "cash", p_note: args.p_note ?? null,
         p_debt_amount: args.p_debt_amount ?? null, p_write_off_amount: args.p_write_off_amount ?? null,
-        p_id_debt_request: args.p_id_debt_request ?? null, p_name: args.p_name ?? null, p_debts: args.p_debts ?? null });
+        p_id_debt_request: args.p_id_debt_request ?? null, p_name: args.p_name ?? null, p_debts: args.p_debts ?? null,
+        p_refund_id_currency: args.p_refund_id_currency ?? null });
+      return handedOf(r?.settled?.refund_money);
     },
     async debts(idBill) {
       const d = await call<{ people: { id_join: number; nickname: string | null }[]; requests: { id: number; id_join: number; nickname: string | null;

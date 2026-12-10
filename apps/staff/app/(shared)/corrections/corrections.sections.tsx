@@ -21,7 +21,7 @@ import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
 import { formatDateTime, formatMoney, formatNumber, isolate, parseAmount, type Language } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
-import type { Currency } from "@fasolya/services/bills";
+import type { BillDetail, Currency } from "@fasolya/services/bills";
 import type { ClosedBill, ClosedPeriod } from "@fasolya/services/corrections";
 import { errorKey, fixable, type CorrectionsState } from "./corrections.logic.ts";
 import styles from "./corrections.module.css";
@@ -205,6 +205,16 @@ function Method({ t, s, touch, label }: Pick<P, "t" | "s" | "touch"> & { label: 
   return <Choice label={label} value={s.form.method} data-help="method" touch={touch} fill onPick={(v) => s.setForm("method", v)}
     options={METHODS.map((m) => ({ id: m.id, label: t(`method.${m.id}`), icon: m.icon }))} />;
 }
+/** The currency the money goes back in, any the business uses (REFUND CURRENCY RULE, 0276); only when it uses more than one.
+ *  Example: a guest who paid in dollars gets dollars back, and the dollar drawer, not the dinar one, gives them. */
+function BackCurrency({ t, s, touch, d }: Pick<P, "t" | "s" | "touch"> & { d: BillDetail }) {
+  return (
+    <Reveal show={d.currencies.length > 1} gap={12}>
+      <Choice label={t("back_in")} value={s.form.idCurrency ?? d.base.id} data-help="back-currency" touch={touch} fill
+        onPick={(v) => s.setForm("idCurrency", v)} options={d.currencies.map((c) => ({ id: c.id, label: c.code }))} />
+    </Reveal>
+  );
+}
 
 export function CorrectionWindows({ t, language, s, touch }: P) {
   const w = s.win;
@@ -221,6 +231,7 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
             <div className={styles.form}>
               <TabChoice t={t} language={language} s={s} touch={touch} base={d.base} />
               <Method t={t} s={s} touch={touch} label={t("given_back_by")} />
+              <BackCurrency t={t} s={s} touch={touch} d={d} />
               {why}
               <p className={styles.hint}>{t("money_back_hint")}</p>
               <Reveal gap={12} show={s.offFirst > 0}><p className={styles.hint}>{t("debt_first", { amount: d ? formatMoney(s.offFirst, d.base.code, language) : "" })}</p></Reveal>
@@ -257,6 +268,7 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
             <TabChoice t={t} language={language} s={s} touch={touch} base={d.base} />
             <Reveal gap={12} show={s.offFirst > 0}><p className={styles.hint}>{t("debt_first", { amount: d ? formatMoney(s.offFirst, d.base.code, language) : "" })}</p></Reveal>
             <Method t={t} s={s} touch={touch} label={t("money_given_back_by")} />
+            <BackCurrency t={t} s={s} touch={touch} d={d} />
             {why}
             <Problem t={t} code={s.problem} />
           </div>

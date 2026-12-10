@@ -28,7 +28,7 @@ async function finish(idBill: number) {
   let o = await row();
   if (o?.step === "preparing") { await staff.setStep(o.id, "done"); o = await row(); }
   const b = await bills.bill(idBill);
-  if (!b.isClosed) await bills.close(newRequestKey(), idBill, leftToPay(b) > 0 ? { way: "write_off", note: "test evening ends" } : { way: "none" });
+  if (!b.isClosed) await bills.close(newRequestKey(), idBill, leftToPay(b) > 0 ? { way: "write_off", note: "test evening ends" } : { way: "none", refundIdCurrency: (await bills.floor()).base.id });
   o = await row();   // closing a ready takeaway marks it picked up by itself
   if (o) await staff.setStep(o.id, nextStep(o));
 }

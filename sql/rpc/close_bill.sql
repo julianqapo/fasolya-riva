@@ -3,7 +3,7 @@
 --   p_change_id_currency bigint DEFAULT NULL, p_tip_amount numeric DEFAULT 0, p_keep_change boolean DEFAULT false,
 --   p_id_business_customer bigint DEFAULT NULL, p_refund_method public.payment_method DEFAULT 'cash', p_note text DEFAULT NULL,
 --   p_debt_amount numeric DEFAULT NULL, p_write_off_amount numeric DEFAULT NULL, p_id_debt_request bigint DEFAULT NULL,
---   p_name text DEFAULT NULL, p_debts jsonb DEFAULT NULL) RETURNS jsonb   [K]
+--   p_name text DEFAULT NULL, p_debts jsonb DEFAULT NULL, p_refund_id_currency bigint DEFAULT NULL) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
 -- PURPOSE:   THE final step of a bill, in one transaction: settles what is still open at this moment (a payment
@@ -22,6 +22,8 @@
 --            another customer's (CUSTOMER NAME RULE; empty = the account's name); or, with 'split', p_debts: the people who
 --            each take a part on their tab, [{"id_business_customer" or "id_debt_request" (and "name"), "amount"}], 1 to 50,
 --            in the order staff added them, instead of p_debt_amount, p_id_business_customer, p_id_debt_request and p_name
+-- INPUTS (0276): p_refund_id_currency, the currency a refund when paid above the total is handed over in, any active one
+--            (REFUND CURRENCY RULE); NULL = the base currency, sent only by an app one version back (Going back)
 -- OUTPUT:    {"id_reservation": the bill, "settled": what was saved}
 -- TABLES:    reservation, business_customer, customer_order_tracking (lock), reservation_transaction, order_status
 --            (insert), reservation_order (update), business_customer (insert, update: the app customer's row and the phone
@@ -54,7 +56,7 @@ CREATE FUNCTION public.close_bill(p_request_key uuid, p_id_reservation bigint, p
   p_change_id_currency bigint DEFAULT NULL, p_tip_amount numeric DEFAULT 0, p_keep_change boolean DEFAULT false,
   p_id_business_customer bigint DEFAULT NULL, p_refund_method public.payment_method DEFAULT 'cash', p_note text DEFAULT NULL,
   p_debt_amount numeric DEFAULT NULL, p_write_off_amount numeric DEFAULT NULL, p_id_debt_request bigint DEFAULT NULL,
-  p_name text DEFAULT NULL, p_debts jsonb DEFAULT NULL)
+  p_name text DEFAULT NULL, p_debts jsonb DEFAULT NULL, p_refund_id_currency bigint DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -68,7 +70,7 @@ BEGIN
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'close_bill', pg_catalog.jsonb_build_object(
     'r', p_id_reservation, 'w', p_settle_way, 'a', p_amount, 'c', p_id_currency, 'm', p_payment_method, 'ca', p_change_amount,
     'cc', p_change_id_currency, 't', p_tip_amount, 'k', p_keep_change, 'bc', p_id_business_customer, 'rm', p_refund_method,
-    'da', p_debt_amount, 'wa', p_write_off_amount, 'dr', p_id_debt_request, 'n', p_name, 'ds', p_debts));
+    'da', p_debt_amount, 'wa', p_write_off_amount, 'dr', p_id_debt_request, 'n', p_name, 'ds', p_debts, 'rc', p_refund_id_currency));
   IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
 
   SELECT * INTO r FROM public.reservation WHERE id_business = l.o_id_business AND id = p_id_reservation FOR UPDATE;
@@ -178,10 +180,9 @@ BEGIN
       PERFORM public.fn_raise('CASH_BACK_TOO_BIG', pg_catalog.format('bill %s: %s would go back in cash, more than the cash paid on it',
         p_id_reservation, -v_left), 'reservation', p_id_reservation);
     END IF;
-    INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
-      amount, amount_in_base_currency, id_staff, note)
-    VALUES (l.o_id_business, p_id_reservation, v_base, 1, 'refund', COALESCE(p_refund_method, 'cash'), v_left, 0, l.o_id_staff, 'paid above the total');
-    v_settled := pg_catalog.jsonb_build_object('refund', -v_left);
+    -- REFUND CURRENCY RULE (0276): in the currency staff chose; the cash check above is in the base currency, by value
+    v_settled := pg_catalog.jsonb_build_object('refund', -v_left, 'refund_money', public.fn_refund_money(l.o_id_business, l.o_id_staff,
+      p_id_reservation, -v_left, COALESCE(p_refund_method, 'cash'), p_refund_id_currency, 'paid above the total'));
   END IF;
 
   SELECT * INTO r FROM public.reservation WHERE id_business = l.o_id_business AND id = p_id_reservation;
@@ -215,6 +216,6 @@ BEGIN
     pg_catalog.jsonb_build_object('id_reservation', p_id_reservation, 'settled', v_settled));
 END
 $$;
-ALTER FUNCTION public.close_bill(uuid, bigint, text, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, bigint, public.payment_method, text, numeric, numeric, bigint, text, jsonb) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.close_bill(uuid, bigint, text, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, bigint, public.payment_method, text, numeric, numeric, bigint, text, jsonb) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.close_bill(uuid, bigint, text, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, bigint, public.payment_method, text, numeric, numeric, bigint, text, jsonb) TO authenticated;
+ALTER FUNCTION public.close_bill(uuid, bigint, text, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, bigint, public.payment_method, text, numeric, numeric, bigint, text, jsonb, bigint) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.close_bill(uuid, bigint, text, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, bigint, public.payment_method, text, numeric, numeric, bigint, text, jsonb, bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.close_bill(uuid, bigint, text, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, bigint, public.payment_method, text, numeric, numeric, bigint, text, jsonb, bigint) TO authenticated;

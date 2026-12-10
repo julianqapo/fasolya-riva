@@ -2,7 +2,7 @@
 // through list_closed_bills) and the corrections of a closed bill (permission corrections): money back for a complaint
 // (refund_bill), items back (return_items), and a payment saved wrong (correct_transaction). A bill's items and money rows
 // come from the Bills service (bills.bill). The page knows only this interface.
-import type { PaymentMethod } from "./bills.ts";
+import type { Handed, PaymentMethod } from "./bills.ts";
 import type { OrderType } from "./online-orders.ts";
 
 /** A closed bill: when it closed, where (a table, or takeaway), and its total after discounts (base currency). */
@@ -23,19 +23,21 @@ export interface CorrectionsDb {
   /** Money back on a closed bill, nothing coming back (base currency): off the tabs first (`tab`), then what was forgiven,
    *  the rest by `way`. Errors: NOTE_REQUIRED, INVALID_VALUE (more than the bill; more off the tabs than goes back),
    *  INSUFFICIENT_FUNDS (cash: the drawer has less), REFUND_MORE_THAN_PAID (more money than came in on the bill), NOT_FOUND
-   *  (a person not on its tab), BILL_CHANGED (more than they still owe), CUSTOMER_REMOVED. */
-  refund(requestKey: string, idBill: number, amount: number, way: PaymentMethod, note: string, tab?: TabPart[] | null): Promise<void>;
+   *  (a person not on its tab), BILL_CHANGED (more than they still owe), CUSTOMER_REMOVED. The money goes back in `idCurrency`,
+   *  any active currency (REFUND CURRENCY RULE, 0276), INSUFFICIENT_FUNDS when its drawer has too little cash. */
+  refund(requestKey: string, idBill: number, amount: number, way: PaymentMethod, idCurrency: number, note: string, tab?: TabPart[] | null): Promise<Handed | null>;
   /** Items back: each line and how many units of it. `backToStock`: they can be sold again (else recorded as damaged).
    *  Errors: NOTE_REQUIRED, INVALID_VALUE (more units than the line had), INSUFFICIENT_FUNDS, and those of refund. */
-  returnItems(requestKey: string, idBill: number, items: { idLine: number; quantity: number }[], backToStock: boolean, way: PaymentMethod, note: string,
-    tab?: TabPart[] | null): Promise<void>;
+  returnItems(requestKey: string, idBill: number, items: { idLine: number; quantity: number }[], backToStock: boolean, way: PaymentMethod,
+    idCurrency: number, note: string, tab?: TabPart[] | null): Promise<Handed | null>;
   /** A payment saved wrong: the right method and amount (in its own currency). A gap is settled in the same call: paid
    *  short is written off, paid above goes back by `method` (off the tabs first, `tab`). Errors: NOTE_REQUIRED, INVALID_VALUE
    *  (nothing changes), ALREADY_CANCELLED, NO_PERMISSION (a write-off needs corrections), INSUFFICIENT_FUNDS,
    *  CURRENCY_INACTIVE (the payment's currency is turned off: turn it on again, 0260), and those of refund.
    *  `todaysRate`: the payment was saved while the owner's rate was mistyped: it is counted again at today's rate, and the
    *  database settles the gap that makes (short: written off; extra: back by `method`). INVALID_VALUE when today's rate is
-   *  the one it already has (WRONG RATE CORRECTION RULE, 0274). */
-  fixPayment(requestKey: string, idMoney: number, method: PaymentMethod, amount: number, oldAmount: number, note: string, tab?: TabPart[] | null,
-    todaysRate?: boolean): Promise<void>;
+   *  the one it already has (WRONG RATE CORRECTION RULE, 0274). `idCurrency`: the currency money going back is handed over
+   *  in (the payment's own); every correction answers what was handed back, or null (REFUND CURRENCY RULE, 0276). */
+  fixPayment(requestKey: string, idMoney: number, method: PaymentMethod, amount: number, oldAmount: number, idCurrency: number, note: string,
+    tab?: TabPart[] | null, todaysRate?: boolean): Promise<Handed | null>;
 }

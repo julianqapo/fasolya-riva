@@ -42,7 +42,7 @@ after(async () => {
   try {
     for (const id of opened) {
       const b = await ownerBills.bill(id);
-      if (!b.isClosed) await ownerBills.close(newRequestKey(), id, leftToPay(b) > 0 ? { way: "write_off", note: "test day ends" } : { way: "none" });
+      if (!b.isClosed) await ownerBills.close(newRequestKey(), id, leftToPay(b) > 0 ? { way: "write_off", note: "test day ends" } : { way: "none", refundIdCurrency: base });
     }
   } finally { await dev.close(); }
 });
@@ -63,26 +63,27 @@ test("a closed bill is found by its number in today's list; only a login with co
 });
 
 test("money back for a complaint: a why needed, never more than the bill, once per key, never on an open bill", { skip }, async () => {
-  assert.equal(await code(owner.refund(newRequestKey(), bill, 1000, "card", " ")), "NOTE_REQUIRED");
-  assert.equal(await code(owner.refund(newRequestKey(), bill, 2 * price + 1, "card", "cold")), "INVALID_VALUE");
-  assert.equal(await code(waiter.refund(newRequestKey(), bill, 1000, "card", "cold")), "NO_PERMISSION");
+  assert.equal(await code(owner.refund(newRequestKey(), bill, 1000, "card", base, " ")), "NOTE_REQUIRED");
+  assert.equal(await code(owner.refund(newRequestKey(), bill, 2 * price + 1, "card", base, "cold")), "INVALID_VALUE");
+  assert.equal(await code(waiter.refund(newRequestKey(), bill, 1000, "card", base, "cold")), "NO_PERMISSION");
   const key = newRequestKey();
-  await owner.refund(key, bill, 1000, "card", "cold");
-  await owner.refund(key, bill, 1000, "card", "cold");   // a Try again
+  assert.deepEqual(await owner.refund(key, bill, 1000, "card", base, "cold"), { amount: 1000, idCurrency: base },
+    "it says what to hand over, in the currency chosen (REFUND CURRENCY RULE)");
+  await owner.refund(key, bill, 1000, "card", base, "cold");   // a Try again
   assert.equal((await closed()).finalTotal, 2 * price - 1000);
   const b = await balanced();
   assert.deepEqual(b.discount, { type: "amount", value: 1000 }, "the money back is a discount on the bill");
   const open = await bills.openBill(newRequestKey(), null, "takeaway");
   opened.push(open);
-  assert.equal(await code(owner.refund(newRequestKey(), open, 1000, "card", "cold")), "INVALID_VALUE", "an open bill gets a discount instead");
+  assert.equal(await code(owner.refund(newRequestKey(), open, 1000, "card", base, "cold")), "INVALID_VALUE", "an open bill gets a discount instead");
 });
 
 test("items back: never more than the line had; the discount shrinks with the bill; what was paid above goes back", { skip }, async () => {
   const line = (await ownerBills.bill(bill)).lines[0];
-  assert.equal(await code(owner.returnItems(newRequestKey(), bill, [], true, "card", "wrong dish")), "INVALID_VALUE");
-  assert.equal(await code(owner.returnItems(newRequestKey(), bill, [{ idLine: line.id, quantity: 3 }], true, "card", "wrong dish")), "INVALID_VALUE");
-  assert.equal(await code(owner.returnItems(newRequestKey(), bill, [{ idLine: line.id, quantity: 1 }], true, "card", " ")), "NOTE_REQUIRED");
-  await owner.returnItems(newRequestKey(), bill, [{ idLine: line.id, quantity: 1 }], true, "card", "wrong dish");
+  assert.equal(await code(owner.returnItems(newRequestKey(), bill, [], true, "card", base, "wrong dish")), "INVALID_VALUE");
+  assert.equal(await code(owner.returnItems(newRequestKey(), bill, [{ idLine: line.id, quantity: 3 }], true, "card", base, "wrong dish")), "INVALID_VALUE");
+  assert.equal(await code(owner.returnItems(newRequestKey(), bill, [{ idLine: line.id, quantity: 1 }], true, "card", base, " ")), "NOTE_REQUIRED");
+  await owner.returnItems(newRequestKey(), bill, [{ idLine: line.id, quantity: 1 }], true, "card", base, "wrong dish");
   const b = await balanced();
   assert.deepEqual(b.lines.map((l) => l.quantity), [1], "the line of two is now one");
   assert.deepEqual(b.discount, { type: "amount", value: 500 }, "half the bill, half the discount");
@@ -92,21 +93,21 @@ test("items back: never more than the line had; the discount shrinks with the bi
 test("a payment saved wrong: the right method and amount; the old row is cancelled once; a gap is written off", { skip }, async () => {
   const pay = () => ownerBills.bill(bill).then((b) => b.money.find((m) => m.type === "payment" && !m.cancelled && !m.isReversal)!);
   const first = await pay();
-  assert.equal(await code(waiter.fixPayment(newRequestKey(), first.id, "cash", first.amount, first.amount, "was cash")), "NO_PERMISSION");
-  assert.equal(await code(owner.fixPayment(newRequestKey(), first.id, "card", first.amount, first.amount, "nothing")), "INVALID_VALUE", "nothing changes");
-  await owner.fixPayment(newRequestKey(), first.id, "transfer", first.amount, first.amount, "was a transfer");
-  assert.equal(await code(owner.fixPayment(newRequestKey(), first.id, "cash", first.amount, first.amount, "")), "NOTE_REQUIRED");
-  assert.equal(await code(owner.fixPayment(newRequestKey(), first.id, "cash", first.amount, first.amount, "again")), "ALREADY_CANCELLED");
+  assert.equal(await code(waiter.fixPayment(newRequestKey(), first.id, "cash", first.amount, first.amount, base, "was cash")), "NO_PERMISSION");
+  assert.equal(await code(owner.fixPayment(newRequestKey(), first.id, "card", first.amount, first.amount, base, "nothing")), "INVALID_VALUE", "nothing changes");
+  await owner.fixPayment(newRequestKey(), first.id, "transfer", first.amount, first.amount, base, "was a transfer");
+  assert.equal(await code(owner.fixPayment(newRequestKey(), first.id, "cash", first.amount, first.amount, base, "")), "NOTE_REQUIRED");
+  assert.equal(await code(owner.fixPayment(newRequestKey(), first.id, "cash", first.amount, first.amount, base, "again")), "ALREADY_CANCELLED");
   const second = await pay();
   assert.deepEqual([second.method, second.amount], ["transfer", first.amount]);
-  await owner.fixPayment(newRequestKey(), second.id, "transfer", second.amount - 500, second.amount, "500 less on the slip");
+  await owner.fixPayment(newRequestKey(), second.id, "transfer", second.amount - 500, second.amount, base, "500 less on the slip");
   const b = await balanced();
   assert.equal((await pay()).amount, second.amount - 500);
   assert.ok(b.money.some((m) => m.type === "write_off" && m.amount === 500 && !m.cancelled), "the 500 short is written off");
   // today's rate reaches the database (WRONG RATE CORRECTION RULE, 0274): base money has no rate to count again. The rate
   // itself is never changed here, since the development database is shared: sql_test/attack/78 tries a mistyped one
   const third = await pay();
-  assert.equal(await code(owner.fixPayment(newRequestKey(), third.id, "transfer", third.amount, third.amount, "rate", null, true)), "INVALID_VALUE",
+  assert.equal(await code(owner.fixPayment(newRequestKey(), third.id, "transfer", third.amount, third.amount, base, "rate", null, true)), "INVALID_VALUE",
     "base money: nothing to count again");
 });
 
@@ -120,16 +121,16 @@ test("money back off the tabs staff leave ticked (SEVERAL ON THE TAB RULE, 0253)
   await ownerBills.pay(newRequestKey(), id, { amount: price, idCurrency: base, method: "card", change: 0 });
   await ownerBills.close(newRequestKey(), id, { way: "split", debts: [{ idCustomer: ali, amount: price - 1000 }, { idCustomer: omar, amount: 1000 }], writeOff: 0, note: "" });
   const onTab = async (who: number) => (await ownerBills.bill(id)).money.filter((m) => m.type === "debt" && m.customer?.id === who).reduce((n, m) => n + m.amount, 0);
-  assert.equal(await code(owner.refund(newRequestKey(), id, 1500, "card", "cold", [{ idCustomer: omar, amount: 1001 }])), "BILL_CHANGED", "more than Omar owes");
-  assert.equal(await code(owner.refund(newRequestKey(), id, 1500, "card", "cold", [{ idCustomer: omar, amount: 1600 }])), "INVALID_VALUE", "more than goes back");
-  assert.equal(await code(owner.refund(newRequestKey(), id, price + 1, "card", "cold", [])), "REFUND_MORE_THAN_PAID", "only the card's money came in");
+  assert.equal(await code(owner.refund(newRequestKey(), id, 1500, "card", base, "cold", [{ idCustomer: omar, amount: 1001 }])), "BILL_CHANGED", "more than Omar owes");
+  assert.equal(await code(owner.refund(newRequestKey(), id, 1500, "card", base, "cold", [{ idCustomer: omar, amount: 1600 }])), "INVALID_VALUE", "more than goes back");
+  assert.equal(await code(owner.refund(newRequestKey(), id, price + 1, "card", base, "cold", [])), "REFUND_MORE_THAN_PAID", "only the card's money came in");
   // Ali unticked, 500 off Omar's tab: the other 1,000 goes back by card
-  await owner.refund(newRequestKey(), id, 1500, "card", "cold", [{ idCustomer: omar, amount: 500 }]);
+  await owner.refund(newRequestKey(), id, 1500, "card", base, "cold", [{ idCustomer: omar, amount: 500 }]);
   assert.deepEqual([await onTab(ali), await onTab(omar)], [price - 1000, 500], "Ali's tab stays; 500 came off Omar's");
   const b = await ownerBills.bill(id);
   assert.deepEqual(b.money.filter((m) => m.type === "refund").map((m) => [m.method, m.amount]), [["card", -1000]]);
   assert.equal(b.paid, b.finalTotal, "the closed bill stays balanced");
   // nobody chosen: everyone on the tab, the first put on it first
-  await owner.refund(newRequestKey(), id, 300, "card", "cold");
+  await owner.refund(newRequestKey(), id, 300, "card", base, "cold");
   assert.equal(await onTab(ali), price - 1300, "off Ali's tab first");
 });

@@ -12,7 +12,9 @@ When this file and a `sql/` file seem to disagree, stop and ask the owner (CLAUD
 CURRENCY RULE: id_currency is NOT NULL on reservation_transaction,
 invoice_transaction, add_take_money, expenditure.
 The app must explicitly pass the currency on every insert.
-Never rely on "NULL means base currency" — that convention is banned.
+Never rely on "NULL means base currency" — that convention is banned. One exception: a currency input added to a
+function later keeps a default for an app one version back (Going back), which then means what the function did
+before; the app itself always sends it (REFUND CURRENCY RULE, 0276).
 
 CURRENCY OFF RULE (owner, 2026-12-07, 0250): a currency stops being offered (is_active goes false) only once nothing is
 left in it: its drawer cash, its tips and its supplier debt are all 0. Otherwise CURRENCY_HAS_MONEY and nothing changes.
@@ -1443,9 +1445,9 @@ WRITE-FLOW RULE:
                                    discount still needs 'receive_stock'.
                                    If remaining < 0 (paid above the total, allowed
                                    while the bill was open: OPEN BILL RULE), give
-                                   the extra back: one 'refund' row of −remaining,
-                                   in the base currency (the bill's own currency, so
-                                   it matches exactly), with the method chosen on
+                                   the extra back: one 'refund' row worth −remaining
+                                   on the bill, handed over in the currency chosen
+                                   (REFUND CURRENCY RULE), with the method chosen on
                                    the closing screen (cash first). Cash only up to
                                    the cash paid on the bill; above that, card or
                                    transfer (CASH BACK RULE, CASH_BACK_TOO_BIG).
@@ -1492,8 +1494,9 @@ WRITE-FLOW RULE:
     BATCH CORRECTION RULE.) Each: its own staff
     permission (an access_list entry the owner gives), a required note saying why, locks in
     the LOCK BEFORE READ order (bill → business_customer → product → batch), a Log row with
-    the staff member, and its rows carry today's date. Money given back is in the base
-    currency, the currency the bill is counted in, so it matches the bill exactly.
+    the staff member, and its rows carry today's date. Money given back is counted on the bill in the base
+    currency, so it matches the bill exactly; the money itself is handed over in the currency staff chose (REFUND
+    CURRENCY RULE, below).
     MONEY BACK (refund_bill, and return_items and correct_transaction when the bill is already
     closed): money back first undoes what
     was settled without money, and only the rest is given back as money. Four steps, in this
@@ -1529,7 +1532,8 @@ WRITE-FLOW RULE:
          (0252). Example: Ahmed's forgiven bill 12, refunded after Ahmed was removed, said
          "Something went wrong" before 0252.
       4. The rest, if any, is given back as a 'refund' row with the method chosen on the
-         screen: refund_way 'cash', 'card' or 'transfer' (cash first). Never more than the
+         screen: refund_way 'cash', 'card' or 'transfer' (cash first), in the currency chosen
+         (REFUND CURRENCY RULE). Never more than the
          money that really came in on this bill (its payments and refunds, change included,
          and what was paid back of its debts, base currency): more is REFUND_MORE_THAN_PAID,
          also held by the table (trg_reservation_transaction_refund_cap, DATABASE IS THE GATE
@@ -1537,6 +1541,20 @@ WRITE-FLOW RULE:
          leave the drawer. Example: table 5 paid 10,000 cash and put 90,000 on tabs; 50,000
          back as cash would hand out 40,000 nobody paid.
     Only MONEY BACK writes negative 'write_off' and 'debt_write_off' rows.
+    REFUND CURRENCY RULE (owner, 2026-12-09; 0276): money handed back to a customer (MONEY BACK step 4, and close_bill's
+    refund when paid above the total) is saved in the currency staff chose, any active currency of the business
+    (p_refund_id_currency), never only in the base currency. fn_refund_money saves the one 'refund' row: at the owner's
+    rate (EXCHANGE RATE RULE), the smallest amount in steps of 0.01 (CENT STEP RULE) worth at least what goes back, so the
+    customer never gets less; the bill counts exactly what goes back (app.refund_base, read by
+    trg_reservation_transaction_fill_base, which takes it only within one cent). Cash leaves that currency's drawer, so
+    cash goes back only while that drawer holds it (INSUFFICIENT_FUNDS, business_summary). The amounts chosen and checked
+    (how much goes back, REFUND_MORE_THAN_PAID, CASH BACK RULE) stay in the base currency, by value. The answer says what
+    is handed over (refund_money: amount and currency), so the screen tells staff exactly what to give. An empty
+    p_refund_id_currency means the base currency, only so an app one version back still works (Going back); the app
+    always sends it (CURRENCY RULE).
+    Why: the money went back only in the base currency on the record, whatever was handed over. Example: a 5,000 dish
+    is cancelled after Ali paid $50; the cashier hands back $3.82 (at 1,310); the record said 5,000 IQD out of the dinar
+    drawer, so at night the dinar drawer had 5,000 more and the dollar drawer $3.82 less than the app.
     Why: someone who returns an item gets back exactly what they paid for it, a debt is never
     kept alive while the shop owes the customer money, and money that never came in is never
     paid out. Example (steps 1 and 4): Ahmed's bill of 2 shirts at 25,000

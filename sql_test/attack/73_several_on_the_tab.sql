@@ -164,8 +164,8 @@ SELECT atk.refused(atk.owner(901), format($$SELECT public.refund_bill(gen_random
   'NOT_FOUND', 'ST09 c5 is no longer on the tab: all of their part came back');
 SELECT is((atk.val(atk.owner(901), format($$SELECT public.refund_bill(gen_random_uuid(), 5000, 700, 'cash', 'cold', '[{"id_business_customer":%s}]')$$, :b1))
     -> 'money_back'), jsonb_build_object('debt', 700, 'debts', jsonb_build_array(jsonb_build_object('id_business_customer', :b1, 'amount', 700)),
-    'write_off', 0, 'forgiven', 0, 'refund', 0),
-  'ST09 allowed: c1 listed alone, 700 comes off their tab');
+    'write_off', 0, 'forgiven', 0, 'refund', 0, 'refund_money', NULL),
+  'ST09 allowed: c1 listed alone, 700 comes off their tab (no money handed over: refund_money null, 0276)');
 SELECT is((SELECT debt FROM public.business_customer WHERE id_business = 901 AND id = :b1), 300::numeric, 'ST09 c1 owes 300 now');
 SELECT atk.refused(atk.owner(901), format($$SELECT public.refund_bill(gen_random_uuid(), 5000, 300, 'cash', 'cold', '[{"id_business_customer":%s,"amount":100}]')$$, :b1),
   'REFUND_MORE_THAN_PAID', 'ST09 100 off c1''s tab as typed, the 200 left cannot be money: none came in on this bill');

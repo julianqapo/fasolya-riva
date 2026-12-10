@@ -45,8 +45,14 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     forgiven, which a removed customer's debt can no longer change; before 0252 it showed "Something went wrong".
   - Items back: a −/+ count per item (never more than sold), "Can be sold again" (off: counted as damaged), how the money
     goes back (return_items).
+  - Money back and Items back also ask "Given back in": the currency, when the business uses more than one (owner,
+    2026-12-09; REFUND CURRENCY RULE, 0276). The amount stays in the base currency; the database turns it into that
+    currency at the owner's rate (never less, in steps of 0.01), cash comes out of that currency's drawer
+    (INSUFFICIENT_FUNDS when it has too little), and the message after saving says what to hand over ("Hand over $3.82").
+    Why: the money went back only in dinars on the record, so a cashier who handed back dollars left both drawers wrong.
   - Fix a payment: what it was, the right method and amount (in its own currency); the old row is cancelled and a right
-    one saved; paid short is written off, paid above goes back by the right method (correct_transaction).
+    one saved; paid short is written off, paid above goes back by the right method, in the payment's own currency
+    (correct_transaction).
     For money in another currency, "Count it at today's rate" (owner, 2026-12-09; WRONG RATE CORRECTION RULE, 0274): for a
     payment saved while the owner's rate was mistyped, it is counted again at today's rate, even with the same amount; the
     database writes off what that leaves short, or gives the extra back the way it was paid. Needs corrections, as a

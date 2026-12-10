@@ -74,7 +74,8 @@ kitchen, what was paid, what is left, and closing it.
   typed when nothing is left to pay is BILL_ALREADY_PAID (0257): nothing is saved and the bill is shown again. Why: another
   tablet paid meanwhile; before, Close dropped the money without a word. Example: Omar saves Sara's 45,000, Lana closes with
   Ali's 45,000 cash at the same second; now Lana is told the bill is paid and gives Ali his money back. Paid above the total (a dish cancelled after paying):
-  "goes back by" cash, card or transfer. On the phone the number keys fold away while the window needs their room (the
+  "goes back by" cash, card or transfer, and "Given back in" the currency, when the business uses more than one (REFUND
+  CURRENCY RULE, 0276; the message after closing says what to hand over, "Hand over $11.46"). On the phone the number keys fold away while the window needs their room (the
   extra question, a debt's customer list); tapping the amount brings them back, so the window fits a 390x844 phone.
   Why: the customer may pay part, owe part and get part forgiven on one bill. Example: Sara pays $50, Omar 20,000 by
   card, 10,000 goes on Omar's debt and 5,000 is written off. After closing, the floor opens.

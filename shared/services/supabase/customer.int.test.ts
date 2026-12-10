@@ -43,7 +43,7 @@ async function seat(number: number) {
 async function closeAll() {
   for (const id of opened) {
     const b = await bills.bill(id);
-    if (!b.isClosed) await bills.close(newRequestKey(), id, b.lines.length ? { way: "write_off", note: "test evening ends" } : { way: "none" });
+    if (!b.isClosed) await bills.close(newRequestKey(), id, b.lines.length ? { way: "write_off", note: "test evening ends" } : { way: "none", refundIdCurrency: (await bills.floor()).base.id });
   }
 }
 

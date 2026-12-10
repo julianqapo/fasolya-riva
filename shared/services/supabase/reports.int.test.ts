@@ -48,7 +48,7 @@ after(async () => {
   try {
     for (const id of opened) {
       const b = await ownerBills.bill(id);
-      if (!b.isClosed) await ownerBills.close(newRequestKey(), id, leftToPay(b) > 0 ? { way: "write_off", note: "test day ends" } : { way: "none" });
+      if (!b.isClosed) await ownerBills.close(newRequestKey(), id, leftToPay(b) > 0 ? { way: "write_off", note: "test day ends" } : { way: "none", refundIdCurrency: base });
     }
     const c = (await customers.list()).find((x) => x.id === guest);
     if (c) await clear(c);
@@ -62,7 +62,7 @@ test("sales count each bill that had something on it, its discount, and the cash
   await bills.send(newRequestKey(), sale, [{ idProduct: dish, quantity: 1 }]);
   await bills.setDiscount(sale, { type: "amount", value: 1000 });
   await bills.close(newRequestKey(), sale, { way: "payment", amount: price - 1000, idCurrency: base, method: "cash", change: 0 });
-  await bills.close(newRequestKey(), await open(), { way: "none" });   // opened by mistake
+  await bills.close(newRequestKey(), await open(), { way: "none", refundIdCurrency: base });   // opened by mistake
   const r = await owner.load(from);
   assert.deepEqual(r.sales, { bills: 1, total: price - 1000, discounts: 1000 });
   assert.equal(r.base.id, base);

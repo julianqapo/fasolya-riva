@@ -9,8 +9,9 @@
 --           currency, would not cover it). A correction copy with the same currency and amount keeps its original's rate and base, so the
 --           bill's paid ends exactly where it was; with the same currency and another amount it keeps the original's rate
 --           (CORRECTION RATE RULE, 0271); only another currency takes today's, or a correction that asks for today's rate
---           (app.correction_todays_rate, set by correct_transaction: WRONG RATE CORRECTION RULE, 0274). A cancellation row is
---           filled by its reverse trigger.
+--           (app.correction_todays_rate, set by correct_transaction: WRONG RATE CORRECTION RULE, 0274). Money handed back in
+--           another currency counts exactly what goes back when within one cent of it (app.refund_base, set by
+--           fn_refund_money: REFUND CURRENCY RULE, 0276). A cancellation row is filled by its reverse trigger.
 -- KIND:     COMPUTE
 -- ATTACHED: trg_reservation_transaction_fill_base BEFORE INSERT ON reservation_transaction FOR EACH ROW
 --           WHEN (NEW.id_reversed_transaction IS NULL)
@@ -64,6 +65,15 @@ BEGIN
     IF NEW.amount_in_base_currency > v_owed
        AND public.fn_to_base(NEW.amount - 0.01, NEW.exchange_rate) < v_owed THEN
       NEW.amount_in_base_currency := v_owed;
+    END IF;
+  ELSIF NEW.type = 'refund' AND NOT NEW.is_change AND NEW.id_corrected_transaction IS NULL
+        AND COALESCE(pg_catalog.current_setting('app.refund_base', true), '') <> '' THEN
+    -- REFUND CURRENCY RULE (0276): money handed back in another currency counts exactly what goes back (app.refund_base, set
+    -- by fn_refund_money for this one row) when it is within one cent of it. Example: 5,000 IQD back as $3.82 at 1,310
+    -- (5,004.2) counts 5,000, so the bill ends balanced.
+    v_left := NULLIF(pg_catalog.current_setting('app.refund_base', true), '')::numeric;
+    IF public.fn_to_base(-NEW.amount - 0.01, NEW.exchange_rate) < v_left AND public.fn_to_base(-NEW.amount + 0.01, NEW.exchange_rate) > v_left THEN
+      NEW.amount_in_base_currency := -v_left;
     END IF;
   END IF;
   RETURN NEW;

@@ -1,5 +1,5 @@
 -- fn_money_back(p_id_business bigint, p_id_staff bigint, p_id_reservation bigint, p_amount numeric,
---   p_refund_way public.payment_method, p_note text, p_debts jsonb DEFAULT NULL) RETURNS jsonb
+--   p_refund_way public.payment_method, p_note text, p_debts jsonb DEFAULT NULL, p_refund_id_currency bigint DEFAULT NULL) RETURNS jsonb
 --
 -- RUNS ON:   both
 -- PURPOSE:   MONEY BACK (CORRECTIONS): gives back p_amount of a bill in the base currency, in this order, each step
@@ -7,16 +7,19 @@
 --            still owe on this bill (a negative 'debt' row each): everyone, the first put on the tab first, or, with
 --            p_debts, only whom staff chose and how much (SEVERAL ON THE TAB RULE, 0253); 2. off the bill's write-offs (a
 --            negative 'write_off'); 3. off what was forgiven of each one's debt on this bill (a negative 'debt_write_off' and
---            a negative 'debt'); 4. the rest as a 'refund' by the method chosen, never more than the money that really came
+--            a negative 'debt'); 4. the rest as a 'refund' by the method chosen, in the currency chosen (fn_refund_money,
+--            REFUND CURRENCY RULE, 0276), never more than the money that really came
 --            in on this bill (its payments and refunds, and what was paid back of its debts). Money that never came in is
 --            never paid out. (Before 0253 steps 1 and 3 looked only at the first person on the tab. Example: Ali 40,000 and
 --            Omar 10,000 on table 5's tab, 50,000 given back: Ali's 40,000 came off, Omar was forgotten, and 10,000 left the
 --            drawer while Omar still owed 10,000.)
 -- INPUTS:    the business and staff (from the caller's login), the bill, the amount to give back, the refund method, a note;
 --            p_debts: whose tab and how much, [{"id_business_customer", "amount"}] (base currency), 0 to 50, or NULL for
---            everyone on the tab; a person without "amount" gives as much as they still owe of what is left, after the parts typed
--- OUTPUT:    {"debt": x, "debts": [{"id_business_customer", "amount"}], "write_off": y, "forgiven": z, "refund": r}
--- TABLES:    business_customer (lock), reservation_transaction (read, insert)
+--            everyone on the tab; a person without "amount" gives as much as they still owe of what is left, after the parts typed;
+--            p_refund_id_currency: the currency the money goes back in (NULL = the base currency, 0276)
+-- OUTPUT:    {"debt": x, "debts": [{"id_business_customer", "amount"}], "write_off": y, "forgiven": z, "refund": r (base currency),
+--            "refund_money": {"amount", "id_currency"} handed over, or null when no money goes back (0276)}
+-- TABLES:    business_customer (lock), currency (read), reservation_transaction (read, insert)
 -- LOCKS:     the caller already holds the bill FOR UPDATE; everyone on the bill's tab FOR UPDATE in id order (bill → customer)
 -- CHECKS:    amount >= 0; p_debts: a list, each person once, of this bill's tab (NOT_FOUND), an amount above 0 (INVALID_VALUE),
 --            or none, together at most what goes back (INVALID_VALUE), each at most what they still owe on this bill (BILL_CHANGED:
@@ -26,20 +29,20 @@
 --            refuses; before 0252 that showed "Something went wrong")
 -- CALLED BY: refund_bill, return_items, correct_transaction
 -- ACCESS:    internal, never granted. SET search_path = ''.
--- ERRORS:    INVALID_VALUE, NOT_FOUND, BILL_CHANGED, REFUND_MORE_THAN_PAID, CUSTOMER_REMOVED, INSUFFICIENT_FUNDS (by trigger), NUMBER_TOO_BIG, AMOUNT_DECIMALS (a tab's amount: fn_check_amount)
+-- ERRORS:    INVALID_VALUE, NOT_FOUND, BILL_CHANGED, RATE_MISSING (fn_refund_money), REFUND_MORE_THAN_PAID, CUSTOMER_REMOVED, INSUFFICIENT_FUNDS (by trigger), NUMBER_TOO_BIG, AMOUNT_DECIMALS (a tab's amount: fn_check_amount)
 
 CREATE FUNCTION public.fn_money_back(p_id_business bigint, p_id_staff bigint, p_id_reservation bigint, p_amount numeric,
-  p_refund_way public.payment_method, p_note text, p_debts jsonb DEFAULT NULL)
+  p_refund_way public.payment_method, p_note text, p_debts jsonb DEFAULT NULL, p_refund_id_currency bigint DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SET search_path = ''
 AS $$
 DECLARE
   v_rest numeric := COALESCE(p_amount, 0); v_base bigint; v_take numeric; v_owes numeric; v_in numeric; v_id bigint;
-  d record; e jsonb; v_debts jsonb := '[]'::jsonb; r1 numeric := 0; r2 numeric := 0; r3 numeric := 0;
+  d record; e jsonb; v_debts jsonb := '[]'::jsonb; r1 numeric := 0; r2 numeric := 0; r3 numeric := 0; v_money jsonb;
 BEGIN
   IF v_rest <= 0 THEN
-    RETURN pg_catalog.jsonb_build_object('debt', 0, 'debts', '[]'::jsonb, 'write_off', 0, 'forgiven', 0, 'refund', 0);
+    RETURN pg_catalog.jsonb_build_object('debt', 0, 'debts', '[]'::jsonb, 'write_off', 0, 'forgiven', 0, 'refund', 0, 'refund_money', NULL);
   END IF;
   SELECT id INTO v_base FROM public.currency WHERE id_business = p_id_business AND is_base;
   -- everyone on this bill's tab (their 'debt' rows on it add up to more than 0), locked now in id order: bill → customer
@@ -157,12 +160,11 @@ BEGIN
       PERFORM public.fn_raise('REFUND_MORE_THAN_PAID', pg_catalog.format('bill %s: %s would go back as money, only %s came in; take the rest off the tab',
         p_id_reservation, v_rest, GREATEST(v_in, 0)), 'reservation', p_id_reservation);
     END IF;
-    INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method, amount,
-      amount_in_base_currency, id_staff, note)
-    VALUES (p_id_business, p_id_reservation, v_base, 1, 'refund', p_refund_way, -v_rest, 0, p_id_staff, p_note);
+    -- REFUND CURRENCY RULE (0276): in the currency staff chose
+    v_money := public.fn_refund_money(p_id_business, p_id_staff, p_id_reservation, v_rest, p_refund_way, p_refund_id_currency, p_note);
   END IF;
-  RETURN pg_catalog.jsonb_build_object('debt', r1, 'debts', v_debts, 'write_off', r2, 'forgiven', r3, 'refund', v_rest);
+  RETURN pg_catalog.jsonb_build_object('debt', r1, 'debts', v_debts, 'write_off', r2, 'forgiven', r3, 'refund', v_rest, 'refund_money', v_money);
 END
 $$;
-ALTER FUNCTION public.fn_money_back(bigint, bigint, bigint, numeric, public.payment_method, text, jsonb) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.fn_money_back(bigint, bigint, bigint, numeric, public.payment_method, text, jsonb) FROM PUBLIC;
+ALTER FUNCTION public.fn_money_back(bigint, bigint, bigint, numeric, public.payment_method, text, jsonb, bigint) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.fn_money_back(bigint, bigint, bigint, numeric, public.payment_method, text, jsonb, bigint) FROM PUBLIC;

@@ -8,10 +8,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import type { BillDetail, BillMoney, Currency, PaymentMethod } from "@fasolya/services/bills";
+import type { BillDetail, BillMoney, Currency, Handed, PaymentMethod } from "@fasolya/services/bills";
 import type { ClosedPage, ClosedPeriod, ClosedSort, TabPart } from "@fasolya/services/corrections";
 import type { Sort } from "@fasolya/ui/components/Table";
-import { amountText, parseAmount, roundMoney } from "@fasolya/ui/i18n";
+import { amountText, formatMoney, parseAmount, roundMoney, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
@@ -46,7 +46,7 @@ export function tabOf(money: BillMoney[]) {
 
 type Win = { kind: "money_back" } | { kind: "items_back" } | { kind: "fix"; money: BillMoney };
 
-export function useCorrections(t: T) {
+export function useCorrections(t: T, language: Language) {
   // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
   usePageAllowed(correctionsHelp);
   const { db } = useServices();
@@ -68,8 +68,9 @@ export function useCorrections(t: T) {
   const [problem, setProblem] = useState<string | null>(null);
   // tab: per person on the bill's tab, whether money back comes off their tab (ticked unless staff untick them) and how much
   // (empty: as much as they still owe of what goes back)
+  // idCurrency: the currency money goes back in (REFUND CURRENCY RULE, 0276); null until staff choose one: the base currency
   const [form, setForm] = useState({ amount: "", method: "cash" as PaymentMethod, note: "", back: {} as Record<number, number>, toStock: true,
-    tab: {} as Record<number, { off?: boolean; amount?: string }>, todaysRate: false });
+    tab: {} as Record<number, { off?: boolean; amount?: string }>, todaysRate: false, idCurrency: null as number | null });
   // REQUEST KEY RULE: one key per open window, kept in memory; "Try again" reuses it
   const key = useRef<string | null>(null);
   const keyNow = () => (key.current ??= newRequestKey());
@@ -111,12 +112,19 @@ export function useCorrections(t: T) {
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w); key.current = null;
     setForm({ amount: w.kind === "fix" ? amountText(w.money.amount) : "", method: w.kind === "fix" ? w.money.method ?? "cash" : "cash",
-      note: "", back: {}, toStock: true, tab: {}, todaysRate: false });
+      note: "", back: {}, toStock: true, tab: {}, todaysRate: false, idCurrency: null });
   }, []);
   const close = useCallback(() => setWin(null), []);
-  const run = useCallback(async (work: () => Promise<unknown>, message: string) => {
+  // the message after saving also says exactly what to hand over, in the currency chosen (REFUND CURRENCY RULE): the database
+  // works out the amount. Example: 5,000 back in dollars says "Hand over $3.82."
+  const run = useCallback(async (work: () => Promise<Handed | null>, message: string) => {
     setBusy(true); setProblem(null);
-    try { await withTimeout(work()); toast(message); setWin(null); key.current = null; await reloadDetail(); await reloadRow(); }
+    try {
+      const handed = await withTimeout(work());
+      const code = handed && detail?.currencies.find((c) => c.id === handed.idCurrency)?.code;
+      toast(handed && code ? `${message}. ${t("toast.hand_over", { n: formatMoney(handed.amount, code, language) })}` : message);
+      setWin(null); key.current = null; await reloadDetail(); await reloadRow();
+    }
     catch (e) {
       const c = errorCode(e); setProblem(c);
       if (c === "REQUEST_KEY_REUSED") { key.current = null; void reloadDetail(); void reloadRow(); }   // REQUEST KEY RULE
@@ -124,7 +132,7 @@ export function useCorrections(t: T) {
     }
     finally { setBusy(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toast, current, reloadDetail]);
+  }, [toast, current, reloadDetail, detail, language]);
   // the bill's new total after a correction, without losing the list's place
   const reloadRow = async () => {
     if (!current) return;
@@ -161,8 +169,8 @@ export function useCorrections(t: T) {
     const parts = tabParts();
     if (typeof parts === "string") return setProblem(parts);
     if ((parts ?? []).reduce((sum, p) => sum + (p.amount ?? 0), 0) > amount) return setProblem("TAB_MORE_THAN_BACK");
-    const id = detail.id;
-    await run(() => db.corrections.refund(keyNow(), id, amount, form.method, form.note, parts), t("toast.money_back", { n: id }));
+    const id = detail.id, cur = form.idCurrency ?? detail.base.id;
+    await run(() => db.corrections.refund(keyNow(), id, amount, form.method, cur, form.note, parts), t("toast.money_back", { n: id }));
   }, [detail, form, run, db, t]);   // eslint-disable-line react-hooks/exhaustive-deps
   const saveItemsBack = useCallback(async () => {
     if (!detail) return;
@@ -171,8 +179,9 @@ export function useCorrections(t: T) {
     if (!form.note.trim()) return setProblem("NOTE_REQUIRED");
     const parts = tabParts();
     if (typeof parts === "string") return setProblem(parts);
-    const id = detail.id;
-    await run(() => db.corrections.returnItems(keyNow(), id, items, form.toStock, form.method, form.note, parts), t("toast.items_back", { n: id }));
+    const id = detail.id, cur = form.idCurrency ?? detail.base.id;
+    await run(() => db.corrections.returnItems(keyNow(), id, items, form.toStock, form.method, cur, form.note, parts),
+      t("toast.items_back", { n: id }));
   }, [detail, form, run, db, t]);   // eslint-disable-line react-hooks/exhaustive-deps
   const saveFix = useCallback(async () => {
     if (win?.kind !== "fix") return;
@@ -184,7 +193,8 @@ export function useCorrections(t: T) {
     if (typeof parts === "string") return setProblem(parts);
     // today's rate only for money in another currency (WRONG RATE CORRECTION RULE): the base currency has no rate
     const todaysRate = form.todaysRate && !m.currency.isBase;
-    await run(() => db.corrections.fixPayment(keyNow(), m.id, form.method, amount, m.amount, form.note, parts, todaysRate), t("toast.fixed"));
+    // what goes back goes back in the payment's own currency, the way it was paid
+    await run(() => db.corrections.fixPayment(keyNow(), m.id, form.method, amount, m.amount, m.currency.id, form.note, parts, todaysRate), t("toast.fixed"));
   }, [win, form, run, db, t]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // After the tabs, money back comes off what was written off or forgiven on the bill before any is handed over (fn_money_back),

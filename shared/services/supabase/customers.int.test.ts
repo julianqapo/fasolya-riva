@@ -58,7 +58,7 @@ after(async () => {
   try {
     for (const id of opened) {
       const b = await ownerBills.bill(id);
-      if (!b.isClosed) await ownerBills.close(newRequestKey(), id, leftToPay(b) > 0 ? { way: "write_off", note: "test day ends" } : { way: "none" });
+      if (!b.isClosed) await ownerBills.close(newRequestKey(), id, leftToPay(b) > 0 ? { way: "write_off", note: "test day ends" } : { way: "none", refundIdCurrency: base });
     }
     if (guest) await clear(await me());
   } finally { await dev.close(); }

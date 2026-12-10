@@ -31,7 +31,7 @@ const look = async (id: number, db = bookings): Promise<{ booking: Booking; day:
 };
 const find = async (id: number, db = bookings) => (await look(id, db))?.booking;
 const closeOpenBillAt = async (place: number) => {
-  for (const b of (await bills.floor()).bills.filter((x) => x.idPlace === place)) await bills.close(newRequestKey(), b.id, { way: "none" });
+  for (const b of (await bills.floor()).bills.filter((x) => x.idPlace === place)) await bills.close(newRequestKey(), b.id, { way: "none", refundIdCurrency: (await bills.floor()).base.id });
 };
 
 before(async () => {
@@ -61,7 +61,7 @@ test("a booking: saved once for one request key, a name or a phone needed, chang
   const deposit = await bookings.depositBill(id);
   const other = await bills.openBill(newRequestKey(), idPlace, "on_site");
   assert.equal(await code(bookings.arrived(id, idPlace)), "PLACE_TAKEN");
-  await bills.close(newRequestKey(), other, { way: "none" });
+  await bills.close(newRequestKey(), other, { way: "none", refundIdCurrency: (await bills.floor()).base.id });
   await bookings.arrived(id, idPlace);
   const seated = (await find(id))!;
   assert.equal(seated.status, "arrived");
@@ -76,7 +76,7 @@ test("a deposit bill opened by mistake stops the cancel until it is closed; a no
   const bill = await bookings.depositBill(id);
   assert.equal(await bookings.depositBill(id), bill, "the same bill the second time");
   assert.equal(await code(bookings.cancel(id, "cancelled", "")), "BOOKING_BILL_OPEN");
-  await bills.close(newRequestKey(), bill, { way: "none" });
+  await bills.close(newRequestKey(), bill, { way: "none", refundIdCurrency: (await bills.floor()).base.id });
   await bookings.cancel(id, "cancelled", "changed their plans");
   assert.equal((await find(id))!.status, "cancelled");
   assert.equal(await code(bookings.cancel(id, "cancelled", "")), "BOOKING_NOT_PENDING");

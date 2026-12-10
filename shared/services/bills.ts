@@ -74,10 +74,14 @@ export type Payment = { amount: number; idCurrency: number; method: PaymentMetho
  *  name when the account's name is already another customer's (CUSTOMER NAME RULE). Base currency. */
 export type DebtPart = { idCustomer: number; amount: number } | { debtRequest: number; amount: number; name?: string };
 
+/** Money handed back to a customer, in the currency staff chose (REFUND CURRENCY RULE, 0276): what the screen tells them
+ *  to give. Example: 5,000 IQD back in dollars at 1,310 is $3.82. */
+export type Handed = { amount: number; idCurrency: number };
+
 /** How close_bill settles what is still open: nothing left (an overpaid bill gives the extra back by `refundMethod`, cash
- *  when not given), a payment, a debt on a customer, a write-off, or 'split': parts on the tabs of the people at the table
- *  and part written off, together exactly what is left (0229, 0253). */
-export type Settle = { way: "none"; refundMethod?: PaymentMethod } | ({ way: "payment" } & Payment) | { way: "debt"; idCustomer: number }
+ *  when not given, in `refundIdCurrency`, REFUND CURRENCY RULE), a payment, a debt on a customer, a write-off, or 'split':
+ *  parts on the tabs of the people at the table and part written off, together exactly what is left (0229, 0253). */
+export type Settle = { way: "none"; refundMethod?: PaymentMethod; refundIdCurrency: number } | ({ way: "payment" } & Payment) | { way: "debt"; idCustomer: number }
   | { way: "write_off"; note: string }
   | { way: "split"; debts: DebtPart[]; writeOff: number; note: string };
 
@@ -129,8 +133,9 @@ export interface BillsDb {
    *  CASH_BACK_TOO_BIG, NO_PERMISSION (a write-off without corrections), BILL_CLOSED; for a debt on a
    *  customer with the app: DEBT_NEEDS_CONFIRMATION (picked from the list, not asked), DEBT_NOT_CONFIRMED, DEBT_DENIED,
    *  DEBT_AMOUNT_CHANGED, NOT_FOUND (the request was taken back), CUSTOMER_NAME_TAKEN (their name is another customer's: give
-   *  `name`), DEBT_NEEDS_INTERNET (the shop PC cannot ask the cloud). */
-  close(requestKey: string, idBill: number, settle: Settle): Promise<void>;
+   *  `name`), DEBT_NEEDS_INTERNET (the shop PC cannot ask the cloud), INSUFFICIENT_FUNDS (the extra back in cash in a
+   *  currency the drawer has too little of). Answers the money handed back, in its currency, or null (REFUND CURRENCY RULE). */
+  close(requestKey: string, idBill: number, settle: Settle): Promise<Handed | null>;
   /** Who sits at the bill with the app, and the debts asked of them (list_bill_debts). Errors: NOT_FOUND. */
   debts(idBill: number): Promise<BillDebts>;
   /** Asks a seated guest to confirm a debt of this amount, base currency (ask_debt); their phone asks them. Errors:

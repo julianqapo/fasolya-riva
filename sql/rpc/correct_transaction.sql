@@ -1,6 +1,6 @@
 -- correct_transaction(p_request_key uuid, p_id_transaction bigint, p_payment_method public.payment_method,
 --   p_id_business_customer bigint, p_id_currency bigint, p_amount numeric, p_settle_way text, p_note text,
---   p_debts jsonb DEFAULT NULL, p_revalue boolean DEFAULT false) RETURNS jsonb   [K]
+--   p_debts jsonb DEFAULT NULL, p_revalue boolean DEFAULT false, p_refund_id_currency bigint DEFAULT NULL) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
 -- PURPOSE:   Fixes a bill money row saved with the wrong method (payment, refund, debt payment, tip), on the wrong customer
@@ -19,7 +19,9 @@
 --            the gap it makes is settled as p_settle_way says; with none, short → 'write_off', extra → money back the way
 --            the row was paid. Example: the dollar typed 13,100 for 1,310; a $5 payment counted 65,500 and closed a
 --            65,500 bill; fixed at today's 1,310 it is 6,550, and 58,950 is written off so the loss shows in the reports.
--- OUTPUT:    {"cancelled": id, "corrected": id, "settled": …}
+-- INPUTS (0276): p_refund_id_currency, the currency money going back is handed over in, any active one (REFUND CURRENCY
+--            RULE); NULL = the base currency, sent only by an app one version back (Going back)
+-- OUTPUT:    {"cancelled": id, "corrected": id, "settled": …} (settled.refund_money: what is handed over, in its currency)
 -- TABLES:    reservation, business_customer (lock), reservation_transaction (read, insert), log
 -- LOCKS:     business lock and staff row, request_key; the bill FOR UPDATE, then the customers FOR UPDATE. The drawer rows
 --            (business_summary) are read before and after without a lock of their own: every writer of them holds the
@@ -43,7 +45,7 @@
 
 CREATE FUNCTION public.correct_transaction(p_request_key uuid, p_id_transaction bigint, p_payment_method public.payment_method,
   p_id_business_customer bigint, p_id_currency bigint, p_amount numeric, p_settle_way text, p_note text,
-  p_debts jsonb DEFAULT NULL, p_revalue boolean DEFAULT false)
+  p_debts jsonb DEFAULT NULL, p_revalue boolean DEFAULT false, p_refund_id_currency bigint DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -59,7 +61,7 @@ BEGIN
 BEGIN
     SELECT * INTO l FROM public.fn_staff_login('corrections');
     v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'correct_transaction', pg_catalog.jsonb_build_object(
-      't', p_id_transaction, 'm', p_payment_method, 'bc', p_id_business_customer, 'c', p_id_currency, 'a', p_amount, 'w', p_settle_way, 'ds', p_debts, 'tr', p_revalue));
+      't', p_id_transaction, 'm', p_payment_method, 'bc', p_id_business_customer, 'c', p_id_currency, 'a', p_amount, 'w', p_settle_way, 'ds', p_debts, 'tr', p_revalue, 'rc', p_refund_id_currency));
     IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
     -- NUMBER LIMIT RULE (0144), MONEY IS A NUMBER RULE (0244): refused here, before the column would round it
     PERFORM public.fn_check_amount(p_amount, NULL, NULL);
@@ -179,7 +181,7 @@ BEGIN
         IF v_settle IS NULL OR v_settle NOT IN ('cash', 'card', 'transfer') THEN
           PERFORM public.fn_raise('INVALID_VALUE', 'choose how the extra goes back: cash, card or transfer', 'reservation', o.id_reservation);
         END IF;
-        v_settled := public.fn_money_back(l.o_id_business, l.o_id_staff, o.id_reservation, -v_gap, v_settle::public.payment_method, p_note, p_debts);
+        v_settled := public.fn_money_back(l.o_id_business, l.o_id_staff, o.id_reservation, -v_gap, v_settle::public.payment_method, p_note, p_debts, p_refund_id_currency);
       ELSIF v_gap > 0 THEN
         PERFORM public.fn_raise('INVALID_VALUE', 'the bill is now short: settle it as write_off or debt', 'reservation', o.id_reservation);
       END IF;
@@ -216,6 +218,6 @@ EXCEPTION WHEN check_violation THEN
 END;
 END
 $$;
-ALTER FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text, jsonb, boolean) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text, jsonb, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text, jsonb, boolean) TO authenticated;
+ALTER FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text, jsonb, boolean, bigint) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text, jsonb, boolean, bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.correct_transaction(uuid, bigint, public.payment_method, bigint, bigint, numeric, text, text, jsonb, boolean, bigint) TO authenticated;

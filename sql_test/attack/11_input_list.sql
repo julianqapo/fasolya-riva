@@ -64,11 +64,11 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('restore_cancelled_order', 'p_id_business:row p_order_group:row', NULL),
   ('cancel_transaction', 'p_id_transaction:row p_note:text p_request_key:key', NULL),
   ('checkout_order', 'p_request_key:key p_id_business:row p_lines:json p_order_type:choice p_id_contact:row p_id_customer_location:row', '{id_product,quantity,note}'),
-  ('close_bill', 'p_request_key:key p_id_reservation:row p_settle_way:choice p_amount:money p_id_currency:currency p_payment_method:method p_change_amount:money p_change_id_currency:currency p_tip_amount:money p_keep_change:choice p_id_business_customer:row p_refund_method:method p_note:text p_debt_amount:money p_write_off_amount:money p_id_debt_request:row p_name:text p_debts:json', '{amount,id_business_customer,id_debt_request,name}'),   -- p_debts: SEVERAL ON THE TAB RULE (0253)
+  ('close_bill', 'p_request_key:key p_id_reservation:row p_settle_way:choice p_amount:money p_id_currency:currency p_payment_method:method p_change_amount:money p_change_id_currency:currency p_tip_amount:money p_keep_change:choice p_id_business_customer:row p_refund_method:method p_note:text p_debt_amount:money p_write_off_amount:money p_id_debt_request:row p_name:text p_debts:json p_refund_id_currency:currency', '{amount,id_business_customer,id_debt_request,name}'),   -- p_debts: SEVERAL ON THE TAB RULE (0253)
   ('close_business', '', NULL),
   ('confirm_email_change', 'p_id_request:row', NULL),
   ('correct_batch', 'p_id_product_finish:row p_quantity:count p_total_cost:supplier_cost p_note:text', NULL),
-  ('correct_transaction', 'p_request_key:key p_id_transaction:row p_payment_method:method p_id_business_customer:row p_id_currency:currency p_amount:money p_settle_way:choice p_note:text p_debts:json p_revalue:choice', '{id_business_customer,amount}'),
+  ('correct_transaction', 'p_request_key:key p_id_transaction:row p_payment_method:method p_id_business_customer:row p_id_currency:currency p_amount:money p_settle_way:choice p_note:text p_debts:json p_revalue:choice p_refund_id_currency:currency', '{id_business_customer,amount}'),
   ('create_booking', 'p_request_key:key p_id_place:row p_booked_for:choice p_people_count:count p_booker_name:text p_booker_phone:text p_departure_at:choice p_note:text', NULL),
   ('create_expenditure_type', 'p_request_key:key p_name:text', NULL),
   ('create_gift_wish', 'p_id_business:row p_id_product:row', NULL),
@@ -150,7 +150,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('record_payment', 'p_request_key:key p_id_reservation:row p_amount:money p_id_currency:currency p_payment_method:method p_change_amount:money p_change_id_currency:currency p_tip_amount:money p_keep_change:choice p_note:text p_pay_for:money', NULL),
   ('record_return_to_supplier', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),
   ('record_write_off', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),
-  ('refund_bill', 'p_request_key:key p_id_reservation:row p_amount:money p_refund_way:choice p_note:text p_debts:json', '{id_business_customer,amount}'),
+  ('refund_bill', 'p_request_key:key p_id_reservation:row p_amount:money p_refund_way:choice p_note:text p_debts:json p_refund_id_currency:currency', '{id_business_customer,amount}'),
   ('register_business', 'p_name:text p_organization_slug:text p_timezone:choice p_base_code:text p_base_symbol:text', NULL),
   ('register_customer', 'p_name:text p_nickname:text', NULL),
   ('remove_contact', 'p_id:row', NULL),
@@ -164,7 +164,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('request_chat', 'p_id_business:row p_id_join_table:row', NULL),
   ('request_email_change', 'p_request_key:key p_new_email:text', NULL),
   ('request_mode_switch', 'p_to:choice', NULL),
-  ('return_items', 'p_request_key:key p_id_reservation:row p_items:json p_back_to_stock:choice p_refund_way:choice p_note:text p_debts:json', '{id_reservation_order,quantity,id_business_customer,amount}'),
+  ('return_items', 'p_request_key:key p_id_reservation:row p_items:json p_back_to_stock:choice p_refund_way:choice p_note:text p_debts:json p_refund_id_currency:currency', '{id_reservation_order,quantity,id_business_customer,amount}'),
   ('save_push_subscription', 'p_endpoint:device p_p256dh:device p_auth_secret:device p_language:choice p_app:choice', NULL),
   ('send_order', 'p_request_key:key p_id_reservation:row p_lines:json', '{id_product,quantity,note,customer_number}'),   -- SEND ORDER RULE (0107)
   ('send_chat_message', 'p_id_business:row p_id_customer_chat:row p_body:text', NULL),

@@ -29,7 +29,7 @@ const freeTable = async (n: number) => { for (const b of (await owner.floor()).b
 const settle = async (id: number) => {
   const b = await owner.bill(id);
   if (b.isClosed) return;
-  await owner.close(newRequestKey(), id, leftToPay(b) > 0 ? { way: "write_off", note: "test evening ends" } : { way: "none" });
+  await owner.close(newRequestKey(), id, leftToPay(b) > 0 ? { way: "write_off", note: "test evening ends" } : { way: "none", refundIdCurrency: base });
 };
 
 before(async () => {
@@ -130,7 +130,7 @@ test("payments: change only in cash; closing only when settled exactly; a write-
   assert.equal(await code(waiter.pay(newRequestKey(), id, { amount: due, idCurrency: base, method: "card", change: 1000 })), "CHANGE_NEEDS_CASH");
   await waiter.pay(newRequestKey(), id, { amount: due - 4000, idCurrency: base, method: "cash", change: 0 });
   assert.equal(leftToPay(await waiter.bill(id)), 4000);
-  assert.equal(await code(waiter.close(newRequestKey(), id, { way: "none" })), "INVALID_VALUE", "something is owed: choose how");
+  assert.equal(await code(waiter.close(newRequestKey(), id, { way: "none", refundIdCurrency: base })), "INVALID_VALUE", "something is owed: choose how");
   assert.equal(await code(waiter.close(newRequestKey(), id, { way: "payment", amount: 3000, idCurrency: base, method: "cash", change: 0 })), "BILL_UNPAID");
   assert.equal(await code(waiter.close(newRequestKey(), id, { way: "write_off", note: "on the house" })), "NO_PERMISSION", "writing off is the owner's");
   assert.equal(await code(owner.close(newRequestKey(), id, { way: "write_off", note: " " })), "NOTE_REQUIRED");
@@ -232,7 +232,7 @@ test("change with a tip: 1,000 back, the rest of the extra a tip; the bill is pa
   assert.deepEqual(b.money.filter((m) => m.type === "tip").map((m) => m.amount), [2000], "3,000 extra, 1,000 back: a 2,000 tip");
   assert.equal(await code(waiter.pay(newRequestKey(), id, { amount: 2000, idCurrency: base, method: "cash", change: 500, keepChange: true })),
     "INVALID_VALUE", "nothing left: no change out of a tip");
-  await waiter.close(newRequestKey(), id, { way: "none" });
+  await waiter.close(newRequestKey(), id, { way: "none", refundIdCurrency: base });
 });
 
 test("closing with a mix: a payment, then part on a customer's debt and part written off, exactly what is left", { skip }, async () => {
