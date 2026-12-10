@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import { toBase, type Currency, type PaymentMethod } from "@fasolya/services/bills";
+import { coverIn, toBase, type Currency, type PaymentMethod } from "@fasolya/services/bills";
 import type { Customer, CustomerDebt, CustomerFilter, CustomerPage, CustomerSort } from "@fasolya/services/customers";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { amountText, parseAmount, roundMoney } from "@fasolya/ui/i18n";
@@ -61,6 +61,8 @@ export function useCustomers(t: T) {
   const [problem, setProblem] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", phone: "", note: "", isActive: true });
   const [pay, setPay] = useState<{ idCurrency: number; method: PaymentMethod; amount: string; note: string }>({ idCurrency: 0, method: "cash", amount: "", note: "" });
+  // the currency change goes back in, any with a rate; null: the base currency (CHANGE CURRENCY RULE, 0278)
+  const [changeCurrency, setChangeCurrency] = useState<number | null>(null);
   // REQUEST KEY RULE: one key per window, kept in memory; "Try again" reuses it
   const key = useRef<string | null>(null);
   const keyNow = () => (key.current ??= newRequestKey());
@@ -134,7 +136,7 @@ export function useCustomers(t: T) {
     setProblem(null); setOrigin(from); setWin(w); key.current = null;
     if (w.kind === "customer") setForm({ name: w.customer?.name ?? "", phone: w.customer?.phone ?? "", note: w.customer?.note ?? "", isActive: w.customer?.isActive ?? true });
     else if (w.kind !== "remove") {
-      setPay({ idCurrency: base?.id ?? 0, method: "cash", amount: amountText(w.debt.owed), note: "" });
+      setPay({ idCurrency: base?.id ?? 0, method: "cash", amount: amountText(w.debt.owed), note: "" }); setChangeCurrency(null);
       if (moneyError) void loadMoney();   // the currencies failed before: try again as the window opens
     }
   }, [base, moneyError, loadMoney]);
@@ -186,13 +188,21 @@ export function useCustomers(t: T) {
   // ── a debt payment or write-off, for one bill ──
   const payCurrency = currencies.find((c) => c.id === pay.idCurrency) ?? base;
   // what the money handed over is worth beyond what is owed, in the base currency at the owner's rate (the database checks
-  // the same, record_debt_payment). A debt payment has no tip: cash gets it back as change in the base currency; a card or
-  // a transfer is charged no more than is owed. Example: $20 (26,200 at 1,310) for 15,000: give back 11,200 IQD.
+  // the same, record_debt_payment). A debt payment has no tip: cash gets it back as change, in the currency chosen; a card
+  // or a transfer is charged no more than is owed. Example: $20 (26,200 at 1,310) for 15,000: give back 11,200 IQD.
   const rate = payCurrency ? (payCurrency.isBase ? "1" : rates[payCurrency.id] ?? null) : null;
   const handed = parseAmount(pay.amount);
   const handedBase = win?.kind === "pay" && handed && rate ? toBase(handed, rate) : null;
   const extra = win?.kind === "pay" && handedBase !== null && handedBase > win.debt.owed ? roundMoney(handedBase - win.debt.owed) : 0;
-  const change = pay.method === "cash" ? extra : 0;
+  // CHANGE CURRENCY RULE (0278): in the payment's own currency, what was handed over less the smallest amount that covers
+  // what is owed (the database keeps one row of what stays); in another, the smallest amount worth the extra, which the
+  // database counts as exactly the extra. Example: 20,000 IQD on a 15,000 debt gives $3.82 back at 1,310.
+  const changeCurrencies = useMemo(() => currencies.filter((c) => c.isBase || rates[c.id] !== undefined), [currencies, rates]);
+  const changeCur = changeCurrencies.find((c) => c.id === changeCurrency) ?? base;
+  const changeRate = changeCur ? (changeCur.isBase ? "1" : rates[changeCur.id] ?? null) : null;
+  const change = pay.method !== "cash" || extra <= 0 || !changeCur || changeRate === null || win?.kind !== "pay" ? 0
+    : changeCur.id === payCurrency?.id && handed && rate ? roundMoney(handed - (coverIn(win.debt.owed, rate) ?? handed))
+    : coverIn(extra, changeRate) ?? 0;
   const saveDebt = useCallback(async () => {
     if (!win || (win.kind !== "pay" && win.kind !== "write_off") || !payCurrency) return;
     const amount = parseAmount(pay.amount);
@@ -201,13 +211,13 @@ export function useCustomers(t: T) {
     setBusy(true); setProblem(null);
     try {
       if (win.kind === "pay") await withTimeout(db.customers.payDebt(keyNow(), win.customer.id, win.debt.idBill, amount, payCurrency.id, pay.method,
-        change > 0 && base ? { amount: change, idCurrency: base.id } : undefined));
+        change > 0 && changeCur ? { amount: change, idCurrency: changeCur.id } : undefined));
       else await withTimeout(db.customers.writeOff(keyNow(), win.customer.id, win.debt.idBill, amount, pay.note.trim()));
       await after(t(win.kind === "pay" ? "toast.paid" : "toast.written_off"));
     } catch (e) {   // REQUEST KEY RULE: the first try was saved; show it, and give the next tap a new key
       const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void load(true); void reloadDebts(); }
     } finally { setBusy(false); }
-  }, [win, pay, payCurrency, change, base, db, t]);   // after() reads the latest load and reloadDebts
+  }, [win, pay, payCurrency, change, changeCur, db, t]);   // after() reads the latest load and reloadDebts
 
   return {
     loading: page === null && loadError === null, loadError, retry: () => void load(), base, currencies,
@@ -222,6 +232,7 @@ export function useCustomers(t: T) {
       setPay((p) => ({ ...p, [k]: v, ...(k === "idCurrency" ? { amount: "" } : {}) })); setProblem(null);
     },
     payCurrency, extra, change, saveDebt,
+    changeCurrencies, changeCur, setChangeCurrency: (id: number) => { setChangeCurrency(id); setProblem(null); },
   };
 }
 export type CustomersState = ReturnType<typeof useCustomers>;

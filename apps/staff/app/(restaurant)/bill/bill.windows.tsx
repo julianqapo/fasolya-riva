@@ -317,9 +317,9 @@ export function CloseWindow(p: P) {
             {s.overpaid > 0 && <Choice label={t("close.refund", { n: money(s.overpaid, b.base, language) })} value={s.refundMethod} data-help="close-refund"
               touch={touch} fill options={METHODS.map((m) => ({ id: m.id, label: t(`method.${m.id}`), icon: m.icon }))} onPick={s.setRefundMethod} />}
             {/* and in which currency, when the business uses more than one (REFUND CURRENCY RULE) */}
-            <Reveal show={s.overpaid > 0 && b.currencies.length > 1} gap={12}>
+            <Reveal show={s.overpaid > 0 && s.changeCurrencies.length > 1} gap={12}>
               <Choice label={t("close.refund_in")} value={s.refundCurrency ?? b.base.id} data-help="close-refund-currency" touch={touch} fill
-                options={b.currencies.map((c) => ({ id: c.id, label: c.code }))} onPick={s.setRefundCurrency} />
+                options={s.changeCurrencies.map((c) => ({ id: c.id, label: c.code }))} onPick={s.setRefundCurrency} />
             </Reveal>
             <Problem t={t} s={s} />
           </div>

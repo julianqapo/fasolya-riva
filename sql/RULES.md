@@ -140,6 +140,10 @@ the payment, in the same call (record_payment, or the payment part of close_bill
     currency is typed in that currency and the rest is the tip (TIP RULE). Why: rounded to its cent the change is worth a
     little more or less than the extra, and the bill was left short or over. Example: 20,000 IQD on a 15,000 bill, $3.82
     back at 1,310 is worth 5,004.2; counted at that, the bill showed 14,995.8 paid and could not close; now it counts 5,000.
+    The same holds for a debt payment's change on the Customers page (0278): record_debt_payment sets app.change_base to
+    what the debt got above what was owed. Example: 20,000 IQD on a 15,000 debt, $3.82 back: the debt is paid, not 4.2 owed.
+    The currencies offered are only those the owner set a rate for: the database converts at today's rate, staff never
+    type one.
   - A DEBT PAYMENT gives change the same way (0258, record_debt_payment's change inputs): cash only, worth less than the
     money handed over; in the same currency one debt_payment row of what stays; in another currency the debt_payment
     row, then the change as a NEGATIVE cash 'debt_payment' row with is_change, linked to it, of the same customer and

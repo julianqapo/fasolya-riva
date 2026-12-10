@@ -8,7 +8,9 @@
 --            CHANGE GIVEN BACK RULE): cash only; in the payment's own currency one debt payment row of what stays; in
 --            another currency the debt payment row, then a linked change row (type 'debt_payment', is_change, negative,
 --            cash). Example: Ahmed owes 15,000 IQD and hands Lana $20 (26,200 at 1,310); she gives 11,200 IQD back:
---            $20 into the dollar drawer, 11,200 IQD out of the dinar drawer, and his 15,000 is paid.
+--            $20 into the dollar drawer, 11,200 IQD out of the dinar drawer, and his 15,000 is paid. The change in another
+--            currency counts exactly what the debt got above what was owed when within one cent of it (app.change_base, read
+--            by fill_base: CHANGE CURRENCY RULE, 0278). Example: 20,000 IQD on a 15,000 debt, $3.82 back counts 5,000.
 -- INPUTS:    p_request_key; the business customer; the bill whose debt is paid; the money (amount, currency, method); a note;
 --            the change given back (amount, currency; 0 = none, empty currency = the payment's)
 -- OUTPUT:    {"id": the debt payment row, "change": the change row or null}
@@ -34,6 +36,7 @@ SET search_path = ''
 AS $$
 DECLARE l record; v_prev jsonb; v_id bigint; v_change_id bigint; v_pay numeric := p_amount;
   v_change numeric := COALESCE(p_change_amount, 0); v_ccur bigint := COALESCE(p_change_id_currency, p_id_currency); v_cbase numeric := 0;
+  v_owed0 numeric; v_got numeric;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('take_payment');
   -- the change joins the request's fingerprint only when there is one, so a tap from before 0258 keeps its fingerprint
@@ -88,6 +91,7 @@ BEGIN
   END IF;
   -- for this one row the overpay check, the rounding cap and the customer's debt count only what stays: the money handed
   -- over minus the change that follows it (app.payment_change_base, read by fill_base, overpay_debt and the debt trigger)
+  v_owed0 := public.fn_bill_open_debt(l.o_id_business, p_id_reservation, p_id_business_customer);   -- what was owed before it
   PERFORM pg_catalog.set_config('app.payment_change_base', v_cbase::text, true);
   INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method, amount,
     amount_in_base_currency, id_business_customer, id_staff, note)
@@ -96,11 +100,16 @@ BEGIN
   RETURNING id INTO v_id;
   PERFORM pg_catalog.set_config('app.payment_change_base', '', true);
   IF v_change > 0 THEN
+    -- CHANGE CURRENCY RULE (0278): the change in another currency, rounded to its cent, counts exactly what the debt got above
+    -- what was owed when within one cent of it. Why: counted at $3.82 = 5,004.2, a 15,000 debt paid with 20,000 stayed 4.2 owed.
+    SELECT amount_in_base_currency - v_owed0 INTO v_got FROM public.reservation_transaction WHERE id_business = l.o_id_business AND id = v_id;
+    PERFORM pg_catalog.set_config('app.change_base', CASE WHEN v_got > 0 THEN v_got::text ELSE '' END, true);
     INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
       is_change, id_payment_transaction, amount, amount_in_base_currency, id_business_customer, id_staff, note)
     VALUES (l.o_id_business, p_id_reservation, v_ccur, 1, 'debt_payment', 'cash', true, v_id, -v_change, 0, p_id_business_customer,
       l.o_id_staff, 'change')
     RETURNING id INTO v_change_id;
+    PERFORM pg_catalog.set_config('app.change_base', '', true);
   END IF;
   PERFORM public.fn_log(l.o_id_business, 'reservation_transaction', v_id, 'insert', pg_catalog.jsonb_build_object(
     'type', 'debt_payment', 'amount', v_pay, 'id_currency', p_id_currency, 'id_business_customer', p_id_business_customer,

@@ -208,10 +208,12 @@ function Method({ t, s, touch, label }: Pick<P, "t" | "s" | "touch"> & { label: 
 /** The currency the money goes back in, any the business uses (REFUND CURRENCY RULE, 0276); only when it uses more than one.
  *  Example: a guest who paid in dollars gets dollars back, and the dollar drawer, not the dinar one, gives them. */
 function BackCurrency({ t, s, touch, d }: Pick<P, "t" | "s" | "touch"> & { d: BillDetail }) {
+  // only currencies the owner set a rate for: the database converts at that rate, staff never type one
+  const list = d.currencies.filter((c) => c.isBase || d.rates[c.id] !== undefined);
   return (
-    <Reveal show={d.currencies.length > 1} gap={12}>
+    <Reveal show={list.length > 1} gap={12}>
       <Choice label={t("back_in")} value={s.form.idCurrency ?? d.base.id} data-help="back-currency" touch={touch} fill
-        onPick={(v) => s.setForm("idCurrency", v)} options={d.currencies.map((c) => ({ id: c.id, label: c.code }))} />
+        onPick={(v) => s.setForm("idCurrency", v)} options={list.map((c) => ({ id: c.id, label: c.code }))} />
     </Reveal>
   );
 }

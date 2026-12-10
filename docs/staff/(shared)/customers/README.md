@@ -36,7 +36,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   owner's rate, and saves it as change with the payment (CHANGE GIVEN BACK RULE, 0258); a card or transfer worth more
   shows "A card or transfer pays no more than is owed". Why: a debt payment has no tip, and a customer paying with a
   foreign note needs local change. Example: Ahmed owes 15,000 and hands $20 (26,200 at 1,310); Lana gives 11,200 IQD
-  back, and the night's count shows $20 in and 11,200 IQD out. An empty drawer refuses the change, INSUFFICIENT_FUNDS); If
+  back, and the night's count shows $20 in and 11,200 IQD out. "Change in" picks the change's currency, any the owner set
+  a rate for, when the business uses more than one (owner, 2026-12-09; CHANGE CURRENCY RULE, 0278): the window shows the
+  smallest amount in it worth the extra, and the database counts it as exactly the extra, so the debt ends paid. Example:
+  20,000 IQD on a 15,000 debt, change in dollars: "Give back $3.82". An empty drawer refuses the change, INSUFFICIENT_FUNDS); If
   the currencies or rates could not be read, the window says so with Try again (and tries again as it opens), and Pay waits.
   Why: it opened empty and Pay did nothing, with no message, after the line dropped for a second at page open; Write off (amount, a required reason, a warning). Each payment and write-off carries a request key.
   Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:

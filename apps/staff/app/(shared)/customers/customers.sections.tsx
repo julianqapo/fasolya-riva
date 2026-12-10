@@ -241,10 +241,15 @@ export function Windows({ t, language, s, touch }: P) {
                     options={METHODS.map((m) => ({ id: m.id, label: t(`method.${m.id}`), icon: m.icon }))} onPick={(v) => s.setPay("method", v)} />
                 : <><Input label={t("write_off_reason")} touch={touch} maxLength={200} value={s.pay.note} onChange={(e) => s.setPay("note", e.target.value)} />
                     <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("write_off_warning")}</p></>}
-              {/* beyond what is owed: cash gets the rest back as change in the base currency (CHANGE GIVEN BACK RULE, 0258), drawn
-                  as on the Bill; a card or a transfer is charged no more than is owed */}
+              {/* beyond what is owed: cash gets the rest back as change (CHANGE GIVEN BACK RULE, 0258), in the currency chosen when
+                  the business uses more than one (CHANGE CURRENCY RULE, 0278), drawn as on the Bill; a card or a transfer is
+                  charged no more than is owed */}
+              {dw.kind === "pay" && <Reveal show={s.change > 0 && s.changeCurrencies.length > 1} gap={0}>
+                <Choice label={t("change_in")} value={s.changeCur?.id ?? s.base?.id ?? 0} data-help="pay-change-currency" touch={touch} fill
+                  options={s.changeCurrencies.map((x) => ({ id: x.id, label: x.code }))} onPick={s.setChangeCurrency} />
+              </Reveal>}
               {dw.kind === "pay" && <SmoothHeight>
-                {s.change > 0 ? <p className={styles.change}><Icon icon={HandCoins} size={18} />{t("pay_change", { n: money(s.change, s.base, language) })}</p>
+                {s.change > 0 ? <p className={styles.change}><Icon icon={HandCoins} size={18} />{t("pay_change", { n: money(s.change, s.changeCur ?? s.base, language) })}</p>
                   : s.extra > 0 ? <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("pay_exact_only", { n: money(dw.debt.owed, s.base, language) })}</p>
                   : !c.isBase ? <p className={styles.hint}>{t("other_currency")}</p> : null}
               </SmoothHeight>}
