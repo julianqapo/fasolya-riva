@@ -37,7 +37,8 @@
 --            way (INVALID_VALUE); amounts only with 'split', each 0 or more (INVALID_VALUE, NEGATIVE_VALUE), together
 --            exactly what is left (BILL_UNPAID); a debt only on an active customer (CUSTOMER_INACTIVE); settled exactly
 --            (BILL_UNPAID; paid more than the total, PAID_TOO_MUCH); no money typed when nothing is left to pay
---            (BILL_ALREADY_PAID: another tablet paid meanwhile, 0257); a takeaway / delivery no longer 'preparing' (ORDER_NOT_READY); cash given back at most
+--            (BILL_ALREADY_PAID: another tablet paid meanwhile, 0257); no money (an amount, currency, method, change, tip or
+--            keep the change) with 'debt', 'write_off' or 'split' (INVALID_VALUE, 0279); a takeaway / delivery no longer 'preparing' (ORDER_NOT_READY); cash given back at most
 --            the cash paid on the bill (CASH_BACK_TOO_BIG, CASH BACK RULE); a debt on a customer with the app only from
 --            a request of this bill (NOT_FOUND) the customer confirmed (DEBT_NOT_CONFIRMED, DEBT_DENIED) for exactly this
 --            amount (DEBT_AMOUNT_CHANGED), never with a business customer as well, nor a name without a request
@@ -87,6 +88,15 @@ BEGIN
   -- (0229). Why exactly: anything else would close a bill that is not settled, or settle more than it owes.
   IF (p_debt_amount IS NOT NULL OR p_write_off_amount IS NOT NULL OR p_debts IS NOT NULL) AND p_settle_way IS DISTINCT FROM 'split' THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a debt or write-off amount goes only with the settle way split', 'reservation', p_id_reservation);
+  END IF;
+  -- MONEY ONLY WITH A PAYMENT (0279): money is saved only with 'payment', so with a debt, a write-off or a split it is
+  -- refused, never dropped. Why: the cash was ignored without a word. Example: a 15,000 bill, 5,000 cash and the rest on
+  -- the tab sent as one 'debt' close: all 15,000 went on the tab and the 5,000 was never recorded.
+  IF p_settle_way IN ('debt', 'write_off', 'split')
+     AND (p_amount IS NOT NULL OR p_id_currency IS NOT NULL OR p_payment_method IS NOT NULL OR COALESCE(p_change_amount, 0) <> 0
+          OR p_change_id_currency IS NOT NULL OR COALESCE(p_tip_amount, 0) <> 0 OR COALESCE(p_keep_change, false)) THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'money goes only with the settle way payment: save the payment first, then close',
+      'reservation', p_id_reservation);
   END IF;
   -- SEVERAL ON THE TAB RULE (0253): the people who each take a part on their tab, instead of the one-person inputs; each a
   -- customer or a confirmed request, with an amount (REQUEST VALIDATION RULE: its shape is checked before anything is read)

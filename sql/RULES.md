@@ -4931,6 +4931,11 @@ fn_reservation_set_is_paid).
     the backstop. Money typed when nothing is left (another tablet paid meanwhile) is refused with BILL_ALREADY_PAID and
     nothing is saved (0257). Why: skipped without a word, the money handed over was never recorded. Example: Lana closes with
     Ali's 45,000 cash a second after Omar saved Sara's 45,000; Ali's cash sat in the drawer with no row for it.
+    MONEY ONLY WITH A PAYMENT (owner, 2026-12-09; 0279): close_bill saves money only with the way 'payment'; money sent with
+    'debt', 'write_off' or 'split' (an amount, a currency, a method, change, a tip or keep the change) is refused with
+    INVALID_VALUE and nothing is saved. Why: it was ignored without a word. Example: a 15,000 bill, 5,000 cash now and
+    10,000 on the tab, sent as one 'debt' close: all 15,000 went on the tab and the 5,000 cash was never recorded. The app
+    saves the payment first (record_payment), then closes the rest.
   Why at the end of the transaction: every correction passes through an unbalanced moment
   (after the refund and before the line is cancelled, or the other way round). A check after
   every row would refuse every correction.

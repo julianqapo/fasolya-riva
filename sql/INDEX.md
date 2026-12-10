@@ -295,7 +295,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [set_discount](rpc/set_discount.sql) — sets the one discount of a bill or an invoice
 - [remove_discount](rpc/remove_discount.sql) — [K] removes a bill's (while open) or an invoice's discount; a retry with its key returns the first result (0251)
 - [record_payment](rpc/record_payment.sql) — [K] a payment on an open bill, with change and tip; keep the change may name the share this money pays for (0232)
-- [close_bill](rpc/close_bill.sql) — [K] settles the rest (payment, debt, write-off, or a debt + write-off split, 0229), gives back any extra (cash only up to the cash paid, CASH BACK RULE), finishes the order, closes; the extra goes back in the currency chosen (REFUND CURRENCY RULE, 0276)
+- [close_bill](rpc/close_bill.sql) — [K] settles the rest (payment, debt, write-off, or a debt + write-off split, 0229), gives back any extra (cash only up to the cash paid, CASH BACK RULE), finishes the order, closes; the extra goes back in the currency chosen (REFUND CURRENCY RULE, 0276) (0279: money only with a payment)
 - [cancel_transaction](rpc/cancel_transaction.sql) — [K] cancels a bill's money row (and a payment's change); a retry with its key returns the first result (0231); a write-off row needs 'corrections' too (0268)
 - [record_debt_payment](rpc/record_debt_payment.sql) — [K] a customer pays back the debt of one bill, with cash change given back (0258) (0278: debt change, CHANGE CURRENCY RULE)
 - [fn_rls_staff_business](rpc/fn_rls_staff_business.sql) — for read policies: the login's business while the staff member is active
@@ -938,3 +938,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0276_refund_in_any_currency](migrations/0276_refund_in_any_currency.sql) — both: money handed back to a customer is saved in the currency staff chose (fn_refund_money; refund_bill, return_items, correct_transaction, close_bill take p_refund_id_currency; REFUND CURRENCY RULE)
 - [0277_change_in_any_currency](migrations/0277_change_in_any_currency.sql) — both: change in another currency with all the extra back counts exactly what the bill got above what was left, within one cent (CHANGE CURRENCY RULE); correct_transaction's cap counts each change at its own base
 - [0278_debt_change_in_any_currency](migrations/0278_debt_change_in_any_currency.sql) — both: a debt payment's change in another currency counts exactly what the debt got above what was owed, within one cent (CHANGE CURRENCY RULE)
+- [0279_close_bill_money_only_with_payment](migrations/0279_close_bill_money_only_with_payment.sql) — both: close_bill refuses money sent with debt, write_off or split (MONEY ONLY WITH A PAYMENT)
