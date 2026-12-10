@@ -45,6 +45,11 @@ const fakeCloud: Cloud = {
     const g = search.get("order_group"), ids = search.get("id");
     if (g) out = out.filter((r) => `eq.${r.order_group}` === g);
     if (ids) { const set = new Set(ids.slice(4, -1).split(",").map(Number)); out = out.filter((r) => set.has(r.id)); }
+    const status = search.get("status"), since = search.get("approved_at");
+    if (status) out = out.filter((r) => `eq.${r.status}` === status);
+    if (since) out = out.filter((r) => r.approved_at != null && r.approved_at >= since.slice(4));
+    const limit = search.get("limit"), offset = Number(search.get("offset") ?? 0);
+    if (limit) out = out.slice(offset, offset + Number(limit));
     return { status: 200, contentRange: null, body: JSON.stringify(out) };
   },
   async rpc<T>(name: string, body: Record<string, unknown>) {
@@ -256,7 +261,7 @@ test("the order expired on the cloud after it went on a bill: the dish stays on 
   assert.equal(line.is_deleted, false, "a dish on a bill is never taken off because of the cloud");
 });
 
-test("the cloud approves but its reply is lost: the check puts it on the bill, once; Accept again does it at once; nothing on disk", { skip }, async () => {
+test("the cloud approves but its reply is lost: the check puts it on the bill, once, also after a restart; Accept again does it at once", { skip }, async () => {
   reset();
   const o = order([{ quantity: 2, note: "no ice" }]);
   cloudState.loseReply = true;
@@ -268,10 +273,8 @@ test("the cloud approves but its reply is lost: the check puts it on the bill, o
   assert.equal(await orders.waiting(), true, "the move back to the cloud waits for it");
   cloudState.down = false;
   await afterRestart().check();
-  assert.deepEqual(await linesOn([o.rows[0].id]), [], "a restarted program knows nothing of it: no file keeps it (owner, 2026-12-09)");
-  await orders.check();
   const on = await linesOn([o.rows[0].id]);
-  assert.equal(on.length, 1, "on the bill");
+  assert.equal(on.length, 1, "on the bill, after a restart too: the two databases say it is missing, nothing else is kept");
   assert.equal(Number(on[0].id_staff), o.rows[0].id_staff_approved, "as the staff member who accepted it");
   await orders.check();
   assert.equal((await linesOn([o.rows[0].id])).length, 1, "never twice");
@@ -285,6 +288,33 @@ test("the cloud approves but its reply is lost: the check puts it on the bill, o
   assert.equal(again.status, 200, await again.clone().text());
   assert.equal((await again.json()).id_reservation, Number((await linesOn([p.rows[0].id]))[0].id_reservation));
   assert.equal((await linesOn([p.rows[0].id])).length, 1);
+});
+
+test("a dish staff took off the bill is never put back: not by the check, a restart, nor Accept again", { skip }, async () => {
+  reset();
+  const o = order();
+  cloudState.loseReply = true;
+  await approve(o.group);
+  cloudState.loseReply = false;
+  await orders.check();
+  const [line] = await linesOn([o.rows[0].id]);
+  assert.equal(line.is_deleted, false, "setup: on the bill");
+  const off = await post("/rest/v1/rpc/cancel_order_line", { p_id_reservation_order: Number(line.id), p_is_wasted: false, p_request_key: randomUUID() }, owner);
+  assert.equal(off.status, 200, await off.clone().text());
+  // before (0265, 0266): the check saw no line that counts and put it on the bill again, and the kitchen cooked it twice
+  await orders.check();
+  await afterRestart().check();
+  assert.equal(await orders.waiting(), false, "nothing waits: it was placed");
+  assert.deepEqual((await linesOn([o.rows[0].id])).map((l) => l.is_deleted), [true], "still only the cancelled line");
+  assert.equal(await codeOf(await approve(o.group)), "ORDER_NOT_PENDING", "Accept again: nothing waits, nothing is added");
+  assert.deepEqual((await linesOn([o.rows[0].id])).map((l) => l.is_deleted), [true]);
+});
+
+test("a dish the cloud approved more than 12 hours ago is not looked at", { skip }, async () => {
+  reset();
+  const o = order([{}], { status: "approved", id_staff_approved: 1000, approved_at: new Date(Date.now() - 13 * 60 * 60_000).toISOString() });
+  await orders.check();
+  assert.deepEqual(await linesOn([o.rows[0].id]), [], "the customer is long gone");
 });
 
 test("the cloud approved, then the bill refuses it (the table paid meanwhile): a card for staff who handle app orders", { skip }, async () => {
@@ -306,9 +336,10 @@ test("the cloud approved, then the bill refuses it (the table paid meanwhile): a
   assert.equal(await codeOf(await cards(adam)), "NO_PERMISSION", "this PC serves Riva only");
   assert.equal((await fetch(`${base}/orders/v1/conflicts`)).status, 401, "no login");
   assert.equal((await post("/orders/v1/conflicts/keep", { id_pending: o.rows[0].id }, owner)).status, 405);
-  await orders.check().catch(() => undefined);
-  assert.ok(orders.stuck().some((x) => x.row.id === o.rows[0].id), "the next check finds it again");
-  assert.equal(await orders.waiting(), false, "a dish the bill refused never holds the move back to the cloud");
+  const restarted = afterRestart();
+  await restarted.check().catch(() => undefined);
+  assert.ok(restarted.stuck().some((x) => x.row.id === o.rows[0].id), "a restart finds it again from the two databases");
+  assert.equal(await restarted.waiting(), false, "a dish the bill refused never holds the move back to the cloud");
 });
 
 test("the customer cancels, or the order expires, at the same second: never on the bill, the stock never moves, the waiter is told", { skip }, async () => {

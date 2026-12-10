@@ -177,7 +177,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
       return "idle";
     }
     // an app order the cloud approved whose dishes are not on a bill here yet is finished first: locked, the bill could no
-    // longer take them, and the cloud would say approved for food nobody cooks or bills. A minute at most (orders.ts, settle)
+    // longer take them, and the cloud would say approved for food nobody cooks or bills. (orders.ts, finish)
     if (await opts.appOrdersWaiting?.()) return "idle";
     const l = await asPc<Barrier>("SELECT public.sync_barrier_lock($1, $2::timestamptz) AS r", [id, pos.switch_requested_at ?? null]);
     if (l.state === "refused") { move = { stage: "refused", sent: 0, total: 0 }; return "idle"; }

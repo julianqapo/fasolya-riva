@@ -14,12 +14,12 @@
 //   Why the cloud first: it alone decides whether an order still stands. Example (before): Riva accepted Sara's burger as the
 //   internet dropped; the bill had it, the cloud never heard it and expired the order 30 minutes later, and when the internet
 //   came back this PC took the cooked burger off table 4's bill: 7,000 IQD lost.
-//   Between 2 and 3 the reply can be lost: the cloud says approved and the bill has nothing. So the order is kept in this
-//   program's memory from just before 2 until 3 is done; the APPROVAL CHECK (every 5 minutes and on each reconnection) and the
-//   waiter's next Accept put the approved dishes on the bill. One this database then refuses (the table's bill closed meanwhile)
-//   shows on the Online orders page as "not on a bill", for 12 hours. Nothing is kept on disk: the shop PC keeps what it knows
-//   in its database only (owner, 2026-12-09; replaced: a file, app-order-accepting.json). A restart in that gap forgets the
-//   order (pending-issues.md).
+//   Between 2 and 3 the reply can be lost, or the power cut: the cloud says approved and the bill has nothing. The APPROVAL
+//   CHECK (every 5 minutes and on each reconnection) and the waiter's next Accept compare the two databases: each dish the cloud
+//   approved in the last 12 hours that has no line here goes on the bill. A line staff cancelled counts as placed, so it never
+//   comes back (ONE LINE PER APP DISH, 0265). One this database then refuses (the table's bill closed meanwhile) shows on the
+//   Online orders page as "not on a bill", for 12 hours. Nothing is remembered outside the databases (owner, 2026-12-09;
+//   replaced: a file, app-order-accepting.json, then the program's memory, which a restart lost).
 //   reads of reservation_order_pending and customer → passed on to the cloud, after the same permission the cloud's own
 //     staff policy needs (DELIVERY READ RULE; customer_staff_read), limited to this PC's business.
 // The PC answers one business only (BUSINESS ISOLATION RULE): the tablet's login, the device token and every read are that one.
@@ -32,11 +32,11 @@ import { jobFailed } from "../tablets/guard.ts";
 /** A row as step 0 reads it from the cloud. */
 type Pending = { id: number; status: string; id_product: number; quantity: number | string; note: string | null; price_shown: number | string;
   order_type: "on_site" | "takeaway" | "delivery"; id_customer: string | null; id_reservation: number | null; delivery_phone: string | null;
-  delivery_address: string | null; is_gift_wish: boolean; id_customer_gifter: string | null; id_reservation_gifter: number | null };
-type Line = { id_pending: number; id_line: number; id_reservation: number; id_staff: number | null; created_at: string; is_open: boolean };
-/** An order whose dishes the cloud may have approved while this PC's bill does not have them yet: kept from just before the cloud
- *  is asked until they are on the bill, or the cloud says it approved none. at: when (ms); ids: the ticked dishes. */
-type Accepting = Record<string, { biz: number; at: number; id_staff: number; ids: number[] }>;
+  delivery_address: string | null; is_gift_wish: boolean; id_customer_gifter: string | null; id_reservation_gifter: number | null;
+  order_group: string; id_staff_approved: number | null; approved_at: string | null };
+/** A line here made for an app dish; is_deleted: staff cancelled it (it still counts as placed, 0265). */
+type Line = { id_pending: number; id_line: number; id_reservation: number; id_staff: number | null; created_at: string; is_open: boolean;
+  is_deleted: boolean };
 /** A dish the cloud approved that this PC's database then refused to put on a bill: shown to staff, one card per dish. */
 export type Stuck = { group: string; row: Pending; at: number };
 /** One of them as the Online orders page shows it: the dish, how many, and the table's bill it was meant for (null: a bill of
@@ -45,7 +45,7 @@ export type Conflict = { id_pending: number; id_reservation: number | null; quan
   order_type: string; place: number | null };
 
 const PENDING_COLUMNS = "id,status,id_product,quantity,note,price_shown,order_type,id_customer,id_reservation,delivery_phone," +
-  "delivery_address,is_gift_wish,id_customer_gifter,id_reservation_gifter";
+  "delivery_address,is_gift_wish,id_customer_gifter,id_reservation_gifter,order_group,id_staff_approved,approved_at";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The tables the tablet reads that exist only on the cloud, and the tables a read of them may join (all synced copies
  *  of what staff read on this PC anyway). */
@@ -53,13 +53,13 @@ export const CLOUD_TABLES = new Set(["reservation_order_pending", "customer"]);
 const JOINABLE = new Set(["product", "reservation", "place"]);
 const READ_PARAMS = new Set(["select", "order", "limit", "offset", "or"]);
 const APPROVE = "SELECT public.approve_online_order($1, $2, $3::jsonb, $4::public.order_type, $5::uuid, $6, $7, $8, $9) AS r";
-/** A cloud answer still on its way when the PC gave up on it may land a little later: an order the cloud approved none of is
- *  forgotten only after this long. */
-const LATE_ANSWER_MS = 60_000;
-/** A dish the bill keeps refusing is shown, and tried again, this long; then the customer is long gone. */
+/** The cloud's approved dishes are compared this far back; a dish the bill keeps refusing is shown, and tried again, this
+ *  long; then the customer is long gone. */
 const STUCK_FOR_MS = 12 * 60 * 60_000;
 /** Undoes the TRY (step 1) after its checks passed. */
 const UNDO = Symbol("undo");
+/** The cloud's approved dishes are read this many at a time (Supabase answers at most 1,000 rows per read). */
+const PAGE = 1000;
 
 /** A refusal with the staff app's code, in Supabase's shape (the app reads `details`). */
 export class OrderError extends Error {
@@ -80,11 +80,6 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
   const busy = new Map<string, Promise<unknown>>();   // one answer per order at a time on this PC (two tablets, a retry, the check)
   const stuck = new Map<string, Stuck[]>();
 
-  const accepting: Accepting = {};
-  /** Keeps (or, with null, forgets) an order being accepted, in memory only. */
-  const keep = (group: string, a: Accepting[string] | null) => {
-    if (a) accepting[group] = a; else delete accepting[group];
-  };
   /** One answer per order at a time, whoever asks: the tablets and the check. */
   const serial = <T>(group: string, run: () => Promise<T>): Promise<T> => {
     const p = (busy.get(group) ?? Promise.resolve()).catch(() => undefined).then(run);
@@ -107,6 +102,20 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
     asPc<Line[]>({}, "SELECT public.list_app_order_lines($1, $2::bigint[]) AS r", [biz, ids]);
   const setStatus = (items: object[]) => deps.cloud.rpc<{ id: number; status: string }[]>("set_pending_order_status", { p_items: items });
   /** Every row of one order, as the cloud has it now. */
+  /** The dishes the cloud approved in the last STUCK_FOR_MS, page by page. */
+  const readApproved = async (biz: number) => {
+    const since = new Date(now().getTime() - STUCK_FOR_MS).toISOString(), all: Pending[] = [];
+    for (let offset = 0; ; offset += PAGE) {
+      const search = new URLSearchParams({ select: PENDING_COLUMNS, id_business: `eq.${biz}`, status: "eq.approved",
+        approved_at: `gte.${since}`, order: "id", limit: String(PAGE), offset: String(offset) });
+      const page = JSON.parse((await deps.cloud.read("reservation_order_pending", search)).body) as Pending[];
+      all.push(...page);
+      if (page.length < PAGE) return all;
+    }
+  };
+  /** The ids of these dishes that have a line here, a cancelled one too: placed (0265). */
+  const placedOf = async (biz: number, ids: number[]) =>
+    new Set(ids.length ? (await linesOf(biz, ids)).map((l) => l.id_pending) : []);
   const readGroup = async (biz: number, group: string) => {
     const search = new URLSearchParams({ select: PENDING_COLUMNS, id_business: `eq.${biz}`, order_group: `eq.${group}`, order: "id" });
     return JSON.parse((await deps.cloud.read("reservation_order_pending", search)).body) as Pending[];
@@ -127,7 +136,7 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
     // paid for her burger; her fries, still waiting, failed "bill closed" on every Accept and then expired. The database also
     // uses it only while that order is still "preparing" (approve_online_order, 0226): done or on the road, a bill of its own
     const accepted = rows.filter((r) => r.status === "approved" && !ticked.some((t) => t.id === r.id)).map((r) => r.id);
-    const bill = f.id_reservation ?? (accepted.length ? (await linesOf(biz, accepted)).find((l) => l.is_open)?.id_reservation ?? null : null);
+    const bill = f.id_reservation ?? (accepted.length ? (await linesOf(biz, accepted)).find((l) => l.is_open && !l.is_deleted)?.id_reservation ?? null : null);
     const lines = ticked.map((r) => ({ id_pending: r.id, id_product: r.id_product, quantity: r.quantity, note: r.note, price_shown: r.price_shown }));
     return f.is_gift_wish
       ? [biz, idStaff, JSON.stringify(lines), "on_site", f.id_customer_gifter, f.id_reservation_gifter, null, null, f.id_reservation]
@@ -141,32 +150,29 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
   /** Step 3: the dishes on the bill; a retry adds nothing twice (approve_online_order, RETRY). */
   const putOn = (claims: object, inputs: unknown[]) => asPc<{ id_reservation: number; approved: number[] }>(claims, APPROVE, inputs);
 
-  /** An order kept in memory: the dishes the cloud approved that are on no bill here go on one now. Forgotten once they are,
-   *  or once the cloud approved none of them (after LATE_ANSWER_MS), or after STUCK_FOR_MS. Throws when the cloud cannot be
-   *  read (kept for the next look) or the database refuses (shown as stuck, tried again at the next look). */
-  async function settle(group: string, claims: object) {
-    const a = accepting[group];
-    if (!a) return null;
-    const biz = deps.cloud.businessId();
-    if (biz === null) return null;
-    if (a.biz !== biz || Date.now() - a.at > STUCK_FOR_MS) { keep(group, null); stuck.delete(group); return null; }
+  /** One order: each dish the cloud approved in the last STUCK_FOR_MS that has no line here goes on a bill now, as the staff
+   *  member who approved it. Throws when the cloud cannot be read or the database refuses (shown as stuck, tried again at the
+   *  next look). */
+  async function finish(biz: number, group: string) {
     const rows = await readGroup(biz, group);
-    const ours = rows.filter((r) => a.ids.includes(r.id) && r.status === "approved");
-    const on = ours.length ? new Set((await linesOf(biz, ours.map((r) => r.id))).map((l) => l.id_pending)) : new Set<number>();
-    const missing = ours.filter((r) => !on.has(r.id));
-    if (!missing.length) {
-      if (ours.length || Date.now() - a.at > LATE_ANSWER_MS) { keep(group, null); stuck.delete(group); }
-      return null;
+    const approved = rows.filter((r) => r.status === "approved" && r.approved_at !== null
+      && now().getTime() - Date.parse(r.approved_at) <= STUCK_FOR_MS);
+    const placed = await placedOf(biz, approved.map((r) => r.id));
+    const missing = approved.filter((r) => !placed.has(r.id));
+    stuck.delete(group);
+    let result: { id_reservation: number; approved: number[] } | null = null, failed: unknown = null;
+    for (const staff of new Set(missing.map((r) => r.id_staff_approved))) {
+      const mine = missing.filter((r) => r.id_staff_approved === staff);
+      try {
+        result = await putOn({}, await inputsFor(biz, Number(staff), mine, rows));
+        say(`order ${group}: approved on the cloud, now on bill #${result.id_reservation}`);
+      } catch (e) {
+        if (refusedByDb(e)) stuck.set(group, [...stuck.get(group) ?? [], ...mine.map((row) => ({ group, row, at: Date.parse(row.approved_at!) }))]);
+        failed ??= e;
+      }
     }
-    try {
-      const result = await putOn(claims, await inputsFor(biz, a.id_staff, missing, rows));
-      keep(group, null); stuck.delete(group);
-      say(`order ${group}: approved on the cloud, now on bill #${result.id_reservation}`);
-      return result;
-    } catch (e) {
-      if (refusedByDb(e)) stuck.set(group, missing.map((row) => ({ group, row, at: a.at })));
-      throw e;
-    }
+    if (failed !== null) throw failed;
+    return result;
   }
 
   /** The request body of approve_online_order_cloud, read strictly: the order and the unticked lines with their reasons. */
@@ -189,7 +195,7 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
 
   async function answer(claims: Claims, biz: number, group: string, rejected: { id: number; reason: string }[]) {
     // an earlier Accept of this order the cloud approved while the bill never got it: finished first
-    const earlier = await settle(group, claims);
+    const earlier = await finish(biz, group);
 
     // 0. FETCH: the rows themselves, from the cloud; nothing about the order comes from the tablet
     const rows = await readGroup(biz, group);
@@ -232,8 +238,7 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
       throw e;
     }
 
-    // 2. CLOUD: each only if still waiting. Kept in the file first: the cloud may approve them and its reply never arrive
-    keep(group, { biz, at: Date.now(), id_staff: claims.id_staff, ids: ticked.map((r) => r.id) });
+    // 2. CLOUD: each only if still waiting. A reply lost on the way back is finished by the APPROVAL CHECK (finish)
     const after = await setStatus([...ticked.map((r) => ({ id: r.id, status: "approved", id_staff: claims.id_staff, approved_at: now().toISOString() })),
       ...rejectItems]);
     const approved = ticked.filter((r) => after.some((a) => a.id === r.id && a.status === "approved"));
@@ -244,7 +249,6 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
     const why = missed.includes("cancelled") ? "CUSTOMER_CANCELLED" : missed.includes("expired") ? "ORDER_EXPIRED" : "ORDER_NOT_PENDING";
     // never on the bill, nothing cooked
     if (!approved.length) {
-      keep(group, null);
       throw new OrderError(409, why, `${why}: none of it was approved just now; it is not on the bill`);
     }
 
@@ -254,10 +258,9 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
       result = await putOn(claims, await inputsFor(biz, claims.id_staff, approved, rows));
     } catch (e) {
       // the cloud said approved, the bill refused (sold out in the second between): the card, and the check tries again
-      if (refusedByDb(e)) stuck.set(group, approved.map((row) => ({ group, row, at: accepting[group]?.at ?? Date.now() })));
+      if (refusedByDb(e)) stuck.set(group, approved.map((row) => ({ group, row, at: Date.now() })));
       throw e;
     }
-    keep(group, null);
     if (approved.length < ticked.length) {
       throw new OrderError(409, why, `${why}: part of it was not approved just now; the rest is on bill #${result.id_reservation}`);
     }
@@ -304,24 +307,29 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
       return deps.cloud.read(table, out, { accept: headers.accept, prefer });
     },
 
-    /** The APPROVAL CHECK, every 5 minutes and after each reconnection: every order kept in memory gets the dishes the
-     *  cloud approved onto a bill (settle). A dish the bill refuses stays on the Online orders page. Throws the first failure
-     *  (no internet: the next look tries again), after trying every order. */
+    /** The APPROVAL CHECK, every 5 minutes and after each reconnection: the dishes the cloud approved in the last 12 hours
+     *  are compared with this PC's lines, and each order with a dish that has none is finished (finish). A dish the bill
+     *  refuses stays on the Online orders page. Throws a failure (no internet: the next look tries again; one the cloud did
+     *  not answer before a refusal), after trying every order. */
     async check() {
-      if (deps.cloud.businessId() === null) return;
+      const biz = deps.cloud.businessId();
+      if (biz === null) return;
+      const approved = await readApproved(biz);
+      const placed = await placedOf(biz, approved.map((r) => r.id));
+      const groups = new Set(approved.filter((r) => !placed.has(r.id)).map((r) => r.order_group));
       let failed: unknown = null;
-      for (const group of Object.keys(accepting)) {
-        try { await serial(group, () => settle(group, {})); } catch (e) { failed ??= e; }
+      for (const group of groups) {
+        try { await serial(group, () => finish(biz, group)); } catch (e) { if (failed === null || (refusedByDb(failed) && !refusedByDb(e))) failed = e; }
       }
-      for (const [group, s] of stuck) if (!accepting[group] || Date.now() - (s[0]?.at ?? 0) > STUCK_FOR_MS) stuck.delete(group);
+      for (const group of [...stuck.keys()]) if (!groups.has(group)) stuck.delete(group);
       if (failed !== null) throw failed;
     },
     stuck: () => [...stuck.values()].flat(),
     /** Before the move back to the cloud locks this PC (sync.ts): a look now, then true while an order the cloud approved may
      *  still be on its way to a bill here. One the bill refused (stuck) does not hold the move: it never goes on a bill. */
     async waiting() {
-      await this.check().catch(() => undefined);
-      return Object.keys(accepting).some((g) => !stuck.has(g));
+      try { await this.check(); } catch (e) { return !refusedByDb(e); }   // no answer from the cloud: one may still be on its way
+      return false;   // every dish the cloud approved has a line here, or the bill refused it
     },
 
     /** The Online orders page's cards: each dish the cloud approved that this PC's database refused to put on a bill. Staff

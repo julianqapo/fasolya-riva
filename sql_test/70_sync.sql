@@ -173,23 +173,24 @@ SELECT test.eq(public.remove_app_line_after_cancel(1, :app_line) ->> 'removed', 
 SELECT test.eq(public.remove_app_line_after_cancel(2, :app_line) ->> 'removed', 'true', 'the shop PC takes the cancelled line off');
 SELECT test.eq((SELECT is_deleted AND NOT is_wasted FROM public.reservation_order WHERE id_business = 2 AND id = :app_line), true,
   'off the bill, and nothing was cooked so the stock goes back');
-SELECT test.eq(public.list_app_order_lines(2, ARRAY[9100001]::bigint[]), '[]'::jsonb, 'a cancelled line is left out');
+SELECT test.eq((SELECT jsonb_agg(x ->> 'is_deleted') FROM jsonb_array_elements(public.list_app_order_lines(2, ARRAY[9100001]::bigint[])) x),
+  '["true"]'::jsonb, 'a cancelled line is listed, marked cancelled: the dish was placed (0266)');
+SELECT test.eq(public.list_app_order_lines(2, NULL), '[]'::jsonb, 'without ids, only the lines on open bills, never a cancelled one');
 SELECT test.eq((public.list_removed_app_order_lines(2) -> 0 ->> 'id_pending')::bigint, 9100001::bigint, 'the page still shows it');
 SELECT test.eq(public.list_removed_app_order_lines(1), '[]'::jsonb, 'Riva sees none of Adam''s removed lines');
 SELECT test.eq(public.remove_app_line_after_cancel(2, :app_line) ->> 'removed', 'false', 'already off: nothing more is written');
 SELECT test.eq((SELECT status = 'cancelled' FROM public.customer_order_tracking WHERE id_business = 2 AND id_reservation =
   (SELECT id_reservation FROM public.reservation_order WHERE id_business = 2 AND id = :app_line)), true,
   'the phone stops saying the takeaway is being prepared');
--- ORDER SENT AGAIN RULE (0218): the customer sends it again and staff accept it again: it is on a new bill, once; a repeated
--- approval adds nothing. Before 0218 its cancelled line counted as "already on the bill" and nothing was cooked.
-SELECT (public.approve_online_order(2, :adam_owner_local, '[{"id_pending": 9100001, "id_product": 1001, "quantity": 1, "price_shown": 15000}]',
-  'takeaway', 'cccccccc-0000-0000-0000-000000000077', NULL, NULL, NULL, NULL) ->> 'id_reservation')::bigint AS again_bill \gset
-SELECT test.eq((SELECT array_agg(id_reservation) FROM public.reservation_order WHERE id_business = 2 AND id_reservation_order_pending = 9100001 AND NOT is_deleted),
-  ARRAY[:again_bill]::bigint[], 'sent again: one line, on the new bill');
-SELECT test.eq((SELECT status::text FROM public.customer_order_tracking WHERE id_business = 2 AND id_reservation = :again_bill), 'preparing', 'and the phone says preparing');
+-- ONE LINE PER APP DISH (0265; replaced 0218): approving it again (the APPROVAL CHECK, a retry)
+-- adds nothing: its line was made, and staff took it off. Before 0265 it went on a new bill and was cooked again.
 SELECT test.eq((public.approve_online_order(2, :adam_owner_local, '[{"id_pending": 9100001, "id_product": 1001, "quantity": 1, "price_shown": 15000}]',
-  'takeaway', 'cccccccc-0000-0000-0000-000000000077', NULL, NULL, NULL, NULL) ->> 'id_reservation')::bigint, :again_bill::bigint, 'a repeated approval: the same bill');
-SELECT test.eq((SELECT count(*) FROM public.reservation_order WHERE id_business = 2 AND id_reservation_order_pending = 9100001 AND NOT is_deleted), 1::bigint, 'and no second line');
+  'takeaway', 'cccccccc-0000-0000-0000-000000000077', NULL, NULL, NULL, NULL) ->> 'id_reservation')::bigint,
+  (SELECT id_reservation FROM public.reservation_order WHERE id_business = 2 AND id = :app_line), 'approved again: the bill of its cancelled line');
+SELECT test.eq((SELECT count(*) || ' lines, ' || count(*) FILTER (WHERE is_deleted) || ' cancelled' FROM public.reservation_order
+                 WHERE id_business = 2 AND id_reservation_order_pending = 9100001), '1 lines, 1 cancelled', 'and no new line');
+SELECT test.eq((SELECT status::text FROM public.customer_order_tracking WHERE id_business = 2 AND id_reservation =
+  (SELECT id_reservation FROM public.reservation_order WHERE id_business = 2 AND id = :app_line)), 'cancelled', 'the phone still says cancelled');
 -- only the shop PC program's own role may call them: they take the business as an input
 SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r
                  WHERE has_function_privilege(r, 'public.list_app_order_lines(bigint,bigint[])', 'EXECUTE')

@@ -15,7 +15,8 @@
 --            reservation_order and product_finish_movement (insert)
 -- LOCKS:     the bill FOR UPDATE (and the gift receiver's bill), then the product FOR UPDATE, then its batches
 --            FOR UPDATE in id order, then its price FOR SHARE
--- CHECKS:    an app line already on a bill and not cancelled is returned as it is (repeated approval; 0218); bill in this business
+-- CHECKS:    an app line already made is returned as it is, even one staff cancelled (repeated approval, the shop PC's
+--            APPROVAL CHECK: 0265; replaced 0218, where a cancelled one did not count); bill in this business
 --            (NOT_FOUND) and open (BILL_CLOSED); gift receiver's bill open (BILL_CLOSED); quantity > 0
 --            (NEGATIVE_VALUE; a fraction is allowed for every unit, including piece, portion and
 --            tray — checking a counted item is the business's job, owner 2026-11-24, product.unit);
@@ -38,9 +39,13 @@ DECLARE
   v_line bigint; v_closed boolean; p public.product%ROWTYPE; v_price numeric; v_cost numeric; v_prep bigint;
   v_avail numeric; v_need numeric; v_take numeric; v_parent bigint; b record;
 BEGIN
+  -- an app dish goes on a bill once: a line made for it, even one staff cancelled since, means it was placed (0265). Why: the
+  -- shop PC puts a dish the cloud approved on the bill when it finds no line for it; a cancelled one counted as none, so it
+  -- came back. Example: staff take Sara's burger off table 4's bill; the next check added it again and the kitchen cooked it.
   IF p_id_reservation_order_pending IS NOT NULL THEN
     SELECT id INTO v_line FROM public.reservation_order
-     WHERE id_business = p_id_business AND id_reservation_order_pending = p_id_reservation_order_pending AND NOT is_deleted;
+     WHERE id_business = p_id_business AND id_reservation_order_pending = p_id_reservation_order_pending
+     ORDER BY is_deleted, id DESC LIMIT 1;
     IF FOUND THEN RETURN v_line; END IF;
   END IF;
   SELECT is_discharged INTO v_closed FROM public.reservation WHERE id_business = p_id_business AND id = p_id_reservation FOR UPDATE;

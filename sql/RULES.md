@@ -1201,8 +1201,9 @@ WRITE-FLOW RULE:
                               created once, by approve_online_order.
                               Before anything else, even before the discharged check: if a
                               reservation_order with this id_reservation_order_pending already
-                              exists and is not cancelled, return that line and insert nothing
-                              (a cancelled one does not count, ORDER SENT AGAIN RULE, 0218).
+                              exists, even one staff cancelled since, return that line and insert
+                              nothing (ONE LINE PER APP DISH, 0265; replaced 0218, where a
+                              cancelled one did not count).
                               Why: the approval may be retried after the cloud status update
                               failed (see reservation_order_pending "Approval order"). A retry
                               must not add the dish to the bill a second time. It runs before
@@ -1264,7 +1265,8 @@ WRITE-FLOW RULE:
                               on a bill. Example: a fake delivery order with Sara as the customer
                               sends her "your order is ready" for food she never ordered.
                               (Replaced: in cloud mode staff could call it with their own values.)
-                              1. RETRY: if a reservation_order not cancelled already exists whose
+                              1. RETRY: if a reservation_order already exists, even one staff
+                                 cancelled since (ONE LINE PER APP DISH, 0265), whose
                                  id_reservation_order_pending is one of p_lines' pending ids
                                  (the cloud status update failed and staff tapped again), use
                                  its bill and go on to step 3. It does NOT stop here: each line
@@ -1277,9 +1279,7 @@ WRITE-FLOW RULE:
                                  (Replaced: it returned the bill and inserted nothing.)
                               2. THE BILL (only when step 1 found no line): p_id_reservation
                                  given (an on-site customer who joined
-                                 a table, or a gift: the GIFTER's bill) → use it. Otherwise, for an
-                                 order whose lines were taken off again: its own bill, while it is
-                                 open and still 'preparing' (ORDER SENT AGAIN RULE, 0218). Otherwise create
+                                 a table, or a gift: the GIFTER's bill) → use it. Otherwise create
                                  one Reservation with order_type = p_order_type, and for delivery
                                  / takeaway its customer_order_tracking row (id_customer =
                                  p_id_customer, delivery_phone, delivery_address) plus its first
@@ -2396,38 +2396,43 @@ Approval order (Mode A):
      cloud-mode business could mark an order approved that is on no bill. Example: Sara's 2 burgers
      show "approved", no ticket prints, nobody is charged, and staff can no longer approve them.
   3. BILL here: approve_online_order puts only the dishes the cloud approved on one bill, each with
-     id_reservation_order_pending = its pending row's id; their ticket prints. A retry adds nothing twice (the UNIQUE on
-     reservation_order.id_reservation_order_pending, lines not cancelled; approve_online_order step 1).
-  BETWEEN 2 AND 3 the cloud's reply can be lost: the cloud says approved and the bill has nothing. So the shop PC keeps the
-  order in its program's memory (the order, the ticked dishes, the staff member, the time) from just before step 2 until step 3
-  is done. Nothing is kept on disk: the shop PC keeps what it knows in its database only (owner, 2026-12-09; replaced: a file,
-  app-order-accepting.json, kept across a restart). A restart in that gap forgets the order (pending-issues.md).
+     id_reservation_order_pending = its pending row's id; their ticket prints. A retry adds nothing twice (ONE LINE PER APP
+     DISH; approve_online_order step 1).
+  BETWEEN 2 AND 3 the cloud's reply can be lost, or the power cut: the cloud says approved and the bill has nothing. Nothing
+  about it is remembered outside the two databases (owner, 2026-12-09; replaced: a file, app-order-accepting.json, kept across
+  a restart): the check below finds it by comparing them.
   4. CHECK AFTER RECONNECT (APPROVAL CHECK): right after every reconnect to the cloud, every 5 minutes, and first thing when
-     a waiter taps Accept on that order again, the shop PC reads each order kept in memory from the cloud:
-       - dishes 'approved' there that are on no bill here (list_app_order_lines) → step 3 now, as the staff member who
-         accepted them; the ticket prints then;
-       - none approved (the cloud never got step 2, or the customer cancelled) → forgotten, but only a minute after step 2, as
-         a reply still on its way may land late;
+     a waiter taps Accept on that order, the shop PC reads from the cloud this business's dishes 'approved' in the last 12
+     hours (approved_at) and from its own database their lines (list_app_order_lines, cancelled ones too, 0266):
+       - a dish with no line here at all → step 3 now, as the staff member who approved it (id_staff_approved); the ticket
+         prints then. Example: Sara's burger is accepted, the power goes off before it is on the bill; when the PC is back
+         and reaches the cloud, the burger goes on table 4's bill and prints;
+       - a dish with a line, even one staff cancelled → nothing (ONE LINE PER APP DISH);
        - the bill refuses them (the table paid and closed in the second between, the last one was sold): the Online orders
          page shows "Approved in the app, but it could not go on the bill" for each dish (GET /orders/v1/conflicts, staff
          with online_orders), with Open bill for a table's bill; staff add it by hand or call the customer. It is tried again
          at each check and shown for 12 hours.
-     Before the move back to the cloud locks the shop (SYNC BARRIER), the check runs and the lock waits while an order kept
-     in memory may still go on a bill here (sync.ts, appOrdersWaiting). Why: locked, the bill could no longer take it.
+     Before the move back to the cloud locks the shop (SYNC BARRIER), the check runs and the lock waits while a dish the
+     cloud approved may still go on a bill here, or the cloud could not be read (sync.ts, appOrdersWaiting). Why: locked, the bill could no longer take it.
      Example: a reply lost at 21:00, the owner moves back to the cloud at 21:01: Sara's phone says approved and no kitchen
      ever gets it.
   The cloud's own repairs for "a line on a bill whose order still waits" (BILL CLOSED, ORDERS WAITING's "already on the
   bill", the LEAVING RULE's exception, switch_step's last APPROVAL CHECK at the move back) find nothing since 2026-12-07; they
   are kept, harmless, because the schema only grows. So are remove_app_line_after_cancel and list_removed_app_order_lines,
   which the shop PC no longer calls.
-ORDER SENT AGAIN RULE (0218, 0219): a cancelled line is on no bill. An app order whose line was taken off and that the
-  customer sends back to waiting is accepted like a new one: at a table, on the table's bill; a takeaway or delivery, on its own
-  bill while that one is open and still 'preparing', otherwise on a new bill with a new 'preparing' step (its first bill was
-  marked cancelled when its last dish came off). The cancelled line stays as it was, so the same app order may have several
-  cancelled lines and one that counts. The same holds wherever the cloud asks "is it on a bill": a bill closing, a customer
-  leaving, an account deleted, the move back to the cloud. The customer's app shows the newest of them.
-  Why: the cancelled line counted as "already on the bill". Example: Sara's pizza is taken off because she cancelled while the
-  shop was offline; she sends it again, staff accept it, her phone says "preparing", and the kitchen never got a ticket.
+ORDER SENT AGAIN RULE (0218, 0219): a cancelled line is on no bill now: wherever the cloud asks "is it on a bill" (a bill
+  closing, a customer leaving, an account deleted, the move back to the cloud) a cancelled line does not count. The customer's
+  app shows the newest line of an order. A customer may send their own cancelled order back to waiting (restore_cancelled_order).
+ONE LINE PER APP DISH (0265, owner 2026-12-09): an app dish goes on a bill once. A line made for it, even one staff cancelled
+  since, means it was placed: approving it again (the APPROVAL CHECK, a retry) adds nothing (fn_place_order_line,
+  approve_online_order). Why: the APPROVAL CHECK puts a dish the cloud approved on the bill when it finds no line for it; a
+  cancelled line counted as none, so a dish staff took off came back. Example: staff take Sara's burger off table 4's bill; at
+  the next check it was on the bill again, printed, and the kitchen cooked it. It holds since 2026-12-07: a dish goes on a bill
+  only once the cloud approved it, and an approved dish can no longer be cancelled by the customer nor sent again, so a waiting
+  order is on no bill and gets its first line when staff accept it. (Replaced: 0218 put an order whose line was taken off on a
+  bill again when staff accepted it again; that only happened with lines made before 2026-12-07.) The table's own rule
+  (reservation_order_pending_key) still counts only lines not cancelled, because lines made before 2026-12-07 may hold a
+  cancelled line and a live one for the same dish; the functions hold this rule.
   SENT AGAIN IS SENT NOW (0245): sending it again sets the order's created_at to that moment, in the table's guard
   (fn_reservation_order_pending_guard, whatever the writer gave), so it waits a fresh 30 minutes (WAITING ORDER TIMEOUT RULE)
   and the staff app counts its minutes from then. Why: the expiry counts from created_at. Example: Sara orders at 20:00,

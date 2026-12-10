@@ -176,9 +176,9 @@
 --
 --   UNIQUE INDEX (id_business, id_reservation_order_pending) WHERE NOT is_deleted
 --     Why: guarantees one bill line per online order line even if two waiters approve the
---     same order at the same moment. Cancelled lines do not count (0218, ORDER SENT AGAIN RULE): an order the customer
---     cancelled, and sent again, goes on a bill a second time, and its cancelled line stays as it was. Example: Sara's
---     pizza was cancelled while the shop was offline and taken off the bill; she sends it again, and it must be cooked. Because approve_online_order places all lines of an
+--     same order at the same moment. Cancelled lines do not count here (0218): lines made before 2026-12-07 may hold a cancelled
+--     line and a live one for the same dish. Since 0265 the functions add nothing for a dish that has any line, a cancelled one
+--     too (ONE LINE PER APP DISH). Because approve_online_order places all lines of an
 --     order in one transaction, it also guarantees one bill per order (see that function). NULLs do not conflict, so staff-added lines and
 --     split children are not affected.
 --
