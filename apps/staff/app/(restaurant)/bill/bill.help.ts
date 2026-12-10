@@ -24,6 +24,7 @@ const entries: HelpEntry[] = [
     { id: "pay", title: "pay", summary: "help.pay.summary", steps: ["help.pay.step.1", "help.pay.step.2"], needs: ["take_payment"] },
     { id: "pay-method", title: "pay.method", summary: "help.method.summary", steps: ["help.method.step.1"] },
     { id: "pay-extra", title: "help.extra.title", summary: "help.extra.summary", steps: ["help.extra.step.1"] },
+    { id: "pay-change-currency", title: "pay.change_in", summary: "help.change_currency.summary", steps: ["help.change_currency.step.1"] },
     { id: "pay-left", title: "help.exact.title", summary: "help.exact.summary", steps: ["help.exact.step.1"] },
     { id: "pay-save", title: "pay.save", summary: "help.pay_save.summary", steps: ["help.pay_save.step.1"], needs: ["take_payment"] },
     { id: "money", title: "help.money.title", summary: "help.money.summary", steps: ["help.money.step.1"] },
@@ -55,7 +56,7 @@ const win = (name: string, opener: string, ids: string[]): PageHelp => {
   return { page: `bill/${name}`, title: o.title, purpose: o.summary, steps: [], notes: [], buttons: pick(ids) };
 };
 /** Buttons drawn only inside a window: explained by that window's "?", not the page's. */
-const onlyInWindows = new Set(["bill-ask", "bill-move", "cart-remove", "close-add-tab", "close-ask", "close-confirm", "close-customer", "close-guest", "close-new-customer", "close-pay", "close-refund", "close-refund-currency", "close-rest", "close-tab-person", "close-tab-remove", "close-take-back", "close-way", "discount-remove", "discount-type", "line-put-back", "line-wasted", "money-cancel", "move-to", "pay-extra", "pay-left", "pay-method", "pay-save", "saved-note"]);
+const onlyInWindows = new Set(["bill-ask", "bill-move", "cart-remove", "close-add-tab", "close-ask", "close-confirm", "close-customer", "close-guest", "close-new-customer", "close-pay", "close-refund", "close-refund-currency", "close-rest", "close-tab-person", "close-tab-remove", "close-take-back", "close-way", "discount-remove", "discount-type", "line-put-back", "line-wasted", "money-cancel", "move-to", "pay-change-currency", "pay-extra", "pay-left", "pay-method", "pay-save", "saved-note"]);
 
 export const billWindows = {
   windows: {
@@ -65,9 +66,9 @@ export const billWindows = {
     move: win("move", "bill-move", ["move-to"]),
     line: win("line", "line", ["line-wasted", "line-put-back"]),
     discount: win("discount", "discount", ["discount-remove", "discount-type"]),
-    pay: win("pay", "pay", ["pay-method", "pay-extra", "pay-left", "pay-save"]),
+    pay: win("pay", "pay", ["pay-method", "pay-extra", "pay-change-currency", "pay-left", "pay-save"]),
     money: win("money", "money", ["money-cancel"]),
-    close: win("close", "close-bill", ["pay-method", "pay-extra", "pay-left", "close-pay", "close-ask", "close-add-tab", "close-confirm", "close-refund", "close-refund-currency", "close-rest", "close-way", "close-guest", "close-take-back", "close-tab-person", "close-tab-remove", "close-customer", "close-new-customer"]),
+    close: win("close", "close-bill", ["pay-method", "pay-extra", "pay-change-currency", "pay-left", "close-pay", "close-ask", "close-add-tab", "close-confirm", "close-refund", "close-refund-currency", "close-rest", "close-way", "close-guest", "close-take-back", "close-tab-person", "close-tab-remove", "close-customer", "close-new-customer"]),
   },
 };
 

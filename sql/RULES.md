@@ -132,6 +132,14 @@ the payment, in the same call (record_payment, or the payment part of close_bill
     kept up to one cent of its currency above what was owed, and closing then wrote a refund nobody handed back.
     Example: a 15,000 bill, $20 (26,200 at 1,310) with 11,195 IQD back, typed as $200 and fixed to $20: the bill showed
     15,005 paid and closing refunded 5; now the copy counts 26,195 and the bill is paid exactly 15,000.
+    CHANGE CURRENCY RULE (owner, 2026-12-09; 0277): the Bill page gives change in any active currency the cashier chooses
+    (cash only, from that currency's drawer: INSUFFICIENT_FUNDS). With all the extra back, the screen offers the smallest
+    amount in steps of 0.01 (CENT STEP RULE) worth at least the extra, so the customer never gets less, and the database
+    counts that change as exactly what the bill got above what was left when it is within one cent of it (app.change_base,
+    set by fn_take_payment for the change row, read by trg_reservation_transaction_fill_base); part back in another
+    currency is typed in that currency and the rest is the tip (TIP RULE). Why: rounded to its cent the change is worth a
+    little more or less than the extra, and the bill was left short or over. Example: 20,000 IQD on a 15,000 bill, $3.82
+    back at 1,310 is worth 5,004.2; counted at that, the bill showed 14,995.8 paid and could not close; now it counts 5,000.
   - A DEBT PAYMENT gives change the same way (0258, record_debt_payment's change inputs): cash only, worth less than the
     money handed over; in the same currency one debt_payment row of what stays; in another currency the debt_payment
     row, then the change as a NEGATIVE cash 'debt_payment' row with is_change, linked to it, of the same customer and

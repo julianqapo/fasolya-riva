@@ -166,5 +166,16 @@ export function toBase(amount: number, rate: string): number | null {
   const r = (abs * 2n + den) / (2n * den);   // thousandths, half away from zero, as Postgres rounds numeric
   return Number(neg ? -r : r) / 1000;
 }
+/** The smallest amount in steps of 0.01 (CENT STEP RULE) that is worth at least `target` (base currency) at `rate`, as the
+ *  database's fn_refund_money and keep the change work it out; null for a rate toBase cannot read. Used for change in another
+ *  currency (CHANGE CURRENCY RULE, 0277). Example: 5,000 IQD at 1,310 is $3.82 (3.81 is worth only 4,991.1). */
+export function coverIn(target: number, rate: string): number | null {
+  const worth = (cents: number) => toBase(cents / 100, rate);
+  if (worth(1) === null || !(Number(rate) > 0)) return null;
+  let c = Math.max(1, Math.ceil(((target - 0.0005) / Number(rate)) * 100));
+  while (c > 1 && worth(c - 1)! >= target) c--;
+  while (worth(c)! < target) c++;
+  return c / 100;
+}
 /** What is still to pay on a bill (base currency): its final total less what was paid; never below 0. */
 export const leftToPay = (b: { finalTotal: number; paid: number }) => Math.max(0, Math.round((b.finalTotal - b.paid) * 1000) / 1000);

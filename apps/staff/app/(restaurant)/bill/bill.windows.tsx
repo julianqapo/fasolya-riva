@@ -223,11 +223,16 @@ function PayFields({ t, language, s, touch, phone, top }: P & { top?: ReactNode 
             <Choice label={t("pay.extra", { n: money(s.extra, b.base, language) })} value={s.extraWay ?? ""} data-help="pay-extra" touch={touch} fill
               options={[{ id: "tip", label: t("pay.extra.tip") }, { id: "change", label: t("pay.extra.change") }, { id: "part", label: t("pay.extra.part") }]}
               onPick={(v) => s.setExtraWay(v as ExtraWay)} />
+            {/* the currency the change goes back in, when the business uses more than one (CHANGE CURRENCY RULE) */}
+            <Reveal show={(s.extraWay === "change" || s.extraWay === "part") && s.changeCurrencies.length > 1} gap={0}>
+              <Choice label={t("pay.change_in")} value={s.changeCur?.id ?? b.base.id} data-help="pay-change-currency" touch={touch} fill
+                options={s.changeCurrencies.map((x) => ({ id: x.id, label: x.code }))} onPick={s.setChangeCurrency} />
+            </Reveal>
             <Reveal show={s.extraWay === "part"} gap={0}>
-              <Input label={t("pay.back", { c: b.base.code })} touch={touch} inputMode="decimal" dir="ltr" value={groupAmount(s.giveBack)} onChange={(e) => s.setGiveBack(ungroupAmount(e.target.value))} />
+              <Input label={t("pay.back", { c: (s.changeCur ?? b.base).code })} touch={touch} inputMode="decimal" dir="ltr" value={groupAmount(s.giveBack)} onChange={(e) => s.setGiveBack(ungroupAmount(e.target.value))} />
             </Reveal>
             <Reveal show={s.change > 0} gap={0}>
-              <p className={styles.change}><Icon icon={HandCoins} size={18} />{t("pay.change", { n: money(s.change, b.base, language) })}</p>
+              <p className={styles.change}><Icon icon={HandCoins} size={18} />{t("pay.change", { n: money(s.change, s.changeCur ?? b.base, language) })}</p>
             </Reveal>
           </div>
             : s.extra > 0 ? <p className={styles.change}><Icon icon={HandCoins} size={18} />{t("pay.extra_tip", { n: money(s.extra, b.base, language) })}</p>

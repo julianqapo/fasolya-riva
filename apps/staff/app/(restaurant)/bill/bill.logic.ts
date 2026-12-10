@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import { leftToPay, toBase, type BillDebts, type BillDetail, type BillLine, type BillMoney, type Currency, type DebtPart, type DebtRequest, type Payment, type PaymentMethod,
+import { coverIn, leftToPay, toBase, type BillDebts, type BillDetail, type BillLine, type BillMoney, type Currency, type DebtPart, type DebtRequest, type Payment, type PaymentMethod,
   type Place, type Settle } from "@fasolya/services/bills";
 import type { MenuData, MenuProduct } from "@fasolya/services/menu";
 import type { Customer } from "@fasolya/services/customers";
@@ -91,7 +91,9 @@ export function useBill(t: T, language: string) {
   const [payAuto, setPayAuto] = useState(true);
   const [note, setNote] = useState("");
   const [extraWay, setExtraWay] = useState<ExtraWay | null>(null);
-  const [back, setBack] = useState("");                  // "part back": the change typed, in the base currency
+  const [back, setBack] = useState("");                  // "part back": the change typed, in the change's currency
+  // the currency change goes back in, any with a rate; null: the base currency (CHANGE CURRENCY RULE, 0277)
+  const [changeCurrency, setChangeCurrency] = useState<number | null>(null);
   const [way, setWay] = useState<CloseWay>("pay");
   const [debt, setDebt] = useState("");                  // closing: how much goes on the customer's debt
   const [writeOff, setWriteOff] = useState("");          // closing: how much is written off
@@ -163,7 +165,7 @@ export function useBill(t: T, language: string) {
     if (w.kind === "pay" || w.kind === "close") {
       keys.current.delete("pay"); keys.current.delete("close");
       setPay({ idCurrency: base?.id ?? 0, method: "cash", amount: left ? amountText(left) : "" }); setPayAuto(true);
-      setExtraWay(null); setBack(""); setDebt(""); setWriteOff(""); setRefundMethod("cash");
+      setExtraWay(null); setBack(""); setChangeCurrency(null); setDebt(""); setWriteOff(""); setRefundMethod("cash"); setRefundCurrency(null);
       setWay("pay"); setNote(""); setCustomer(null); setCustomerSearch(""); setNewCustomer({ name: "", phone: "" });
       setDebts(null); setSeatState(null); setSeatNames({}); setTabList([]);
     }
@@ -333,7 +335,18 @@ export function useBill(t: T, language: string) {
   // extra is a tip. Example: a 16,000 card payment on 15,000: the card is charged 16,000, 1,000 is the tip.
   const canGiveBack = extra > 0 && pay.method === "cash" && due > 0;
   const backAmount = parseAmount(back);
-  const change = !canGiveBack ? 0 : extraWay === "change" ? extra : extraWay === "part" ? backAmount ?? 0 : 0;
+  // CHANGE CURRENCY RULE (0277): change in any currency with a rate. All back in the payment's own currency is what was
+  // handed over less the smallest payment that covers what is due (the database nets them into one payment row); in another
+  // currency it is the smallest amount worth the extra, which the database counts as exactly the extra. Example: 20,000 IQD
+  // on 15,000 gives $3.82 back at 1,310; $20 on 15,000 gives $8.54 back (the payment $11.46).
+  const changeCurrencies = useMemo(() => bill?.currencies.filter((c) => c.isBase || bill.rates[c.id] !== undefined) ?? [], [bill]);
+  const changeCur = changeCurrencies.find((c) => c.id === changeCurrency) ?? base;
+  const changeRate = changeCur ? (changeCur.isBase ? "1" : bill?.rates[changeCur.id] ?? null) : null;
+  const allBack = !changeCur || changeRate === null ? 0
+    : changeCur.id === pay.idCurrency && payAmount !== null && rate !== null ? roundMoney(payAmount - (coverIn(due, rate) ?? payAmount))
+    : coverIn(extra, changeRate) ?? 0;
+  const backBase = backAmount !== null && changeRate !== null ? toBase(backAmount, changeRate) : null;   // part back, at the owner's rate
+  const change = !canGiveBack ? 0 : extraWay === "change" ? allBack : extraWay === "part" ? backAmount ?? 0 : 0;
   const setPayField = useCallback(<K extends keyof PayForm>(k: K, v: PayForm[K]) => {
     setPay((p) => {
       const next = { ...p, [k]: v };
@@ -354,19 +367,19 @@ export function useBill(t: T, language: string) {
   useEffect(() => {
     if (autoBase) setPay((p) => ({ ...p, amount: due ? amountText(due) : "" }));
   }, [due, autoBase]);
-  /** The payment to save, or the code of what is still missing. The change is in the base currency (the extra is shown in
-   *  it); "part back" keeps the change, so the rest of the extra is the tip (TIP RULE, 0229). */
+  /** The payment to save, or the code of what is still missing. The extra is shown in the base currency; the change is in
+   *  the currency chosen (CHANGE CURRENCY RULE); "part back" keeps the change, so the rest of the extra is the tip (TIP RULE). */
   const payment = (): Payment | string => {
     // closing, with the debt and the write-off already covering what is left: no money is due
     if (closing && due === 0) return "NOTHING_DUE";
     if (!payAmount || payAmount <= 0 || !base) return "AMOUNT_REQUIRED";
     if (canGiveBack && extraWay === null) return "EXTRA_REQUIRED";
     if (canGiveBack && extraWay === "part" && (!backAmount || backAmount <= 0)) return "AMOUNT_REQUIRED";
-    if (canGiveBack && extraWay === "part" && backAmount! > extra) return "BACK_TOO_BIG";
+    if (canGiveBack && extraWay === "part" && (backBase === null || backBase > extra)) return "BACK_TOO_BIG";
     const keepChange = extra > 0 && !(canGiveBack && extraWay === "change");
     // a tip or part back is split against what is due, never the whole bill (0232); the database refuses it with
     // BILL_CHANGED if less is left now (another tablet paid meanwhile)
-    return { amount: payAmount, idCurrency: pay.idCurrency, method: pay.method, change, changeIdCurrency: base.id, keepChange,
+    return { amount: payAmount, idCurrency: pay.idCurrency, method: pay.method, change, changeIdCurrency: changeCur?.id ?? base.id, keepChange,
       payFor: keepChange && due > 0 ? due : undefined };
   };
   // closing, after a payment was saved: the window stays for the next part; the form starts again on what is left now
@@ -393,7 +406,7 @@ export function useBill(t: T, language: string) {
       // another tablet paid meanwhile: show the bill as it is now, so the cashier sees what is left
       if (errorCode(e) === "BILL_CHANGED") await load(true).catch(() => undefined);
     } finally { setBusy(false); }
-  }, [bill, win, pay, change, extraWay, back, debtAmount, writeOffAmount, db, toast, t, load]);
+  }, [bill, win, pay, change, changeCur, extraWay, back, debtAmount, writeOffAmount, db, toast, t, load]);
 
   // ── one money row: cancel it (a reversal row; the original stays) ──
   const cancelMoney = useCallback(async () => {
@@ -549,7 +562,7 @@ export function useBill(t: T, language: string) {
         if (clash) { setSeatState(clash.idJoin); setCustomer(null); }
       }
     } finally { setBusy(false); }
-  }, [bill, still, way, payAmount, payAuto, handedBase, pay, change, extraWay, back, load, debtAmount, writeOffAmount, refundMethod, refundCurrency, language, note, customer, customers, newCustomer, seat, seatNames, requestOf,
+  }, [bill, still, way, payAmount, payAuto, handedBase, pay, change, extraWay, back, changeCur, load, debtAmount, writeOffAmount, refundMethod, refundCurrency, language, note, customer, customers, newCustomer, seat, seatNames, requestOf,
     guestRequests, tabList, typedCounts,
     loadDebts, db, toast, t, router]);
 
@@ -568,6 +581,7 @@ export function useBill(t: T, language: string) {
     discountPreview, saveDiscount, removeDiscount,
     pay, setPayField, payDue, payCurrency, payAmount, due, change, extra, canGiveBack, savePayment,
     extraWay, setExtraWay: (w: ExtraWay) => { setExtraWay(w); setProblem(null); }, giveBack: back, setGiveBack: (v: string) => { setBack(v); setProblem(null); },
+    changeCurrencies, changeCur, setChangeCurrency: (id: number) => { setChangeCurrency(id); setBack(""); setProblem(null); },
     debt, setDebt: (v: string) => { setDebt(v); setProblem(null); }, writeOff, setWriteOff: (v: string) => { setWriteOff(v); setProblem(null); },
     debtAmount, writeOffAmount, still, overpaid, refundMethod, setRefundMethod, refundCurrency, setRefundCurrency,
     note, setNote: (v: string) => { setNote(v); setProblem(null); }, cancelMoney,

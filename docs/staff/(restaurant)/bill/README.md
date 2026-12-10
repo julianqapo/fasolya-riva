@@ -48,6 +48,11 @@ kitchen, what was paid, what is left, and closing it.
   currency at the owner's rate): all as a tip, all given back, or a set amount back and the rest as a tip; a card, a
   transfer or a bill with nothing left keeps it as a tip. Why: the extra is never left on the bill, so a bill paid in
   dollars always closes. Example: $30 for a 31,500 bill; the cashier gives 7,000 back and the rest is the waiter's tip.
+  Given back, "Change in" picks the currency, when the business uses more than one (owner, 2026-12-09; CHANGE CURRENCY
+  RULE, 0277): all back shows the smallest amount in that currency worth the extra, which the database counts as exactly
+  the extra; part back is typed in that currency. Cash comes out of that currency's drawer (INSUFFICIENT_FUNDS when short).
+  Why: change could only be given in dinars. Example: 20,000 IQD on a 15,000 bill, all back in dollars: "Give back $3.82",
+  and the bill is paid exactly 15,000.
 - **Send to kitchen · n** sends every line not sent yet in one go (SEND ORDER RULE); refused, it says why in a red toast (inside the
   phone's bill sheet, in the sheet), the dishes stay waiting. Why: the button sits on the page, where no window shows a problem;
   before, a dish with no kitchen cost (COST_MISSING) made Send do nothing at all (2026-12-07); the message names the dish, read from the menu's costs ("Tea has no

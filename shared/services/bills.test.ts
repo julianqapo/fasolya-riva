@@ -1,7 +1,7 @@
 // shared/services/bills.test.ts — a bill with no table is takeaway on every page (isTakeaway; owner, 2026-12-01).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isTakeaway, toBase } from "./bills.ts";
+import { coverIn, isTakeaway, toBase } from "./bills.ts";
 
 test("no table = takeaway, a table = not takeaway", () => {
   assert.equal(isTakeaway({ placeNumber: null }), true);    // a table bill with no table (a seat joined by link) included
@@ -19,4 +19,13 @@ test("toBase: whole-number arithmetic, 3 decimals, half away from zero, never a 
   assert.equal(toBase(1, "abc"), null, "a rate that is not a plain decimal");
   assert.equal(toBase(1, "1e3"), null);
   assert.equal(toBase(1.0005, "1"), null, "more than the 3 decimals the database keeps");
+});
+
+test("coverIn: the smallest amount in cents worth at least the target, at the owner's rate (CHANGE CURRENCY RULE)", () => {
+  assert.equal(coverIn(5000, "1310"), 3.82, "$3.81 is worth only 4,991.1");
+  assert.equal(coverIn(15000, "1310"), 11.46, "11.45 is 14,999.5");
+  assert.equal(coverIn(2620, "1310"), 2, "exactly $2");
+  assert.equal(coverIn(5000, "1"), 5000, "the base currency: the amount itself");
+  assert.equal(coverIn(0.001, "1310"), 0.01, "never less than one cent");
+  assert.equal(coverIn(5000, "bad"), null);
 });

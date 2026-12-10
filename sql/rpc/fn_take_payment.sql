@@ -10,6 +10,9 @@
 --            back (0229): "give 200 back, keep the rest" — the payment covers what is left plus the change, the rest
 --            is the tip. Change in another currency moves the payment's rounding cap by its base value
 --            (app.payment_change_base, read by trg_reservation_transaction_fill_base for this one row).
+--            All the extra back in another currency (no keep the change): the change counts exactly what the bill got above
+--            what was left when it is within one cent of it (app.change_base, read by fill_base for the change row: CHANGE
+--            CURRENCY RULE, 0277). Example: 20,000 IQD on 15,000, $3.82 back at 1,310 counts 5,000, and the bill is paid 15,000.
 --            What this money pays for (p_pay_for, 0232): with keep the change, the part of the bill this money settles, in
 --            the base currency, when the rest of the bill goes on a debt, a write-off or another payer; the payment covers
 --            it (plus any change) and the rest is the tip, and the rounding cap aims at that part (0264). Empty = all that is left. Example: 31,500 left, 10,000 goes on
@@ -45,7 +48,7 @@ DECLARE
   r public.reservation%ROWTYPE; v_pay numeric := p_amount; v_tip numeric := COALESCE(p_tip_amount, 0);
   v_change numeric := COALESCE(p_change_amount, 0); v_ccur bigint := COALESCE(p_change_id_currency, p_id_currency);
   v_left numeric; v_target numeric; v_cbase numeric := 0; v_rate numeric;
-  v_pay_id bigint; v_change_id bigint; v_tip_id bigint;
+  v_pay_id bigint; v_change_id bigint; v_tip_id bigint; v_got numeric;
 BEGIN
   SELECT * INTO r FROM public.reservation WHERE id_business = p_id_business AND id = p_id_reservation FOR UPDATE;
   IF NOT FOUND THEN
@@ -163,10 +166,19 @@ BEGIN
     PERFORM pg_catalog.set_config('app.payment_change_base', '', true);
   END IF;
   IF v_change > 0 THEN
+    -- CHANGE CURRENCY RULE (0277): the extra all back in another currency rounds to its cent, so it counts exactly what the
+    -- bill got above what was left when within one cent of it (fill_base reads app.change_base for this one row). Why:
+    -- counted at its rounded value, 20,000 IQD on 15,000 with $3.82 back left the bill paid 14,995.8, and it could not close.
+    IF NOT COALESCE(p_keep_change, false) AND v_pay_id IS NOT NULL THEN
+      SELECT amount_in_base_currency - (r.final_total - r.paid) INTO v_got
+        FROM public.reservation_transaction WHERE id_business = p_id_business AND id = v_pay_id;
+      PERFORM pg_catalog.set_config('app.change_base', CASE WHEN v_got > 0 THEN v_got::text ELSE '' END, true);
+    END IF;
     INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
       is_change, id_payment_transaction, amount, amount_in_base_currency, id_staff, note)
     VALUES (p_id_business, p_id_reservation, v_ccur, 1, 'refund', 'cash', true, v_pay_id, -v_change, 0, p_id_staff, 'change')
     RETURNING id INTO v_change_id;
+    PERFORM pg_catalog.set_config('app.change_base', '', true);
   END IF;
   IF v_tip > 0 THEN
     INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,

@@ -136,9 +136,11 @@ BEGIN
     -- a debt payment's since 0258, a bill payment's since 0275 (CORRECTION CHANGE CAP RULE). Each change at the rate its copy
     -- will take: its own, or today's when the correction counts again at today's rate (0274). Example: $20 (26,200) for a
     -- 15,000 bill with 11,195 back, saved as $200 and fixed to $20: the copy counted 26,200 and the bill 15,005; now 26,195.
-    SELECT COALESCE(SUM(public.fn_to_base(-x.amount, CASE WHEN COALESCE(p_revalue, false)
-                                                          THEN public.fn_current_rate(l.o_id_business, x.id_currency)
-                                                          ELSE x.exchange_rate END)), 0)
+    -- (0277) not revalued, each change copy keeps its own base (fill_base: same currency and amount), so its own base counts,
+    -- also when it was counted exactly (CHANGE CURRENCY RULE)
+    SELECT COALESCE(SUM(CASE WHEN COALESCE(p_revalue, false)
+                             THEN public.fn_to_base(-x.amount, public.fn_current_rate(l.o_id_business, x.id_currency))
+                             ELSE -x.amount_in_base_currency END), 0)
       INTO v_cbase FROM pg_catalog.unnest(v_changes) x;
     PERFORM pg_catalog.set_config('app.payment_change_base', CASE WHEN o.type IN ('payment', 'debt_payment') THEN v_cbase::text ELSE '' END, true);
     INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method, amount,
