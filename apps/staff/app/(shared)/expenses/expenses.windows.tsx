@@ -71,7 +71,7 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
           <div className={styles.form}>
             <div className={styles.addRow}>
               <Input label={t("new_kind")} touch={touch} maxLength={200} value={s.newType} onChange={(e) => s.setNewType(e.target.value)} />
-              <Button variant="primary" touch={touch} data-help="kind-add" disabled={s.busy} onClick={() => void s.addType()}><Icon icon={Plus} />{t("add")}</Button>
+              <Button variant="primary" touch={touch} data-help="kind-add" disabled={s.busy} onClick={() => s.addType()}><Icon icon={Plus} />{t("add")}</Button>
             </div>
             <div className={styles.types}>
               {d.types.map((x) => {
@@ -80,9 +80,9 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
                   <div key={x.id} className={styles.typeRow}>
                     <Input label={t("name")} touch={touch} maxLength={200} value={s.typeNames[x.id] ?? x.name} onChange={(e) => s.setTypeName(x.id, e.target.value)} />
                     <Button touch={touch} data-help="obvious" disabled={!changed || s.busy} aria-label={t("save")} title={t("save")}
-                      onClick={() => void s.saveType(x, false)}><Icon icon={Save} /></Button>
+                      onClick={() => s.saveType(x, false)}><Icon icon={Save} /></Button>
                     <Button touch={touch} variant="quietDanger" data-help="kind-remove" disabled={s.busy} aria-label={t("remove")} title={t("remove")}
-                      onClick={() => void s.saveType(x, true)}><Icon icon={Trash2} /></Button>
+                      onClick={() => s.saveType(x, true)}><Icon icon={Trash2} /></Button>
                   </div>
                 );
               })}

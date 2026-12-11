@@ -17,6 +17,7 @@ import { newRequestKey } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
 import { bookingsHelp } from "./bookings.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
+import { useOnReturn } from "../../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -147,6 +148,10 @@ export function useBookings(t: T) {
     await run(() => db.bookings.cancel(b.id, form.status, form.note), t(form.status === "no_show" ? "toast.no_show" : "toast.cancelled", { name: b.name || b.phone || "" }));
   }, [win, form.status, form.note, run, db, t]);
 
+  // a booking made or changed on another tablet shows at once (REALTIME RULE: booking)
+  useEffect(() => db.bookings.watch(() => { void load(true); }), [db, load]);
+  // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
+  useOnReturn(() => { void load(true); });
   return {
     day, setDay, loading: page === null && loadError === null, loadError, retry: () => void load(), rows, current, picked, pick: setPicked,
     toCome: page?.toCome ?? 0, places: setup?.places ?? [], base: setup?.base ?? null,

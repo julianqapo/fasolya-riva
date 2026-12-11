@@ -24,12 +24,16 @@ const LOCALE: Record<Language, string> = { ar: "ar-IQ-u-nu-latn", en: "en-IQ", s
 
 /** Makes the t() function for one language and one business type.
  *  A word that differs by type is looked up as "<key>.<type>" first (place.restaurant = "Table", place.hotel =
- *  "Room"), then as "<key>". A missing key shows the key itself, never an empty space, and is reported in
- *  development; i18n-check.test.ts makes sure none is missing. */
+ *  "Room"), then as "<key>". On a shop PC's address (`shopPc`) a word that says otherwise there is looked up as
+ *  "<key>.shop_pc" before both. Why: there "no answer" means the shop PC, not the internet. Example: the PC restarts for an
+ *  update; "No internet connection" sent the waiter to the router, while the Wi-Fi was fine.
+ *  A missing key shows the key itself, never an empty space, and is reported in development; i18n-check.test.ts makes
+ *  sure none is missing. */
 export function createTranslator(dictionary: Dictionary, businessType?: string,
-                                 onMissing: (key: string) => void = () => {}) {
+                                 onMissing: (key: string) => void = () => {}, shopPc = false) {
   return function t(key: string, vars?: Record<string, string | number>): string {
-    const text = (businessType !== undefined ? dictionary[`${key}.${businessType}`] : undefined) ?? dictionary[key];
+    const text = (shopPc ? dictionary[`${key}.shop_pc`] : undefined)
+      ?? (businessType !== undefined ? dictionary[`${key}.${businessType}`] : undefined) ?? dictionary[key];
     if (text === undefined) { onMissing(key); return key; }
     return vars ? text.replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? String(vars[name]) : all)) : text;
   };

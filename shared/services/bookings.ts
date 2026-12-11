@@ -34,4 +34,7 @@ export interface BookingsDb {
   arrived(id: number, idPlace: number | null): Promise<void>;
   /** The booking's deposit bill (opened the first time, the same one after). Errors: BOOKING_NOT_PENDING. */
   depositBill(id: number): Promise<number>;
+  /** Calls onChange when a booking changes anywhere in the business (Realtime, REALTIME RULE: booking), and when a lost
+   *  connection came back; returns the way to stop. Why: a booking made on another tablet showed only after a tap. */
+  watch(onChange: () => void): () => void;
 }

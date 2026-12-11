@@ -10,3 +10,17 @@ export function joinPage<R extends { id: unknown }, P extends { rows: R[]; total
   const fresh = next.rows.filter((r) => !seen.has(r.id));
   return { ...next, rows: [...held, ...fresh], total: fresh.length ? next.total : held.length };
 }
+
+/** The list read again from the top, as many rows as the screen held (`want`), 50 at a time, each row once (joinPage). For a
+ *  quiet read again (after a change, or when the page comes back: apps/staff/app/on-return.ts), so the person keeps their
+ *  place instead of dropping back to the first 50. */
+export async function readKeeping<R extends { id: unknown }, P extends { rows: R[]; total: number }>(
+  ask: (offset: number) => Promise<P>, want: number): Promise<P> {
+  let p = await ask(0);
+  while (p.rows.length < Math.min(want, p.total)) {
+    const next = await ask(p.rows.length);
+    if (next.rows.length === 0) break;
+    p = joinPage(p.rows, next);
+  }
+  return p;
+}

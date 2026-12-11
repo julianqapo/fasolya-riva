@@ -139,7 +139,7 @@ test("every paged list clears on a switch, lets only the newest request answer, 
 
 test("Reports and Places show only the newest period's or search's answer", () => {
   const reports = readFileSync(join(root, "apps/staff/app/(shared)/reports/reports.logic.ts"), "utf8");
-  assert.match(reports, /if \(n === periodAsked\.current\) setData\(d\);/);
+  assert.match(reports, /if \(n === periodAsked\.current\) \{? ?setData\(d\);/);
   const places = readFileSync(join(root, "apps/customer/app/places/places.logic.ts"), "utf8");
   assert.match(places, /if \(!offset\) setList\(\[\]\);/);
   assert.match(places, /if \(n !== asked\.current\) return;/);

@@ -17,6 +17,7 @@ import { newRequestKey } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
 import { menuHelp } from "./menu.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
+import { useOnReturn } from "../../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -280,6 +281,8 @@ export function useMenu(t: T, language: Language) {
     }
   }, [removing, data, products, db, editing, toast, t, removingName, load, loadPage]);
 
+  // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
+  useOnReturn(() => { void load(true); void loadPage(true); });
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(),
     currency: data?.currency ?? { code: "IQD" }, sections, section, pickSection, query, setQuery, products,

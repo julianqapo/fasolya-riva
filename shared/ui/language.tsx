@@ -12,11 +12,12 @@ import ku from "./i18n/ku.json" with { type: "json" };
 
 const SHARED: Record<Language, Dictionary> = { en, ar, syr, ku };
 
-type LanguageValue = { language: Language; businessType?: string; setLanguage: (l: Language) => void };
+/** shopPc: the app runs on a shop PC's address, so words with a ".shop_pc" form use it (createTranslator). */
+type LanguageValue = { language: Language; businessType?: string; shopPc?: boolean; setLanguage: (l: Language) => void };
 const LanguageContext = createContext<LanguageValue | null>(null);
 
-export function LanguageProvider({ businessType, onChoose, children }: {
-  businessType?: string; onChoose?: (l: Language) => void; children: ReactNode;
+export function LanguageProvider({ businessType, shopPc = false, onChoose, children }: {
+  businessType?: string; shopPc?: boolean; onChoose?: (l: Language) => void; children: ReactNode;
 }) {
   const [stored, store] = useStored(STORAGE.language, DEFAULT_LANGUAGE);
   const language: Language = stored in LANGUAGES ? (stored as Language) : DEFAULT_LANGUAGE;
@@ -24,7 +25,7 @@ export function LanguageProvider({ businessType, onChoose, children }: {
   const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
   useEffect(() => { if (hydrated) applyLanguage(document.documentElement, language); }, [hydrated, language]);
   const value = useMemo<LanguageValue>(() => ({
-    language, businessType,
+    language, businessType, shopPc,
     setLanguage(l) {
       store(l);
       // the text cross-fades in 200ms while the layout mirrors, instead of jumping (ui-instructions.txt section 6)
@@ -32,7 +33,7 @@ export function LanguageProvider({ businessType, onChoose, children }: {
         document.querySelector("main")?.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
       onChoose?.(l);
     },
-  }), [language, businessType, onChoose, store]);
+  }), [language, businessType, shopPc, onChoose, store]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 
@@ -44,8 +45,8 @@ export function useLanguage(): LanguageValue {
 
 /** t() for one page: the page's own words (its i18n/ folder) first, then the shared words. */
 export function useT(page?: Record<Language, Dictionary>) {
-  const { language, businessType } = useLanguage();
+  const { language, businessType, shopPc } = useLanguage();
   return useMemo(() => createTranslator({ ...SHARED[language], ...(page?.[language] ?? {}) }, businessType,
-    (key) => { if (process.env.NODE_ENV !== "production") console.warn(`[i18n] missing "${key}" in ${language}`); }),
-  [language, businessType, page]);
+    (key) => { if (process.env.NODE_ENV !== "production") console.warn(`[i18n] missing "${key}" in ${language}`); }, shopPc),
+  [language, businessType, shopPc, page]);
 }

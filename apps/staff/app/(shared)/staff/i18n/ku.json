@@ -16,6 +16,7 @@
   "close": "داخستن",
   "retry": "دووبارە هەوڵ بدەوە",
   "empty.all": "هێشتا کارمەند نییە. زیادکردنی کارمەند دابگرە.",
+  "empty.all_plain": "هێشتا کارمەند نییە.",
   "toast.added": "{name} زیاد کرا",
   "toast.saved": "{name} پاشەکەوت کرا",
   "toast.removed": "{name} سڕایەوە",

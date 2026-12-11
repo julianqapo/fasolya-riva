@@ -13,6 +13,7 @@ Add one line per page, under its group, when it is built:
 `- [Page name](staff/(<group>)/<page>/README.md) — what it is for`
 
 - [What your login can't do](staff/not-allowed.md) — on every page, the buttons a login may not press are faded and one line under the top bar names the missing permissions
+- [Fresh screens on the shop PC](staff/fresh-screens.md) — every page reads again when it comes back, the network or the shop PC returns; "the shop PC is not answering" said within seconds, by its name; the pressed button spins; empty lists name only buttons the login may press
 - [Error pages](staff/error-pages.md) — a crashed page shows "Something went wrong" in the shell with Try again; a crash of the whole app its own page
 
 Built:

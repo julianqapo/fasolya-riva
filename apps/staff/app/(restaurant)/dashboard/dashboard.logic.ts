@@ -13,6 +13,7 @@ import type { WaitingOrders } from "@fasolya/services/online-orders";
 import type { ReportsData } from "@fasolya/services/reports";
 import type { InventoryData } from "@fasolya/services/inventory";
 import type { LogEntry } from "@fasolya/services/logs";
+import { useOnReturn } from "../../on-return.ts";
 
 /** A card's data: loading (undefined), loaded, or the reason it could not be (error.<CODE>). */
 export type Part<T> = { data?: T; error?: string };
@@ -41,7 +42,9 @@ export function useDashboard() {
   // each card on its own: one that fails keeps its reason, the rest still show
   const part = useCallback(<T,>(load: () => Promise<T>, set: (p: Part<T>) => void, quiet = false) => {
     if (!quiet) set({});
-    void withTimeout(load()).then((data) => set({ data })).catch((e) => set({ error: errorKey(errorCode(e)) }));
+    // a quiet read that fails keeps the card as it was (the next look reads again): a PC restarting for a moment never
+    // turns every card into an error
+    void withTimeout(load()).then((data) => set({ data })).catch((e) => { if (!quiet) set({ error: errorKey(errorCode(e)) }); });
   }, []);
   const loadLive = useCallback((quiet = false) => {
     part(() => db.bills.floor(), setFloor, quiet);
@@ -60,15 +63,15 @@ export function useDashboard() {
   useEffect(() => { const h = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(h); }, []);
   // sales, stock and the latest changes have no live updates: they refresh by themselves every minute, quietly (the
   // design has no Refresh button)
-  useEffect(() => {
-    const h = setInterval(() => {
-      part(() => db.reports.load(today()), setSales, true);
-      part(() => db.inventory.load(), setStock, true);
-      part(() => db.logs.list({ from: today(), who: null, table: null, before: null, limit: LATEST }), setLatest, true);
-    }, 60_000);
-    return () => clearInterval(h);
+  const loadSlow = useCallback(() => {
+    part(() => db.reports.load(today()), setSales, true);
+    part(() => db.inventory.load(), setStock, true);
+    part(() => db.logs.list({ from: today(), who: null, table: null, before: null, limit: LATEST }), setLatest, true);
   }, [db, part]);
+  useEffect(() => { const h = setInterval(loadSlow, 60_000); return () => clearInterval(h); }, [loadSlow]);
 
+  // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
+  useOnReturn(() => { loadLive(true); loadSlow(); });
   return { sales, floor, kitchen, orders, stock, latest, now, go: (href: string) => router.push(href) };
 }
 export type DashboardState = ReturnType<typeof useDashboard>;

@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { toDbError } from "./errors.ts";
+import { DbError, onNoAnswer, withTimeout } from "../errors.ts";
 
 test("fn_raise's code is read from the error's detail", () => {
   assert.equal(toDbError({ message: "x", details: '{"code":"PRICE_CHANGED","table":null,"id":null}' }).code, "PRICE_CHANGED");
@@ -19,4 +20,19 @@ test("a request that never reached the server is OFFLINE; anything else UNKNOWN"
   assert.equal(toDbError({ message: "TypeError: Failed to fetch" }).code, "OFFLINE");
   assert.equal(toDbError({ message: "boom", details: "not json" }).code, "UNKNOWN");
   assert.equal(toDbError(null).code, "UNKNOWN");
+});
+
+test("a request with no answer is told to onNoAnswer's listeners (OFFLINE and TIMEOUT); an answer that refused is not", async () => {
+  let heard = 0;
+  const stop = onNoAnswer(() => { heard++; });
+  toDbError({ message: "TypeError: Failed to fetch" });
+  assert.equal(heard, 1, "OFFLINE");
+  toDbError({ message: "x", details: '{"code":"PRICE_CHANGED"}' });
+  toDbError({ code: "DATABASE_AWAY", message: "x" });
+  assert.equal(heard, 1, "the PC answered: no miss");
+  await assert.rejects(withTimeout(new Promise(() => {}), 5), (e: unknown) => e instanceof DbError && e.code === "TIMEOUT");
+  assert.equal(heard, 2, "TIMEOUT");
+  stop();
+  toDbError({ message: "network error" });
+  assert.equal(heard, 2, "stopped listening");
 });

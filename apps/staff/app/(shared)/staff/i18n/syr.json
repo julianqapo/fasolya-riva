@@ -16,6 +16,7 @@
   "close": "ܐܚܘܕ",
   "retry": "ܢܣܝ ܬܘܒ",
   "empty.all": "ܠܝܬ ܦܠܚ̈ܐ ܥܕܡܐ ܠܗܫܐ. ܕܘܫ ܐܘܣܦ ܦܠܚܐ.",
+  "empty.all_plain": "ܠܝܬ ܦܠܚ̈ܐ ܥܕܡܐ ܠܗܫܐ.",
   "toast.added": "{name} ܐܬܬܘܣܦ",
   "toast.saved": "{name} ܐܬܢܛܪ",
   "toast.removed": "{name} ܐܬܥܒܪ",

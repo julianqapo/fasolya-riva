@@ -25,6 +25,7 @@
   "close": "Close",
   "retry": "Try again",
   "empty.all": "No tables yet. Tap Add table.",
+  "empty.all_plain": "No tables yet.",
   "empty.busy": "No table is busy.",
   "empty.free": "No free table right now.",
   "toast.added": "Table {n} added",

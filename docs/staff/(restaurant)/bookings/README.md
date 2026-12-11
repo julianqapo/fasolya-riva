@@ -6,7 +6,7 @@ other types away).
 - Who sees it: every staff member reads the bookings; adding, changing, seating and cancelling need `take_orders`; a
   deposit is a payment, so it needs `take_payment` too (the database refuses others).
 - Data: `shared/services/bookings.ts` (`page`: list_bookings, a day's bookings sorted, counted and paged by the database,
-  TABLE READ RULE; `setup`: the places and the base currency; `create`, `update`, `cancel`, `arrived`, `depositBill`) and
+  TABLE READ RULE; `setup`: the places and the base currency; `create`, `update`, `cancel`, `arrived`, `depositBill`; `watch`) and
   `bills.pay` (record_payment) for the deposit.
 
 ## What staff see and do
@@ -23,6 +23,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   the booked one first; a booking with no table offers "No table" first, since "chosen when they arrive" means nothing
   once they are here, owner 2026-12-07; a table with an open bill is refused: PLACE_TAKEN; the deposit bill becomes their bill); cancel
   (cancelled or no-show and a note; refused while the deposit bill is open: BOOKING_BILL_OPEN, and the window says so).
+- **Live (owner, 2026-12-10):** a booking made, changed, seated or cancelled on another tablet shows at once (`watch`:
+  REALTIME RULE, `booking`; on a cloud business's shop PC the PC relays it, shop-pc/server/src/start/lifecycle.ts). Why: a
+  booking taken by phone at the counter showed on the host's tablet only after a tap, and the same table was promised twice.
 - Every add carries a request key: a double tap or "Try again" saves it once. A booking changed on another device
   refreshes the list (BOOKING_NOT_PENDING).
   Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:

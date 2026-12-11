@@ -5,9 +5,22 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { joinPage } from "./table-pages.ts";
+import { joinPage, readKeeping } from "./table-pages.ts";
 
 const ids = (rows: { id: number }[]) => rows.map((r) => r.id);
+
+test("read again keeps as many rows as the screen held, 50 at a time, and stops when no new row comes", async () => {
+  const all = Array.from({ length: 120 }, (_, i) => ({ id: i + 1 }));
+  const asked: number[] = [];
+  const ask = async (offset: number) => { asked.push(offset); return { rows: all.slice(offset, offset + 50), total: all.length }; };
+  assert.deepEqual(ids((await readKeeping(ask, 100)).rows), all.slice(0, 100).map((r) => r.id));
+  assert.deepEqual(asked, [0, 50], "two reads for 100 rows");
+  asked.length = 0;
+  assert.equal((await readKeeping(ask, 0)).rows.length, 50, "nothing held yet: the first 50");
+  assert.deepEqual(asked, [0]);
+  const stuck = async () => ({ rows: all.slice(0, 50), total: 120 });   // the same page again: never an endless loop
+  assert.equal((await readKeeping(stuck, 120)).rows.length, 50);
+});
 
 test("a row that moved between two page reads shows once", () => {
   const held = [{ id: 1 }, { id: 2 }, { id: 3 }];

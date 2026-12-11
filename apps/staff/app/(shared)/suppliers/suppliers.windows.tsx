@@ -49,7 +49,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
       <Modal help={{ of: suppliersWindows.windows.supplier, t }} open={!!sw} onClose={s.close} title={t(sw?.supplier ? "edit_supplier" : "add_supplier")} icon={sw?.supplier ? Pencil : Truck}
         context={t("title")} closeLabel={t("close")} origin={s.origin}
         footer={<div className={styles.actions}>
-          {sw?.supplier && <Button variant="quietDanger" touch={touch} data-help="supplier-remove" disabled={s.busy} onClick={() => void s.saveSupplier(true)}>
+          {sw?.supplier && <Button variant="quietDanger" touch={touch} data-help="supplier-remove" disabled={s.busy} onClick={() => s.saveSupplier(true)}>
             <Icon icon={Trash2} />{t("remove")}</Button>}
           <Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveSupplier()}>
             {t(sw?.supplier ? "save" : "add_supplier")}</Button>
@@ -173,7 +173,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
       {/* the invoice's discount */}
       <Modal help={{ of: suppliersWindows.windows.discount, t }} open={w?.kind === "discount"} onClose={s.close} title={t("discount")} icon={BadgePercent} context={where} back={toInvoice} closeLabel={t("close")} origin={s.origin}
         footer={<div className={styles.actions}>
-          {s.detail?.discount && <Button variant="quietDanger" touch={touch} data-help="discount-remove" disabled={s.busy} onClick={() => void s.removeDiscount()}>
+          {s.detail?.discount && <Button variant="quietDanger" touch={touch} data-help="discount-remove" disabled={s.busy} onClick={() => s.removeDiscount()}>
             <Icon icon={Trash2} />{t("remove")}</Button>}
           <Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveDiscount()}>{t("save")}</Button>
         </div>}>

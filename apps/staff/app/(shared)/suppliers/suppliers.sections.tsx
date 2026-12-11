@@ -23,6 +23,7 @@ import styles from "./suppliers.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { suppliersWindows } from "./suppliers.help.ts";
 import { BackLink } from "@fasolya/ui/components/BackLink";
+import { useTapKey } from "@fasolya/ui/allowed";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: SuppliersState; touch: boolean };
@@ -45,14 +46,17 @@ export function AddSupplier({ t, s, touch = false }: Pick<P, "t" | "s"> & { touc
 const columns = (t: T, s: SuppliersState): Column[] => [{ id: "name", label: t("col.supplier"), sortable: true },
   { id: "email", label: t("col.email"), sortable: true }, { id: "invoices", label: t("col.invoices"), end: true, sortable: s.moneySeen },
   { id: "due", label: t("col.due"), end: true, sortable: s.moneySeen }];
-const empty = (t: T) => <div className={styles.empty}><Icon icon={Truck} /><p>{t("empty.all")}</p></div>;
+/** No supplier yet; "Tap Add supplier" only for a login that may press it (useTapKey). */
+function Empty({ t }: { t: T }) {
+  return <div className={styles.empty}><Icon icon={Truck} /><p>{t(useTapKey("empty.all", "supplier-add"))}</p></div>;
+}
 
 /** The large screen: the suppliers in the shared Table, as designed. */
 export function SupplierTable({ t, language, s }: Omit<P, "touch">) {
   if (s.loadError) return <Failed t={t} text={s.loadError} retry={s.retry} touch={false} />;
   return (
     <Table t={t} language={language} columns={columns(t, s)} sort={s.sort} onSort={s.setSort} paging={s.paging}
-      empty={!s.loading && s.shown.length === 0 && empty(t)}>
+      empty={!s.loading && s.shown.length === 0 && <Empty t={t} />}>
       {s.loading && [0, 1, 2].map((i) => <tr key={i}><td colSpan={4}><Skeleton height={20} radius={6} /></td></tr>)}
       {s.shown.map((x) => (
         <tr key={x.id} className={x.isActive ? "" : styles.off} data-help="supplier" aria-selected={s.current?.id === x.id} tabIndex={0}
@@ -71,7 +75,7 @@ export function SupplierTable({ t, language, s }: Omit<P, "touch">) {
 export function SupplierList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"> & { rtl: boolean; chosen?: boolean }) {
   if (s.loadError) return <Failed t={t} text={s.loadError} retry={s.retry} touch />;
   const Next = rtl ? ChevronLeft : ChevronRight;
-  if (!s.loading && s.shown.length === 0) return empty(t);   // nothing to show: the message alone, centred in the page's part (STRICT SCREEN RULES 23)
+  if (!s.loading && s.shown.length === 0) return <Empty t={t} />;   // nothing to show: the message alone, centred in the page's part (STRICT SCREEN RULES 23)
   return (
     <>
       <div className={styles.listHead}>
@@ -110,6 +114,7 @@ export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
 /** The chosen supplier in the detail column (on the phone, its own screen with Back): its email, name and what you owe
  *  it; its invoices, newest first (a tap opens the invoice in its window); Edit and New invoice. */
 export function SupplierDetail({ t, language, s, touch, back }: P & { back?: { rtl: boolean } }) {
+  const noInvoices = useTapKey("empty.invoices", "invoice-add");
   const c = s.current;
   if (!c) return <aside className={styles.detail}>{!s.loading && <div className={styles.empty}><Icon icon={Truck} /><p>{t("pick_supplier")}</p></div>}</aside>;
   return (
@@ -124,7 +129,7 @@ export function SupplierDetail({ t, language, s, touch, back }: P & { back?: { r
         <div className={styles.sec}>{t("invoices_newest")}</div>
         {s.invoicesError && <Failed t={t} text={s.invoicesError} retry={s.retryInvoices} touch={touch} />}
         {!s.invoicesError && s.invoices === null && [0, 1].map((i) => <div key={i} className={styles.row}><Skeleton height={20} radius={6} /></div>)}
-        {s.invoices?.length === 0 && <div className={styles.row}><span>{t("empty.invoices")}</span></div>}
+        {s.invoices?.length === 0 && <div className={styles.row}><span>{t(noInvoices)}</span></div>}
         <AnimatePresence mode="popLayout" initial={false}>
           {s.invoices?.map((x, i) => {
             const left = invoiceLeft(x);
@@ -165,6 +170,7 @@ export function InvoiceWindow({ t, language, s, touch }: P) {
 
 /** The picked invoice: its totals, the stock received on it, and the money paid. */
 export function InvoiceDetail({ t, language, s, touch }: P) {
+  const noBatches = useTapKey("empty.batches", "receive");
   if (!s.pickedInvoice) return <div className={styles.empty}><Icon icon={FileText} /><p>{t("pick_invoice")}</p></div>;
   if (s.detailError) return <Failed t={t} text={s.detailError} retry={s.retryDetail} touch={touch} />;
   const d = s.detail;
@@ -180,7 +186,7 @@ export function InvoiceDetail({ t, language, s, touch }: P) {
         {fact(t("left"), s.left, s.left > 0 ? styles.factDue : styles.factDone)}
       </div>
       <h3 className={styles.sub}>{t("stock_received")}</h3>
-      {d.batches.length === 0 && <p className={styles.hint}>{t("empty.batches")}</p>}
+      {d.batches.length === 0 && <p className={styles.hint}>{t(noBatches)}</p>}
       <AnimatePresence mode="popLayout" initial={false}>
         {d.batches.map((b, i) => (
           <ListRow key={b.id} index={i}>

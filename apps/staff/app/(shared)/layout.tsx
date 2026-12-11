@@ -16,7 +16,7 @@ export default function SharedPagesLayout({ children }: { children: ReactNode })
     return (
       <div className={styles.screen} role="alert">
         <p>{t("wrong_type", { address: `${session.business.type}.fasolya.com` })}</p>
-        <Button onClick={() => void signOut()}>{t("sign_out")}</Button>
+        <Button onClick={() => signOut()}>{t("sign_out")}</Button>
       </div>
     );
   }

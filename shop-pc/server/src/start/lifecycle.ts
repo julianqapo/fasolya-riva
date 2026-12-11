@@ -192,10 +192,10 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       mark: (ids) => opts.cloud.rpc("mark_lines_printed_cloud", { p_ids: ids }),
       bills: () => opts.cloud.rpc("list_bill_prints_cloud", {}),
       markBill: (bill, since) => opts.cloud.rpc("mark_bill_printed_cloud", { p_id_reservation: bill, p_since: since }) } });
-    // the tables the staff app follows live (bills.ts, online-orders.ts); a reconnect makes every screen read again. An order
+    // the tables the staff app follows live (bills.ts, online-orders.ts, bookings.ts); a reconnect makes every screen read again. An order
     // line wakes the printer for its ticket, a bill for its bill or receipt (someone asked for it, it closed)
     const prints = (table: string) => table === "reservation_order" || table === "reservation";
-    const stops = ["reservation", "reservation_order", "reservation_order_pending"].map((table) => opts.cloud.watch(table,
+    const stops = ["reservation", "reservation_order", "reservation_order_pending", "booking"].map((table) => opts.cloud.watch(table,
       (op) => { opts.onCloudChange?.({ id_business: id.id_business, table, op }); if (prints(table)) work.wake(); },
       () => { opts.onCloudChange?.({ id_business: id.id_business, table: null, op: "UPDATE" }); if (prints(table)) work.wake(); }));
     // the owner asked to switch to this PC: heard live, and looked at again whenever the connection comes back

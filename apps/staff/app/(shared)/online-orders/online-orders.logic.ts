@@ -14,6 +14,7 @@ import { useToast } from "@fasolya/ui/components/Toast";
 import { useApproved } from "./online-orders.approved.ts";
 import { onlineOrdersHelp } from "./online-orders.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
+import { useOnReturn } from "../../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -159,6 +160,8 @@ export function useOnlineOrders(t: T) {
     if (group) setFresh((f) => { const n = new Set(f); n.delete(group); return n; });
   }, []);
 
+  // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
+  useOnReturn(() => { void load(true); });
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(),
     currency: data?.currency ?? { code: "IQD" }, orders, shown, counts, filter, setFilter, selected, selectedOrder, pick, fresh,

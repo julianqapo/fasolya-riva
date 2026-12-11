@@ -67,6 +67,11 @@ export function Stage({ t, language, s, touch }: P) {
           cut, and without the line the login looks as if the PC had forgotten the shop */}
       <Problem t={t} error={st.problem && (st.stage !== "unpaired" || st.problem === "CLOCK_WRONG" || (st.problem === "CLOUD_UNREACHABLE" && !s.error)) && !(s.againOpen && st.problem === "LOCAL_NOT_EMPTY") ? setupErrorKey(st.problem) : null} />
       <Reveal show={st.problem === "PC_OLDER"}><Older t={t} s={s} touch={touch} /></Reveal>
+      {/* the PC stopped answering while this page shows its last answer: said at once, gone with the next answer. Why: with the
+          program stopped (an update restarting it, a crash) the page kept saying Ready, with its QR code (owner, 2026-12-10).
+          Not while this page itself started a restart (Start again rebuilds the database, Update now restarts the program):
+          the button's spinner says that */}
+      <Problem t={t} error={s.busy || s.updating ? null : s.loadError} />
     </m.div>
   );
 }

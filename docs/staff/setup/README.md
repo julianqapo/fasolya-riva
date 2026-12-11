@@ -112,7 +112,11 @@ clock is right); DISK_FULL (this PC's disk is full: delete files that are not ne
 below); NO_UPDATE (Update now, and that version is not ready any more: it downloads again by itself); UPDATE_DISK_FULL, UPDATE_NOT_SAVED,
 UPDATE_BAD_PACKAGE, UPDATE_BAD_SIGNATURE, UPDATE_NOT_FOUND, UPDATE_POSTGRES_FAILED (why the new version does not come;
 shop-pc/installer/README.md); OFFLINE (the PC's
-program does not answer) and TIMEOUT with **Try again**.
+program does not answer) and TIMEOUT with **Try again**. A PC that stops answering while the page shows a stage (an update
+restarting it, a crash) is said under that stage at once, and the line goes with the next answer (owner, 2026-12-10). Why: with
+the program stopped the page kept saying Ready, with its QR code. Not while the page itself restarts it (Start again, Update
+now): their button's spinner says that. A stage the page does not read every few seconds is read again when it comes back to the
+front (on-return.ts).
 The status from another device needs a staff login of this PC (LOGIN_AGAIN), and so do **Check now** and **Ask again**, which answer
 it (2026-12-05; before, anyone on the Wi-Fi read who asked for the PC through them, and could cancel the request); on this computer it stays open, so the
 installer page works before anyone has logged in. The staff screens send that login with the poll. While a PC working on its own

@@ -19,6 +19,7 @@ import { inventoryHelp } from "./inventory.help.ts";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
 import { useRecord } from "@fasolya/ui/record";
+import { useOnReturn } from "../../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -182,6 +183,8 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     await run(() => db.inventory.produce(keyNow(), current.id, q, total, form.expiry || null), t("toast.produced"));
   }, [current, data, form, run, db, t]);
 
+  // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
+  useOnReturn(() => { void load(true); void reloadDetail(); });
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(), base: data?.base ?? null,
     shown, counts, totals, paging, costsSeen: data?.costsSeen ?? false,

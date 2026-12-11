@@ -56,7 +56,7 @@ function TicketCard({ t, language, s, x, touch }: P & { x: Ticket }) {
         </AnimatePresence>
       </ul>
       <Button touch={touch} className={styles.allReady} data-help="ticket-ready"
-        disabled={x.lines.every((l) => s.doing.has(l.id))} onClick={() => void s.done(x.lines.map((l) => l.id))}>{t("all_ready")}</Button>
+        disabled={x.lines.every((l) => s.doing.has(l.id))} onClick={() => s.done(x.lines.map((l) => l.id))}>{t("all_ready")}</Button>
     </article>
   );
 }

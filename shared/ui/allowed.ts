@@ -14,6 +14,13 @@ export function NotAllowedProvider({ value, children }: { value: ReadonlySet<str
   return createElement(NotAllowed.Provider, { value }, children);
 }
 
+/** An empty list's words: "<key>" ends by naming the button to tap ("No customers yet. Tap Add customer."); "<key>_plain"
+ *  says only that it is empty, for a login that may not press that button (owner, 2026-12-10). Why: the waiter read "Tap Add
+ *  customer" under a faded Add customer, and could not tell what to do; the line under the top bar already says who to ask. */
+export function useTapKey(key: string, helpId: string): string {
+  return useNotAllowed(helpId) ? `${key}_plain` : key;
+}
+
 /** True when the button with this help id needs a permission this login lacks (or not known yet). */
 export function useNotAllowed(helpId: unknown): boolean {
   const blocked = useContext(NotAllowed);

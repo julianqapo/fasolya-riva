@@ -12,6 +12,7 @@ import type { Sort } from "@fasolya/ui/components/Table";
 import { periodStart, type Period } from "./reports.period.ts";
 import { reportsHelp } from "./reports.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
+import { useOnReturn } from "../../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -38,23 +39,36 @@ export function useReports(t: T) {
 
   // only the newest period tapped may answer: a slow Today, tapped just before 7 days, never shows under "7 days"
   const periodAsked = useRef(0);
-  const load = useCallback(async () => {
+  // quiet: read again with the figures kept on screen until the new ones come (on-return.ts); a failed quiet read keeps them
+  const load = useCallback(async (quiet = false) => {
     const n = ++periodAsked.current;
-    setLoadError(null); setData(null);
-    try { const d = await withTimeout(db.reports.load(periodStart(period))); if (n === periodAsked.current) setData(d); }
-    catch (e) { if (n === periodAsked.current) setLoadError(errorKey(errorCode(e))); }
+    if (!quiet) { setLoadError(null); setData(null); }
+    try { const d = await withTimeout(db.reports.load(periodStart(period))); if (n === periodAsked.current) { setData(d); setLoadError(null); } }
+    catch (e) { if (n === periodAsked.current && !quiet) setLoadError(errorKey(errorCode(e))); }
   }, [db, period]);
   useEffect(() => { void load(); }, [load]);
 
   const ask = useCallback((offset: number) => withTimeout(db.reports.months({ sort: sort.by as MonthSort, descending: sort.descending, offset })),
     [db, sort]);
-  const loadMonths = useCallback(async () => {
+  // quiet: as many months as the screen holds, read again in place
+  const loadMonths = useCallback(async (quiet = false) => {
     const n = ++asked.current;
-    setPageError(null); setMoreError(null); setPage(null);
-    try { const p = await ask(0); if (n === asked.current) setPage(p); }
-    catch (e) { if (n === asked.current) setPageError(errorKey(errorCode(e))); }
-  }, [ask]);
-  useEffect(() => { void loadMonths(); }, [loadMonths]);
+    if (!quiet) { setPageError(null); setMoreError(null); setPage(null); }
+    try {
+      // months have no id to join on (one row per month): the next pages are added as they come, as `more` does
+      let p = await ask(0);
+      const want = quiet ? page?.rows.length ?? 0 : 0;
+      while (p.rows.length < Math.min(want, p.total)) {
+        const next = await ask(p.rows.length);
+        if (next.rows.length === 0) break;
+        p = { ...next, rows: [...p.rows, ...next.rows] };
+      }
+      if (n === asked.current) { setPage(p); setPageError(null); }
+    }
+    catch (e) { if (n === asked.current && !quiet) setPageError(errorKey(errorCode(e))); }
+  }, [ask, page?.rows.length]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new sort starts again from the top
+  useEffect(() => { void loadMonths(); }, [ask]);
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     const n = asked.current;
@@ -67,6 +81,8 @@ export function useReports(t: T) {
   }, [page, loadingMore, ask]);
   const months = useMemo(() => page?.rows ?? [], [page]);
 
+  // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
+  useOnReturn(() => { void load(true); void loadMonths(true); });
   return {
     period, setPeriod, data, loading: data === null && loadError === null, loadError, retry: () => void load(),
     months, monthsLoading: page === null && pageError === null, pageError, retryMonths: () => void loadMonths(),

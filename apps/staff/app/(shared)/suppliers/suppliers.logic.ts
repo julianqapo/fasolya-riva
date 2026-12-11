@@ -20,6 +20,7 @@ import { joinPage } from "@fasolya/ui/table-pages";
 import { useRecord } from "@fasolya/ui/record";
 import { suppliersHelp } from "./suppliers.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
+import { useOnReturn } from "../../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -248,6 +249,8 @@ export function useSuppliers(t: T, language: string) {
   const removeDiscount = useCallback(async () => { if (inv) await run(() => db.suppliers.removeDiscount(keyNow(), inv.id), t("toast.discount_removed")); },
     [inv, run, db, t]);
 
+  // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
+  useOnReturn(() => { void load(true); void reloadInvoices(); void reloadDetail(); });
   return {
     loading: page === null && loadError === null, loadError, retry: () => void load(), base: data?.base ?? null, currencies: data?.currencies ?? [],
     shown, picked, pick, current, back, sort, setSort, due: page?.due ?? null, moneySeen: page?.moneySeen ?? false,

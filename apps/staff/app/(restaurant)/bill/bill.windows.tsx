@@ -87,7 +87,7 @@ export function SheetWindow({ t, language, s, touch }: P) {
         {/* the phone's "Wants bill" and Move (the Floor's details column has them on a tablet and a large screen) */}
         {s.bill && !s.bill.isClosed && (
           <div className={styles.sheetTools}>
-            <Button touch={touch} data-help="bill-ask" disabled={s.busy} aria-pressed={!!s.bill.billRequestedAt} onClick={() => void s.requestBill()}>
+            <Button touch={touch} data-help="bill-ask" disabled={s.busy} aria-pressed={!!s.bill.billRequestedAt} onClick={() => s.requestBill()}>
               <Icon icon={HandCoins} />{t(s.bill.billRequestedAt ? "bill_unask" : "bill_ask")}</Button>
             {s.bill.place && <Button touch={touch} data-help="bill-move" disabled={s.busy}
               onClick={(e) => s.open({ kind: "move" }, e.currentTarget.getBoundingClientRect())}><Icon icon={ArrowRightLeft} />{t("move")}</Button>}
@@ -146,7 +146,7 @@ export function LineWindow({ t, language, s, touch }: P) {
     <Modal help={{ of: billWindows.windows.line, t }} open={!!l} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={l ? pickText(l.name, language) : ""} icon={Receipt} context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin}
       footer={<div className={styles.actions}>
-        <Button variant="quietDanger" touch={touch} data-help="line-wasted" disabled={s.busy} onClick={() => void s.cancelLine(true)}>
+        <Button variant="quietDanger" touch={touch} data-help="line-wasted" disabled={s.busy} onClick={() => s.cancelLine(true)}>
           <Icon icon={PackageX} />{t("line.wasted")}</Button>
         <Button variant="danger" touch={touch} data-help="line-put-back" loading={s.busy} onClick={() => void s.cancelLine(false)}>
           <Icon icon={Undo2} />{t("line.put_back")}</Button>
@@ -178,7 +178,7 @@ export function DiscountWindow({ t, language, s, touch }: P) {
     <Modal help={{ of: billWindows.windows.discount, t }} open={s.win?.kind === "discount"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={t("discount")} icon={BadgePercent} context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin}
       footer={<div className={styles.actions}>
-        {b?.discount && <Button variant="quietDanger" touch={touch} data-help="discount-remove" disabled={s.busy} onClick={() => void s.removeDiscount()}>
+        {b?.discount && <Button variant="quietDanger" touch={touch} data-help="discount-remove" disabled={s.busy} onClick={() => s.removeDiscount()}>
           <Icon icon={Trash2} />{t("remove")}</Button>}
         <Button variant="primary" touch={touch} data-help="obvious" loading={s.busy} onClick={() => void s.saveDiscount()}>
           {t("save")}</Button>
@@ -307,7 +307,7 @@ export function CloseWindow(p: P) {
         {/* a customer chosen: on the tab with the amount typed, so the next person can be chosen (SEVERAL ON THE TAB RULE) */}
         {open && s.way === "debt" && s.customer !== null && <Button touch={touch} data-help="close-add-tab" loading={s.busy}
           onClick={() => void s.addToTab()}><Icon icon={Plus} />{t("close.add_tab")}</Button>}
-        <Button variant="primary" touch={touch} data-help="close-confirm" disabled={s.busy} onClick={() => void s.closeBill()}>
+        <Button variant="primary" touch={touch} data-help="close-confirm" disabled={s.busy} onClick={() => s.closeBill()}>
           <Icon icon={Lock} />{t("close_bill")}</Button>
       </div>}>
       {b && (!open

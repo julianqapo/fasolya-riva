@@ -22,6 +22,7 @@ import { useSession } from "../../session.tsx";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { billHelp } from "./bill.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
+import { useOnReturn } from "../../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -572,6 +573,8 @@ export function useBill(t: T, language: string) {
   const joinLink = bill && !bill.isClosed && bill.place && session
     ? `${CUSTOMER_URL}/${session.business.slug}/join/${bill.id}/${bill.joinToken}` : null;
 
+  // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
+  useOnReturn(() => { void load(true); });
   return {
     problemText: (code: string) => words(code, noCost),
     id, bill, joinLink, loading: bill === null && loadError === null, loadError, retry: () => void load(), base, left, currencyOf,

@@ -16,6 +16,7 @@ import { newRequestKey } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
 import { expensesHelp } from "./expenses.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
+import { useOnReturn } from "../../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -155,6 +156,8 @@ export function useExpenses(t: T) {
     await run(() => db.expenses.updateType(x, name, removed), t(removed ? "toast.kind_removed" : "toast.kind_saved", { name }), true);
   }, [typeNames, run, db, t]);
 
+  // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
+  useOnReturn(() => { void load(true); });
   return {
     loading: data === null && loadError === null, loadError, retry: () => void loadData(), data, base: data?.base ?? null,
     // the table

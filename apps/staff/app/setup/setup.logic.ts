@@ -11,6 +11,7 @@ import { useServices } from "@fasolya/services/services";
 import { DbError, errorCode, withTimeout } from "@fasolya/services/errors";
 import type { SetupStatus } from "@fasolya/services/shop-pc";
 import { useStored } from "@fasolya/ui/stored";
+import { useOnReturn } from "../on-return.ts";
 
 /** Codes this page has its own words for; anything else shows error.UNKNOWN. */
 const KNOWN = ["WRONG_LOGIN", "LOGIN_BLOCKED", "STAFF_INACTIVE", "BUSINESS_CLOSED", "LOGIN_UNAVAILABLE", "INVALID_VALUE", "ALREADY_PAIRED",
@@ -46,6 +47,8 @@ export function useSetup() {
     catch (e) { setLoadError(setupErrorKey(errorCode(e))); }
   }, [db]);
   useEffect(() => { void load(); }, [load]);
+  // a stage that is not read every few seconds (asked again, switched off) is read when the page comes back to the front
+  useOnReturn(() => void load());
   const stage = status?.stage;
   const offerAgain = !!status?.startAgain;
   // the asking form's error and password go with the form, also when the page goes on by itself
@@ -135,10 +138,11 @@ export function useSetup() {
   }, [db, load]);
 
   const startOver = useCallback(async () => {
-    setBusy(true); setError(null);
+    if (sending.current) return;   // one tap = one request
+    sending.current = true; setBusy(true); setError(null);
     try { setStatus(await withTimeout(db.shopPc.startOver())); }
     catch (x) { setError(setupErrorKey(errorCode(x))); }
-    finally { setBusy(false); }
+    finally { sending.current = false; setBusy(false); }
   }, [db]);
 
   return {

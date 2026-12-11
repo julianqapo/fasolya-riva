@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { BookingsDb, BookingStatus } from "../bookings.ts";
 import { caller } from "./rpc.ts";
 import { allPages, PAGE } from "./pages.ts";
+import { watchTables } from "./live.ts";
 
 const args = (b: { idPlace: number | null; at: Date; people: number; name: string; phone: string; note: string }) => ({
   p_id_place: b.idPlace, p_booked_for: b.at.toISOString(), p_people_count: b.people, p_booker_name: b.name.trim() || null,
@@ -38,5 +39,6 @@ export function supabaseBookings(client: SupabaseClient, onLoginGone: (code: str
     async cancel(id, status, note) { await call("cancel_booking", { p_id_booking: id, p_status: status, p_note: note.trim() || null }); },
     async arrived(id, idPlace) { await call("mark_booking_arrived", { p_id_booking: id, p_id_place: idPlace }); },
     async depositBill(id) { return (await call<{ id: number }>("open_booking_bill", { p_id_booking: id })).id; },
+    watch: (onChange) => watchTables(client, "bookings", ["booking"], onChange),
   };
 }

@@ -10,6 +10,7 @@ import type { KitchenLine } from "@fasolya/services/bills";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { kitchenHelp } from "./kitchen.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
+import { useOnReturn } from "../../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -71,6 +72,8 @@ export function useKitchen(t: T) {
     await load(true);
   }, [db, doing, toast, t, load]);
 
+  // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
+  useOnReturn(() => { void load(true); });
   return {
     loading: lines === null && loadError === null, loadError, retry: () => void load(),
     tickets, counts, filter, setFilter, minutes, done, doing,

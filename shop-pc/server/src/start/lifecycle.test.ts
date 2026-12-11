@@ -82,7 +82,7 @@ test("cloud mode with a shop PC: approved for a cloud business, it prints from t
   assert.ok(rpcs.includes("list_print_jobs_cloud"), "it prints from the cloud");
   assert.ok(rpcs.includes("push_system_errors"), "its own error rows reach the developer (its certificate not renewed)");
   assert.ok(!rpcs.includes("list_deleted_customers"), "the cloud does its own hourly jobs (hourly.ts)");
-  assert.deepEqual(watched.sort(), ["business_sync", "reservation", "reservation_order", "reservation_order_pending"], "one subscription per table, for the whole PC");
+  assert.deepEqual(watched.sort(), ["booking", "business_sync", "reservation", "reservation_order", "reservation_order_pending"], "one subscription per table, for the whole PC");
   await life.stop();
   const hybrid = setup("approved", 0, "hybrid");
   assert.equal(hybrid.life.mode(), "local", "approved for a hybrid business: it copies, it does not pass on");

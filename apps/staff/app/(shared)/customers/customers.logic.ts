@@ -19,6 +19,7 @@ import { joinPage } from "@fasolya/ui/table-pages";
 import { useRecord } from "@fasolya/ui/record";
 import { customersHelp } from "./customers.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
+import { useOnReturn } from "../../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -219,6 +220,8 @@ export function useCustomers(t: T) {
     } finally { setBusy(false); }
   }, [win, pay, payCurrency, change, changeCur, db, t]);   // after() reads the latest load and reloadDebts
 
+  // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
+  useOnReturn(() => { void load(true); void reloadDebts(); if (moneyError) void loadMoney(); });
   return {
     loading: page === null && loadError === null, loadError, retry: () => void load(), base, currencies,
     shown, counts, filter, setFilter: (f: Filter) => { setFilter(f); setPicked(null); }, search, setSearch, picked, pick, current, debts, debtsError,

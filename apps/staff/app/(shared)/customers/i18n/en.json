@@ -45,6 +45,7 @@
   "close": "Close",
   "retry": "Try again",
   "empty.all": "No customers yet. Tap Add customer.",
+  "empty.all_plain": "No customers yet.",
   "empty.owe": "Nobody owes money.",
   "empty.search": "No customer matches.",
   "empty.debts": "Owes nothing.",

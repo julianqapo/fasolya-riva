@@ -1,11 +1,13 @@
 "use client";
 // apps/staff/app/shop-pc-emergency.tsx — emergency mode in the staff app (CLAUDE.md section 2, Local address and HTTPS,
 // step 5; hybrid only):
-//   - UnreachableScreen: on the shop PC's normal https address, when the PC stops answering (twice in a row) while this
-//     device still has a network, a screen says so; if this device kept the PC's emergency link (its announced name and
-//     address, saved while it answered), it offers "Internet is down: keep working here" and, under it, the plain address
-//     for a tablet that does not understand .local names. Cloud businesses never have the link: without internet there is
-//     nothing to reach. It leaves by itself when the PC answers again.
+//   - UnreachableScreen: on a shop PC's address, when the PC stops answering (twice in a row, 3 seconds apart, or at once after
+//     a tap that got no answer: shop-pc-move.tsx) while this device still has a network, a screen says so; on the normal https
+//     address, if this device kept the PC's emergency link (its announced name and address, saved while it answered), it
+//     offers "Internet is down: keep working here" and, under it, the plain address for a tablet that does not understand .local
+//     names. Cloud businesses never have the link: without internet there is nothing to reach. On the emergency page itself it
+//     says only that the PC is not answering (staff are already where the link leads). Why there too: a PC switched off during
+//     an outage left the emergency page silent, every tap failing. It leaves by itself when the PC answers again.
 //   - EmergencyNotice: on the emergency page itself (plain http at the announced name or the address), a line under the top
 //     bar: the business's name and "Emergency mode"; once the internet is back, "Finish what you're doing, then go back to
 //     the app" (on iPhone and iPad: close this page and open Fasolya from the home screen).
@@ -19,6 +21,7 @@ import { useT } from "@fasolya/ui/language";
 import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
 import { duration, easing } from "@fasolya/ui/motion";
 import { onShopPc } from "./local-address.ts";
+import { MISSES_SHOWN } from "./shop-pc-look.ts";
 import { EMERGENCY_LINK, useShopPcFails, useShopPcStatus } from "./shop-pc-move.tsx";
 import styles from "./shop-pc-emergency.module.css";
 
@@ -38,9 +41,10 @@ export function UnreachableScreen() {
   useEffect(() => { setOnline(navigator.onLine); const on = () => setOnline(true), off = () => setOnline(false);
     window.addEventListener("online", on); window.addEventListener("offline", off);
     return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); }; }, []);
-  // only on the normal (https) address of a shop PC; with no network at all, the offline screen speaks instead
-  const show = fails >= 2 && online && onShopPc() && !plain();
-  const link = show ? saved() : null;
+  // on a shop PC's address; with no network at all, the offline screen speaks instead
+  const show = fails >= MISSES_SHOWN && online && onShopPc();
+  const here = plain();   // the emergency page: no link to itself
+  const link = show && !here ? saved() : null;
   return (
     <AnimatePresence>
       {show && (
@@ -48,7 +52,7 @@ export function UnreachableScreen() {
           <div className={styles.card}>
             <span className={styles.icon}><Icon icon={ServerOff} size={30} /></span>
             <b id="unreachable-title" className={styles.title}>{t("emergency.unreachable.title")}</b>
-            <p className={styles.line}><Icon icon={Wifi} size={17} />{t("emergency.unreachable.line")}</p>
+            <p className={styles.line}><Icon icon={Wifi} size={17} />{t(here ? "emergency.unreachable.plain" : "emergency.unreachable.line")}</p>
             {link ? <>
               <Button variant="primary" touch={touch} data-help="emergency-open" onClick={() => { window.location.href = `http://${link.name}/`; }}>
                 <Icon icon={ExternalLink} size={16} />{t("emergency.keep_working")}</Button>

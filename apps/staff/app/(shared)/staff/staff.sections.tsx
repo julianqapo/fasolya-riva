@@ -23,6 +23,7 @@ import styles from "./staff.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { staffWindows } from "./staff.help.ts";
 import { BackLink } from "@fasolya/ui/components/BackLink";
+import { useTapKey } from "@fasolya/ui/allowed";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: StaffState; touch: boolean };
@@ -43,13 +44,14 @@ export function AddPerson({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?
 
 /** The team, the owner first: a badge with the initials, who they are, how many permissions; a switched-off login faded. */
 export function TeamList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"> & { rtl: boolean; chosen?: boolean }) {
+  const noStaff = useTapKey("empty.all", "person-add");
   if (s.loadError) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
     {retryHelps(s.loadError) && <Button touch data-help="obvious" onClick={s.retry}>{t("retry")}</Button>}</div>;
   const Next = rtl ? ChevronLeft : ChevronRight;
   return (
     <div className={styles.inset}>
       {s.loading && [0, 1, 2].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
-      {!s.loading && s.shown.length === 0 && <div className={styles.empty}><Icon icon={Users} /><p>{t("empty.all")}</p></div>}
+      {!s.loading && s.shown.length === 0 && <div className={styles.empty}><Icon icon={Users} /><p>{t(noStaff)}</p></div>}
       <AnimatePresence mode="popLayout" initial={false}>
         {s.shown.map((x, i) => (
           <ListRow key={x.id} index={i}>

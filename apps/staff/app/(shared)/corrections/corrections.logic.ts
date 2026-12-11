@@ -14,10 +14,11 @@ import type { Sort } from "@fasolya/ui/components/Table";
 import { amountText, formatMoney, parseAmount, roundMoney, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
-import { joinPage } from "@fasolya/ui/table-pages";
+import { joinPage, readKeeping } from "@fasolya/ui/table-pages";
 import { useRecord } from "@fasolya/ui/record";
 import { correctionsHelp } from "./corrections.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
+import { useOnReturn } from "../../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -89,6 +90,13 @@ export function useCorrections(t: T, language: Language) {
     catch (e) { if (n === asked.current) setLoadError(errorKey(errorCode(e))); }
   }, [ask]);
   useEffect(() => { void load(); }, [load]);
+  // read again quietly (on-return.ts), keeping the rows and the place on screen; a failed quiet read keeps them too
+  const refresh = useCallback(async () => {
+    if (!page) { if (loadError) void load(); return; }
+    const n = ++asked.current;
+    try { const p = await readKeeping(ask, page.rows.length); if (n === asked.current) setPage(p); }
+    catch { /* what is shown stays; the next look or tap reads again */ }
+  }, [page, loadError, load, ask]);
   useEffect(() => { void withTimeout(db.customers.currencies()).then((c) => setBase(c.find((x) => x.isBase) ?? null), () => setBase(null)); }, [db]);
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
@@ -201,6 +209,8 @@ export function useCorrections(t: T, language: Language) {
   // so the windows say how much at most. Example: 5,000 of table 4's bill was forgiven; 3,000 back for a complaint is no money
   // from the drawer, only 3,000 less forgiven.
   const offFirst = (detail?.money ?? []).filter((m) => m.type === "write_off" || m.type === "debt_write_off").reduce((sum, m) => sum + m.base, 0);
+  // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
+  useOnReturn(() => { void refresh(); void reloadDetail(); });
   return {
     offFirst: Math.max(0, roundMoney(offFirst)), tab,
     setTab: (id: number, v: { off?: boolean; amount?: string }) => { setForm((f) => ({ ...f, tab: { ...f.tab, [id]: { ...f.tab[id], ...v } } })); setProblem(null); },

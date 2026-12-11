@@ -19,12 +19,25 @@ export function errorCode(e: unknown): string {
   return "UNKNOWN";
 }
 
+const noAnswerListeners = new Set<() => void>();
+/** Hears every request that got no answer (OFFLINE, TIMEOUT); returns the way to stop. Why: on a shop PC, a tap that got no
+ *  answer is the first sign the PC stopped (an update restarting it), so the staff app asks the PC at once instead of at its
+ *  next look, up to 15 seconds later (apps/staff/app/shop-pc-move.tsx). */
+export function onNoAnswer(listener: () => void): () => void {
+  noAnswerListeners.add(listener);
+  return () => { noAnswerListeners.delete(listener); };
+}
+/** Tells every listener a request got no answer; a listener that throws never stops the request's own error. */
+export function heardNoAnswer(): void {
+  for (const l of noAnswerListeners) { try { l(); } catch { /* the listener's own problem */ } }
+}
+
 /** No endless loading (CLAUDE.md section 9): a request that has not answered in `ms` fails with TIMEOUT, and the page
  *  shows "Try again". The request itself may still finish on the server; the database refuses a second one that no
  *  longer fits (REQUEST VALIDATION RULE), e.g. approving an order twice gives ORDER_NOT_PENDING. */
 export function withTimeout<T>(request: Promise<T>, ms = 10_000): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
-  const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new DbError("TIMEOUT")), ms); });
+  const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => { heardNoAnswer(); reject(new DbError("TIMEOUT")); }, ms); });
   return Promise.race([request, timeout]).finally(() => clearTimeout(timer));
 }
 

@@ -287,7 +287,7 @@ export function BusinessPart({ t, language, s, touch }: P) {
         {s.slug && <Card icon={Link2} title={t("link.title")} lines={[[t("link.name"), isolate(s.slug)]]}
           extra={<span className={styles.cardLink}><span>{t("link.customers")}</span>
             <b dir="ltr">go.fasolya.com/<wbr />{s.slug}</b></span>}>
-          <Button touch={touch} viewOnlyOk data-help="link-copy" onClick={() => void s.copyLink()}>{t("link.copy")}</Button>
+          <Button touch={touch} viewOnlyOk data-help="link-copy" onClick={() => s.copyLink()}>{t("link.copy")}</Button>
         </Card>}
         <ShopPcCard t={t} language={language} s={s} touch={touch} />
       </div>

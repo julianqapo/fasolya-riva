@@ -16,6 +16,12 @@ test("a word that differs by business type uses its type's key, else the plain k
   assert.equal(createTranslator({ "place.restaurant": "Table", "place.hotel": "Room" }, "hotel")("place"), "Room");
   assert.equal(t("close"), "Close");
 });
+test("on a shop PC's address a word's shop_pc form comes first; elsewhere it is never used", () => {
+  const words = { "error.OFFLINE": "No internet", "error.OFFLINE.shop_pc": "The shop PC is not answering", close: "Close" };
+  assert.equal(createTranslator(words, "restaurant", () => {}, true)("error.OFFLINE"), "The shop PC is not answering");
+  assert.equal(createTranslator(words, "restaurant", () => {}, false)("error.OFFLINE"), "No internet");
+  assert.equal(createTranslator(words, "restaurant", () => {}, true)("close"), "Close");
+});
 test("a missing key shows the key (never an empty space) and is reported", () => {
   const missing: string[] = [];
   assert.equal(createTranslator({}, "restaurant", (k) => missing.push(k))("pay"), "pay");

@@ -16,6 +16,7 @@ import { useToast } from "@fasolya/ui/components/Toast";
 import { joinPage } from "@fasolya/ui/table-pages";
 import { printersHelp } from "./printers.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
+import { useOnReturn } from "../../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -175,6 +176,8 @@ export function usePrinters(t: T) {
 
   // the printers found with no name yet are in the list, so they are in its count too
   const unnamed = rows.length - (page?.rows.length ?? 0);
+  // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
+  useOnReturn(() => { void load(true); });
   return {
     loading: page === null && loadError === null, loadError, retry: () => void load(), rows, current, picked, pick: setPicked,
     sections, unprinted: page?.unprinted ?? [],

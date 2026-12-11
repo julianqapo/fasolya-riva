@@ -1,7 +1,7 @@
 // shared/services/supabase/errors.ts — turns a Supabase failure into a DbError with the database's code (ERROR LAYERS
 // RULE: fn_raise puts {"code": …} in the error's detail). A request that never reached the server is OFFLINE; one the database stopped for running too long is TIMEOUT; anything
 // else is UNKNOWN, so the page always has a message and never shows raw text.
-import { DbError } from "../errors.ts";
+import { DbError, heardNoAnswer } from "../errors.ts";
 
 type SupabaseFailure = { name?: string; message?: string; details?: string | null; code?: string; status?: number } | null | undefined;
 
@@ -17,7 +17,7 @@ export function toDbError(e: SupabaseFailure): DbError {
   // the database stopped the call because it ran too long (57014: its statement timeout), so nothing was saved: to the
   // person it is a server that did not answer in time. Before: "Something went wrong" on a slow day (2026-12-07, adding a product)
   if (e.code === "57014") return new DbError("TIMEOUT", e.message);
-  if (e.name === "AuthRetryableFetchError") return new DbError("OFFLINE", e.message);
-  if (/fetch|network|load failed/i.test(e.message ?? "")) return new DbError("OFFLINE", e.message);
+  // no answer at all: also told to whoever listens (onNoAnswer: the staff app asks its shop PC at once)
+  if (e.name === "AuthRetryableFetchError" || /fetch|network|load failed/i.test(e.message ?? "")) { heardNoAnswer(); return new DbError("OFFLINE", e.message); }
   return new DbError("UNKNOWN", e.message);
 }

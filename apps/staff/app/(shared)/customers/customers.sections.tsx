@@ -27,6 +27,7 @@ import { retryHelps } from "@fasolya/services/errors";
 import { customersWindows } from "./customers.help.ts";
 import { BackLink } from "@fasolya/ui/components/BackLink";
 import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField";
+import { useTapKey } from "@fasolya/ui/allowed";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: CustomersState; touch: boolean };
@@ -67,7 +68,11 @@ function LoadFailed({ t, s, touch }: Omit<P, "language">) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "")}</p>
     {retryHelps(s.loadError) && <Button touch={touch} data-help="obvious" onClick={s.retry}>{t("retry")}</Button>}</div>;
 }
-const empty = (t: T, s: CustomersState) => <div className={styles.empty}><Icon icon={Users} /><p>{t(s.search ? "empty.search" : `empty.${s.filter}`)}</p></div>;
+/** Nothing to show; "Tap Add customer" only for a login that may press it (useTapKey). */
+function Empty({ t, s }: { t: T; s: CustomersState }) {
+  const all = useTapKey("empty.all", "customer-add");
+  return <div className={styles.empty}><Icon icon={Users} /><p>{t(s.search ? "empty.search" : s.filter === "all" ? all : `empty.${s.filter}`)}</p></div>;
+}
 
 const columns = (t: T): Column[] => [{ id: "name", label: t("col.name"), sortable: true }, { id: "phone", label: t("col.phone"), sortable: true },
   { id: "note", label: t("col.note"), sortable: true }, { id: "debt", label: t("col.owes"), end: true, sortable: true }];
@@ -76,7 +81,7 @@ const columns = (t: T): Column[] => [{ id: "name", label: t("col.name"), sortabl
 export function CustomerTable({ t, language, s }: Omit<P, "touch">) {
   if (s.loadError) return <LoadFailed t={t} s={s} touch={false} />;
   return (
-    <Table t={t} language={language} columns={columns(t)} sort={s.sort} onSort={s.setSort} paging={s.paging} empty={!s.loading && s.shown.length === 0 && empty(t, s)}>
+    <Table t={t} language={language} columns={columns(t)} sort={s.sort} onSort={s.setSort} paging={s.paging} empty={!s.loading && s.shown.length === 0 && <Empty t={t} s={s} />}>
       {s.loading && [0, 1, 2, 3].map((i) => <tr key={i}><td colSpan={4}><Skeleton height={20} radius={6} /></td></tr>)}
       {s.shown.map((c) => (
         <tr key={c.id} className={c.isActive ? "" : styles.off} data-help="customer" aria-selected={s.current?.id === c.id} tabIndex={0}
@@ -95,7 +100,7 @@ export function CustomerTable({ t, language, s }: Omit<P, "touch">) {
 export function CustomerList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"> & { rtl: boolean; chosen?: boolean }) {
   if (s.loadError) return <LoadFailed t={t} s={s} touch />;
   const Next = rtl ? ChevronLeft : ChevronRight;
-  if (!s.loading && s.shown.length === 0) return empty(t, s);   // nothing to show: the message alone, centred in the page's part (STRICT SCREEN RULES 23)
+  if (!s.loading && s.shown.length === 0) return <Empty t={t} s={s} />;   // nothing to show: the message alone, centred in the page's part (STRICT SCREEN RULES 23)
   return (
     <>
       <div className={styles.listHead}>

@@ -10,7 +10,8 @@ import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { Currency } from "@fasolya/services/bills";
 import type { LogPage, LogPeriod, LogPerson, LogSort } from "@fasolya/services/logs";
 import type { Sort } from "@fasolya/ui/components/Table";
-import { joinPage } from "@fasolya/ui/table-pages";
+import { joinPage, readKeeping } from "@fasolya/ui/table-pages";
+import { useOnReturn } from "../../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -42,6 +43,13 @@ export function useLogs(t: T) {
     catch (e) { if (n === asked.current) setLoadError(errorKey(errorCode(e))); }
   }, [ask]);
   useEffect(() => { void load(); }, [load]);
+  // read again quietly (on-return.ts), keeping the rows and the place on screen; a failed quiet read keeps them too
+  const refresh = useCallback(async () => {
+    if (!page) { if (loadError) void load(); return; }
+    const n = ++asked.current;
+    try { const p = await readKeeping(ask, page.rows.length); if (n === asked.current) setPage(p); }
+    catch { /* what is shown stays; the next look or tap reads again */ }
+  }, [page, loadError, load, ask]);
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     const n = asked.current;
@@ -63,6 +71,8 @@ export function useLogs(t: T) {
   const current = rows.find((r) => r.id === picked) ?? rows[0] ?? null;
   const base = currencies.find((c) => c.isBase) ?? null;
 
+  // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
+  useOnReturn(() => { void refresh(); });
   return {
     period, setPeriod, who, setWho, people, currencies, base,
     rows, loading: page === null && loadError === null, loadError, retry: () => void load(),

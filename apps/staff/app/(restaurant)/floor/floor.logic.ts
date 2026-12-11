@@ -13,6 +13,7 @@ import { newRequestKey } from "@fasolya/services/request-key";
 import { floorHelp } from "./floor.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 import { useRecord } from "@fasolya/ui/record";
+import { useOnReturn } from "../../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -169,6 +170,8 @@ export function useFloor(t: T) {
     finally { setBusy(false); }
   }, [form, db, toast, t, load]);
 
+  // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
+  useOnReturn(() => { void load(true); void reloadDetail(); });
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(), base: data?.base ?? null,
     tiles, counts, filter, setFilter, search, setSearch, detail, minutesOpen, tap, takeaway, opening, selected, select: (x: Tile) => setChosen(tileKey(x)), openBills,

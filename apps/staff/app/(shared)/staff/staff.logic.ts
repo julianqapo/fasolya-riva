@@ -12,6 +12,7 @@ import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "../../session.tsx";
 import { staffHelp } from "./staff.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
+import { useOnReturn } from "../../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -109,6 +110,8 @@ export function useStaff(t: T) {
   const setPermission = useCallback((p: StaffMember, id: number, name: string, on: boolean) => void flip(String(id),
     () => db.staff.setPermission(p.id, id, on), t(on ? "toast.perm_on" : "toast.perm_off", { perm: name, name: p.username })), [flip, db, t]);
 
+  // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
+  useOnReturn(() => { void load(true); });
   return {
     // the business's link name, typed at sign-in with the username (owner, 2026-12-06: the owner could not tell a waiter what to type)
     slug: session?.business.slug ?? null,

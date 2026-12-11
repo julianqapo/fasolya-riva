@@ -16,6 +16,7 @@
   "close": "إغلاق",
   "retry": "حاول مجدداً",
   "empty.all": "لا موظفين بعد. اضغط إضافة موظف.",
+  "empty.all_plain": "لا موظفين بعد.",
   "toast.added": "أُضيف {name}",
   "toast.saved": "حُفظ {name}",
   "toast.removed": "حُذف {name}",

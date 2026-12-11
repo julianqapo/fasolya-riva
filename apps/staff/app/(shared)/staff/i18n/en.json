@@ -16,6 +16,7 @@
   "close": "Close",
   "retry": "Try again",
   "empty.all": "No staff yet. Tap Add staff.",
+  "empty.all_plain": "No staff yet.",
   "toast.added": "{name} added",
   "toast.saved": "{name} saved",
   "toast.removed": "{name} removed",

@@ -23,6 +23,7 @@ import styles from "./floor.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { floorWindows } from "./floor.help.ts";
 import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField";
+import { useTapKey } from "@fasolya/ui/allowed";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: FloorState; touch: boolean };
@@ -91,12 +92,13 @@ function TileCard({ t, language, s, x, phone }: Omit<P, "touch"> & { x: Tile; ph
 
 /** The tables and the open takeaway bills, as small tiles; the section's name and count over them. */
 export function TileGrid({ t, language, s, touch, phone = false }: P & { phone?: boolean }) {
+  const noTables = useTapKey("empty.all", "table-add");
   if (s.loadError) return (
     <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
       {retryHelps(s.loadError) && <Button touch={touch} data-help="obvious" onClick={s.retry}>{t("retry")}</Button>}</div>
   );
   if (s.loading) return <div className={styles.grid}>{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} height={92} radius={12} />)}</div>;
-  if (s.tiles.length === 0) return <div className={styles.empty}><Icon icon={Armchair} /><p>{t(s.filter === "all" ? "empty.all" : `empty.${s.filter}`)}</p></div>;
+  if (s.tiles.length === 0) return <div className={styles.empty}><Icon icon={Armchair} /><p>{t(s.filter === "all" ? noTables : `empty.${s.filter}`)}</p></div>;
   return (
     <>
       <div className={styles.area}>{t("tables_count", { n: formatNumber(s.tiles.length, language) })}</div>
@@ -173,7 +175,7 @@ export function TableDetail({ t, language, s, touch }: P) {
         {b.paid > 0 && <div><span>{t("left")}</span><span className="numeric">{money(Math.max(0, b.finalTotal - b.paid))}</span></div>}
         <div className={styles.big}><span>{t("total")}</span><span className="numeric">{money(b.finalTotal)}</span></div></div>}
       <div className={styles.acts}>
-        {b && <Button touch={touch} data-help="bill-ask" disabled={s.busy} aria-pressed={!!b.billRequestedAt} onClick={() => void s.requestBill(b)}>
+        {b && <Button touch={touch} data-help="bill-ask" disabled={s.busy} aria-pressed={!!b.billRequestedAt} onClick={() => s.requestBill(b)}>
           <Icon icon={HandCoins} />{t(b.billRequestedAt ? "bill_unask" : "bill_ask")}</Button>}
         {b && x.kind === "table" && <Button touch={touch} data-help="bill-move"
           disabled={s.busy || s.freePlaces.length === 0} title={s.freePlaces.length === 0 ? t("move_none") : undefined}
@@ -196,7 +198,7 @@ export function TableWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
     <Modal help={{ of: floorWindows.windows.table, t }} open={f !== null} onClose={s.closeTable} title={t(f?.place ? "table.edit" : "table.add")} icon={Armchair} context={t("title")}
       closeLabel={t("close")} origin={f?.from}
       footer={<div className={styles.windowActions}>
-        {f?.place && <Button variant="quietDanger" touch={touch} data-help="table-remove" disabled={s.busy} onClick={() => void s.saveTable(true)}>
+        {f?.place && <Button variant="quietDanger" touch={touch} data-help="table-remove" disabled={s.busy} onClick={() => s.saveTable(true)}>
           <Icon icon={Trash2} />{t("remove")}</Button>}
         <Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveTable()}>
           {t(f?.place ? "save" : "table.add")}</Button>
