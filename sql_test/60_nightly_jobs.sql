@@ -148,3 +148,42 @@ SELECT test.eq((SELECT count(*) FROM public.system_error_log WHERE id_business =
 SET session_replication_role = replica;
 UPDATE public.reservation_order SET is_deleted = false, deleted_at = NULL WHERE id_business = 1 AND id = :lu;   -- as it was, for the files after this one
 SET session_replication_role = origin;
+
+-- EVERY OTHER KIND IS CORRECTED, NEVER HELD BACK (0283): only a closed bill is left alone with a CLOSED_BILL_UNBALANCED
+-- alarm. A stock batch, an invoice and a supplier's total that a trigger bug left wrong are always corrected, logged as
+-- CACHE_CORRECTED, and raise no alarm (0283 removed the six "IF false" copies of the bill's alarm, which never ran).
+-- The rows were made by the real functions in 20_stock_flow.sql; only their saved numbers are broken, one kind at a time, as
+-- a trigger bug would leave them (a batch and its product off by the same 7, since the product adds up its batches).
+SELECT id AS fb, id_product AS fbp, item_left AS fb_left FROM public.product_finish WHERE id_business = 1 ORDER BY id LIMIT 1 \gset
+SET session_replication_role = replica;
+UPDATE public.product_finish SET item_left = item_left + 7 WHERE id_business = 1 AND id = :fb;
+UPDATE public.product SET item_left = item_left + 7 WHERE id_business = 1 AND id = :fbp;
+SET session_replication_role = origin;
+SELECT test.eq(public.fn_reconcile_fix(1, 'batch', :fb), true, 'a wrong batch is corrected');
+SELECT test.eq((SELECT item_left FROM public.product_finish WHERE id_business = 1 AND id = :fb), :'fb_left'::numeric,
+  'its item_left is what its movements say');
+SELECT test.eq((SELECT count(*) FROM public.fn_reconcile_find(1, 'product')), 0::bigint, 'and its product adds up again');
+
+SELECT id AS fi, final_total AS fi_total, amount_paid AS fi_paid FROM public.invoice WHERE id_business = 1 ORDER BY id LIMIT 1 \gset
+SET session_replication_role = replica;
+UPDATE public.invoice SET final_total = final_total + 700, amount_paid = amount_paid + 70 WHERE id_business = 1 AND id = :fi;
+SET session_replication_role = origin;
+SELECT test.eq(public.fn_reconcile_fix(1, 'invoice', :fi), true, 'a wrong invoice is corrected');
+SELECT test.eq((SELECT (final_total, amount_paid) = (:'fi_total'::numeric, :'fi_paid'::numeric) FROM public.invoice WHERE id_business = 1 AND id = :fi),
+  true, 'its final_total and amount_paid are what its rows say');
+
+SELECT id AS fs, total_due AS fs_due FROM public.business_supplier_summary WHERE id_business = 1 ORDER BY id LIMIT 1 \gset
+SET session_replication_role = replica;
+UPDATE public.business_supplier_summary SET total_due = total_due + 900 WHERE id_business = 1 AND id = :fs;
+SET session_replication_role = origin;
+SELECT test.eq(public.fn_reconcile_fix(1, 'supplier_summary', :fs), true, 'a wrong supplier total is corrected');
+SELECT test.eq((SELECT total_due FROM public.business_supplier_summary WHERE id_business = 1 AND id = :fs), :'fs_due'::numeric,
+  'its total_due is what its invoices say');
+
+SELECT test.eq((SELECT count(*) FROM public.system_error_log WHERE id_business = 1 AND error_code = 'CACHE_CORRECTED' AND severity = 'warning'
+  AND (table_name, record_id) IN (('product_finish', :fb), ('invoice', :fi), ('business_supplier_summary', :fs))), 3::bigint,
+  'each correction is logged as CACHE_CORRECTED');
+SELECT test.eq((SELECT count(*) FROM public.system_error_log WHERE id_business = 1 AND error_code = 'CLOSED_BILL_UNBALANCED'
+  AND table_name <> 'reservation'), 0::bigint, 'and only a bill ever raises CLOSED_BILL_UNBALANCED');
+SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['batch', 'product', 'invoice', 'supplier_summary']) k, LATERAL public.fn_reconcile_find(1, k)),
+  0::bigint, 'nothing is left to correct');

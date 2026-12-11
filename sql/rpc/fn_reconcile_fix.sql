@@ -31,22 +31,12 @@ BEGIN
     SELECT pg_catalog.jsonb_build_object('item_left', x.item_left) INTO v_old FROM public.product_finish x WHERE x.id_business = p_id_business AND x.id = p_id FOR UPDATE;
     v_true := public.fn_reconcile_truth(p_id_business, p_kind, p_id);
     IF v_old IS NULL OR v_old = v_true THEN RETURN false; END IF;
-    IF false THEN
-      PERFORM public.log_system_error(p_id_business, 'reconciliation', 'CLOSED_BILL_UNBALANCED', 'a closed bill would not balance with its true numbers; a person must look',
-        pg_catalog.jsonb_build_object('stored', v_old, 'true', v_true), 'critical', 'product_finish', p_id);
-      RETURN false;
-    END IF;
     UPDATE public.product_finish SET item_left = (v_true ->> 'item_left')::numeric WHERE id_business = p_id_business AND id = p_id;
     v_table := 'product_finish';
   ELSIF p_kind = 'product' THEN
     SELECT pg_catalog.jsonb_build_object('item_left', x.item_left) INTO v_old FROM public.product x WHERE x.id_business = p_id_business AND x.id = p_id FOR UPDATE;
     v_true := public.fn_reconcile_truth(p_id_business, p_kind, p_id);
     IF v_old IS NULL OR v_old = v_true THEN RETURN false; END IF;
-    IF false THEN
-      PERFORM public.log_system_error(p_id_business, 'reconciliation', 'CLOSED_BILL_UNBALANCED', 'a closed bill would not balance with its true numbers; a person must look',
-        pg_catalog.jsonb_build_object('stored', v_old, 'true', v_true), 'critical', 'product', p_id);
-      RETURN false;
-    END IF;
     UPDATE public.product SET item_left = (v_true ->> 'item_left')::numeric WHERE id_business = p_id_business AND id = p_id;
     v_table := 'product';
   ELSIF p_kind = 'bill' THEN
@@ -66,44 +56,24 @@ BEGIN
     SELECT pg_catalog.jsonb_build_object('total', x.total, 'total_base', x.total_base, 'final_total', x.final_total, 'final_total_base', x.final_total_base, 'amount_paid', x.amount_paid, 'amount_paid_base', x.amount_paid_base) INTO v_old FROM public.invoice x WHERE x.id_business = p_id_business AND x.id = p_id FOR UPDATE;
     v_true := public.fn_reconcile_truth(p_id_business, p_kind, p_id);
     IF v_old IS NULL OR v_old = v_true THEN RETURN false; END IF;
-    IF false THEN
-      PERFORM public.log_system_error(p_id_business, 'reconciliation', 'CLOSED_BILL_UNBALANCED', 'a closed bill would not balance with its true numbers; a person must look',
-        pg_catalog.jsonb_build_object('stored', v_old, 'true', v_true), 'critical', 'invoice', p_id);
-      RETURN false;
-    END IF;
     UPDATE public.invoice SET total = (v_true ->> 'total')::numeric, total_base = (v_true ->> 'total_base')::numeric, final_total = (v_true ->> 'final_total')::numeric, final_total_base = (v_true ->> 'final_total_base')::numeric, amount_paid = (v_true ->> 'amount_paid')::numeric, amount_paid_base = (v_true ->> 'amount_paid_base')::numeric WHERE id_business = p_id_business AND id = p_id;
     v_table := 'invoice';
   ELSIF p_kind = 'supplier_summary' THEN
     SELECT pg_catalog.jsonb_build_object('total_due', x.total_due, 'total_due_base', x.total_due_base) INTO v_old FROM public.business_supplier_summary x WHERE x.id_business = p_id_business AND x.id = p_id FOR UPDATE;
     v_true := public.fn_reconcile_truth(p_id_business, p_kind, p_id);
     IF v_old IS NULL OR v_old = v_true THEN RETURN false; END IF;
-    IF false THEN
-      PERFORM public.log_system_error(p_id_business, 'reconciliation', 'CLOSED_BILL_UNBALANCED', 'a closed bill would not balance with its true numbers; a person must look',
-        pg_catalog.jsonb_build_object('stored', v_old, 'true', v_true), 'critical', 'business_supplier_summary', p_id);
-      RETURN false;
-    END IF;
     UPDATE public.business_supplier_summary SET total_due = (v_true ->> 'total_due')::numeric, total_due_base = (v_true ->> 'total_due_base')::numeric WHERE id_business = p_id_business AND id = p_id;
     v_table := 'business_supplier_summary';
   ELSIF p_kind = 'summary' THEN
     SELECT pg_catalog.jsonb_build_object('balance', x.balance, 'tips', x.tips, 'debt', x.debt, 'customer_debt', x.customer_debt) INTO v_old FROM public.business_summary x WHERE x.id_business = p_id_business AND x.id_currency = p_id FOR UPDATE;
     v_true := public.fn_reconcile_truth(p_id_business, p_kind, p_id);
     IF v_old IS NULL OR v_old = v_true THEN RETURN false; END IF;
-    IF false THEN
-      PERFORM public.log_system_error(p_id_business, 'reconciliation', 'CLOSED_BILL_UNBALANCED', 'a closed bill would not balance with its true numbers; a person must look',
-        pg_catalog.jsonb_build_object('stored', v_old, 'true', v_true), 'critical', 'business_summary', p_id);
-      RETURN false;
-    END IF;
     UPDATE public.business_summary SET balance = (v_true ->> 'balance')::numeric, tips = (v_true ->> 'tips')::numeric, debt = (v_true ->> 'debt')::numeric, customer_debt = (v_true ->> 'customer_debt')::numeric WHERE id_business = p_id_business AND id_currency = p_id;
     v_table := 'business_summary';
   ELSIF p_kind = 'customer' THEN
     SELECT pg_catalog.jsonb_build_object('debt', x.debt) INTO v_old FROM public.business_customer x WHERE x.id_business = p_id_business AND x.id = p_id FOR UPDATE;
     v_true := public.fn_reconcile_truth(p_id_business, p_kind, p_id);
     IF v_old IS NULL OR v_old = v_true THEN RETURN false; END IF;
-    IF false THEN
-      PERFORM public.log_system_error(p_id_business, 'reconciliation', 'CLOSED_BILL_UNBALANCED', 'a closed bill would not balance with its true numbers; a person must look',
-        pg_catalog.jsonb_build_object('stored', v_old, 'true', v_true), 'critical', 'business_customer', p_id);
-      RETURN false;
-    END IF;
     UPDATE public.business_customer SET debt = (v_true ->> 'debt')::numeric WHERE id_business = p_id_business AND id = p_id;
     v_table := 'business_customer';
   ELSE
