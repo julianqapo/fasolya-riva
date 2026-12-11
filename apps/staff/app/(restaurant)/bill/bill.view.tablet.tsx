@@ -18,7 +18,7 @@ export function BillTablet({ t, language, rtl, s }: ViewProps) {
       <div className={`${styles.page} ${styles.touchPage}`}>
         <section className={styles.main}>
           <SectionChips t={t} language={language} s={s} />
-          <div className={styles.menu}><DishGrid t={t} language={language} s={s} /></div>
+          <div className={styles.menu}><DishGrid t={t} language={language} s={s} touch /></div>
         </section>
         <aside className={styles.bill}>
           <BillHead t={t} language={language} s={s} />

@@ -100,7 +100,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   one (Reject next to Approve), so it never looks like the main action.
 - Fitting the screen (`AppShell`, CLAUDE.md section 6, FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS): on every
   size, phones included, the shell is exactly the screen's height and the page never scrolls (on the phone the top
-  bar, the page and the action bar share it); the sidebar scrolls inside itself,
+  bar, the page and the action bar share it; the action bar slides in and away with the page's actions, never at once); the sidebar scrolls inside itself,
   and its button at the top collapses it to its icons (remembered on the device, `fasolya:sidebar`; a tablet held
   upright always shows the icons). The phone scrolls as a whole. Pages list `sidebarHelp` with their buttons.
 - `Panel` — every part of a page, edge to edge (no rounded card, no gap; a hairline to the part beside or under it): a

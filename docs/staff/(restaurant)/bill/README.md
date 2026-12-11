@@ -138,3 +138,7 @@ currency or put cash in), TIPS_EXCEEDED (cancelling a tip already handed to staf
 ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE, DEBT_ALREADY_PAID, CUSTOMER_REMOVED, CASH_BACK_TOO_BIG, NOT_FOUND, NO_BILL_PRINTER, CURRENCY_INACTIVE (a cancel that would put money back into a currency the owner turned off: "turn it on again in Settings", CURRENCY OFF RULE, 0269; why: the money landed where "Take out" could not reach it), plus the page's own checks before
 sending (BILL_MISSING, AMOUNT_REQUIRED, CUSTOMER_REQUIRED, NAME_REQUIRED, CUSTOMER_NAME_TAKEN, CART_EMPTY, PERCENT_INVALID: a percent above 100; it may have decimals, 12.5 is 12.5%, since the database keeps it as a number with 3 decimals: MONEY IS A NUMBER RULE) and the shared
 ones (NO_PERMISSION, SUBSCRIPTION_EXPIRED, STAFF_INACTIVE, TIMEOUT, OFFLINE); anything else UNKNOWN.
+A bill that cannot be read is said once, in the menu's place, on every screen (2026-12-10): no bill chosen (BILL_MISSING)
+offers **Back to the floor**, any other cause **Try again**; the bill column and the phone's bar step aside, and the menu is
+not shown. Why: the menu is read only for an open bill, so its placeholders pulsed forever, and on a phone, which has no
+bill column, they were all the waiter saw; on a large screen the message ran 79px under the screen.

@@ -92,9 +92,17 @@ export function SectionChips({ t, language, s, phone = false }: Omit<P, "touch" 
 
 /** The dishes as cards (a picture area, the name, the price); a tap puts one under "Not sent yet". On the phone each card is
  *  compact: a small icon square beside the name and price, so about three times as many dishes fit on the screen. */
-export function DishGrid({ t, language, s }: Omit<P, "touch" | "rtl">) {
+export function DishGrid({ t, language, s, touch = false }: Omit<P, "touch" | "rtl"> & { touch?: boolean }) {
   const m = s.menu;
   const cur = m ? { id: 0, code: m.currency.code, symbol: "", isBase: true } : s.base;
+  // a bill that could not be read says so here, the page's main area, on every screen; the menu is never read for it, so
+  // its placeholders would pulse forever (2026-12-10: "No bill was chosen" sat under 8 pulsing cards, and on a phone,
+  // which has no bill column, only the cards showed)
+  if (s.loadError) return (
+    <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
+      {s.loadError.endsWith("BILL_MISSING") ? <Button touch={touch} data-help="obvious" onClick={s.back}>{t("to_floor")}</Button>
+        : retryHelps(s.loadError) && <Button touch={touch} data-help="obvious" onClick={s.retry}>{t("retry")}</Button>}</div>
+  );
   if (s.bill?.isClosed) return <div className={styles.empty}><Icon icon={Lock} /><p>{t("closed_note")}</p></div>;
   if (s.menuError) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.menuError)}</p></div>;
   if (!m) return <div className={styles.grid}>{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} height={64} radius={10} />)}</div>;
@@ -117,10 +125,7 @@ export function DishGrid({ t, language, s }: Omit<P, "touch" | "rtl">) {
 /** The bill: its heading, what is not sent yet, what is in the kitchen, the money taken, the totals and its buttons. */
 export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
   const b = s.bill;
-  if (s.loadError) return (
-    <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
-      {retryHelps(s.loadError) && <Button touch={touch} data-help="obvious" onClick={s.retry}>{t("retry")}</Button>}</div>
-  );
+  if (s.loadError) return null;   // said once, in the menu's place (DishGrid)
   const c = s.base;
   const cur = s.menu ? { id: 0, code: s.menu.currency.code, symbol: "", isBase: true } : c;
   const priceOf = (id: number) => s.menu?.products.find((p) => p.id === id);

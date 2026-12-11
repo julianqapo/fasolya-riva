@@ -12,6 +12,7 @@
 // On every size the shell is exactly the screen's height: the page never scrolls, its parts and the side menu scroll
 // inside themselves, and the side menu collapses to its icons, remembered on the device (CLAUDE.md section 6, FITS THE
 // SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS).
+import { Reveal } from "./Reveal.tsx";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -236,7 +237,8 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
         </header>
         {notices}
         <main className={styles.phoneMain}>{content}</main>
-        {phoneActions && <div className={styles.actionBar}>{phoneActions}</div>}
+        {/* slides away when the page has no action to offer (a bill that could not be read: 2026-12-10), never at once */}
+        <Reveal show={!!phoneActions} className={styles.actionBarSlot}><div className={styles.actionBar}>{phoneActions}</div></Reveal>
         <nav className={styles.tabBar} aria-label={businessName}>
           {tabs.map((n) => (
             <Link key={`${n.href}|${n.label}`} href={n.href} className={[styles.tab, n.active && styles.tabActive].filter(Boolean).join(" ")}
