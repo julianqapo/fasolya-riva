@@ -44,7 +44,7 @@ test("the shared Button spins by itself while the promise its click returned run
   assert.match(src, /const loading = asked \|\| running;/);
 });
 
-test("guard: no staff button that only greys out while its work runs; it returns the promise or has `loading`", () => {
+test("guard: no button, staff or customer app, that only greys out while its work runs; it returns the promise or has `loading`", () => {
   // a <Button …> whose onClick throws its promise away (`void s.x()`) and has no loading= shows nothing while it works
   const found: string[] = [];
   const walk = (dir: string): void => {
@@ -57,11 +57,12 @@ test("guard: no staff button that only greys out while its work runs; it returns
         let depth = 0, end = i;
         for (; end < src.length; end++) { const c = src[end]; if (c === "{") depth++; else if (c === "}") depth--; else if (c === ">" && depth === 0) break; }
         const tag = src.slice(i, end);
-        if (/onClick=\{[^]*?void /.test(tag) && !/loading=/.test(tag)) found.push(`${p.slice(import.meta.dirname.length + 1)}:${src.slice(0, i).split("\n").length}`);
+        if (/onClick=\{[^]*?void /.test(tag) && !/loading=/.test(tag)) found.push(`apps/${p.split("/apps/").pop()}:${src.slice(0, i).split("\n").length}`);
       }
     }
   };
   walk(import.meta.dirname);
+  walk(join(import.meta.dirname, "../../customer/app"));   // owner, 2026-12-10: the customer app too
   assert.deepEqual(found, [], "return the promise from onClick (the Button spins), or pass loading=");
 });
 

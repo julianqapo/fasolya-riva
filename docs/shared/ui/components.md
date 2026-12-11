@@ -55,8 +55,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `Button` — Apple's style, `10px` corners, `34px` high (`36px` touch), as wide as its words (CLAUDE.md rule 17): primary (orange), subtle (a grey fill with dark words and a 1px edge from the text colour at 10%; owner, 2026-12-07: orange words on every quiet button meant orange stopped meaning "press here"; the hairline 2026-12-08: in dark the fill blended into the midnight cards) or danger; `loading`
   keeps its size, shows a spinner and blocks a second tap (one tap = one request, CLAUDE.md section 9); a click handler that
   returns a promise (`onClick={() => s.closeBill()}`) spins the button by itself until it settles (owner, 2026-12-10: the final
-  Close bill only turned grey on a slow line, and the waiter could not tell it was working; shop-pc-review.test.ts refuses a
-  button that throws its promise away with no `loading`); `touch` makes it
+  Close bill only turned grey on a slow line, and the waiter could not tell it was working; apps/staff/app/shop-pc-review.test.ts refuses a
+  button of the staff or customer app that throws its promise away with no `loading`); `touch` makes it
   36px tall with a 48px touch area that does not show (owner, 2026-12-07: drawn 48px tall it looked bigger than the bar or
   header around it); the chips (`Choice`) and the table's sort pickers do the same.
 - `AppShell`'s **Install app** row: under the pages, above the user card (an icon on the narrow rail, a row in the

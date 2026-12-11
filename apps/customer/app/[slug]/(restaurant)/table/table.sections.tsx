@@ -232,7 +232,7 @@ export function People({ t, s, large }: { t: T; s: TableState; large: boolean })
               <div className={ui.grow}>{p.nickname}
                 <div className={`${ui.sub} ${styles.state}`}>{p.table ? <>{t("table_n", { n: p.table })} · </> : null}<i className={`${styles.dot} ${DOT[st]}`} />{t(`state.${st}`)}</div></div>
               <span className={styles.btns}>
-                {st === "none" && <Button data-help="ask-chat" onClick={() => void s.ask(p)}>{t("ask_chat")}</Button>}
+                {st === "none" && <Button data-help="ask-chat" onClick={() => s.ask(p)}>{t("ask_chat")}</Button>}
                 {st === "chat" && c && <Button variant="primary" data-help="open-chat" onClick={() => s.openChat(c)}>{t("open")}</Button>}
                 {st === "in" && c && <>
                   <button type="button" className={styles.round} data-help="answer-chat" aria-label={t("decline")} onClick={() => void s.answer(c, false)}><Icon icon={X} size={16} /></button>
@@ -267,7 +267,7 @@ export function ChatPane({ t, lang, s }: P) {
       <div className={styles.chatHead}>
         <span className={styles.av}>{c.nickname.slice(0, 1)}</span>
         <div className={ui.grow}><b>{c.nickname}</b><span className={ui.sub}>{c.table ? <>{t("table_n", { n: c.table })} · </> : null}{t("deleted_when_leave")}</span></div>
-        <Button data-help="block" onClick={() => void s.block(c)}>{t("block")}</Button>
+        <Button data-help="block" onClick={() => s.block(c)}>{t("block")}</Button>
       </div>
       <div className={styles.msgs} ref={box}>
         {!s.messages ? (s.chatError ? <Failure text={t(s.chatError)} onRetry={() => void s.retryChat()} t={t} /> : <Loading t={t} count={2} />)
@@ -297,7 +297,7 @@ export function TableWindows({ t, lang, s }: P) {
         {err}
       </Modal>
       <Modal open={s.win === "invite"} onClose={s.closeWin} title={t("invite")} icon={QrIcon} context={tableName(t, s.seat?.place)} closeLabel={t("close")} help={{ of: tableWindows.windows.invite, t }}
-        footer={<Button touch variant="primary" data-help="obvious" onClick={() => void s.copyInvite()}>{t("copy_link")}</Button>}>
+        footer={<Button touch variant="primary" data-help="obvious" onClick={() => s.copyInvite()}>{t("copy_link")}</Button>}>
         <div className={styles.qr}>{s.inviteLink && <QrCode text={s.inviteLink} label={t("invite_qr")} size={220} />}</div>
         <ol className={ui.steps}><li>{t("invite.1")}</li><li>{t("invite.2")}</li></ol>
       </Modal>

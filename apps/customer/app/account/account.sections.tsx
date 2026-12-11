@@ -149,7 +149,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         {s.contacts.length > 0 && <div className={ui.inset}>
           {s.contacts.map((c) => (
             <div key={c.id} className={ui.row}><span className={ui.grow} dir="ltr">{c.phone}</span>
-              <Button variant="quietDanger" data-help="obvious" onClick={() => void s.removePhone(c.id)}>{t("remove")}</Button></div>
+              <Button variant="quietDanger" data-help="obvious" onClick={() => s.removePhone(c.id)}>{t("remove")}</Button></div>
           ))}
         </div>}
         <PhoneFields t={t} c={s.fresh} />
@@ -163,7 +163,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         {s.addresses.length > 0 && <div className={ui.inset}>
           {s.addresses.map((a) => (
             <div key={a.id} className={ui.row}><span className={ui.grow}>{[a.street, a.unit, word(a.city, lang)].filter(Boolean).join(", ")}</span>
-              <Button variant="quietDanger" data-help="obvious" onClick={() => void s.removeAddress(a.id)}>{t("remove")}</Button></div>
+              <Button variant="quietDanger" data-help="obvious" onClick={() => s.removeAddress(a.id)}>{t("remove")}</Button></div>
           ))}
         </div>}
         <AddressFields t={t} lang={lang} c={s.fresh} />
@@ -177,8 +177,8 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
             <div key={d.id} className={`${ui.row} ${styles.debt}`}>
               <div className={ui.grow}>{d.placeName}<div className={ui.sub}>{money(d.amount, d.currency, lang)} · {t(`debt.${d.status}`)}</div></div>
               {d.status === "pending" && <>
-                <Button data-help="deny-debt" onClick={() => void s.answerDebt(d, false)}>{t("deny")}</Button>
-                <Button variant="primary" data-help="confirm-debt" onClick={() => void s.answerDebt(d, true)}>{t("confirm")}</Button>
+                <Button data-help="deny-debt" onClick={() => s.answerDebt(d, false)}>{t("deny")}</Button>
+                <Button variant="primary" data-help="confirm-debt" onClick={() => s.answerDebt(d, true)}>{t("confirm")}</Button>
               </>}
             </div>
           ))}
@@ -198,7 +198,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         {s.blocks.length ? <div className={ui.inset}>
           {s.blocks.map((b) => (
             <div key={b.id} className={ui.row}><span className={ui.grow}>{b.nickname}</span>
-              <Button data-help="obvious" onClick={() => void s.unblock(b.id)}>{t("unblock")}</Button></div>
+              <Button data-help="obvious" onClick={() => s.unblock(b.id)}>{t("unblock")}</Button></div>
           ))}
         </div> : <p className={ui.sub}>{t("no_blocks")}</p>}
         {err}

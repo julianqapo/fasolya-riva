@@ -31,7 +31,9 @@ in both modes.
 - The shared `Button` spins by itself while the promise its click returned runs (docs/shared/ui/components.md). The other
   buttons of the window stay grey meanwhile. Why: the final Close bill, Ask for bill, Remove table, Remove discount, Wasted,
   All ready, Add expense kind and Remove supplier only turned grey on a slow line.
-- Checked: `shop-pc-review.test.ts` refuses a staff button that throws its promise away and has no `loading`.
+- The customer app too (owner, 2026-12-10): Ask to chat, Block, Copy link, Try again on a table's link, Remove a phone or an
+  address, Confirm or Deny a debt, Unblock.
+- Checked: `shop-pc-review.test.ts` refuses a button of either app that throws its promise away and has no `loading`.
 
 ## Empty lists never point at a button the login cannot press
 - "No customers yet. Tap Add customer." shows only to a login that may add one; any other login sees "No customers yet."

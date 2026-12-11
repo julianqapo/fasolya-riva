@@ -13,7 +13,7 @@ export function JoinBody({ t, s }: { t: T; s: JoinState }) {
     s.error
       ? <Empty icon={Armchair} title={t("failed")} line={t(s.error)} action={<>
           <Button touch data-help="to-place" onClick={s.toPlace}>{t("to_menu")}</Button>
-          <Button touch variant="primary" data-help="retry" onClick={() => void s.retry()}>{t("try_again")}</Button>
+          <Button touch variant="primary" data-help="retry" onClick={() => s.retry()}>{t("try_again")}</Button>
         </>} />
       : <Empty icon={Armchair} title={t("joining")} line={t("joining_line")} />
   );
