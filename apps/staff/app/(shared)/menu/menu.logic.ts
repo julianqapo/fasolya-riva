@@ -1,6 +1,7 @@
 // apps/staff/app/(shared)/menu/menu.logic.ts — the Menu page's state and actions: the sections (All, then each, as chips),
 // the products as a table loaded 50 at a time and sorted by the column tapped (the database sorts, pages and counts:
-// list_menu_products, TABLE READ RULE), the product shown in the detail column, the product form (name in the four languages, section, unit, kitchen or stock, price,
+// list_menu_products, TABLE READ RULE), the product shown in the detail column, the menu's QR code (the business's own
+// page go.fasolya.com/<slug>, for customers to scan and look without an account; Copy link, Download to print), the product form (name in the four languages, section, unit, kitchen or stock, price,
 // cost, sold now), the product's photos (menu.photos.ts), the section window, removing, and the quick "sold now" switch in the list. Data only through
 // useServices() (CLAUDE.md section 5). No JSX.
 "use client";
@@ -18,6 +19,9 @@ import { joinPage } from "@fasolya/ui/table-pages";
 import { menuHelp } from "./menu.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 import { useOnReturn } from "../../on-return.ts";
+import { useSession } from "../../session.tsx";
+import { placeLink } from "../../customer-link.ts";
+import { qrPng, saveFile } from "@fasolya/ui/qr-image";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -67,6 +71,23 @@ export function useMenu(t: T, language: Language) {
   // again" sends the same one, so nothing is added twice
   const productKey = useRef<string | null>(null);
   const sectionKey = useRef<string | null>(null);
+
+  // the menu's QR code (owner, 2026-12-11): the business's own page, which anyone may open without an account and order
+  // from only once signed in (sql/RULES.md: LOOK BEFORE SIGNING IN). Its link comes from the login's business, so it never
+  // waits for the menu; changes nothing, so it works in the view-only cloud copy of a hybrid business too.
+  const { session } = useSession();
+  const menuLink = session?.business.slug ? placeLink(session.business.slug) : null;
+  const [qrFrom, setQrFrom] = useState<DOMRect | null | false>(false);   // false = closed; else where it grows from
+  const copyMenuLink = useCallback(async () => {
+    if (!menuLink) return;
+    try { await navigator.clipboard.writeText(menuLink); toast(t("toast.copied")); }
+    catch { toast(t("toast.copy_failed")); }   // a plain http page (emergency mode) has no clipboard: the link stays on screen
+  }, [menuLink, toast, t]);
+  const downloadQr = useCallback(async () => {
+    if (!menuLink || !session) return;
+    try { saveFile(await qrPng(menuLink), `${session.business.slug}-menu-qr.png`); }
+    catch { toast(t("toast.download_failed"), "danger"); }
+  }, [menuLink, session, toast, t]);
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) { setLoadError(null); setData(null); }
@@ -292,6 +313,8 @@ export function useMenu(t: T, language: Language) {
     switching, toggleActive,
     sectionForm, openSection, setSectionName, saveSection, closeSection: () => setSectionForm(null), sectionProblem,
     removing, removingName, askRemove, confirmRemove, cancelRemove: () => setRemoving(null), removeProblem, name, photos,
+    menuLink, qrOpen: qrFrom !== false, qrFrom: qrFrom || null, openQr: (from: DOMRect | null) => setQrFrom(from), closeQr: () => setQrFrom(false),
+    copyMenuLink, downloadQr,
   };
 }
 export type MenuState = ReturnType<typeof useMenu>;

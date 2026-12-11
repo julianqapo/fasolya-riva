@@ -127,7 +127,8 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
     return [...seen.entries()].map(([id, name]) => ({ id, name, count: dishes.filter((d) => d.idSection === id).length }));
   }, [dishes]);
   const contact = contacts.find((c) => c.id === contactId) ?? null, address = addresses.find((a) => a.id === addressId) ?? null;
-  // a visitor who is not signed in may tap Place order: it sends them to sign in, and back here to choose (they have none yet)
+  // a visitor's Add asks them to sign in first ([slug].visitor.ts), so only a basket kept from before signing out reaches
+  // Place order without an account: it sends them to sign in, and back here to choose (they have none yet)
   const canOrder = !!place && place.takesOrders && count > 0 && (kind !== "delivery" || !signedIn || (!!contact && !!address))
     && (kind !== "on_site" || atTable);
 

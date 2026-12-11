@@ -14,7 +14,19 @@ first job after sign-up: nothing can be sold until a product has a price.
 
 ## What the owner sees and does
 As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
-- **The top bar:** at its end, beside the `?`: the search (every section, every language), + Section and + Product, small.
+- **The top bar:** at its end, beside the `?`: the search (every section, every language), **Menu QR**, + Section and
+  + Product, small (the phone: Menu QR and + Section under the large title).
+- **Menu QR (owner, 2026-12-11):** opens a window with the QR code of the business's own page, `go.fasolya.com/<link name>`
+  (`apps/staff/app/customer-link.ts`, the same address as Settings' Copy link), the link written under it, **Copy link**
+  and **Download**, which saves the code as a PNG named `<link name>-menu-qr.png`, black on white, about 800px, to print
+  for the tables, the counter or the window (`shared/ui/qr-image.ts`). A customer scans it with their phone's camera and
+  taps the link: the whole menu opens, with or without an account; tapping Add without one asks them to sign in, and
+  nothing goes in a basket (customer app, [the place's page](../../../customer/[slug]/README.md); sql/RULES.md: LOOK
+  BEFORE SIGNING IN). Every staff member may use it (no permission: it only shows the public link), and it stays usable in
+  a hybrid business's view-only cloud copy, since it changes nothing. The link comes from the login's business, so it
+  never waits for the menu to load. Why: a customer who only wants to look at the menu should not have to make an account
+  or sit at an open bill first. Answers: none from the database; a copy that fails says to write the link down from the
+  window (a plain http page, the shop PC's emergency page, has no clipboard), and a download that fails says to try again.
 - **Sections:** chips under the top bar: All, then each; the chosen one orange, with a pencil to rename it or, when it
   holds no product, remove it (the database refuses a section that is not empty: SECTION EMPTY RULE).
 - **Products (large screen):** the shared Table (STRICT SCREEN RULES 18): Product, Section, Kind (made here or bought),

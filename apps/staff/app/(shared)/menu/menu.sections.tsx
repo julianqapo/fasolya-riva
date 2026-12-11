@@ -3,15 +3,16 @@
 // as chips (All, then each; the chosen one can be renamed); the products as the shared Table (large screen: Product,
 // Section, Kind, Price, Kitchen cost, In stock, Off; 50 at a time, sorted by the heading tapped) or a list (tablet, phone);
 // the chosen product in the detail column (its photos, its name in each language, its money, On sale, Remove, Change
-// price, Edit); and the windows (the product, a section, removing, adding a photo, one photo). Props in, callbacks out; no data access.
+// price, Edit); and the windows (the product, a section, removing, adding a photo, one photo, the menu's QR code). Props in, callbacks out; no data access.
 import { AnimatePresence, m } from "motion/react";
-import { ImageOff, ImagePlus, ChefHat, ChevronDown, ChevronLeft, ChevronRight, Package, Pencil, Plus, TriangleAlert, Trash2, UtensilsCrossed, FolderPlus, Languages } from "lucide-react";
+import { ImageOff, ImagePlus, ChefHat, ChevronDown, ChevronLeft, ChevronRight, Package, Pencil, Plus, TriangleAlert, Trash2, UtensilsCrossed, FolderPlus, Languages, Copy, Download, QrCode as QrIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Modal } from "@fasolya/ui/components/Modal";
+import { QrCode } from "@fasolya/ui/components/QrCode";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Select } from "@fasolya/ui/components/Select";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
@@ -39,11 +40,19 @@ export function TopTools({ t, s, search = true, add = true }: Pick<P, "t" | "s">
   return (
     <div className={styles.tools}>
       {search && <SearchField t={t} s={s} />}
+      <MenuQrButton t={t} s={s} />
       <Button className={styles.small} data-help="section-add" onClick={(e) => s.openSection(null, e.currentTarget.getBoundingClientRect())}>
         <Icon icon={FolderPlus} />{t("section.add")}</Button>
       {add && <AddProduct t={t} s={s} />}
     </div>
   );
+}
+
+/** The menu's QR code, small in the top bar on every screen: any staff member shows it to a customer, or opens it to save
+ *  it for printing (owner, 2026-12-11). It changes nothing, so it stays usable in a hybrid business's view-only cloud copy. */
+export function MenuQrButton({ t, s }: Pick<P, "t" | "s">) {
+  return <Button className={styles.small} viewOnlyOk data-help="menu-qr" disabled={!s.menuLink}
+    onClick={(e) => s.openQr(e.currentTarget.getBoundingClientRect())}><Icon icon={QrIcon} />{t("qr.button")}</Button>;
 }
 
 /** + Product: small in the top bar, or under the thumb in the phone's action bar. */
@@ -413,6 +422,27 @@ export function RemoveModal({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
       <Reveal show={!!s.removeProblem} gap={16}>
         <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.removeProblem ? t(errorKey(s.removeProblem)) : ""}</p>
       </Reveal>
+    </Modal>
+  );
+}
+
+/** The menu's QR code (owner, 2026-12-11): the business's own page, go.fasolya.com/<slug>. A customer scans it with their
+ *  phone's camera and taps the link it shows: the whole menu opens, with or without an account; ordering asks them to sign
+ *  in (sql/RULES.md: LOOK BEFORE SIGNING IN). The link is written under it, with Copy link and Download, which saves the
+ *  code as an image to print for the tables or the window. Always dark squares on a light card (QrCode), in both themes. */
+export function QrWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
+  return (
+    <Modal help={{ of: menuWindows.windows.qr, t }} open={s.qrOpen} onClose={s.closeQr} title={t("qr.title")} icon={QrIcon}
+      context={t("title")} closeLabel={t("close")} origin={s.qrFrom}
+      footer={<div className={styles.actions}>
+        <Button touch={touch} viewOnlyOk data-help="obvious" onClick={() => s.copyMenuLink()}><Icon icon={Copy} />{t("qr.copy")}</Button>
+        <Button variant="primary" touch={touch} viewOnlyOk data-help="qr-download" onClick={() => s.downloadQr()}><Icon icon={Download} />{t("qr.download")}</Button>
+      </div>}>
+      <div className={styles.form}>
+        <div className={styles.qrBox}>{s.menuLink && <QrCode text={s.menuLink} label={t("qr.title")} size={220} />}</div>
+        <p className={styles.qrLink} dir="ltr">{s.menuLink}</p>
+        <p className={styles.hint}>{t("qr.hint")}</p>
+      </div>
     </Modal>
   );
 }

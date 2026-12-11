@@ -28,6 +28,8 @@ const entries: HelpEntry[] = [
       warnings: ["help.product_remove.warning"], needs: ["manage_menu"] },
     { id: "remove-confirm", title: "help.remove_confirm.title", summary: "help.remove_confirm.summary", steps: ["help.remove_confirm.step.1"],
       warnings: ["help.remove_confirm.warning"], needs: ["manage_menu"] },
+    { id: "menu-qr", title: "qr.button", summary: "help.menu_qr.summary", steps: ["help.menu_qr.step.1", "help.menu_qr.step.2"] },
+    { id: "qr-download", title: "qr.download", summary: "help.qr_download.summary", steps: ["help.qr_download.step.1"] },
     tableHelp,
     installHelp,
     sidebarHelp,
@@ -41,7 +43,7 @@ const win = (name: string, opener: string, ids: string[]): PageHelp => {
   return { page: `menu/${name}`, title: o.title, purpose: o.summary, steps: [], notes: [], buttons: pick(ids) };
 };
 /** Buttons drawn only inside a window: explained by that window's "?", not the page's. */
-const onlyInWindows = new Set(["description-languages", "kind-kitchen", "kind-stock", "name-languages", "photo-choose", "photo-remove", "photo-save", "remove-confirm", "section-remove", "section-save"]);
+const onlyInWindows = new Set(["description-languages", "kind-kitchen", "kind-stock", "name-languages", "photo-choose", "photo-remove", "photo-save", "qr-download", "remove-confirm", "section-remove", "section-save"]);
 
 export const menuWindows = {
   windows: {
@@ -50,6 +52,7 @@ export const menuWindows = {
     product: win("product", "product-edit", ["description-languages", "name-languages", "kind-kitchen", "kind-stock", "product-active", "product-remove"]),
     section: win("section", "section-edit", ["description-languages", "name-languages", "section-remove", "section-save"]),
     remove: win("remove", "product-remove", ["remove-confirm"]),
+    qr: win("qr", "menu-qr", ["qr-download"]),
   },
 };
 

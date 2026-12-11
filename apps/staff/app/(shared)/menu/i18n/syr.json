@@ -173,5 +173,18 @@
   "field.description_languages": "ܬܘܨܝܦܐ ܒܠܫܢ̈ܐ ܐܚܪ̈ܢܐ",
   "help.description.summary": "ܣܛܪܐ ܟܪܝܐ ܬܚܝܬ ܫܡܐ ܕܡܐܟܘܠܬܐ ܒܐܦܠܝܩܐܝܬܐ ܕܙܒܘܢ̈ܐ.",
   "help.description.step.1": "ܠܟܠ ܝܬܝܪ 120 ܐܬ̈ܘܬܐ؛ ܫܒܘܩ ܠܗ ܣܦܝܩܐ ܐܢ ܠܐ ܨܒܐ ܐܢܬ.",
-  "error.DESCRIPTION_TOO_LONG": "ܬܘܨܝܦܐ ܐܪܝܟ ܛܒ: ܠܟܠ ܝܬܝܪ 120 ܐܬ̈ܘܬܐ ܒܟܠ ܠܫܢܐ."
+  "error.DESCRIPTION_TOO_LONG": "ܬܘܨܝܦܐ ܐܪܝܟ ܛܒ: ܠܟܠ ܝܬܝܪ 120 ܐܬ̈ܘܬܐ ܒܟܠ ܠܫܢܐ.",
+  "qr.button": "QR ܕܡܢܝܘ",
+  "qr.title": "ܪܘܫܡܐ QR ܕܡܢܝܘ",
+  "qr.copy": "ܢܣܘܚ ܐܣܘܪܐ",
+  "qr.download": "ܐܚܬ",
+  "qr.hint": "ܙܒܘܢ̈ܐ ܒܨܝܢ ܠܗ ܒܩܡܪܐ ܕܬܠܝܦܘܢܗܘܢ ܠܡܚܙܐ ܡܢܝܘ ܕܝܠܟ. ܠܡܦܩܕ، ܥܐܠܝܢ.",
+  "toast.copied": "ܐܣܘܪܐ ܐܬܢܣܚ.",
+  "toast.copy_failed": "ܠܐ ܐܬܢܣܚ. ܟܬܘܒ ܐܣܘܪܐ ܡܢ ܟܘܬܐ.",
+  "toast.download_failed": "ܨܘܪܬܐ ܠܐ ܐܬܢܛܪܬ. ܢܣܝ ܬܘܒ.",
+  "help.menu_qr.summary": "ܡܚܘܐ ܪܘܫܡܐ QR ܕܡܢܝܘ ܕܝܠܟ. ܟܠ ܐܢܫ ܡܨܐ ܒܨܐ ܠܗ ܠܡܚܙܐ ܡܢܝܘ، ܐܦ ܕܠܐ ܚܘܫܒܢܐ.",
+  "help.menu_qr.step.1": "ܚܘܝ ܠܗ ܠܙܒܘܢܐ، ܐܘ ܫܒܘܩ ܕܢܒܨܐ ܠܗ ܡܢ ܡܚܙܝܬܐ.",
+  "help.menu_qr.step.2": "ܠܡܦܩܕ ܡܢܗ، ܙܒܘܢܐ ܥܐܠ.",
+  "help.qr_download.summary": "ܢܛܪ ܪܘܫܡܐ QR ܐܝܟ ܨܘܪܬܐ، ܡܛܝܒܐ ܠܛܒܥܐ.",
+  "help.qr_download.step.1": "ܛܒܘܥ ܠܗ ܠܦܬܘܪ̈ܐ ܕܝܠܟ ܐܘ ܠܟܘܬܐ."
 }

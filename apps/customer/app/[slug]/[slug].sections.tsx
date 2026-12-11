@@ -1,11 +1,16 @@
 // apps/customer/app/[slug]/[slug].sections.tsx — a place's page's own parts: what shows while it loads, for a link no
-// place has, a closed place or a type not open in the app yet, and the pin star. Props in, callbacks out.
-import { Store } from "lucide-react";
+// place has, a closed place or a type not open in the app yet, the pin star, and "Sign in to order" (a visitor's Add).
+// Props in, callbacks out.
+import { LogIn, Store } from "lucide-react";
+import { Button } from "@fasolya/ui/components/Button";
+import { Modal } from "@fasolya/ui/components/Modal";
 import type { Language } from "@fasolya/ui/i18n";
 import { Empty, Loading, PageFailure, PinStar } from "../ui.tsx";
 import type { Seat } from "@fasolya/services/customer";
 import type { T } from "../customer-shell.tsx";
 import type { PlacePageState } from "./[slug].logic.ts";
+import { placeWindows } from "./[slug].help.ts";
+import ui from "../ui.module.css";
 
 export type ViewProps = { t: T; rtl: boolean; lang: Language; s: PlacePageState; seat: Seat | null };
 
@@ -22,4 +27,20 @@ export function Status({ t, s }: { t: T; s: PlacePageState }) {
 
 export function Star({ t, s }: { t: T; s: PlacePageState }) {
   return <PinStar on={s.pinned} onPin={() => void s.pin()} t={t} />;
+}
+
+/** A visitor tapped Add (owner, 2026-12-11): the whole menu is theirs to look at, but ordering needs an account. Sign in
+ *  opens the login and comes back to this menu; Not now leaves them looking. Nothing went into a basket. */
+export function SignInWindow({ t, s }: { t: T; s: PlacePageState }) {
+  return (
+    <Modal open={s.askSignIn} onClose={s.closeSignIn} title={t("sign_in.title")} icon={LogIn} context={s.o.place?.name ?? ""} closeLabel={t("close")}
+      help={{ of: placeWindows.windows.sign_in, t }}
+      footer={<><Button touch data-help="obvious" onClick={s.closeSignIn}>{t("not_now")}</Button>
+        <Button touch variant="primary" data-help="sign-in" onClick={s.goSignIn}>{t("sign_in.go")}</Button></>}>
+      <div className={ui.form}>
+        <p className={ui.flush}>{t("sign_in.line")}</p>
+        <p className={`${ui.sub} ${ui.flush}`}>{t("sign_in.back")}</p>
+      </div>
+    </Modal>
+  );
 }

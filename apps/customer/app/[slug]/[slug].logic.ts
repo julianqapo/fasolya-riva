@@ -1,6 +1,7 @@
 // apps/customer/app/[slug]/[slug].logic.ts — a place's own page, go.fasolya.com/<organization_slug> (a QR code, a
-// shared link): anyone may look at it, signed in or not (BUSINESS DIRECTORY RULE: LOOK BEFORE SIGNING IN); an account is
-// needed only to order (Place order sends a visitor to the login page and back). Its menu and the order: useOrder
+// shared link, the staff Menu page's QR code): anyone may look at the whole menu, signed in or not (BUSINESS DIRECTORY RULE:
+// LOOK BEFORE SIGNING IN); an account is needed only to order: a visitor's Add opens "Sign in to order" instead of filling a
+// basket (owner, 2026-12-11), and its Sign in goes to the login page and back here. Its menu and the order: useOrder
 // (order.logic.ts). Here: the pin star (search_businesses tells whether it is pinned), the phone's order screen, and
 // after an order, Orders. Data only through useCustomerServices().
 "use client";
@@ -14,6 +15,7 @@ import { useSession } from "../session.tsx";
 import { typeOf } from "../../business-types/index.ts";
 import { useStored } from "@fasolya/ui/stored";
 import { OPENED_PLACE } from "../customer-shell.tsx";
+import { addAnswer } from "./[slug].visitor.ts";
 
 export function usePlacePage(slug: string, t: (k: string, v?: Record<string, string | number>) => string) {
   const o = useOrder(slug);
@@ -43,6 +45,18 @@ export function usePlacePage(slug: string, t: (k: string, v?: Record<string, str
     return false;
   }, [o, ready, failed, retry, router, slug, toast, t]);
 
+  // a visitor's Add (owner, 2026-12-11): nothing goes in a basket; "Sign in to order" opens, and its Sign in goes to the
+  // login and back to this menu. Why: a visitor could fill a whole basket and only learn at Place order that ordering needs
+  // an account. A sign-in not read yet sends nobody away and asks nothing (signedIn above: it says loading, or why not).
+  const [askSignIn, setAskSignIn] = useState(false);
+  const add = useCallback((id: number) => {
+    const a = addAnswer(o.signedIn, ready);
+    if (a === "add") o.add(id);
+    else if (a === "ask_sign_in") setAskSignIn(true);
+    else signedIn();   // still reading the sign-in: says loading, or why it could not be read
+  }, [o, ready, signedIn]);
+  const goSignIn = useCallback(() => { setAskSignIn(false); signedIn(); }, [signedIn]);
+
   const pin = useCallback(async () => {
     if (!o.place || !signedIn()) return;
     const on = !pinned;
@@ -58,7 +72,7 @@ export function usePlacePage(slug: string, t: (k: string, v?: Record<string, str
     if (sent) { setOrderOpen(false); toast(t(sent === "already" ? "order_already_sent" : "order_sent", { name })); router.push("/orders"); }
   }, [o, signedIn, router, toast, t]);
 
-  return { o, pinned, pin, orderOpen, openOrder: () => setOrderOpen(true), closeOrder: () => setOrderOpen(false), placeOrder,
+  return { o: { ...o, add }, askSignIn, closeSignIn: () => setAskSignIn(false), goSignIn, pinned, pin, orderOpen, openOrder: () => setOrderOpen(true), closeOrder: () => setOrderOpen(false), placeOrder,
     supported: !!o.place && !!typeOf(o.place.type), back: () => router.push("/") };
 }
 export type PlacePageState = ReturnType<typeof usePlacePage>;

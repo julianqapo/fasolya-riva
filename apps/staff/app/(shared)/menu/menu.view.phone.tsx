@@ -7,7 +7,7 @@ import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { staffNav } from "../../../business-types/nav.ts";
 import { menuHelp } from "./menu.help.ts";
-import { AddPhotoWindow, MenuList, PhotoWindow, ProductDetail, ProductWindow, RemoveModal, SearchField, SectionChips, SectionModal, TopTools, AddProduct } from "./menu.sections.tsx";
+import { AddPhotoWindow, MenuList, PhotoWindow, ProductDetail, ProductWindow, QrWindow, RemoveModal, SearchField, SectionChips, SectionModal, TopTools, AddProduct } from "./menu.sections.tsx";
 import type { ViewProps } from "./menu.view.shared.ts";
 import styles from "./menu.module.css";
 
@@ -31,6 +31,7 @@ export function MenuPhone({ t, language, rtl, s }: ViewProps) {
       <RemoveModal t={t} s={s} touch />
       <AddPhotoWindow t={t} s={s} touch />
       <PhotoWindow t={t} s={s} touch />
+      <QrWindow t={t} s={s} touch />
     </StaffShell>
   );
 }
