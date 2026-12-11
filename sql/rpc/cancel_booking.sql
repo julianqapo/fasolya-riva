@@ -2,7 +2,8 @@
 --
 -- RUNS ON:   both
 -- PURPOSE:   Marks a booking cancelled or a no-show. Refused while its deposit bill is open: staff first give the deposit
---            back or keep it as a fee and close that bill (BOOKING DEPOSIT RULE).
+--            back or keep it as a fee and close that bill (BOOKING DEPOSIT RULE), which ends the booking by itself
+--            (BOOKING ENDS WITH ITS BILL RULE, 0282); so this is for a booking with no deposit bill.
 -- INPUTS:    the booking; 'cancelled' or 'no_show'; a note
 -- OUTPUT:    {"id": the row}
 -- TABLES:    booking (lock, update), reservation (read), log

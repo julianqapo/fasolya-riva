@@ -138,6 +138,9 @@
 --                                      back to NULL once the bill is paid in full or closed (0125), sync pushes included
 --   trg_reservation_print_wait  BEFORE UPDATE, skips sync pushes → triggers/fn_reservation_print_wait.sql: the bill or the
 --                                      receipt waits for the bills printer (BILL PRINT RULE, 0241)
+--   trg_reservation_end_booking AFTER UPDATE OF is_discharged, skips sync pushes → triggers/fn_reservation_end_booking.sql:
+--                                      a booking's deposit bill closing ends a pending booking (BOOKING ENDS WITH ITS BILL
+--                                      RULE, 0282)
 -- FUNCTIONS:     rpc/open_bill.sql, rpc/open_booking_bill.sql, rpc/mark_booking_arrived.sql, rpc/set_bill_request.sql,
 --                rpc/ask_for_bill.sql (cloud), rpc/move_bill.sql (id_place, 0125),
 --                rpc/close_bill.sql, rpc/approve_online_order.sql, the corrections, rpc/get_my_bill.sql,

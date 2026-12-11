@@ -42,4 +42,7 @@ shared ones; anything else UNKNOWN.
 Times are typed and shown in the business's own time zone (`shared/services/zone.ts`), wherever the device is, the same as the day buckets. Why: a booking typed as 21:00 on a phone set to another
 zone must still mean 21:00 at the restaurant.
 Giving a deposit back, or keeping it as a fee, is done on the booking's bill (the Bill page), which opens from the Floor
-once the booking has a table.
+once the booking has a table. Closing that bill ends a waiting booking by itself: Cancelled before its time, No-show after
+(BOOKING ENDS WITH ITS BILL RULE, 0282). Why: a booking has only one bill; closed, it can take no more deposit, and the
+booking kept holding its table. Example: a deposit given back, the bill closed: the booking shows Cancelled and its table is
+free; if the customer still comes, make a new booking.

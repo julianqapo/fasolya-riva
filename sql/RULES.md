@@ -5377,7 +5377,8 @@ a clinic visit, a restaurant event) is a normal payment on the guest's bill, ope
     paid by card goes back to the card, CASH BACK RULE), or keep
     it by adding the business's fee item (e.g. "No-show fee" or one room night, a normal
     product with its own price) and then close_bill: anything paid above the fee is given
-    back, and a fee above the deposit is collected or left as debt, as on any bill.
+    back, and a fee above the deposit is collected or left as debt, as on any bill. Closing the bill ends the
+    booking by itself (BOOKING ENDS WITH ITS BILL RULE, below).
   Why: a deposit is a payment that arrives early. On the bill, the drawer, currency,
   cancel, correct, refund, sync and the nightly checks already work; a separate deposit
   table would be a second payment system that every money check must also read.
@@ -5389,6 +5390,17 @@ a clinic visit, a restaurant event) is a normal payment on the guest's bill, ope
   (Replaced: "booking does NOT create a bill, does NOT hold money", "No FK between them",
   "no link, no merge": a booking deposit had nowhere to go, so the cash was in the drawer
   and the system knew nothing about it.)
+  BOOKING ENDS WITH ITS BILL RULE (owner, 2026-12-10; 0282): when a booking's deposit bill closes
+  (reservation.is_discharged becomes true) while booking.status = 'pending', the booking ends with it:
+  booking.status = 'cancelled' before booking.booked_for, 'no_show' from then on; booking.cancelled_at = now,
+  booking.id_staff empty (the system did it). An arrived booking is left alone. Held by the table
+  (trg_reservation_end_booking), so every way a bill closes ends its booking; skipped for sync pushes, since the
+  shop PC's booking change arrives by sync on its own.
+  Why: a booking has only one bill (reservation.id_booking is unique), so a closed one can take no more deposit,
+  and the booking stayed 'pending', holding its table and time. Example: a booking pays a 20,000 deposit and staff
+  close its bill: a new booking at the same table and time was refused (BOOKING_OVERLAP). Now the booking is
+  'cancelled', the table is free, and if the customer still comes, staff make a new booking.
+  Why the time decides: closed before the booking's time, the customer cancelled; after it, they did not come.
 #############################################################################
 
 

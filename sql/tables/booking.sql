@@ -66,7 +66,9 @@
 --   trg_booking_guard  BEFORE UPDATE → triggers/fn_booking_guard.sql: only a pending booking changes; no cancel with an
 --                               open deposit bill (DATABASE IS THE GATE RULE, 0068)
 -- FUNCTIONS:     rpc/create_booking.sql, rpc/update_booking.sql, rpc/open_booking_bill.sql,
---                rpc/mark_booking_arrived.sql, rpc/cancel_booking.sql; rpc/list_bookings.sql (reads)
+--                rpc/mark_booking_arrived.sql, rpc/cancel_booking.sql; rpc/list_bookings.sql (reads);
+--                triggers/fn_reservation_end_booking.sql (its deposit bill closing ends a pending booking: BOOKING ENDS
+--                WITH ITS BILL RULE, 0282)
 -- RULES:
 --   CHECK arrived_at set exactly when 'arrived'; cancelled_at set exactly when 'cancelled' or 'no_show'.
 --   CHECK departure after arrival time when given; people_count > 0 when given.
