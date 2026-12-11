@@ -117,6 +117,11 @@ kitchen, what was paid, what is left, and closing it.
   dishes waiting are cleared and the payment's amount goes back to what is due. Why: a new key would save it twice.
   Example: 20,000 is saved but its reply is lost; changed to 25,000 and tapped again, the bill shows the 20,000 instead
   of taking 45,000.
+- A key is kept until its action is saved, also when its window is closed and opened again, and after any failed try the
+  bill is read again (2026-12-11, `bill.pay-again.test.ts`). Why: opening Pay made a new key, and the window still showed
+  what was left before. Example: reservation.final_total 50,000; reservation_transaction.amount 20,000 is saved but its
+  reply is lost; the cashier closed Pay, opened it, saw 50,000 left and saved 20,000 again: reservation.paid 40,000 for
+  20,000 handed over, and the table paid 30,000 for a 50,000 bill. Now the second Save sends the same key and saves nothing.
 
 ## Each device
 - Large screen and tablet: the menu fills the page, the bill is a fixed 340px column beside it split by a hairline;

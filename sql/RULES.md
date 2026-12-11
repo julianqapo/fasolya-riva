@@ -463,9 +463,13 @@ WRITE-FLOW RULE:
       cashier taps "Try again" and a second 20,000 row was saved: reservation.paid 40,000, and
       the drawer (business_summary.balance) 20,000 more than it holds.
     - The fix: when staff or a customer tap a button that saves something, the app makes one
-      random key for that tap (crypto.randomUUID()) and keeps it IN MEMORY only, never in the
+      random key for that tap (newRequestKey, shared/services/request-key.ts: crypto.getRandomValues, never
+      crypto.randomUUID, which the emergency page's plain http does not allow) and keeps it IN MEMORY only, never in the
       browser's storage. "Try again" sends the same key. Once the reply says "saved", the app
-      forgets it; the next tap gets a new key. If the app is closed before the reply, the key is
+      forgets it; the next tap gets a new key. Closing the window is not forgetting it: the key stays until the
+      action is saved (2026-12-11). Example: reservation_transaction.amount 20,000 is saved, its reply lost; the cashier
+      closes Pay, opens it and saves 20,000 again: the same key, so reservation.paid stays 20,000, not 40,000.
+      If the app is closed before the reply, the key is
       gone and a new tap is a new action (owner's decision: staff then check the bill and cancel a
       duplicate, cancel_transaction, cancel_order_line, cancel_movement).
     - In the database: every function that adds rows takes p_request_key uuid (the list: the

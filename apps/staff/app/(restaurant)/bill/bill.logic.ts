@@ -120,6 +120,9 @@ export function useBill(t: T, language: string) {
   // it is never sent again: the bill reloads to show what was saved, and the next tap gets a new key. Why: a new key for an
   // edited retry would save the payment twice. Example: 20,000 is saved but its reply is lost; the cashier changes it to
   // 25,000 and taps again: refused, and the bill shows the 20,000 instead of taking 45,000.
+  // A key is forgotten only once its action is saved (or refused as REUSED), never when its window closes (2026-12-11).
+  // Why: opening Pay again made a new key. Example: reservation_transaction.amount 20,000 is saved, its reply lost; the
+  // cashier closes Pay, opens it and saves 20,000 again: reservation.paid became 40,000 for 20,000 handed over.
   const keys = useRef(new Map<string, string>());
   const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
 
@@ -156,15 +159,11 @@ export function useBill(t: T, language: string) {
   const open = useCallback((w: BillWindow, from: DOMRect | null = null) => {
     fromSheet.current = w.kind !== "sheet" && win?.kind === "sheet";
     setProblem(null); setOrigin(from); setWin(w);
-    if (w.kind === "add") {
-      keys.current.delete("send");
-      if (!menu) loadMenu();
-    }
+    if (w.kind === "add" && !menu) loadMenu();
     if (w.kind === "discount") setDiscountForm(bill?.discount
       ? { type: bill.discount.type, value: bill.discount.type === "percent" ? String(bill.discount.value) : amountText(bill.discount.value) }
       : { type: "percent", value: "" });
     if (w.kind === "pay" || w.kind === "close") {
-      keys.current.delete("pay"); keys.current.delete("close");
       setPay({ idCurrency: base?.id ?? 0, method: "cash", amount: left ? amountText(left) : "" }); setPayAuto(true);
       setExtraWay(null); setBack(""); setChangeCurrency(null); setDebt(""); setWriteOff(""); setRefundMethod("cash"); setRefundCurrency(null);
       setWay("pay"); setNote(""); setCustomer(null); setCustomerSearch(""); setNewCustomer({ name: "", phone: "" });
@@ -179,13 +178,15 @@ export function useBill(t: T, language: string) {
     code === "COST_MISSING" && names ? t("error.COST_MISSING_named", { name: names }) : t(errorKey(code));
   const fail = (e: unknown, what?: string) => {
     const c = errorCode(e); setProblem(c);
+    // any failure: the bill is read again, since a lost reply may have been saved. Why: the window kept "50,000 left" after
+    // reservation_transaction.amount 20,000 was saved, so the cashier typed it again
+    void load(true).catch(() => undefined);
     if (c !== "REQUEST_KEY_REUSED") return;
     // the first try was saved: what was typed since is not sent again by the next tap (it would be saved twice); the
     // dishes waiting are cleared and the payment's amount goes back to what is due now, shown on the reloaded bill
     if (what) keys.current.delete(what);
     if (what === "send") setCart([]);
     if (what === "pay") { setPayAuto(true); setExtraWay(null); setBack(""); }
-    void load(true).catch(() => undefined);
   };
 
   // ── "Wants bill" and Move (the phone has them here; the Floor's details column on a tablet and a large screen) ──
