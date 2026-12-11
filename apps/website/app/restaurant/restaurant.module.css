@@ -98,7 +98,7 @@
 .groups button.on { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--elev-1); }
 .groups button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .shell[data-layout="tablet"] .groups button, .pshell .groups button { min-height: 44px; }
-.featureList { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; gap: clamp(2px, 0.6dvh, 8px); padding: 2px; }
+.featureList { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; gap: clamp(4px, 0.6dvh, 8px); padding: 2px; }
 .featureRow { display: flex; align-items: center; gap: 12px; padding: clamp(4px, 1dvh, 8px) 12px; border: 1px solid transparent;
   border-radius: 14px; background: transparent; font: inherit; color: var(--text-primary); text-align: start; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out),
@@ -182,7 +182,7 @@
 .pshell .card { padding: 12px 16px; gap: 8px; border-radius: 16px; }
 .pshell .cardTitle { padding-bottom: 8px; font-size: 15px; }
 .pshell .appsCard { display: none; }   /* the phone's Apps tab says it, so "More than an app" and "Coming soon" fit a 390×844 phone */
-.pshell .featureList { flex: none; overflow: visible; padding: 0; gap: 2px; }
+.pshell .featureList { flex: none; overflow: visible; padding: 0; gap: 4px; }
 .pshell .featureRow { padding: 8px 4px; border-radius: 12px; }
 .pshell .lines li { font-size: 15px; }
 .pshell .apps, .pshell .appCards { gap: 12px; }
