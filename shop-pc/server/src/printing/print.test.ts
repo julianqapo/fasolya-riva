@@ -549,7 +549,8 @@ test("bills: printed on the bills printer after the tickets, oldest first, clear
       order.push(`paper of ${bytes.length > 0 ? "bill" : "?"}`);
     } });
   order.push("start");
-  await new Promise((r) => setTimeout(r, 150));
+  // until both are cleared, up to 10 s, never a fixed time: the first bill drawn loads the Arabic font, 2.6 s on one PC (2026-12-11)
+  for (let i = 0; i < 1000 && cleared.length < 2; i++) await new Promise((r) => setTimeout(r, 10));
   await p.stop();
   assert.equal(order[1], "kitchen", "the kitchen ticket before any bill");
   assert.deepEqual(cleared, ["7@2026-12-06T19:00:00Z", "8@2026-12-06T19:00:01Z"], "both bills, oldest first, each cleared by the time it waited since");
@@ -570,7 +571,7 @@ test("bills: no bills printer, nothing printed; a bill taken whose clearing fail
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(sent.length, 0, "no bills printer: nothing");
   printer = { hardware_id: "counter", name: "Counter", paper_mm: 58 };
-  await new Promise((r) => setTimeout(r, 120));
+  for (let i = 0; i < 1000 && tries < 2; i++) await new Promise((r) => setTimeout(r, 10));   // as above: never a fixed time
   await p.stop();
   assert.equal(sent.length, 1, "printed once, though its first clearing failed");
   assert.equal(tries, 2, "cleared on the next round");
