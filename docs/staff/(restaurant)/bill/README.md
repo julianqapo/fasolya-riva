@@ -66,7 +66,10 @@ kitchen, what was paid, what is left, and closing it.
   window filled in follows it while the debt is typed. Why: otherwise the debtor's part looked like the payer's extra, and
   the tip went into the bill. Example: 31,500 left, 10,000 on Omar's debt, Sara hands 25,000: her share is 21,500, the
   3,500 extra is a tip, all back or part back, and the payment is saved with that share (p_pay_for), so the database splits
-  the same way; another tablet paying meanwhile answers BILL_CHANGED and the bill reloads. A payment typed and not saved yet that
+  the same way; another tablet paying meanwhile answers BILL_CHANGED and the bill reloads. With all the extra given back the
+  share is sent too (0281), so change in another currency counts against her share, not the whole bill. Why: measured against
+  the whole bill, $3.82 back counted 5,004.2 and Close refused the 15,000 typed on Ahmed's tab (BILL_UNPAID). Example: 30,000
+  left, 15,000 on Ahmed, Sara hands 20,000 IQD and gets $3.82 back: 15,000 is left for Ahmed and the bill closes. A payment typed and not saved yet that
   covers what is left is saved by Close itself: one tap when the table pays it all. Alone, it goes inside close_bill (its
   'payment' way), one transaction, so a refused close saves nothing; beside a debt or write-off it is saved first, with Save
   payment's own request key, so Try again never pays twice (owner, 2026-12-07; before, "Exactly 30,000" was filled in and Close still answered "save the payment
@@ -130,7 +133,8 @@ kitchen, what was paid, what is left, and closing it.
 
 ## Answers
 BILL_CLOSED, PRODUCT_UNAVAILABLE, PRICE_MISSING, INSUFFICIENT_STOCK, INVALID_VALUE, NEGATIVE_VALUE,
-LINE_ALREADY_CANCELLED, CHANGE_NEEDS_CASH, RATE_MISSING, ALREADY_CANCELLED, ALREADY_A_REVERSAL, CHANGE_LINKED, BILL_UNPAID, PAID_TOO_MUCH, BILL_ALREADY_PAID,
+LINE_ALREADY_CANCELLED, CHANGE_NEEDS_CASH, INSUFFICIENT_FUNDS (too little cash in the change currency's drawer: choose another
+currency or put cash in), TIPS_EXCEEDED (cancelling a tip already handed to staff), RATE_MISSING, ALREADY_CANCELLED, ALREADY_A_REVERSAL, CHANGE_LINKED, BILL_UNPAID, PAID_TOO_MUCH, BILL_ALREADY_PAID,
 ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE, DEBT_ALREADY_PAID, CUSTOMER_REMOVED, CASH_BACK_TOO_BIG, NOT_FOUND, NO_BILL_PRINTER, CURRENCY_INACTIVE (a cancel that would put money back into a currency the owner turned off: "turn it on again in Settings", CURRENCY OFF RULE, 0269; why: the money landed where "Take out" could not reach it), plus the page's own checks before
 sending (BILL_MISSING, AMOUNT_REQUIRED, CUSTOMER_REQUIRED, NAME_REQUIRED, CUSTOMER_NAME_TAKEN, CART_EMPTY, PERCENT_INVALID: a percent above 100; it may have decimals, 12.5 is 12.5%, since the database keeps it as a number with 3 decimals: MONEY IS A NUMBER RULE) and the shared
 ones (NO_PERMISSION, SUBSCRIPTION_EXPIRED, STAFF_INACTIVE, TIMEOUT, OFFLINE); anything else UNKNOWN.

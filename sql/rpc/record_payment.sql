@@ -7,8 +7,8 @@
 -- PURPOSE:   A payment on a bill before it closes (paying in parts), with change and tip (fn_take_payment).
 --            An open bill may be paid above its total; close_bill gives the extra back (OPEN BILL RULE).
 -- INPUTS:    p_request_key; the bill; the money handed over (amount as typed, a plain number with at most 3 decimals, MONEY IS A NUMBER RULE; currency,
---            method); change given back; a tip, or keep the change; a note; with keep the change, what this money
---            pays for (0232: the rest of the bill goes on a debt, a write-off or another payer)
+--            method); change given back; a tip, or keep the change; a note; what this money pays for (0232, with all
+--            the change back too since 0281: the rest of the bill goes on a debt, a write-off or another payer)
 -- OUTPUT:    see fn_take_payment
 -- TABLES:    see fn_take_payment; request_key, log
 -- LOCKS:     business lock and staff row, request_key, then as fn_take_payment

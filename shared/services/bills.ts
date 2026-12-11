@@ -63,9 +63,10 @@ export type SendLine = { idProduct: number; quantity: number; note?: string };
 
 /** Money handed over: the amount and its currency and method; change given back (cash only), in `changeIdCurrency`
  *  (the payment's own currency when not given); `keepChange`: the rest of what was handed over, beyond what is left and the
- *  change, is a tip (TIP RULE, 0229: "give 2,000 back, keep the rest"); `payFor` (with keepChange, `pay` only): the share of
- *  the bill this money pays, in the base currency, when the rest goes on a debt, a write-off or another payer (0232); empty =
- *  all that is left. More than is left now answers BILL_CHANGED (another tablet paid meanwhile). */
+ *  change, is a tip (TIP RULE, 0229: "give 2,000 back, keep the rest"); `payFor` (`pay` only): the share of the bill this
+ *  money pays, in the base currency, when the rest goes on a debt, a write-off or another payer (0232; with all the change
+ *  back too, 0281, so change in another currency counts against the share); empty = all that is left. More than is left now
+ *  answers BILL_CHANGED (another tablet paid meanwhile). */
 export type Payment = { amount: number; idCurrency: number; method: PaymentMethod; change: number; changeIdCurrency?: number; keepChange?: boolean;
   payFor?: number };
 

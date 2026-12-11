@@ -98,6 +98,8 @@
   "error.NEGATIVE_VALUE": "The amount must be more than zero.",
   "error.LINE_ALREADY_CANCELLED": "This item was already cancelled on another device.",
   "error.CHANGE_NEEDS_CASH": "Change can be given only for cash. Choose Cash or lower the amount.",
+  "error.INSUFFICIENT_FUNDS": "Not enough cash in that currency's drawer. Choose another currency, or put cash in first.",
+  "error.TIPS_EXCEEDED": "That is more than the tips in the drawer.",
   "error.RATE_MISSING": "This currency has no exchange rate. The owner sets it in Settings.",
   "error.ALREADY_CANCELLED": "This payment was already cancelled.",
   "error.ALREADY_A_REVERSAL": "This row is itself a cancel and cannot be cancelled.",

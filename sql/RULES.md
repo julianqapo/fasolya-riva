@@ -141,7 +141,10 @@ the payment, in the same call (record_payment, or the payment part of close_bill
     little more or less than the extra, and the bill was left short or over. Example: 20,000 IQD on a 15,000 bill, $3.82
     back at 1,310 is worth 5,004.2; counted at that, the bill showed 14,995.8 paid and could not close; now it counts 5,000.
     The same holds for a debt payment's change on the Customers page (0278): record_debt_payment sets app.change_base to
-    what the debt got above what was owed. Example: 20,000 IQD on a 15,000 debt, $3.82 back: the debt is paid, not 4.2 owed.
+    what the debt got above what was owed, and the debt payment row takes off the same (app.payment_change_base, 0280), so
+    the overpay check and the customer's debt agree with the change row. Example: 20,000 IQD on a 15,000 debt, $3.82 back:
+    the debt is paid, not 4.2 owed; $3.81 back (4,991.1, within one cent of 5,000) is taken, not refused as an overpay.
+    (Before 0280 only the change row counted the extra: the Customers page kept 4.2 owed until the nightly recount.)
     The currencies offered are only those the owner set a rate for: the database converts at today's rate, staff never
     type one.
   - A DEBT PAYMENT gives change the same way (0258, record_debt_payment's change inputs): cash only, worth less than the
@@ -192,6 +195,11 @@ apart from the bill, from sales and from the business's own cash.
     exactly. Why: aimed at all that was left, money in another currency was saved above its part and the rest no longer fitted.
     Example: a 15,000 bill, $10 keep the change for a 10,000 share, 5,000 on Omar's tab: saved 10,008.4, and closing was
     refused (BILL_UNPAID, "4,991.6 left, the debt makes 5,000"); now 10,000, and the bill closes.
+    A share paid with all the extra back says what it pays for too (0281): the change in another currency then counts
+    exactly what the payment got above that share (CHANGE CURRENCY RULE), and a payment in the share's own foreign currency
+    is capped at it. Why: measured against the whole bill, the change counted at the owner's rate and the debt or write-off
+    typed no longer fitted. Example: a 30,000 bill, 15,000 on Ahmed's tab, Sara hands 20,000 IQD and gets $3.82 back: it
+    counted 5,004.2, 15,004.2 was left and closing was refused (BILL_UNPAID); now it counts 5,000 and the bill closes.
     Why: a payment row must be above 0, so splitting off "what is left" (0) failed the whole
     action. Example: a family has paid its 65,000 bill, then hands the waiter 5,000 more with
     "keep it"; the tip was refused with "Something went wrong" and never recorded.

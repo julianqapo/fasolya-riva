@@ -23,7 +23,8 @@
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Keyed (0231); without a key a second cancel finds the row cancelled.
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, ALREADY_A_REVERSAL, ALREADY_CANCELLED, CHANGE_LINKED, BILL_CLOSED,
---            REFUND_TOO_BIG, INSUFFICIENT_FUNDS, DEBT_ALREADY_PAID, CUSTOMER_REMOVED, REQUEST_KEY_REUSED
+--            REFUND_TOO_BIG, INSUFFICIENT_FUNDS, TIPS_EXCEEDED (a tip already handed to staff, by trigger), DEBT_ALREADY_PAID,
+--            CUSTOMER_REMOVED, CURRENCY_INACTIVE (money back into a currency turned off, 0269), REQUEST_KEY_REUSED
 
 CREATE FUNCTION public.cancel_transaction(p_id_transaction bigint, p_note text DEFAULT NULL, p_request_key uuid DEFAULT NULL)
 RETURNS jsonb

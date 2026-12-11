@@ -132,7 +132,7 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
     async pay(requestKey, idBill, p) {
       await call("record_payment", { p_request_key: requestKey, p_id_reservation: idBill, p_amount: p.amount, p_id_currency: p.idCurrency,
         p_payment_method: p.method, p_change_amount: p.change, p_change_id_currency: p.change > 0 ? p.changeIdCurrency ?? p.idCurrency : null,
-        p_keep_change: p.keepChange ?? false, p_pay_for: p.keepChange && p.payFor ? p.payFor : null });
+        p_keep_change: p.keepChange ?? false, p_pay_for: p.payFor ? p.payFor : null });
     },
     async cancelMoney(requestKey, id, note) { await call("cancel_transaction", { p_id_transaction: id, p_note: note || null, p_request_key: requestKey }); },
     async close(requestKey, idBill, s) {

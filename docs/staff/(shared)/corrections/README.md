@@ -70,7 +70,9 @@ the period under the large title, the search and the list, then the bill with Ba
 390×844, 820×1180 and 1180×820.
 
 ## Answers
-INVALID_VALUE, NOT_FOUND, NOTE_REQUIRED, INSUFFICIENT_FUNDS, ALREADY_CANCELLED, RATE_MISSING, CURRENCY_INACTIVE (fixing a
+INVALID_VALUE, NOT_FOUND, NOTE_REQUIRED, INSUFFICIENT_FUNDS, TIPS_EXCEEDED, CHANGE_NEEDS_CASH (a cash payment that gave change
+cannot become card or transfer: cancel it and take it again; before, "Something went wrong"), CUSTOMER_INACTIVE,
+DEBT_ALREADY_PAID, ALREADY_CANCELLED, RATE_MISSING, CURRENCY_INACTIVE (fixing a
 payment whose currency the owner has turned off: "turn it on again in Settings", 0260; why: it said "changed on another
 device" while the currency was only off. Example: Ahmed's $50 card payment, dollars off, fixed to cash), and the page's own
 AMOUNT_REQUIRED, ITEMS_REQUIRED, plus the shared ones; anything else UNKNOWN.

@@ -10,7 +10,8 @@
 --            cash). Example: Ahmed owes 15,000 IQD and hands Lana $20 (26,200 at 1,310); she gives 11,200 IQD back:
 --            $20 into the dollar drawer, 11,200 IQD out of the dinar drawer, and his 15,000 is paid. The change in another
 --            currency counts exactly what the debt got above what was owed when within one cent of it (app.change_base, read
---            by fill_base: CHANGE CURRENCY RULE, 0278). Example: 20,000 IQD on a 15,000 debt, $3.82 back counts 5,000.
+--            by fill_base: CHANGE CURRENCY RULE, 0278), and the debt payment row takes off the same (app.payment_change_base,
+--            0280), so the debt ends at exactly 0. Example: 20,000 IQD on a 15,000 debt, $3.82 or $3.81 back counts 5,000.
 -- INPUTS:    p_request_key; the business customer; the bill whose debt is paid; the money (amount, currency, method); a note;
 --            the change given back (amount, currency; 0 = none, empty currency = the payment's)
 -- OUTPUT:    {"id": the debt payment row, "change": the change row or null}
@@ -92,6 +93,17 @@ BEGIN
   -- for this one row the overpay check, the rounding cap and the customer's debt count only what stays: the money handed
   -- over minus the change that follows it (app.payment_change_base, read by fill_base, overpay_debt and the debt trigger)
   v_owed0 := public.fn_bill_open_debt(l.o_id_business, p_id_reservation, p_id_business_customer);   -- what was owed before it
+  IF v_cbase > 0 THEN
+    -- CHANGE CURRENCY RULE (0280): the change counts what the debt got above what was owed when within one cent of it, here
+    -- as well as on the change row, so the payment, the overpay check and the debt all take off exactly what was owed.
+    -- Why: counted at the owner's rate here but at the extra on the change row, 20,000 IQD on a 15,000 debt with $3.82 back
+    -- (5,004.2) left 4.2 owed on the Customers page, and $3.81 back (4,991.1) was refused as an overpay.
+    v_got := public.fn_to_base(v_pay, public.fn_current_rate(l.o_id_business, p_id_currency)) - v_owed0;
+    IF v_got > 0 AND public.fn_to_base(v_change - 0.01, public.fn_current_rate(l.o_id_business, v_ccur)) < v_got
+       AND public.fn_to_base(v_change + 0.01, public.fn_current_rate(l.o_id_business, v_ccur)) > v_got THEN
+      v_cbase := v_got;
+    END IF;
+  END IF;
   PERFORM pg_catalog.set_config('app.payment_change_base', v_cbase::text, true);
   INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method, amount,
     amount_in_base_currency, id_business_customer, id_staff, note)

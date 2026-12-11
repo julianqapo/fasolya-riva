@@ -1036,9 +1036,9 @@ SELECT pg_temp.k12_bill() AS k20f \gset
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 12, %s, 'cash', 0, NULL, 0, true)$$,
   :k20f, :eur), 'K20 allowed: €12 for the whole bill, keep the change');
 SELECT is(pg_temp.bill(:k20f, 'paid'), '15000.000', 'K20 with no share the payment still counts as exactly what was left');
--- the share is checked: only with keep the change, above 0, and at most what is left now
+-- the share is checked: above 0, and at most what is left now, with keep the change or all the change back (0281)
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 12000, 5000, 'cash', 2000, 5000, 0, false,
-  p_pay_for => 10000)$$, :k20c), 'INVALID_VALUE', 'K20 a share without keep the change');
+  p_pay_for => 10000)$$, :k20c), 'BILL_CHANGED', 'K20 a share with all the change back, bigger than is left now (0281; before: INVALID_VALUE)');
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 1000, 5000, 'cash', 0, NULL, 0, true,
   p_pay_for => 0)$$, :k20c), 'NEGATIVE_VALUE', 'K20 a share of 0');
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 1000, 5000, 'cash', 0, NULL, 0, true,

@@ -98,6 +98,8 @@
   "error.NEGATIVE_VALUE": "يجب أن يكون المبلغ أكثر من صفر.",
   "error.LINE_ALREADY_CANCELLED": "أُلغي هذا الصنف من جهاز آخر.",
   "error.CHANGE_NEEDS_CASH": "الباقي يُرجَع للنقد فقط. اختر نقداً أو قلّل المبلغ.",
+  "error.INSUFFICIENT_FUNDS": "النقد في درج تلك العملة لا يكفي. اختر عملة أخرى، أو أدخل نقداً أولاً.",
+  "error.TIPS_EXCEEDED": "هذا أكثر من البقشيش في الدرج.",
   "error.RATE_MISSING": "لا سعر صرف لهذه العملة. يحدّده المالك في الإعدادات.",
   "error.ALREADY_CANCELLED": "أُلغيت هذه الدفعة من قبل.",
   "error.ALREADY_A_REVERSAL": "هذا السطر إلغاء بنفسه ولا يُلغى.",

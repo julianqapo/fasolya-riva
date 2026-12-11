@@ -27,7 +27,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
 const KNOWN = ["CURRENCY_INACTIVE", "COST_MISSING", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
-  "LINE_ALREADY_CANCELLED", "CHANGE_NEEDS_CASH", "RATE_MISSING", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "CHANGE_LINKED",
+  "LINE_ALREADY_CANCELLED", "CHANGE_NEEDS_CASH", "INSUFFICIENT_FUNDS", "TIPS_EXCEEDED", "RATE_MISSING", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "CHANGE_LINKED",
   "BILL_UNPAID", "PAID_TOO_MUCH", "BILL_ALREADY_PAID", "BILL_CHANGED", "NOTHING_DUE", "SAVE_PAYMENT_FIRST", "TOO_MUCH_SETTLED", "EXTRA_REQUIRED", "BACK_TOO_BIG", "ORDER_NOT_READY", "NOTE_REQUIRED", "CUSTOMER_INACTIVE", "DEBT_NEEDS_CONFIRMATION", "DEBT_NOT_CONFIRMED", "DEBT_DENIED", "DEBT_AMOUNT_CHANGED", "DEBT_ALREADY_ASKED", "DEBT_NOT_ASKED",
   "CUSTOMER_LEFT", "DEBT_ALREADY_USED", "DEBT_REQUEST_ENDED", "NUMBER_TOO_BIG", "DEBT_NEEDS_INTERNET", "DEBT_ALREADY_PAID", "CUSTOMER_REMOVED", "CASH_BACK_TOO_BIG", "NOT_FOUND", "BILL_MISSING",
   "AMOUNT_REQUIRED", "CUSTOMER_REQUIRED", "NAME_REQUIRED", "CUSTOMER_NAME_TAKEN", "CART_EMPTY", "PERCENT_INVALID", "PLACE_TAKEN", "PLACE_UNAVAILABLE",
@@ -377,10 +377,11 @@ export function useBill(t: T, language: string) {
     if (canGiveBack && extraWay === "part" && (!backAmount || backAmount <= 0)) return "AMOUNT_REQUIRED";
     if (canGiveBack && extraWay === "part" && (backBase === null || backBase > extra)) return "BACK_TOO_BIG";
     const keepChange = extra > 0 && !(canGiveBack && extraWay === "change");
-    // a tip or part back is split against what is due, never the whole bill (0232); the database refuses it with
-    // BILL_CHANGED if less is left now (another tablet paid meanwhile)
+    // a tip, part back, or a share paid while closing with a debt or write-off is split against what is due, never the whole
+    // bill (0232, all back too since 0281: change in another currency then counts against the share, so the debt or write-off
+    // typed still fits what is left); the database refuses it with BILL_CHANGED if less is left now (another tablet paid)
     return { amount: payAmount, idCurrency: pay.idCurrency, method: pay.method, change, changeIdCurrency: changeCur?.id ?? base.id, keepChange,
-      payFor: keepChange && due > 0 ? due : undefined };
+      payFor: due > 0 && (keepChange || due < left) ? due : undefined };
   };
   // closing, after a payment was saved: the window stays for the next part; the form starts again on what is left now
   const payFormAgain = async (id: number) => {

@@ -98,6 +98,8 @@
   "error.NEGATIVE_VALUE": "ܡܢܝܢܐ ܘܠܐ ܕܢܗܘܐ ܝܬܝܪ ܡܢ ܣܦܪ.",
   "error.LINE_ALREADY_CANCELLED": "ܡܐܟܘܠܬܐ ܗܕܐ ܐܬܒܛܠܬ ܡܢ ܩܕܡ ܡܢ ܡܐܢܐ ܐܚܪܢܐ.",
   "error.CHANGE_NEEDS_CASH": "ܗܘܦܟܐ ܡܬܝܗܒ ܒܠܚܘܕ ܠܙܘܙ̈ܐ. ܓܒܝ ܙܘܙ̈ܐ ܐܘ ܒܨܪ ܡܢܝܢܐ.",
+  "error.INSUFFICIENT_FUNDS": "ܙܘܙ̈ܐ ܒܩܘܦܣܐ ܕܗܘ ܙܘܙܐ ܠܐ ܣܦܩܝܢ. ܓܒܝ ܙܘܙܐ ܐܚܪܢܐ، ܐܘ ܐܥܠ ܙܘܙ̈ܐ ܠܘܩܕܡ.",
+  "error.TIPS_EXCEEDED": "ܗܢܐ ܝܬܝܪ ܡܢ ܡܘܗܒܬܐ ܕܒܩܘܦܣܐ.",
   "error.RATE_MISSING": "ܠܝܬ ܛܝܡܐ ܕܫܘܚܠܦܐ ܠܙܘܙܐ ܗܢܐ. ܡܪܐ ܡܣܝܡ ܠܗ ܒܛܘܟܣ̈ܐ.",
   "error.ALREADY_CANCELLED": "ܦܘܪܥܢܐ ܗܢܐ ܐܬܒܛܠ ܡܢ ܩܕܡ.",
   "error.ALREADY_A_REVERSAL": "ܣܪܛܐ ܗܢܐ ܒܘܛܠܐ ܗܘ ܘܠܐ ܡܬܒܛܠ.",

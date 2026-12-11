@@ -65,9 +65,19 @@ test("every code the services and cloud functions answer has a message somewhere
 // the codes a page's database functions raise (fn_raise('X') in sql/rpc) reach that page as they are: one missing from its
 // KNOWN list shows "Something went wrong". Before: send_order's COST_MISSING (a dish with no kitchen cost) was on no list, and
 // the Bill's Send did nothing at all (2026-12-07). Each page with the functions it calls that put dishes on a bill.
-const RAISES = (fn: string) => [...readFileSync(`sql/rpc/${fn}.sql`, "utf8").matchAll(/fn_raise\(\s*'([A-Z_]+)'/g)].map((m) => m[1]);
+// A name with "trigger:" is a trigger function (sql/triggers) the page's money rows pass through. Since 2026-12-10 the money
+// pages too: an empty dollar drawer (INSUFFICIENT_FUNDS) showed "Something went wrong" on the Bill page, and a cash payment
+// with change in dollars fixed to card (CHANGE_NEEDS_CASH) did on Corrections.
+const RAISES = (fn: string) => [...readFileSync(fn.startsWith("trigger:") ? `sql/triggers/${fn.slice(8)}.sql` : `sql/rpc/${fn}.sql`, "utf8")
+  .matchAll(/fn_raise\(\s*'([A-Z_]+)'/g)].map((m) => m[1]);
+// the money rows' drawer, tips and change checks: every page that saves or cancels money meets them
+const MONEY_TRIGGERS = ["trigger:fn_business_summary_no_negative_balance", "trigger:fn_business_summary_no_negative_tips",
+  "trigger:fn_reservation_transaction_change_cash"];
 for (const [page, fns] of [
-  ["apps/staff/app/(restaurant)/bill/bill.logic.ts", ["send_order", "fn_place_order_line"]],
+  ["apps/staff/app/(restaurant)/bill/bill.logic.ts", ["send_order", "fn_place_order_line", "record_payment", "fn_take_payment", "close_bill",
+    "fn_close_debt", "fn_close_debts", "fn_refund_money", "cancel_transaction", ...MONEY_TRIGGERS]],
+  ["apps/staff/app/(shared)/corrections/corrections.logic.ts", ["correct_transaction", "refund_bill", "return_items", "fn_money_back",
+    "fn_refund_money", ...MONEY_TRIGGERS]],
   ["apps/staff/app/(shared)/online-orders/online-orders.logic.ts", ["approve_online_order_cloud", "fn_place_order_line"]],
 ] as const) {
   test(`${page}: every code ${fns.join(", ")} can raise has its words`, () => {

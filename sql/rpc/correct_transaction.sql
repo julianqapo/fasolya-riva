@@ -40,7 +40,7 @@
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, ALREADY_CANCELLED, CUSTOMER_INACTIVE, AMOUNT_DECIMALS, BILL_CHANGED,
 --            REFUND_MORE_THAN_PAID (fn_money_back, 0253)
---            DEBT_OVERPAY, DEBT_NEEDS_CONFIRMATION (moving a debt onto an app customer: DEBT CONFIRMED FIRST RULE), DEBT_NEEDS_INTERNET (the shop PC), INSUFFICIENT_FUNDS, TIPS_EXCEEDED, RATE_MISSING, DEBT_ALREADY_PAID, CUSTOMER_REMOVED,
+--            DEBT_OVERPAY, DEBT_NEEDS_CONFIRMATION (moving a debt onto an app customer: DEBT CONFIRMED FIRST RULE), DEBT_NEEDS_INTERNET (the shop PC), INSUFFICIENT_FUNDS, TIPS_EXCEEDED, CHANGE_NEEDS_CASH (a payment that gave change made card or transfer, by trigger), RATE_MISSING, DEBT_ALREADY_PAID, CUSTOMER_REMOVED,
 --            CURRENCY_INACTIVE (the row's currency, or the one chosen, is turned off: 0260), NUMBER_TOO_BIG (fn_check_amount)
 
 CREATE FUNCTION public.correct_transaction(p_request_key uuid, p_id_transaction bigint, p_payment_method public.payment_method,

@@ -13,13 +13,16 @@
 --            All the extra back in another currency (no keep the change): the change counts exactly what the bill got above
 --            what was left when it is within one cent of it (app.change_base, read by fill_base for the change row: CHANGE
 --            CURRENCY RULE, 0277). Example: 20,000 IQD on 15,000, $3.82 back at 1,310 counts 5,000, and the bill is paid 15,000.
---            What this money pays for (p_pay_for, 0232): with keep the change, the part of the bill this money settles, in
---            the base currency, when the rest of the bill goes on a debt, a write-off or another payer; the payment covers
---            it (plus any change) and the rest is the tip, and the rounding cap aims at that part (0264). Empty = all that is left. Example: 31,500 left, 10,000 goes on
---            Omar's debt, Sara hands 25,000 for the other 21,500 and says keep the change: payment 21,500, tip 3,500.
+--            What this money pays for (p_pay_for, 0232): the part of the bill this money settles, in the base currency, when
+--            the rest of the bill goes on a debt, a write-off or another payer; the payment covers it (plus any change) and
+--            the rest is the tip, and the rounding cap aims at that part (0264). Empty = all that is left. Example: 31,500
+--            left, 10,000 goes on Omar's debt, Sara hands 25,000 for the other 21,500 and says keep the change: payment
+--            21,500, tip 3,500. With all the extra back (0281) the change counts against that part too, so a share paid with
+--            change in another currency leaves exactly the debt or write-off typed. Example: 30,000 left, 15,000 on Ahmed's
+--            tab, Sara hands 20,000 IQD and gets $3.82 back: it counts 5,000, and 15,000 is left for Ahmed.
 -- INPUTS:    the business and staff (from the caller's login); the bill; the money handed over (amount, currency,
---            method); change given back (amount, currency); a tip amount, or keep the change; a note; with keep the
---            change, what this money pays for (base currency, empty = all that is left)
+--            method); change given back (amount, currency); a tip amount, or keep the change; a note; what this money pays
+--            for (base currency, empty = all that is left)
 -- OUTPUT:    {"payment": id or null, "change": id or null, "tip": id or null}
 -- TABLES:    reservation (lock), currency (read: active), reservation_transaction (insert)
 -- LOCKS:     the bill FOR UPDATE; the money rows' triggers lock the rate, the customer and the drawer rows
@@ -30,8 +33,8 @@
 --            change only for a cash payment (CHANGE_NEEDS_CASH, CHANGE GIVEN BACK RULE, 0096; the table's
 --            trg_reservation_transaction_change_cash holds it too); change smaller than the amount, in the same
 --            currency or worth less at the owner's rates in another one (INVALID_VALUE, 0230; the table holds it too);
---            what it pays for only with keep the change (INVALID_VALUE), above 0 (NEGATIVE_VALUE), and at most what is
---            left now (BILL_CHANGED: another tablet paid meanwhile, 0232)
+--            what it pays for above 0 (NEGATIVE_VALUE) and at most what is left now (BILL_CHANGED: another tablet paid
+--            meanwhile, 0232)
 -- CALLED BY: record_payment, close_bill
 -- ACCESS:    internal, never granted. SET search_path = ''. 
 -- ERRORS:    NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, CHANGE_NEEDS_CASH, BILL_CLOSED, BILL_CHANGED, RATE_MISSING, INSUFFICIENT_FUNDS,
@@ -61,15 +64,18 @@ BEGIN
   PERFORM public.fn_check_amount(p_amount, 'reservation', p_id_reservation);
   PERFORM public.fn_check_amount(v_change, 'reservation', p_id_reservation);
   PERFORM public.fn_check_amount(v_tip, 'reservation', p_id_reservation);
-  -- what this money pays for (0232): only to split keep the change, and above 0
+  -- what this money pays for (0232; with all the change back too, 0281): above 0, and not more than is left now. More than
+  -- is left means the cashier saw an older bill (another tablet paid meanwhile): refused, so the extra is never counted
+  -- against the wrong amount. Example: 21,500 typed for Sara's share, but Omar paid 15,000 on the other tablet.
   IF p_pay_for IS NOT NULL THEN
-    IF NOT COALESCE(p_keep_change, false) THEN
-      PERFORM public.fn_raise('INVALID_VALUE', 'what this money pays for goes only with keep the change', 'reservation', p_id_reservation);
-    END IF;
     IF p_pay_for <= 0 THEN
       PERFORM public.fn_raise('NEGATIVE_VALUE', 'what this money pays for must be more than 0', 'reservation', p_id_reservation);
     END IF;
     PERFORM public.fn_check_amount(p_pay_for, 'reservation', p_id_reservation);
+    IF p_pay_for > r.final_total - r.paid THEN
+      PERFORM public.fn_raise('BILL_CHANGED', pg_catalog.format('only %s is left to pay now, not %s: look at the bill again',
+        r.final_total - r.paid, p_pay_for), 'reservation', p_id_reservation);
+    END IF;
   END IF;
   -- keep the change goes with change given back (0229: "give 200 back, keep the rest"), never with a tip typed apart
   IF p_payment_method IS NULL OR (COALESCE(p_keep_change, false) AND v_tip > 0) THEN
@@ -102,17 +108,8 @@ BEGIN
   END IF;
 
   IF COALESCE(p_keep_change, false) THEN
-    v_left := r.final_total - r.paid;
-    -- the part of the bill this money pays for (0232): the rest goes on a debt, a write-off or another payer. More than is
-    -- left now means the cashier saw an older bill (another tablet paid meanwhile): refused, so the extra is never
-    -- counted against the wrong amount. Example: 21,500 typed for Sara's share, but Omar paid 15,000 on the other tablet.
-    IF p_pay_for IS NOT NULL THEN
-      IF p_pay_for > v_left THEN
-        PERFORM public.fn_raise('BILL_CHANGED', pg_catalog.format('only %s is left to pay now, not %s: look at the bill again', v_left, p_pay_for),
-          'reservation', p_id_reservation);
-      END IF;
-      v_left := p_pay_for;
-    END IF;
+    -- the part of the bill this money pays for (0232): the rest goes on a debt, a write-off or another payer
+    v_left := COALESCE(p_pay_for, r.final_total - r.paid);
     IF v_left <= 0 THEN
       -- nothing left to pay: all of it is the tip, and no change comes out of a tip
       IF v_change > 0 THEN
@@ -169,8 +166,10 @@ BEGIN
     -- CHANGE CURRENCY RULE (0277): the extra all back in another currency rounds to its cent, so it counts exactly what the
     -- bill got above what was left when within one cent of it (fill_base reads app.change_base for this one row). Why:
     -- counted at its rounded value, 20,000 IQD on 15,000 with $3.82 back left the bill paid 14,995.8, and it could not close.
+    -- Against what this money pays for when it settles one share (0281). Why: measured against the whole bill, Sara's share
+    -- paid with $3.82 back counted 5,004.2, and Ahmed's 15,000 on the tab no longer fitted what was left (BILL_UNPAID).
     IF NOT COALESCE(p_keep_change, false) AND v_pay_id IS NOT NULL THEN
-      SELECT amount_in_base_currency - (r.final_total - r.paid) INTO v_got
+      SELECT amount_in_base_currency - COALESCE(p_pay_for, r.final_total - r.paid) INTO v_got
         FROM public.reservation_transaction WHERE id_business = p_id_business AND id = v_pay_id;
       PERFORM pg_catalog.set_config('app.change_base', CASE WHEN v_got > 0 THEN v_got::text ELSE '' END, true);
     END IF;
