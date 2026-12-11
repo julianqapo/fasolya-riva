@@ -79,7 +79,7 @@
   "open_bill": "Open bill",
   "help.open.summary": "Opens the table's bill, or a new one if it is free.",
   "help.open.step.1": "Choose the table first, then tap it.",
-  "hours": "{h} h {m}",
+  "hours": "{h} h {m} min",
   "search": "Search tables",
   "opened": "Opened",
   "waiter": "Waiter",

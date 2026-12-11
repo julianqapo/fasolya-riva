@@ -32,6 +32,6 @@
   "help.retry.step.1": "ئینتەرنێت بپشکنە، پاشان دایبگرە.",
   "legend.count": "{tickets} پسوولە · {dishes} خواردن بۆ لێنان",
   "legend.late": "{n} خولەک یان زیاتر چاوەڕێیە",
-  "hours": "{h} ک {m}",
+  "hours": "{h} ک {m} خ",
   "days": "{d} ڕ {h} ک"
 }

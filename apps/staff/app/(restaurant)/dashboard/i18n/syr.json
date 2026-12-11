@@ -34,6 +34,6 @@
   "owner": "ܡܪܐ",
   "system": "ܛܟܣܐ",
   "minutes": "{n} ܩ",
-  "hours": "{h} ܫ {m}",
+  "hours": "{h} ܫ {m} ܩ",
   "days": "{d} ܝ {h} ܫ"
 }

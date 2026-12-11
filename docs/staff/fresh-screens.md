@@ -22,6 +22,8 @@ in both modes.
 - The tablet asks the PC every 15 seconds; once it missed, every 3 (`shop-pc-look.ts`), and at once after any tap that got no
   answer (`onNoAnswer`, shared/services/errors.ts). So "The shop PC cannot be reached" shows within seconds, not after up to
   30 with a failed toast per tap, and leaves as soon as it answers; every page then reads again (above).
+  Its last line says so: "Checking again every few seconds. This closes by itself when it answers." (2026-12-10). Why: without
+  it the screen looks final, and a waiter may reload the page or restart the tablet, which changes nothing.
 - It also shows on the emergency page (plain `http`, during an outage), without the "keep working here" link it already
   followed: "It is not answering: it may be restarting or switched off." Why: a PC switched off during an outage left that
   page silent, every tap failing.

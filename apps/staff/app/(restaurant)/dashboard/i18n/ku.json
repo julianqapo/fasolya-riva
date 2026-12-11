@@ -34,6 +34,6 @@
   "owner": "خاوەن",
   "system": "سیستەم",
   "minutes": "{n} خ",
-  "hours": "{h} ک {m}",
+  "hours": "{h} ک {m} خ",
   "days": "{d} ڕ {h} ک"
 }

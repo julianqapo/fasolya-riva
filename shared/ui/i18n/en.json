@@ -313,6 +313,7 @@
   "emergency.keep_working": "Internet is down: keep working here",
   "emergency.or_address": "If that does not open:",
   "emergency.check_pc": "Check that the shop PC is on and on this Wi-Fi.",
+  "emergency.retrying": "Checking again every few seconds. This closes by itself when it answers.",
   "emergency.mode": "Emergency mode: the internet is down. Log in again here; this page is not protected.",
   "emergency.back": "Internet is back. Finish what you're doing, then go back to the app.",
   "emergency.back_apple": "Close this page and open Fasolya from the home screen.",
