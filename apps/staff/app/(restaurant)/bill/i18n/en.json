@@ -11,6 +11,7 @@
   "money": "Money",
   "closed_note": "This bill is closed. Nothing on it can change.",
   "empty.items": "Nothing on this bill yet. Tap a dish in the menu.",
+  "empty.items_waiting": "Nothing in the kitchen yet. Tap Send to kitchen.",
   "empty.money": "No money taken yet.",
   "empty.dishes": "No dish here. Try another section or search.",
   "line.ready": "Ready",

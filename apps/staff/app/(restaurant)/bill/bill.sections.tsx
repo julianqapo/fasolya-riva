@@ -153,7 +153,8 @@ export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
         </AnimatePresence>
         <div className={styles.sec}>{t("in_kitchen")}</div>
         {!b && [0, 1, 2].map((i) => <div key={i} className={styles.row}><Skeleton height={20} radius={6} /></div>)}
-        {b && b.lines.length === 0 && <p className={styles.emptyLine}>{t("empty.items")}</p>}
+        {/* dishes already under "Not sent yet": point at Send, not back at the menu (2026-12-10) */}
+        {b && b.lines.length === 0 && <p className={styles.emptyLine}>{t(waiting ? "empty.items_waiting" : "empty.items")}</p>}
         <AnimatePresence mode="popLayout" initial={false}>
           {b?.lines.map((l, i) => (
             <ListRow key={l.id} index={i}>
