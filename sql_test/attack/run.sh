@@ -31,8 +31,19 @@ fi
 
 files=("$@"); [[ ${#files[@]} -gt 0 ]] || files=([0-9][0-9]_*.sql)
 fail=0; todo=0; fixed=0; total=0
+# STORED TOTALS CHECK (owner, 2026-12-10): every file also checks, just before its finish(), that every stored total
+# (business_customer.debt, business_summary.balance / tips / debt / customer_debt, reservation.paid and final_total,
+# invoice and supplier totals, stock left) still equals what its rows add up to (atk.drift: fn_reconcile_find for each
+# business and kind). Why: a test that checks only the rows passes while a stored total is wrong. Example: a debt paid with
+# $3.82 back left business_customer.debt = 4.2 while the rows said 0, and every test passed. The check is added here,
+# not in each file, so no new file can forget it; a file without its one "SELECT * FROM finish();" line fails.
+DRIFT="SELECT is(atk.drift(), '', 'STORED TOTALS: every stored total equals what its rows add up to (run.sh)');"
 for f in "${files[@]}"; do
-  out=$(psql -X -q -At -v ON_ERROR_STOP=1 "${CONN[@]}" -f "$f" 2>&1) || { echo "== $f: ERROR"; echo "$out" | tail -15; fail=$((fail + 1)); continue; }
+  if [[ $(grep -c '^SELECT \* FROM finish();$' "$f") -ne 1 ]]; then
+    echo "== $f: needs exactly one line 'SELECT * FROM finish();' (the stored totals check goes before it)"; fail=$((fail + 1)); continue
+  fi
+  out=$(sed "s/^SELECT \* FROM finish();\$/$DRIFT SELECT * FROM finish();/" "$f" | psql -X -q -At -v ON_ERROR_STOP=1 "${CONN[@]}" -f - 2>&1) \
+    || { echo "== $f: ERROR"; echo "$out" | tail -15; fail=$((fail + 1)); continue; }
   n=$(grep -cE '^(not )?ok ' <<<"$out" || true)
   bad=$(grep -E '^not ok ' <<<"$out" | grep -v '# TODO' || true)
   t=$(grep -cE '^not ok .*# TODO' <<<"$out" || true)

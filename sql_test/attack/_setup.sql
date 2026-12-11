@@ -149,6 +149,22 @@ CREATE FUNCTION atk.drift() RETURNS text LANGUAGE sql AS $$
     FROM generate_series(901, 904) b, unnest(ARRAY['batch', 'product', 'bill', 'invoice', 'supplier_summary', 'summary', 'customer']) k,
          LATERAL public.fn_reconcile_find(b, k) f $$;
 
+-- the shop PC's own new totals for a hybrid business, pushed by sync after a test pushed money rows alone: every bill, drawer
+-- and customer whose stored total differs from its rows is sent with its true values, as the shop PC sends the totals it
+-- counted (the cloud's own totals triggers skip sync pushes). Why: a test that pushes only the money row leaves the cloud's
+-- totals behind, which the STORED TOTALS check (run.sh) would report. The queue ids start at p_queue.
+CREATE FUNCTION atk.push_totals(p_b bigint, p_queue bigint) RETURNS text LANGUAGE sql AS $$
+  SELECT atk.run(atk.server(p_b, 'sync', ('bbbbbbbb-0000-4000-8000-' || lpad(p_b::text, 12, '0'))::uuid),
+    format('SELECT public.apply_sync_batch(%L)', COALESCE(jsonb_agg(jsonb_build_object('queue_id', p_queue + n - 1, 'table_name', t, 'op', 'upsert',
+      'payload', row) ORDER BY n), '[]')::text))
+    FROM (SELECT row_number() OVER () AS n, x.t, x.row FROM (
+      SELECT 'reservation' AS t, to_jsonb(r) || public.fn_reconcile_truth(p_b, 'bill', r.id) AS row
+        FROM public.fn_reconcile_find(p_b, 'bill') f JOIN public.reservation r ON r.id_business = p_b AND r.id = f.id
+      UNION ALL SELECT 'business_summary', to_jsonb(s) || public.fn_reconcile_truth(p_b, 'summary', s.id_currency)
+        FROM public.fn_reconcile_find(p_b, 'summary') f JOIN public.business_summary s ON s.id_business = p_b AND s.id_currency = f.id
+      UNION ALL SELECT 'business_customer', to_jsonb(c) || public.fn_reconcile_truth(p_b, 'customer', c.id)
+        FROM public.fn_reconcile_find(p_b, 'customer') f JOIN public.business_customer c ON c.id_business = p_b AND c.id = f.id) x) y $$;
+
 CREATE FUNCTION atk.allowed(p_claims jsonb, p_sql text, p_label text) RETURNS text LANGUAGE sql AS
   $$ SELECT is(atk.run(p_claims, p_sql), 'ok', p_label) $$;
 

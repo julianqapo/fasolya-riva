@@ -610,7 +610,15 @@ WRITE-FLOW RULE:
           login gate (00_permission_matrix.sql), no login writes a table directly and every writer leaves a
           Log row (04_direct_writes_and_functions.sql);
         - scripts/check-consistency.py refuses a commit that adds a migration without adding or changing
-          a file in sql_test/attack/.
+          a file in sql_test/attack/;
+        - STORED TOTALS CHECK (owner, 2026-12-10): sql_test/attack/run.sh ends every file, just before its
+          finish(), with atk.drift(): every stored total (business_customer.debt, business_summary.balance,
+          tips, debt and customer_debt, reservation.paid and final_total, the invoice and supplier totals, the
+          stock left) must equal what its rows add up to, or the file fails. It is added by the runner, so no
+          file can forget it. Why: a test that checked only the rows passed while a stored total was wrong.
+          Example: a debt paid with $3.82 back left business_customer.debt = 4.2 while its rows said 0, and
+          every test passed (fixed in 0280). A test that pushes money rows alone by sync sends the shop PC's
+          totals after them (atk.push_totals), as a real shop PC does.
     - The commit check cannot judge whether the tests are good; the review of each change still must.
     Why: a rule that no test tries is broken silently by the next change. Example: set_line_done was written
     without the "bill still open" check every other function has, and no test tried it, so a cook could set a

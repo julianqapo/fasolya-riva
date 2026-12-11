@@ -93,6 +93,7 @@ SELECT is((SELECT count(*) FROM public.debt_confirmation WHERE id_business = 901
 SELECT is((atk.val(atk.cust(atk.c(2)), format('SELECT public.answer_debt(901, %s, false)',
             (SELECT id FROM public.debt_confirmation WHERE id_business = 901 AND id_reservation_transaction = 7100)))) ->> 'status', 'denied',
   'D08 c2 denies the forged debt');
+SELECT is(atk.push_totals(901, 3), 'ok', 'D08 the shop PC then pushes its own new totals for the two debts (bill, customers)');
 
 -- D09: a deleted account answers nothing
 SELECT atk.allowed(atk.cust(atk.c(1)), 'SELECT public.delete_customer_account()', 'D09 setup: c1 deletes the account');

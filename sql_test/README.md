@@ -50,6 +50,8 @@ answers and reads, a no-app customer, a debt pushed from the shop's PC, a retry,
 `42_shop_pc_online_orders.sql` the shop PC's cloud login reads the nicknames of its own business's customers only, never a name or an email, nothing once replaced (0157); list_app_order_lines is not on the cloud (0158; its local test is in 70_sync.sql).
 `40_local_server_error_log.sql` who may write the developer's error log (WHO LOGS A FAILED ACTION, 0154–0155): the shop PC program's role on its own database only, never a login, with a catalog guard.
 `23_subscription.sql` SUBSCRIPTION RULE: payments (one month each, a message sent twice, a wrong amount), only the billing role pays, the months append-only, an unpaid business refused by each function and by each table, what still works, an unpaid hybrid push, and the S20 guard that every table is guarded or listed. `22_database_gate.sql` DATABASE IS THE GATE RULE: each table rule tried with a bad row written straight into the
-table, past its function (overlapping bookings, look-alike supplier emails, and every rule added after the audit). Files 05–08 and 10 end with the nightly
-check's own finder (`atk.drift()`): no stored total may differ from its rows. `attack/concurrency.sh`: the races between
+table, past its function (overlapping bookings, look-alike supplier emails, and every rule added after the audit). Every file ends with the nightly
+check's own finder (`atk.drift()`), added by `attack/run.sh` just before its `finish()`: no stored total may differ from its
+rows (sql/RULES.md: STORED TOTALS CHECK). Why: tests that checked only the rows passed while `business_customer.debt` was
+wrong. A file that pushes money rows alone by sync sends the shop PC's totals after them (`atk.push_totals`). `attack/concurrency.sh`: the races between
 two real sessions, on a copy of `fasolya_test` that it makes and drops. Needs pgTAP installed in the local Postgres.

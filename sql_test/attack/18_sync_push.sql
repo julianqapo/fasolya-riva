@@ -123,6 +123,10 @@ SELECT atk.refused(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901
   jsonb_build_array(jsonb_build_object('queue_id', 50, 'table_name', 'place', 'op', 'upsert', 'payload',
     jsonb_build_object('id', 5000, 'id_business', 902, 'number', 99)))::text),
   'SYNC_WRONG_BUSINESS', 'Q09 a refused batch does not move the position');
+-- the shop PC then pushes its own new totals for the money rows pushed alone above (the 900 on bill 5001), after the
+-- queue positions checked above and before the server changes, so the cloud's totals end as the shop PC counted them (the
+-- STORED TOTALS check, run.sh)
+SELECT is(atk.push_totals(901, 1000), 'ok', 'Q06 the shop PC pushes its own new totals for the rows pushed alone');
 -- the freeze for hybrid and a new server start the position again: their queue numbers from 1
 UPDATE public.business SET sync_type = 'cloud' WHERE id = 901;
 UPDATE public.business_sync SET switch_requested_to = 'hybrid' WHERE id_business = 901;
