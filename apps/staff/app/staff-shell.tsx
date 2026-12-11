@@ -46,6 +46,9 @@ export function StaffShell(props: Omit<AppShellProps, "businessName" | "account"
           <p className={styles.viewOnly} role="note"><Icon icon={Eye} size={15} />
             {props.t("view_only").replace("{address}", `${session.business.slug}.local.fasolya.com`)}</p>
         )}
+        {/* the lines under the top bar, in one box that never shrinks: inside the page's column a short phone squeezed
+            each sliding line, down to nothing (STRICT SCREEN RULES 22; 2026-12-11) */}
+        <div className={styles.lines}>
         {/* on a shop PC moving back to the cloud: how far, and the time left (shop-pc-move.tsx) */}
         {/* the shop PC's emergency page (plain http during an outage): whose PC, and when to go back (shop-pc-emergency.tsx) */}
         <EmergencyNotice business={session?.business.name ?? ""} />
@@ -56,6 +59,7 @@ export function StaffShell(props: Omit<AppShellProps, "businessName" | "account"
         {/* a ticket a printer never took (print-problem.tsx) */}
         <PrintProblem />
         <NotAllowedLine />
+        </div>
         {props.children}
       </AppShell>
       </NotAllowed>

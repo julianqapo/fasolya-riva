@@ -39,3 +39,7 @@ fade themselves and the shell wraps the whole page. `shared/services/supabase/st
 Checked on screen (2026-12-09): the dev database's waiter "sara" (Online orders only) on all 16 pages, at 1024×768,
 390×844 and 360×600 in Arabic and 768×1024 and 1280×800 in English: `scripts/ui-sweep.js` found nothing, the line on every
 page she lacks something, none on Online orders, the Dashboard and Change history.
+
+The line sits with the shop PC's other lines (emergency, move, clock, update, printer) in one box under the top bar that
+never shrinks (`staff-shell.tsx`, `.lines`). Why: in the page's column a short phone squeezed it; on a 360×600 phone the
+Staff page's line was squeezed to nothing, so the waiter saw faded buttons with no reason (2026-12-11).
