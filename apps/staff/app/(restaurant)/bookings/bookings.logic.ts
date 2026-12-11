@@ -58,7 +58,8 @@ export function useBookings(t: T) {
   const [problem, setProblem] = useState<string | null>(null);
   const [form, setForm] = useState({ date: "", time: "", people: 2, morePeople: "", idPlace: null as number | null, name: "", phone: "", note: "",
     amount: "", method: "cash" as PaymentMethod, status: "cancelled" as "cancelled" | "no_show" });
-  // REQUEST KEY RULE: one key per open window, kept in memory; "Try again" reuses it
+  // REQUEST KEY RULE: one key per action, kept in memory until it is saved, also when its window is closed and opened again;
+  // "Try again" reuses it. Why: a new key on opening saved a payment twice after a lost reply (2026-12-11)
   const key = useRef<string | null>(null);
   const keyNow = () => (key.current ??= newRequestKey());
 
@@ -95,7 +96,7 @@ export function useBookings(t: T) {
   const current = rows.find((b) => b.id === picked) ?? rows[0] ?? null;
 
   const open = useCallback((w: Win, from: DOMRect | null) => {
-    setProblem(null); setOrigin(from); setWin(w); key.current = null;
+    setProblem(null); setOrigin(from); setWin(w);
     const b = w.booking;
     const when = b?.at ?? nextHour(day === "tomorrow");
     const people = b?.people ?? 2;
@@ -110,7 +111,7 @@ export function useBookings(t: T) {
     catch (e) {
       const c = errorCode(e); setProblem(c);
       if (c === "REQUEST_KEY_REUSED") key.current = null;   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key
-      if (c === "BOOKING_NOT_PENDING" || c === "NOT_FOUND" || c === "REQUEST_KEY_REUSED") await load(true);
+      await load(true);   // a lost reply may have been saved, or the booking changed elsewhere: show the day as it is now
     }
     finally { setBusy(false); }
   }, [toast, load]);

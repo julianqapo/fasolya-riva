@@ -62,6 +62,10 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:
   the page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: with the old list
   still showing, staff would type the same thing again by hand.
+  The key is kept until it is saved, also when its window is closed and opened again, and after any failed try the page
+  reads again what it shows (2026-12-11, guarded by apps/staff/app/request-key.test.ts). Why: opening a window made a
+  new key, so the same thing typed again after a lost reply was saved twice. Example: 2 kg of damaged rice
+  (product_finish_movement.quantity) is saved, its reply lost; the window closed and opened again, saved again: 4 kg left the stock.
 
 ## Each device
 Large screen: products beside the batches (2 : 3); tablet: 1 : 1; each part scrolls inside itself and folds to a strip.

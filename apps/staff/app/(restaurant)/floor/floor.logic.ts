@@ -145,7 +145,6 @@ export function useFloor(t: T) {
   }, [move, db, toast, t, load]);
   const openTable = useCallback((place: Place | null, from: DOMRect | null) => {
     setProblem(null);
-    keys.current.delete("add-table");
     const next = data ? Math.max(0, ...data.places.map((p) => p.number)) + 1 : 1;
     setForm({ place, number: String(place?.number ?? next), label: place?.label ?? "", available: place?.available ?? true, from });
   }, [data]);
@@ -166,7 +165,7 @@ export function useFloor(t: T) {
       toast(t(removed ? "toast.removed" : form.place ? "toast.saved" : "toast.added", { n: label ? `${number} ${label}` : number }));
       setForm(null);
       await load(true);
-    } catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { keys.current.delete("add-table"); void load(true); } }   // REQUEST KEY RULE: show the table saved, next tap a new key
+    } catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED") keys.current.delete("add-table"); }   // REQUEST KEY RULE: show what may have been saved; REUSED: next tap a new key
     finally { setBusy(false); }
   }, [form, db, toast, t, load]);
 

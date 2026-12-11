@@ -66,7 +66,8 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const [problem, setProblem] = useState<string | null>(null);
   const [form, setForm] = useState<{ kind: LossKind; quantity: string; total: string; expiry: string; note: string }>(
     { kind: "damaged", quantity: "", total: "", expiry: "", note: "" });
-  // REQUEST KEY RULE: one key per open window, kept in memory; "Try again" reuses it
+  // REQUEST KEY RULE: one key per action, kept in memory until it is saved, also when its window is closed and opened again;
+  // "Try again" reuses it. Why: a new key on opening saved a payment twice after a lost reply (2026-12-11)
   const key = useRef<string | null>(null);
   const keyNow = () => (key.current ??= newRequestKey());
 
@@ -131,7 +132,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   useEffect(() => { if (autoPick && picked === null && shown.length) pick(shown[0].id); }, [autoPick, picked, shown, pick]);
 
   const open = useCallback((w: Win, from: DOMRect | null) => {
-    setProblem(null); setOrigin(from); setWin(w); key.current = null;
+    setProblem(null); setOrigin(from); setWin(w);
     if (w.kind === "correct") setForm({ kind: "damaged", quantity: String(w.batch.quantity), note: "", expiry: "",
       total: w.batch.totalCost === null ? "" : amountText(w.batch.totalCost) });
     else setForm({ kind: "damaged", quantity: "", total: "", expiry: "", note: "" });
@@ -143,8 +144,8 @@ export function useInventory(t: T, language: Language, autoPick = false) {
       await withTimeout(work()); toast(message); setWin(null); key.current = null;
       // the batches first, then the list: if the list then closes the product (pickedGone), its answer is dropped
       await reloadDetail(); await load(true);
-    } catch (e) {   // REQUEST KEY RULE: the first try was saved; show it, and give the next tap a new key
-      const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void reloadDetail(); void load(true); }
+    } catch (e) {   // REQUEST KEY RULE: a lost reply may have been saved, so show the stock as it is now; REUSED: the next tap a new key
+      const c = errorCode(e); setProblem(c); void reloadDetail(); void load(true); if (c === "REQUEST_KEY_REUSED") key.current = null;
     } finally { setBusy(false); }
   }, [toast, load, reloadDetail]);
 

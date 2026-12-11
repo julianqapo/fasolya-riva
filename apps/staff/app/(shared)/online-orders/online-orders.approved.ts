@@ -32,9 +32,9 @@ export function useApproved(t: T, active: boolean) {
   const [wasted, setWasted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  // REQUEST KEY RULE: one key per open cancel window, kept in memory; "Try again" after a lost reply reuses it and gets the
-  // first result, never "already cancelled" (0251). A refusal for a changed choice (REQUEST_KEY_REUSED) means the first try
-  // was saved: the list reloads to show it, and the next tap gets a new key.
+  // REQUEST KEY RULE: one key per cancel, kept in memory until it is saved, also when its window is reopened; "Try again"
+  // after a lost reply reuses it and gets the first result, never "already cancelled" (0251). A refusal for a changed
+  // choice (REQUEST_KEY_REUSED) means the first try was saved: the list reloads to show it, and the next tap gets a new key.
   const key = useRef<string | null>(null);
 
   const ask = useCallback((offset: number) => withTimeout(db.onlineOrders.approved({ sort: sort.by as ApprovedSort, descending: sort.descending, offset })),
@@ -80,7 +80,7 @@ export function useApproved(t: T, active: boolean) {
   }, [moving, db, toast, t, load]);
 
   const openCancel = useCallback((order: ApprovedOrder, from: DOMRect | null) => {
-    setProblem(null); setReason(""); setWasted(false); key.current = null; setCancelling({ order, from });
+    setProblem(null); setReason(""); setWasted(false); setCancelling({ order, from });
   }, []);
   const cancel = useCallback(async () => {
     if (!cancelling) return;

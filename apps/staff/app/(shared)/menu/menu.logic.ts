@@ -63,7 +63,8 @@ export function useMenu(t: T, language: Language) {
   const [sectionProblem, setSectionProblem] = useState<string | null>(null);
   const [removing, setRemoving] = useState<{ kind: "product" | "section"; id: number; from: DOMRect | null } | null>(null);
   const [removeProblem, setRemoveProblem] = useState<string | null>(null);
-  // REQUEST KEY RULE: one key per "add" tap, kept in memory; "Try again" sends the same one, so nothing is added twice
+  // REQUEST KEY RULE: one key per "add" tap, kept in memory until it is saved, also when its window is reopened; "Try
+  // again" sends the same one, so nothing is added twice
   const productKey = useRef<string | null>(null);
   const sectionKey = useRef<string | null>(null);
 
@@ -136,7 +137,6 @@ export function useMenu(t: T, language: Language) {
   const newProduct = useCallback(() => {
     setEditing("new");
     setProblem(null);
-    productKey.current = null;
     setForm(blank(sectionId ?? data?.sections[0]?.id ?? null));
   }, [sectionId, data]);
   const closeProduct = useCallback(() => { setEditing(null); setProblem(null); }, []);
@@ -190,7 +190,7 @@ export function useMenu(t: T, language: Language) {
       const code = errorCode(e);
       setProblem(code);
       if (code === "REQUEST_KEY_REUSED") productKey.current = null;   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key
-      if (code === "NOT_FOUND" || code === "REQUEST_KEY_REUSED") void load(true);   // removed on another device, or saved before: show the menu as it is now
+      void load(true);   // a lost reply may have been saved, or it was removed on another device: show the menu as it is now
     } finally {
       setBusy(false);
     }
@@ -212,7 +212,6 @@ export function useMenu(t: T, language: Language) {
   }, [db, editing, toast, t, language]);   // name() reads language
 
   const openSection = useCallback((s: MenuSection | null, from: DOMRect | null) => {
-    sectionKey.current = null;
     setSectionProblem(null);
     setSectionForm({ id: s?.id ?? null, name: s ? { ...s.name } : {}, from });
   }, []);
@@ -244,7 +243,7 @@ export function useMenu(t: T, language: Language) {
       const code = errorCode(e);
       setSectionProblem(code);
       if (code === "REQUEST_KEY_REUSED") sectionKey.current = null;   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key
-      if (code === "NOT_FOUND" || code === "REQUEST_KEY_REUSED") void load(true);   // removed on another device: show the menu as it is now
+      void load(true);   // a lost reply may have been saved, or it was removed on another device: show the menu as it is now
     } finally {
       setBusy(false);
     }

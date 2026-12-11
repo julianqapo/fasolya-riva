@@ -72,7 +72,8 @@ test("every code a supplier or invoice table refuses with has its own words", ()
 test("a Remove refused for money owed says how much, only when the total points that way", () => {
   const view = readFileSync(join(import.meta.dirname, "suppliers.windows.tsx"), "utf8");
   assert.match(view, /s\.problem === "SUPPLIER_OWED" \? s\.current\.due > 0 : s\.current\.due < 0/);
-  assert.match(src, /c === "SUPPLIER_OWED" \|\| c === "SUPPLIER_OWES_US" \|\| c === "SUPPLIER_REMOVED"\) void refresh\(\)/);
+  // every refusal shows the supplier as it is now (2026-12-11: a lost reply may have been saved), money owed included
+  assert.match(src, /const c = errorCode\(e\); setProblem\(c\); void refresh\(\);/);
   for (const l of ["en", "ar", "syr", "ku"]) {
     const words = JSON.parse(readFileSync(join(import.meta.dirname, "i18n", `${l}.json`), "utf8"));
     for (const k of ["SUPPLIER_OWED_amount", "SUPPLIER_OWES_US_amount"]) assert.match(words[`error.${k}`], /\{amount\}/, `${l} ${k}`);

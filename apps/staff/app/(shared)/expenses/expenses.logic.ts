@@ -53,7 +53,8 @@ export function useExpenses(t: T) {
     { idType: 0, method: "cash", idCurrency: 0, amount: "", recipient: "", note: "", way: "in" });
   const [typeNames, setTypeNames] = useState<Record<number, string>>({});
   const [newType, setNewType] = useState("");
-  // REQUEST KEY RULE: one key per open window, kept in memory; "Try again" reuses it
+  // REQUEST KEY RULE: one key per action, kept in memory until it is saved, also when its window is closed and opened again;
+  // "Try again" reuses it. Why: a new key on opening saved a payment twice after a lost reply (2026-12-11)
   const key = useRef<string | null>(null);
   const keyNow = () => (key.current ??= newRequestKey());
 
@@ -100,7 +101,7 @@ export function useExpenses(t: T) {
   const shown = useMemo(() => page?.rows ?? [], [page]);
 
   const open = useCallback((w: Win, from: DOMRect | null) => {
-    setProblem(null); setOrigin(from); setWin(w); key.current = null;
+    setProblem(null); setOrigin(from); setWin(w);
     setForm({ idType: data?.types[0]?.id ?? 0, method: "cash", idCurrency: data?.base.id ?? 0, amount: "", recipient: "", note: "", way: "in" });
     if (w.kind === "types") { setTypeNames(Object.fromEntries((data?.types ?? []).map((x) => [x.id, x.name]))); setNewType(""); }
   }, [data]);
@@ -120,7 +121,7 @@ export function useExpenses(t: T) {
   const run = useCallback(async (work: () => Promise<unknown>, message: string, keepOpen = false) => {
     setBusy(true); setProblem(null);
     try { await withTimeout(work()); toast(message); if (!keepOpen) setWin(null); key.current = null; await load(true); return true; }
-    catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void load(true); } return false; }   // REQUEST KEY RULE: show what was saved, next tap a new key
+    catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED") key.current = null; return false; }   // REQUEST KEY RULE: show what may have been saved; REUSED: next tap a new key
     finally { setBusy(false); }
   }, [toast, load]);
 

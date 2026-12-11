@@ -31,6 +31,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:
   the page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: with the old list
   still showing, staff would type the same thing again by hand.
+  The key is kept until it is saved, also when its window is closed and opened again, and after any failed try the page
+  reads again what it shows (2026-12-11, guarded by apps/staff/app/request-key.test.ts). Why: opening a window made a
+  new key, so the same thing typed again after a lost reply was saved twice. Example: Sara's booking for 4 at 20:00 is saved, its reply
+  lost; the window closed and opened again, saved again: Sara was booked twice.
 
 ## Each device
 Large screen: the table beside the booking picked (340px column). Tablet: the bookings as one list with its sort picker.

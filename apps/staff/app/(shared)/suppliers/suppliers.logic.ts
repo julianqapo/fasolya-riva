@@ -64,7 +64,8 @@ export function useSuppliers(t: T, language: string) {
   const [pay, setPay] = useState<{ type: InvoiceMoneyType; method: PaymentMethod; idCurrency: number; amount: string; note: string }>(
     { type: "payment", method: "cash", idCurrency: 0, amount: "", note: "" });
   const [discount, setDiscountForm] = useState<{ type: "amount" | "percent"; value: string }>({ type: "percent", value: "" });
-  // REQUEST KEY RULE: one key per open window, kept in memory; "Try again" reuses it
+  // REQUEST KEY RULE: one key per action, kept in memory until it is saved, also when its window is closed and opened again;
+  // "Try again" reuses it. Why: a new key on opening saved a payment twice after a lost reply (2026-12-11)
   const key = useRef<string | null>(null);
   const keyNow = () => (key.current ??= newRequestKey());
 
@@ -145,7 +146,7 @@ export function useSuppliers(t: T, language: string) {
     void withTimeout(db.suppliers.stockProducts()).then(setProducts).catch((e) => { if (!quiet) { setProductsFailed(true); setProblem(errorCode(e)); } });
   }, [db]);
   const open = useCallback((w: Win, from: DOMRect | null) => {
-    setProblem(null); setOrigin(from); setWin(w); key.current = null;
+    setProblem(null); setOrigin(from); setWin(w);
     if (w.kind === "supplier") setSupplierForm({ name: w.supplier?.name ?? "", email: w.supplier?.email ?? "", isActive: w.supplier?.isActive ?? true });
     if (w.kind === "invoice") setIdCurrency(data?.base.id ?? 0);
     if (w.kind === "receive") {
@@ -164,9 +165,9 @@ export function useSuppliers(t: T, language: string) {
     setBusy(true); setProblem(null);
     try { await withTimeout(work()); toast(message); setWin(null); key.current = null; after?.(); await refresh(); return true; }
     catch (e) {
-      const c = errorCode(e); setProblem(c);
-      if (c === "REQUEST_KEY_REUSED") { key.current = null; void refresh(); }   // REQUEST KEY RULE: show what was saved, next tap a new key
-      else if (c === "SUPPLIER_OWED" || c === "SUPPLIER_OWES_US" || c === "SUPPLIER_REMOVED") void refresh();   // the money or the supplier changed elsewhere: show it as it is now
+      // a lost reply may have been saved, and the money or the supplier may have changed elsewhere: show it as it is now
+      const c = errorCode(e); setProblem(c); void refresh();
+      if (c === "REQUEST_KEY_REUSED") key.current = null;   // REQUEST KEY RULE: the first try was saved; the next tap a new key
       return false;
     }
     finally { setBusy(false); }
@@ -189,7 +190,7 @@ export function useSuppliers(t: T, language: string) {
       try {
         const id = await withTimeout(db.suppliers.addSupplier(keyNow(), name, email));
         toast(t("toast.added", { name })); setWin(null); key.current = null; await load(true, id); pick(id);
-      } catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void load(true); } } finally { setBusy(false); }
+      } catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED") key.current = null; } finally { setBusy(false); }
     }
   }, [win, supplierForm, run, db, t, toast, load, pick]);
 
@@ -202,7 +203,7 @@ export function useSuppliers(t: T, language: string) {
       toast(t("toast.invoice")); setWin(null); key.current = null;
       await reloadInvoices(); pickInvoice(id);
       setTimeout(() => open({ kind: "receive" }, null), 0);   // a new invoice is filled at once: its first batch
-    } catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void reloadInvoices(); } } finally { setBusy(false); }
+    } catch (e) { const c = errorCode(e); setProblem(c); void reloadInvoices(); if (c === "REQUEST_KEY_REUSED") key.current = null; } finally { setBusy(false); }
   }, [current, idCurrency, db, t, toast, reloadInvoices, pickInvoice, open]);
 
   // ── receive stock on the picked invoice ──

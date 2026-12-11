@@ -34,6 +34,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:
   the page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: with the old list
   still showing, staff would type the same thing again by hand.
+  The key is kept until it is saved, also when its window is closed and opened again, and after any failed try the page
+  reads again what it shows (2026-12-11, guarded by apps/staff/app/request-key.test.ts). Why: opening a window made a
+  new key, so the same thing typed again after a lost reply was saved twice. Example: a 15,000 expense (expenditure.amount) is saved, its
+  reply lost; Add expense closed and opened again, 15,000 again: business_summary.balance went down 30,000.
 
 ## Each device
 Large screen: the table beside the drawer (340px). Tablet: the expenses as one list with its sort picker beside the

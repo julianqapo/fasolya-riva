@@ -64,7 +64,8 @@ export function useCustomers(t: T) {
   const [pay, setPay] = useState<{ idCurrency: number; method: PaymentMethod; amount: string; note: string }>({ idCurrency: 0, method: "cash", amount: "", note: "" });
   // the currency change goes back in, any with a rate; null: the base currency (CHANGE CURRENCY RULE, 0278)
   const [changeCurrency, setChangeCurrency] = useState<number | null>(null);
-  // REQUEST KEY RULE: one key per window, kept in memory; "Try again" reuses it
+  // REQUEST KEY RULE: one key per action, kept in memory until it is saved, also when its window is closed and opened again;
+  // "Try again" reuses it. Why: a new key on opening saved a payment twice after a lost reply (2026-12-11)
   const key = useRef<string | null>(null);
   const keyNow = () => (key.current ??= newRequestKey());
 
@@ -134,7 +135,7 @@ export function useCustomers(t: T) {
   const debt = debts?.find((d) => d.idBill === chosenBill) ?? debts?.[0] ?? null;
 
   const open = useCallback((w: Win, from: DOMRect | null) => {
-    setProblem(null); setOrigin(from); setWin(w); key.current = null;
+    setProblem(null); setOrigin(from); setWin(w);
     if (w.kind === "customer") setForm({ name: w.customer?.name ?? "", phone: w.customer?.phone ?? "", note: w.customer?.note ?? "", isActive: w.customer?.isActive ?? true });
     else if (w.kind !== "remove") {
       setPay({ idCurrency: base?.id ?? 0, method: "cash", amount: amountText(w.debt.owed), note: "" }); setChangeCurrency(null);
@@ -215,8 +216,8 @@ export function useCustomers(t: T) {
         change > 0 && changeCur ? { amount: change, idCurrency: changeCur.id } : undefined));
       else await withTimeout(db.customers.writeOff(keyNow(), win.customer.id, win.debt.idBill, amount, pay.note.trim()));
       await after(t(win.kind === "pay" ? "toast.paid" : "toast.written_off"));
-    } catch (e) {   // REQUEST KEY RULE: the first try was saved; show it, and give the next tap a new key
-      const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") { key.current = null; void load(true); void reloadDebts(); }
+    } catch (e) {   // REQUEST KEY RULE: a lost reply may have been saved, so show the debts as they are now; REUSED: the next tap a new key
+      const c = errorCode(e); setProblem(c); void load(true); void reloadDebts(); if (c === "REQUEST_KEY_REUSED") key.current = null;
     } finally { setBusy(false); }
   }, [win, pay, payCurrency, change, changeCur, db, t]);   // after() reads the latest load and reloadDebts
 

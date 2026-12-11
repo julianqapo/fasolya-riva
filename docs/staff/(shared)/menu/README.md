@@ -51,7 +51,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   (PRODUCT_LOCKED), and say so. A price can be changed but not emptied (PRICE_KEEP). Amounts are read as people type
   them, in Arabic or Persian digits too (`parseAmount`, tested): "١٥٬٠٠٠" is 15,000.
 - **Save** adds or saves, then the form shows what was saved. A new product is added once per tap even when "Try
-  again" sends it again (REQUEST KEY RULE). **Remove** asks first, in red: a removed product never comes back, but old
+  again" sends it again, also after the window was closed and opened (REQUEST KEY RULE, 2026-12-11: opening it made a new
+  key, so a product whose reply was lost was added twice). **Remove** asks first, in red: a removed product never comes back, but old
   bills and reports keep it; to stop selling for a while, turn off Sold now.
 
 ## Each device (THREE APPS, ONE PER SCREEN; measured, page never scrolls)

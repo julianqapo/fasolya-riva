@@ -72,7 +72,8 @@ export function useCorrections(t: T, language: Language) {
   // idCurrency: the currency money goes back in (REFUND CURRENCY RULE, 0276); null until staff choose one: the base currency
   const [form, setForm] = useState({ amount: "", method: "cash" as PaymentMethod, note: "", back: {} as Record<number, number>, toStock: true,
     tab: {} as Record<number, { off?: boolean; amount?: string }>, todaysRate: false, idCurrency: null as number | null });
-  // REQUEST KEY RULE: one key per open window, kept in memory; "Try again" reuses it
+  // REQUEST KEY RULE: one key per action, kept in memory until it is saved, also when its window is closed and opened again;
+  // "Try again" reuses it. Why: a new key on opening saved a payment twice after a lost reply (2026-12-11)
   const key = useRef<string | null>(null);
   const keyNow = () => (key.current ??= newRequestKey());
 
@@ -118,7 +119,7 @@ export function useCorrections(t: T, language: Language) {
   const reloadDetail = detailRecord.reload;
 
   const open = useCallback((w: Win, from: DOMRect | null) => {
-    setProblem(null); setOrigin(from); setWin(w); key.current = null;
+    setProblem(null); setOrigin(from); setWin(w);
     setForm({ amount: w.kind === "fix" ? amountText(w.money.amount) : "", method: w.kind === "fix" ? w.money.method ?? "cash" : "cash",
       note: "", back: {}, toStock: true, tab: {}, todaysRate: false, idCurrency: null });
   }, []);
@@ -134,9 +135,9 @@ export function useCorrections(t: T, language: Language) {
       setWin(null); key.current = null; await reloadDetail(); await reloadRow();
     }
     catch (e) {
-      const c = errorCode(e); setProblem(c);
-      if (c === "REQUEST_KEY_REUSED") { key.current = null; void reloadDetail(); void reloadRow(); }   // REQUEST KEY RULE
-      if (c === "BILL_CHANGED") void reloadDetail();   // someone paid part of their tab: show what they owe now
+      // a lost reply may have been saved, or someone paid part of their tab (BILL_CHANGED): show the bill as it is now
+      const c = errorCode(e); setProblem(c); void reloadDetail(); void reloadRow();
+      if (c === "REQUEST_KEY_REUSED") key.current = null;   // REQUEST KEY RULE: the first try was saved; the next tap a new key
     }
     finally { setBusy(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
