@@ -1,11 +1,13 @@
 -- restore_cancelled_order(p_id_business bigint, p_order_group uuid) RETURNS jsonb
 --
 -- RUNS ON:   cloud only
--- PURPOSE:   The customer sends a cancelled order back to waiting, because they still want it. Staff cannot do this:
---            the cancel happened while the shop's internet was down, so the phone still said waiting, and the customer
---            is the one who decides. The shop PC has already taken the old bill line off. Staff accept this order again
---            onto the bill the same way as any waiting order. The order counts as sent now: the table's guard sets its
---            created_at to this moment, so it waits a fresh 30 minutes before it expires (0245).
+-- PURPOSE:   The customer sends their own cancelled order back to waiting, because they still want it. Staff cannot do
+--            this: the cancel was the customer's, so only they undo it. A waiting order is on no bill (since 2026-12-07 a
+--            dish goes on a bill only after the cloud approved it, sql/RULES.md: Approval order), so staff accept it like
+--            any waiting order and it gets its first line. An order cancelled before that date whose line the shop PC took
+--            off gets no new line when accepted again (ONE LINE PER APP DISH, 0265). The order counts as sent now: the
+--            table's guard sets its created_at to this moment, so it waits a fresh 30 minutes before it expires (0245).
+--            (Replaced 2026-12-10: "the shop PC has already taken the old bill line off", true only before 2026-12-07.)
 -- INPUTS:    the business; the order's group
 -- OUTPUT:    {"restored": number of lines}
 -- TABLES:    reservation_order_pending (update)
