@@ -113,7 +113,9 @@ export function Home({ t, s, touch = false, phone = false }: { t: T; s: PageStat
         {/* the phone's large title already says it */}
         {!phone && <span className={styles.kicker}><Icon icon={ChefHat} size={16} />{t("hero.kicker")}</span>}
         {!phone && <h1 className={styles.heroTitle}>{t("hero.title")}</h1>}
-        <p className={styles.heroLine}>{t("hero.line")}</p>
+        {/* on the phone it is the large title's line (section.home.sub); there it used to say "First month free. No card. No
+            password." right above the three chips saying the same (2026-12-11) */}
+        {!phone && <p className={styles.heroLine}>{t("hero.line")}</p>}
         <ul className={styles.facts}>
           <li><Icon icon={Sparkles} size={16} />{t("fact.free")}</li>
           <li><Icon icon={X} size={16} />{t("fact.card")}</li>
