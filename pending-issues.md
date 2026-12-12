@@ -50,6 +50,16 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   push-sender's secrets on that project), and turn the push-to-`main` builds into the release workflow (Releases and
   updates), so a screen never goes live before the database it calls. Then remove this entry.
 
+## Syriac singular counts
+
+- **What goes wrong:** most Syriac counted texts write the plural noun for every number (PLURAL RULE,
+  docs/shared/ui/i18n.md), so a list with one row reads "1 ܡܫܕܪܢ̈ܐ" ("1 suppliers"). Arabic and English take the right form.
+- **Example:** an owner using the app in Syriac with one supplier sees the Suppliers count with a plural noun.
+- **Proposed fix:** a Syriac speaker writes the singular of each counted noun; each is one `<key>.one` line in the page's
+  `syr.json` (the history, staff legend and "can log in" texts already have theirs). Not guessed: the singular is not always
+  the plural without its dots (ܕܘܟ̈ܝܬܐ, ܕܘܟܬܐ).
+- **What it changes:** only Syriac translation files.
+
 ## Syriac city names
 
 - **What goes wrong:** the city list (CITY LIST RULE, 0116) comes from GeoNames, which has a Syriac name for only one

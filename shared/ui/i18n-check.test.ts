@@ -15,7 +15,11 @@ for (const folder of folders) {
   test(`${folder}: one file per language, the same keys in each, no empty text`, () => {
     const files = globSync("*.json", { cwd: folder }).map((f) => f.slice(0, -5)).sort();   // cwd: a [slug] folder's brackets are not a pattern
     assert.deepEqual(files, Object.keys(LANGUAGES).sort(), "exactly en, ar, syr, ku");
-    const keys = (lang: string) => Object.keys(JSON.parse(readFileSync(`${folder}/${lang}.json`, "utf8"))).sort();
+    // a plural form ("legend.few") is the language's own: Arabic has five, English one, Kurdish none (plural-check.test.ts)
+    const keys = (lang: string) => {
+      const all = Object.keys(JSON.parse(readFileSync(`${folder}/${lang}.json`, "utf8")));
+      return all.filter((k) => !(/\.(zero|one|two|few|many)$/.test(k) && all.includes(k.replace(/\.[a-z]+$/, "")))).sort();
+    };
     for (const lang of Object.keys(LANGUAGES)) {
       assert.ok(existsSync(`${folder}/${lang}.json`));
       assert.deepEqual(keys(lang), keys("en"), `${folder}/${lang}.json has different keys than en.json`);

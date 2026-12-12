@@ -147,9 +147,12 @@
   "state.low": "Low",
   "qty_unit": "{n} {unit}",
   "section_kept": "{section} · kept in {unit}",
-  "legend.totals": "{n} products · {b} batches",
+  "legend.totals": "{n} products · {b}",
+  "legend.totals.one": "{n} product · {b}",
   "legend.value": "Stock value: {amount}",
   "help.batch.title": "A batch",
   "help.batch.summary": "Chooses the batch that Stock out, Correct and Delete act on.",
-  "help.batch.step.1": "Tap a batch: it is marked orange. Then tap Stock out, Correct or Delete."
+  "help.batch.step.1": "Tap a batch: it is marked orange. Then tap Stock out, Correct or Delete.",
+  "batches_n.one": "1 batch",
+  "batches_n": "{n} batches"
 }

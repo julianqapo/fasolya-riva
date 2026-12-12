@@ -20,7 +20,8 @@
   "table_n": "Table {n}",
   "empty": "No bookings this day. Tap + Booking to add one.",
   "retry": "Try again",
-  "legend": "{n} bookings · {people} people still to come",
+  "legend": "{n} bookings · {people}",
+  "legend.one": "{n} booking · {people}",
   "pick": "Tap a booking to see it.",
   "phone": "Phone",
   "on_the_day": "Chosen when they arrive",
@@ -115,5 +116,7 @@
   "help.back.summary": "Goes back to the bookings on the phone.",
   "help.back.step.1": "Your place in the list is kept.",
   "help.retry.summary": "Loads it again after a problem.",
-  "help.retry.step.1": "Check the internet, then tap it."
+  "help.retry.step.1": "Check the internet, then tap it.",
+  "people_n.one": "1 person still to come",
+  "people_n": "{n} people still to come"
 }

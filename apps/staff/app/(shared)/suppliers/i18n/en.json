@@ -187,6 +187,7 @@
   "col.invoices": "Invoices",
   "col.due": "You owe",
   "legend": "{n} suppliers",
+  "legend.one": "{n} supplier",
   "you_owe_all": "You owe: {amount}",
   "you_owe": "You owe {amount}",
   "nothing_owed": "Nothing owed",

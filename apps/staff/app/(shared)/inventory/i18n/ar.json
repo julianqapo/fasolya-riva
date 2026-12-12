@@ -147,9 +147,20 @@
   "state.low": "قليل",
   "qty_unit": "{n} {unit}",
   "section_kept": "{section} · يُحفظ بـ{unit}",
-  "legend.totals": "{n} منتجات · {b} دفعات",
+  "legend.totals": "{n} منتج · {b}",
+  "legend.totals.zero": "{n} منتج · {b}",
+  "legend.totals.one": "{n} منتج · {b}",
+  "legend.totals.two": "{n} منتج · {b}",
+  "legend.totals.few": "{n} منتجات · {b}",
+  "legend.totals.many": "{n} منتجًا · {b}",
   "legend.value": "قيمة المخزون: {amount}",
   "help.batch.title": "دفعة",
   "help.batch.summary": "تختار الدفعة التي يعمل عليها إخراج من المخزون والتصحيح والحذف.",
-  "help.batch.step.1": "اضغط دفعة فتُعلَّم بالبرتقالي، ثم اضغط إخراج أو تصحيح أو حذف."
+  "help.batch.step.1": "اضغط دفعة فتُعلَّم بالبرتقالي، ثم اضغط إخراج أو تصحيح أو حذف.",
+  "batches_n.zero": "لا دفعات",
+  "batches_n.one": "دفعة واحدة",
+  "batches_n.two": "دفعتان",
+  "batches_n.few": "{n} دفعات",
+  "batches_n.many": "{n} دفعةً",
+  "batches_n": "{n} دفعة"
 }

@@ -85,8 +85,10 @@
   "remove_warning": "They can no longer log in. What they did stays in the history.",
   "owner_all": "Owner · can do everything",
   "perms_n": "{n} permissions",
+  "perms_n.one": "1 permission",
   "off": "Off",
-  "legend": "{n} people · {on} can log in",
+  "legend": "{n} people · {on}",
+  "legend.one": "1 person · {on}",
   "staff_login": "Staff login",
   "switched_off": "switched off",
   "can_log_in": "Can log in",
@@ -107,5 +109,6 @@
   "toast.perm_off": "{perm}: off for {name}",
   "help.remove_confirm.summary": "Removes the person for good.",
   "help.remove_confirm.step.1": "Their past work stays in the history.",
-  "legend_one": "1 person · {on} can log in"
+  "on_n.one": "{n} can log in",
+  "on_n": "{n} can log in"
 }

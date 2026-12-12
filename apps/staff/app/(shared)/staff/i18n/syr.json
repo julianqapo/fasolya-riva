@@ -86,7 +86,8 @@
   "owner_all": "ܡܪܐ · ܫܠܝܛ ܠܟܠܡܕܡ",
   "perms_n": "{n} ܫܘܠܛܢ̈ܐ",
   "off": "ܟܠܝܐ",
-  "legend": "{n} ܐܢܫ̈ܐ · {on} ܡܨܝܢ ܥܐܠܝܢ",
+  "legend": "{n} ܐܢܫ̈ܐ · {on}",
+  "legend.one": "ܐܢܫܐ ܚܕ · {on}",
   "staff_login": "ܡܥܠܬܐ ܕܦܠܚܐ",
   "switched_off": "ܟܠܝܐ",
   "can_log_in": "ܡܨܐ ܥܐܠ",
@@ -107,5 +108,6 @@
   "toast.perm_off": "{perm}: ܟܠܝܐ ܠ{name}",
   "help.remove_confirm.summary": "ܫܩܠ ܐܢܫܐ ܠܓܡܪ.",
   "help.remove_confirm.step.1": "ܦܘܠܚܢܗ ܕܥܒܪ ܦܐܫ ܒܬܫܥܝܬܐ.",
-  "legend_one": "ܐܢܫܐ ܚܕ · {on} ܡܨܐ ܥܐܠ"
+  "on_n": "{n} ܡܨܝܢ ܥܐܠܝܢ",
+  "on_n.one": "{n} ܡܨܐ ܥܐܠ"
 }

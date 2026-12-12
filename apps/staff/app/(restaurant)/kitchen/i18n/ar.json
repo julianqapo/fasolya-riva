@@ -32,6 +32,11 @@
   "help.retry.step.1": "تحقّق من الإنترنت ثم اضغطه.",
   "legend.count": "{tickets} تذاكر · {dishes} أطباق للطبخ",
   "legend.late": "تنتظر {n} دقيقة أو أكثر",
+  "legend.late.zero": "تنتظر {n} دقيقة أو أكثر",
+  "legend.late.one": "تنتظر دقيقة أو أكثر",
+  "legend.late.two": "تنتظر دقيقتين أو أكثر",
+  "legend.late.few": "تنتظر {n} دقائق أو أكثر",
+  "legend.late.many": "تنتظر {n} دقيقة أو أكثر",
   "hours": "{h} س {m} د",
   "days": "{d} ي {h} س"
 }

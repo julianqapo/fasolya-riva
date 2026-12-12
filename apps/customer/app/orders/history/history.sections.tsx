@@ -20,13 +20,13 @@ export function PlaceList({ t, lang, s, large }: Omit<ViewProps, "rtl"> & { larg
   if (!s.places.length) return <Empty icon={Clock} title={t("none.title")} line={t("none.line")} />;
   return (
     <div className={ui.stack}>
-      <h2 className={ui.area}>{s.places.length === 1 ? t("one_place") : t("n_places", { n: s.places.length })}</h2>
+      <h2 className={ui.area}>{t("n_places", { n: s.places.length })}</h2>
       <div className={`${ui.inset} ${ui.list} ${styles.places}`}>
         {s.places.map((p) => (
           <button key={p.place.id} type="button" className={`${ui.row} ${large && s.place?.place.id === p.place.id ? ui.sel : ""}`} data-help="visit-place"
             onClick={() => s.choose(p.place.id)}>
             <Logo id={p.place.id} name={p.place.name} />
-            <div className={ui.grow}>{p.place.name}<div className={ui.sub}>{t(p.visits.length > 1 ? "visits" : "visit", { n: p.visits.length })} · {t("last", { when: dayTime(p.last, lang) })}</div></div>
+            <div className={ui.grow}>{p.place.name}<div className={ui.sub}>{t("visits", { n: p.visits.length })} · {t("last", { when: dayTime(p.last, lang) })}</div></div>
             <span className={`${ui.amt} ${ui.sub}`}>{money(p.spent, p.place.currency, lang)}</span>
           </button>
         ))}

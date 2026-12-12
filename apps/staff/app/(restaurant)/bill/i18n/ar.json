@@ -34,7 +34,12 @@
   "discount.percent_line": "خصم {n}٪",
   "discount.amount_line": "خصم",
   "items.add_short": "إضافة",
-  "items.count": "{n} أصناف",
+  "items.count": "{n} صنف",
+  "items.count.zero": "{n} صنف",
+  "items.count.one": "صنف واحد",
+  "items.count.two": "صنفان",
+  "items.count.few": "{n} أصناف",
+  "items.count.many": "{n} صنفًا",
   "items.order": "هذا الطلب",
   "items.order_empty": "اضغط طبقاً لإضافته.",
   "sections.all": "الكل",
@@ -60,7 +65,6 @@
   "money.refund": "استرجاع",
   "money.tip": "بقشيش",
   "money.debt_payment": "سداد دَين",
-  "money.other": "مال",
   "money.cancelled": "ملغاة",
   "money.cancel": "إلغاء الدفعة",
   "money.reason": "السبب (اختياري)",
@@ -325,5 +329,6 @@
   "help.tab_person.summary": "جزؤه من الفاتورة على دَينه.",
   "help.tab_person.step.1": "اضغطه لتغيير المبلغ.",
   "help.tab_remove.summary": "يزيل هذا الشخص من الديون.",
-  "help.tab_remove.step.1": "لا يُحفظ شيء قبل الإغلاق."
+  "help.tab_remove.step.1": "لا يُحفظ شيء قبل الإغلاق.",
+  "money.unknown": "مال"
 }

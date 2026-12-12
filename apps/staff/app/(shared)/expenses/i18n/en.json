@@ -113,6 +113,7 @@
   "col.method": "How",
   "col.amount": "Amount",
   "legend": "{n} expenses",
+  "legend.one": "{n} expense",
   "this_month": "This month: {amount}",
   "drawer_sub": "Counted from every payment, expense and cash move",
   "no_tips": "No tips",

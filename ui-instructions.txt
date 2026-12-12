@@ -263,6 +263,7 @@ its edge, the 272px rounded side menu with the Appearance card, and the white ta
 - Fonts: the font stack of section 1 ends with Noto Sans Arabic and Noto Sans Syriac, which cover each script; verify that each renders correctly on an iPad, an Android tablet and Windows.
 - All text lives in translation files, with no hardcoded strings. Show how to add a fifth language.
 - Format numbers, dates and currency by locale, always with Western digits (0-9) in every language (owner's decision, 2026-11-26). Handle mixed RTL/LTR text such as product names and prices correctly.
+- PLURAL RULE (2026-12-11): a counted text takes the form its number needs. Its plain key is the "other" form; `<key>.zero/one/two/few/many` hold the others each language needs, and `t()` picks one with `Intl.PluralRules` from the last number in `{n}` (else `{total}`). Arabic needs all five: "حجز واحد", "حجزان", "3 حجوزات", "11 حجزًا", "100 حجز"; English needs `one`; Kurdish Sorani keeps the noun singular after a number, so its plain key is right. Why: one fixed plural noun read "1 حجوزات" on every list in the default language. Checked by `shared/ui/plural-check.test.ts`; full: docs/shared/ui/i18n.md.
 - Language can be switched at runtime without a reload.
 
 ## 5. Modal animation (sci-fi "AI" style)

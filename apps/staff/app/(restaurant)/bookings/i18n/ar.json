@@ -20,7 +20,12 @@
   "table_n": "طاولة {n}",
   "empty": "لا حجوزات هذا اليوم. اضغط + حجز لإضافة واحد.",
   "retry": "حاول مجدداً",
-  "legend": "{n} حجوزات · {people} أشخاص سيأتون",
+  "legend": "{n} حجز · {people}",
+  "legend.zero": "{n} حجز · {people}",
+  "legend.one": "{n} حجز · {people}",
+  "legend.two": "{n} حجز · {people}",
+  "legend.few": "{n} حجوزات · {people}",
+  "legend.many": "{n} حجزًا · {people}",
   "pick": "اضغط على حجز لتراه.",
   "phone": "الهاتف",
   "on_the_day": "تُختار عند وصولهم",
@@ -115,5 +120,11 @@
   "help.back.summary": "يعود إلى الحجوزات على الهاتف.",
   "help.back.step.1": "يبقى مكانك في القائمة.",
   "help.retry.summary": "يعيد التحميل بعد مشكلة.",
-  "help.retry.step.1": "تحقق من الإنترنت ثم اضغط."
+  "help.retry.step.1": "تحقق من الإنترنت ثم اضغط.",
+  "people_n.zero": "لا أحد سيأتي",
+  "people_n.one": "شخص واحد سيأتي",
+  "people_n.two": "شخصان سيأتيان",
+  "people_n.few": "{n} أشخاص سيأتون",
+  "people_n.many": "{n} شخصًا سيأتون",
+  "people_n": "{n} شخص سيأتون"
 }

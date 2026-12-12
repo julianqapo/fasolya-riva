@@ -30,6 +30,7 @@
   "col.which": "Which",
   "col.change": "Change",
   "legend": "{n} changes",
+  "legend.one": "{n} change",
   "kind.insert": "Added",
   "kind.update": "Changed",
   "kind.delete": "Removed",

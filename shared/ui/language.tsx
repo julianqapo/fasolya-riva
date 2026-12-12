@@ -47,6 +47,6 @@ export function useLanguage(): LanguageValue {
 export function useT(page?: Record<Language, Dictionary>) {
   const { language, businessType, shopPc } = useLanguage();
   return useMemo(() => createTranslator({ ...SHARED[language], ...(page?.[language] ?? {}) }, businessType,
-    (key) => { if (process.env.NODE_ENV !== "production") console.warn(`[i18n] missing "${key}" in ${language}`); }, shopPc),
+    (key) => { if (process.env.NODE_ENV !== "production") console.warn(`[i18n] missing "${key}" in ${language}`); }, shopPc, language),
   [language, businessType, shopPc, page]);
 }

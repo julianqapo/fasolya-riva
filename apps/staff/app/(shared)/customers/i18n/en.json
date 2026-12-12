@@ -111,6 +111,7 @@
   "col.note": "Note",
   "col.owes": "Owes",
   "legend": "{n} customers",
+  "legend.one": "{n} customer",
   "they_owe": "They owe: {amount}",
   "owes": "Owes {amount}",
   "owes_nothing": "Owes nothing",

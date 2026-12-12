@@ -72,7 +72,7 @@ export function TeamList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"
 
 /** Under the list: how many people, and how many of them can log in. */
 export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
-  return <div className={styles.legend}><span>{t(s.shown.length === 1 ? "legend_one" : "legend", { n: formatNumber(s.shown.length, language), on: formatNumber(s.canLogIn, language) })}</span></div>;
+  return <div className={styles.legend}><span>{t("legend", { n: formatNumber(s.shown.length, language), on: t("on_n", { n: formatNumber(s.canLogIn, language) }) })}</span></div>;
 }
 
 /** The chosen person in the detail column (on the phone, its own screen with Back): "Can log in" and what they may do,

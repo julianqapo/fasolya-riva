@@ -18,6 +18,7 @@
   "empty_search": "No closed bill has this number.",
   "retry": "Try again",
   "legend": "{n} closed bills",
+  "legend.one": "{n} closed bill",
   "pick": "Tap a bill to see it.",
   "closed_at": "closed {at}",
   "bill_n": "Bill #{n}",

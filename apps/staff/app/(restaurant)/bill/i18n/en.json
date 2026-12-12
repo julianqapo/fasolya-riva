@@ -35,6 +35,7 @@
   "discount.amount_line": "Discount",
   "items.add_short": "Add",
   "items.count": "{n} items",
+  "items.count.one": "1 item",
   "items.order": "This order",
   "items.order_empty": "Tap a dish to add it.",
   "sections.all": "All",
@@ -60,7 +61,6 @@
   "money.refund": "Refund",
   "money.tip": "Tip",
   "money.debt_payment": "Debt paid",
-  "money.other": "Money",
   "money.cancelled": "Cancelled",
   "money.cancel": "Cancel payment",
   "money.reason": "Why (optional)",
@@ -325,5 +325,6 @@
   "help.tab_person.summary": "Their part of the bill on their debt.",
   "help.tab_person.step.1": "Tap it to change the amount.",
   "help.tab_remove.summary": "Takes this person off the debts.",
-  "help.tab_remove.step.1": "Nothing is saved until Close."
+  "help.tab_remove.step.1": "Nothing is saved until Close.",
+  "money.unknown": "Money"
 }

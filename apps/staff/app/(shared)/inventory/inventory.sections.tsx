@@ -115,7 +115,7 @@ export function StockTable({ t, language, s }: Omit<P, "touch">) {
 export function Legend({ t, language, s }: Omit<P, "touch">) {
   return (
     <div className={styles.legend}>
-      <span>{t("legend.totals", { n: loadedOf(t, language, s.paging), b: formatNumber(s.totals.batches, language) })}</span>
+      <span>{t("legend.totals", { n: loadedOf(t, language, s.paging), b: t("batches_n", { n: formatNumber(s.totals.batches, language) }) })}</span>
       {s.totals.value !== null && <span className={`numeric ${styles.legendEnd}`}>{t("legend.value", { amount: money(s.totals.value, s.base, language) })}</span>}
     </div>
   );

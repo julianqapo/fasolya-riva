@@ -119,7 +119,7 @@ export function BookingList({ t, language, s, rtl, chosen = true }: Omit<P, "tou
 
 /** Under the table: how many are loaded of how many, and the people the day's waiting bookings bring. */
 export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
-  return <div className={styles.legend}><span>{t("legend", { n: loadedOf(t, language, s.paging), people: formatNumber(s.toCome, language) })}</span></div>;
+  return <div className={styles.legend}><span>{t("legend", { n: loadedOf(t, language, s.paging), people: t("people_n", { n: formatNumber(s.toCome, language) }) })}</span></div>;
 }
 
 /** The booking picked, in the detail column (on the phone, its own screen with Back). */

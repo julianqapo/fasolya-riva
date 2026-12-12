@@ -147,9 +147,10 @@
   "state.low": "ܒܨܝܪ",
   "qty_unit": "{n} {unit}",
   "section_kept": "{section} · ܢܛܝܪ ܒ{unit}",
-  "legend.totals": "{n} ܡܢܝܢ̈ܐ · {b} ܡܢܘ̈ܬܐ",
+  "legend.totals": "{n} ܡܢܝܢ̈ܐ · {b}",
   "legend.value": "ܛܝܡܐ ܕܐܘܨܪܐ: {amount}",
   "help.batch.title": "ܡܢܬܐ",
   "help.batch.summary": "ܓܒܐ ܠܡܢܬܐ ܕܥܠܝܗ ܦܠܚܝܢ ܐܦܩ، ܬܪܘܨ ܘܫܘܦ.",
-  "help.batch.step.1": "ܕܘܫ ܡܢܬܐ: ܡܬܪܫܡܐ ܒܬܦܘܚܝܐ. ܘܕܘܫ ܐܦܩ، ܬܪܘܨ ܐܘ ܫܘܦ."
+  "help.batch.step.1": "ܕܘܫ ܡܢܬܐ: ܡܬܪܫܡܐ ܒܬܦܘܚܝܐ. ܘܕܘܫ ܐܦܩ، ܬܪܘܨ ܐܘ ܫܘܦ.",
+  "batches_n": "{n} ܡܢܘ̈ܬܐ"
 }

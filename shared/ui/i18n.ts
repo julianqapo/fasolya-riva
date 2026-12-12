@@ -27,16 +27,44 @@ const LOCALE: Record<Language, string> = { ar: "ar-IQ-u-nu-latn", en: "en-IQ", s
  *  "Room"), then as "<key>". On a shop PC's address (`shopPc`) a word that says otherwise there is looked up as
  *  "<key>.shop_pc" before both. Why: there "no answer" means the shop PC, not the internet. Example: the PC restarts for an
  *  update; "No internet connection" sent the waiter to the router, while the Wi-Fi was fine.
+ *  A counted text (given `language`) takes the form its count needs: "<key>.zero/one/two/few/many" when the language's
+ *  plural rules pick that form and the key has it, else "<key>" itself, which is the "other" form (PLURAL RULE,
+ *  ui-instructions.txt section 4; plural-check.test.ts).
  *  A missing key shows the key itself, never an empty space, and is reported in development; i18n-check.test.ts makes
  *  sure none is missing. */
 export function createTranslator(dictionary: Dictionary, businessType?: string,
-                                 onMissing: (key: string) => void = () => {}, shopPc = false) {
+                                 onMissing: (key: string) => void = () => {}, shopPc = false, language?: Language) {
   return function t(key: string, vars?: Record<string, string | number>): string {
-    const text = (shopPc ? dictionary[`${key}.shop_pc`] : undefined)
+    const count = language && vars ? countOf(vars) : undefined;
+    const form = count === undefined ? undefined : pluralForm(count, language!);
+    const text = (form && form !== "other" ? dictionary[`${key}.${form}`] : undefined)
+      ?? (shopPc ? dictionary[`${key}.shop_pc`] : undefined)
       ?? (businessType !== undefined ? dictionary[`${key}.${businessType}`] : undefined) ?? dictionary[key];
     if (text === undefined) { onMissing(key); return key; }
     return vars ? text.replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? String(vars[name]) : all)) : text;
   };
+}
+
+/** The plural rules each language counts with. Syriac has CLDR rules of its own (one, other); Kurdish Sorani is ckb. */
+const PLURAL_LOCALE: Record<Language, string> = { ar: "ar", en: "en", syr: "syr", ku: "ckb" };
+
+/** The forms a counted text may have besides its plain key, which is the "other" form. */
+export const PLURAL_FORMS = ["zero", "one", "two", "few", "many"] as const;
+
+/** Which form a count takes in a language: Arabic 0 zero, 1 one, 2 two, 3-10 few, 11-99 many, 100 other; English 1 one.
+ *  Why: Arabic needs the singular after 1, the dual for 2, the plural for 3-10 and the singular again from 11; one fixed
+ *  plural noun read "1 حجوزات" (owner's default language, on every list's count). */
+export function pluralForm(count: number, language: Language): string {
+  return new Intl.PluralRules(PLURAL_LOCALE[language]).select(count);
+}
+
+/** The count a text agrees with: the last number written in {n}, else in {total}. The noun follows the number just
+ *  before it, so "50 of 312" (a table's count, loadedOf) agrees with 312, and "{done} of {total} photos" with total.
+ *  Values come formatted ("1,845"); every language writes Western digits (LOCALE). */
+function countOf(vars: Record<string, string | number>): number | undefined {
+  const value = vars.n ?? vars.total;
+  const numbers = value === undefined ? null : String(value).match(/\d[\d,]*(?:\.\d+)?/g);
+  return numbers ? Number(numbers[numbers.length - 1].replace(/,/g, "")) : undefined;
 }
 
 /** Puts the language on the page: <html lang dir>. The whole layout mirrors at once through CSS logical properties

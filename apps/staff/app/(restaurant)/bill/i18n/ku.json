@@ -60,7 +60,6 @@
   "money.refund": "گەڕاندنەوە",
   "money.tip": "بەخشیش",
   "money.debt_payment": "دانەوەی قەرز",
-  "money.other": "پارە",
   "money.cancelled": "هەڵوەشاوە",
   "money.cancel": "هەڵوەشاندنەوەی پارەدان",
   "money.reason": "هۆکار (ئارەزوومەندانە)",
@@ -325,5 +324,6 @@
   "help.tab_person.summary": "بەشی ئەو لە پسوولەکە لەسەر قەرزی خۆی.",
   "help.tab_person.step.1": "لێی بدە بۆ گۆڕینی بڕەکە.",
   "help.tab_remove.summary": "ئەم کەسە لە قەرزەکان لادەبات.",
-  "help.tab_remove.step.1": "هیچ شتێک پێش داخستن پاشەکەوت ناکرێت."
+  "help.tab_remove.step.1": "هیچ شتێک پێش داخستن پاشەکەوت ناکرێت.",
+  "money.unknown": "پارە"
 }

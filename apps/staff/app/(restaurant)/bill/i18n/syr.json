@@ -60,7 +60,6 @@
   "money.refund": "ܦܘܢܝܐ",
   "money.tip": "ܡܘܗܒܬܐ",
   "money.debt_payment": "ܚܘܒܬܐ ܦܪܝܥܬܐ",
-  "money.other": "ܟܣܦܐ",
   "money.cancelled": "ܒܛܝܠܐ",
   "money.cancel": "ܒܛܠ ܦܘܪܥܢܐ",
   "money.reason": "ܠܡܢܐ (ܨܒܝܢܐܝܬ)",
@@ -325,5 +324,6 @@
   "help.tab_person.summary": "ܡܢܬܗ ܡܢ ܦܬܩܐ ܥܠ ܚܘܒܬܗ.",
   "help.tab_person.step.1": "ܕܘܫ ܥܠܝܗ ܠܫܘܚܠܦ ܡܢܝܢܐ.",
   "help.tab_remove.summary": "ܫܩܠ ܐܢܫܐ ܗܢܐ ܡܢ ܚܘܒ̈ܬܐ.",
-  "help.tab_remove.step.1": "ܡܕܡ ܠܐ ܡܬܢܛܪ ܩܕܡ ܐܚܘܕ."
+  "help.tab_remove.step.1": "ܡܕܡ ܠܐ ܡܬܢܛܪ ܩܕܡ ܐܚܘܕ.",
+  "money.unknown": "ܟܣܦܐ"
 }
