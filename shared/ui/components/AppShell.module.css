@@ -30,6 +30,9 @@
 .rail .brand { padding: 4px 0 16px; }
 .nav { flex: 0 1 auto; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; grid-auto-rows: max-content; gap: 2px;
   margin-inline: -4px; padding-inline: 4px; scrollbar-width: thin; }
+/* pages below the edge: the last 32px fade out, so a cut row says "scroll for more" (AppShell.tsx sets data-more). A mask
+   (it hides, it draws no colour), not a gradient background, so the look keeps no gradients */
+.nav[data-more="true"] { mask-image: linear-gradient(to bottom, var(--bg-card) calc(100% - 32px), transparent); }
 /* inside More (a sheet that scrolls as one piece) the list is shown whole and passes every swipe on to the sheet: its
    own "contain" kept the swipe and the sheet never moved, so the switches under it were out of reach (owner, 2026-11-29) */
 .navSheet { overflow: visible; overscroll-behavior: auto; min-height: 0; }

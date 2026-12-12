@@ -19,3 +19,10 @@ test("the list inside More is drawn as part of the window, not as its own scroll
 test("the side menu's list still scrolls by itself", () => {
   assert.match(rule("nav"), /overflow-y:\s*auto/);
 });
+
+// pages below the side menu's edge are hinted: its bottom fades while more is below (2026-12-11: on a 1366x768 laptop the
+// menu ended at Staff, and Reports, Change history, Printers and Settings were hidden with nothing to say so)
+test("the side menu fades its bottom edge while more pages are below", () => {
+  assert.match(tsx, /nav\.dataset\.more = String\(nav\.scrollTop \+ nav\.clientHeight < nav\.scrollHeight/, "AppShell marks a menu with pages below");
+  assert.match(css, /\.nav\[data-more="true"\] \{ mask-image:/, "and the style fades that menu's bottom");
+});

@@ -5,3 +5,5 @@
   background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 500; }
 /* the lines under the top bar (emergency, move, clock, update, printer, login): one box that keeps its height */
 .lines { flex: none; }
+/* a name that moves to the next line whole, and still wraps inside if even its own line is too narrow (STRICT SCREEN RULES 14) */
+.keep { display: inline-block; }

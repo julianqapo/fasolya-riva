@@ -42,7 +42,7 @@ import styles from "./AppShell.module.css";
 export type NavItem = { href: string; label: string; icon: LucideIcon; active?: boolean; group?: string; count?: number };
 
 /** Who is signed in, and how to sign out: the user card at the bottom of the side menu on every signed-in page. */
-export type Account = { label: string; detail?: string; onSignOut: () => void; signOutLabel: string };
+export type Account = { label: string; detail?: ReactNode; onSignOut: () => void; signOutLabel: string };
 
 export type AppShellProps = Props;
 type Props = {
@@ -92,6 +92,19 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
   const navRef = useRef<HTMLElement>(null);
   const activeHref = nav.find((n) => n.active)?.href;
   useEffect(() => { navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" }); }, [activeHref]);
+  // more pages below the menu's edge: its bottom fades, so the owner knows to scroll (2026-12-11: on a 1366x768 laptop
+  // the menu ended at Staff, and Reports, Change history, Printers and Settings were hidden with nothing to say so)
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || typeof ResizeObserver === "undefined") return;
+    const look = () => { nav.dataset.more = String(nav.scrollTop + nav.clientHeight < nav.scrollHeight - 2); };
+    look();
+    nav.addEventListener("scroll", look, { passive: true });
+    const watch = new ResizeObserver(look);
+    watch.observe(nav);
+    for (const k of nav.children) watch.observe(k);
+    return () => { nav.removeEventListener("scroll", look); watch.disconnect(); };
+  }, []);
 
   // When the top bar's parts do not fit on one line, the page's tools take a row of their own under the title, so the
   // "?" stays the last thing on the title's line (HELP AT THE END OF THE TOP BAR; owner, 2026-12-06). Why: wrapping
