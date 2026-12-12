@@ -91,7 +91,8 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
   // the page list scrolls inside the menu when there are many pages: the open one is always brought into view
   const navRef = useRef<HTMLElement>(null);
   const activeHref = nav.find((n) => n.active)?.href;
-  useEffect(() => { navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" }); }, [activeHref]);
+  // the open page's row is brought to the middle, never left on the bottom edge where the menu fades (below)
+  useEffect(() => { navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "center" }); }, [activeHref]);
   // more pages below the menu's edge: its bottom fades, so the owner knows to scroll (2026-12-11: on a 1366x768 laptop
   // the menu ended at Staff, and Reports, Change history, Printers and Settings were hidden with nothing to say so)
   useEffect(() => {
