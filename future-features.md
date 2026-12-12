@@ -62,3 +62,33 @@ The page also says other businesses find what you sell to them, so a bigger mark
   through functions.
 - Who delivers, and how payment between two businesses is recorded (cash on delivery first?).
 - Whether the buyer, the seller or both need a subscription.
+
+---
+
+## Ask for any report in plain words (owner, 2026-12-12)
+
+**What it does:** on a Reports page of its own, the owner types what they want in their own words ("sales of each dish
+last month, best first", "which waiter closed the most bills on Fridays") and gets a table built for them, with an Export
+button (a spreadsheet or a PDF). Claude reads the request and picks what to show; the database answers it.
+
+**Why:** every business wants different figures, and each one built by hand takes days. Example: Riva wants to see whether
+her lunch menu sells better on weekdays; today nobody can show her without a new report being built.
+
+**How it stays safe (the points to keep, owner 2026-12-12):**
+1. Claude never decides whose data it sees: every query runs as the owner's own login, so the database's row rules
+   (BUSINESS ISOLATION RULE) keep every other business out, exactly as in the app; the business never comes from Claude.
+2. Read only: nothing it runs can change or delete a row.
+3. Claude writes no SQL. It picks from a fixed set of report functions in `sql/` (sales, dishes, staff, stock, debts,
+   expenses…), each already tested with its attack tests, and only fills in their choices (the period, the grouping, the
+   sort, the filters). Why: a written query could find a way around a rule; a function's choices cannot.
+4. A time limit and a row limit on every report.
+5. Every number says how it was worked out, so the owner can trust it.
+
+**Cost (checked 2026-12-12 on platform.claude.com):** one report is about one request of a few thousand words to Claude.
+With Claude Haiku 5.5 ($0.10 in and $0.50 out per million tokens for prompts under 100,000) that is about $0.001 a report;
+with Claude Sonnet 5.5 ($2 in, $10 out) about $0.02. A busy owner asking 100 a month costs about $0.10 on Haiku or $2 on
+Sonnet. Set a monthly number of reports per business, or keep it for a higher plan.
+
+**Points to settle before building:** which model (Haiku first, Sonnet if its choices are often wrong); the monthly limit
+and what the owner sees when it is used up; which report functions to build first; whether staff with view_reports may
+use it too; how the request and Claude's answer are logged (never the business's rows, only the choices made).
