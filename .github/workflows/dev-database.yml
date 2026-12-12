@@ -1,0 +1,80 @@
+# .github/workflows/dev-database.yml — every push to main that changes the database or a cloud function brings the
+# development project up to date by itself (owner, 2026-12-12): the database tests on a throwaway database first, then the
+# new migrations on the development database and the attack suite there, then every cloud function uploaded to the
+# development project (CLAUDE.md section 2, Releases and updates). Production is never touched here: it changes only through
+# the Release workflow (release.yml), after the owner's approval.
+# Why: the apps on Vercel go live on every push (on the development database until launch), but the database only changed
+# when someone ran a release by hand, so the live screens called what the database did not have yet. Example: 0291 was
+# pushed; the customer app asked every new account for its name and nickname, but the development database still let an
+# account be made without them until a release was run.
+# Safe to run on every push: migrate-cloud.ts runs only the migrations the database has not run yet, refuses anything but the
+# development project (DEVELOPMENT DATABASE RULE), and runs nothing if the tests on the throwaway database failed. Two pushes
+# never migrate at the same time (concurrency), and a later one waits for the earlier one instead of cancelling it halfway.
+# Secrets (the "dev" environment, which asks no approval): FASOLYA_DEV_DB_URL, and SUPABASE_ACCESS_TOKEN for the functions;
+# without that token in "dev" the functions step says so and is skipped (they then reach the cloud with the next release).
+name: Development database
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "sql/migrations/**"
+      - "sql_test/**"
+      - "cloud/functions/**"
+      - "scripts/release/migrate-cloud.ts"
+      - "scripts/release/deploy-functions.ts"
+      - ".github/workflows/dev-database.yml"
+  workflow_dispatch: {}   # run it by hand, e.g. after adding the token
+
+concurrency:
+  group: dev-database
+  cancel-in-progress: false   # a migration is never stopped halfway
+
+permissions:
+  contents: read
+
+jobs:
+  dev:
+    runs-on: ubuntu-24.04
+    environment: dev
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "54329"
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24", cache: npm }
+      - run: npm ci
+      # the same PostgreSQL and pgTAP as the Release workflow, on the port sql_test/ uses (a throwaway database on this machine)
+      - name: PostgreSQL 17 and pgTAP
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-17 postgresql-17-pgtap
+          sudo pg_dropcluster --stop 17 main || true
+          sudo pg_createcluster 17 test -p 54329 -- --auth=trust
+          sudo pg_ctlcluster 17 test start
+      - name: Database tests on a throwaway database (local and cloud builds, the attack suite)
+        run: |
+          sql_test/run.sh local
+          sql_test/run.sh cloud
+          sql_test/attack/run.sh
+      - name: The new migrations on the development database, then the attack suite there
+        env:
+          FASOLYA_DEV_DB_URL: ${{ secrets.FASOLYA_DEV_DB_URL }}
+        run: |
+          if [ -z "$FASOLYA_DEV_DB_URL" ]; then echo "::error::FASOLYA_DEV_DB_URL is not set in the dev environment"; exit 1; fi
+          node scripts/release/migrate-cloud.ts dev
+          printf 'FASOLYA_DEV_DB_URL=%s\n' "$FASOLYA_DEV_DB_URL" > .env
+          sql_test/attack/run.sh dev
+          rm .env
+      - name: The cloud functions on the development project (after its migrations)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::warning::No SUPABASE_ACCESS_TOKEN in the dev environment: the cloud functions were not uploaded (the next release uploads them)."
+            exit 0
+          fi
+          node scripts/release/deploy-functions.ts dev

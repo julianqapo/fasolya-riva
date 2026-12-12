@@ -1,6 +1,7 @@
 // scripts/release/deploy-functions.ts — uploads every cloud function in cloud/functions/ to a Supabase project (CLAUDE.md
 // section 2, Releases and updates): run by the release workflow right after that project's migrations, first on the
-// development project, then on production. Why: the cloud runs its own uploaded copy of each function, and a push to main
+// development project, then on production; and on the development project by every push to main that changes a function
+// or a migration (.github/workflows/dev-database.yml, when its "dev" environment holds SUPABASE_ACCESS_TOKEN). Why: the cloud runs its own uploaded copy of each function, and a push to main
 // never changes it; uploaded by hand, a fixed function stayed old on the cloud. Example: staff-login kept refusing
 // restaurant.localhost after its fix was committed, because nobody uploaded it.
 // Each function is sent with every file it imports, also from another function's folder (customer-signup uses

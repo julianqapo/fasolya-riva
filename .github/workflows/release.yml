@@ -2,7 +2,8 @@
 # always in this order:
 #   1. sql_test/ and the attack suite on a throwaway database, the check that going back one version stays safe (no input
 #      of the last release removed or renamed: scripts/release/inputs-kept.ts), then the new migrations on the development
-#      database and the attack suite there (DEVELOPMENT DATABASE RULE);
+#      database and the attack suite there (DEVELOPMENT DATABASE RULE; usually none are left: every push to main already
+#      runs them, dev-database.yml);
 #   2. the owner of Fasolya approves (the "release" environment, with them as its required reviewer); then the cloud
 #      functions (cloud/functions/) on the development project, the migrations on the production cloud database (the cloud
 #      first: SCHEMA DEPLOYMENT RULE), and the cloud functions on production (scripts/release/deploy-functions.ts). Why the

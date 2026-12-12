@@ -516,6 +516,13 @@ owner row, and her sign-up fails.
   Why: before launch nobody depends on the live apps, and one way to publish is simpler than previews and dev
   addresses. Before launch this turns into the release workflow (Releases and updates, below), so screens never go
   live before the cloud database has what they call (pending-issues.md: Before launch).
+  The development database follows by itself (owner, 2026-12-12; `.github/workflows/dev-database.yml`): a push to `main`
+  that changes a migration, `sql_test/` or a cloud function runs the database tests on a throwaway database, then the new
+  migrations and the attack suite on the development database, then uploads the cloud functions to the development project
+  (when the `dev` environment holds `SUPABASE_ACCESS_TOKEN`). Production never changes on a push: only the Release workflow,
+  after the owner's approval. Why: the live screens run on the development database, which changed only when someone ran a
+  release by hand. Example: 0291 was pushed and the app asked every new account for its name and nickname, while the
+  database still let an account be made without them.
 - **Only what changed is rebuilt:** each project has "Skip deployments when there are no changes to
   the root directory or its dependencies" turned on. A change in `apps/customer/` does not redeploy
   the staff app; a change in `shared/` redeploys both. Why: a customer-app fix must never put a new
@@ -1106,7 +1113,8 @@ shows what the shared pages really need before the other types depend on them.
 2. Then update the app code that uses it.
 3. Then update the docs (`docs/`, `sql/INDEX.md`, `docs/INDEX.md`).
 4. Run the migration on the **development database** and pass `sql_test/` there (DEVELOPMENT
-   DATABASE RULE, below).
+   DATABASE RULE, below): a push to `main` does this by itself (`.github/workflows/dev-database.yml`, section 2,
+   Deploying on Vercel).
 5. Only then run the migration on the production **cloud first**, then publish the update so each
    local server runs it (section 2: SCHEMA DEPLOYMENT RULE).
 

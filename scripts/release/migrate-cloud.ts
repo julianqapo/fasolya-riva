@@ -1,7 +1,8 @@
 // scripts/release/migrate-cloud.ts — runs the missing migrations on a cloud database (CLAUDE.md section 2, Releases and
 // updates, steps 1 and 2): the 'both' and 'cloud' ones run, each in one transaction, and the 'local' ones are recorded as
 // not for this server, exactly as the shop PC records the cloud ones (shop-pc/server/src/database/migrate.ts). Run by the release
-// workflow: first on the development project, then (after its tests pass) on production.
+// workflow: first on the development project, then (after its tests pass) on production; and on the development project by
+// every push to main that changes the database (.github/workflows/dev-database.yml, owner 2026-12-12).
 // Usage: node scripts/release/migrate-cloud.ts <dev|production>        (the address from FASOLYA_DEV_DB_URL / FASOLYA_PROD_DB_URL)
 // It refuses a development run on anything but the development project (DEVELOPMENT DATABASE RULE), and a database whose
 // app.origin is 'local' (a shop PC's database). Why "not local" and not "= 'cloud'": hosted Supabase refuses ALTER DATABASE
