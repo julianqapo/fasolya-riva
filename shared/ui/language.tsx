@@ -16,11 +16,13 @@ const SHARED: Record<Language, Dictionary> = { en, ar, syr, ku };
 type LanguageValue = { language: Language; businessType?: string; shopPc?: boolean; setLanguage: (l: Language) => void };
 const LanguageContext = createContext<LanguageValue | null>(null);
 
-export function LanguageProvider({ businessType, shopPc = false, onChoose, children }: {
-  businessType?: string; shopPc?: boolean; onChoose?: (l: Language) => void; children: ReactNode;
+/** `fixed`: the language the page's address names (the website's fasolya.com/en/); it is shown whatever this browser
+ *  remembers, and choosing another still remembers it and calls `onChoose`, which moves to that language's address. */
+export function LanguageProvider({ businessType, shopPc = false, fixed, onChoose, children }: {
+  businessType?: string; shopPc?: boolean; fixed?: Language; onChoose?: (l: Language) => void; children: ReactNode;
 }) {
   const [stored, store] = useStored(STORAGE.language, DEFAULT_LANGUAGE);
-  const language: Language = stored in LANGUAGES ? (stored as Language) : DEFAULT_LANGUAGE;
+  const language: Language = fixed ?? (stored in LANGUAGES ? (stored as Language) : DEFAULT_LANGUAGE);
   // same as the theme: only once the remembered language is known (boot.ts drew it before the first frame)
   const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
   useEffect(() => { if (hydrated) applyLanguage(document.documentElement, language); }, [hydrated, language]);

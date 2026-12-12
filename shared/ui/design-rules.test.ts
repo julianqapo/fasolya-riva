@@ -47,8 +47,10 @@ for (const file of styles) {
   });
 }
 
-// A page is a folder with a page.tsx; the app's root page only forwards to the type's home, so it has no screen.
-const pages = globSync("apps/*/app/**/page.tsx").map(dirname).filter((d) => !/^apps\/[^/]+\/app$/.test(d));
+// A page is a folder with a page.tsx; the app's root page only forwards to the type's home, so it has no screen, nor has a
+// page.tsx that only hands over another page (the website's language addresses, fasolya.com/en/, draw its one page).
+const forwards = (d: string) => /^export \{ default \} from "[^"]+";$/.test(readFileSync(`${d}/page.tsx`, "utf8").replace(/^\/\/.*\n/gm, "").trim());
+const pages = globSync("apps/*/app/**/page.tsx").map(dirname).filter((d) => !/^apps\/[^/]+\/app$/.test(d) && !forwards(d));
 
 // rule 14 in code too: a style written in a view (style={{ textOverflow }}) may not cut text either
 test("no view cuts text with an ellipsis", () => {

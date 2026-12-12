@@ -12,8 +12,12 @@ import { boot, css } from "./boot.ts";
 // address): these three paths are the same on every address, and each address is given its own type's file from
 // public/types/<type>/ (vercel.json; next.config.ts while developing). The icons are the type's own logo, made by
 // shared/ui/brand/make.py (ui-instructions.txt section 1).
+// robots: no page of the staff app is shown in search (<type>.fasolya.com, and a shop PC's address): owners find Fasolya
+// at fasolya.com, which links here. Why: the same words on two sites split their place in Google's results, and a staff
+// page found in a search only opens a login.
 export const metadata: Metadata = {
   title: "Fasolya",
+  robots: { index: false, follow: false },
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "Fasolya", statusBarStyle: "default" },

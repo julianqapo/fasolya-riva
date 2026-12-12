@@ -8,4 +8,6 @@ export const restaurant = {
   orderTypes: ["on_site", "takeaway", "delivery"] as const,
   /** Seated at a table: the table page with its four tabs. */
   table: true,
+  /** What search engines are told it is (schema.org's word), and that its own page is its menu ([slug].preview.ts). */
+  schema: { type: "Restaurant", menu: true },
 } as const;

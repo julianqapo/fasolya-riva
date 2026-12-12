@@ -1,12 +1,12 @@
 // apps/customer/app/[slug]/[slug].preview.test.ts — a shared link's preview names the place (go.fasolya.com/<slug> on
 // WhatsApp), read for real from the development project as a visitor who is not signed in, the way the server reads it
-// (NO DUMMY DATA RULE). Why: before, every link's card said only "Fasolya". Skipped when the repo's .env is
-// missing (no development project to read).
+// (NO DUMMY DATA RULE), and what search engines are told about it. Why: before, every link's card said only "Fasolya".
+// Skipped when the repo's .env is missing (no development project to read).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { readPlace } from "@fasolya/services/supabase/customer";
-import { previewOf } from "./[slug].preview.ts";
+import { placeData, previewOf } from "./[slug].preview.ts";
 
 const ENV = ".env";
 if (existsSync(ENV)) process.loadEnvFile(ENV);
@@ -23,19 +23,42 @@ test("a place's link shows its name, what it is in Arabic, and Fasolya's logo", 
   assert.ok(String(m.description).startsWith(ar[`kind_of.${p.type}`]), `the line starts with what it is: ${m.description}`);
   assert.equal(m.openGraph?.title, p.name);
   assert.deepEqual((m.openGraph?.images as { url: string }[])[0].url, "/icon-512.png");
+  assert.deepEqual(m.alternates, { canonical: `/${SLUG}` }, "one address for Google, lower case");
+  assert.equal(m.robots, undefined, "a real place may be found in search");
 });
 
-test("a link to no place gets Fasolya's plain card", { skip }, async () => {
+test("search engines are told what the place is: a restaurant, its address and its menu", { skip }, async () => {
+  const p = await readPlace(URL!, KEY!, SLUG);
+  assert.ok(p);
+  const d = JSON.parse(placeData(p)!);
+  assert.equal(d["@type"], "Restaurant");
+  assert.equal(d.name, p.name);
+  assert.equal(d.url, `https://go.fasolya.com/${SLUG}`);
+  assert.equal(d.hasMenu, d.url);
+  if (p.city) assert.equal(d.address.addressLocality, p.city.en || p.city.ar);
+  // a name holding "</script>" never closes the script it sits in
+  assert.ok(!placeData({ ...p, name: "</script><b>x" })!.includes("<"));
+});
+
+test("a place that could not be read gets the plain card, still allowed in search", () => {
+  // a slow database while Google reads the page must never take a real place out of its results
+  assert.deepEqual(previewOf(undefined, ar), { title: "Fasolya" });
+  assert.equal(placeData(undefined), null);
+});
+
+test("a link to no place gets Fasolya's plain card, left out of search", { skip }, async () => {
   const p = await readPlace(URL!, KEY!, "no-such-place-zz9");
   assert.equal(p, null);
-  assert.deepEqual(previewOf(p, ar), { title: "Fasolya" });
+  assert.deepEqual(previewOf(p, ar), { title: "Fasolya", robots: { index: false } });
+  assert.equal(placeData(p), null);
 });
 
-test("a closed place gets Fasolya's plain card, never its name", { skip }, async () => {
+test("a closed place gets Fasolya's plain card, never its name, and is left out of search", { skip }, async () => {
   const p = await readPlace(URL!, KEY!, SLUG);
   assert.ok(p);
   // the real row, closed: closing the only development restaurant to test this would stop everyone testing on it
-  assert.deepEqual(previewOf({ ...p, isClosed: true }, ar), { title: "Fasolya" });
+  assert.deepEqual(previewOf({ ...p, isClosed: true }, ar), { title: "Fasolya", robots: { index: false } });
+  assert.equal(placeData({ ...p, isClosed: true }), null);
 });
 
 test("a read that takes too long gives up, so the page is never held up", { skip }, async () => {

@@ -84,6 +84,15 @@ yet). The server reads the place as a visitor (`readPlace`), at most 3 seconds; 
 slow read shows Fasolya's plain card. The browser tab shows the place's name too. Why: every card said only "Fasolya",
 so a shared link gave no reason to tap it. Tested on the development project's real place (`[slug].preview.test.ts`).
 
+**Search engines (owner, 2026-12-12):** a place's own page may be found in Google ("Riva menu"): it names its lower-case
+address as the one to show (canonical), and tells Google what it is in schema.org's words (`placeData`: a `Restaurant`,
+from the type's file `business-types/<type>.ts`, its city and its menu). A link to no place or to a closed one is marked
+`noindex`; a slow or failed read is not, so a slow moment while Google reads the page never takes a real place out of its
+results. `app/robots.ts` keeps the customer's own pages (login, orders, account) and every table's join link out of
+search: a join link carries the table's secret, and one found in Google would seat a stranger at someone's table. There is
+no list of places for search engines (sitemap): the list of businesses is for signed-in customers only (sql/RULES.md:
+BUSINESS DIRECTORY RULE), so Google finds a place through links to it (its QR code, shared links, its own website).
+
 **The place or its menu could not be read (2026-12-03):** the page says why, with Try again, and reads again by itself when the
 internet is back; "no place has this link" is said only when the cloud answered it. While the place takes no orders from the
 app, the line under its name says so (`NotTaking`, the same on the table page's Menu tab), since its dishes have no +.

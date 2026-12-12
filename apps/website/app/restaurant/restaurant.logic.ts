@@ -1,9 +1,13 @@
 // apps/website/app/restaurant/restaurant.logic.ts — fasolya.com for restaurants: which part of the page is shown (Home,
 // Features, Apps, Price), which group of features and which feature is open, and the theme-and-language window. The
 // website reads and writes nothing (CLAUDE.md section 1: no login, no database); everything it says is in its i18n
-// files, and its two links go to the apps themselves. No JSX, no styles.
+// files, and its two links go to the apps themselves. No JSX, no styles. The features and the price are in
+// restaurant.content.ts, which the server reads too (site.ts: what Google is told about the site).
 "use client";
 import { useState } from "react";
+import { FEATURE_GROUPS, GROUPS, type Feature, type Group } from "./restaurant.content.ts";
+
+export { FEATURE_GROUPS, FEATURES, GROUPS, MONTHLY_USD, type Feature, type Group } from "./restaurant.content.ts";
 
 /** The two apps a restaurant uses (CLAUDE.md section 1, Web addresses). */
 export const LINKS = {
@@ -13,21 +17,6 @@ export const LINKS = {
 
 export const SECTIONS = ["home", "features", "apps", "price"] as const;
 export type Section = (typeof SECTIONS)[number];
-
-/** Every feature, in four groups of at most five, so each group's list fits a phone without scrolling (STRICT SCREEN
- *  RULES 15); each feature has `feature.<id>.title`, `.line`, `.1`–`.3` and `.note`, each group `group.<id>`, in the
- *  i18n files. Only what the app really does is listed (each is in sql/RULES.md or a staff page), except "supply",
- *  not built yet and shown as "Coming soon" (owner, 2026-12-06; future-features.md). */
-export const FEATURE_GROUPS = {
-  run: ["kitchen", "offline", "bookings", "staff", "languages"],
-  money: ["profit", "currency", "suppliers", "debts", "reports"],
-  grow: ["online", "table", "meet", "gift", "supply"],
-  safe: ["backup", "history", "remote"],
-} as const;
-export type Group = keyof typeof FEATURE_GROUPS;
-export const GROUPS = Object.keys(FEATURE_GROUPS) as Group[];
-export type Feature = (typeof FEATURE_GROUPS)[Group][number];
-export const FEATURES: Feature[] = GROUPS.flatMap((g) => [...FEATURE_GROUPS[g]]);
 
 /** What the free version on the shop computer has, and what the subscription adds (SUBSCRIPTION RULE: the local version
  *  is free and always works fully; the cloud is what is paid for). Keys `price.free.<n>` and `price.paid.<n>`. */

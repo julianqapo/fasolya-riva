@@ -226,8 +226,8 @@ see everything that runs in one place; a change for the shop PC never hides amon
 
 | Address | What it is |
 |---|---|
-| `https://fasolya.com` | Product website only (`apps/website/`, not one of the two PWAs). It links to each business type's address; nobody signs up here. |
-| `https://<type>.fasolya.com` — `restaurant.`, `hotel.`, `clinic.`, `retailer.fasolya.com` | The staff app (`apps/staff/`), for owners and staff, one address per business type. Logged out: that type's product page and sign-up. Logged in: that type's app. |
+| `https://fasolya.com` | Product website only (`apps/website/`, not one of the two PWAs). It links to each business type's address; nobody signs up here. In Arabic at `fasolya.com/`, and each other language at its own address, `/en/`, `/syr/`, `/ku/` (owner, 2026-12-12), so search engines find every language (docs/website/restaurant/README.md, Search engines). |
+| `https://<type>.fasolya.com` — `restaurant.`, `hotel.`, `clinic.`, `retailer.fasolya.com` | The staff app (`apps/staff/`), for owners and staff, one address per business type. Logged out: that type's product page and sign-up. Logged in: that type's app. Never shown in search (`noindex`): owners find Fasolya at `fasolya.com`. |
 | any other `https://<name>.fasolya.com` | Not a Fasolya app: "Page not found" with the address typed and a link to `fasolya.com` (owner, 2026-11-29; staff app page `app/unknown-address/`). Cloudflare sends it there (a proxied `*.fasolya.com` record and one redirect rule, since Vercel serves a wildcard only when it runs the DNS), and the staff app does the same for any such address that reaches it. Why: a mistyped address must still lead to the app, not to the browser's error. |
 | `https://go.fasolya.com` | The customer app (`apps/customer/`), one app for every business: the customer's login page and the place to install it. Signed in: every business of every type, with search (name, type, city, near me) and pinned favourites first (sql/RULES.md: BUSINESS DIRECTORY RULE). |
 | `https://go.fasolya.com/<organization_slug>` | One business's own link, e.g. `go.fasolya.com/riva` (QR codes, shared links). Opens that business at once, even before signing in; an account is needed only to order. Extra details for the screen (e.g. which table) go in the query. |
@@ -295,7 +295,8 @@ apps/                        1. what people open in the browser
       page.tsx               go.fasolya.com: Places (its parts in places/), the home list and search; signed out → login/
       login/  orders/  orders/history/  account/   the other tabs and the login
       [slug]/                go.fasolya.com/<organization_slug>
-        layout.tsx           on the server: the shared link's preview (the place's name and logo)
+        layout.tsx           on the server: the shared link's preview (the place's name and logo), and what search
+                             engines are told it is
         page.tsx             the place's own page: its menu and ordering, open before signing in; a type the app does
                              not show yet says so (business-types/index.ts)
         join/[id]/[token]/   the table's QR link: joins its bill, then opens the table

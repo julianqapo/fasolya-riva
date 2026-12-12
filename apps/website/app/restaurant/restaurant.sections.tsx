@@ -18,7 +18,7 @@ import { PreferencesBar } from "@fasolya/ui/components/PreferencesBar";
 import { formatMoney, LANGUAGES, type Language } from "@fasolya/ui/i18n";
 import { duration, easing } from "@fasolya/ui/motion";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
-import { FEATURE_GROUPS, FREE_LINES, GROUPS, LINKS, PAID_LINES, SECTIONS, type Feature, type PageState, type Section } from "./restaurant.logic.ts";
+import { FEATURE_GROUPS, FREE_LINES, GROUPS, LINKS, MONTHLY_USD, PAID_LINES, SECTIONS, type Feature, type PageState, type Section } from "./restaurant.logic.ts";
 import { restaurantHelp, restaurantWindows } from "./restaurant.help.ts";
 import styles from "./restaurant.module.css";
 
@@ -279,7 +279,7 @@ export function Price({ t, lang, touch = false }: { t: T; lang: Language; touch?
         : <div className={styles.cardEnd}><StartLink t={t} touch={touch} /></div>}
     </section>
   );
-  return <div className={styles.plans}>{plan("free", 0, FREE_LINES)}{plan("paid", 15, PAID_LINES)}</div>;
+  return <div className={styles.plans}>{plan("free", 0, FREE_LINES)}{plan("paid", MONTHLY_USD, PAID_LINES)}</div>;
 }
 
 /** The windows of the page: theme and language (every size), and one feature (the phone, a sheet). */

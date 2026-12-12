@@ -2,13 +2,38 @@
 
 **For:** telling a restaurant owner what Fasolya does, where its two apps are, and what it costs, then sending them to
 sign up. **Who:** anyone; no login. **Type:** restaurant, the only business type built today (CLAUDE.md section 2, Build
-order: restaurant first), so `fasolya.com` itself shows this page (`app/page.tsx`). When hotels, retailers or clinics are
+order: restaurant first), so `fasolya.com` itself shows this page (`app/(ar)/page.tsx`, and `app/[lang]/page.tsx` in the other languages). When hotels, retailers or clinics are
 built, each gets its own page here and `fasolya.com` lets the visitor pick their type. Why one page per type: a hotel
 owner who reads "tables" and "kitchen" thinks the app is not for them.
 
 **How it is served:** plain files (`output: 'export'`, `apps/website/next.config.ts`), like the staff app. Every page is
-real HTML when it is built, in Arabic (the apps' default language), so Google and a link shared on WhatsApp see its words;
-a plain React app would send an empty page. The visitor's own language and theme are then drawn in the browser.
+real HTML when it is built, so Google and a link shared on WhatsApp see its words; a plain React app would send an empty
+page. Each language has its own address and is built in its own words (owner, 2026-12-12): Arabic, the apps' default, at
+`fasolya.com/`, and `/en/`, `/syr/`, `/ku/` (`app/[lang]/`), each with its own root layout (`app/root.tsx`), so `<html>`
+carries the right language and direction from the first byte. Choosing another language in the theme-and-language window
+opens its address. A visitor who chose a language before and opens `fasolya.com/` is sent to that language's address, as
+when the language only lived in the browser; Google remembers nothing, so it always reads the Arabic page there. The
+theme is still drawn in the browser. Why an address per language: Google reads the HTML once; with the language switched
+only in the browser, only Arabic could be found, and a search in English found nothing. `/restaurant/` is the same page in
+Arabic and names `fasolya.com/` as the one to show (canonical).
+
+## Search engines (`app/site.ts`, owner 2026-12-12)
+
+| What | Where | Why |
+|---|---|---|
+| Title and line per language | `siteMetadata` (`site.ts`), from the page's own words (`hero.title`, `hero.line`, the three facts) | The words Google shows under the link, in the searcher's language. |
+| One address per page, and its three other languages | `canonical` and `hreflang` on every page, `x-default` = `fasolya.com/` | Google shows each searcher their own language's page and never counts the four as copies. |
+| What Fasolya is | `siteData`: schema.org `SoftwareApplication`, its features by name, the free version and the monthly price (`MONTHLY_USD` in `restaurant.content.ts`, the same number Price shows) | Google can show the price and what it is beside the link; the page itself shows only one part (Home) when it loads, so the features are named here too. |
+| `robots.txt`, `sitemap.xml` | `app/robots.ts`, `app/sitemap.ts`, built as plain files | Search engines find every language's page at once instead of guessing. |
+| Shared-link picture | `fasolya.com/og.png`, 1200×630, made at build from the brand logo (`app/og.png/route.tsx`) | The 512px square logo was cut to a strip in the wide card of X, LinkedIn and Discover. |
+
+The other apps: the staff app is never shown in search (`noindex` in `apps/staff/app/layout.tsx`); the customer app lets a
+place's own page be found (docs/customer/[slug]/README.md, Search engines).
+
+**Set up once by the owner, outside the repo:** in Google Search Console, add the domain `fasolya.com` (a TXT record at
+Cloudflare proves it is ours; it covers `go.fasolya.com` too), then submit `https://fasolya.com/sitemap.xml`. Bing
+Webmaster Tools can import the same from Search Console. Why: without it Google finds the site only through links, often
+weeks later, and nobody sees what it reads.
 
 ## Parts (tabs in the top bar; the floating tab bar on the phone)
 
@@ -53,7 +78,8 @@ from anywhere.
 | Globe | Theme (Light, Dark, Automatic) and language, in a window (the shared `PreferencesBar`), kept in this browser. |
 | `?` | The page's help, at the end of the top bar. |
 
-Logic: `useRestaurantPage()` (`restaurant.logic.ts`): the part, the group, the open feature and the windows; no services
+Logic: `useRestaurantPage()` (`restaurant.logic.ts`): the part, the group, the open feature and the windows; the features
+in their groups and the price are plain data in `restaurant.content.ts`, which the server reads too (`site.ts`); no services
 (the website reads and writes nothing). Words: `i18n/` in en, ar, syr, ku. Help: `restaurant.help.ts`.
 
 ## Three layouts

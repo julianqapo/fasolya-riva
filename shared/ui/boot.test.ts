@@ -6,10 +6,10 @@ import { bootScript, STORAGE } from "./boot.ts";
 import { layoutClassFor } from "./layout-class.ts";
 import restaurant from "../../apps/staff/themes/restaurant/index.ts";
 
-function boot(stored: Record<string, string>, deviceDark: boolean) {
+function boot(stored: Record<string, string>, deviceDark: boolean, fixed?: "en" | "ar") {
   const attrs: Record<string, string> = {};
   const html = { lang: "", dir: "", setAttribute(k: string, v: string) { attrs[k] = v; } };
-  runInNewContext(bootScript(restaurant), {
+  runInNewContext(bootScript(restaurant, fixed), {
     document: { documentElement: html },
     localStorage: { getItem: (k: string) => stored[k] ?? null },
     matchMedia: () => ({ matches: deviceDark }),
@@ -32,6 +32,11 @@ test("a removed theme, a broken memory or an unknown language fall back safely",
   assert.equal(boot({ [STORAGE.appearance]: '{"theme":"violet"}' }, true).theme, "dark");
   assert.equal(boot({ [STORAGE.appearance]: "{broken" }, false).theme, "light");
   assert.equal(boot({ [STORAGE.language]: "fr" }, false).lang, "ar");
+});
+test("a page whose address names its language draws it, whatever the browser remembers", () => {
+  // fasolya.com/en/ read by someone who chose Arabic before: still English, left to right (the address is the language)
+  assert.deepEqual(boot({ [STORAGE.language]: "ar" }, false, "en"), { theme: "light", lang: "en", dir: "ltr" });
+  assert.deepEqual(boot({ [STORAGE.language]: "en" }, false, "ar"), { theme: "light", lang: "ar", dir: "rtl" });
 });
 test("the device's Reduce animations switch is drawn first too", () => {
   assert.equal(boot({ [STORAGE.reduceMotion]: "1" }, false).reduce, true);

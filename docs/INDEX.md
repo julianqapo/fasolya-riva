@@ -64,7 +64,7 @@ built, the menu and the order are on the place's own page, and the bill, gifts a
 ## Website pages (`apps/website/`)
 
 The product website fasolya.com: plain files, no login, no database. Add one line per page.
-- [Restaurant page](website/restaurant/README.md) — fasolya.com (and /restaurant/): what Fasolya does for a restaurant, its features, its two apps with their links, and the price
+- [Restaurant page](website/restaurant/README.md) — fasolya.com (and /en/, /syr/, /ku/, /restaurant/): what Fasolya does for a restaurant, its features, its two apps with their links, and the price; what search engines read (Search engines)
 
 ## Business types
 
