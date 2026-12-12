@@ -142,7 +142,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: node scripts/release/publish.ts release dist/shop-pc
-      - name: Tag the release (the next release compares its function inputs with this one's: Going back)
+      - name: "Tag the release (the next release compares its function inputs with this one's: Going back)"
         run: |
           git tag "v${{ inputs.version }}"
           git push origin "v${{ inputs.version }}"
