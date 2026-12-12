@@ -128,6 +128,21 @@ test("paying back: per bill, never above what is owed, once per key; another cur
   assert.deepEqual(await owner.debts(guest), [], "the change row does not leave a debt in the list");
 });
 
+// a debt paid in two parts with decimals: JavaScript's sum of the rows was a hair above 0, so the paid bill stayed listed.
+// Example: $25.30 paid as $10.10 and $15.20 showed "Bill 88: 0 USD". The split is the first one whose plain sum leaves
+// that hair on this dish's price (128.087 + 4,871.913 on 5,000).
+test("a debt paid in parts with decimals: the paid bill leaves the list", { skip }, async () => {
+  const bill = await tab(guest);
+  let k = 1;
+  while (k < 1_000_000 && price - k / 1000 - (price * 1000 - k) / 1000 <= 0) k++;
+  const first = k / 1000, rest = (price * 1000 - k) / 1000;
+  assert.ok(price - first - rest > 0, "a split that leaves a hair in a plain JavaScript sum");
+  await owner.payDebt(newRequestKey(), guest, bill, first, base, "cash");
+  await owner.payDebt(newRequestKey(), guest, bill, rest, base, "cash");
+  assert.equal((await me()).debt, 0, "the database: nothing owed");
+  assert.deepEqual(await owner.debts(guest), [], "the page: no bill left owing 0");
+});
+
 test("the table: filtered, searched, sorted and counted by the database, with what everyone shown owes together", { skip }, async () => {
   await tab(guest);
   const mine = await owner.page(q());

@@ -58,7 +58,9 @@ export function supabaseCustomers(client: SupabaseClient, onLoginGone: (code: st
         b.owed += (r.type === "debt" ? 1 : -1) * Number(r.amount_in_base_currency);
         byBill.set(r.id_reservation, b);
       }
-      return [...byBill].filter(([, b]) => b.owed > 0).map(([idBill, b]) => ({ idBill, owed: b.owed, since: b.since }));
+      // rounded to the 3 decimals the database keeps before "still owed" is decided. Why: JavaScript adds decimals a hair off;
+      // $25.30 paid as $10.10 and $15.20 summed to 0.0000000000000018, and the paid bill stayed listed as "0 USD" owed
+      return [...byBill].map(([idBill, b]) => ({ idBill, owed: Math.round(b.owed * 1000) / 1000, since: b.since })).filter((d) => d.owed > 0);
     },
     async payDebt(requestKey, idCustomer, idBill, amount, idCurrency, method, change) {
       await call("record_debt_payment", { p_request_key: requestKey, p_id_business_customer: idCustomer, p_id_reservation: idBill,
