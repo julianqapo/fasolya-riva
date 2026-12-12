@@ -9,7 +9,7 @@
 // words (restaurant/i18n, privacy.count.*) in the same change.
 
 /** The site's measurement ID (Google Analytics → Admin → Data streams → fasolya.com). Empty: nothing is loaded. */
-export const GA_ID = "";
+export const GA_ID = "G-3V0YCHK115";   // the fasolya.com web stream (owner, 2026-12-12)
 
 /** The one address that counts: www.fasolya.com sends everyone here (308). */
 export const LIVE_HOST = "fasolya.com";

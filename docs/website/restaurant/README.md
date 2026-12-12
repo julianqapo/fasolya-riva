@@ -51,7 +51,7 @@ shows how people find the site in Google; Analytics shows what happens once they
   the site needs no cookie banner. Example: a Kurdish owner in Germany opens `fasolya.com/ku/`; the visit is counted and
   nothing is kept on their phone.
 - **The ID:** `GA_ID` in `analytics.ts`, from Google Analytics → Admin → Data streams → the fasolya.com stream
-  (`G-…`). Empty, the page carries no script. It is public (every visitor's browser reads it), so it is in the code, not a
+  (`G-3V0YCHK115`, set 2026-12-12). Empty, the page carries no script. It is public (every visitor's browser reads it), so it is in the code, not a
   secret.
 - **Told to visitors:** the Privacy window says all of this (Privacy, below). A change here changes its words too.
 
