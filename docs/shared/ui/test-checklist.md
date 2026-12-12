@@ -103,6 +103,13 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-11, design pass (staff boot placeholder, Dashboard's empty Latest changes, website touch sizes): `ui-sweep.js` on all 16
+staff pages at 360×600, 390×844, 768×1024, 1024×768, 1280×800, 1366×600 and 1920×1080 in English, signed in on the dev cloud
+database (the run caught the Floor's and Customers' `?` under the title at 768 and 1024 while their counts were still loading;
+measured again once loaded: on the title line); the website's four tabs and the customer login and place page at the same
+sizes (the place page also in Arabic, light and dark); the boot placeholder at 1440×900 dark, 820×1180, 390×844 and 360×600.
+No fault left. Not run: windows, the Bill, the signed-in customer pages, Arabic on staff pages (the browser pane was hidden for
+most of the run, so it went through a headless browser and frames).
 2026-12-09, change on a debt payment (CHANGE GIVEN BACK RULE, 0258), on the dev database (Ali Test's bill 6369, 10,000 IQD
 owed): `ui-sweep.js` at all 13 sizes in English and Arabic on the Customers page's Debt payment window, with 20,000 typed:
 Cash shows "Give back 10,000 IQD", Card the "pays no more than is owed" line (the taller of the two, swept); no fault. Not

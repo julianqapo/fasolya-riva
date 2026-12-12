@@ -2,6 +2,32 @@
 .screen { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px;
   text-align: center; color: var(--text-secondary); }
 .screen p { margin: 0; max-width: 40ch; }
-.spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--accent-primary-tint);
-  border-top-color: var(--accent-primary); animation: spin 0.8s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
+
+/* the placeholder of the app's frame while the login is read (auth-gate.tsx BootPlaceholder): the side menu as on
+   AppShell (220px, white, a hairline; 84px icons on an upright tablet), the slim top bar, rows on the page's grey; on a
+   phone the title, the rows and the tab bar instead of the menu. The menu and the bar are white, so their shapes take the
+   canvas grey; the rows on the grey take the white */
+.boot { height: 100dvh; overflow: clip; display: grid; grid-template-columns: 220px minmax(0, 1fr); background: var(--bg-canvas); }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.bootSide { --skeleton-fill: var(--bg-canvas); display: flex; flex-direction: column; gap: 12px; padding: 16px 20px;
+  background: var(--bg-surface); border-inline-end: 1px solid var(--border-hairline); }
+.bootSide > :first-child { margin-block-end: 12px; }
+.bootRow { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.bootMain { min-width: 0; display: flex; flex-direction: column; }
+.bootBar { --skeleton-fill: var(--bg-canvas); display: grid; gap: 8px; padding: 12px 16px; min-height: 52px; align-content: center;
+  background: var(--bg-surface); border-block-end: 1px solid var(--border-hairline); }
+.bootBody { display: grid; gap: 12px; align-content: start; padding: 16px; --skeleton-fill: var(--bg-card); }
+.bootTabs { display: none; }
+@media (min-width: 768px) and (max-width: 1023px) {
+  .boot { grid-template-columns: 84px minmax(0, 1fr); }
+  .bootSide { padding: 16px 0; align-items: center; }
+  .bootRow { grid-template-columns: auto; }
+  .bootRow > :last-child { display: none; }
+}
+@media (max-width: 767px) {
+  .boot { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .bootSide { display: none; }
+  .bootBar { --skeleton-fill: var(--bg-card); background: transparent; border: 0; padding: 16px; min-height: 0; }
+  .bootTabs { --skeleton-fill: var(--bg-canvas); display: flex; justify-content: space-around; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: var(--bg-surface); border-block-start: 1px solid var(--border-hairline); }
+}
