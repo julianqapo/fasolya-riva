@@ -15,7 +15,7 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "test": "node --test \"shared/**/*.test.ts\" \"apps/*/app/**/*.test.ts\" \"cloud/**/*.test.ts\" \"shop-pc/**/*.test.ts\" \"scripts/**/*.test.ts\"",
+    "test": "node --test \"shared/**/*.test.ts\" \"apps/*/app/**/*.test.ts\" \"apps/*/business-types/**/*.test.ts\" \"cloud/**/*.test.ts\" \"shop-pc/**/*.test.ts\" \"scripts/**/*.test.ts\"",
     "typecheck": "tsc -p tsconfig.json && tsc -p shop-pc/server/tsconfig.json && tsc -p apps/staff/tsconfig.json --noEmit && tsc -p apps/customer/tsconfig.json --noEmit && tsc -p apps/website/tsconfig.json --noEmit",
     "check": "npm run typecheck && npm test",
     "dev:staff": "npm run dev -w @fasolya/staff",

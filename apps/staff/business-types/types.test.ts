@@ -7,9 +7,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { BUSINESS_TYPES, typeFromAddress } from "./index.ts";
 
-const app = join(new URL(".", import.meta.url).pathname, "..");
+const app = fileURLToPath(new URL("..", import.meta.url));   // a folder with a space in its name stays readable (CLAUDE.md 0.12)
 const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
   const p = join(dir, f);
   if (["node_modules", ".next", "out"].includes(f)) return [];
@@ -43,7 +44,8 @@ test("no other file names a type's install files or app name", () => {
   const found: string[] = [];
   for (const [name, type] of Object.entries(BUSINESS_TYPES)) {
     const own = [join(app, "public", "types", name), join(app, "business-types", `${name}.ts`), join(app, "business-types", "types.test.ts")];
-    for (const p of files(app).filter((f) => /\.(tsx?|js|json|webmanifest)$/.test(f) && !own.some((o) => f.startsWith(o)))) {
+    // a test may name a type's files to check how they are served (sw.test.ts asks for /types/restaurant/icon.svg)
+    for (const p of files(app).filter((f) => /\.(tsx?|js|json|webmanifest)$/.test(f) && !/\.test\.tsx?$/.test(f) && !own.some((o) => f.startsWith(o)))) {
       const text = readFileSync(p, "utf8");
       // a page's words may say the type's name only under a type key ("brand.title.restaurant"), which the translator
       // picks by the type (CLAUDE.md section 1: words that differ by type)
