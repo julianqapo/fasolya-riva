@@ -385,5 +385,22 @@ SELECT is((SELECT string_agg(c.table_name || '.' || c.column_name, ', ' ORDER BY
                              AND p.qual !~ 'fn_rls_staff_business_with')), NULL,
   'N14 GUARD every cost or profit column a login can read needs a money permission (COST READ RULE)');
 
+-- N27 list_stock_outs (TABLE READ RULE, 0286): every staff member lists a product's stock outs (the movement table's own
+-- read policy lets every staff member read it), and only their own business's: every business has product 5000, batch 5000
+SELECT atk.allowed(atk.owner(902), $$SELECT public.record_damage(gen_random_uuid(), 5000, 1, 'only 902')$$, 'N27 setup: 902 breaks one cola of its batch 5000');
+SELECT atk.allowed(atk.owner(901), $$SELECT public.record_write_off(gen_random_uuid(), 5000, 1, 'only 901')$$, 'N27 setup: 901 writes off one cola of its batch 5000');
+SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(atk.staff(901, 5001), $$SELECT public.list_stock_outs(5000, 0)$$) -> 'rows') r
+  WHERE r ->> 'note' = 'only 901'), 1::bigint, 'N27 allowed: the waiter lists 901''s cola stock outs');
+SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(atk.owner(901), $$SELECT public.list_stock_outs(5000, 0)$$) -> 'rows') r
+  WHERE r ->> 'note' = 'only 902'), 0::bigint, 'N27 901 never sees 902''s stock out of the same product id');
+SELECT is((atk.val(atk.owner(901), $$SELECT public.list_stock_outs(5000, 0)$$) ->> 'total')::bigint,
+  (SELECT count(*) FROM public.product_finish_movement m JOIN public.product_finish f ON f.id_business = m.id_business AND f.id = m.id_product_finish
+    WHERE m.id_business = 901 AND f.id_product = 5000 AND m.type <> 'sold' AND m.id_reversed_movement IS NULL), 'N27 ... and counts only its own');
+SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_stock_outs(5000, 0)$$, 'STAFF_INACTIVE', 'N27 a suspended login lists stock outs');
+SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_stock_outs(5000, 0)$$, 'NO_PERMISSION', 'N27 a customer lists stock outs');
+SELECT atk.refused(atk.owner(901), $$SELECT public.list_stock_outs(999999, 0)$$, 'NOT_FOUND', 'N27 a product that does not exist');
+SELECT atk.refused(atk.owner(901), format('SELECT public.list_stock_outs(%s)', a), 'INVALID_VALUE', 'N27 list_stock_outs(' || a || ')')
+  FROM unnest(ARRAY['5000, -1', '5000, NULL', '5000, 100001']) a;
+
 SELECT * FROM finish();
 ROLLBACK;

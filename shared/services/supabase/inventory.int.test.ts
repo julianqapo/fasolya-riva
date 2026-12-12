@@ -94,7 +94,11 @@ test("a loss takes units from the batch staff chose, never more than it holds, o
   assert.equal(await code(owner.cancelMovement(newRequestKey(), m.id, "")), "ALREADY_CANCELLED");
   const moves = (await owner.product(rice)).movements;
   assert.equal(moves.find((x) => x.id === m.id)!.cancelled, true);
-  assert.equal(await code(owner.cancelMovement(newRequestKey(), moves.find((x) => x.isReversal)!.id, "")), "ALREADY_A_REVERSAL");
+  // the row that cancels it is never listed (list_stock_outs), and it cannot be cancelled itself
+  const reversal = Number((await dev.admin.query("SELECT id FROM public.product_finish_movement WHERE id_business = 1 AND id_reversed_movement = $1",
+    [m.id])).rows[0].id);
+  assert.equal(moves.some((x) => x.id === reversal), false, "the row that cancels a stock out is not listed");
+  assert.equal(await code(owner.cancelMovement(newRequestKey(), reversal, "")), "ALREADY_A_REVERSAL");
 });
 
 test("a sale takes stock and is cancelled only on its bill; a correction never goes below what left; only an untouched batch is deleted", { skip }, async () => {
@@ -135,6 +139,21 @@ test("the table: sorted, filtered and counted by the database; costs only for a 
   assert.equal(await code(waiter.list(q(name, { sort: "cost" }))), "NO_PERMISSION");
 });
 
+test("a product's batches and stock outs come 50 at a time, newest first, each once, with how many there are", { skip }, async () => {
+  // a cook records 55 small bags used, one at a time, as a real kitchen does over weeks (2026-12-11: all at once, 3,000 never came)
+  for (let i = 0; i < 55; i++) await owner.loss(newRequestKey(), "consumed", batch, 0.1, null);
+  await owner.produce(newRequestKey(), rice, 2, 3000, null);
+  const first = await owner.product(rice);
+  assert.equal(first.movements.length, 50, "50 at first");
+  assert.equal(first.movementTotal, 56, "the 55 bags and the damaged bag, counted by the database");
+  assert.ok(first.movements.every((m, i) => i === 0 || first.movements[i - 1].createdAt >= m.createdAt), "newest first");
+  const all = await owner.product(rice, { batches: 50, outs: 100 });
+  assert.equal(new Set(all.movements.map((m) => m.id)).size, 56, "50 more: every one, each once");
+  assert.equal(all.movements.filter((m) => m.cancelled).length, 1, "the damaged bag still says cancelled");
+  const one = await owner.product(rice, { batches: 1, outs: 50 });
+  assert.deepEqual([one.batches.length, one.batchTotal, one.batches[0].id !== batch], [1, 2, true], "the newest batch first, and both counted");
+});
+
 test("on a shop PC the owner records a loss too", { skip: devSkip }, async () => {
   const pc = await startDevServer();
   try {
@@ -143,7 +162,7 @@ test("on a shop PC the owner records a loss too", { skip: devSkip }, async () =>
     const b = (await o.product(any.id)).batches.find((x) => x.left > 0)!;
     const k = newRequestKey();
     assert.equal(await code(o.loss(k, "damaged", b.id, Math.min(1, b.left), "test")), "OK");
-    const m = (await o.product(any.id)).movements.find((x) => x.type === "damaged" && !x.cancelled && !x.isReversal);
+    const m = (await o.product(any.id)).movements.find((x) => x.type === "damaged" && !x.cancelled);
     if (m) await o.cancelMovement(newRequestKey(), m.id, "test");
   } finally { await pc.close(); }
 });

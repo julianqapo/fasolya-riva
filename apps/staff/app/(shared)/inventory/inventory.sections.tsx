@@ -15,7 +15,7 @@ import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/c
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { formatDateTime, formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
 import type { Currency } from "@fasolya/services/bills";
-import { isLow, type StockItem } from "@fasolya/services/inventory";
+import { DETAIL_PAGE, isLow, type StockItem } from "@fasolya/services/inventory";
 import { pickText } from "@fasolya/services/text";
 import type { InventoryState } from "./inventory.logic.ts";
 import styles from "./inventory.module.css";
@@ -211,10 +211,12 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
                 );
               })}
             </AnimatePresence>
+            {/* 50 at a time: the next 50 as the end scrolls into view, only for a product with more than 50 */}
+            {d && s.detailPaging && d.batchTotal > DETAIL_PAGE && <PageEnd t={t} language={language} paging={s.detailPaging.batches} />}
             <div className={styles.sec}>{t("losses")}</div>
-            {d && d.movements.filter((m) => !m.isReversal).length === 0 && <p className={styles.hint}>{t("empty.losses")}</p>}
+            {d && d.movements.length === 0 && <p className={styles.hint}>{t("empty.losses")}</p>}
             <AnimatePresence mode="popLayout" initial={false}>
-              {d?.movements.filter((m) => !m.isReversal).map((m, i) => (
+              {d?.movements.map((m, i) => (
                 <ListRow key={m.id} index={i}>
                   <button type="button" className={`${styles.loss} ${m.cancelled ? styles.cancelled : ""}`} data-help="loss" disabled={m.cancelled || !s.can.loss}
                     onClick={(e) => s.open({ kind: "movement", movement: m }, e.currentTarget.getBoundingClientRect())}>
@@ -226,6 +228,7 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
                 </ListRow>
               ))}
             </AnimatePresence>
+            {d && s.detailPaging && d.movementTotal > DETAIL_PAGE && <PageEnd t={t} language={language} paging={s.detailPaging.outs} />}
           </>
         )}
       </div>

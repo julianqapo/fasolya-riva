@@ -36,6 +36,13 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   how many of how many, the cost of one unit and the expiry. A tap chooses a batch (an orange edge); the newest that
   still holds some is chosen first. Under them the stock outs, each with its kind, how many and the note (a cancelled
   one stays, faded).
+  - Batches and stock outs come 50 at a time, newest first, each with 50 more as the person scrolls to its end, and "All
+    312 loaded" at the end (the shared `PageEnd`, shown only for a product with more than 50; STRICT SCREEN RULES 18,
+    2026-12-11). The stock outs are read by `list_stock_outs`, which counts them and says which were cancelled; the
+    batches straight from their table, 100 a read, with their count; a read again after a save keeps how many were
+    shown. Why: both were read all at once (batches silently stopped at 200). Example: a bakery records the flour it uses
+    every day (product_finish_movement.type 'consumed'); after a few years 3,000 rows did not come in one 10-second read,
+    and Flour never opened.
   - The batches shown are always the ones read for the product in the heading; until that product's own answer comes,
     the part shows its placeholders and Stock out, Correct and Delete wait (`useRecord`, shared/ui/record.ts; owner, 2026-12-08). Why: the
     heading changes on the tap, the batches when the database answers. Example: Rice tapped, then Flour, on slow Wi-Fi;

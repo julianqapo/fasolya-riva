@@ -132,6 +132,29 @@ SELECT test.eq((SELECT (r ->> 'invoices')::numeric FROM jsonb_array_elements(:'l
   (SELECT count(*) FROM public.invoice WHERE id_business = 1 AND id_supplier = 1000), 'a row counts the supplier''s invoices');
 SELECT test.eq((public.list_suppliers('farm1', 'name', false, 0) ->> 'total')::numeric, 11::bigint, 'the search finds part of an email');
 SELECT test.expect_error($$SELECT public.list_suppliers('', 'colour', false, 0)$$, 'INVALID_VALUE');
+-- list_stock_outs: one product's stock outs, newest first, 50 a page, counted (TABLE READ RULE, 0286)
+SELECT public.list_stock_outs(1000, 0) AS so \gset
+SELECT test.eq((SELECT (r ->> 'cancelled')::boolean FROM jsonb_array_elements(:'so'::jsonb -> 'rows') r WHERE (r ->> 'id')::bigint = :mv), true,
+  'the 2 cans broken and undone are listed as cancelled');
+SELECT test.eq((SELECT count(*) FROM jsonb_array_elements(:'so'::jsonb -> 'rows') r WHERE r ->> 'type' = 'returned_to_supplier'
+  AND NOT (r ->> 'cancelled')::boolean) > 0, true, 'the 4 cans returned are listed');
+SELECT test.eq((SELECT count(*) FROM jsonb_array_elements(:'so'::jsonb -> 'rows') r WHERE (r ->> 'id')::bigint IN
+  (SELECT id FROM public.product_finish_movement WHERE id_business = 1 AND (type = 'sold' OR id_reversed_movement IS NOT NULL))), 0::bigint,
+  'no sale and no row that cancels one is listed');
+-- 55 bags of flour used one at a time: two pages, newest first, each bag once
+SELECT (public.create_product(gen_random_uuid(), 1000, '{"en": "Flour", "ar": "طحين", "syr": "-", "ku": "-"}'::jsonb, 'kg', false) ->> 'id')::bigint AS flour \gset
+SELECT (public.receive_stock(gen_random_uuid(), :flour, 100, 50000, 'production') ->> 'id_product_finish')::bigint AS fb \gset
+SELECT count(public.record_consumption(gen_random_uuid(), :fb, 1)) FROM generate_series(1, 55);
+SELECT public.list_stock_outs(:flour, 0) AS so2 \gset
+SELECT test.eq((:'so2'::jsonb ->> 'total')::numeric, 55::numeric, 'every bag used is counted');
+SELECT test.eq(jsonb_array_length(:'so2'::jsonb -> 'rows')::bigint, 50::bigint, 'a page holds 50');
+SELECT test.eq((SELECT count(DISTINCT r ->> 'id') FROM (SELECT jsonb_array_elements(:'so2'::jsonb -> 'rows') r
+  UNION ALL SELECT jsonb_array_elements(public.list_stock_outs(:flour, 50) -> 'rows')) t), 55::bigint, 'the two pages hold every bag once');
+SELECT test.eq((:'so2'::jsonb -> 'rows' -> 0 ->> 'id')::bigint,
+  (SELECT max(id) FROM public.product_finish_movement WHERE id_business = 1 AND id_product_finish = :fb), 'newest first');
+SELECT test.expect_error($$SELECT public.list_stock_outs(1000, -1)$$, 'INVALID_VALUE');
+SELECT test.expect_error($$SELECT public.list_stock_outs(1000, NULL)$$, 'INVALID_VALUE');
+SELECT test.expect_error($$SELECT public.list_stock_outs(999999, 0)$$, 'NOT_FOUND');
 RESET ROLE;
 -- Adam's waiter has no stock permission
 SELECT test.login(2, 1000);

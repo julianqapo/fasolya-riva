@@ -130,6 +130,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('read_bill_joins', 'p_id_reservation:row', NULL),
   ('read_costs', 'p_kind:choice p_ids:row', NULL),   -- COST READ RULE (0104)
   ('list_stock', 'p_filter:choice p_search:text p_sort:choice p_descending:choice p_language:choice p_offset:count', NULL),   -- TABLE READ RULE (0124)
+  ('list_stock_outs', 'p_id_product:row p_offset:count', NULL),   -- TABLE READ RULE (0286)
   ('list_menu_products', 'p_id_menu:row p_search:text p_sort:choice p_descending:choice p_language:choice p_offset:count', NULL),   -- TABLE READ RULE (0129)
   ('list_customers', 'p_filter:choice p_search:text p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0131)
   ('list_suppliers', 'p_search:text p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0132)

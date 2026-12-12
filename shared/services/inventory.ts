@@ -31,7 +31,17 @@ export type Batch = { id: number; source: "purchase" | "production"; idInvoice: 
 /** How stock left a batch other than by sale: what staff record (LossKind) and what cancels it. */
 export type LossKind = "damaged" | "write_off" | "consumed" | "returned_to_supplier";
 export type Movement = { id: number; idBatch: number; type: LossKind | "sold"; quantity: number; note: string | null;
-  isReversal: boolean; cancelled: boolean; createdAt: Date };
+  cancelled: boolean; createdAt: Date };
+
+/** A product's batches and stock outs are read 50 at a time, newest first (STRICT SCREEN RULES 18, 2026-12-11). Why: they
+ *  were read all at once. Example: a bakery records the flour it uses every day (product_finish_movement.type 'consumed');
+ *  after a few years 3,000 rows did not come in one 10-second read, and Flour never opened. */
+export const DETAIL_PAGE = 50;
+/** How many of each the screen shows: 50 at first, 50 more each time the person scrolls to the end of one. */
+export type DetailWant = { batches: number; outs: number };
+/** The chosen product's newest batches and stock outs (sales and the rows that cancel one left out), and how many of each
+ *  there are. */
+export type ProductDetail = { batches: Batch[]; batchTotal: number; movements: Movement[]; movementTotal: number };
 
 /** One product's line from its live batches (each with what it held, what is left, its expiry and its unit cost in the
  *  base currency). `costsSeen` false: this login may not see costs, so cost each and value stay null. */
@@ -66,8 +76,9 @@ export interface InventoryDb {
   /** One page of the Inventory table, sorted, filtered and counted by the database (list_stock, TABLE READ RULE).
    *  Errors: NO_PERMISSION (sort by cost or value without the cost permission), INVALID_VALUE. */
   list(q: StockQuery): Promise<StockPage>;
-  /** The product's batches, newest first, and the losses recorded on them (sales left out). */
-  product(idProduct: number): Promise<{ batches: Batch[]; movements: Movement[] }>;
+  /** The product's newest batches and stock outs, as many as `want` asks (50 of each when left out), and how many of each
+   *  there are (list_stock_outs). Errors: NOT_FOUND (a product not in this business). */
+  product(idProduct: number, want?: DetailWant): Promise<ProductDetail>;
   /** A batch made in-house, its total in the base currency. Errors: PRODUCT_IS_PREPARED, NEGATIVE_VALUE, NOT_FOUND. */
   produce(requestKey: string, idProduct: number, quantity: number, totalCost: number, expiry: string | null): Promise<void>;
   /** Units out of the batch staff found. Errors: NEGATIVE_VALUE, INSUFFICIENT_STOCK, INVALID_VALUE (a return from a batch

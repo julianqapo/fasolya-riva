@@ -17,8 +17,9 @@ export const ownAnswer = <K, A>(answer: Answer<K, A> | null, key: K | null): Ans
 /**
  * Reads what belongs to the record `key` (null: none picked) whenever the key changes, and gives it back only for that key.
  * `reload()` reads the same record again quietly: what is on screen stays until the new answer comes, and a failed quiet
- * read keeps it (the next save or tap reads again). Only the newest request may answer, so an older reply of the same record
- * never overwrites a newer one.
+ * read keeps it (the next save or tap reads again); it resolves to that failure (null when the read came), so a part that
+ * asked for its next 50 can say why they did not come. Only the newest request may answer, so an older reply of the same
+ * record never overwrites a newer one.
  */
 export function useRecord<K extends string | number, A>(key: K | null, read: (key: K) => Promise<A>) {
   const [answer, setAnswer] = useState<Answer<K, A> | null>(null);
@@ -28,18 +29,20 @@ export function useRecord<K extends string | number, A>(key: K | null, read: (ke
   const keyNow = useRef(key);
   keyNow.current = key;
 
-  const ask = useCallback(async (k: K | null, quiet: boolean) => {
+  const ask = useCallback(async (k: K | null, quiet: boolean): Promise<unknown> => {
     const n = ++asked.current;
-    if (k === null) { setAnswer(null); return; }
+    if (k === null) { setAnswer(null); return null; }
     try {
       const data = await readNow.current(k);
       if (n === asked.current) setAnswer({ key: k, data, error: null });
+      return null;
     } catch (error) {
       if (n === asked.current && !quiet) setAnswer({ key: k, data: null, error });
+      return error;
     }
   }, []);
   useEffect(() => { void ask(key, false); }, [key, ask]);
-  /** The record on screen read again; its old answer stays until the new one comes. */
+  /** The record on screen read again; its old answer stays until the new one comes. Resolves to its failure, else null. */
   const reload = useCallback(() => ask(keyNow.current, true), [ask]);
   /** The record on screen read again from nothing (Try again after a failure). */
   const retry = useCallback(() => { setAnswer(null); return ask(keyNow.current, false); }, [ask]);

@@ -13,7 +13,7 @@ const RICE = 1, FLOUR = 2;
 // that an answer shows only under its own product is the shared rule of every page: shared/ui/record.test.ts
 test("the page reads its batches, errors and chosen batch only through useRecord, keyed by the product on screen", () => {
   const src = readFileSync(join(import.meta.dirname, "inventory.logic.ts"), "utf8");
-  assert.match(src, /const record = useRecord\(picked, \(id\) => withTimeout\(db\.inventory\.product\(id\)\)\);/);
+  assert.match(src, /const record = useRecord\(picked, \(id\) => withTimeout\(db\.inventory\.product\(id, wantFor\(id\)\)\)\);/);
   assert.match(src, /const detail = record\.data;/);
   assert.match(src, /const batch = detail\?\.batches/);
 });

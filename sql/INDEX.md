@@ -301,6 +301,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_rls_staff_business](rpc/fn_rls_staff_business.sql) — for read policies: the login's business while the staff member is active
 - [fn_rls_staff_business_with](rpc/fn_rls_staff_business_with.sql) — for the money tables' read policies: the login's business while the staff member is active and is the owner or holds one of the given permissions (FINANCE READ RULE)
 - [read_costs](rpc/read_costs.sql) — the cost and profit of batches, order lines or bills a screen shows, for the owner, view_reports (and receive_stock for batches); logins cannot read those columns from the tables (COST READ RULE)
+- [list_stock_outs](rpc/list_stock_outs.sql) — one product's stock outs (damaged, expired, used, returned) on Inventory, newest first, 50 a page, counted, each saying whether it was cancelled (TABLE READ RULE, 0286)
 - [list_stock](rpc/list_stock.sql) — the Inventory table: stock products sorted, filtered, counted and paged by the database, 50 a page, with cost each and value only for those read_costs answers (TABLE READ RULE)
 - [list_menu_products](rpc/list_menu_products.sql) — the Menu table: products in a section or all, sorted, searched, counted and paged by the database, 50 a page, with the kitchen cost only for those allowed (TABLE READ RULE)
 - [list_customers](rpc/list_customers.sql) — the Customers table: customers (all, owing, switched off) sorted, searched, counted and paged by the database, 50 a page, for those the customer list's read policy lets in (TABLE READ RULE)
@@ -947,3 +948,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0283_recount_without_dead_alarms](migrations/0283_recount_without_dead_alarms.sql) — both: the nightly recount (fn_reconcile_fix) loses six "IF false" copies of the closed bill's CLOSED_BILL_UNBALANCED alarm that could never run; nothing it does changes
 - [0284_move_waits_for_a_refused_change](migrations/0284_move_waits_for_a_refused_change.sql) — local: sync_barrier_lock waits (REFUSED) while the oldest change waiting was refused by the cloud, so a move that cannot send never locks the shop
 - [0285_cancel_move_to_cloud](migrations/0285_cancel_move_to_cloud.sql) — cloud: cancel_move_to_cloud, the owner takes back a move back to the cloud
+- [0286_list_stock_outs](migrations/0286_list_stock_outs.sql) — both: list_stock_outs, one product's stock outs 50 a page on Inventory (TABLE READ RULE)

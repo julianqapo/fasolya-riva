@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import { pickedGone, type Batch, type LossKind, type Movement, type StockPage, type StockSort } from "@fasolya/services/inventory";
+import { DETAIL_PAGE, pickedGone, type Batch, type DetailWant, type LossKind, type Movement, type StockPage, type StockSort } from "@fasolya/services/inventory";
 import type { Sort } from "@fasolya/ui/components/Table";
 import type { Language } from "@fasolya/ui/i18n";
 import { amountText, parseAmount, parseQuantity } from "@fasolya/ui/i18n";
@@ -115,7 +115,11 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   // the chosen product's batches and losses, shown only under that product: until its own answer comes, its placeholders,
   // and Stock out, Correct and Delete wait (useRecord, the one way every page reads one record's part). Why: a slow answer
   // for Rice, tapped just before Flour, showed Rice's batches under "Flour", and Stock out took from a Rice batch.
-  const record = useRecord(picked, (id) => withTimeout(db.inventory.product(id)));
+  // how many batches and stock outs the chosen product shows: 50 of each at first, 50 more each time the person scrolls to
+  // the end of one (STRICT SCREEN RULES 18); a read again after a save keeps them, another product starts at 50 again
+  const want = useRef<DetailWant & { id: number }>({ id: 0, batches: DETAIL_PAGE, outs: DETAIL_PAGE });
+  const wantFor = (id: number) => (want.current.id === id ? want.current : { id, batches: DETAIL_PAGE, outs: DETAIL_PAGE });
+  const record = useRecord(picked, (id) => withTimeout(db.inventory.product(id, wantFor(id))));
   const reloadDetail = record.reload;
   const pick = useCallback((id: number) => { setPicked(id); setChosen(null); }, []);
   const back = useCallback(() => { setPicked(null); }, []);
@@ -129,6 +133,28 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const detail = record.data;
   const detailError = record.error ? errorKey(errorCode(record.error)) : null;
   const batch = detail?.batches.find((b) => b.id === chosen) ?? detail?.batches.find((b) => b.left > 0) ?? detail?.batches[0] ?? null;
+  // the next 50 batches or stock outs: the product read again holding 50 more of that part. Never past how many there are,
+  // so a list whose count and rows disagree for a moment never asks again and again; a failure says why under that part
+  const [growing, setGrowing] = useState<keyof DetailWant | null>(null);
+  const [growFailed, setGrowFailed] = useState<{ id: number; part: keyof DetailWant; code: string } | null>(null);
+  const grow = useCallback(async (part: keyof DetailWant) => {
+    if (picked === null || growing || !detail) return;
+    const was = wantFor(picked);
+    if (was[part] >= (part === "batches" ? detail.batchTotal : detail.movementTotal)) return;
+    want.current = { ...was, [part]: was[part] + DETAIL_PAGE };
+    setGrowing(part); setGrowFailed(null);
+    const failure = await reloadDetail();
+    if (failure !== null) {
+      if (want.current.id === was.id) want.current = was;
+      setGrowFailed({ id: was.id, part, code: errorKey(errorCode(failure)) });
+    }
+    setGrowing(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- wantFor reads the ref, never state
+  }, [picked, growing, detail, reloadDetail]);
+  const partPaging = (part: keyof DetailWant, loaded: number, total: number) => ({ loaded, total, loadingMore: growing === part,
+    onMore: () => void grow(part), failed: growFailed?.id === picked && growFailed.part === part ? t(growFailed.code) : null });
+  const detailPaging = detail && { batches: partPaging("batches", detail.batches.length, detail.batchTotal),
+    outs: partPaging("outs", detail.movements.length, detail.movementTotal) };
   // under the table: the live batches and their value over every matching product, not only those loaded
   const totals = { batches: data?.batches ?? 0, value: data?.value ?? null };
   const paging = { loaded: shown.length, total: data?.total ?? 0, loadingMore, onMore: () => void more(),
@@ -216,7 +242,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     loading: data === null && loadError === null, loadError, retry: () => void load(), base: data?.base ?? null,
     shown, counts, totals, paging, costsSeen: data?.costsSeen ?? false,
     sort, setSort, filter, setFilter, search, setSearch, picked, pick, back, current, batch, chooseBatch: setChosen,
-    detail, detailError, retryDetail: () => void record.retry(),
+    detail, detailError, detailPaging, retryDetail: () => void record.retry(),
     can, win, winBatch, origin, open, close, busy, problem,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
     saveLoss, saveCorrect, removeBatch, cancelMovement, saveProduce,

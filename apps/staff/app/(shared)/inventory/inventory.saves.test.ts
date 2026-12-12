@@ -56,3 +56,16 @@ test("Delete whose batch is already gone says it is deleted", () => {
 test("a quiet read again keeps the rows a scroll joined while it ran", () => {
   assert.match(logic, /setData\(\(d\) => \(quiet \? keepJoined\(page, d\?\.rows \?\? \[\], had\) : page\)\)/);
 });
+
+test("a product's batches and stock outs come 50 at a time: 50 more at the end of each, never past how many there are", () => {
+  // the read again holds 50 more of that part; a product picked again starts at 50 (wantFor), and a failure says why
+  assert.match(logic, /db\.inventory\.product\(id, wantFor\(id\)\)/);
+  assert.match(logic, /if \(was\[part\] >= \(part === "batches" \? detail\.batchTotal : detail\.movementTotal\)\) return;/);
+  assert.match(logic, /const failure = await reloadDetail\(\);/);
+  const view = read("apps/staff/app/(shared)/inventory/inventory.sections.tsx");
+  assert.match(view, /d\.batchTotal > DETAIL_PAGE && <PageEnd t=\{t\} language=\{language\} paging=\{s\.detailPaging\.batches\} \/>/);
+  assert.match(view, /d\.movementTotal > DETAIL_PAGE && <PageEnd t=\{t\} language=\{language\} paging=\{s\.detailPaging\.outs\} \/>/);
+  // the service never reads them all at once again
+  assert.doesNotMatch(read("shared/services/supabase/inventory.ts").slice(read("shared/services/supabase/inventory.ts").indexOf("async product(")),
+    /^[\s\S]*?allPages[\s\S]*?async produce\(/, "product() reads 50 at a time, never every row (allPages)");
+});

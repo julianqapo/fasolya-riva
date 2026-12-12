@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Currency } from "../bills.ts";
 import type { Unit } from "../menu.ts";
-import { summary, type InventoryDb, type LossKind, type Movement, type StockItem } from "../inventory.ts";
+import { DETAIL_PAGE, summary, type InventoryDb, type LossKind, type Movement, type StockItem } from "../inventory.ts";
 import type { LocalText } from "../text.ts";
 import { errorCode } from "../errors.ts";
 import { allPages, PAGE } from "./pages.ts";
@@ -17,6 +17,14 @@ type StockRow = { id: number; name: LocalText; section: LocalText | null; unit: 
   share: number | string; batches: number; expiry: string | null; cost_each: number | string | null; value: number | string | null };
 const num = (v: number | string | null) => (v === null ? null : Number(v));
 type Inv = { id_currency: number; inv_num: number; supplier: { name: string } | { name: string }[] | null };
+type BatchRow = { id: number; source: "purchase" | "production"; id_invoice: number | null; quantity: number | string; item_left: number | string;
+  expiry_date: string | null; created_at: string; invoice: Inv | Inv[] | null };
+type OutRow = { id: number; id_product_finish: number; type: Movement["type"]; quantity: number | string; note: string | null; cancelled: boolean;
+  created_at: string };
+/** The offsets of the reads that hold `n` rows, `size` a read. */
+const reads = (n: number, size: number) => Array.from({ length: Math.ceil(n / size) }, (_, i) => i * size);
+/** Each row once: two reads are two moments, and a row new between them pushes another into both. */
+const once = <R extends { id: number }>(rows: R[]) => rows.filter((r, i) => rows.findIndex((x) => x.id === r.id) === i);
 const FN: Record<LossKind, string> = { damaged: "record_damage", write_off: "record_write_off", consumed: "record_consumption",
   returned_to_supplier: "record_return_to_supplier" };
 
@@ -57,30 +65,29 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
       return { base: cur.find((c) => c.isBase) ?? cur[0], rows, total: page.total, counts: page.counts, batches: Number(page.batches),
         value: num(page.value), costsSeen: page.costs_seen };
     },
-    async product(idProduct) {
-      const [batches, cur] = await Promise.all([
-        allPages((from) => rows<{ id: number; source: "purchase" | "production"; id_invoice: number | null; quantity: number | string; item_left: number | string;
-          expiry_date: string | null; created_at: string; invoice: Inv | Inv[] | null }[]>(
-          client.from("product_finish").select("id, source, id_invoice, quantity, item_left, expiry_date, created_at, invoice:invoice!product_finish_invoice_fkey(id_currency, inv_num, supplier:supplier!invoice_supplier_fkey(name))")
-            .eq("id_product", idProduct).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, from + PAGE - 1)), 200),
+    // the newest `want` batches (100 a read: the shop PC's cap) and stock outs (50 a page, list_stock_outs), every read at
+    // once, and how many of each there are
+    async product(idProduct, want = { batches: DETAIL_PAGE, outs: DETAIL_PAGE }) {
+      const [batchPages, batchTotal, outPages, cur] = await Promise.all([
+        Promise.all(reads(want.batches, PAGE).map((from) => rows<BatchRow[]>(client.from("product_finish")
+          .select("id, source, id_invoice, quantity, item_left, expiry_date, created_at, invoice:invoice!product_finish_invoice_fkey(id_currency, inv_num, supplier:supplier!invoice_supplier_fkey(name))")
+          .eq("id_product", idProduct).order("created_at", { ascending: false }).order("id", { ascending: false })
+          .range(from, Math.min(from + PAGE, want.batches) - 1)))),
+        rows<number | null>(client.from("product_finish").select("id", { count: "exact", head: true }).eq("id_product", idProduct)
+          .then((r) => ({ data: r.count, error: r.error }))),
+        Promise.all(reads(want.outs, DETAIL_PAGE).map((offset) => call<{ rows: OutRow[]; total: number }>("list_stock_outs",
+          { p_id_product: idProduct, p_offset: offset }))),
         currencies(),
       ]);
-      const ids = batches.map((b) => b.id);
-      const [moves, costs] = await Promise.all([
-        ids.length ? allPages((from) => rows<{ id: number; id_product_finish: number; type: Movement["type"]; quantity: number | string; note: string | null;
-          id_reversed_movement: number | null; created_at: string }[]>(client.from("product_finish_movement")
-          .select("id, id_product_finish, type, quantity, note, id_reversed_movement, created_at").in("id_product_finish", ids)
-          .neq("type", "sold").order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, from + PAGE - 1))) : Promise.resolve([]),
-        // costs only through read_costs; a login without the right sees none (the stock still shows)
-        ids.length ? call<{ id: number; cost: number | string; cost_base: number | string; total_cost: number | string | null }[]>(
-          "read_costs", { p_kind: "batch", p_ids: ids }).catch((e) => { if (errorCode(e) === "NO_PERMISSION") return []; throw e; })
-          : Promise.resolve([]),
-      ]);
+      // costs only through read_costs, one read per 100 batches (it takes at most 1000 ids); a login without the right sees
+      // none (the stock still shows)
+      const costs = (await Promise.all(batchPages.filter((p) => p.length).map((p) => call<{ id: number; cost: number | string;
+        cost_base: number | string; total_cost: number | string | null }[]>("read_costs", { p_kind: "batch", p_ids: p.map((b) => b.id) })
+        .catch((e) => { if (errorCode(e) === "NO_PERMISSION") return []; throw e; })))).flat();
       const base = cur.find((c) => c.isBase) ?? cur[0];
-      const cost = new Map((costs ?? []).map((c) => [c.id, c]));
-      const reversed = new Set(moves.map((m) => m.id_reversed_movement).filter((x): x is number => x !== null));
+      const cost = new Map(costs.map((c) => [c.id, c]));
       return {
-        batches: batches.map((b) => {
+        batches: once(batchPages.flat()).map((b) => {
           const c = cost.get(b.id);
           const q = Number(b.quantity);
           return { id: b.id, source: b.source, idInvoice: b.id_invoice, invoiceNumber: one(b.invoice)?.inv_num ?? null,
@@ -89,8 +96,10 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
             totalCost: c ? (c.total_cost === null ? Math.round(Number(c.cost) * q * 1000) / 1000 : Number(c.total_cost)) : null,   // 3 decimals, as the database keeps money
             costBase: c ? Number(c.cost_base) : null, expiry: b.expiry_date, createdAt: new Date(b.created_at) };
         }),
-        movements: moves.map((m) => ({ id: m.id, idBatch: m.id_product_finish, type: m.type, quantity: Math.abs(Number(m.quantity)),
-          note: m.note, isReversal: m.id_reversed_movement !== null, cancelled: reversed.has(m.id), createdAt: new Date(m.created_at) })),
+        batchTotal: batchTotal ?? 0,
+        movements: once(outPages.flatMap((p) => p.rows)).map((m) => ({ id: m.id, idBatch: m.id_product_finish, type: m.type,
+          quantity: Math.abs(Number(m.quantity)), note: m.note, cancelled: m.cancelled, createdAt: new Date(m.created_at) })),
+        movementTotal: outPages[0]?.total ?? 0,
       };
     },
     async produce(requestKey, idProduct, quantity, totalCost, expiry) {

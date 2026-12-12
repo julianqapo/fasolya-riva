@@ -211,7 +211,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `record.ts` (`useRecord`, `ownAnswer`) — the one way a page reads one record's part (a customer's debts, a supplier's
   invoices, a product's batches, a closed bill's money): each answer is kept with the record it was read for and shown only
   while that record is on screen, else its placeholders; only the newest request may answer; `reload()` after a save keeps
-  what is shown until the new answer comes. Why: each page kept "the latest answer", so a slow answer for Sara, tapped
+  what is shown until the new answer comes, and resolves to its failure (null when it came), so a part that asked for its
+  next 50 says why they did not come (Inventory's batches and stock outs, 2026-12-11). Why: each page kept "the latest answer", so a slow answer for Sara, tapped
   just before Ali, listed Sara's bills under Ali (owner, 2026-12-09: "everything should belong to the same record").
   Used by Customers, Corrections, Suppliers, Inventory, Floor (the tapped table's bill) and Menu (a product's photos).
   `record.test.ts` finds every service read that takes a record's id and refuses any call outside `useRecord` that is not
