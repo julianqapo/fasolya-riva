@@ -175,5 +175,13 @@
   "help.win.wish.step.2": "اضغط أتمنّاه؛ يراه الآخرون.",
   "help.win.gift.title": "مساعدة: هدية",
   "help.win.gift.purpose": "يهدي هذا الطبق لمن تمنّاه.",
-  "help.win.gift.step.1": "اضغط أهدِه؛ يُضاف الطبق إلى حسابك."
+  "help.win.gift.step.1": "اضغط أهدِه؛ يُضاف الطبق إلى حسابك.",
+  "bill_filter": "عرض",
+  "bill_all": "الطاولة كلها",
+  "bill_mine": "طلباتي فقط",
+  "bill_mine_total": "أطباقك",
+  "bill_mine_none": "لم تطلب شيئاً من هاتفك بعد.",
+  "help.bill-filter.title": "الطاولة كلها أو طلباتي فقط",
+  "help.bill-filter.summary": "يعرض فقط الأطباق التي طلبتها من هاتفك، وكم يبلغ مجموعها.",
+  "help.bill-filter.step.1": "الأطباق التي أدخلها النادل لا تُحسب لك. مجموع الطاولة لا يتغير."
 }

@@ -175,5 +175,13 @@
   "help.win.wish.step.2": "Tap Wish for it; the others see it.",
   "help.win.gift.title": "Help: Gift",
   "help.win.gift.purpose": "Gives this dish to the person who wished for it.",
-  "help.win.gift.step.1": "Tap Gift it; the dish goes on your bill."
+  "help.win.gift.step.1": "Tap Gift it; the dish goes on your bill.",
+  "bill_filter": "Show",
+  "bill_all": "Whole table",
+  "bill_mine": "Only mine",
+  "bill_mine_total": "Your dishes",
+  "bill_mine_none": "Nothing ordered from your phone yet.",
+  "help.bill-filter.title": "Whole table or only mine",
+  "help.bill-filter.summary": "Shows only the dishes you ordered from your phone, and what they come to.",
+  "help.bill-filter.step.1": "Dishes the waiter typed in are not counted as yours. The table's total stays the same."
 }

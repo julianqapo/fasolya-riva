@@ -30,6 +30,7 @@ export const tableHelp: PageHelp = {
     ...menuHelp.filter((x) => x.id !== "kind"),   // at the table you always order to it: no order-kind switch
     b("table-tab", "help.table-tab.title"),
     b("cancel-waiting", "cancel_this_order"),
+    b("bill-filter", "help.bill-filter.title"),
     b("ask-bill", "ask_for_bill"),
     b("invite", "invite"),
     b("leave", "leave_table", true),

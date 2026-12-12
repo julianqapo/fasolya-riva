@@ -1,7 +1,8 @@
 // apps/customer/app/[slug]/(restaurant)/table/table.logic.ts — the table page (go.fasolya.com/<slug>/table), where the
 // seated customer orders, sees the bill, gifts and chats, in four tabs (owner, 2026-11-27):
 //   Menu: the place's menu ordering to this table (useOrder, at my table).
-//   Bill (and the top of Menu): the orders waiting for the place or refused by it, the bill (get_my_bill), Ask for the bill (ask_for_bill), Leave table.
+//   Bill (and the top of Menu): the orders waiting for the place or refused by it, the bill (get_my_bill) for the whole table or
+//   only what I ordered (0292), Ask for the bill (ask_for_bill), Leave table.
 //   Gifts: this month's gift (one received per restaurant a month: GIFT WISH RULE), the customer's own wish (make,
 //   cancel), the wishes of others here (gift one: it goes on this table's bill).
 //   Chat: "Open to chat" (set_enable_chat, the same switch as Account's: off = nobody here sees or asks them), the people
@@ -15,6 +16,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { DbError, errorCode } from "@fasolya/services/errors";
 import type { Chat, Message, MyBill, MyOrders, Person, Seat, Wish } from "@fasolya/services/customer";
+import { billShown } from "./table.bill.ts";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useOrder } from "../../../order.logic.ts";
 import { useWhenOnline } from "../../../online.ts";
@@ -43,6 +45,7 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
   }, [path]);
   const [seat, setSeat] = useState<Seat | null | undefined>(undefined);
   const [bill, setBill] = useState<MyBill | null>(null);
+  const [onlyMine, setOnlyMine] = useState(false);   // the Bill tab's filter: the whole table, or only what I ordered (0292)
   const [mine, setMine] = useState<MyOrders | null>(null);
   const [wishes, setWishes] = useState<Wish[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
@@ -123,7 +126,9 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     o, seat, here, tab, setTab: (x: Tab) => go(x, x === tab ? chatId : null),
     // giftReady: my orders are loaded, so the gift card can tell unused, wished, gifted and used apart (before, it said
     // "unused" with Make a wish for a moment while loading)
-    giftReady: mine !== null, bill, inviteLink, waiting, wishes, myWish, giftThisMonth, people, chats, chatOf, chat, draft, setDraft: (text: string) => { if (chat) write(chat.id, text); },
+    giftReady: mine !== null, bill, inviteLink,
+    /** "Only mine" on the Bill tab, and what it lists: the whole table, or the dishes ordered from this phone (billShown). */
+    onlyMine, setOnlyMine, billShown: bill ? billShown(bill, onlyMine) : null, waiting, wishes, myWish, giftThisMonth, people, chats, chatOf, chat, draft, setDraft: (text: string) => { if (chat) write(chat.id, text); },
     /** The open chat's messages; undefined until they are read (chatError: why they could not be). */
     messages: chat ? messages[chat.id] : undefined, chatError: chat && chatError?.chat === chat.id ? chatError.key : null, retryChat: loadMessages,
     win, wishPick, setWishPick, error, winError, busy, orderOpen,

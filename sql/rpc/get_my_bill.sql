@@ -2,9 +2,13 @@
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   The bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the
---            join code for friends. Never costs or profit.
+--            join code for friends. Never costs or profit. Each line says whether the caller ordered it from their own phone
+--            (mine), and my_total adds those up, so "Only mine" on the Bill shows each guest what they ordered and what it comes
+--            to (owner, 2026-12-12, 0292: a guest who leaves early knows what to pay without stopping the table). Only mine or
+--            not: never who else ordered a line. A dish the waiter typed in has no customer, so it is never anyone's own.
 -- INPUTS:    the business
--- OUTPUT:    {id_reservation, join_token, lines, total, final_total, paid, place, since, bill_requested_at} or NULL
+-- OUTPUT:    {id_reservation, join_token, lines [{id_product, quantity, price, mine}], total, final_total, paid, my_total, place,
+--            since, bill_requested_at} or NULL
 --            place: the table's name ("5", "A12"); since: when the customer sat down; bill_requested_at: when they asked
 --            for the bill (0147: the table page's title, "since 20:40", and "You asked for the bill at …")
 -- TABLES:    join_table, reservation, reservation_order, product, place (read)
@@ -31,8 +35,11 @@ BEGIN
   RETURN (SELECT pg_catalog.jsonb_build_object('id_reservation', r.id, 'join_token', r.join_token, 'total', r.total, 'final_total', r.final_total,
            'paid', r.paid, 'place', (SELECT COALESCE(pl.characters, '') || pl.number FROM public.place pl WHERE pl.id_business = r.id_business AND pl.id = r.id_place),
            'since', v_since, 'bill_requested_at', r.bill_requested_at, 'lines', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_product', x.id_product, 'quantity', x.q,
-             'price', x.price_sell)) FROM (SELECT id_product, price_sell, SUM(quantity) q FROM public.reservation_order
-             WHERE id_business = r.id_business AND id_reservation = r.id AND NOT is_deleted GROUP BY id_product, price_sell) x), '[]'::jsonb))
+             'price', x.price_sell, 'mine', x.mine) ORDER BY x.id_product, x.price_sell, x.mine) FROM (SELECT id_product, price_sell, COALESCE(id_customer = v_me, false) mine, SUM(quantity) q
+             FROM public.reservation_order WHERE id_business = r.id_business AND id_reservation = r.id AND NOT is_deleted
+             GROUP BY id_product, price_sell, COALESCE(id_customer = v_me, false)) x), '[]'::jsonb),
+           'my_total', (SELECT COALESCE(SUM(pg_catalog.round(o.quantity * o.price_sell)), 0) FROM public.reservation_order o
+             WHERE o.id_business = r.id_business AND o.id_reservation = r.id AND NOT o.is_deleted AND o.id_customer = v_me))
             FROM public.reservation r WHERE r.id_business = p_id_business AND r.id = v_bill);
 END
 $$;

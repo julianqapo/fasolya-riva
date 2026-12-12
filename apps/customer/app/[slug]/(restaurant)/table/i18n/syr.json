@@ -175,5 +175,13 @@
   "help.win.wish.step.2": "ܕܘܫ ܨܒܐ ܐܢܐ ܠܗ؛ ܐܚܪ̈ܢܐ ܚܙܝܢ ܠܗ.",
   "help.win.gift.title": "ܥܘܕܪܢܐ: ܡܘܗܒܬܐ",
   "help.win.gift.purpose": "ܝܗܒ ܗܢܐ ܡܐܟܠܐ ܠܡܢ ܕܨܒܐ ܠܗ.",
-  "help.win.gift.step.1": "ܕܘܫ ܗܒ ܠܗ؛ ܡܐܟܠܐ ܐܙܠ ܥܠ ܚܘܫܒܢܟ."
+  "help.win.gift.step.1": "ܕܘܫ ܗܒ ܠܗ؛ ܡܐܟܠܐ ܐܙܠ ܥܠ ܚܘܫܒܢܟ.",
+  "bill_filter": "ܚܘܝ",
+  "bill_all": "ܦܬܘܪܐ ܟܠܗ",
+  "bill_mine": "ܕܝܠܝ ܒܠܚܘܕ",
+  "bill_mine_total": "ܡܐܟܘܠܬ̈ܟ",
+  "bill_mine_none": "ܠܐ ܫܐܠܬ ܡܕܡ ܡܢ ܬܠܝܦܘܢܟ ܥܕܡܐ ܠܗܫܐ.",
+  "help.bill-filter.title": "ܦܬܘܪܐ ܟܠܗ ܐܘ ܕܝܠܝ ܒܠܚܘܕ",
+  "help.bill-filter.summary": "ܡܚܘܐ ܒܠܚܘܕ ܡܐܟܘܠܬ̈ܐ ܕܫܐܠܬ ܡܢ ܬܠܝܦܘܢܟ، ܘܟܡܐ ܗܘ ܟܢܫܗܝܢ.",
+  "help.bill-filter.step.1": "ܡܐܟܘܠܬ̈ܐ ܕܟܬܒ ܡܫܡܫܢܐ ܠܐ ܡܬܚܫܒܢ ܕܝܠܟ. ܟܢܫܐ ܕܦܬܘܪܐ ܠܐ ܡܫܬܚܠܦ."
 }

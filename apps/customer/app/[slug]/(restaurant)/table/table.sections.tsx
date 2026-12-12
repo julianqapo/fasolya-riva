@@ -103,16 +103,21 @@ export function BillLines({ t, lang, s, withRows }: P & { withRows: boolean }) {
   const b = s.bill;
   // not read yet, or could not be read: never an empty bill with a total of 0
   if (!b) return <><h2 className={ui.area}>{t("your_bill")}</h2>{s.error ? <Failure text={t(s.error)} onRetry={() => void s.retry()} t={t} /> : <Loading t={t} count={2} />}</>;
+  const shown = s.billShown ?? { lines: b.lines, total: b.total };
   return (
     <>
       <h2 className={ui.area}>{t("your_bill")}</h2>
+      {/* the whole table, or only the dishes ordered from this phone (0292): a guest leaving early sees what is theirs */}
+      <Choice label={t("bill_filter")} hideLabel fill segmented value={s.onlyMine ? "mine" : "all"} onPick={(v) => s.setOnlyMine(v === "mine")}
+        data-help="bill-filter" options={[{ id: "all", label: t("bill_all") }, { id: "mine", label: t("bill_mine") }]} />
       {/* the dishes scroll inside the card; the total and Ask for the bill stay in view */}
       <div className={`${ui.inset} ${ui.stack}`}>
-        {b.lines.length > 0 && <div className={`${ui.list} ${styles.billLines}`}>{b.lines.map((l, n) => (
+        {shown.lines.length > 0 && <div className={`${ui.list} ${styles.billLines}`}>{shown.lines.map((l, n) => (
           <div key={n} className={ui.row}><span className={ui.qty}>{l.quantity}</span><span className={ui.grow}>{dishName(s, l.idProduct, lang)}</span>
             <span className={ui.amt}>{money(l.quantity * l.price, money0(s), lang)}</span></div>
         ))}</div>}
-        <div className={ui.row}><b className={ui.grow}>{t("total_so_far")}</b><b className={ui.amt}>{money(b.total, money0(s), lang)}</b></div>
+        <Reveal show={s.onlyMine && shown.lines.length === 0} gap={0}><div className={ui.row}><span className={ui.sub}>{t("bill_mine_none")}</span></div></Reveal>
+        <div className={ui.row}><b className={ui.grow}>{t(s.onlyMine ? "bill_mine_total" : "total_so_far")}</b><b className={ui.amt}>{money(shown.total, money0(s), lang)}</b></div>
         {withRows && <AskRow t={t} lang={lang} s={s} />}
       </div>
     </>

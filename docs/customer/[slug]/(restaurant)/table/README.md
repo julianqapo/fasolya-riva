@@ -36,6 +36,7 @@ the customer did not see it.
 |---|---|
 | Invite a friend | Shows the bill's join QR (`get_my_bill`'s join code) with Copy link; a friend scans it or opens the link and joins this table while the bill is open (JOIN CODE RULE: sharing the code is how guests invite). |
 | Cancel this order | Cancels an order still waiting (`cancel_pending_order`). |
+| Whole table / Only mine | A switch over the bill (owner, 2026-12-12, 0292): Whole table lists every dish and the table's total; Only mine lists only the dishes this customer ordered from their own phone (`get_my_bill`'s `mine`) and what they come to (`my_total`, "Your dishes", before any discount the bill may get). A dish the waiter typed in is nobody's own. Nothing tells who else ordered a line. Why: a guest who leaves early knows what to pay without asking for the whole bill and stopping the table. Example: Sara ordered two grills from her phone; Only mine shows them and 30,000 while the table's total stays 48,000. Kept on this device until the page closes. |
 | Ask for the bill | `ask_for_bill`; then shows when you asked. At a hybrid shop the ask is kept on the seat too, and the shop PC lights the table on the waiters' tablets (0184). |
 | Leave table | Window first (chats are deleted for both, the QR code is needed again), then `leave_table`. |
 | Make a wish / Wish for it | One dish (`create_gift_wish`); one gift a month at each restaurant (GIFT WISH RULE). |

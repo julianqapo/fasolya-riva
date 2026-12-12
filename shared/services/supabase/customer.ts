@@ -287,7 +287,9 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       const r = await call<Record<string, unknown> | null>("get_my_bill", { p_id_business: idBusiness });
       return r ? { idReservation: Number(r.id_reservation), joinToken: String(r.join_token), table: (r.place as string | null) ?? null, since: String(r.since),
         askedAt: (r.bill_requested_at as string | null) ?? null, total: Number(r.final_total ?? r.total ?? 0), paid: Number(r.paid ?? 0),
-        lines: ((r.lines as Record<string, unknown>[]) ?? []).map((l) => ({ idProduct: Number(l.id_product), quantity: Number(l.quantity), price: Number(l.price ?? 0) })) } : null;
+        myTotal: Number(r.my_total ?? 0),   // before 0292 runs on this database: 0, and no line is mine
+        lines: ((r.lines as Record<string, unknown>[]) ?? []).map((l) => ({ idProduct: Number(l.id_product), quantity: Number(l.quantity),
+          price: Number(l.price ?? 0), mine: l.mine === true })) } : null;
     },
     async askForBill(idBusiness) { await api("ask_for_bill", { p_id_business: idBusiness }); },
     async leave(idBusiness) { await api("leave_table", { p_id_business: idBusiness }); },
