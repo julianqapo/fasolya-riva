@@ -6,11 +6,12 @@ Rows as in the studio, each opening its window (the shared `Modal`; a sheet on t
 (owner, 2026-11-29):
 - **Phone:** the profile row, then each group's title over its rows (48px), as Apple's settings; it fits a 390×844
   phone, and on a shorter one the rows scroll inside their own area while the page stays still.
-- **Upright tablet (page 600–899px):** the profile across the top, Choices and For orders as cards side by side, Your
-  data across the bottom.
+- **Upright tablet (page 600–899px):** the profile across the top, Choices and For orders as cards side by side, Sign-in
+  and Your data side by side under them.
 - **Sideways tablet and computer (page 900px+):** the profile as its own card at the start (large picture, name, email,
-  "Your photo"), Your data under it, and Choices and For orders as cards beside them, each with its title inside, lined
-  up at the top.
+  "Your photo"), Your data under it, Choices beside them, and For orders with Sign-in under it at the end, each with its
+  title inside, lined up at the top. Why Sign-in at the end: under the profile it made the first column 106px taller than
+  a 1366×600 screen; at the end the first and last columns are the same height.
 Why: two columns of rows stretched across a 1920 screen left 900px between a label and its arrow, started at different
 heights and looked unplanned; a third card under one column left a hole beside it.
 - **Profile:** photo (Lana's illustration by default for everyone, the customer's own photo, or none: initials;
@@ -32,12 +33,23 @@ heights and looked unplanned; a third card under one column left a hole beside i
   customer who wants a quiet evening keeps their nickname for gift wishes and is still left alone. Rows as designed: icons as tall as the words, small grey values and arrows,
   Theme with the sun icon, Delete my account and Log out in red, each with its icon (the door for Log out, as iOS's own Sign Out is red). The card at the top opens Your photo as
   designed (the photo, Remove photo, Choose photo); its name row opens Your name (name and nickname, Back to the photo).
+- **Sign-in** (PASSKEY SIGN-UP RULE): **Face ID and fingerprint** opens the phones that sign in to this account (Supabase
+  Auth's passkeys, never a column of ours), each with when it was added and last used, **Remove** on each, and **Add this
+  phone** (hidden where the browser cannot make passkeys, or while Face ID sign-in is off on the project). One account
+  may have several, e.g. Lana's iPhone (Face ID) and her Android phone (fingerprint). Remove never takes the last way in:
+  one passkey and no email is refused (LAST_SIGN_IN). Under it the account's email, or for an account made with Face ID
+  **Add email**, with its reminder line ("So a code can open your account too, on any phone"): the email, then the
+  6-digit code sent to it (Supabase's email change, then `set_my_customer_email`). An email another account uses is
+  refused (EMAIL_TAKEN) and the accounts stay apart. Why the reminder: a Face ID account with no email is lost with its
+  last phone.
 - **Your data:** delete my account (cannot be undone: CUSTOMER ACCOUNT DELETION RULE), log out. Its window's Delete stays
-  off until the customer types their account's email (any case, spaces ignored) and ticks "I understand my account is
+  off until the customer types their account's email (any case, spaces ignored; an account made with Face ID and no
+  email types its name instead, since it has no email to type) and ticks "I understand my account is
   deleted and this cannot be undone"; both clear each time the window opens (owner, 2026-12-08; `delete-confirm.ts`).
   Why: one tap on Delete erased the account. A screen check only: the email is on the profile card for anyone signed
   in, so the database checking it would protect nothing. Log out ends the
   login on this device only, also with no internet (2026-12-03). Why: without internet it did nothing, and the next person
   with the phone was still inside the account; with internet it also logged out the customer's tablet.
 
-Every write goes through the cloud API. Logic: `useAccount()` → `profile`, `account` (`shared/services/customer.ts`).
+Every write goes through the cloud API; passkeys and the email code go to Supabase Auth itself, as the login does. Logic:
+`useAccount()` → `profile`, `account`, `signIn` (`shared/services/customer.ts`).

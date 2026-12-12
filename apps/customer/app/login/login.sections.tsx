@@ -1,8 +1,8 @@
 // apps/customer/app/login/login.sections.tsx — the customer login page's parts, the same in every layout; each view
 // arranges them. The look is the staff app's login (parked/apple-design/: Fasolya's mark and name above one centred
-// card), with the customer's three steps: email, code, name. Props in, callbacks out; no data access.
+// card), with the customer's three steps: Face ID or email, code, name. Props in, callbacks out; no data access.
 import { m } from "motion/react";
-import { MailCheck, TriangleAlert } from "lucide-react";
+import { Info, MailCheck, ScanFace, TriangleAlert } from "lucide-react";
 import { AppLogo } from "@fasolya/ui/components/AppLogo";
 import { Button } from "../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
@@ -48,10 +48,25 @@ export function LoginForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: bo
     <SmoothHeight>
       {s.step === "email" ? (
         <m.form key="email" className={styles.form} onSubmit={s.sendCode} noValidate initial={{ opacity: 0, x: -enter }} animate={{ opacity: 1, x: 0 }}>
+          {/* Face ID first (PASSKEY SIGN-UP RULE: shown above the email, to encourage it); only where the browser can use it */}
+          <Reveal show={s.passkey === true} gap={0}>
+            <div className={styles.passkey}>
+              <Button type="button" variant="primary" touch className={styles.submit} loading={s.doing === "in"} disabled={s.busy && s.doing !== "in"}
+                onClick={s.passkeyIn} data-help="passkey-in"><Icon icon={ScanFace} />{t("passkey.sign_in")}</Button>
+              <button type="button" className={styles.link} data-help="passkey-up" disabled={s.busy} onClick={s.passkeyUp}>
+                {s.doing === "up" ? t("passkey.making") : t("passkey.sign_up")}
+              </button>
+              <p className={styles.or}><span>{t("or_email")}</span></p>
+            </div>
+          </Reveal>
+          <Reveal show={s.passkey === false} gap={0}>
+            <p className={styles.note}><Icon icon={Info} />{t("passkey.unsupported")}</p>
+          </Reveal>
           <Input label={t("email")} type="email" autoComplete="email" inputMode="email" dir="ltr" touch={touch}
             value={s.email} onChange={(e) => s.setEmail(e.target.value)} />
           <Problem t={t} error={s.error} />
-          <Button type="submit" variant="primary" touch className={styles.submit} loading={s.busy} data-help="send-code">{t("send_code")}</Button>
+          <Button type="submit" variant={s.passkey ? "subtle" : "primary"} touch className={styles.submit} loading={s.doing === "email"}
+            disabled={s.busy && s.doing !== "email"} data-help="send-code">{t("send_code")}</Button>
         </m.form>
       ) : s.step === "code" ? (
         <m.form key="code" className={styles.form} onSubmit={s.submitCode} noValidate initial={{ opacity: 0, x: enter }} animate={{ opacity: 1, x: 0 }}>
@@ -70,9 +85,15 @@ export function LoginForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: bo
         </m.form>
       ) : (
         <m.form key="name" className={styles.form} onSubmit={s.start} noValidate initial={{ opacity: 0, x: enter }} animate={{ opacity: 1, x: 0 }}>
+          {/* NO BLANK VALUES: an account made with Face ID has no email yet, and its own words; it has no other email to go
+              back to, so it offers no "Use another email" (signing out would only leave the passkey without an account) */}
           <div className={styles.who}>
-            <p>{t("business.signed_in")} <strong dir="ltr">{s.email}</strong></p>
-            <button type="button" className={styles.link} data-help="change-email" onClick={s.changeEmail}>{t("change_email")}</button>
+            {s.email ? (
+              <>
+                <p>{t("business.signed_in")} <strong dir="ltr">{s.email}</strong></p>
+                <button type="button" className={styles.link} data-help="change-email" onClick={s.changeEmail}>{t("change_email")}</button>
+              </>
+            ) : <><p><Icon icon={ScanFace} /> {t("passkey.signed_in")}</p><p className={styles.hint}>{t("passkey.add_email_later")}</p></>}
           </div>
           <Input label={t("name")} autoComplete="name" touch={touch} maxLength={80} value={s.name} onChange={(e) => s.setName(e.target.value)} autoFocus />
           <Input label={t("nickname")} autoComplete="nickname" touch={touch} maxLength={30} value={s.nickname} onChange={(e) => s.setNickname(e.target.value)} />

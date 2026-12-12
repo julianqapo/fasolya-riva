@@ -107,8 +107,8 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 
 ## Cloud functions (`cloud/functions/`)
 
-- [Cloud functions](../cloud/functions/README.md) — `staff-login`, the signing function for staff logins; `customer-api`; `push-sender`, the push notifications
-- [Email templates](../cloud/email-templates/README.md) — the 6-digit code emails
+- [Cloud functions](../cloud/functions/README.md) — `staff-login`, the signing function for staff logins; `customer-api`; `customer-signup`, a customer account made with Face ID and no email; `push-sender`, the push notifications
+- [Email templates](../cloud/email-templates/README.md) — the 6-digit code emails, and the code that adds an email to a Face ID account
 
 ## Shop PC (`shop-pc/`)
 

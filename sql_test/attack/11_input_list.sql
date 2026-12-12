@@ -155,6 +155,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('refund_bill', 'p_request_key:key p_id_reservation:row p_amount:money p_refund_way:choice p_note:text p_debts:json p_refund_id_currency:currency', '{id_business_customer,amount}'),
   ('register_business', 'p_name:text p_organization_slug:text p_timezone:choice p_base_code:text p_base_symbol:text', NULL),
   ('register_customer', 'p_name:text p_nickname:text', NULL),
+  ('set_my_customer_email', '', NULL),   -- 0288: no input, the email is the login's own, confirmed by Supabase
   ('remove_contact', 'p_id:row', NULL),
   ('remove_discount', 'p_id_reservation:row p_id_invoice:row p_request_key:key', NULL),
   ('remove_location', 'p_id:row', NULL),

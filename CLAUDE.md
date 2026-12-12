@@ -241,7 +241,8 @@ see everything that runs in one place; a change for the shop PC never hides amon
     restaurant icon and a hotel installs "Fasolya Hotel": each feels like the app made for them.
   - Each type has its own PWA manifest (name, icon, colors), chosen by the address.
   - **Owners and customers never have a password:** they sign up and log in with their email and a 6-digit code
-    sent to it, in both apps (sql/RULES.md: EMAIL CODE LOGIN RULE). Only staff (and the owner's POS login) use a
+    sent to it, in both apps (sql/RULES.md: EMAIL CODE LOGIN RULE); customers may also use Face ID or a fingerprint, with
+    no email at all (a passkey, sql/RULES.md: PASSKEY SIGN-UP RULE). Only staff (and the owner's POS login) use a
     username and password, checked by the shop's server or the signing function.
   - **Sign-up is the login page's Owner tab:** a new email gets its code, then "Create your business" (name, link
     name, base currency, time zone) on the same page (sql/RULES.md: EMAIL CODE LOGIN RULE point 1). While

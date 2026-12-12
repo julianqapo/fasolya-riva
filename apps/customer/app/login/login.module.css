@@ -69,7 +69,7 @@
 /* creating the business: who is signed in, the fields, the currency card, then the button; side by side when the card
    is wide enough (a container query: it follows the card, so every layout gets it whenever it has the room) */
 .business { grid-template-areas: "who" "fields" "why" "finish"; gap: clamp(12px, 1.8dvh, 16px); }
-.who { grid-area: who; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px;
+.who { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px;
   padding-block: 8px; padding-inline: 16px 8px; border-radius: 12px; background: var(--bg-surface);
   border: 1px solid var(--border-hairline); color: var(--text-secondary); font-size: 14px; }
 .who p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -119,6 +119,16 @@
 .link:disabled { color: var(--text-muted); cursor: default; }
 .link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
+/* Face ID above the email (PASSKEY SIGN-UP RULE): its button, "Create account", then a hairline with "or with your email" */
+/* padding-top: room for the button's hover lift and shadow, which Reveal's clipping box would cut (STRICT SCREEN RULES 14) */
+.passkey { display: grid; gap: 8px; padding-top: 8px; padding-bottom: clamp(8px, 1.6dvh, 16px); }
+.or { display: flex; align-items: center; gap: 12px; margin: 0; color: var(--text-muted); font-size: 13px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border-hairline); }
+.note { display: flex; gap: 8px; margin: 0 0 clamp(8px, 1.6dvh, 16px); padding: 12px 16px; border-radius: 12px; background: var(--bg-surface);
+  border: 1px solid var(--border-hairline); color: var(--text-secondary); font-size: 14px; }
+.note > svg { flex: none; margin-top: 2px; }
+.who p > svg { vertical-align: -3px; }
+.who .hint { flex-basis: 100%; padding-inline: 0; }   /* a Face ID account's "add an email later": its own line under it */
 /* a lone button under a centred form is centred (STRICT SCREEN RULES 17, owner 2026-11-28), as on the staff login */
 .submit { justify-self: center; }
 .hint { margin: -8px 0 0; padding-inline: 4px; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }

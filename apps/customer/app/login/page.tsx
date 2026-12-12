@@ -1,6 +1,6 @@
 "use client";
-// apps/customer/app/login/page.tsx — the customer's login and sign-up (go.fasolya.com/login): their email and a 6-digit
-// code, then, the first time, their name (EMAIL CODE LOGIN RULE). Entry only: picks the view for the screen and wires
+// apps/customer/app/login/page.tsx — the customer's login and sign-up (go.fasolya.com/login): Face ID or a fingerprint
+// (PASSKEY SIGN-UP RULE), or their email and a 6-digit code (EMAIL CODE LOGIN RULE), then, the first time, their name. Entry only: picks the view for the screen and wires
 // the logic to it.
 import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
 import { useLanguage, useT } from "@fasolya/ui/language";

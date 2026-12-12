@@ -5,6 +5,8 @@
 --            A login whose customer account was deleted gets a new, empty one: the same row (bills point to its id) opened again
 --            with created_at = now(), so none of the old account's orders, deliveries, joins or debts show (ONE LOGIN TWO APPS RULE
 --            point 4, 0082). Example: Omar deleted his customer account in March but kept his bakery's login; in April he orders again.
+--            The email saved is the login's real one; an account made with Face ID or a fingerprint has none yet (fn_customer_email,
+--            0288: its stand-in address is never saved), until the customer adds one (set_my_customer_email).
 -- INPUTS:    their name; an optional nickname other customers will see
 -- OUTPUT:    {"id": the customer}
 -- TABLES:    customer (insert, or update of a deleted row)
@@ -28,7 +30,7 @@ BEGIN
   v_me := public.fn_customer_uid();   -- not fn_customer_login: a deleted account may open a new one (0082)
 
   IF pg_catalog.char_length(COALESCE(p_nickname, '')) > 30 THEN PERFORM public.fn_raise('INVALID_VALUE', 'a nickname has at most 30 characters', NULL, NULL); END IF;
-  INSERT INTO public.customer (id, email, name, nickname) VALUES (v_me, auth.jwt() ->> 'email', p_name, NULLIF(pg_catalog.btrim(p_nickname), ''))
+  INSERT INTO public.customer (id, email, name, nickname) VALUES (v_me, public.fn_customer_email(), p_name, NULLIF(pg_catalog.btrim(p_nickname), ''))
   ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, name = EXCLUDED.name, nickname = EXCLUDED.nickname, photo_choice = 'default', photo_path = NULL,
      enable_chat = true, color_mode = 'system', language = NULL, is_deleted = false, deleted_at = NULL, created_at = pg_catalog.now()
    WHERE public.customer.is_deleted;

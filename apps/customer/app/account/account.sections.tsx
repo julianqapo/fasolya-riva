@@ -1,11 +1,11 @@
 // apps/customer/app/account/account.sections.tsx — Account's parts, as the Fresh layout draws them: the profile card
 // (picture, name, email), Choices (theme, language, notifications on this device, install) in the first column, For orders (phones, addresses, debts to confirm, blocked
-// people and chat on or off) and Your data (delete my account, log out) in the second (side by side where the page is
-// wide, one under the other elsewhere), and the window each row opens (the shared Modal). Props in, callbacks
-// out; no data access.
+// people and chat on or off), Sign-in (Face ID and fingerprint, the email: PASSKEY SIGN-UP RULE) and Your data (delete my
+// account, log out) in the second (side by side where the page is wide, one under the other elsewhere), and the window each
+// row opens (the shared Modal). Props in, callbacks out; no data access.
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { useRef } from "react";
-import { BellRing, ChevronRight, ChevronLeft, Download, Globe, MapPin, MessageCircle, Phone, Sun, Trash2, UserRound, Wallet, Camera, LogOut } from "lucide-react";
+import { BellRing, ChevronRight, ChevronLeft, Download, Globe, Mail, MailCheck, MapPin, MessageCircle, Phone, ScanFace, Sun, Trash2, UserRound, Wallet, LogOut } from "lucide-react";
 import { Button } from "../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -16,7 +16,7 @@ import { Switch } from "@fasolya/ui/components/Switch";
 import { LANGUAGES, type Language } from "@fasolya/ui/i18n";
 import { Avatar } from "../avatar.tsx";
 import { AddressFields, PhoneFields } from "../contact-parts.tsx";
-import { money, word } from "../format.ts";
+import { day, money, word } from "../format.ts";
 import type { T } from "../customer-shell.tsx";
 import type { AccountState } from "./account.logic.ts";
 import { accountWindows } from "./account.help.ts";
@@ -45,7 +45,7 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
       <div className={`${ui.inset} ${styles.profile}`}>
         <button type="button" className={`${ui.row} ${styles.me}`} data-help="profile" onClick={() => s.open("profile")}>
           <Avatar profile={me} url={photoUrl} size="big" />
-          <div className={`${ui.grow} ${styles.who}`}><b>{me.name}</b><div className={ui.sub}>{me.email}</div></div>
+          <div className={`${ui.grow} ${styles.who}`}><b>{me.name}</b><div className={ui.sub}>{me.email || t("signed_in_face_id")}</div></div>
           <span className={`${ui.sub} ${styles.arrow}`}><Icon icon={rtl ? ChevronLeft : ChevronRight} size={16} /></span>
           <span className={styles.edit}>{t("your_profile")}</span>
         </button>
@@ -73,6 +73,8 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
             <Reveal show={!!s.install?.available}><button type="button" className={ui.row} data-help="install" onClick={(e) => s.install?.open(e.currentTarget.getBoundingClientRect())}><RowBody icon={Download} label={t("install")} rtl={rtl} /></button></Reveal>
           </div>
         </section>
+        {/* For orders and Sign-in share one column on a wide page (account.module.css: .stack) */}
+        <div className={styles.stack}>
         <section className={`${styles.group} ${styles.orders}`}>
           <h2 className={ui.area}>{t("for_orders")}</h2>
           <div className={`${ui.inset} ${styles.rows}`}>
@@ -82,6 +84,21 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
             <button type="button" className={ui.row} data-help="blocks" onClick={() => s.open("blocks")}><RowBody icon={MessageCircle} label={t("chats")} rtl={rtl} /></button>
           </div>
         </section>
+        {/* how they sign in (PASSKEY SIGN-UP RULE): their passkeys, and their email or "Add email" with its reminder */}
+        <section className={`${styles.group} ${styles.signin}`}>
+          <h2 className={ui.area}>{t("sign_in")}</h2>
+          <div className={`${ui.inset} ${styles.rows}`}>
+            <Reveal show={s.passkeys !== null || s.canPasskey}>
+              <button type="button" className={ui.row} data-help="passkeys" onClick={() => s.open("passkeys")}>
+                <RowBody icon={ScanFace} label={t("passkeys")} value={s.passkeys ? String(s.passkeys.length) : ""} rtl={rtl} /></button>
+            </Reveal>
+            {me.email ? <div className={ui.row}><Icon icon={Mail} size={18} /><span className={ui.grow}>{t("email")}</span><span className={`${ui.sub} ${styles.email}`} dir="ltr">{me.email}</span></div>
+              : <button type="button" className={ui.row} data-help="add-email" onClick={() => s.open("email")}>
+                  <Icon icon={Mail} size={18} /><div className={ui.grow}>{t("add_email")}<div className={ui.sub}>{t("add_email.hint")}</div></div>
+                  <span className={ui.sub}><Icon icon={rtl ? ChevronLeft : ChevronRight} size={16} /></span></button>}
+          </div>
+        </section>
+        </div>
         <section className={`${styles.group} ${styles.data}`}>
           <h2 className={ui.area}>{t("your_data")}</h2>
           <div className={`${ui.inset} ${styles.rows}`}>
@@ -204,6 +221,48 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         {err}
       </Modal>
 
+      <Modal open={s.win === "passkeys"} onClose={s.close} title={t("passkeys")} icon={ScanFace} context={t("title")} closeLabel={close} help={{ of: accountWindows.windows.passkeys, t }}
+        footer={s.canPasskey && s.passkeys !== null ? <Button touch variant="primary" data-help="add-passkey" loading={s.busy} onClick={() => void s.addPasskey()}>{t("add_passkey")}</Button> : undefined}>
+        <div className={ui.form}>
+          {s.passkeys === null ? <p className={`${ui.sub} ${ui.flush}`}>{t("error.PASSKEY_UNAVAILABLE")}</p>
+            : s.passkeys.length ? <div className={ui.inset}>
+              {s.passkeys.map((k) => (
+                <div key={k.id} className={ui.row}><Icon icon={ScanFace} size={18} />
+                  <div className={ui.grow}>{k.name ?? t("passkey")}
+                    <div className={ui.sub}>{t("passkey.added", { d: day(k.createdAt, lang) })}{k.lastUsedAt ? ` · ${t("passkey.used", { d: day(k.lastUsedAt, lang) })}` : ""}</div></div>
+                  <Button variant="quietDanger" data-help="obvious" onClick={() => s.removePasskey(k.id)}>{t("remove")}</Button></div>
+              ))}
+            </div> : <p className={`${ui.sub} ${ui.flush}`}>{t("no_passkeys")}</p>}
+          {!s.canPasskey && <p className={`${ui.sub} ${ui.flush}`}>{t("passkey.cant_add")}</p>}
+          {err}
+        </div>
+      </Modal>
+
+      <Modal open={s.win === "email"} onClose={s.close} title={t("add_email")} icon={Mail} context={t("title")} closeLabel={close} help={{ of: accountWindows.windows.email, t }}
+        footer={s.emailStep === "email"
+          ? <Button touch variant="primary" data-help="send-email-code" loading={s.busy} onClick={() => void s.sendEmailCode()}>{t("send_code")}</Button>
+          : <><Button touch data-help="obvious" disabled={s.busy} onClick={s.emailAgain}>{t("other_email")}</Button>
+              <Button touch variant="primary" data-help="confirm-email" loading={s.busy} onClick={() => void s.confirmEmail()}>{t("add_email")}</Button></>}>
+        <div className={ui.form}>
+          {/* the address, then its code: each step slides in and out (STRICT SCREEN RULES 8) */}
+          <Reveal show={s.emailStep === "email"}>
+            <div className={ui.form}>
+              <Input touch type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} dir="ltr" label={t("email")}
+                value={s.newEmail} onChange={(e) => s.setNewEmail(e.currentTarget.value)} />
+              <p className={`${ui.sub} ${ui.flush}`}>{t("email.line")}</p>
+            </div>
+          </Reveal>
+          <Reveal show={s.emailStep === "code"}>
+            <div className={ui.form}>
+              <p className={`${ui.sub} ${ui.flush}`}><Icon icon={MailCheck} size={16} /> {t("code_sent")} <b dir="ltr">{s.newEmail.trim()}</b></p>
+              <Input touch label={t("code")} inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6}
+                value={s.emailCode} onChange={(e) => s.setEmailCode(e.currentTarget.value)} />
+            </div>
+          </Reveal>
+          {err}
+        </div>
+      </Modal>
+
       <Modal open={s.win === "delete"} onClose={s.close} title={t("delete_account")} icon={Trash2} tone="danger" context={t("title")} closeLabel={close} help={{ of: accountWindows.windows.delete, t }}
         footer={<><Button touch data-help="obvious" onClick={s.close}>{t("keep_account")}</Button>
           <Button touch variant="danger" data-help="delete-account" loading={s.busy} disabled={!s.canDelete} onClick={() => void s.deleteAccount()}>{t("delete")}</Button></>}>
@@ -212,10 +271,12 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
           <ol className={ui.steps}><li>{t("delete.1")}</li><li>{t("delete.2")}</li><li>{t("delete.3")}</li></ol>
           {/* owner, 2026-12-08: Delete works only once the account's own email is typed and "I understand" is ticked */}
           <div>
-            <Input touch type="email" autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" label={t("delete.email")}
+            {/* an account made with Face ID and no email yet types its name instead (delete-confirm.ts: confirmWord) */}
+            <Input touch type={me.email ? "email" : "text"} autoComplete="off" autoCapitalize="none" spellCheck={false} dir={me.email ? "ltr" : undefined}
+              label={t(me.email ? "delete.email" : "delete.name")}
               value={s.deleteEmail} onChange={(e) => s.setDeleteEmail(e.currentTarget.value)}
               onFocus={() => s.setDeleteTyping(true)} onBlur={() => s.setDeleteTyping(false)} />
-            <Reveal show={s.deleteEmailWrong}><p className={ui.err} role="alert">{t("delete.email_wrong")}</p></Reveal>
+            <Reveal show={s.deleteEmailWrong}><p className={ui.err} role="alert">{t(me.email ? "delete.email_wrong" : "delete.name_wrong")}</p></Reveal>
           </div>
           <Checkbox touch data-help="delete-sure" label={t("delete.sure")} checked={s.deleteSure} onChange={s.setDeleteSure} />
           {err}

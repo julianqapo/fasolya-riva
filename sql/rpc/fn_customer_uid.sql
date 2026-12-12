@@ -11,7 +11,8 @@
 -- TABLES:    none
 -- LOCKS:     none
 -- CHECKS:    a Supabase login: a uid, no login_kind, an email when it carries id_staff, and not made with a password
---            (amr method 'password', 0186: customers log in only with an email code, EMAIL CODE LOGIN RULE) (NO_PERMISSION)
+--            (amr method 'password', 0186: customers log in with an email code, EMAIL CODE LOGIN RULE, or a passkey, PASSKEY
+--            SIGN-UP RULE, whose method is not 'password') (NO_PERMISSION)
 -- CALLED BY: fn_customer_login, register_customer
 -- ACCESS:    internal, never granted. SET search_path = ''.
 -- ERRORS:    NO_PERMISSION

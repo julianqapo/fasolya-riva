@@ -103,6 +103,15 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-12, Face ID sign-in (PASSKEY SIGN-UP RULE): `ui-sweep.js` on the customer login (email step, its Face ID error, the
+name step of a Face ID account) and Account (the page, Face ID and fingerprint, Add email with its error, Delete my account
+asking for the name) at 360×600, 375×667, 390×844, 768×1024, 820×1180, 1024×768, 1180×820, 1280×800, 1366×600, 1440×900 and
+1920×1080 in English and Arabic, signed in on the dev database as an account made by the real `customer-signup` function and
+deleted afterwards through Account. Found and fixed: "Sign in with Face ID or fingerprint" was wider than a 360 phone's card
+(now "Use Face ID or fingerprint"); the name step's card sat in a squeezed second column (a stray `grid-area` copied from the
+staff login, also with an email); Sign-in under the profile made Account scroll on 1366×600 and 1024×768 (now under For
+orders). Not checked: the add-email code step (it needs a real email sent), a saved passkey's row and Remove (the dev
+project has passkeys off), Syriac and Kurdish.
 2026-12-11, design pass (staff boot placeholder, Dashboard's empty Latest changes, website touch sizes): `ui-sweep.js` on all 16
 staff pages at 360×600, 390×844, 768×1024, 1024×768, 1280×800, 1366×600 and 1920×1080 in English, signed in on the dev cloud
 database (the run caught the Floor's and Customers' `?` under the title at 768 and 1024 while their counts were still loading;

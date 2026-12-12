@@ -4,13 +4,15 @@
 // and addresses a delivery uses (the city from the city list: CITY LIST RULE), the debts a place asks them to confirm
 // (DEBT CONFIRMATION RULE; a "confirm this debt" notification opens /account?window=debts), notifications on this device
 // (customer-push.ts), installing the app (the shared install window), chat on or off (CUSTOMER CHAT RULE point 0) and the people they blocked, deleting the account (CUSTOMER ACCOUNT DELETION RULE), Log out.
+// How they sign in (PASSKEY SIGN-UP RULE): their passkeys (Face ID or a fingerprint, one per phone; never the last way in)
+// and, for an account made with Face ID, adding an email with a 6-digit code.
 // Each change is saved at once. Data only through useCustomerServices().
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { DbError, errorCode } from "@fasolya/services/errors";
-import type { Address, Contact, Debt } from "@fasolya/services/customer";
+import type { Address, Contact, Debt, Passkey } from "@fasolya/services/customer";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { toWebp } from "@fasolya/ui/to-webp";
 import { useAppearance } from "@fasolya/ui/appearance";
@@ -20,16 +22,18 @@ import { useInstall } from "@fasolya/ui/install-state";
 import { useSession } from "../session.tsx";
 import { useCustomerPush } from "../customer-push.ts";
 import { useNewContact } from "../contact.logic.ts";
-import { canDelete, emailMatches } from "./delete-confirm.ts";
+import { canDelete, confirmWord, emailMatches } from "./delete-confirm.ts";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "CUSTOMER_INACTIVE", "PHOTO_NOT_UPLOADED", "UPLOAD_FAILED",
-  "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "DEBT_ALREADY_ANSWERED", "ORDER_ACTIVE", "NAME_REQUIRED", "NICKNAME_LONG", "PHONE_REQUIRED", "ADDRESS_REQUIRED"];
+  "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "DEBT_ALREADY_ANSWERED", "ORDER_ACTIVE", "NAME_REQUIRED", "NICKNAME_LONG", "PHONE_REQUIRED", "ADDRESS_REQUIRED",
+  "PASSKEY_CANCELLED", "PASSKEY_ALREADY_ADDED", "PASSKEY_LIMIT", "PASSKEY_UNSUPPORTED", "PASSKEY_UNAVAILABLE", "PASSKEY_FAILED", "LAST_SIGN_IN",
+  "EMAIL_TAKEN", "CODE_TOO_SOON", "EMAIL_LIMIT", "WRONG_CODE", "CODE_REQUIRED", "FIELDS_REQUIRED", "LOGIN_BLOCKED", "EMAIL_NOT_CHANGED"];
 export const accountErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
-export type Window = null | "profile" | "name" | "language" | "phones" | "addresses" | "debts" | "blocks" | "delete";
+export type Window = null | "profile" | "name" | "language" | "phones" | "addresses" | "debts" | "blocks" | "delete" | "passkeys" | "email";
 
 export function useAccount(t: (k: string, v?: Record<string, string | number>) => string) {
-  const { account, profile: profiles } = useCustomerServices();
+  const { account, profile: profiles, auth, signIn } = useCustomerServices();
   const { session, setProfile, signOut } = useSession();
   const toast = useToast();
   const router = useRouter();
@@ -47,6 +51,12 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
   const [deleteEmail, setDeleteEmail] = useState("");
   const [deleteSure, setDeleteSure] = useState(false);
   const [deleteTyping, setDeleteTyping] = useState(false);   // "not your email" waits until they leave the field, never mid-word
+  const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);   // null: not read yet, or the project has passkeys off
+  const [canPasskey, setCanPasskey] = useState(false);   // this browser can add one; known after the first draw
+  // Add email: the address, then the 6-digit code sent to it (PASSKEY SIGN-UP RULE point 4)
+  const [emailStep, setEmailStep] = useState<"email" | "code">("email");
+  const [newEmail, setNewEmail] = useState("");
+  const [emailCode, setEmailCode] = useState("");
   const sending = useRef(false);
   const appearance = useAppearance();
   const { language, setLanguage } = useLanguage();
@@ -62,6 +72,9 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
     } catch (e) { toast(t(accountErrorKey(errorCode(e))), "danger"); }
   }, [account, toast, t]);
   useEffect(() => { void loadLists(); }, [loadLists]);
+  // the passkeys are read on their own and quietly: a project with passkeys off must not show an error on every visit
+  const loadPasskeys = useCallback(async () => { try { setPasskeys(await signIn.passkeys()); } catch { setPasskeys(null); } }, [signIn]);
+  useEffect(() => { setCanPasskey(auth.passkeySupported()); void loadPasskeys(); }, [auth, loadPasskeys]);
   useEffect(() => { if (win === "name" && me) { setName(me.name); setNickname(me.nickname ?? ""); } }, [win]);   // eslint-disable-line react-hooks/exhaustive-deps
   const fresh = useNewContact(win === "addresses");   // the new phone or address being typed (shared with the order: contact.logic.ts)
 
@@ -76,11 +89,22 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
 
   return {
     me, win, theme: appearance.choice, setTheme: (c: string) => appearance.choose(c), themes: appearance.list.themes, language,
-    setLanguage: (l: Language) => { setLanguage(l); setWin(null); }, open: (w: Window) => { setError(null); if (w === "delete") { setDeleteEmail(""); setDeleteSure(false); setDeleteTyping(false); } setWin(w); }, close: () => setWin(null), busy, error,
+    setLanguage: (l: Language) => { setLanguage(l); setWin(null); }, close: () => setWin(null), busy, error,
+    open: (w: Window) => {
+      setError(null);
+      if (w === "delete") { setDeleteEmail(""); setDeleteSure(false); setDeleteTyping(false); }
+      if (w === "email") { setEmailStep("email"); setEmailCode(""); }
+      if (w === "passkeys") void loadPasskeys();
+      setWin(w);
+    },
     push, install, contacts, addresses, debts, pendingDebts: debts.filter((d) => d.status === "pending"), blocks,
     name, setName, nickname, setNickname, fresh,
-    deleteEmail, setDeleteEmail, deleteSure, setDeleteSure, canDelete: canDelete(deleteEmail, me?.email, deleteSure),
-    deleteEmailWrong: !deleteTyping && deleteEmail.trim() !== "" && !emailMatches(deleteEmail, me?.email), setDeleteTyping,
+    // an account made with Face ID and no email confirms with its name instead (delete-confirm.ts: confirmWord)
+    deleteEmail, setDeleteEmail, deleteSure, setDeleteSure, canDelete: canDelete(deleteEmail, confirmWord(me), deleteSure),
+    deleteEmailWrong: !deleteTyping && deleteEmail.trim() !== "" && !emailMatches(deleteEmail, confirmWord(me)), setDeleteTyping,
+    passkeys, canPasskey, emailStep, newEmail, setNewEmail, emailCode,
+    setEmailCode: (typed: string) => setEmailCode(typed.replace(/\D/g, "").slice(0, 6)),
+    emailAgain: () => { setError(null); setEmailStep("email"); setEmailCode(""); },
 
     saveProfile: () => run(async () => {
       if (!me) return;
@@ -115,8 +139,19 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
       setProfile({ ...me, enableChat: on });
     }, on ? "chat_turned_on" : "chat_turned_off"),
     unblock: (id: number) => run(async () => { await account.unblock(id); setBlocks(await account.blocks()); }, "unblocked"),
+    addPasskey: () => run(async () => { await signIn.addPasskey(); setPasskeys(await signIn.passkeys()); }, "passkey_added"),
+    // never the last way in: one passkey and no email is refused (LAST_SIGN_IN), here and in the service
+    removePasskey: (id: string) => run(async () => { await signIn.removePasskey(id, !!me?.email); setPasskeys(await signIn.passkeys()); }, "passkey_removed"),
+    sendEmailCode: () => run(async () => {
+      if (!newEmail.trim()) throw new DbError("FIELDS_REQUIRED");
+      await signIn.sendEmailCode(newEmail); setEmailCode(""); setEmailStep("code");
+    }),
+    confirmEmail: () => run(async () => {
+      if (!/^\d{6}$/.test(emailCode)) throw new DbError("CODE_REQUIRED");
+      setProfile(await signIn.confirmEmailCode(newEmail, emailCode)); setWin(null);
+    }, "email_added"),
     deleteAccount: () => run(async () => {
-      if (!canDelete(deleteEmail, me?.email, deleteSure)) return;   // the button is off until then; a stray call does nothing
+      if (!canDelete(deleteEmail, confirmWord(me), deleteSure)) return;   // the button is off until then; a stray call does nothing
       await account.deleteAccount(); router.replace("/login");
     }),
     logOut: async () => { await signOut(); router.replace("/login"); },

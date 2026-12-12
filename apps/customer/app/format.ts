@@ -15,6 +15,8 @@ export function word(w: Partial<Record<Language, string>> | null | undefined, la
 const LOCALE: Record<Language, string> = { en: "en-GB", ar: "ar-IQ-u-nu-latn", syr: "syr-u-nu-latn", ku: "ckb-IQ-u-nu-latn" };
 /** "20:40" */
 export const clock = (iso: string, lang: Language) => new Intl.DateTimeFormat(LOCALE[lang], { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+/** "22 Nov 2026" */
+export const day = (iso: string, lang: Language) => new Intl.DateTimeFormat(LOCALE[lang], { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
 /** "Sat 22 Nov, 21:05" */
 export const dayTime = (iso: string, lang: Language) =>
   new Intl.DateTimeFormat(LOCALE[lang], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));

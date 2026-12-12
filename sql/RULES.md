@@ -320,13 +320,14 @@ WRITE-FLOW RULE:
     1. Every table that belongs to a business has an id_business column. The ONE list of
        tables without one (scripts/check-consistency.py reads the next line and refuses any
        other sql/tables/ file that has no id_business column):
-         NO ID_BUSINESS: business_type, access_list, business, customer, customer_contact, customer_location, customer_block, schema_migration, customer_push_subscription, login_attempt, subscription_plan, country, city
+         NO ID_BUSINESS: business_type, access_list, business, customer, customer_contact, customer_location, customer_block, schema_migration, customer_push_subscription, login_attempt, passkey_signup, subscription_plan, country, city
        business_type and access_list are fixed lists shared by every business; Business is
        the business itself; the four customer tables belong to the customer's own account,
        not to a business; schema_migration is the server's own list of migrations it ran;
        customer_push_subscription belongs to the customer's account; login_attempt is saved
        before anyone is logged in, often for a link name no business has, and the address
-       limit counts tries against every business together (LOGIN TRY LIMIT RULE). country and city are
+       limit counts tries against every business together (LOGIN TRY LIMIT RULE); passkey_signup counts new customer
+       accounts by address before any account exists (PASSKEY SIGN-UP RULE). country and city are
        fixed lists shared by every business and customer (CITY LIST RULE).
     2. Every link between two business tables is a two-column foreign key:
        (id_business, id_<table>) REFERENCES <table>(id_business, id). The database itself then
@@ -2985,13 +2986,15 @@ Why: customers show each other only a nickname, and staff do not need more. Exam
 as "SunnyS", two years ago; a new waiter read "Sara Ahmed, sara.ahmed@gmail.com" and could write to her privately.
 
 EMAIL CODE LOGIN RULE (closed decision, owner, 2026-11-26): owners and customers sign up and log in only with their
-email and a 6-digit code sent to it (Supabase email OTP), in both apps. There is no password for them anywhere: no
+email and a 6-digit code sent to it (Supabase email OTP), in both apps; customers may instead use Face ID or a fingerprint
+(a passkey), with no email at all (PASSKEY SIGN-UP RULE, owner 2026-12-12). There is no password for them anywhere: no
 password field, no "forgot password", no password sign-up. (Staff and the owner's POS login keep a username and
 password, because the shop's own server checks them without internet: LOCAL LOGIN RULE, STAFF PASSWORD RULE.)
   1. In the staff app, logging in IS signing up (owner, 2026-11-26): an email with no account gets its code and an
      account at once; after the code, an email with no business is asked for the business on the same page ("Create
      your business": name, link name, base currency, time zone; BUSINESS REGISTRATION RULE), and an owner who closed
-     the browser in between lands on that step again. The customer app's sign-up is decided when it is built.
+     the browser in between lands on that step again. The customer app's sign-up is the same with an email, or a
+     passkey with no email (PASSKEY SIGN-UP RULE); both then ask the name.
      (Replaced: "logging in never makes an account; only the sign-up page of each app does.")
   2. The code email is Fasolya's own design (cloud/email-templates/), in Arabic and English: the 6-digit code to type on
      any device, and a button that logs in on the device where the email is opened (owner, 2026-11-26: the email is
@@ -3007,6 +3010,37 @@ password, because the shop's own server checks them without internet: LOCAL LOGI
   mailbox right now, and there is nothing to steal or reset. Example: Sara orders from her phone at the table; she
   types her email, the code arrives, she is in, and no waiter ever sees a password.
   (Replaced: "both ways of logging in are allowed, password or email code", owner's decision 2026-11-24.)
+
+PASSKEY SIGN-UP RULE (owner, 2026-12-12): in the customer app, Face ID or a fingerprint (a passkey, Supabase Auth) is the
+first way in, shown above the email; no email is needed to make an account, and one can be added later on Account.
+  1. "Create account with Face ID": the customer-signup cloud function makes the Supabase login, because Supabase gives a
+     passkey only to a login with a confirmed email. The login gets a stand-in address only Fasolya owns,
+     <random id>@passkey.fasolya.com (no mail server, so no inbox ever receives a code), marked confirmed, and the
+     phone gets a session, saves its passkey, and asks the name (register_customer). Face ID cancelled, the phone signs
+     out at once; a login that never got a passkey nor made its account is removed by the cloud function after a day.
+  2. The stand-in is never the customer's email: fn_customer_email reads it as none, register_customer saves none, the
+     app shows none, and the customer table refuses it (customer_email_real_check, 0288). Why: a business or a debt
+     reminder must never write to an address nobody reads.
+  3. Each sign-up is counted by the address it came from first (note_passkey_signup, passkey_signup): 30 an hour per
+     address, then SIGNUP_LIMIT for the rest of that hour; rows older than 24 hours are deleted on the way. Why 30: a
+     restaurant's Wi-Fi or one mobile network puts many real customers behind one address on a busy night, while a
+     script making thousands of accounts (each one billed by Supabase as an active user) is stopped.
+  4. "Add email" on Account: Supabase sends a 6-digit code to the new address (the "Change email address" template, with
+     "Secure email change" off, since the stand-in receives nothing); once the code is typed, the login's email is the
+     real one and set_my_customer_email saves it on the row, taking no input (MINIMUM INPUT RULE). An email another
+     account has is refused (EMAIL_TAKEN). From then on the email code opens the account too.
+  5. More than one passkey: "Add this phone" on Account adds one for each phone (an iPhone with Face ID, an Android with a
+     fingerprint), kept by Supabase (auth.webauthn_credentials), never in our tables. The app never removes the last way
+     in: one passkey and no email cannot be removed (LAST_SIGN_IN).
+  6. A browser that cannot make passkeys (an app's built-in browser, an old phone) shows only the email way, with its
+     reason (PASSKEY_UNSUPPORTED); a project with passkeys off answers PASSKEY_UNAVAILABLE and the email way stays.
+  7. A passkey login is a customer login like an email code: fn_customer_uid refuses only a password login (0186), never
+     one made with a passkey. Until the account has an email, the name step and Account remind the customer to add one,
+     and Delete my account asks for the account's name instead of its email (delete-confirm.ts). Why: a Face ID account
+     with no email is lost with its last phone, and it has no email to type.
+  Why: typing an email and waiting for a code loses customers at the table; Face ID is one tap, and the phone keeps it.
+  Example: Sara scans the QR code at table 4, taps "Create account with Face ID", looks at her phone, types "Sara", and
+  orders; a month later she adds her email on Account, so her new phone can sign in with a code.
 
 ONE LOGIN TWO APPS RULE (closed decision, owner, 2026-11-23): one email login (an email code, EMAIL CODE LOGIN RULE) opens both apps. What the person can
 do depends on the app they signed in with, never on what the login also owns: the business app looks up business (by
@@ -3297,7 +3331,8 @@ ERROR LAYERS RULE (closed decision):
   exist, e.g. a percent above 100), NOTE_REQUIRED (a write-off or correction without its reason),
   ALREADY_CANCELLED (cancel_transaction, cancel_movement, cancel_invoice_transaction, cancel_expenditure,
   cancel_add_take_money on a row already cancelled; cancel_online_order on an order already cancelled, 0251), USERNAME_TAKEN (a staff username already used in
-  the business), EMAIL_TAKEN (a supplier email already used), APPEND_ONLY (an UPDATE or DELETE
+  the business), EMAIL_TAKEN (a supplier email already used; a customer email another account has, 0288),
+  SIGNUP_LIMIT (the 31st Face ID account from one address in an hour, PASSKEY SIGN-UP RULE), APPEND_ONLY (an UPDATE or DELETE
   on an append-only table, fn_raise_immutable),
   HARD_DELETE_BLOCKED (a DELETE on a bill, an order line or a business customer, SOFT-DELETE RULE),
   BATCH_HAS_MOVEMENTS (deleting a batch stock already moved from), CURRENCY_IN_USE (deleting a
@@ -3465,6 +3500,9 @@ ERROR LAYERS RULE (closed decision):
                                login from there (LOGIN TRY LIMIT RULE). Why safe: they are
                                only a counter of wrong tries, and an IP address is personal
                                data, so it is kept no longer than a block needs.
+        passkey_signup         rows older than 24 hours, deleted by the next Face ID sign-up
+                               (note_passkey_signup, PASSKEY SIGN-UP RULE). Why safe: only a
+                               counter of new accounts per address, which is personal data.
         customer_favourite_business
                                when the customer unpins a business, or deletes their account
                                (BUSINESS DIRECTORY RULE). Why safe: it is the customer's own

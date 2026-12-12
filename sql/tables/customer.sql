@@ -70,12 +70,15 @@
 --      'customer-photos', which only they can read or write (its storage policies). set_my_photo checks the file is there.)
 -- TRIGGERS:      none
 -- FUNCTIONS:     rpc/register_customer.sql, rpc/update_my_profile.sql, rpc/set_my_photo.sql, rpc/set_enable_chat.sql,
---                rpc/set_my_customer_language.sql,
+--                rpc/set_my_customer_language.sql, rpc/set_my_customer_email.sql (0288: the email added after a Face ID sign-up),
 --                rpc/list_people_here.sql (reads enable_chat), rpc/delete_customer_account.sql,
 --                rpc/request_chat.sql and rpc/block_customer.sql (lock two rows, smaller id first)
 -- RULES:
 --   CHECK a deleted account keeps no name, email or nickname.
 --   CHECK nickname is 1–30 characters when set.
+--   CHECK the email is never the stand-in of a Face ID account (@passkey.fasolya.com, 0288, PASSKEY SIGN-UP RULE): such an
+--     account has no email (NULL) until the customer adds a real one. Why: no inbox receives the stand-in; shown on
+--     Account, the customer would think the app knows an email of theirs.
 --   Never hard-deleted (SOFT-DELETE RULE); no login writes it directly.
 --   PRIMARY KEY (id)
 --
@@ -113,7 +116,9 @@ CREATE TABLE public.customer (
   -- a deleted account keeps no photo (CUSTOMER ACCOUNT DELETION RULE)
   CONSTRAINT customer_erased_photo_check CHECK (NOT is_deleted OR photo_path IS NULL),
   -- 0199: one of the app's four languages, or none chosen
-  CONSTRAINT customer_language_check CHECK (language IN ('en', 'ar', 'syr', 'ku'))
+  CONSTRAINT customer_language_check CHECK (language IN ('en', 'ar', 'syr', 'ku')),
+  -- 0288, added NOT VALID (SAFE CONSTRAINT RULE): a Face ID account's stand-in address is never its email (PASSKEY SIGN-UP RULE)
+  CONSTRAINT customer_email_real_check CHECK (email IS NULL OR pg_catalog.lower(email) NOT LIKE '%@passkey.fasolya.com')
 );
 
 CREATE UNIQUE INDEX customer_email_key ON public.customer (email) WHERE NOT is_deleted AND email IS NOT NULL;

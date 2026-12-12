@@ -21,6 +21,8 @@ export const accountWindows = {
     debts: win("debts", 1, [b("confirm-debt", "confirm", 1, true), b("deny-debt", "deny")]),
     blocks: win("blocks", 2, [b("chat-switch", "chat_on")]),
     delete: win("delete", 2, [b("delete-sure", "delete.sure"), b("delete-account", "delete_account", 2, true)]),
+    passkeys: win("passkeys", 2, [b("add-passkey", "add_passkey")]),
+    email: win("email", 2, [b("send-email-code", "send_code"), b("confirm-email", "add_email", 1, true)]),
   },
 };
 
@@ -32,7 +34,8 @@ export const accountHelp: PageHelp = {
   notes: [],
   buttons: [
     b("profile", "your_profile"), b("theme", "theme"), b("language", "language"), b("push", "push.label"), b("install", "install"),
-    b("phones", "phones"), b("addresses", "addresses"), b("debts", "debts"), b("blocks", "chats"), b("delete-account", "delete_account", 2, true), b("log-out", "log_out"),
+    b("phones", "phones"), b("addresses", "addresses"), b("debts", "debts"), b("blocks", "chats"), b("passkeys", "passkeys"), b("add-email", "add_email"),
+    b("delete-account", "delete_account", 2, true), b("log-out", "log_out"),
     ...frameHelp,
   ],
   windows: accountWindows.windows,

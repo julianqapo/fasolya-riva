@@ -7,6 +7,7 @@ Supabase project (development, production) gets exactly the same email; a change
 |---|---|---|
 | `login-code.html` | Magic Link | `رمز الدخول {{ .Token }} · Your Fasolya login code` |
 | `signup-code.html` | Confirm signup | `رمز التسجيل {{ .Token }} · Your Fasolya sign-up code` |
+| `email-change-code.html` | Change Email Address | `رمز التأكيد {{ .Token }} · Confirm your email for Fasolya` |
 
 A new owner's first code comes in the Confirm signup email (their account is made with it); every later code in the
 Magic Link email. Each shows the 6-digit code (`{{ .Token }}`), to type on any device (the email opened on a phone, the login on the PC),
@@ -14,8 +15,12 @@ and a button (`{{ .ConfirmationURL }}`) that logs in on the device where the ema
 the login page it was asked from, so every address the app runs on must be allowed in Authentication > URL
 Configuration > Redirect URLs: `https://*.fasolya.com/**` on production, `http://*.localhost:3100/**` on development.
 
+The Change Email Address email has the code only: a customer who made their account with Face ID adds an email on Account
+and types the code there (sql/RULES.md: PASSKEY SIGN-UP RULE point 4).
+
 Settings to set in every project (Authentication > Providers > Email): Email OTP expiration 600 seconds (10 minutes),
-Email OTP length 6. Why: the app's code box takes exactly 6 digits; the development project
+Email OTP length 6, and "Secure email change" off. Why the last: on, Supabase also sends a code to the old address, and a
+Face ID account's old address is a stand-in no inbox receives, so its email could never be added. Why: the app's code box takes exactly 6 digits; the development project
 was on 8, so every typed code failed. Both templates are pasted on the development project (2026-11-26).
 
 Email sender (Authentication > Emails > SMTP Settings) and its limit (Authentication > Rate Limits > Rate limit for

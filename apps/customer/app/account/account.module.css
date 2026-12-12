@@ -2,15 +2,17 @@
    designed in the best way possible for every screen size"):
    - phone: the profile row, then each group's title over its rows, as Apple's settings; 48px rows so a 390×844 fits;
    - upright tablet (page 600–899px): the profile row across the top, Choices and For orders as cards side by side,
-     Your data across the bottom;
+     Sign-in and Your data side by side under them;
    - sideways tablet and computer (page 900px+): the profile as its own card at the start (large picture, name, email)
-     with Your data under it, and Choices and For orders as cards beside them, each with its title inside, lined up at
-     the top.
+     with Your data under it, Choices beside them, and For orders with Sign-in under it at the end, each with its title
+     inside, lined up at the top. Why Sign-in there: under the profile it made the first column 106px taller than a
+     1366×600 screen; at the end the first and last columns are the same height.
    Why: two columns of rows stretched across a 1920 screen left 900px between a label and its arrow, started at different
    heights and looked unplanned. Red rows for what cannot be undone. Tokens only, logical sides only. */
 .page { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
 .groups { display: flex; flex-direction: column; gap: 8px; }
 .edit { display: none; }
+.stack { display: contents; }   /* For orders and Sign-in: placed one by one, except on a wide page (below) */
 
 /* the phone */
 [data-layout="phone"] .page, [data-layout="phone"] .groups { gap: 2px; }
@@ -21,11 +23,11 @@
 /* a tablet and up: each group is a card with its title inside, set off by a hairline. Upright: the profile across the
    top, Choices and For orders side by side, Your data across the bottom, so no card is left alone beside a hole */
 @container (min-width: 600px) {
-  .page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "profile profile" "choices orders" "data data";
+  .page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "profile profile" "choices orders" "signin data";
     gap: var(--space-group); padding-top: 0; align-items: start; }
   .groups { display: contents; }
   .profile { grid-area: profile; box-shadow: var(--elev-1); }
-  .choices { grid-area: choices; } .orders { grid-area: orders; } .data { grid-area: data; }
+  .choices { grid-area: choices; } .orders { grid-area: orders; } .signin { grid-area: signin; } .data { grid-area: data; }
   .group { background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 18px; overflow: hidden; box-shadow: var(--elev-1); }
   .group h2 { padding: 16px 16px 12px; border-bottom: 0.5px solid var(--border-hairline); font-size: 15px; }
   .group .rows { border: 0; border-radius: 0; }
@@ -40,6 +42,7 @@
   .profile .who b { font-size: 20px; font-weight: 700; }
   .who { overflow-wrap: anywhere; }
   .arrow { display: none; }
+  .stack { grid-area: orders; display: flex; flex-direction: column; gap: var(--space-group); }
   .edit { display: block; margin-top: 12px; font-size: 14px; font-weight: 600; color: var(--accent-primary-text); }
 }
 .me { min-height: 72px; }
@@ -48,5 +51,6 @@
 .photo { display: grid; place-items: center; gap: 12px; padding: 8px 0; }
 .photoActs { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .debt { flex-wrap: wrap; padding-block: 8px; }
+.email { overflow-wrap: anywhere; text-align: end; }   /* a long email wraps, never cut (STRICT SCREEN RULES 14) */
 /* as designed: a row's icon is as tall as its words (1em, the text's colour); the value and the arrow are small and grey */
 .page svg { width: 1em; height: 1em; flex: none; }   /* a row's icon at 15px, the arrow at the grey value's 12px */

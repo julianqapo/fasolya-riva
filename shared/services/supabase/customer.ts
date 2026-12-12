@@ -4,7 +4,7 @@
 // developer (WHO LOGS A FAILED ACTION). Both give up after 10 seconds (TIMEOUT) and answer with the database's own code.
 import { createClient, type SupabaseClient, type Session } from "@supabase/supabase-js";
 import type { AccountService, Chat, Currency, CustomerAuth, CustomerServices, CustomerSession, Dish, Line, MyOrders, OrdersService, Place, PlaceInfo, PlacePageService, PlaceRef,
-  PlacesService, Profile, ProfileService, TableService, Visit } from "../customer.ts";
+  PlacesService, Profile, ProfileService, SignInService, TableService, Visit } from "../customer.ts";
 import { DbError, withTimeout } from "../errors.ts";
 
 /** A table's join code as the database makes it (join_token, a uuid), in any letter case. */
@@ -13,6 +13,8 @@ import { toDbError } from "./errors.ts";
 import { onReturn } from "./live.ts";
 import { sendEmailCode, verifyEmailCode } from "./email-code.ts";
 import { deviceLogin, leaveDevice } from "./device-login.ts";
+import { addPasskey, confirmAddEmailCode, isStandIn, listPasskeys, passkeySupported, removePasskey, sendAddEmailCode, signInWithPasskey,
+  signUpWithPasskey } from "./passkey.ts";
 import { newRequestKey } from "../request-key.ts";
 import { supabasePush } from "./push.ts";
 
@@ -57,7 +59,8 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
     if (!session) return null;
     const { data, error } = await withTimeout(Promise.resolve(client.rpc("get_my_profile")));
     if (error) throw toDbError(error);
-    return { email: session.user.email ?? "", profile: profileFrom(data as Record<string, unknown> | null) };
+    const email = session.user.email ?? "";
+    return { email: isStandIn(email) ? "" : email, profile: profileFrom(data as Record<string, unknown> | null) };   // a Face ID account's stand-in is never shown
   };
 
   const auth: CustomerAuth = {
@@ -78,11 +81,39 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       tell(s);
       return s.profile;
     },
+    passkeySupported,
+    async signUpWithPasskey() {
+      const s = await read(await signUpWithPasskey(client, `${url}/functions/v1`, publishableKey));
+      if (!s) throw new DbError("SIGNUP_UNAVAILABLE");
+      tell(s);
+      return s;
+    },
+    async signInWithPasskey() {
+      const s = await read(await signInWithPasskey(client));
+      if (!s) throw new DbError("PASSKEY_FAILED");
+      tell(s);
+      return s;
+    },
     async signOut() { await leaveDevice(client); tell(null); },   // this device only, also with no internet
     onChange(listener) {
       listeners.add(listener);
       const { data } = client.auth.onAuthStateChange((event) => { if (event === "SIGNED_OUT") listener(null); });
       return () => { listeners.delete(listener); data.subscription.unsubscribe(); };
+    },
+  };
+
+  const signIn: SignInService = {
+    passkeys: () => listPasskeys(client),
+    addPasskey: () => addPasskey(client),
+    removePasskey: (id, hasEmail) => removePasskey(client, id, hasEmail),
+    sendEmailCode: (email) => sendAddEmailCode(client, email),
+    async confirmEmailCode(email, code) {
+      await confirmAddEmailCode(client, email, code);
+      await api("set_my_customer_email");
+      const s = await auth.current();
+      if (!s?.profile) throw new DbError("NOT_FOUND", "no account after adding the email");
+      tell(s);
+      return s.profile;
     },
   };
 
@@ -266,7 +297,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
     },
   };
 
-  return { auth, profile, places, place, orders, account, table, push: supabasePush(client, "customer", pushKey) };
+  return { auth, signIn, profile, places, place, orders, account, table, push: supabasePush(client, "customer", pushKey) };
 }
 
 const words = (v: unknown) => (v ?? null) as Line["product"];

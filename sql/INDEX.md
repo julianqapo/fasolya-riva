@@ -105,6 +105,8 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
                               search run only on the cloud, and it is set there in both modes)
        - customer_favourite_business   (BUSINESS DIRECTORY RULE: a customer's own pins, read only
                               by search, which runs on the cloud)
+       - passkey_signup      (the Face ID sign-ups counted per address; customer accounts are made
+                              only on the cloud, PASSKEY SIGN-UP RULE)
 
   4. LOCAL ONLY — created only on the local server:
        - sync_queue          (the queue itself. In cloud mode nothing is queued: there is no
@@ -253,6 +255,7 @@ says which ones it uses.
 - [city](tables/city.sql) — the fixed list of towns in those countries, names in 4 languages, province and map point; read only (CITY LIST RULE)
 - [business_location](tables/business_location.sql) — where a business is: city, street, unit, directions, map point; set by the owner (BUSINESS DIRECTORY RULE)
 - [customer_favourite_business](tables/customer_favourite_business.sql) — the businesses a customer pinned; first in their home list and search (BUSINESS DIRECTORY RULE)
+- [passkey_signup](tables/passkey_signup.sql) — one row per customer account made with Face ID or a fingerprint (address, time), to refuse the 31st from one address in an hour (PASSKEY SIGN-UP RULE)
 
 ### Local only
 
@@ -270,6 +273,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_staff_login](rpc/fn_staff_login.sql) — first step of every staff function: login, business lock, still active, permission
 - [fn_customer_login](rpc/fn_customer_login.sql) — first step of every customer function: the customer is auth.uid(); an owner's email login is a customer too, a POS or shop PC login never (ONE LOGIN TWO APPS RULE, 0079)
 - [fn_customer_uid](rpc/fn_customer_uid.sql) — the customer side's one login check: any Supabase login, never a POS staff login or the shop PC (ONE LOGIN TWO APPS RULE, 0081)
+- [fn_customer_email](rpc/fn_customer_email.sql) — the login's real email, or none for a Face ID account's stand-in address (PASSKEY SIGN-UP RULE, 0288)
 - [fn_business_today](rpc/fn_business_today.sql) — today in the business's own time zone
 - [fn_to_base](rpc/fn_to_base.sql) — another currency → base, exact decimals, half away from zero
 - [fn_from_base](rpc/fn_from_base.sql) — base → another currency
@@ -333,6 +337,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [set_my_photo](rpc/set_my_photo.sql) — the customer's picture: Fasolya's illustration, their own photo, or none (0148)
 - [set_enable_chat](rpc/set_enable_chat.sql) — the customer turns chat on or off; off also declines the requests waiting for them (0153)
 - [set_my_customer_language](rpc/set_my_customer_language.sql) — (cloud) the customer chooses their app language (en, ar, syr, ku); it follows them to any phone (0199)
+- [set_my_customer_email](rpc/set_my_customer_email.sql) — (cloud) after the customer adds an email on Account and types its code, saves the login's now-confirmed email on their row (PASSKEY SIGN-UP RULE, 0288)
 - [set_product_price](rpc/set_product_price.sql) — sets a product's current price in the base currency (0 = free)
 - [set_product_prep_cost](rpc/set_product_prep_cost.sql) — sets the cost of one unit of a product made in the kitchen (base currency), used as the line cost
 - [create_menu](rpc/create_menu.sql) — [K] adds a menu section that prints its own tickets (kitchen, bar)
@@ -394,7 +399,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [record_subscription_payment](rpc/record_subscription_payment.sql) — (cloud) one confirmed payment = one month; called only by the billing Edge Function (role fasolya_billing); the same payment sent twice adds one month, a wrong amount none (SUBSCRIPTION RULE)
 - [reverse_subscription_payment](rpc/reverse_subscription_payment.sql) — (cloud) a lost chargeback: marks its paid month reversed, so the paid time moves back; called only by the billing Edge Function (SUBSCRIPTION RULE point 8)
 - [custom_access_token_hook](rpc/custom_access_token_hook.sql) — (cloud) supabase's access token hook: before a login pass is issued, adds id_business and id_staff for the owner (business.email) only; staff log in through the server (0035)
-- [register_customer](rpc/register_customer.sql) — (cloud) creates the logged-in customer's account row (Customer.id = auth.uid()) after sign-up; a deleted account opens again empty (0082); calling it again changes nothing
+- [register_customer](rpc/register_customer.sql) — (cloud) creates the logged-in customer's account row (Customer.id = auth.uid()) after sign-up; a deleted account opens again empty (0082); calling it again changes nothing; a Face ID account gets no email (0288)
 - [update_my_profile](rpc/update_my_profile.sql) — (cloud) the customer changes their own name, nickname and look, light / dark / system (color_mode)
 - [add_contact](rpc/add_contact.sql) — (cloud) the customer saves a phone for delivery orders
 - [remove_contact](rpc/remove_contact.sql) — (cloud) the customer removes a saved phone (hard delete on the SOFT-DELETE RULE's list; orders keep their own copy)
@@ -468,6 +473,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [make_monthly_snapshots](rpc/make_monthly_snapshots.sql) — makes every missing finished month's snapshot
 - [cleanup_request_keys](rpc/cleanup_request_keys.sql) — deletes request keys older than 2 days
 - [cleanup_login_attempts](rpc/cleanup_login_attempts.sql) — deletes wrong-login rows older than 24 hours (LOGIN TRY LIMIT RULE)
+- [note_passkey_signup](rpc/note_passkey_signup.sql) — (cloud) counts one Face ID sign-up by address and refuses the 31st in an hour (SIGNUP_LIMIT); called by the customer-signup cloud function (PASSKEY SIGN-UP RULE)
 - [check_staff_password](rpc/check_staff_password.sql) — the one staff and owner POS login check, called by the login servers as fasolya_login; blocks a guessing address, never the person elsewhere (LOGIN TRY LIMIT RULE)
 - [fn_check_password](rpc/fn_check_password.sql) — refuses a weak new password: 8+ characters, a letter in any language, a number, a special character (STAFF PASSWORD RULE)
 - [fn_login_time](rpc/fn_login_time.sql) — the time a logout is dated with: now(), on the shop PC the time its program gives, corrected by the cloud's (STAFF TOKEN RULE)
@@ -950,3 +956,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0285_cancel_move_to_cloud](migrations/0285_cancel_move_to_cloud.sql) — cloud: cancel_move_to_cloud, the owner takes back a move back to the cloud
 - [0286_list_stock_outs](migrations/0286_list_stock_outs.sql) — both: list_stock_outs, one product's stock outs 50 a page on Inventory (TABLE READ RULE)
 - [0287_ask_debt_refuses_inactive_customer](migrations/0287_ask_debt_refuses_inactive_customer.sql) — cloud: fn_ask_debt refuses a guest who is an inactive customer (CUSTOMER_INACTIVE) before their phone is asked (DEBT CONFIRMED FIRST RULE)
+- [0288_passkey_accounts](migrations/0288_passkey_accounts.sql) — cloud: passkey_signup and note_passkey_signup (30 Face ID sign-ups an hour per address), fn_customer_email, register_customer saves no stand-in email, customer_email_real_check, set_my_customer_email (PASSKEY SIGN-UP RULE)

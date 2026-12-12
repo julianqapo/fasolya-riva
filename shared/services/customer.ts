@@ -2,7 +2,8 @@
 // interface (CLAUDE.md section 5). The customer app talks only to the cloud: reads go straight to the database, every
 // write goes through the customer cloud API (cloud/functions/customer-api, WHO LOGS A FAILED ACTION). The page logic
 // knows only this file; apps/customer/services.container.ts gives it the Supabase one.
-// Customers sign up and log in with their email and a 6-digit code, never a password (EMAIL CODE LOGIN RULE).
+// Customers sign up and log in with Face ID or a fingerprint (a passkey, shown first), or with their email and a 6-digit
+// code, never a password (EMAIL CODE LOGIN RULE, PASSKEY SIGN-UP RULE).
 import type { PushService } from "./push.ts";
 
 /** The customer's own account (get_my_profile): their name and email are readable only by them (CUSTOMER NAME READ RULE). */
@@ -23,9 +24,13 @@ export type Profile = {
   enableChat: boolean;
 };
 
-/** Who is signed in on this device: their email, and their account once they made it (null = signed in, but the name
- *  step is still to do). */
+/** Who is signed in on this device: their email ("" for an account made with Face ID that has none yet), and their account
+ *  once they made it (null = signed in, but the name step is still to do). */
 export type CustomerSession = { email: string; profile: Profile | null };
+
+/** One passkey on the account (Face ID or a fingerprint): where the phone keeps it ("iCloud Keychain", "Google Password
+ *  Manager"…; null when the phone did not say), when it was added and last used. */
+export type Passkey = { id: string; name: string | null; createdAt: string; lastUsedAt: string | null };
 
 export interface CustomerAuth {
   /** The person signed in on this device, or null. Errors: OFFLINE, TIMEOUT (not known yet: never the same as signed out). */
@@ -37,10 +42,36 @@ export interface CustomerAuth {
   verifyCode(email: string, code: string): Promise<CustomerSession>;
   /** Makes the signed-in email's customer account (register_customer). Errors: INVALID_VALUE, NO_PERMISSION, OFFLINE, TIMEOUT. */
   register(name: string, nickname: string): Promise<Profile>;
+  /** This browser can make and use passkeys (an app's built-in browser or an old phone may not: then email only). */
+  passkeySupported(): boolean;
+  /** "Create account with Face ID": a new account with a passkey and no email (PASSKEY SIGN-UP RULE); the name step follows.
+   *  Errors: PASSKEY_CANCELLED, PASSKEY_UNSUPPORTED, PASSKEY_UNAVAILABLE, PASSKEY_FAILED, SIGNUP_LIMIT, SIGNUP_UNAVAILABLE,
+   *  OFFLINE, TIMEOUT. */
+  signUpWithPasskey(): Promise<CustomerSession>;
+  /** "Sign in with Face ID": the phone offers its passkeys for this app. Errors: PASSKEY_CANCELLED (closed, or none on this
+   *  phone), PASSKEY_NOT_FOUND, PASSKEY_EXPIRED, PASSKEY_UNSUPPORTED, PASSKEY_UNAVAILABLE, PASSKEY_FAILED, LOGIN_BLOCKED,
+   *  OFFLINE, TIMEOUT. */
+  signInWithPasskey(): Promise<CustomerSession>;
   /** This device only; never fails, also with no internet. */
   signOut(): Promise<void>;
   /** Called when the person signs in or out on this device. Returns the way to stop. */
   onChange(listener: (session: CustomerSession | null) => void): () => void;
+}
+
+/** How the customer signs in (Account → Sign-in): their passkeys, and an email added later with a code. */
+export interface SignInService {
+  /** Errors: OFFLINE, TIMEOUT. */
+  passkeys(): Promise<Passkey[]>;
+  /** "Add this phone". Errors: PASSKEY_CANCELLED, PASSKEY_ALREADY_ADDED, PASSKEY_LIMIT, PASSKEY_UNSUPPORTED,
+   *  PASSKEY_UNAVAILABLE, PASSKEY_FAILED, OFFLINE, TIMEOUT. */
+  addPasskey(): Promise<void>;
+  /** Never the last way in (LAST_SIGN_IN: no email and one passkey). Errors: LAST_SIGN_IN, NOT_FOUND, OFFLINE, TIMEOUT. */
+  removePasskey(id: string, hasEmail: boolean): Promise<void>;
+  /** "Add email", step 1: a code to the new address. Errors: INVALID_VALUE, EMAIL_TAKEN, CODE_TOO_SOON, EMAIL_LIMIT, OFFLINE, TIMEOUT. */
+  sendEmailCode(email: string): Promise<void>;
+  /** "Add email", step 2: the code, then the email is saved on the account (set_my_customer_email). Errors: WRONG_CODE,
+   *  LOGIN_BLOCKED, EMAIL_NOT_CHANGED, EMAIL_TAKEN, OFFLINE, TIMEOUT. */
+  confirmEmailCode(email: string, code: string): Promise<Profile>;
 }
 
 /** The customer's own account settings. */
@@ -199,7 +230,7 @@ export interface TableService {
   watch(idBusiness: number, onChange: () => void): () => void;
 }
 
-export type CustomerServices = { auth: CustomerAuth; profile: ProfileService; places: PlacesService; place: PlacePageService;
+export type CustomerServices = { auth: CustomerAuth; signIn: SignInService; profile: ProfileService; places: PlacesService; place: PlacePageService;
   orders: OrdersService; account: AccountService; table: TableService;
   /** Notifications on this device for the signed-in customer (shared/services/push.ts; CLAUDE.md section 8). */
   push: PushService };
