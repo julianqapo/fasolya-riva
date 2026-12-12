@@ -4,6 +4,10 @@
 -- SYNC POSITION RULE (0070-0072): on the cloud the position is saved with the rows and starts again for a new server; on
 -- the local server the rows the restored cloud lost are sent again, and a restore older than the kept rows is refused.
 -- SHOWN PRICE RULE (0074), local: an approval whose price changed since the customer ordered is refused.
+-- the checks that "no login may call" a function ask anon too: a shop PC's database never makes it (0001), so it is made
+-- here when missing, as 80_anonymous.sql does; without it a fresh machine's local run stops on "role anon does not exist"
+-- (TESTS RUN ON ANY MACHINE)
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon NOLOGIN; END IF; END $$;
 SELECT current_setting('app.origin') = 'cloud' AS is_cloud \gset
 \if :is_cloud
 SELECT id AS adam_owner FROM public.staff WHERE id_business = 2 AND is_admin \gset
