@@ -1,0 +1,19 @@
+# .github/dependabot.yml — Dependabot opens a pull request when a library the apps use, or an action the workflows use, has a
+# new version (owner, 2026-12-12). Nothing changes until the owner merges it, and each one is checked first (check.yml).
+# Small updates come together once a week in one pull request per kind, so they never pile up as dozens; a security fix
+# comes at once, on its own. Big versions (a new major) come one by one, since they may need code changes.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"            # the workspace: every app, shared/ and the shop PC share one package-lock.json
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: "Asia/Baghdad" }
+    open-pull-requests-limit: 5
+    groups:
+      small-updates:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: "Asia/Baghdad" }
+    groups:
+      actions:
+        patterns: ["*"]

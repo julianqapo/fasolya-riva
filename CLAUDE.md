@@ -68,6 +68,10 @@ and any business that sells products and manages inventory. The type is stored p
    Its `npm run check` runs the same way, on a copy of the staged files in a temporary folder (owner, 2026-12-01).
    Why: several sessions work in this folder at once, and each commits only its own files; one session's half-written
    migration blocked every other session's commit, and later its half-written error codes failed every commit's tests.
+   GitHub runs the same check on every push to `main` and every pull request (`.github/workflows/check.yml`, owner
+   2026-12-12), so a commit made where the hook is off (another computer, the GitHub website, a Dependabot update) is
+   checked too. Dependabot proposes library and action updates weekly as pull requests (`.github/dependabot.yml`); nothing
+   changes until the owner merges one.
 8. **Cover every case — strict, no exceptions.** The owner never has to spell out the obvious
    consequences of a feature. For every feature, function, rule or change, before calling it
    done:

@@ -1,0 +1,30 @@
+# .github/workflows/check.yml — the same check the commit hook runs on the owner's computer (npm run check: the type check
+# and every app test), on GitHub, for every push to main and every pull request (owner, 2026-12-12). Why: the hook runs only
+# where it was turned on; a commit made elsewhere (another computer, the GitHub website, a Dependabot update) was never
+# checked. Example: Dependabot raises a library whose new version breaks a type; this check fails on its pull request,
+# before it reaches main and goes live. The database tests run in dev-database.yml and release.yml.
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request: {}
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true   # a newer push makes the older check pointless
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24", cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - name: The repo check (the same one the commit hook runs)
+        run: python3 scripts/check-consistency.py
