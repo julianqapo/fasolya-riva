@@ -89,7 +89,9 @@ export function Cards({ t, language, s }: Omit<P, "touch">) {
       </Card>
     </div>
       <Card {...c} index={5} part={s.latest} icon={History} title={t("latest")} href="/logs/" wide>
-        {(d) => d.length === 0 ? <span className={styles.line}>{t("latest_none")}</span> : (
+        {/* nothing changed today: the same centred icon and line as every page's empty list (STRICT SCREEN RULES 23, 28);
+            a grey line in the card's top corner left the rest of the card an empty box */}
+        {(d) => d.length === 0 ? <span className={styles.empty}><Icon icon={History} /><span>{t("latest_none")}</span></span> : (
           <span className={styles.changes}>
             {d.map((e, i) => {
               const who = e.who.name ?? t(e.who.isOwner ? "owner" : "system");

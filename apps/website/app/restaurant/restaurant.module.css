@@ -19,7 +19,12 @@
 .tabs button.on { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--elev-1); }
 .tabs button:focus-visible, .phoneTabs button:focus-visible, .choices:focus-visible, .link:focus-visible, .featureRow:focus-visible {
   outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.shell[data-layout="tablet"] .tabs button { min-height: 48px; padding: 0 20px; font-size: 16px; }
+/* under a finger every control looks 36px, as the apps' shared Button does, and takes an invisible 48px touch (STRICT SCREEN
+   RULES 17, 21): drawn 48px tall, the tabs, Start free and the globe looked bigger than the header and title they serve */
+.shell[data-layout="tablet"] .tabs button { position: relative; isolation: isolate; min-height: 36px; padding: 0 20px; font-size: 15px; }
+.shell[data-layout="tablet"] .tabs button::after, .shell[data-layout="tablet"] .choices::after, .pshell .choices::after, .touch::after,
+.shell[data-layout="tablet"] .groups button::after, .pshell .groups button::after {
+  content: ""; position: absolute; inset: -6px 0; z-index: -1; }
 .tools { display: flex; align-items: center; gap: 12px; flex: none; }
 .help { flex: none; }
 /* an upright tablet: the tabs narrow and Fasolya keeps only its logo, so every tool stays on the screen */
@@ -28,13 +33,13 @@
   .shell[data-layout="tablet"] .tabs button { padding: 0 12px; }
 }
 
-/* the theme-and-language button and the links to the apps: as wide as their words, 34px (48px on touch), never stretched */
+/* the theme-and-language button and the links to the apps: as wide as their words, 34px (36px on touch, with its 48px touch area), never stretched */
 .choices, .link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-height: 34px;
   padding: 0 16px; border: 0; border-radius: 10px; background: var(--bg-canvas); font: inherit; font-weight: 600;
   text-decoration: none; cursor: pointer; white-space: nowrap; box-shadow: var(--elev-1);
   transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
 .choices { color: var(--text-primary); padding: 0 12px; }
-.shell[data-layout="tablet"] .choices, .pshell .choices { min-height: 48px; min-width: 48px; }
+.shell[data-layout="tablet"] .choices, .pshell .choices { position: relative; isolation: isolate; min-height: 36px; min-width: 36px; }
 .link { color: var(--accent-primary-text); }
 .primary { background: var(--accent-primary); color: var(--on-accent-primary); }
 @media (hover: hover) {
@@ -42,7 +47,7 @@
   .primary:hover { background: var(--accent-primary-hover); }
 }
 .choices:active, .link:active { transform: scale(0.97); box-shadow: var(--elev-1); }
-.touch { min-height: 48px; padding: 0 20px; font-size: 16px; }
+.touch { position: relative; isolation: isolate; min-height: 36px; padding: 0 16px; font-size: 15px; }
 /* the arrow points out of the page in the reading direction */
 :global([dir="rtl"]) .link svg { transform: scaleX(-1); }
 
@@ -83,7 +88,8 @@
 .soonLine { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-secondary); }
 .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .chips li { padding: 4px 12px; border-radius: 99px; background: var(--bg-canvas); font-size: 13px; font-weight: 600; color: var(--text-secondary); }
-@container (max-width: 860px) { .home { grid-template-columns: minmax(0, 1fr); align-content: center; } .side { grid-template-columns: 1fr 1fr; align-items: start; }
+@container (max-width: 860px) { .home { grid-template-columns: minmax(0, 1fr); align-content: center; } .side { grid-template-columns: 1fr 1fr; align-items: stretch; }
+  .side > * { align-content: start; }   /* the two cards side by side share one height (STRICT SCREEN RULES 21) */
   .side > :first-child { grid-column: 1 / -1; } }   /* "More than an app" across, the two smaller cards under it */
 
 /* ----- Features: the list beside the open feature ----- */
@@ -97,7 +103,7 @@
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 .groups button.on { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--elev-1); }
 .groups button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.shell[data-layout="tablet"] .groups button, .pshell .groups button { min-height: 44px; }
+.shell[data-layout="tablet"] .groups button, .pshell .groups button { position: relative; isolation: isolate; min-height: 36px; }
 .featureList { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; gap: clamp(4px, 0.6dvh, 8px); padding: 2px; }
 .featureRow { display: flex; align-items: center; gap: 12px; padding: clamp(4px, 1dvh, 8px) 12px; border: 1px solid transparent;
   border-radius: 14px; background: transparent; font: inherit; color: var(--text-primary); text-align: start; cursor: pointer;
