@@ -3017,7 +3017,11 @@ first way in, shown above the email; no email is needed to make an account, and 
   1. One button, "Use Face ID or fingerprint", one tap, the finger, in (owner, 2026-12-12): nothing else is asked, no name
      and no email. When this browser made or used a passkey of ours (it remembers that much), or in the installed app
      (an iPhone keeps its storage apart from Safari's), the phone signs in; a passkey the cloud no longer knows
-     (PASSKEY_NOT_FOUND) is forgotten, and the next tap makes a new account. Otherwise the same tap makes a new account:
+     (PASSKEY_NOT_FOUND) is forgotten, and the next tap makes a new account. The phone's window closed (it showed none, or
+     the person closed it), the same tap goes on to a new account, whose own window asks the finger; closing that one too
+     keeps nothing, and a browser that remembered a passkey forgets it, so the next tap goes straight to a new account
+     (owner, 2026-12-12). Why: a passkey deleted in the phone's password manager left the browser remembering it, and every
+     tap showed an empty window and "closed", for ever. Otherwise the same tap makes a new account:
      the customer-signup cloud function makes the Supabase login, because Supabase gives a passkey only to a login with a
      confirmed email. The login gets a stand-in address only Fasolya owns, <random id>@passkey.fasolya.com (no mail
      server, so no inbox ever receives a code), marked confirmed; the phone gets a session, saves its passkey (its window
@@ -3054,7 +3058,9 @@ first way in, shown above the email; no email is needed to make an account, and 
   Known limits, told to the owner (2026-12-12): a browser that forgot its memory (Safari's data cleared, a new phone) makes
   a second account on the next tap, unless the person signs in with their email; a passkey the cloud no longer knows stays
   in the phone's list until the person removes it there; an iPhone older than iOS 17.4 may refuse to save in the same tap,
-  which reads as closed (PASSKEY_CANCELLED, nothing kept), so its owner uses the email.
+  which reads as closed (PASSKEY_CANCELLED, nothing kept; the next tap asks it again with the person's own tap); a person who
+  closes both windows by mistake makes a new account on the next tap instead of seeing their passkey, unless they use the
+  email.
   Why: typing an email and waiting for a code loses customers at the table; Face ID is one tap, and the phone keeps it.
   Example: Sara scans the QR code at table 4, taps "Use Face ID or fingerprint", looks at her phone, and orders. When the
   waiter asks her to confirm a 40,000 debt, her bell says "Add your name"; she types it once on Account and confirms. A

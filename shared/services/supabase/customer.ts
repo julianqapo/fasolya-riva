@@ -13,7 +13,7 @@ import { toDbError } from "./errors.ts";
 import { onReturn } from "./live.ts";
 import { sendEmailCode, verifyEmailCode } from "./email-code.ts";
 import { deviceLogin, leaveDevice } from "./device-login.ts";
-import { addPasskey, confirmAddEmailCode, dropPasskeySignUp, forgetPasskey, installedApp, isStandIn, listPasskeys, newAccountAfter,
+import { addPasskey, confirmAddEmailCode, dropPasskeySignUp, forgetAfter, forgetPasskey, installedApp, isStandIn, listPasskeys, newAccountAfter,
   passkeyRemembered, passkeySupported, rememberPasskey, removePasskey, sendAddEmailCode, signInFirst, signInWithPasskey,
   startPasskeySignUp } from "./passkey.ts";
 import { newRequestKey } from "../request-key.ts";
@@ -103,13 +103,17 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
           return await accountOf();
         } catch (e) {
           if (errorCode(e) === "PASSKEY_NOT_FOUND") forgetPasskey();   // it opens nothing: the next tap makes a new account
-          if (!newAccountAfter(known, errorCode(e))) throw e;
+          if (!newAccountAfter(errorCode(e))) throw e;   // closed: a new account in the same tap
         }
       }
       // a new account: kept only once the finger saved its passkey (owner, 2026-12-12)
       await startPasskeySignUp(client, `${url}/functions/v1`, publishableKey);
       try { await addPasskey(client); }
-      catch (e) { await auth.dropPasskeySignUp(); throw e; }
+      catch (e) {
+        await auth.dropPasskeySignUp();
+        if (forgetAfter(known, errorCode(e))) forgetPasskey();   // both closed: the next tap goes straight to a new account
+        throw e;
+      }
       return accountOf();
     },
     async dropPasskeySignUp() { await dropPasskeySignUp(client, `${url}/functions/v1`, publishableKey); tell(null); },

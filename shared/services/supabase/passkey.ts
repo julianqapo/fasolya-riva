@@ -33,10 +33,15 @@ export const installedApp = () => typeof window !== "undefined" &&
 /** "Use Face ID or fingerprint" signs in first when this browser knows a passkey of ours, or in the installed app, which
  *  cannot know; otherwise it makes a new account at once, with no window that shows nothing. */
 export const signInFirst = (known: boolean, installed: boolean) => known || installed;
-/** After a sign-in that failed, a new account in the same tap only when nothing was known and the phone showed none (or it was
- *  closed). Never after a real failure (no internet, Face ID off on the project), and never when this browser knew one: a
- *  person who closed Face ID must not get a second, empty account. */
-export const newAccountAfter = (known: boolean, code: string) => !known && code === "PASSKEY_CANCELLED";
+/** After a sign-in whose window was closed (the phone showed none, or the person closed it), the same tap goes on to a new
+ *  account: its own window asks the finger, and closing that one keeps nothing. Never after a real failure (no internet,
+ *  Face ID off on the project). Why also when this browser knew one (owner, 2026-12-12): a passkey deleted in the phone's
+ *  password manager leaves the browser remembering it, and every tap showed an empty window and "closed", for ever. */
+export const newAccountAfter = (code: string) => code === "PASSKEY_CANCELLED";
+/** Both windows closed in a browser that remembered a passkey: it is forgotten, so the next tap goes straight to a new
+ *  account with the person's own tap (an iPhone before iOS 17.4 refuses the second window in the same tap). The cost: a
+ *  person who closed both by mistake makes a new account on that next tap instead of seeing their passkey. */
+export const forgetAfter = (known: boolean, code: string) => known && code === "PASSKEY_CANCELLED";
 
 /** This browser can make and use passkeys at all (an app's built-in browser, an old phone may not). */
 export function passkeySupported(): boolean {

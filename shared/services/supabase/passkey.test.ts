@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AuthApiError } from "@supabase/supabase-js";
 import { DbError } from "../errors.ts";
-import { newAccountAfter, passkeyError, passkeyRemembered, passkeySupported, signInError, signInFirst } from "./passkey.ts";
+import { forgetAfter, newAccountAfter, passkeyError, passkeyRemembered, passkeySupported, signInError, signInFirst } from "./passkey.ts";
 
 /** The library's WebAuthnError: its marker, its code, and the browser's error as its cause. */
 const webauthn = (code: string, cause?: string) =>
@@ -48,14 +48,17 @@ test("signing in: after the finger, a passkey the cloud no longer knows opens no
   assert.equal(signInError(supabase("passkey_disabled")).code, "PASSKEY_UNAVAILABLE");
 });
 
-test("one tap (owner, 2026-12-12): sign in when a passkey is known, else a new account; never a second one after a refusal", () => {
+test("one tap (owner, 2026-12-12): sign in when a passkey is known, else a new account; never one after a real failure", () => {
   assert.equal(signInFirst(true, false), true, "this browser used one: the phone shows it");
   assert.equal(signInFirst(false, true), true, "the installed app keeps its own storage: it asks the phone first");
   assert.equal(signInFirst(false, false), false, "nothing known: a new account at once, no empty window");
-  assert.equal(newAccountAfter(false, "PASSKEY_CANCELLED"), true, "the installed app's phone showed none: a new account, same tap");
-  assert.equal(newAccountAfter(true, "PASSKEY_CANCELLED"), false, "a person who closed Face ID gets no second, empty account");
+  assert.equal(newAccountAfter("PASSKEY_CANCELLED"), true, "the phone showed none, or it was closed: its new-account window, same tap");
   for (const c of ["PASSKEY_NOT_FOUND", "PASSKEY_UNAVAILABLE", "PASSKEY_UNSUPPORTED", "PASSKEY_EXPIRED", "PASSKEY_FAILED", "LOGIN_BLOCKED",
-    "OFFLINE", "TIMEOUT", "UNKNOWN"]) assert.equal(newAccountAfter(false, c), false, c);
+    "OFFLINE", "TIMEOUT", "UNKNOWN"]) assert.equal(newAccountAfter(c), false, c);
+  // a passkey deleted in the phone's password manager, while this browser remembers it: never stuck on an empty window
+  assert.equal(forgetAfter(true, "PASSKEY_CANCELLED"), true, "both windows closed: the next tap goes straight to a new account");
+  assert.equal(forgetAfter(false, "PASSKEY_CANCELLED"), false, "nothing was remembered");
+  assert.equal(forgetAfter(true, "OFFLINE"), false, "no internet is no reason to forget a passkey");
   assert.equal(passkeyRemembered(), false, "with no storage (Node), nothing is known");
 });
 

@@ -47,9 +47,10 @@ export interface CustomerAuth {
   passkeySupported(): boolean;
   /** "Use Face ID or fingerprint", one tap (PASSKEY SIGN-UP RULE, owner 2026-12-12): signs in with this phone's passkey when
    *  this browser knows one (or, in the installed app, which keeps its own storage, when the phone has one); otherwise makes a
-   *  new account with no email and no name, kept only once the finger saved its passkey. Always ends signed in with an account,
-   *  or with nothing kept. Errors: PASSKEY_CANCELLED, PASSKEY_NOT_FOUND (this browser then forgets it: the next tap makes a new
-   *  account), PASSKEY_EXPIRED, PASSKEY_UNSUPPORTED, PASSKEY_UNAVAILABLE, PASSKEY_FAILED, PASSKEY_LIMIT, LOGIN_BLOCKED,
+   *  new account with no email and no name, kept only once the finger saved its passkey; a sign-in window that was closed goes
+   *  on to the new account in the same tap. Always ends signed in with an account, or with nothing kept. Errors:
+   *  PASSKEY_CANCELLED (both windows closed: a browser that remembered a passkey forgets it, so it is never stuck on an empty
+   *  window), PASSKEY_NOT_FOUND (this browser then forgets it: the next tap makes a new account), PASSKEY_EXPIRED, PASSKEY_UNSUPPORTED, PASSKEY_UNAVAILABLE, PASSKEY_FAILED, PASSKEY_LIMIT, LOGIN_BLOCKED,
    *  SIGNUP_LIMIT, SIGNUP_UNAVAILABLE, OFFLINE, TIMEOUT. */
   continueWithPasskey(): Promise<CustomerSession>;
   /** A Face ID login found with no account (the page closed before its passkey was saved): removed at once, and this device
