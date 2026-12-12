@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextPage, nicknameOk } from "./login.next.ts";
+import { profileComplete } from "@fasolya/services/customer";
 
 test("after logging in: back to a page of this app only", () => {
   assert.equal(nextPage("?next=/riva"), "/riva");
@@ -22,3 +23,13 @@ test("a nickname is at most 30 characters, as register_customer says", () => {
   assert.ok(!nicknameOk("x".repeat(31)));
 });
 
+
+test("the name step is done only with a name and a nickname, neither blank (0291): before it every page sends here", () => {
+  const base = { id: "a", email: "", colorMode: "system", language: null, photoChoice: "default", photoPath: null, enableChat: true } as const;
+  assert.ok(profileComplete({ ...base, name: "Sara Haddad", nickname: "Sara" }));
+  assert.ok(!profileComplete(null), "signed in, no account yet (Face ID or email before the step)");
+  assert.ok(!profileComplete({ ...base, name: "Sara Haddad", nickname: null }), "an account kept from before with no nickname");
+  assert.ok(!profileComplete({ ...base, name: null as unknown as string, nickname: "Sara" }), "an account made with Face ID before 0291, no name");
+  assert.ok(!profileComplete({ ...base, name: " \t", nickname: "Sara" }), "spaces are no name, as the database says");
+  assert.ok(!profileComplete({ ...base, name: "Sara", nickname: "  " }), "spaces are no nickname");
+});

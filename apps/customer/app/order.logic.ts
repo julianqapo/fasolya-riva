@@ -18,6 +18,7 @@ import { notesFor, NOTE_MAX, type Basket, type Notes } from "./order.notes.ts";
 import { useNewContact } from "./contact.logic.ts";
 import { useWhenOnline } from "./online.ts";
 import { typeOf } from "../business-types/index.ts";
+import { profileComplete } from "@fasolya/services/customer";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_FOUND", "BUSINESS_CLOSED", "NOT_SEATED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INVALID_VALUE",
   "TOO_MANY_ITEMS", "QUANTITY_DECIMALS", "NO_PERMISSION", "CUSTOMER_INACTIVE", "NO_DELIVERY_DETAILS", "PHONE_REQUIRED", "ADDRESS_REQUIRED",
@@ -76,7 +77,7 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   const [sending, setSending] = useState(false);
   const key = useRef<string>(newRequestKey());
   const busy = useRef(false);
-  const signedIn = !!session?.profile;
+  const signedIn = profileComplete(session?.profile);   // the name step done (0291): before it, ordering goes to the login page
 
   const load = useCallback(async () => {
     setLoadError(null);

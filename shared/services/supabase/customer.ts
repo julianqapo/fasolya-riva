@@ -64,12 +64,11 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
     return { email: isStandIn(email) ? "" : email, profile: profileFrom(data as Record<string, unknown> | null) };   // a Face ID account's stand-in is never shown
   };
 
-  /** Signed in with a passkey: the account, made now with no name when the login has none yet (a Face ID sign-up whose page
-   *  closed after the finger, or an email login whose account was deleted). */
+  /** Signed in with a passkey: who it is, with the account when the name step was done (profileComplete); otherwise the
+   *  login page asks the name and nickname (0291, owner 2026-12-12: never an account without them). */
   const accountOf = async (): Promise<CustomerSession> => {
     const s = await auth.current();
     if (!s) throw new DbError("PASSKEY_FAILED", "no session after the passkey");
-    if (!s.profile) { await auth.register(null, ""); return (await auth.current())!; }
     tell(s);
     return s;
   };
@@ -86,7 +85,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       return s;
     },
     async register(name, nickname) {
-      await api("register_customer", { p_name: name?.trim() || null, p_nickname: nickname.trim() || null });
+      await api("register_customer", { p_name: name.trim(), p_nickname: nickname.trim() });
       const s = await auth.current();
       if (!s?.profile) throw new DbError("UNKNOWN", "register_customer returned no account");
       tell(s);
@@ -117,6 +116,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       return accountOf();
     },
     async dropPasskeySignUp() { await dropPasskeySignUp(client, `${url}/functions/v1`, publishableKey); tell(null); },
+    async hasPasskey() { return (await listPasskeys(client).catch(() => [])).length > 0; },
     async signOut() { await leaveDevice(client); tell(null); },   // this device only, also with no internet
     onChange(listener) {
       listeners.add(listener);

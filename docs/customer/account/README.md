@@ -15,11 +15,11 @@ Rows as in the studio, each opening its window (the shared `Modal`; a sheet on t
 Why: two columns of rows stretched across a 1920 screen left 900px between a label and its arrow, started at different
 heights and looked unplanned; a third card under one column left a hole beside it.
 - **Profile:** photo (Lana's illustration by default for everyone, the customer's own photo, or none: initials;
-  CUSTOMER PHOTO RULE, `set_my_photo`), name, nickname (others at a table see it). An account made with Face ID starts with
-  no name (PASSKEY SIGN-UP RULE: one tap, nothing asked): the card and the name row say "Add your name" instead of a blank
-  (NO BLANK VALUES), and the large screens' sidebar shows the nickname, else "Account". Once added, a name can be changed
-  but not emptied (NAME_REQUIRED). Why it may wait: only a debt needs it (DEBT CONFIRMED FIRST RULE), and the bell's debt
-  card says "Add your name" then.
+  CUSTOMER PHOTO RULE, `set_my_photo`), name (private: staff see it only for a debt), nickname (what others see on gift
+  wishes and in chat). Every account has both from the login's name step, with Face ID too (PASSKEY SIGN-UP RULE point 3,
+  0291); either can be changed but not emptied (NAME_REQUIRED, NICKNAME_REQUIRED). An account without them never reaches
+  this page: it is sent to the name step first (gate.tsx). "Add your name" and "No nickname" stay only as the words for a
+  missing value (NO BLANK VALUES).
 - **Choices:** theme (Light, Dark, Automatic, saved on the account), language, Notifications on this device, install the
   app. Notifications (CLAUDE.md section 8; `customer-push.ts`, the shared push service, `save_push_subscription` for
   'customer'): an order ready or cancelled and a debt to confirm reach this phone even with the screen off; its line says

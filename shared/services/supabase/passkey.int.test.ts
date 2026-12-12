@@ -1,6 +1,7 @@
 // shared/services/supabase/passkey.int.test.ts — Face ID and fingerprint sign-in (PASSKEY SIGN-UP RULE) against the real
 // development Supabase project: the customer-signup cloud function, Supabase's own passkey checks, the customer API and
-// the database, as a customer goes through them. Sara makes her account with Face ID, with no email and no name, signs in
+// the database, as a customer goes through them. Sara makes her account with Face ID, with no email (her name and nickname
+// are required at the name step: 0291), signs in
 // again with her passkey, adds her second phone, removes it, and deletes her account; Omar closes Face ID, and his login is
 // removed at once (owner, 2026-12-12: nothing kept without the finger). The phone's Face ID is the one stand-in
 // (soft-passkey.int.ts). Why this test: Supabase's passkeys are new, and an update of theirs must fail here, not on a
@@ -87,13 +88,16 @@ after(async () => {
   for (const c of made) await api(c, "delete_customer_account").catch(() => undefined);
 });
 
-test("a Face ID account has no email and no name until added, never the stand-in address", { skip }, async () => {
+test("a Face ID account has no email until added, never the stand-in address; its name and nickname are required", { skip }, async () => {
   const sara = await signUp();
   const login = (await sara.auth.getUser()).data.user!;
   assert.ok(isStandIn(login.email), "the login carries the stand-in address");
-  assert.equal((await api(sara, "register_customer", { p_name: null, p_nickname: null })).ok, true, "one tap asks no name");
+  assert.equal((await api(sara, "register_customer", { p_name: null, p_nickname: null })).code, "NAME_REQUIRED", "no account without a name (0291)");
+  assert.equal((await api(sara, "register_customer", { p_name: "Sara Face", p_nickname: " " })).code, "NICKNAME_REQUIRED", "nor without a nickname");
+  assert.equal(await profile(sara), null, "neither made an account");
+  assert.equal((await api(sara, "register_customer", { p_name: "Sara Face", p_nickname: "Sara" })).ok, true, "the name step makes it");
   const me = await profile(sara);
-  assert.equal(me.name, null, "no name until a debt asks it");
+  assert.equal(me.name, "Sara Face");
   assert.equal(me.email, null, "her account has no email");
   assert.equal((await api(sara, "set_my_customer_email")).code, "INVALID_VALUE", "no email to save before the code was typed");
   assert.equal(await code(sendAddEmailCode(sara, `x@${"passkey.fasolya.com"}`)), "INVALID_VALUE", "the stand-in is never added as an email");
@@ -108,7 +112,7 @@ test("Sara signs in with Face ID, adds her second phone, removes it, never her l
   const sara = await signUp();
   const id = (await sara.auth.getUser()).data.user!.id;
   await addPhone(sara, iphone);
-  assert.equal((await api(sara, "register_customer", { p_name: "Sara Face", p_nickname: null })).ok, true);
+  assert.equal((await api(sara, "register_customer", { p_name: "Sara Face", p_nickname: "Sara" })).ok, true);
   const first = await listPasskeys(sara);
   assert.equal(first.length, 1, "one passkey after sign-up");
 
@@ -151,7 +155,7 @@ test("Omar closes Face ID: the login just made is removed at once; with its pass
   await addPhone(lana, phone);
   assert.deepEqual(await cancel(await tokenOf(lana)), { status: 200, body: { removed: false } }, "a saved passkey is kept");
   const back = await signIn(phone);
-  assert.equal((await api(back.client, "register_customer", { p_name: null, p_nickname: null })).ok, true);
+  assert.equal((await api(back.client, "register_customer", { p_name: "Lana Face", p_nickname: "Lana" })).ok, true);
   made.push(back.client);
   // a customer's account is never removed by a cancel either
   assert.deepEqual(await cancel(back.session.access_token), { status: 200, body: { removed: false } }, "an account is kept");

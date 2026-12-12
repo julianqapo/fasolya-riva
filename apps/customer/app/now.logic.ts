@@ -9,11 +9,12 @@ import type { MyOrders, PlaceRef, Seat, Visit } from "@fasolya/services/customer
 import { itemsOf } from "./orders/orders.items.ts";
 import { againOf } from "./orders/history/history.places.ts";
 import { useSession } from "./session.tsx";
+import { profileComplete } from "@fasolya/services/customer";
 
 export function useNow() {
   const { place, orders } = useCustomerServices();
   const { session } = useSession();
-  const signedIn = !!session?.profile;
+  const signedIn = profileComplete(session?.profile);
   const [seat, setSeat] = useState<Seat | null>(null);
   const [mine, setMine] = useState<MyOrders | null>(null);
   const [visits, setVisits] = useState<Visit[]>([]);   // the newest 20 table visits and bills, for Order again

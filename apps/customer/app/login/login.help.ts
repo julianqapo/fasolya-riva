@@ -9,7 +9,7 @@ export const loginHelp: PageHelp = {
   steps: ["help.step.1", "help.step.2", "help.step.3"],
   notes: [],
   buttons: [
-    // Face ID or a fingerprint (PASSKEY SIGN-UP RULE): one tap signs in, or makes a new account with no email and no name
+    // Face ID or a fingerprint (PASSKEY SIGN-UP RULE): one tap signs in, or makes a new account with no email (its name and nickname next)
     { id: "passkey-in", title: "passkey.sign_in", summary: "help.passkey_in.summary", steps: ["help.passkey_in.step.1", "help.passkey_in.step.2"],
       warnings: ["help.passkey_in.warning"] },
     { id: "send-code", title: "send_code", summary: "help.send_code.summary", steps: ["help.send_code.step.1"] },

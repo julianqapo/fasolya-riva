@@ -8,7 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { checkSignIn } from "@fasolya/services/sign-in";
-import type { CustomerSession, Profile } from "@fasolya/services/customer";
+import { profileComplete, type CustomerSession, type Profile } from "@fasolya/services/customer";
 import { choiceFor, savedMode, useAppearance, type AppearanceChoice } from "@fasolya/ui/appearance";
 import { useLanguage } from "@fasolya/ui/language";
 import themes from "../themes/index.ts";
@@ -79,7 +79,7 @@ export function useSaveChoices() {
   const me = session?.profile;
   return useMemo(() => ({
     theme: (choice: AppearanceChoice) => {
-      if (!me) return;
+      if (!profileComplete(me)) return;   // before the name step the device keeps it (the account would refuse no name: 0291)
       const mode = savedMode(themes, choice);
       if (mode === me.colorMode) return;   // already saved (the account's own look, applied)
       const next: Profile = { ...me, colorMode: mode };
@@ -87,7 +87,7 @@ export function useSaveChoices() {
       void profile.update({ name: next.name, nickname: next.nickname, colorMode: next.colorMode }).catch(() => {});
     },
     language: (language: NonNullable<Profile["language"]>) => {
-      if (!me || language === me.language) return;   // already saved (the account's own language, applied)
+      if (!profileComplete(me) || language === me.language) return;   // already saved (the account's own language, applied)
       setProfile({ ...me, language });
       void profile.setLanguage(language).catch(() => {});
     },

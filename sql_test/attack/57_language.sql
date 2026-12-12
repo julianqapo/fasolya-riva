@@ -61,7 +61,7 @@ SELECT atk.refused(atk.owner(901), $$SELECT public.set_my_customer_language('ar'
 -- G06 a deleted account opened again starts with no language chosen, like a new one
 SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.delete_customer_account()$$, 'G06 setup: Sara deletes her account');
 SELECT atk.refused(atk.cust(atk.c(5)), $$SELECT public.set_my_customer_language('ar')$$, 'CUSTOMER_INACTIVE', 'G06 a deleted account saves nothing');
-SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.register_customer('Sara', NULL)$$, 'G06 setup: she opens a new account');
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.register_customer('Sara', 'sara')$$, 'G06 setup: she opens a new account');
 SELECT is((SELECT language FROM public.customer WHERE id = atk.c(5)), NULL, 'G06 the new account has no language chosen');
 
 -- G07 GUARD: logins read every staff column but password_hash (PASSWORD HASH RULE), so a column added later cannot be

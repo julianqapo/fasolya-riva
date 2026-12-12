@@ -103,7 +103,7 @@ SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt(901, %s
 ALTER TABLE public.debt_confirmation DISABLE TRIGGER USER;
 UPDATE public.debt_confirmation SET created_at = now() - interval '1 day' WHERE id_customer = atk.c(1);
 ALTER TABLE public.debt_confirmation ENABLE TRIGGER USER;
-SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.register_customer('New account', NULL)$$, 'D11 allowed: c1 opens a new account');
+SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.register_customer('New account', 'newacc')$$, 'D11 allowed: c1 opens a new account');
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt(901, %s, false)', :q1), 'NOT_FOUND', 'D11 the new account answers the old account''s debt');
 SELECT is(atk.val(atk.cust(atk.c(1)), 'SELECT public.list_my_debts()')::text || '/' || atk.val(atk.cust(atk.c(1)), 'SELECT to_jsonb(count(*)) FROM public.debt_confirmation')::text,
   '[]/0', 'D11 "my debts" starts empty, and the old questions are not read');

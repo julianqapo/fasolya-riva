@@ -21,8 +21,8 @@
   "choose_photo": "اختر صورة",
   "remove_photo": "إزالة الصورة",
   "name": "اسمك",
-  "nickname": "اسم مستعار (اختياري)",
-  "nickname.hint": "يظهر لمن في المطعم نفسه، للدردشة والهدايا. فارغ: لا تظهر في القائمة.",
+  "nickname": "اسم مستعار",
+  "nickname.hint": "ما يراه الآخرون في أمنيات الهدايا والدردشة.",
   "remove": "إزالة",
   "debt.pending": "بانتظار جوابك",
   "debt.confirmed": "مؤكَّد",
@@ -191,5 +191,6 @@
   "help.confirm-email.summary": "يتحقق من الرمز ويضيف البريد إلى حسابك.",
   "help.confirm-email.step.1": "يعمل الرمز 10 دقائق.",
   "help.confirm-email.warning": "البريد لحساب واحد فقط.",
-  "add_name": "أضف اسمك"
+  "add_name": "أضف اسمك",
+  "error.NICKNAME_REQUIRED": "اكتب اسماً مستعاراً."
 }

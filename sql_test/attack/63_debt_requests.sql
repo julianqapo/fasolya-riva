@@ -58,11 +58,11 @@ SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request(901, %s, false, 5001)', :r1), 'INVALID_VALUE', 'N36 a phone with a denial');
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request(901, %s, true)', :r1), 'PHONE_REQUIRED', 'N36 confirm without a phone');
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request(901, %s, true, 5000)', :r1), 'NOT_FOUND', 'N36 confirm with c5''s phone');
--- N37 (0289): an account with no name yet (made with Face ID, which asks nothing: PASSKEY SIGN-UP RULE) adds it first
-SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.update_my_profile(NULL, 'nick_c1', NULL, 'system')$$, 'N37 setup: c1 has no name');
+-- N37 (0289): an account with no name (made with Face ID before 0291, which then asked nothing) adds it first
+SELECT atk.legacy_customer(atk.c(1), NULL, 'nick_c1');
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request(901, %s, true, 5001)', :r1), 'NAME_REQUIRED',
   'N37 an account with no name confirms nothing: staff call about a debt by name');
-SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.update_my_profile('   ', 'nick_c1', NULL, 'system')$$, 'N37 setup: c1''s name is only spaces');
+SELECT atk.legacy_customer(atk.c(1), '   ', 'nick_c1');
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request(901, %s, true, 5001)', :r1), 'NAME_REQUIRED', 'N37 spaces are no name');
 SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.update_my_profile('Customer c1', 'nick_c1', NULL, 'system')$$, 'N37 setup: c1 adds their name on Account');
 SELECT is(atk.val(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request(901, %s, true, 5001)', :r1)) ->> 'status', 'confirmed', 'N36 c1 confirms');

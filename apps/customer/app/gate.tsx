@@ -7,7 +7,8 @@
 //     taps a tab from a place's page sees where they are instead of being thrown onto the login.
 //   - when the sign-in could not be read (no internet, no answer), every one of them says so with Try again, and reads it
 //     again by itself when the internet is back: a customer who is signed in is never asked for their email again.
-// A session without the name step done counts as signed out; the login page finishes that step.
+// A session without the name step done (no name or no nickname: profileComplete, 0291) is sent to the login page, which
+// finishes that step, from every page and tab, every time: closing the page never skips it (owner, 2026-12-12).
 // A place's own page (go.fasolya.com/<slug>) never needs it: anyone may look at a business; an account is needed only to
 // order (CLAUDE.md section 1, Web addresses).
 import { useEffect, type ReactNode } from "react";
@@ -19,6 +20,7 @@ import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
 import { useLanguage, useT } from "@fasolya/ui/language";
 import { LANGUAGES } from "@fasolya/ui/i18n";
 import { duration, easing } from "@fasolya/ui/motion";
+import { profileComplete } from "@fasolya/services/customer";
 import { useSession } from "./session.tsx";
 import { CustomerShell } from "./customer-shell.tsx";
 import { Button, Empty, PageFailure } from "./ui.tsx";
@@ -32,10 +34,11 @@ export function SignedIn({ children, tab }: { children: ReactNode; tab?: Tab }) 
   const { session, ready, failed, retry } = useSession();
   const router = useRouter();
   const path = usePathname();
-  const ok = !!session?.profile;
-  useEffect(() => { if (ready && !ok && !tab) router.replace(`/login?next=${encodeURIComponent(path)}`); }, [ready, ok, tab, router, path]);
+  const ok = profileComplete(session?.profile);
+  const naming = !!session && !ok;   // signed in, the name step still to do
+  useEffect(() => { if (ready && !ok && (!tab || naming)) router.replace(`/login?next=${encodeURIComponent(path)}`); }, [ready, ok, tab, naming, router, path]);
   if (ok) return <>{children}</>;
-  if (ready && tab) return <SignedOutPage tab={tab} next={path} />;
+  if (ready && tab && !naming) return <SignedOutPage tab={tab} next={path} />;
   if (failed) return <NotCheckedPage tab={tab} error={failed} onRetry={retry} />;
   return <Splash />;   // still reading the sign-in, or on its way to the login page
 }

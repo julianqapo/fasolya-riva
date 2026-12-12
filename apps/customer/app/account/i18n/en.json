@@ -21,8 +21,8 @@
   "choose_photo": "Choose photo",
   "remove_photo": "Remove photo",
   "name": "Your name",
-  "nickname": "Nickname (optional)",
-  "nickname.hint": "Shown to people at the same restaurant, for chat and gifts. Empty: you are not listed.",
+  "nickname": "Nickname",
+  "nickname.hint": "What others see on gift wishes and in chat.",
   "remove": "Remove",
   "debt.pending": "waiting for your answer",
   "debt.confirmed": "confirmed",
@@ -191,5 +191,6 @@
   "help.confirm-email.summary": "Checks the code and adds the email to your account.",
   "help.confirm-email.step.1": "The code works for 10 minutes.",
   "help.confirm-email.warning": "An email belongs to one account only.",
-  "add_name": "Add your name"
+  "add_name": "Add your name",
+  "error.NICKNAME_REQUIRED": "Write a nickname."
 }

@@ -73,11 +73,11 @@ SELECT set_config('request.jwt.claims', '{}', true) AS x \gset
 SELECT is(public.fn_customer_email(), NULL, 'PK03 no email on the login: none');
 
 -- PK04 Sara makes her account with Face ID: her row has no email, never the stand-in, and Account shows none
-SELECT atk.allowed(pg_temp.sara(), $$SELECT public.register_customer('Sara Face', NULL)$$, 'PK04 a Face ID login makes its account');
+SELECT atk.allowed(pg_temp.sara(), $$SELECT public.register_customer('Sara Face', 'saraf')$$, 'PK04 a Face ID login makes its account');
 SELECT is((SELECT email FROM public.customer WHERE id = :'sara'), NULL, 'PK04 her row has no email (the stand-in is never saved)');
 SELECT is(atk.val(pg_temp.sara(), 'SELECT public.get_my_profile()') ->> 'email', NULL, 'PK04 her Account shows no email');
 SELECT is(atk.val(pg_temp.sara(), 'SELECT public.get_my_profile()') ->> 'name', 'Sara Face', 'PK04 and her name');
-SELECT atk.allowed(pg_temp.sara(), $$SELECT public.register_customer('Sara Face', NULL)$$, 'PK04 "Try again": allowed, changes nothing');
+SELECT atk.allowed(pg_temp.sara(), $$SELECT public.register_customer('Sara Face', 'saraf')$$, 'PK04 "Try again": allowed, changes nothing');
 
 -- PK05 "Add email" before the code was typed: the login still has only the stand-in, so nothing is saved
 SELECT atk.refused(pg_temp.sara(), $$SELECT public.set_my_customer_email()$$, 'INVALID_VALUE',
@@ -110,7 +110,7 @@ SELECT atk.refused(pg_temp.sara('sara.face@mail.test', 'password'), $$SELECT pub
 SELECT atk.allowed(pg_temp.sara(), $$SELECT public.delete_customer_account()$$, 'PK09 setup: Sara deletes her account');
 SELECT atk.refused(pg_temp.sara('sara.face@mail.test'), $$SELECT public.set_my_customer_email()$$, 'CUSTOMER_INACTIVE',
   'PK09 a deleted account saves no email');
-SELECT atk.allowed(pg_temp.sara(), $$SELECT public.register_customer('Sara Again', NULL)$$, 'PK09 setup: she opens a new one with Face ID');
+SELECT atk.allowed(pg_temp.sara(), $$SELECT public.register_customer('Sara Again', 'saraa')$$, 'PK09 setup: she opens a new one with Face ID');
 SELECT is((SELECT email FROM public.customer WHERE id = :'sara'), NULL, 'PK09 the new account has no email');
 
 -- PK10 the table itself refuses the stand-in as an email, written past every function (DATABASE IS THE GATE RULE)

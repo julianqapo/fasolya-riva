@@ -1,7 +1,7 @@
 // apps/customer/app/login/login.sections.tsx — the customer login page's parts, the same in every layout; each view
 // arranges them. The look is the staff app's login (parked/apple-design/: Fasolya's mark and name above one centred
 // card), with the customer's three steps: Face ID or email, code, name (one Face ID button: it signs in, or starts a new
-// account when the phone has none of ours). Props in, callbacks out; no data access.
+// account when the phone has none of ours; a new account either way gives its name and nickname). Props in, callbacks out; no data access.
 import { m } from "motion/react";
 import { Info, MailCheck, ScanFace, TriangleAlert } from "lucide-react";
 import { AppLogo } from "@fasolya/ui/components/AppLogo";
@@ -84,12 +84,15 @@ export function LoginForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: bo
         </m.form>
       ) : (
         <m.form key="name" className={styles.form} onSubmit={s.start} noValidate initial={{ opacity: 0, x: enter }} animate={{ opacity: 1, x: 0 }}>
-          {/* only an email sign-up has this step: Face ID asks nothing (PASSKEY SIGN-UP RULE) */}
+          {/* every new account has this step, with email or Face ID: a name and a nickname, both required (0291) */}
           <div className={styles.who}>
-            <p>{t("business.signed_in")} <strong dir="ltr">{s.email}</strong></p>
-            <button type="button" className={styles.link} data-help="change-email" onClick={s.changeEmail}>{t("change_email")}</button>
+            {s.byPasskey ? <p>{t("name.by_passkey")}</p> : <p>{t("business.signed_in")} <strong dir="ltr">{s.email}</strong></p>}
+            <button type="button" className={styles.link} data-help="change-email" onClick={s.changeEmail}>
+              {t(s.byPasskey ? "name.use_email" : "change_email")}</button>
+            {s.byPasskey && <p className={styles.hint}>{t("name.email_later")}</p>}
           </div>
           <Input label={t("name")} autoComplete="name" touch={touch} maxLength={80} value={s.name} onChange={(e) => s.setName(e.target.value)} autoFocus />
+          <p className={`${styles.hint} ${styles.nickHint}`}>{t("name.hint")}</p>
           <Input label={t("nickname")} autoComplete="nickname" touch={touch} maxLength={30} value={s.nickname} onChange={(e) => s.setNickname(e.target.value)} />
           <p className={`${styles.hint} ${styles.nickHint}`}>{t("nickname.hint")}</p>
           <Problem t={t} error={s.error} />

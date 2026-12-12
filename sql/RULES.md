@@ -3010,8 +3010,8 @@ password, because the shop's own server checks them without internet: LOCAL LOGI
      account at once; after the code, an email with no business is asked for the business on the same page ("Create
      your business": name, link name, base currency, time zone; BUSINESS REGISTRATION RULE), and an owner who closed
      the browser in between lands on that step again. The customer app's sign-up is the same with an email, or a
-     passkey with no email (PASSKEY SIGN-UP RULE); the email way then asks the name, Face ID asks nothing (the name
-     comes when a debt needs it).
+     passkey with no email (PASSKEY SIGN-UP RULE); either way a new account then gives its name and nickname, both
+     required (0291, PASSKEY SIGN-UP RULE point 3).
      (Replaced: "logging in never makes an account; only the sign-up page of each app does.")
   2. The code email is Fasolya's own design (cloud/email-templates/), in Arabic and English: the 6-digit code to type on
      any device, and a button that logs in on the device where the email is opened (owner, 2026-11-26: the email is
@@ -3030,8 +3030,8 @@ password, because the shop's own server checks them without internet: LOCAL LOGI
 
 PASSKEY SIGN-UP RULE (owner, 2026-12-12): in the customer app, Face ID or a fingerprint (a passkey, Supabase Auth) is the
 first way in, shown above the email; no email is needed to make an account, and one can be added later on Account.
-  1. One button, "Use Face ID or fingerprint", one tap, the finger, in (owner, 2026-12-12): nothing else is asked, no name
-     and no email. When this browser made or used a passkey of ours (it remembers that much), or in the installed app
+  1. One button, "Use Face ID or fingerprint", one tap, the finger, in (owner, 2026-12-12): no email is asked; a new
+     account then gives its name and nickname (point 3). When this browser made or used a passkey of ours (it remembers that much), or in the installed app
      (an iPhone keeps its storage apart from Safari's), the phone signs in; a passkey the cloud no longer knows
      (PASSKEY_NOT_FOUND) is forgotten, and the next tap makes a new account. The phone's window closed (it showed none, or
      the person closed it), the same tap goes on to a new account, whose own window asks the finger; closing that one too
@@ -3041,16 +3041,24 @@ first way in, shown above the email; no email is needed to make an account, and 
      the customer-signup cloud function makes the Supabase login, because Supabase gives a passkey only to a login with a
      confirmed email. The login gets a stand-in address only Fasolya owns, <random id>@passkey.fasolya.com (no mail
      server, so no inbox ever receives a code), marked confirmed; the phone gets a session, saves its passkey (its window
-     says "Fasolya", never the stand-in) and makes the account with no name (register_customer). Why the memory: a phone
+     says "Fasolya", never the stand-in) and goes to the name step, where register_customer makes the account (point 3). Why the memory: a phone
      never says whether it keeps a passkey without showing its window, and that window with nothing in it ("Scan QR
      code") confused people.
   2. Nothing is kept without the finger (owner, 2026-12-12): when the passkey is not saved (the window closed, the phone
      refused), the phone asks customer-signup to remove that login at once ({"cancel": true} with its session): only its
      own, only a stand-in with no passkey and no account. A login whose cancel never came (the phone went off) is removed
      after a day. Only the count of sign-ups from that network stays (point 5), for an hour.
-  3. The name is asked when it is needed: a debt (DEBT CONFIRMED FIRST RULE step 3: NAME_REQUIRED), since staff call about
-     a debt by name. Until then Account shows "Add your name", the bell's debt card "Add your name". Why: every other part
-     of the app shows only the nickname, and a customer at the table should not type before ordering.
+  3. Every account has a name and a nickname, with Face ID as with email (owner, 2026-12-12, 0291; replaced the same day:
+     "the name is asked only when a debt needs it, nothing at sign-up"). After the finger or the code, the name step asks
+     both; register_customer refuses a blank name (NAME_REQUIRED) or nickname (NICKNAME_REQUIRED), update_my_profile never
+     takes either away, and the table holds it (customer_complete_check, NOT VALID). Email stays optional: the step says it
+     can be added later on Account (point 6). It cannot be skipped: a signed-in person without both (the page closed at the
+     step, or an account made before 0291 with none) is sent back to it by every page that needs an account
+     (profileComplete), and their account is completed, its other choices kept. The name is private: staff see it only for
+     a debt the customer confirmed (DEBT CONFIRMED FIRST RULE); the nickname is what other customers see, on gift wishes and
+     in chat. The step says both. Why: a debt needs the name and gift wishes and chat the nickname; asked once at the start,
+     they never stop the customer later at the table. Example: Sara taps Face ID, writes "Sara Haddad" and "Sara", and
+     orders; when the waiter asks her to confirm a 40,000 debt, she confirms at once.
   4. The stand-in is never the customer's email: fn_customer_email reads it as none, register_customer saves none, the
      app shows none, and the customer table refuses it (customer_email_real_check, 0288). Why: a business or a debt
      reminder must never write to an address nobody reads.
@@ -3078,9 +3086,8 @@ first way in, shown above the email; no email is needed to make an account, and 
   closes both windows by mistake makes a new account on the next tap instead of seeing their passkey, unless they use the
   email.
   Why: typing an email and waiting for a code loses customers at the table; Face ID is one tap, and the phone keeps it.
-  Example: Sara scans the QR code at table 4, taps "Use Face ID or fingerprint", looks at her phone, and orders. When the
-  waiter asks her to confirm a 40,000 debt, her bell says "Add your name"; she types it once on Account and confirms. A
-  month later she adds her email on Account, so her new phone can sign in with a code.
+  Example: Sara scans the QR code at table 4, taps "Use Face ID or fingerprint", looks at her phone, writes her name and
+  nickname, and orders. A month later she adds her email on Account, so her new phone can sign in with a code.
 
 ONE LOGIN TWO APPS RULE (closed decision, owner, 2026-11-23): one email login (an email code, EMAIL CODE LOGIN RULE) opens both apps. What the person can
 do depends on the app they signed in with, never on what the login also owns: the business app looks up business (by

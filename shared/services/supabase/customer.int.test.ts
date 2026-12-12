@@ -74,9 +74,12 @@ test("sign-up: a wrong code is refused; the right one signs in without an accoun
   const s = await c.auth.verifyCode(email, right);
   assert.deepEqual([s.email, s.profile], [email.toLowerCase(), null]);
   assert.equal(await code(c.auth.register("Mona", "x".repeat(31))), "INVALID_VALUE", "a nickname is at most 30 characters");
-  const p = await c.auth.register("Mona Karim", "");
+  assert.equal(await code(c.auth.register("Mona Karim", "")), "NICKNAME_REQUIRED", "a nickname is required (0291)");
+  assert.equal(await code(c.auth.register("  ", "Mona")), "NAME_REQUIRED", "a name is required");
+  assert.equal((await c.auth.current())?.profile ?? null, null, "neither refusal made an account");
+  const p = await c.auth.register(" Mona Karim ", " Mona ");
   people.push(c);
-  assert.deepEqual([p.name, p.nickname, p.colorMode, p.language, p.photoChoice, p.enableChat], ["Mona Karim", null, "system", null, "default", true]);
+  assert.deepEqual([p.name, p.nickname, p.colorMode, p.language, p.photoChoice, p.enableChat], ["Mona Karim", "Mona", "system", null, "default", true]);
   assert.equal((await c.auth.current())?.profile?.name, "Mona Karim");
 });
 

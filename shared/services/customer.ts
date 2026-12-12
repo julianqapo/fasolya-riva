@@ -11,7 +11,8 @@ export type Profile = {
   id: string;
   name: string;
   email: string;
-  /** What other customers see at a restaurant (chat, wishes); none = not listed for chat (CUSTOMER CHAT RULE). */
+  /** What other customers see at a restaurant (chat, wishes). Asked with the name at sign-up (0291); null only on an account
+   *  kept from before, which the login page sends to the name step (profileComplete). */
   nickname: string | null;
   /** Their look (color_mode): light, dark, or "system" = Automatic, following the device. */
   colorMode: "light" | "dark" | "system";
@@ -28,6 +29,12 @@ export type Profile = {
  *  once they made it (null = signed in, but the name step is still to do). */
 export type CustomerSession = { email: string; profile: Profile | null };
 
+/** The account has a name and a nickname (PASSKEY SIGN-UP RULE point 3, 0291, owner 2026-12-12): until then the person is
+ *  signed in but the name step is still to do, also on an account made before with Face ID, which asked nothing. Every page
+ *  that needs an account asks this, never only `profile`, so closing the page never skips the step. */
+export const profileComplete = (p: Profile | null | undefined): p is Profile =>
+  !!p && /\S/.test(p.name ?? "") && /\S/.test(p.nickname ?? "");
+
 /** One passkey on the account (Face ID or a fingerprint): where the phone keeps it ("iCloud Keychain", "Google Password
  *  Manager"…; null when the phone did not say), when it was added and last used. */
 export type Passkey = { id: string; name: string | null; createdAt: string; lastUsedAt: string | null };
@@ -40,15 +47,17 @@ export interface CustomerAuth {
   sendCode(email: string): Promise<void>;
   /** Checks the code and signs in. Errors: WRONG_CODE, LOGIN_BLOCKED, OFFLINE, TIMEOUT. */
   verifyCode(email: string, code: string): Promise<CustomerSession>;
-  /** Makes the signed-in login's customer account (register_customer); null when there is no name yet (a Face ID account asks
-   *  none: a debt asks it). Errors: INVALID_VALUE, NO_PERMISSION, OFFLINE, TIMEOUT. */
-  register(name: string | null, nickname: string): Promise<Profile>;
+  /** The name step: makes the signed-in login's customer account (register_customer) with its name and nickname, both
+   *  required, or gives them to an account kept from before with none (0291). Errors: NAME_REQUIRED, NICKNAME_REQUIRED,
+   *  INVALID_VALUE, NO_PERMISSION, OFFLINE, TIMEOUT. */
+  register(name: string, nickname: string): Promise<Profile>;
   /** This browser can make and use passkeys (an app's built-in browser or an old phone may not: then email only). */
   passkeySupported(): boolean;
   /** "Use Face ID or fingerprint", one tap (PASSKEY SIGN-UP RULE, owner 2026-12-12): signs in with this phone's passkey when
    *  this browser knows one (or, in the installed app, which keeps its own storage, when the phone has one); otherwise makes a
-   *  new account with no email and no name, kept only once the finger saved its passkey; a sign-in window that was closed goes
-   *  on to the new account in the same tap. Always ends signed in with an account, or with nothing kept. Errors:
+   *  new login with no email, kept only once the finger saved its passkey; a sign-in window that was closed goes on to the new
+   *  login in the same tap. Ends signed in (the account itself is made at the name step, when profileComplete is false), or
+   *  with nothing kept. Errors:
    *  PASSKEY_CANCELLED (both windows closed: a browser that remembered a passkey forgets it, so it is never stuck on an empty
    *  window), PASSKEY_NOT_FOUND (this browser then forgets it: the next tap makes a new account), PASSKEY_EXPIRED, PASSKEY_UNSUPPORTED, PASSKEY_UNAVAILABLE, PASSKEY_FAILED, PASSKEY_LIMIT, LOGIN_BLOCKED,
    *  SIGNUP_LIMIT, SIGNUP_UNAVAILABLE, OFFLINE, TIMEOUT. */
@@ -56,6 +65,9 @@ export interface CustomerAuth {
   /** A Face ID login found with no account (the page closed before its passkey was saved): removed at once, and this device
    *  signed out; a passkey saved after all keeps it. Never fails. */
   dropPasskeySignUp(): Promise<void>;
+  /** The signed-in login has a passkey saved (a Face ID login whose page closed at the name step: it stays signed in and is
+   *  asked again). false when it cannot be read. */
+  hasPasskey(): Promise<boolean>;
   /** This device only; never fails, also with no internet. */
   signOut(): Promise<void>;
   /** Called when the person signs in or out on this device. Returns the way to stop. */

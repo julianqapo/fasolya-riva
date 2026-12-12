@@ -25,7 +25,7 @@ import { useNewContact } from "../contact.logic.ts";
 import { canDelete, confirmWord, emailMatches } from "./delete-confirm.ts";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "CUSTOMER_INACTIVE", "PHOTO_NOT_UPLOADED", "UPLOAD_FAILED",
-  "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "DEBT_ALREADY_ANSWERED", "ORDER_ACTIVE", "NAME_REQUIRED", "NICKNAME_LONG", "PHONE_REQUIRED", "ADDRESS_REQUIRED",
+  "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "DEBT_ALREADY_ANSWERED", "ORDER_ACTIVE", "NAME_REQUIRED", "NICKNAME_REQUIRED", "NICKNAME_LONG", "PHONE_REQUIRED", "ADDRESS_REQUIRED",
   "PASSKEY_CANCELLED", "PASSKEY_ALREADY_ADDED", "PASSKEY_LIMIT", "PASSKEY_UNSUPPORTED", "PASSKEY_UNAVAILABLE", "PASSKEY_FAILED", "LAST_SIGN_IN",
   "EMAIL_TAKEN", "CODE_TOO_SOON", "EMAIL_LIMIT", "WRONG_CODE", "CODE_REQUIRED", "FIELDS_REQUIRED", "LOGIN_BLOCKED", "EMAIL_NOT_CHANGED"];
 export const accountErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
@@ -109,8 +109,9 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
     saveProfile: () => run(async () => {
       if (!me) return;
       if (!name.trim()) throw new DbError("NAME_REQUIRED");
+      if (!nickname.trim()) throw new DbError("NICKNAME_REQUIRED");   // never taken away (update_my_profile, 0291)
       if (nickname.trim().length > 30) throw new DbError("NICKNAME_LONG");
-      const next = { ...me, name: name.trim(), nickname: nickname.trim() || null };
+      const next = { ...me, name: name.trim(), nickname: nickname.trim() };
       await profiles.update({ name: next.name, nickname: next.nickname, colorMode: next.colorMode });
       setProfile(next); setWin("profile");   // back to the photo window it was opened from
     }, "saved"),

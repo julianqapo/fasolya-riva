@@ -24,10 +24,11 @@ import { openCamera } from "./camera.ts";
 import { frameWindows } from "./frame-help.ts";
 import styles from "./frame.module.css";
 import ui from "./ui.module.css";
+import { profileComplete } from "@fasolya/services/customer";
 
 export function Frame({ t }: { t: T }) {
   const { session } = useSession();
-  if (!session?.profile) return null;   // a visitor who is not signed in has nothing waiting and sits at no table
+  if (!profileComplete(session?.profile)) return null;   // a visitor not signed in (or before the name step) has nothing waiting and sits at no table
   return <><Scan t={t} /><Bells key={session.profile.id} t={t} /></>;   // a new bell for each customer: never the last one's cards
 }
 

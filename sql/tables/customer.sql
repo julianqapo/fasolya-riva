@@ -39,10 +39,10 @@
 --     with a uuid, Postgres refuses to create the rule, and nothing would link a login to
 --     its customer row, so customers would see none of their orders, phones or addresses.
 --   email       (varchar(320)) NULL after the account is deleted
---   name        (varchar(200)) NULL after the account is deleted
---   -nickname (varchar(30), nullable. The name other customers see on gift wishes and in
---              chat, instead of the real name. Required before the customer can make or gift a
---              wish; the app asks for it the first time.)
+--   name        (varchar(200)) NULL only after the account is deleted. The real name, private: staff see it only for a
+--               debt the customer confirmed (DEBT CONFIRMED FIRST RULE). Asked at sign-up, with email or Face ID (0291).
+--   -nickname (varchar(30), NULL only after the account is deleted. The name other customers see on gift wishes and in
+--              chat, instead of the real name. Asked with the name at sign-up, with email or Face ID (0291, owner 2026-12-12).)
 --     Why: customers who do not know each other must stay anonymous. The real name, email,
 --     phone and address are never shown to other customers; only the nickname and the
 --     table number.
@@ -76,6 +76,9 @@
 -- RULES:
 --   CHECK a deleted account keeps no name, email or nickname.
 --   CHECK nickname is 1–30 characters when set.
+--   CHECK a live account has a name and a nickname, neither blank (customer_complete_check, 0291, NOT VALID). Why (owner,
+--     2026-12-12): staff call about a debt by name, and gift wishes and chat show the nickname; asked once at sign-up, never
+--     skipped. Example: Sara makes her account with Face ID; before Places opens she writes "Sara Haddad" and "Sara".
 --   CHECK the email is never the stand-in of a Face ID account (@passkey.fasolya.com, 0288, PASSKEY SIGN-UP RULE): such an
 --     account has no email (NULL) until the customer adds a real one. Why: no inbox receives the stand-in; shown on
 --     Account, the customer would think the app knows an email of theirs.
@@ -118,7 +121,10 @@ CREATE TABLE public.customer (
   -- 0199: one of the app's four languages, or none chosen
   CONSTRAINT customer_language_check CHECK (language IN ('en', 'ar', 'syr', 'ku')),
   -- 0288, added NOT VALID (SAFE CONSTRAINT RULE): a Face ID account's stand-in address is never its email (PASSKEY SIGN-UP RULE)
-  CONSTRAINT customer_email_real_check CHECK (email IS NULL OR pg_catalog.lower(email) NOT LIKE '%@passkey.fasolya.com')
+  CONSTRAINT customer_email_real_check CHECK (email IS NULL OR pg_catalog.lower(email) NOT LIKE '%@passkey.fasolya.com'),
+  -- 0291, added NOT VALID (SAFE CONSTRAINT RULE): a live account has a name and a nickname, neither blank (owner, 2026-12-12)
+  CONSTRAINT customer_complete_check CHECK (is_deleted
+    OR (COALESCE(name ~ '[^[:space:]]', false) AND COALESCE(nickname ~ '[^[:space:]]', false)))
 );
 
 CREATE UNIQUE INDEX customer_email_key ON public.customer (email) WHERE NOT is_deleted AND email IS NOT NULL;

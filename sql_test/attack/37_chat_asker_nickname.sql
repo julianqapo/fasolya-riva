@@ -5,8 +5,8 @@ BEGIN;
 \ir _setup.sql
 SELECT * FROM no_plan();
 
--- c1 removes their nickname through the app's own function
-SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.update_my_profile('Customer c1', '', NULL, 'system')$$, 'N31 setup: c1 removes their nickname');
+-- c1's account is one kept from before 0291 with no nickname (no function can take it away since then: 89, NM03)
+SELECT atk.legacy_customer(atk.c(1), 'Customer c1', NULL);
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.request_chat(901, %s)', atk.ctx('join_c2')), 'NICKNAME_REQUIRED',
   'N31 c1 without a nickname asks c2: refused, nothing saved');
 SELECT is((SELECT count(*) FROM public.customer_chat WHERE id_business = 901), 0::bigint, 'N31 no chat row was saved');

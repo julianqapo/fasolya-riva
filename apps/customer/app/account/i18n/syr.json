@@ -21,8 +21,8 @@
   "choose_photo": "ܓܒܝ ܨܘܪܬܐ",
   "remove_photo": "ܫܩܘܠ ܨܘܪܬܐ",
   "name": "ܫܡܟ",
-  "nickname": "ܫܡܐ ܕܚܘܒܐ (ܓܒܝܐ)",
-  "nickname.hint": "ܡܬܚܙܐ ܠܐܢܫ̈ܐ ܒܗ ܒܡܐܟܘܠܬܐ، ܠܡܡܠܠܘ ܘܠܡܘܗܒ̈ܬܐ. ܣܦܝܩܐ: ܠܐ ܡܬܚܙܐ ܐܢܬ.",
+  "nickname": "ܫܡܐ ܕܚܘܒܐ",
+  "nickname.hint": "ܡܐ ܕܚܙܝܢ ܐܚܪ̈ܢܐ ܒܨܒܝܢ̈ܐ ܕܡܘܗܒ̈ܬܐ ܘܒܡܡܠܠܐ.",
   "remove": "ܫܩܘܠ",
   "debt.pending": "ܡܣܟܐ ܠܦܘܢܝܐ ܕܝܠܟ",
   "debt.confirmed": "ܫܪܝܪܐ",
@@ -191,5 +191,6 @@
   "help.confirm-email.summary": "ܒܨܐ ܠܪܡܙܐ ܘܡܘܣܦ ܐܝܡܝܠ ܠܚܘܫܒܢܟ.",
   "help.confirm-email.step.1": "ܪܡܙܐ ܦܠܚ 10 ܩܛܝܢ̈ܬܐ.",
   "help.confirm-email.warning": "ܐܝܡܝܠ ܕܚܕ ܚܘܫܒܢܐ ܒܠܚܘܕ.",
-  "add_name": "ܐܘܣܦ ܫܡܟ"
+  "add_name": "ܐܘܣܦ ܫܡܟ",
+  "error.NICKNAME_REQUIRED": "ܟܬܘܒ ܫܡܐ ܕܚܘܒܐ."
 }

@@ -268,6 +268,15 @@ DO $$ BEGIN
 END $$;
 
 -- short names for the customers, used by every file
+-- an account kept from before 0291, with no name or no nickname (customer_complete_check is NOT VALID, so such rows may exist
+-- on a live cloud): written past the check, which is put back as it was; no function can make one any more
+CREATE FUNCTION atk.legacy_customer(p_id uuid, p_name text, p_nickname text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  ALTER TABLE public.customer DROP CONSTRAINT customer_complete_check;
+  UPDATE public.customer SET name = p_name, nickname = p_nickname WHERE id = p_id;
+  ALTER TABLE public.customer ADD CONSTRAINT customer_complete_check CHECK (is_deleted
+    OR (COALESCE(name ~ '[^[:space:]]', false) AND COALESCE(nickname ~ '[^[:space:]]', false))) NOT VALID;
+END $$;
 CREATE FUNCTION atk.c(p_n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS
   $$ SELECT ('00000000-0000-4000-8000-0000000000c' || p_n)::uuid $$;
 RESET client_min_messages;

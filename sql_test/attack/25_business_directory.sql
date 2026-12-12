@@ -242,7 +242,7 @@ SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.add_favourite_business(9
 
 -- D13: deleting the account deletes the pins (CUSTOMER ACCOUNT DELETION RULE)
 SELECT 'dddddddd-0000-4000-8000-0000000000f1'::uuid AS cf \gset
-SELECT atk.allowed(atk.cust(:'cf'), $$SELECT public.register_customer('Lana', NULL)$$, 'D13 setup: Lana signs up');
+SELECT atk.allowed(atk.cust(:'cf'), $$SELECT public.register_customer('Lana', 'lana')$$, 'D13 setup: Lana signs up');
 SELECT atk.allowed(atk.cust(:'cf'), 'SELECT public.add_favourite_business(902)', 'D13 setup: Lana pins Riva Clinic');
 SELECT atk.allowed(atk.cust(:'cf'), 'SELECT public.delete_customer_account()', 'D13 Lana deletes her account');
 SELECT is((SELECT count(*) FROM public.customer_favourite_business WHERE id_customer = :'cf'), 0::bigint, 'D13 her pins are gone');

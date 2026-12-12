@@ -170,7 +170,7 @@ SELECT atk.allowed(:'omar', $$SELECT public.set_my_theme('macbook-light', 'light
 -- L11 (0081, 0082): the kept login opens a new, empty customer account; the old account's history never shows.
 -- Example: Omar deleted his customer account in March, kept his bakery, and orders again in April.
 SELECT atk.refused(:'omar', $$SELECT public.add_contact('07700000079')$$, 'CUSTOMER_INACTIVE', 'L11 the deleted customer account still does nothing');
-SELECT atk.allowed(:'omar', $$SELECT public.register_customer('Omar A', NULL)$$, 'L11 allowed: the same login opens a new customer account');
+SELECT atk.allowed(:'omar', $$SELECT public.register_customer('Omar A', 'omara')$$, 'L11 allowed: the same login opens a new customer account');
 SELECT ok((SELECT NOT is_deleted AND deleted_at IS NULL AND name = 'Omar A' AND email = (SELECT email FROM public.business WHERE id = 901)
              AND created_at = now() FROM public.customer WHERE id = '00000000-0000-4000-8000-0000000000e1'), 'L11 the new account is open, with a new start time');
 SELECT atk.allowed(:'omar', $$SELECT public.add_contact('07700000079')$$, 'L11 allowed: and acts as a customer again');
@@ -180,7 +180,7 @@ SELECT is((SELECT name FROM public.customer WHERE id = '00000000-0000-4000-8000-
 -- Test setup: this file is one transaction (one now()), so the old account's rows are moved a day back, as if made in March
 UPDATE public.join_table SET created_at = now() - interval '1 day' WHERE id_customer = atk.c(2);
 UPDATE public.reservation_order_pending SET created_at = now() - interval '1 day', updated_at = now() - interval '1 day' WHERE id_customer = atk.c(2);
-SELECT atk.allowed(atk.cust(atk.c(2)), $$SELECT public.register_customer('Sara again', NULL)$$, 'L11 allowed: c2 opens a new account');
+SELECT atk.allowed(atk.cust(atk.c(2)), $$SELECT public.register_customer('Sara again', 'saraa')$$, 'L11 allowed: c2 opens a new account');
 SELECT is(atk.val(atk.cust(atk.c(2)), 'SELECT to_jsonb(count(*)) FROM public.join_table')::text
        || '/' || atk.val(atk.cust(atk.c(2)), 'SELECT to_jsonb(count(*)) FROM public.reservation_order_pending')::text, '0/0',
   'L11 the old account''s table joins and app orders are not read');
@@ -209,7 +209,7 @@ SELECT is(atk.drift(), '', 'M03 no cache differs from its rows after this file''
 -- before, where Noor deleted her account right after her unpaid delivery was marked delivered and her phone and address
 -- were erased while the bill still waited for 30,000. Noor is a new customer with no other order.
 SELECT 'dddddddd-0000-4000-8000-0000000000a7'::uuid AS l12c \gset
-SELECT atk.allowed(atk.cust(:'l12c'), $q$SELECT public.register_customer('Noor', NULL)$q$, 'L12 setup: Noor signs up');
+SELECT atk.allowed(atk.cust(:'l12c'), $q$SELECT public.register_customer('Noor', 'noor')$q$, 'L12 setup: Noor signs up');
 SELECT (atk.val(atk.cust(:'l12c'), $q$SELECT public.add_contact('07733333333')$q$) ->> 'id')::bigint AS l12ph \gset
 SELECT (atk.val(atk.cust(:'l12c'), format($q$SELECT public.add_location(%s, 'Street 7', NULL)$q$, (SELECT id FROM public.city WHERE name_en = 'Erbil'))) ->> 'id')::bigint AS l12ad \gset
 SELECT atk.val(atk.cust(:'l12c'), format($q$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product": 5001, "quantity": 2}]', 'delivery', %s, %s)$q$,
