@@ -52,7 +52,11 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   so the release uploads the cloud functions there too. The secret `SUPABASE_ACCESS_TOKEN` was made for the development
   project only (Supabase cannot widen a token later), so make a new one with Edge Functions "Read and write" on both
   projects and replace it. Point the nightly backup at production (`.github/workflows/backup.yml`: the "backup"
-  environment's `BACKUP_DB_URL` to production's database, `BACKUP_NAME` to `production`). Then remove this entry.
+  environment's `BACKUP_DB_URL` to production's database, `BACKUP_NAME` to `production`). Before connecting production,
+  move daily work to a `dev` branch (owner, 2026-12-12: until then everything goes to `main`): make the branch, point
+  `dev-database.yml` at pushes to `dev`, run `check.yml` on `dev` and on pull requests into `main`, and protect `main` so it
+  changes only through a pull request whose checks passed; Vercel then gives `dev` its own preview and `main` is production.
+  Why: once production is live, a push straight to `main` would go to real restaurants untested. Then remove this entry.
 
 ## The nightly backup needs its R2 bucket and keys (owner, 2026-12-12)
 
