@@ -222,7 +222,7 @@ export interface AccountService {
 /** The bill the seated customer joined (get_my_bill). */
 /** joinToken: the bill's join code, for the QR a friend scans to join the same table (JOIN CODE RULE). */
 /** The bill the customer sits at (get_my_bill). Each line says whether they ordered it from their own phone (mine; the same
- *  dish ordered by others is a line of its own), and myTotal adds those up, for the Bill tab's "Only mine" (0292). */
+ *  dish ordered by others is a line of its own), and myTotal adds those up with their share of the bill's discount (0293), for the Bill tab's "Only mine" (0292). */
 export type MyBill = { idReservation: number; joinToken: string; table: string | null; since: string; askedAt: string | null; total: number; paid: number;
   myTotal: number; lines: { idProduct: number; quantity: number; price: number; mine: boolean }[] };
 export type Wish = { id: number; nickname: string; idProduct: number; table: string | null };

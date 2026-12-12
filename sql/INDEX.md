@@ -438,7 +438,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [remove_favourite_business](rpc/remove_favourite_business.sql) — (cloud) the customer unpins a business (hard delete on the SOFT-DELETE RULE's list)
 - [get_menu](rpc/get_menu.sql) — (cloud) a business's menu for customers: active products with their section, name, unit, price and uploaded photos; a visitor who is not signed in may call it (0119)
 - [get_my_profile](rpc/get_my_profile.sql) — the customer's own name, email, nickname, look (color_mode) and language (CUSTOMER NAME READ RULE)
-- [get_my_bill](rpc/get_my_bill.sql) — (cloud) the bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the join code for friends; each line says whether it is the caller's own, and my_total adds those (0292)
+- [get_my_bill](rpc/get_my_bill.sql) — (cloud) the bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the join code for friends; each line says whether it is the caller's own, and my_total adds those (0292) with their share of the bill's discount (0293)
 - [get_my_seat](rpc/get_my_seat.sql) — where the customer sits now, at any business: the place, the table and since when (0147)
 - [list_my_debts](rpc/list_my_debts.sql) — (cloud) the customer's "My debts": each debt put on their account, what is still owed and their answer (DEBT CONFIRMATION RULE), with the currency's code and symbol (0191; no decimal places since 0244); only the current account's (0082)
 - [answer_debt](rpc/answer_debt.sql) — (cloud) the customer confirms or denies a debt; final; never changes the business's books (DEBT CONFIRMATION RULE); only the current account's (0082)
@@ -967,3 +967,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0290_search_listing](migrations/0290_search_listing.sql) — cloud: business_search_listing, set_search_listing (owner only, both modes), list_search_listings (visitors, the sitemap), get_business says in_search (SEARCH LISTING RULE)
 - [0291_customer_name_required](migrations/0291_customer_name_required.sql) — cloud: every customer account has a name and a nickname (register_customer NAME_REQUIRED, NICKNAME_REQUIRED; update_my_profile never takes them away; customer_complete_check NOT VALID; PASSKEY SIGN-UP RULE point 3)
 - [0292_my_bill_lines](migrations/0292_my_bill_lines.sql) — cloud: get_my_bill marks the caller's own lines (mine) and adds my_total, for the Bill tab's "Only mine" filter
+- [0293_my_bill_discount](migrations/0293_my_bill_discount.sql) — cloud: get_my_bill's my_total takes the caller's share of the bill's discount, in proportion to what they ordered

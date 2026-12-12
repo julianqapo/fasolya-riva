@@ -3,8 +3,8 @@
 -- RUNS ON:   cloud only
 -- PURPOSE:   The bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the
 --            join code for friends. Never costs or profit. Each line says whether the caller ordered it from their own phone
---            (mine), and my_total adds those up, so "Only mine" on the Bill shows each guest what they ordered and what it comes
---            to (owner, 2026-12-12, 0292: a guest who leaves early knows what to pay without stopping the table). Only mine or
+--            (mine), and my_total adds those up with my share of the bill's discount (in proportion to what I ordered, 0293), so
+--            "Only mine" on the Bill shows each guest what they ordered and what it comes to (owner, 2026-12-12, 0292: a guest who leaves early knows what to pay without stopping the table). Only mine or
 --            not: never who else ordered a line. A dish the waiter typed in has no customer, so it is never anyone's own.
 -- INPUTS:    the business
 -- OUTPUT:    {id_reservation, join_token, lines [{id_product, quantity, price, mine}], total, final_total, paid, my_total, place,
@@ -38,7 +38,10 @@ BEGIN
              'price', x.price_sell, 'mine', x.mine) ORDER BY x.id_product, x.price_sell, x.mine) FROM (SELECT id_product, price_sell, COALESCE(id_customer = v_me, false) mine, SUM(quantity) q
              FROM public.reservation_order WHERE id_business = r.id_business AND id_reservation = r.id AND NOT is_deleted
              GROUP BY id_product, price_sell, COALESCE(id_customer = v_me, false)) x), '[]'::jsonb),
-           'my_total', (SELECT COALESCE(SUM(pg_catalog.round(o.quantity * o.price_sell)), 0) FROM public.reservation_order o
+           -- my share of the bill's discount, in proportion to what I ordered (0293): 10% off the bill is 10% off mine; 5,000 off
+           -- a table where my dishes are 30% of it takes 1,500 off mine
+           'my_total', (SELECT CASE WHEN r.total > 0 THEN pg_catalog.round(COALESCE(SUM(pg_catalog.round(o.quantity * o.price_sell)), 0) * r.final_total / r.total)
+                                    ELSE COALESCE(SUM(pg_catalog.round(o.quantity * o.price_sell)), 0) END FROM public.reservation_order o
              WHERE o.id_business = r.id_business AND o.id_reservation = r.id AND NOT o.is_deleted AND o.id_customer = v_me))
             FROM public.reservation r WHERE r.id_business = p_id_business AND r.id = v_bill);
 END

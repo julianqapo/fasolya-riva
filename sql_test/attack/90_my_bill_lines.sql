@@ -61,5 +61,17 @@ SELECT is(atk.val(atk.cust(atk.c(1)), 'SELECT public.get_my_bill(902)'), NULL, '
 SELECT is((atk.val(atk.cust(atk.c(2)), 'SELECT public.get_my_bill(901)') ->> 'id_reservation')::bigint, 5001::bigint, 'MB06 c2 sees their own bill only');
 SELECT is((atk.val(atk.cust(atk.c(2)), 'SELECT public.get_my_bill(901)') ->> 'my_total')::numeric, 0::numeric, 'MB06 and nothing of theirs on it');
 
+-- MB07 (0293) each guest's own total takes their share of the bill's discount, in proportion to what they ordered. The
+-- bill is now 18,000 (two colas, c5's dish); c5's own is 16,500. Fails on 0292, which gave 16,500 whatever the discount.
+SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.set_discount(5000, NULL, 'percent', 10)$$, 'MB setup: 10% off the bill');
+SELECT is((atk.val(atk.cust(atk.c(5)), 'SELECT public.get_my_bill(901)') ->> 'my_total')::numeric, 14850::numeric, 'MB07 10% off the bill is 10% off c5''s own: 14,850');
+SELECT is((atk.val(atk.cust(atk.c(1)), 'SELECT public.get_my_bill(901)') ->> 'my_total')::numeric, 0::numeric, 'MB07 c1, with nothing of their own, still 0');
+SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.set_discount(5000, NULL, 'amount', 5000)$$, 'MB setup: 5,000 off the bill instead');
+SELECT is((atk.val(atk.cust(atk.c(5)), 'SELECT public.get_my_bill(901)') ->> 'final_total')::numeric, 13000::numeric, 'MB07 the bill comes to 13,000');
+SELECT is((atk.val(atk.cust(atk.c(5)), 'SELECT public.get_my_bill(901)') ->> 'my_total')::numeric, 11917::numeric,
+  'MB07 c5''s own carries their share: 16,500 of 18,000 takes 4,583 of the 5,000 off, 11,917');
+SELECT ok((atk.val(atk.cust(atk.c(5)), 'SELECT public.get_my_bill(901)') ->> 'my_total')::numeric
+          <= (atk.val(atk.cust(atk.c(5)), 'SELECT public.get_my_bill(901)') ->> 'final_total')::numeric, 'MB07 never more than the bill itself');
+
 SELECT * FROM finish();
 ROLLBACK;
