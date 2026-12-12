@@ -215,7 +215,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
             <Input touch type="email" autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" label={t("delete.email")}
               value={s.deleteEmail} onChange={(e) => s.setDeleteEmail(e.currentTarget.value)}
               onFocus={() => s.setDeleteTyping(true)} onBlur={() => s.setDeleteTyping(false)} />
-            <Reveal show={s.deleteEmailWrong}><p className={ui.err} role="status">{t("delete.email_wrong")}</p></Reveal>
+            <Reveal show={s.deleteEmailWrong}><p className={ui.err} role="alert">{t("delete.email_wrong")}</p></Reveal>
           </div>
           <Checkbox touch data-help="delete-sure" label={t("delete.sure")} checked={s.deleteSure} onChange={s.setDeleteSure} />
           {err}

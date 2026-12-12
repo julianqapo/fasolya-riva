@@ -95,6 +95,31 @@ function ModalLayer({ onClose, title, icon, context, tone = "accent", back, clos
     return () => document.removeEventListener("keydown", onKey);
   }, [id, onClose, present]);
 
+  // an error that appears below what the window shows is scrolled into view, so pressing a button never looks like
+  // nothing happened (2026-12-11: "Add product" on an empty form put "Write a name in at least one language." under the
+  // fold of the window's body, and the owner saw no answer). Each error line is a role="alert" (most inside a Reveal):
+  // the moment its words appear, the body scrolls just enough to show it, once its Reveal has opened.
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+    const said = new WeakMap<Element, string>();
+    let wait = 0;
+    const look = () => {
+      for (const alert of card.querySelectorAll(`.${styles.body} [role="alert"]`)) {
+        const words = alert.textContent?.trim() ?? "";
+        if (words === (said.get(alert) ?? "")) continue;
+        said.set(alert, words);
+        if (!words) continue;
+        window.clearTimeout(wait);
+        wait = window.setTimeout(() => alert.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" }), reduce ? 0 : duration.base);
+      }
+    };
+    look();
+    const watch = new MutationObserver(look);
+    watch.observe(card, { childList: true, characterData: true, subtree: true });
+    return () => { watch.disconnect(); window.clearTimeout(wait); };
+  }, [reduce]);
+
   const open = s(duration.modal);
   const close = 0.3;
   const full = wide ? 760 : 440;   // the card's own width (Modal.module.css), so the line of light spans exactly the window
