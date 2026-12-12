@@ -51,7 +51,22 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   updates), so a screen never goes live before the database it calls, and set the variable `FASOLYA_PROD_PROJECT_REF`
   so the release uploads the cloud functions there too. The secret `SUPABASE_ACCESS_TOKEN` was made for the development
   project only (Supabase cannot widen a token later), so make a new one with Edge Functions "Read and write" on both
-  projects and replace it. Then remove this entry.
+  projects and replace it. Point the nightly backup at production (`.github/workflows/backup.yml`: the "backup"
+  environment's `BACKUP_DB_URL` to production's database, `BACKUP_NAME` to `production`). Then remove this entry.
+
+## The nightly backup needs its R2 bucket and keys (owner, 2026-12-12)
+
+- **Where it stands:** `.github/workflows/backup.yml` copies the database every night at 03:17 Iraq time with pg_dump,
+  encrypts it with a passphrase and sends it to Cloudflare R2. Nothing is set up outside the repo yet: R2 is not turned on
+  for the Cloudflare account (it asks for a payment method; the first 10 GB a month are free), so there is no bucket.
+- **Example of what goes wrong if forgotten:** the job fails every night, and after launch a mistake found after Supabase's
+  7 days of copies has no clean copy anywhere.
+- **Fix:** turn on R2 in the Cloudflare dashboard; make the bucket `fasolya-backups` with a lifecycle rule deleting objects
+  after 30 days; make an R2 API token with "Object Read & Write" on that bucket only. In GitHub, make the environment
+  `backup` with the secrets `BACKUP_DB_URL` (the development database now), `BACKUP_PASSPHRASE` (a long random phrase,
+  kept by the owner outside GitHub too: without it no copy can be opened), `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and
+  the variables `R2_ACCOUNT_ID`, `R2_BUCKET` (`fasolya-backups`), `BACKUP_NAME` (`dev`). Run the workflow by hand once and
+  try a restore. Then remove this entry.
 
 ## Syriac singular counts
 

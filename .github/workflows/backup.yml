@@ -1,0 +1,60 @@
+# .github/workflows/backup.yml — a copy of the cloud database every night, outside Supabase (owner, 2026-12-12): pg_dump of
+# the whole database, encrypted with a passphrase only the owner holds, sent to Fasolya's Cloudflare R2 bucket. The bucket
+# deletes a copy after 30 days by itself (its lifecycle rule), so nothing here ever deletes.
+# Why outside Supabase: its own daily backups are kept 7 days and live inside the same project, so a mistake found after a
+# week, or a project or account lost, takes them too. Example: a bug wrongly closes bills for ten days; the 7 days of Supabase
+# copies all hold the wrong rows, while the R2 copy from 12 days ago still holds the right ones.
+# Which database: the one in BACKUP_DB_URL. Until launch it is the development database, so the job is proven before real
+# data depends on it; at launch it becomes production's, and BACKUP_NAME its folder in the bucket.
+# Restore: download the file from R2, `gpg --decrypt` it with the passphrase, then `pg_restore` into an empty database.
+# Secrets, in the "backup" environment: BACKUP_DB_URL (the database to copy: the dev one now, production's at launch),
+# BACKUP_PASSPHRASE, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY; variables R2_ACCOUNT_ID, R2_BUCKET (fasolya-backups) and
+# BACKUP_NAME ("dev" now, "production" at launch: the folder in the bucket).
+name: Backup
+
+on:
+  schedule:
+    - cron: "17 0 * * *"   # 00:17 UTC = 03:17 in Iraq, when the restaurants are closed (GitHub may start it a little late)
+  workflow_dispatch: {}   # a copy now, by hand
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    environment: backup
+    steps:
+      - name: PostgreSQL 17's pg_dump (it copies a database of 17 or older)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+      - name: Copy, encrypt and send to R2
+        env:
+          BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          BACKUP_NAME: ${{ vars.BACKUP_NAME }}
+        run: |
+          set -euo pipefail
+          for v in BACKUP_DB_URL BACKUP_PASSPHRASE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY R2_ACCOUNT_ID R2_BUCKET BACKUP_NAME; do
+            [ -n "${!v}" ] || { echo "::error::$v is not set in the backup environment"; exit 1; }
+          done
+          file="fasolya-${BACKUP_NAME}-$(date -u +%Y-%m-%dT%H%MZ).dump.gpg"
+          # the custom format is compressed and restores table by table; Supabase's own schemas are copied too
+          /usr/lib/postgresql/17/bin/pg_dump --format=custom --no-owner --no-privileges "$BACKUP_DB_URL" \
+            | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 -o "$RUNNER_TEMP/$file" 3<<<"$BACKUP_PASSPHRASE"
+          size=$(stat -c %s "$RUNNER_TEMP/$file")
+          [ "$size" -gt 1024 ] || { echo "::error::the copy is only $size bytes: refusing to send it"; exit 1; }
+          aws s3 cp "$RUNNER_TEMP/$file" "s3://$R2_BUCKET/$BACKUP_NAME/$file" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --only-show-errors
+          echo "Sent $file ($size bytes) to $R2_BUCKET/$BACKUP_NAME/"
+          rm "$RUNNER_TEMP/$file"
