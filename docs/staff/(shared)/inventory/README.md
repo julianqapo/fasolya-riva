@@ -56,6 +56,15 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   how many; a note), correct (the right quantity and the paper's total on the number pad, with the warning that the
   cost of what was sold changes too: BATCH CORRECTION RULE), delete (a warning), cancel a stock out (the units go
   back), made here (how many, expiry, what it cost on the pad).
+  - A window stays open while it saves; its Save shows it working, and the 10-second limit ends it (2026-12-11,
+    inventory.saves.test.ts). Why: closed at once, a refused save showed its error nowhere, or in the next window. Example:
+    product_finish.item_left 2, the waiter saves 3 and closes; "not enough stock" is never shown, and they think 3 went out.
+  - Stock out's "left" is the batch as the page reads it after every try, never the copy taken when the window opened, and
+    "already saved" (REQUEST_KEY_REUSED) empties the number typed (2026-12-11). Why: the window kept the old "left", so the
+    cook saved on top. Example: product_finish.item_left 10, 2 saved and the reply lost; the window still said 10, the cook
+    typed 3 and saved, and product_finish.item_left became 5 for 2 kg really damaged.
+  - Delete answered "not found" means the batch is already gone (its first try's reply was lost, or another tablet deleted
+    it): the page says "Batch deleted", never "changed on another device" (2026-12-11). Why: it was this device's own delete.
 - Staff choose the batch they found the units in (never the oldest by itself: only they know). Every stock out, its
   cancel and every batch made carries a request key. Why the cancels too (0248): a cancel whose reply was lost answered Try again with
   "Already cancelled", so staff could not tell whether it worked; now Try again shows it cancelled.
@@ -82,7 +91,9 @@ window measured at 390×844 with no scroll.
 ## Answers
 NOT_FOUND, NEGATIVE_VALUE, INSUFFICIENT_STOCK, INVALID_VALUE, ALREADY_CANCELLED, ALREADY_A_REVERSAL, MOVEMENT_LINKED,
 BATCH_TOO_SMALL, BATCH_BUSY, OVERPAY, SUPPLIER_REMOVED, BATCH_HAS_MOVEMENTS, PRODUCT_IS_PREPARED, and the page's own QUANTITY_REQUIRED,
-AMOUNT_REQUIRED, plus the shared ones; anything else UNKNOWN.
+AMOUNT_REQUIRED, plus the shared ones (NUMBER_TOO_BIG, QUANTITY_DECIMALS and SERVER_REPLACED among them, 2026-12-11: they
+showed "Something went wrong"); anything else UNKNOWN. inventory.saves.test.ts follows every stock function and its helpers
+in sql/rpc and fails when one can answer a code the page has no words for.
 OVERPAY also answers a return to the supplier, a batch deleted or corrected on an invoice that is paid: staff record
 the supplier's refund on the invoice first (sql/RULES.md: INVOICE PAID ABOVE TOTAL RULE). Why: the invoice must never say
 the supplier owes us money we never asked back.

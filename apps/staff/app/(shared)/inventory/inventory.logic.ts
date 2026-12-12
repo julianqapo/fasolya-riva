@@ -18,16 +18,16 @@ import { useSession } from "../../session.tsx";
 import { usePageAllowed } from "../../allowed.tsx";
 import { inventoryHelp } from "./inventory.help.ts";
 import { newRequestKey } from "@fasolya/services/request-key";
-import { joinPage } from "@fasolya/ui/table-pages";
+import { joinPage, keepJoined } from "@fasolya/ui/table-pages";
 import { useRecord } from "@fasolya/ui/record";
 import { useOnReturn } from "../../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_STOCK", "INVALID_VALUE", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL",
+const KNOWN = ["AMOUNT_DECIMALS", "QUANTITY_DECIMALS", "NUMBER_TOO_BIG", "REQUEST_KEY_REUSED", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_STOCK", "INVALID_VALUE", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL",
   "MOVEMENT_LINKED", "BATCH_TOO_SMALL", "BATCH_BUSY", "OVERPAY", "SUPPLIER_REMOVED", "BATCH_HAS_MOVEMENTS", "PRODUCT_IS_PREPARED", "QUANTITY_REQUIRED",
-  "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
+  "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED", "SERVER_REPLACED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 export type Filter = "all" | "in" | "out";
@@ -83,15 +83,18 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     const n = ++asked.current;
     // another filter, search or sort: its placeholders until its own rows come, never the old list (CLAUDE.md section 9)
     if (!quiet) { setLoadError(null); setMoreError(null); setData(null); }
+    const had = data?.rows.length ?? 0;
     try {
       let page = await ask(0);
-      const want = quiet ? Math.max(data?.rows.length ?? 0, page.rows.length) : page.rows.length;
+      const want = quiet ? Math.max(had, page.rows.length) : page.rows.length;
       while (page.rows.length < Math.min(want, page.total)) {
         const next = await ask(page.rows.length);
         if (next.rows.length === 0) break;
         page = joinPage(page.rows, next);
       }
-      if (n === asked.current) { setData(page); setLoadError(null); }
+      // the next 50 that joined while this quiet read ran stay after it (keepJoined). Why: a save's read again and a scroll
+      // at the same moment put rows 51-100 on screen, then the read again put back only 50 and the list jumped back
+      if (n === asked.current) { setData((d) => (quiet ? keepJoined(page, d?.rows ?? [], had) : page)); setLoadError(null); }
     } catch (e) { if (n === asked.current && !quiet) { setData(null); setLoadError(errorKey(errorCode(e))); } }
   }, [ask, data?.rows.length]);
   useEffect(() => { const id = setTimeout(() => setQuery(search.trim()), 300); return () => clearTimeout(id); }, [search]);
@@ -141,7 +144,14 @@ export function useInventory(t: T, language: Language, autoPick = false) {
       total: w.batch.totalCost === null ? "" : amountText(w.batch.totalCost) });
     else setForm({ kind: "damaged", quantity: "", total: "", expiry: "", note: "" });
   }, []);
-  const close = useCallback(() => setWin(null), []);
+  // 4: a window stays open while it saves (its Save shows it working; withTimeout ends it in 10 s). Why: closed at once, a
+  // refused stock out showed no error, or its error landed in the next window opened. Example: product_finish.item_left 2,
+  // the waiter saves 3 and closes; INSUFFICIENT_STOCK is shown nowhere, and they think 3 went out
+  const close = useCallback(() => { if (!busy) setWin(null); }, [busy]);
+  // 3: the window's batch as the page shows it now, read again after every try, never the copy taken when it opened. Why:
+  // after "already saved" the window still said 10 left, so the cook saved again on top. Example: product_finish.item_left
+  // 10, 2 saved and the reply lost, the window kept "10 left" and 3 more went out
+  const winBatch = win && "batch" in win ? detail?.batches.find((b) => b.id === win.batch.id) ?? win.batch : null;
   // `what`: the action's key name (keyFor), forgotten only when that action is saved or refused as REUSED; Correct and
   // Delete send no key, so their save leaves every other action's key alone
   const run = useCallback(async (work: () => Promise<unknown>, message: string, what?: string) => {
@@ -151,7 +161,10 @@ export function useInventory(t: T, language: Language, autoPick = false) {
       // the batches first, then the list: if the list then closes the product (pickedGone), its answer is dropped
       await reloadDetail(); await load(true);
     } catch (e) {   // REQUEST KEY RULE: a lost reply may have been saved, so show the stock as it is now; REUSED: this action's next tap a new key
-      const c = errorCode(e); setProblem(c); void reloadDetail(); void load(true); if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what);
+      const c = errorCode(e); setProblem(c); void reloadDetail(); void load(true);
+      // 3: the first try was saved: the number typed since is not sent again by the next tap (it would be saved on top),
+      // so it is cleared and the window shows what is left now (winBatch), as the Bill clears its amount
+      if (c === "REQUEST_KEY_REUSED" && what) { keys.current.delete(what); setForm((f) => ({ ...f, quantity: "" })); }
     } finally { setBusy(false); }
   }, [toast, load, reloadDetail]);
 
@@ -176,7 +189,10 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const removeBatch = useCallback(async () => {
     if (win?.kind !== "remove") return;
     const b = win.batch;
-    await run(() => db.inventory.removeBatch(b.id), t("toast.removed"));
+    // 9: NOT_FOUND means the batch is already gone (this tap's first try whose reply was lost, or another tablet), so it
+    // is deleted as asked; it never says "changed on another device" for this device's own delete. delete_unused_batch
+    // raises NOT_FOUND only for a batch not in this business, and the page only offers its own
+    await run(() => db.inventory.removeBatch(b.id).catch((e: unknown) => { if (errorCode(e) !== "NOT_FOUND") throw e; }), t("toast.removed"));
   }, [win, run, db, t]);
   const cancelMovement = useCallback(async () => {
     if (win?.kind !== "movement") return;
@@ -201,7 +217,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     shown, counts, totals, paging, costsSeen: data?.costsSeen ?? false,
     sort, setSort, filter, setFilter, search, setSearch, picked, pick, back, current, batch, chooseBatch: setChosen,
     detail, detailError, retryDetail: () => void record.retry(),
-    can, win, origin, open, close, busy, problem,
+    can, win, winBatch, origin, open, close, busy, problem,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
     saveLoss, saveCorrect, removeBatch, cancelMovement, saveProduce,
   };

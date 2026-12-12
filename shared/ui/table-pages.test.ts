@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { joinPage, readKeeping } from "./table-pages.ts";
+import { joinPage, keepJoined, readKeeping } from "./table-pages.ts";
 
 const ids = (rows: { id: number }[]) => rows.map((r) => r.id);
 
@@ -20,6 +20,18 @@ test("read again keeps as many rows as the screen held, 50 at a time, and stops 
   assert.deepEqual(asked, [0]);
   const stuck = async () => ({ rows: all.slice(0, 50), total: 120 });   // the same page again: never an endless loop
   assert.equal((await readKeeping(stuck, 120)).rows.length, 50);
+});
+
+test("a read again keeps the next 50 a scroll joined while it ran, and a list that shrank stays shrunk", () => {
+  const rows = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => ({ id: from + i }));
+  const again = { rows: rows(1, 50), total: 120 };   // asked while 50 were on screen
+  // the scroll's 51-100 came first: they stay after the read again, never the list cut back to 50
+  assert.deepEqual(ids(keepJoined(again, rows(1, 100), 50).rows), ids(rows(1, 100)));
+  // a row the scroll brought that the read again also has shows once
+  assert.deepEqual(ids(keepJoined(again, [...rows(1, 50), { id: 50 }, ...rows(51, 52)], 50).rows), ids(rows(1, 52)));
+  // nothing joined meanwhile, or the list shrank (a filter left fewer): the read again as it is
+  assert.equal(keepJoined(again, rows(1, 50), 50), again);
+  assert.equal(keepJoined({ rows: rows(1, 30), total: 30 }, rows(1, 100), 100).rows.length, 30);
 });
 
 test("a row that moved between two page reads shows once", () => {

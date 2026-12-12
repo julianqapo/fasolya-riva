@@ -34,7 +34,7 @@ test("each action asks for the key of its own batch, loss or product", () => {
 test("a save forgets only its own key; Correct and Delete, which send none, forget nothing", () => {
   const run = body("const run = useCallback(");
   assert.match(run, /toast\(message\); setWin\(null\); if \(what\) keys\.current\.delete\(what\);/);
-  assert.match(run, /if \(c === "REQUEST_KEY_REUSED" && what\) keys\.current\.delete\(what\);/);
+  assert.match(run, /if \(c === "REQUEST_KEY_REUSED" && what\) \{ keys\.current\.delete\(what\);/);
   assert.doesNotMatch(src, /keys\.current\.clear\(/, "clearing every key forgets a stock out whose reply was lost");
   assert.match(body("const saveCorrect = useCallback("), /t\("toast\.corrected"\)\);/, "Correct passes no key name");
   assert.match(body("const removeBatch = useCallback("), /t\("toast\.removed"\)\);/, "Delete passes no key name");

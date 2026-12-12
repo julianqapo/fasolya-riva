@@ -234,6 +234,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   it again. Why: two page reads are two moments. Example: Riva sorted Inventory by Left with 100 loaded; a Pepsi sold on
   the bar's tablet between the two reads, so Sprite came back in both and showed twice. A test refuses a page that joins
   rows by hand (`table-pages.test.ts`); Reports' saved months are the one exception (they never re-sort and have no id).
+  A quiet read again keeps the next 50 a scroll joined while it ran, after it (`keepJoined`; Inventory first, 2026-12-11).
+  Why: a save's read again and a scroll at the same moment put rows 51-100 on screen, then the read again put back only
+  the 50 it was asked for, and the list jumped back under the person's finger.
 - `Modal` — every modal, sheet and confirm dialog (its `help` prop: the window's own help for its `?`, `{ of: X.windows.name, t }`;
   `null` only for the help windows): 440px wide with 16px corners (`wide`: up to 760px on a large screen,
   for a window with a list beside its form, such as a payment's choices beside its pad), sized as designed in

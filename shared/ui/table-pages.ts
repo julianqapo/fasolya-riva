@@ -24,3 +24,13 @@ export async function readKeeping<R extends { id: unknown }, P extends { rows: R
   }
   return p;
 }
+
+/** A quiet read again (`page`, read from the top while `had` rows were on screen) with the rows the next 50 joined to the
+ *  screen while it ran (`now`, what the screen holds when it answers) kept after it, each row once. Why: a save's read
+ *  again and a scroll at the same moment: the scroll put rows 51-100 on screen, then the read again put back the 50 it
+ *  was asked for, and the list jumped back. A list that shrank (`now` no longer than `had`) is the read again as it is. */
+export function keepJoined<R extends { id: unknown }, P extends { rows: R[] }>(page: P, now: R[], had: number): P {
+  if (now.length <= had) return page;
+  const seen = new Set(page.rows.map((r) => r.id));
+  return { ...page, rows: [...page.rows, ...now.slice(had).filter((r) => !seen.has(r.id))] };
+}

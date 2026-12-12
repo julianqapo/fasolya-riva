@@ -33,7 +33,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
   const c = s.current;
   const unit = c ? t(`unit.${c.unit}`) : "";
   const where = c ? pickText(c.name, language) : t("title");
-  const batch = w && "batch" in w ? w.batch : null;
+  const batch = s.winBatch;   // as the page shows it now: "left" follows every save and refusal
   return (
     <>
       {/* stock out of one batch */}
