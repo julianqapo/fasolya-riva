@@ -175,5 +175,18 @@
   "field.description_languages": "Description in other languages",
   "help.description.summary": "One short line under the dish's name in the customer app.",
   "help.description.step.1": "At most 120 characters; leave it empty for none.",
-  "error.DESCRIPTION_TOO_LONG": "The description is too long: at most 120 characters in each language."
+  "error.DESCRIPTION_TOO_LONG": "The description is too long: at most 120 characters in each language.",
+  "qr.button": "Menu QR",
+  "qr.title": "Menu QR code",
+  "qr.copy": "Copy link",
+  "qr.download": "Download",
+  "qr.hint": "Customers scan it with their phone's camera to see your menu. To order, they sign in.",
+  "toast.copied": "Link copied.",
+  "toast.copy_failed": "Could not copy. Write the link down from the window.",
+  "toast.download_failed": "Could not save the image. Try again.",
+  "help.menu_qr.summary": "Shows your menu's QR code. Anyone can scan it to see the menu, even without an account.",
+  "help.menu_qr.step.1": "Show it to a customer, or let them scan it from the screen.",
+  "help.menu_qr.step.2": "To order from it, the customer signs in.",
+  "help.qr_download.summary": "Saves the QR code as an image, ready to print.",
+  "help.qr_download.step.1": "Print it for your tables, the counter or the window."
 }

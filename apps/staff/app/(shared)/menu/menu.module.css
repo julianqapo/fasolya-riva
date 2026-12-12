@@ -119,3 +119,7 @@
 .phPick { gap: 8px; border-style: dashed; color: var(--accent-primary-text); font-weight: 600; cursor: pointer; align-content: center; }
 .phPick:focus-within { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .phPick input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
+
+/* the menu's QR window: the code centred, the link under it whole (it wraps, never cut: STRICT SCREEN RULES 14) */
+.qrBox { display: grid; place-items: center; }
+.qrLink { margin: 0; text-align: center; font-size: 14px; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }

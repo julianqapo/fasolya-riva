@@ -23,6 +23,7 @@ import { newRequestKey } from "@fasolya/services/request-key";
 import { billHelp } from "./bill.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 import { useOnReturn } from "../../on-return.ts";
+import { joinLink as linkToJoin } from "../../customer-link.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -46,8 +47,6 @@ type BillWindow =
   | { kind: "money"; money: BillMoney } | { kind: "close" } | { kind: "cart"; idProduct: number } | { kind: "sheet" } | { kind: "move" }
   | { kind: "join" };
 
-/** The customer app's address the join QR points to: go.fasolya.com, or the development one from the environment. */
-const CUSTOMER_URL = (process.env.NEXT_PUBLIC_CUSTOMER_URL || "https://go.fasolya.com").replace(/\/+$/, "");
 
 export function useBill(t: T, language: string) {
   // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
@@ -572,7 +571,7 @@ export function useBill(t: T, language: string) {
   // the table's join link, for its QR: only an open bill at a table; a takeaway has nobody seated to join
   // (HOW A CUSTOMER JOINS A BILL). Example: the waiter shows it at table 5, and Sara scans it to order from her phone.
   const joinLink = bill && !bill.isClosed && bill.place && session
-    ? `${CUSTOMER_URL}/${session.business.slug}/join/${bill.id}/${bill.joinToken}` : null;
+    ? linkToJoin(session.business.slug, bill.id, bill.joinToken) : null;
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
   useOnReturn(() => { void load(true); });

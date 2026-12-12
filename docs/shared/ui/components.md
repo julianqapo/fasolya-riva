@@ -27,7 +27,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 
 ## Components
 - `QrCode` — a QR code drawn as one SVG path (`qr.ts`: byte mode, level M, versions 1–10, no library): a bill's join
-  code on the staff Bill and on the customer's table page. Dark squares on a light card in both themes (the tokens swap
+  code on the staff Bill and on the customer's table page, and the menu's code on the staff Menu page (Menu QR). The same
+  squares as a PNG to print: `qr-image.ts` (`qrPng`, black on white with the quiet margin; `saveFile` downloads it; tested
+  in `qr-image.test.ts`). Dark squares on a light card in both themes (the tokens swap
   in a dark theme), because many phone cameras fail on a light-on-dark code. Every size was read back once with
   Chrome's own QR reader; `qr.test.ts` guards the size and the fixed patterns.
 - `InstallGuide` — the install window (one tap where the browser has its own install window; this browser's steps with

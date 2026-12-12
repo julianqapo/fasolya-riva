@@ -2012,7 +2012,9 @@ and "near me", pin their favourites, and may look at a business before they sign
   4. LOOK BEFORE SIGNING IN (0119): a business's own link, go.fasolya.com/<organization_slug> (a QR code, a shared
      link), opens its page and menu without an account: get_business and get_menu are the only functions a visitor
      (Supabase's anon role) may call, on the cloud only. Ordering, joining a table, chat, gift wishes, search and pins
-     still need an account. A POS staff login or the shop PC is still refused, as before.
+     still need an account. A POS staff login or the shop PC is still refused, as before. On the page, a visitor's Add puts
+     nothing in a basket: it asks them to sign in (owner, 2026-12-11; docs/customer/[slug]/README.md). The staff Menu page
+     shows this link as a QR code to print (Menu QR, docs/staff/(shared)/menu/README.md).
      Why: a customer who scans the QR on table 5 only to see the menu leaves if they must make an account first.
   Why: a customer in Erbil opens the app, taps "near me", and Riva's restaurant appears 2 km away with its street and
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only

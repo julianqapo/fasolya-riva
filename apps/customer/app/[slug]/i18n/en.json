@@ -22,5 +22,15 @@
   "soon.line": "Booking a room, an appointment or shopping comes to the app later.",
   "help.seat.title": "Your table",
   "help.seat.summary": "Opens your table: your bill, gifts and the people here.",
-  "help.seat.step.1": "It shows while you sit at a table."
+  "help.seat.step.1": "It shows while you sit at a table.",
+  "sign_in.title": "Sign in to order",
+  "sign_in.line": "You can look at the whole menu without an account. To order, sign in with your email.",
+  "sign_in.back": "After signing in, you come back to this menu.",
+  "sign_in.go": "Sign in",
+  "not_now": "Not now",
+  "help.win_sign_in.title": "Sign in to order",
+  "help.win_sign_in.purpose": "Ordering needs an account; looking at the menu does not.",
+  "help.win_sign_in.step.1": "Tap Sign in, then enter your email and the code sent to it.",
+  "help.sign_in.summary": "Opens the login with your email, then brings you back to this menu.",
+  "help.sign_in.step.1": "How you chose to order stays as you chose it."
 }

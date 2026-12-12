@@ -5,7 +5,7 @@ import { CustomerShell } from "../customer-shell.tsx";
 import { Frame } from "../frame.tsx";
 import { Cover, MenuList, OrderCard, SectionRail } from "../menu-parts.tsx";
 import { placeHelp } from "./[slug].help.ts";
-import { Star, Status, type ViewProps } from "./[slug].sections.tsx";
+import { SignInWindow, Star, Status, type ViewProps } from "./[slug].sections.tsx";
 import menu from "../menu.module.css";
 import ui from "../ui.module.css";
 
@@ -19,6 +19,7 @@ export function PlaceTablet({ t, rtl, lang, s }: ViewProps) {
       detail={ready ? <OrderCard t={t} lang={lang} o={o} onPlace={() => void s.placeOrder()} /> : undefined}>
       {ready ? <div className={menu.split}><SectionRail t={t} lang={lang} o={o} /><div className={menu.pane}><MenuList t={t} lang={lang} o={o} /></div></div>
         : <Status t={t} s={s} />}
+      <SignInWindow t={t} s={s} />
     </CustomerShell>
   );
 }

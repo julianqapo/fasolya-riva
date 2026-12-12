@@ -18,6 +18,7 @@ import { joinPage } from "@fasolya/ui/table-pages";
 import { settingsHelp } from "./settings.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 import { useOnReturn } from "../../on-return.ts";
+import { placeLink } from "../../customer-link.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -270,7 +271,7 @@ export function useSettings(t: T) {
   const slug = session?.business.slug ?? null;
   const copyLink = async () => {
     if (!slug) return;
-    try { await navigator.clipboard.writeText(`https://go.fasolya.com/${slug}`); toast(t("toast.copied")); }
+    try { await navigator.clipboard.writeText(placeLink(slug)); toast(t("toast.copied")); }
     catch { toast(t("toast.copy_failed")); }   // a plain http page (emergency mode) has no clipboard: the link stays on screen
   };
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)

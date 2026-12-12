@@ -7,7 +7,7 @@ import { SeatCard } from "../live-parts.tsx";
 import { KindSwitch, MenuList, NotTaking, OrderBar, OrderCard, ChipRow, whereLine } from "../menu-parts.tsx";
 import { word } from "../format.ts";
 import { placeHelp } from "./[slug].help.ts";
-import { Star, Status, type ViewProps } from "./[slug].sections.tsx";
+import { SignInWindow, Star, Status, type ViewProps } from "./[slug].sections.tsx";
 import ui from "../ui.module.css";
 import menu from "../menu.module.css";
 import styles from "./[slug].module.css";
@@ -28,6 +28,7 @@ export function PlacePhone({ t, rtl, lang, s, seat }: ViewProps) {
       phoneDetail={s.orderOpen ? { title: t("your_order"), onBack: s.closeOrder } : null}
       phoneBar={ready ? <OrderBar t={t} lang={lang} o={o} onOpen={s.openOrder} /> : undefined}>
       {ready ? <>{seat && <SeatCard t={t} seat={seat} rtl={rtl} />}<MenuList t={t} lang={lang} o={o} /></> : status}
+      <SignInWindow t={t} s={s} />
     </CustomerShell>
   );
 }

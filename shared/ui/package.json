@@ -26,7 +26,8 @@
     "./install": "./install.ts",
     "./install-state": "./install-state.tsx",
     "./log-words": "./log-words.ts",
-    "./table-pages": "./table-pages.ts"
+    "./table-pages": "./table-pages.ts",
+    "./qr-image": "./qr-image.ts"
   },
   "peerDependencies": {
     "react": "^19.3.0",
