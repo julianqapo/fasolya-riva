@@ -44,13 +44,13 @@ export interface CustomerAuth {
   register(name: string, nickname: string): Promise<Profile>;
   /** This browser can make and use passkeys (an app's built-in browser or an old phone may not: then email only). */
   passkeySupported(): boolean;
-  /** "Create account with Face ID": a new account with a passkey and no email (PASSKEY SIGN-UP RULE); the name step follows.
-   *  Errors: PASSKEY_CANCELLED, PASSKEY_UNSUPPORTED, PASSKEY_UNAVAILABLE, PASSKEY_FAILED, SIGNUP_LIMIT, SIGNUP_UNAVAILABLE,
-   *  OFFLINE, TIMEOUT. */
-  signUpWithPasskey(): Promise<CustomerSession>;
-  /** "Sign in with Face ID": the phone offers its passkeys for this app. Errors: PASSKEY_CANCELLED (closed, or none on this
-   *  phone), PASSKEY_NOT_FOUND, PASSKEY_EXPIRED, PASSKEY_UNSUPPORTED, PASSKEY_UNAVAILABLE, PASSKEY_FAILED, LOGIN_BLOCKED,
-   *  OFFLINE, TIMEOUT. */
+  /** A new account with no email (PASSKEY SIGN-UP RULE), when the phone has no passkey of ours: signs in a login with no
+   *  passkey yet; the name step's Start saves it (SignInService.addPasskey), then makes the account. Errors: PASSKEY_UNSUPPORTED,
+   *  SIGNUP_LIMIT, SIGNUP_UNAVAILABLE, OFFLINE, TIMEOUT. */
+  startPasskeySignUp(): Promise<CustomerSession>;
+  /** "Use Face ID or fingerprint": the phone offers its passkeys for this app. Errors: PASSKEY_CANCELLED (closed, or none on
+   *  this phone: the page then starts a new account), PASSKEY_NOT_FOUND, PASSKEY_EXPIRED, PASSKEY_UNSUPPORTED,
+   *  PASSKEY_UNAVAILABLE, PASSKEY_FAILED, LOGIN_BLOCKED, OFFLINE, TIMEOUT. */
   signInWithPasskey(): Promise<CustomerSession>;
   /** This device only; never fails, also with no internet. */
   signOut(): Promise<void>;

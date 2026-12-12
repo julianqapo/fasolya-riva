@@ -32,7 +32,7 @@ BEGIN
     RETURN CASE v_state WHEN 'P0999' THEN 'saved' ELSE v_state END;
   END;
 END $f$;
--- Sara's login after "Create account with Face ID": her own id, the stand-in address, signed in with a passkey
+-- Sara's login after making her account with Face ID: her own id, the stand-in address, signed in with a passkey
 CREATE FUNCTION pg_temp.sara(p_email text DEFAULT '00000000-0000-4000-8000-00000000a881@passkey.fasolya.com',
                              p_method text DEFAULT 'passkey') RETURNS jsonb LANGUAGE sql AS
   $f$ SELECT jsonb_build_object('sub', '00000000-0000-4000-8000-00000000a881', 'role', 'authenticated', 'email', p_email,

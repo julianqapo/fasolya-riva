@@ -136,7 +136,9 @@
 
 
 /* short screens: the less important lines step aside first, so the fields and the button always fit */
-@media (max-height: 700px) { .brandLine { display: none; } }
+/* the nickname's hint too: its field already says "optional", and Account explains it (an error left the name step 90px taller
+   than a 1366×600 screen's card) */
+@media (max-height: 700px) { .brandLine, .nickHint { display: none; } }
 @media (max-height: 780px) {
   .subtitle, .modeHint { display: none; }
   .brand { grid-auto-flow: column; align-items: center; justify-content: center; }   /* the mark beside the name */

@@ -1,12 +1,12 @@
 // shared/services/supabase/passkey.ts — signing in with Face ID or a fingerprint (a passkey, Supabase Auth) in the customer
-// app (PASSKEY SIGN-UP RULE): making an account with one and no email (through the customer-signup cloud function), signing
-// in, adding this phone, removing one, and adding an email later with a code. Every failure becomes its own code (CLEAR
+// app (PASSKEY SIGN-UP RULE): signing in, starting an account with no email when the phone has no passkey of ours (through
+// the customer-signup cloud function; the passkey is saved at the name step's Start), adding this phone, removing one, and
+// adding an email later with a code. Every failure becomes its own code (CLEAR
 // ERRORS): a cancelled Face ID is never an error message, a phone that cannot make passkeys is told to use email.
 // The phone talks to Supabase directly for all of it, like the email code; only the sign-up goes through the cloud.
 import { isAuthRetryableFetchError, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import type { Passkey } from "../customer.ts";
 import { DbError, withTimeout } from "../errors.ts";
-import { leaveDevice } from "./device-login.ts";
 import { toDbError } from "./errors.ts";
 
 /** The address part of every Face ID account's login (cloud/functions/customer-signup/signup.ts, sql/rpc/fn_customer_email.sql:
@@ -51,10 +51,11 @@ export function passkeyError(e: unknown): DbError {
   return toDbError(f as never);
 }
 
-/** "Create account with Face ID": the cloud makes the login and hands back a session (SIGNUP_LIMIT after 30 from this
- *  network in an hour), then this phone saves its passkey. Cancelled or failed there, the login is left on this phone only
- *  for a moment: it is signed out here at once, and the cloud removes the empty account after a day. */
-export async function signUpWithPasskey(client: SupabaseClient, functionsUrl: string, publishableKey: string): Promise<Session> {
+/** A new account, when "Use Face ID or fingerprint" found no passkey of ours on this phone: the cloud makes the login and
+ *  hands back a session (SIGNUP_LIMIT after 30 from this network in an hour). No passkey yet: the name step's Start saves it
+ *  (addPasskey), from the person's own tap, which Safari asks of every Face ID request. A login left before Start (the
+ *  person went back to the email) has no passkey and no account, and the cloud removes it after a day. */
+export async function startPasskeySignUp(client: SupabaseClient, functionsUrl: string, publishableKey: string): Promise<Session> {
   if (!passkeySupported()) throw new DbError("PASSKEY_UNSUPPORTED");
   let res: Response;
   try {
@@ -66,17 +67,11 @@ export async function signUpWithPasskey(client: SupabaseClient, functionsUrl: st
     throw new DbError(typeof body?.code === "string" ? body.code : "SIGNUP_UNAVAILABLE", `customer-signup ${res.status}`);
   const set = await withTimeout(client.auth.setSession({ access_token: body.access_token, refresh_token: body.refresh_token }));
   if (set.error || !set.data.session) throw passkeyError(set.error);
-  try {
-    const { error } = await client.auth.registerPasskey();
-    if (error) throw error;
-  } catch (e) {
-    await leaveDevice(client);   // an account with no passkey and no email could never be signed in to again
-    throw passkeyError(e);
-  }
   return set.data.session;
 }
 
-/** "Sign in with Face ID": the phone offers the passkeys it keeps for go.fasolya.com; no email is typed. */
+/** "Use Face ID or fingerprint": the phone offers the passkeys it keeps for go.fasolya.com; no email is typed. None there, or
+ *  closed, is PASSKEY_CANCELLED (the phone says the same for both): the login page then starts a new account. */
 export async function signInWithPasskey(client: SupabaseClient): Promise<Session> {
   if (!passkeySupported()) throw new DbError("PASSKEY_UNSUPPORTED");
   try {
@@ -93,7 +88,8 @@ export async function listPasskeys(client: SupabaseClient): Promise<Passkey[]> {
   return (data ?? []).map((p) => ({ id: p.id, name: p.friendly_name ?? null, createdAt: p.created_at, lastUsedAt: p.last_used_at ?? null }));
 }
 
-/** "Add this phone": a second passkey for another phone (an iPhone and an Android, each keeps its own). */
+/** "Add this phone": a second passkey for another phone (an iPhone and an Android, each keeps its own); also the first
+ *  one of an account started with Face ID, at the name step's Start. */
 export async function addPasskey(client: SupabaseClient): Promise<void> {
   if (!passkeySupported()) throw new DbError("PASSKEY_UNSUPPORTED");
   try {

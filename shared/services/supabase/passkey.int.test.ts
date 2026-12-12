@@ -25,7 +25,8 @@ const made: SupabaseClient[] = [];
 
 const newClient = () => createClient(URL_, KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
 
-/** "Create account with Face ID", the cloud's half: the customer-signup function, then the session it hands back. */
+/** A new account when the phone has no passkey of ours, the cloud's half: the customer-signup function, then the session it
+ *  hands back (startPasskeySignUp); the passkey comes at the name step's Start (addPhone). */
 async function signUp(): Promise<SupabaseClient> {
   const res = await fetch(`${URL_}/functions/v1/customer-signup`, { method: "POST",
     headers: { "Content-Type": "application/json", apikey: KEY, Origin: ORIGIN }, body: "{}" });
@@ -57,7 +58,7 @@ async function addPhone(client: SupabaseClient, phone: SoftPasskey) {
   if (done.error) throw done.error;
   return done.data;
 }
-/** "Sign in with Face ID" on a phone with no login: the phone answers Supabase's challenge with the passkey it keeps. */
+/** "Use Face ID or fingerprint" on a phone with no login: the phone answers Supabase's challenge with the passkey it keeps. */
 async function signIn(phone: SoftPasskey, tamper = false) {
   const client = newClient();
   const start = await client.auth.passkey.startAuthentication();

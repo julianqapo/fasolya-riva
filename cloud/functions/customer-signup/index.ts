@@ -1,7 +1,8 @@
-// cloud/functions/customer-signup/index.ts — makes a customer account for "Create account with Face ID" (PASSKEY SIGN-UP
-// RULE). Supabase lets a login add a passkey only when it has a confirmed email, and the customer typed none, so this
-// function makes the login with a stand-in address only Fasolya owns (signup.ts), marks it confirmed, and hands the phone
-// a signed-in session; the phone then saves its passkey (Face ID or the fingerprint) and goes on to the name step.
+// cloud/functions/customer-signup/index.ts — makes a customer account when "Use Face ID or fingerprint" found no passkey of
+// ours on the phone (PASSKEY SIGN-UP RULE). Supabase lets a login add a passkey only when it has a confirmed email, and the
+// customer typed none, so this function makes the login with a stand-in address only Fasolya owns (signup.ts), marks it
+// confirmed, and hands the phone a signed-in session; the name step's Start then saves its passkey (Face ID or the
+// fingerprint), from the person's own tap.
 // Each account is counted by the address it came from first (note_passkey_signup: 30 an hour, SIGNUP_LIMIT), so a script
 // cannot make thousands. Accounts that never got their passkey are removed after a day, a few on each call.
 // Deployed with JWT checking off: it is how a person without a login gets one. Called by the customer app's login page

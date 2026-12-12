@@ -1,6 +1,7 @@
 // apps/customer/app/login/login.sections.tsx — the customer login page's parts, the same in every layout; each view
 // arranges them. The look is the staff app's login (parked/apple-design/: Fasolya's mark and name above one centred
-// card), with the customer's three steps: Face ID or email, code, name. Props in, callbacks out; no data access.
+// card), with the customer's three steps: Face ID or email, code, name (one Face ID button: it signs in, or starts a new
+// account when the phone has none of ours). Props in, callbacks out; no data access.
 import { m } from "motion/react";
 import { Info, MailCheck, ScanFace, TriangleAlert } from "lucide-react";
 import { AppLogo } from "@fasolya/ui/components/AppLogo";
@@ -34,7 +35,7 @@ export function LoginHeader({ t, rtl, s }: { t: T; rtl: boolean; s: LoginState }
       <m.div key={naming ? "name" : "login"} className={styles.headerText} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.24 }}>
         <h2 className={styles.title}>{t(naming ? "name.title" : "title")}</h2>
-        {naming && <p className={styles.subtitle}>{t("name.subtitle")}</p>}
+        {naming && <p className={styles.subtitle}>{t(s.fresh ? "passkey.new_here" : "name.subtitle")}</p>}
       </m.div>
       <HelpButton help={loginHelp} t={t} rtl={rtl} />
     </header>
@@ -48,14 +49,12 @@ export function LoginForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: bo
     <SmoothHeight>
       {s.step === "email" ? (
         <m.form key="email" className={styles.form} onSubmit={s.sendCode} noValidate initial={{ opacity: 0, x: -enter }} animate={{ opacity: 1, x: 0 }}>
-          {/* Face ID first (PASSKEY SIGN-UP RULE: shown above the email, to encourage it); only where the browser can use it */}
+          {/* Face ID first (PASSKEY SIGN-UP RULE: shown above the email, to encourage it); only where the browser can use it.
+              One button: it signs in, or, when the phone has no passkey of ours, starts a new account */}
           <Reveal show={s.passkey === true} gap={0}>
             <div className={styles.passkey}>
               <Button type="button" variant="primary" touch className={styles.submit} loading={s.doing === "in"} disabled={s.busy && s.doing !== "in"}
                 onClick={s.passkeyIn} data-help="passkey-in"><Icon icon={ScanFace} />{t("passkey.sign_in")}</Button>
-              <button type="button" className={styles.link} data-help="passkey-up" disabled={s.busy} onClick={s.passkeyUp}>
-                {s.doing === "up" ? t("passkey.making") : t("passkey.sign_up")}
-              </button>
               <p className={styles.or}><span>{t("or_email")}</span></p>
             </div>
           </Reveal>
@@ -85,21 +84,26 @@ export function LoginForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: bo
         </m.form>
       ) : (
         <m.form key="name" className={styles.form} onSubmit={s.start} noValidate initial={{ opacity: 0, x: enter }} animate={{ opacity: 1, x: 0 }}>
-          {/* NO BLANK VALUES: an account made with Face ID has no email yet, and its own words; it has no other email to go
-              back to, so it offers no "Use another email" (signing out would only leave the passkey without an account) */}
-          <div className={styles.who}>
-            {s.email ? (
-              <>
-                <p>{t("business.signed_in")} <strong dir="ltr">{s.email}</strong></p>
-                <button type="button" className={styles.link} data-help="change-email" onClick={s.changeEmail}>{t("change_email")}</button>
-              </>
-            ) : <><p><Icon icon={ScanFace} /> {t("passkey.signed_in")}</p><p className={styles.hint}>{t("passkey.add_email_later")}</p></>}
-          </div>
+          {/* NO BLANK VALUES: an account made with Face ID has no email yet, and its own words. New on this phone, the
+              subtitle says Start saves it with Face ID, and "Have an account? Use your email" under Start goes back, so a
+              person with an account on another phone never makes a second one (as the code step's links sit under its
+              button: the name step fits a 390×844 phone with an error showing). */}
+          {!s.fresh && (
+            <div className={styles.who}>
+              {s.email ? (
+                <>
+                  <p>{t("business.signed_in")} <strong dir="ltr">{s.email}</strong></p>
+                  <button type="button" className={styles.link} data-help="change-email" onClick={s.changeEmail}>{t("change_email")}</button>
+                </>
+              ) : <><p><Icon icon={ScanFace} /> {t("passkey.signed_in")}</p><p className={styles.hint}>{t("passkey.add_email_later")}</p></>}
+            </div>
+          )}
           <Input label={t("name")} autoComplete="name" touch={touch} maxLength={80} value={s.name} onChange={(e) => s.setName(e.target.value)} autoFocus />
           <Input label={t("nickname")} autoComplete="nickname" touch={touch} maxLength={30} value={s.nickname} onChange={(e) => s.setNickname(e.target.value)} />
-          <p className={styles.hint}>{t("nickname.hint")}</p>
+          <p className={`${styles.hint} ${styles.nickHint}`}>{t("nickname.hint")}</p>
           <Problem t={t} error={s.error} />
           <Button type="submit" variant="primary" touch className={styles.submit} loading={s.busy} data-help="start">{t("start")}</Button>
+          {s.fresh && <button type="button" className={styles.link} data-help="have-account" disabled={s.busy} onClick={s.changeEmail}>{t("have_account")}</button>}
         </m.form>
       )}
     </SmoothHeight>

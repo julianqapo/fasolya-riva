@@ -81,8 +81,8 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Where it stands:** the customer app's Face ID buttons, the `customer-signup` function and the add-email window are
   built; the development project still has Passkeys off, so "Use Face ID or fingerprint" answers "Face ID sign-in is off
   right now. Use your email." (PASSKEY_UNAVAILABLE) and Account's Face ID window offers no "Add this phone".
-- **Example of what goes wrong if forgotten:** launch day on a new production project without them; Sara taps "Create an
-  account with Face ID", the function makes her login, her iPhone cannot save the passkey, and she is sent back to the
+- **Example of what goes wrong if forgotten:** launch day on a new production project without them; Sara taps "Use Face ID
+  or fingerprint", the function makes her login, her iPhone cannot save the passkey at Start, and she is told to use her
   email. Without the template, Lana's "Add email" sends Supabase's default link email instead of a 6-digit code.
 - **Fix, on each project (development now, production at launch), in the Supabase dashboard:** Authentication > Passkeys
   on, display name `Fasolya`, Relying Party ID `go.fasolya.com`, origin `https://go.fasolya.com`; the "Change Email

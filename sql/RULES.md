@@ -3013,11 +3013,14 @@ password, because the shop's own server checks them without internet: LOCAL LOGI
 
 PASSKEY SIGN-UP RULE (owner, 2026-12-12): in the customer app, Face ID or a fingerprint (a passkey, Supabase Auth) is the
 first way in, shown above the email; no email is needed to make an account, and one can be added later on Account.
-  1. "Create account with Face ID": the customer-signup cloud function makes the Supabase login, because Supabase gives a
-     passkey only to a login with a confirmed email. The login gets a stand-in address only Fasolya owns,
+  1. One button, "Use Face ID or fingerprint" (owner, 2026-12-12): a passkey on the phone signs in; none (the phone's sheet
+     closed), the customer-signup cloud function makes the Supabase login, because Supabase gives a passkey only to a
+     login with a confirmed email. The login gets a stand-in address only Fasolya owns,
      <random id>@passkey.fasolya.com (no mail server, so no inbox ever receives a code), marked confirmed, and the
-     phone gets a session, saves its passkey, and asks the name (register_customer). Face ID cancelled, the phone signs
-     out at once; a login that never got a passkey nor made its account is removed by the cloud function after a day.
+     phone gets a session and asks the name; Start saves the passkey, then the name (register_customer). "Have an
+     account? Use your email" there signs out and goes back to the email; a login that never got a passkey nor made its
+     account is removed by the cloud function after a day. Why one button: "Use" beside "Create" made people guess which
+     was theirs. Why the passkey at Start: Safari asks a tap of every Face ID request, and the first was used to look.
   2. The stand-in is never the customer's email: fn_customer_email reads it as none, register_customer saves none, the
      app shows none, and the customer table refuses it (customer_email_real_check, 0288). Why: a business or a debt
      reminder must never write to an address nobody reads.
@@ -3035,12 +3038,12 @@ first way in, shown above the email; no email is needed to make an account, and 
   6. A browser that cannot make passkeys (an app's built-in browser, an old phone) shows only the email way, with its
      reason (PASSKEY_UNSUPPORTED); a project with passkeys off answers PASSKEY_UNAVAILABLE and the email way stays.
   7. A passkey login is a customer login like an email code: fn_customer_uid refuses only a password login (0186), never
-     one made with a passkey. Until the account has an email, the name step and Account remind the customer to add one,
+     one made with a passkey. Until the account has an email, Account reminds the customer to add one (the name step too, once a passkey is saved),
      and Delete my account asks for the account's name instead of its email (delete-confirm.ts). Why: a Face ID account
      with no email is lost with its last phone, and it has no email to type.
   Why: typing an email and waiting for a code loses customers at the table; Face ID is one tap, and the phone keeps it.
-  Example: Sara scans the QR code at table 4, taps "Create account with Face ID", looks at her phone, types "Sara", and
-  orders; a month later she adds her email on Account, so her new phone can sign in with a code.
+  Example: Sara scans the QR code at table 4, taps "Use Face ID or fingerprint", closes the empty sheet, types "Sara",
+  taps Start, looks at her phone, and orders; a month later she adds her email on Account, so her new phone can sign in with a code.
 
 ONE LOGIN TWO APPS RULE (closed decision, owner, 2026-11-23): one email login (an email code, EMAIL CODE LOGIN RULE) opens both apps. What the person can
 do depends on the app they signed in with, never on what the login also owns: the business app looks up business (by

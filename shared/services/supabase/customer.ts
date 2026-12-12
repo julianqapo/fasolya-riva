@@ -14,7 +14,7 @@ import { onReturn } from "./live.ts";
 import { sendEmailCode, verifyEmailCode } from "./email-code.ts";
 import { deviceLogin, leaveDevice } from "./device-login.ts";
 import { addPasskey, confirmAddEmailCode, isStandIn, listPasskeys, passkeySupported, removePasskey, sendAddEmailCode, signInWithPasskey,
-  signUpWithPasskey } from "./passkey.ts";
+  startPasskeySignUp } from "./passkey.ts";
 import { newRequestKey } from "../request-key.ts";
 import { supabasePush } from "./push.ts";
 
@@ -82,8 +82,8 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       return s.profile;
     },
     passkeySupported,
-    async signUpWithPasskey() {
-      const s = await read(await signUpWithPasskey(client, `${url}/functions/v1`, publishableKey));
+    async startPasskeySignUp() {
+      const s = await read(await startPasskeySignUp(client, `${url}/functions/v1`, publishableKey));
       if (!s) throw new DbError("SIGNUP_UNAVAILABLE");
       tell(s);
       return s;
