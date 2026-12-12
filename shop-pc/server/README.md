@@ -107,13 +107,15 @@ granted to staff logins.
    HEALTH RULE); a table that differs writes the developer's SYNC_CHECKSUM_MISMATCH row. A change saved meanwhile throws
    the result away and it tries again in an hour.
    **Moving back to the cloud** (SYNC BARRIER): when the cloud says the owner asked (get_sync_position, within 30 seconds),
-   the worker sends what waits while the restaurant works, locks the business once at most 100 changes wait
-   (sync_barrier_lock; the staff app shows "Orders pause…"), sends the rest, compares every table with the cloud
+   the worker sends what waits while the restaurant works, locks the business once at most 100 changes wait and the oldest
+   was never refused by the cloud (sync_barrier_lock, 0284: unpaid or refused, the restaurant keeps working and the move
+   waits; the staff app shows "Orders pause…" once locked), sends the rest, compares every table with the cloud
    (sync_barrier_compare, get_sync_checksum), sends a table that differs again once (sync_barrier_requeue), and only then
    lets the cloud take over (switch_step 'finish_to_cloud') and locks this PC's own copy for good (sync_barrier_end); still different,
    it unlocks and refuses (SYNC_CHECKSUM_MISMATCH); no progress for 5 minutes unlocks too (sync_barrier_progress), also without
    internet and when the comparison keeps failing at the same table (only once the cloud may have taken over, its answer
-   lost, does it stay locked until the cloud answers). Its
+   lost, does it stay locked until the cloud answers). The owner's "Cancel the move" (cancel_move_to_cloud, 0285) reaches it
+   with the position: it locks no more, and a lock already on comes off by its 5 minutes. Its
    progress goes to the owner's card (report_local_server) and to the staff screens here (the setup status's `move`).
    Moved, the PC carries on by itself in cloud mode (`lifecycle.ts`: carryOnForTheCloud; `pairing.ts`: `moved`): the work
    on its own copy stops first, then it prints from the cloud and passes requests on, at the same address. A ticket the

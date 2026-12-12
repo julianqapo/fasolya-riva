@@ -50,6 +50,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('approve_local_server', 'p_id_local_server:row', NULL),
   ('get_local_server_status', '', NULL),
   ('reject_local_server', '', NULL),
+  ('cancel_move_to_cloud', '', NULL),   -- 0285: the owner's own request, from the login
   ('request_local_server', 'p_secret:device', NULL),   -- made by the PC from its own key (SHOP PC SECRET RULE); no login knows it
   ('approve_online_order_cloud', 'p_order_group:row p_rejected:json', '{id,reason}'),
   ('block_customer', 'p_id_business:row p_id_join_table:row p_id_customer_chat:row', NULL),

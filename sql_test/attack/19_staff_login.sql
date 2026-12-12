@@ -116,13 +116,14 @@ SELECT atk.allowed(atk.owner_email(902, '9 minutes', 'otp'), format('SELECT publ
 --   runs on both servers, where the local server has only the POS login (owner's decision 2026-11-23: only closing,
 --   pairing and switching modes need the email login): add_currency, update_currency, delete_currency, set_exchange_rate,
 --   add_staff, update_staff, set_owner_pos_login
---   switches nothing off, so any owner login may do it (SERVER APPROVAL RULE): reject_local_server
+--   switches nothing off, so any owner login may do it (SERVER APPROVAL RULE): reject_local_server; and taking back the owner's
+--   own move back to the cloud (SYNC BARRIER, 0285), after which the business simply stays on its shop PC: cancel_move_to_cloud
 --   a public address that switches nothing off (BUSINESS DIRECTORY RULE): set_business_location
 --   reads only, the Shop PC card (0159): get_local_server_status
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
             AND p.prosrc ~ 'fn_staff_login\(NULL, true\)' AND p.prosrc !~ 'fn_owner_reauth\('
             AND p.proname <> ALL (ARRAY['add_currency', 'update_currency', 'delete_currency', 'set_exchange_rate', 'add_staff',
-                                        'update_staff', 'set_owner_pos_login', 'reject_local_server', 'set_business_location',
+                                        'update_staff', 'set_owner_pos_login', 'reject_local_server', 'cancel_move_to_cloud', 'set_business_location',
                                         'get_local_server_status'])), NULL,
   'S08 GUARD every owner-only function asks for the email login or is listed with its reason');
 SELECT is((SELECT string_agg(f, ', ') FROM unnest(ARRAY['approve_local_server', 'close_business', 'request_mode_switch', 'go_back_to_cloud',

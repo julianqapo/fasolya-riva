@@ -28,8 +28,9 @@
 //     compares each synced table's row count here with the cloud's (get_sync_checksum, a count since 0240); a table that differs writes the
 //     developer's SYNC_CHECKSUM_MISMATCH row. A change saved meanwhile throws the result away; it tries again in an hour.
 //   - The move back to the cloud (SYNC BARRIER): when the cloud says the owner asked (get_sync_position), it sends what
-//     waits while the restaurant keeps working, locks the business once at most 100 changes wait and no app order the cloud
-//     approved is still on its way to a bill here (appOrdersWaiting, orders.ts) (sync_barrier_lock), sends
+//     waits while the restaurant keeps working, locks the business once at most 100 changes wait, the oldest was never refused
+//     by the cloud (unpaid, a row it refuses: nothing could go, 0284) and no app order the cloud approved is still on its way to a
+//     bill here (appOrdersWaiting, orders.ts) (sync_barrier_lock), sends
 //     the rest, compares every table with the cloud, repairs a table that differs once, and only then lets the cloud take
 //     over (switch_step 'finish_to_cloud') and locks this PC's copy for good (sync_barrier_end). No progress for 5 minutes unlocks
 //     (sync_barrier_progress), also without internet, and also when the comparison never gets to its end; never once the cloud may
@@ -193,7 +194,8 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
       return "moved";
     }
     if (pos.switch_requested_to !== "cloud") {
-      // nobody asks for the move any more: a lock still on is taken off by its own 5 minutes, never left for good
+      // nobody asks for the move any more (the owner cancelled it, cancel_move_to_cloud): a lock still on is taken off by its
+      // own 5 minutes, never left for good
       if (mayBeLocked) mayBeLocked = !["unlocked", "timeout"].includes((await asPc<Barrier>("SELECT public.sync_barrier_progress($1, false) AS r", [id])).state);
       move = null; moveTotal = 0; repaired = false; compared = 0;
       return "idle";

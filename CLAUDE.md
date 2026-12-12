@@ -436,7 +436,7 @@ owner row, and her sign-up fails.
   (SUBSCRIPTION RULE), the owner's business location setting (sql/RULES.md: BUSINESS DIRECTORY
   RULE), which search uses, approving or rejecting a new shop PC (Settings → Shop PC, SERVER APPROVAL RULE), "Go back to
   the cloud" while a switch to the shop PC is still going on (Settings → Shop PC, GO BACK TO CLOUD), "Move
-  back to the cloud" (Settings → Shop PC, SYNC BARRIER), and a new shop PC password for the owner (Settings → Username and
+  back to the cloud" and "Cancel the move" (Settings → Shop PC, SYNC BARRIER), and a new shop PC password for the owner (Settings → Username and
   password login, OWNER PASSWORD FROM THE CLOUD RULE). Why the last four: a hybrid business whose shop PC died is moved
   to its new PC from there, a copy that is stuck is stopped there (until then nobody can take an order anywhere), and the move back and a forgotten shop PC password need the owner's email login, which only
   the cloud has.

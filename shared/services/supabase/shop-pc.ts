@@ -91,6 +91,10 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
     async reject() { await call("reject_local_server", {}); },
     async switchToShopPc() { await call("request_mode_switch", { p_to: "hybrid" }); },
     async moveToCloud() { await call("request_mode_switch", { p_to: "cloud" }); },
+    async cancelMove() {
+      // the function's only INVALID_VALUE: no move back to the cloud is going on any more
+      try { await call("cancel_move_to_cloud", {}); } catch (e) { throw e instanceof DbError && e.code === "INVALID_VALUE" ? new DbError("SWITCH_FINISHED") : e; }
+    },
     async goBackToCloud() {
       // the function's only INVALID_VALUE: no switch to the shop PC is going on any more
       try { await call("go_back_to_cloud", {}); } catch (e) { throw e instanceof DbError && e.code === "INVALID_VALUE" ? new DbError("SWITCH_FINISHED") : e; }

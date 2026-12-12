@@ -46,6 +46,7 @@ INSERT INTO gate (fn, g) VALUES
   ('set_my_theme','any_staff'), ('set_my_language','any_staff'), ('read_costs','any_staff'), ('list_stock','any_staff'), ('list_menu_products','any_staff'), ('list_customers','take_payment'), ('list_suppliers','any_staff'), ('list_expenses','expenses'), ('list_logs','any_staff'), ('list_month_ends','view_reports'), ('report_period_sales','view_reports'), ('list_currencies','any_staff'), ('list_printers','any_staff'), ('list_bookings','any_staff'), ('list_closed_bills','corrections'), ('list_app_orders','online_orders'),   -- or manage_customers or corrections (DEBT CUSTOMER READ RULE)
     -- TABLE READ RULE (0124)
   ('request_local_server','any_staff'), ('reject_local_server','owner'), ('get_local_server_status','owner'),   -- SERVER APPROVAL RULE (0095)
+  ('cancel_move_to_cloud','owner'),   -- SYNC BARRIER (0285): takes back the owner's own request, switches nothing off
   ('save_push_subscription','customer'), ('remove_push_subscription','customer'),   -- with p_app = 'customer' (args below)
   ('register_customer','customer'), ('update_my_profile','customer'), ('add_contact','customer'), ('remove_contact','customer'),
   ('add_location','customer'), ('remove_location','customer'), ('join_reservation','customer'), ('leave_table','customer'), ('ask_for_bill','customer'),

@@ -10,7 +10,8 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
   (`approve_local_server`, exactly the PC shown; REAUTH_NEEDED without a fresh email login, SERVER_NOT_PENDING when another PC
   asked since, SERVER_ELSEWHERE for a PC that is another business's server), `reject()` (`reject_local_server`), `switchToShopPc()` (`request_mode_switch('hybrid')`), `goBackToCloud()` (`go_back_to_cloud`, only while that
   switch is still going on, GO BACK TO CLOUD; SWITCH_FINISHED when it is over, SWITCH_BUSY: try again), `moveToCloud()` (`request_mode_switch('cloud')`, SYNC BARRIER;
-  INVALID_VALUE when the business is not on its shop PC). On the shop PC's
+  INVALID_VALUE when the business is not on its shop PC), `cancelMove()` (`cancel_move_to_cloud`, 0285: takes the move back before
+  the cloud took over, any owner login; SWITCH_FINISHED when it is over). On the shop PC's
   own address these answer CLOUD_ONLY: the owner pairs from the cloud address.
 - On the shop PC, its setup page: `setupStatus()` (from another device the PC asks for a staff login, LOGIN_AGAIN; on this
   computer it answers with none), `ask(slug, username, password)`, `startOver()`,

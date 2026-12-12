@@ -116,3 +116,10 @@ test("GO BACK TO CLOUD: the owner stops a switch that is still going on; not wit
   assert.deepEqual([s.syncType, s.switchRequestedTo, s.hasServer], ["cloud", null, false], "the cloud works again, and that PC is switched off");
   assert.equal(await code(phone.db.shopPc.goBackToCloud()), "SWITCH_FINISHED");
 });
+
+test("CANCEL THE MOVE: nothing to cancel on a business that works on the cloud; never by a waiter", { skip }, async () => {
+  assert.equal(await code(supabaseShopPc(await cloud.waiter(), cloud.url, () => {}).cancelMove()), "NO_PERMISSION");
+  assert.equal(await code(phone.db.shopPc.cancelMove()), "SWITCH_FINISHED", "no move back to the cloud is asked");
+  const s = await phone.db.shopPc.status();
+  assert.deepEqual([s.syncType, s.switchRequestedTo], ["cloud", null], "a refusal changes nothing");
+});

@@ -79,7 +79,16 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     on the view-only cloud address: the owner can ask only there. Example: Riva stops using her shop PC at 23:00; her last
     40 changes are sent, the copies match, and at 23:03 the cloud takes over with not one bill lost. If the copies still
     differ after one repair, the move stops and the card says so in red (SWITCH_REFUSED: "contact support"); the button
-    comes back to ask again once someone looked.
+    comes back to ask again once someone looked. The PC locks the shop only when its changes can really go: while the
+    oldest one waiting was refused by the cloud (no paid time left, or a change it refuses), the restaurant keeps working and
+    the move waits (sync_barrier_lock, REFUSED, 0284). Why: the lock then timed out every hour, forever. Example: Riva's paid
+    time ended on 1 December with 40 changes waiting; every hour no waiter could send an order for 5 minutes.
+    While the move is asked and not finished (refused too), **Cancel the move** answers at once (cancel_move_to_cloud, 0285,
+    any owner login: it switches nothing off; no window: asking again undoes it): the business stays on its shop PC, which
+    stops the move within 30 seconds, and orders paused for it start again within 5 minutes. It stays open on the view-only
+    cloud address. Pressed once the move is over: SWITCH_FINISHED. Why: a move that could not finish stayed asked for good,
+    the card said "Moving back to the cloud" and the PC's daily comparison never ran again. Example: Riva decides to keep her
+    shop PC after all; she cancels, and the card shows "The shop PC" again.
     The card follows the shop PC by itself, with no reload (every 3 seconds while it switches, copies or moves, every 30
     while the business works on it), from what the PC reports (report_local_server, 0164): during the copy a bar with
     "46%", "1,380 of 3,000 records" and the time left ("About 3 min left", worked out from how fast the count rises: the

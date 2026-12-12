@@ -398,6 +398,19 @@ INSERT INTO public.sync_queue (id, id_business, table_name, record_id, payload)
   SELECT 9500000 + g, 1, 'place', 1, '{"id": 1}' FROM generate_series(1, 101) g;
 SELECT test.eq(public.sync_barrier_lock(1, now()) ->> 'reason', 'DRAINING', 'more than 100 changes waiting: the restaurant keeps working');
 DELETE FROM public.sync_queue WHERE id = 9500101;
+-- 0284: the oldest change waiting was refused by the cloud (no paid time left, a row it refuses, no internet): nothing behind
+-- it can go, so the move waits and the restaurant keeps working; once that change went, it locks as before
+INSERT INTO public.sync_queue (id, id_business, table_name, record_id, payload) VALUES (9500000, 1, 'place', 1, '{"id": 1}');
+SELECT public.fail_sync_row(1, 9500000, 'SUBSCRIPTION_EXPIRED: no paid time left');
+SELECT test.eq(public.sync_barrier_lock(1, now()), '{"state": "waiting", "reason": "REFUSED", "pending": 101}'::jsonb,
+  'the oldest change refused: the move waits, nothing could be sent under a lock');
+SELECT test.eq((SELECT is_lockdown_mode FROM public.business_sync WHERE id_business = 1), false, 'the restaurant keeps working');
+UPDATE public.sync_queue SET attempts = 0 WHERE id = 9500000;
+SELECT public.fail_sync_row(1, 9500050, 'SYNC_ROW_FAILED: a row behind it');
+SELECT test.eq(public.sync_barrier_lock(1, now()) ->> 'reason', 'DRAINING', 'only the oldest decides: a refused row behind it is reached in order');
+UPDATE public.sync_queue SET attempts = 0, next_attempt_at = now(), last_error = NULL WHERE id = 9500050;
+UPDATE public.sync_queue SET attempts = 1 WHERE id = 9500000;
+UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE id = 9500000;   -- the cloud took it at last (paid)
 UPDATE public.business_sync SET is_log_download_done = false WHERE id_business = 1;
 SELECT test.eq(public.sync_barrier_lock(1, now()) ->> 'reason', 'LOG', 'the old Log rows still arriving: wait');
 UPDATE public.business_sync SET is_log_download_done = true, consecutive_failed_lockdowns = 2, last_lockdown_failure_at = now() - interval '10 minutes'

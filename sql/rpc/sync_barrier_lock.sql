@@ -5,11 +5,16 @@
 --            (the cloud's business_sync.switch_requested_to = 'cloud') is in place. It locks the business (is_lockdown_mode:
 --            every write is refused, SYNC_LOCKDOWN) only once at most 100 changes wait to be sent, no product photo waits to
 --            upload and the old Log rows are all here; until then the restaurant keeps working while the queue drains.
+--            Not while the oldest change waiting was refused by the cloud and is not sent yet (sync_queue.attempts > 0, 0284):
+--            nothing behind it can go, so a lock would only stop the restaurant for 5 minutes and time out. Why: an unpaid
+--            business (SUBSCRIPTION_EXPIRED) or one change the cloud keeps refusing locked the shop for 5 minutes every hour,
+--            forever. Example: Riva's paid time ended on 1 December with 40 changes waiting; she asked to move back, and every
+--            hour no waiter could send an order for 5 minutes. It locks as soon as that change goes.
 --            Not again within an hour after 2 timeouts in a row (step 5), and not again after the copies were found to
 --            differ (step 4c) until the owner asks again (a later p_requested_at): a person must look first.
 -- INPUTS:    the business (the shop PC's own); when the owner asked (the cloud's switch_requested_at)
--- OUTPUT:    {"state": "locked" | "moved" | "replaced" | "refused" | "waiting", "reason": DRAINING | PHOTOS | LOG | COOLDOWN
---            (waiting only), "pending": changes waiting}
+-- OUTPUT:    {"state": "locked" | "moved" | "replaced" | "refused" | "waiting", "reason": DRAINING | REFUSED | PHOTOS | LOG |
+--            COOLDOWN (waiting only), "pending": changes waiting}
 -- TABLES:    business, business_sync (lock, update), sync_queue, product_img, system_error_log (read)
 -- LOCKS:     the business lock (pg_advisory_xact_lock(id_business), the one every write takes first), then the business_sync row:
 --            a write in progress finishes first, every later one sees the lock (LOCK BEFORE READ)
@@ -46,6 +51,8 @@ BEGIN
     WHEN s.consecutive_failed_lockdowns >= 2 AND s.last_lockdown_failure_at > pg_catalog.now() - interval '1 hour' THEN 'COOLDOWN'
     WHEN NOT s.is_log_download_done THEN 'LOG'
     WHEN EXISTS (SELECT 1 FROM public.product_img WHERE id_business = p_id_business AND local_path IS NOT NULL AND NOT is_uploaded) THEN 'PHOTOS'
+    -- the oldest change waiting was refused (unpaid, a row the cloud refuses, no internet): nothing behind it can go (0284)
+    WHEN (SELECT attempts FROM public.sync_queue WHERE id_business = p_id_business AND status <> 'completed' ORDER BY id LIMIT 1) > 0 THEN 'REFUSED'
     WHEN v_n > 100 THEN 'DRAINING' END;
   IF v_reason IS NOT NULL THEN
     RETURN pg_catalog.jsonb_build_object('state', 'waiting', 'reason', v_reason, 'pending', v_n);

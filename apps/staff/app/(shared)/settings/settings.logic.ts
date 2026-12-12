@@ -219,6 +219,15 @@ export function useSettings(t: T) {
     await runBiz(() => db.shopPc.moveToCloud(), t("toast.pc_move"));
     void loadPc();
   }, [runBiz, db, t, loadPc]);
+  // the move back to the cloud taken back before the shop PC finished it: the business stays on its shop PC (no window: asking
+  // again undoes it, as saying no to a waiting PC)
+  const cancelMove = useCallback(async () => {
+    if (busy) return;
+    setBusy(true);
+    try { await withTimeout(db.shopPc.cancelMove()); toast(t("toast.pc_cancel_move")); }
+    catch (e) { toast(t(errorKey(errorCode(e)))); }
+    finally { setBusy(false); void loadPc(); }
+  }, [busy, db, toast, t, loadPc]);
   // GO BACK TO CLOUD: the switch is stopped; who is signed in is read again, so this screen is not view only any more
   const backPc = useCallback(async () => {
     await runBiz(() => db.shopPc.goBackToCloud(), t("toast.pc_back"));
@@ -291,7 +300,7 @@ export function useSettings(t: T) {
     loc, setLoc: <K extends keyof typeof loc>(k: K, v: (typeof loc)[K]) => { setLoc((l) => ({ ...l, [k]: v })); setProblem(null); }, cities, locate, saveLocation,
     pos, posChecks: passwordChecks(pos.password), setPos: <K extends keyof typeof pos>(k: K, v: (typeof pos)[K]) => { setPos((p) => ({ ...p, [k]: v })); setProblem(null); }, savePos, savePosReset,
     noteText, setNoteText: (v: string) => { setNoteText(v); setProblem(null); }, saveNote, removeNote, removing,
-    pc, pcError, approvePc, rejectPc, switchPc, movePc, backPc, pcVer, updatePc,
+    pc, pcError, approvePc, rejectPc, switchPc, movePc, cancelMove, backPc, pcVer, updatePc,
   };
 }
 export type SettingsState = ReturnType<typeof useSettings>;

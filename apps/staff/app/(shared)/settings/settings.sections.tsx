@@ -350,6 +350,8 @@ function ShopPcCard({ t, language, s, touch }: P) {
   const canSwitch = pc.hasServer && !pc.pending && pc.syncType === "cloud" && pc.switchRequestedTo === null;
   // back to the cloud from the shop PC (SYNC BARRIER step 1); asked again after a refusal, once someone looked
   const canMove = pc.hasServer && pc.syncType === "hybrid" && (pc.switchRequestedTo === null || pc.syncProblem === "SWITCH_REFUSED");
+  // the move back to the cloud asked and not finished: taken back, the business stays on its shop PC (also after a refusal)
+  const canCancelMove = pc.syncType === "hybrid" && pc.switchRequestedTo === "cloud";
   // the switch to the shop PC is still going on, and the copy is stuck or not wanted after all (GO BACK TO CLOUD)
   const canGoBack = pc.switchRequestedTo === "hybrid";
   const photos = pc.photos ? photoBar(pc.photos) : null;
@@ -370,6 +372,8 @@ function ShopPcCard({ t, language, s, touch }: P) {
         onClick={(e) => s.openBiz("approve_pc", e.currentTarget.getBoundingClientRect())}>{t("shoppc.approve")}</Button>}
       {canSwitch && <Button variant="primary" touch={touch} data-help="pc-switch"
         onClick={(e) => s.openBiz("switch_pc", e.currentTarget.getBoundingClientRect())}>{t("shoppc.switch")}</Button>}
+      {canCancelMove && <Button touch={touch} viewOnlyOk loading={s.busy} data-help="pc-cancel-move" onClick={() => void s.cancelMove()}>
+        {t("shoppc.cancel_move")}</Button>}
       {canMove && <Button touch={touch} viewOnlyOk data-help="pc-move"
         onClick={(e) => s.openBiz("move_pc", e.currentTarget.getBoundingClientRect())}>{t("shoppc.move")}</Button>}
       {canGoBack && <Button touch={touch} viewOnlyOk data-help="pc-back"

@@ -40,6 +40,7 @@ const entries: HelpEntry[] = [
       warnings: ["help.pc_move.warning"], needs: [OWNER] },
     { id: "pc-move-confirm", title: "shoppc.move", summary: "help.pc_move.summary", steps: ["help.pc_move.step.1", "help.pc_move.step.2"],
       warnings: ["help.pc_move.warning"], needs: [OWNER] },
+    { id: "pc-cancel-move", title: "shoppc.cancel_move", summary: "help.pc_cancel_move.summary", steps: ["help.pc_cancel_move.step.1"], needs: [OWNER] },
     { id: "pc-back", title: "shoppc.back", summary: "help.pc_back.summary", steps: ["help.pc_back.step.1", "help.pc_back.step.2"],
       warnings: ["shoppc.back_lost"], needs: [OWNER] },
     { id: "pc-back-confirm", title: "shoppc.back", summary: "help.pc_back.summary", steps: ["help.pc_back.step.1", "help.pc_back.step.2"],

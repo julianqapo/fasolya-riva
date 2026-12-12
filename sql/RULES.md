@@ -4453,7 +4453,8 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
   Why: the sync worker once used (id_business) too, which would have made every staff write wait for the worker and frozen the business.
   Limit: the two-number form takes 32-bit numbers, so business ids must stay below 2,147,483,647.
 1. The owner requests the switch. The request is stored in business_sync.switch_requested_to = 'cloud'. Nothing is locked, sync_type does not change yet, and the business keeps operating while the worker drains sync_queue.
-2. When the number of 'pending' rows is 100 or fewer AND no image is waiting to upload (no product_img row with local_path IS NOT NULL AND is_uploaded = false) AND business_sync.is_log_download_done = true, the worker sets business_sync.is_lockdown_mode = true (and lockdown_started_at, lockdown_pending_at_start). It does NOT change sync_type yet, so a timeout at step 5 can fully unlock. Every write is rejected (fn_block_on_lockdown) and staff see a blocking screen. This stops new rows from entering the queue during the final drain.
+2. When the number of 'pending' rows is 100 or fewer AND the oldest of them was never refused by the cloud (its sync_queue.attempts = 0, 0284) AND no image is waiting to upload (no product_img row with local_path IS NOT NULL AND is_uploaded = false) AND business_sync.is_log_download_done = true, the worker sets business_sync.is_lockdown_mode = true (and lockdown_started_at, lockdown_pending_at_start). It does NOT change sync_type yet, so a timeout at step 5 can fully unlock. Every write is rejected (fn_block_on_lockdown) and staff see a blocking screen. This stops new rows from entering the queue during the final drain.
+   Why the refused condition: nothing behind a refused row can go (they are sent in order), so a lock would only stop the restaurant until step 5 unlocks it, and again every hour. Example: Riva's paid time ended on 1 December (business.subscribed_until) with 40 changes waiting; the cloud refused every batch (SUBSCRIPTION_EXPIRED), and every hour no waiter could send an order for 5 minutes. Now the move waits, the restaurant works, and it locks as soon as that row goes (she pays, or a fix reaches the row). A row refused during the lock still ends it by step 5, once; the next lock waits for that row.
    Why the Log condition: while old Log rows are still downloading after a local start, Log differs from the cloud on purpose, so the comparison in step 4 would refuse the switch. Waiting BEFORE locking keeps the restaurant working meanwhile.
    The image check and the lock are done in ONE transaction that first takes the business lock (pg_advisory_xact_lock(id_business)), the same lock every write takes first (fn_block_on_lockdown). So a photo added at that moment is either already counted (and the lock waits) or is blocked by the lock.
    Why wait for images: an image file is not a row; it is uploaded separately and the upload worker then sets is_uploaded = true. After the switch the local server is read-only forever, so that update could never happen again and a file still waiting on the local disk would never reach the cloud. The cloud would show a placeholder for that dish forever.
@@ -4507,7 +4508,15 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
    They also count when nobody asks for the move any more while the business is still locked: the lock comes off.
    For the same reason finishing b after the cloud took over never runs the 5-minute unlock.
 BUILT (0171-0172, 2026-12-01): the owner's "Move back to the cloud" (Settings → Shop PC, request_mode_switch('cloud'),
-  the owner's fresh email login; enabled on the view-only cloud address, it exists only there). The shop PC's sync worker
+  the owner's fresh email login; enabled on the view-only cloud address, it exists only there).
+  CANCEL THE MOVE (0285, 2026-12-11): until the cloud took over, the owner may take the request back (Settings → Shop PC,
+  "Cancel the move", cancel_move_to_cloud: any owner login, since it switches nothing off; also after a refusal, step 4c).
+  The cloud clears switch_requested_to in one compare-and-set under the business lock; switch_step('finish_to_cloud') needs
+  the request, so the two never both happen. The shop PC reads it with its position within 30 seconds, locks no more for
+  it, and a lock already on comes off by step 5 (5 minutes after the last change it was sending went; usually 5 minutes, longer
+  only while a repaired table, step 4b, is still being sent). Why: a move that could not finish stayed asked for good:
+  the card said "Moving back to the cloud" and the daily comparison never ran again (SYNC HEALTH RULE). Example: Riva asks
+  to move back while unpaid, then decides to keep her shop PC; nothing could take the request away. The shop PC's sync worker
   learns of the request from get_sync_position (before every batch, so within 30 seconds) and runs the steps one a round:
   sync_barrier_lock (steps 1-2; not again after a refusal until the owner asks again, a later switch_requested_at),
   sync_barrier_progress (steps 3 and 5), sync_barrier_compare and sync_barrier_requeue (step 4a-b, one table a cloud call,

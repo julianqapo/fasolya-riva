@@ -483,7 +483,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [start_sync_comparison](rpc/start_sync_comparison.sql) — (local) the daily comparison: due today?, nothing in flight?, which tables and columns
 - [finish_sync_comparison](rpc/finish_sync_comparison.sql) — (local) the daily comparison: this PC's checksums against the cloud's; SYNC_CHECKSUM_MISMATCH per table that differs, the day marked done
 - [fn_sync_compare_columns](rpc/fn_sync_compare_columns.sql) — (local, internal) the tables and columns the daily comparison covers
-- [sync_barrier_lock](rpc/sync_barrier_lock.sql) — (local) the move back to the cloud, steps 1-2: lock once at most 100 changes wait, no photo waits and the Log is here
+- [sync_barrier_lock](rpc/sync_barrier_lock.sql) — (local) the move back to the cloud, steps 1-2: lock once at most 100 changes wait, the oldest is not refused (0284), no photo waits and the Log is here
 - [sync_barrier_progress](rpc/sync_barrier_progress.sql) — (local) the move back to the cloud, steps 3 and 5: changes left, progress, the 5-minute timeout
 - [sync_barrier_compare](rpc/sync_barrier_compare.sql) — (local) the move back to the cloud, step 4a: the tables that differ from the cloud
 - [sync_barrier_requeue](rpc/sync_barrier_requeue.sql) — (local) the move back to the cloud, step 4b: a table that differs is sent again once, whole
@@ -511,6 +511,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [reject_local_server](rpc/reject_local_server.sql) — (cloud) the owner says no to the waiting PC; nothing else changes (SERVER APPROVAL RULE)
 - [request_mode_switch](rpc/request_mode_switch.sql) — (cloud) the owner asks to switch to hybrid or to cloud
 - [go_back_to_cloud](rpc/go_back_to_cloud.sql) — (cloud) the owner cancels a switch to hybrid in progress; the cloud id counters move past its ids first (0142)
+- [cancel_move_to_cloud](rpc/cancel_move_to_cloud.sql) — (cloud) the owner takes back a move back to the cloud the shop PC has not finished; the business stays on its shop PC (0285)
 - [switch_step](rpc/switch_step.sql) — (cloud) the local server's freeze / started / finish steps of a mode switch; the finish approves waiting orders already on a bill (0078); the finish first moves the cloud id counters past the business's ids (0142)
 - [fn_move_cloud_counters](rpc/fn_move_cloud_counters.sql) — (cloud) moves every synced table's shared id counter past one business's highest id, each table locked for a moment, before the cloud writes for it again (SYNC BARRIER step 4a, GO BACK TO CLOUD)
 - [mark_lines_printed](rpc/mark_lines_printed.sql) — marks lines printed after the printer accepted them (print worker)
@@ -944,3 +945,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0281_share_with_change_back](migrations/0281_share_with_change_back.sql) — both: a payment for one share takes what it pays for also with all the change back, so change in another currency counts against the share and the debt or write-off typed still closes the bill (CHANGE CURRENCY RULE)
 - [0282_booking_ends_with_its_bill](migrations/0282_booking_ends_with_its_bill.sql) — both: a booking's deposit bill closing ends the booking (cancelled before its time, no-show after), and ends those already left pending (BOOKING ENDS WITH ITS BILL RULE)
 - [0283_recount_without_dead_alarms](migrations/0283_recount_without_dead_alarms.sql) — both: the nightly recount (fn_reconcile_fix) loses six "IF false" copies of the closed bill's CLOSED_BILL_UNBALANCED alarm that could never run; nothing it does changes
+- [0284_move_waits_for_a_refused_change](migrations/0284_move_waits_for_a_refused_change.sql) — local: sync_barrier_lock waits (REFUSED) while the oldest change waiting was refused by the cloud, so a move that cannot send never locks the shop
+- [0285_cancel_move_to_cloud](migrations/0285_cancel_move_to_cloud.sql) — cloud: cancel_move_to_cloud, the owner takes back a move back to the cloud

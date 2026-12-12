@@ -1,7 +1,7 @@
 -- sql_test/attack/47_move_to_cloud.sql — the cloud's side of the move back to the cloud (0171, SYNC BARRIER): the shop PC
 -- learns of the owner's request from get_sync_position; the owner's card follows the move ("move": changes sent of those to
 -- send, as the PC reports them) and says SWITCH_REFUSED once the PC's refusal reached the cloud's log; OUT_OF_TOUCH keeps
--- working during the move. The shop PC's own steps (0172, local only) are checked here to be absent; what they do is
+-- working during the move; the owner may cancel it until the cloud took over (M06, 0285). The shop PC's own steps (0172, local only) are checked here to be absent; what they do is
 -- checked by sql_test/70_sync.sql, the last step on the cloud (switch_step 'finish_to_cloud') by 10_modes_and_consistency.sql and
 -- 29_switch_counters.sql.
 BEGIN;
@@ -55,6 +55,33 @@ SELECT isnt(pg_temp.card() ->> 'sync_problem', 'SWITCH_REFUSED', 'M04 a refusal 
 SELECT is(pg_temp.card() ->> 'sync_problem', 'OUT_OF_TOUCH', 'M04 (still silent)');
 -- another business's refusal is not 901's
 SELECT is(atk.val(atk.owner(902), 'SELECT public.get_local_server_status()') ->> 'sync_problem', NULL, 'M04 902 sees nothing of 901');
+
+-- M06 CANCEL THE MOVE (0285): the owner takes the request back, also after a refusal; the PC sees no request, the card no move,
+-- and the cloud's last step can no longer finish it. Nobody else may, and nothing of another business moves
+UPDATE public.system_error_log SET created_at = now() WHERE id_business = 901 AND error_code = 'SYNC_CHECKSUM_MISMATCH';
+SELECT is(pg_temp.card() ->> 'sync_problem', 'SWITCH_REFUSED', 'M06 setup: the move was refused at this request');
+SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.cancel_move_to_cloud()', 'NO_PERMISSION', 'M06 staff with every permission cannot cancel it');
+SELECT atk.refused(:'pc', 'SELECT public.cancel_move_to_cloud()', 'NO_PERMISSION', 'M06 nor the shop PC itself');
+SELECT atk.refused(atk.owner(902), 'SELECT public.cancel_move_to_cloud()', 'INVALID_VALUE', 'M06 902 asked for nothing: refused');
+SELECT is((SELECT switch_requested_to FROM public.business_sync WHERE id_business = 901), 'cloud', 'M06 901''s request untouched by 902');
+SELECT atk.allowed(atk.owner(901), 'SELECT public.cancel_move_to_cloud()', 'M06 allowed: the owner cancels (any owner login: it switches nothing off)');
+SELECT is(atk.val(:'sync', 'SELECT public.get_sync_position()') ->> 'switch_requested_to', NULL, 'M06 the PC sees no request any more');
+SELECT is(pg_temp.card() ->> 'switch_requested_to', NULL, 'M06 the card: no move');
+SELECT is(pg_temp.card() -> 'move', 'null'::jsonb, 'M06 no move bar');
+SELECT isnt(pg_temp.card() ->> 'sync_problem', 'SWITCH_REFUSED', 'M06 the refusal goes with the request');
+SELECT atk.refused(:'pc', $$SELECT public.switch_step('finish_to_cloud')$$, 'INVALID_VALUE', 'M06 the cloud''s last step can no longer finish it');
+SELECT is((SELECT sync_type::text FROM public.business WHERE id = 901), 'hybrid', 'M06 the business stays on its shop PC');
+SELECT atk.refused(atk.owner(901), 'SELECT public.cancel_move_to_cloud()', 'INVALID_VALUE', 'M06 cancelled twice (two tablets)');
+-- a switch to the shop PC under way is not this function's (GO BACK TO CLOUD does that)
+UPDATE public.business_sync SET switch_requested_to = 'hybrid' WHERE id_business = 902;
+SELECT atk.refused(atk.owner(902), 'SELECT public.cancel_move_to_cloud()', 'INVALID_VALUE', 'M06 a switch to the shop PC is not cancelled here');
+SELECT is((SELECT switch_requested_to FROM public.business_sync WHERE id_business = 902), 'hybrid', 'M06 that switch untouched');
+UPDATE public.business_sync SET switch_requested_to = NULL WHERE id_business = 902;
+-- asked again and finished: nothing left to cancel
+SELECT atk.allowed(atk.owner_email(901), $$SELECT public.request_mode_switch('cloud')$$, 'M06 the owner asks again');
+SELECT atk.allowed(:'pc', $$SELECT public.switch_step('finish_to_cloud')$$, 'M06 the cloud takes over');
+SELECT atk.refused(atk.owner(901), 'SELECT public.cancel_move_to_cloud()', 'INVALID_VALUE', 'M06 the move is over: nothing to cancel');
+SELECT is((SELECT sync_type::text FROM public.business WHERE id = 901), 'cloud', 'M06 and the cloud stays the writer');
 
 -- M05 the shop PC's own steps are not on the cloud: they take the business as an input
 SELECT is(to_regprocedure(f), NULL, 'M05 not on the cloud: ' || f)

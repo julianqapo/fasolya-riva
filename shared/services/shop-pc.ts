@@ -115,6 +115,10 @@ export interface ShopPcDb {
   /** Moves the business back to the cloud (SYNC BARRIER): the shop PC sends what waits, the two copies are compared, then
    *  the cloud takes over. Errors: REAUTH_NEEDED, INVALID_VALUE (already on the cloud), NO_PERMISSION. */
   moveToCloud(): Promise<void>;
+  /** Takes back the move back to the cloud before the shop PC finished it (`switchRequestedTo` 'cloud'): the business stays
+   *  on its shop PC, which stops the move within 30 seconds; a lock already on comes off within 5 minutes. Errors:
+   *  SWITCH_FINISHED (the move is over: the cloud took over, or it was taken back already), NO_PERMISSION. */
+  cancelMove(): Promise<void>;
   /** GO BACK TO CLOUD, while a switch to the shop PC is still going on (`switchRequestedTo` 'hybrid'): the cloud takes orders
    *  again at once, and that PC is switched off at its next word with the cloud. Errors: REAUTH_NEEDED, SWITCH_FINISHED (the
    *  switch is over: the PC took over, or it was stopped already), SWITCH_BUSY (try again), NO_PERMISSION. */
