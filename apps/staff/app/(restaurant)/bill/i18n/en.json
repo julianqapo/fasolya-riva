@@ -115,7 +115,7 @@
   "close.too_much": "The debt and write-off are {n} more than what is left. Lower them.",
   "error.ORDER_NOT_READY": "The kitchen has not finished this order yet.",
   "error.NOTE_REQUIRED": "Write why it is written off.",
-  "error.CUSTOMER_INACTIVE": "This customer was removed. Choose another one.",
+  "error.CUSTOMER_INACTIVE": "This customer is inactive: no new debts. To allow it, turn on Active in Customers → Edit, or take the payment now.",
   "error.DEBT_NEEDS_INTERNET": "Without internet we can't read this guest's answer. Take a payment, or put it on a customer by name and phone.",
   "error.DEBT_ALREADY_PAID": "Part of this debt was already paid. Cancel that payment first, then try again.",
   "error.CUSTOMER_REMOVED": "This customer was removed, so their debt can no longer change. Nothing was changed.",

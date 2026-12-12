@@ -76,7 +76,8 @@ the period under the large title, the search and the list, then the bill with Ba
 
 ## Answers
 INVALID_VALUE, NOT_FOUND, NOTE_REQUIRED, INSUFFICIENT_FUNDS, TIPS_EXCEEDED, CHANGE_NEEDS_CASH (a cash payment that gave change
-cannot become card or transfer: cancel it and take it again; before, "Something went wrong"), CUSTOMER_INACTIVE,
+cannot become card or transfer: cancel it and take it again; before, "Something went wrong"), CUSTOMER_INACTIVE (a debt moved onto an inactive customer: "turn on Active in
+Customers → Edit, or choose another customer"; before, it said "removed"),
 DEBT_ALREADY_PAID, ALREADY_CANCELLED, RATE_MISSING, CURRENCY_INACTIVE (fixing a
 payment whose currency the owner has turned off: "turn it on again in Settings", 0260; why: it said "changed on another
 device" while the currency was only off. Example: Ahmed's $50 card payment, dollars off, fixed to cash), and the page's own

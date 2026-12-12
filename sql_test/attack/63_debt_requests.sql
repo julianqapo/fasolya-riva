@@ -109,6 +109,23 @@ SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.remove_debt_reque
 SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.remove_debt_request(%s)', :r0), 'BILL_CLOSED', 'N36 remove on a closed bill');
 SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.ask_debt(%s, 1500)', :j5), 'BILL_CLOSED', 'N36 ask on a closed bill');
 
+-- an inactive customer takes no new debt: refused when asked, before their phone is (0287). Example: the owner turned
+-- Omar's Active off; he sat down with the app, said yes to 30,000, and only Close refused it.
+SELECT id AS bc1 FROM public.business_customer WHERE id_business = 901 AND id_customer = atk.c(1) AND NOT is_deleted \gset
+SELECT atk.allowed(atk.cust(atk.c(1)), format('SELECT public.join_reservation(901, 5001, %L)',
+  (SELECT join_token FROM public.reservation WHERE id_business = 901 AND id = 5001)), 'N36 setup: c1 sits at bill 5001');
+SELECT id AS j1b FROM public.join_table WHERE id_business = 901 AND id_customer = atk.c(1) AND NOT is_discharged \gset
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.update_business_customer(%s, 'Customer c1 Hassan', '07722222222', NULL, false, false)$$, :bc1),
+  'N36 setup: the owner turns c1''s Active off');
+SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.ask_debt(%s, 1500)', :j1b), 'CUSTOMER_INACTIVE',
+  'N36 an inactive customer is not asked, and their phone gets nothing');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.update_business_customer(%s, 'Customer c1 Hassan', '07722222222', NULL, true, false)$$, :bc1),
+  'N36 setup: Active on again');
+SELECT (atk.val(atk.staff(901, 5003), format('SELECT public.ask_debt(%s, 1500)', :j1b)) ->> 'id')::bigint AS r6 \gset
+SELECT is((SELECT status FROM public.debt_request WHERE id_business = 901 AND id = :r6), 'pending', 'N36 active again: the question goes');
+SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.remove_debt_request(%s)', :r6), 'N36 setup: the question taken back');
+SELECT atk.allowed(atk.cust(atk.c(1)), 'SELECT public.leave_table(901)', 'N36 setup: c1 leaves bill 5001');
+
 -- bill 5001: taken back after a confirmation, denied, and the customer deleting the account
 SELECT (atk.val(atk.cust(atk.c(2)), $$SELECT public.add_contact('07733333333')$$) ->> 'id')::bigint AS ph2 \gset
 SELECT (atk.val(atk.staff(901, 5003), format('SELECT public.ask_debt(%s, 1500)', atk.ctx('join_c2'))) ->> 'id')::bigint AS r2 \gset

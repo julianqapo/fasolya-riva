@@ -5621,6 +5621,9 @@ with the app exists only once the customer agreed to it on their phone. The bill
   2. Staff ask one of them for an amount (ask_debt, take_payment): a debt_request row (cloud only, never synced), 'pending',
      and a push "Riva asks you to confirm a debt of 10,000 IQD" (PUSH RULE). One open request per guest (DEBT_ALREADY_ASKED);
      a guest who left the table is not asked (CUSTOMER_LEFT); a closed bill neither (BILL_CLOSED).
+     Nor a guest who is an inactive customer of this business (CUSTOMER_INACTIVE, 0287), since step 5 would refuse their
+     debt. Why here: otherwise they say yes on their phone for nothing. Example: the owner turned Omar's Active off; Omar
+     confirmed 30,000 and Close refused it. The message says how to allow it: Active on in Customers → Edit, or take payment.
   3. The customer confirms, choosing one of their own phones the business may call, or denies (answer_debt_request, the
      bell in the customer app). The same answer again answers the same; the other answer afterwards is
      DEBT_ALREADY_ANSWERED; a request that ended is DEBT_REQUEST_ENDED; confirming without a phone is PHONE_REQUIRED.

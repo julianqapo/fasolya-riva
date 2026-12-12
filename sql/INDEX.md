@@ -447,7 +447,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [list_my_debt_requests](rpc/list_my_debt_requests.sql) — (cloud) the debts places ask this customer to confirm, for the bell's cards (DEBT CONFIRMED FIRST RULE)
 - [answer_debt_request](rpc/answer_debt_request.sql) — (cloud) the customer confirms (sharing one of their phones and their name) or denies a debt a place asks (DEBT CONFIRMED FIRST RULE)
 - [fn_bill_debts](rpc/fn_bill_debts.sql) — (cloud) what list_bill_debts and list_bill_debts_server answer: seats by nickname, requests, name and phone only once confirmed
-- [fn_ask_debt](rpc/fn_ask_debt.sql) — (cloud) the shared part of ask_debt and ask_debt_server: checks the seat, the bill and the amount, saves the request
+- [fn_ask_debt](rpc/fn_ask_debt.sql) — (cloud) the shared part of ask_debt and ask_debt_server: checks the seat, the bill, the amount and that the guest is not an inactive customer, saves the request
 - [fn_remove_debt_request](rpc/fn_remove_debt_request.sql) — (cloud) the shared part of remove_debt_request and remove_debt_request_server
 - [fn_debt_request_read](rpc/fn_debt_request_read.sql) — (cloud) one debt request of one bill, for close_bill and the debt guard, read from debt_request
 - [fn_debt_request_read (local)](rpc/fn_debt_request_read_local.sql) — (local) the shop PC's half: reads app.bill_debts, set by the shop PC program from read_bill_debts; else DEBT_NEEDS_INTERNET
@@ -949,3 +949,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0284_move_waits_for_a_refused_change](migrations/0284_move_waits_for_a_refused_change.sql) — local: sync_barrier_lock waits (REFUSED) while the oldest change waiting was refused by the cloud, so a move that cannot send never locks the shop
 - [0285_cancel_move_to_cloud](migrations/0285_cancel_move_to_cloud.sql) — cloud: cancel_move_to_cloud, the owner takes back a move back to the cloud
 - [0286_list_stock_outs](migrations/0286_list_stock_outs.sql) — both: list_stock_outs, one product's stock outs 50 a page on Inventory (TABLE READ RULE)
+- [0287_ask_debt_refuses_inactive_customer](migrations/0287_ask_debt_refuses_inactive_customer.sql) — cloud: fn_ask_debt refuses a guest who is an inactive customer (CUSTOMER_INACTIVE) before their phone is asked (DEBT CONFIRMED FIRST RULE)

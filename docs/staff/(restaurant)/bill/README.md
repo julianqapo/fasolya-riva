@@ -98,7 +98,8 @@ kitchen, what was paid, what is left, and closing it.
 - **A debt on a guest with the app** (DEBT CONFIRMED FIRST RULE): the Debt part lists first "At this table": everyone who
   joined the bill, by the nickname the other guests see, never a phone or an email (list_bill_debts; on a hybrid shop PC the
   PC passes it on, shop-pc/server/src/cloud/debts.ts). Tapping a guest and **Ask to confirm** sends the amount typed to their
-  phone (ask_debt): the row says "Waiting for their answer" and the window reads it again every 10 seconds. Once they
+  phone (ask_debt; a guest who is an inactive customer is refused at once, CUSTOMER_INACTIVE: "turn on Active in Customers → Edit, or take the
+  payment now", so their phone is never asked for a debt Close would refuse): the row says "Waiting for their answer" and the window reads it again every 10 seconds. Once they
   confirm, the row shows their name and the phone they chose to share, and Close puts the debt on them (a business customer
   made from the request; if that name is another customer's, the full name is asked: CUSTOMER_NAME_TAKEN). A denial says
   so. **✕** takes the request back while the bill is open (remove_debt_request), waiting, confirmed or denied; a shared

@@ -73,7 +73,7 @@
   "error.NOTE_REQUIRED": "Write why, like Cold food.",
   "error.INSUFFICIENT_FUNDS": "Not enough cash in the drawer. Give it back by card or transfer.",
   "error.CHANGE_NEEDS_CASH": "This payment gave change back, so it was cash: it can't become card or transfer.",
-  "error.CUSTOMER_INACTIVE": "This customer was removed. Choose another one.",
+  "error.CUSTOMER_INACTIVE": "This customer is inactive: no new debts. To allow it, turn on Active in Customers → Edit, or choose another customer.",
   "error.DEBT_ALREADY_PAID": "Part of this debt was already paid. Cancel that payment first, then try again.",
   "error.TIPS_EXCEEDED": "That is more than the tips in the drawer.",
   "error.ALREADY_CANCELLED": "This was already cancelled. The page has been refreshed.",
