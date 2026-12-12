@@ -86,8 +86,9 @@ export async function signJwt(claims: object, k: SigningKey): Promise<string> {
   return `${head}.${body}.${b64url(sig)}`;
 }
 
-/** Which pages may read the answer: the staff app's own addresses, and this computer while developing. */
+/** Which pages may read the answer: the staff app's own addresses, and this computer while developing, also as
+ *  <type>.localhost (CLAUDE.md section 1: the address picks the type there too). */
 export function allowedOrigin(origin: string | null): string | null {
   if (!origin) return null;
-  return /^https:\/\/([a-z0-9-]+\.)*fasolya\.com$/.test(origin) || /^http:\/\/localhost:\d+$/.test(origin) ? origin : null;
+  return /^https:\/\/([a-z0-9-]+\.)*fasolya\.com$/.test(origin) || /^http:\/\/([a-z0-9-]+\.)?localhost:\d+$/.test(origin) ? origin : null;
 }

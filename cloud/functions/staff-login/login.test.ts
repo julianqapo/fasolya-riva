@@ -40,8 +40,9 @@ test("the signature is ES256 with the imported key's kid, and the key's public h
     JSON.stringify({ ...jwk, crv: "P-384" })]) assert.equal(await readSigningKey(bad), null, String(bad));
 });
 test("only the staff app's addresses may read the answer", () => {
-  for (const ok of ["https://restaurant.fasolya.com", "https://riva.local.fasolya.com", "http://localhost:3100"]) assert.equal(allowedOrigin(ok), ok);
-  for (const bad of ["https://fasolya.com.evil.example", "https://evilfasolya.com", "http://restaurant.fasolya.com", null]) assert.equal(allowedOrigin(bad), null);
+  for (const ok of ["https://restaurant.fasolya.com", "https://riva.local.fasolya.com", "http://localhost:3100", "http://restaurant.localhost:3100"]) assert.equal(allowedOrigin(ok), ok);
+  for (const bad of ["https://fasolya.com.evil.example", "https://evilfasolya.com", "http://restaurant.fasolya.com", "http://localhost.evil.example:3100",
+    "http://restaurant.localhost.evil.example:3100", "https://restaurant.localhost:3100", null]) assert.equal(allowedOrigin(bad), null);
 });
 
 test("a shop PC asks with its own secret only, never with an id copied from a log; its logins last a day and are no person's", () => {
