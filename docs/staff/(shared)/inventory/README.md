@@ -66,6 +66,13 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   reads again what it shows (2026-12-11, guarded by apps/staff/app/request-key.test.ts). Why: opening a window made a
   new key, so the same thing typed again after a lost reply was saved twice. Example: 2 kg of damaged rice
   (product_finish_movement.quantity) is saved, its reply lost; the window closed and opened again, saved again: 4 kg left the stock.
+  Each action has its own key: one per batch for its stock out, one per loss for its cancel, one per product for its made
+  batch; a save forgets only its own, and Correct and Delete send none (2026-12-11, inventory.keys.test.ts). Why: one key
+  for the whole page carried over to the next action, and any save cleared it. Example: the 2 kg of rice is saved, its reply
+  lost; a flour batch is corrected, which cleared the key, and the 2 kg saved again took 4 kg out of
+  product_finish.item_left; or the next stock out on the flour got the rice's key and was refused.
+  What stays (the rule's own cost): the same action on the same batch with the same quantity, right after a lost reply, is
+  taken as its Try again. Example: a second, real 2 kg of damaged rice from that batch answers "Saved" and saves nothing.
 
 ## Each device
 Large screen: products beside the batches (2 : 3); tablet: 1 : 1; each part scrolls inside itself and folds to a strip.

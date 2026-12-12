@@ -3,7 +3,8 @@
 // pages and counts: list_stock, TABLE READ RULE), a search and a filter (all, in stock, out), the picked product's batches and the losses on
 // them, and the windows (ADD AND CHANGE IN A WINDOW): stock out of a batch (damaged, expired, used, returned), correct a
 // batch, delete an unused one, cancel a loss, and a batch made in-house. Data only through useServices(); every stock
-// out and batch made carries a request key, so "Try again" never saves it twice. No JSX.
+// out, cancel and batch made carries its own request key (one per batch, loss and product), so "Try again" never saves it
+// twice. No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
@@ -66,10 +67,13 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const [problem, setProblem] = useState<string | null>(null);
   const [form, setForm] = useState<{ kind: LossKind; quantity: string; total: string; expiry: string; note: string }>(
     { kind: "damaged", quantity: "", total: "", expiry: "", note: "" });
-  // REQUEST KEY RULE: one key per action, kept in memory until it is saved, also when its window is closed and opened again;
-  // "Try again" reuses it. Why: a new key on opening saved a payment twice after a lost reply (2026-12-11)
-  const key = useRef<string | null>(null);
-  const keyNow = () => (key.current ??= newRequestKey());
+  // REQUEST KEY RULE: one key per action on one thing (a batch's stock out, a loss's cancel, a product's made batch), kept in
+  // memory until that action is saved, also when its window is closed and opened again; "Try again" reuses it. Why one per
+  // thing (2026-12-11): one key for the whole page carried over to the next action, and any save cleared it. Example: damaged
+  // 2 kg of rice (product_finish_movement.quantity) is saved, its reply lost; a flour batch is corrected, which cleared the
+  // key, and the 2 kg saved again on the rice took 4 kg out of product_finish.item_left
+  const keys = useRef(new Map<string, string>());
+  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
 
   const ask = useCallback((offset: number) => withTimeout(db.inventory.list({ filter, search: query, sort: sort.by as StockSort,
     descending: sort.descending, language, offset })), [db, filter, query, sort, language]);
@@ -138,14 +142,16 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     else setForm({ kind: "damaged", quantity: "", total: "", expiry: "", note: "" });
   }, []);
   const close = useCallback(() => setWin(null), []);
-  const run = useCallback(async (work: () => Promise<unknown>, message: string) => {
+  // `what`: the action's key name (keyFor), forgotten only when that action is saved or refused as REUSED; Correct and
+  // Delete send no key, so their save leaves every other action's key alone
+  const run = useCallback(async (work: () => Promise<unknown>, message: string, what?: string) => {
     setBusy(true); setProblem(null);
     try {
-      await withTimeout(work()); toast(message); setWin(null); key.current = null;
+      await withTimeout(work()); toast(message); setWin(null); if (what) keys.current.delete(what);
       // the batches first, then the list: if the list then closes the product (pickedGone), its answer is dropped
       await reloadDetail(); await load(true);
-    } catch (e) {   // REQUEST KEY RULE: a lost reply may have been saved, so show the stock as it is now; REUSED: the next tap a new key
-      const c = errorCode(e); setProblem(c); void reloadDetail(); void load(true); if (c === "REQUEST_KEY_REUSED") key.current = null;
+    } catch (e) {   // REQUEST KEY RULE: a lost reply may have been saved, so show the stock as it is now; REUSED: this action's next tap a new key
+      const c = errorCode(e); setProblem(c); void reloadDetail(); void load(true); if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what);
     } finally { setBusy(false); }
   }, [toast, load, reloadDetail]);
 
@@ -154,7 +160,9 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     const q = parseQuantity(form.quantity);
     if (q === null) return setProblem("QUANTITY_REQUIRED");
     const b = win.batch;
-    await run(() => db.inventory.loss(keyNow(), form.kind, b.id, q, form.note.trim() || null), t(`toast.${form.kind}`));
+    // one key per batch, whatever the reason picked: a retry with another reason is refused, never saved a second time
+    const what = `loss:${b.id}`;
+    await run(() => db.inventory.loss(keyFor(what), form.kind, b.id, q, form.note.trim() || null), t(`toast.${form.kind}`), what);
   }, [win, form, run, db, t]);
   const saveCorrect = useCallback(async () => {
     if (win?.kind !== "correct") return;
@@ -173,7 +181,8 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const cancelMovement = useCallback(async () => {
     if (win?.kind !== "movement") return;
     const m = win.movement;
-    await run(() => db.inventory.cancelMovement(keyNow(), m.id, form.note.trim()), t("toast.cancelled"));
+    const what = `cancel:${m.id}`;
+    await run(() => db.inventory.cancelMovement(keyFor(what), m.id, form.note.trim()), t("toast.cancelled"), what);
   }, [win, form.note, run, db, t]);
   const saveProduce = useCallback(async () => {
     if (!current || !data) return;
@@ -181,7 +190,8 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     if (q === null) return setProblem("QUANTITY_REQUIRED");
     const total = parseAmount(form.total);
     if (total === null) return setProblem("AMOUNT_REQUIRED");
-    await run(() => db.inventory.produce(keyNow(), current.id, q, total, form.expiry || null), t("toast.produced"));
+    const what = `produce:${current.id}`;
+    await run(() => db.inventory.produce(keyFor(what), current.id, q, total, form.expiry || null), t("toast.produced"), what);
   }, [current, data, form, run, db, t]);
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
