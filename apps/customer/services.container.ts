@@ -2,8 +2,8 @@
 // section 5). The customer app always uses the cloud (never a shop's local server): reads straight from Supabase, writes
 // through the customer cloud API. The project comes from the environment: development and preview builds get the
 // development project only (DEVELOPMENT DATABASE RULE).
-import type { CustomerServices, PlaceInfo } from "@fasolya/services/customer";
-import { readPlace, supabaseCustomerServices } from "@fasolya/services/supabase/customer";
+import type { CustomerServices, PlaceInfo, SearchListing } from "@fasolya/services/customer";
+import { readPlace, readSearchListings, supabaseCustomerServices } from "@fasolya/services/supabase/customer";
 
 function project() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -19,3 +19,6 @@ export function createServices(): CustomerServices {
 
 /** One place, read on the server for a shared link's preview ([slug]/layout.tsx). */
 export const readPlaceOnServer = (slug: string): Promise<PlaceInfo | null> => { const { url, key } = project(); return readPlace(url, key, slug); };
+
+/** The places listed for search engines, read on the server for the sitemap (sitemap.ts). */
+export const readSearchListingsOnServer = (): Promise<SearchListing[]> => { const { url, key } = project(); return readSearchListings(url, key); };

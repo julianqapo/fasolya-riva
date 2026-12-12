@@ -74,6 +74,10 @@
 .cardLine > :last-child { color: var(--text-primary); text-align: end; overflow-wrap: anywhere; }
 .cardLink { display: grid; gap: 4px; font-size: 13px; color: var(--text-secondary); }   /* the link under its label: a card too narrow for both on one line broke it mid-word */
 .cardLink > b { color: var(--text-primary); font-weight: 600; overflow-wrap: anywhere; }
+/* "Show in search engines": its words at the start, the switch at the end, both lined up with the card's other lines
+   (the switch keeps 4px round itself for its focus ring) */
+.searchRow { width: calc(100% + 8px); margin-inline: -4px; font-size: 13px; }
+.searchRow > :first-child { flex: 1; text-align: start; }
 .cardActs { display: flex; justify-content: flex-end; margin-top: 8px; }
 .partBody .danger { padding: 0; border: 0; background: transparent; }
 /* saved notes as chips, each with its ✕ */

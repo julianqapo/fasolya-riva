@@ -19,6 +19,7 @@ const entries: HelpEntry[] = [
     { id: "close-confirm", title: "close.confirm", summary: "help.close_confirm.summary", steps: ["help.close_confirm.step.1"], warnings: ["help.close.warning"], needs: [OWNER] },
     { id: "part", title: "part.label", summary: "help.part.summary", steps: ["help.part.step.1"] },
     { id: "link-copy", title: "link.copy", summary: "help.link.summary", steps: ["help.link.step.1"] },
+    { id: "link-search", title: "link.search", summary: "help.link_search.summary", steps: ["help.link_search.step.1"], needs: [OWNER] },
     { id: "location-change", title: "location.title", summary: "help.location.summary", steps: ["help.location.step.1"], needs: [OWNER] },
     { id: "city-pick", title: "location.city", summary: "help.city.summary", steps: ["help.city.step.1"], needs: [OWNER] },
     { id: "city-change", title: "location.city", summary: "help.city.summary", steps: ["help.city.step.1"], needs: [OWNER] },

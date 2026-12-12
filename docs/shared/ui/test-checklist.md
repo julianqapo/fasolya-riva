@@ -103,6 +103,12 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-12, Show in Google and other search engines (owner): `ui-sweep.js` on Settings → Business, signed in as Riva Test's
+owner on the dev database, the switch turned on and off for real (the sitemap listed riva-test, then nobody; the place's page
+lost and got back its noindex), at 360×600, 390×844, 768×1024, 1366×600 and 1920×1080 in English and 360×600, 390×844,
+820×1180, 1024×768, 1280×800 and 1366×600 in Arabic: no fault. Not checked on screen: the hybrid view-only screen (the switch
+stays on there by viewOnlyOk, checked by view-only.test.ts), the shop PC's address (the switch is not drawn there), dark theme.
+
 2026-12-12, Face ID in one tap, nothing asked (owner): `ui-sweep.js` on Account and its Delete my account window, signed in as
 a real Face ID account with no name made by `customer-signup` and `register_customer` on the dev database ("Add your name" on the
 card, «احذف» / "Delete" to type, the wrong word's line), at 360×600, 375×667, 390×844, 768×1024, 1024×768, 1366×600 and

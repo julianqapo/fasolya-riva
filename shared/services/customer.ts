@@ -111,9 +111,11 @@ export interface PlacesService {
 export type Currency = { code: string; symbol: string };
 type Words = Record<"en" | "ar" | "syr" | "ku", string>;
 
-/** One place, opened by its link (get_business). */
+/** One place, opened by its link (get_business). `inSearch`: its owner lets search engines show it (SEARCH LISTING RULE). */
 export type PlaceInfo = { id: number; slug: string; name: string; type: string; isClosed: boolean; takesOrders: boolean;
-  city: Words | null; currency: Currency };
+  city: Words | null; currency: Currency; inSearch: boolean };
+/** One place in the sitemap (list_search_listings): its link name and when its owner listed it. */
+export type SearchListing = { slug: string; updatedAt: string };
 
 /** One dish (get_menu): its section, name and line under it in each language, price (a plain number, MONEY IS A NUMBER RULE), photos. */
 export type Dish = { id: number; idSection: number; section: Words; name: Words; description: Partial<Words> | null;

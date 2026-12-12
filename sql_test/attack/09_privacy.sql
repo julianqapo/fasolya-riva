@@ -81,9 +81,10 @@ SELECT is(atk.q(atk.staff(902, 5004), 'SELECT count(*) FROM public.booking'), '0
 -- GUARD: the tables EVERY active staff member may read, whatever their permissions. A table added to this list, or a
 -- policy opened to everyone (booking, the money tables), fails here, so it is always the owner's decision.
 -- business_location (0117): the business's own address, which every customer sees on its page anyway.
+-- business_search_listing (0290): whether the owner lets search engines show the business, public by its nature.
 SELECT is((SELECT string_agg(tablename, ', ' ORDER BY tablename) FROM pg_policies
             WHERE schemaname = 'public' AND roles @> '{authenticated}' AND qual ~ 'fn_rls_staff_business\(\)'),
-  'access_permission, business, business_invoice_counter, business_location, currency, customer, '
+  'access_permission, business, business_invoice_counter, business_location, business_search_listing, currency, customer, '
   'exchange_rate, exchange_rate_history, expenditure_type, join_table, log, menu, menu_printer, order_status, place, product, '
   'product_finish, product_finish_movement, product_img, product_price, product_price_history, reservation, '
   'reservation_discount, reservation_order, reservation_transaction, shortcut_order, staff, '

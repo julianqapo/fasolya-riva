@@ -1,7 +1,8 @@
 // shared/services/settings.ts — what the Settings page needs from the database: the business's currencies (currency)
 // with each one's rate to the base (exchange_rate), and the functions that change them (add_currency, update_currency,
 // delete_currency, set_exchange_rate) and close the business for good (close_business), owner only; where the business is
-// (business_location, set_business_location, cloud only), the owner's POS login (set_owner_pos_login) and the saved order
+// (business_location, set_business_location, cloud only), whether search engines may show it (business_search_listing,
+// set_search_listing, cloud only), the owner's POS login (set_owner_pos_login) and the saved order
 // notes (shortcut_order: add_shortcut_order, remove_shortcut_order; permission manage_menu).
 import type { Currency } from "./bills.ts";
 
@@ -16,8 +17,10 @@ export type BusinessLocation = { city: City; street: string; unit: string | null
 export type LocationInput = { idCity: number; street: string; unit: string; directions: string; latitude: number | null; longitude: number | null };
 /** A saved order note a waiter taps on a dish ("no onion"). */
 export type SavedNote = { id: number; text: string };
-/** The Business part of Settings: where it is, the owner's POS username (null until set), the saved notes. */
-export type BusinessSettings = { location: BusinessLocation | null; posUsername: string | null; notes: SavedNote[] };
+/** The Business part of Settings: where it is, the owner's POS username (null until set), the saved notes, and whether
+ *  search engines may show the place (SEARCH LISTING RULE): null where it cannot be read, the shop PC of a hybrid business,
+ *  whose database does not hold it (it lives on the cloud). */
+export type BusinessSettings = { location: BusinessLocation | null; posUsername: string | null; notes: SavedNote[]; inSearch: boolean | null };
 
 /** The currency table: the column sorted by and the rows already shown. */
 export type CurrencySort = "code" | "symbol" | "rate";
@@ -47,6 +50,9 @@ export interface SettingsDb {
   /** Owner only, on the cloud. Errors: NOT_FOUND (a city not on the list), INVALID_VALUE (a street; both parts of the map
    *  point or neither), LOCATION_TOO_FAR (the point more than 50 km from the city), BUSINESS_CLOSED. */
   setLocation(l: LocationInput): Promise<void>;
+  /** Owner only, on the cloud: search engines may show the place (true), or are told to leave it out (false). Errors:
+   *  NO_PERMISSION, BUSINESS_CLOSED. */
+  setSearchListing(on: boolean): Promise<void>;
   /** Owner only: the owner's own POS username and password (null keeps the password). Errors: INVALID_VALUE, WEAK_PASSWORD,
    *  USERNAME_TAKEN. */
   setPosLogin(username: string, password: string | null): Promise<void>;

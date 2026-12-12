@@ -11,13 +11,15 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange"> & {
   label: string;
   hideLabel?: boolean;
   touch?: boolean;   // a 48px target on phones and tablets
+  viewOnlyOk?: boolean;   // stays on a view-only screen (only what lives on the cloud: showing the place in search engines)
   onChange: (on: boolean) => void;
 };
 
-export function Switch({ on, label, hideLabel = false, touch = false, onChange, className, disabled, ...rest }: Props) {
-  // a view-only screen changes nothing (view-only.ts); nor does a login without the switch's permission (allowed.ts)
+export function Switch({ on, label, hideLabel = false, touch = false, viewOnlyOk = false, onChange, className, disabled, ...rest }: Props) {
+  // a view-only screen changes nothing (view-only.ts), unless the setting lives on the cloud; nor does a login without the
+  // switch's permission (allowed.ts)
   const notAllowed = useNotAllowed((rest as Record<string, unknown>)["data-help"]);
-  const blocked = useViewOnly() || notAllowed;
+  const blocked = (useViewOnly() && !viewOnlyOk) || notAllowed;
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={hideLabel ? label : undefined}
       className={[styles.switch, on && styles.on, touch && styles.touch, className].filter(Boolean).join(" ")}

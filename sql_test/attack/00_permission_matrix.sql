@@ -38,7 +38,7 @@ INSERT INTO gate (fn, g) VALUES
   ('set_order_status','online_orders'), ('cancel_online_order','online_orders'), ('approve_online_order_cloud','online_orders'),
   ('write_off_debt','corrections'), ('refund_bill','corrections'), ('return_items','corrections'), ('correct_transaction','corrections'),
   ('add_currency','owner'), ('update_currency','owner'), ('delete_currency','owner'), ('set_exchange_rate','owner'), ('add_staff','owner'),
-  ('update_staff','owner'), ('set_owner_pos_login','owner'), ('set_business_location','owner'),
+  ('update_staff','owner'), ('set_owner_pos_login','owner'), ('set_business_location','owner'), ('set_search_listing','owner'),
   -- OWNER REAUTH RULE (0062): the owner's email login with the password just typed; the owner's POS login is refused
   ('approve_local_server','owner_email'), ('request_mode_switch','owner_email'), ('request_owner_pos_password','owner_email'), ('go_back_to_cloud','owner_email'),
   ('close_business','owner_email'), ('request_email_change','owner_email'),

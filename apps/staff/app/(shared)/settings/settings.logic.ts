@@ -269,6 +269,16 @@ export function useSettings(t: T) {
     catch (e) { toast(t(errorKey(errorCode(e)))); }
     finally { await load(true); setSaving(false); }
   }, [saving, db, toast, t, load]);
+  // "Show in search engines" (SEARCH LISTING RULE): one tap saves it; the switch is still while it saves, and shows what
+  // the cloud now holds (read again), so a refused tap never leaves it looking on
+  const [listing, setListing] = useState(false);
+  const setInSearch = useCallback(async (on: boolean) => {
+    if (listing) return;
+    setListing(true);
+    try { await withTimeout(db.settings.setSearchListing(on)); toast(t(on ? "toast.search_on" : "toast.search_off")); }
+    catch (e) { toast(t(errorKey(errorCode(e)))); }
+    finally { await loadBiz(); setListing(false); }
+  }, [listing, db, toast, t, loadBiz]);
   /** The word typed: until then "Close it for good" is faded (owner, 2026-12-07: lit before typing, it looked like one tap closes). */
   const closeReady = form.confirm.trim().toUpperCase() === t("close.word").toUpperCase();
   const closeBusiness = useCallback(async () => {
@@ -296,7 +306,7 @@ export function useSettings(t: T) {
     win, origin, open, close, busy, problem,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
     saveCurrency, saveRate, closeBusiness, closeReady,
-    part, setPart, biz, bizError, retryBiz: () => void loadBiz(), openBiz,
+    part, setPart, biz, bizError, retryBiz: () => void loadBiz(), openBiz, listing, setInSearch,
     loc, setLoc: <K extends keyof typeof loc>(k: K, v: (typeof loc)[K]) => { setLoc((l) => ({ ...l, [k]: v })); setProblem(null); }, cities, locate, saveLocation,
     pos, posChecks: passwordChecks(pos.password), setPos: <K extends keyof typeof pos>(k: K, v: (typeof pos)[K]) => { setPos((p) => ({ ...p, [k]: v })); setProblem(null); }, savePos, savePosReset,
     noteText, setNoteText: (v: string) => { setNoteText(v); setProblem(null); }, saveNote, removeNote, removing,

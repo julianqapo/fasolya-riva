@@ -248,7 +248,7 @@ WRITE-FLOW RULE:
       1. Table rights: the login roles have no INSERT, UPDATE, DELETE or TRUNCATE privilege
          on any table, and default privileges give every new table the same. The login role
          is named authenticated on both servers (plus anon on the cloud, a visitor who is not
-         signed in: it may call only get_business and get_menu, BUSINESS DIRECTORY RULE): the local server
+         signed in: it may call only get_business, get_menu and list_search_listings, BUSINESS DIRECTORY RULE): the local server
          creates it at install and runs every staff request as it, with the staff member's
          claims set by its JWT claims shim, so the same grants work on both.
          PASSWORD HASH RULE (closed decision): on Staff the login roles get SELECT only on a
@@ -1034,7 +1034,8 @@ WRITE-FLOW RULE:
         add_location / remove_location, answer_chat, unblock_customer, list_my_blocks,
         get_business, get_menu, get_my_bill, list_my_orders
       business directory (cloud, BUSINESS DIRECTORY RULE): set_business_location (owner only, both modes),
-        search_businesses, add_favourite_business / remove_favourite_business (customers)
+        search_businesses, add_favourite_business / remove_favourite_business (customers),
+        set_search_listing (owner only, both modes), list_search_listings (visitors: the sitemap)
       push (cloud): save_push_subscription / remove_push_subscription
     Every function in this list: one transaction, the staff permission check first (the
     permission function next to access_permission), locks in the LOCK BEFORE READ order, a
@@ -2011,12 +2012,27 @@ and "near me", pin their favourites, and may look at a business before they sign
      No business and no other customer sees who pinned what; the customer reads their pins only through search.
      Deleting the account deletes them (CUSTOMER ACCOUNT DELETION RULE).
   4. LOOK BEFORE SIGNING IN (0119): a business's own link, go.fasolya.com/<organization_slug> (a QR code, a shared
-     link), opens its page and menu without an account: get_business and get_menu are the only functions a visitor
+     link), opens its page and menu without an account: get_business and get_menu (and list_search_listings, point 5) are the only functions a visitor
      (Supabase's anon role) may call, on the cloud only. Ordering, joining a table, chat, gift wishes, search and pins
      still need an account. A POS staff login or the shop PC is still refused, as before. On the page, a visitor's Add puts
      nothing in a basket: it asks them to sign in (owner, 2026-12-11; docs/customer/[slug]/README.md). The staff Menu page
      shows this link as a QR code to print (Menu QR, docs/staff/(shared)/menu/README.md).
      Why: a customer who scans the QR on table 5 only to see the menu leaves if they must make an account first.
+  5. SEARCH LISTING RULE (owner, 2026-12-12; 0290): a business is shown to search engines only if its owner turns it on.
+     - business_search_listing, cloud only, one row per business: is_listed, who set it (id_staff) and when. Only the owner
+       sets it, with set_search_listing, from Settings → Business on <type>.fasolya.com, in both modes (a hybrid business
+       sets it on the cloud too, like the location: one more setting that is not view only there). No row = never chosen =
+       not listed. No Log row (the cloud Log of a hybrid business is read-only); the row keeps who and when.
+     - Listed: the customer app's sitemap (go.fasolya.com/sitemap.xml) names go.fasolya.com/<slug>, read with
+       list_search_listings, which a visitor (anon) may call and which gives only the listed open businesses' link names
+       and when each was set; and the page lets search engines show it. Not listed: the page tells them to leave it out
+       (get_business's in_search, "noindex"), even when someone links to it.
+     - A closed business is never listed, whatever its row says (CLOSED BUSINESS RULE).
+     - Any owner login may set it (no fresh password, OWNER REAUTH RULE): it makes public only the page anyone with the link
+       already sees; an unpaid business may set it (it starts nothing new); a closed one may not.
+     Why opt-in: the list of businesses is for signed-in customers only (point 2); a sitemap of every business would have
+     shown it to anyone. Example: Riva turns it on, and "Riva Erbil" in Google finds go.fasolya.com/riva; a home kitchen
+     that takes orders only from its regulars leaves it off and never appears.
   Why: a customer in Erbil opens the app, taps "near me", and Riva's restaurant appears 2 km away with its street and
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
   search by name.

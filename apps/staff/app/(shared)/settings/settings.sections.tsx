@@ -283,10 +283,16 @@ export function BusinessPart({ t, language, s, touch }: P) {
             ? <Button touch={touch} viewOnlyOk data-help="pos-reset" onClick={(e) => s.openBiz("pos_reset", e.currentTarget.getBoundingClientRect())}>{t("pos.reset")}</Button>
             : <Button touch={touch} data-help="pos-change" onClick={(e) => s.openBiz("pos", e.currentTarget.getBoundingClientRect())}>{t(s.biz.posUsername ? "change" : "set_it")}</Button>}
         </Card>
-        {/* the link name staff type at sign-in, and the link customers open (owner, 2026-12-06) */}
+        {/* the link name staff type at sign-in, and the link customers open (owner, 2026-12-06); under it, whether search
+            engines may show that page (SEARCH LISTING RULE, owner 2026-12-12), on the cloud only: the shop PC of a hybrid
+            business cannot read it (inSearch null), so it is not drawn there */}
         {s.slug && <Card icon={Link2} title={t("link.title")} lines={[[t("link.name"), isolate(s.slug)]]}
-          extra={<span className={styles.cardLink}><span>{t("link.customers")}</span>
-            <b dir="ltr">go.fasolya.com/<wbr />{s.slug}</b></span>}>
+          extra={<>
+            <span className={styles.cardLink}><span>{t("link.customers")}</span>
+              <b dir="ltr">go.fasolya.com/<wbr />{s.slug}</b></span>
+            {s.biz.inSearch !== null && <Switch on={s.biz.inSearch} label={t("link.search")} touch={touch} disabled={s.listing}
+              onChange={(on) => void s.setInSearch(on)} className={styles.searchRow} viewOnlyOk data-help="link-search" />}
+          </>}>
           <Button touch={touch} viewOnlyOk data-help="link-copy" onClick={() => s.copyLink()}>{t("link.copy")}</Button>
         </Card>}
         <ShopPcCard t={t} language={language} s={s} touch={touch} />

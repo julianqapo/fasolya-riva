@@ -105,6 +105,9 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
                               search run only on the cloud, and it is set there in both modes)
        - customer_favourite_business   (BUSINESS DIRECTORY RULE: a customer's own pins, read only
                               by search, which runs on the cloud)
+       - business_search_listing   (SEARCH LISTING RULE: whether search engines may show a business.
+                              The customer app and its sitemap run only on the cloud, and it is set
+                              there in both modes, like business_location)
        - passkey_signup      (the Face ID sign-ups counted per address; customer accounts are made
                               only on the cloud, PASSKEY SIGN-UP RULE)
 
@@ -254,6 +257,7 @@ says which ones it uses.
 - [country](tables/country.sql) — the fixed list of countries (Iraq, Saudi Arabia, Canada), names in 4 languages; read only (CITY LIST RULE)
 - [city](tables/city.sql) — the fixed list of towns in those countries, names in 4 languages, province and map point; read only (CITY LIST RULE)
 - [business_location](tables/business_location.sql) — where a business is: city, street, unit, directions, map point; set by the owner (BUSINESS DIRECTORY RULE)
+- [business_search_listing](tables/business_search_listing.sql) — whether the owner lets search engines show the business (SEARCH LISTING RULE)
 - [customer_favourite_business](tables/customer_favourite_business.sql) — the businesses a customer pinned; first in their home list and search (BUSINESS DIRECTORY RULE)
 - [passkey_signup](tables/passkey_signup.sql) — one row per customer account made with Face ID or a fingerprint (address, time), to refuse the 31st from one address in an hour (PASSKEY SIGN-UP RULE)
 
@@ -425,6 +429,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [delete_customer_account](rpc/delete_customer_account.sql) — (cloud) the customer deletes their account (CUSTOMER ACCOUNT DELETION RULE): personal data erased everywhere it is theirs, money history kept; keeps the login when it owns a business (delete_login, 0080)
 - [get_business](rpc/get_business.sql) — (cloud) what the customer app needs to open go.fasolya.com/<slug>: the business id, name, type, whether it is closed, whether it takes orders now (SUBSCRIPTION RULE), and where it is (BUSINESS DIRECTORY RULE); a visitor who is not signed in may call it (0119)
 - [set_business_location](rpc/set_business_location.sql) — (cloud) the owner sets where the business is: city from the list, street, unit, directions, map point; both modes (BUSINESS DIRECTORY RULE)
+- [set_search_listing](rpc/set_search_listing.sql) — (cloud) the owner lets search engines show the business, or not; both modes (SEARCH LISTING RULE)
+- [list_search_listings](rpc/list_search_listings.sql) — (cloud) a visitor's read: the link names of the open businesses whose owners listed them, for the sitemap (SEARCH LISTING RULE)
 - [fn_business_location_json](rpc/fn_business_location_json.sql) — (cloud) where one business is, with city and country names, as the customer app shows it (internal)
 - [fn_distance_km](rpc/fn_distance_km.sql) — (cloud) the straight-line distance in km between two map points; the one formula for near me and the 50 km check (internal)
 - [search_businesses](rpc/search_businesses.sql) — (cloud) signed-in customers find open businesses by name or city (typed, in any of the four languages), type and near me; pinned first; 30 a page (BUSINESS DIRECTORY RULE)
@@ -958,3 +964,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0287_ask_debt_refuses_inactive_customer](migrations/0287_ask_debt_refuses_inactive_customer.sql) — cloud: fn_ask_debt refuses a guest who is an inactive customer (CUSTOMER_INACTIVE) before their phone is asked (DEBT CONFIRMED FIRST RULE)
 - [0288_passkey_accounts](migrations/0288_passkey_accounts.sql) — cloud: passkey_signup and note_passkey_signup (30 Face ID sign-ups an hour per address), fn_customer_email, register_customer saves no stand-in email, customer_email_real_check, set_my_customer_email (PASSKEY SIGN-UP RULE)
 - [0289_debt_needs_customer_name](migrations/0289_debt_needs_customer_name.sql) — cloud: answer_debt_request and the debt_request guard confirm a debt only with the customer's own name (NAME_REQUIRED; a Face ID account starts with none: DEBT CONFIRMED FIRST RULE, PASSKEY SIGN-UP RULE)
+- [0290_search_listing](migrations/0290_search_listing.sql) — cloud: business_search_listing, set_search_listing (owner only, both modes), list_search_listings (visitors, the sitemap), get_business says in_search (SEARCH LISTING RULE)

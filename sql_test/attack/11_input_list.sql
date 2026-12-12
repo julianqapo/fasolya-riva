@@ -28,6 +28,8 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('add_contact', 'p_phone_number:text', NULL),
   ('add_currency', 'p_code:text p_symbol:text', NULL),
   ('set_business_location', 'p_id_city:row p_street:text p_unit_number:text p_directions:text p_latitude:device p_longitude:device', NULL),   -- the point is what the owner's device knows
+  ('set_search_listing', 'p_is_listed:choice', NULL),
+  ('list_search_listings', '', NULL),   -- a visitor's read for the sitemap: no input at all
   ('search_businesses', 'p_text:text p_type:choice p_id_city:row p_latitude:device p_longitude:device p_offset:count', NULL),   -- the phone's point, for this search only
   ('add_favourite_business', 'p_id_business:row', NULL),
   ('remove_favourite_business', 'p_id_business:row', NULL),

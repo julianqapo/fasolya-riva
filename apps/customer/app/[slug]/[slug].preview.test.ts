@@ -24,7 +24,15 @@ test("a place's link shows its name, what it is in Arabic, and Fasolya's logo", 
   assert.equal(m.openGraph?.title, p.name);
   assert.deepEqual((m.openGraph?.images as { url: string }[])[0].url, "/icon-512.png");
   assert.deepEqual(m.alternates, { canonical: `/${SLUG}` }, "one address for Google, lower case");
-  assert.equal(m.robots, undefined, "a real place may be found in search");
+  assert.deepEqual(m.robots, p.inSearch ? undefined : { index: false }, "search engines follow the owner's choice");
+});
+
+test("search engines show a place only when its owner listed it (SEARCH LISTING RULE)", { skip }, async () => {
+  const p = (await readPlace(URL!, KEY!, SLUG))!;
+  assert.equal(typeof p.inSearch, "boolean", "get_business says in_search");
+  assert.equal(previewOf({ ...p, inSearch: true }, ar).robots, undefined, "listed: may be shown");
+  assert.deepEqual(previewOf({ ...p, inSearch: false }, ar).robots, { index: false }, "not listed: left out");
+  assert.equal(previewOf({ ...p, inSearch: false }, ar).title, p.name, "the shared link's card still names it");
 });
 
 test("search engines are told what the place is: a restaurant, its address and its menu", { skip }, async () => {

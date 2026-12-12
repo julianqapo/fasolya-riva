@@ -40,16 +40,19 @@ export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: str
     async deleteCurrency(c) { await call("delete_currency", { p_id_currency: c.id }); },
     async setRate(idCurrency, rate, direction) { await call("set_exchange_rate", { p_id_currency: idCurrency, p_rate: rate, p_direction: direction }); },
     async business() {
-      const [loc, owner, saved] = await Promise.all([
+      const [loc, owner, saved, listing] = await Promise.all([
         rows<{ id_city: number; street: string; unit_number: string | null; directions: string | null; latitude: number | null;
           city: CityRow | CityRow[] | null } | null>(client.from("business_location")
           .select(`id_city, street, unit_number, directions, latitude, city:city!business_location_city_fkey(${CITY})`).maybeSingle()).catch(() => null),
         rows<{ username: string | null }[]>(client.from("staff").select("username").eq("is_admin", true).limit(1)),
         notes(),
+        // cloud only: no row = never chosen = not listed; the shop PC of a hybrid business has no such table (null)
+        rows<{ is_listed: boolean } | null>(client.from("business_search_listing").select("is_listed").maybeSingle())
+          .then((r) => r?.is_listed ?? false, () => null),
       ]);
       const c = loc ? (Array.isArray(loc.city) ? loc.city[0] : loc.city) : null;
       return { location: loc && c ? { city: city(c), street: loc.street, unit: loc.unit_number, directions: loc.directions, point: loc.latitude !== null } : null,
-        posUsername: owner[0]?.username || null, notes: saved };
+        posUsername: owner[0]?.username || null, notes: saved, inSearch: listing };
     },
     notes,
     async cities(text) {
@@ -63,6 +66,7 @@ export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: str
       await call("set_business_location", { p_id_city: l.idCity, p_street: l.street.trim(), p_unit_number: l.unit.trim() || null,
         p_directions: l.directions.trim() || null, p_latitude: l.latitude, p_longitude: l.longitude });
     },
+    async setSearchListing(on) { await call("set_search_listing", { p_is_listed: on }); },
     async setPosLogin(username, password) { await call("set_owner_pos_login", { p_username: username.trim().toLowerCase(), p_password: password }); },
     async resetPosPassword(password) { await call("request_owner_pos_password", { p_password: password }); },
     async addNote(text) { await call("add_shortcut_order", { p_shortcut: text.trim() }); },

@@ -30,6 +30,8 @@ export function previewOf(p: PlaceInfo | null | undefined, words: Record<string,
     alternates: { canonical: `/${p.slug}` },
     openGraph: { title: p.name, description, siteName: "Fasolya", type: "website", locale: "ar_IQ", images: [LOGO] },
     twitter: { card: "summary", title: p.name, description, images: [LOGO.url] },
+    // its owner did not list it (SEARCH LISTING RULE): its card still shows on WhatsApp, but search engines leave it out
+    ...(p.inSearch ? {} : { robots: { index: false } }),
   };
 }
 

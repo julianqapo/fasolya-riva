@@ -4,7 +4,7 @@
 // developer (WHO LOGS A FAILED ACTION). Both give up after 10 seconds (TIMEOUT) and answer with the database's own code.
 import { createClient, type SupabaseClient, type Session } from "@supabase/supabase-js";
 import type { AccountService, Chat, Currency, CustomerAuth, CustomerServices, CustomerSession, Dish, Line, MyOrders, OrdersService, Place, PlaceInfo, PlacePageService, PlaceRef,
-  PlacesService, Profile, ProfileService, SignInService, TableService, Visit } from "../customer.ts";
+  PlacesService, Profile, ProfileService, SearchListing, SignInService, TableService, Visit } from "../customer.ts";
 import { DbError, errorCode, withTimeout } from "../errors.ts";
 
 /** A table's join code as the database makes it (join_token, a uuid), in any letter case. */
@@ -372,7 +372,7 @@ export function placeInfoFrom(slug: string, r: Record<string, unknown>): PlaceIn
   const city = (r.location as { city?: Record<string, string> } | null)?.city;
   return { id: Number(r.id), slug, name: String(r.name), type: String(r.type), isClosed: !!r.is_closed, takesOrders: !!r.takes_orders,
     city: city ? { en: city.name_en, ar: city.name_ar, syr: city.name_syr, ku: city.name_ku } : null,
-    currency: currencyFrom(r.currency as Record<string, unknown> | null) };
+    currency: currencyFrom(r.currency as Record<string, unknown> | null), inSearch: r.in_search === true };
 }
 
 /** One place, read on the customer app's server for a shared link's preview (go.fasolya.com/<slug> on WhatsApp): a
@@ -383,6 +383,15 @@ export async function readPlace(url: string, publishableKey: string, slug: strin
   const { data, error } = await withTimeout(Promise.resolve(client.rpc("get_business", { p_organization_slug: slug })), ms);
   if (error) throw toDbError(error);
   return data ? placeInfoFrom(slug, data as Record<string, unknown>) : null;
+}
+
+/** The places whose owners let search engines show them, for the sitemap (go.fasolya.com/sitemap.xml): a visitor's read
+ *  (list_search_listings allows anon only, SEARCH LISTING RULE), no session kept, at most `ms`. */
+export async function readSearchListings(url: string, publishableKey: string, ms = 10_000): Promise<SearchListing[]> {
+  const client = createClient(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data, error } = await withTimeout(Promise.resolve(client.rpc("list_search_listings")), ms);
+  if (error) throw toDbError(error);
+  return ((data ?? []) as { slug: string; updated_at: string }[]).map((r) => ({ slug: r.slug, updatedAt: r.updated_at }));
 }
 
 export function dishFrom(d: Record<string, unknown>): Dish {

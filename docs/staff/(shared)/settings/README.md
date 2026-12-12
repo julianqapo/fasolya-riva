@@ -32,6 +32,12 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   **Copy link**. Read from the login (`session.business.slug`), so it never needs loading. Why: once signed in, nothing
   showed the link name. Example: the owner adds a waiter and cannot tell her what to type in "Business link name".
   Copy needs a padlock page; on the shop PC's emergency page it says to write the link down instead.
+  Under the link, **Show in Google and other search engines** (owner only, owner 2026-12-12; sql/RULES.md: SEARCH LISTING
+  RULE): one switch, off until the owner turns it on, saved at once (set_search_listing) and read again, so a refused tap
+  never looks on. On: the place's page is in go.fasolya.com's sitemap and may be shown in search; off: search engines are
+  told to leave it out, while the link still works. It lives on the cloud, so it stays on in hybrid view-only mode and is
+  not drawn on the shop PC's address (the shop PC cannot read it). Why opt-in: some places take orders only from their
+  regulars. Example: Riva turns it on, and "Riva Erbil" in Google finds go.fasolya.com/riva.
 - **Business:** three small cards, each changed in its window (ADD AND CHANGE IN A WINDOW), then **Close the business**
   set apart in red ("Everything is kept; no one can sell any more"; moved here from under the currencies). Its window's
   **Close it for good** stays faded until the word is typed (owner, 2026-12-07: lit before, it looked like one tap closes):

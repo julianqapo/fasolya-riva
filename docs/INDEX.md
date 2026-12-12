@@ -48,7 +48,7 @@ Each line becomes a link to its README when the page is built.
 Built exactly as the customer studio's Fresh layout (owner, 2026-11-27); the frame and its rules: [Customer app](customer/README.md) (with the error pages and "New version ready").
 - [Login](customer/login/README.md) — sign up and log in with an email code, then your name and nickname
 - [Places](customer/places/README.md) — every place, pinned first; search, type, near me, pin (shown at go.fasolya.com)
-- [A place](customer/[slug]/README.md) — a place's own link: its menu and ordering, open before signing in
+- [A place](customer/[slug]/README.md) — a place's own link: its menu and ordering, open before signing in; in search engines and go.fasolya.com's sitemap only when its owner listed it
 - [Join a table](customer/[slug]/join/README.md) — the table's QR link: joins its bill, then opens your table
 - [Your table](customer/[slug]/(restaurant)/table/README.md) — seated at a restaurant: Menu, Bill, Gifts and Chat tabs
 - [Orders](customer/orders/README.md) — your orders on their way and where each one is now
