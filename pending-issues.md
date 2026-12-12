@@ -48,7 +48,8 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Fix, at launch:** create the production Supabase project from the migrations (SCHEMA DEPLOYMENT RULE), put its
   address and keys in each Vercel project's Production environment (the staff app also its push key, with the
   push-sender's secrets on that project), and turn the push-to-`main` builds into the release workflow (Releases and
-  updates), so a screen never goes live before the database it calls. Then remove this entry.
+  updates), so a screen never goes live before the database it calls, and set the variable `FASOLYA_PROD_PROJECT_REF`
+  so the release uploads the cloud functions there too. Then remove this entry.
 
 ## Syriac singular counts
 

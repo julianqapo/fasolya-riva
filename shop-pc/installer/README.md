@@ -157,9 +157,11 @@ PC must be installed again with a new public half (CLAUDE.md, Known risks). `bui
 public half.
 
 The workflow also needs, in GitHub: the environments `dev` (secret `FASOLYA_DEV_DB_URL`) and `release` (the owner as its
-required reviewer; secrets `RELEASE_SIGNING_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, later `FASOLYA_PROD_DB_URL` and the
+required reviewer; secrets `RELEASE_SIGNING_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN` (a Supabase personal access token,
+which uploads the cloud functions), later `FASOLYA_PROD_DB_URL` and the
 Windows code-signing certificate `WINDOWS_SIGNING_CERT_P12_BASE64` and `WINDOWS_SIGNING_CERT_PASSWORD`), and the
-variables `FASOLYA_CLOUD_URL`, `FASOLYA_CLOUD_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`.
+variables `FASOLYA_CLOUD_URL`, `FASOLYA_CLOUD_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (later `FASOLYA_PROD_PROJECT_REF`, the
+production project's id, for its cloud functions).
 
 ## Node.js and PostgreSQL updates (built 2026-12-01)
 

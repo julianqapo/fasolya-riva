@@ -3,8 +3,11 @@
 #   1. sql_test/ and the attack suite on a throwaway database, the check that going back one version stays safe (no input
 #      of the last release removed or renamed: scripts/release/inputs-kept.ts), then the new migrations on the development
 #      database and the attack suite there (DEVELOPMENT DATABASE RULE);
-#   2. the owner of Fasolya approves (the "release" environment, with them as its required reviewer); then the migrations
-#      on the production cloud database (the cloud first: SCHEMA DEPLOYMENT RULE);
+#   2. the owner of Fasolya approves (the "release" environment, with them as its required reviewer); then the cloud
+#      functions (cloud/functions/) on the development project, the migrations on the production cloud database (the cloud
+#      first: SCHEMA DEPLOYMENT RULE), and the cloud functions on production (scripts/release/deploy-functions.ts). Why the
+#      functions: a push never changes the copy the cloud runs, so a fixed function stayed old there until uploaded by hand;
+#      after the migrations, since a new function may call what they add;
 #   3. the apps on Vercel: until launch every push to main goes live on its own (Deploying on Vercel, owner 2026-11-29), so
 #      this workflow publishes nothing to Vercel yet; at launch the push stops and this step is added (pending-issues.md:
 #      Before launch);
@@ -15,7 +18,9 @@
 # Withdrawing a version (Going back) is the same workflow with action "withdraw": the version is marked in releases.json,
 # signed again, and every shop PC on it goes back by itself.
 # Secrets (in the "release" environment): RELEASE_SIGNING_KEY (release-key.ts), SUPABASE_SERVICE_ROLE_KEY (the project's
-# own key: the only one that writes the bucket), FASOLYA_PROD_DB_URL (empty until launch: step 2 then skips). In the "dev"
+# own key: the only one that writes the bucket), FASOLYA_PROD_DB_URL (empty until launch: step 2 then skips),
+# SUPABASE_ACCESS_TOKEN (a Supabase personal access token: the only key that uploads functions; behind the owner's approval)
+# and the variable FASOLYA_PROD_PROJECT_REF (empty until launch: production's functions then skip). In the "dev"
 # environment: FASOLYA_DEV_DB_URL. Variables: FASOLYA_CLOUD_URL and FASOLYA_CLOUD_KEY (the public address and publishable
 # key the shop PCs and the staff app use), NEXT_PUBLIC_VAPID_PUBLIC_KEY.
 name: Release
@@ -91,12 +96,21 @@ jobs:
         with: { node-version: "24", cache: npm }
       - run: npm ci
       - run: sudo apt-get update -q && sudo apt-get install -y -q nsis dpkg unzip
+      - name: The cloud functions on the development project (its migrations ran in the test job)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/release/deploy-functions.ts dev
       - name: The new migrations on the production cloud database (the cloud first)
         env:
           FASOLYA_PROD_DB_URL: ${{ secrets.FASOLYA_PROD_DB_URL }}
         run: |
           if [ -z "$FASOLYA_PROD_DB_URL" ]; then echo "No production database yet (before launch): skipped."; exit 0; fi
           node scripts/release/migrate-cloud.ts production
+      - name: The cloud functions on production (after its migrations)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          FASOLYA_PROD_PROJECT_REF: ${{ vars.FASOLYA_PROD_PROJECT_REF }}
+        run: node scripts/release/deploy-functions.ts production
       - name: The staff app's files (inside every shop PC package)
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.FASOLYA_CLOUD_URL }}

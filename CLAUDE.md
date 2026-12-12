@@ -807,7 +807,11 @@ owner row, and her sign-up fails.
 
 - **One GitHub Actions workflow makes every release, always in this order:**
   1. run the new migrations on the development database and pass `sql_test/` (DEVELOPMENT DATABASE RULE);
-  2. run them on the production cloud database (SCHEMA DEPLOYMENT RULE: the cloud first);
+  2. run them on the production cloud database (SCHEMA DEPLOYMENT RULE: the cloud first), and upload every cloud function
+     (`cloud/functions/`) to the development project, then to production, each after its migrations
+     (`scripts/release/deploy-functions.ts`; owner, 2026-12-12). Why: the cloud runs its own uploaded copy of a function,
+     and a push never changes it. Example: staff-login's fix was committed, but the cloud kept the old one, so the staff app
+     on `restaurant.localhost` could not sign in;
   3. only then publish the apps (staff, customer, website) to Vercel production; from launch on, production is published only
      by this workflow, never by a plain push (until launch every push to `main` goes live, on the development database:
      Deploying on Vercel, owner 2026-11-29);
