@@ -5,7 +5,8 @@
 // The consent lines: Fasolya runs no ads, so Google may never use a visit for ads; and a visitor in the EU, the UK or
 // Switzerland, where the law asks before a counting cookie, is counted without one (Google's consent mode), so the site
 // needs no cookie banner. Example: a Kurdish owner in Germany opens fasolya.com/ku/; the visit is counted, and nothing is
-// kept on their phone.
+// kept on their phone. Visitors read all of this in the Privacy window (fasolya.com/#privacy): a change here changes its
+// words (restaurant/i18n, privacy.count.*) in the same change.
 
 /** The site's measurement ID (Google Analytics → Admin → Data streams → fasolya.com). Empty: nothing is loaded. */
 export const GA_ID = "";

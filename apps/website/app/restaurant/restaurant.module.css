@@ -17,7 +17,8 @@
   transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
 @media (hover: hover) { .tabs button:hover { color: var(--text-primary); } }
 .tabs button.on { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--elev-1); }
-.tabs button:focus-visible, .phoneTabs button:focus-visible, .choices:focus-visible, .link:focus-visible, .featureRow:focus-visible {
+.tabs button:focus-visible, .phoneTabs button:focus-visible, .choices:focus-visible, .link:focus-visible, .featureRow:focus-visible,
+.fine:focus-visible, .privacy a:focus-visible {
   outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 /* under a finger every control looks 36px, as the apps' shared Button does, and takes an invisible 48px touch (STRICT SCREEN
    RULES 17, 21): drawn 48px tall, the tabs, Start free and the globe looked bigger than the header and title they serve */
@@ -48,6 +49,22 @@
 }
 .choices:active, .link:active { transform: scale(0.97); box-shadow: var(--elev-1); }
 .touch { position: relative; isolation: isolate; min-height: 36px; padding: 0 16px; font-size: 15px; }
+/* the way to the privacy window: fine print, as wide as its words, so it never competes with Start free */
+.fine { justify-self: start; position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 8px;
+  min-height: 34px; padding: 0 4px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 13px;
+  color: var(--text-secondary); cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .fine:hover { color: var(--text-primary); } }
+.fine:active { transform: scale(0.97); }
+.shell[data-layout="tablet"] .fine::after, .pshell .fine::after { content: ""; position: absolute; inset: -7px 0; z-index: -1; }
+/* the privacy window: three short groups, each under its grey title (SECTIONS SPLIT THE SCREEN), 24px apart (16px on a
+   phone), their lines 12px apart (WINDOWS BREATHE TOO) */
+.privacy { display: grid; gap: 24px; }
+.privacy section { display: grid; gap: 12px; }
+.privacy h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.privacy a { color: var(--accent-primary-text); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+@media (hover: hover) { .privacy a:hover { text-decoration: underline; } }
+@media (max-width: 600px) { .privacy { gap: 16px; } }
 /* the arrow points out of the page in the reading direction */
 :global([dir="rtl"]) .link svg { transform: scaleX(-1); }
 

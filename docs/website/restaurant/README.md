@@ -50,6 +50,7 @@ shows how people find the site in Google; Analytics shows what happens once they
 - **The ID:** `GA_ID` in `analytics.ts`, from Google Analytics → Admin → Data streams → the fasolya.com stream
   (`G-…`). Empty, the page carries no script. It is public (every visitor's browser reads it), so it is in the code, not a
   secret.
+- **Told to visitors:** the Privacy window says all of this (Privacy, below). A change here changes its words too.
 
 ## Parts (tabs in the top bar; the floating tab bar on the phone)
 
@@ -92,7 +93,21 @@ from anywhere.
 | A feature | Opens it (beside the list; a sheet on the phone). |
 | **Open restaurant.fasolya.com** / **Open go.fasolya.com** | Opens that app. |
 | Globe | Theme (Light, Dark, Automatic) and language, in a window (the shared `PreferencesBar`), kept in this browser. |
+| **Privacy** | Fine print on Home (under Start free; on the phone under the cards): opens the privacy window (Privacy, below). |
 | `?` | The page's help, at the end of the top bar. |
+
+## Privacy (a window, owner 2026-12-12)
+
+What fasolya.com keeps and counts, in three short groups, one fact per line: **This website** (it asks for nothing, the
+theme and language stay in the browser, its host Vercel sees the visitor's internet address to send the page); **Counting
+visits** (Google Analytics: which page, which device, roughly where from; no ads; no cookie in the EU, the UK and
+Switzerland; a cookie elsewhere, Visitor counts above); **Your choice** (Google's opt-out add-on, and support@fasolya.com).
+- **Its own address:** `fasolya.com/#privacy` (and `/en/#privacy`, …) opens it at once, and the address follows the window
+  as it opens and closes. Why: Google's Analytics terms ask the site to post what it counts, and a link must lead to it.
+- **A window, not a page:** it reuses the shared `Modal` and the page's frame, so it is checked like every window (its own
+  `?`, every size). Its two links are plain (`obvious`), so its help is only what it is for.
+- **Only what is true of the website:** the staff and customer apps are not described here. When this changes (a form, a
+  new tool from another company), the window changes in the same change.
 
 Logic: `useRestaurantPage()` (`restaurant.logic.ts`): the part, the group, the open feature and the windows; the features
 in their groups and the price are plain data in `restaurant.content.ts`, which the server reads too (`site.ts`); no services

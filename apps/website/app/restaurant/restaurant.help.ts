@@ -11,7 +11,8 @@ const win = (name: string, opener: ReturnType<typeof b>): PageHelp =>
   ({ page: `website-restaurant/${name}`, title: opener.title, purpose: opener.summary, steps: [], notes: [], buttons: [] });
 
 export const restaurantWindows = {
-  windows: { choices: win("choices", b("choices", "choices")), feature: win("feature", b("feature", "help.feature.title")) },
+  windows: { choices: win("choices", b("choices", "choices")), feature: win("feature", b("feature", "help.feature.title")),
+    privacy: win("privacy", b("privacy", "privacy")) },
 };
 
 export const restaurantHelp: PageHelp = {
@@ -23,7 +24,7 @@ export const restaurantHelp: PageHelp = {
   buttons: [
     b("section", "help.section.title"), b("start", "start"), b("customer-app", "apps.customer.open"),
     b("staff-app", "apps.staff.open"), b("see-features", "see_features"), b("feature-group", "help.feature-group.title"),
-    b("feature", "help.feature.title"), b("choices", "choices"),
+    b("feature", "help.feature.title"), b("choices", "choices"), b("privacy", "privacy"),
   ],
   windows: restaurantWindows.windows,
 };

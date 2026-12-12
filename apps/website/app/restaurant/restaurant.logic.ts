@@ -1,10 +1,11 @@
 // apps/website/app/restaurant/restaurant.logic.ts — fasolya.com for restaurants: which part of the page is shown (Home,
-// Features, Apps, Price), which group of features and which feature is open, and the theme-and-language window. The
+// Features, Apps, Price), which group of features and which feature is open, the theme-and-language window and the
+// privacy window (opened by fasolya.com/#privacy too). The
 // website reads and writes nothing (CLAUDE.md section 1: no login, no database); everything it says is in its i18n
 // files, and its two links go to the apps themselves. No JSX, no styles. The features and the price are in
 // restaurant.content.ts, which the server reads too (site.ts: what Google is told about the site).
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FEATURE_GROUPS, GROUPS, type Feature, type Group } from "./restaurant.content.ts";
 
 export { FEATURE_GROUPS, FEATURES, GROUPS, MONTHLY_USD, type Feature, type Group } from "./restaurant.content.ts";
@@ -29,14 +30,26 @@ export function useRestaurantPage() {
   const [feature, setFeature] = useState<Feature>(FEATURE_GROUPS[GROUPS[0]][0]);
   const [featureOpen, setFeatureOpen] = useState(false);   // the phone opens a feature in a sheet
   const [choicesOpen, setChoicesOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  // the privacy window has an address of its own, fasolya.com/#privacy (and /en/#privacy, …), so it can be linked to:
+  // Google's Analytics terms ask the site to post what it counts (owner, 2026-12-12)
+  useEffect(() => {
+    const fromAddress = () => setPrivacyOpen(location.hash === "#privacy");
+    fromAddress();
+    addEventListener("hashchange", fromAddress);
+    return () => removeEventListener("hashchange", fromAddress);
+  }, []);
   return {
-    section, group, feature, featureOpen, choicesOpen,
+    section, group, feature, featureOpen, choicesOpen, privacyOpen,
     show: (s: Section) => setSection(s),
     showGroup: (g: Group) => { setGroup(g); setFeature(FEATURE_GROUPS[g][0]); },   // a new group opens its first feature
     pick: (f: Feature) => { setFeature(f); setFeatureOpen(true); },
     closeFeature: () => setFeatureOpen(false),
     openChoices: () => setChoicesOpen(true),
     closeChoices: () => setChoicesOpen(false),
+    // the address follows the window, so a copied link opens it and a reload after closing does not
+    openPrivacy: () => { history.replaceState(null, "", "#privacy"); setPrivacyOpen(true); },
+    closePrivacy: () => { history.replaceState(null, "", location.pathname + location.search); setPrivacyOpen(false); },
   };
 }
 export type PageState = ReturnType<typeof useRestaurantPage>;

@@ -1,12 +1,12 @@
 // apps/website/app/restaurant/restaurant.sections.tsx — the parts of fasolya.com's restaurant page, which the three views
 // arrange each for its own screen: the top bar (Fasolya, the four parts, theme and language, Start free, the "?"), Home,
-// Features (the list beside the open feature), the two apps, the price, and the windows (theme and language; a feature on
-// the phone). Props in, callbacks out; no data access.
+// Features (the list beside the open feature), the two apps, the price, and the windows (theme and language; privacy; a
+// feature on the phone). Props in, callbacks out; no data access.
 "use client";
 import type { ReactNode } from "react";
 import { AnimatePresence, m } from "motion/react";
 import {
-  ArrowUpRight, CalendarCheck, ChartColumn, Check, ChefHat, CloudUpload, Coins, Gift, Globe, HandCoins, Handshake, House,
+  ArrowUpRight, CalendarCheck, ChartColumn, Check, ChefHat, CloudUpload, Coins, EyeOff, Gift, Globe, HandCoins, Handshake, House,
   KeyRound, Languages, Mail, MessageCircleHeart, MonitorSmartphone, Printer, QrCode, ShieldCheck, ShoppingBag, Smartphone,
   Sparkles, Store, Tag, TrendingUp, Truck, Users, WifiOff, type LucideIcon,
 } from "lucide-react";
@@ -128,6 +128,7 @@ export function Home({ t, s, touch = false, phone = false }: { t: T; s: PageStat
             {t("see_features")}
           </button>
         </div>
+        {!phone && <PrivacyLink t={t} s={s} />}
       </section>
       <aside className={styles.side}>
         <div className={styles.card}>
@@ -150,6 +151,41 @@ export function Home({ t, s, touch = false, phone = false }: { t: T; s: PageStat
           </ul>
         </div>
       </aside>
+      {/* on the phone the fine print closes the part, under the cards; on larger screens it sits under Start free */}
+      {phone && <PrivacyLink t={t} s={s} />}
+    </div>
+  );
+}
+
+/** The way to the privacy window: fine print, so it never competes with Start free. */
+function PrivacyLink({ t, s }: { t: T; s: PageState }) {
+  return (
+    <button type="button" className={styles.fine} data-help="privacy" onClick={s.openPrivacy}>
+      <Icon icon={ShieldCheck} size={14} />{t("privacy")}
+    </button>
+  );
+}
+
+/** What fasolya.com keeps and counts, in three short groups, one fact per line (NO WALLS OF TEXT): the site itself, the
+ *  visitor counts (Google Analytics, analytics.ts), and the visitor's own choice. Only what is true of the website. */
+function PrivacyDetail({ t }: { t: T }) {
+  const lines = (group: string, count: number) => (
+    <ul className={styles.lines}>
+      {Array.from({ length: count }, (_, i) => <li key={i}><Icon icon={Check} size={16} />{t(`privacy.${group}.${i + 1}`)}</li>)}
+    </ul>
+  );
+  return (
+    <div className={styles.privacy}>
+      <section><h3>{t("privacy.site")}</h3>{lines("site", 3)}</section>
+      <section><h3>{t("privacy.count")}</h3>{lines("count", 4)}</section>
+      <section>
+        <h3>{t("privacy.choice")}</h3>
+        <ul className={styles.lines}>
+          <li><Icon icon={EyeOff} size={16} />
+            <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener noreferrer" data-help="obvious">{t("privacy.optout")}</a></li>
+          <li><Icon icon={Mail} size={16} /><span>{t("privacy.mail")} <a href="mailto:support@fasolya.com" data-help="obvious">support@fasolya.com</a></span></li>
+        </ul>
+      </section>
     </div>
   );
 }
@@ -282,12 +318,15 @@ export function Price({ t, lang, touch = false }: { t: T; lang: Language; touch?
   return <div className={styles.plans}>{plan("free", 0, FREE_LINES)}{plan("paid", MONTHLY_USD, PAID_LINES)}</div>;
 }
 
-/** The windows of the page: theme and language (every size), and one feature (the phone, a sheet). */
+/** The windows of the page: theme and language, privacy (every size), and one feature (the phone, a sheet). */
 export function Windows({ t, s, sheet = false }: { t: T; s: PageState; sheet?: boolean }) {
   return (
     <>
       <Modal help={{ of: restaurantWindows.windows.choices, t }} open={s.choicesOpen} onClose={s.closeChoices} title={t("choices")} icon={Globe} context={t("brand")} closeLabel={t("close")}>
         <PreferencesBar t={t} />
+      </Modal>
+      <Modal help={{ of: restaurantWindows.windows.privacy, t }} open={s.privacyOpen} onClose={s.closePrivacy} title={t("privacy")} icon={ShieldCheck} context={t("brand")} closeLabel={t("close")}>
+        <PrivacyDetail t={t} />
       </Modal>
       {sheet && (
         <Modal help={{ of: restaurantWindows.windows.feature, t }} open={s.featureOpen} onClose={s.closeFeature} title={t(`feature.${s.feature}.title`)} icon={FEATURE_ICON[s.feature]}

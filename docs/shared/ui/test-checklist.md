@@ -103,6 +103,10 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-12, fasolya.com's Privacy window (owner): `ui-sweep.js` on the website's Home and on the Privacy window opened by its
+address (`#privacy`), at all 13 sizes of section 3, in English (light) and Arabic (light, the window also by eye at 390×844
+dark): no fault. Not checked: the other three tabs (unchanged), Syriac and Kurdish, a real phone.
+
 2026-12-12, Show in Google and other search engines (owner): `ui-sweep.js` on Settings → Business, signed in as Riva Test's
 owner on the dev database, the switch turned on and off for real (the sitemap listed riva-test, then nobody; the place's page
 lost and got back its noindex), at 360×600, 390×844, 768×1024, 1366×600 and 1920×1080 in English and 360×600, 390×844,
