@@ -8,11 +8,29 @@
 //   icon-maskable-512.png Android's home screen (manifest "maskable"): a full square, Android cuts its own shape
 //   apple-touch-icon.png  iPhone and iPad: a full square, iOS rounds it and fills see-through corners with black
 //   badge.png             Android's status bar, for a notification: the logo's shape, white on see-through, 96px
-import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
+//   favicon.ico           the first place a browser or an icon service looks (Google Password Manager's showed a grey globe
+//                         for go.fasolya.com, whose /favicon.ico opened a page, owner 2026-12-12): rounded, 16, 32 and 48px
+import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 
 const brand = join("shared", "ui", "brand");
+
+/** An .ico file holding PNG pictures (every browser and Windows since Vista reads them): a 6-byte header, a 16-byte entry
+ *  per picture (its size, then where its bytes start), then the PNGs one after another. */
+function ico(pngs) {
+  const head = Buffer.alloc(6 + 16 * pngs.length);
+  head.writeUInt16LE(0, 0); head.writeUInt16LE(1, 2); head.writeUInt16LE(pngs.length, 4);   // reserved, 1 = icon, count
+  let at = head.length;
+  pngs.forEach(({ size, data }, i) => {
+    const e = 6 + 16 * i;
+    head.writeUInt8(size >= 256 ? 0 : size, e); head.writeUInt8(size >= 256 ? 0 : size, e + 1);   // width, height (0 = 256)
+    head.writeUInt16LE(1, e + 4); head.writeUInt16LE(32, e + 6);   // planes, bits per pixel
+    head.writeUInt32LE(data.length, e + 8); head.writeUInt32LE(at, e + 12);
+    at += data.length;
+  });
+  return Buffer.concat([head, ...pngs.map((p) => p.data)]);
+}
 
 async function iconsFor(logo, dir) {
   const square = join(brand, `${logo}-light.svg`), rounded = join(brand, `${logo}-light-rounded.svg`);
@@ -23,6 +41,9 @@ async function iconsFor(logo, dir) {
   await png(square, 512, "icon-maskable-512.png");
   await png(square, 180, "apple-touch-icon.png");
   await png(join(brand, `${logo}-badge.svg`), 96, "badge.png");
+  const sizes = [16, 32, 48];
+  writeFileSync(join(dir, "favicon.ico"), ico(await Promise.all(sizes.map(async (size) =>
+    ({ size, data: await sharp(rounded, { density: 300 }).resize(size, size).png().toBuffer() })))));
   console.log(`${dir}: ${logo}`);
 }
 

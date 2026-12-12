@@ -31,7 +31,7 @@ export default function config(phase: string): NextConfig {
     env: { NEXT_PUBLIC_APP_VERSION: version },
     // while developing, <type>.localhost:3100 gets public/types/<type>/ the way <type>.fasolya.com does
     // (vercel.json); the built files have no rewrites, Vercel and the shop's server choose there
-    ...(dev ? { rewrites: async () => [{ source: "/:file(manifest.webmanifest|apple-touch-icon.png|icon.svg|badge.png)",
+    ...(dev ? { rewrites: async () => [{ source: "/:file(manifest.webmanifest|apple-touch-icon.png|icon.svg|badge.png|favicon.ico)",
       has: [{ type: "host" as const, value: "(?<type>[a-z]+)\\.localhost" }], destination: "/types/:type/:file" }] } : {}),
   };
 }

@@ -32,5 +32,5 @@ test("no other address is taken for a type", () => {
     assert.equal(typeFor(host), null, host);
 });
 test("the rule serves exactly the files the page and the service worker ask for", () => {
-  for (const f of ["manifest.webmanifest", "icon.svg", "apple-touch-icon.png", "badge.png"]) assert.ok(rule.source.includes(f), f);
+  for (const f of ["manifest.webmanifest", "icon.svg", "apple-touch-icon.png", "badge.png", "favicon.ico"]) assert.ok(rule.source.includes(f), f);
 });

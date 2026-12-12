@@ -32,6 +32,7 @@ a file it writes by hand, or the copies drift apart.
 | Android home screen | `icon-maskable-512.png` (full square, manifest "maskable") | Android cuts its own shape. |
 | iPhone and iPad home screen | `apple-touch-icon.png` (full square, 180px) | iOS rounds it and fills see-through corners with black. |
 | Android status bar, for a notification (`sw.js` badge) | `badge.png` (the logo's shape, white on see-through, 96px, from `<name>-badge.svg`) | Android keeps only the shape and paints it white: the full-colour square showed as a plain white square (owner, 2026-11-29). |
+| The first place a browser or an icon service looks (`/favicon.ico`) | `favicon.ico` (rounded, 16, 32 and 48px PNGs in one icon file; `shared/ui/brand/favicon.test.ts`) | Google Password Manager showed a grey globe beside a saved passkey: go.fasolya.com/favicon.ico opened a page, and the staff addresses and fasolya.com had none (owner, 2026-12-12). Google takes the icon on its own visits, so a new one shows there days or weeks later. |
 
 Every place shows the light logo, in dark mode too (owner, 2026-11-28: no dark logos for now). The dark files are kept
 for later; never use one without the owner's OK. Why: one logo everywhere is the one people learn. The customer app's manifest is

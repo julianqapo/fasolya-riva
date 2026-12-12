@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
-      "source": "/:file(manifest.webmanifest|apple-touch-icon.png|icon.svg|badge.png)",
+      "source": "/:file(manifest.webmanifest|apple-touch-icon.png|icon.svg|badge.png|favicon.ico)",
       "has": [{ "type": "host", "value": "(?<type>[a-z]+)\\.fasolya\\.com" }],
       "destination": "/types/:type/:file"
     }

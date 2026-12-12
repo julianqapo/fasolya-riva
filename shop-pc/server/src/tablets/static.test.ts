@@ -12,7 +12,8 @@ import { resolveAppFile, serveApp } from "./static.ts";
 
 const root = mkdtempSync(join(tmpdir(), "fasolya-app-"));
 const app = join(root, "out");
-for (const f of ["index.html", "floor/index.html", "types/restaurant/manifest.webmanifest", "types/restaurant/icon.svg", "brand/manifest.webmanifest", "brand/icon.svg", "_next/static/a.js"]) {
+for (const f of ["index.html", "floor/index.html", "types/restaurant/manifest.webmanifest", "types/restaurant/icon.svg", "types/restaurant/favicon.ico", "brand/manifest.webmanifest", "brand/icon.svg",
+  "brand/favicon.ico", "_next/static/a.js"]) {
   mkdirSync(join(app, f, ".."), { recursive: true });
   writeFileSync(join(app, f), "x");
 }
@@ -24,6 +25,7 @@ test("pages, the type's own files and build files", () => {
   assert.equal(resolveAppFile(app, "restaurant", "/floor"), join(app, "floor/index.html"));
   assert.equal(resolveAppFile(app, "restaurant", "/manifest.webmanifest"), join(app, "types/restaurant/manifest.webmanifest"));
   assert.equal(resolveAppFile(app, "restaurant", "/icon.svg"), join(app, "types/restaurant/icon.svg"));
+  assert.equal(resolveAppFile(app, "restaurant", "/favicon.ico"), join(app, "types/restaurant/favicon.ico"), "the tab and icon services");
   assert.equal(resolveAppFile(app, "restaurant", "/_next/static/a.js"), join(app, "_next/static/a.js"));
 });
 
@@ -31,6 +33,7 @@ test("a PC that does not know its business yet, or a type not built yet, gets th
   for (const type of [null, "hotel"]) {
     assert.equal(resolveAppFile(app, type, "/manifest.webmanifest"), join(app, "brand/manifest.webmanifest"), String(type));
     assert.equal(resolveAppFile(app, type, "/icon.svg"), join(app, "brand/icon.svg"), String(type));
+    assert.equal(resolveAppFile(app, type, "/favicon.ico"), join(app, "brand/favicon.ico"), String(type));
   }
   assert.equal(resolveAppFile(app, null, "/floor/"), join(app, "floor/index.html"), "the pages are the same for every type");
 });

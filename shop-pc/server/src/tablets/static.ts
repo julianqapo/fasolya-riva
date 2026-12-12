@@ -15,7 +15,7 @@ const TYPES: Record<string, string> = {
   ".json": "application/json", ".txt": "text/plain; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
   ".ico": "image/x-icon", ".webp": "image/webp", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json",
 };
-const TYPE_FILES = new Set(["/manifest.webmanifest", "/icon.svg", "/apple-touch-icon.png", "/badge.png"]);
+const TYPE_FILES = new Set(["/manifest.webmanifest", "/icon.svg", "/apple-touch-icon.png", "/badge.png", "/favicon.ico"]);
 
 /** The file a path asks for inside the app folder, or null; never a path outside it ("/../" is refused). The manifest and
  *  icons are the type's (null: not known yet), else the neutral ones. */

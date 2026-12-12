@@ -477,7 +477,7 @@ owner row, and her sign-up fails.
     (`/invoices?id=412`). Why: plain files must exist when the app is built, and bill 412 does
     not exist yet then;
   - the type's PWA manifest (name, icon, colors) is not chosen by Next.js: each server serves
-    `/manifest.webmanifest`, `/icon.svg`, `/apple-touch-icon.png` and `/badge.png` from its type's `public/types/<type>/`
+    `/manifest.webmanifest`, `/icon.svg`, `/apple-touch-icon.png`, `/badge.png` and `/favicon.ico` from its type's `public/types/<type>/`
     folder, the cloud by the address it was opened on, the local server by its business's type (section 6); a shop PC that
     does not know its type yet, or a type not built yet, serves the neutral Fasolya ones from `public/brand/`;
     Why the icons too: the tab and every page's logo (the shared `AppLogo`) ask for `/icon.svg`; a shop PC that
