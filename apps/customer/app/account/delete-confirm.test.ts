@@ -23,9 +23,10 @@ test("Delete needs both: the email and the box", () => {
 });
 
 test("an account made with Face ID and no email confirms with its name (PASSKEY SIGN-UP RULE)", () => {
-  assert.equal(confirmWord({ email: "sara@example.com", name: "Sara" }), "sara@example.com");
-  assert.equal(confirmWord({ email: "", name: "Sara" }), "Sara");
-  assert.equal(confirmWord(null), null);
-  assert.ok(canDelete(" sara ", confirmWord({ email: "", name: "Sara" }), true));
-  assert.ok(!canDelete("", confirmWord({ email: "", name: "Sara" }), true));   // never an empty word matching an empty email
+  assert.equal(confirmWord({ email: "sara@example.com" }, "Delete"), "sara@example.com");
+  assert.equal(confirmWord({ email: "" }, "Delete"), "Delete", "a Face ID account with no email, and perhaps no name");
+  assert.equal(confirmWord(null, "Delete"), null);
+  assert.ok(canDelete(" delete ", confirmWord({ email: "" }, "Delete"), true));
+  assert.ok(canDelete("احذف", confirmWord({ email: "" }, "احذف"), true), "the word of their own language");
+  assert.ok(!canDelete("", confirmWord({ email: "" }, "Delete"), true));   // never an empty word matching an empty email
 });

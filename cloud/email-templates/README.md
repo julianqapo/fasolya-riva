@@ -16,7 +16,7 @@ the login page it was asked from, so every address the app runs on must be allow
 Configuration > Redirect URLs: `https://*.fasolya.com/**` on production, `http://*.localhost:3100/**` on development.
 
 The Change Email Address email has the code only: a customer who made their account with Face ID adds an email on Account
-and types the code there (sql/RULES.md: PASSKEY SIGN-UP RULE point 4).
+and types the code there (sql/RULES.md: PASSKEY SIGN-UP RULE point 6).
 
 Settings to set in every project (Authentication > Providers > Email): Email OTP expiration 600 seconds (10 minutes),
 Email OTP length 6, and "Secure email change" off. Why the last: on, Supabase also sends a code to the old address, and a

@@ -53,7 +53,7 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
   const [deleteTyping, setDeleteTyping] = useState(false);   // "not your email" waits until they leave the field, never mid-word
   const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);   // null: not read yet, or the project has passkeys off
   const [canPasskey, setCanPasskey] = useState(false);   // this browser can add one; known after the first draw
-  // Add email: the address, then the 6-digit code sent to it (PASSKEY SIGN-UP RULE point 4)
+  // Add email: the address, then the 6-digit code sent to it (PASSKEY SIGN-UP RULE point 6)
   const [emailStep, setEmailStep] = useState<"email" | "code">("email");
   const [newEmail, setNewEmail] = useState("");
   const [emailCode, setEmailCode] = useState("");
@@ -99,9 +99,9 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
     },
     push, install, contacts, addresses, debts, pendingDebts: debts.filter((d) => d.status === "pending"), blocks,
     name, setName, nickname, setNickname, fresh,
-    // an account made with Face ID and no email confirms with its name instead (delete-confirm.ts: confirmWord)
-    deleteEmail, setDeleteEmail, deleteSure, setDeleteSure, canDelete: canDelete(deleteEmail, confirmWord(me), deleteSure),
-    deleteEmailWrong: !deleteTyping && deleteEmail.trim() !== "" && !emailMatches(deleteEmail, confirmWord(me)), setDeleteTyping,
+    // an account made with Face ID and no email types the Delete button's word instead (delete-confirm.ts: confirmWord)
+    deleteEmail, setDeleteEmail, deleteSure, setDeleteSure, canDelete: canDelete(deleteEmail, confirmWord(me, t("delete")), deleteSure),
+    deleteEmailWrong: !deleteTyping && deleteEmail.trim() !== "" && !emailMatches(deleteEmail, confirmWord(me, t("delete"))), setDeleteTyping,
     passkeys, canPasskey, emailStep, newEmail, setNewEmail, emailCode,
     setEmailCode: (typed: string) => setEmailCode(typed.replace(/\D/g, "").slice(0, 6)),
     emailAgain: () => { setError(null); setEmailStep("email"); setEmailCode(""); },
@@ -151,7 +151,7 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
       setProfile(await signIn.confirmEmailCode(newEmail, emailCode)); setWin(null);
     }, "email_added"),
     deleteAccount: () => run(async () => {
-      if (!canDelete(deleteEmail, confirmWord(me), deleteSure)) return;   // the button is off until then; a stray call does nothing
+      if (!canDelete(deleteEmail, confirmWord(me, t("delete")), deleteSure)) return;   // the button is off until then; a stray call does nothing
       await account.deleteAccount(); router.replace("/login");
     }),
     logOut: async () => { await signOut(); router.replace("/login"); },

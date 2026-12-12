@@ -133,7 +133,7 @@
   "help.win.blocks.step.2": "Unblock someone to let them ask again.",
   "help.win.delete.title": "Help: Delete my account",
   "help.win.delete.purpose": "Erases your account for good.",
-  "help.win.delete.step.1": "Type your email and tick I understand.",
+  "help.win.delete.step.1": "Type your email, or the word shown, and tick I understand.",
   "help.win.delete.step.2": "Then tap Delete.",
   "signed_in_face_id": "Signed in with Face ID",
   "sign_in": "Sign-in",
@@ -152,8 +152,8 @@
   "code": "6-digit code",
   "code_sent": "Code sent to",
   "other_email": "Use another email",
-  "delete.name": "Type your name",
-  "delete.name_wrong": "This isn't your account's name yet.",
+  "delete.word": "Type “{word}”",
+  "delete.word_wrong": "Type the word as shown.",
   "passkey_added": "Phone added",
   "passkey_removed": "Phone removed",
   "email_added": "Email added",
@@ -190,5 +190,6 @@
   "help.send-email-code.step.1": "Check the spam folder if it is not there.",
   "help.confirm-email.summary": "Checks the code and adds the email to your account.",
   "help.confirm-email.step.1": "The code works for 10 minutes.",
-  "help.confirm-email.warning": "An email belongs to one account only."
+  "help.confirm-email.warning": "An email belongs to one account only.",
+  "add_name": "Add your name"
 }

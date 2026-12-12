@@ -40,18 +40,21 @@ export interface CustomerAuth {
   sendCode(email: string): Promise<void>;
   /** Checks the code and signs in. Errors: WRONG_CODE, LOGIN_BLOCKED, OFFLINE, TIMEOUT. */
   verifyCode(email: string, code: string): Promise<CustomerSession>;
-  /** Makes the signed-in email's customer account (register_customer). Errors: INVALID_VALUE, NO_PERMISSION, OFFLINE, TIMEOUT. */
-  register(name: string, nickname: string): Promise<Profile>;
+  /** Makes the signed-in login's customer account (register_customer); null when there is no name yet (a Face ID account asks
+   *  none: a debt asks it). Errors: INVALID_VALUE, NO_PERMISSION, OFFLINE, TIMEOUT. */
+  register(name: string | null, nickname: string): Promise<Profile>;
   /** This browser can make and use passkeys (an app's built-in browser or an old phone may not: then email only). */
   passkeySupported(): boolean;
-  /** A new account with no email (PASSKEY SIGN-UP RULE), when the phone has no passkey of ours: signs in a login with no
-   *  passkey yet; the name step's Start saves it (SignInService.addPasskey), then makes the account. Errors: PASSKEY_UNSUPPORTED,
+  /** "Use Face ID or fingerprint", one tap (PASSKEY SIGN-UP RULE, owner 2026-12-12): signs in with this phone's passkey when
+   *  this browser knows one (or, in the installed app, which keeps its own storage, when the phone has one); otherwise makes a
+   *  new account with no email and no name, kept only once the finger saved its passkey. Always ends signed in with an account,
+   *  or with nothing kept. Errors: PASSKEY_CANCELLED, PASSKEY_NOT_FOUND (this browser then forgets it: the next tap makes a new
+   *  account), PASSKEY_EXPIRED, PASSKEY_UNSUPPORTED, PASSKEY_UNAVAILABLE, PASSKEY_FAILED, PASSKEY_LIMIT, LOGIN_BLOCKED,
    *  SIGNUP_LIMIT, SIGNUP_UNAVAILABLE, OFFLINE, TIMEOUT. */
-  startPasskeySignUp(): Promise<CustomerSession>;
-  /** "Use Face ID or fingerprint": the phone offers its passkeys for this app. Errors: PASSKEY_CANCELLED (closed, or none on
-   *  this phone: the page then starts a new account), PASSKEY_NOT_FOUND, PASSKEY_EXPIRED, PASSKEY_UNSUPPORTED,
-   *  PASSKEY_UNAVAILABLE, PASSKEY_FAILED, LOGIN_BLOCKED, OFFLINE, TIMEOUT. */
-  signInWithPasskey(): Promise<CustomerSession>;
+  continueWithPasskey(): Promise<CustomerSession>;
+  /** A Face ID login found with no account (the page closed before its passkey was saved): removed at once, and this device
+   *  signed out; a passkey saved after all keeps it. Never fails. */
+  dropPasskeySignUp(): Promise<void>;
   /** This device only; never fails, also with no internet. */
   signOut(): Promise<void>;
   /** Called when the person signs in or out on this device. Returns the way to stop. */

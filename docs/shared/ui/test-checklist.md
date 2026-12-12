@@ -103,6 +103,13 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-12, Face ID in one tap, nothing asked (owner): `ui-sweep.js` on Account and its Delete my account window, signed in as
+a real Face ID account with no name made by `customer-signup` and `register_customer` on the dev database ("Add your name" on the
+card, «احذف» / "Delete" to type, the wrong word's line), at 360×600, 375×667, 390×844, 768×1024, 1024×768, 1366×600 and
+1440×900 in English and Arabic, then deleted for real by typing «احذف»; the login page at 360×600, 375×667, 390×844, 768×1024,
+1024×768 and 1366×600 in both: no fault. Not checked on screen: the bell's debt card with "Add your name" (it needs a staff
+debt request to a seated guest), the other checklist sizes, light theme, a real iPhone or Android (passkeys work only on
+go.fasolya.com; the live test `passkey.int.test.ts` passed on the dev project with a software passkey).
 2026-12-12, one Face ID button (owner): `ui-sweep.js` on the customer login (the first screen with its one button, the name step
 of a new Face ID account with "Write your name." and with "Face ID sign-in is off right now", the login's help and the Face ID
 button's help) at 360×600, 390×844, 768×1024, 1024×768, 1366×600 and 1920×1080 in English and Arabic, signed in as a real

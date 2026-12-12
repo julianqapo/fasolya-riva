@@ -5,7 +5,7 @@
 import { createClient, type SupabaseClient, type Session } from "@supabase/supabase-js";
 import type { AccountService, Chat, Currency, CustomerAuth, CustomerServices, CustomerSession, Dish, Line, MyOrders, OrdersService, Place, PlaceInfo, PlacePageService, PlaceRef,
   PlacesService, Profile, ProfileService, SignInService, TableService, Visit } from "../customer.ts";
-import { DbError, withTimeout } from "../errors.ts";
+import { DbError, errorCode, withTimeout } from "../errors.ts";
 
 /** A table's join code as the database makes it (join_token, a uuid), in any letter case. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -13,7 +13,8 @@ import { toDbError } from "./errors.ts";
 import { onReturn } from "./live.ts";
 import { sendEmailCode, verifyEmailCode } from "./email-code.ts";
 import { deviceLogin, leaveDevice } from "./device-login.ts";
-import { addPasskey, confirmAddEmailCode, isStandIn, listPasskeys, passkeySupported, removePasskey, sendAddEmailCode, signInWithPasskey,
+import { addPasskey, confirmAddEmailCode, dropPasskeySignUp, forgetPasskey, installedApp, isStandIn, listPasskeys, newAccountAfter,
+  passkeyRemembered, passkeySupported, rememberPasskey, removePasskey, sendAddEmailCode, signInFirst, signInWithPasskey,
   startPasskeySignUp } from "./passkey.ts";
 import { newRequestKey } from "../request-key.ts";
 import { supabasePush } from "./push.ts";
@@ -63,6 +64,16 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
     return { email: isStandIn(email) ? "" : email, profile: profileFrom(data as Record<string, unknown> | null) };   // a Face ID account's stand-in is never shown
   };
 
+  /** Signed in with a passkey: the account, made now with no name when the login has none yet (a Face ID sign-up whose page
+   *  closed after the finger, or an email login whose account was deleted). */
+  const accountOf = async (): Promise<CustomerSession> => {
+    const s = await auth.current();
+    if (!s) throw new DbError("PASSKEY_FAILED", "no session after the passkey");
+    if (!s.profile) { await auth.register(null, ""); return (await auth.current())!; }
+    tell(s);
+    return s;
+  };
+
   const auth: CustomerAuth = {
     async current() { return read(await deviceLogin(client)); },
     async sendCode(email) {
@@ -75,25 +86,33 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       return s;
     },
     async register(name, nickname) {
-      await api("register_customer", { p_name: name.trim(), p_nickname: nickname.trim() || null });
+      await api("register_customer", { p_name: name?.trim() || null, p_nickname: nickname.trim() || null });
       const s = await auth.current();
       if (!s?.profile) throw new DbError("UNKNOWN", "register_customer returned no account");
       tell(s);
       return s.profile;
     },
     passkeySupported,
-    async startPasskeySignUp() {
-      const s = await read(await startPasskeySignUp(client, `${url}/functions/v1`, publishableKey));
-      if (!s) throw new DbError("SIGNUP_UNAVAILABLE");
-      tell(s);
-      return s;
+    async continueWithPasskey() {
+      if (!passkeySupported()) throw new DbError("PASSKEY_UNSUPPORTED");
+      const known = passkeyRemembered();
+      if (signInFirst(known, installedApp())) {
+        try {
+          await signInWithPasskey(client);
+          rememberPasskey();
+          return await accountOf();
+        } catch (e) {
+          if (errorCode(e) === "PASSKEY_NOT_FOUND") forgetPasskey();   // it opens nothing: the next tap makes a new account
+          if (!newAccountAfter(known, errorCode(e))) throw e;
+        }
+      }
+      // a new account: kept only once the finger saved its passkey (owner, 2026-12-12)
+      await startPasskeySignUp(client, `${url}/functions/v1`, publishableKey);
+      try { await addPasskey(client); }
+      catch (e) { await auth.dropPasskeySignUp(); throw e; }
+      return accountOf();
     },
-    async signInWithPasskey() {
-      const s = await read(await signInWithPasskey(client));
-      if (!s) throw new DbError("PASSKEY_FAILED");
-      tell(s);
-      return s;
-    },
+    async dropPasskeySignUp() { await dropPasskeySignUp(client, `${url}/functions/v1`, publishableKey); tell(null); },
     async signOut() { await leaveDevice(client); tell(null); },   // this device only, also with no internet
     onChange(listener) {
       listeners.add(listener);
@@ -247,6 +266,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
     },
     async deleteAccount() {
       await api("delete_customer_account");
+      forgetPasskey();   // its passkey opens nothing now: the next tap makes a new account
       await withTimeout(client.auth.signOut()).catch(() => undefined);   // every device: the account is gone
       await auth.signOut();   // and this one even when the cloud did not answer
     },

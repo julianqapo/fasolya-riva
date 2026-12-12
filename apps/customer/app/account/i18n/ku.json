@@ -133,7 +133,7 @@
   "help.win.blocks.step.2": "بلۆکی کەسێک لابە با دووبارە داوا بکات.",
   "help.win.delete.title": "یارمەتی: سڕینەوەی هەژمارەکەم",
   "help.win.delete.purpose": "هەژمارەکەت بۆ هەمیشە دەسڕێتەوە.",
-  "help.win.delete.step.1": "ئیمەیڵەکەت بنووسە و تێدەگەم نیشانە بکە.",
+  "help.win.delete.step.1": "ئیمەیڵەکەت، یان ئەو وشەیەی دیارە، بنووسە و تێدەگەم نیشانە بکە.",
   "help.win.delete.step.2": "پاشان سڕینەوە بدە.",
   "signed_in_face_id": "بە Face ID چوویتە ژوورەوە",
   "sign_in": "چوونەژوورەوە",
@@ -152,8 +152,8 @@
   "code": "کۆدی 6 ژمارەیی",
   "code_sent": "کۆد نێردرا بۆ",
   "other_email": "ئیمەیڵێکی تر بەکاربهێنە",
-  "delete.name": "ناوەکەت بنووسە",
-  "delete.name_wrong": "ئەمە هێشتا ناوی هەژمارەکەت نییە.",
+  "delete.word": "بنووسە «{word}»",
+  "delete.word_wrong": "وشەکە وەک خۆی بنووسە.",
   "passkey_added": "تەلەفۆن زیادکرا",
   "passkey_removed": "تەلەفۆن لابرا",
   "email_added": "ئیمەیڵ زیادکرا",
@@ -190,5 +190,6 @@
   "help.send-email-code.step.1": "ئەگەر نەبوو، بوخچەی سپام بپشکنە.",
   "help.confirm-email.summary": "کۆدەکە دەپشکنێت و ئیمەیڵەکە بۆ هەژمارەکەت زیاد دەکات.",
   "help.confirm-email.step.1": "کۆدەکە بۆ 10 خولەک کار دەکات.",
-  "help.confirm-email.warning": "ئیمەیڵێک تەنها هی یەک هەژمارە."
+  "help.confirm-email.warning": "ئیمەیڵێک تەنها هی یەک هەژمارە.",
+  "add_name": "ناوەکەت زیاد بکە"
 }

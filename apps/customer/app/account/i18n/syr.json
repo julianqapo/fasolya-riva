@@ -133,7 +133,7 @@
   "help.win.blocks.step.2": "ܫܪܝ ܚܒܫܐ ܕܐܢܫ ܕܢܫܐܠ ܬܘܒ.",
   "help.win.delete.title": "ܥܘܕܪܢܐ: ܫܘܦ ܚܘܫܒܢܝ",
   "help.win.delete.purpose": "ܫܐܦ ܚܘܫܒܢܟ ܠܥܠܡ.",
-  "help.win.delete.step.1": "ܟܬܘܒ ܒܝܠܕܪܟ ܘܣܝܡ ܢܝܫܐ ܥܠ ܡܣܬܟܠ ܐܢܐ.",
+  "help.win.delete.step.1": "ܟܬܘܒ ܒܝܠܕܪܟ، ܐܘ ܡܠܬܐ ܕܡܬܚܙܝܐ، ܘܣܝܡ ܢܝܫܐ ܥܠ ܡܣܬܟܠ ܐܢܐ.",
   "help.win.delete.step.2": "ܘܗܝܕܝܢ ܕܘܫ ܫܘܦ.",
   "signed_in_face_id": "ܥܠܬ ܒ Face ID",
   "sign_in": "ܡܥܠܬܐ",
@@ -152,8 +152,8 @@
   "code": "ܪܡܙܐ ܕ6 ܡܢܝܢ̈ܐ",
   "code_sent": "ܪܡܙܐ ܐܫܬܕܪ ܠ",
   "other_email": "ܦܠܘܚ ܒܐܝܡܝܠ ܐܚܪܢܐ",
-  "delete.name": "ܟܬܘܒ ܫܡܟ",
-  "delete.name_wrong": "ܗܢܐ ܠܐ ܗܘܐ ܫܡܐ ܕܚܘܫܒܢܟ ܥܕܡܐ ܠܗܫܐ.",
+  "delete.word": "ܟܬܘܒ «{word}»",
+  "delete.word_wrong": "ܟܬܘܒ ܡܠܬܐ ܐܝܟ ܕܐܝܬܝܗ.",
   "passkey_added": "ܬܠܝܦܘܢ ܐܬܬܘܣܦ",
   "passkey_removed": "ܬܠܝܦܘܢ ܐܫܬܩܠ",
   "email_added": "ܐܝܡܝܠ ܐܬܬܘܣܦ",
@@ -190,5 +190,6 @@
   "help.send-email-code.step.1": "ܒܨܝ ܒܡܐܢܐ ܕ spam ܐܢ ܠܐ ܗܘܐ ܬܡܢ.",
   "help.confirm-email.summary": "ܒܨܐ ܠܪܡܙܐ ܘܡܘܣܦ ܐܝܡܝܠ ܠܚܘܫܒܢܟ.",
   "help.confirm-email.step.1": "ܪܡܙܐ ܦܠܚ 10 ܩܛܝܢ̈ܬܐ.",
-  "help.confirm-email.warning": "ܐܝܡܝܠ ܕܚܕ ܚܘܫܒܢܐ ܒܠܚܘܕ."
+  "help.confirm-email.warning": "ܐܝܡܝܠ ܕܚܕ ܚܘܫܒܢܐ ܒܠܚܘܕ.",
+  "add_name": "ܐܘܣܦ ܫܡܟ"
 }

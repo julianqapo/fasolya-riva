@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AuthApiError } from "@supabase/supabase-js";
 import { DbError } from "../errors.ts";
-import { passkeyError, passkeySupported } from "./passkey.ts";
+import { newAccountAfter, passkeyError, passkeyRemembered, passkeySupported, signInError, signInFirst } from "./passkey.ts";
 
 /** The library's WebAuthnError: its marker, its code, and the browser's error as its cause. */
 const webauthn = (code: string, cause?: string) =>
@@ -29,6 +29,34 @@ test("Supabase's answers, each its own code", () => {
     webauthn_challenge_not_found: "PASSKEY_EXPIRED", webauthn_verification_failed: "PASSKEY_FAILED", too_many_passkeys: "PASSKEY_LIMIT",
     user_banned: "LOGIN_BLOCKED" };
   for (const [theirs, ours] of Object.entries(cases)) assert.equal(passkeyError(supabase(theirs)).code, ours, theirs);
+});
+
+test("the phone's own refusal, thrown by its window itself (Fasolya's own passkey save), has the same codes", () => {
+  assert.equal(passkeyError(new DOMException("closed", "NotAllowedError")).code, "PASSKEY_CANCELLED");
+  assert.equal(passkeyError(new DOMException("x", "AbortError")).code, "PASSKEY_CANCELLED");
+  assert.equal(passkeyError(new DOMException("x", "InvalidStateError")).code, "PASSKEY_ALREADY_ADDED");
+  assert.equal(passkeyError(new DOMException("x", "SecurityError")).code, "PASSKEY_UNAVAILABLE");
+  assert.equal(passkeyError(new DOMException("x", "NotSupportedError")).code, "PASSKEY_UNSUPPORTED");
+  assert.equal(passkeyError(new DOMException("x", "UnknownError")).code, "PASSKEY_FAILED");
+});
+
+test("signing in: after the finger, a passkey the cloud no longer knows opens nothing (PASSKEY_NOT_FOUND)", () => {
+  // Supabase answers a removed passkey "verification failed" (tried on the development project, 2026-12-12)
+  assert.equal(signInError(supabase("webauthn_verification_failed")).code, "PASSKEY_NOT_FOUND");
+  assert.equal(signInError(supabase("webauthn_credential_not_found")).code, "PASSKEY_NOT_FOUND");
+  assert.equal(signInError(webauthn("ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY", "NotAllowedError")).code, "PASSKEY_CANCELLED", "closed is never 'not found'");
+  assert.equal(signInError(supabase("passkey_disabled")).code, "PASSKEY_UNAVAILABLE");
+});
+
+test("one tap (owner, 2026-12-12): sign in when a passkey is known, else a new account; never a second one after a refusal", () => {
+  assert.equal(signInFirst(true, false), true, "this browser used one: the phone shows it");
+  assert.equal(signInFirst(false, true), true, "the installed app keeps its own storage: it asks the phone first");
+  assert.equal(signInFirst(false, false), false, "nothing known: a new account at once, no empty window");
+  assert.equal(newAccountAfter(false, "PASSKEY_CANCELLED"), true, "the installed app's phone showed none: a new account, same tap");
+  assert.equal(newAccountAfter(true, "PASSKEY_CANCELLED"), false, "a person who closed Face ID gets no second, empty account");
+  for (const c of ["PASSKEY_NOT_FOUND", "PASSKEY_UNAVAILABLE", "PASSKEY_UNSUPPORTED", "PASSKEY_EXPIRED", "PASSKEY_FAILED", "LOGIN_BLOCKED",
+    "OFFLINE", "TIMEOUT", "UNKNOWN"]) assert.equal(newAccountAfter(false, c), false, c);
+  assert.equal(passkeyRemembered(), false, "with no storage (Node), nothing is known");
 });
 
 test("no network is OFFLINE, a code we already gave is kept", () => {

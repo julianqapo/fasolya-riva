@@ -133,7 +133,7 @@
   "help.win.blocks.step.2": "ألغِ حظر أحد ليتمكن من الطلب مجددًا.",
   "help.win.delete.title": "مساعدة: حذف حسابي",
   "help.win.delete.purpose": "يمحو حسابك نهائيًا.",
-  "help.win.delete.step.1": "اكتب بريدك وضع علامة على أفهم ذلك.",
+  "help.win.delete.step.1": "اكتب بريدك، أو الكلمة الظاهرة، وضع علامة على أفهم ذلك.",
   "help.win.delete.step.2": "ثم اضغط حذف.",
   "signed_in_face_id": "دخلت بـ Face ID",
   "sign_in": "الدخول",
@@ -152,8 +152,8 @@
   "code": "رمز من 6 أرقام",
   "code_sent": "أُرسل الرمز إلى",
   "other_email": "استخدم بريداً آخر",
-  "delete.name": "اكتب اسمك",
-  "delete.name_wrong": "هذا ليس اسم حسابك بعد.",
+  "delete.word": "اكتب «{word}»",
+  "delete.word_wrong": "اكتب الكلمة كما هي.",
   "passkey_added": "أُضيف الهاتف",
   "passkey_removed": "أُزيل الهاتف",
   "email_added": "أُضيف البريد",
@@ -190,5 +190,6 @@
   "help.send-email-code.step.1": "افحص مجلد الرسائل غير المرغوبة إن لم تجده.",
   "help.confirm-email.summary": "يتحقق من الرمز ويضيف البريد إلى حسابك.",
   "help.confirm-email.step.1": "يعمل الرمز 10 دقائق.",
-  "help.confirm-email.warning": "البريد لحساب واحد فقط."
+  "help.confirm-email.warning": "البريد لحساب واحد فقط.",
+  "add_name": "أضف اسمك"
 }

@@ -1,19 +1,42 @@
 // shared/services/supabase/passkey.ts — signing in with Face ID or a fingerprint (a passkey, Supabase Auth) in the customer
-// app (PASSKEY SIGN-UP RULE): signing in, starting an account with no email when the phone has no passkey of ours (through
-// the customer-signup cloud function; the passkey is saved at the name step's Start), adding this phone, removing one, and
-// adding an email later with a code. Every failure becomes its own code (CLEAR
-// ERRORS): a cancelled Face ID is never an error message, a phone that cannot make passkeys is told to use email.
+// app (PASSKEY SIGN-UP RULE): signing in, starting an account with no email when this browser knows no passkey of ours
+// (through the customer-signup cloud function, which also removes that login again when the finger was not placed), saving
+// the passkey, adding this phone, removing one, and adding an email later with a code. Every failure becomes its own code
+// (CLEAR ERRORS): a cancelled Face ID says how to try again, a phone that cannot make passkeys is told to use email.
 // The phone talks to Supabase directly for all of it, like the email code; only the sign-up goes through the cloud.
 import { isAuthRetryableFetchError, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import type { Passkey } from "../customer.ts";
 import { DbError, withTimeout } from "../errors.ts";
 import { toDbError } from "./errors.ts";
+import { deviceLogin, leaveDevice } from "./device-login.ts";
 
 /** The address part of every Face ID account's login (cloud/functions/customer-signup/signup.ts, sql/rpc/fn_customer_email.sql:
  *  the same in all three, checked by signup.test.ts). No inbox receives it, so the app never shows it. */
 export const STAND_IN_DOMAIN = "passkey.fasolya.com";
 export const isStandIn = (email: string | null | undefined) => !!email && email.toLowerCase().endsWith(`@${STAND_IN_DOMAIN}`);
 
+
+/** This browser made or used a Fasolya passkey: "Use Face ID or fingerprint" then signs in; without it, it makes a new account
+ *  at once (owner, 2026-12-12: one tap, the finger, in). Why a memory: a phone never says whether it keeps a passkey for a
+ *  site without showing its window, and that window with nothing in it ("Scan QR code") confused people. Kept on Log out
+ *  (the passkey is still on the phone), dropped when the account is deleted or its passkey no longer opens anything. */
+const MEMORY = "fasolya:passkey";
+export const passkeyRemembered = () => { try { return localStorage.getItem(MEMORY) === "1"; } catch { return false; } };
+export const rememberPasskey = () => { try { localStorage.setItem(MEMORY, "1"); } catch { /* private mode: asks the phone next time */ } };
+export const forgetPasskey = () => { try { localStorage.removeItem(MEMORY); } catch { /* nothing kept */ } };
+
+/** Opened as the app installed on the home screen. An iPhone's installed app keeps its own storage, apart from Safari's, so it
+ *  does not know the account made in Safari: it asks the phone first. */
+export const installedApp = () => typeof window !== "undefined" &&
+  (window.matchMedia?.("(display-mode: standalone)").matches === true || (navigator as { standalone?: boolean }).standalone === true);
+
+/** "Use Face ID or fingerprint" signs in first when this browser knows a passkey of ours, or in the installed app, which
+ *  cannot know; otherwise it makes a new account at once, with no window that shows nothing. */
+export const signInFirst = (known: boolean, installed: boolean) => known || installed;
+/** After a sign-in that failed, a new account in the same tap only when nothing was known and the phone showed none (or it was
+ *  closed). Never after a real failure (no internet, Face ID off on the project), and never when this browser knew one: a
+ *  person who closed Face ID must not get a second, empty account. */
+export const newAccountAfter = (known: boolean, code: string) => !known && code === "PASSKEY_CANCELLED";
 
 /** This browser can make and use passkeys at all (an app's built-in browser, an old phone may not). */
 export function passkeySupported(): boolean {
@@ -25,18 +48,28 @@ export function passkeySupported(): boolean {
 type WebAuthnFailure = { __isWebAuthnError: true; code: string; message: string; cause?: { name?: string } };
 const isWebAuthnError = (e: unknown): e is WebAuthnFailure => typeof e === "object" && e !== null && "__isWebAuthnError" in e;
 
-/** A passkey failure as its own code. Face ID / the fingerprint closed, or no passkey of ours on this phone, look the same
- *  to the page (the phone says NotAllowedError for both): PASSKEY_CANCELLED, whose words point to the other ways in. */
+/** The phone's own refusal (a DOMException's name) as a code, else null. NotAllowedError is both "closed" and "none of
+ *  ours on this phone" (the phone says the same for both): PASSKEY_CANCELLED, whose words say how to try again. */
+function browserCode(name: string | undefined): string | null {
+  switch (name) {
+    case "NotAllowedError": case "AbortError": return "PASSKEY_CANCELLED";
+    case "InvalidStateError": return "PASSKEY_ALREADY_ADDED";
+    case "SecurityError": return "PASSKEY_UNAVAILABLE";
+    case "NotSupportedError": return "PASSKEY_UNSUPPORTED";
+  }
+  return null;
+}
+
+/** A passkey failure as its own code: the library's, the phone's own, or the cloud's. */
 export function passkeyError(e: unknown): DbError {
   if (e instanceof DbError) return e;
   if (isWebAuthnError(e)) {
-    const cause = e.cause;
-    if (e.code === "ERROR_CEREMONY_ABORTED" || cause?.name === "NotAllowedError" || cause?.name === "AbortError") return new DbError("PASSKEY_CANCELLED", e.message);
-    if (e.code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED" || cause?.name === "InvalidStateError") return new DbError("PASSKEY_ALREADY_ADDED", e.message);
-    if (e.code === "ERROR_INVALID_DOMAIN" || e.code === "ERROR_INVALID_RP_ID" || cause?.name === "SecurityError") return new DbError("PASSKEY_UNAVAILABLE", e.message);
-    if (cause?.name === "NotSupportedError") return new DbError("PASSKEY_UNSUPPORTED", e.message);
-    return new DbError("PASSKEY_FAILED", e.message);
+    if (e.code === "ERROR_CEREMONY_ABORTED") return new DbError("PASSKEY_CANCELLED", e.message);
+    if (e.code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED") return new DbError("PASSKEY_ALREADY_ADDED", e.message);
+    if (e.code === "ERROR_INVALID_DOMAIN" || e.code === "ERROR_INVALID_RP_ID") return new DbError("PASSKEY_UNAVAILABLE", e.message);
+    return new DbError(browserCode(e.cause?.name) ?? "PASSKEY_FAILED", e.message);
   }
+  if (typeof DOMException !== "undefined" && e instanceof DOMException) return new DbError(browserCode(e.name) ?? "PASSKEY_FAILED", e.message);
   const f = e as { code?: string; status?: number; name?: string; message?: string } | null;
   if (f && (f.name === "AuthRetryableFetchError" || isAuthRetryableFetchError(e))) return new DbError("OFFLINE", f.message);
   switch (f?.code) {
@@ -51,10 +84,9 @@ export function passkeyError(e: unknown): DbError {
   return toDbError(f as never);
 }
 
-/** A new account, when "Use Face ID or fingerprint" found no passkey of ours on this phone: the cloud makes the login and
- *  hands back a session (SIGNUP_LIMIT after 30 from this network in an hour). No passkey yet: the name step's Start saves it
- *  (addPasskey), from the person's own tap, which Safari asks of every Face ID request. A login left before Start (the
- *  person went back to the email) has no passkey and no account, and the cloud removes it after a day. */
+/** A new account, when this browser knows no passkey of ours: the cloud makes the login and hands back a session
+ *  (SIGNUP_LIMIT after 30 from this network in an hour). No passkey yet: savePasskey adds it in the same tap, and
+ *  dropPasskeySignUp removes the login again when the finger was not placed. */
 export async function startPasskeySignUp(client: SupabaseClient, functionsUrl: string, publishableKey: string): Promise<Session> {
   if (!passkeySupported()) throw new DbError("PASSKEY_UNSUPPORTED");
   let res: Response;
@@ -70,8 +102,19 @@ export async function startPasskeySignUp(client: SupabaseClient, functionsUrl: s
   return set.data.session;
 }
 
-/** "Use Face ID or fingerprint": the phone offers the passkeys it keeps for go.fasolya.com; no email is typed. None there, or
- *  closed, is PASSKEY_CANCELLED (the phone says the same for both): the login page then starts a new account. */
+/** The finger was not placed: the login customer-signup just made is removed at once, then this device signs out (owner,
+ *  2026-12-12: nothing is kept without the finger). The cloud removes only a stand-in with no passkey and no account, so a
+ *  passkey saved after all is kept. Never fails: with no answer, the cloud removes it after a day. */
+export async function dropPasskeySignUp(client: SupabaseClient, functionsUrl: string, publishableKey: string): Promise<void> {
+  const token = (await deviceLogin(client).catch(() => null))?.access_token;
+  if (token) await withTimeout(fetch(`${functionsUrl}/customer-signup`, { method: "POST",
+    headers: { "Content-Type": "application/json", apikey: publishableKey, Authorization: `Bearer ${token}` }, body: '{"cancel":true}' })).catch(() => undefined);
+  await leaveDevice(client);
+}
+
+/** Signs in with a passkey this phone keeps for go.fasolya.com; no email is typed. Closed (or none on this phone) is
+ *  PASSKEY_CANCELLED. A passkey the cloud no longer knows (removed on Account, or its account deleted) is PASSKEY_NOT_FOUND:
+ *  the finger was placed, and it opens nothing. */
 export async function signInWithPasskey(client: SupabaseClient): Promise<Session> {
   if (!passkeySupported()) throw new DbError("PASSKEY_UNSUPPORTED");
   try {
@@ -79,7 +122,39 @@ export async function signInWithPasskey(client: SupabaseClient): Promise<Session
     if (error) throw error;
     if (!data.session) throw new DbError("PASSKEY_FAILED", "no session");
     return data.session;
-  } catch (e) { throw passkeyError(e); }
+  } catch (e) { throw signInError(e); }
+}
+
+/** A sign-in's failure as its code. After the finger, the cloud's "verification failed" is PASSKEY_NOT_FOUND: Supabase
+ *  answers a removed passkey so, not credential_not_found (tried on the development project, 2026-12-12), and to the
+ *  customer both mean this passkey opens nothing. */
+export const signInError = (e: unknown): DbError =>
+  !isWebAuthnError(e) && (e as { code?: string } | null)?.code === "webauthn_verification_failed"
+    ? new DbError("PASSKEY_NOT_FOUND", (e as Error).message) : passkeyError(e);
+
+const fromB64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
+const toB64 = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+type Json = Record<string, any>;   // eslint-disable-line @typescript-eslint/no-explicit-any
+
+/** Saves a passkey on this phone for the signed-in login, in Supabase's two steps, so the phone's window can say "Fasolya"
+ *  where Supabase puts the login's address. Why: a Face ID account's address is its stand-in, and Apple's window read
+ *  "Save a passkey for 0b9c2a1e-…@passkey.fasolya.com", an address the customer never saw. A real email is kept. */
+async function savePasskey(client: SupabaseClient): Promise<void> {
+  const { data, error } = await withTimeout(client.auth.passkey.startRegistration());
+  if (error || !data) throw passkeyError(error);
+  const o = data.options as unknown as Json;
+  const label = isStandIn(o.user?.name) ? "Fasolya" : o.user?.name;
+  const publicKey = { ...o, challenge: fromB64(o.challenge), user: { ...o.user, id: fromB64(o.user.id), name: label, displayName: label },
+    excludeCredentials: (o.excludeCredentials ?? []).map((c: Json) => ({ ...c, id: fromB64(c.id) })) } as unknown as PublicKeyCredentialCreationOptions;
+  let made: PublicKeyCredential | null;
+  try { made = await navigator.credentials.create({ publicKey }) as PublicKeyCredential | null; } catch (e) { throw passkeyError(e); }
+  if (!made) throw new DbError("PASSKEY_CANCELLED");
+  const r = made.response as AuthenticatorAttestationResponse;
+  const credential = typeof made.toJSON === "function" ? made.toJSON() : { id: made.id, rawId: made.id, type: "public-key",
+    response: { attestationObject: toB64(r.attestationObject), clientDataJSON: toB64(r.clientDataJSON) },
+    clientExtensionResults: made.getClientExtensionResults(), authenticatorAttachment: made.authenticatorAttachment ?? undefined };
+  const v = await withTimeout(client.auth.passkey.verifyRegistration({ challengeId: data.challenge_id, credential: credential as never }));
+  if (v.error) throw passkeyError(v.error);
 }
 
 export async function listPasskeys(client: SupabaseClient): Promise<Passkey[]> {
@@ -89,13 +164,11 @@ export async function listPasskeys(client: SupabaseClient): Promise<Passkey[]> {
 }
 
 /** "Add this phone": a second passkey for another phone (an iPhone and an Android, each keeps its own); also the first
- *  one of an account started with Face ID, at the name step's Start. */
+ *  one of an account started with Face ID, in the same tap. This browser then remembers it. */
 export async function addPasskey(client: SupabaseClient): Promise<void> {
   if (!passkeySupported()) throw new DbError("PASSKEY_UNSUPPORTED");
-  try {
-    const { error } = await client.auth.registerPasskey();
-    if (error) throw error;
-  } catch (e) { throw passkeyError(e); }
+  await savePasskey(client);
+  rememberPasskey();
 }
 
 /** Removes one passkey. Never the last way in: with no email and one passkey, the account could never be opened again

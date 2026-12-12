@@ -4,20 +4,24 @@
 -- RUNS ON:   cloud only
 -- PURPOSE:   DEBT CONFIRMED FIRST RULE (0235): the customer confirms or denies a debt a place asks. Confirming shares one of
 --            their own saved phones with that place (they choose which), and their name: staff see them only now, so they
---            can call about the debt; before, the place knew only their nickname. A denial shares nothing, and the bill
+--            can call about the debt; before, the place knew only their nickname. An account with no name yet (made with Face
+--            ID, which asks nothing: PASSKEY SIGN-UP RULE) adds it on Account first (NAME_REQUIRED, 0289). Why: staff call
+--            about the debt by name; "App customer" on their books names nobody. A denial shares nothing, and the bill
 --            cannot close on that debt. Answering again the same way answers the same (a retry is not an error).
 -- INPUTS:    the place and its request; confirm or deny; to confirm, which of their phones to share
 -- OUTPUT:    {"id", "status": "confirmed" | "denied"}
 -- TABLES:    debt_request (read, update), join_table, customer, customer_contact (read)
 -- LOCKS:     the request FOR UPDATE (compare-and-set from 'pending')
 -- CHECKS:    a customer login; their own request, made since their account started (NOT_FOUND); a choice (INVALID_VALUE); a
---            phone only to confirm (INVALID_VALUE), and to confirm one (PHONE_REQUIRED) that is their own (NOT_FOUND); still
+--            phone only to confirm (INVALID_VALUE); to confirm, a name on their account (NAME_REQUIRED) and a phone
+--            (PHONE_REQUIRED) that is their own (NOT_FOUND); still
 --            waiting (DEBT_ALREADY_ANSWERED when answered the other way; DEBT_REQUEST_ENDED when the place took it back or
 --            the bill closed)
 -- CALLED BY: the customer app's bell, through the customer API (WHO LOGS A FAILED ACTION)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE).
--- ERRORS:    NO_PERMISSION, CUSTOMER_INACTIVE, INVALID_VALUE, NOT_FOUND, PHONE_REQUIRED, DEBT_ALREADY_ANSWERED, DEBT_REQUEST_ENDED
+-- ERRORS:    NO_PERMISSION, CUSTOMER_INACTIVE, INVALID_VALUE, NOT_FOUND, NAME_REQUIRED, PHONE_REQUIRED, DEBT_ALREADY_ANSWERED,
+--            DEBT_REQUEST_ENDED
 
 CREATE FUNCTION public.answer_debt_request(p_id_business bigint, p_id_debt_request bigint, p_confirm boolean, p_id_customer_contact bigint DEFAULT NULL)
 RETURNS jsonb
@@ -44,13 +48,15 @@ BEGIN
     PERFORM public.fn_raise('DEBT_REQUEST_ENDED', 'the place took this request back, or the bill closed', 'debt_request', p_id_debt_request);
   END IF;
   IF p_confirm THEN
+    SELECT NULLIF(pg_catalog.btrim(name), '') INTO v_name FROM public.customer WHERE id = v_me;
+    IF v_name IS NULL THEN
+      PERFORM public.fn_raise('NAME_REQUIRED', 'add your name on Account, then confirm: the place sees it with your phone', 'debt_request', p_id_debt_request);
+    END IF;
     IF p_id_customer_contact IS NULL THEN
       PERFORM public.fn_raise('PHONE_REQUIRED', 'choose the phone the place may call about this debt', 'debt_request', p_id_debt_request);
     END IF;
     SELECT phone_number INTO v_phone FROM public.customer_contact WHERE id = p_id_customer_contact AND id_customer = v_me;
     IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', 'phone not found', 'customer_contact', p_id_customer_contact); END IF;
-    SELECT COALESCE(NULLIF(pg_catalog.btrim(name), ''), NULLIF(pg_catalog.btrim(nickname), ''), 'App customer') INTO v_name
-      FROM public.customer WHERE id = v_me;
     UPDATE public.debt_request SET status = 'confirmed', confirmed_at = pg_catalog.now(), name = v_name, phone_number = v_phone
      WHERE id_business = p_id_business AND id = p_id_debt_request;
   ELSE

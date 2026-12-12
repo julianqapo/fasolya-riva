@@ -1,4 +1,4 @@
--- sql_test/attack/63_debt_requests.sql — category N36 (0235–0237): DEBT CONFIRMED FIRST RULE. A debt on a customer with the
+-- sql_test/attack/63_debt_requests.sql — category N36 (0235–0237), N37 (0289): DEBT CONFIRMED FIRST RULE. A debt on a customer with the
 -- app is asked before it exists: staff pick a guest at the table by nickname (never a phone or an email), the customer
 -- confirms with a phone of their own or denies, and only a confirmed request becomes the bill's debt, for exactly its
 -- amount. Staff see the name and phone only once confirmed; a request is taken back while the bill is open; closing the
@@ -58,6 +58,13 @@ SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request(901, %s, false, 5001)', :r1), 'INVALID_VALUE', 'N36 a phone with a denial');
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request(901, %s, true)', :r1), 'PHONE_REQUIRED', 'N36 confirm without a phone');
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request(901, %s, true, 5000)', :r1), 'NOT_FOUND', 'N36 confirm with c5''s phone');
+-- N37 (0289): an account with no name yet (made with Face ID, which asks nothing: PASSKEY SIGN-UP RULE) adds it first
+SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.update_my_profile(NULL, 'nick_c1', NULL, 'system')$$, 'N37 setup: c1 has no name');
+SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request(901, %s, true, 5001)', :r1), 'NAME_REQUIRED',
+  'N37 an account with no name confirms nothing: staff call about a debt by name');
+SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.update_my_profile('   ', 'nick_c1', NULL, 'system')$$, 'N37 setup: c1''s name is only spaces');
+SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request(901, %s, true, 5001)', :r1), 'NAME_REQUIRED', 'N37 spaces are no name');
+SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.update_my_profile('Customer c1', 'nick_c1', NULL, 'system')$$, 'N37 setup: c1 adds their name on Account');
 SELECT is(atk.val(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request(901, %s, true, 5001)', :r1)) ->> 'status', 'confirmed', 'N36 c1 confirms');
 SELECT atk.allowed(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request(901, %s, true, 5001)', :r1), 'N36 the same answer again ("Try again")');
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request(901, %s, false)', :r1), 'DEBT_ALREADY_ANSWERED', 'N36 deny after confirming');
@@ -199,6 +206,8 @@ SELECT atk.refused(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901
   'NOT_FOUND', 'N36 the shop PC names a staff member the cloud does not have');
 SELECT (atk.val(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'), format('SELECT public.ask_debt_server(5003, %s, 1500)', :j5b)) ->> 'id')::bigint AS r5 \gset
 SELECT is((SELECT id_staff FROM public.debt_request WHERE id_business = 901 AND id = :r5), 5003::bigint, 'N36 the request names who asked on the shop PC');
+SELECT is(pg_temp.direct(format($$UPDATE public.debt_request SET status = 'confirmed', confirmed_at = now(), name = 'Someone else', phone_number = '07711111111'
+  WHERE id_business = 901 AND id = %s$$, :r5)), 'NAME_REQUIRED', 'N37 table: a confirmation under a name that is not the customer''s');
 SELECT is((atk.val(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'), 'SELECT public.read_bill_debts(5001)') -> -1) - 'id',
   jsonb_build_object('status', 'pending', 'id_customer', atk.c(5), 'name', NULL, 'phone', NULL, 'amount', 1500), 'N36 the shop PC reads the waiting request, no phone');
 SELECT atk.allowed(atk.cust(atk.c(5)), format('SELECT public.answer_debt_request(901, %s, true, 5000)', :r5), 'N36 setup: c5 confirms');

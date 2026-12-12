@@ -15,7 +15,11 @@ Rows as in the studio, each opening its window (the shared `Modal`; a sheet on t
 Why: two columns of rows stretched across a 1920 screen left 900px between a label and its arrow, started at different
 heights and looked unplanned; a third card under one column left a hole beside it.
 - **Profile:** photo (Lana's illustration by default for everyone, the customer's own photo, or none: initials;
-  CUSTOMER PHOTO RULE, `set_my_photo`), name, nickname (others at a table see it).
+  CUSTOMER PHOTO RULE, `set_my_photo`), name, nickname (others at a table see it). An account made with Face ID starts with
+  no name (PASSKEY SIGN-UP RULE: one tap, nothing asked): the card and the name row say "Add your name" instead of a blank
+  (NO BLANK VALUES), and the large screens' sidebar shows the nickname, else "Account". Once added, a name can be changed
+  but not emptied (NAME_REQUIRED). Why it may wait: only a debt needs it (DEBT CONFIRMED FIRST RULE), and the bell's debt
+  card says "Add your name" then.
 - **Choices:** theme (Light, Dark, Automatic, saved on the account), language, Notifications on this device, install the
   app. Notifications (CLAUDE.md section 8; `customer-push.ts`, the shared push service, `save_push_subscription` for
   'customer'): an order ready or cancelled and a debt to confirm reach this phone even with the screen off; its line says
@@ -44,7 +48,7 @@ heights and looked unplanned; a third card under one column left a hole beside i
   last phone.
 - **Your data:** delete my account (cannot be undone: CUSTOMER ACCOUNT DELETION RULE), log out. Its window's Delete stays
   off until the customer types their account's email (any case, spaces ignored; an account made with Face ID and no
-  email types its name instead, since it has no email to type) and ticks "I understand my account is
+  email types the Delete button's own word, "Delete" or "احذف", since it has no email to type and perhaps no name) and ticks "I understand my account is
   deleted and this cannot be undone"; both clear each time the window opens (owner, 2026-12-08; `delete-confirm.ts`).
   Why: one tap on Delete erased the account. A screen check only: the email is on the profile card for anyone signed
   in, so the database checking it would protect nothing. Log out ends the

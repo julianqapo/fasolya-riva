@@ -199,8 +199,9 @@ function MacShell({ p, on, help, enter, contentKey }: { p: ShellProps; on: strin
               aria-current={on === tb.href ? "page" : undefined}><Icon icon={tb.icon} size={18} />{!rail && <span>{p.t(tb.key)}</span>}</Link>
           ))}
         </nav>
-        {me && <Link href="/account" className={styles.sme} data-help="tabs" title={rail ? me.name : undefined} aria-label={p.t("tab.account")}>
-          <Avatar profile={me} url={photoUrl} />{!rail && <span className={styles.smeText}><b>{me.name}</b><em>{me.email}</em></span>}
+        {me && <Link href="/account" className={styles.sme} data-help="tabs" title={rail ? me.name || p.t("tab.account") : undefined} aria-label={p.t("tab.account")}>
+          {/* a Face ID account may have no name yet (PASSKEY SIGN-UP RULE): its nickname, else "Account", never a blank */}
+          <Avatar profile={me} url={photoUrl} />{!rail && <span className={styles.smeText}><b>{me.name || me.nickname || p.t("tab.account")}</b><em>{me.email}</em></span>}
         </Link>}
       </m.aside>
       <div className={styles.mmain}>

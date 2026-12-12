@@ -14,8 +14,10 @@ import { errorCode } from "@fasolya/services/errors";
 /** The refusals a card's answer can get, each with its own words (app/i18n/); any other is UNKNOWN, never a raw key. */
 const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_FOUND", "NO_PERMISSION", "CUSTOMER_INACTIVE", "INVALID_VALUE", "NOT_SEATED", "CHAT_UNAVAILABLE",
   "DEBT_ALREADY_ANSWERED", "DEBT_REQUEST_ENDED", "PHONE_REQUIRED"];
-// PHONE_REQUIRED here means "no phone to share yet" (the contact form's own words say "write the number")
-const alertErrorKey = (code: string) => (code === "PHONE_REQUIRED" ? "alert.ask_phone_required" : KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+// PHONE_REQUIRED here means "no phone to share yet" (the contact form's own words say "write the number"); NAME_REQUIRED, an
+// account made with Face ID that has no name yet (PASSKEY SIGN-UP RULE: the name is asked when a debt needs it)
+const alertErrorKey = (code: string) => (code === "PHONE_REQUIRED" ? "alert.ask_phone_required" : code === "NAME_REQUIRED" ? "alert.ask_name_required"
+  : KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 import type { Chat, Contact, Debt, DebtAsk, Seat } from "@fasolya/services/customer";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "./session.tsx";
@@ -38,6 +40,7 @@ export function useAlerts(t: (k: string, v?: Record<string, string | number>) =>
   const router = useRouter();
   const toast = useToast();
   const me = session?.profile?.id ?? null;
+  const named = !!session?.profile?.name?.trim();   // a debt is confirmed only with a name (answer_debt_request: NAME_REQUIRED)
   // every page builds its own top bar, and the bell used to start at zero on each one and blink back on after its read (owner,
   // 2026-11-29); it shows what this customer's bell had while it reads again
   const [alerts, setAlerts] = useState<Alert[]>(() => kept(me));
@@ -79,12 +82,12 @@ export function useAlerts(t: (k: string, v?: Record<string, string | number>) =>
   const drop = (key: string) => setAlerts((a) => a.filter((x) => x.key !== key));
 
   /** The card's main answer (Confirm, Accept, Open chat, See your table) or its second (Deny, Decline); a debt asked is
-   *  confirmed with the phone chosen on its card, or, with no phone yet, Account opens to add one. */
+   *  confirmed with the phone chosen on its card, or, with no name or no phone yet, Account opens to add it. */
   const answer = useCallback(async (a: Alert, yes: boolean, idContact: number | null = null) => {
     if (busy.current) return;
     busy.current = true;
     try {
-      if (a.kind === "ask" && yes && idContact === null) { setOpen(false); router.push("/account"); }
+      if (a.kind === "ask" && yes && (!named || idContact === null)) { setOpen(false); router.push("/account"); }
       else if (a.kind === "ask") {
         await account.answerDebtRequest(a.ask, yes, idContact); toast(t(yes ? "alert.debt_confirmed" : "alert.debt_denied")); drop(a.key);
       }
@@ -96,8 +99,8 @@ export function useAlerts(t: (k: string, v?: Record<string, string | number>) =>
       else { markSeen(a.key); drop(a.key); setOpen(false); router.push(`/${a.slug}/table?tab=gifts`); }
     } catch (e) { toast(t(alertErrorKey(errorCode(e))), "danger"); void load(); }
     finally { busy.current = false; }
-  }, [account, table, router, toast, t, load]);
+  }, [account, table, router, toast, t, load, named]);
 
-  return { alerts, count: alerts.length, open, toggle: () => { setOpen((o) => !o); if (!open) void load(); }, close: () => setOpen(false), answer };
+  return { alerts, count: alerts.length, named, open, toggle: () => { setOpen((o) => !o); if (!open) void load(); }, close: () => setOpen(false), answer };
 }
 export type AlertsState = ReturnType<typeof useAlerts>;

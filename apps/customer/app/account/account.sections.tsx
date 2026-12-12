@@ -45,7 +45,7 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
       <div className={`${ui.inset} ${styles.profile}`}>
         <button type="button" className={`${ui.row} ${styles.me}`} data-help="profile" onClick={() => s.open("profile")}>
           <Avatar profile={me} url={photoUrl} size="big" />
-          <div className={`${ui.grow} ${styles.who}`}><b>{me.name}</b><div className={ui.sub}>{me.email || t("signed_in_face_id")}</div></div>
+          <div className={`${ui.grow} ${styles.who}`}><b>{me.name || t("add_name")}</b><div className={ui.sub}>{me.email || t("signed_in_face_id")}</div></div>
           <span className={`${ui.sub} ${styles.arrow}`}><Icon icon={rtl ? ChevronLeft : ChevronRight} size={16} /></span>
           <span className={styles.edit}>{t("your_profile")}</span>
         </button>
@@ -131,7 +131,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         </div>
         <div className={ui.inset}>
           <button type="button" className={ui.row} data-help="obvious" onClick={() => s.open("name")}>
-            <div className={ui.grow}>{me.name}<div className={ui.sub}>{me.nickname ? t("nickname_is", { n: me.nickname }) : t("no_nickname")}</div></div>
+            <div className={ui.grow}>{me.name || t("add_name")}<div className={ui.sub}>{me.nickname ? t("nickname_is", { n: me.nickname }) : t("no_nickname")}</div></div>
             <span className={ui.sub}><Icon icon={rtl ? ChevronLeft : ChevronRight} size={16} /></span>
           </button>
         </div>
@@ -271,12 +271,12 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
           <ol className={ui.steps}><li>{t("delete.1")}</li><li>{t("delete.2")}</li><li>{t("delete.3")}</li></ol>
           {/* owner, 2026-12-08: Delete works only once the account's own email is typed and "I understand" is ticked */}
           <div>
-            {/* an account made with Face ID and no email yet types its name instead (delete-confirm.ts: confirmWord) */}
+            {/* an account made with Face ID and no email yet types the Delete button's word instead (delete-confirm.ts: confirmWord) */}
             <Input touch type={me.email ? "email" : "text"} autoComplete="off" autoCapitalize="none" spellCheck={false} dir={me.email ? "ltr" : undefined}
-              label={t(me.email ? "delete.email" : "delete.name")}
+              label={me.email ? t("delete.email") : t("delete.word", { word: t("delete") })}
               value={s.deleteEmail} onChange={(e) => s.setDeleteEmail(e.currentTarget.value)}
               onFocus={() => s.setDeleteTyping(true)} onBlur={() => s.setDeleteTyping(false)} />
-            <Reveal show={s.deleteEmailWrong}><p className={ui.err} role="alert">{t(me.email ? "delete.email_wrong" : "delete.name_wrong")}</p></Reveal>
+            <Reveal show={s.deleteEmailWrong}><p className={ui.err} role="alert">{t(me.email ? "delete.email_wrong" : "delete.word_wrong")}</p></Reveal>
           </div>
           <Checkbox touch data-help="delete-sure" label={t("delete.sure")} checked={s.deleteSure} onChange={s.setDeleteSure} />
           {err}

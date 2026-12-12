@@ -7,7 +7,8 @@
 --            point 4, 0082). Example: Omar deleted his customer account in March but kept his bakery's login; in April he orders again.
 --            The email saved is the login's real one; an account made with Face ID or a fingerprint has none yet (fn_customer_email,
 --            0288: its stand-in address is never saved), until the customer adds one (set_my_customer_email).
--- INPUTS:    their name; an optional nickname other customers will see
+-- INPUTS:    their name, none for an account made with Face ID (it asks nothing: PASSKEY SIGN-UP RULE; a debt asks it,
+--            answer_debt_request); an optional nickname other customers will see
 -- OUTPUT:    {"id": the customer}
 -- TABLES:    customer (insert, or update of a deleted row)
 -- LOCKS:     the primary key (one INSERT … ON CONFLICT … DO UPDATE … WHERE is_deleted: two taps at once open it once)

@@ -1,17 +1,19 @@
 // cloud/functions/customer-signup/index.ts — makes a customer account when "Use Face ID or fingerprint" found no passkey of
 // ours on the phone (PASSKEY SIGN-UP RULE). Supabase lets a login add a passkey only when it has a confirmed email, and the
 // customer typed none, so this function makes the login with a stand-in address only Fasolya owns (signup.ts), marks it
-// confirmed, and hands the phone a signed-in session; the name step's Start then saves its passkey (Face ID or the
-// fingerprint), from the person's own tap.
+// confirmed, and hands the phone a signed-in session; the phone then saves its passkey (Face ID or the fingerprint) in the
+// same tap. When the finger is not placed, the phone asks again with {"cancel": true} and its session, and this function
+// removes that login at once, if it is a stand-in with no passkey and no account (owner, 2026-12-12: nothing is kept without
+// the finger).
 // Each account is counted by the address it came from first (note_passkey_signup: 30 an hour, SIGNUP_LIMIT), so a script
-// cannot make thousands. Accounts that never got their passkey are removed after a day, a few on each call.
+// cannot make thousands. A login whose cancel never came (the phone went off) is removed after a day, a few on each call.
 // Deployed with JWT checking off: it is how a person without a login gets one. Called by the customer app's login page
 // (shared/services/supabase/passkey.ts).
 import postgres from "npm:postgres@3.4.5";
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { allowedOrigin } from "../customer-api/api.ts";
 import { clientAddress } from "../staff-login/login.ts";
-import { dbCode, ORPHAN_AFTER_HOURS, STAND_IN_DOMAIN, standInEmail } from "./signup.ts";
+import { askOf, bearer, dbCode, ORPHAN_AFTER_HOURS, STAND_IN_DOMAIN, standInEmail } from "./signup.ts";
 
 const URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -31,6 +33,9 @@ Deno.serve(async (req) => {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (req.method !== "POST") return reply(405, { code: "INVALID_VALUE" });
     if (Number(req.headers.get("content-length") ?? 0) > 1024) return reply(413, { code: "INVALID_VALUE" });
+    const ask = askOf(await req.text());
+    if (!ask) return reply(400, { code: "INVALID_VALUE" });
+    if (ask === "cancel") return reply(...await cancel(bearer(req.headers.get("authorization"))));
     const address = clientAddress(req.headers);
     if (!address) return reply(400, { code: "INVALID_VALUE" });
 
@@ -67,6 +72,24 @@ Deno.serve(async (req) => {
     return reply(503, { code: "SIGNUP_UNAVAILABLE" });
   }
 });
+
+/** Face ID was not saved: removes the caller's own login, only a stand-in with no passkey and no customer account; a login
+ *  whose passkey was saved after all is kept, and its next sign-in makes the account. Never anyone else's: the login comes
+ *  from the caller's own session. */
+async function cancel(token: string | null): Promise<[number, unknown]> {
+  if (!token) return [401, { code: "NO_PERMISSION" }];
+  const { data, error } = await admin.auth.getUser(token);
+  if (error || !data.user) return [401, { code: "NO_PERMISSION" }];
+  const u = data.user;
+  if (!u.email?.toLowerCase().endsWith(`@${STAND_IN_DOMAIN}`)) return [403, { code: "NO_PERMISSION" }];
+  const [row] = await sql<{ kept: boolean }[]>`
+    SELECT EXISTS (SELECT 1 FROM auth.webauthn_credentials w WHERE w.user_id = ${u.id})
+        OR EXISTS (SELECT 1 FROM public.customer c WHERE c.id = ${u.id}) AS kept`;
+  if (row?.kept) return [200, { removed: false }];
+  const gone = await admin.auth.admin.deleteUser(u.id);
+  if (gone.error) throw new Error(`deleteUser: ${gone.error.message}`);
+  return [200, { removed: true }];
+}
 
 /** Removes up to 20 Face ID accounts older than a day that never got a passkey and never made their account (Face ID was
  *  cancelled, or the phone went off on the way): nobody can sign in to them. A failure here only waits for the next call. */

@@ -1,7 +1,8 @@
 // shared/services/supabase/passkey.int.test.ts — Face ID and fingerprint sign-in (PASSKEY SIGN-UP RULE) against the real
 // development Supabase project: the customer-signup cloud function, Supabase's own passkey checks, the customer API and
-// the database, as a customer goes through them. Sara makes her account with Face ID and no email, names it, signs in again
-// with her passkey, adds her second phone, removes it, and deletes her account. The phone's Face ID is the one stand-in
+// the database, as a customer goes through them. Sara makes her account with Face ID, with no email and no name, signs in
+// again with her passkey, adds her second phone, removes it, and deletes her account; Omar closes Face ID, and his login is
+// removed at once (owner, 2026-12-12: nothing kept without the finger). The phone's Face ID is the one stand-in
 // (soft-passkey.int.ts). Why this test: Supabase's passkeys are new, and an update of theirs must fail here, not on a
 // customer's phone.
 // Opt-in, because it makes real accounts on the hosted project and counts toward its 30 sign-ups an hour per address: run
@@ -12,7 +13,7 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { errorCode } from "../errors.ts";
-import { isStandIn, listPasskeys, passkeyError, removePasskey, sendAddEmailCode } from "./passkey.ts";
+import { isStandIn, listPasskeys, passkeyError, removePasskey, sendAddEmailCode, signInError } from "./passkey.ts";
 import { SoftPasskey } from "./soft-passkey.int.ts";
 
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
@@ -21,12 +22,13 @@ const skip = process.env.FASOLYA_PASSKEY_TEST !== "1" ? "opt-in: set FASOLYA_PAS
   : !URL_.includes(DEV_REF) || !KEY ? "set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY to the development project" : false;
 const ORIGIN = "https://go.fasolya.com";
 const code = (p: Promise<unknown>) => p.then(() => "OK", (e) => errorCode(passkeyError(e)));
+const signInCode = (p: Promise<unknown>) => p.then(() => "OK", (e) => errorCode(signInError(e)));   // as the app reads a sign-in
 const made: SupabaseClient[] = [];
 
 const newClient = () => createClient(URL_, KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
 
-/** A new account when the phone has no passkey of ours, the cloud's half: the customer-signup function, then the session it
- *  hands back (startPasskeySignUp); the passkey comes at the name step's Start (addPhone). */
+/** A new account when the browser knows no passkey of ours, the cloud's half: the customer-signup function, then the session
+ *  it hands back (startPasskeySignUp); the phone saves its passkey next, in the same tap (addPhone). */
 async function signUp(): Promise<SupabaseClient> {
   const res = await fetch(`${URL_}/functions/v1/customer-signup`, { method: "POST",
     headers: { "Content-Type": "application/json", apikey: KEY, Origin: ORIGIN }, body: "{}" });
@@ -68,6 +70,13 @@ async function signIn(phone: SoftPasskey, tamper = false) {
   if (done.error) throw done.error;
   return { client, session: done.data.session! };
 }
+/** The finger was not placed: the phone asks customer-signup to remove its own login (dropPasskeySignUp). */
+async function cancel(token: string | null, body = '{"cancel":true}') {
+  const res = await fetch(`${URL_}/functions/v1/customer-signup`, { method: "POST", body,
+    headers: { "Content-Type": "application/json", apikey: KEY, Origin: ORIGIN, ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+  return { status: res.status, body: await res.json() as { removed?: boolean; code?: string } };
+}
+const tokenOf = async (c: SupabaseClient) => (await c.auth.getSession()).data.session!.access_token;
 async function passkeysOn() {
   const res = await fetch(`${URL_}/auth/v1/settings`, { headers: { apikey: KEY } });
   return ((await res.json()) as { passkeys_enabled?: boolean }).passkeys_enabled === true;
@@ -78,13 +87,13 @@ after(async () => {
   for (const c of made) await api(c, "delete_customer_account").catch(() => undefined);
 });
 
-test("a Face ID account has no email until one is added, never the stand-in address", { skip }, async () => {
+test("a Face ID account has no email and no name until added, never the stand-in address", { skip }, async () => {
   const sara = await signUp();
   const login = (await sara.auth.getUser()).data.user!;
   assert.ok(isStandIn(login.email), "the login carries the stand-in address");
-  assert.equal((await api(sara, "register_customer", { p_name: "Sara Face", p_nickname: null })).ok, true);
+  assert.equal((await api(sara, "register_customer", { p_name: null, p_nickname: null })).ok, true, "one tap asks no name");
   const me = await profile(sara);
-  assert.equal(me.name, "Sara Face");
+  assert.equal(me.name, null, "no name until a debt asks it");
   assert.equal(me.email, null, "her account has no email");
   assert.equal((await api(sara, "set_my_customer_email")).code, "INVALID_VALUE", "no email to save before the code was typed");
   assert.equal(await code(sendAddEmailCode(sara, `x@${"passkey.fasolya.com"}`)), "INVALID_VALUE", "the stand-in is never added as an email");
@@ -119,9 +128,31 @@ test("Sara signs in with Face ID, adds her second phone, removes it, never her l
   const androidKey = both.find((k) => k.id !== first[0].id)!;
   assert.equal(await code(removePasskey(again.client, androidKey.id, false)), "OK", "with another passkey left, one may go");
   assert.equal((await listPasskeys(again.client)).length, 1);
-  assert.equal(await code(signIn(android)), "PASSKEY_NOT_FOUND", "a removed passkey opens nothing");
+  assert.equal(await signInCode(signIn(android)), "PASSKEY_NOT_FOUND", "a removed passkey opens nothing");
 
-  // a forged answer (the signature does not match the key Supabase keeps) is refused
-  assert.equal(await code(signIn(iphone, true)), "PASSKEY_FAILED");
+  // a forged answer (the signature does not match the key Supabase keeps) is refused; Supabase answers it as a removed one
+  assert.equal(await signInCode(signIn(iphone, true)), "PASSKEY_NOT_FOUND");
   made.push(again.client);
+});
+
+test("Omar closes Face ID: the login just made is removed at once; with its passkey saved it is kept", { skip }, async (t) => {
+  const omar = await signUp();
+  const token = await tokenOf(omar);
+  assert.equal((await cancel(null)).status, 401, "no session: nothing removed");
+  assert.equal((await cancel(token, '{"cancel":"yes"}')).body.code, "INVALID_VALUE", "anything but the one question is refused");
+  assert.deepEqual(await cancel(token), { status: 200, body: { removed: true } }, "no passkey, no account: removed");
+  assert.notEqual((await omar.auth.getUser()).error, null, "nobody can sign in to it any more");
+  assert.equal((await cancel(token)).status, 401, "asked again: it is already gone");
+
+  if (!(await passkeysOn())) return t.skip("the development project has passkeys off (Authentication > Passkeys)");
+  // the finger was placed but the app never heard (the answer was lost): the cancel keeps it, and its next sign-in makes the account
+  const phone = new SoftPasskey(ORIGIN);
+  const lana = await signUp();
+  await addPhone(lana, phone);
+  assert.deepEqual(await cancel(await tokenOf(lana)), { status: 200, body: { removed: false } }, "a saved passkey is kept");
+  const back = await signIn(phone);
+  assert.equal((await api(back.client, "register_customer", { p_name: null, p_nickname: null })).ok, true);
+  made.push(back.client);
+  // a customer's account is never removed by a cancel either
+  assert.deepEqual(await cancel(back.session.access_token), { status: 200, body: { removed: false } }, "an account is kept");
 });

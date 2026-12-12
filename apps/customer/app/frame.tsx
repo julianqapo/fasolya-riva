@@ -98,15 +98,17 @@ function Bells({ t }: { t: T }) {
         <Icon icon={Bell} size={22} />{a.count > 0 && <em>{a.count}</em>}
       </button>
       <Notifications open={a.open} onClose={a.close} from={bell} empty={{ title: t("alert.none"), line: t("alert.none_line") }}
-        notices={a.alerts.map((x) => notice(t, language, x, (yes, idContact) => void a.answer(x, yes, idContact)))} />
+        notices={a.alerts.map((x) => notice(t, language, x, a.named, (yes, idContact) => void a.answer(x, yes, idContact)))} />
     </>
   );
 }
 
 /** A debt asked before it exists (DEBT CONFIRMED FIRST RULE): the phone the place may call, chosen among the customer's own
- *  (the first unless they tap another), then Deny or Confirm; with no phone yet, "Add a phone" opens Account. Why a phone:
- *  the place calls it if the debt is never paid; it sees it only once they confirm. */
-function AskActions({ t, phones, onAnswer }: { t: T; phones: { id: number; phone: string }[]; onAnswer: (yes: boolean, idContact?: number | null) => void }) {
+ *  (the first unless they tap another), then Deny or Confirm; with no name yet (a Face ID account asks none), "Add your name",
+ *  and with no phone yet, "Add a phone", open Account. Why: the place calls about the debt by name, on that phone; it sees
+ *  both only once they confirm. */
+function AskActions({ t, phones, named, onAnswer }: { t: T; phones: { id: number; phone: string }[]; named: boolean;
+  onAnswer: (yes: boolean, idContact?: number | null) => void }) {
   const [picked, setPick] = useState<number | null>(null);
   // the phone tapped while it is still saved, else the first: phones read after the card first showed count too
   const pick = phones.some((c) => c.id === picked) ? picked : phones[0]?.id ?? null;
@@ -117,16 +119,17 @@ function AskActions({ t, phones, onAnswer }: { t: T; phones: { id: number; phone
           className={`${ui.chip} ${pick === c.id ? ui.on : ""}`} onClick={() => setPick(c.id)}>{c.phone}</button>)}
       </div>}
       <Button data-help="alert" onClick={() => onAnswer(false)}>{t("deny")}</Button>
-      <Button variant="primary" data-help="alert" onClick={() => onAnswer(true, pick)}>{t(pick === null ? "alert.add_phone" : "confirm")}</Button>
+      <Button variant="primary" data-help="alert" onClick={() => onAnswer(true, pick)}>{t(!named ? "alert.add_name" : pick === null ? "alert.add_phone" : "confirm")}</Button>
     </>
   );
 }
 
 /** One alert as a card: its icon, what happened, when, one line more, and its own answer buttons. */
-function notice(t: T, lang: ReturnType<typeof useLanguage>["language"], a: Alert, onAnswer: (yes: boolean, idContact?: number | null) => void): Notice {
+function notice(t: T, lang: ReturnType<typeof useLanguage>["language"], a: Alert, named: boolean, onAnswer: (yes: boolean, idContact?: number | null) => void): Notice {
   if (a.kind === "ask") return { key: a.key, icon: Wallet, tone: "highlight", time: clock(a.ask.askedAt, lang),
     title: t("alert.ask", { name: a.ask.placeName, amount: money(a.ask.amount, a.ask.currency, lang) }),
-    line: t(a.phones.length ? "alert.ask_line" : "alert.ask_line_nophone"), actions: <AskActions t={t} phones={a.phones} onAnswer={onAnswer} /> };
+    line: t(!named ? "alert.ask_line_noname" : a.phones.length ? "alert.ask_line" : "alert.ask_line_nophone"),
+    actions: <AskActions t={t} phones={a.phones} named={named} onAnswer={onAnswer} /> };
   const title = a.kind === "debt" ? t("alert.debt", { name: a.debt.placeName, amount: money(a.debt.amount, a.debt.currency, lang) })
     : a.kind === "chat" ? t("alert.chat", { name: a.chat.nickname }) : a.kind === "chatok" ? t("alert.chatok", { name: a.chat.nickname })
     // the giver's table when their bill has one (GIFT WISH RULE step 4), else "Someone"

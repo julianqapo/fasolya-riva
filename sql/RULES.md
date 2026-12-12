@@ -2994,7 +2994,8 @@ password, because the shop's own server checks them without internet: LOCAL LOGI
      account at once; after the code, an email with no business is asked for the business on the same page ("Create
      your business": name, link name, base currency, time zone; BUSINESS REGISTRATION RULE), and an owner who closed
      the browser in between lands on that step again. The customer app's sign-up is the same with an email, or a
-     passkey with no email (PASSKEY SIGN-UP RULE); both then ask the name.
+     passkey with no email (PASSKEY SIGN-UP RULE); the email way then asks the name, Face ID asks nothing (the name
+     comes when a debt needs it).
      (Replaced: "logging in never makes an account; only the sign-up page of each app does.")
   2. The code email is Fasolya's own design (cloud/email-templates/), in Arabic and English: the 6-digit code to type on
      any device, and a button that logs in on the device where the email is opened (owner, 2026-11-26: the email is
@@ -3013,37 +3014,51 @@ password, because the shop's own server checks them without internet: LOCAL LOGI
 
 PASSKEY SIGN-UP RULE (owner, 2026-12-12): in the customer app, Face ID or a fingerprint (a passkey, Supabase Auth) is the
 first way in, shown above the email; no email is needed to make an account, and one can be added later on Account.
-  1. One button, "Use Face ID or fingerprint" (owner, 2026-12-12): a passkey on the phone signs in; none (the phone's sheet
-     closed), the customer-signup cloud function makes the Supabase login, because Supabase gives a passkey only to a
-     login with a confirmed email. The login gets a stand-in address only Fasolya owns,
-     <random id>@passkey.fasolya.com (no mail server, so no inbox ever receives a code), marked confirmed, and the
-     phone gets a session and asks the name; Start saves the passkey, then the name (register_customer). "Have an
-     account? Use your email" there signs out and goes back to the email; a login that never got a passkey nor made its
-     account is removed by the cloud function after a day. Why one button: "Use" beside "Create" made people guess which
-     was theirs. Why the passkey at Start: Safari asks a tap of every Face ID request, and the first was used to look.
-  2. The stand-in is never the customer's email: fn_customer_email reads it as none, register_customer saves none, the
+  1. One button, "Use Face ID or fingerprint", one tap, the finger, in (owner, 2026-12-12): nothing else is asked, no name
+     and no email. When this browser made or used a passkey of ours (it remembers that much), or in the installed app
+     (an iPhone keeps its storage apart from Safari's), the phone signs in; a passkey the cloud no longer knows
+     (PASSKEY_NOT_FOUND) is forgotten, and the next tap makes a new account. Otherwise the same tap makes a new account:
+     the customer-signup cloud function makes the Supabase login, because Supabase gives a passkey only to a login with a
+     confirmed email. The login gets a stand-in address only Fasolya owns, <random id>@passkey.fasolya.com (no mail
+     server, so no inbox ever receives a code), marked confirmed; the phone gets a session, saves its passkey (its window
+     says "Fasolya", never the stand-in) and makes the account with no name (register_customer). Why the memory: a phone
+     never says whether it keeps a passkey without showing its window, and that window with nothing in it ("Scan QR
+     code") confused people.
+  2. Nothing is kept without the finger (owner, 2026-12-12): when the passkey is not saved (the window closed, the phone
+     refused), the phone asks customer-signup to remove that login at once ({"cancel": true} with its session): only its
+     own, only a stand-in with no passkey and no account. A login whose cancel never came (the phone went off) is removed
+     after a day. Only the count of sign-ups from that network stays (point 5), for an hour.
+  3. The name is asked when it is needed: a debt (DEBT CONFIRMED FIRST RULE step 3: NAME_REQUIRED), since staff call about
+     a debt by name. Until then Account shows "Add your name", the bell's debt card "Add your name". Why: every other part
+     of the app shows only the nickname, and a customer at the table should not type before ordering.
+  4. The stand-in is never the customer's email: fn_customer_email reads it as none, register_customer saves none, the
      app shows none, and the customer table refuses it (customer_email_real_check, 0288). Why: a business or a debt
      reminder must never write to an address nobody reads.
-  3. Each sign-up is counted by the address it came from first (note_passkey_signup, passkey_signup): 30 an hour per
+  5. Each sign-up is counted by the address it came from first (note_passkey_signup, passkey_signup): 30 an hour per
      address, then SIGNUP_LIMIT for the rest of that hour; rows older than 24 hours are deleted on the way. Why 30: a
      restaurant's Wi-Fi or one mobile network puts many real customers behind one address on a busy night, while a
      script making thousands of accounts (each one billed by Supabase as an active user) is stopped.
-  4. "Add email" on Account: Supabase sends a 6-digit code to the new address (the "Change email address" template, with
+  6. "Add email" on Account: Supabase sends a 6-digit code to the new address (the "Change email address" template, with
      "Secure email change" off, since the stand-in receives nothing); once the code is typed, the login's email is the
      real one and set_my_customer_email saves it on the row, taking no input (MINIMUM INPUT RULE). An email another
      account has is refused (EMAIL_TAKEN). From then on the email code opens the account too.
-  5. More than one passkey: "Add this phone" on Account adds one for each phone (an iPhone with Face ID, an Android with a
+  7. More than one passkey: "Add this phone" on Account adds one for each phone (an iPhone with Face ID, an Android with a
      fingerprint), kept by Supabase (auth.webauthn_credentials), never in our tables. The app never removes the last way
      in: one passkey and no email cannot be removed (LAST_SIGN_IN).
-  6. A browser that cannot make passkeys (an app's built-in browser, an old phone) shows only the email way, with its
+  8. A browser that cannot make passkeys (an app's built-in browser, an old phone) shows only the email way, with its
      reason (PASSKEY_UNSUPPORTED); a project with passkeys off answers PASSKEY_UNAVAILABLE and the email way stays.
-  7. A passkey login is a customer login like an email code: fn_customer_uid refuses only a password login (0186), never
-     one made with a passkey. Until the account has an email, Account reminds the customer to add one (the name step too, once a passkey is saved),
-     and Delete my account asks for the account's name instead of its email (delete-confirm.ts). Why: a Face ID account
-     with no email is lost with its last phone, and it has no email to type.
+  9. A passkey login is a customer login like an email code: fn_customer_uid refuses only a password login (0186), never
+     one made with a passkey. Until the account has an email, Account reminds the customer to add one, and Delete my
+     account asks them to type the Delete button's own word instead of their email (delete-confirm.ts). Why: a Face ID
+     account with no email is lost with its last phone, and it has no email to type, perhaps no name either.
+  Known limits, told to the owner (2026-12-12): a browser that forgot its memory (Safari's data cleared, a new phone) makes
+  a second account on the next tap, unless the person signs in with their email; a passkey the cloud no longer knows stays
+  in the phone's list until the person removes it there; an iPhone older than iOS 17.4 may refuse to save in the same tap,
+  which reads as closed (PASSKEY_CANCELLED, nothing kept), so its owner uses the email.
   Why: typing an email and waiting for a code loses customers at the table; Face ID is one tap, and the phone keeps it.
-  Example: Sara scans the QR code at table 4, taps "Use Face ID or fingerprint", closes the empty sheet, types "Sara",
-  taps Start, looks at her phone, and orders; a month later she adds her email on Account, so her new phone can sign in with a code.
+  Example: Sara scans the QR code at table 4, taps "Use Face ID or fingerprint", looks at her phone, and orders. When the
+  waiter asks her to confirm a 40,000 debt, her bell says "Add your name"; she types it once on Account and confirms. A
+  month later she adds her email on Account, so her new phone can sign in with a code.
 
 ONE LOGIN TWO APPS RULE (closed decision, owner, 2026-11-23): one email login (an email code, EMAIL CODE LOGIN RULE) opens both apps. What the person can
 do depends on the app they signed in with, never on what the login also owns: the business app looks up business (by
@@ -5667,7 +5682,11 @@ with the app exists only once the customer agreed to it on their phone. The bill
      confirmed 30,000 and Close refused it. The message says how to allow it: Active on in Customers → Edit, or take payment.
   3. The customer confirms, choosing one of their own phones the business may call, or denies (answer_debt_request, the
      bell in the customer app). The same answer again answers the same; the other answer afterwards is
-     DEBT_ALREADY_ANSWERED; a request that ended is DEBT_REQUEST_ENDED; confirming without a phone is PHONE_REQUIRED.
+     DEBT_ALREADY_ANSWERED; a request that ended is DEBT_REQUEST_ENDED; confirming without a phone is PHONE_REQUIRED, and
+     from an account with no name yet (made with Face ID, which asks none: PASSKEY SIGN-UP RULE) NAME_REQUIRED (0289): the
+     bell's card then says "Add your name". The debt_request guard holds it for the table too: a request is confirmed
+     only with the customer's own name. Why: staff call about the debt by name. Example: a Face ID account with no name
+     confirmed 40,000, and the cashier's list said "App customer", a name nobody can call.
   4. Only then do staff see the customer's name and the phone they chose (list_bill_debts), so they can call them if the
      debt is never paid. Why: the phone is shared for this one debt, by the customer's own choice. Example: Omar confirms
      10,000 IQD; the cashier sees "Omar Saleh · 0770 123 4567" and closes the bill on him.

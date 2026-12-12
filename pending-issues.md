@@ -78,17 +78,18 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ## Face ID sign-in needs three settings on each Supabase project (PASSKEY SIGN-UP RULE, 2026-12-12)
 
-- **Where it stands:** the customer app's Face ID button, the `customer-signup` function and the add-email window are
-  built; the development project has Passkeys on since 2026-12-12 (go.fasolya.com, tried by the owner on a phone); the
-  email template and "Secure email change" there are not checked yet, and production gets all three at launch.
+- **Where it stands:** the customer app's Face ID button (one tap: signs in or makes the account), the `customer-signup`
+  function and the add-email window are built; the development project has Passkeys on since 2026-12-12 (go.fasolya.com,
+  tried by the owner on a phone); the email template and "Secure email change" there are not checked yet, and production
+  gets all three at launch.
 - **Example of what goes wrong if forgotten:** launch day on a new production project without them; Sara taps "Use Face ID
-  or fingerprint", the function makes her login, her iPhone cannot save the passkey at Start, and she is told to use her
-  email. Without the template, Lana's "Add email" sends Supabase's default link email instead of a 6-digit code.
+  or fingerprint", the function makes her login, her iPhone cannot save the passkey, the login is removed again, and she
+  is told to use her email. Without the template, Lana's "Add email" sends Supabase's default link email instead of a 6-digit code.
 - **Fix, on each project (development now, production at launch), in the Supabase dashboard:** Authentication > Passkeys
   on, display name `Fasolya`, Relying Party ID `go.fasolya.com`, origin `https://go.fasolya.com`; the "Change Email
   Address" template from `cloud/email-templates/email-change-code.html`; "Secure email change" off
   (cloud/email-templates/README.md says why). Then run `FASOLYA_PASSKEY_TEST=1 node --test
-  shared/services/supabase/passkey.int.test.ts` against the development project, whose passkey half is skipped until then.
+  shared/services/supabase/passkey.int.test.ts` against that project (on development it passed on 2026-12-12, passkey half included).
   Passkeys work only on go.fasolya.com, never on `localhost` (a passkey belongs to one address); the test uses a software
   passkey for that address. Then remove this entry.
 
