@@ -208,7 +208,7 @@ export function MenuList({ t, lang, o }: P) {
                   const urls = d.photos.map((x) => o.photos[x]).filter(Boolean);
                   const tap = { type: "button" as const, "data-help": "dish", disabled: !d.available || !p.takesOrders,
                     onClick: () => o.add(d.id), "aria-label": t("add_dish", { name }) };
-                  const letter = <span className={styles.letter}>{name.slice(0, 1)}</span>;
+                  const letter = <span>{name.slice(0, 1)}</span>;
                   if (o.view === "cards") return (
                     // a card: its photos on top (slide, dots, tap for the big view), the amount on the photo's top corner,
                     // then the name and price; the line under the name stays in the list view

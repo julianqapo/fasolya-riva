@@ -12,7 +12,7 @@ import styles from "./dashboard.module.css";
 export function DashboardDesktop({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/dashboard/")} title={t("title")} subtitle={t("subtitle")} t={t} headerActions={<HelpButton help={dashboardHelp} t={t} rtl={rtl} />}>
-      <div className={`${styles.page} ${styles.desktop}`}><Cards t={t} language={language} rtl={rtl} s={s} /></div>
+      <div className={styles.page}><Cards t={t} language={language} rtl={rtl} s={s} /></div>
     </StaffShell>
   );
 }

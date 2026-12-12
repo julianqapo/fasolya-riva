@@ -180,6 +180,18 @@
 .noteChipOn { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 @media (pointer: coarse) { .noteChip { min-height: 44px; } }
 /* the table's QR icon at the end of the bill's heading, and its code centred in its window */
-.head { position: relative; }
+/* its words keep clear of Print and QR (two 34px buttons, 8px apart, 12px in): a long name ("Takeaway 12 · Lana Haddad")
+   wraps before them instead of running under them (STRICT SCREEN RULES 14) */
+.head { position: relative; padding-inline-end: 96px; }
 .headQr { position: absolute; inset-block-start: 12px; inset-inline-end: 12px; display: flex; gap: 8px; }
+/* Print and the table's QR: round, frameless icon buttons drawn like the "?" beside them on the phone (STRICT SCREEN RULES
+   21 and 28: one row, one look). Why: this style was removed with the old back button (2026-12-11) and the two fell back to
+   the browser's own grey squares, which looked broken and disabled. */
+.backIcon { flex: none; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--text-secondary); cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+@media (hover: hover) { .backIcon:hover { background: var(--bg-canvas); color: var(--text-primary); } }
+.backIcon:active { transform: scale(0.94); }
+.backIcon:disabled { opacity: 0.4; cursor: default; transform: none; }
+.backIcon:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .qrBox { display: grid; place-items: center; }
