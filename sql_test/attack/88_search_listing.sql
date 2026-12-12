@@ -33,7 +33,8 @@ SELECT atk.refused(atk.staff(901, 5004), 'SELECT public.set_search_listing(true)
 SELECT atk.refused(atk.cust(atk.c(1)), 'SELECT public.set_search_listing(true)', 'NO_PERMISSION', 'S03 a customer');
 SELECT atk.refused(atk.anon(), 'SELECT public.set_search_listing(true)', '42501', 'S03 a visitor who is not signed in');
 SELECT atk.refused(atk.owner(901), 'SELECT public.set_search_listing(NULL)', 'INVALID_VALUE', 'S04 no choice: refused');
-SELECT is((SELECT count(*) FROM public.business_search_listing), 0::bigint, 'S04 every refusal saved nothing');
+-- only the test's own businesses: on the development project a real test business may already show itself (run.sh dev)
+SELECT is((SELECT count(*) FROM public.business_search_listing WHERE id_business IN (901, 902)), 0::bigint, 'S04 every refusal saved nothing');
 
 -- ---------------------------------------------------------------- S05-S07: the owner turns it on and off
 SELECT atk.allowed(atk.owner(901), 'SELECT public.set_search_listing(true)', 'S05 allowed: the owner lists the business');
