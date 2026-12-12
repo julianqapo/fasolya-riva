@@ -1,7 +1,8 @@
 # .github/dependabot.yml — Dependabot opens a pull request when a library the apps use, or an action the workflows use, has a
 # new version (owner, 2026-12-12). Nothing changes until the owner merges it, and each one is checked first (check.yml).
 # Small updates come together once a week in one pull request per kind, so they never pile up as dozens; a security fix
-# comes at once, on its own. Big versions (a new major) come one by one, since they may need code changes.
+# comes at once, on its own. Big versions (a new major: TypeScript 7, React 20) are left out, since they need code changes
+# and their checks fail until someone makes them; they are upgraded on purpose, as their own task.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -11,6 +12,9 @@ updates:
     groups:
       small-updates:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule: { interval: weekly, day: monday, time: "06:00", timezone: "Asia/Baghdad" }
