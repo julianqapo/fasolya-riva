@@ -18,7 +18,7 @@
   "bills": "Bills",
   "discounts": "Discounts",
   "floor": "Floor",
-  "of": "{n} of {all}",
+  "of": "{n} of {all} open",
   "tables_open": "Tables open",
   "wants_bill": "Wants bill",
   "dishes": "{n} dishes",

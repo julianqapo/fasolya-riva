@@ -17,7 +17,7 @@ it opens its page. Why the ›: nothing showed the cards could be tapped (owner,
   Discounts → Reports. Twice as wide as the others, its total the page's one large figure
   (owner, 2026-12-07, unslop pass). Why: five equal cards said every number matters as much; today's sales is the one
   the owner opens the page for.
-- Floor: "3 of 16" tables open; Tables open, Wants bill → Floor. Both lines count tables only (owner, 2026-12-06): counting
+- Floor: "3 of 16 open" (the word says what is counted, as "2 dishes" and "3 waiting" do: a bare "1 of 1" told a waiter nothing; 2026-12-11); Tables open, Wants bill → Floor. Both lines count tables only (owner, 2026-12-06): counting
   takeaways too showed "Wants bill 8" beside "Tables open 1".
 - Kitchen: "10 dishes" waiting; Tickets, Oldest (minutes) → Kitchen.
 - Online orders: "3 waiting"; Oldest (minutes), Expire after 30 min → Online orders.

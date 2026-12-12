@@ -26,7 +26,7 @@ export function PlaceList({ t, lang, s, large }: Omit<ViewProps, "rtl"> & { larg
           <button key={p.place.id} type="button" className={`${ui.row} ${large && s.place?.place.id === p.place.id ? ui.sel : ""}`} data-help="visit-place"
             onClick={() => s.choose(p.place.id)}>
             <Logo id={p.place.id} name={p.place.name} />
-            <div className={ui.grow}>{p.place.name}<div className={ui.sub}>{t("visits", { n: p.visits.length })} · {t("last", { when: dayTime(p.last, lang) })}</div></div>
+            <div className={ui.grow}>{p.place.name}<div className={ui.sub}>{t("visits", { n: p.visits.length })} · <span className={styles.keep}>{t("last", { when: dayTime(p.last, lang) })}</span></div></div>
             <span className={`${ui.amt} ${ui.sub}`}>{money(p.spent, p.place.currency, lang)}</span>
           </button>
         ))}

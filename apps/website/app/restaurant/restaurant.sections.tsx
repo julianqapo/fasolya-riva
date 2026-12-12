@@ -8,7 +8,7 @@ import { AnimatePresence, m } from "motion/react";
 import {
   ArrowUpRight, CalendarCheck, ChartColumn, Check, ChefHat, CloudUpload, Coins, Gift, Globe, HandCoins, Handshake, House,
   KeyRound, Languages, Mail, MessageCircleHeart, MonitorSmartphone, Printer, QrCode, ShieldCheck, ShoppingBag, Smartphone,
-  Sparkles, Store, Tag, TrendingUp, Truck, Users, WifiOff, X, type LucideIcon,
+  Sparkles, Store, Tag, TrendingUp, Truck, Users, WifiOff, type LucideIcon,
 } from "lucide-react";
 import { AppLogo } from "@fasolya/ui/components/AppLogo";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
@@ -118,7 +118,8 @@ export function Home({ t, s, touch = false, phone = false }: { t: T; s: PageStat
         {!phone && <p className={styles.heroLine}>{t("hero.line")}</p>}
         <ul className={styles.facts}>
           <li><Icon icon={Sparkles} size={16} />{t("fact.free")}</li>
-          <li><Icon icon={X} size={16} />{t("fact.card")}</li>
+          {/* a check, not an X: an X read as an error or a close button beside a benefit (2026-12-11) */}
+          <li><Icon icon={Check} size={16} />{t("fact.card")}</li>
           <li><Icon icon={Mail} size={16} />{t("fact.password")}</li>
         </ul>
         <div className={styles.actions}>

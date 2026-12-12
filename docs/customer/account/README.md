@@ -30,7 +30,7 @@ heights and looked unplanned; a third card under one column left a hole beside i
   (Open to chat on or off, `set_enable_chat`, the same switch as the table page's Chat tab, CUSTOMER CHAT RULE point 0: off, nobody at a restaurant sees you or can
   ask you, and requests waiting for you are declined; then the people you blocked, with unblock). Why the switch: a
   customer who wants a quiet evening keeps their nickname for gift wishes and is still left alone. Rows as designed: icons as tall as the words, small grey values and arrows,
-  Theme with the sun icon, Delete my account in red, Log out with no icon. The card at the top opens Your photo as
+  Theme with the sun icon, Delete my account and Log out in red, each with its icon (the door for Log out, as iOS's own Sign Out is red). The card at the top opens Your photo as
   designed (the photo, Remove photo, Choose photo); its name row opens Your name (name and nickname, Back to the photo).
 - **Your data:** delete my account (cannot be undone: CUSTOMER ACCOUNT DELETION RULE), log out. Its window's Delete stays
   off until the customer types their account's email (any case, spaces ignored) and ticks "I understand my account is
