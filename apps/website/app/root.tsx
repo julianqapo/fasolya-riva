@@ -2,7 +2,8 @@
 // <html> carries that language and direction from the first byte, so Google and a shared link read the right one. Before
 // the first frame: the theme CSS, the motion tokens and the boot script (the theme this browser chose last, and the
 // address's language), so nothing flashes (CLAUDE.md section 6). The Arabic address also sends a visitor who chose another
-// language before to that language's address, as the site did when the language lived only in the browser.
+// language before to that language's address, as the site did when the language lived only in the browser. Last, on the
+// live address only, Google Analytics (analytics.ts).
 import type { ReactNode } from "react";
 import "@fasolya/ui/base.css";
 import "./website.css";
@@ -13,8 +14,10 @@ import { LANGUAGES, type Language } from "@fasolya/ui/i18n";
 import themes from "../themes/index.ts";
 import { Providers } from "./providers.tsx";
 import { siteData, SITE_LANGUAGES } from "./site.ts";
+import { analyticsScript } from "./analytics.ts";
 
 const css = [motionCss(), themesCss(themes)].join("\n");
+const analytics = analyticsScript();
 
 /** Only on the Arabic address, and only for a choice this browser made itself: Google remembers nothing, so it always
  *  reads the Arabic page there. */
@@ -30,6 +33,7 @@ export function SiteRoot({ lang, children }: { lang: Language; children: ReactNo
         <style dangerouslySetInnerHTML={{ __html: css }} />
         <script dangerouslySetInnerHTML={{ __html: bootScript(themes, lang) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: siteData(lang) }} />
+        {analytics && <script dangerouslySetInnerHTML={{ __html: analytics }} />}
       </head>
       <body><Providers lang={lang}>{children}</Providers></body>
     </html>

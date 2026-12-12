@@ -36,6 +36,21 @@ Cloudflare proves it is ours; it covers `go.fasolya.com` too), then submit `http
 Webmaster Tools can import the same from Search Console. Why: without it Google finds the site only through links, often
 weeks later, and nobody sees what it reads.
 
+## Visitor counts (`app/analytics.ts`, owner 2026-12-12)
+
+Google Analytics counts who opens fasolya.com: how many, from which country and device, in which language. Search Console
+shows how people find the site in Google; Analytics shows what happens once they are on it.
+- **Only the product website, only the live address:** the script in `<head>` (`root.tsx`) runs only on `fasolya.com`, so
+  `localhost:3300` and Vercel previews count nothing. The staff and customer apps load nothing from Google. Why: every
+  check while building the site would otherwise count as a visitor, and the apps hold business data.
+- **No ads, no cookie where the law asks first:** Fasolya runs no ads, so Google may never use a visit for ads; visitors
+  in the EU, Iceland, Liechtenstein, Norway, the UK and Switzerland are counted without a cookie (Google's consent mode), so
+  the site needs no cookie banner. Example: a Kurdish owner in Germany opens `fasolya.com/ku/`; the visit is counted and
+  nothing is kept on their phone.
+- **The ID:** `GA_ID` in `analytics.ts`, from Google Analytics → Admin → Data streams → the fasolya.com stream
+  (`G-…`). Empty, the page carries no script. It is public (every visitor's browser reads it), so it is in the code, not a
+  secret.
+
 ## Parts (tabs in the top bar; the floating tab bar on the phone)
 
 | Part | What it shows |
