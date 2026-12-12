@@ -33,7 +33,7 @@
     "./shop-pc": "./shop-pc.ts"
   },
   "peerDependencies": {
-    "react": "^19.3.0",
-    "@supabase/supabase-js": "2.119.2"
+    "@supabase/supabase-js": "^2.120.0",
+    "react": "^19.3.0"
   }
 }
