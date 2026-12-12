@@ -1646,7 +1646,11 @@ error line pops in (rule 8), a window with two fields spaces them (rule 25), and
     0199), and applied when they sign in. Why on the account and not the device: staff share tablets;
     when Sara logs in, the tablet switches to Sara's theme, and her choice follows her to any device.
   - Before login (and to draw the first frame without a flash) the device uses the theme it
-    showed last, remembered in the browser; with nothing remembered, "Automatic".
+    showed last, remembered in the browser; with nothing remembered, "Automatic". The language the same way; with nothing
+    remembered, the device's own language when the app has it, else Arabic (owner, 2026-12-12; `deviceLanguage` in
+    `shared/ui/i18n.ts`, drawn by the boot script). Why the device's language and not the country of the internet address:
+    it is the one the person reads (an Arabic speaker in Toronto, an English visitor in Erbil), and the staff app and the
+    website are plain files with no server to ask. Nothing is remembered until the person chooses.
   - A theme remembered on the device that is not in the business's list (a removed theme, or a theme only another app
     or type has) falls back to "Automatic". Why: removing a theme file must never leave someone with a broken screen.
 - No hardcoded text in views: every string comes from the page's `i18n/` files. Each page has

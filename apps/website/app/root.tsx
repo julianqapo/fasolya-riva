@@ -1,28 +1,28 @@
 // apps/website/app/root.tsx — the page every fasolya.com screen sits in, in the language its address names (site.ts):
 // <html> carries that language and direction from the first byte, so Google and a shared link read the right one. Before
 // the first frame: the theme CSS, the motion tokens and the boot script (the theme this browser chose last, and the
-// address's language), so nothing flashes (CLAUDE.md section 6). The Arabic address also sends a visitor who chose another
-// language before to that language's address, as the site did when the language lived only in the browser. Last, on the
+// address's language), so nothing flashes (CLAUDE.md section 6). The Arabic address also sends a visitor to their own
+// language's address: the one they chose before, or on a first visit their device's (first-language.ts). Last, on the
 // live address only, Google Analytics (analytics.ts).
 import type { ReactNode } from "react";
 import "@fasolya/ui/base.css";
 import "./website.css";
 import { themesCss } from "@fasolya/ui/theme";
 import { motionCss } from "@fasolya/ui/motion";
-import { bootScript, STORAGE } from "@fasolya/ui/boot";
+import { bootScript } from "@fasolya/ui/boot";
 import { LANGUAGES, type Language } from "@fasolya/ui/i18n";
 import themes from "../themes/index.ts";
 import { Providers } from "./providers.tsx";
 import { siteData, SITE_LANGUAGES } from "./site.ts";
 import { analyticsScript } from "./analytics.ts";
+import { firstLanguageScript } from "./first-language.ts";
 
 const css = [motionCss(), themesCss(themes)].join("\n");
 const analytics = analyticsScript();
 
-/** Only on the Arabic address, and only for a choice this browser made itself: Google remembers nothing, so it always
- *  reads the Arabic page there. */
-const remembered = `(function(){try{var s=localStorage.getItem(${JSON.stringify(STORAGE.language)});` +
-  `if(s&&s!=="ar"&&${JSON.stringify(SITE_LANGUAGES)}.indexOf(s)>=0)location.replace("/"+s+"/")}catch(e){}})()`;
+/** Only on the Arabic address: a visitor goes to the language they chose before on this browser, or on a first visit to
+ *  their device's own language (first-language.ts); search engines are never sent anywhere, so Google reads the Arabic page. */
+const remembered = firstLanguageScript(SITE_LANGUAGES);
 
 export function SiteRoot({ lang, children }: { lang: Language; children: ReactNode }) {
   return (

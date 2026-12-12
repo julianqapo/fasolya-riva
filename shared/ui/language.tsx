@@ -3,7 +3,7 @@
 // reload), and the t() function pages use, with the shared words and the business type (CLAUDE.md section 6).
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { useStored } from "./stored.ts";
-import { applyLanguage, createTranslator, DEFAULT_LANGUAGE, LANGUAGES, type Dictionary, type Language } from "./i18n.ts";
+import { applyLanguage, createTranslator, DEFAULT_LANGUAGE, deviceLanguage, LANGUAGES, type Dictionary, type Language } from "./i18n.ts";
 import { STORAGE } from "./boot.ts";
 import en from "./i18n/en.json" with { type: "json" };
 import ar from "./i18n/ar.json" with { type: "json" };
@@ -21,7 +21,8 @@ const LanguageContext = createContext<LanguageValue | null>(null);
 export function LanguageProvider({ businessType, shopPc = false, fixed, onChoose, children }: {
   businessType?: string; shopPc?: boolean; fixed?: Language; onChoose?: (l: Language) => void; children: ReactNode;
 }) {
-  const [stored, store] = useStored(STORAGE.language, DEFAULT_LANGUAGE);
+  // nothing chosen yet on this device: the device's own language when the app has it, else Arabic (deviceLanguage)
+  const [stored, store] = useStored(STORAGE.language, DEFAULT_LANGUAGE, fromDevice);
   const language: Language = fixed ?? (stored in LANGUAGES ? (stored as Language) : DEFAULT_LANGUAGE);
   // same as the theme: only once the remembered language is known (boot.ts drew it before the first frame)
   const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
@@ -38,6 +39,8 @@ export function LanguageProvider({ businessType, shopPc = false, fixed, onChoose
   }), [language, businessType, shopPc, onChoose, store]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
+
+const fromDevice = () => deviceLanguage(navigator.languages);
 
 export function useLanguage(): LanguageValue {
   const v = useContext(LanguageContext);

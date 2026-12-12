@@ -14,6 +14,24 @@ export const LANGUAGES = {
 export type Language = keyof typeof LANGUAGES;
 export const DEFAULT_LANGUAGE: Language = "ar";
 
+/** The device's own language codes (their first part) that name one of ours. Kurdish Sorani is "ckb" on most phones; plain
+ *  "ku" is taken as ours too. */
+export const DEVICE_LANGUAGES: Record<string, Language> = { ar: "ar", en: "en", ckb: "ku", ku: "ku", syr: "syr" };
+
+/** The language a person sees before they ever chose one (owner, 2026-12-12): the first of the device's languages
+ *  (navigator.languages, in the order the person set them) that the app has, else Arabic. Never remembered: once they
+ *  choose, their choice wins on this device and on their account. Why the device and not the country of the internet
+ *  address: the language a person set on their phone is the one they read, while a country says little (an Arabic speaker
+ *  in Toronto, an English-speaking visitor in Erbil); and two of the three apps are plain files with no server to ask.
+ *  Example: an owner in Erbil whose phone is in Kurdish opens restaurant.fasolya.com for the first time and reads Kurdish. */
+export function deviceLanguage(tags: readonly string[] | undefined): Language {
+  for (const tag of tags ?? []) {
+    const ours = DEVICE_LANGUAGES[tag.toLowerCase().split(/[-_]/)[0]];
+    if (ours) return ours;
+  }
+  return DEFAULT_LANGUAGE;
+}
+
 /** One language's words: key → text. A text may hold {name} placeholders. */
 export type Dictionary = Record<string, string>;
 

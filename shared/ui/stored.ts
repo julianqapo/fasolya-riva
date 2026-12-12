@@ -6,7 +6,9 @@ import { useSyncExternalStore } from "react";
 
 const EVENT = "fasolya:stored";
 
-export function useStored(key: string, fallback: string): [string, (value: string) => void] {
+/** `deviceFallback`: what this device shows while nothing is remembered (the device's language), used only after the first
+ *  frame, so the built page and the first frame stay the same everywhere. */
+export function useStored(key: string, fallback: string, deviceFallback?: () => string): [string, (value: string) => void] {
   const value = useSyncExternalStore(
     (onChange) => {
       const onStorage = (e: Event) => { if (!(e instanceof StorageEvent) || e.key === key) onChange(); };
@@ -14,7 +16,7 @@ export function useStored(key: string, fallback: string): [string, (value: strin
       window.addEventListener(EVENT, onChange);
       return () => { window.removeEventListener("storage", onStorage); window.removeEventListener(EVENT, onChange); };
     },
-    () => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } },
+    () => { const none = deviceFallback ? deviceFallback() : fallback; try { return localStorage.getItem(key) ?? none; } catch { return none; } },
     () => fallback,
   );
   const set = (next: string) => {

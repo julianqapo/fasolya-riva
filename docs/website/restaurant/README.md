@@ -11,8 +11,11 @@ real HTML when it is built, so Google and a link shared on WhatsApp see its word
 page. Each language has its own address and is built in its own words (owner, 2026-12-12): Arabic, the apps' default, at
 `fasolya.com/`, and `/en/`, `/syr/`, `/ku/` (`app/[lang]/`), each with its own root layout (`app/root.tsx`), so `<html>`
 carries the right language and direction from the first byte. Choosing another language in the theme-and-language window
-opens its address. A visitor who chose a language before and opens `fasolya.com/` is sent to that language's address, as
-when the language only lived in the browser; Google remembers nothing, so it always reads the Arabic page there. The
+opens its address. A visitor who opens `fasolya.com/` is sent to their own language's address: the one they chose before on
+this browser, or on a first visit their device's own language when the site has it (owner, 2026-12-12, `app/first-language.ts`;
+Arabic or a language the site lacks stays on `fasolya.com/`). Search engines and link previews are never sent anywhere, so
+Google always reads the Arabic page there; nothing is remembered for the visitor until they choose. Example: an English phone in
+Toronto lands on `fasolya.com/en/`, a Kurdish phone in Erbil on `fasolya.com/ku/`. The
 theme is still drawn in the browser. Why an address per language: Google reads the HTML once; with the language switched
 only in the browser, only Arabic could be found, and a search in English found nothing. `/restaurant/` is the same page in
 Arabic and names `fasolya.com/` as the one to show (canonical).
