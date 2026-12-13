@@ -14,6 +14,8 @@ import { errorCode } from "../errors.ts";
 import type { SettingsDb } from "../settings.ts";
 
 const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
+/** Riva's ZainCash account as the owner reads it: other tests save her other providers (late-payments.int.test.ts: FastPay). */
+const zaincash = async () => (await owner.business()).payments!.find((g) => g.provider === "zaincash")!;
 let dev: DevCloud, owner: SettingsDb, waiter: SettingsDb;
 
 /** What the payment-gateway cloud function does after ZainCash answered: one transaction, as fasolya_payments. */
@@ -44,23 +46,23 @@ test("the owner's ZainCash account: read without its secret, switched on only on
   const idOwner = (await dev.admin.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id as number;
   await asCloudFunction("SELECT public.save_payment_gateway(1, $1, 'zaincash', $2::jsonb, true, $3::uuid, $4)",
     [idOwner, JSON.stringify({ client_id: "758055f4a8044779a35f6ceb69f858b3" }), randomUUID(), "Pefp"]);
-  const [z] = (await owner.business()).payments!;
+  const z = await zaincash();
   assert.deepEqual({ ...z, checkedAt: z.checkedAt instanceof Date }, { provider: "zaincash", settings: { client_id: "758055f4a8044779a35f6ceb69f858b3" },
     secretLast4: "Pefp", testMode: true, enabled: false, checkedAt: true, checkPassed: true });
 
   assert.equal(await code(waiter.setPaymentGatewayEnabled("zaincash", true)), "NO_PERMISSION");
   await owner.setPaymentGatewayEnabled("zaincash", true);
-  assert.equal((await owner.business()).payments![0].enabled, true, "customers may pay with it");
+  assert.equal((await zaincash()).enabled, true, "customers may pay with it");
 
   // ZainCash refuses the logins at a later check: switched off, and it stays off until they work again
   await asCloudFunction("SELECT public.record_payment_gateway_test(1, 'zaincash', false)", []);
-  const off = (await owner.business()).payments![0];
+  const off = await zaincash();
   assert.deepEqual([off.enabled, off.checkPassed], [false, false]);
   assert.equal(await code(owner.setPaymentGatewayEnabled("zaincash", true)), "GATEWAY_NOT_TESTED");
   await asCloudFunction("SELECT public.record_payment_gateway_test(1, 'zaincash', true)", []);
   await owner.setPaymentGatewayEnabled("zaincash", true);
   await owner.setPaymentGatewayEnabled("zaincash", false);   // the owner leaves it off, so the next run starts the same
-  assert.equal((await owner.business()).payments![0].enabled, false);
+  assert.equal((await zaincash()).enabled, false);
 });
 
 test("saving and testing go only through the payment-gateway cloud function, never on a shop PC", { skip }, async () => {

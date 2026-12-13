@@ -112,6 +112,10 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('mark_bill_requests_sent', 'p_items:server', NULL),
   ('list_online_payments', '', NULL),   -- the online payments a hybrid shop PC takes (0300)
   ('mark_online_payments_taken', 'p_items:server', NULL),
+  ('list_late_online_payments', '', NULL),   -- Corrections' online payments on no bill (0303)
+  ('list_late_online_payments_server', '', NULL),
+  ('give_back_online_payment', 'p_request_key:key p_id_online_payment:row p_from_drawer:choice', NULL),
+  ('give_back_online_payment_server', 'p_request_key:key p_id_online_payment:row', NULL),
   ('list_print_problems', '', NULL),   -- "Printer problem" on staff screens (0177)
   ('gift_wish', 'p_id_business:row p_id_wish:row', NULL),
   ('go_back_to_cloud', '', NULL),

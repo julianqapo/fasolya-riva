@@ -31,9 +31,11 @@
 --                A try is started by the customer (start_online_payment), given the provider's id and finished by the
 --                payment-gateway cloud function, which asks the provider itself (0296); a hybrid business's shop PC lists the
 --                paid ones it has not taken (list_online_payments), puts each on its own bill (apply_online_payment) and marks
---                it taken (mark_online_payments_taken, 0300).
+--                it taken (mark_online_payments_taken, 0300). One paid after its bill was closed is on no bill: Corrections
+--                lists it under "Paid online, not on a bill" until staff give it back (status 'refunded', 0303).
 -- USED BY:       start_online_payment (insert), set_online_payment_ref, finish_online_payment, mark_online_payments_taken
---                (update), my_online_payment, get_my_bill, list_online_payments, list_waiting_online_payments (read).
+--                fn_give_back_online_payment (update), my_online_payment, get_my_bill, list_online_payments,
+--                list_waiting_online_payments, fn_late_online_payments (read).
 -- RELATIONSHIPS: business.id → customer_online_payment.id_business   (one-to-many)
 --                reservation (id_business, id) → customer_online_payment (id_business, id_reservation)   (one-to-many: a bill
 --                  may be paid in parts, and a failed try is followed by another)
@@ -53,7 +55,8 @@
 --                                 phone (MINIMUM INPUT RULE)
 --   id_currency                   (bigint) its currency (ZainCash: the business's IQD)
 --   status                        (varchar 20) 'pending' (sent to the provider), 'paid', 'failed', 'cancelled' (the
---                                 customer left the provider's page), 'refunded'
+--                                 customer left the provider's page), 'refunded' (it was paid after its bill was closed,
+--                                 so it is on no bill, and staff gave the money back: give_back_online_payment, 0303)
 --   provider_ref                  (varchar 100) the provider's own id of the payment, once it gave one
 --   failure_reason                (varchar 500) the provider's reason, for a failed payment
 --   id_reservation_transaction    (bigint) the payment row it put on the bill, once paid and put there
@@ -63,13 +66,16 @@
 --   request_key                   (uuid) the customer's tap (REQUEST KEY RULE): a "Try again" gives back the same try (0296)
 --   taken_at                      (timestamptz) when a hybrid business's shop PC took the paid payment (0300): put on its bill
 --                                 (id_reservation_transaction then names the row it made there), or its bill was already
---                                 closed or not there (id_reservation_transaction stays empty, for staff to settle). Empty
+--                                 closed or not there (id_reservation_transaction stays empty; Corrections lists it, 0303). Empty
 --                                 on a cloud business: the cloud puts the payment on the bill itself. Why: without it, a
 --                                 payment whose bill had closed would be listed to the shop PC every 20 seconds forever.
 -- TRIGGERS:      none
 -- FUNCTIONS:     rpc/start_online_payment.sql, rpc/set_online_payment_ref.sql, rpc/finish_online_payment.sql,
 --                rpc/my_online_payment.sql, rpc/get_my_bill.sql, rpc/list_online_payments.sql, rpc/mark_online_payments_taken.sql,
---                rpc/list_waiting_online_payments.sql and rpc/wake_payment_sweep.sql (the payment sweep, 0302)
+--                rpc/list_waiting_online_payments.sql and rpc/wake_payment_sweep.sql (the payment sweep, 0302),
+--                rpc/fn_late_online_payments.sql, rpc/list_late_online_payments.sql, rpc/list_late_online_payments_server.sql,
+--                rpc/fn_give_back_online_payment.sql, rpc/give_back_online_payment.sql and
+--                rpc/give_back_online_payment_server.sql (Given back, 0303)
 -- RULES:
 --   PRIMARY KEY (id_business, id), UNIQUE (id) (BUSINESS ISOLATION RULE).
 --   UNIQUE (id_customer, request_key): one try per tap (0296).
@@ -82,6 +88,10 @@
 --   CHECK id_reservation_transaction only on a payment that was confirmed.
 --   CHECK a confirmed payment has its provider_ref.
 --   CHECK taken_at only on a payment that was confirmed (0300): the shop PC takes only paid payments.
+--   CHECK a payment given back ('refunded') is on no bill (0303, NOT VALID: no row was refunded before): only money that
+--     reached no bill is given back this way; one on a bill is given back from the bill (Corrections, Money back). Why: a
+--     payment both on the bill and given back would count twice. Example: Sara's 18,000 on table 4's bill is marked
+--     given back; the bill still says paid, and the drawer loses 18,000 the day's sales never see.
 --   Never deleted: a failed or abandoned try keeps its row, as the customer's and the business's record.
 --   INDEX customer_online_payment_waiting_idx (created_at) WHERE status = 'pending' (0302): the payment sweep's every-minute
 --     look at the tries still waiting stays quick however many payments the cloud keeps.
@@ -122,7 +132,8 @@ CREATE TABLE public.customer_online_payment (
   CONSTRAINT customer_online_payment_failure_check CHECK (failure_reason IS NULL OR status = 'failed'),
   CONSTRAINT customer_online_payment_transaction_check CHECK (id_reservation_transaction IS NULL OR status IN ('paid', 'refunded')),
   CONSTRAINT customer_online_payment_ref_check CHECK (status NOT IN ('paid', 'refunded') OR provider_ref IS NOT NULL),
-  CONSTRAINT customer_online_payment_taken_check CHECK (taken_at IS NULL OR status IN ('paid', 'refunded'))
+  CONSTRAINT customer_online_payment_taken_check CHECK (taken_at IS NULL OR status IN ('paid', 'refunded')),
+  CONSTRAINT customer_online_payment_given_back_check CHECK (status <> 'refunded' OR id_reservation_transaction IS NULL) NOT VALID
 );
 ALTER TABLE public.customer_online_payment ENABLE ROW LEVEL SECURITY;
 -- the payment sweep asks every minute about the tries still pending (list_waiting_online_payments, 0302): only those, by age

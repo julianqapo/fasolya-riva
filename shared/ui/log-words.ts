@@ -11,7 +11,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 /** The records the change history has words for; any other shows its own name as words. */
 export const TABLES = ["reservation", "reservation_order", "reservation_transaction", "reservation_discount", "place", "menu", "product", "product_price",
   "product_prep", "product_finish", "product_finish_movement", "supplier", "invoice", "invoice_transaction", "invoice_discount", "expenditure",
-  "expenditure_type", "add_take_money", "business_customer", "staff", "access_permission", "currency", "exchange_rate", "business", "booking",
+  "expenditure_type", "add_take_money", "customer_online_payment", "business_customer", "staff", "access_permission", "currency", "exchange_rate", "business", "booking",
   "business_summary", "order_status", "customer_order_tracking", "product_img", "shortcut_order", "printer", "menu_printer", "business_sync",
   "business_email_change", "debt_request"];
 export const FIELDS = ["amount", "price", "total", "total_cost", "quantity", "note", "type", "method", "name", "username", "is_active", "is_deleted", "status",

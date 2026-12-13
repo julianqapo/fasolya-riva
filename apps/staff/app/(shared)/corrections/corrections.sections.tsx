@@ -3,10 +3,11 @@
 // top bar; the closed bills as the shared Table (Bill, Closed, Where, Total; newest first, 50 at a time), on the tablet and
 // phone a list; the bill picked in the detail column (its items and total, its money rows: a payment taps open its fix;
 // Items back and Money back); and the windows (money back, items back, fix a payment), each listing the people on the bill's
-// tab, ticked, with what they still owe (SEVERAL ON THE TAB RULE). Props in, callbacks out.
+// tab, ticked, with what they still owe (SEVERAL ON THE TAB RULE). Above the bills, only while there are some, the online payments
+// that reached no bill (0303), each with Give back, which asks how it went back. Props in, callbacks out.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { Banknote, ChevronLeft, ChevronRight, CreditCard, Landmark, Minus, Plus, Receipt, RotateCcw, TriangleAlert, Undo2, Wallet } from "lucide-react";
+import { Banknote, ChevronLeft, ChevronRight, CreditCard, Landmark, Minus, Plus, Receipt, RotateCcw, Smartphone, TriangleAlert, Undo2, Wallet } from "lucide-react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
 import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
@@ -22,7 +23,8 @@ import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/c
 import { formatDateTime, formatMoney, formatNumber, isolate, parseAmount, type Language } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import type { BillDetail, Currency } from "@fasolya/services/bills";
-import type { ClosedBill, ClosedPeriod } from "@fasolya/services/corrections";
+import type { ClosedBill, ClosedPeriod, LatePayment } from "@fasolya/services/corrections";
+import { PAY_NAMES } from "@fasolya/services/settings";
 import { errorKey, fixable, type CorrectionsState } from "./corrections.logic.ts";
 import styles from "./corrections.module.css";
 import { retryHelps } from "@fasolya/services/errors";
@@ -117,6 +119,37 @@ export function BillList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"
   );
 }
 
+const lateMoney = (s: CorrectionsState, p: LatePayment, language: Language) => {
+  const c = s.currencyOf(p.idCurrency);
+  return c ? formatMoney(p.amount, c.code, language) : formatNumber(p.amount, language);
+};
+/** What a payment on no bill was: its provider, the bill's place, who paid (their nickname, when the app knew one) and when. */
+const lateLine = (t: T, language: Language, p: LatePayment) =>
+  [PAY_NAMES[p.provider], where(t, language, p), p.nickname && isolate(p.nickname), when(p.paidAt, language)].filter(Boolean).join(" · ");
+
+/** The online payments on no bill (0303): the bill had closed while the customer was still paying, so the money reached the
+ *  business but no bill. Shown above the closed bills only while there are some; each opens Give back. Example: Sara pays
+ *  18,000 IQD with ZainCash while her friend pays table 4 in cash; her 18,000 shows here until the cashier gives it back. */
+export function LatePayments({ t, language, s, touch }: P) {
+  return (
+    <Reveal show={s.late.length > 0}>
+      <section className={styles.late} aria-label={t("late.title")}>
+        <div className={styles.sec}>{t("late.title")}</div>
+        <div className={styles.lateList}>
+          {s.late.map((p) => (
+            <div key={p.id} className={styles.lateRow}>
+              <span className={styles.rowText}><b className={`numeric ${styles.cellName}`}>{lateMoney(s, p, language)}</b>
+                <span className={styles.subCell}>{lateLine(t, language, p)}</span></span>
+              <Button touch={touch} data-help="late-give-back" onClick={(e) => s.open({ kind: "give_back", pay: p }, e.currentTarget.getBoundingClientRect())}>
+                {t("late.give_back")}</Button>
+            </div>
+          ))}
+        </div>
+      </section>
+    </Reveal>
+  );
+}
+
 /** Under the table: how many are loaded of how many. */
 export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
   return <div className={styles.legend}>{!s.loadError && <span>{t("legend", { n: loadedOf(t, language, s.paging) })}</span>}</div>;   // a list that could not load has no count: "0 of 0" read as "none"
@@ -169,8 +202,9 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
   );
 }
 
-function Problem({ t, code }: { t: T; code: string | null }) {
-  return <Reveal show={!!code} gap={12}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{code ? t(errorKey(code)) : ""}</p></Reveal>;
+/** `text`: this window's own words for the code, where the page's would send staff the wrong way. */
+function Problem({ t, code, text }: { t: T; code: string | null; text?: string }) {
+  return <Reveal show={!!code} gap={12}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{code ? t(text ?? errorKey(code)) : ""}</p></Reveal>;
 }
 /** Off whose tab the money comes first (SEVERAL ON THE TAB RULE, 0253): everyone on the bill's tab who still owes on it, ticked,
  *  the first put on it first. Untick to leave a tab as it is; a part typed comes off exactly, an empty one takes all they owe of
@@ -273,6 +307,28 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
             <BackCurrency t={t} s={s} touch={touch} d={d} />
             {why}
             <Problem t={t} code={s.problem} />
+          </div>
+        )}
+      </Modal>
+
+      {/* an online payment on no bill (0303): only how it went back is asked; the amount, provider and bill are the cloud's */}
+      <Modal help={{ of: correctionsWindows.windows.give_back, t }} open={w?.kind === "give_back"} onClose={s.close}
+        title={t("late.window_title", { amount: w?.kind === "give_back" ? lateMoney(s, w.pay, language) : "" })} icon={Wallet}
+        context={t("late.title")} closeLabel={t("close")} origin={s.origin}
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="give-back-save" onClick={() => void s.saveGiveBack()}>{t("late.save")}</Button>}>
+        {w?.kind === "give_back" && (
+          <div className={styles.form}>
+            <p className={styles.hint}>{lateLine(t, language, w.pay)}</p>
+            <Choice label={t("late.how")} value={s.form.fromDrawer ? "drawer" : "app"} data-help="back-how" touch={touch} fill
+              onPick={(v) => s.setForm("fromDrawer", v === "drawer")}
+              options={[{ id: "drawer", label: t("late.drawer"), icon: Banknote }, { id: "app", label: t("late.app", { name: PAY_NAMES[w.pay.provider] }), icon: Smartphone }]} />
+            {/* the line under the choice says what the choice does; it switches with a slide, never at once */}
+            <Reveal show={s.form.fromDrawer}><p className={styles.hint}>{t("late.drawer_hint", { amount: lateMoney(s, w.pay, language) })}</p></Reveal>
+            <Reveal show={!s.form.fromDrawer}><p className={styles.hint}>{t("late.app_hint", { name: PAY_NAMES[w.pay.provider] })}</p></Reveal>
+            {/* as designed in the studio: marked given back, the payment never comes back to this list */}
+            <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("late.warning")}</p>
+            {/* the page's words say "by card or transfer", which this window does not offer */}
+            <Problem t={t} code={s.problem} text={s.problem === "INSUFFICIENT_FUNDS" ? "late.no_cash" : undefined} />
           </div>
         )}
       </Modal>

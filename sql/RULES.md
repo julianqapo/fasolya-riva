@@ -2045,7 +2045,7 @@ and "near me", pin their favourites, and may look at a business before they sign
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
   search by name.
 
-ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302): each business takes online payments into its own ZainCash,
+ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304): each business takes online payments into its own ZainCash,
 FastPay or Qi Card account (one, two or all three; the customer chooses among those switched on), never through Fasolya,
 which never holds the money.
   1. The account: business_payment_gateway, cloud only, one row per business and provider. What is not secret is in
@@ -2090,7 +2090,7 @@ which never holds the money.
      a cloud business's bill (owner: "it should be card"), at most once, noted with its provider and try ("Qi Card · online
      payment 812", 0302; before, every one was noted "ZainCash", so the owner looked for a Qi Card payment in ZainCash's
      statement); failed keeps the provider's reason. A phone that never comes back is covered by the sweep (point 9).
-     A paid try the bill could no longer take (closed or paid meanwhile) stays paid with no bill row, for staff to settle.
+     A paid try whose bill was closed meanwhile stays paid with no bill row, and staff give it back (point 10).
      Why the database works out the amount: a phone could send any number. Example: two friends both tap Pay full on a
      40,000 bill; the second is refused while the first is on the provider's page.
      Why the cloud: it always has internet, so a payment is never lost or unnoticed on a shop PC. Example: Riva's internet
@@ -2103,7 +2103,7 @@ which never holds the money.
      staff member, the same call finish_online_payment makes on the cloud, its note naming the provider and the cloud's
      payment ("ZainCash · online payment 812"); mark_online_payments_taken (cloud) marks it taken (customer_online_payment.
      taken_at) with the row it made, or with none when the bill was closed or not on the PC (then it stays paid with no bill
-     row, for staff to settle, as on a cloud business). The PC looks when it starts and every 20 seconds
+     row, and staff give it back, point 10). The PC looks when it starts and every 20 seconds
      (shop-pc/server/src/cloud/online-payments.ts): the payments table cannot be watched live, since no login may read it.
      Once only: apply_online_payment's request key is made from the cloud's payment id (REQUEST KEY RULE), so a payment put
      on the bill and then listed again (the internet dropped before the cloud heard it was taken) adds nothing. Not taken
@@ -2123,6 +2123,27 @@ which never holds the money.
      Why: after 15 minutes the bill asked for the money again. Example: Sara pays 40,000 IQD with Qi Card at table 4 and
      loses signal on Qi Card's page; a minute or two later the bill shows it paid, before the cashier takes 40,000 cash
      from her friend.
+  10. Paid online, not on a bill (owner, 2026-12-13: fix "money that can't go on the bill is hidden"; 0303, 0304): a try paid
+     after its bill was closed is in the business's account but on no bill. finish_online_payment keeps it so only for that
+     cause (BILL_CLOSED); any other failure is undone, so the try stays waiting, the sweep (point 9) and the customer's
+     return ask again, and the developer's system_error_log gets it (owner: "wait and try again"). On a hybrid business,
+     the same for a payment the shop PC found closed or not there (point 8), once it has looked (taken_at).
+     - The Corrections page lists them under "Paid online, not on a bill" (list_late_online_payments, the corrections
+       permission), newest first, counted beside Corrections in the menu.
+     - Staff give the money back and say how (owner: "ask how"): in cash from the drawer (an add_take_money take-out in the
+       payment's currency, so the night's count is right; INSUFFICIENT_FUNDS when the drawer holds less), or through the
+       provider's own app (nothing leaves the drawer). give_back_online_payment marks it given back ('refunded'), once: another
+       tablet's tap gets PAYMENT_ALREADY_GIVEN_BACK, and "Try again" with the same request key changes nothing. A Log row
+       names who gave it back and how. The table holds it: a payment on a bill is never 'refunded' (CHECK, 0303); one on a
+       bill is given back from the bill (Money back).
+     - A hybrid business: the tablet asks its shop PC, which checks the login and its corrections permission, records the
+       drawer's take-out and the Log row on its own database first (record_online_payment_given_back, local, once per
+       payment), then marks it on the cloud (give_back_online_payment_server; the list through
+       list_late_online_payments_server). A cloud that cannot be reached leaves the drawer lowered and the payment listed;
+       "Try again" marks it without lowering the drawer again (shop-pc/server/src/cloud/online-payments.ts).
+     Why: the money was in the business's account and nobody saw it, so the customer was never given it back. Example: Sara
+     pays 18,000 IQD with ZainCash as the cashier closes table 4 with cash; Corrections shows "18,000 IQD · ZainCash · Table
+     4 · Sara"; the cashier hands her 18,000 from the drawer and taps Given back.
 
 TIME RULE (closed decision):
   - Every time field in this document (created_at, updated_at, changed_at, booked_for,

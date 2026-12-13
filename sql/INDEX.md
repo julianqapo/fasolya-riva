@@ -584,6 +584,13 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [push_done](rpc/push_done.sql) — (cloud) the push sender marks a notification sent once, and forgets devices the push service says are gone (PUSH RULE)
 - [wake_push_sender](rpc/wake_push_sender.sql) — (cloud) every 10 seconds, asks the push sender to send when a notification waits (pg_net; address and key in the Vault)
 - [wake_payment_sweep](rpc/wake_payment_sweep.sql) — (cloud) every minute, wakes the payment sweep when an online payment waits without an answer (pg_net; address and key in the Vault, 0302)
+- [list_late_online_payments](rpc/list_late_online_payments.sql) — (cloud) Corrections' "Paid online, not on a bill" and the menu's count: online payments that reached no bill, for staff to give back; the corrections permission (ONLINE PAYMENT GATEWAY RULE point 10, 0303)
+- [list_late_online_payments_server](rpc/list_late_online_payments_server.sql) — (cloud) the same list for a hybrid shop PC's tablets, asked by the PC with its own login after it checked the tablet's (0303)
+- [give_back_online_payment](rpc/give_back_online_payment.sql) — (cloud) Given back: marks a payment on no bill 'refunded', once; in cash, the drawer goes down by it; a Log row (0303)
+- [give_back_online_payment_server](rpc/give_back_online_payment_server.sql) — (cloud) Given back for a hybrid shop PC's tablet: marks it on the cloud after the PC recorded the drawer and the Log row (0303)
+- [fn_late_online_payments](rpc/fn_late_online_payments.sql) — (cloud) internal: a business's paid online payments with no bill row, not given back (on a hybrid business, once its shop PC looked) (0303)
+- [fn_give_back_online_payment](rpc/fn_give_back_online_payment.sql) — (cloud) internal: marks one such payment given back, once (PAYMENT_ALREADY_GIVEN_BACK, PAYMENT_NOT_LATE) (0303)
+- [record_online_payment_given_back](rpc/record_online_payment_given_back.sql) — (local) the shop PC's half of Given back: the drawer's take-out (in cash) and the Log row, once per cloud payment; the PC program's role only (0304)
 - [expire_waiting_orders](rpc/expire_waiting_orders.sql) — (cloud) every minute: app orders staff have not answered within 30 minutes become 'expired' (WAITING ORDER TIMEOUT RULE)
 
 ## Trigger functions (`triggers/`)
@@ -1003,3 +1010,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0305_why_not_on_sale](migrations/0305_why_not_on_sale.sql) — both: fn_sale_reasons, list_menu_products filters on sale and gives the reasons, list_products_on_sale for the Bill
 - [0306_order_only_what_can_be_sold](migrations/0306_order_only_what_can_be_sold.sql) — cloud: get_menu leaves out a dish with no kitchen cost, and an app order for one is refused (COST_MISSING)
 - [0302_payment_sweep](migrations/0302_payment_sweep.sql) — cloud: the payment sweep (list_waiting_online_payments, wake_payment_sweep every minute, the waiting index); finish_online_payment notes each payment with its own provider
+- [0303_late_online_payments](migrations/0303_late_online_payments.sql) — cloud: online payments on no bill listed on Corrections and given back (list_late_online_payments, give_back_online_payment and their _server versions, fn_late_online_payments, fn_give_back_online_payment); a given-back payment is on no bill (CHECK, NOT VALID); finish_online_payment keeps a paid try with no bill row only when the bill was closed
+- [0304_late_online_payments_local](migrations/0304_late_online_payments_local.sql) — local: record_online_payment_given_back

@@ -119,6 +119,9 @@ SELECT is(array_agg(conrelid::regclass::text || ' -> ' || confrelid::regclass::t
 --     my_online_payment
 --   a hybrid shop PC taking the online payments customers paid on the cloud (0300): list_online_payments (a read), and
 --     mark_online_payments_taken (the shop PC's note of what it took; the payment row it made on its bill is the record)
+--   online payments on no bill (0303): list_late_online_payments, list_late_online_payments_server (reads), and
+--     give_back_online_payment_server (a hybrid shop PC's mark; the cloud Log of a hybrid business is read only, so the shop
+--     PC writes the Log row, and the drawer's take-out, on its own database: record_online_payment_given_back)
 --   the owner taking back their own move back to the cloud, only ever for a hybrid business, whose cloud Log is read only, and
 --     changing no row of the business (SYNC BARRIER, 0285): cancel_move_to_cloud
 --     (business_location keeps who set it, id_staff, and when, updated_at)
@@ -135,7 +138,8 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
                 'set_pending_order_status', 'mark_lines_printed_cloud', 'mark_bill_printed_cloud', 'push_system_errors', 'report_local_server', 'confirm_owner_pos_password', 'request_owner_pos_password', 'save_push_subscription',
                 'remove_push_subscription', 'save_push_subscription_server', 'remove_push_subscription_server', 'mark_bill_requests_sent', 'mark_product_image_uploaded', 'register_business', 'set_business_location', 'set_search_listing', 'cancel_move_to_cloud',
                 'set_payment_gateway_enabled', 'get_payment_gateways', 'payment_gateway_owner', 'start_online_payment', 'my_online_payment',
-                'list_online_payments', 'mark_online_payments_taken'])),
+                'list_online_payments', 'mark_online_payments_taken', 'list_late_online_payments', 'list_late_online_payments_server',
+                'give_back_online_payment_server'])),
           NULL, 'P10 every login function that writes calls fn_log or is listed with its reason (add a Log row, or list it here)');
 SELECT is((SELECT string_agg(proname, ', ' ORDER BY proname) FROM pg_proc WHERE pronamespace = 'public'::regnamespace
             AND proname IN ('approve_online_order', 'update_staff', 'fn_record_movement') AND prosrc !~ 'fn_log\('),

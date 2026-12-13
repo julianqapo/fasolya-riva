@@ -46,7 +46,7 @@ export type Conflict = { id_pending: number; id_reservation: number | null; quan
 
 const PENDING_COLUMNS = "id,status,id_product,quantity,note,price_shown,order_type,id_customer,id_reservation,delivery_phone," +
   "delivery_address,is_gift_wish,id_customer_gifter,id_reservation_gifter,order_group,id_staff_approved,approved_at";
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The tables the tablet reads that exist only on the cloud, and the tables a read of them may join (all synced copies
  *  of what staff read on this PC anyway). */
 export const CLOUD_TABLES = new Set(["reservation_order_pending", "customer"]);

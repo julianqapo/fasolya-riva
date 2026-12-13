@@ -6,7 +6,13 @@ counted by the database, TABLE READ RULE), `refund`
 written off, paid above goes back by the right method). Each takes `tab`, whose debt the money comes off first and how much
 (`TabPart`: a customer, and an amount or none for all they owe of what goes back), sent as p_debts; left out, everyone on
 the bill's debt, the first put on it first (SEVERAL ON THE TAB RULE, 0253).
+`latePayments` (list_late_online_payments: online payments that reached no bill, newest first) and `giveBack`
+(give_back_online_payment: given back in cash from the drawer, or through the provider's own app; once per payment) are the
+page's "Paid online, not on a bill" (ONLINE PAYMENT GATEWAY RULE point 10, 0303).
 
 `supabase/corrections.ts`, tested on real rows in `supabase/corrections.int.test.ts`: on the development database Riva's
 waiter sells two dishes on a takeaway paid by card, and the owner gives money back, takes a dish back and fixes the payment;
-after each one the bill stays balanced (CLOSED BILL BALANCE RULE; NO DUMMY DATA RULE).
+after each one the bill stays balanced (CLOSED BILL BALANCE RULE; NO DUMMY DATA RULE). The online payments in
+`supabase/late-payments.int.test.ts`, on the development copy of the cloud: Sara pays twice with FastPay while the cashier closes
+table 5 with cash; the waiter sees both, gives 1,000 back in cash (the drawer goes down once, a retry changes nothing, another
+tap is refused) and 500 through FastPay's app (the drawer unchanged); Adam sees none.

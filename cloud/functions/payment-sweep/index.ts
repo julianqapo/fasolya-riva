@@ -10,6 +10,7 @@
 // ZAINCASH_LIVE_URL and QICARD_LIVE_URL, as payment-gateway. Deployed with JWT checking off: its own key guards it.
 import postgres from "npm:postgres@3.4.5";
 import { readAccount } from "../payment-gateway/account.ts";
+import { finishTry } from "../payment-gateway/finish.ts";
 import { baseOf, paymentStatus, type Account, type ProviderName } from "../payment-gateway/gateway.ts";
 import { sameKey } from "../push-sender/message.ts";
 
@@ -42,8 +43,8 @@ Deno.serve(async (req) => {
         const s = await paymentStatus(acc, base, t.provider_ref);
         if (!s) { accounts.set(k, null); continue; }
         if (s.state !== "paid") continue;
-        await asPayments((tx) => tx`SELECT public.finish_online_payment(${t.id_business}, ${t.id}, true, ${s.status})`);
-        paid++;
+        // not recorded (a database error): logged for the developer by finishTry, asked again next minute (0303)
+        if (await finishTry(sql, t.id_business, t.id, true, s.status, "cron_job")) paid++;
       } catch (e) {
         // one payment that failed never stops the others; the next minute asks it again
         console.error("payment-sweep: a payment failed", t.id_business, t.id, e instanceof Error ? e.message : e);

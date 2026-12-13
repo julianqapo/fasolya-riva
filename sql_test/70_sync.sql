@@ -744,7 +744,7 @@ SELECT test.eq(public.apply_online_payment(1, 813, :op_bill, :op_total - 6000, :
 SELECT test.eq((SELECT final_total - paid FROM public.reservation WHERE id_business = 1 AND id = :op_bill), 0.000, 'nothing left');
 SELECT test.eq((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND id_reservation = :op_bill
                   AND note = 'FastPay · online payment 813' AND payment_method = 'card'), 1::bigint, 'its card payment says FastPay');
--- a closed bill, a bill not here: nothing written, the cloud marks it taken for staff to settle
+-- a closed bill, a bill not here: nothing written, the cloud marks it taken for staff to give back (Corrections, 0303)
 SELECT test.login(1, 1);
 SET ROLE authenticated;
 SELECT public.close_bill(gen_random_uuid(), :op_bill);
@@ -772,6 +772,62 @@ SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'faso
                  WHERE has_function_privilege(r, 'public.apply_online_payment(bigint,bigint,bigint,numeric,bigint,text)', 'EXECUTE')), 0::bigint,
   'no login puts an online payment on a bill');
 SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.apply_online_payment(bigint,bigint,bigint,numeric,bigint,text)', 'EXECUTE'), true,
+  'only the shop PC program''s role');
+
+-- GIVEN BACK ON THE SHOP PC (0304, ONLINE PAYMENT GATEWAY RULE point 10): Qi Card's 500 (814) came after the bill closed, so
+-- it is on no bill; the cashier gives it back. Here the drawer goes down (in cash) and the Log names who did it, once per cloud
+-- payment (tried again after the cloud could not be reached: the first answer, the drawer not lowered twice, the first choice
+-- kept); a drawer without the cash refuses it before the cloud is told; only the shop PC program's role calls it
+SELECT test.login(1, 1);
+SET ROLE authenticated;
+SELECT public.record_add_take_money(gen_random_uuid(), 1000, :op_cur);
+RESET ROLE;
+SELECT balance AS gb_drawer FROM public.business_summary WHERE id_business = 1 AND id_currency = :op_cur \gset
+SELECT public.record_online_payment_given_back(1, 1000, 814, 500, :op_cur, 'qicard', true) AS gb_r \gset
+SELECT test.eq(:'gb_r'::jsonb ->> 'from_drawer', 'true', 'Qi Card''s 500 given back in cash');
+SELECT test.eq((SELECT row(amount, id_staff, note)::text FROM public.add_take_money
+                 WHERE id_business = 1 AND id = (:'gb_r'::jsonb ->> 'id_add_take_money')::bigint),
+               row(-500.000, 1000::bigint, 'Qi Card · online payment 814 given back')::text, 'the drawer''s take-out, by the waiter, with its note');
+SELECT test.eq((SELECT balance FROM public.business_summary WHERE id_business = 1 AND id_currency = :op_cur), :gb_drawer - 500, 'the drawer shows 500 less');
+SELECT test.eq((SELECT row(action, id_staff, details ->> 'status', details ->> 'from_drawer')::text FROM public.log
+                 WHERE id_business = 1 AND table_name = 'customer_online_payment' AND record_id = 814),
+               row('update', 1000::bigint, 'refunded', 'true')::text, 'the Log says who gave it back, and how');
+SELECT test.eq((SELECT count(*) FROM public.sync_queue WHERE id_business = 1 AND table_name = 'add_take_money' AND status = 'pending'
+                  AND record_id = (:'gb_r'::jsonb ->> 'id_add_take_money')::bigint), 1::bigint, 'and the take-out goes to the cloud');
+SELECT test.eq(public.record_online_payment_given_back(1, 1000, 814, 500, :op_cur, 'qicard', false), :'gb_r'::jsonb,
+  'tried again (the cloud was not reached), through the app this time: the first answer');
+SELECT test.eq((SELECT count(*) FROM public.add_take_money WHERE id_business = 1 AND note = 'Qi Card · online payment 814 given back'), 1::bigint,
+  'the drawer lowered once');
+SELECT test.eq((SELECT count(*) FROM public.log WHERE id_business = 1 AND table_name = 'customer_online_payment' AND record_id = 814), 1::bigint, 'one Log row');
+SELECT test.expect_error(format('SELECT public.record_online_payment_given_back(1, 1000, 814, 700, %s, %L, true)', :op_cur, 'qicard'), 'REQUEST_KEY_REUSED');
+-- through the provider's own app: nothing leaves the drawer, the Log still says who
+SELECT test.eq(public.record_online_payment_given_back(1, 1000, 815, 500, :op_cur, 'qicard', false), '{"from_drawer": false, "id_add_take_money": null}'::jsonb,
+  'Qi Card''s other 500 given back through its app');
+SELECT test.eq((SELECT balance FROM public.business_summary WHERE id_business = 1 AND id_currency = :op_cur), :gb_drawer - 500, 'the drawer did not move');
+SELECT test.eq((SELECT details ->> 'from_drawer' FROM public.log WHERE id_business = 1 AND table_name = 'customer_online_payment' AND record_id = 815),
+  'false', 'the Log says through the app');
+-- refused, nothing written: more cash than the drawer holds, a provider it does not know, no amount, no choice, a staff member
+-- not here or switched off, while moving back to the cloud
+SELECT test.expect_error(format('SELECT public.record_online_payment_given_back(1, 1000, 816, %s, %s, %L, true)', :gb_drawer + 1000, :op_cur, 'zaincash'), 'INSUFFICIENT_FUNDS');
+SELECT test.expect_error(format('SELECT public.record_online_payment_given_back(1, 1000, 817, 500, %s, %L, true)', :op_cur, 'paypal'), 'INVALID_VALUE');
+SELECT test.expect_error(format('SELECT public.record_online_payment_given_back(1, 1000, 817, 0, %s, %L, true)', :op_cur, 'zaincash'), 'NEGATIVE_VALUE');
+SELECT test.expect_error(format('SELECT public.record_online_payment_given_back(1, 1000, 817, 500, %s, %L, NULL)', :op_cur, 'zaincash'), 'INVALID_VALUE');
+SELECT test.expect_error(format('SELECT public.record_online_payment_given_back(1, 1000, NULL, 500, %s, %L, true)', :op_cur, 'zaincash'), 'INVALID_VALUE');
+SELECT test.expect_error(format('SELECT public.record_online_payment_given_back(1, 999999, 817, 500, %s, %L, true)', :op_cur, 'zaincash'), 'NOT_FOUND');
+UPDATE public.staff SET is_active = false WHERE id_business = 1 AND id = 1000;
+SELECT test.expect_error(format('SELECT public.record_online_payment_given_back(1, 1000, 817, 500, %s, %L, true)', :op_cur, 'zaincash'), 'STAFF_INACTIVE');
+UPDATE public.staff SET is_active = true WHERE id_business = 1 AND id = 1000;
+UPDATE public.business_sync SET is_lockdown_mode = true WHERE id_business = 1;
+SELECT test.expect_error(format('SELECT public.record_online_payment_given_back(1, 1000, 817, 500, %s, %L, true)', :op_cur, 'zaincash'), 'SYNC_LOCKDOWN');
+UPDATE public.business_sync SET is_lockdown_mode = false WHERE id_business = 1;
+SELECT test.eq((SELECT count(*) FROM public.log WHERE id_business = 1 AND table_name = 'customer_online_payment' AND record_id IN (816, 817)), 0::bigint,
+  'no refusal wrote a Log row');
+SELECT test.eq((SELECT count(*) FROM public.add_take_money WHERE id_business = 1 AND note LIKE '%online payment 81_ given back'), 1::bigint,
+  'nor a take-out');
+SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r
+                 WHERE has_function_privilege(r, 'public.record_online_payment_given_back(bigint,bigint,bigint,numeric,bigint,text,boolean)', 'EXECUTE')), 0::bigint,
+  'no login records a payment given back');
+SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.record_online_payment_given_back(bigint,bigint,bigint,numeric,bigint,text,boolean)', 'EXECUTE'), true,
   'only the shop PC program''s role');
 UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
 

@@ -18,6 +18,10 @@ const entries: HelpEntry[] = [
     { id: "items-back-save", title: "take_back", summary: "help.items_back.summary", steps: ["help.items_back.step.1"], warnings: ["help.warning"], needs: ["corrections"] },
     { id: "fix-save", title: "fix_it", summary: "help.fix.summary", steps: ["help.fix.step.1"], warnings: ["help.warning"], needs: ["corrections"] },
     { id: "back", title: "title", summary: "help.back.summary", steps: ["help.back.step.1"] },
+    // an online payment on no bill (0303): Give back on its row, then how it went back in its window
+    { id: "late-give-back", title: "late.give_back", summary: "help.late.summary", steps: ["help.late.step.1"], needs: ["corrections"] },
+    { id: "back-how", title: "late.how", summary: "help.back_how.summary", steps: ["help.back_how.step.1"] },
+    { id: "give-back-save", title: "late.save", summary: "help.late.summary", steps: ["help.late.step.1"], warnings: ["help.late.warning"], needs: ["corrections"] },
     tableHelp,
     installHelp,
     sidebarHelp,
@@ -31,13 +35,14 @@ const win = (name: string, opener: string, ids: string[]): PageHelp => {
   return { page: `corrections/${name}`, title: o.title, purpose: o.summary, steps: [], notes: [], buttons: pick(ids) };
 };
 /** Buttons drawn only inside a window: explained by that window's "?", not the page's. */
-const onlyInWindows = new Set(["back-currency", "fix-save", "items-back-save", "items-count", "method", "money-back-save", "tab-person", "to-stock", "todays-rate"]);
+const onlyInWindows = new Set(["back-currency", "back-how", "fix-save", "give-back-save", "items-back-save", "items-count", "method", "money-back-save", "tab-person", "to-stock", "todays-rate"]);
 
 export const correctionsWindows = {
   windows: {
     money_back: win("money_back", "money-back", ["tab-person", "method", "back-currency", "money-back-save"]),
     items_back: win("items_back", "items-back", ["tab-person", "method", "back-currency", "items-back-save", "items-count", "to-stock"]),
     fix: win("fix", "fix-payment", ["tab-person", "method", "todays-rate", "fix-save"]),
+    give_back: win("give_back", "late-give-back", ["back-how", "give-back-save"]),
   },
 };
 

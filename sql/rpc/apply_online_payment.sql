@@ -11,8 +11,8 @@
 --            again (the shop PC put it on the bill, then lost the internet before telling the cloud) returns the first answer
 --            and adds nothing. Example: Sara's 18,000 is put on table 4; the internet drops before the cloud is told; at the
 --            next look the cloud lists it again, and the bill still shows one 18,000.
---            Not applied to a bill that is closed or not here: the cloud keeps the payment paid with no bill row, for staff to
---            settle (pending-issues.md: Online payments).
+--            Not applied to a bill that is closed or not here: the cloud keeps the payment paid with no bill row, and staff give
+--            it back from Corrections (ONLINE PAYMENT GATEWAY RULE point 10, 0303).
 -- INPUTS:    the business (the shop PC's own); the cloud's payment, its bill, amount, currency and provider (all read from the
 --            cloud by the program, never sent by a tablet)
 -- OUTPUT:    {"applied": true, "id_reservation_transaction"} or {"applied": false, "reason": "closed" | "not_found"}

@@ -25,7 +25,7 @@ import { createOrders, keepOrdersLive } from "./cloud/orders.ts";
 import { createPushRelay } from "./cloud/push.ts";
 import { createDebtRelay } from "./cloud/debts.ts";
 import { keepBillRequests } from "./cloud/bill-requests.ts";
-import { keepOnlinePayments } from "./cloud/online-payments.ts";
+import { createLatePaymentRelay, keepOnlinePayments } from "./cloud/online-payments.ts";
 import { createPairing, ownDatabase } from "./start/pairing.ts";
 import { startLifecycle, type Lifecycle } from "./start/lifecycle.ts";
 import { createPrinters } from "./printing/printers.ts";
@@ -151,6 +151,8 @@ const orders = cloud ? createOrders({ db, cloud }) : undefined;
 const push = cloud ? createPushRelay({ db, cloud }) : undefined;
 // a hybrid tablet's debt requests, passed on to the cloud, and the cloud's answers for closing a bill (debts.ts)
 const debts = cloud ? createDebtRelay({ db, cloud }) : undefined;
+// a hybrid tablet's online payments on no bill, and their Given back (online-payments.ts)
+const latePayments = cloud ? createLatePaymentRelay({ db, cloud }) : undefined;
 let stopOrders: (() => void) | null = null;
 
 // a hybrid business's product photos, in the PC's own folder (photos.ts, IMAGE SYNC RULE)
@@ -212,6 +214,7 @@ const updates = config.installDir && config.version && config.releasesUrl && pla
 // never told of a new version, and Update now said there was none
 const handlerDeps: Readonly<Parameters<typeof createHandler>[0]> = { updates: updates ?? undefined, clockWrong: () => clock?.wrong() ?? false, now: loginNow, db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos, push, staffNow,
   debts,
+  latePayments,
   cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t: string, n: number) => cloudVerifier.verify(t, n), ready: cloudVerifier.ready } : undefined,
   emergency: () => emergency?.status() ?? null,
   // a new choice points the name at once, and looks at the emergency door again (the address just became known)

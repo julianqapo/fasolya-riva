@@ -20,6 +20,7 @@ const SITE = "https://go.fasolya.com";
 import postgres from "npm:postgres@3.4.5";
 import { allowedOrigin } from "../customer-api/api.ts";
 import { readAccount } from "./account.ts";
+import { finishTry } from "./finish.ts";
 import { baseOf, checkAccount, dbCode, last4, paymentStatus, readAsk, startPayment, vaultName, type Account, type ProviderName } from "./gateway.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -93,8 +94,8 @@ Deno.serve(async (req) => {
       const z = await paymentStatus(acc, base, mine.body.provider_ref);
       if (!z) return reply(502, { code: "GATEWAY_UNREACHABLE" });
       if (z.state === "pending") return reply(200, { status: "pending" });
-      const [done] = await asPayments((tx) => tx`SELECT public.finish_online_payment(${ask.idBusiness}, ${ask.id}, ${z.state === "paid"}, ${z.status}) AS r`);
-      return reply(200, { status: (done.r as { status: string }).status });
+      // not recorded (a database error, logged): the try stays waiting and the sweep records it within a minute (0303)
+      return reply(200, { status: (await finishTry(sql, ask.idBusiness, ask.id, z.state === "paid", z.status, "api")) ?? "pending" });
     } catch (e) {
       const code = dbCode(e);
       if (code) return reply(400, { code });

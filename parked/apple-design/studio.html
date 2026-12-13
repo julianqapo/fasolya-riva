@@ -159,6 +159,8 @@ const D={
   [2,'Sat 19:00','Rebaz Ali','0751 404 5566',5,3,'pending',0,'']],
  // closed bills for corrections: number, closed, where, lines [qty, dish, each], money rows [what, how, amount]
  closed:[[5120,'Today 13:58','Table 7',[[2,'Mixed grill',15000],[1,'Fattoush',5000],[3,'Lemon mint',3000]],[['Payment','Cash',50000],['Change','Cash',-6000]]],
+ // online payments on no bill (0303): the bill closed while the customer was still paying: [amount, provider, where, nickname, paid]
+ late:[[18000,'ZainCash','Table 4','Sara','Today 14:06'],[9000,'FastPay','Takeaway','Omar','Today 13:31']],
   [5118,'Today 13:20','Takeaway',[[1,'Shawarma plate',9000],[2,'Ayran',1500]],[['Payment','Card',12000]]],
   [5115,'Today 12:41','Table 2',[[2,'Chicken tikka',12000],[2,'Rice & beans',3000]],[['Payment','Cash',20000],['Debt','Ahmed Ali',10000]]],
   [5109,'Yesterday 21:05','Table 9',[[4,'Mixed grill',15000],[4,'Turkish coffee',2000]],[['Payment','Transfer',68000]]],
@@ -210,6 +212,10 @@ const WINS={
  'bk-cancel':()=>fwin('minus','Cancel booking','Bookings',seg(['Cancelled','No-show'],0,'x')+fi('Note','Called to cancel',1)+fwarn('A deposit is first given back or kept as a fee, on its bill.'),'Cancel booking',1),
  'money-back':()=>fwin('wallet','Money back — Bill #'+sel(D.closed)[0],'Corrections',ftab(sel(D.closed))+`<div class="sub">Given back by</div>`+seg(['Cash','Card','Transfer'],0,'x')+fpad('Give back',f(0))+fi('Why','Cold food, complaint',1)+fnote('The bill stays; its discount grows by what goes back.'),'Give it back'),
  'items-back':()=>fwin('undo','Items back — Bill #'+sel(D.closed)[0],'Corrections',sel(D.closed)[3].map(([q,n],j)=>`<div class="row">${n}<span class="sub" style="margin-inline-start:auto">of ${q}</span><span class="mseg"><span>−</span><span class="on">${j?0:1}</span><span>+</span></span></div>`).join('')+`<div class="row">Can be sold again<span class="sw on" style="margin-inline-start:auto"></span></div>`+ftab(sel(D.closed))+`<div class="sub">Money given back by</div>`+seg(['Cash','Card','Transfer'],0,'x')+fi('Why','Wrong dish',1),'Take back'),
+ // an online payment that reached no bill, given back (0303): how it went back, since only cash leaves the drawer
+ 'give-back':()=>{const [a,p,wh,nn,at]=D.late[U.lsel??0];return fwin('wallet','Give back '+f(a),'Corrections · Paid online, not on a bill',
+   fnote(`${p} · ${wh} · ${nn} · paid ${at}`)+`<div class="sub">How it went back</div>`+seg(['In cash',`In ${p}'s app`],U.gb??0,'gb')
+   +fnote((U.gb??0)?`Nothing leaves the drawer: you sent it back in ${p}.`:`The drawer goes down by ${f(a)}.`)+fwarn('It cannot be undone: tap it only once the customer has the money.'),'Given back')},
  'fix-pay':()=>fwin('wallet','Fix a payment — Bill #'+sel(D.closed)[0],'Corrections',fnote('Cash 50,000 IQD, saved at 13:58')+`<div class="sub">Paid by</div>`+seg(['Cash','Card','Transfer'],1,'x')+fpad('Amount',f(50000))+fi('Why','Paid by card, not cash',1)+fnote('The old row is cancelled and a right one saved; the drawer follows.'),'Fix it'),
  'order-cancel':()=>fwin('minus','Cancel order #'+sel(D.approved)[0],'Online orders',fi('Reason the customer sees','Sorry, we ran out of dough',1)+`<div class="row" style="border:0">The food was already made<span class="sw" style="margin-inline-start:auto"></span></div>`+fwarn('Any payment goes back first; the customer is told at once.'),'Cancel order',1),
  'printer-forget':()=>fwin('minus','Forget '+sel(D.printers)[0],'Printers',fwarn('Its name goes and it stops printing its sections. If it is found again, it has no name.'),'Forget it',1),
@@ -452,14 +458,17 @@ const PAGES={
     body:L.length?table('bookings',cols,rows,v,{main:'n',sub:['w','t','st'],end:'p'}):empty('calendar','No bookings this day','Tap + Booking to add one.'),
     legend:`<span>${loaded(L.length)} bookings · ${L.filter(([b])=>b[6]==='pending').reduce((a,[b])=>a+b[4],0)} people still to come</span>`,dtitle:cur?cur[2]:'Booking',detail};
   }},
- corrections:{title:'Corrections',sub:'Fix a bill that is already closed',help:{what:'Closed bills, and the ways to fix one.',steps:['Find the bill by its number, or tap it.','Money back for a complaint; Items back when dishes or goods come back.','Tap a payment saved wrong to fix it.']},
+ corrections:{title:'Corrections',sub:'Fix a bill that is already closed',help:{what:'Closed bills, and the ways to fix one; online payments that reached no bill.',steps:['Find the bill by its number, or tap it.','Money back for a complaint; Items back when dishes or goods come back.','Tap a payment saved wrong to fix it.']},
   render(v){
    const cols=[['b','Bill'],['w','Closed'],['wh','Where'],['tt','Total',1]];
    const tot=x=>x[3].reduce((a,[q,,e])=>a+q*e,0);
    const rows=D.closed.map((x,i)=>({i,v:{b:x[0],w:-i,wh:x[2],tt:tot(x)},c:{b:`<b style="font-weight:600">#${x[0]}</b>`,w:x[1],wh:x[2],tt:f(tot(x))}}));
    const [b,w,wh,ln,mo]=sel(D.closed);
    return {tools:seg(['Today','7 days','30 days'],filt('corrections'),'fl')+`<span class="chip">⌕ Bill number</span>`,
-    body:table('corrections',cols,rows,v,{main:'b',sub:['wh','w'],end:'tt',newest:1}),
+    body:late+table('corrections',cols,rows,v,{main:'b',sub:['wh','w'],end:'tt',newest:1}),
+   // online payments on no bill sit above the closed bills, only while there are some (0303)
+   const late=D.late.length?`<div class="lines late"><div class="sec">Paid online, not on a bill</div>${D.late.map(([a,p,wh,nn,at],i)=>
+     `<div class="row"><span class="grow"><b class="amt">${f(a)}</b> <span class="sub">${p} · ${wh} · ${nn} · ${at}</span></span><button class="btn btn-s" data-a="late:${i}">Give back</button></div>`).join('')}</div>`:'';
     legend:`<span>${loaded(D.closed.length)} closed bills</span>`,dtitle:'Bill #'+b,
     detail:`<div class="head"><div class="sub">${wh} · closed ${w}</div><b>Bill #${b}</b></div>
      <div class="lines"><div class="sec">Items</div>${ln.map(([q,n,e])=>`<div class="row"><span class="grow">${q} × ${n}</span><span class="amt">${f(q*e)}</span></div>`).join('')}
@@ -572,7 +581,7 @@ function draw(){
    <nav class="tabs">${[...TABS.map(k=>ALL.find(x=>x[0]===k)),['more','more','More']].map(([k,i,t])=>`<div class="tab ${k===navOn||(k==='more'&&!TABS.includes(navOn)&&navOn!=='floor')?'on':''}" data-a="go:${k}">${ic(i)}${t==='Online orders'?'Online':t}</div>`).join('')}</nav></div><div class="home"></div>`;
  }else{
   const side=`<aside class="side"><div class="brand"><i>RI</i><div><b>Riva</b><small>Restaurant · Erbil</small></div></div>
-   ${NAV.map(([g,l])=>`<h6>${g}</h6>`+l.map(([k,i,t])=>`<div class="nav ${k===navOn?'on':''}" data-a="go:${k}" title="${t}">${ic(i)}<span class="lb">${t}</span>${k==='kitchen'?`<span class="ct">${S.tickets.length}</span>`:k==='online'?'<span class="ct">2</span>':''}</div>`).join('')).join('')}
+   ${NAV.map(([g,l])=>`<h6>${g}</h6>`+l.map(([k,i,t])=>`<div class="nav ${k===navOn?'on':''}" data-a="go:${k}" title="${t}">${ic(i)}<span class="lb">${t}</span>${k==='kitchen'?`<span class="ct">${S.tickets.length}</span>`:k==='online'?'<span class="ct">2</span>':k==='corrections'&&D.late.length?`<span class="ct">${D.late.length}</span>`:''}</div>`).join('')).join('')}
    <div class="me" data-a="toast:User card: theme, language, Log out — not designed yet"><span class="av">SA</span><div class="who">Sara<div class="sub">Waiter · Riva</div></div></div></aside>`;
   h=`${v==='ipad'?'<div class="sbar"><span>9:41  Fri 27 Nov</span><span>Wi‑Fi  100%</span></div>':''}<div class="shell ${U.col?'col':''}">${side}
    <section class="page"><div class="tb"><div class="tool" data-a="col" title="Collapse menu">${ic('sidebar')}</div>${R.back?`<div class="tool flip" data-a="go:${R.back}">${ic('back')}</div>`:''}
@@ -667,7 +676,9 @@ dev.addEventListener('click',e=>{
   case 'ov':U.ov=n;U.sel.online=0;U.sel.approved=0;U.pd=false;break;
   case 'perm':{const p=sel(D.staff)[3],i=p.indexOf(n);i<0?p.push(n):p.splice(i,1);toast(`${D.perms[n][1]}: ${i<0?'on':'off'} for ${sel(D.staff)[0]}`);break}
   case 'fw':U.modal=WINS[x]();break;
-  case 'fok':{const m=U.modal;U.modal=null;if(m.title==='Reject the order'){D.online.splice(U.sel.online??0,1);U.sel.online=0;U.pd=false}toast(`${m.ok}: done (designed; it is saved when built)`);break}
+  case 'late':U.lsel=n;U.gb=0;U.modal=WINS['give-back']();break;
+  case 'gb':U.gb=n;U.modal=WINS['give-back']();break;
+  case 'fok':{const m=U.modal;U.modal=null;if(m.title==='Reject the order'){D.online.splice(U.sel.online??0,1);U.sel.online=0;U.pd=false}if(m.ok==='Given back')D.late.splice(U.lsel??0,1);toast(`${m.ok}: done (designed; it is saved when built)`);break}
  }
  draw();
 });

@@ -4,7 +4,7 @@
 -- PURPOSE:   ONLINE PAYMENT GATEWAY RULE point 7 (0300): the hybrid shop PC took these paid online payments
 --            (list_online_payments) and put each on its own bill (apply_online_payment). Each is marked taken, with the
 --            payment row it made there, or with none when its bill was already closed or is not on the PC (the payment stays
---            paid with no bill row, for staff to settle, as on a cloud business). Only a payment still paid and not taken is
+--            paid with no bill row, and staff give it back from Corrections, as on a cloud business: point 10, 0303). Only a payment still paid and not taken is
 --            marked (compare-and-set), so a second mark changes nothing.
 --            Why the shop PC's row id: the cloud then shows the same "on the bill" for both modes (get_my_bill), and the
 --            row itself reaches the cloud with the next sync.

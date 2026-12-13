@@ -29,6 +29,8 @@ export type BusinessSettings = { location: BusinessLocation | null; posUsername:
  *  `testMode`: the provider's test server (no real money). `checkedAt` / `checkPassed`: the provider's last answer. */
 /** The three providers (0299): ZainCash, FastPay, Qi Card. */
 export type PaymentProvider = "zaincash" | "fastpay" | "qicard";
+/** Their names: brand names, never translated (Settings, and Corrections' online payments on no bill). */
+export const PAY_NAMES: Record<PaymentProvider, string> = { zaincash: "ZainCash", fastpay: "FastPay", qicard: "Qi Card" };
 /** `settings`: what is not secret, its keys per provider: ZainCash {client_id}, FastPay {store_id}, Qi Card {terminal_id, username}. */
 export type PaymentGateway = { provider: PaymentProvider; settings: Record<string, string>; secretLast4: string; testMode: boolean; enabled: boolean;
   checkedAt: Date | null; checkPassed: boolean };

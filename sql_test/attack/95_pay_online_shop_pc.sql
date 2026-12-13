@@ -90,7 +90,7 @@ SELECT is(jsonb_array_length(pg_temp.list()), 1, 'OP07 listed');
 SELECT is(atk.val(:'pc', format('SELECT public.mark_online_payments_taken(%L::jsonb)',
   jsonb_build_array(jsonb_build_object('id', :t2, 'id_reservation_transaction', NULL)))) ->> 'marked', '1', 'OP07 its bill was closed: marked taken, no row');
 SELECT is((SELECT row(status, id_reservation_transaction, taken_at IS NOT NULL)::text FROM public.customer_online_payment WHERE id = :t2),
-  row('paid', NULL::bigint, true)::text, 'OP07 paid, with no bill row, for staff to settle; never listed again');
+  row('paid', NULL::bigint, true)::text, 'OP07 paid, with no bill row, for staff to give back from Corrections; never listed again');
 SELECT is(pg_temp.list(), '[]'::jsonb, 'OP07 nothing waits');
 
 -- ---------------------------------------------------------------- OP08 (E): the table holds the rule itself

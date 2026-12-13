@@ -38,6 +38,7 @@ import { DRAIN, failed } from "./guard.ts";
 import { isWebp, MAX_PHOTO, type PhotoStore } from "../cloud/photos.ts";
 import type { PushRelay } from "../cloud/push.ts";
 import { DEBT_CALLS, type DebtCall, type DebtRelay } from "../cloud/debts.ts";
+import { LATE_PAYMENT_CALLS, type LatePaymentCall, type LatePaymentRelay } from "../cloud/online-payments.ts";
 import type { Updates } from "../updates/updates.ts";
 import { claimsFor, readInput } from "../../../../cloud/functions/staff-login/login.ts";
 
@@ -70,6 +71,8 @@ export type Deps = { db: Database; catalog: Catalog; key: string; identity: () =
   /** a hybrid tablet's debt requests, passed on to the cloud, and the cloud's answers for closing a bill (debts.ts, DEBT
    *  CONFIRMED FIRST RULE); missing with no cloud */
   debts?: DebtRelay;
+  /** a hybrid tablet's online payments on no bill and their Given back (online-payments.ts, 0303); missing with no cloud */
+  latePayments?: LatePaymentRelay;
   /** is the person behind a login still allowed in (staff-now.ts); made here when not given */
   staffNow?: AskStaffNow;
   /** this PC's version and its next one (updates.ts); missing while developing */
@@ -310,6 +313,14 @@ export function createHandler(deps: Deps) {
       const body = await readBody(req);
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new RequestError(400, "PGRST102", "the body must be a JSON object");
       json(res, 200, await deps.debts.relay(claims, name as DebtCall, body as Record<string, unknown>));
+      return;
+    }
+    if ((LATE_PAYMENT_CALLS as string[]).includes(name) && deps.latePayments) {
+      // Corrections' online payments on no bill, on a hybrid tablet: the list is the cloud's, the drawer this PC's
+      // (online-payments.ts)
+      const body = await readBody(req);
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw new RequestError(400, "PGRST102", "the body must be a JSON object");
+      json(res, 200, await deps.latePayments.relay(claims, name as LatePaymentCall, body as Record<string, unknown>));
       return;
     }
     if (name === "mark_product_image_uploaded" && deps.photos) {

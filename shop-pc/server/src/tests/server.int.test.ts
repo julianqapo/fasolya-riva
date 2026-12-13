@@ -17,6 +17,8 @@ import { createHandler } from "../tablets/server.ts";
 import { readFileSync } from "node:fs";
 import { CLOUD_ONLY_FUNCTIONS, RELAYED_FUNCTIONS } from "../tablets/cloud-calls.ts";
 import { createDebtRelay } from "../cloud/debts.ts";
+import { createLatePaymentRelay } from "../cloud/online-payments.ts";
+import { CloudError } from "../cloud/cloud.ts";
 import { claimsFor } from "../../../../cloud/functions/staff-login/login.ts";
 import { signJwt, verifyJwt } from "../tablets/jwt.ts";
 import { createLive, listen } from "../tablets/live.ts";
@@ -630,6 +632,84 @@ test("a hybrid tablet's debt requests: passed on for the staff member this PC ch
   assert.equal(await answer(await call("ask_debt", { p_id_join_table: 3, p_amount: 1500 }, cook)), "403 NO_PERMISSION");
   assert.deepEqual(sent, [], "the cloud was never asked");
   assert.deepEqual(await answer(await call("list_bill_debts", { p_id_reservation: 5 })), { asked: "list_bill_debts_server" }, "a real tablet is still answered");
+});
+
+test("a hybrid tablet's online payments on no bill (0303): listed for corrections staff; Given back lowers this PC's drawer once, then the cloud marks it", { skip }, async (t) => {
+  // the cloud stands in for itself (its own side is tested in sql_test/attack/97_late_online_payments.sql); the login check, the
+  // drawer and the Log are this PC's. Payment ids are new each run: the dev database keeps earlier runs' rows
+  const cur = Number((await admin.query("SELECT id FROM public.currency WHERE id_business = 1 AND is_base")).rows[0].id);
+  const idCash = 900_000_000 + Math.floor(Math.random() * 90_000_000), idApp = idCash + 1, idBig = idCash + 2;
+  let late = [{ id: idCash, amount: 500, id_currency: cur, provider: "zaincash" }, { id: idApp, amount: 700, id_currency: cur, provider: "qicard" },
+    { id: idBig, amount: 1e12, id_currency: cur, provider: "fastpay" }];
+  const sent: [string, unknown][] = [];
+  let reachable = true;
+  const cloud = { businessId: () => 1, rpc: async (fn: string, body: { p_id_online_payment?: number }) => {
+    sent.push([fn, body]);
+    if (fn === "list_late_online_payments_server") return late;
+    if (!reachable) throw new CloudError("CLOUD_UNREACHABLE", 502);
+    late = late.filter((p) => p.id !== body.p_id_online_payment);
+    return { id: body.p_id_online_payment };
+  } } as never;
+  const pc = await anotherPc({ latePayments: createLatePaymentRelay({ db, cloud }) });
+  t.after(pc.close);
+  const idOwner = Number((await admin.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id);
+  const owner = await signJwt(claimsFor(1, idOwner, Math.floor(Date.now() / 1000), randomUUID()), KEY);
+  const call = (fn: string, body: unknown, tok = owner) => fetch(`${pc.url}/rest/v1/rpc/${fn}`, { method: "POST",
+    body: typeof body === "string" ? body : JSON.stringify(body), headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" } });
+  const answer = async (r: Response) => {
+    const j = await r.json();
+    if (r.status === 200) return j;
+    let c = j.code;
+    try { c = JSON.parse(j.details).code ?? c; } catch { /* its own code */ }
+    return `${r.status} ${c}`;
+  };
+  const drawer = async () => Number((await admin.query("SELECT balance FROM public.business_summary WHERE id_business = 1 AND id_currency = $1", [cur])).rows[0].balance);
+  const logs = async (id: number) => (await admin.query("SELECT id_staff, details ->> 'from_drawer' AS d FROM public.log WHERE id_business = 1 AND table_name = 'customer_online_payment' AND record_id = $1", [id])).rows;
+  assert.equal((await call("record_add_take_money", { p_request_key: randomUUID(), p_amount: 1000, p_id_currency: cur })).status, 200, "1,000 into the drawer");
+  const d0 = await drawer();
+
+  assert.deepEqual(await answer(await call("list_late_online_payments", {})), late, "the cloud's list, asked with this PC's login");
+  // in cash while the cloud cannot be reached: the drawer goes down here, the cloud is not marked; the next tap marks it only
+  const k1 = randomUUID();
+  reachable = false;
+  assert.equal(await answer(await call("give_back_online_payment", { p_request_key: k1, p_id_online_payment: idCash, p_from_drawer: true })), "502 CLOUD_UNREACHABLE");
+  assert.equal(await drawer(), d0 - 500, "the drawer shows 500 less");
+  reachable = true;
+  assert.deepEqual(await answer(await call("give_back_online_payment", { p_request_key: k1, p_id_online_payment: idCash, p_from_drawer: true })), { id: idCash });
+  assert.equal(await drawer(), d0 - 500, "tried again: the drawer lowered once");
+  assert.deepEqual(await logs(idCash), [{ id_staff: String(idOwner), d: "true" }], "one Log row, naming who gave it back, in cash");
+  assert.deepEqual(sent.at(-1), ["give_back_online_payment_server", { p_request_key: k1, p_id_online_payment: idCash }], "the cloud gets the tablet's key");
+  // through Qi Card's own app: nothing leaves the drawer
+  assert.deepEqual(await answer(await call("give_back_online_payment", { p_request_key: randomUUID(), p_id_online_payment: idApp, p_from_drawer: false })), { id: idApp });
+  assert.equal(await drawer(), d0 - 500, "the drawer did not move");
+  assert.deepEqual(await logs(idApp), [{ id_staff: String(idOwner), d: "false" }]);
+  // more cash than the drawer holds: refused here, the cloud never marks it
+  sent.length = 0;
+  assert.equal(await answer(await call("give_back_online_payment", { p_request_key: randomUUID(), p_id_online_payment: idBig, p_from_drawer: true })), "400 INSUFFICIENT_FUNDS");
+  assert.deepEqual(sent.map(([fn]) => fn), ["list_late_online_payments_server"], "only the list was read");
+  assert.deepEqual(await logs(idBig), [], "nothing written");
+  // no longer listed (another tablet gave it back, or this tap's reply was lost): nothing here, the cloud answers
+  assert.deepEqual(await answer(await call("give_back_online_payment", { p_request_key: randomUUID(), p_id_online_payment: idCash, p_from_drawer: true })), { id: idCash });
+  assert.equal(await drawer(), d0 - 500, "nothing taken from the drawer for it");
+  // NOTHING STOPS THE PROGRAM: what no app sends is refused here, the cloud is never asked, and a real call is still answered
+  sent.length = 0;
+  const ok = { p_request_key: randomUUID(), p_id_online_payment: idBig, p_from_drawer: false };
+  for (const [fn, body, want] of [["give_back_online_payment", "{", "400 PGRST102"], ["give_back_online_payment", "[]", "400 PGRST102"],
+    ["give_back_online_payment", "null", "400 PGRST102"], ["give_back_online_payment", { ...ok, p_request_key: "x" }, "400 INVALID_VALUE"],
+    ["give_back_online_payment", { ...ok, p_id_online_payment: "5" }, "400 INVALID_VALUE"], ["give_back_online_payment", { ...ok, p_id_online_payment: 5.5 }, "400 INVALID_VALUE"],
+    ["give_back_online_payment", { ...ok, p_from_drawer: "yes" }, "400 INVALID_VALUE"], ["give_back_online_payment", { p_request_key: ok.p_request_key }, "400 INVALID_VALUE"],
+    ["give_back_online_payment", { ...ok, p_id_staff: 1 }, "404 PGRST202"], ["list_late_online_payments", { p_id_business: 2 }, "404 PGRST202"],
+    ["give_back_online_payment", "x".repeat(5000), "400 PGRST102"]] as [string, unknown, string][])
+    assert.equal(await answer(await call(fn, body)), want, `${fn} ${JSON.stringify(body).slice(0, 40)}`);
+  // Adam's login on Riva's PC, and a new staff member of Riva who may not make corrections
+  const adam = await signJwt(claimsFor(2, 1000, Math.floor(Date.now() / 1000), randomUUID()), KEY);
+  assert.equal(await answer(await call("list_late_online_payments", {}, adam)), "403 NO_PERMISSION");
+  const name = `cash${randomUUID().slice(0, 6)}`;
+  assert.equal((await call("add_staff", { p_username: name, p_password: "Cash#2026x" })).status, 200);
+  const cashier = (await (await loginAs(name, "Cash#2026x")).json()).token as string;
+  assert.equal(await answer(await call("give_back_online_payment", ok, cashier)), "403 NO_PERMISSION");
+  assert.deepEqual(sent, [], "the cloud was never asked");
+  assert.deepEqual(await answer(await call("list_late_online_payments", {})), late, "a real tablet is still answered");
 });
 
 test("a waiter switched off while their login still lasts: refused at every door this PC answers itself, in both modes, live updates too", { skip }, async (t) => {

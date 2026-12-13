@@ -29,14 +29,10 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   customer pays with Pay full, Pay mine or Custom (0296), choosing the way when the place has more than one: the provider's
   page, then the cloud asks the provider and the bill gets a card payment: a cloud business's at once, a hybrid business's
   from its shop PC within 20 seconds (0300, 0301). A customer whose phone never comes back from the provider's page is
-  caught by the payment sweep a minute or two later (0302), once its setup below is done.
+  caught by the payment sweep a minute or two later (0302), once its setup below is done. A try paid after its bill closed
+  is listed on Corrections until staff give it back, in cash or in the provider's own app (0303, 0304). One paid while the
+  bill was still open goes on it whole, and closing the bill gives back what was paid above the total (close_bill's refund).
 - **Left, each with its example:**
-  - A paid try whose bill had closed has no bill row (both modes; a hybrid shop PC marks it taken with none); staff have no
-    screen for it yet. Example: the cashier closes table 4 with cash while Sara is on ZainCash's page. Fix: a list for
-    staff, and a refund through ZainCash (its reverse call needs the merchant's reverse:write).
-  - A paid try whose bill is still open but was paid meanwhile goes on it whole, and the bill shows more paid than it costs
-    (fn_take_payment with a card and no "pays for": both modes). Example: 18,000 left; the cashier takes 18,000 cash while
-    Sara pays 18,000 online; the bill shows 18,000 overpaid and nobody is told to give it back. Fix: the same staff list.
   - The payment sweep's setup, on the development project now and on production at launch (0302): in the project's Vault
     `payment_sweep_url` (`https://<project>.supabase.co/functions/v1/payment-sweep`) and `payment_sweep_key` (a long random
     word), and the same word as the Edge Functions secret `PAYMENT_SWEEP_KEY`. Until then nothing is asked. Example: Sara
@@ -47,7 +43,7 @@ Other open issues kept in `sql/` or the design notes themselves: none.
     gives the business (no public one). Example: a field FastPay's page answers differently than its documentation shows
     would show only then.
   - The live addresses of ZainCash and Qi Card, given at each contract (ZAINCASH_LIVE_URL, QICARD_LIVE_URL on the cloud function).
-- **What it changes:** a staff list of online payments.
+- **What it changes:** nothing on the screens: the sweep's setup and the end-to-end payments with each provider.
 ---
 
 ## Iraqi cards declined by Stripe

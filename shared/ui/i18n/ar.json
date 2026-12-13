@@ -220,6 +220,7 @@
   "table.expenditure": "مصروفاً",
   "table.expenditure_type": "نوع مصروف",
   "table.add_take_money": "إدخال أو إخراج نقد",
+  "table.customer_online_payment": "دفعة عبر الإنترنت",
   "table.business_customer": "زبوناً",
   "table.staff": "موظفاً",
   "table.access_permission": "صلاحية",

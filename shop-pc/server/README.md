@@ -180,6 +180,14 @@ granted to staff logins.
    (apply_online_payment, once per cloud payment, so a payment listed again after a lost "taken" adds nothing), and marked
    taken with the row it made, or none when the bill is closed or not here (mark_online_payments_taken). Example: Sara pays
    18,000 IQD with ZainCash at table 4; within 20 seconds the cashier's tablet shows it paid.
+**Online payments on no bill** (online-payments.ts, 0303, 0304; hybrid; ONLINE PAYMENT GATEWAY RULE point 10): a tablet's
+   list_late_online_payments and give_back_online_payment are checked here first (an active staff member of this business
+   with `corrections`; the key a request key, the payment a whole number, the cash choice true or false, nothing else) and
+   passed on as the `_server` functions with this PC's login. Given back in cash: the PC first lowers its own drawer and
+   writes the Log row (record_online_payment_given_back, once per payment; INSUFFICIENT_FUNDS refuses before the cloud
+   changes), then marks the payment on the cloud. A cloud that cannot be reached leaves the drawer lowered and the payment
+   listed; "Try again" marks it without lowering the drawer again. Example: the cashier hands Sara 18,000 from Riva's
+   drawer for a ZainCash payment that came after table 4 closed; the night's count expects 18,000 less.
 **Approved on the cloud, not on a bill yet** (orders.ts; hybrid): a reply lost on the way back, or
    a power cut before the dishes are on a bill, is finished by the APPROVAL CHECK: every 5 minutes and after each reconnection
    it compares the dishes the cloud approved in the last 12 hours with this PC's lines, and puts each dish with no line on the

@@ -11,6 +11,7 @@ import { errorCode, withTimeout } from "@fasolya/services/errors";
 import { passwordChecks, passwordProblem } from "@fasolya/services/staff";
 import type { BusinessSettings, City, CurrencyPage, CurrencySort, PaymentProvider, RateDirection, SettingsCurrency } from "@fasolya/services/settings";
 import type { PcVersion, ShopPcStatus } from "@fasolya/services/shop-pc";
+import { PAY_NAMES } from "@fasolya/services/settings";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "../../session.tsx";
@@ -45,7 +46,7 @@ export type Part = "general" | "preferences" | "currencies" | "payments";
 /** The three providers in the order the owner sees them (0299), their names (brand names, never translated), and the fields
  *  each one gives at its contract, with the shapes the database checks (fn_payment_gateway_settings_ok). */
 export const PAY_PROVIDERS: PaymentProvider[] = ["zaincash", "fastpay", "qicard"];
-export const PAY_NAMES: Record<PaymentProvider, string> = { zaincash: "ZainCash", fastpay: "FastPay", qicard: "Qi Card" };
+export { PAY_NAMES };   // shared/services/settings.ts: Corrections names them too
 export const PAY_FIELDS: Record<PaymentProvider, Record<string, RegExp>> = {
   zaincash: { client_id: /^[A-Za-z0-9._-]{8,100}$/ },
   fastpay: { store_id: /^[A-Za-z0-9._-]{3,64}$/ },

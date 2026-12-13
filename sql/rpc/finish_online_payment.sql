@@ -10,9 +10,14 @@
 --            apply_online_payment, mark_online_payments_taken, 0300), with the same note. Failed (the provider refused it, or
 --            it expired): marked failed with the provider's reason. Asked again about
 --            a try already finished, it changes nothing and answers what it is (two returns, or a return and a later check).
---            When the bill can no longer take it (closed, or paid by someone else meanwhile), the payment stays paid without
---            a bill row, for staff to see and settle (id_reservation_transaction empty): the customer's money is never lost
---            in silence.
+--            When the bill was closed meanwhile (BILL_CLOSED), the payment stays paid without a bill row, and Corrections
+--            lists it under "Paid online, not on a bill" for staff to give back (list_late_online_payments,
+--            give_back_online_payment, 0303). A bill paid by someone else meanwhile still takes it (a card payment is saved
+--            whole: the bill shows it overpaid, and close_bill gives the extra back). Any other failure (a database error, a
+--            lock that waited too long) undoes the whole call (0303), so the try stays waiting: the sweep and the customer's
+--            return ask again, and the cloud function that called logs it for the developer (system_error_log).
+--            Why not every failure kept paid with no bill row, as before 0303: it hid the money from everyone. Example: a
+--            moment's database error left Sara's 18,000 on no bill while table 4 stayed open, and nobody saw it.
 -- INPUTS:    p_id_business   the business (from the try the customer named, or from list_waiting_online_payments)
 --            p_id            the try
 --            p_paid          the provider's answer: true paid (SUCCESS), false failed (FAILED, EXPIRED, cancelled)
@@ -27,7 +32,7 @@
 --            (only paid answers, 0302), as the role fasolya_payments
 -- ACCESS:    granted only to fasolya_payments, never to logins (a login could mark its own try paid). SECURITY DEFINER,
 --            SET search_path = ''.
--- ERRORS:    NOT_FOUND, INVALID_VALUE
+-- ERRORS:    NOT_FOUND, INVALID_VALUE; any of fn_take_payment's but BILL_CLOSED (the call is undone, the try stays waiting)
 
 CREATE FUNCTION public.finish_online_payment(p_id_business bigint, p_id bigint, p_paid boolean, p_reason text)
 RETURNS jsonb
@@ -35,7 +40,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE p record; v_mode text; v_take jsonb; v_tx bigint;
+DECLARE p record; v_mode text; v_take jsonb; v_tx bigint; v_d text;
 BEGIN
   IF p_paid IS NULL THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'say whether the provider took the money', 'customer_online_payment', p_id);
@@ -66,8 +71,12 @@ BEGIN
           || ' · online payment ' || p.id, NULL);
       v_tx := (v_take ->> 'payment')::bigint;
       UPDATE public.customer_online_payment SET id_reservation_transaction = v_tx WHERE id_business = p_id_business AND id = p_id;
-    EXCEPTION WHEN OTHERS THEN
-      v_tx := NULL;   -- the bill closed or was paid meanwhile: the payment stays paid, for staff to settle
+    EXCEPTION WHEN check_violation THEN
+      -- only a closed bill keeps the payment paid with no bill row, for staff to give back (Corrections, 0303); anything
+      -- else undoes the whole call, so the try stays waiting and is asked again
+      GET STACKED DIAGNOSTICS v_d = PG_EXCEPTION_DETAIL;
+      IF COALESCE(CASE WHEN v_d LIKE '{%' THEN v_d::jsonb ->> 'code' END, '') <> 'BILL_CLOSED' THEN RAISE; END IF;
+      v_tx := NULL;
     END;
   END IF;
   RETURN pg_catalog.jsonb_build_object('status', 'paid', 'id_reservation_transaction', v_tx);

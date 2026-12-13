@@ -1,9 +1,11 @@
 // shared/services/corrections.ts — what the Corrections page needs from the database: the closed bills (reservation, read
 // through list_closed_bills) and the corrections of a closed bill (permission corrections): money back for a complaint
 // (refund_bill), items back (return_items), and a payment saved wrong (correct_transaction). A bill's items and money rows
-// come from the Bills service (bills.bill). The page knows only this interface.
+// come from the Bills service (bills.bill). Also the online payments that reached no bill (the bill closed first), which staff
+// give back (list_late_online_payments, give_back_online_payment, 0303). The page knows only this interface.
 import type { Handed, PaymentMethod } from "./bills.ts";
 import type { OrderType } from "./online-orders.ts";
+import type { PaymentProvider } from "./settings.ts";
 
 /** A closed bill: when it closed, where (a table, or takeaway), and its total after discounts (base currency). */
 export type ClosedBill = { id: number; closedAt: Date; orderType: OrderType; placeNumber: number | null; finalTotal: number };
@@ -16,6 +18,10 @@ export type ClosedPage = { rows: ClosedBill[]; total: number };
  *  much as they still owe on the bill of what is left, after the parts typed. Base currency. A list (even empty: nobody's tab)
  *  instead of null, which takes it off everyone on the tab, the first put on it first. */
 export type TabPart = { idCustomer: number; amount?: number };
+/** A customer's online payment that reached no bill (the bill had closed), for staff to give back (0303): how much, in which
+ *  currency, through which provider, when, and whose bill it was meant for (a table's number or takeaway, the payer's nickname). */
+export type LatePayment = { id: number; amount: number; idCurrency: number; provider: PaymentProvider; paidAt: Date;
+  idBill: number; orderType: OrderType; placeNumber: number | null; nickname: string | null };
 
 export interface CorrectionsDb {
   /** One page of closed bills, sorted and counted by the database (list_closed_bills, TABLE READ RULE). Errors: NO_PERMISSION. */
@@ -40,4 +46,10 @@ export interface CorrectionsDb {
    *  in (the payment's own); every correction answers what was handed back, or null (REFUND CURRENCY RULE, 0276). */
   fixPayment(requestKey: string, idMoney: number, method: PaymentMethod, amount: number, oldAmount: number, idCurrency: number, note: string,
     tab?: TabPart[] | null, todaysRate?: boolean): Promise<Handed | null>;
+  /** The online payments on no bill, newest first (list_late_online_payments). Errors: NO_PERMISSION. */
+  latePayments(): Promise<LatePayment[]>;
+  /** Marks one given back: `fromDrawer` in cash from the drawer (the drawer goes down by its amount), else through the provider's
+   *  own app (nothing leaves the drawer). Errors: PAYMENT_ALREADY_GIVEN_BACK, PAYMENT_NOT_LATE (it reached a bill), NOT_FOUND,
+   *  INSUFFICIENT_FUNDS (cash: the drawer has less), HYBRID_READ_ONLY (on the cloud address of a business on its shop PC). */
+  giveBack(requestKey: string, id: number, fromDrawer: boolean): Promise<void>;
 }

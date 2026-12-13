@@ -208,6 +208,7 @@
   "table.expenditure": "an expense",
   "table.expenditure_type": "a kind of expense",
   "table.add_take_money": "cash in or out",
+  "table.customer_online_payment": "an online payment",
   "table.business_customer": "a customer",
   "table.staff": "a staff member",
   "table.access_permission": "a permission",
