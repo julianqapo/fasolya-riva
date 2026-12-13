@@ -15,10 +15,13 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   tickets wait.
 - **Sections** (owner, 2026-12-13): under the top bar, one line of chips that slides sideways on every size (owner: a second row took the
   tickets' space): All sections, then each menu section the
-  owner made on the Menu page (Grill, Bar, Cold drinks…), read from the database, never written in the code. One choice,
-  like tabs (owner, 2026-12-13): tapping a section shows only its dishes, All sections shows every one; this device remembers
-  the choice (`fasolya:kitchen-sections`), so the bar's tablet stays on Bar. A section removed later no longer hides anything.
-  (Replaced: each tap added or removed a section, so Drinks then Kitchen meant both, which was All.)
+  owner made on the Menu page (Grill, Bar, Cold drinks…), read from the database, never written in the code. Several at once
+  (owner, 2026-12-13): each tap turns a section on or off on this screen only (soft drinks, hot drinks and beers on the
+  bar's tablet); All turns every one on, and from there one can be turned off; All again, with every one on, turns them all
+  off ("Choose a section to see its dishes"). This device remembers the choice (`fasolya:kitchen-sections`; `kitchen.choice.ts`).
+  Every section on is All, so a section the owner adds later shows too; a section removed later no longer counts.
+  (Replaced the same day: first each tap added a section and every section showed as All, so Drinks then Kitchen looked like
+  All; then one section at a time, like tabs.)
   Not drawn while the business has fewer than two sections. Why: each station prepares only its own dishes. Example: the bar's
   tablet shows the colas and juices of table 5, while the grill's shows its two burgers.
 - **Tickets:** white cards on the page's grey, oldest first: the table (or "Takeaway 12") and how long it has waited on

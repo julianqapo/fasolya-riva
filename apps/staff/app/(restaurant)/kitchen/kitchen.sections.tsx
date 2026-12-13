@@ -25,13 +25,13 @@ export function FilterStrip({ t, language, s }: Omit<P, "touch">) {
   return <TileStrip label={t("filter.label")} data-help="kitchen-filter" tiles={tiles} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />;
 }
 
-/** The menu sections this screen shows (owner, 2026-12-13): All, then each section the owner made; tapped, a section is
- *  shown or hidden on this screen only. Under the filter, above the tickets; not drawn before the business has two sections. */
+/** The menu sections this screen shows (owner, 2026-12-13): All, then each section the owner made; several can be on at
+ *  once, each tap turns one on or off on this screen only, and All turns every one on (or off when all are on). Under the filter, above the tickets; not drawn before the business has two sections. */
 export function SectionChips({ t, language, s }: Omit<P, "touch">) {
   if (s.sections.length < 2) return null;
   return (
     <div className={styles.sections} role="group" aria-label={t("sections.label")}>
-      <button type="button" className={styles.chip} aria-pressed={s.picked.size === 0} data-help="kitchen-sections"
+      <button type="button" className={styles.chip} aria-pressed={s.allShown} data-help="kitchen-sections"
         onClick={() => s.pickSection(null)}>{t("sections.all")}</button>
       {s.sections.map((x) => (
         <button key={x.id} type="button" className={styles.chip} aria-pressed={s.picked.has(x.id)} data-help="kitchen-sections"
@@ -96,7 +96,7 @@ export function Tickets({ t, language, s, touch }: P) {
   );
   if (s.loading) return <div className={styles.grid}>{[0, 1, 2].map((i) => <Skeleton key={i} height={200} radius={12} />)}</div>;
   if (s.tickets.length === 0) return (
-    <div className={styles.empty}><Icon icon={s.filter === "all" ? ChefHat : Utensils} /><p>{t("empty")}</p></div>
+    <div className={styles.empty}><Icon icon={s.filter === "all" ? ChefHat : Utensils} /><p>{t(s.noSection ? "sections.none" : "empty")}</p></div>
   );
   return (
     <div className={styles.grid}>

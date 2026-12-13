@@ -10,7 +10,7 @@ import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { KitchenLine } from "@fasolya/services/bills";
 import type { MenuSection } from "@fasolya/services/menu";
-import { sectionChoice } from "./kitchen.choice.ts";
+import { shownSections, tapSection } from "./kitchen.choice.ts";
 import { useStored } from "@fasolya/ui/stored";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { kitchenHelp } from "./kitchen.help.ts";
@@ -40,12 +40,12 @@ export function useKitchen(t: T) {
   const [filter, setFilter] = useState<Filter>("all");
   const [doing, setDoing] = useState<Set<number>>(new Set());   // the dishes being marked now: one tap = one request
   const [now, setNow] = useState(() => Date.now());
-  // the business's menu sections, and the ones this screen shows ("" = all), remembered on this device
+  // the business's menu sections, and the ones this screen shows, remembered on this device (kitchen.choice.ts)
   const [sections, setSections] = useState<MenuSection[]>([]);
   const [shownText, setShown] = useStored("fasolya:kitchen-sections", "");
-  const shown = useMemo(() => new Set(shownText.split(",").filter(Boolean).map(Number)), [shownText]);
-  // a section removed since it was chosen no longer hides everything: only sections that still exist count
-  const picked = useMemo(() => new Set([...shown].filter((id) => sections.some((x) => x.id === id))), [shown, sections]);
+  const ids = useMemo(() => sections.map((x) => x.id), [sections]);
+  const picked = useMemo(() => shownSections(shownText, ids), [shownText, ids]);
+  const allShown = sections.length === 0 || picked.size === ids.length;
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) { setLoadError(null); setLines(null); }
@@ -59,14 +59,14 @@ export function useKitchen(t: T) {
 
   const all = useMemo((): Ticket[] => {
     const by = new Map<number, Ticket>();
-    for (const l of (lines ?? []).filter((x) => picked.size === 0 || (x.idMenu !== null && picked.has(x.idMenu)))) {
+    for (const l of (lines ?? []).filter((x) => allShown || (x.idMenu !== null && picked.has(x.idMenu)))) {
       const tk = by.get(l.idBill) ?? { idBill: l.idBill, placeNumber: l.placeNumber, takeaway: isTakeaway(l), since: l.createdAt, lines: [] };
       tk.lines.push(l);
       if (l.createdAt < tk.since) tk.since = l.createdAt;
       by.set(l.idBill, tk);
     }
     return [...by.values()].sort((a, b) => a.since.getTime() - b.since.getTime());
-  }, [lines, picked]);
+  }, [lines, picked, allShown]);
   const tickets = useMemo(() => all.filter((x) => filter === "all" || (filter === "takeaway") === x.takeaway), [all, filter]);
   const counts = useMemo(() => ({ all: all.length, tables: all.filter((x) => !x.takeaway).length, takeaway: all.filter((x) => x.takeaway).length }), [all]);
   const minutes = (d: Date) => Math.max(0, Math.floor((now - d.getTime()) / 60_000));
@@ -89,10 +89,9 @@ export function useKitchen(t: T) {
   return {
     loading: lines === null && loadError === null, loadError, retry: () => void load(),
     tickets, counts, filter, setFilter, minutes, done, doing,
-    sections, picked,
-    /** One choice, like tabs (owner, 2026-12-13): a section shows only that section; All sections (null) shows every one.
-     *  (Replaced: each tap added or removed a section, so Drinks then Kitchen meant both, which is every section: All.) */
-    pickSection: (id: number | null) => setShown(sectionChoice(id)),
+    sections, picked, allShown, noSection: sections.length > 0 && picked.size === 0,
+    /** A section turned on or off on this screen, or All (null): every one on, or off when all are on (kitchen.choice.ts). */
+    pickSection: (id: number | null) => setShown(tapSection(shownText, ids, id)),
   };
 }
 export type KitchenState = ReturnType<typeof useKitchen>;

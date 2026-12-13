@@ -37,6 +37,7 @@
   "days": "{d} d {h} h",
   "sections.label": "Sections shown on this screen",
   "sections.all": "All sections",
-  "help.sections.summary": "Shows only the dishes of the section this screen prepares.",
-  "help.sections.step.1": "Tap a section to show only it, or All sections. This device remembers it."
+  "sections.none": "Choose a section to see its dishes.",
+  "help.sections.summary": "Shows only the dishes of the sections this screen prepares.",
+  "help.sections.step.1": "Tap sections to show or hide them; All shows every one. This device remembers it."
 }
