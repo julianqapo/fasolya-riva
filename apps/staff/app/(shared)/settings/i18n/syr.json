@@ -335,5 +335,15 @@
   "error.GATEWAY_NOT_TESTED": "ZainCash ܠܐ ܩܒܠܐ ܡܘܕܥܢܘܬ̈ܐ ܒܢܣܝܢܐ ܐܚܪܝܐ. ܬܪܘܨ ܠܗܘܢ ܩܕܡ.",
   "error.SECRET_REQUIRED": "ܟܬܘܒ ܪܐܙܐ ܕܝܗܒܠܟ ZainCash.",
   "error.CLIENT_ID_REQUIRED": "ܟܬܘܒ ܡܘܕܥܢܘܬܐ ܕܝܗܒܠܟ ZainCash (8 ܥܕܡܐ 100 ܐܬܘ̈ܬܐ ܐܘ ܡܢܝܢ̈ܐ).",
-  "error.PAYMENTS_UNAVAILABLE": "ܦܘܪ̈ܥܢܐ ܐܘܢܠܐܝܢ ܠܐ ܡܨܝ ܡܬܣܝܡܝ ܗܫܐ. ܢܣܝ ܒܬܪܟܢ."
+  "error.PAYMENTS_UNAVAILABLE": "ܦܘܪ̈ܥܢܐ ܐܘܢܠܐܝܢ ܠܐ ܡܨܝ ܡܬܣܝܡܝ ܗܫܐ. ܢܣܝ ܒܬܪܟܢ.",
+  "pay.choose": "ܡܦܪܢܣܢܐ",
+  "pay.qicard_soon": "Qi Card ܩܪܝܒܐܝܬ.",
+  "pay.step1": "ܒܥܝ ܚܘܫܒܢܐ ܕܥܒܕܐ ܓܘ ZainCash.",
+  "pay.apply": "ܒܥܝ",
+  "pay.step2": "ZainCash ܫܕܪܐ ܠܟ ܡܘܕܥܢܘܬܐ ܘܪܐܙܐ.",
+  "pay.step3": "ܟܬܘܒ ܠܗܘܢ ܠܬܚܬ، ܘܕܘܫ ܢܣܝ ܘܢܛܘܪ.",
+  "help.pay_provider.summary": "ܓܒܝ ܡܢ ܢܩܒܠ ܦܘܪ̈ܥܢܐ ܕܙܒܘܢ̈ܐ ܕܝܠܟ.",
+  "help.pay_provider.step.1": "ZainCash ܦܠܚ ܗܫܐ؛ Qi Card ܒܬܪܟܢ.",
+  "help.pay_apply.summary": "ܦܬܚ ܦܘܪܡ ܕ ZainCash ܠܚܘܫܒܢܐ ܕܥܒܕܐ.",
+  "help.pay_apply.step.1": "ܒܬܪ ܕ ZainCash ܩܒܠܐ، ܫܕܪܐ ܡܘܕܥܢܘܬ̈ܐ ܕܝܠܟ."
 }

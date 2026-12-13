@@ -68,7 +68,7 @@ export function useSettings(t: T) {
   const [pos, setPos] = useState({ username: "", password: "" });
   const [noteText, setNoteText] = useState("");
   // the ZainCash window: test server or live, the client id, and a new secret (empty keeps the saved one)
-  const [pay, setPay] = useState({ testMode: true, clientId: "", secret: "" });
+  const [pay, setPay] = useState({ provider: "zaincash" as "zaincash" | "qicard", testMode: true, clientId: "", secret: "" });
   const [removing, setRemoving] = useState<number | null>(null);
   // the Shop PC card (SERVER APPROVAL RULE): its own load, so a refusal on the shop PC's address (CLOUD_ONLY) leaves the rest
   const [pc, setPc] = useState<ShopPcStatus | null>(null);
@@ -150,7 +150,7 @@ export function useSettings(t: T) {
       latitude: null, longitude: null, locating: false }); setCities([]); }
     if (kind === "pos" || kind === "pos_reset") setPos({ username: biz?.posUsername ?? "", password: "" });
     if (kind === "note") setNoteText("");
-    if (kind === "payment") { const z = biz?.payments?.find((g) => g.provider === "zaincash"); setPay({ testMode: z?.testMode ?? true, clientId: z?.clientId ?? "", secret: "" }); }
+    if (kind === "payment") { const z = biz?.payments?.find((g) => g.provider === "zaincash"); setPay({ provider: "zaincash", testMode: z?.testMode ?? true, clientId: z?.clientId ?? "", secret: "" }); }
   }, [biz]);
   // `ms`: how long to wait (a ZainCash check takes up to 25 seconds, the rest 10)
   const runBiz = useCallback(async (work: () => Promise<unknown>, message: string, ms?: number) => {

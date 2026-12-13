@@ -481,10 +481,23 @@ export function BusinessWindows({ t, language, s, touch }: P) {
 
       {/* the business's ZainCash logins: checked with ZainCash before anything is saved; the secret is typed only to set or
           change it (the saved one is never shown) */}
-      <Modal help={{ of: settingsWindows.windows.payment, t }} open={w?.kind === "payment"} onClose={s.close} title={t("pay.window")} icon={Wallet} context={t("pay.title")}
+      <Modal help={{ of: settingsWindows.windows.payment, t }} open={w?.kind === "payment"} onClose={s.close} title={s.pay.provider === "qicard" ? "Qi Card" : t("pay.window")} icon={Wallet} context={t("pay.title")}
         closeLabel={t("close")} origin={s.origin}
-        footer={<Button variant="primary" touch={touch} viewOnlyOk loading={s.busy} data-help="pay-save" onClick={() => void s.savePayment()}>{t("pay.check_save")}</Button>}>
+        footer={<Button variant="primary" touch={touch} viewOnlyOk loading={s.busy} data-help="pay-save" disabled={s.pay.provider !== "zaincash"} onClick={() => void s.savePayment()}>{t("pay.check_save")}</Button>}>
         <div className={styles.form}>
+          {/* the provider first: ZainCash now, Qi Card once its test logins are given (pending-issues.md) */}
+          <Choice label={t("pay.choose")} value={s.pay.provider} data-help="pay-provider" touch={touch} fill
+            onPick={(v) => s.setPay("provider", v as "zaincash" | "qicard")} options={[{ id: "zaincash", label: "ZainCash" }, { id: "qicard", label: "Qi Card" }]} />
+          <Reveal show={s.pay.provider === "qicard"} gap={0}><p className={styles.hint}>{t("pay.qicard_soon")}</p></Reveal>
+          <Reveal show={s.pay.provider === "zaincash"} gap={0}>
+          <div className={styles.form}>
+          {/* how to set it up, in three steps (owner, 2026-12-13: "simple, step one two three") */}
+          <ol className={styles.steps}>
+            <li>{t("pay.step1")} <a className={styles.stepLink} href="https://zaincash.iq/business/business-wallet-registration" target="_blank"
+              rel="noopener noreferrer" data-help="pay-apply">{t("pay.apply")}</a></li>
+            <li>{t("pay.step2")}</li>
+            <li>{t("pay.step3")}</li>
+          </ol>
           <Choice label={t("pay.server")} value={s.pay.testMode ? "test" : "live"} data-help="pay-mode" touch={touch} fill
             onPick={(v) => s.setPay("testMode", v === "test")} options={[{ id: "test", label: t("pay.test_server") }, { id: "live", label: t("pay.live") }]} />
           <div className={styles.pair}>
@@ -495,6 +508,8 @@ export function BusinessWindows({ t, language, s, touch }: P) {
           </div>
           {s.zaincash && <p className={styles.hint}>{t("pay.keep_secret", { last4: s.zaincash.secretLast4 })}</p>}
           <p className={styles.hint}>{t(s.pay.testMode ? "pay.hint_test" : "pay.hint_live")}</p>
+          </div>
+          </Reveal>
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>

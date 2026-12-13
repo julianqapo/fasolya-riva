@@ -53,7 +53,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     server or live), the secret's last 4 characters only (••••7Pef), the client id and ZainCash's last answer with its time,
     each under its label (a client id is one long word), the switch **Customers can pay online** (faded until ZainCash
     accepted the logins: GATEWAY_NOT_TESTED; a red line says to fix them when it refused), **Test connection** (asks
-    ZainCash again; a refusal switches online payment off) and **Change**. The ZainCash window: Test or Live, the client
+    ZainCash again; a refusal switches online payment off) and **Change**. The window (owner, 2026-12-13: "simple, step one two three"): first the provider, ZainCash or Qi Card
+    (Qi Card says it is coming soon, and nothing can be saved for it yet); for ZainCash, three numbered steps: apply for a
+    ZainCash business account (**Apply** opens ZainCash's form), ZainCash sends the client id and secret, enter them and tap
+    Check and save. Then Test or Live, the client
     id, the client secret (changing it, "New client secret", and a line that an empty one keeps the saved one), a line on
     what Test or Live means, and **Check and save**: the payment-gateway cloud function asks ZainCash with them and saves
     only if ZainCash accepts (GATEWAY_REFUSED saves nothing; GATEWAY_UNREACHABLE, GATEWAY_LIVE_UNAVAILABLE until ZainCash's

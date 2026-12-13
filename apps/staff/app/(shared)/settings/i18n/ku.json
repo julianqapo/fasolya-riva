@@ -335,5 +335,15 @@
   "error.GATEWAY_NOT_TESTED": "ZainCash لە دوایین پشکنیندا زانیارییەکانی ڕەتکردەوە. سەرەتا ڕاستیان بکەرەوە.",
   "error.SECRET_REQUIRED": "کلیلی نهێنی کە ZainCash پێیداویت بنووسە.",
   "error.CLIENT_ID_REQUIRED": "ئەو ناسنامەیەی ZainCash پێیداویت بنووسە (8 تا 100 پیت یان ژمارە).",
-  "error.PAYMENTS_UNAVAILABLE": "ئێستا ناتوانرێت پارەدانی ئۆنلاین ڕێکبخرێت. دواتر هەوڵ بدەرەوە."
+  "error.PAYMENTS_UNAVAILABLE": "ئێستا ناتوانرێت پارەدانی ئۆنلاین ڕێکبخرێت. دواتر هەوڵ بدەرەوە.",
+  "pay.choose": "دابینکەر",
+  "pay.qicard_soon": "Qi Card بەم زووانە دێت.",
+  "pay.step1": "داوای هەژماری بازرگانی لە ZainCash بکە.",
+  "pay.apply": "داواکردن",
+  "pay.step2": "ZainCash ناسنامە و کلیلی نهێنیت بۆ دەنێرێت.",
+  "pay.step3": "لە خوارەوە بیاننووسە، پاشان «بپشکنە و پاشەکەوتی بکە» دابگرە.",
+  "help.pay_provider.summary": "هەڵبژێرە کێ پارەی کڕیارەکانت وەردەگرێت.",
+  "help.pay_provider.step.1": "ZainCash ئێستا کار دەکات؛ Qi Card دواتر.",
+  "help.pay_apply.summary": "فۆڕمی ZainCash بۆ هەژماری بازرگانی دەکاتەوە.",
+  "help.pay_apply.step.1": "دوای پەسەندکردنی ZainCash، زانیارییەکانت بۆ دەنێرێت."
 }

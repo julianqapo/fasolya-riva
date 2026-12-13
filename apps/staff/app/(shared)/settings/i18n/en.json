@@ -342,5 +342,15 @@
   "error.GATEWAY_NOT_TESTED": "ZainCash refused the logins at the last check. Fix them first.",
   "error.SECRET_REQUIRED": "Enter the client secret ZainCash gave you.",
   "error.CLIENT_ID_REQUIRED": "Enter the client ID ZainCash gave you (8 to 100 letters or digits).",
-  "error.PAYMENTS_UNAVAILABLE": "Online payments can't be set up right now. Try again later."
+  "error.PAYMENTS_UNAVAILABLE": "Online payments can't be set up right now. Try again later.",
+  "pay.choose": "Provider",
+  "pay.qicard_soon": "Qi Card is coming soon.",
+  "pay.step1": "Apply for a ZainCash business account.",
+  "pay.apply": "Apply",
+  "pay.step2": "ZainCash sends you a Client ID and a Client secret.",
+  "pay.step3": "Enter them below, then tap Check and save.",
+  "help.pay_provider.summary": "Choose who takes your customers' payments.",
+  "help.pay_provider.step.1": "ZainCash works now; Qi Card comes later.",
+  "help.pay_apply.summary": "Opens ZainCash's form for a business account.",
+  "help.pay_apply.step.1": "Once ZainCash approves you, it sends your logins."
 }

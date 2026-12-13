@@ -59,6 +59,9 @@
 .form { container-type: inline-size; display: grid; gap: clamp(12px, 1.4dvh, 16px); }
 .pair { display: grid; gap: 12px; }
 @container (min-width: 380px) { .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* the ZainCash window's three steps: numbered, one short line each */
+.steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 8px; font-size: 14px; color: var(--text-primary); }
+.stepLink { color: var(--accent-primary); font-weight: 600; }
 .hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
 .warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--accent-highlight-tint);
   color: var(--accent-highlight-text); font-size: 14px; }
