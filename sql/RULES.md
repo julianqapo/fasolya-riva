@@ -1190,6 +1190,10 @@ WRITE-FLOW RULE:
                                   is_active = false): PRODUCT_UNAVAILABLE;
                                 - a product with no product_price row: PRICE_MISSING;
                                 - a prepared product with no product_prep row: COST_MISSING.
+                              The menus never show what would be refused here (owner, 2026-12-13: "if a
+                              product can't be ordered, then it should not appear in the menu"): fn_sale_reasons
+                              names why (no_price, no_cost, no_stock); the Bill shows only list_products_on_sale,
+                              the Menu page lists the reasons, get_menu leaves out a dish with no cost (0305, 0306).
                               Why refuse: an empty price is saved as an empty line price and
                               the bill total skips it, so the dish goes out free; an empty cost
                               makes profit count the whole sale; and a tablet still showing an
@@ -2516,6 +2520,9 @@ of the checkout, in ONE transaction, and returns the order_group.
       shows, and the table holds it too (trg_reservation_order_pending_available, 0085), also for gift wishes. Why: a
       phone with an old menu open could order a dish whose section the owner removed a minute ago; the kitchen would
       get an order for a dish no longer served;
+    - a dish made here with no kitchen cost (fn_sale_reasons): COST_MISSING. get_menu leaves it out, and the table
+      holds it too (trg_reservation_order_pending_available, 0306). Why: approval refuses it, so the customer waited
+      for nothing. Example: Lana orders Ayran from an old menu and is told at once;
     - a delivery without a phone and an address (the table's CHECK is the backstop).
   Which order types a business type offers is decided in the app (business-types/<type>.ts);
   the database does not check it.

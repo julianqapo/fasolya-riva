@@ -58,24 +58,33 @@ test("prices and costs: 0 or more, a cost only for a kitchen dish, and a cost lo
   assert.equal(await code(owner.setCost(drink, 500)), "NOT_FOUND", "a drink sold from stock has no kitchen cost");
   assert.equal(await code(owner.setPrice(999999, 1)), "NOT_FOUND");
   assert.equal(await code(waiter.setPrice(soup, 1)), "NO_PERMISSION");
+  // a price but no kitchen cost: not on sale, so the waiter's Bill never shows it (owner, 2026-12-13)
+  assert.equal((await product(soup, waiter)).onSale, false, "a kitchen dish with no cost is not on the Bill");
+  assert.equal((await product(drink, waiter)).onSale, false, "a drink with none in stock is not on the Bill");
+  const why = async (id: number) => (await owner.list({ idMenu: section, search: "", sort: "name", descending: false, language: "en", offset: 0, onSale: null }))
+    .rows.find((r) => r.id === id)?.reasons;
+  assert.deepEqual([await why(soup), await why(drink)], [["no_cost"], ["no_stock"]], "Menu says why each is not on sale");
   const before = await product(soup);
   await owner.updateProduct(soup, { idMenu: section, name: before.name, unit: "tray", isPrepared: true, isActive: true });   // no cost yet: free to change
   await owner.setCost(soup, 1500);
   const s = await product(soup);
   assert.deepEqual([s.price, s.cost, s.unit, s.locked], [4000, 1500, "tray", true]);
+  assert.equal((await product(soup, waiter)).onSale, true, "with its cost, the waiter's Bill shows it");
+  const on = (onSale: boolean) => owner.list({ idMenu: section, search: "", sort: "name", descending: false, language: "en", offset: 0, onSale });
+  assert.deepEqual([(await on(true)).rows.map((r) => r.id), (await on(false)).rows.map((r) => r.id)], [[soup], [drink]], "the filter, by the database");
   assert.equal(await code(owner.updateProduct(soup, { idMenu: section, name: s.name, unit: "portion", isPrepared: true, isActive: true })), "PRODUCT_LOCKED");
   await owner.updateProduct(soup, { idMenu: section, name: { en: "Red lentil soup" }, unit: "tray", isPrepared: true, isActive: false });
   assert.equal((await product(soup)).isActive, false, "other changes still work");
 });
 
 test("the Menu table: the database finds, sorts and counts a section's products", { skip }, async () => {
-  const page = await owner.list({ idMenu: section, search: "", sort: "price", descending: true, language: "en", offset: 0 });
+  const page = await owner.list({ idMenu: section, search: "", sort: "price", descending: true, language: "en", offset: 0, onSale: null });
   assert.equal(page.total, 2);
   assert.deepEqual(page.rows.map((r) => r.id), [soup, drink]);
   assert.equal(page.costsSeen, true);
-  const found = await owner.list({ idMenu: null, search: "red lentil", sort: "name", descending: false, language: "en", offset: 0 });
+  const found = await owner.list({ idMenu: null, search: "red lentil", sort: "name", descending: false, language: "en", offset: 0, onSale: null });
   assert.ok(found.rows.some((r) => r.id === soup));
-  assert.equal(await code(waiter.list({ idMenu: section, search: "", sort: "cost", descending: false, language: "en", offset: 0 })), "NO_PERMISSION");
+  assert.equal(await code(waiter.list({ idMenu: section, search: "", sort: "cost", descending: false, language: "en", offset: 0, onSale: null })), "NO_PERMISSION");
   assert.equal((await owner.sections()).sections.find((x) => x.id === section)?.count, 2);
 });
 

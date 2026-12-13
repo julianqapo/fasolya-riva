@@ -1,11 +1,12 @@
 -- get_menu(p_id_business bigint) RETURNS jsonb
 --
 -- RUNS ON:   cloud only
--- PURPOSE:   A business's menu for customers: active products with their section, name, unit, price and uploaded photos. Never
+-- PURPOSE:   A business's menu for customers: active products that can be ordered (a price, and a kitchen cost for one made
+--            here: fn_sale_reasons, 0306) with their section, name, unit, price and uploaded photos. Never
 --            costs or stock numbers.
 -- INPUTS:    the business
 -- OUTPUT:    [{id, id_menu, section, name, description, unit, price, available, photos}] (description: 0146, the line under the dish)
--- TABLES:    business, menu, product, product_price, product_img (read)
+-- TABLES:    business, menu, product, product_price, product_prep, product_img (read)
 -- LOCKS:     none (a read)
 -- CHECKS:    a customer login, or a visitor who is not signed in (anon, 0119: look before signing in, BUSINESS DIRECTORY RULE); the business exists (NOT_FOUND) and is not closed (BUSINESS_CLOSED, 0085: CLOSED BUSINESS RULE)
 -- CALLED BY: the customer app, also before the customer signs in
@@ -38,7 +39,10 @@ BEGIN
                        WHERE i.id_business = p.id_business AND i.id_product = p.id AND i.is_uploaded)) ORDER BY m.id, p.id)
     FROM public.product p JOIN public.menu m ON m.id_business = p.id_business AND m.id = p.id_menu AND NOT m.is_deleted
     JOIN public.product_price pp ON pp.id_business = p.id_business AND pp.id_product = p.id
-   WHERE p.id_business = p_id_business AND p.is_active AND NOT p.is_deleted), '[]'::jsonb);
+   WHERE p.id_business = p_id_business AND p.is_active AND NOT p.is_deleted
+     -- a dish made here with no kitchen cost cannot be ordered (COST_MISSING), so it is not shown (0306; owner, 2026-12-13);
+     -- one sold out still is, as "Sold out" (available false)
+     AND NOT 'no_cost' = ANY(public.fn_sale_reasons(p.id_business, p.id))), '[]'::jsonb);
 END
 $$;
 ALTER FUNCTION public.get_menu(bigint) OWNER TO fasolya_api;

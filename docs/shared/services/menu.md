@@ -5,11 +5,13 @@ What it is for: what the [Menu page](../../staff/(shared)/menu/README.md) needs 
 
 - `sections()` — the sections (each with how many products it holds) and the base currency: the Menu page's chips.
 - `list(q)` — one page of the Menu table from list_menu_products: 50 products of a section or all, sorted, searched and
-  counted by the database (TABLE READ RULE), each with its section's name and whether it is locked; the kitchen cost only
-  for those allowed (COST READ RULE).
+  counted by the database (TABLE READ RULE), each with its section's name, whether it is locked, `onSale` and its
+  `reasons` (no_price, no_cost, no_stock: fn_sale_reasons); `q.onSale` filters (true, false, or null for all); the kitchen
+  cost only for those allowed (COST READ RULE).
 - `load()` — (the Bill's dish picker) the sections and products still in use, the base currency (its code). Each product: section, name
   (`LocalText`), unit, made here or from stock, sold now, price (null = not sold yet), cost (made here only), stock
-  left, and `locked` (stock or a cost: its kind and unit can no longer change).
+  left, `locked` (stock or a cost: its kind and unit can no longer change), and `onSale` from list_products_on_sale (the
+  database says it, since a waiter may not read costs; owner, 2026-12-13: the Bill shows only these).
 - `addSection`, `renameSection`, `removeSection`; `addProduct`, `updateProduct`, `removeProduct`; `setPrice`, `setCost`; `setDescription` (the line under the name in the customer app: set_product_description).
   The adds take a request key (REQUEST KEY RULE). No input is a business, a staff member or a total (MINIMUM INPUT RULE).
 - The database holds the NAME FILLED RULE (NAME_REQUIRED) and the SECTION EMPTY RULE (SECTION_NOT_EMPTY; a product

@@ -19,6 +19,9 @@ export type MenuSection = { id: number; name: LocalText };
 export type MenuProduct = {
   id: number; idMenu: number; name: LocalText; unit: Unit; isPrepared: boolean; isActive: boolean;
   price: number | null; cost: number | null; stock: number; locked: boolean;
+  /** It can be sold now: active, a price, and a kitchen cost (made here) or stock (bought). The Bill shows only these
+   *  (list_products_on_sale; owner, 2026-12-13: "if a product can't be ordered, then it should not appear in the menu"). */
+  onSale: boolean;
   /** One short line under the dish's name in the customer app's menu, per language (at most 120 characters each), or none. */
   description: LocalText | null;
 };
@@ -33,9 +36,15 @@ export type ProductInput = { idMenu: number; name: LocalText; unit: Unit; isPrep
 export type MenuSort = "name" | "section" | "kind" | "price" | "cost" | "stock";
 /** What the person chose for the table (a section or all, a search, a column and its way) and how many rows the screen has. */
 export type MenuQuery = { idMenu: number | null; search: string; sort: MenuSort; descending: boolean; language: "en" | "ar" | "syr" | "ku";
-  offset: number };
-/** One page of the Menu table: up to 50 products (with their section's name), how many match, and whether costs show. */
-export type MenuPage = { rows: (MenuProduct & { section: LocalText })[]; total: number; costsSeen: boolean };
+  offset: number;
+  /** The filter: only what is on sale (true), only what is not (false), or all (null). */
+  onSale: boolean | null };
+/** Why a product cannot be sold, besides the owner's own Active switch (fn_sale_reasons): no price, no kitchen cost (made
+ *  here), none in stock (bought). */
+export type SaleReason = "no_price" | "no_cost" | "no_stock";
+/** One page of the Menu table: up to 50 products (with their section's name and why each is not on sale), how many match,
+ *  and whether costs show. */
+export type MenuPage = { rows: (MenuProduct & { section: LocalText; reasons: SaleReason[] })[]; total: number; costsSeen: boolean };
 
 /** A product's photo (product_img): a link that shows it for a while, and whether it is the one the menu shows first.
  *  At most 3 per product (MAX_IMAGES). lost: its file is nowhere (it never reached the shop PC or the cloud: IMAGE_LOST), so

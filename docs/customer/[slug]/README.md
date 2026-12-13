@@ -103,4 +103,5 @@ app, the line under its name says so (`NotTaking`, the same on the table page's 
 While the menu is on its way its rows are placeholders; a place with no dishes says "No dishes yet" (2026-12-04, docs/customer/README.md).
 
 Logic: `usePlacePage()` (`[slug].logic.ts`) with `useOrder()` (`app/order.logic.ts`, notes: `app/order.notes.ts`), `useNow()` for the seat.
-Reads `get_business`, `get_menu`, `get_my_seat`; writes `checkout`.
+Reads `get_business`, `get_menu`, `get_my_seat`; writes `checkout`. The menu leaves out a dish made here with no kitchen cost,
+and the database refuses an order for one (COST_MISSING, 0306; owner, 2026-12-13); a sold-out dish shows as Sold out.

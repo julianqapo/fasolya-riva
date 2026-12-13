@@ -90,6 +90,7 @@
   "order_already_sent": "ܦܘܩܕܢܟ ܐܫܬܕܪ ܡܢ ܩܕܝܡ. ܚܙܝ ܠܗ ܒܦܘܩܕܢܝܟ.",
   "error.NOT_SEATED": "ܠܝܬܝܟ ܥܠ ܦܬܘܪܐ ܗܪܟܐ. ܦܪܘܫ ܪܡܙܐ QR ܕܦܬܘܪܟ ܠܘܩܕܡ.",
   "error.PRODUCT_UNAVAILABLE": "ܡܐܟܘܠܬܐ ܒܦܘܩܕܢܟ ܠܐ ܡܬܩܪܒܐ ܬܘܒ. ܫܩܘܠ ܠܗ، ܘܦܩܘܕ ܬܘܒ.",
+  "error.COST_MISSING": "ܡܐܟܘܠܬܐ ܒܦܘܩܕܢܟ ܠܐ ܐܝܬܝܗ ܗܫܐ. ܫܩܘܠ ܠܗ، ܘܦܩܘܕ ܬܘܒ.",
   "error.PRICE_MISSING": "ܡܐܟܘܠܬܐ ܠܝܬ ܠܗ ܛܝܡܐ. ܫܐܠ ܠܡܫܡܫܢ̈ܐ.",
   "error.BUSINESS_CLOSED": "ܗܕܐ ܕܘܟܬܐ ܐܚܝܕܐ.",
   "error.SUBSCRIPTION_EXPIRED": "ܗܕܐ ܕܘܟܬܐ ܠܐ ܡܩܒܠܐ ܦܘܩܕ̈ܢܐ ܗܫܐ. ܫܐܠ ܠܡܫܡܫܢ̈ܐ.",

@@ -17,6 +17,7 @@ const entries: HelpEntry[] = [
     { id: "photo-save", title: "photo.save", summary: "help.photo_save.summary", steps: ["help.photo_save.step.1"], needs: ["manage_menu"] },
     { id: "photo-remove", title: "photo.remove", summary: "help.photo_remove.summary", steps: ["help.photo_remove.step.1"],
       warnings: ["help.photo_remove.warning"], needs: ["manage_menu"] },
+    { id: "sale-filter", title: "help.sale.title", summary: "help.sale.summary", steps: ["help.sale.step.1"] },
     { id: "product-pick", title: "help.product_pick.title", summary: "help.product_pick.summary", steps: ["help.product_pick.step.1"] },
     { id: "product-active", title: "sold_now", summary: "help.active.summary", steps: ["help.active.step.1"], needs: ["manage_menu"] },
     { id: "product-add", title: "product.add", summary: "help.product_add.summary", steps: ["help.product_add.step.1", "help.product_add.step.2"], needs: ["manage_menu"] },

@@ -90,6 +90,7 @@
   "order_already_sent": "طلبك أُرسل من قبل. تجده في طلباتك.",
   "error.NOT_SEATED": "لست على طاولة هنا. امسح رمز QR على طاولتك أولاً.",
   "error.PRODUCT_UNAVAILABLE": "طبق في طلبك لم يعد يُقدَّم. احذفه ثم اطلب مرة أخرى.",
+  "error.COST_MISSING": "طبق في طلبك غير متوفر الآن. احذفه ثم اطلب مرة أخرى.",
   "error.PRICE_MISSING": "طبق بلا سعر بعد. اسأل الموظفين.",
   "error.BUSINESS_CLOSED": "هذا المكان مغلق.",
   "error.SUBSCRIPTION_EXPIRED": "هذا المكان لا يستقبل طلبات الآن. اسأل الموظفين.",

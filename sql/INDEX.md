@@ -317,7 +317,9 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [read_costs](rpc/read_costs.sql) — the cost and profit of batches, order lines or bills a screen shows, for the owner, view_reports (and receive_stock for batches); logins cannot read those columns from the tables (COST READ RULE)
 - [list_stock_outs](rpc/list_stock_outs.sql) — one product's stock outs (damaged, expired, used, returned) on Inventory, newest first, 50 a page, counted, each saying whether it was cancelled (TABLE READ RULE, 0286)
 - [list_stock](rpc/list_stock.sql) — the Inventory table: stock products sorted, filtered, counted and paged by the database, 50 a page, with cost each and value only for those read_costs answers (TABLE READ RULE)
-- [list_menu_products](rpc/list_menu_products.sql) — the Menu table: products in a section or all, sorted, searched, counted and paged by the database, 50 a page, with the kitchen cost only for those allowed (TABLE READ RULE)
+- [list_menu_products](rpc/list_menu_products.sql) — the Menu table: products in a section or all, sorted, searched, counted and paged by the database, 50 a page, with the kitchen cost only for those allowed (TABLE READ RULE); on sale or not, and why (0305)
+- [list_products_on_sale](rpc/list_products_on_sale.sql) — the ids of the products that can be sold now, for the Bill's menu (0305)
+- [fn_sale_reasons](rpc/fn_sale_reasons.sql) — why a product cannot be sold now: no_price, no_cost, no_stock (0305)
 - [list_customers](rpc/list_customers.sql) — the Customers table: customers (all, owing, switched off) sorted, searched, counted and paged by the database, 50 a page, for those the customer list's read policy lets in (TABLE READ RULE)
 - [list_suppliers](rpc/list_suppliers.sql) — the Suppliers table: suppliers sorted, searched, counted and paged by the database, 50 a page, what is owed and the invoices only for the money permissions (TABLE READ RULE)
 - [list_expenses](rpc/list_expenses.sql) — the Expenses table: expenses sorted, counted and paged by the database, 50 a page, cancelled ones marked, this month's total, for those expenditure's read policy lets in (TABLE READ RULE)
@@ -453,7 +455,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [search_businesses](rpc/search_businesses.sql) — (cloud) signed-in customers find open businesses by name or city (typed, in any of the four languages), type and near me; pinned first; 30 a page (BUSINESS DIRECTORY RULE)
 - [add_favourite_business](rpc/add_favourite_business.sql) — (cloud) the customer pins a business (a second pin changes nothing)
 - [remove_favourite_business](rpc/remove_favourite_business.sql) — (cloud) the customer unpins a business (hard delete on the SOFT-DELETE RULE's list)
-- [get_menu](rpc/get_menu.sql) — (cloud) a business's menu for customers: active products with their section, name, unit, price and uploaded photos; a visitor who is not signed in may call it (0119)
+- [get_menu](rpc/get_menu.sql) — (cloud) a business's menu for customers: active products that can be ordered (no dish without a kitchen cost, 0306) with their section, name, unit, price and uploaded photos; a visitor who is not signed in may call it (0119)
 - [get_my_profile](rpc/get_my_profile.sql) — the customer's own name, email, nickname, look (color_mode) and language (CUSTOMER NAME READ RULE)
 - [get_my_bill](rpc/get_my_bill.sql) — (cloud) the bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the join code for friends; each line says whether it is the caller's own, and my_total adds those (0292) with their share of the bill's discount (0293)
 - [get_my_seat](rpc/get_my_seat.sql) — where the customer sits now, at any business: the place, the table and since when (0147)
@@ -656,7 +658,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_reservation_clear_bill_request](triggers/fn_reservation_clear_bill_request.sql) — "Wants bill" ends by itself once the bill is paid in full or closed
 - [fn_reservation_print_wait](triggers/fn_reservation_print_wait.sql) — the bill waits for the bills printer when asked for, the receipt when it closes; not on the cloud copy of a hybrid business (BILL PRINT RULE)
 - [fn_place_guard_open_bill](triggers/fn_place_guard_open_bill.sql) — a place with an open bill is not closed or removed (DATABASE IS THE GATE RULE)
-- [fn_reservation_order_pending_available](triggers/fn_reservation_order_pending_available.sql) — (cloud) a new app order only for an open business and a product the menu shows (0085)
+- [fn_reservation_order_pending_available](triggers/fn_reservation_order_pending_available.sql) — (cloud) a new app order only for an open business and a product the menu shows (0085), never a dish without a kitchen cost (0306)
 - [fn_reservation_order_pending_guard](triggers/fn_reservation_order_pending_guard.sql) — (cloud) an app order's final status never changes; an order sent again counts as sent now (0245); a gifter is never replaced (DATABASE IS THE GATE RULE)
 - [fn_reservation_order_pending_price](triggers/fn_reservation_order_pending_price.sql) — (cloud) keeps on each app order line the price its payer was shown: when ordered, or when a wish is gifted (SHOWN PRICE RULE)
 - [fn_answer_final](triggers/fn_answer_final.sql) — (cloud) a chat answer and a debt answer are final (DATABASE IS THE GATE RULE)
@@ -998,4 +1000,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0299_fastpay](migrations/0299_fastpay.sql) — cloud: FastPay as a provider ({store_id}); the customer picks among the ways switched on (start_online_payment's p_provider, get_my_bill's pay_methods), Qi Card included; my_online_payment says the provider (ONLINE PAYMENT GATEWAY RULE)
 - [0300_online_payments_shop_pc_cloud](migrations/0300_online_payments_shop_pc_cloud.sql) — cloud: customer_online_payment.taken_at; list_online_payments, mark_online_payments_taken: a hybrid shop PC takes the online payments (ONLINE PAYMENT GATEWAY RULE point 8)
 - [0301_online_payments_shop_pc_local](migrations/0301_online_payments_shop_pc_local.sql) — local: apply_online_payment
+- [0305_why_not_on_sale](migrations/0305_why_not_on_sale.sql) — both: fn_sale_reasons, list_menu_products filters on sale and gives the reasons, list_products_on_sale for the Bill
+- [0306_order_only_what_can_be_sold](migrations/0306_order_only_what_can_be_sold.sql) — cloud: get_menu leaves out a dish with no kitchen cost, and an app order for one is refused (COST_MISSING)
 - [0302_payment_sweep](migrations/0302_payment_sweep.sql) — cloud: the payment sweep (list_waiting_online_payments, wake_payment_sweep every minute, the waiting index); finish_online_payment notes each payment with its own provider

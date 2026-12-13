@@ -205,5 +205,17 @@
   "notes.button": "Notes",
   "help.notes.summary": "Quick notes waiters tap on a dish, like No onion.",
   "help.notes.step.1": "They print on the kitchen's ticket with the dish.",
-  "help.note_remove.title": "Remove a note"
+  "help.note_remove.title": "Remove a note",
+  "sale.label": "On sale or not",
+  "sale.all": "All",
+  "sale.on": "On sale",
+  "sale.off": "Not on sale",
+  "col.why": "Why not on sale",
+  "why.title": "Not on sale because",
+  "why.no_price": "No price",
+  "why.no_cost": "No kitchen cost",
+  "why.no_stock": "None in stock",
+  "help.sale.title": "On sale or not",
+  "help.sale.summary": "Shows all products, only those on sale, or only those not on sale.",
+  "help.sale.step.1": "A product not on sale says why: no price, no kitchen cost or none in stock. Fix it and it is sold."
 }

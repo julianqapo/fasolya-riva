@@ -1,4 +1,5 @@
--- list_menu_products(p_id_menu bigint, p_search text, p_sort text, p_descending boolean, p_language text, p_offset integer)
+-- list_menu_products(p_id_menu bigint, p_search text, p_sort text, p_descending boolean, p_language text, p_offset integer,
+--   p_on_sale boolean DEFAULT NULL)
 --   RETURNS jsonb
 --
 -- RUNS ON:   both
@@ -14,11 +15,15 @@
 --            p_language    the language names are sorted in: 'en', 'ar', 'syr' or 'ku' (a name missing in it sorts
 --                          by Arabic, then English, as the screen shows it)
 --            p_offset      how many rows the screen already has (0 for the first page)
--- OUTPUT:    {"rows": [{id, id_menu, name, description, section, unit, is_prepared, is_active, price, cost, stock, locked}],
---             "total": rows matching section and search, "costs_seen": bool}
+--            p_on_sale     the filter: true = only what can be sold now, false = only what cannot, NULL = all (0305;
+--                          last and with a default, so an app on the version before still calls it: Going back)
+-- OUTPUT:    {"rows": [{id, id_menu, name, description, section, unit, is_prepared, is_active, price, cost, stock, locked, on_sale,
+--             reasons}], "total": rows matching section, search and the filter, "costs_seen": bool}
 --            price null when it has none yet; cost null without the permission or when none is set; locked = it has a
 --            batch, a kitchen cost or a sale, so its unit and kind can no longer change (the same test as
---            fn_product_lock_fields), shown before the owner tries
+--            fn_product_lock_fields), shown before the owner tries; on_sale = active and no reason; reasons = why it
+--            cannot be sold besides the owner's own choice (fn_sale_reasons: no_price, no_cost, no_stock; owner, 2026-12-13),
+--            told to every login, though only the people above see the cost itself
 -- TABLES:    product, menu, product_price, product_prep, product_finish, reservation_order (read)
 -- LOCKS:     none of its own (a read); fn_staff_login takes the business lock and the caller's staff row FOR SHARE
 -- CHECKS:    a staff login (fn_staff_login); a known sort and language, a search of at most 100 characters, an offset of 0
@@ -30,7 +35,7 @@
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, INVALID_VALUE, NOT_FOUND
 
 CREATE FUNCTION public.list_menu_products(p_id_menu bigint, p_search text, p_sort text, p_descending boolean, p_language text,
-  p_offset integer)
+  p_offset integer, p_on_sale boolean DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -62,6 +67,7 @@ BEGIN
   WITH shown AS (
     SELECT p.id, p.id_menu, p.name, p.description, m.name AS section, p.unit, p.is_prepared, p.is_active, pr.price,
            CASE WHEN v_costs THEN pp.cost END AS cost, p.item_left AS stock,
+           public.fn_sale_reasons(p.id_business, p.id) AS reasons,
            (pp.id IS NOT NULL
             OR EXISTS (SELECT 1 FROM public.product_finish f WHERE f.id_business = p.id_business AND f.id_product = p.id)
             OR EXISTS (SELECT 1 FROM public.reservation_order o WHERE o.id_business = p.id_business AND o.id_product = p.id)) AS locked,
@@ -76,8 +82,12 @@ BEGIN
      WHERE p.id_business = l.o_id_business AND NOT p.is_deleted
        AND (p_id_menu IS NULL OR p.id_menu = p_id_menu)
        AND (v_pat IS NULL OR EXISTS (SELECT 1 FROM pg_catalog.jsonb_each_text(p.name) n WHERE n.value ILIKE v_pat))
+  ), filtered AS (   -- on sale: active and nothing missing (fn_sale_reasons)
+    SELECT shown.*, (shown.is_active AND pg_catalog.cardinality(shown.reasons) = 0) AS on_sale FROM shown
+  ), chosen AS (
+    SELECT * FROM filtered WHERE p_on_sale IS NULL OR on_sale = p_on_sale
   ), ranked AS (   -- the chosen column, then id, so two pages never share or skip a row; empty values always last
-    SELECT shown.*, pg_catalog.row_number() OVER (ORDER BY
+    SELECT chosen.*, pg_catalog.row_number() OVER (ORDER BY
              CASE WHEN NOT p_descending THEN CASE p_sort WHEN 'name' THEN name_sort WHEN 'section' THEN section_sort END END ASC NULLS LAST,
              CASE WHEN p_descending THEN CASE p_sort WHEN 'name' THEN name_sort WHEN 'section' THEN section_sort END END DESC NULLS LAST,
              CASE WHEN NOT p_descending THEN CASE p_sort WHEN 'price' THEN price WHEN 'cost' THEN cost END END ASC NULLS LAST,
@@ -87,18 +97,19 @@ BEGIN
              CASE WHEN NOT p_descending AND p_sort = 'kind' THEN is_prepared END ASC NULLS LAST,
              CASE WHEN p_descending AND p_sort = 'kind' THEN is_prepared END DESC NULLS LAST,
              id) AS n
-      FROM shown
+      FROM chosen
   )
   SELECT pg_catalog.jsonb_build_object(
     'rows', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', id, 'id_menu', id_menu, 'name', name, 'description', description, 'section', section,
-              'unit', unit, 'is_prepared', is_prepared, 'is_active', is_active, 'price', price, 'cost', cost, 'stock', stock, 'locked', locked) ORDER BY n)
+              'unit', unit, 'is_prepared', is_prepared, 'is_active', is_active, 'price', price, 'cost', cost, 'stock', stock, 'locked', locked,
+              'on_sale', on_sale, 'reasons', pg_catalog.to_jsonb(reasons)) ORDER BY n)
               FROM ranked WHERE n > p_offset AND n <= p_offset + 50), '[]'::jsonb),
-    'total', (SELECT pg_catalog.count(*) FROM shown),
+    'total', (SELECT pg_catalog.count(*) FROM chosen),
     'costs_seen', v_costs)
   INTO v_out;
   RETURN v_out;
 END
 $$;
-ALTER FUNCTION public.list_menu_products(bigint, text, text, boolean, text, integer) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.list_menu_products(bigint, text, text, boolean, text, integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.list_menu_products(bigint, text, text, boolean, text, integer) TO authenticated;
+ALTER FUNCTION public.list_menu_products(bigint, text, text, boolean, text, integer, boolean) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.list_menu_products(bigint, text, text, boolean, text, integer, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.list_menu_products(bigint, text, text, boolean, text, integer, boolean) TO authenticated;

@@ -237,7 +237,9 @@ export function useBill(t: T, language: string) {
   const products = useMemo(() => {
     if (!menu) return [];
     const q = search.trim().toLowerCase();
-    return menu.products.filter((p) => p.isActive && p.price !== null && (section === null || p.idMenu === section)
+    // only what can be sold now, as the database says (list_products_on_sale; owner, 2026-12-13: "if a product can't be
+    // ordered, it should not appear"): no price, no kitchen cost or none in stock would only be refused at Send
+    return menu.products.filter((p) => p.onSale && (section === null || p.idMenu === section)
       && (!q || pickText(p.name, language).toLowerCase().includes(q)));
   }, [menu, section, search, language]);
   const addToCart = useCallback((idProduct: number, step = 1) => setCart((c) => {

@@ -2,7 +2,7 @@
 // kitchen costs (their staff read policies limit every row to the login's business, sql/migrations/0013), and changes
 // them only through the database functions (RPC ONLY RULE). The business always comes from the login, never from here.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { fullName, type MenuDb, type Unit } from "../menu.ts";
+import { fullName, type MenuDb, type SaleReason, type Unit } from "../menu.ts";
 import type { LocalText } from "../text.ts";
 import { DbError, withTimeout } from "../errors.ts";
 import { toDbError } from "./errors.ts";
@@ -38,14 +38,18 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
         if (r.error) throw fail(r.error);
         return r.data ?? [];
       };
-      const [sections, products, currency] = await Promise.all([
+      const [sections, products, currency, onSale] = await Promise.all([
         allPages((from) => read(client.from("menu").select("id, name").eq("is_deleted", false).order("id").range(from, from + PAGE - 1))),
         allPages((from) => read(client.from("product").select("id, id_menu, name, description, unit, is_prepared, is_active, item_left," +
           " product_price!product_price_product_fkey(price), product_prep!product_prep_product_fkey(cost)")
           .eq("is_deleted", false).order("id").range(from, from + PAGE - 1))),
         withTimeout(Promise.resolve(client.from("currency").select("code").eq("is_base", true).maybeSingle())),
+        // what can be sold now, from the database: a waiter may not read kitchen costs (list_products_on_sale)
+        withTimeout(Promise.resolve(client.rpc("list_products_on_sale"))),
       ]);
       if (currency.error) throw fail(currency.error);
+      if (onSale.error) throw fail(onSale.error);
+      const sellable = new Set((onSale.data as number[] | null ?? []).map(Number));
       return {
         currency: { code: currency.data?.code ?? "IQD" },
         sections: sections.map((s) => ({ id: s.id, name: s.name as LocalText })),
@@ -55,6 +59,7 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
           const stock = Number(p.item_left);
           return { id: p.id, idMenu: p.id_menu, name: p.name, unit: p.unit, isPrepared: p.is_prepared, isActive: p.is_active,
             price: price == null ? null : Number(price), cost: cost == null ? null : Number(cost), stock, description: p.description ?? null,
+            onSale: sellable.has(p.id),
             // shortcut: a sale also locks them (fn_product_lock_fields), which this page cannot read; the save then
             // answers PRODUCT_LOCKED with its own message. Read sales here if owners trip over it.
             locked: stock > 0 || cost != null };
@@ -81,13 +86,16 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
     // the Menu table: one page sorted, searched and counted by the database (list_menu_products, TABLE READ RULE)
     async list(q) {
       const { data, error } = await withTimeout(Promise.resolve(client.rpc("list_menu_products", { p_id_menu: q.idMenu, p_search: q.search,
-        p_sort: q.sort, p_descending: q.descending, p_language: q.language, p_offset: q.offset })));
+        p_sort: q.sort, p_descending: q.descending, p_language: q.language, p_offset: q.offset,
+        p_on_sale: q.onSale })));
       if (error) throw fail(error);
       const page = data as { rows: { id: number; id_menu: number; name: LocalText; section: LocalText; unit: Unit; is_prepared: boolean; is_active: boolean;
-        price: number | string | null; cost: number | string | null; stock: number | string; locked: boolean; description: LocalText | null }[]; total: number; costs_seen: boolean };
+        price: number | string | null; cost: number | string | null; stock: number | string; locked: boolean; description: LocalText | null;
+        on_sale: boolean; reasons: SaleReason[] }[]; total: number; costs_seen: boolean };
       return { total: page.total, costsSeen: page.costs_seen, rows: page.rows.map((p) => ({ id: p.id, idMenu: p.id_menu, name: p.name, section: p.section,
         unit: p.unit, isPrepared: p.is_prepared, isActive: p.is_active, price: p.price == null ? null : Number(p.price),
-        cost: p.cost == null ? null : Number(p.cost), stock: Number(p.stock), locked: p.locked, description: p.description ?? null })) };
+        cost: p.cost == null ? null : Number(p.cost), stock: Number(p.stock), locked: p.locked, description: p.description ?? null,
+        onSale: p.on_sale, reasons: p.reasons })) };
     },
     async addSection(requestKey, name) { return (await call("create_menu", { p_request_key: requestKey, p_name: fullName(name) })).id; },
     async renameSection(id, name) { await call("update_menu", { p_id_menu: id, p_name: fullName(name), p_is_deleted: false }); },

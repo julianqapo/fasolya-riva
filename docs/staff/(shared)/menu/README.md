@@ -29,14 +29,20 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   window (a plain http page, the shop PC's emergency page, has no clipboard), and a download that fails says to try again.
 - **Sections:** chips under the top bar: All, then each; the chosen one orange, with a pencil to rename it or, when it
   holds no product, remove it (the database refuses a section that is not empty: SECTION EMPTY RULE).
+- **On sale or not (owner, 2026-12-13):** at the end of the chips row, All, On sale, Not on sale. The database filters and
+  counts (list_menu_products' p_on_sale). A product not on sale (switched off, or missing something) has its name and money
+  in grey, and lists why, one reason a line: "• No price", "• No kitchen cost" (made here), "• None in stock" (bought)
+  (fn_sale_reasons). The owner's own Off switch is never a reason: it has its "Off" badge. Why: such a dish is refused at
+  Send, so the Bill no longer shows it, and the owner must see what to fix. Example: Ayran is made here with no kitchen
+  cost; it is missing from the Bill, and here it says "• No kitchen cost".
 - **Products (large screen):** the shared Table (STRICT SCREEN RULES 18): Product, Section, Kind (made here or bought),
-  Price ("No price" in raspberry until one is set), Kitchen cost, In stock, Off; tapping a heading sorts every product by
+  Price ("No price" in raspberry until one is set), Kitchen cost, In stock, Why not on sale (its "Off" badge and its reasons); tapping a heading sorts every product by
   it, with its arrow; 50 at a time as the person scrolls; "50 of 120 products" under it. The database sorts, searches,
   counts and pages them (list_menu_products, TABLE READ RULE); the kitchen cost shows and sorts only for the owner,
   view_reports and manage_menu (COST READ RULE).
 - **The chosen product (the detail column, the first until one is tapped):** its section, kind and unit, its name and
   price; its **photos** (below); its name in each of the four languages; its price and kitchen cost (made here) or what is in stock (bought);
-  On sale (a switch: sold out for today in one tap); Remove and Edit (the product window, where the price is changed too: owner, 2026-12-07, one button, since both opened the same window).
+  On sale (a switch: sold out for today in one tap); under it "Not on sale because" and the reasons, when there are any; Remove and Edit (the product window, where the price is changed too: owner, 2026-12-07, one button, since both opened the same window).
 - **Photos (owner, 2026-11-27, as designed in the studio):** up to 3 square tiles, the main one marked "Main" (the one
   customers see first; the first photo added is the main one), and **+ Photo** while there are fewer than 3. + Photo
   opens a window: choose a photo from the device (or its camera); it is made at most 1280px and WebP before it is shown

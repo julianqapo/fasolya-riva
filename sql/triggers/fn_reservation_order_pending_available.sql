@@ -11,10 +11,10 @@
 -- ACCESS:   SECURITY DEFINER, owner fasolya_api, SET search_path = ''. Never granted.
 -- KIND:     GUARD
 -- ATTACHED: trg_reservation_order_pending_available BEFORE INSERT ON reservation_order_pending FOR EACH ROW
--- TABLES:   business, product, menu (read), filtered by the row's own id_business
+-- TABLES:   business, product, menu, product_price, product_prep (read, fn_sale_reasons), filtered by the row's own id_business
 -- LOCKS:    none of its own: every writer of business, product and menu holds the business lock, and so does every
 --           inserter of this table (fn_block_on_lockdown), so they cannot change between this check and the insert
--- ERRORS:   BUSINESS_CLOSED, PRODUCT_UNAVAILABLE
+-- ERRORS:   BUSINESS_CLOSED, PRODUCT_UNAVAILABLE, COST_MISSING (0306: a dish made here with no kitchen cost)
 
 CREATE FUNCTION public.fn_reservation_order_pending_available()
 RETURNS trigger
@@ -29,6 +29,10 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.product p JOIN public.menu m ON m.id_business = p.id_business AND m.id = p.id_menu
                   WHERE p.id_business = NEW.id_business AND p.id = NEW.id_product AND p.is_active AND NOT p.is_deleted AND NOT m.is_deleted) THEN
     PERFORM public.fn_raise('PRODUCT_UNAVAILABLE', pg_catalog.format('product %s is not sold now', NEW.id_product), 'product', NEW.id_product);
+  END IF;
+  -- a dish made here with no kitchen cost: get_menu hides it, and approval would refuse it (0306; owner, 2026-12-13)
+  IF 'no_cost' = ANY(public.fn_sale_reasons(NEW.id_business, NEW.id_product)) THEN
+    PERFORM public.fn_raise('COST_MISSING', pg_catalog.format('prepared product %s has no cost', NEW.id_product), 'product', NEW.id_product);
   END IF;
   RETURN NEW;
 END

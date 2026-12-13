@@ -62,7 +62,11 @@
 .subCell { font-size: 12px; color: var(--text-secondary); }
 .r { text-align: end; }
 .noPrice { color: var(--accent-highlight-text); font-weight: 600; }
-.off { opacity: 0.55; }
+.off .cellName, .off .rowPrice, .off td.numeric { color: var(--text-secondary); }   /* not on sale: its name and money grey (owner, 2026-12-13) */
+/* why a product is not on sale, one reason a line with its bullet, in the highlight colour (never faded: it must be read) */
+.reasons { margin: 4px 0 0; padding-inline-start: 16px; list-style: disc; font-size: 12px; line-height: 1.4; color: var(--accent-highlight-text); text-align: start; }
+.whyBox { padding: 0 16px 8px; }
+.saleFilter { margin-inline-start: auto; }
 .badgeOff { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--danger-tint);
   color: var(--danger-text); white-space: nowrap; }
 /* the list on the tablet and the phone */

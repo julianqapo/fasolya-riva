@@ -21,7 +21,9 @@ kitchen, what was paid, what is left, and closing it.
   picture area showed two dishes per screen on a phone, and ten where thirty fit on a large screen, mostly empty black. A tap puts one under **Not sent
   yet** in the bill beside it (CLAUDE.md section 6, rule 16's one exception: a waiter taps dish after dish, and a window
   per dish would hide the bill they are building). Prices come from the menu: the page never sends a price (MINIMUM
-  INPUT RULE).
+  INPUT RULE). Only dishes that can be sold now are shown: active, with a price, and a kitchen cost (made here) or stock
+  (bought), as the database says (list_products_on_sale; owner, 2026-12-13). Why: Send refused the rest. Example: Ayran had
+  no kitchen cost; the waiter tapped it and Send answered "Ayran has no kitchen cost yet". The Menu page says why a dish is missing.
 - **Table QR code:** a QR icon at the end of "Bill — Table 5" (on the phone, in the top row before the "?") opens the
   table's join code, `go.fasolya.com/<slug>/join/<bill>/<code>` (HOW A CUSTOMER JOINS A BILL, sql/tables/join_table.sql).
   The guest scans it with their phone's camera, joins this bill, sees it and orders from their phone. Only on an open

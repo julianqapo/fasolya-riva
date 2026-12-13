@@ -18,8 +18,9 @@ import { Select } from "@fasolya/ui/components/Select";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
+import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { formatMoney, formatNumber, groupAmount, isolate, LANGUAGES, ungroupAmount, type Language } from "@fasolya/ui/i18n";
-import { UNITS, type MenuProduct } from "@fasolya/services/menu";
+import { UNITS, type MenuProduct, type SaleReason } from "@fasolya/services/menu";
 import type { LocalText } from "@fasolya/services/text";
 import { errorKey, type MenuState } from "./menu.logic.ts";
 import styles from "./menu.module.css";
@@ -85,8 +86,22 @@ export function SectionChips({ t, s }: Pick<P, "t" | "s">) {
         <button type="button" className={styles.chipEdit} aria-label={t("section.edit")} title={t("section.edit")} data-help="section-edit"
           onClick={(e) => s.openSection(s.section, e.currentTarget.getBoundingClientRect())}><Icon icon={Pencil} size={14} /></button>
       )}
+      <div className={styles.saleFilter}><SaleFilter t={t} s={s} /></div>
     </div>
   );
+}
+
+/** All, On sale, Not on sale: the database filters and counts (list_menu_products' p_on_sale; owner, 2026-12-13). */
+function SaleFilter({ t, s }: Pick<P, "t" | "s">) {
+  const tiles = (["all", "on", "off"] as const).map((f) => ({ id: f, label: t(`sale.${f}`) }));
+  return <TileStrip label={t("sale.label")} data-help="sale-filter" tiles={tiles} selected={s.sale} onPick={(id) => s.setSale(id as typeof s.sale)} />;
+}
+
+/** Why a product cannot be sold, one reason a line ("• No kitchen cost"); never the owner's own Active switch, which has its
+ *  own "Off" badge. Nothing when there is no reason. */
+function Reasons({ t, reasons }: { t: T; reasons: SaleReason[] }) {
+  if (reasons.length === 0) return null;
+  return <ul className={styles.reasons}>{reasons.map((r) => <li key={r}>{t(`why.${r}`)}</li>)}</ul>;
 }
 
 /** The product window's title: "New product", or the open product's name. */
@@ -97,7 +112,7 @@ const columns = (t: T, s: MenuState): Column[] => [
   { id: "name", label: t("col.product"), sortable: true }, { id: "section", label: t("col.section"), sortable: true },
   { id: "kind", label: t("col.kind"), sortable: true }, { id: "price", label: t("col.price"), end: true, sortable: true },
   { id: "cost", label: t("col.cost"), end: true, sortable: s.costsSeen }, { id: "stock", label: t("col.stock"), end: true, sortable: true },
-  { id: "state", label: "" }];
+  { id: "state", label: t("col.why") }];
 
 function Problem({ t, s, touch }: Omit<P, "language">) {
   const err = s.loadError ?? s.pageError;
@@ -116,7 +131,7 @@ export function MenuTable({ t, language, s }: Omit<P, "touch">) {
       empty={!s.tableLoading && s.products.length === 0 && <Empty t={t} s={s} />}>
       {s.tableLoading && [0, 1, 2, 3].map((i) => <tr key={i}><td colSpan={7}><Skeleton height={20} radius={6} /></td></tr>)}
       {s.products.map((p) => (
-        <tr key={p.id} className={p.isActive ? "" : styles.off} data-help="product-pick" aria-selected={s.shown?.id === p.id} tabIndex={0}
+        <tr key={p.id} className={p.onSale ? "" : styles.off} data-help="product-pick" aria-selected={s.shown?.id === p.id} tabIndex={0}
           onClick={() => s.pick(p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(p.id); } }}>
           <td><b className={styles.cellName}>{isolate(s.name(p.name))}</b></td>
           <td className={styles.subCell}>{isolate(s.name(p.section))}</td>
@@ -124,7 +139,7 @@ export function MenuTable({ t, language, s }: Omit<P, "touch">) {
           <td className={`numeric ${styles.r}`}>{p.price === null ? <span className={styles.noPrice}>{t("no_price")}</span> : money(s, language, p.price)}</td>
           <td className={`numeric ${styles.r}`}>{p.cost === null ? "—" : money(s, language, p.cost)}</td>
           <td className={`numeric ${styles.r}`}>{p.isPrepared ? "—" : qty(p.stock, language)}</td>
-          <td className={styles.r}>{p.isActive ? "" : <span className={styles.badgeOff}>{t("off")}</span>}</td>
+          <td>{!p.isActive && <span className={styles.badgeOff}>{t("off")}</span>}<Reasons t={t} reasons={p.reasons} /></td>
         </tr>
       ))}
     </Table>
@@ -147,10 +162,11 @@ export function MenuList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"
         <AnimatePresence mode="popLayout" initial={false}>
           {s.products.map((p, i) => (
             <ListRow key={p.id} index={i}>
-              <button type="button" className={`${styles.insetRow} ${chosen && s.shown?.id === p.id ? styles.sel : ""} ${p.isActive ? "" : styles.off}`}
+              <button type="button" className={`${styles.insetRow} ${chosen && s.shown?.id === p.id ? styles.sel : ""} ${p.onSale ? "" : styles.off}`}
                 data-help="product-pick" aria-pressed={chosen ? s.shown?.id === p.id : undefined} onClick={() => s.pick(p.id)}>
                 <span className={styles.rowText}><span className={styles.cellName}>{isolate(s.name(p.name))}</span>
-                  <span className={styles.subCell}>{isolate(s.name(p.section))} · {t(p.isPrepared ? "kind.made" : "kind.bought")}</span></span>
+                  <span className={styles.subCell}>{isolate(s.name(p.section))} · {t(p.isPrepared ? "kind.made" : "kind.bought")}</span>
+                  <Reasons t={t} reasons={p.reasons} /></span>
                 {!p.isActive && <span className={styles.badgeOff}>{t("off")}</span>}
                 <span className={`numeric ${styles.rowPrice}`}>{p.price === null ? t("no_price") : money(s, language, p.price)}</span>
                 <span className={styles.chev}><Icon icon={Next} size={16} /></span>
@@ -198,6 +214,7 @@ export function ProductDetail({ t, language, s, touch, back }: P & { back?: { rt
         <div className={styles.row}>{t("on_sale")}
           <Switch on={p.isActive} label={t(p.isActive ? "sold_now" : "sold_out")} hideLabel touch={touch} disabled={s.switching.has(p.id)}
             data-help="product-active" onChange={() => void s.toggleActive(p)} /></div>
+        {p.reasons.length > 0 && <><div className={styles.sec}>{t("why.title")}</div><div className={styles.whyBox}><Reasons t={t} reasons={p.reasons} /></div></>}
       </div>
       <div className={styles.acts}>
         <Button variant="quietDanger" touch={touch} data-help="product-remove" onClick={(e) => s.askRemove("product", p.id, e.currentTarget.getBoundingClientRect())}>
