@@ -81,7 +81,7 @@
   "help.section_add.summary": "يضيف قسماً، مثل المطبخ أو المشروبات.",
   "help.section_add.step.1": "اكتب اسمه واضغط أضف القسم.",
   "help.section_add.step.2": "يمكن لكل قسم أن يطبع على طابعته.",
-  "help.section_edit.summary": "يعيد تسمية القسم المفتوح أو يحذفه.",
+  "help.section_edit.summary": "يفتح القسم لتعيد تسميته أو تحذفه.",
   "help.section_edit.step.1": "غيّر الاسم واضغط حفظ.",
   "help.section_edit.step.2": "الحذف يعمل فقط عندما يكون القسم فارغاً.",
   "help.section_save.title": "حفظ (القسم)",
@@ -225,5 +225,16 @@
   "why.no_stock": "لا شيء في المخزون",
   "help.sale.title": "معروض للبيع أم لا",
   "help.sale.summary": "يعرض كل المنتجات، أو المعروضة للبيع فقط، أو غير المعروضة فقط.",
-  "help.sale.step.1": "المنتج غير المعروض يقول السبب: بلا سعر، بلا كلفة مطبخ أو لا مخزون. أصلحه فيُباع."
+  "help.sale.step.1": "المنتج غير المعروض يقول السبب: بلا سعر، بلا كلفة مطبخ أو لا مخزون. أصلحه فيُباع.",
+  "sections.button": "الأقسام",
+  "sections.title": "الأقسام",
+  "sections.count": "{n} منتج",
+  "sections.count.zero": "لا منتجات",
+  "sections.count.one": "منتج واحد",
+  "sections.count.two": "منتجان",
+  "sections.count.few": "{n} منتجات",
+  "sections.count.many": "{n} منتجًا",
+  "sections.empty": "لا أقسام بعد. اضغط أضف قسماً.",
+  "help.sections.summary": "يعرض أقسامك لتضيف قسماً أو تعيد تسميته أو تحذفه.",
+  "help.sections.step.1": "اضغط قسماً لتعيد تسميته أو تحذفه."
 }

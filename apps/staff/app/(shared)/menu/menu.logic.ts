@@ -66,6 +66,8 @@ export function useMenu(t: T, language: Language) {
   const [busy, setBusy] = useState(false);                                // one tap = one request
   const [problem, setProblem] = useState<string | null>(null);
   const [switching, setSwitching] = useState<Set<number>>(new Set());    // "sold now" switches waiting for an answer
+  /** The Sections window (owner, 2026-12-13: one place to add, rename or remove a section): where it grew from, or false when shut. */
+  const [sectionsFrom, setSectionsFrom] = useState<DOMRect | null | false>(false);
   const [sectionForm, setSectionForm] = useState<{ id: number | null; name: LocalText; from: DOMRect | null } | null>(null);
   const [sectionProblem, setSectionProblem] = useState<string | null>(null);
   const [removing, setRemoving] = useState<{ kind: "product" | "section"; id: number; from: DOMRect | null } | null>(null);
@@ -341,6 +343,8 @@ export function useMenu(t: T, language: Language) {
     paging: { loaded: products.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     editing, current, form, setField, setName, setDescription, openProduct, newProduct, closeProduct, save, busy, problem,
     switching, toggleActive,
+    sectionsOpen: sectionsFrom !== false, sectionsFrom: sectionsFrom || null, openSections: (from: DOMRect | null) => setSectionsFrom(from),
+    closeSections: () => setSectionsFrom(false),
     sectionForm, openSection, setSectionName, saveSection, closeSection: () => setSectionForm(null), sectionProblem,
     removing, removingName, askRemove, confirmRemove, cancelRemove: () => setRemoving(null), removeProblem, name, photos,
     notesOpen: notesFrom !== false, notesFrom: notesFrom || null, notes, noteText, noteBusy, noteError,

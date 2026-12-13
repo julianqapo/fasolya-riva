@@ -77,7 +77,7 @@
   "help.section_add.summary": "Adds a section, like Kitchen or Drinks.",
   "help.section_add.step.1": "Write its name and tap Add section.",
   "help.section_add.step.2": "Each section can print to its own printer.",
-  "help.section_edit.summary": "Renames or removes the open section.",
+  "help.section_edit.summary": "Opens the section to rename or remove it.",
   "help.section_edit.step.1": "Change the name and tap Save.",
   "help.section_edit.step.2": "Remove works only when the section is empty.",
   "help.section_save.title": "Save (section)",
@@ -217,5 +217,12 @@
   "why.no_stock": "None in stock",
   "help.sale.title": "On sale or not",
   "help.sale.summary": "Shows all products, only those on sale, or only those not on sale.",
-  "help.sale.step.1": "A product not on sale says why: no price, no kitchen cost or none in stock. Fix it and it is sold."
+  "help.sale.step.1": "A product not on sale says why: no price, no kitchen cost or none in stock. Fix it and it is sold.",
+  "sections.button": "Sections",
+  "sections.title": "Sections",
+  "sections.count": "{n} products",
+  "sections.count.one": "1 product",
+  "sections.empty": "No sections yet. Tap Add section.",
+  "help.sections.summary": "Lists your sections, to add, rename or remove one.",
+  "help.sections.step.1": "Tap a section to rename or remove it."
 }

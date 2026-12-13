@@ -7,7 +7,8 @@ const entries: HelpEntry[] = [
     { id: "product-edit", title: "edit", summary: "help.edit.summary", steps: ["help.edit.step.1", "help.edit.step.2"], needs: ["manage_menu"] },
     { id: "section-pick", title: "help.section_pick.title", summary: "help.section_pick.summary", steps: ["help.section_pick.step.1"] },
     { id: "section-add", title: "section.add", summary: "help.section_add.summary", steps: ["help.section_add.step.1", "help.section_add.step.2"], needs: ["manage_menu"] },
-    { id: "section-edit", title: "section.edit", summary: "help.section_edit.summary", steps: ["help.section_edit.step.1", "help.section_edit.step.2"], needs: ["manage_menu"] },
+    { id: "sections-manage", title: "sections.button", summary: "help.sections.summary", steps: ["help.sections.step.1"], needs: ["manage_menu"] },
+    { id: "section-open", title: "section.edit", summary: "help.section_edit.summary", steps: ["help.section_edit.step.1", "help.section_edit.step.2"], needs: ["manage_menu"] },
     { id: "section-save", title: "help.section_save.title", summary: "help.section_save.summary", steps: ["help.section_save.step.1"], needs: ["manage_menu"] },
     { id: "section-remove", title: "help.section_remove.title", summary: "help.section_remove.summary", steps: ["help.section_remove.step.1"],
       warnings: ["help.section_remove.warning"], needs: ["manage_menu"] },
@@ -47,14 +48,15 @@ const win = (name: string, opener: string, ids: string[]): PageHelp => {
   return { page: `menu/${name}`, title: o.title, purpose: o.summary, steps: [], notes: [], buttons: pick(ids) };
 };
 /** Buttons drawn only inside a window: explained by that window's "?", not the page's. */
-const onlyInWindows = new Set(["description-languages", "kind-kitchen", "kind-stock", "name-languages", "photo-choose", "photo-remove", "photo-save", "note-remove", "note-save", "qr-download", "remove-confirm", "section-remove", "section-save"]);
+const onlyInWindows = new Set(["description-languages", "kind-kitchen", "kind-stock", "name-languages", "photo-choose", "photo-remove", "photo-save", "note-remove", "note-save", "qr-download", "remove-confirm", "section-add", "section-open", "section-remove", "section-save"]);
 
 export const menuWindows = {
   windows: {
     photo_add: win("photo_add", "photo-add", ["photo-save", "photo-choose"]),
     photo: win("photo", "photo-open", ["photo-remove"]),
     product: win("product", "product-edit", ["description-languages", "name-languages", "kind-kitchen", "kind-stock", "product-active", "product-remove"]),
-    section: win("section", "section-edit", ["description-languages", "name-languages", "section-remove", "section-save"]),
+    sections: win("sections", "sections-manage", ["section-add", "section-open"]),
+    section: win("section", "section-open", ["description-languages", "name-languages", "section-remove", "section-save"]),
     remove: win("remove", "product-remove", ["remove-confirm"]),
     qr: win("qr", "menu-qr", ["qr-download"]),
     notes: win("notes", "menu-notes", ["note-remove", "note-save"]),

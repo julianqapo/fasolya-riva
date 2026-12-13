@@ -14,8 +14,8 @@ first job after sign-up: nothing can be sold until a product has a price.
 
 ## What the owner sees and does
 As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
-- **The top bar:** at its end, beside the `?`: the search (every section, every language), **Menu QR**, + Section and
-  + Product, small (the phone: Menu QR and + Section under the large title).
+- **The top bar:** at its end, beside the `?`: the search (every section, every language), **Menu QR**, **Sections** and
+  + Product, small (the phone: Menu QR and Sections under the large title).
 - **Menu QR (owner, 2026-12-11):** opens a window with the QR code of the business's own page, `go.fasolya.com/<link name>`
   (`apps/staff/app/customer-link.ts`, the same address as Settings' Copy link), the link written under it, **Copy link**
   and **Download**, which saves the code as a PNG named `<link name>-menu-qr.png`, black on white, about 800px, to print
@@ -27,8 +27,11 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   never waits for the menu to load. Why: a customer who only wants to look at the menu should not have to make an account
   or sit at an open bill first. Answers: none from the database; a copy that fails says to write the link down from the
   window (a plain http page, the shop PC's emergency page, has no clipboard), and a download that fails says to try again.
-- **Sections:** chips under the top bar: All, then each; the chosen one orange, with a pencil to rename it or, when it
-  holds no product, remove it (the database refuses a section that is not empty: SECTION EMPTY RULE).
+- **Sections:** chips under the top bar: All, then each; the chosen one orange. **Sections** in the top bar opens a window
+  listing every section with how many products it holds; a tap opens one to rename it or, when it holds no product, remove
+  it (the database refuses a section that is not empty: SECTION EMPTY RULE), with Back to the list; Add section at its foot
+  makes a new one (owner, 2026-12-13). Why: the pencil beside the chosen chip needed two taps nobody guessed. (Replaced: a
+  pencil beside the chosen chip, and Add section in the top bar.)
 - **On sale or not (owner, 2026-12-13):** at the end of the chips row, All, On sale, Not on sale. The database filters and
   counts (list_menu_products' p_on_sale). A product not on sale (switched off, or missing something) has its name and money
   in grey, and lists why, one reason a line: "• No price", "• No kitchen cost" (made here), "• None in stock" (bought)
@@ -76,7 +79,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 ## Each device (THREE APPS, ONE PER SCREEN; measured, page never scrolls)
 - **Large screen:** the chips and the table beside a 340px detail column; each scrolls inside itself.
 - **Tablet:** the same, touch-sized; the products as one rounded list with its sort (two chips) and "50 of 120" above it.
-- **Phone:** + Section under the large title and + Product in the action bar at the bottom (owner, 2026-12-06: the page's main action under the thumb, as on every phone page), the chips, the search and the list; a tap slides the
+- **Phone:** Sections under the large title and + Product in the action bar at the bottom (owner, 2026-12-06: the page's main action under the thumb, as on every phone page), the chips, the search and the list; a tap slides the
   product in as its own screen with Back.
 
 ## Answers

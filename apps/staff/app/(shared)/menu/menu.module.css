@@ -52,10 +52,7 @@
   font-size: 13px; font-weight: 500; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 .chip:active { transform: scale(0.96); }
 .chip[aria-pressed="true"] { background: var(--accent-primary); color: var(--on-accent-primary); }
-.chip:focus-visible, .chipEdit:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.chipEdit { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent;
-  color: var(--text-secondary); cursor: pointer; }
-@media (hover: hover) { .chipEdit:hover { background: var(--bg-canvas); } }
+.chip:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .touchPage .chip, .level .chip { min-height: 36px; padding: 0 16px; font-size: 14px; }
 /* the table's cells (the table itself is the shared Table) */
 .cellName { font-weight: 600; }

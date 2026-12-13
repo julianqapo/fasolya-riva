@@ -1,4 +1,4 @@
-// apps/staff/app/(shared)/menu/menu.view.phone.tsx — Menu on a phone, as designed in parked/apple-design/studio.html: + Section
+// apps/staff/app/(shared)/menu/menu.view.phone.tsx — Menu on a phone, as designed in parked/apple-design/studio.html: Sections
 // and + Product under the large title, the sections as chips, the search and the products as one list with its sort; a tap
 // slides the product in as its own screen with Back. Props in, callbacks out; no data access.
 import { m } from "motion/react";
@@ -7,7 +7,7 @@ import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { staffNav } from "../../../business-types/nav.ts";
 import { menuHelp } from "./menu.help.ts";
-import { AddPhotoWindow, MenuList, PhotoWindow, ProductDetail, ProductWindow, NotesWindow, QrWindow, RemoveModal, SearchField, SectionChips, SectionModal, TopTools, AddProduct } from "./menu.sections.tsx";
+import { AddPhotoWindow, MenuList, PhotoWindow, ProductDetail, ProductWindow, NotesWindow, QrWindow, RemoveModal, SearchField, SectionChips, SectionModal, SectionsWindow, TopTools, AddProduct } from "./menu.sections.tsx";
 import type { ViewProps } from "./menu.view.shared.ts";
 import styles from "./menu.module.css";
 
@@ -27,6 +27,7 @@ export function MenuPhone({ t, language, rtl, s }: ViewProps) {
           : <ProductDetail t={t} language={language} s={s} touch back={{ rtl }} />}
       </m.div>
       <ProductWindow t={t} language={language} s={s} touch />
+      <SectionsWindow t={t} language={language} s={s} touch />
       <SectionModal t={t} language={language} s={s} touch />
       <RemoveModal t={t} s={s} touch />
       <AddPhotoWindow t={t} s={s} touch />

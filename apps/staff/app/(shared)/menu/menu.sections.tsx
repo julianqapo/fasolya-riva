@@ -1,11 +1,11 @@
 // apps/staff/app/(shared)/menu/menu.sections.tsx — the Menu page's parts, as designed in parked/apple-design/studio.html
-// (owner, 2026-11-27); each view arranges them: the search, + Section and + Product at the end of the top bar; the sections
+// (owner, 2026-11-27); each view arranges them: the search, Sections and + Product at the end of the top bar; the sections
 // as chips (All, then each; the chosen one can be renamed); the products as the shared Table (large screen: Product,
 // Section, Kind, Price, Kitchen cost, In stock, Off; 50 at a time, sorted by the heading tapped) or a list (tablet, phone);
 // the chosen product in the detail column (its photos, its name in each language, its money, On sale, Remove, Change
 // price, Edit); and the windows (the product, a section, removing, adding a photo, one photo, the menu's QR code). Props in, callbacks out; no data access.
 import { AnimatePresence, m } from "motion/react";
-import { ImageOff, ImagePlus, ChefHat, ChevronDown, ChevronLeft, ChevronRight, Package, Pencil, Plus, TriangleAlert, Trash2, UtensilsCrossed, FolderPlus, Languages, Copy, Download, MessageSquareText, X, QrCode as QrIcon } from "lucide-react";
+import { ImageOff, ImagePlus, ChefHat, ChevronDown, ChevronLeft, ChevronRight, Package, Plus, TriangleAlert, Trash2, UtensilsCrossed, FolderPlus, FolderCog, Languages, Copy, Download, MessageSquareText, X, QrCode as QrIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -36,7 +36,7 @@ type P = { t: T; language: Language; s: MenuState; touch: boolean };
 const money = (s: MenuState, language: Language, n: number) => formatMoney(n, s.currency.code, language);
 const qty = (n: number, language: Language) => formatNumber(n, language, Number.isInteger(n) ? 0 : 3);
 
-/** The search, + Section and + Product, small, at the end of the top bar (large screen, tablet); the phone has the search
+/** The search, Sections and + Product, small, at the end of the top bar (large screen, tablet); the phone has the search
  *  above its list and the two buttons in its row. */
 export function TopTools({ t, s, search = true, add = true }: Pick<P, "t" | "s"> & { search?: boolean; add?: boolean }) {
   return (
@@ -45,8 +45,8 @@ export function TopTools({ t, s, search = true, add = true }: Pick<P, "t" | "s">
       <MenuQrButton t={t} s={s} />
       <Button className={styles.small} data-help="menu-notes" onClick={(e) => s.openNotes(e.currentTarget.getBoundingClientRect())}>
         <Icon icon={MessageSquareText} />{t("notes.button")}</Button>
-      <Button className={styles.small} data-help="section-add" onClick={(e) => s.openSection(null, e.currentTarget.getBoundingClientRect())}>
-        <Icon icon={FolderPlus} />{t("section.add")}</Button>
+      <Button className={styles.small} data-help="sections-manage" onClick={(e) => s.openSections(e.currentTarget.getBoundingClientRect())}>
+        <Icon icon={FolderCog} />{t("sections.button")}</Button>
       {add && <AddProduct t={t} s={s} />}
     </div>
   );
@@ -72,7 +72,8 @@ export function SearchField({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?
   );
 }
 
-/** The sections as chips under the top bar: All, then each; the chosen one orange, with a pencil to rename or remove it. */
+/** The sections as chips under the top bar: All, then each; the chosen one orange. They are added, renamed and removed in
+ *  the Sections window (owner, 2026-12-13: the pencil beside the chosen chip was found by nobody). */
 export function SectionChips({ t, s }: Pick<P, "t" | "s">) {
   const on = s.query.trim() ? -1 : s.section?.id ?? null;
   return (
@@ -82,10 +83,6 @@ export function SectionChips({ t, s }: Pick<P, "t" | "s">) {
         <button key={x.id} type="button" className={styles.chip} aria-pressed={on === x.id} data-help="section-pick" onClick={() => s.pickSection(x.id)}>
           {isolate(s.name(x.name))}</button>
       ))}
-      {s.section && !s.query.trim() && (
-        <button type="button" className={styles.chipEdit} aria-label={t("section.edit")} title={t("section.edit")} data-help="section-edit"
-          onClick={(e) => s.openSection(s.section, e.currentTarget.getBoundingClientRect())}><Icon icon={Pencil} size={14} /></button>
-      )}
       <div className={styles.saleFilter}><SaleFilter t={t} s={s} /></div>
     </div>
   );
@@ -404,7 +401,7 @@ export function SectionModal({ t, language, s, touch }: P) {
   const existing = f?.id != null ? s.sections.find((x) => x.id === f.id) ?? null : null;
   return (
     <Modal help={{ of: menuWindows.windows.section, t }} open={f !== null} onClose={s.closeSection} title={t(existing ? "section.edit" : "section.add")} icon={FolderPlus}
-      context={t("title")} closeLabel={t("close")} origin={f?.from}
+      context={t("sections.title")} closeLabel={t("close")} origin={f?.from} back={{ label: t("back"), onBack: s.closeSection }}
       footer={<div className={styles.actions}>
         {existing && (
           <Button variant="quietDanger" touch={touch} data-help="section-remove" disabled={s.busy || existing.count > 0}
@@ -423,6 +420,32 @@ export function SectionModal({ t, language, s, touch }: P) {
           </Reveal>
         </div>
       )}
+    </Modal>
+  );
+}
+
+/** Sections (owner, 2026-12-13): every section with how many products it holds; a tap opens it to rename or remove it (the
+ *  section window, with Back to this list), and Add section makes a new one. */
+export function SectionsWindow({ t, language, s, touch }: P) {
+  return (
+    <Modal help={{ of: menuWindows.windows.sections, t }} open={s.sectionsOpen} onClose={s.closeSections} title={t("sections.title")} icon={FolderCog}
+      context={t("title")} closeLabel={t("close")} origin={s.sectionsFrom}
+      footer={<div className={styles.actions}>
+        <Button variant="primary" touch={touch} data-help="section-add" onClick={(e) => s.openSection(null, e.currentTarget.getBoundingClientRect())}>
+          <Icon icon={Plus} />{t("section.add")}</Button>
+      </div>}>
+      {s.sections.length === 0
+        ? <p className={styles.hint}>{t("sections.empty")}</p>
+        : <div className={styles.inset}>
+            {s.sections.map((x) => (
+              <button key={x.id} type="button" className={styles.insetRow} data-help="section-open"
+                onClick={(e) => s.openSection(x, e.currentTarget.getBoundingClientRect())}>
+                <span className={styles.rowText}><span className={styles.cellName}>{isolate(s.name(x.name))}</span>
+                  <span className={styles.subCell}>{t("sections.count", { n: x.count })}</span></span>
+                <span className={styles.chev}><Icon icon={LANGUAGES[language].dir === "rtl" ? ChevronLeft : ChevronRight} size={16} /></span>
+              </button>
+            ))}
+          </div>}
     </Modal>
   );
 }

@@ -76,7 +76,7 @@
   "help.section_add.summary": "ܡܘܣܦ ܡܢܬܐ، ܐܝܟ ܒܝܬ ܛܒܚܐ ܐܘ ܡܫܬܝܢ̈ܐ.",
   "help.section_add.step.1": "ܟܬܘܒ ܫܡܗ ܘܕܘܫ ܥܠ ܐܘܣܦ ܡܢܬܐ.",
   "help.section_add.step.2": "ܟܠ ܡܢܬܐ ܡܨܝܐ ܠܡܛܒܥ ܒܡܛܒܥܬܐ ܕܝܠܗ.",
-  "help.section_edit.summary": "ܡܫܚܠܦ ܫܡܐ ܕܡܢܬܐ ܦܬܝܚܬܐ ܐܘ ܫܩܠ ܠܗ.",
+  "help.section_edit.summary": "ܦܬܚ ܠܡܢܬܐ ܠܫܘܚܠܦ ܫܡܗ ܐܘ ܠܫܩܠܗ.",
   "help.section_edit.step.1": "ܫܚܠܦ ܫܡܐ ܘܕܘܫ ܥܠ ܢܛܘܪ.",
   "help.section_edit.step.2": "ܫܩܠܐ ܦܠܚ ܒܠܚܘܕ ܟܕ ܡܢܬܐ ܣܦܝܩܬܐ.",
   "help.section_save.title": "ܢܛܘܪ (ܡܢܬܐ)",
@@ -215,5 +215,11 @@
   "why.no_stock": "ܡܕܡ ܠܐ ܒܐܘܨܪܐ",
   "help.sale.title": "ܠܙܒܢܐ ܐܘ ܠܐ",
   "help.sale.summary": "ܡܚܘܐ ܟܠ ܡܐܢܐ، ܐܘ ܗܢܘܢ ܕܠܙܒܢܐ ܒܠܚܘܕ، ܐܘ ܗܢܘܢ ܕܠܐ ܠܙܒܢܐ.",
-  "help.sale.step.1": "ܡܐܢܐ ܕܠܐ ܠܙܒܢܐ ܐܡܪ ܥܠܬܐ: ܕܠܐ ܛܝܡܐ، ܕܠܐ ܢܦܩܬܐ ܐܘ ܕܠܐ ܐܘܨܪܐ. ܬܪܘܨ ܠܗ ܘܡܙܕܒܢ."
+  "help.sale.step.1": "ܡܐܢܐ ܕܠܐ ܠܙܒܢܐ ܐܡܪ ܥܠܬܐ: ܕܠܐ ܛܝܡܐ، ܕܠܐ ܢܦܩܬܐ ܐܘ ܕܠܐ ܐܘܨܪܐ. ܬܪܘܨ ܠܗ ܘܡܙܕܒܢ.",
+  "sections.button": "ܡܢܘ̈ܬܐ",
+  "sections.title": "ܡܢܘ̈ܬܐ",
+  "sections.count": "{n} ܡܐܟܘ̈ܠܬܐ",
+  "sections.empty": "ܠܝܬ ܡܢܘ̈ܬܐ ܥܕܡܐ ܠܗܫܐ. ܕܘܫ ܐܘܣܦ ܡܢܬܐ.",
+  "help.sections.summary": "ܡܚܘܐ ܡܢܘ̈ܬܟ، ܠܡܘܣܦܘ ܐܘ ܠܫܘܚܠܦ ܫܡܐ ܐܘ ܠܫܩܠܐ.",
+  "help.sections.step.1": "ܕܘܫ ܡܢܬܐ ܠܫܘܚܠܦ ܫܡܗ ܐܘ ܠܫܩܠܗ."
 }
