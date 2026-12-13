@@ -292,8 +292,6 @@
   "pay.title": "ܦܘܪܥܢܐ ܐܘܢܠܐܝܢ",
   "pay.provider": "ܚܘܫܒܢܐ",
   "pay.not_set": "ܠܐ ܣܝܡܐ",
-  "pay.secret": "ܐܪܙܐ",
-  "pay.new_secret": "ܐܪܙܐ ܚܕܬܐ",
   "pay.checked": "ܢܣܝܢܐ ܐܚܪܝܐ",
   "pay.passed": "ܩܒܝܠܐ، {date}",
   "pay.refused": "ܠܐ ܩܒܝܠܐ، {date}",
@@ -355,5 +353,8 @@
   "pay.zaincash.hint_test": "ܬܫܡܫܬܐ ܕܢܣܝܢܐ: ܠܐ ܙܘܙ̈ܐ ܫܪܝܪ̈ܐ ܡܬܬܙܝܥܝܢ. ܟܬܒ̈ܐ ܕ ZainCash ܝܗܒܝܢ ܡܘܕܥܢܘܝܬ̈ܐ ܕܢܣܝܢܐ.",
   "pay.fastpay.hint_test": "ܬܫܡܫܬܐ ܕܢܣܝܢܐ: ܕܘܟܬܐ ܕܢܣܝܢܐ ܕ FastPay، ܥܡ ܚܢܘܬܐ ܕܢܣܝܢܐ ܕܝܗܒ ܠܟ. ܠܐ ܙܘܙ̈ܐ ܫܪܝܪ̈ܐ ܡܬܬܙܝܥܝܢ.",
   "pay.qicard.hint_test": "ܬܫܡܫܬܐ ܕܢܣܝܢܐ: ܕܘܟܬܐ ܕܢܣܝܢܐ ܕ Qi Card. ܟܬܒ̈ܘܗܝ ܝܗܒܝܢ ܡܘܕܥܢܘܝܬ̈ܐ ܕܢܣܝܢܐ؛ ܠܐ ܙܘܙ̈ܐ ܫܪܝܪ̈ܐ ܡܬܬܙܝܥܝܢ.",
-  "error.PAY_FIELDS_REQUIRED": "ܡܠܝ ܟܠ ܚܩܠܐ ܐܝܟ ܕܝܗܒ ܠܟ ܡܛܝܒܢܐ ܕܝܠܟ."
+  "error.PAY_FIELDS_REQUIRED": "ܡܠܝ ܟܠ ܚܩܠܐ ܐܝܟ ܕܝܗܒ ܠܟ ܡܛܝܒܢܐ ܕܝܠܟ.",
+  "pay.zaincash.secret": "ܐܪܙܐ ܕܙܒܘܢܐ",
+  "pay.fastpay.secret": "ܡܠܬܐ ܕܐܪܙܐ ܕܚܢܘܬܐ",
+  "pay.qicard.secret": "ܡܠܬܐ ܕܐܪܙܐ"
 }

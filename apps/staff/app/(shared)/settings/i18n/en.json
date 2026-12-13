@@ -299,8 +299,6 @@
   "pay.title": "Online payments",
   "pay.provider": "Account",
   "pay.not_set": "Not set up",
-  "pay.secret": "Secret",
-  "pay.new_secret": "New secret",
   "pay.checked": "Last check",
   "pay.passed": "Accepted, {date}",
   "pay.refused": "Refused, {date}",
@@ -362,5 +360,8 @@
   "pay.zaincash.hint_test": "Test server: no real money moves. ZainCash's documentation gives test logins.",
   "pay.fastpay.hint_test": "Test server: FastPay's staging, with the test store FastPay gives you. No real money moves.",
   "pay.qicard.hint_test": "Test server: Qi Card's sandbox. Its documentation gives test logins; no real money moves.",
-  "error.PAY_FIELDS_REQUIRED": "Fill in every field exactly as your provider gave it."
+  "error.PAY_FIELDS_REQUIRED": "Fill in every field exactly as your provider gave it.",
+  "pay.zaincash.secret": "Client secret",
+  "pay.fastpay.secret": "Store password",
+  "pay.qicard.secret": "Password"
 }

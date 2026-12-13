@@ -415,7 +415,7 @@ function PaymentsCard({ t, language, s, touch }: P) {
               {/* under their label, as the link: an id is one long word, and the check's answer and time share no line well */}
               {Object.keys(PAY_FIELDS[g.provider]).map((k) => (
                 <span key={k} className={styles.cardLink}><span>{t(`pay.f.${k}`)}</span><b dir="ltr">{g.settings[k] || "—"}</b></span>))}
-              <span className={styles.cardLink}><span>{t("pay.secret")}</span><b dir="ltr">{isolate(`••••${g.secretLast4}`)}</b></span>
+              <span className={styles.cardLink}><span>{t(`pay.${g.provider}.secret`)}</span><b dir="ltr">{isolate(`••••${g.secretLast4}`)}</b></span>
               <span className={styles.cardLink}><span>{t("pay.checked")}</span>
                 <b>{g.checkedAt ? t(g.checkPassed ? "pay.passed" : "pay.refused", { date: when(g.checkedAt, language) }) : "—"}</b></span>
               <Switch on={g.enabled} label={t("pay.online", { name })} touch={touch} disabled={s.paySwitching !== null || (!g.enabled && !g.checkPassed)}
@@ -518,7 +518,7 @@ export function BusinessWindows({ t, language, s, touch }: P) {
             {Object.keys(PAY_FIELDS[s.pay.provider]).map((k) => (
               <Input key={`${s.pay.provider}-${k}`} label={t(`pay.f.${k}`)} touch={touch} dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false}
                 maxLength={100} value={s.pay.fields[k] ?? ""} onChange={(e) => s.setPayField(k, e.target.value)} />))}
-            <Input label={t(s.savedPay(s.pay.provider) ? "pay.new_secret" : "pay.secret")} touch={touch} dir="ltr" type="password" autoComplete="off" maxLength={200}
+            <Input label={t(`pay.${s.pay.provider}.secret`)} touch={touch} dir="ltr" type="password" autoComplete="off" maxLength={200}
               value={s.pay.secret} onChange={(e) => s.setPay("secret", e.target.value)} />
           </div>
           {s.savedPay(s.pay.provider) && <p className={styles.hint}>{t("pay.keep_secret", { last4: s.savedPay(s.pay.provider)!.secretLast4 })}</p>}
