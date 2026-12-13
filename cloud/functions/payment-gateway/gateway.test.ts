@@ -72,3 +72,29 @@ test("ZainCash's real test server accepts its published test logins and refuses 
   assert.equal(await zaincashCheck(ZAINCASH_TEST_URL, "758055f4a8044779a35f6ceb69f858b3", "bibLCGTxVAig5To3OLLKPJQMlRR7Pefp"), "ok");
   assert.equal(await zaincashCheck(ZAINCASH_TEST_URL, "758055f4a8044779a35f6ceb69f858b3", "wrongSecretValue123"), "refused");
 });
+
+// What ZainCash's test server answers when a payment starts and when it is asked about one (its documentation shows no
+// sample): printed so the shapes the customer's "Pay online" reads are the real ones. Skipped where it cannot be reached.
+test("ZainCash's test server: a payment started and asked about (its answers printed)", async (t) => {
+  const base = ZAINCASH_TEST_URL;
+  const reach = await fetch(`${base}/oauth2/token`, { method: "POST", signal: AbortSignal.timeout(8000) }).then(() => true, () => false);
+  if (!reach) { t.skip("ZainCash's test server cannot be reached from here"); return; }
+  const tokenRes = await fetch(`${base}/oauth2/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "client_credentials", client_id: "758055f4a8044779a35f6ceb69f858b3",
+      client_secret: "bibLCGTxVAig5To3OLLKPJQMlRR7Pefp", scope: "payment:read payment:write" }) });
+  const token = await tokenRes.json() as Record<string, unknown>;
+  console.log("ZAINCASH token keys", JSON.stringify(Object.keys(token)), "expires_in", token.expires_in);
+  const init = await fetch(`${base}/api/v2/payment-gateway/transaction/init`, { method: "POST",
+    headers: { Authorization: `Bearer ${token.access_token}`, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ language: "en", externalReferenceId: crypto.randomUUID(), orderId: "fasolya-probe-1", serviceType: "Fasolya",
+      amount: { value: 1000, currency: "IQD" }, redirectUrls: { successUrl: "https://go.fasolya.com/pay/ok", failureUrl: "https://go.fasolya.com/pay/no" } }) });
+  const initBody = await init.text();
+  console.log("ZAINCASH init", init.status, initBody.slice(0, 1500));
+  let id: unknown = null;
+  try { const j = JSON.parse(initBody); id = j.transactionId ?? j.id ?? j.data?.transactionId ?? j.data?.id ?? j.transactionDetails?.transactionId; } catch { /* printed */ }
+  if (id) {
+    const q = await fetch(`${base}/api/v2/payment-gateway/transaction/inquiry/${id}`, { headers: { Authorization: `Bearer ${token.access_token}`, Accept: "application/json" } });
+    console.log("ZAINCASH inquiry", q.status, (await q.text()).slice(0, 1500));
+  }
+  assert.ok(init.status < 500, "ZainCash answered the start of a payment");
+});
