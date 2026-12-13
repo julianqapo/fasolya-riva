@@ -4608,9 +4608,11 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
        IF v_max > (SELECT last_value FROM <that sequence>) THEN
          PERFORM setval(pg_get_serial_sequence('<table>', 'id'), v_max);
        END IF;
-   A table another business holds for more than half a second (lock_timeout 500 ms, below deadlock_timeout) fails the step
-   with SWITCH_BUSY and nothing changes; the local server simply calls the step again. So a save of another business is
-   never cancelled by a deadlock, and the business never becomes the cloud's without its counters moved.
+   A table held for more than 2 seconds (lock_timeout 2 s, above deadlock_timeout, 0297) fails the step with SWITCH_BUSY and
+   nothing changes; the local server simply calls the step again. Why above deadlock_timeout: Postgres stops its own cleanup
+   (autovacuum) for a waiting lock only after deadlock_timeout; with half a second (0142) the step gave up whenever the cleanup
+   was on a table. A deadlock cancels the waiter, this step, never another business's save; the business never becomes the
+   cloud's without its counters moved.
    Without this, the cloud can give a new row an id this business already used locally. Example: Riva's shop PC reached
    order line 50,000 while the shared cloud counter was at 20,000; after the switch back her waiter's next line got 20,001,
    which she already had, and every save failed until the counter passed 50,000.

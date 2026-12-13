@@ -66,5 +66,13 @@ SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_l
             WHERE has_function_privilege(r, 'public.fn_move_cloud_counters(bigint)', 'EXECUTE')), 0::bigint,
   'Q13 no login can move the counters itself');
 
+-- 0297: the step waits longer than deadlock_timeout for a table, so Postgres stops its cleanup (autovacuum) instead of the
+-- step failing with SWITCH_BUSY (before 0297: half a second, below the 1 s deadlock_timeout). A business with no rows: no
+-- counter moves. Last in the file: the wait it sets and the table locks it takes last until the ROLLBACK.
+SELECT public.fn_move_cloud_counters(999999999);
+SELECT cmp_ok((SELECT setting::bigint FROM pg_settings WHERE name = 'lock_timeout'), '>',
+              (SELECT setting::bigint FROM pg_settings WHERE name = 'deadlock_timeout'),
+  'Q13 the move waits for a table longer than deadlock_timeout, so the cleanup steps aside (before 0297: 500 ms, it gave up)');
+
 SELECT * FROM finish();
 ROLLBACK;
