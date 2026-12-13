@@ -5,7 +5,7 @@
 // Other changes open a window (bill.windows.tsx). Props in, callbacks out; no data access.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { Ban, ChefHat, Lock, Package, Printer, QrCode, Send, TriangleAlert, Wallet } from "lucide-react";
+import { Ban, ChefHat, Lock, Minus, Package, Plus, Printer, QrCode, Send, Trash2, TriangleAlert, Wallet } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
@@ -19,6 +19,7 @@ import type { BillState } from "./bill.logic.ts";
 import styles from "./bill.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { BackLink } from "@fasolya/ui/components/BackLink";
+import { Reveal } from "@fasolya/ui/components/Reveal";
 import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -90,6 +91,22 @@ export function SectionChips({ t, language, s, phone = false }: Omit<P, "touch" 
   );
 }
 
+/** One less and one more for a dish not sent yet, with how many between; at one, "less" is a bin and takes it off. The same
+ *  on the dish's card, its line under "Not sent yet" and its window (owner, 2026-12-13: "there is no button to increase or
+ *  decrease … so the staff work as fast as possible"); small on the card and the line, which sit in rows of 44px. */
+export function CartStepper({ t, language, s, idProduct, quantity, small = false }: Pick<P, "t" | "language" | "s">
+  & { idProduct: number; quantity: number; small?: boolean }) {
+  return (
+    <span className={`${styles.stepper} ${small ? styles.stepperSmall : ""}`}>
+      <button type="button" className={styles.step} data-help="obvious" aria-label={t(quantity === 1 ? "remove" : "less")}
+        onClick={() => s.addToCart(idProduct, -1)}><Icon icon={quantity === 1 ? Trash2 : Minus} size={small ? 14 : 16} /></button>
+      <span className={`numeric ${styles.stepValue}`}>{formatNumber(quantity, language)}</span>
+      <button type="button" className={styles.step} data-help="obvious" aria-label={t("more_one")}
+        onClick={() => s.addToCart(idProduct, 1)}><Icon icon={Plus} size={small ? 14 : 16} /></button>
+    </span>
+  );
+}
+
 /** The dishes as cards (a picture area, the name, the price); a tap puts one under "Not sent yet". On the phone each card is
  *  compact: a small icon square beside the name and price, so about three times as many dishes fit on the screen. */
 export function DishGrid({ t, language, s, touch = false }: Omit<P, "touch" | "rtl"> & { touch?: boolean }) {
@@ -109,15 +126,24 @@ export function DishGrid({ t, language, s, touch = false }: Omit<P, "touch" | "r
   if (s.products.length === 0) return <div className={styles.empty}><Icon icon={ChefHat} /><p>{t("empty.dishes")}</p></div>;
   return (
     <div className={styles.grid}>
-      {s.products.map((p) => (
-        <button key={p.id} type="button" data-help="picker-dish" className={styles.dish} onClick={() => s.addToCart(p.id)}>
-          <span className={styles.photo}><Icon icon={p.isPrepared ? ChefHat : Package} size={26} /></span>
-          <span className={styles.dishText}>
-            <span className={styles.dishName}>{pickText(p.name, language)}</span>
-            <span className={`numeric ${styles.dishPrice}`}>{money(p.price ?? 0, cur, language)}</span>
-          </span>
-        </button>
-      ))}
+      {s.products.map((p) => {
+        // a dish already under "Not sent yet" shows its stepper under its price; the card itself still adds one
+        const n = s.cart.find((l) => l.idProduct === p.id)?.quantity ?? 0;
+        return (
+          <div key={p.id} className={`${styles.dish} ${n ? styles.dishOn : ""}`}>
+            <button type="button" data-help="picker-dish" className={styles.dishTap} onClick={() => s.addToCart(p.id)}>
+              <span className={styles.photo}><Icon icon={p.isPrepared ? ChefHat : Package} size={26} /></span>
+              <span className={styles.dishText}>
+                <span className={styles.dishName}>{pickText(p.name, language)}</span>
+                <span className={`numeric ${styles.dishPrice}`}>{money(p.price ?? 0, cur, language)}</span>
+              </span>
+            </button>
+            <Reveal show={n > 0} gap={0}>
+              <div className={styles.dishSteps}>{n > 0 && <CartStepper t={t} language={language} s={s} idProduct={p.id} quantity={n} small />}</div>
+            </Reveal>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -141,12 +167,15 @@ export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
             const p = priceOf(l.idProduct);
             return (
               <ListRow key={`c${l.idProduct}`} index={i}>
-                <button type="button" className={styles.row} data-help="cart-line"
-                  onClick={(e) => s.open({ kind: "cart", idProduct: l.idProduct }, e.currentTarget.getBoundingClientRect())}>
-                  <span className={`numeric ${styles.qty}`}>{formatNumber(l.quantity, language)}</span>
-                  <span className={styles.grow}>{p ? pickText(p.name, language) : ""}{l.note && <span className={styles.sub}>{l.note}</span>}</span>
-                  <span className="numeric">{money((p?.price ?? 0) * l.quantity, cur, language)}</span>
-                </button>
+                {/* the stepper at the start, the rest opens the dish's window (its note, take it off) */}
+                <div className={styles.cartRow}>
+                  <CartStepper t={t} language={language} s={s} idProduct={l.idProduct} quantity={l.quantity} small />
+                  <button type="button" className={styles.cartOpen} data-help="cart-line"
+                    onClick={(e) => s.open({ kind: "cart", idProduct: l.idProduct }, e.currentTarget.getBoundingClientRect())}>
+                    <span className={styles.grow}>{p ? pickText(p.name, language) : ""}{l.note && <span className={styles.sub}>{l.note}</span>}</span>
+                    <span className="numeric">{money((p?.price ?? 0) * l.quantity, cur, language)}</span>
+                  </button>
+                </div>
               </ListRow>
             );
           })}

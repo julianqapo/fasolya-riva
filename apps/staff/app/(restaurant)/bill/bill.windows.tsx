@@ -4,7 +4,7 @@
 // pad, what happens to the extra), one money row (cancel it), and closing the bill (payments, parts on the tabs of several
 // people, a write-off, in any mix). Props in, callbacks out; no data access.
 import { useViewOnly } from "@fasolya/ui/view-only";
-import { ArrowRightLeft, Banknote, BadgePercent, Ban, CreditCard, HandCoins, Landmark, Lock, Minus, PackageX, Plus, Receipt, Send,
+import { ArrowRightLeft, Banknote, BadgePercent, Ban, CreditCard, HandCoins, Landmark, Lock, PackageX, Plus, Receipt, Send,
   ShoppingBasket, Smartphone, Trash2, TriangleAlert, Undo2, UserPlus, Users, X, QrCode as QrIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
@@ -20,7 +20,7 @@ import { amountText, formatNumber, groupAmount, ungroupAmount } from "@fasolya/u
 import { pickText } from "@fasolya/services/text";
 import type { DebtRequest, PaymentMethod } from "@fasolya/services/bills";
 import { errorKey, type ExtraWay } from "./bill.logic.ts";
-import { BillColumn, billTitle, money, moneyType, type P } from "./bill.sections.tsx";
+import { BillColumn, billTitle, CartStepper, money, moneyType, type P } from "./bill.sections.tsx";
 import styles from "./bill.module.css";
 import { billWindows } from "./bill.help.ts";
 
@@ -53,13 +53,7 @@ export function CartWindow({ t, language, s, touch }: P) {
         <div className={styles.form}>
           <div className={styles.cartTop}>
             <span className="numeric">{money((p?.price ?? 0) * l.quantity, cur, language)}</span>
-            <div className={styles.stepper}>
-              <button type="button" className={styles.step} data-help="obvious" aria-label={t("less")} onClick={() => s.addToCart(l.idProduct, -1)}>
-                <Icon icon={l.quantity === 1 ? Trash2 : Minus} size={16} /></button>
-              <span className={`numeric ${styles.stepValue}`}>{formatNumber(l.quantity, language)}</span>
-              <button type="button" className={styles.step} data-help="obvious" aria-label={t("more_one")} onClick={() => s.addToCart(l.idProduct, 1)}>
-                <Icon icon={Plus} size={16} /></button>
-            </div>
+            <CartStepper t={t} language={language} s={s} idProduct={l.idProduct} quantity={l.quantity} />
           </div>
           <Input label={t("note")} touch={touch} maxLength={200} value={l.note} onChange={(e) => s.setCartNote(l.idProduct, e.target.value)} />
           {/* a saved note tapped is added to the dish's note (a second tap leaves it once) */}
