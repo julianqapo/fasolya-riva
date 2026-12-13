@@ -67,14 +67,10 @@ button, input, select, textarea { font: inherit; }
 :dir(rtl), :dir(rtl)::before, :dir(rtl)::after { letter-spacing: 0 !important; }
 button, label, nav a { font-weight: 500; }
 
-/* Respect the device's and the app's "reduce animations" setting (ui-instructions.txt section 6). */
+/* Respect the device's "reduce motion" setting (ui-instructions.txt section 6). */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important; }
-}
-/* one run only: a looping animation (spinner, pulse) at 0.01ms would flicker */
-:root[data-reduce-motion] *, :root[data-reduce-motion] *::before, :root[data-reduce-motion] *::after {
-  transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
 }
 
 /* PANEL ROW (the owner, 2026-11-27: "closing a component does not help if its space stays unused"): parts side by side

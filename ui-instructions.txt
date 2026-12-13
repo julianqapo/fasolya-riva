@@ -179,7 +179,7 @@ animated smoothly. Built once in the shared `Panel` and `AppShell`. (CLAUDE.md s
       `--accent-primary-text`, and its icon square in `--accent-primary` with `--on-accent-primary`; counts are small
       `--accent-primary` pills;
     - at the bottom, the user card (avatar, name, role) on `--bg-canvas`, radius `12px`. Tapped, it opens a small menu:
-      Light / Dark / Automatic, the language, Reduce animations, and Log out (CLAUDE.md STRICT SCREEN RULES 9).
+      Light / Dark / Automatic, the language, and Log out (CLAUDE.md STRICT SCREEN RULES 9).
   - The page: the rest of the width. Its **top bar**: `52px`, `--bg-surface`, a hairline under it: the page's title
     (`15px`, weight `600`) with one line under it (`12px`, `--text-secondary`), then the page's own tools (a segmented
     filter, search), then the `?` at its end (CLAUDE.md section 7). When they do not fit on one line, the tools take a
@@ -198,7 +198,7 @@ animated smoothly. Built once in the shared `Panel` and `AppShell`. (CLAUDE.md s
   than the page; a bar that shows something, the Bill's total, draws its own card: `--bg-card`, radius `16px`, `--elev-3`)
   above a frosted tab bar (`--bg-surface` at 80% with a
   blur, a hairline on top): the first four pages with their names, and More (the other pages, Light / Dark /
-  Automatic, the language, Reduce animations and Log out, as a sheet); the chosen tab's icon sits on an
+  Automatic, the language and Log out, as a sheet); the chosen tab's icon sits on an
   `--accent-primary` pill. Touch targets at least `48px`. Why: a waiter holding the phone in one hand reaches the pages
   and "Send" with the thumb.
 
@@ -336,7 +336,8 @@ Define all motion in one file (`motion.ts` plus CSS variables). Nothing may use 
 - Keep animations interruptible. If the user taps during a transition, it responds immediately and never queues up.
 - Respect `prefers-reduced-motion`. Replace movement, scale, blur and glow with simple 120ms fades, and remove the count-up and stagger effects.
 - Never animate during order entry in a way that delays a tap. Visual feedback appears within 100ms.
-- Provide a "reduce animations" switch in settings for low-end devices, even if the OS setting is off.
+- The device's own "reduce motion" setting is the one switch: the app has none of its own (owner, 2026-12-13; replaced: a
+  "Reduce animations" switch in the user card, for low-end devices).
 
 ## 7. Zero-training help system
 Goal: anyone can use the app with no training.

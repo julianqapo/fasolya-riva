@@ -13,10 +13,10 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `stored.ts` — a remembered value read without a hydration mismatch (the built page and the first frame use the
   fallback; `boot.ts` already drew the remembered theme and language before the first frame).
 - `useLayoutClass.ts` — phone, tablet or desktop, live; only `page.tsx` files use it to pick their view.
-- `reduce-motion.tsx` — `ReduceMotionProvider` and the "Reduce animations" switch (in the user card's window): remembered on
-  the device, drawn before the first frame by `boot.ts` (`data-reduce-motion` on `<html>`), so base.css shortens every
-  CSS animation and Framer Motion keeps only its fades. `useReduceMotion()` is true when the switch or the device's
-  setting is on. Why: low-end tablets stay smooth, and people who get dizzy from movement can turn it off.
+- `reduce-motion.tsx` — `ReduceMotionProvider`: when the device's own reduce motion setting is on, base.css shortens every
+  CSS animation and Framer Motion keeps only its fades; `useReduceMotion()` says whether it is on. Why: people who get
+  dizzy from movement turn it on once for every app. (Replaced 2026-12-13, owner: a "Reduce animations" switch of the
+  app's own in the user card's window.)
 - `install-state.tsx` — `InstallProvider` (the app's name, an optional line before the steps, and `audience`: "staff" or
   "customer", whose words the install window and the push switch use: new orders, or your own order) and `useInstall()`:
   whether this device can still install the app (not opened as the installed app, `isStandalone`), which case this
@@ -38,7 +38,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   bar with Not now and Install. Why a line and not a floating card: the card covered the Floor's Open bill button. The
   app's icon is the shared `AppLogo`. The install files of each business type are in `apps/staff/public/types/<type>/`, chosen by
   the address (docs/staff/business-types/restaurant.md).
-- `PushSwitch` — "Notifications on this device" in the user card's window, drawn like Reduce animations, with one line
+- `PushSwitch` — "Notifications on this device" in the user card's window, a grey row with the switch at its end, with one line
   saying what it does now (on; off; blocked in the browser; install first on iPhone and iPad, where tapping opens the
   install guide; not available). The app's own hook gives its state (`apps/staff/app/staff-push.ts`). Its "off" line is the
   customer's own ("Know when your order is ready") under an `audience: "customer"` install state. The customer app draws
@@ -89,11 +89,11 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   whose chosen tab's icon sits on an orange pill. `width="reading"` centers a reading page at 896px; working pages use
   the full width. (Replaced 2026-11-27: the bright look's header band and rounded 272px side menu.)
 - `AppShell` `account` — on signed-in pages, the user card at the bottom of the side menu says who is signed in; tapped,
-  it opens a window with the look, the language, Reduce animations and Log out (an avatar only on the rail). The staff
+  it opens a window with the look, the language and Log out (an avatar only on the rail). The staff
   app passes it through `apps/staff/app/staff-shell.tsx` (`StaffShell`), so no page forgets it; its help is
   `signOutHelp` (`help.ts`), required by the help check on every page that uses `StaffShell`.
 - `AppearanceCard` — in the user card's window (and the phone's More): the business's themes (Light, Dark) and
-  "Automatic" as one segmented switch (one radio group), the chosen one raised and named; "Reduce animations" (a switch); the language.
+  "Automatic" as one segmented switch (one radio group), the chosen one raised and named; the language.
 - `PreferencesBar` — the theme and the language in their own card, two labelled rows split by a line, for pages outside
   the menu (the login);
   the same choices as the user card's window, saved in this browser (`fasolya:appearance`, `fasolya:language`). A
@@ -276,7 +276,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 ## Checked
 - 2026-11-26, the motion page (a preview page, removed 2026-12-13 with Design, owner): rows added one and eight at a time, removed,
   sorted; statuses changed; the total counting; the message at the top (desktop) and above the action bar (phone);
-  loading placeholders; moving between Design and Motion; "Reduce animations" on and off; desktop, tablet portrait
+  loading placeholders; the device's reduce motion setting on and off; desktop, tablet portrait
   and phone; Arabic and English; no console errors.
 - `npm run check`: types, and the tests of `theme.ts`, `boot.ts`, `layout-class.ts`, `monogram.ts`, `savedMode` and `choiceFor`.
 - In the browser (the design page, below), 2026-11-26: desktop, tablet portrait and phone; Arabic right to left and

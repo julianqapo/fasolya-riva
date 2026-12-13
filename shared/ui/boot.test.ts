@@ -47,14 +47,13 @@ test("nothing chosen yet: the device's own language when the app has it, else Ar
   assert.equal(boot({}, false, undefined, ["fr-FR", "de"]).lang, "ar", "none of ours: Arabic");
   assert.equal(boot({ [STORAGE.language]: "ar" }, false, undefined, ["en-US"]).lang, "ar", "a choice made on this device always wins");
   assert.equal(boot({ [STORAGE.language]: "en" }, false, "ar", ["ku"]).lang, "ar", "an address that names its language wins over both");
-  assert.equal(boot({ [STORAGE.reduceMotion]: "1" }, false).reduce, true, "no navigator at all: the rest is still drawn");
+  assert.equal(boot({}, false).theme, "light", "no navigator at all: the rest is still drawn");
   // the app's own pick, after the first frame, is the same as the script's
   for (const tags of [["en-CA"], ["ckb-IQ"], ["KU"], ["syr"], ["fr", "de"], [], ["ar_IQ"]])
     assert.equal(deviceLanguage(tags), boot({}, false, undefined, tags).lang, tags.join(","));
 });
-test("the device's Reduce animations switch is drawn first too", () => {
-  assert.equal(boot({ [STORAGE.reduceMotion]: "1" }, false).reduce, true);
-  assert.equal(boot({ [STORAGE.reduceMotion]: "0" }, false).reduce, undefined);
+test("an old Reduce animations choice left on a device no longer changes anything (removed 2026-12-13, owner)", () => {
+  assert.equal(boot({ "fasolya:reduce-motion": "1" }, false).reduce, undefined);
 });
 test("breakpoints: phone below 768, tablet below 1200, desktop from 1200", () => {
   assert.deepEqual([375, 767, 768, 1199, 1200, 1920].map(layoutClassFor), ["phone", "phone", "tablet", "tablet", "desktop", "desktop"]);

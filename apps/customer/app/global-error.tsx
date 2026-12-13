@@ -21,7 +21,7 @@ const css = [motionCss(), themesCss(themes)].join("\n");
 export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
   useEffect(() => {
     console.error("[customer] the app crashed", error);   // for the developer (CLAUDE.md section 9)
-    new Function(bootScript(themes))();   // the theme and "Reduce animations" remembered on this device, put on <html>
+    new Function(bootScript(themes))();   // the theme and language remembered on this device, put on <html>
   }, [error]);
   return (
     <html lang="ar" dir="rtl" data-theme={themes.defaultLight.id} suppressHydrationWarning>

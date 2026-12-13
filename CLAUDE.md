@@ -1244,7 +1244,7 @@ One line each; the full rule with its why is below in this section (and section 
 7. **DEPTH AND SHADOWS:** soft, thin shadows (`--elev-1..4` only, with the `1px` hairline); hover lifts a card a
    little, press sinks it; no 3D tilt, no gradients, no raw shadows.
 8. **NOTHING POPS IN:** every appear, disappear, grow, shrink or switch animates (`Reveal`, `SmoothHeight`, motion
-   tokens; only `transform` and `opacity`); `prefers-reduced-motion` and the in-app setting respected.
+   tokens; only `transform` and `opacity`); `prefers-reduced-motion` respected.
 9. **CHOICES EVERYWHERE, REMEMBERED:** theme and language can be changed on every screen (signed in: the user card at
    the bottom of the side menu, or More on the phone; the login: its own row), saved in the browser (and on the account
    once signed in).
@@ -1460,7 +1460,7 @@ error line pops in (rule 8), a window with two fields spaces them (rule 25), and
   - The **side menu** (Blanc's): white, a hairline on its edge; at the top the business's initials in an orange square
     beside its name, its type and city under it; small grey section titles; each page with its icon in a small grey
     square, the chosen page tinted orange with its icon square in orange; counts as orange pills; the user card at the
-    bottom (who is signed in; tapped, it opens theme, language, Reduce animations and Log out).
+    bottom (who is signed in; tapped, it opens theme, language and Log out).
   - Each **page**: a slim top bar (title, one line on what the page is for, the page's own tools such as a filter or
     search, and the `?` at its end), then its parts **edge to edge**: no outer margin, no gaps, no floating cards;
     parts side by side are split by a hairline (a list beside its detail column). Content inside a part (dishes,
@@ -1577,8 +1577,8 @@ error line pops in (rule 8), a window with two fields spaces them (rule 25), and
   slides and fades (`shared/ui/components/Reveal.tsx`); a plain `{condition && …}` that makes
   something pop in is a bug (owner, 2026-11-26, repeated); hover and 3D depth as in THREE APPS, ONE PER SCREEN above. Use the shared motion
   tokens only. Animate only `transform` and `opacity`, and
-  stay at 60fps on low-end tablets. Respect `prefers-reduced-motion` and the in-app
-  "reduce animations" setting. Full spec: `ui-instructions.txt` section 6.
+  stay at 60fps on low-end tablets. Respect `prefers-reduced-motion`, the device's own
+  setting (the app has no switch of its own: owner, 2026-12-13). Full spec: `ui-instructions.txt` section 6.
 - Modal animation (shared `Modal`, every modal): it starts as a tiny point of light, stretches
   into a thin line of light, then expands into the full modal, like a sci-fi movie; closing plays
   it in reverse, faster. Exact timings: `ui-instructions.txt` section 5.
@@ -1760,7 +1760,7 @@ know without watching the screen.
     count;
   - the cards stack from the top: under the status bar on the phone, under the bell on large screens;
   - they grow out of the bell when it is tapped and settle one after another, and shrink back into it when the person
-    taps outside; only opening animates, not each answer; `prefers-reduced-motion` and the in-app setting turn it off;
+    taps outside; only opening animates, not each answer; `prefers-reduced-motion` turns it off;
   - no header, no Close, no footer band (the one exception to CLEAR HEADERS, section 6);
   - built once in `shared/ui/` as its own component (not the shared `Modal`), used by every page.
   Why: people know notifications from their phone; a window around them, or cards rising from the bottom, looked

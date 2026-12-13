@@ -144,7 +144,7 @@
 .tabActive { color: var(--accent-primary-text); }
 .tabActive .tabIcon { background: var(--accent-primary); color: var(--on-accent-primary); }
 
-/* ---------- the look, the language and Reduce animations (AppearanceCard), in the user card's window ---------- */
+/* ---------- the look and the language (AppearanceCard), in the user card's window ---------- */
 .appearance { display: grid; gap: 12px; }
 .appearanceHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .appearanceTitle { font-size: 13px; color: var(--text-muted); font-weight: 500; }
@@ -156,14 +156,4 @@
   transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 .segmentOption[aria-checked="true"] { background: var(--bg-card); box-shadow: var(--elev-1); font-weight: 600; }
 .segmentOption:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 12px;
-  border-radius: 10px; border: 0; background: var(--bg-canvas); color: var(--text-primary);
-  cursor: pointer; font-weight: 500; text-align: start; }
-.switch:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.track { position: relative; flex: none; width: 40px; height: 24px; border-radius: 999px; background: var(--border-input); }
-.thumb { position: absolute; top: 2px; inset-inline-start: 2px; width: 20px; height: 20px; border-radius: 50%;
-  background: var(--bg-card); box-shadow: var(--elev-1); transition: transform var(--dur-fast) var(--ease-out); }
-.on .track { background: var(--accent-primary); }
-.on .thumb { transform: translateX(16px); }
-:global([dir="rtl"]) .on .thumb { transform: translateX(-16px); }
 .language { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border-input); background: var(--bg-canvas); color: var(--text-primary); }

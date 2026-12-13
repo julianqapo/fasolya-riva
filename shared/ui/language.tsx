@@ -32,7 +32,7 @@ export function LanguageProvider({ businessType, shopPc = false, fixed, onChoose
     setLanguage(l) {
       store(l);
       // the text cross-fades in 200ms while the layout mirrors, instead of jumping (ui-instructions.txt section 6)
-      if (!document.documentElement.hasAttribute("data-reduce-motion") && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
         document.querySelector("main")?.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
       onChoose?.(l);
     },

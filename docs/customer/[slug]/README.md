@@ -58,7 +58,7 @@ As drawn in the studio (Fresh):
 - **Nothing changes at once (owner, 2026-12-07):** switching list / cards or the section slides the new dishes in, and
   the chosen chip's orange (the rail's tint on large screens) and How you order's raised part glide to the new choice; the
   − and the count slide in as the pill grows, and a new count slides over the old one; the chosen dot grows; the big
-  window opens with its light. With Reduce animations, a short fade.
+  window opens with its light. With the device's reduce motion setting, a short fade.
 - **An empty order** shows a bag, "Your order is empty" and "Tap a dish to add it to your order." (the shared `Empty`).
   Why: on a large screen the order column is a third of the screen, and one small grey line in it looked unfinished.
 

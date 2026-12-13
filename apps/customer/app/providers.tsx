@@ -1,7 +1,7 @@
 "use client";
 // apps/customer/app/providers.tsx — what every customer page runs inside: Framer Motion loaded the light way
 // (LazyMotion, domMax for layout animations), the theme and language (saved on the account once signed in:
-// session.tsx), "Reduce animations", the toasts, the customer services (services.container.ts), who is signed in, and the
+// session.tsx), animations that follow the device's reduce motion setting, the toasts, the customer services (services.container.ts), who is signed in, and the
 // install state with its one install window (shared InstallGuide, the customer's own words). It also starts the service
 // worker (public/sw.js), which shows push notifications (CLAUDE.md section 8).
 import { useEffect, useState, type ReactNode } from "react";

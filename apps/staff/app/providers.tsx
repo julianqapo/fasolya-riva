@@ -1,7 +1,7 @@
 "use client";
 // apps/staff/app/providers.tsx — what every staff page runs inside: Framer Motion loaded the light way (LazyMotion,
 // CLAUDE.md section 6; domMax because lists and the navigation move rows with layout animations), the user's theme
-// from the business type's list (saved on their own staff row: AccountChoices in session.tsx), the user's language (saved there too), "Reduce animations", the toasts, the services
+// from the business type's list (saved on their own staff row: AccountChoices in session.tsx), the user's language (saved there too), animations that follow the device's reduce motion setting, the toasts, the services
 // (services.container.ts), who is signed in (session.tsx), and the guard that shows nothing but the login page to a
 // device that is not signed in (auth-gate.tsx); installing the app (staff-install.tsx) and the offline screen
 // (shared/ui/components/AppStatus.tsx), on every screen, the login included; on a shop PC, the move back to the cloud

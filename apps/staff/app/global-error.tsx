@@ -19,7 +19,7 @@ import styles from "./error.module.css";
 export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
   useEffect(() => {
     console.error("[staff] the app crashed", error);   // for the developer (CLAUDE.md section 9)
-    new Function(boot)();   // the theme and "Reduce animations" remembered on this device, put on <html>
+    new Function(boot)();   // the theme and language remembered on this device, put on <html>
   }, [error]);
   return (
     <html lang="ar" dir="rtl" data-theme={themes[APP_TYPE].defaultLight.id} suppressHydrationWarning>

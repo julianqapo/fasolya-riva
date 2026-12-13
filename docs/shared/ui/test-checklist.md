@@ -85,7 +85,7 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Page change and the sliding menu highlight: smooth; a tap during a transition answers at once.
 - [ ] Theme change: colours fade in 0.25s, nothing moves.
 - [ ] A tap shows a response within 0.1s (press, spinner); no animation delays a tap.
-- [ ] "Reduce animations" on, and the device's own reduced-motion setting on: only short fades, no lift, no
+- [ ] The device's own reduced-motion setting on: only short fades, no lift, no
       flicker of spinners or pulses, the toast's time line hidden.
 
 ## 6. Accessibility

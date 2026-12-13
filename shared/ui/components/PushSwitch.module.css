@@ -1,5 +1,5 @@
 /* shared/ui/components/PushSwitch.module.css — the notifications switch in the user card's window, drawn like the
-   "Reduce animations" row above it (AppShell.module.css .switch): a grey row, the words first, the switch at the end. */
+   other rows of the user card's window: a grey row, the words first, the switch at the end. */
 .box { display: grid; gap: 4px; }
 .row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; border-radius: 10px;
   background: var(--bg-canvas); color: var(--text-secondary); }

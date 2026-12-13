@@ -14,5 +14,4 @@
 .danger .progress { background: var(--danger); }
 @keyframes shrink { to { transform: scaleX(0); } }
 /* reduced motion: the line would empty at once, so it is not shown */
-:global(:root[data-reduce-motion]) .progress { display: none; }
 @media (prefers-reduced-motion: reduce) { .progress { display: none; } }
