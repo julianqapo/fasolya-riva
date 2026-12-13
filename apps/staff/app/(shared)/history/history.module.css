@@ -66,3 +66,15 @@
 /* who joined could not be read (no internet on a hybrid shop PC): one line above the list */
 .note { flex: none; display: flex; gap: 8px; align-items: center; margin: 0; padding: 12px 16px; font-size: 13px; color: var(--accent-highlight-text);
   background: var(--accent-highlight-tint); border-bottom: 1px solid var(--border-hairline); }
+/* the bill's three groups, told apart at a glance (owner, 2026-12-13: "everything is one colour"): items orange, payments
+   green, debts raspberry; each title has its coloured icon, each row a coloured strip at its start (a border, so it follows the reading side) and its amount in the colour */
+.groupHead { display: flex; align-items: center; gap: 8px; padding: 16px 16px 8px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.groupIcon { display: grid; place-items: center; inline-size: 24px; block-size: 24px; border-radius: 6px; }
+.items .groupIcon { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
+.paid .groupIcon { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
+.debt .groupIcon { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
+.line.items { border-inline-start: 3px solid var(--accent-primary); }
+.line.paid { border-inline-start: 3px solid var(--accent-secondary); }
+.line.debt { border-inline-start: 3px solid var(--accent-highlight); }
+.paid .amountTone { color: var(--accent-secondary-text); }
+.debt .amountTone { color: var(--accent-highlight-text); }

@@ -5,7 +5,8 @@
 // window (the days, the final total's range, a dish). Props in, callbacks out.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { ChevronLeft, ChevronRight, ClipboardList as History, SlidersHorizontal, TriangleAlert, WifiOff } from "lucide-react";
+import { Banknote, ChevronLeft, ChevronRight, ClipboardList as History, HandCoins, SlidersHorizontal, TriangleAlert, UtensilsCrossed, WifiOff, type LucideIcon } from "lucide-react";
+import type { BillMoney as Money } from "@fasolya/services/bills";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
@@ -42,6 +43,15 @@ const who = (t: T, s: HistoryState, b: HistoryBill) => {
   const names = [...new Set([...(s.guestsOf(b.id) ?? []).map((n) => n ?? t("guests.deleted")), ...b.debtors])];
   return names.length ? names.map(isolate).join(", ") : s.guestsOf(b.id) ? t("guests.none") : "—";
 };
+/** Which group a money row belongs to: what was paid (payments, change, money back, tips) or what was left unpaid (debts, what
+ *  came off them, debts paid later, write-offs). Why two groups: in one list a debt and a payment looked the same. */
+const DEBT_KINDS = ["debt", "debt_payment", "debt_write_off", "write_off"];
+const isDebt = (m: Money) => !m.isChange && DEBT_KINDS.includes(m.type);
+/** A group's title with its coloured icon: orange items, green payments, raspberry debts, so each is told apart at a glance. */
+function GroupHead({ icon, label, tone }: { icon: LucideIcon; label: string; tone: "items" | "paid" | "debt" }) {
+  return <div className={`${styles.groupHead} ${styles[tone]}`}><span className={styles.groupIcon}><Icon icon={icon} size={14} /></span>{label}</div>;
+}
+
 /** Open, unpaid (a debt still owed) or paid: the word under the total. */
 const state = (b: HistoryBill) => (!b.isClosed ? "open" : b.owed > 0 ? "owed" : "paid");
 
@@ -167,23 +177,34 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
         {s.detailError && !d && <Failed t={t} text={s.detailError} retry={s.retryDetail} touch={touch} />}
         {!d && !s.detailError && [0, 1, 2].map((i) => <div key={i} className={styles.line}><Skeleton height={20} radius={6} /></div>)}
         {d && <>
-          <div className={styles.sec}>{t("items")}</div>
+          <GroupHead icon={UtensilsCrossed} label={t("items")} tone="items" />
           {d.lines.length === 0 && <div className={styles.line}><span className={styles.subCell}>{t("no_items")}</span></div>}
           {d.lines.map((l) => (
-            <div key={l.id} className={styles.line}><span>{formatNumber(l.quantity, language)} × {isolate(pickText(l.name, language))}</span>
+            <div key={l.id} className={`${styles.line} ${styles.items}`}><span>{formatNumber(l.quantity, language)} × {isolate(pickText(l.name, language))}</span>
               <span className="numeric">{amount(l.quantity * l.price)}</span></div>
           ))}
-          {d.discount && <div className={styles.line}><span className={styles.subCell}>{t("discount")}</span><span className="numeric">−{amount(d.total - d.finalTotal)}</span></div>}
+          {d.discount && <div className={styles.line}><span className={styles.subCell}>{t("discount")}</span><span className="numeric" dir="ltr">−{amount(d.total - d.finalTotal)}</span></div>}
           <div className={styles.line}><b>{t("col.total")}</b><b className="numeric">{amount(d.finalTotal)}</b></div>
-          <div className={styles.sec}>{t("money")}</div>
+          {(["paid", "debt"] as const).map((tone) => {
+            const rows = d.money.filter((m) => !m.isReversal && isDebt(m) === (tone === "debt"));
+            return rows.length === 0 ? null : (
+              <div key={tone}>
+                <GroupHead icon={tone === "debt" ? HandCoins : Banknote} label={t(tone === "debt" ? "debts" : "payments")} tone={tone} />
+                {rows.map((m) => {
+                  // change, money back and what came off a debt lower the group's sum: they carry a minus
+                  const off = m.isChange || m.type === "refund" || (m.type === "debt" && m.amount < 0);
+                  return (
+                    <div key={m.id} className={`${styles.line} ${styles[tone]} ${m.cancelled ? styles.faded : ""}`}>
+                      <span className={styles.rowText}><span>{t(`kind.${m.isChange ? "change" : m.type === "debt" && m.amount < 0 ? "debt_off" : m.type}`)}{m.cancelled && <> <span className={styles.badgeOff}>{t("cancelled")}</span></>}</span>
+                        <span className={styles.subCell}>{[m.method && t(`method.${m.method}`), m.customer?.name && isolate(m.customer.name), when(m.createdAt, language)].filter(Boolean).join(" · ")}</span></span>
+                      <span className={`numeric ${styles.amountTone}`} dir="ltr">{off ? "−" : ""}{amount(Math.abs(m.amount), m.currency)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
           {d.money.filter((m) => !m.isReversal).length === 0 && <div className={styles.line}><span className={styles.subCell}>{t("no_money")}</span></div>}
-          {d.money.filter((m) => !m.isReversal).map((m) => (
-            <div key={m.id} className={`${styles.line} ${m.cancelled ? styles.faded : ""}`}>
-              <span className={styles.rowText}><span>{t(`kind.${m.isChange ? "change" : m.type === "debt" && m.amount < 0 ? "debt_off" : m.type}`)}{m.cancelled && <> <span className={styles.badgeOff}>{t("cancelled")}</span></>}</span>
-                <span className={styles.subCell}>{[m.method && t(`method.${m.method}`), m.customer?.name && isolate(m.customer.name), when(m.createdAt, language)].filter(Boolean).join(" · ")}</span></span>
-              <span className="numeric">{m.isChange ? "−" : ""}{amount(Math.abs(m.amount), m.currency)}</span>
-            </div>
-          ))}
           <div className={styles.line}><b>{t(state(c) === "paid" ? "state.paid" : "still_owed")}</b>{state(c) !== "paid" && <b className="numeric">{amount(c.owed)}</b>}</div>
         </>}
       </div>

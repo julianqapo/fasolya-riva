@@ -34,6 +34,8 @@
   "no_items": "هیچ بڕگەیەک نییە.",
   "discount": "داشکاندن",
   "money": "پارە",
+  "payments": "پارەدانەکان",
+  "debts": "قەرزەکان",
   "no_money": "هێشتا پارە نییە.",
   "kind.payment": "پارەدان",
   "kind.change": "باقی",

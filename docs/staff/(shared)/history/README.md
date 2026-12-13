@@ -22,8 +22,12 @@ after Corrections); other types when they are built.
 - **The bills:** the shared Table (Date, Where, Who joined, Total with Paid / Open / Owes under it), newest first, sorted by any
   heading, 50 at a time, "50 of 312" under it (TABLE READ RULE). Tablet and phone: one list with its sort.
 - **The bill picked** (the detail column; on the phone its own screen with Back): when it was opened and closed, the table, who
-  joined with the app, its items and total (and its discount), and every money row (payments, change, debts, debts paid,
-  write-offs, money back, tips; cancelled ones faded), then Paid or what is still owed.
+  joined with the app, then three groups, each in its own colour (owner, 2026-12-13): **Items** in orange (and the discount and
+  total), **Payments** in green (payments, change, money back, tips) and **Debts** in raspberry (debts, what came off them, debts
+  paid later, write-offs). Each group's title has its coloured icon, each row a coloured strip at its start, each amount its
+  colour; what lowers a group (change, money back, off the debt) has a minus. Cancelled rows are faded. Then Paid or what is still
+  owed. Why: in one list of one colour a debt looked like a payment. Example: bill 6,349 has a 10,000 cash payment and 12,000 on
+  Omar's debt; green and raspberry tell them apart at a glance.
 - **No internet on a hybrid shop PC:** who joined with the app is only on the cloud, so the page shows the bills without it and
   one line: "Needs an internet connection to show who joined with the app" (owner, 2026-12-13, choice B).
 

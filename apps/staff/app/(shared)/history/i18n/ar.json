@@ -39,6 +39,8 @@
   "no_items": "لا أصناف.",
   "discount": "خصم",
   "money": "المال",
+  "payments": "الدفعات",
+  "debts": "الديون",
   "no_money": "لا مال بعد.",
   "kind.payment": "دفعة",
   "kind.change": "باقي",

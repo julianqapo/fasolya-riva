@@ -34,6 +34,8 @@
   "no_items": "ܠܝܬ ܡܢ̈ܘܬܐ.",
   "discount": "ܒܨܝܪܬܐ",
   "money": "ܙܘܙ̈ܐ",
+  "payments": "ܦܘܪ̈ܥܢܐ",
+  "debts": "ܚܘ̈ܒܐ",
   "no_money": "ܠܝܬ ܙܘܙ̈ܐ ܥܕܡܐ ܠܗܫܐ.",
   "kind.payment": "ܦܘܪܥܢܐ",
   "kind.change": "ܫܪܟܐ",
