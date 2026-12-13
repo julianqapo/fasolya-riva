@@ -1,0 +1,73 @@
+-- apply_online_payment(p_id_business bigint, p_id_online_payment bigint, p_id_reservation bigint, p_amount numeric,
+--   p_id_currency bigint, p_provider text) RETURNS jsonb
+--
+-- RUNS ON:   local only
+-- PURPOSE:   ONLINE PAYMENT GATEWAY RULE point 7 (0301): a customer's online payment, confirmed by the provider on the cloud,
+--            goes on a hybrid business's bill on its shop PC: a card payment with no staff member, as finish_online_payment
+--            does on a cloud business (the same fn_take_payment call, so both modes save the same rows). The note names the
+--            provider and the cloud's payment ("ZainCash · online payment 812"), so staff and the receipt say where it came
+--            from.
+--            Once only: a key made from the cloud's payment id goes through the REQUEST KEY RULE, so the same payment taken
+--            again (the shop PC put it on the bill, then lost the internet before telling the cloud) returns the first answer
+--            and adds nothing. Example: Sara's 18,000 is put on table 4; the internet drops before the cloud is told; at the
+--            next look the cloud lists it again, and the bill still shows one 18,000.
+--            Not applied to a bill that is closed or not here: the cloud keeps the payment paid with no bill row, for staff to
+--            settle (pending-issues.md: Online payments).
+-- INPUTS:    the business (the shop PC's own); the cloud's payment, its bill, amount, currency and provider (all read from the
+--            cloud by the program, never sent by a tablet)
+-- OUTPUT:    {"applied": true, "id_reservation_transaction"} or {"applied": false, "reason": "closed" | "not_found"}
+-- TABLES:    reservation (lock), currency (read), reservation_transaction (insert, through fn_take_payment), request_key
+-- LOCKS:     the business lock (fn_block_on_lockdown) → the request key's row → the bill FOR UPDATE (LOCK BEFORE READ)
+-- CHECKS:    every input given, ids and the amount above 0 and within the number limit (INVALID_VALUE, NEGATIVE_VALUE,
+--            NUMBER_TOO_BIG); a known provider (INVALID_VALUE); the bill in this business and open; the currency active in this
+--            business (NOT_FOUND, fn_take_payment)
+-- CALLED BY: the local server program (shop-pc/server/src/cloud/online-payments.ts), its own role
+-- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins: it takes the business and the amount
+--            as inputs. SET search_path = ''. No Log row: the customer paid, not staff, and the payment row is the record
+--            (as finish_online_payment on the cloud).
+-- ERRORS:    INVALID_VALUE, NEGATIVE_VALUE, NUMBER_TOO_BIG, AMOUNT_DECIMALS, NOT_FOUND, REQUEST_KEY_REUSED; those of
+--            fn_block_on_lockdown
+
+CREATE FUNCTION public.apply_online_payment(p_id_business bigint, p_id_online_payment bigint, p_id_reservation bigint, p_amount numeric,
+  p_id_currency bigint, p_provider text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE v_key uuid; v_prev jsonb; v_closed boolean; v_take jsonb; v_label text;
+BEGIN
+  IF p_id_online_payment IS NULL OR p_id_online_payment <= 0 OR p_id_reservation IS NULL OR p_id_currency IS NULL THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'the online payment, its bill and its currency', 'reservation', p_id_reservation);
+  END IF;
+  IF p_amount IS NULL OR p_amount <= 0 THEN
+    PERFORM public.fn_raise('NEGATIVE_VALUE', 'an online payment is above 0', 'reservation', p_id_reservation);
+  END IF;
+  PERFORM public.fn_check_amount(p_amount, 'reservation', p_id_reservation);
+  v_label := CASE p_provider WHEN 'zaincash' THEN 'ZainCash' WHEN 'fastpay' THEN 'FastPay' WHEN 'qicard' THEN 'Qi Card' END;
+  IF v_label IS NULL THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'zaincash, fastpay or qicard', 'reservation', p_id_reservation);
+  END IF;
+  PERFORM public.fn_block_on_lockdown(p_id_business);
+  -- one key per cloud payment: taken twice, the second answer is the first
+  v_key := pg_catalog.md5('customer_online_payment/' || p_id_online_payment::text)::uuid;
+  v_prev := public.fn_request_key_begin(p_id_business, v_key, 'apply_online_payment', pg_catalog.jsonb_build_object(
+    'r', p_id_reservation, 'a', p_amount, 'c', p_id_currency, 'p', p_provider));
+  IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
+
+  SELECT is_discharged INTO v_closed FROM public.reservation WHERE id_business = p_id_business AND id = p_id_reservation FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN public.fn_request_key_finish(p_id_business, v_key, pg_catalog.jsonb_build_object('applied', false, 'reason', 'not_found'));
+  END IF;
+  IF v_closed THEN
+    RETURN public.fn_request_key_finish(p_id_business, v_key, pg_catalog.jsonb_build_object('applied', false, 'reason', 'closed'));
+  END IF;
+  v_take := public.fn_take_payment(p_id_business, NULL, p_id_reservation, p_amount, p_id_currency, 'card', 0, NULL, 0, false,
+    v_label || ' · online payment ' || p_id_online_payment::text, NULL);
+  RETURN public.fn_request_key_finish(p_id_business, v_key, pg_catalog.jsonb_build_object('applied', true,
+    'id_reservation_transaction', COALESCE((v_take ->> 'payment')::bigint, (v_take ->> 'tip')::bigint)));
+END
+$$;
+ALTER FUNCTION public.apply_online_payment(bigint, bigint, bigint, numeric, bigint, text) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.apply_online_payment(bigint, bigint, bigint, numeric, bigint, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.apply_online_payment(bigint, bigint, bigint, numeric, bigint, text) TO fasolya_local_server;

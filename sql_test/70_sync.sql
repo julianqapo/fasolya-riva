@@ -717,6 +717,64 @@ SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'faso
   'no login marks a bill for a customer');
 UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
 
+-- A CUSTOMER'S ONLINE PAYMENT ON THE SHOP PC (0301, ONLINE PAYMENT GATEWAY RULE point 7): the cloud's paid payment goes on the
+-- bill as a card payment with no staff member, once per cloud payment (taken again after a lost "taken" mark: the same answer,
+-- no second row); never on a closed bill or one not here; only the shop PC program's role calls it
+SELECT test.login(1, 1);
+SET ROLE authenticated;
+SELECT (public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation')::bigint AS op_bill \gset
+SELECT public.send_order(gen_random_uuid(), :op_bill, '[{"id_product":1001,"quantity":1}]');
+RESET ROLE;
+SELECT id AS op_cur FROM public.currency WHERE id_business = 1 AND is_base \gset
+SELECT final_total AS op_total FROM public.reservation WHERE id_business = 1 AND id = :op_bill \gset
+SELECT public.apply_online_payment(1, 812, :op_bill, 6000, :op_cur, 'zaincash') AS op_r \gset
+SELECT test.eq(:'op_r'::jsonb ->> 'applied', 'true', 'Sara''s 6,000 paid with ZainCash goes on the bill');
+SELECT test.eq((SELECT row(type, payment_method, amount, id_staff, note)::text FROM public.reservation_transaction
+                 WHERE id_business = 1 AND id = (:'op_r'::jsonb ->> 'id_reservation_transaction')::bigint),
+               row('payment', 'card', 6000.000, NULL::bigint, 'ZainCash · online payment 812')::text,
+               'a card payment, no staff member, the provider and the cloud''s payment in its note');
+SELECT test.eq((SELECT paid FROM public.reservation WHERE id_business = 1 AND id = :op_bill), 6000.000, 'the cashier sees 6,000 paid');
+SELECT test.eq((SELECT count(*) FROM public.sync_queue WHERE id_business = 1 AND table_name = 'reservation_transaction'
+                  AND record_id = (:'op_r'::jsonb ->> 'id_reservation_transaction')::bigint AND status = 'pending'), 1::bigint, 'and it goes to the cloud');
+SELECT test.eq(public.apply_online_payment(1, 812, :op_bill, 6000, :op_cur, 'zaincash'), :'op_r'::jsonb, 'taken again (the "taken" mark was lost): the same answer');
+SELECT test.eq((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND id_reservation = :op_bill), 1::bigint, 'one payment row, never two');
+SELECT test.expect_error(format('SELECT public.apply_online_payment(1, 812, %s, 7000, %s, %L)', :op_bill, :op_cur, 'zaincash'), 'REQUEST_KEY_REUSED');
+-- FastPay's payment for the rest: the note says FastPay
+SELECT test.eq(public.apply_online_payment(1, 813, :op_bill, :op_total - 6000, :op_cur, 'fastpay') ->> 'applied', 'true', 'the rest paid with FastPay');
+SELECT test.eq((SELECT final_total - paid FROM public.reservation WHERE id_business = 1 AND id = :op_bill), 0.000, 'nothing left');
+SELECT test.eq((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND id_reservation = :op_bill
+                  AND note = 'FastPay · online payment 813' AND payment_method = 'card'), 1::bigint, 'its card payment says FastPay');
+-- a closed bill, a bill not here: nothing written, the cloud marks it taken for staff to settle
+SELECT test.login(1, 1);
+SET ROLE authenticated;
+SELECT public.close_bill(gen_random_uuid(), :op_bill);
+RESET ROLE;
+SELECT test.eq(public.apply_online_payment(1, 814, :op_bill, 500, :op_cur, 'qicard'), '{"applied": false, "reason": "closed"}'::jsonb, 'a closed bill takes nothing');
+SELECT test.eq(public.apply_online_payment(1, 815, :op_bill + 100000, 500, :op_cur, 'qicard'), '{"applied": false, "reason": "not_found"}'::jsonb, 'a bill not here: nothing');
+SELECT test.eq((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND note LIKE '%online payment 81_' AND note LIKE 'Qi Card%'), 0::bigint, 'no row for either');
+-- refused: no provider it knows, no amount, no ids, a currency not of this business, while moving back to the cloud
+SELECT test.login(1, 1);
+SET ROLE authenticated;
+SELECT (public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation')::bigint AS op_bill2 \gset
+RESET ROLE;
+SELECT test.expect_error(format('SELECT public.apply_online_payment(1, 820, %s, 500, %s, %L)', :op_bill2, :op_cur, 'paypal'), 'INVALID_VALUE');
+SELECT test.expect_error(format('SELECT public.apply_online_payment(1, 821, %s, 0, %s, %L)', :op_bill2, :op_cur, 'zaincash'), 'NEGATIVE_VALUE');
+SELECT test.expect_error(format('SELECT public.apply_online_payment(1, 822, %s, -5, %s, %L)', :op_bill2, :op_cur, 'zaincash'), 'NEGATIVE_VALUE');
+SELECT test.expect_error(format('SELECT public.apply_online_payment(1, NULL, %s, 500, %s, %L)', :op_bill2, :op_cur, 'zaincash'), 'INVALID_VALUE');
+SELECT test.expect_error(format('SELECT public.apply_online_payment(1, 823, NULL, 500, %s, %L)', :op_cur, 'zaincash'), 'INVALID_VALUE');
+SELECT test.expect_error(format('SELECT public.apply_online_payment(1, 824, %s, 500, %s, %L)', :op_bill2,
+  (SELECT max(id) + 1000 FROM public.currency), 'zaincash'), 'NOT_FOUND');   -- no currency of this business
+UPDATE public.business_sync SET is_lockdown_mode = true WHERE id_business = 1;
+SELECT test.expect_error(format('SELECT public.apply_online_payment(1, 825, %s, 500, %s, %L)', :op_bill2, :op_cur, 'zaincash'), 'SYNC_LOCKDOWN');
+UPDATE public.business_sync SET is_lockdown_mode = false WHERE id_business = 1;
+SELECT test.eq((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND id_reservation = :op_bill2), 0::bigint, 'no refusal wrote a row');
+SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r
+                 WHERE has_function_privilege(r, 'public.apply_online_payment(bigint,bigint,bigint,numeric,bigint,text)', 'EXECUTE')), 0::bigint,
+  'no login puts an online payment on a bill');
+SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.apply_online_payment(bigint,bigint,bigint,numeric,bigint,text)', 'EXECUTE'), true,
+  'only the shop PC program''s role');
+UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
+
 -- A DEBT ON THE SHOP PC (0235, DEBT CONFIRMED FIRST RULE; replaced the check of who joined, 0210): on a customer with the
 -- app only from a debt request they confirmed, as the cloud said for this save (app.bill_debts, set by the shop PC program
 -- from read_bill_debts); a customer without the app as always, nothing asked

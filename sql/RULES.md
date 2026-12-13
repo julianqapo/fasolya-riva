@@ -2041,7 +2041,7 @@ and "near me", pin their favourites, and may look at a business before they sign
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
   search by name.
 
-ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299): each business takes online payments into its own ZainCash,
+ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301): each business takes online payments into its own ZainCash,
 FastPay or Qi Card account (one, two or all three; the customer chooses among those switched on), never through Fasolya,
 which never holds the money.
   1. The account: business_payment_gateway, cloud only, one row per business and provider. What is not secret is in
@@ -2070,8 +2070,8 @@ which never holds the money.
   5. Both modes: a hybrid business sets it on its <type>.fasolya.com (a cloud-only setting, not view only there), as its
      location. No Log row (the cloud Log of a hybrid business is read-only); the row keeps who (id_staff) and when.
   6. The customers' payments: customer_online_payment, cloud only, the cloud their source of truth in both modes: a cloud
-     business's bill gets its payment at once; a hybrid shop PC fetches each confirmed payment from the cloud and puts it
-     on its own bill, as with reservation_order_pending; the customer sees their own payments in the app (the table's
+     business's bill gets its payment at once; a hybrid shop PC takes each confirmed payment from the cloud and puts it
+     on its own bill (point 8); the customer sees their own payments in the app (the table's
      Bill tab and History) at once, also while the shop PC is offline. The functions that write it come with the
      customer's "Pay online" (0296, below).
   7. Pay online (owner, 2026-12-13; 0296, 0299): a seated customer's Bill tab offers it when one of the place's accounts is
@@ -2090,6 +2090,20 @@ which never holds the money.
      Why the cloud: it always has internet, so a payment is never lost or unnoticed on a shop PC. Example: Riva's internet
      drops while Sara pays 25,000 IQD; Sara's phone shows "Paid online", and the payment reaches table 4's bill when the
      shop PC is back.
+  8. A hybrid business (owner, 2026-12-13: "build the fetch"; 0300, 0301): the cloud cannot write a hybrid business's bill
+     (SYNC LOCK GUARD), so finish_online_payment leaves the paid payment without a bill row, and the business's active shop
+     PC takes it: list_online_payments (cloud, its own login; a cloud business gets none) gives the paid payments it has not
+     taken; apply_online_payment (local, the PC program's role only) puts each on its own bill as a card payment with no
+     staff member, the same call finish_online_payment makes on the cloud, its note naming the provider and the cloud's
+     payment ("ZainCash · online payment 812"); mark_online_payments_taken (cloud) marks it taken (customer_online_payment.
+     taken_at) with the row it made, or with none when the bill was closed or not on the PC (then it stays paid with no bill
+     row, for staff to settle, as on a cloud business). The PC looks when it starts and every 20 seconds
+     (shop-pc/server/src/cloud/online-payments.ts): the payments table cannot be watched live, since no login may read it.
+     Once only: apply_online_payment's request key is made from the cloud's payment id (REQUEST KEY RULE), so a payment put
+     on the bill and then listed again (the internet dropped before the cloud heard it was taken) adds nothing. Not taken
+     while it cannot be put on the bill (moving back to the cloud, an error): the next look tries again.
+     Why 20 seconds: the cashier must see it paid before taking the money a second time. Example: Riva (hybrid); Sara pays
+     18,000 IQD with ZainCash at table 4; within 20 seconds the cashier's tablet shows it paid.
 
 TIME RULE (closed decision):
   - Every time field in this document (created_at, updated_at, changed_at, booked_for,

@@ -14,7 +14,7 @@ arrive by themselves (Updates, below).
 | `start/` | from install to work: config, lifecycle, pairing, the first copy (download), starting again (fresh), the database login (setup) |
 | `database/` | the local PostgreSQL: connections (db), the catalog (schema), migrations, the hourly jobs, keeping PostgreSQL running and up to date on Windows |
 | `tablets/` | what the tablets talk to: the web server, table reads (rest), function calls (rpc), cloud mode (proxy), the app's files (static), live updates, logins (jwt, key, staff-now), the guard, the calls passed to the cloud |
-| `cloud/` | talking to the cloud: the connection, sync, the error log, app orders, bill requests, debts, push, photos |
+| `cloud/` | talking to the cloud: the connection, sync, the error log, app orders, bill requests, online payments, debts, push, photos |
 | `printing/` | the print worker, the printers, the ticket, the bill and receipt (bill.ts), the business's time zone |
 | `network/` | the secure address (https), the network card, emergency mode, the program's port |
 | `computer/` | the PC itself: never asleep (awake), the right time (clock) |
@@ -174,6 +174,12 @@ granted to staff logins.
 **Ask for the bill** (bill-requests.ts, 0184, 0185; hybrid): a customer's ask in the app is kept on their seat on the
    cloud; the PC takes the asks (list_bill_requests: on a seat change, after each reconnection and every minute), lights
    each bill here (apply_bill_request) and marks them taken (mark_bill_requests_sent).
+**Online payments** (online-payments.ts, 0300, 0301; hybrid; sql/RULES.md: ONLINE PAYMENT GATEWAY RULE point 8): a customer's
+   payment confirmed on the cloud (ZainCash, FastPay, Qi Card) is taken by the PC (list_online_payments: when it starts and
+   every 20 seconds; the payments table cannot be watched live), put on the bill here as a card payment with no staff member
+   (apply_online_payment, once per cloud payment, so a payment listed again after a lost "taken" adds nothing), and marked
+   taken with the row it made, or none when the bill is closed or not here (mark_online_payments_taken). Example: Sara pays
+   18,000 IQD with ZainCash at table 4; within 20 seconds the cashier's tablet shows it paid.
 **Approved on the cloud, not on a bill yet** (orders.ts; hybrid): a reply lost on the way back, or
    a power cut before the dishes are on a bill, is finished by the APPROVAL CHECK: every 5 minutes and after each reconnection
    it compares the dishes the cloud approved in the last 12 hours with this PC's lines, and puts each dish with no line on the

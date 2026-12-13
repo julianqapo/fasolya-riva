@@ -1,7 +1,8 @@
 // shop-pc/server/src/tests/hybrid.int.test.ts — what a hybrid shop's tablets get through this PC (0184, 0185), against the
 // development shop PC database (fasolya_dev, scripts/dev-setup.sh) and a pretend cloud:
 //   - push: a tablet's "turn notifications on" passed on for the staff member this PC checked (push.ts);
-//   - "Ask for the bill": a customer's ask taken from the cloud and marked on the bill here (bill-requests.ts).
+//   - "Ask for the bill": a customer's ask taken from the cloud and marked on the bill here (bill-requests.ts);
+//   - online payments: a customer's payment confirmed on the cloud put on the bill here, once (online-payments.ts).
 // Runs only when FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADMIN_URL are set; skipped otherwise.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -13,6 +14,7 @@ import { readCatalog } from "../database/schema.ts";
 import { createHandler } from "../tablets/server.ts";
 import { createPushRelay } from "../cloud/push.ts";
 import { keepBillRequests } from "../cloud/bill-requests.ts";
+import { keepOnlinePayments } from "../cloud/online-payments.ts";
 import { CloudError, type Cloud } from "../cloud/cloud.ts";
 import { claimsFor } from "../../../../cloud/functions/staff-login/login.ts";
 import { signJwt } from "../tablets/jwt.ts";
@@ -22,7 +24,9 @@ const skip = !DB_URL || !ADMIN_URL ? "set FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADM
 const KEY = "test-local-key-".padEnd(48, "x");
 
 const calls: { name: string; body: Record<string, unknown> }[] = [];
-const cloudState = { down: false, asks: [] as { id: number; id_reservation: number; requested_at: string }[] };
+type Paid = { id: number; id_reservation: number; amount: number; id_currency: number; provider: string };
+const cloudState = { down: false, asks: [] as { id: number; id_reservation: number; requested_at: string }[], paid: [] as Paid[],
+  marked: [] as { id: number; id_reservation_transaction: number | null }[], markFails: false };
 let watched: { table: string; change: () => void; connected: () => void } | null = null;
 const fakeCloud = {
   businessId: () => 1,
@@ -30,6 +34,14 @@ const fakeCloud = {
     if (cloudState.down) throw new CloudError("CLOUD_UNREACHABLE", 502);
     calls.push({ name, body });
     if (name === "list_bill_requests") return cloudState.asks as T;
+    if (name === "list_online_payments") return cloudState.paid as T;
+    if (name === "mark_online_payments_taken") {
+      if (cloudState.markFails) throw new CloudError("CLOUD_UNREACHABLE", 502);   // the internet dropped right after the bill got it
+      const items = body.p_items as { id: number; id_reservation_transaction: number | null }[];
+      cloudState.marked.push(...items);
+      cloudState.paid = cloudState.paid.filter((p) => !items.some((i) => i.id === p.id));
+      return { marked: items.length } as T;
+    }
     if (name === "mark_bill_requests_sent") {
       const items = body.p_items as { id: number; requested_at: string }[];
       cloudState.asks = cloudState.asks.filter((a) => !items.some((i) => i.id === a.id && i.requested_at === a.requested_at));
@@ -115,4 +127,47 @@ test("Ask for the bill: the customer's ask lights the bill here, is marked taken
     await asks.check();
     cloudState.down = false;
   } finally { asks.stop(); }
+});
+
+test("Online payments: a payment confirmed on the cloud goes on the bill here once, even when the cloud never heard it was taken", { skip }, async () => {
+  const owner = await signJwt(claimsFor(1, Number((await admin.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id),
+    Math.floor(Date.now() / 1000), randomUUID()), KEY);
+  const bill = Number((await (await rpc("open_bill", { p_request_key: randomUUID(), p_id_place: null, p_order_type: "takeaway" }, owner)).json()).id_reservation);
+  const product = Number((await admin.query("SELECT id FROM public.product WHERE id_business = 1 AND NOT is_deleted AND is_active ORDER BY id LIMIT 1")).rows[0].id);
+  const sent = await rpc("send_order", { p_request_key: randomUUID(), p_id_reservation: bill, p_lines: [{ id_product: product, quantity: 1 }] }, owner);
+  assert.equal(sent.status, 200, await sent.clone().text());
+  const cur = Number((await admin.query("SELECT id FROM public.currency WHERE id_business = 1 AND is_base")).rows[0].id);
+  const rows = async () => (await admin.query("SELECT id, payment_method, amount::float AS amount, id_staff, note FROM public.reservation_transaction WHERE id_business = 1 AND id_reservation = $1 ORDER BY id", [bill])).rows;
+  // a payment id no earlier run used: the key made from it is the shop PC's memory of having taken it
+  const pay = 9_000_000 + Math.floor(Math.random() * 1_000_000);
+  cloudState.paid = [{ id: pay, id_reservation: bill, amount: 1000, id_currency: cur, provider: "zaincash" },
+    { id: pay + 1, id_reservation: 99999999, amount: 500, id_currency: cur, provider: "qicard" }];
+  cloudState.marked = [];
+  const paid = keepOnlinePayments({ db, cloud: fakeCloud, everyMs: 3_600_000, log: () => undefined });
+  try {
+    // the internet drops right after the bill got it: the cloud still lists it
+    cloudState.markFails = true;
+    await paid.check();
+    cloudState.markFails = false;
+    assert.equal((await rows()).length, 1, "on the bill");
+    assert.equal(cloudState.paid.length, 2, "the cloud never heard: still listed");
+    await paid.check();
+    const r = await rows();
+    assert.equal(r.length, 1, "taken again: still one payment, never two");
+    assert.deepEqual({ ...r[0], id: undefined }, { id: undefined, payment_method: "card", amount: 1000, id_staff: null, note: `ZainCash · online payment ${pay}` });
+    assert.deepEqual(cloudState.marked, [{ id: pay, id_reservation_transaction: Number(r[0].id) }, { id: pay + 1, id_reservation_transaction: null }],
+      "the cloud is told the row it made, and that the bill not here took nothing");
+    assert.deepEqual(cloudState.paid, [], "nothing waits");
+    // moving back to the cloud (locked): not taken, so the next look tries it again
+    cloudState.paid = [{ id: pay + 2, id_reservation: bill, amount: 200, id_currency: cur, provider: "fastpay" }];
+    await admin.query("UPDATE public.business_sync SET is_lockdown_mode = true WHERE id_business = 1");
+    try { await paid.check(); } finally { await admin.query("UPDATE public.business_sync SET is_lockdown_mode = false WHERE id_business = 1"); }
+    assert.equal(cloudState.paid.length, 1, "still waiting on the cloud");
+    await paid.check();
+    assert.equal((await rows()).length, 2, "taken on the next look");
+    // no internet: nothing breaks, it looks again later
+    cloudState.down = true;
+    await paid.check();
+    cloudState.down = false;
+  } finally { paid.stop(); }
 });

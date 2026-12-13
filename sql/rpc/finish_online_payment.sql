@@ -4,8 +4,8 @@
 -- PURPOSE:   ONLINE PAYMENT GATEWAY RULE point 6: the payment-gateway cloud function asked ZainCash about a try (never trusting
 --            the customer's return to the app) and records the answer. Paid: the try is marked paid, and on a business that
 --            works on the cloud its bill gets the payment at once, as a card payment with no staff member (fn_take_payment,
---            owner 2026-12-13: "it should be card"); a business on its shop PC gets it when its shop PC fetches it (pending-
---            issues.md). Failed (ZainCash refused it, or it expired): marked failed with ZainCash's reason. Asked again about
+--            owner 2026-12-13: "it should be card"); a business on its shop PC gets it when its shop PC takes it
+--            (list_online_payments, apply_online_payment, mark_online_payments_taken, 0300). Failed (ZainCash refused it, or it expired): marked failed with ZainCash's reason. Asked again about
 --            a try already finished, it changes nothing and answers what it is (two returns, or a return and a later check).
 --            When the bill can no longer take it (closed, or paid by someone else meanwhile), the payment stays paid without
 --            a bill row, for staff to see and settle (id_reservation_transaction empty): the customer's money is never lost

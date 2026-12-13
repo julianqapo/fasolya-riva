@@ -58,7 +58,8 @@ SELECT is(to_regprocedure(f), NULL, 'D08 not on the cloud: ' || f)
                     'public.carry_on_system_errors(bigint,bigint,bigint)',
                     'public.list_unsent_changes()', 'public.list_product_images(bigint)', 'public.check_photo_upload(bigint)',
                     'public.mark_product_image_sent(bigint,bigint)', 'public.mark_product_image_lost(bigint,bigint)',
-                    'public.apply_bill_request(bigint,bigint,timestamptz)']) f;
+                    'public.apply_bill_request(bigint,bigint,timestamptz)',
+                    'public.apply_online_payment(bigint,bigint,bigint,numeric,bigint,text)']) f;
 -- D07 it writes nothing
 SELECT atk.allowed(:'pc', $$SELECT public.download_rows('reservation', 0)$$, 'D07 a read');
 

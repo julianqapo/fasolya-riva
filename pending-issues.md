@@ -27,14 +27,15 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 - **Where it stands:** the owner saves the business's own ZainCash, FastPay or Qi Card account (0295, 0299), and a seated
   customer pays with Pay full, Pay mine or Custom (0296), choosing the way when the place has more than one: the provider's
-  page, then the cloud asks the provider and a cloud business's bill gets a card payment.
+  page, then the cloud asks the provider and the bill gets a card payment: a cloud business's at once, a hybrid business's
+  from its shop PC within 20 seconds (0300, 0301).
 - **Left, each with its example:**
-  - A business on its shop PC: the payment is saved paid on the cloud, but its shop PC does not fetch it yet, so its bill
-    does not show it. Example: Riva (hybrid) — Sara pays 18,000 online; the cashier still sees 18,000 to pay. Fix: the shop
-    PC fetches paid tries without a bill row, like reservation_order_pending, and puts each on its bill once.
-  - A paid try the bill could no longer take (closed, or paid by someone else meanwhile) has no bill row; staff have no
+  - A paid try whose bill had closed has no bill row (both modes; a hybrid shop PC marks it taken with none); staff have no
     screen for it yet. Example: the cashier closes table 4 with cash while Sara is on ZainCash's page. Fix: a list for
     staff, and a refund through ZainCash (its reverse call needs the merchant's reverse:write).
+  - A paid try whose bill is still open but was paid meanwhile goes on it whole, and the bill shows more paid than it costs
+    (fn_take_payment with a card and no "pays for": both modes). Example: 18,000 left; the cashier takes 18,000 cash while
+    Sara pays 18,000 online; the bill shows 18,000 overpaid and nobody is told to give it back. Fix: the same staff list.
   - A customer who never comes back from ZainCash's page: the try stays pending; it holds the bill 15 minutes, then is
     ignored. ZainCash's notices (webhooks) work only on its live server; to add with the live address.
   - Not yet paid through end to end: ZainCash with its test wallet, Qi Card with its sandbox test card (developers-gate.qi.iq:
@@ -42,7 +43,7 @@ Other open issues kept in `sql/` or the design notes themselves: none.
     gives the business (no public one). Example: a field FastPay's page answers differently than its documentation shows
     would show only then.
   - The live addresses of ZainCash and Qi Card, given at each contract (ZAINCASH_LIVE_URL, QICARD_LIVE_URL on the cloud function).
-- **What it changes:** the shop PC's fetch and a local function, a staff list of online payments.
+- **What it changes:** a staff list of online payments.
 ---
 
 ## Iraqi cards declined by Stripe

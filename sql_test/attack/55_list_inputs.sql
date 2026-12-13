@@ -87,6 +87,7 @@ INSERT INTO list_checked VALUES
   ('apply_sync_batch', 'the shop PC''s login only: 18_sync_push'), ('push_system_errors', 'the shop PC''s login only: 40_local_server_error_log'),
   ('set_pending_order_status', 'the shop PC''s login only, each line only if still waiting: 42_shop_pc_online_orders'),
   ('mark_bill_requests_sent', 'the shop PC''s login only: 52_hybrid_push_and_bill_requests'),
+  ('mark_online_payments_taken', 'the shop PC''s login only: 95_pay_online_shop_pc'),
   ('mark_lines_printed_cloud', 'the shop PC''s login only: 49_printing'), ('get_sync_checksum', 'the shop PC''s login only: 46_sync_checksum');
 SELECT is((SELECT COALESCE(string_agg(DISTINCT p.proname, ', ' ORDER BY p.proname), '')
              FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace

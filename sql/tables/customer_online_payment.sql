@@ -14,23 +14,26 @@
 -- -paid_at
 -- -updated_at
 -- -request_key
+-- -taken_at
 --
 -- EXISTS ON:     cloud only
 -- PURPOSE:       One row each time a customer tries to pay a bill online, with the business's own provider account
 --                (ONLINE PAYMENT GATEWAY RULE, owner 2026-12-13). The cloud is its source of truth in both modes: the
 --                provider confirms the payment to the cloud, which always has internet. A cloud business's bill gets its
---                payment row at once; a hybrid business's shop PC fetches each confirmed payment from the cloud and puts it
---                on its own bill, as it does with reservation_order_pending. The customer sees their own payments in the
+--                payment row at once; a hybrid business's shop PC takes each confirmed payment from the cloud and puts it
+--                on its own bill (list_online_payments, apply_online_payment, mark_online_payments_taken, 0300, 0301). The
+--                customer sees their own payments in the
 --                app (the table's Bill tab, and History).
 --                Why cloud only: if the payment were kept on the shop PC, a failure there could go unnoticed; on the cloud
 --                nothing is lost while the shop is offline. Example: Riva's internet drops while Sara pays 25,000 IQD with
 --                ZainCash; the payment waits on the cloud, Sara's phone shows "Paid online", and the shop PC puts it on
 --                table 4's bill when the internet is back.
---                A try is started by the customer (start_online_payment), given ZainCash's id and finished by the
---                payment-gateway cloud function, which asks ZainCash itself (0296); the shop PC's fetch comes next
---                (pending-issues.md: Online payments, a business on its shop PC).
--- USED BY:       start_online_payment (insert), set_online_payment_ref, finish_online_payment (update), my_online_payment,
---                get_my_bill (read); the shop PC's fetch comes next (pending-issues.md).
+--                A try is started by the customer (start_online_payment), given the provider's id and finished by the
+--                payment-gateway cloud function, which asks the provider itself (0296); a hybrid business's shop PC lists the
+--                paid ones it has not taken (list_online_payments), puts each on its own bill (apply_online_payment) and marks
+--                it taken (mark_online_payments_taken, 0300).
+-- USED BY:       start_online_payment (insert), set_online_payment_ref, finish_online_payment, mark_online_payments_taken
+--                (update), my_online_payment, get_my_bill, list_online_payments (read).
 -- RELATIONSHIPS: business.id → customer_online_payment.id_business   (one-to-many)
 --                reservation (id_business, id) → customer_online_payment (id_business, id_reservation)   (one-to-many: a bill
 --                  may be paid in parts, and a failed try is followed by another)
@@ -58,9 +61,14 @@
 --   paid_at                       (timestamptz) when the provider confirmed it
 --   updated_at                    (timestamptz) last changed
 --   request_key                   (uuid) the customer's tap (REQUEST KEY RULE): a "Try again" gives back the same try (0296)
+--   taken_at                      (timestamptz) when a hybrid business's shop PC took the paid payment (0300): put on its bill
+--                                 (id_reservation_transaction then names the row it made there), or its bill was already
+--                                 closed or not there (id_reservation_transaction stays empty, for staff to settle). Empty
+--                                 on a cloud business: the cloud puts the payment on the bill itself. Why: without it, a
+--                                 payment whose bill had closed would be listed to the shop PC every 20 seconds forever.
 -- TRIGGERS:      none
 -- FUNCTIONS:     rpc/start_online_payment.sql, rpc/set_online_payment_ref.sql, rpc/finish_online_payment.sql,
---                rpc/my_online_payment.sql, rpc/get_my_bill.sql
+--                rpc/my_online_payment.sql, rpc/get_my_bill.sql, rpc/list_online_payments.sql, rpc/mark_online_payments_taken.sql
 -- RULES:
 --   PRIMARY KEY (id_business, id), UNIQUE (id) (BUSINESS ISOLATION RULE).
 --   UNIQUE (id_customer, request_key): one try per tap (0296).
@@ -72,6 +80,7 @@
 --   CHECK failure_reason only on a failed payment.
 --   CHECK id_reservation_transaction only on a payment that was confirmed.
 --   CHECK a confirmed payment has its provider_ref.
+--   CHECK taken_at only on a payment that was confirmed (0300): the shop PC takes only paid payments.
 --   Never deleted: a failed or abandoned try keeps its row, as the customer's and the business's record.
 --   No login reads or writes the table: RLS on, no policy, no grant; the customer reads their own through get_my_bill.
 
@@ -91,6 +100,7 @@ CREATE TABLE public.customer_online_payment (
   paid_at                      timestamptz    NULL,
   updated_at                   timestamptz    NOT NULL DEFAULT pg_catalog.now(),
   request_key                  uuid           NULL,
+  taken_at                     timestamptz    NULL,   -- 0300: the hybrid shop PC took it
   CONSTRAINT customer_online_payment_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT customer_online_payment_id_key UNIQUE (id),
   CONSTRAINT customer_online_payment_ref_key UNIQUE (id_business_payment_gateway, provider_ref),
@@ -108,6 +118,7 @@ CREATE TABLE public.customer_online_payment (
   CONSTRAINT customer_online_payment_paid_check CHECK ((paid_at IS NOT NULL) = (status IN ('paid', 'refunded'))),
   CONSTRAINT customer_online_payment_failure_check CHECK (failure_reason IS NULL OR status = 'failed'),
   CONSTRAINT customer_online_payment_transaction_check CHECK (id_reservation_transaction IS NULL OR status IN ('paid', 'refunded')),
-  CONSTRAINT customer_online_payment_ref_check CHECK (status NOT IN ('paid', 'refunded') OR provider_ref IS NOT NULL)
+  CONSTRAINT customer_online_payment_ref_check CHECK (status NOT IN ('paid', 'refunded') OR provider_ref IS NOT NULL),
+  CONSTRAINT customer_online_payment_taken_check CHECK (taken_at IS NULL OR status IN ('paid', 'refunded'))
 );
 ALTER TABLE public.customer_online_payment ENABLE ROW LEVEL SECURITY;

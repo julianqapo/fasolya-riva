@@ -110,6 +110,8 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('remove_push_subscription_server', 'p_id_staff:server p_endpoint:device', NULL),
   ('list_bill_requests', '', NULL),   -- a customer's "Ask for the bill", taken by the hybrid shop PC (0184)
   ('mark_bill_requests_sent', 'p_items:server', NULL),
+  ('list_online_payments', '', NULL),   -- the online payments a hybrid shop PC takes (0300)
+  ('mark_online_payments_taken', 'p_items:server', NULL),
   ('list_print_problems', '', NULL),   -- "Printer problem" on staff screens (0177)
   ('gift_wish', 'p_id_business:row p_id_wish:row', NULL),
   ('go_back_to_cloud', '', NULL),

@@ -25,6 +25,7 @@ import { createOrders, keepOrdersLive } from "./cloud/orders.ts";
 import { createPushRelay } from "./cloud/push.ts";
 import { createDebtRelay } from "./cloud/debts.ts";
 import { keepBillRequests } from "./cloud/bill-requests.ts";
+import { keepOnlinePayments } from "./cloud/online-payments.ts";
 import { createPairing, ownDatabase } from "./start/pairing.ts";
 import { startLifecycle, type Lifecycle } from "./start/lifecycle.ts";
 import { createPrinters } from "./printing/printers.ts";
@@ -171,12 +172,13 @@ if (pairing && cloud && syncCloud) {
     onMoved: () => { stopOrders?.(); stopOrders = null; } });
   console.log(`this PC's setup page: http://localhost:${config.port}/setup/`);
 }
-/** What a hybrid PC at work keeps in step with the cloud: the waiting app orders (orders.ts) and the customers' "Ask for
- *  the bill" (bill-requests.ts). */
+/** What a hybrid PC at work keeps in step with the cloud: the waiting app orders (orders.ts), the customers' "Ask for
+ *  the bill" (bill-requests.ts) and their online payments (online-payments.ts). */
 function keepHybridWork() {
   const stopOrderWatch = keepOrdersLive(cloud!, orders!, live.deliver);
   const asks = keepBillRequests({ db, cloud: cloud! });
-  return () => { stopOrderWatch(); asks.stop(); };
+  const paid = keepOnlinePayments({ db, cloud: cloud! });
+  return () => { stopOrderWatch(); asks.stop(); paid.stop(); };
 }
 const identity = (): Identity => {
   if (!pairing) return { slug: config.slug, type: config.type, ready: true };
