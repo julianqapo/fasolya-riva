@@ -54,7 +54,7 @@ SELECT is((SELECT coalesce(string_agg(p.oid::regprocedure::text, ', '), '') FROM
 SELECT is(has_function_privilege('fasolya_local_server', 'public.run_daily_jobs()', 'EXECUTE'), false,
   'Q12 guard: the nightly job is not granted to fasolya_local_server');
 -- and no login can call the four
-SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login', 'fasolya_billing']) r,
+SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login', 'fasolya_billing', 'fasolya_payments']) r,
                 unnest(ARRAY['public.mark_lines_printed(bigint,bigint[])', 'public.erase_customer_delivery_data(bigint,uuid)',
                              'public.fn_sync_checksum(text,bigint,text[])',
                              'public.approve_online_order(bigint,bigint,jsonb,public.order_type,uuid,bigint,text,text,bigint)']) f

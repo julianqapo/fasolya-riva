@@ -27,7 +27,7 @@ Built:
 - [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live; follow approved ones to delivered or cancel them (dev database)
 - [Bookings](staff/(restaurant)/bookings/README.md) — a day's bookings as a sorted table beside the one picked; deposits, arrival, cancel (windows)
 - [Staff](staff/(shared)/staff/README.md) — the team beside the chosen person; Can log in and each permission a switch saved at once
-- [Settings](staff/(shared)/settings/README.md) — Currencies (a sorted table beside the one picked, rates), Business (where it is, the owner's POS login, the shop PC: approve it, switch to it; closing it), Notes (saved order notes)
+- [Settings](staff/(shared)/settings/README.md) — Currencies (a sorted table beside the one picked, rates), Business (where it is, the owner's POS login, online payments with the business's own ZainCash account, the shop PC: approve it, switch to it; closing it), Notes (saved order notes)
 - [Change history](staff/(shared)/logs/README.md) — who changed what and when, as a sorted table 50 at a time; by period and person; each change field by field
 - [Printers](staff/(shared)/printers/README.md) — which printer prints which section, as a sorted table beside the printer picked; the sections no printer prints; the one that prints bills and receipts
 - [Reports](staff/(shared)/reports/README.md) — four cards (sales of a period, cash, what you owe and are owed) over the month-end table (reads only)
@@ -89,7 +89,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Online orders](shared/services/online-orders.md) — the waiting app orders, approving and rejecting, live updates; Supabase version, tested on real rows
 - [Bills](shared/services/bills.md) — places, open bills, a bill's items and money, the kitchen list; Supabase version, tested on real rows
 - [Staff](shared/services/staff.md) — staff, permissions; Supabase version, tested on real rows
-- [Settings](shared/services/settings.md) — currencies, rates, closing; Supabase version, tested on real rows
+- [Settings](shared/services/settings.md) — currencies, rates, closing, the online payment account; Supabase version, tested on real rows
 - [Logs](shared/services/logs.md) — the change history, filtered and paged; Supabase version, tested on real rows
 - [Printers](shared/services/printers.md) — the printers by name, their paper and sections, the bills printer, what the shop computer finds and a test print; Supabase version, tested on real rows
 - [Bookings](shared/services/bookings.md) — a day's bookings, places, and the booking functions; Supabase version, tested on real rows
@@ -107,7 +107,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 
 ## Cloud functions (`cloud/functions/`)
 
-- [Cloud functions](../cloud/functions/README.md) — `staff-login`, the signing function for staff logins; `customer-api`; `customer-signup`, a customer account made with Face ID and no email; `push-sender`, the push notifications
+- [Cloud functions](../cloud/functions/README.md) — `staff-login`, the signing function for staff logins; `customer-api`; `customer-signup`, a customer account made with Face ID and no email; `push-sender`, the push notifications; `payment-gateway`, a business's own ZainCash account, checked with ZainCash and its secret kept in the Vault
 - [Email templates](../cloud/email-templates/README.md) — the 6-digit code emails, and the code that adds an email to a Face ID account
 
 ## Shop PC (`shop-pc/`)

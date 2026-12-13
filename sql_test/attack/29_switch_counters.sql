@@ -62,7 +62,7 @@ SELECT is(pg_temp.ahead(901), '', 'Q13 guard: after going back, no Riva id is be
 SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'Q13 the next new bill saves');
 
 -- Q13 the counter function is internal: no login can call it
-SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login', 'fasolya_billing']) r
+SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login', 'fasolya_billing', 'fasolya_payments']) r
             WHERE has_function_privilege(r, 'public.fn_move_cloud_counters(bigint)', 'EXECUTE')), 0::bigint,
   'Q13 no login can move the counters itself');
 

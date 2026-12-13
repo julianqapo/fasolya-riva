@@ -178,7 +178,7 @@ SELECT atk.refused(atk.staff(901, 5001), 'CALL public.run_daily_jobs()', '42501'
 SELECT atk.refused(atk.owner(901), 'CALL public.run_daily_jobs()', '42501', 'M02 the owner runs the nightly job');
 SELECT atk.refused(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), 'CALL public.run_daily_jobs()', '42501',
   'M02 a local server login on the cloud runs the nightly job');
-SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login', 'fasolya_billing']) r
+SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login', 'fasolya_billing', 'fasolya_payments']) r
             WHERE has_function_privilege(r, 'public.run_daily_jobs()', 'EXECUTE')), 0::bigint,
   'M02 guard: no login role holds EXECUTE on the nightly job');
 

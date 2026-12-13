@@ -110,6 +110,10 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
                               there in both modes, like business_location)
        - passkey_signup      (the Face ID sign-ups counted per address; customer accounts are made
                               only on the cloud, PASSKEY SIGN-UP RULE)
+       - business_payment_gateway, customer_online_payment   (ONLINE PAYMENT GATEWAY RULE: a business's own
+                              ZainCash or Qi Card account, and its customers' online payments. The provider and
+                              customers talk only to the cloud, its source of truth in both modes; a hybrid shop PC
+                              fetches each confirmed payment, as it does reservation_order_pending)
 
   4. LOCAL ONLY — created only on the local server:
        - sync_queue          (the queue itself. In cloud mode nothing is queued: there is no
@@ -258,6 +262,8 @@ says which ones it uses.
 - [city](tables/city.sql) — the fixed list of towns in those countries, names in 4 languages, province and map point; read only (CITY LIST RULE)
 - [business_location](tables/business_location.sql) — where a business is: city, street, unit, directions, map point; set by the owner (BUSINESS DIRECTORY RULE)
 - [business_search_listing](tables/business_search_listing.sql) — whether the owner lets search engines show the business (SEARCH LISTING RULE)
+- [business_payment_gateway](tables/business_payment_gateway.sql) — a business's own ZainCash (later Qi Card) account; the secret in the Vault, only its last 4 here (ONLINE PAYMENT GATEWAY RULE)
+- [customer_online_payment](tables/customer_online_payment.sql) — one row per customer's try to pay a bill online, the cloud its source of truth in both modes; written by the customer's "Pay online" (next) (ONLINE PAYMENT GATEWAY RULE)
 - [customer_favourite_business](tables/customer_favourite_business.sql) — the businesses a customer pinned; first in their home list and search (BUSINESS DIRECTORY RULE)
 - [passkey_signup](tables/passkey_signup.sql) — one row per customer account made with Face ID or a fingerprint (address, time), to refuse the 31st from one address in an hour (PASSKEY SIGN-UP RULE)
 
@@ -431,6 +437,12 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [set_business_location](rpc/set_business_location.sql) — (cloud) the owner sets where the business is: city from the list, street, unit, directions, map point; both modes (BUSINESS DIRECTORY RULE)
 - [set_search_listing](rpc/set_search_listing.sql) — (cloud) the owner lets search engines show the business, or not; both modes (SEARCH LISTING RULE)
 - [list_search_listings](rpc/list_search_listings.sql) — (cloud) a visitor's read: the link names of the open businesses whose owners did not turn it off (never chosen = shown, 0294), for the sitemap (SEARCH LISTING RULE)
+- [payment_gateway_owner](rpc/payment_gateway_owner.sql) — (cloud) the payment-gateway cloud function's check with the caller's login: the owner, email login made in the last 10 minutes; which Vault secret is saved (ONLINE PAYMENT GATEWAY RULE)
+- [save_payment_gateway](rpc/save_payment_gateway.sql) — (cloud) saves a provider account after the provider accepted it; called only by the payment-gateway cloud function (role fasolya_payments) (ONLINE PAYMENT GATEWAY RULE)
+- [record_payment_gateway_test](rpc/record_payment_gateway_test.sql) — (cloud) "Test connection": records the provider's answer; a failed check switches online payment off; fasolya_payments only (ONLINE PAYMENT GATEWAY RULE)
+- [set_payment_gateway_enabled](rpc/set_payment_gateway_enabled.sql) — (cloud) the owner lets customers pay online with a checked account, or stops it; both modes (ONLINE PAYMENT GATEWAY RULE)
+- [get_payment_gateways](rpc/get_payment_gateways.sql) — (cloud) the owner's Online payments card: each account without its secret, only the last 4 characters (ONLINE PAYMENT GATEWAY RULE)
+- [fn_payment_gateway_settings_ok](rpc/fn_payment_gateway_settings_ok.sql) — (cloud) internal: each provider's settings keys, shared by the table's CHECK and the save (ONLINE PAYMENT GATEWAY RULE)
 - [fn_business_location_json](rpc/fn_business_location_json.sql) — (cloud) where one business is, with city and country names, as the customer app shows it (internal)
 - [fn_distance_km](rpc/fn_distance_km.sql) — (cloud) the straight-line distance in km between two map points; the one formula for near me and the 50 km check (internal)
 - [search_businesses](rpc/search_businesses.sql) — (cloud) signed-in customers find open businesses by name or city (typed, in any of the four languages), type and near me; pinned first; 30 a page (BUSINESS DIRECTORY RULE)
@@ -969,3 +981,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0292_my_bill_lines](migrations/0292_my_bill_lines.sql) — cloud: get_my_bill marks the caller's own lines (mine) and adds my_total, for the Bill tab's "Only mine" filter
 - [0293_my_bill_discount](migrations/0293_my_bill_discount.sql) — cloud: get_my_bill's my_total takes the caller's share of the bill's discount, in proportion to what they ordered
 - [0294_search_listing_on_by_default](migrations/0294_search_listing_on_by_default.sql) — cloud: every open business is shown to search engines unless its owner turned it off; never chosen counts as shown (SEARCH LISTING RULE)
+- [0295_payment_gateways](migrations/0295_payment_gateways.sql) — cloud: fasolya_payments, business_payment_gateway, customer_online_payment, the owner's check, save, test, switch and read (ONLINE PAYMENT GATEWAY RULE)

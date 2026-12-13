@@ -2041,6 +2041,40 @@ and "near me", pin their favourites, and may look at a business before they sign
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
   search by name.
 
+ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295): each business takes online payments into its own ZainCash account
+(Qi Card later), never through Fasolya, which never holds the money.
+  1. The account: business_payment_gateway, cloud only, one row per business and provider. What is not secret is in
+     settings (fn_payment_gateway_settings_ok: ZainCash {"client_id"}; Qi Card {"terminal_id", "username"}); the provider's
+     secret is kept encrypted in the project's Vault (vault.secrets, named payment_gateway/<id_business>/<provider>), and
+     the row keeps only its id and last 4 characters. No login reads or writes the table; the owner reads it through
+     get_payment_gateways, which never gives the Vault id.
+     Why the Vault: the secret lets anyone take or refund the business's money; in a column, one wrong policy, a copied
+     backup or the shop PC's sync would show it in plain text.
+  2. Saving: only through the payment-gateway cloud function (cloud/functions/payment-gateway). With the owner's own login
+     it asks payment_gateway_owner (the owner, with an email login made in the last 10 minutes: OWNER REAUTH RULE, since
+     the logins decide where customers' money goes); then it asks the provider for a login with the logins typed (or the
+     saved secret, when only the settings change); only if the provider gives one does it write the secret to the Vault
+     and call save_payment_gateway, as the role fasolya_payments, in one transaction. A refused check saves nothing.
+     Example: a waiter who saw the owner's POS password cannot put his own ZainCash account on Riva's bills.
+  3. Switching on: set_payment_gateway_enabled, any owner login (it changes where no money goes). Only an account whose
+     last check passed (test_passed) may be switched on; the table holds it (CHECK NOT is_enabled OR test_passed).
+     "Test connection" checks the saved logins again (record_payment_gateway_test, fasolya_payments); a failed check
+     switches it off. Example: Riva types her secret with one letter wrong; the check fails, nothing is saved, and her
+     customers never meet a payment that cannot work.
+  4. Test or live: is_test_mode sends the business's payments to the provider's test server (no real money); the live
+     server's address is set on the cloud function (ZAINCASH_LIVE_URL) once ZainCash gives it at the contract, and until
+     then a live account cannot be saved (GATEWAY_LIVE_UNAVAILABLE).
+  5. Both modes: a hybrid business sets it on its <type>.fasolya.com (a cloud-only setting, not view only there), as its
+     location. No Log row (the cloud Log of a hybrid business is read-only); the row keeps who (id_staff) and when.
+  6. The customers' payments: customer_online_payment, cloud only, the cloud their source of truth in both modes: a cloud
+     business's bill gets its payment at once; a hybrid shop PC fetches each confirmed payment from the cloud and puts it
+     on its own bill, as with reservation_order_pending; the customer sees their own payments in the app (the table's
+     Bill tab and History) at once, also while the shop PC is offline. The functions that write it come with the
+     customer's "Pay online" (pending-issues.md: Online payments, the customer side); until then no row can exist.
+     Why the cloud: it always has internet, so a payment is never lost or unnoticed on a shop PC. Example: Riva's internet
+     drops while Sara pays 25,000 IQD; Sara's phone shows "Paid online", and the payment reaches table 4's bill when the
+     shop PC is back.
+
 TIME RULE (closed decision):
   - Every time field in this document (created_at, updated_at, changed_at, booked_for,
     discharged_at, ... written as "timestamp") is timestamptz: it stores the exact moment,

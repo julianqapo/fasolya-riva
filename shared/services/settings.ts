@@ -2,7 +2,8 @@
 // with each one's rate to the base (exchange_rate), and the functions that change them (add_currency, update_currency,
 // delete_currency, set_exchange_rate) and close the business for good (close_business), owner only; where the business is
 // (business_location, set_business_location, cloud only), whether search engines may show it (business_search_listing,
-// set_search_listing, cloud only), the owner's POS login (set_owner_pos_login) and the saved order
+// set_search_listing, cloud only), the business's own online payment account (business_payment_gateway, through the
+// payment-gateway cloud function: ONLINE PAYMENT GATEWAY RULE, cloud only), the owner's POS login (set_owner_pos_login) and the saved order
 // notes (shortcut_order: add_shortcut_order, remove_shortcut_order; permission manage_menu).
 import type { Currency } from "./bills.ts";
 
@@ -20,7 +21,15 @@ export type SavedNote = { id: number; text: string };
 /** The Business part of Settings: where it is, the owner's POS username (null until set), the saved notes, and whether
  *  search engines may show the place (SEARCH LISTING RULE): null where it cannot be read, the shop PC of a hybrid business,
  *  whose database does not hold it (it lives on the cloud). */
-export type BusinessSettings = { location: BusinessLocation | null; posUsername: string | null; notes: SavedNote[]; inSearch: boolean | null };
+export type BusinessSettings = { location: BusinessLocation | null; posUsername: string | null; notes: SavedNote[]; inSearch: boolean | null;
+  /** The business's own online payment accounts (ONLINE PAYMENT GATEWAY RULE): null where they cannot be read (the shop PC,
+   *  whose database does not hold them; a login that is not the owner). */
+  payments: PaymentGateway[] | null };
+/** A business's own payment account with a provider: what is not secret, and only the secret's last 4 characters.
+ *  `testMode`: the provider's test server (no real money). `checkedAt` / `checkPassed`: the provider's last answer. */
+export type PaymentGateway = { provider: "zaincash" | "qicard"; clientId: string | null; secretLast4: string; testMode: boolean; enabled: boolean;
+  checkedAt: Date | null; checkPassed: boolean };
+export type PaymentGatewayInput = { testMode: boolean; clientId: string; secret: string | null };
 
 /** The currency table: the column sorted by and the rows already shown. */
 export type CurrencySort = "code" | "symbol" | "rate";
@@ -53,6 +62,17 @@ export interface SettingsDb {
   /** Owner only, on the cloud: search engines may show the place (true), or are told to leave it out (false). Errors:
    *  NO_PERMISSION, BUSINESS_CLOSED. */
   setSearchListing(on: boolean): Promise<void>;
+  /** Owner only, on the cloud: the business's ZainCash account, checked with ZainCash before it is saved (`secret` null keeps
+   *  the saved one). Errors: REAUTH_NEEDED (log in with the email in the last 10 minutes), GATEWAY_REFUSED (ZainCash said no to
+   *  these logins: nothing saved), GATEWAY_UNREACHABLE, GATEWAY_LIVE_UNAVAILABLE (the live server is not set up yet),
+   *  SECRET_REQUIRED, INVALID_VALUE, BUSINESS_CLOSED, PAYMENTS_UNAVAILABLE. */
+  savePaymentGateway(input: PaymentGatewayInput): Promise<void>;
+  /** Owner only, on the cloud: checks the saved logins with ZainCash again; a refusal switches online payment off. Errors as
+   *  savePaymentGateway, and NOT_FOUND (nothing saved). */
+  testPaymentGateway(): Promise<{ passed: boolean }>;
+  /** Owner only, on the cloud: customers may pay online with it, or not. Errors: GATEWAY_NOT_TESTED (ZainCash refused the
+   *  logins at their last check), NOT_FOUND, NO_PERMISSION, BUSINESS_CLOSED. */
+  setPaymentGatewayEnabled(on: boolean): Promise<void>;
   /** Owner only: the owner's own POS username and password (null keeps the password). Errors: INVALID_VALUE, WEAK_PASSWORD,
    *  USERNAME_TAKEN. */
   setPosLogin(username: string, password: string | null): Promise<void>;

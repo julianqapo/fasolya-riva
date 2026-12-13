@@ -1,6 +1,7 @@
 // shared/ui/view-only.test.ts — the view-only screen (a hybrid business on its cloud address, CLAUDE.md section 2) is held
 // by the shared parts: the shared Button and Switch read it and disable themselves, the staff shell turns it on for a hybrid
-// business and keeps the person's own look and Log out working; only the business location, approving or rejecting a
+// business and keeps the person's own look and Log out working; only the business location, showing it in Google, the
+// business's own online payment account (ONLINE PAYMENT GATEWAY RULE), approving or rejecting a
 // new shop PC, stopping a switch to it, moving back to the cloud (and cancelling that move) and the owner's new shop PC password stay enabled (viewOnlyOk;
 // CLAUDE.md section 2: a dead shop PC is replaced from the cloud address, a copy that is stuck is stopped there, the move back is asked and cancelled only
 // there, and a forgotten shop PC password can be set only there).
@@ -23,7 +24,7 @@ test("only the business location, the shop PC's approval, stopping a switch to i
   const all = ["apps/staff/app/(shared)/settings/settings.sections.tsx"].map(src).join("\n");
   const ok = [...all.matchAll(/viewOnlyOk (?:loading=\{s\.busy\} )?data-help="([^"]+)"/g)].map((m) => m[1]).sort();
   // link-copy changes nothing: it copies the customers' link, which a hybrid owner on the cloud address needs too (owner, 2026-12-06)
-  assert.deepEqual(ok, ["city-change", "link-copy", "link-search", "locate", "location-change", "location-save", "pc-approve", "pc-approve-confirm", "pc-back", "pc-back-confirm",
+  assert.deepEqual(ok, ["city-change", "link-copy", "link-search", "locate", "location-change", "location-save", "pay-change", "pay-online", "pay-save", "pay-test", "pc-approve", "pc-approve-confirm", "pc-back", "pc-back-confirm",
     "pc-cancel-move", "pc-move", "pc-move-confirm", "pc-reject", "pos-reset", "pos-reset-save"]);
 });
 

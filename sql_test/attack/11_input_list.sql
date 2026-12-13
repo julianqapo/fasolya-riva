@@ -29,6 +29,9 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('add_currency', 'p_code:text p_symbol:text', NULL),
   ('set_business_location', 'p_id_city:row p_street:text p_unit_number:text p_directions:text p_latitude:device p_longitude:device', NULL),   -- the point is what the owner's device knows
   ('set_search_listing', 'p_is_listed:choice', NULL),
+  ('payment_gateway_owner', 'p_provider:choice', NULL),   -- ONLINE PAYMENT GATEWAY RULE (0295)
+  ('get_payment_gateways', '', NULL),
+  ('set_payment_gateway_enabled', 'p_provider:choice p_is_enabled:choice', NULL),
   ('list_search_listings', '', NULL),   -- a visitor's read for the sitemap: no input at all
   ('search_businesses', 'p_text:text p_type:choice p_id_city:row p_latitude:device p_longitude:device p_offset:count', NULL),   -- the phone's point, for this search only
   ('add_favourite_business', 'p_id_business:row', NULL),

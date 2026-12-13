@@ -23,6 +23,7 @@ export const FUNCTIONS: Record<string, { verifyJwt: boolean }> = {
   "customer-signup": { verifyJwt: false },   // how a person without a login gets one
   "push-sender": { verifyJwt: false },       // its own key guards it
   "shop-pc-dns": { verifyJwt: true },
+  "payment-gateway": { verifyJwt: true },   // the owner's own login, checked again by the database
 };
 
 /** The function folders in cloud/functions/ (each has an index.ts). */

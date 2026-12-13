@@ -47,6 +47,20 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     language from the fixed city list (CITY LIST RULE), street, building, directions, and **Use my current location** (the
     device's point, asked of the browser; refused or failed says so: GPS_DENIED, GPS_FAILED). set_business_location: the
     owner only, on the cloud; a point more than 50 km from the city is refused (LOCATION_TOO_FAR).
+  - **Online payments** (owner only, on the cloud; owner 2026-12-13; sql/RULES.md: ONLINE PAYMENT GATEWAY RULE): the
+    business's own ZainCash account, so customers pay its bills straight from their phone into it; Fasolya never holds the
+    money. Before it is set up: "Not set up", one line on what it does, and **Set it**. After: the account (ZainCash, test
+    server or live), the secret's last 4 characters only (••••7Pef), the client id and ZainCash's last answer with its time,
+    each under its label (a client id is one long word), the switch **Customers can pay online** (faded until ZainCash
+    accepted the logins: GATEWAY_NOT_TESTED; a red line says to fix them when it refused), **Test connection** (asks
+    ZainCash again; a refusal switches online payment off) and **Change**. The ZainCash window: Test or Live, the client
+    id, the client secret (changing it, "New client secret", and a line that an empty one keeps the saved one), a line on
+    what Test or Live means, and **Check and save**: the payment-gateway cloud function asks ZainCash with them and saves
+    only if ZainCash accepts (GATEWAY_REFUSED saves nothing; GATEWAY_UNREACHABLE, GATEWAY_LIVE_UNAVAILABLE until ZainCash's
+    live address is set). Saving needs the owner's email sign-in from the last 10 minutes (REAUTH_NEEDED, OWNER REAUTH
+    RULE): the logins decide where customers' money goes. The secret is never shown again. It lives on the cloud, so it
+    stays on in hybrid view-only mode and is not drawn on the shop PC's address. Example: Riva enters the logins ZainCash
+    gave her, the check passes, she switches it on; customers' "Pay online" comes next (pending-issues.md).
   - Username and password login (the owner's POS login): the owner's own username and password to log in without their
     email (set_owner_pos_login), needed to log in on the shop PC, which allows only a username and password (LOCAL LOGIN
     RULE); a first login needs a password. Under the password, the shared `PasswordRules` ticks each part of the STAFF

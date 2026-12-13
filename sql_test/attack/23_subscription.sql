@@ -298,6 +298,8 @@ SELECT is((SELECT name::text FROM public.supplier WHERE id_business = 902 AND id
 --   whether search engines may show it, a setting that starts nothing: business_search_listing (SEARCH LISTING RULE)
 --   a customer's own pins (an unpaid business can still be pinned, and shows "not taking orders"): customer_favourite_business
 --   no business at all, counted before any account exists: passkey_signup (PASSKEY SIGN-UP RULE)
+--   the business's own payment account, a setting that starts nothing: business_payment_gateway; and the customers' online
+--   payments, refused for an unpaid business by the function that starts one (ONLINE PAYMENT GATEWAY RULE): customer_online_payment
 SELECT is((SELECT string_agg(c.relname, ', ' ORDER BY c.relname) FROM pg_class c
             WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
               AND NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'trg_' || c.relname || '_subscription'
@@ -311,7 +313,7 @@ SELECT is((SELECT string_agg(c.relname, ', ' ORDER BY c.relname) FROM pg_class c
                 'schema_migration', 'request_key', 'login_attempt', 'system_error_log', 'sync_queue', 'business_email_change', 'customer',
                 'customer_contact', 'customer_location', 'customer_block', 'customer_chat_message', 'debt_confirmation', 'debt_request',
                 'customer_push_subscription', 'staff_push_subscription', 'subscription_plan', 'business_subscription', 'country', 'city', 'business_location', 'business_search_listing', 'customer_favourite_business',
-                'passkey_signup'])),
+                'passkey_signup', 'business_payment_gateway', 'customer_online_payment'])),
           NULL, 'S20 every table refuses an unpaid business''s new rows or is listed with its reason');
 SELECT is((SELECT string_agg(x, ', ' ORDER BY x) FROM unnest(ARRAY['reservation', 'booking', 'supplier', 'invoice', 'product',
             'reservation_order_pending', 'join_table', 'customer_chat']) x

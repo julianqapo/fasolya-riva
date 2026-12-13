@@ -20,6 +20,12 @@ const entries: HelpEntry[] = [
     { id: "part", title: "part.label", summary: "help.part.summary", steps: ["help.part.step.1"] },
     { id: "link-copy", title: "link.copy", summary: "help.link.summary", steps: ["help.link.step.1"] },
     { id: "link-search", title: "link.search", summary: "help.link_search.summary", steps: ["help.link_search.step.1"], needs: [OWNER] },
+    // ONLINE PAYMENT GATEWAY RULE: the cloud-only writes a view-only screen allows keep their help (view-only.test.ts)
+    { id: "pay-change", title: "pay.title", summary: "help.pay.summary", steps: ["help.pay.step.1", "help.pay.step.2"], warnings: ["help.pay.warning"], needs: [OWNER] },
+    { id: "pay-test", title: "pay.test", summary: "help.pay_test.summary", steps: ["help.pay_test.step.1"], needs: [OWNER] },
+    { id: "pay-online", title: "pay.online", summary: "help.pay_online.summary", steps: ["help.pay_online.step.1"], needs: [OWNER] },
+    { id: "pay-save", title: "pay.check_save", summary: "help.pay_save.summary", steps: ["help.pay_save.step.1"], needs: [OWNER] },
+    { id: "pay-mode", title: "pay.server", summary: "help.pay_mode.summary", steps: ["help.pay_mode.step.1"], needs: [OWNER] },
     { id: "location-change", title: "location.title", summary: "help.location.summary", steps: ["help.location.step.1"], needs: [OWNER] },
     { id: "city-pick", title: "location.city", summary: "help.city.summary", steps: ["help.city.step.1"], needs: [OWNER] },
     { id: "city-change", title: "location.city", summary: "help.city.summary", steps: ["help.city.step.1"], needs: [OWNER] },
@@ -62,7 +68,7 @@ const win = (name: string, opener: string, ids: string[]): PageHelp => {
   return { page: `settings/${name}`, title: o.title, purpose: o.summary, steps: [], notes: [], buttons: pick(ids) };
 };
 /** Buttons drawn only inside a window: explained by that window's "?", not the page's. */
-const onlyInWindows = new Set(["city-change", "city-pick", "close-confirm", "currency-delete-confirm", "locate", "location-save", "note-save", "pc-approve-confirm", "pc-back-confirm", "pc-move-confirm", "pc-switch-confirm", "pc-update-confirm", "pos-reset-save", "rate-way"]);
+const onlyInWindows = new Set(["city-change", "city-pick", "close-confirm", "currency-delete-confirm", "locate", "location-save", "note-save", "pc-approve-confirm", "pc-back-confirm", "pc-move-confirm", "pc-switch-confirm", "pc-update-confirm", "pos-reset-save", "rate-way", "pay-save", "pay-mode"]);
 
 export const settingsWindows = {
   windows: {
@@ -72,6 +78,7 @@ export const settingsWindows = {
     close: win("close", "close-business", ["close-confirm"]),
     location: win("location", "location-change", ["city-change", "city-pick", "locate", "location-save"]),
     pos: win("pos", "pos-change", []),
+    payment: win("payment", "pay-change", ["pay-mode", "pay-save"]),
     pos_reset: win("pos_reset", "pos-reset", ["pos-reset-save"]),
     note: win("note", "note-add", ["note-save"]),
     pc_approve: win("pc_approve", "pc-approve", ["pc-approve-confirm"]),

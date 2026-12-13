@@ -23,6 +23,27 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
+## Online payments, the customer side (owner, 2026-12-13: next, after the owner's settings)
+
+- **Where it stands:** the owner saves the business's own ZainCash account, it is checked with ZainCash and switched on
+  (ONLINE PAYMENT GATEWAY RULE, 0295; Settings → Business, Online payments). Customers cannot pay with it yet:
+  customer_online_payment exists but nothing writes it.
+- **Example:** Riva switches ZainCash on; Sara at table 4 still has no "Pay online" on her Bill tab.
+- **Proposed fix:** a "Pay online" button on the customer's Bill tab: the database works out what is left to pay and
+  makes the customer_online_payment row; the payment-gateway cloud function starts the ZainCash payment and sends the
+  customer to ZainCash's page; on the way back (and by ZainCash's own notice, live only) the cloud function asks
+  ZainCash for the payment's status and only then marks it paid; a cloud business's bill gets its payment row at once, a
+  hybrid shop PC fetches it from the cloud. The customer sees "Paid online" on the Bill tab and in History. To settle
+  then: which payment method the bill shows (today cash, card or transfer), the amount when two people pay at once,
+  and a refund from the Bill page.
+- **Also waiting on others:** ZainCash's live server address (given at the contract; ZAINCASH_LIVE_URL on the cloud
+  function), and Qi Card's test logins (Qi or the bank gives them per business; its documentation is public at
+  developers-gate.qi.iq, but no test logins are, so nothing for Qi Card can be proven to work before then).
+- **What it changes:** new database functions and their attack tests, the payment-gateway cloud function, the
+  customer app's Bill tab and History, the shop PC's fetch, the bill's payment rows.
+
+---
+
 ## Iraqi cards declined by Stripe
 
 - **What goes wrong:** the subscription is paid only through Stripe, on the owner's account in Canada (SUBSCRIPTION

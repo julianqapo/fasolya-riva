@@ -7,7 +7,7 @@
 import { useViewOnly } from "@fasolya/ui/view-only";
 import { AnimatePresence } from "motion/react";
 import { ArrowLeftRight, ChevronLeft, ChevronRight, Coins, DoorClosed, KeyRound, Link2, LocateFixed, MapPin, MessageSquareText, Plus, Server, Trash2,
-  TriangleAlert, X } from "lucide-react";
+  TriangleAlert, Wallet, X } from "lucide-react";
 import { businessZone } from "@fasolya/services/zone";
 import { photoBar } from "@fasolya/services/shop-pc";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
@@ -295,6 +295,7 @@ export function BusinessPart({ t, language, s, touch }: P) {
           </>}>
           <Button touch={touch} viewOnlyOk data-help="link-copy" onClick={() => s.copyLink()}>{t("link.copy")}</Button>
         </Card>}
+        {s.biz.payments !== null && <PaymentsCard t={t} language={language} s={s} touch={touch} />}
         <ShopPcCard t={t} language={language} s={s} touch={touch} />
       </div>
       <DangerZone t={t} s={s} touch={touch} />
@@ -388,6 +389,35 @@ function ShopPcCard({ t, language, s, touch }: P) {
   );
 }
 
+/** Online payments (ONLINE PAYMENT GATEWAY RULE): the business's own ZainCash account, so customers pay it straight from their
+ *  phone. Shown only on the cloud, to the owner (payments null elsewhere). Before it is set up: one line on what it does and
+ *  Set up. After: the client id, the secret's last 4 characters only, test server or live, ZainCash's last answer, and the
+ *  switch that lets customers pay (faded until ZainCash accepted the logins). Set up / Change opens the ZainCash window;
+ *  Test connection asks ZainCash again. All stay open on a hybrid business's cloud address: payments live only there. */
+function PaymentsCard({ t, language, s, touch }: P) {
+  const z = s.zaincash;
+  const lines: [string, string][] = !z ? [[t("pay.provider"), t("pay.not_set")]] : [
+    [t("pay.provider"), t(z.testMode ? "pay.zaincash_test" : "pay.zaincash_live")],
+    [t("pay.secret"), isolate(`••••${z.secretLast4}`)]];
+  return (
+    <Card icon={Wallet} title={t("pay.title")} lines={lines}
+      extra={<>
+        {/* under their label, as the link: a client id is one long word, and the check's answer and time share no line well */}
+        {z && <span className={styles.cardLink}><span>{t("pay.client_id")}</span><b dir="ltr">{z.clientId ?? "—"}</b></span>}
+        {z && <span className={styles.cardLink}><span>{t("pay.checked")}</span>
+          <b>{z.checkedAt ? t(z.checkPassed ? "pay.passed" : "pay.refused", { date: when(z.checkedAt, language) }) : "—"}</b></span>}
+        <Reveal show={!z} gap={8}><p className={styles.hint}>{t("pay.how")}</p></Reveal>
+        {z && <Switch on={z.enabled} label={t("pay.online")} touch={touch} disabled={s.paySwitching || (!z.enabled && !z.checkPassed)}
+          onChange={(on) => void s.setPayOn(on)} className={styles.searchRow} viewOnlyOk data-help="pay-online" />}
+        <Reveal show={!!z && !z.checkPassed} gap={8}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} size={18} />{t("pay.fix")}</p></Reveal>
+      </>}>
+      {z && <Button touch={touch} viewOnlyOk data-help="pay-test" loading={s.testing} onClick={() => void s.testPayment()}>{t("pay.test")}</Button>}
+      <Button variant={z ? undefined : "primary"} touch={touch} viewOnlyOk data-help="pay-change"
+        onClick={(e) => s.openBiz("payment", e.currentTarget.getBoundingClientRect())}>{t(z ? "change" : "set_it")}</Button>
+    </Card>
+  );
+}
+
 /** The Notes part: the saved order notes as chips, each with ✕ to remove it at once. */
 export function NotesPart({ t, s, touch }: P) {
   const viewOnly = useViewOnly();   // a hybrid business on its cloud address changes nothing (shared/ui/view-only.ts)
@@ -445,6 +475,26 @@ export function BusinessWindows({ t, language, s, touch }: P) {
             <Button touch={touch} viewOnlyOk data-help="locate" loading={s.loc.locating} onClick={s.locate}><Icon icon={LocateFixed} />{t("location.use_mine")}</Button>
             <span className={styles.hint}>{s.loc.latitude !== null ? t("location.point_taken") : t("location.point_hint")}</span>
           </span>
+          <Problem t={t} code={s.problem} />
+        </div>
+      </Modal>
+
+      {/* the business's ZainCash logins: checked with ZainCash before anything is saved; the secret is typed only to set or
+          change it (the saved one is never shown) */}
+      <Modal help={{ of: settingsWindows.windows.payment, t }} open={w?.kind === "payment"} onClose={s.close} title={t("pay.window")} icon={Wallet} context={t("pay.title")}
+        closeLabel={t("close")} origin={s.origin}
+        footer={<Button variant="primary" touch={touch} viewOnlyOk loading={s.busy} data-help="pay-save" onClick={() => void s.savePayment()}>{t("pay.check_save")}</Button>}>
+        <div className={styles.form}>
+          <Choice label={t("pay.server")} value={s.pay.testMode ? "test" : "live"} data-help="pay-mode" touch={touch} fill
+            onPick={(v) => s.setPay("testMode", v === "test")} options={[{ id: "test", label: t("pay.test_server") }, { id: "live", label: t("pay.live") }]} />
+          <div className={styles.pair}>
+            <Input label={t("pay.client_id")} touch={touch} dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={100}
+              value={s.pay.clientId} onChange={(e) => s.setPay("clientId", e.target.value)} />
+            <Input label={t(s.zaincash ? "pay.new_secret" : "pay.secret")} touch={touch} dir="ltr" type="password" autoComplete="off" maxLength={200}
+              value={s.pay.secret} onChange={(e) => s.setPay("secret", e.target.value)} />
+          </div>
+          {s.zaincash && <p className={styles.hint}>{t("pay.keep_secret", { last4: s.zaincash.secretLast4 })}</p>}
+          <p className={styles.hint}>{t(s.pay.testMode ? "pay.hint_test" : "pay.hint_live")}</p>
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>

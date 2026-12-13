@@ -120,12 +120,14 @@ SELECT atk.allowed(atk.owner_email(902, '9 minutes', 'otp'), format('SELECT publ
 --   own move back to the cloud (SYNC BARRIER, 0285), after which the business simply stays on its shop PC: cancel_move_to_cloud
 --   a public address that switches nothing off (BUSINESS DIRECTORY RULE): set_business_location; letting search engines show the
 --   page anyone with the link already sees (SEARCH LISTING RULE): set_search_listing
---   reads only, the Shop PC card (0159): get_local_server_status
+--   reads only, the Shop PC card (0159): get_local_server_status; the Online payments card (0295): get_payment_gateways
+--   switching online payment on or off with logins the provider already accepted, which changes where no money goes (ONLINE
+--   PAYMENT GATEWAY RULE; saving the logins asks for the email login, payment_gateway_owner): set_payment_gateway_enabled
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
             AND p.prosrc ~ 'fn_staff_login\(NULL, true\)' AND p.prosrc !~ 'fn_owner_reauth\('
             AND p.proname <> ALL (ARRAY['add_currency', 'update_currency', 'delete_currency', 'set_exchange_rate', 'add_staff',
                                         'update_staff', 'set_owner_pos_login', 'reject_local_server', 'cancel_move_to_cloud', 'set_business_location', 'set_search_listing',
-                                        'get_local_server_status'])), NULL,
+                                        'get_local_server_status', 'get_payment_gateways', 'set_payment_gateway_enabled'])), NULL,
   'S08 GUARD every owner-only function asks for the email login or is listed with its reason');
 SELECT is((SELECT string_agg(f, ', ') FROM unnest(ARRAY['approve_local_server', 'close_business', 'request_mode_switch', 'go_back_to_cloud',
             'request_email_change']) f WHERE NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = f AND prosrc ~ 'fn_owner_reauth\(')), NULL,

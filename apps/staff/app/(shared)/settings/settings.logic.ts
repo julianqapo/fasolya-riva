@@ -27,12 +27,15 @@ const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "LOCATION_TOO_FAR", "BUSINESS_CLOSE
   "STREET_REQUIRED", "NAME_REQUIRED", "PASSWORD_REQUIRED", "NOTE_REQUIRED", "GPS_DENIED", "GPS_FAILED", "CURRENCY_LOCKED", "BASE_CURRENCY_DELETE", "CURRENCY_IN_USE", "CURRENCY_HAS_MONEY", "REAUTH_NEEDED", "LOGIN_AGAIN",
   "RATE_REQUIRED", "CODE_REQUIRED", "CONFIRM_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED",
   "SERVER_NOT_PENDING", "SERVER_ELSEWHERE", "SWITCH_FINISHED", "SWITCH_BUSY", "CLOUD_ONLY", "OWNER_ONLY", "NO_UPDATE", "CLOUD_UNREACHABLE", "UPDATE_BAD_SIGNATURE", "UPDATE_BAD_PACKAGE", "UPDATE_POSTGRES_FAILED",
-  "UPDATE_NOT_FOUND", "UPDATE_DISK_FULL", "UPDATE_NOT_SAVED"];
+  "UPDATE_NOT_FOUND", "UPDATE_DISK_FULL", "UPDATE_NOT_SAVED",
+  // the business's own payment account (ONLINE PAYMENT GATEWAY RULE)
+  "GATEWAY_REFUSED", "GATEWAY_UNREACHABLE", "GATEWAY_LIVE_UNAVAILABLE", "GATEWAY_NOT_TESTED", "SECRET_REQUIRED", "CLIENT_ID_REQUIRED", "PAYMENTS_UNAVAILABLE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 type Win = { kind: "currency"; currency: SettingsCurrency | null } | { kind: "remove"; currency: SettingsCurrency }
   | { kind: "rate"; currency: SettingsCurrency } | { kind: "close" } | { kind: "location" } | { kind: "pos" } | { kind: "note" }
-  | { kind: "approve_pc" } | { kind: "switch_pc" } | { kind: "move_pc" } | { kind: "back_pc" } | { kind: "pos_reset" } | { kind: "update_pc" };
+  | { kind: "approve_pc" } | { kind: "switch_pc" } | { kind: "move_pc" } | { kind: "back_pc" } | { kind: "pos_reset" } | { kind: "update_pc" }
+  | { kind: "payment" };
 /** The three parts of Settings, a switch in the top bar (as designed in parked/apple-design/studio.html). */
 export type Part = "currencies" | "business" | "notes";
 
@@ -64,6 +67,8 @@ export function useSettings(t: T) {
   const [cities, setCities] = useState<City[]>([]);
   const [pos, setPos] = useState({ username: "", password: "" });
   const [noteText, setNoteText] = useState("");
+  // the ZainCash window: test server or live, the client id, and a new secret (empty keeps the saved one)
+  const [pay, setPay] = useState({ testMode: true, clientId: "", secret: "" });
   const [removing, setRemoving] = useState<number | null>(null);
   // the Shop PC card (SERVER APPROVAL RULE): its own load, so a refusal on the shop PC's address (CLOUD_ONLY) leaves the rest
   const [pc, setPc] = useState<ShopPcStatus | null>(null);
@@ -138,17 +143,19 @@ export function useSettings(t: T) {
     const id = setTimeout(() => { void withTimeout(db.settings.cities(loc.search)).then(setCities, () => setCities([])); }, 250);
     return () => clearTimeout(id);
   }, [db, win?.kind, loc.search, loc.city]);
-  const openBiz = useCallback((kind: "location" | "pos" | "pos_reset" | "note" | "approve_pc" | "switch_pc" | "move_pc" | "back_pc" | "update_pc", from: DOMRect | null) => {
+  const openBiz = useCallback((kind: "location" | "pos" | "pos_reset" | "note" | "approve_pc" | "switch_pc" | "move_pc" | "back_pc" | "update_pc" | "payment", from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin({ kind });
     const l = biz?.location;
     if (kind === "location") { setLoc({ search: "", city: l?.city ?? null, street: l?.street ?? "", unit: l?.unit ?? "", directions: l?.directions ?? "",
       latitude: null, longitude: null, locating: false }); setCities([]); }
     if (kind === "pos" || kind === "pos_reset") setPos({ username: biz?.posUsername ?? "", password: "" });
     if (kind === "note") setNoteText("");
+    if (kind === "payment") { const z = biz?.payments?.find((g) => g.provider === "zaincash"); setPay({ testMode: z?.testMode ?? true, clientId: z?.clientId ?? "", secret: "" }); }
   }, [biz]);
-  const runBiz = useCallback(async (work: () => Promise<unknown>, message: string) => {
+  // `ms`: how long to wait (a ZainCash check takes up to 25 seconds, the rest 10)
+  const runBiz = useCallback(async (work: () => Promise<unknown>, message: string, ms?: number) => {
     setBusy(true); setProblem(null);
-    try { await withTimeout(work()); toast(message); setWin(null); await loadBiz(); }
+    try { await withTimeout(work(), ms); toast(message); setWin(null); await loadBiz(); }
     catch (e) { setProblem(errorCode(e)); }
     finally { setBusy(false); }
   }, [toast, loadBiz]);
@@ -183,6 +190,33 @@ export function useSettings(t: T) {
     setPos((p) => ({ ...p, password: "" }));
     void loadPc();
   }, [pos, runBiz, db, t, loadPc]);
+  // ONLINE PAYMENT GATEWAY RULE: the logins go to the payment-gateway cloud function, which saves them only if ZainCash accepts
+  // them; the secret is typed again only to change it (the saved one is never shown, only its last 4 characters)
+  const zaincash = biz?.payments?.find((g) => g.provider === "zaincash") ?? null;
+  const savePayment = useCallback(async () => {
+    if (!/^[A-Za-z0-9._-]{8,100}$/.test(pay.clientId.trim())) return setProblem("CLIENT_ID_REQUIRED");
+    if (!zaincash && !pay.secret.trim()) return setProblem("SECRET_REQUIRED");
+    await runBiz(() => db.settings.savePaymentGateway({ testMode: pay.testMode, clientId: pay.clientId, secret: pay.secret.trim() || null }), t("toast.pay_saved"), 30_000);
+    setPay((p) => ({ ...p, secret: "" }));
+  }, [pay, zaincash, runBiz, db, t]);
+  // "Test connection": ZainCash is asked again with the saved logins; a refusal switches online payment off (the card shows it)
+  const [testing, setTesting] = useState(false);
+  const testPayment = useCallback(async () => {
+    if (testing) return;
+    setTesting(true);
+    try { const r = await db.settings.testPaymentGateway(); toast(t(r.passed ? "toast.pay_test_ok" : "toast.pay_test_failed")); }
+    catch (e) { toast(t(errorKey(errorCode(e)))); }
+    finally { await loadBiz(); setTesting(false); }
+  }, [testing, db, toast, t, loadBiz]);
+  // "Customers can pay online": one tap saves it; the switch shows what the cloud then holds (read again)
+  const [paySwitching, setPaySwitching] = useState(false);
+  const setPayOn = useCallback(async (on: boolean) => {
+    if (paySwitching) return;
+    setPaySwitching(true);
+    try { await withTimeout(db.settings.setPaymentGatewayEnabled(on)); toast(t(on ? "toast.pay_on" : "toast.pay_off")); }
+    catch (e) { toast(t(errorKey(errorCode(e)))); }
+    finally { await loadBiz(); setPaySwitching(false); }
+  }, [paySwitching, db, toast, t, loadBiz]);
   const saveNote = useCallback(async () => {
     if (!noteText.trim()) return setProblem("NOTE_REQUIRED");
     await runBiz(() => db.settings.addNote(noteText), t("toast.note_added", { note: noteText.trim() }));
@@ -311,6 +345,8 @@ export function useSettings(t: T) {
     pos, posChecks: passwordChecks(pos.password), setPos: <K extends keyof typeof pos>(k: K, v: (typeof pos)[K]) => { setPos((p) => ({ ...p, [k]: v })); setProblem(null); }, savePos, savePosReset,
     noteText, setNoteText: (v: string) => { setNoteText(v); setProblem(null); }, saveNote, removeNote, removing,
     pc, pcError, approvePc, rejectPc, switchPc, movePc, cancelMove, backPc, pcVer, updatePc,
+    zaincash, pay, setPay: <K extends keyof typeof pay>(k: K, v: (typeof pay)[K]) => { setPay((p) => ({ ...p, [k]: v })); setProblem(null); },
+    savePayment, testPayment, testing, setPayOn, paySwitching,
   };
 }
 export type SettingsState = ReturnType<typeof useSettings>;

@@ -72,13 +72,14 @@
 .cardTitle { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
 .cardLine { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--text-secondary); }
 .cardLine > :last-child { color: var(--text-primary); text-align: end; overflow-wrap: anywhere; }
-.cardLink { display: grid; gap: 4px; font-size: 13px; color: var(--text-secondary); }   /* the link under its label: a card too narrow for both on one line broke it mid-word */
+.cardLink { display: grid; gap: 4px; font-size: 13px; color: var(--text-secondary); }
+.cardLink > b { overflow-wrap: anywhere; }   /* a ZainCash client id is one long word */   /* the link under its label: a card too narrow for both on one line broke it mid-word */
 .cardLink > b { color: var(--text-primary); font-weight: 600; overflow-wrap: anywhere; }
 /* "Show in search engines": its words at the start, the switch at the end, both lined up with the card's other lines
    (the switch keeps 4px round itself for its focus ring) */
 .searchRow { width: calc(100% + 8px); margin-inline: -4px; font-size: 13px; }
 .searchRow > :first-child { flex: 1; text-align: start; }
-.cardActs { display: flex; justify-content: flex-end; margin-top: 8px; }
+.cardActs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }   /* two buttons never touch (rule 19) */
 .partBody .danger { padding: 0; border: 0; background: transparent; }
 /* saved notes as chips, each with its ✕ */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }

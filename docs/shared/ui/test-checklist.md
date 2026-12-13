@@ -103,6 +103,14 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-13, Online payments (owner): `ui-sweep.js` on Settings → Business and on its ZainCash window, signed in with the owner's
+username and password on the local development cloud (cloud/scripts/dev-setup.sh: Riva with a ZainCash account saved by the real
+save_payment_gateway, Adam with none), at 360×600, 390×844, 768×1024, 820×1180, 1024×768, 1280×800, 1366×600 and 1920×1080, in
+English and Arabic (light): no fault, after two fixes it found (Test connection and Change touched: the card's buttons now keep 8px;
+the client id squeezed its label: it now sits under it). Not checked: the refused state's red line and Live by eye, dark theme,
+Syriac and Kurdish, the hybrid view-only screen (kept on by viewOnlyOk, checked by view-only.test.ts), a real ZainCash answer (the
+cloud function reaches ZainCash only once deployed), a real phone.
+
 2026-12-12, fasolya.com's Privacy window (owner): `ui-sweep.js` on the website's Home and on the Privacy window opened by its
 address (`#privacy`), at all 13 sizes of section 3, in English (light) and Arabic (light, the window also by eye at 390×844
 dark): no fault. Not checked: the other three tabs (unchanged), Syriac and Kurdish, a real phone.

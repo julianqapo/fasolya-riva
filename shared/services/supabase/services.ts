@@ -44,7 +44,7 @@ export function supabaseServices(url: string, publishableKey: string, pushKey?: 
     bills: supabaseBills(dataClient, loginGone), customers: supabaseCustomers(dataClient, loginGone),
     suppliers: supabaseSuppliers(dataClient, loginGone), inventory: supabaseInventory(dataClient, loginGone),
     expenses: supabaseExpenses(dataClient, loginGone), staff: supabaseStaff(dataClient, loginGone),
-    settings: supabaseSettings(dataClient, loginGone), reports: supabaseReports(dataClient, loginGone),
+    settings: supabaseSettings(dataClient, loginGone, shopPc ? undefined : { url: `${url}/functions/v1`, key: publishableKey, token }), reports: supabaseReports(dataClient, loginGone),
     logs: supabaseLogs(dataClient, loginGone),
     // the printers this PC reaches, and the app orders cancelled after they went on a bill here
     printers: supabasePrinters(dataClient, loginGone, shopPc),
