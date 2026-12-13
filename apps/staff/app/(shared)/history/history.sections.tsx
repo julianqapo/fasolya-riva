@@ -75,7 +75,7 @@ const paging = (t: T, s: HistoryState) => ({ ...s.paging, failed: s.paging.faile
 function Total({ t, s, b, language }: { t: T; s: HistoryState; b: HistoryBill; language: Language }) {
   const st = state(b);
   return <span className={styles.totalCell}><span className="numeric">{money(s, b.finalTotal, language)}</span>
-    <span className={`${styles.subCell} ${st === "paid" ? "" : styles.owed}`}>{st === "paid" ? t("state.paid") : t(`state.${st}`, { amount: money(s, b.owed, language) })}</span></span>;
+    <span className={`${styles.subCell} ${st === "paid" ? "" : styles.owed}`}>{st === "paid" ? t("state.paid") : st === "open" && b.owed <= 0 ? t("still_open") : t(`state.${st}`, { amount: money(s, b.owed, language) })}</span></span>;
 }
 
 /** The line that says who joined with the app could not be read: on a hybrid shop PC with no internet, they need it. */
@@ -148,6 +148,7 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
   const d = s.detail?.id === c.id ? s.detail : null;
   const amount = (n: number, cur = d?.base) => (cur ? formatMoney(n, cur.code, language) : formatNumber(n, language));
   const guests = s.guestsOf(c.id);
+  const people = [...(guests ?? []), ...c.debtors.filter((n) => !(guests ?? []).includes(n))];
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
@@ -158,12 +159,11 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
       </div>
       <div className={styles.lines}>
         <div className={styles.sec}>{t("who")}</div>
-        {guests === null
-          ? (s.guestsLine ? <div className={styles.line}><span className={styles.subCell}>{t(s.guestsLine)}</span></div>
-            : <div className={styles.line}><Skeleton height={20} radius={6} /></div>)
-          : guests.length === 0
-            ? <div className={styles.line}><span className={styles.subCell}>{t("guests.none")}</span></div>
-            : guests.map((n, i) => <div key={i} className={styles.line}><span>{n ? isolate(n) : t("guests.deleted")}</span></div>)}
+        {/* the app guests, then the customers with a debt on it, each once: the same names as its row in the list */}
+        {people.map((n, i) => <div key={i} className={styles.line}><span>{n === null ? t("guests.deleted") : isolate(n)}</span></div>)}
+        {guests === null && (s.guestsLine ? <div className={styles.line}><span className={styles.subCell}>{t(s.guestsLine)}</span></div>
+          : <div className={styles.line}><Skeleton height={20} radius={6} /></div>)}
+        {guests !== null && people.length === 0 && <div className={styles.line}><span className={styles.subCell}>{t("guests.none")}</span></div>}
         {s.detailError && !d && <Failed t={t} text={s.detailError} retry={s.retryDetail} touch={touch} />}
         {!d && !s.detailError && [0, 1, 2].map((i) => <div key={i} className={styles.line}><Skeleton height={20} radius={6} /></div>)}
         {d && <>
