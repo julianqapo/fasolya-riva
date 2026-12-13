@@ -15,9 +15,10 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   tickets wait.
 - **Sections** (owner, 2026-12-13): under the top bar, one line of chips that slides sideways on every size (owner: a second row took the
   tickets' space): All sections, then each menu section the
-  owner made on the Menu page (Grill, Bar, Cold drinks…), read from the database, never written in the code. Tapping a
-  section shows or hides its dishes on this screen only; this device remembers the choice (`fasolya:kitchen-sections`), so
-  the bar's tablet stays on Bar. Choosing every section is All again; a section removed later no longer hides anything.
+  owner made on the Menu page (Grill, Bar, Cold drinks…), read from the database, never written in the code. One choice,
+  like tabs (owner, 2026-12-13): tapping a section shows only its dishes, All sections shows every one; this device remembers
+  the choice (`fasolya:kitchen-sections`), so the bar's tablet stays on Bar. A section removed later no longer hides anything.
+  (Replaced: each tap added or removed a section, so Drinks then Kitchen meant both, which was All.)
   Not drawn while the business has fewer than two sections. Why: each station prepares only its own dishes. Example: the bar's
   tablet shows the colas and juices of table 5, while the grill's shows its two burgers.
 - **Tickets:** white cards on the page's grey, oldest first: the table (or "Takeaway 12") and how long it has waited on

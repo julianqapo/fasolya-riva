@@ -10,6 +10,7 @@ import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { KitchenLine } from "@fasolya/services/bills";
 import type { MenuSection } from "@fasolya/services/menu";
+import { sectionChoice } from "./kitchen.choice.ts";
 import { useStored } from "@fasolya/ui/stored";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { kitchenHelp } from "./kitchen.help.ts";
@@ -89,13 +90,10 @@ export function useKitchen(t: T) {
     loading: lines === null && loadError === null, loadError, retry: () => void load(),
     tickets, counts, filter, setFilter, minutes, done, doing,
     sections, picked,
-    /** All sections again, or one section turned on or off on this screen. */
-    pickSection: (id: number | null) => {
-      if (id === null) return setShown("");
-      const next = new Set(picked);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      setShown(next.size === sections.length ? "" : [...next].join(","));
-    },
+    /** One choice, like tabs (owner, 2026-12-13): a section shows only that section; All sections (null) shows every one.
+     *  (Replaced: each tap added or removed a section, so Drinks then Kitchen meant both, which is every section: All.) */
+    pickSection: (id: number | null) => setShown(sectionChoice(id)),
   };
 }
 export type KitchenState = ReturnType<typeof useKitchen>;
+
