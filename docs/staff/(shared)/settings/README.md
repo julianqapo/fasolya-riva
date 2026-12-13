@@ -102,6 +102,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     address, and the page is no longer view only right after. Pressed once the switch is over: SWITCH_FINISHED; the cloud busy
     for a moment: SWITCH_BUSY. Why: until the copy is done nobody can take an order anywhere. Example: the new PC's disk breaks
     at 40% at 11:00; Riva goes back to the cloud, and lunch is served.
+    During either move, from the request until it ends or is cancelled, customers cannot start paying online ("pay the
+    cashier", PAYMENTS_PAUSED), and the move waits for a payment already started, at most 15 minutes (ONLINE PAYMENT GATEWAY
+    RULE point 11, 0307). Why: a payment finishing in the middle of a move reached no bill. Example: Sara is on ZainCash's page
+    when Riva taps Move back to the cloud; her 18,000 lands on table 4's bill first, then the shop locks.
     On a business working on its shop PC, **Move back to the cloud** opens its window (red: from then
     on the shop needs the internet to take orders): the PC sends every change still waiting, then both copies are checked; orders pause for a few minutes at the end;
     then staff log in again at the same address and the PC keeps printing (request_mode_switch('cloud'), the fresh email

@@ -32,6 +32,8 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   caught by the payment sweep a minute or two later (0302), once its setup below is done. A try paid after its bill closed
   is listed on Corrections until staff give it back, in cash or in the provider's own app (0303, 0304). One paid while the
   bill was still open goes on it whole, and closing the bill gives back what was paid above the total (close_bill's refund).
+  While the business moves between the cloud and its shop PC, no new payment starts, and the move waits for those already
+  started (0307).
 - **Left, each with its example:**
   - The payment sweep's setup, on the development project now and on production at launch (0302): in the project's Vault
     `payment_sweep_url` (`https://<project>.supabase.co/functions/v1/payment-sweep`) and `payment_sweep_key` (a long random

@@ -12,16 +12,19 @@
 --            server already used).
 -- INPUTS:    the step
 -- OUTPUT:    {"sync_type": now}
--- TABLES:    business, business_sync (update); reservation_order (read) and reservation_order_pending (update) at 'finish_to_cloud';
+-- TABLES:    business, business_sync (update); customer_online_payment (read) at 'freeze_for_hybrid'; reservation_order (read) and reservation_order_pending (update) at 'finish_to_cloud';
 --            every synced table and its id counter (fn_move_cloud_counters) at 'finish_to_cloud'
 -- LOCKS:     the business lock (fn_server_login); the waiting orders it approves by compare-and-set (… AND status = 'pending')
 --            at 'finish_to_cloud', every synced table for a moment (fn_move_cloud_counters)
 -- CHECKS:    the active local server (NO_PERMISSION, SERVER_REPLACED); the matching request in progress, and for
---            'hybrid_started' the cloud already frozen by 'freeze_for_hybrid' (INVALID_VALUE)
+--            'hybrid_started' the cloud already frozen by 'freeze_for_hybrid' (INVALID_VALUE); for 'freeze_for_hybrid' no
+--            customer still paying online (PAYMENTS_IN_PROGRESS, fn_online_payments_waiting, ONLINE PAYMENT GATEWAY RULE
+--            point 11, 0307: the PC asks again)
 -- CALLED BY: the local server program
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted to authenticated; refuses every login that is not the active local server.
--- ERRORS:    NO_PERMISSION, SERVER_REPLACED, INVALID_VALUE, SWITCH_BUSY (fn_move_cloud_counters: try the step again)
+-- ERRORS:    NO_PERMISSION, SERVER_REPLACED, INVALID_VALUE, SWITCH_BUSY (fn_move_cloud_counters: try the step again),
+--            PAYMENTS_IN_PROGRESS (a customer still paying online: try the step again)
 
 CREATE FUNCTION public.switch_step(p_step text)
 RETURNS jsonb
@@ -33,6 +36,11 @@ DECLARE v_biz bigint := public.fn_server_login(); v_req text;
 BEGIN
   SELECT switch_requested_to INTO v_req FROM public.business_sync WHERE id_business = v_biz;
   IF p_step = 'freeze_for_hybrid' AND v_req = 'hybrid' THEN
+    -- ONLINE PAYMENT GATEWAY RULE point 11 (0307): not while a customer is still on the provider's page; no new try begins
+    -- meanwhile (start_online_payment: PAYMENTS_PAUSED), so the PC asks again and freezes within 15 minutes
+    IF public.fn_online_payments_waiting(v_biz) > 0 THEN
+      PERFORM public.fn_raise('PAYMENTS_IN_PROGRESS', 'a customer is paying online; the copy starts once they finish', 'customer_online_payment', v_biz);
+    END IF;
     UPDATE public.business SET sync_type = 'hybrid' WHERE id = v_biz;
     UPDATE public.business_sync SET last_applied_queue_id = NULL, updated_at = pg_catalog.now() WHERE id_business = v_biz;
   -- step 3 only after step 2 froze the cloud (sync_type is already 'hybrid'): never two places taking writes at once

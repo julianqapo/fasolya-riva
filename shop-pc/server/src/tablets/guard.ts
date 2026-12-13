@@ -34,9 +34,10 @@ export function failed(what: string, thrown: unknown) {
 }
 
 /** Not faults: the internet or the cloud is away, this PC was switched off, its business closed or not paid, or a move between the
- *  cloud and this PC is under way. Each is shown to the people it concerns on its own screen. */
+ *  cloud and this PC is under way (or waits for a customer's online payment, 0307). Each is shown to the people it concerns on its
+ *  own screen. */
 const WAITS = new Set(["CLOUD_UNREACHABLE", "CLOUD_LOGIN_REFUSED", "CLOUD_NOT_PAIRED", "SERVER_REPLACED", "BUSINESS_CLOSED", "SUBSCRIPTION_EXPIRED",
-  "SYNC_LOCKDOWN", "SWITCH_BUSY"]);
+  "SYNC_LOCKDOWN", "SWITCH_BUSY", "PAYMENTS_IN_PROGRESS"]);
 
 /** Why it failed, as a code: our own (the cloud's answer, the database's guard, its detail), else PostgreSQL's or the system's. */
 function codeOf(e: unknown): string {

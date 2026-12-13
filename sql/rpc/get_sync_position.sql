@@ -11,8 +11,10 @@
 --            here, at most 30 seconds after the request, instead of waiting for its next token renewal (up to a day).
 -- OUTPUT:    {"last_applied_queue_id": n (0 when nothing was applied yet: a new server, or a fresh switch to hybrid),
 --            "sync_type", "switch_requested_to", "switch_requested_at", "pos_reset": null | {"hash", "requested_at"}: the
---            owner's new shop PC password waiting (OWNER PASSWORD FROM THE CLOUD RULE, 0173)}
--- TABLES:    business_sync (read)
+--            owner's new shop PC password waiting (OWNER PASSWORD FROM THE CLOUD RULE, 0173), "online_payments_waiting": during
+--            a move, the customers' online payments still on their way to a bill (fn_online_payments_waiting; 0 otherwise): the
+--            PC locks for the move back to the cloud only at 0 (ONLINE PAYMENT GATEWAY RULE point 11, 0307)}
+-- TABLES:    business_sync, business, customer_online_payment (read)
 -- LOCKS:     the business lock (fn_server_login), so it never reads in the middle of a push of this business
 -- CHECKS:    the business's active local server (NO_PERMISSION, SERVER_REPLACED)
 -- CALLED BY: the local server's sync worker
@@ -32,6 +34,8 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('last_applied_queue_id', COALESCE(s.last_applied_queue_id, 0),
     'sync_type', (SELECT sync_type FROM public.business WHERE id = v_biz),
     'switch_requested_to', s.switch_requested_to, 'switch_requested_at', s.switch_requested_at,
+    -- 0307: during a move back to the cloud the PC locks only once no online payment is on its way to a bill
+    'online_payments_waiting', CASE WHEN s.switch_requested_to IS NOT NULL THEN public.fn_online_payments_waiting(v_biz) ELSE 0 END,
     'pos_reset', CASE WHEN s.pos_reset_hash IS NOT NULL THEN pg_catalog.jsonb_build_object('hash', s.pos_reset_hash, 'requested_at', s.pos_reset_at) END);
 END
 $$;

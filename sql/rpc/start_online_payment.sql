@@ -18,11 +18,12 @@
 --            p_provider      the way the customer chose: 'zaincash', 'fastpay' or 'qicard' (0299; an app from before sends none: ZainCash),
 --                            one the owner switched on (its logins passed their test)
 -- OUTPUT:    {"id": the try, "amount", "slug": the place's link name, "id_reservation"}
--- TABLES:    join_table, reservation (lock), reservation_order, business, business_payment_gateway, currency (read),
+-- TABLES:    join_table, reservation (lock), reservation_order, business, business_sync, business_payment_gateway, currency (read),
 --            customer_online_payment (read, insert)
 -- LOCKS:     the business lock (fn_block_on_lockdown) → the bill (FOR UPDATE), so two taps at one table count each other's tries
 -- CHECKS:    a customer login (NO_PERMISSION); a key (INVALID_VALUE); seated at an open bill of that place (NOT_SEATED,
---            BILL_CLOSED); the place open and paid up (BUSINESS_CLOSED, SUBSCRIPTION_EXPIRED); the chosen provider switched on
+--            BILL_CLOSED); the place open and paid up (BUSINESS_CLOSED, SUBSCRIPTION_EXPIRED); not moving between the cloud and
+--            its shop PC (PAYMENTS_PAUSED, point 11, 0307); the chosen provider switched on
 --            (PAYMENTS_OFF) and its base currency the Iraqi dinar (GATEWAY_CURRENCY); something left that no one is already
 --            paying (NOTHING_TO_PAY, PAYMENT_WAITING); a known choice (INVALID_VALUE); a custom amount above 0, whole and
 --            at most what is left (NEGATIVE_VALUE, AMOUNT_DECIMALS, NUMBER_TOO_BIG, OVERPAY)
@@ -30,7 +31,7 @@
 --            cloud Log is read only)
 -- CALLED BY: cloud/functions/payment-gateway (action "start"), with the customer's own login
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', the customer from the login.
--- ERRORS:    NO_PERMISSION, INVALID_VALUE, NOT_SEATED, BILL_CLOSED, BUSINESS_CLOSED, SUBSCRIPTION_EXPIRED, PAYMENTS_OFF,
+-- ERRORS:    NO_PERMISSION, INVALID_VALUE, NOT_SEATED, BILL_CLOSED, BUSINESS_CLOSED, SUBSCRIPTION_EXPIRED, PAYMENTS_PAUSED, PAYMENTS_OFF,
 --            GATEWAY_CURRENCY, NOTHING_TO_PAY, PAYMENT_WAITING, NEGATIVE_VALUE, AMOUNT_DECIMALS, NUMBER_TOO_BIG, OVERPAY
 
 CREATE FUNCTION public.start_online_payment(p_request_key uuid, p_id_business bigint, p_choice text, p_amount numeric,
@@ -72,6 +73,12 @@ BEGIN
   END IF;
   IF b.subscribed_until IS NULL OR b.subscribed_until < pg_catalog.now() THEN
     PERFORM public.fn_raise('SUBSCRIPTION_EXPIRED', 'this place does not take payments online right now', 'business', p_id_business);
+  END IF;
+  -- point 11 (0307): none while the place moves between the cloud and its shop PC, from the owner's request until the move
+  -- ends or is cancelled; the move waits for the tries already started (fn_online_payments_waiting). The business lock above
+  -- is the one request_mode_switch takes, so a try never begins in the middle of the request
+  IF (SELECT switch_requested_to FROM public.business_sync WHERE id_business = p_id_business) IS NOT NULL THEN
+    PERFORM public.fn_raise('PAYMENTS_PAUSED', 'this place is moving between the cloud and its shop PC; pay the cashier', 'business_sync', p_id_business);
   END IF;
   SELECT id INTO v_gateway FROM public.business_payment_gateway
    WHERE id_business = p_id_business AND provider = COALESCE(p_provider, 'zaincash') AND is_enabled;

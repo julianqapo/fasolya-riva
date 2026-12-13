@@ -170,7 +170,9 @@ test("a background job's failure reaches the developer, unless it only waits for
   const say = (m: string) => { said.push(m); };
   for (const code of ["CLOUD_UNREACHABLE", "CLOUD_LOGIN_REFUSED", "SERVER_REPLACED", "SUBSCRIPTION_EXPIRED"]) jobFailed(say, "a photo", new CloudError(code, 502));
   jobFailed(say, "printing", Object.assign(new Error("locked"), { code: "23514", detail: '{"code":"SYNC_LOCKDOWN"}' }));   // the database's own refusal
-  assert.deepEqual([told, said.length], [[], 5], "each only said here");
+  // the cloud does not freeze for the copy while a customer is paying online (0307): the copy asks again in 15 seconds
+  jobFailed(say, "the first copy of the business", new CloudError("PAYMENTS_IN_PROGRESS", 400));
+  assert.deepEqual([told, said.length], [[], 6], "each only said here");
   jobFailed(say, "a photo", new CloudError("UNKNOWN", 400, "new row violates row-level security policy"));
   jobFailed(say, "printing", Object.assign(new Error("function does not exist"), { code: "42883" }));
   jobFailed(say, "the photos", "not even an Error");
@@ -179,7 +181,7 @@ test("a background job's failure reaches the developer, unless it only waits for
   reportTo(null);
   assert.deepEqual(told, ["a photo: new row violates row-level security policy", "printing: function does not exist", "the photos: not even an Error",
     "a background job: connect ECONNREFUSED"], "each once; a database that restarts is one line, whichever jobs met it");
-  assert.equal(said.length, 5);
+  assert.equal(said.length, 6);
 });
 
 // the rule that keeps itself: a failure said only to this PC's text log refuses the commit

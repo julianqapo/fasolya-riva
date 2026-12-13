@@ -206,6 +206,7 @@
   "error.GATEWAY_CURRENCY": "ZainCash ܩܒܠ ܕܝܢܪ̈ܐ ܥܝܪܩܝ̈ܐ ܒܠܚܘܕ، ܘܗܢܐ ܕܘܟܬܐ ܦܠܚ ܙܘܙܐ ܐܚܪܢܐ.",
   "error.NOTHING_TO_PAY": "ܠܝܬ ܡܕܡ ܕܦܪܥܬ.",
   "error.PAYMENT_WAITING": "ܚܕ ܓܘ ܦܬܘܪܟ ܦܪܥ ܗܫܐ. ܢܣܝ ܒܬܪ ܩܛܝܢ̈ܬܐ.",
+  "error.PAYMENTS_PAUSED": "ܦܪܥܘܬܐ ܐܘܢܠܝܢ ܟܠܝܐ ܠܩܛܝܢ̈ܬܐ. ܦܪܘܥ ܠܩܘܦܐ، ܐܘ ܢܣܝ ܒܬܪܟܢ.",
   "error.OVERPAY": "ܗܢܐ ܝܬܝܪ ܡܢ ܡܐ ܕܦܫ ܓܘ ܦܬܘܪܐ.",
   "error.NEGATIVE_VALUE": "ܟܬܘܒ ܡܢܝܢܐ ܝܬܝܪ ܡܢ 0.",
   "error.AMOUNT_DECIMALS": "ܟܬܘܒ ܕܝܢܪ̈ܐ ܫܠܡ̈ܐ، ܕܠܐ ܦܣ̈ܩܐ.",

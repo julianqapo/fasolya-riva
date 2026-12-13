@@ -107,7 +107,9 @@ another business, or an older copy: the owner empties it with "Start again on th
 error, it goes on where it stopped); CLOUD_UNREACHABLE (the page tries again by itself); CLOUD_LOGIN_REFUSED (its login ran
 out; it asks for a new one every minute); CLOCK_WRONG (this PC's clock is more than 5 minutes off the cloud's: "Set the date and
 time on it"; shown instead of CLOUD_UNREACHABLE, since a wrong date is what keeps the cloud from answering, and gone once the
-clock is right); DISK_FULL (this PC's disk is full: delete files that are not needed; the copy goes on by itself, tried every 15 seconds); DATABASE_AWAY
+clock is right); DISK_FULL (this PC's disk is full: delete files that are not needed; the copy goes on by itself, tried every 15 seconds);
+PAYMENTS_IN_PROGRESS (a customer is still paying online: the cloud is not frozen for the copy until they finish, within 15
+minutes; tried every 15 seconds; ONLINE PAYMENT GATEWAY RULE point 11, 0307); DATABASE_AWAY
 (its database does not answer: tried again by itself); PC_OLDER (the cloud has a field or a table this PC's program does not; the copy saves nothing of that page; **Update now**,
 below); NO_UPDATE (Update now, and that version is not ready any more: it downloads again by itself); UPDATE_DISK_FULL, UPDATE_NOT_SAVED,
 UPDATE_BAD_PACKAGE, UPDATE_BAD_SIGNATURE, UPDATE_NOT_FOUND, UPDATE_POSTGRES_FAILED (why the new version does not come;

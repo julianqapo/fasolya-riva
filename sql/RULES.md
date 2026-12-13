@@ -2045,7 +2045,7 @@ and "near me", pin their favourites, and may look at a business before they sign
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
   search by name.
 
-ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304): each business takes online payments into its own ZainCash,
+ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307): each business takes online payments into its own ZainCash,
 FastPay or Qi Card account (one, two or all three; the customer chooses among those switched on), never through Fasolya,
 which never holds the money.
   1. The account: business_payment_gateway, cloud only, one row per business and provider. What is not secret is in
@@ -2144,6 +2144,20 @@ which never holds the money.
      Why: the money was in the business's account and nobody saw it, so the customer was never given it back. Example: Sara
      pays 18,000 IQD with ZainCash as the cashier closes table 4 with cash; Corrections shows "18,000 IQD · ZainCash · Table
      4 · Sara"; the cashier hands her 18,000 from the drawer and taps Given back.
+  11. No online payment during a move (owner, 2026-12-13: "just block the payment if the restaurant is doing migration from
+     cloud to local or vice versa"; 0307): from the owner's "Move back to the cloud" or "Switch to the shop PC" until the move
+     ends or is cancelled (business_sync.switch_requested_to set), start_online_payment refuses a new try (PAYMENTS_PAUSED:
+     "pay the cashier"). It takes the business lock that request_mode_switch takes, so no try begins in the middle of it.
+     The table holds it too: trg_online_payment_not_during_move refuses a new try row with the same code.
+     - The move waits for the payments already started (fn_online_payments_waiting): tries still on the provider's page
+       (pending, under 15 minutes old) and, on a hybrid business, payments paid that the shop PC has not taken yet. Back to
+       the cloud: the shop PC locks (SYNC BARRIER step 2) only once get_sync_position says none is waiting. To the shop PC:
+       switch_step('freeze_for_hybrid') refuses (PAYMENTS_IN_PROGRESS) and the PC asks again.
+     - Left on purpose (simple): a customer who stays on the provider's page more than 15 minutes and pays while the shop PC
+       is locked for the move reaches no bill; Corrections lists the payment (point 10) and staff give it back.
+     Why: a payment that finished in the middle of a move reached no bill. Example: Sara pays 18,000 IQD with ZainCash while
+     Riva moves back to the cloud; the shop PC, already locked, cannot put it on table 4's bill, and the cloud then lists it
+     as paid after the bill closed, although table 4 is still open on the cloud.
 
 TIME RULE (closed decision):
   - Every time field in this document (created_at, updated_at, changed_at, booked_for,
@@ -4673,6 +4687,7 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
    Why the Log condition: while old Log rows are still downloading after a local start, Log differs from the cloud on purpose, so the comparison in step 4 would refuse the switch. Waiting BEFORE locking keeps the restaurant working meanwhile.
    The image check and the lock are done in ONE transaction that first takes the business lock (pg_advisory_xact_lock(id_business)), the same lock every write takes first (fn_block_on_lockdown). So a photo added at that moment is either already counted (and the lock waits) or is blocked by the lock.
    Why wait for images: an image file is not a row; it is uploaded separately and the upload worker then sets is_uploaded = true. After the switch the local server is read-only forever, so that update could never happen again and a file still waiting on the local disk would never reach the cloud. The cloud would show a placeholder for that dish forever.
+   The PC also locks only once no customer's online payment is on its way to a bill (get_sync_position's online_payments_waiting is 0: none still on the provider's page under 15 minutes, none paid that it has not taken yet), and no new one starts after the request (ONLINE PAYMENT GATEWAY RULE point 11, 0307). Why: locked, it could no longer put a paid payment on its bill. Example: Sara pays 18,000 IQD for table 4 a second after the lock; it would reach no bill.
 3. While locked, the worker keeps draining. Each time the pending count goes down, it updates lockdown_last_progress_at and lockdown_last_progress_count.
 4. When no 'pending' or 'in_progress' rows are left, first CHECK THE CLOUD COPY:
    a. For every synced table, compare this business's row count between the local server and the cloud (the same count as the daily check, fn_sync_checksum; owner, 2026-12-06, 0240: the queue being empty already proves everything sent arrived, and the count finds a row that never entered the queue). Everything is locked, so the two sides must be identical; a difference is a real problem, not lag.
@@ -4778,6 +4793,7 @@ SWITCH FROM CLOUD TO HYBRID (the other direction):
    How the PC hears it (owner, 2026-12-02): the cloud tells it live (REALTIME RULE: business_sync), and the PC then asks the cloud once whether it is so. A message lost: it asks again whenever its live connection comes back, when someone presses "Check now" on its setup page, and every 30 minutes by itself. Why: asking every 15 seconds, as before, was 173,000 requests a month per shop for a tap made once. Example: Adam taps Switch on his phone, and the PC starts copying at once.
 2. Freeze the cloud. In one transaction: first take the business lock (pg_advisory_xact_lock(id_business), the lock every write takes first in fn_block_on_lockdown, LOCK BEFORE READ RULE), then set the cloud Business.sync_type = 'hybrid'. From the commit on, the SYNC LOCK GUARD blocks every cloud write for this business except sync pushes.
    Why: the local server is about to copy everything. If the cloud kept taking orders during the copy, the rows written meanwhile would exist only on the cloud and never reach the local server.
+   Not while a customer is still paying online (a try on the provider's page, under 15 minutes old): the step refuses with PAYMENTS_IN_PROGRESS and the PC asks again; no new try starts after the request (ONLINE PAYMENT GATEWAY RULE point 11, 0307). Why: a payment finishing as the copy reads the bills could miss the copy.
    Why the business lock: the guard only stops writes that START after the freeze. A payment that started a moment before could still be saving while the copy reads the payments table; it would be left out, the local server would later give its id to a new payment, and that push would stop the business's sync on an id collision. With the lock, the freeze waits for any write in progress to finish, and every later write sees 'hybrid' and is refused, so the copy never meets a half-saved row. (Replaced: "the existing guard is the lock; nothing new is needed".)
 3. Download. The local server runs the LOCAL START RULE: downloads every row (consistent, because the cloud is frozen; a download cut off goes on where it stopped, each page saved on its own), moves its id sequences past them, sets its own Business.sync_type = 'hybrid' (last: until then its copy says 'cloud', so a restart in the middle never takes a half copy for a whole one; SHOP PC SECRET RULE, point 5), and starts accepting writes. Sync pushes to the cloud begin. Then cloud switch_requested_to = NULL, through a local server call (so it is refused with SERVER_REPLACED if the owner pressed GO BACK TO CLOUD in the meantime; the local server then switches itself off, below).
 4. Reconnect. Apps read sync_type = 'hybrid' and connect to the local server.

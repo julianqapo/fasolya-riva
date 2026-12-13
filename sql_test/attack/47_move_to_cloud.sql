@@ -19,7 +19,7 @@ UPDATE public.business_sync SET server_approved_at = now() - interval '1 day' WH
 -- M01 the PC reads the mode and the request with its position, before every batch
 SELECT is(atk.val(:'sync', 'SELECT public.get_sync_position()') - 'last_applied_queue_id',
   jsonb_build_object('sync_type', 'hybrid', 'switch_requested_to', NULL, 'switch_requested_at', (SELECT switch_requested_at FROM public.business_sync WHERE id_business = 901),
-    'pos_reset', NULL),
+    'pos_reset', NULL, 'online_payments_waiting', 0),
   'M01 hybrid, nothing asked');
 UPDATE public.business_sync SET switch_requested_to = 'cloud', switch_requested_at = now() WHERE id_business = 901;   -- as request_mode_switch('cloud')
 SELECT is(atk.val(:'pc', 'SELECT public.get_sync_position()') ->> 'switch_requested_to', 'cloud', 'M01 the owner asked to move back: the PC sees it');

@@ -16,7 +16,8 @@ import { useOnReturn } from "../on-return.ts";
 /** Codes this page has its own words for; anything else shows error.UNKNOWN. */
 const KNOWN = ["WRONG_LOGIN", "LOGIN_BLOCKED", "STAFF_INACTIVE", "BUSINESS_CLOSED", "LOGIN_UNAVAILABLE", "INVALID_VALUE", "ALREADY_PAIRED",
   "SERVER_REPLACED", "LOCAL_NOT_EMPTY", "CLOUD_UNREACHABLE", "CLOCK_WRONG", "CLOUD_LOGIN_REFUSED", "FIELDS_REQUIRED", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED", "TIMEOUT", "OWNER_ONLY",
-  "UNSENT_CHANGES", "PC_OLDER", "NO_UPDATE", "LOGIN_AGAIN", "UPDATE_BAD_SIGNATURE", "UPDATE_BAD_PACKAGE", "UPDATE_NOT_FOUND", "UPDATE_DISK_FULL", "DISK_FULL", "UPDATE_NOT_SAVED", "UPDATE_POSTGRES_FAILED"];
+  "UNSENT_CHANGES", "PC_OLDER", "NO_UPDATE", "LOGIN_AGAIN", "UPDATE_BAD_SIGNATURE", "UPDATE_BAD_PACKAGE", "UPDATE_NOT_FOUND", "UPDATE_DISK_FULL", "DISK_FULL", "UPDATE_NOT_SAVED", "UPDATE_POSTGRES_FAILED",
+  "PAYMENTS_IN_PROGRESS"];
 export const setupErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 /** While one of these, the page reads the PC again every 3 seconds: something is on its way. Not asked yet, too: a request whose
  *  answer was lost, or a PC started before the internet, is told by the cloud later where it stands. */

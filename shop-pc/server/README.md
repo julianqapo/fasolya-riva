@@ -188,6 +188,12 @@ granted to staff logins.
    changes), then marks the payment on the cloud. A cloud that cannot be reached leaves the drawer lowered and the payment
    listed; "Try again" marks it without lowering the drawer again. Example: the cashier hands Sara 18,000 from Riva's
    drawer for a ZainCash payment that came after table 4 closed; the night's count expects 18,000 less.
+**Online payments during a move** (sync.ts, start/download.ts; 0307; ONLINE PAYMENT GATEWAY RULE point 11): from the owner's request
+   until the move ends, the cloud starts no new online payment (PAYMENTS_PAUSED). The move back to the cloud locks only once
+   get_sync_position says no payment is on its way to a bill (still on the provider's page, or paid and not taken here yet);
+   the copy for a switch to this PC waits the same way (switch_step('freeze_for_hybrid') refuses PAYMENTS_IN_PROGRESS, shown on
+   the setup page, tried again every 15 seconds). Example: Sara is on ZainCash's page when Riva taps Move back to the cloud;
+   the PC takes her payment onto table 4's bill first, then locks.
 **Approved on the cloud, not on a bill yet** (orders.ts; hybrid): a reply lost on the way back, or
    a power cut before the dishes are on a bill, is finished by the APPROVAL CHECK: every 5 minutes and after each reconnection
    it compares the dishes the cloud approved in the last 12 hours with this PC's lines, and puts each dish with no line on the

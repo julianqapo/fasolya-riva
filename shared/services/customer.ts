@@ -248,7 +248,8 @@ export interface TableService {
   bill(idBusiness: number): Promise<MyBill | null>;
   askForBill(idBusiness: number): Promise<void>;
   /** Starts paying online (the payment-gateway cloud function) with the way chosen: the database works out the amount; the
-   *  answer is that provider's page to send the customer to. Errors: NOT_SEATED, BILL_CLOSED, PAYMENTS_OFF, GATEWAY_CURRENCY, NOTHING_TO_PAY,
+   *  answer is that provider's page to send the customer to. Errors: NOT_SEATED, BILL_CLOSED, PAYMENTS_OFF, PAYMENTS_PAUSED (the place is
+   *  moving between the cloud and its shop PC), GATEWAY_CURRENCY, NOTHING_TO_PAY,
    *  PAYMENT_WAITING, OVERPAY, NEGATIVE_VALUE, AMOUNT_DECIMALS, SUBSCRIPTION_EXPIRED, GATEWAY_UNREACHABLE, PAYMENTS_UNAVAILABLE. */
   payOnline(idBusiness: number, choice: PayChoice, amount: number | null, requestKey: string, language: string, method: PayMethod): Promise<{ redirectUrl: string }>;
   /** Back from ZainCash: asks ZainCash about the try and records it; "paid", "failed" or still "pending". */

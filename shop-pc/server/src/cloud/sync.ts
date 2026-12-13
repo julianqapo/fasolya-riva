@@ -29,8 +29,8 @@
 //     developer's SYNC_CHECKSUM_MISMATCH row. A change saved meanwhile throws the result away; it tries again in an hour.
 //   - The move back to the cloud (SYNC BARRIER): when the cloud says the owner asked (get_sync_position), it sends what
 //     waits while the restaurant keeps working, locks the business once at most 100 changes wait, the oldest was never refused
-//     by the cloud (unpaid, a row it refuses: nothing could go, 0284) and no app order the cloud approved is still on its way to a
-//     bill here (appOrdersWaiting, orders.ts) (sync_barrier_lock), sends
+//     by the cloud (unpaid, a row it refuses: nothing could go, 0284), no app order the cloud approved is still on its way to a
+//     bill here (appOrdersWaiting, orders.ts) and no customer's online payment either (get_sync_position, 0307) (sync_barrier_lock), sends
 //     the rest, compares every table with the cloud, repairs a table that differs once, and only then lets the cloud take
 //     over (switch_step 'finish_to_cloud') and locks this PC's copy for good (sync_barrier_end). No progress for 5 minutes unlocks
 //     (sync_barrier_progress), also without internet, and also when the comparison never gets to its end; never once the cloud may
@@ -55,7 +55,9 @@ const RELOCK_MS = 2_000;   // the database is not answering (restarting), or the
 const LOCK_HELD_MS = 60_000;   // held by another connection this long: no longer one that is just closing, so the developer is told
 type Comparison = { due: boolean; quiet?: boolean; queue_id?: number; tables?: Record<string, string[]> };
 type Position = { last_applied_queue_id: number; sync_type?: string; switch_requested_to?: string | null; switch_requested_at?: string | null;
-  pos_reset?: { hash: string; requested_at: string } | null };
+  pos_reset?: { hash: string; requested_at: string } | null;
+  /** during a move: the customers' online payments still on their way to a bill (0307) */
+  online_payments_waiting?: number };
 type Barrier = { state: string; reason?: string; pending?: number; total?: number | null; tables?: Record<string, string[]> };
 /** The move back to the cloud as the staff screens on this PC show it: still working while the queue drains ("moving"),
  *  locked for the last changes and the comparison ("locked"), done ("moved"), or stopped because the copies differ. */
@@ -203,6 +205,10 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     // an app order the cloud approved whose dishes are not on a bill here yet is finished first: locked, the bill could no
     // longer take them, and the cloud would say approved for food nobody cooks or bills. (orders.ts, finish)
     if (await opts.appOrdersWaiting?.()) return "idle";
+    // a customer's online payment still on the provider's page, or paid and not on its bill here yet (online-payments.ts takes it
+    // within 20 seconds): locked, its bill could no longer take it. No new one starts meanwhile (PAYMENTS_PAUSED), so the wait
+    // ends within 15 minutes (ONLINE PAYMENT GATEWAY RULE point 11, 0307)
+    if ((pos.online_payments_waiting ?? 0) > 0) return "idle";
     const l = await asPc<Barrier>("SELECT public.sync_barrier_lock($1, $2::timestamptz) AS r", [id, pos.switch_requested_at ?? null]);
     if (l.state === "refused") { move = { stage: "refused", sent: 0, total: 0 }; return "idle"; }
     mayBeLocked = true;

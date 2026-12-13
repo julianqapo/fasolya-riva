@@ -69,6 +69,8 @@ const checksumAsked: string[] = [];
 const cloudState = { failOn: null as number | null, replaced: false, position: 0, steps: [] as string[],
   syncType: "hybrid", switchTo: null as string | null, switchAt: null as string | null, checksumsFrom: "cloud" as "cloud" | "shop",
   posReset: null as { hash: string; requested_at: string } | null, confirmed: [] as string[],
+  // during a move: the customers' online payments still on their way to a bill, as get_sync_position counts them (0307)
+  paymentsWaiting: 0,
   // the customers who deleted their account, as the cloud lists them for this business
   deleted: [] as string[],
   // the first copy: every page asked, and the internet lost at the n-th page (null: never)
@@ -111,7 +113,8 @@ const fakeCloud: Cloud = {
     if (name === "list_deleted_customers") return cloudState.deleted as T;
     if (name === "report_local_server") { reports.push(body as (typeof reports)[number]); return { ok: true } as T; }
     if (name === "get_sync_position") return { last_applied_queue_id: cloudState.position, sync_type: cloudState.syncType,
-      switch_requested_to: cloudState.switchTo, switch_requested_at: cloudState.switchAt, pos_reset: cloudState.posReset } as T;
+      switch_requested_to: cloudState.switchTo, switch_requested_at: cloudState.switchAt, pos_reset: cloudState.posReset,
+      online_payments_waiting: cloudState.paymentsWaiting } as T;
     if (name === "confirm_owner_pos_password") {
       cloudState.confirmed.push(String(body.p_requested_at));
       if (cloudState.posReset?.requested_at === body.p_requested_at) cloudState.posReset = null;
@@ -871,7 +874,18 @@ test("moving back to the cloud: sent, locked, compared; refused while the copies
   assert.equal((await shop.query("SELECT is_lockdown_mode AS l FROM public.business_sync WHERE id_business = 1")).rows[0].l, false,
     "not locked while an approved app order is not on a bill yet");
   assert.equal(moved, false);
-  ordersWaiting = false;
+  // a customer's online payment still on its way to a bill (on ZainCash's page, or paid and not taken here yet): not locked
+  // either, so its bill can still take it (ONLINE PAYMENT GATEWAY RULE point 11, 0307)
+  // (set while the app order still holds it, and two rounds later freed: each round reads the cloud's count first)
+  cloudState.paymentsWaiting = 1; asked = 0;
+  await until(() => asked >= 2);
+  ordersWaiting = false; asked = 0;
+  sync.wake();
+  await until(() => asked >= 3);
+  assert.equal((await shop.query("SELECT is_lockdown_mode AS l FROM public.business_sync WHERE id_business = 1")).rows[0].l, false,
+    "not locked while a customer's online payment is on its way to a bill");
+  assert.equal(moved, false);
+  cloudState.paymentsWaiting = 0;
   sync.wake();
   await until(() => moved);
   await sync.stop();
