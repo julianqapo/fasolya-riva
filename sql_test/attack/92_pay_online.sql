@@ -100,8 +100,8 @@ SELECT is(pg_temp.pay(format('SELECT public.finish_online_payment(901, %s, true,
 SELECT is(pg_temp.left5000(), 18000::numeric, 'PO06 the bill has 30,000 more paid');
 SELECT is((SELECT row(t.type, t.payment_method, t.amount, t.id_staff IS NULL, t.note)::text FROM public.reservation_transaction t
             JOIN public.customer_online_payment p ON p.id_business = t.id_business AND p.id_reservation_transaction = t.id
-           WHERE p.id = (:'t1'::jsonb ->> 'id')::bigint), row('payment', 'card', 30000.000, true, 'ZainCash')::text,
-  'PO06 a card payment of 30,000, by no staff member, noted ZainCash');
+           WHERE p.id = (:'t1'::jsonb ->> 'id')::bigint), row('payment', 'card', 30000.000, true, 'ZainCash · online payment ' || (:'t1'::jsonb ->> 'id'))::text,
+  'PO06 a card payment of 30,000, by no staff member, noted with ZainCash and the try (0302)');
 SELECT is(pg_temp.pay(format('SELECT public.finish_online_payment(901, %s, true, NULL)', :'t1'::jsonb ->> 'id')), 'ok', 'PO06 told again');
 SELECT is(pg_temp.left5000(), 18000::numeric, 'PO06 nothing paid twice');
 SELECT is((SELECT (o ->> 'status') || ' ' || (o ->> 'amount')::numeric::int FROM jsonb_array_elements(atk.val(atk.cust(atk.c(1)), 'SELECT public.get_my_bill(901)') -> 'online') o),
@@ -147,10 +147,12 @@ UPDATE public.business SET sync_type = 'cloud' WHERE id = 901;
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('fasolya_payments', p.oid, 'EXECUTE')
               AND NOT has_function_privilege('public', p.oid, 'EXECUTE')),
-  'finish_online_payment, record_payment_gateway_test, save_payment_gateway, set_online_payment_ref', 'PO10 guard: fasolya_payments calls only these four');
+  'finish_online_payment, list_waiting_online_payments, record_payment_gateway_test, save_payment_gateway, set_online_payment_ref',
+  'PO10 guard: fasolya_payments calls only these five (0302: the payment sweep''s list)');
 SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login', 'fasolya_billing', 'fasolya_local_server']) r,
-                unnest(ARRAY['public.finish_online_payment(bigint,bigint,boolean,text)', 'public.set_online_payment_ref(bigint,bigint,text)']) f
-            WHERE has_function_privilege(r, f::regprocedure, 'EXECUTE')), 0::bigint, 'PO10 guard: no login role can call the two');
+                unnest(ARRAY['public.finish_online_payment(bigint,bigint,boolean,text)', 'public.set_online_payment_ref(bigint,bigint,text)',
+                             'public.list_waiting_online_payments()']) f
+            WHERE has_function_privilege(r, f::regprocedure, 'EXECUTE')), 0::bigint, 'PO10 guard: no login role can call the three');
 
 SELECT * FROM finish();
 ROLLBACK;

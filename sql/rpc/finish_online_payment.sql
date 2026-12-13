@@ -1,25 +1,30 @@
 -- finish_online_payment(p_id_business bigint, p_id bigint, p_paid boolean, p_reason text) RETURNS jsonb
 --
 -- RUNS ON:   cloud only
--- PURPOSE:   ONLINE PAYMENT GATEWAY RULE point 6: the payment-gateway cloud function asked ZainCash about a try (never trusting
---            the customer's return to the app) and records the answer. Paid: the try is marked paid, and on a business that
---            works on the cloud its bill gets the payment at once, as a card payment with no staff member (fn_take_payment,
---            owner 2026-12-13: "it should be card"); a business on its shop PC gets it when its shop PC takes it
---            (list_online_payments, apply_online_payment, mark_online_payments_taken, 0300). Failed (ZainCash refused it, or it expired): marked failed with ZainCash's reason. Asked again about
+-- PURPOSE:   ONLINE PAYMENT GATEWAY RULE point 6: a cloud function asked the provider (ZainCash, FastPay or Qi Card) about a
+--            try (never trusting the customer's return to the app) and records the answer. Paid: the try is marked paid, and on a
+--            business that works on the cloud its bill gets the payment at once, as a card payment with no staff member
+--            (fn_take_payment, owner 2026-12-13: "it should be card"), its note naming the provider and the try ("Qi Card ·
+--            online payment 812", 0302: every payment was noted "ZainCash" before, so a Qi Card payment was looked for in
+--            ZainCash's statement); a business on its shop PC gets it when its shop PC takes it (list_online_payments,
+--            apply_online_payment, mark_online_payments_taken, 0300), with the same note. Failed (the provider refused it, or
+--            it expired): marked failed with the provider's reason. Asked again about
 --            a try already finished, it changes nothing and answers what it is (two returns, or a return and a later check).
 --            When the bill can no longer take it (closed, or paid by someone else meanwhile), the payment stays paid without
 --            a bill row, for staff to see and settle (id_reservation_transaction empty): the customer's money is never lost
 --            in silence.
--- INPUTS:    p_id_business   the business (from the try the customer named, read by the cloud function)
+-- INPUTS:    p_id_business   the business (from the try the customer named, or from list_waiting_online_payments)
 --            p_id            the try
---            p_paid          ZainCash's answer: true SUCCESS, false FAILED or EXPIRED
---            p_reason        ZainCash's words for a failure, or NULL
+--            p_paid          the provider's answer: true paid (SUCCESS), false failed (FAILED, EXPIRED, cancelled)
+--            p_reason        the provider's words (its status), or NULL
 -- OUTPUT:    {"status", "id_reservation_transaction"}
--- TABLES:    customer_online_payment (lock, update), business (read), reservation_transaction (insert, through fn_take_payment)
+-- TABLES:    customer_online_payment (lock, update), business, business_payment_gateway (read), reservation_transaction (insert,
+--            through fn_take_payment)
 -- LOCKS:     the try (FOR UPDATE), then the bill (fn_take_payment)
 -- CHECKS:    the try exists in that business (NOT_FOUND); an answer (INVALID_VALUE)
 -- RECORD:    the try's status and paid_at; the bill's payment row
--- CALLED BY: cloud/functions/payment-gateway (actions "start" on a failed start, "confirm"), as the role fasolya_payments
+-- CALLED BY: cloud/functions/payment-gateway (actions "start" on a failed start, "confirm") and cloud/functions/payment-sweep
+--            (only paid answers, 0302), as the role fasolya_payments
 -- ACCESS:    granted only to fasolya_payments, never to logins (a login could mark its own try paid). SECURITY DEFINER,
 --            SET search_path = ''.
 -- ERRORS:    NOT_FOUND, INVALID_VALUE
@@ -33,7 +38,7 @@ AS $$
 DECLARE p record; v_mode text; v_take jsonb; v_tx bigint;
 BEGIN
   IF p_paid IS NULL THEN
-    PERFORM public.fn_raise('INVALID_VALUE', 'say whether ZainCash took the money', 'customer_online_payment', p_id);
+    PERFORM public.fn_raise('INVALID_VALUE', 'say whether the provider took the money', 'customer_online_payment', p_id);
   END IF;
   SELECT * INTO p FROM public.customer_online_payment WHERE id_business = p_id_business AND id = p_id FOR UPDATE;
   IF NOT FOUND THEN
@@ -48,7 +53,7 @@ BEGIN
     RETURN pg_catalog.jsonb_build_object('status', 'failed', 'id_reservation_transaction', NULL);
   END IF;
   IF p.provider_ref IS NULL THEN
-    PERFORM public.fn_raise('INVALID_VALUE', 'a paid try has ZainCash''s id', 'customer_online_payment', p_id);
+    PERFORM public.fn_raise('INVALID_VALUE', 'a paid try has the provider''s id', 'customer_online_payment', p_id);
   END IF;
   UPDATE public.customer_online_payment SET status = 'paid', paid_at = pg_catalog.now(), updated_at = pg_catalog.now()
    WHERE id_business = p_id_business AND id = p_id;
@@ -56,7 +61,9 @@ BEGIN
   IF v_mode = 'cloud' THEN
     BEGIN
       v_take := public.fn_take_payment(p_id_business, NULL, p.id_reservation, p.amount, p.id_currency, 'card', 0, NULL, 0, false,
-        'ZainCash', NULL);
+        (SELECT CASE g.provider WHEN 'zaincash' THEN 'ZainCash' WHEN 'fastpay' THEN 'FastPay' WHEN 'qicard' THEN 'Qi Card' END
+           FROM public.business_payment_gateway g WHERE g.id_business = p_id_business AND g.id = p.id_business_payment_gateway)
+          || ' · online payment ' || p.id, NULL);
       v_tx := (v_take ->> 'payment')::bigint;
       UPDATE public.customer_online_payment SET id_reservation_transaction = v_tx WHERE id_business = p_id_business AND id = p_id;
     EXCEPTION WHEN OTHERS THEN

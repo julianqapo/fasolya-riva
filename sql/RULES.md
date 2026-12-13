@@ -2041,7 +2041,7 @@ and "near me", pin their favourites, and may look at a business before they sign
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
   search by name.
 
-ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301): each business takes online payments into its own ZainCash,
+ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302): each business takes online payments into its own ZainCash,
 FastPay or Qi Card account (one, two or all three; the customer chooses among those switched on), never through Fasolya,
 which never holds the money.
   1. The account: business_payment_gateway, cloud only, one row per business and provider. What is not secret is in
@@ -2083,7 +2083,9 @@ which never holds the money.
      its reference: ZainCash's transaction id, FastPay's order id, Qi Card's payment id), sends the customer to the provider's
      own page (never another address), and on the way back asks the provider itself (never trusting the return) and
      records the answer with finish_online_payment (fasolya_payments only): paid puts a card payment with no staff member on
-     a cloud business's bill (owner: "it should be card"), at most once; failed keeps the provider's reason.
+     a cloud business's bill (owner: "it should be card"), at most once, noted with its provider and try ("Qi Card · online
+     payment 812", 0302; before, every one was noted "ZainCash", so the owner looked for a Qi Card payment in ZainCash's
+     statement); failed keeps the provider's reason. A phone that never comes back is covered by the sweep (point 9).
      A paid try the bill could no longer take (closed or paid meanwhile) stays paid with no bill row, for staff to settle.
      Why the database works out the amount: a phone could send any number. Example: two friends both tap Pay full on a
      40,000 bill; the second is refused while the first is on the provider's page.
@@ -2104,6 +2106,19 @@ which never holds the money.
      while it cannot be put on the bill (moving back to the cloud, an error): the next look tries again.
      Why 20 seconds: the cashier must see it paid before taking the money a second time. Example: Riva (hybrid); Sara pays
      18,000 IQD with ZainCash at table 4; within 20 seconds the cashier's tablet shows it paid.
+  9. The payment sweep (owner, 2026-12-13: fix "a customer who pays but doesn't come back pays twice"; 0302): a try was asked
+     about only when the customer's phone came back from the provider's page. Now every minute (pg_cron) wake_payment_sweep
+     wakes the payment-sweep cloud function when a try waits without an answer; it asks the provider about the tries
+     list_waiting_online_payments gives (pending, started by the provider, 1 to 60 minutes old, newest first, at most 100)
+     and records only "paid" with finish_online_payment, so the bill gets it as if the customer had come back (a hybrid
+     business's shop PC then takes it, point 8). Only "paid": the customer may still be on the provider's page, where a
+     failure can still become a payment (a wrong code typed again), and "paid" is final; a try still waiting stops holding
+     the bill after 15 minutes anyway (point 7). Up to 60 minutes: paying takes minutes, and an abandoned try is never paid.
+     Its address and key are in each project's Vault ('payment_sweep_url', 'payment_sweep_key', and PAYMENT_SWEEP_KEY on the
+     function); until they are set nothing is asked, and a payment is recorded only when the phone comes back.
+     Why: after 15 minutes the bill asked for the money again. Example: Sara pays 40,000 IQD with Qi Card at table 4 and
+     loses signal on Qi Card's page; a minute or two later the bill shows it paid, before the cashier takes 40,000 cash
+     from her friend.
 
 TIME RULE (closed decision):
   - Every time field in this document (created_at, updated_at, changed_at, booked_for,

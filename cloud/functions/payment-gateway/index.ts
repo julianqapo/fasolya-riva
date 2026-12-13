@@ -19,6 +19,7 @@ const SITE = "https://go.fasolya.com";
 // work). FastPay's live server is in its documentation.
 import postgres from "npm:postgres@3.4.5";
 import { allowedOrigin } from "../customer-api/api.ts";
+import { readAccount } from "./account.ts";
 import { baseOf, checkAccount, dbCode, last4, paymentStatus, readAsk, startPayment, vaultName, type Account, type ProviderName } from "./gateway.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -54,13 +55,8 @@ Deno.serve(async (req) => {
     try { code = (JSON.parse((await r.json() as { details?: string }).details ?? "{}") as { code?: string }).code ?? code; } catch { /* keep */ }
     return { ok: false, status: r.status === 401 ? 401 : r.status === 403 ? 403 : 400, code };
   };
-  // a business's account with one provider, with its secret (read here only, never sent anywhere but to that provider)
-  const account = async (idBusiness: number, provider: ProviderName): Promise<Account | undefined> => {
-    const [r] = await sql`SELECT g.settings, g.is_test_mode, s.decrypted_secret AS secret
-        FROM public.business_payment_gateway g JOIN vault.decrypted_secrets s ON s.id = g.secret_id
-       WHERE g.id_business = ${idBusiness} AND g.provider = ${provider}`;
-    return r ? { provider, settings: r.settings as Record<string, string>, secret: r.secret as string, testMode: r.is_test_mode !== false } : undefined;
-  };
+  // a business's account with one provider, with its secret (account.ts; never sent anywhere but to that provider)
+  const account = (idBusiness: number, provider: ProviderName) => readAccount(sql, idBusiness, provider);
   const asPayments = <T,>(run: (tx: postgres.TransactionSql) => Promise<T>) => sql.begin(async (tx) => {
     await tx`SET LOCAL ROLE fasolya_payments`;
     return await run(tx);

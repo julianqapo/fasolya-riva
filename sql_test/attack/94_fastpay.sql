@@ -81,5 +81,16 @@ SELECT is(pg_temp.save('qicard', '{"terminal_id":"237984","username":"paymentgat
 SELECT atk.allowed(atk.owner(901), $$SELECT public.set_payment_gateway_enabled('qicard', true)$$, 'FP setup: and switches it on');
 SELECT is(atk.val(atk.cust(atk.c(5)), 'SELECT public.get_my_bill(901)') -> 'pay_methods', '["zaincash", "qicard", "fastpay"]'::jsonb, 'FP04 three ways offered');
 
+-- FP05: each payment on the bill names its own provider (0302: every one was noted "ZainCash", sending the owner to the wrong statement)
+SELECT (SELECT id FROM public.customer_online_payment WHERE id_business = 901 AND id_customer = atk.c(1) ORDER BY id DESC LIMIT 1) AS fp \gset
+SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :fp, 'fp-5')), 'ok', 'FP setup: FastPay started c1''s try');
+SELECT is(pg_temp.pay(format('SELECT public.finish_online_payment(901, %s, true, %L)', :fp, 'Success')), 'ok', 'FP setup: FastPay says paid');
+SELECT (atk.val(atk.cust(atk.c(5)), $$SELECT public.start_online_payment(gen_random_uuid(), 901, 'custom', 1000, 'qicard')$$) ->> 'id')::bigint AS qi \gset
+SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :qi, 'qi-5')), 'ok', 'FP setup: Qi Card started c5''s 1,000');
+SELECT is(pg_temp.pay(format('SELECT public.finish_online_payment(901, %s, true, %L)', :qi, 'SUCCESS')), 'ok', 'FP setup: Qi Card says paid');
+SELECT is((SELECT t.note FROM public.reservation_transaction t JOIN public.customer_online_payment p
+            ON p.id_business = t.id_business AND p.id_reservation_transaction = t.id WHERE p.id = v.id), v.note, 'FP05 noted ' || v.note)
+  FROM (VALUES (:fp, 'FastPay · online payment ' || :fp), (:qi, 'Qi Card · online payment ' || :qi)) v(id, note);
+
 SELECT * FROM finish();
 ROLLBACK;

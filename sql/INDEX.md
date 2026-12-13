@@ -568,6 +568,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [apply_bill_request](rpc/apply_bill_request.sql) — (local) the shop PC lights a bill "Wants bill" for a customer's ask; never a closed bill or an ask the waiter already answered (0185)
 - [list_online_payments](rpc/list_online_payments.sql) — (cloud) a hybrid shop PC reads the customers' paid online payments it has not taken yet; a cloud business gets none (ONLINE PAYMENT GATEWAY RULE, 0300)
 - [mark_online_payments_taken](rpc/mark_online_payments_taken.sql) — (cloud) the shop PC marks them taken, with the payment row it made on its bill or none (0300)
+- [list_waiting_online_payments](rpc/list_waiting_online_payments.sql) — (cloud) the payment sweep's list: customers' online payments still waiting without an answer, 1 to 60 minutes old, newest first (ONLINE PAYMENT GATEWAY RULE point 9, 0302)
 - [apply_online_payment](rpc/apply_online_payment.sql) — (local) the shop PC puts a customer's online payment on its bill as a card payment, once per cloud payment; never a closed bill (0301)
 - [list_orphan_product_images](rpc/list_orphan_product_images.sql) — (cloud) the shop PC learns which files in its business's photo folder no photo row points to any more, and removes them
 - [list_app_order_lines](rpc/list_app_order_lines.sql) — local only, the shop PC program's own: the app orders already on one of its bills, by pending id: for the APPROVAL CHECK (cancelled lines too, marked: 0266) and the bill an order's accepted dishes are on (the open-bills form is unused since 2026-12-07)
@@ -580,6 +581,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [push_batch](rpc/push_batch.sql) — (cloud) the push sender takes up to 100 waiting notifications, each with its text data and the devices of who handles that event (PUSH RULE)
 - [push_done](rpc/push_done.sql) — (cloud) the push sender marks a notification sent once, and forgets devices the push service says are gone (PUSH RULE)
 - [wake_push_sender](rpc/wake_push_sender.sql) — (cloud) every 10 seconds, asks the push sender to send when a notification waits (pg_net; address and key in the Vault)
+- [wake_payment_sweep](rpc/wake_payment_sweep.sql) — (cloud) every minute, wakes the payment sweep when an online payment waits without an answer (pg_net; address and key in the Vault, 0302)
 - [expire_waiting_orders](rpc/expire_waiting_orders.sql) — (cloud) every minute: app orders staff have not answered within 30 minutes become 'expired' (WAITING ORDER TIMEOUT RULE)
 
 ## Trigger functions (`triggers/`)
@@ -996,3 +998,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0299_fastpay](migrations/0299_fastpay.sql) — cloud: FastPay as a provider ({store_id}); the customer picks among the ways switched on (start_online_payment's p_provider, get_my_bill's pay_methods), Qi Card included; my_online_payment says the provider (ONLINE PAYMENT GATEWAY RULE)
 - [0300_online_payments_shop_pc_cloud](migrations/0300_online_payments_shop_pc_cloud.sql) — cloud: customer_online_payment.taken_at; list_online_payments, mark_online_payments_taken: a hybrid shop PC takes the online payments (ONLINE PAYMENT GATEWAY RULE point 8)
 - [0301_online_payments_shop_pc_local](migrations/0301_online_payments_shop_pc_local.sql) — local: apply_online_payment
+- [0302_payment_sweep](migrations/0302_payment_sweep.sql) — cloud: the payment sweep (list_waiting_online_payments, wake_payment_sweep every minute, the waiting index); finish_online_payment notes each payment with its own provider

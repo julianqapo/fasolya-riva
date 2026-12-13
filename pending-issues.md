@@ -28,7 +28,8 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Where it stands:** the owner saves the business's own ZainCash, FastPay or Qi Card account (0295, 0299), and a seated
   customer pays with Pay full, Pay mine or Custom (0296), choosing the way when the place has more than one: the provider's
   page, then the cloud asks the provider and the bill gets a card payment: a cloud business's at once, a hybrid business's
-  from its shop PC within 20 seconds (0300, 0301).
+  from its shop PC within 20 seconds (0300, 0301). A customer whose phone never comes back from the provider's page is
+  caught by the payment sweep a minute or two later (0302), once its setup below is done.
 - **Left, each with its example:**
   - A paid try whose bill had closed has no bill row (both modes; a hybrid shop PC marks it taken with none); staff have no
     screen for it yet. Example: the cashier closes table 4 with cash while Sara is on ZainCash's page. Fix: a list for
@@ -36,8 +37,11 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   - A paid try whose bill is still open but was paid meanwhile goes on it whole, and the bill shows more paid than it costs
     (fn_take_payment with a card and no "pays for": both modes). Example: 18,000 left; the cashier takes 18,000 cash while
     Sara pays 18,000 online; the bill shows 18,000 overpaid and nobody is told to give it back. Fix: the same staff list.
-  - A customer who never comes back from ZainCash's page: the try stays pending; it holds the bill 15 minutes, then is
-    ignored. ZainCash's notices (webhooks) work only on its live server; to add with the live address.
+  - The payment sweep's setup, on the development project now and on production at launch (0302): in the project's Vault
+    `payment_sweep_url` (`https://<project>.supabase.co/functions/v1/payment-sweep`) and `payment_sweep_key` (a long random
+    word), and the same word as the Edge Functions secret `PAYMENT_SWEEP_KEY`. Until then nothing is asked. Example: Sara
+    pays with Qi Card and loses signal on its page; without the setup her payment reaches table 4's bill only if she opens
+    the app's link again, and after 15 minutes the bill asks for the money again.
   - Not yet paid through end to end: ZainCash with its test wallet, Qi Card with its sandbox test card (developers-gate.qi.iq:
     user paymentgatewaytest, terminal 237984, card 5213720304238582, OTP 123123), FastPay only with a test store FastPay
     gives the business (no public one). Example: a field FastPay's page answers differently than its documentation shows
@@ -70,7 +74,7 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   its business, bills and payments land in the development database, which the tests drop and rebuild.
 - **Fix, at launch:** create the production Supabase project from the migrations (SCHEMA DEPLOYMENT RULE), put its
   address and keys in each Vercel project's Production environment (the staff app also its push key, with the
-  push-sender's secrets on that project), and turn the push-to-`main` builds into the release workflow (Releases and
+  push-sender's and the payment sweep's secrets on that project: cloud/functions/README.md), and turn the push-to-`main` builds into the release workflow (Releases and
   updates), so a screen never goes live before the database it calls, and set the variable `FASOLYA_PROD_PROJECT_REF`
   so the release uploads the cloud functions there too. The secret `SUPABASE_ACCESS_TOKEN` was made for the development
   project only (Supabase cannot widen a token later), so make a new one with Edge Functions "Read and write" on both

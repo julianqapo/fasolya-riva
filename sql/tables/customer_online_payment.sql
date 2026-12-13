@@ -33,7 +33,7 @@
 --                paid ones it has not taken (list_online_payments), puts each on its own bill (apply_online_payment) and marks
 --                it taken (mark_online_payments_taken, 0300).
 -- USED BY:       start_online_payment (insert), set_online_payment_ref, finish_online_payment, mark_online_payments_taken
---                (update), my_online_payment, get_my_bill, list_online_payments (read).
+--                (update), my_online_payment, get_my_bill, list_online_payments, list_waiting_online_payments (read).
 -- RELATIONSHIPS: business.id → customer_online_payment.id_business   (one-to-many)
 --                reservation (id_business, id) → customer_online_payment (id_business, id_reservation)   (one-to-many: a bill
 --                  may be paid in parts, and a failed try is followed by another)
@@ -68,7 +68,8 @@
 --                                 payment whose bill had closed would be listed to the shop PC every 20 seconds forever.
 -- TRIGGERS:      none
 -- FUNCTIONS:     rpc/start_online_payment.sql, rpc/set_online_payment_ref.sql, rpc/finish_online_payment.sql,
---                rpc/my_online_payment.sql, rpc/get_my_bill.sql, rpc/list_online_payments.sql, rpc/mark_online_payments_taken.sql
+--                rpc/my_online_payment.sql, rpc/get_my_bill.sql, rpc/list_online_payments.sql, rpc/mark_online_payments_taken.sql,
+--                rpc/list_waiting_online_payments.sql and rpc/wake_payment_sweep.sql (the payment sweep, 0302)
 -- RULES:
 --   PRIMARY KEY (id_business, id), UNIQUE (id) (BUSINESS ISOLATION RULE).
 --   UNIQUE (id_customer, request_key): one try per tap (0296).
@@ -82,6 +83,8 @@
 --   CHECK a confirmed payment has its provider_ref.
 --   CHECK taken_at only on a payment that was confirmed (0300): the shop PC takes only paid payments.
 --   Never deleted: a failed or abandoned try keeps its row, as the customer's and the business's record.
+--   INDEX customer_online_payment_waiting_idx (created_at) WHERE status = 'pending' (0302): the payment sweep's every-minute
+--     look at the tries still waiting stays quick however many payments the cloud keeps.
 --   No login reads or writes the table: RLS on, no policy, no grant; the customer reads their own through get_my_bill.
 
 CREATE TABLE public.customer_online_payment (
@@ -122,3 +125,5 @@ CREATE TABLE public.customer_online_payment (
   CONSTRAINT customer_online_payment_taken_check CHECK (taken_at IS NULL OR status IN ('paid', 'refunded'))
 );
 ALTER TABLE public.customer_online_payment ENABLE ROW LEVEL SECURITY;
+-- the payment sweep asks every minute about the tries still pending (list_waiting_online_payments, 0302): only those, by age
+CREATE INDEX customer_online_payment_waiting_idx ON public.customer_online_payment (created_at) WHERE status = 'pending';
