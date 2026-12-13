@@ -1,8 +1,8 @@
-// apps/staff/app/(shared)/history/history.logic.ts — the Reservation history page's state (owner, 2026-12-13): every bill of
-// the business, open or closed, newest first, as a table sorted by the column tapped, 50 at a time (the database filters, sorts
+// apps/staff/app/(shared)/history/history.logic.ts — the Reservation history page's state (owner, 2026-12-13): every closed
+// bill of the business (an open one is on the Floor, 0311), newest first, as a table sorted by the column tapped, 50 at a time (the database filters, sorts
 // and counts: list_bill_history, TABLE READ RULE); the filters (paid / unpaid / all, a name, the days, the final total's range,
 // a dish); who joined each bill with the app (list_bill_guests: cloud only, so on a hybrid shop PC with no internet the bills
-// show without them and the page says so); and the bill picked with its items and money rows (bills.bill). It changes nothing.
+// show without them and the page says so); Scan, which reads a customer's History QR code and lists only that bill; and the bill picked with its items and money rows (bills.bill). It changes nothing.
 // Data only through useServices(). No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -18,6 +18,8 @@ import { useRecord } from "@fasolya/ui/record";
 import { historyHelp } from "./history.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 import { useOnReturn } from "../../on-return.ts";
+import { useSession } from "../../session.tsx";
+import { billFromQr } from "@fasolya/services/bill-qr";
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. DAYS_ORDER and AMOUNTS_ORDER
  *  are the page's own: a range typed the wrong way round, caught before asking. */
@@ -57,6 +59,11 @@ export function useHistory() {
   const [draft, setDraft] = useState<Filters>(NONE);
   const [problem, setProblem] = useState<string | null>(null);
   const [dishes, setDishes] = useState<MenuProduct[]>([]);
+  // Scan: one bill only, the one a customer's QR code names (null = every bill); its window and what went wrong in it
+  const [bill, setBill] = useState<number | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [scanProblem, setScanProblem] = useState<string | null>(null);
+  const slug = useSession().session?.business.slug ?? null;
 
   // a name typed filters after a pause, so each letter is not a request
   useEffect(() => {
@@ -73,7 +80,7 @@ export function useHistory() {
   const ask = useCallback((offset: number, bills: number[] | null) => withTimeout(db.history.page({
     from: filters.from || null, to: filters.to || null, status, amountFrom: parseAmount(filters.amountFrom) ?? null,
     amountTo: parseAmount(filters.amountTo) ?? null, idProduct: filters.idProduct ? Number(filters.idProduct) : null, name, bills,
-    sort: sort.by as HistorySort, descending: sort.descending, offset })), [db, filters, status, name, sort]);
+    sort: sort.by as HistorySort, descending: sort.descending, offset, bill })), [db, filters, status, name, sort, bill]);
   // the guests of the rows just shown, added to those already known
   const readGuests = useCallback(async (ids: number[], n: number) => {
     if (ids.length === 0) return;
@@ -137,6 +144,14 @@ export function useHistory() {
   // how many filters are on: the days, the total's range and the dish each count once
   const count = [filters.from || filters.to, filters.amountFrom || filters.amountTo, filters.idProduct].filter(Boolean).length;
 
+  // a text the camera read: a bill of this business lists only that bill, every other filter off, so nothing hides it
+  const scanned = useCallback((text: string) => {
+    const q = billFromQr(text);
+    if (!q) return setScanProblem("scan.not_bill");
+    if (q.slug !== slug) return setScanProblem("scan.other_place");
+    setStatus("all"); setSearch(""); setName(null); setFilters(NONE); setBill(q.bill); setPicked(q.bill); setScanning(false);
+  }, [slug]);
+
   useOnReturn(() => { void refresh(); void detailRecord.reload(); });
   return {
     base, status, setStatus, search, setSearch, filters, filterCount: count, clearFilters: () => setFilters(NONE),
@@ -147,6 +162,8 @@ export function useHistory() {
     sort, setSort, paging: { loaded: rows.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError },
     win, origin, openFilters, closeFilters: () => setWin(false), draft, setDraft: <K extends keyof Filters>(k: K, v: Filters[K]) => { setDraft((d) => ({ ...d, [k]: v })); setProblem(null); },
     resetDraft: () => { setDraft(NONE); setProblem(null); }, apply, problem, dishes,
+    bill, showAll: () => setBill(null), scanning, openScan: () => { setScanProblem(null); setScanning(true); }, closeScan: () => setScanning(false),
+    scanned, scanProblem, cameraOff: () => setScanProblem("scan.blocked"),
   };
 }
 export type HistoryState = ReturnType<typeof useHistory>;

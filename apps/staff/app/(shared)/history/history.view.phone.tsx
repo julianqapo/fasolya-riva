@@ -7,7 +7,7 @@ import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { staffNav } from "../../../business-types/nav.ts";
 import { historyHelp } from "./history.help.ts";
-import { BillDetailPart, BillList, FiltersButton, FiltersWindow, GuestsLine, NameSearch, StatusStrip } from "./history.sections.tsx";
+import { BillDetailPart, BillList, BillOnlyLine, FiltersButton, FiltersWindow, GuestsLine, ScanButton, ScanWindow, NameSearch, StatusStrip } from "./history.sections.tsx";
 import type { ViewProps } from "./history.view.shared.ts";
 import styles from "./history.module.css";
 
@@ -23,13 +23,14 @@ export function HistoryPhone({ t, language, rtl, s }: ViewProps) {
         transition={{ duration: 0.22 }}>
         {level === 0
           ? <div className={`${styles.listArea} ${styles.phoneArea}`}>
-              <GuestsLine t={t} s={s} />
-              <div className={styles.searchRow}><NameSearch t={t} s={s} wide /><FiltersButton {...p} /></div>
+              <BillOnlyLine {...p} /><GuestsLine t={t} s={s} />
+              <div className={styles.searchRow}><NameSearch t={t} s={s} wide /><ScanButton {...p} /><FiltersButton {...p} /></div>
               <BillList t={t} language={language} s={s} rtl={rtl} chosen={false} />
             </div>
           : <BillDetailPart {...p} back={{ rtl }} />}
       </m.div>
       <FiltersWindow {...p} />
+      <ScanWindow {...p} />
     </StaffShell>
   );
 }

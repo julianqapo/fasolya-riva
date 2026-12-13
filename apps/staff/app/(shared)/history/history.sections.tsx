@@ -1,11 +1,15 @@
 // apps/staff/app/(shared)/history/history.sections.tsx — the Reservation history page's parts (owner, 2026-12-13): All /
-// Unpaid / Paid, the name search and Filters in the top bar; every bill as the shared Table (Date, Where, Who joined, Total;
+// Unpaid / Paid, the name search, Scan and Filters in the top bar; every closed bill as the shared Table (Date, Where, Who joined, Total;
 // newest first, 50 at a time), on the tablet and phone a list; the bill picked in the detail column, read only: when, where,
 // who joined, every item, every money row (payments, change, debts, debts paid, write-offs, money back, tips); and the Filters
-// window (the days, the final total's range, a dish). Props in, callbacks out.
+// window (the days, the final total's range, a dish); the Scan window (a customer's History QR code, read with jsQR: Safari
+// has no built-in QR reader, owner's choice 2026-12-13) and the line "Only bill #…" it leaves. Props in, callbacks out.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { Banknote, ChevronLeft, ChevronRight, ClipboardList as History, HandCoins, SlidersHorizontal, TriangleAlert, UtensilsCrossed, WifiOff, type LucideIcon } from "lucide-react";
+import { useEffect, useRef } from "react";
+import jsQR from "jsqr";
+import { openCamera } from "@fasolya/ui/camera";
+import { Banknote, ChevronLeft, ChevronRight, ClipboardList as History, HandCoins, ScanLine, SlidersHorizontal, TriangleAlert, UtensilsCrossed, WifiOff, type LucideIcon } from "lucide-react";
 import type { BillMoney as Money } from "@fasolya/services/bills";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -52,8 +56,8 @@ function GroupHead({ icon, label, tone }: { icon: LucideIcon; label: string; ton
   return <div className={`${styles.groupHead} ${styles[tone]}`}><span className={styles.groupIcon}><Icon icon={icon} size={14} /></span>{label}</div>;
 }
 
-/** Open, unpaid (a debt still owed) or paid: the word under the total. */
-const state = (b: HistoryBill) => (!b.isClosed ? "open" : b.owed > 0 ? "owed" : "paid");
+/** Unpaid (a debt still owed) or paid: the word under the total. Every bill here is closed (0311). */
+const state = (b: HistoryBill) => (b.owed > 0 ? "owed" : "paid");
 
 /** All / Unpaid / Paid, as Apple's segmented switch. */
 export function StatusStrip({ t, s }: Pick<P, "t" | "s">) {
@@ -63,6 +67,10 @@ export function StatusStrip({ t, s }: Pick<P, "t" | "s">) {
 /** The name search: a guest's nickname, or a name on a debt. */
 export function NameSearch({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?: boolean }) {
   return <SearchField label={t("search")} value={s.search} onChange={s.setSearch} width={170} wide={wide} />;
+}
+/** Scan: opens the camera to read a customer's History QR code. */
+export function ScanButton({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
+  return <Button touch={touch} data-help="scan" onClick={s.openScan}><Icon icon={ScanLine} size={16} />{t("scan")}</Button>;
 }
 /** Filters: opens its window; says how many are on. */
 export function FiltersButton({ t, s, touch, language }: Pick<P, "t" | "s" | "touch" | "language">) {
@@ -79,13 +87,20 @@ function Failed({ t, text, retry, touch }: { t: T; text: string; retry: () => vo
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(text)}</p>
     {retryHelps(text) && <Button touch={touch} data-help="obvious" onClick={retry}>{t("retry")}</Button>}</div>;
 }
-const empty = (t: T, s: HistoryState) => <div className={styles.empty}><Icon icon={History} /><p>{t(s.search.trim() || s.filterCount || s.status !== "all" ? "empty_filtered" : "empty")}</p></div>;
+const empty = (t: T, s: HistoryState) => <div className={styles.empty}><Icon icon={History} /><p>{t(s.bill !== null ? "empty_bill" : s.search.trim() || s.filterCount || s.status !== "all" ? "empty_filtered" : "empty")}</p></div>;
 const paging = (t: T, s: HistoryState) => ({ ...s.paging, failed: s.paging.failed ? t(s.paging.failed) : null });
 /** The total, and under it what is still owed on an unpaid bill. */
 function Total({ t, s, b, language }: { t: T; s: HistoryState; b: HistoryBill; language: Language }) {
   const st = state(b);
   return <span className={styles.totalCell}><span className="numeric">{money(s, b.finalTotal, language)}</span>
-    <span className={`${styles.subCell} ${st === "paid" ? "" : styles.owed}`}>{st === "paid" ? t("state.paid") : st === "open" && b.owed <= 0 ? t("still_open") : t(`state.${st}`, { amount: money(s, b.owed, language) })}</span></span>;
+    <span className={`${styles.subCell} ${st === "paid" ? "" : styles.owed}`}>{st === "paid" ? t("state.paid") : t("state.owed", { amount: money(s, b.owed, language) })}</span></span>;
+}
+
+/** After a scan: only that bill is listed, said with Show all, which lists every bill again. */
+export function BillOnlyLine({ t, s, language, touch }: Pick<P, "t" | "s" | "language" | "touch">) {
+  return <Reveal show={s.bill !== null}><div className={styles.note} role="status"><Icon icon={ScanLine} size={16} />
+    <span className={styles.noteText}>{s.bill !== null ? t("only_bill", { n: formatNumber(s.bill, language) }) : ""}</span>
+    <Button touch={touch} data-help="obvious" onClick={s.showAll}>{t("show_all")}</Button></div></Reveal>;
 }
 
 /** The line that says who joined with the app could not be read: on a hybrid shop PC with no internet, they need it. */
@@ -165,7 +180,7 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
         {back && <BackLink className={styles.back} rtl={back.rtl} label={t("title")} data-help="back" onClick={() => s.pick(null)} />}
         <span className={styles.headSub}>{where(t, language, c)} · {t("bill_n", { n: formatNumber(c.id, language) })}</span>
         <b className={styles.headTitle}>{when(c.openedAt, language)}</b>
-        <span className={styles.headSub}>{c.closedAt ? t("closed_at", { at: when(c.closedAt, language) }) : t("still_open")}</span>
+        <span className={styles.headSub}>{c.closedAt ? t("closed_at", { at: when(c.closedAt, language) }) : ""}</span>
       </div>
       <div className={styles.lines}>
         <div className={styles.sec}>{t("who")}</div>
@@ -237,6 +252,51 @@ export function FiltersWindow({ t, language, s, touch }: P) {
         <Select label={t("dish")} touch={touch} value={s.draft.idProduct} onChange={(e) => s.setDraft("idProduct", e.target.value)}
           options={[{ value: "", label: t("any_dish") }, ...dishes]} />
         <Reveal show={!!s.problem} gap={12}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.problem ? t(errorKey(s.problem)) : ""}</p></Reveal>
+      </div>
+    </Modal>
+  );
+}
+
+/** The Scan window: the camera, read four times a second with jsQR until a bill's QR code is found (history.logic.ts checks it is
+ *  this business's); the camera is off as soon as the window closes (camera.ts). */
+export function ScanWindow({ t, s, touch }: P) {
+  const video = useRef<HTMLVideoElement>(null);
+  const now = useRef(s); now.current = s;   // the camera loop reads the newest page state, never the one it started with
+  useEffect(() => {
+    if (!s.scanning) return;
+    let live = true, timer: ReturnType<typeof setTimeout> | undefined;
+    const canvas = document.createElement("canvas"), g = canvas.getContext("2d", { willReadFrequently: true });
+    const camera = navigator.mediaDevices as MediaDevices | undefined;   // none on a page without https (the emergency page)
+    const close = openCamera(camera && (() => camera.getUserMedia({ video: { facingMode: "environment" } })), async (stream) => {
+      if (!video.current) return;
+      video.current.srcObject = stream; await video.current.play().catch(() => {});
+      const look = () => {
+        const v = video.current;
+        if (!live || !v) return;
+        if (g && v.videoWidth) {
+          const k = Math.min(1, 640 / v.videoWidth);   // a smaller picture reads as well and costs a slow tablet less
+          canvas.width = Math.round(v.videoWidth * k); canvas.height = Math.round(v.videoHeight * k);
+          g.drawImage(v, 0, 0, canvas.width, canvas.height);
+          const found = jsQR(g.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
+          if (found) now.current.scanned(found.data);
+        }
+        timer = setTimeout(look, 250);
+      };
+      look();
+    }, () => now.current.cameraOff());
+    return () => { live = false; clearTimeout(timer); close(); };
+  }, [s.scanning]);
+  return (
+    <Modal help={{ of: historyWindows.windows.scan, t }} open={s.scanning} onClose={s.closeScan} title={t("scan.title")} icon={ScanLine}
+      context={t("title")} closeLabel={t("close")}
+      footer={<Button touch={touch} data-help="obvious" onClick={s.closeScan}>{t("cancel")}</Button>}>
+      <div className={styles.form}>
+        <div className={`${styles.cam} ${s.scanProblem === "scan.blocked" ? styles.camOff : ""}`}>
+          <video ref={video} playsInline muted />
+          <div className={styles.aim} />
+        </div>
+        <p className={styles.camLine}>{t("scan.line")}</p>
+        <Reveal show={!!s.scanProblem}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.scanProblem ? t(s.scanProblem) : ""}</p></Reveal>
       </div>
     </Modal>
   );

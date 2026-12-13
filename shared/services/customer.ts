@@ -167,8 +167,12 @@ export type TrackedOrder = { idBusiness: number; id: number; idReservation: numb
   status: "preparing" | "done" | "shipping" | "delivered" | "picked_up" | "cancelled"; createdAt: string; total: number; lines: Line[] };
 export type PlaceRef = { id: number; slug: string; name: string; currency: Currency };
 export type MyOrders = { waiting: WaitingOrder[]; tracking: TrackedOrder[]; places: PlaceRef[] };
-/** A closed bill the customer was on (History). */
-export type Visit = { place: PlaceRef; idReservation: number; closedAt: string; type: OrderType; table: string | null; total: number; lines: Line[] };
+/** A closed bill the customer was on (History). myDebt: the debts put on this customer on it, myOwed: what of them is still
+ *  owed (base currency); never another guest's (0312). */
+export type Visit = { place: PlaceRef; idReservation: number; closedAt: string; type: OrderType; table: string | null; total: number; lines: Line[];
+  myDebt: number; myOwed: number };
+/** History's filters (0312): unpaid = a debt put on this customer still owed on it; days the bill closed, "YYYY-MM-DD". */
+export type VisitFilter = { status: "all" | "paid" | "unpaid"; from: string | null; to: string | null };
 
 export interface OrdersService {
   mine(): Promise<MyOrders>;
@@ -176,8 +180,8 @@ export interface OrdersService {
   cancel(idBusiness: number, group: string): Promise<void>;
   /** Send a cancelled order back to waiting (restore_cancelled_order). Only the customer who cancelled. Errors: ORDER_NOT_PENDING. */
   restore(idBusiness: number, group: string): Promise<void>;
-  /** 20 a page, newest first (list_my_visits). */
-  visits(offset: number): Promise<{ visits: Visit[]; hasMore: boolean }>;
+  /** 20 a page, newest first (list_my_visits); without a filter, every visit. Errors: INVALID_VALUE. */
+  visits(offset: number, filter?: VisitFilter): Promise<{ visits: Visit[]; hasMore: boolean }>;
 }
 
 export type Contact = { id: number; phone: string };

@@ -257,6 +257,11 @@ test("a debt: staff ask Sara at table 5 by her nickname; she denies, is asked ag
   await sara.account.removeContact(phone.id);
   const v = (await sara.orders.visits(0)).visits.find((x) => x.idReservation === five)!;
   assert.deepEqual([v.place.slug, v.table, v.type], ["riva", "5", "on_site"]);
+  assert.deepEqual([v.myDebt, v.myOwed], [15000, 15000], "History shows her own debt on it (0312)");
+  const has = (r: { visits: { idReservation: number; place: { slug: string } }[] }) => r.visits.some((x) => x.idReservation === five && x.place.slug === "riva");
+  assert.ok(has(await sara.orders.visits(0, { status: "unpaid", from: null, to: null })), "unpaid: she still owes on it");
+  assert.ok(!has(await sara.orders.visits(0, { status: "paid", from: null, to: null })));
+  assert.ok(!has(await lana.orders.visits(0, { status: "unpaid", from: null, to: null })), "never unpaid for Lana: the debt is Sara's");
   assert.equal(await sara.place.seat(), null, "a closed bill ends her seat");
 });
 

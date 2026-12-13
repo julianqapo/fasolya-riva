@@ -15,7 +15,8 @@ export function supabaseHistory(client: SupabaseClient, onLoginGone: (code: stri
       const r = await call<{ rows: { id: number; opened_at: string; closed_at: string | null; is_closed: boolean; order_type: OrderType;
         place_number: number | null; place_characters: string | null; final_total: number | string; owed: number | string; debtors: string[] }[];
         total: number }>("list_bill_history", { p_from: q.from, p_to: q.to, p_status: q.status, p_amount_from: q.amountFrom, p_amount_to: q.amountTo,
-        p_id_product: q.idProduct, p_name: q.name, p_bills: q.bills, p_sort: q.sort, p_descending: q.descending, p_offset: q.offset });
+        p_id_product: q.idProduct, p_name: q.name, p_bills: q.bills, p_sort: q.sort, p_descending: q.descending, p_offset: q.offset,
+        p_id_reservation: q.bill });
       return { total: r.total, rows: r.rows.map((b) => ({ id: b.id, openedAt: new Date(b.opened_at), closedAt: b.closed_at ? new Date(b.closed_at) : null,
         isClosed: b.is_closed, orderType: b.order_type, placeNumber: b.place_number, placeCharacters: b.place_characters,
         finalTotal: Number(b.final_total), owed: Number(b.owed), debtors: b.debtors })) };

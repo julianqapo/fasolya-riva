@@ -1,4 +1,4 @@
-// apps/customer/app/camera.ts — the camera behind Scan (frame.tsx): asked for when its window opens, and always off once the window is
+// shared/ui/camera.ts — the camera behind a Scan window (the customer app's Scan, frame.tsx; the staff Reservation History's Scan): asked for when its window opens, and always off once the window is
 // closed, also when the phone gives the camera only after that. Its own file so it is tested without a phone (camera.test.ts).
 // Example: a customer taps Scan, changes their mind while the phone still asks "Allow camera?", then allows it: the camera's
 // light stayed on until the app was closed.

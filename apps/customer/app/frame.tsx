@@ -20,7 +20,7 @@ import { useAlerts, type Alert } from "./alerts.logic.ts";
 import { money, word, clock } from "./format.ts";
 import { useSession } from "./session.tsx";
 import { PageTitle, type T } from "./customer-shell.tsx";
-import { openCamera } from "./camera.ts";
+import { openCamera } from "@fasolya/ui/camera";
 import { frameWindows } from "./frame-help.ts";
 import styles from "./frame.module.css";
 import ui from "./ui.module.css";

@@ -5,6 +5,7 @@ import { installHelp, sidebarHelp, signOutHelp, tableHelp, type HelpEntry, type 
 const entries: HelpEntry[] = [
   { id: "status", title: "status.label", summary: "help.status.summary", steps: ["help.status.step.1"] },
   { id: "bill", title: "help.bill.title", summary: "help.bill.summary", steps: ["help.bill.step.1"] },
+  { id: "scan", title: "scan", summary: "help.scan.summary", steps: ["help.scan.step.1"], unlisted: "window" },
   { id: "filters", title: "filters", summary: "help.filters.summary", steps: ["help.filters.step.1"], unlisted: "window" },
   { id: "back", title: "title", summary: "help.back.summary", steps: ["help.back.step.1"], unlisted: "plain" },
   // inside the Filters window
@@ -23,6 +24,8 @@ export const historyWindows = {
     // the fields are plain; the window's two steps say what is not plain about them
     filters: { page: "history/filters", title: "filters", purpose: "help.filters.summary", steps: ["help.win_filters.step.1", "help.win_filters.step.2"], notes: [],
       buttons: pick(["filters-show"]) } as PageHelp,
+    scan: { page: "history/scan", title: "scan.title", purpose: "help.scan.summary", steps: ["help.win_scan.step.1", "help.win_scan.step.2"], notes: [],
+      buttons: [] } as PageHelp,
   },
 };
 

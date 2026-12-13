@@ -78,3 +78,14 @@
 .line.debt { border-inline-start: 3px solid var(--accent-highlight); }
 .paid .amountTone { color: var(--accent-secondary-text); }
 .debt .amountTone { color: var(--accent-highlight-text); }
+/* the Scan window's camera: dark in both themes, as a phone's camera is, with a light aiming square; like the customer app's Scan */
+.cam { position: relative; aspect-ratio: 1; inline-size: min(100%, 300px); margin: 0 auto; border-radius: 18px; background: var(--text-primary); overflow: hidden; display: grid; place-items: center; }
+.cam video { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; }
+.aim { position: relative; inline-size: 62%; aspect-ratio: 1; border-radius: 20px; border: 3px solid var(--bg-card); animation: aim 1.6s ease-in-out infinite alternate; }
+@keyframes aim { to { transform: scale(0.94); } }
+@media (prefers-reduced-motion: reduce) { .aim { animation: none; } }
+.camOff .aim { opacity: 0.3; }
+:global(html[data-theme="dark"]) .cam { background: var(--shadow); }
+:global(html[data-theme="dark"]) .aim { border-color: var(--text-primary); }
+.camLine { margin: 0; text-align: center; font-size: 13px; color: var(--text-secondary); }
+.noteText { flex: 1; }

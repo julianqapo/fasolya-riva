@@ -106,7 +106,9 @@ SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.remove_discount(5000, NU
 --     list_bill_debts, list_bill_debts_server, read_bill_debts (read only; asking refuses a closed bill, 63_debt_requests N36),
 --     fn_rls_customer_order_current (read only: a read policy's true / false, 0082),
 --     print_bill_again, mark_bill_printed, mark_bill_printed_cloud (a paper only, no money: the receipt of a closed bill prints
---     again; BILL PRINT RULE, 0241, tested in 64_bill_printing B07)
+--     again; BILL PRINT RULE, 0241, tested in 64_bill_printing B07),
+--     list_bill_history (read only: Reservation History, one bill by its number from a customer's QR code, 0311,
+--     tested in 100_bill_history BH08)
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace
               AND p.proargnames && ARRAY['p_id_reservation', 'p_id_reservation_order']
@@ -114,7 +116,7 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
               AND p.proname <> ALL (ARRAY['send_order', 'set_line_done', 'cancel_order_line', 'set_discount', 'remove_discount', 'set_bill_request', 'move_bill',
                                           'record_payment', 'close_bill', 'approve_online_order', 'refund_bill', 'return_items', 'write_off_debt',
                                           'record_debt_payment', 'join_reservation', 'read_bill_joins', 'list_bill_debts', 'list_bill_debts_server', 'read_bill_debts',
-                                          'fn_rls_customer_order_current', 'print_bill_again', 'mark_bill_printed', 'mark_bill_printed_cloud'])),
+                                          'fn_rls_customer_order_current', 'print_bill_again', 'mark_bill_printed', 'mark_bill_printed_cloud', 'list_bill_history'])),
           NULL, 'I08 every login function that takes a bill or a line is classified for closed bills (add it to I08 and test it)');
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.set_discount(5000, NULL, 'amount', 1)$$, 'BILL_CLOSED', 'I06 discount a closed bill');
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.record_payment(gen_random_uuid(), 5000, 100, 5000, 'cash')$$, 'BILL_CLOSED', 'I06 pay a closed bill');

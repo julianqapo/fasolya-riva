@@ -5,7 +5,7 @@ import { StaffShell } from "../../staff-shell.tsx";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { staffNav } from "../../../business-types/nav.ts";
 import { historyHelp } from "./history.help.ts";
-import { BillDetailPart, BillTable, FiltersButton, FiltersWindow, GuestsLine, Legend, NameSearch, StatusStrip } from "./history.sections.tsx";
+import { BillDetailPart, BillTable, BillOnlyLine, FiltersButton, FiltersWindow, GuestsLine, ScanButton, ScanWindow, Legend, NameSearch, StatusStrip } from "./history.sections.tsx";
 import type { ViewProps } from "./history.view.shared.ts";
 import styles from "./history.module.css";
 
@@ -14,16 +14,17 @@ export function HistoryDesktop({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/history/")} title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={historyHelp} t={t} rtl={rtl} />} bandEnd
-      band={<span className={styles.tools}><StatusStrip t={t} s={s} /><NameSearch t={t} s={s} /><FiltersButton {...p} /></span>}>
+      band={<span className={styles.tools}><StatusStrip t={t} s={s} /><NameSearch t={t} s={s} /><ScanButton {...p} /><FiltersButton {...p} /></span>}>
       <div className={styles.page}>
         <section className={styles.main}>
-          <GuestsLine t={t} s={s} />
+          <BillOnlyLine {...p} /><GuestsLine t={t} s={s} />
           <div className={styles.tableArea}><BillTable t={t} language={language} s={s} /></div>
           <Legend t={t} language={language} s={s} />
         </section>
         <BillDetailPart {...p} />
       </div>
       <FiltersWindow {...p} />
+      <ScanWindow {...p} />
     </StaffShell>
   );
 }

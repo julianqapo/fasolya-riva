@@ -1,4 +1,4 @@
-// apps/customer/app/camera.test.ts — the camera is never left on after Scan is closed. The one stand-in is the phone's camera.
+// shared/ui/camera.test.ts — the camera is never left on after Scan is closed. The one stand-in is the phone's camera.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openCamera } from "./camera.ts";

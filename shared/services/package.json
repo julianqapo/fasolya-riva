@@ -31,7 +31,8 @@
     "./services": "./services.tsx",
     "./customer": "./customer.ts",
     "./customer-services": "./customer-services.tsx",
-    "./shop-pc": "./shop-pc.ts"
+    "./shop-pc": "./shop-pc.ts",
+    "./bill-qr": "./bill-qr.ts"
   },
   "peerDependencies": {
     "react": "^19.3.0",

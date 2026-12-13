@@ -1,20 +1,12 @@
-// apps/customer/app/orders/history/history.test.ts — History groups visits by place, newest place first, with what was
-// spent there.
+// apps/customer/app/orders/history/history.test.ts — History's helpers: Order again's places, the next page added once, one
+// load at a time.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addPage, againOf, oneAtATime, placesOf } from "./history.places.ts";
+import { addPage, againOf, oneAtATime } from "./history.places.ts";
 
 const c = { code: "IQD", symbol: "IQD" };
 const riva = { id: 1, slug: "riva", name: "Riva", currency: c }, adam = { id: 2, slug: "adam", name: "Adam Grill", currency: c };
-const v = (place: typeof riva, at: string, total: number) => ({ place, idReservation: total, closedAt: at, type: "on_site" as const, table: "5", total, lines: [] });
-
-test("visits grouped by place, newest first, with the total spent", () => {
-  const p = placesOf([v(riva, "2026-11-16T20:00:00Z", 27000), v(adam, "2026-11-22T21:00:00Z", 32000), v(riva, "2026-11-26T20:00:00Z", 16500)]);
-  assert.deepEqual(p.map((x) => x.place.name), ["Riva", "Adam Grill"]);
-  assert.equal(p[0].visits.length, 2);
-  assert.equal(p[0].spent, 43500);
-  assert.equal(p[0].visits[0].closedAt, "2026-11-26T20:00:00Z");
-});
+const v = (place: typeof riva, at: string, total: number) => ({ place, idReservation: total, closedAt: at, type: "on_site" as const, table: "5", total, lines: [], myDebt: 0, myOwed: 0 });
 
 test("Order again lists table visits and handed-over orders, each place once, newest first", () => {
   const kaf = { id: 3, slug: "kaf", name: "Kaf", currency: c };
@@ -49,5 +41,4 @@ test("the next page adds each visit once, known by its place and its bill", () =
   const all = addPage(shown, page);
   // Riva's 300 once; Adam's bill 412 kept beside Riva's 412 (bill numbers repeat across businesses)
   assert.deepEqual(all.map((x) => `${x.place.id}:${x.idReservation}`), ["1:412", "1:300", "2:412", "1:200"]);
-  assert.equal(placesOf(all)[0].visits.length, 3);
 });

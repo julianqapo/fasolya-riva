@@ -114,7 +114,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('mark_online_payments_taken', 'p_items:server', NULL),
   ('list_late_online_payments', '', NULL),   -- Corrections' online payments on no bill (0303)
   ('list_late_online_payments_server', '', NULL),
-  ('list_bill_history', 'p_from:choice p_to:choice p_status:choice p_amount_from:choice p_amount_to:choice p_id_product:row p_name:text p_bills:row p_sort:choice p_descending:choice p_offset:count', NULL),   -- Reservation history (0308): filters only
+  ('list_bill_history', 'p_from:choice p_to:choice p_status:choice p_amount_from:choice p_amount_to:choice p_id_product:row p_name:text p_bills:row p_sort:choice p_descending:choice p_offset:count p_id_reservation:row', NULL),   -- Reservation history (0308): filters only
   ('list_bill_guests', 'p_name:text p_ids:row', NULL),   -- 0309: who joined, by nickname
   ('list_bill_guests_server', 'p_name:text p_ids:row', NULL),
   ('give_back_online_payment', 'p_request_key:key p_id_online_payment:row p_from_drawer:choice', NULL),
@@ -134,7 +134,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('set_my_photo', 'p_choice:choice p_path:text', NULL),   -- 0148
   ('set_enable_chat', 'p_on:choice', NULL),   -- 0153
   ('set_my_customer_language', 'p_language:choice', NULL),   -- 0199
-  ('list_my_visits', 'p_offset:count', NULL),   -- 0147
+  ('list_my_visits', 'p_offset:count p_status:choice p_from:choice p_to:choice', NULL),   -- 0147, 0312
   ('list_people_here', 'p_id_business:row', NULL),
   ('mark_booking_arrived', 'p_id_booking:row p_id_place:row', NULL),
   ('mark_lines_printed_cloud', 'p_ids:server', NULL),

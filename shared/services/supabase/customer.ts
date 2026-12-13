@@ -228,8 +228,9 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
     async mine() { return myOrdersFrom(await call<Record<string, unknown>>("list_my_orders")); },
     async cancel(idBusiness, group) { await api("cancel_pending_order", { p_id_business: idBusiness, p_order_group: group }); },
     async restore(idBusiness, group) { await api("restore_cancelled_order", { p_id_business: idBusiness, p_order_group: group }); },
-    async visits(offset) {
-      const r = await call<{ visits: Record<string, unknown>[]; has_more: boolean }>("list_my_visits", { p_offset: offset });
+    async visits(offset, filter) {
+      const r = await call<{ visits: Record<string, unknown>[]; has_more: boolean }>("list_my_visits",
+        { p_offset: offset, p_status: filter?.status ?? "all", p_from: filter?.from ?? null, p_to: filter?.to ?? null });
       return { visits: (r?.visits ?? []).map(visitFrom), hasMore: !!r?.has_more };
     },
   };
@@ -414,7 +415,8 @@ export function myOrdersFrom(r: Record<string, unknown> | null): MyOrders {
 export function visitFrom(v: Record<string, unknown>): Visit {
   return { place: placeRefFrom({ id: v.id_business, slug: v.slug, name: v.name, currency: v.currency }), idReservation: Number(v.id_reservation),
     closedAt: String(v.closed_at), type: v.order_type as "on_site", table: (v.place as string | null) ?? null, total: Number(v.final_total ?? 0),
-    lines: ((v.lines as Record<string, unknown>[]) ?? []).map((l) => ({ product: words(l.product), quantity: Number(l.quantity), price: Number(l.price ?? 0) })) };
+    lines: ((v.lines as Record<string, unknown>[]) ?? []).map((l) => ({ product: words(l.product), quantity: Number(l.quantity), price: Number(l.price ?? 0) })),
+    myDebt: Number(v.my_debt ?? 0), myOwed: Number(v.my_owed ?? 0) };
 }
 
 export function chatFrom(c: Record<string, unknown>): Chat {

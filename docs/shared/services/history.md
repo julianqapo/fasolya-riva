@@ -1,8 +1,8 @@
 # History service (`shared/services/history.ts`)
 
 What it is for: the Reservation history page (`HistoryDb`, owner 2026-12-13).
-- `page` (list_bill_history, 0308): every bill of the business, open or closed, 50 a page, filtered, sorted and counted by the
-  database (TABLE READ RULE). Filters: paid / unpaid / all, the first and last day (the business's own time zone), the final
+- `page` (list_bill_history, 0308, 0311): every closed bill of the business, 50 a page, filtered, sorted and counted by the
+  database (TABLE READ RULE). Filters: one bill by its number (`bill`, a customer's scanned QR code), paid / unpaid / all, the first and last day (the business's own time zone), the final
   total's range (base currency, after discounts), a dish, and a name. Each row says what is still owed on it and the names of the
   customers with a debt on it (empty for a login that may not read them: DEBT CUSTOMER READ RULE). Why the database filters:
   filtering only the 50 rows loaded would say "no bill" while the bill waits in the next 50.

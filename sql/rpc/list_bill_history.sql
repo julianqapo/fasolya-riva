@@ -1,16 +1,17 @@
 -- list_bill_history(p_from date, p_to date, p_status text, p_amount_from numeric, p_amount_to numeric, p_id_product bigint,
---   p_name text, p_bills bigint[], p_sort text, p_descending boolean, p_offset integer) RETURNS jsonb
+--   p_name text, p_bills bigint[], p_sort text, p_descending boolean, p_offset integer, p_id_reservation bigint DEFAULT NULL)
+--   RETURNS jsonb
 --
 -- RUNS ON:   both
--- PURPOSE:   The Reservation history table (TABLE READ RULE, 0308): every bill of the business, open or
---            closed, filtered, sorted, counted and paged here, 50 a page. Owner, 2026-12-13: "list reservation based on date,
+-- PURPOSE:   The Reservation history table (TABLE READ RULE, 0308): every closed bill of the business, filtered, sorted,
+--            counted and paged here, 50 a page. Closed only (owner, 2026-12-13, 0311: "it should show only the discharged
+--            reservations, that is why it is called history"); an open bill is on the Floor. Owner, 2026-12-13: "list reservation based on date,
 --            filter on the customer names who joined a table, date range, final total, and the food ordered", "even unpaid".
 --            Who joined with the app is cloud only (join_table): this function never reads it; the page finds the bills of a
 --            guest's nickname with list_bill_guests (cloud) and hands them in as p_bills. On a hybrid shop PC with no internet
 --            the name then matches only the names on the bill's debts, and the page says the app guests need the internet.
 -- INPUTS:    p_from, p_to     the first and last day the bill was opened, in the business's time zone; NULL = no limit
---            p_status         'all', 'paid' (closed, nobody owes anything on it) or 'unpaid' (still open, or closed with
---                             a debt still owed on it)
+--            p_status         'all', 'paid' (nobody owes anything on it) or 'unpaid' (a debt still owed on it)
 --            p_amount_from,
 --            p_amount_to      the final total's range, base currency; NULL = no limit
 --            p_id_product     a dish ordered on the bill (a line not cancelled); NULL = any
@@ -21,9 +22,10 @@
 --            p_sort           'date', 'where' or 'total'
 --            p_descending     true = newest, last or largest first
 --            p_offset         how many rows the screen already has (0 for the first page)
+--            p_id_reservation one bill only, the one a customer's History QR code names (0311); NULL = any. Only this
+--                             business's bill ever matches
 -- OUTPUT:    {"rows": [{id, opened_at, closed_at, is_closed, order_type, place_number, place_characters, final_total, owed,
---            debtors}], "total": rows matching}. Money in the base currency. owed: what is left to pay on an open bill, the
---            debt still owed on a closed one. debtors: the names of the customers with a debt on it (empty for a login that
+--            debtors}], "total": rows matching}. Money in the base currency. owed: the debt still owed on it. debtors: the names of the customers with a debt on it (empty for a login that
 --            may not read the customer list).
 -- TABLES:    reservation, place, reservation_order, reservation_transaction, business_customer, business (read)
 -- LOCKS:     none of its own (a read); fn_staff_login takes the business lock and the caller's staff row FOR SHARE
@@ -36,7 +38,8 @@
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, INVALID_VALUE
 
 CREATE FUNCTION public.list_bill_history(p_from date, p_to date, p_status text, p_amount_from numeric, p_amount_to numeric,
-  p_id_product bigint, p_name text, p_bills bigint[], p_sort text, p_descending boolean, p_offset integer)
+  p_id_product bigint, p_name text, p_bills bigint[], p_sort text, p_descending boolean, p_offset integer,
+  p_id_reservation bigint DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -61,18 +64,17 @@ BEGIN
   WITH bills AS (
     SELECT r.id, r.created_at AS opened_at, CASE WHEN r.is_discharged THEN COALESCE(r.discharged_at, r.updated_at) END AS closed_at,
            r.is_discharged, r.order_type, p.number AS place_number, p.characters AS place_characters, r.final_total,
-           CASE WHEN r.is_discharged
-                THEN (SELECT COALESCE(SUM(CASE WHEN t.type = 'debt' THEN t.amount_in_base_currency ELSE -t.amount_in_base_currency END), 0)
-                        FROM public.reservation_transaction t
-                       WHERE t.id_business = r.id_business AND t.id_reservation = r.id AND t.type IN ('debt', 'debt_payment', 'debt_write_off'))
-                ELSE GREATEST(r.final_total - r.paid, 0) END AS owed,
+           (SELECT COALESCE(SUM(CASE WHEN t.type = 'debt' THEN t.amount_in_base_currency ELSE -t.amount_in_base_currency END), 0)
+              FROM public.reservation_transaction t
+             WHERE t.id_business = r.id_business AND t.id_reservation = r.id AND t.type IN ('debt', 'debt_payment', 'debt_write_off')) AS owed,
            CASE WHEN v_names THEN COALESCE((SELECT pg_catalog.array_agg(DISTINCT c.name ORDER BY c.name)
                   FROM public.reservation_transaction t
                   JOIN public.business_customer c ON c.id_business = t.id_business AND c.id = t.id_business_customer
                  WHERE t.id_business = r.id_business AND t.id_reservation = r.id AND t.type = 'debt'), '{}') ELSE '{}' END AS debtors
       FROM public.reservation r
       LEFT JOIN public.place p ON p.id_business = r.id_business AND p.id = r.id_place
-     WHERE r.id_business = l.o_id_business
+     WHERE r.id_business = l.o_id_business AND r.is_discharged
+       AND (p_id_reservation IS NULL OR r.id = p_id_reservation)
        AND (p_from IS NULL OR r.created_at >= p_from::timestamp AT TIME ZONE v_tz)
        AND (p_to IS NULL OR r.created_at < (p_to + 1)::timestamp AT TIME ZONE v_tz)
        AND (p_amount_from IS NULL OR r.final_total >= p_amount_from)
@@ -81,7 +83,7 @@ BEGIN
              WHERE o.id_business = r.id_business AND o.id_reservation = r.id AND o.id_product = p_id_product AND NOT o.is_deleted))
   ), shown AS (
     SELECT * FROM bills
-     WHERE (p_status = 'all' OR (p_status = 'paid') = (is_discharged AND owed <= 0))
+     WHERE (p_status = 'all' OR (p_status = 'paid') = (owed <= 0))
        AND (v_name IS NULL OR id = ANY (COALESCE(p_bills, '{}'))
             OR EXISTS (SELECT 1 FROM pg_catalog.unnest(debtors) n WHERE pg_catalog.strpos(pg_catalog.lower(n), v_name) > 0))
   ), ranked AS (   -- the chosen column, then id, so two pages never share or skip a row
@@ -103,6 +105,6 @@ BEGIN
   RETURN v_out;
 END
 $$;
-ALTER FUNCTION public.list_bill_history(date, date, text, numeric, numeric, bigint, text, bigint[], text, boolean, integer) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.list_bill_history(date, date, text, numeric, numeric, bigint, text, bigint[], text, boolean, integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.list_bill_history(date, date, text, numeric, numeric, bigint, text, bigint[], text, boolean, integer) TO authenticated;
+ALTER FUNCTION public.list_bill_history(date, date, text, numeric, numeric, bigint, text, bigint[], text, boolean, integer, bigint) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.list_bill_history(date, date, text, numeric, numeric, bigint, text, bigint[], text, boolean, integer, bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.list_bill_history(date, date, text, numeric, numeric, bigint, text, bigint[], text, boolean, integer, bigint) TO authenticated;
