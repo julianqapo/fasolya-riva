@@ -199,6 +199,21 @@ test("Qi Card: logins checked, a payment started and read, as its documentation 
   assert.equal(baseOf({ provider: "qicard", testMode: false }, {}), null, "no live server until the contract gives it");
 });
 
+// What Qi Card's sandbox really answers (measured 2026-12-13), unlike its documentation: a payment that does not exist is 403 with
+// code 12, so right logins must not read as refused. Example: Riva saved her correct Qi Card logins and was told they were refused.
+test("Qi Card: its sandbox's own answers, right logins ok, a wrong password or terminal refused", async () => {
+  const qi = answering((_url, _body, h) => {
+    if (h["X-Terminal-Id"] !== "237984") return [403, { error: { code: 9, description: "Unknown terminal" } }];
+    if (h.Authorization !== `Basic ${btoa("paymentgatewaytest:WHaNFE5C3qlChqNbAzH4")}`)
+      return [401, { error: { code: 27, description: "Authentication required: Incorrect credentials" } }];
+    return [403, { error: { code: 12, description: "Payment with provided paymentId not found." } }];
+  });
+  assert.equal(await qicardCheck(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4", qi), "ok");
+  assert.equal(await qicardCheck(QICARD_TEST_URL, "237984", "paymentgatewaytest", "wrong-password", qi), "refused");
+  assert.equal(await qicardCheck(QICARD_TEST_URL, "237984", "someone-else", "WHaNFE5C3qlChqNbAzH4", qi), "refused");
+  assert.equal(await qicardCheck(QICARD_TEST_URL, "999999", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4", qi), "refused");
+});
+
 // Qi Card's real sandbox, with the test logins its documentation publishes (developers-gate.qi.iq: sandbox-test). Skipped on a
 // machine that cannot reach it (TESTS RUN ON ANY MACHINE).
 test("Qi Card's real sandbox accepts its published test logins and refuses a wrong password", async (t) => {
@@ -206,4 +221,5 @@ test("Qi Card's real sandbox accepts its published test logins and refuses a wro
   if (!reach) return t.skip("Qi Card's sandbox cannot be reached from this machine");
   assert.equal(await qicardCheck(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4"), "ok");
   assert.equal(await qicardCheck(QICARD_TEST_URL, "237984", "paymentgatewaytest", "not-the-password"), "refused");
+  assert.equal(await qicardCheck(QICARD_TEST_URL, "999999", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4"), "refused", "a wrong terminal");
 });

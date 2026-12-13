@@ -225,13 +225,16 @@ export const QICARD_TEST_URL = "https://uat-sandbox-3ds-api.qi.iq/api/v1";
 const qiHeaders = (terminalId: string, username: string, password: string) => ({ "X-Terminal-Id": terminalId,
   Authorization: `Basic ${btoa(`${username}:${password}`)}`, "Content-Type": "application/json", Accept: "application/json" });
 
-/** Asks Qi Card about a payment that cannot exist: wrong logins answer 401 or its BAD_CREDENTIALS (code 27). */
+/** Asks Qi Card about a payment that cannot exist. Its sandbox answers (measured 2026-12-13): right logins 403 with code 12
+ *  ("payment not found": the logins worked), a wrong username or password 401 with code 27, a wrong terminal 403 with code 9;
+ *  its documentation: 404 for a payment not found. So 401, code 27, or a 403 other than "not found" means refused. */
 export async function qicardCheck(base: string, terminalId: string, username: string, password: string, fetcher: typeof fetch = fetch): Promise<Check> {
   try {
     const res = await fetcher(`${base}/payment/${crypto.randomUUID()}/status`, { headers: qiHeaders(terminalId, username, password),
       signal: AbortSignal.timeout(10_000) });
     const b = await res.json().catch(() => null) as { error?: { code?: unknown } } | null;
-    if (res.status === 401 || res.status === 403 || Number(b?.error?.code) === 27) return "refused";
+    const code = Number(b?.error?.code);
+    if (res.status === 401 || code === 27 || (res.status === 403 && code !== 12)) return "refused";
     return res.status < 500 ? "ok" : "unreachable";
   } catch { return "unreachable"; }
 }
