@@ -2018,21 +2018,25 @@ and "near me", pin their favourites, and may look at a business before they sign
      nothing in a basket: it asks them to sign in (owner, 2026-12-11; docs/customer/[slug]/README.md). The staff Menu page
      shows this link as a QR code to print (Menu QR, docs/staff/(shared)/menu/README.md).
      Why: a customer who scans the QR on table 5 only to see the menu leaves if they must make an account first.
-  5. SEARCH LISTING RULE (owner, 2026-12-12; 0290): a business is shown to search engines only if its owner turns it on.
+  5. SEARCH LISTING RULE (owner, 2026-12-12; 0290, 0294): every open business is shown to search engines unless its owner
+     turns it off.
      - business_search_listing, cloud only, one row per business: is_listed, who set it (id_staff) and when. Only the owner
        sets it, with set_search_listing, from Settings → Business on <type>.fasolya.com, in both modes (a hybrid business
        sets it on the cloud too, like the location: one more setting that is not view only there). No row = never chosen =
-       not listed. No Log row (the cloud Log of a hybrid business is read-only); the row keeps who and when.
+       listed (0294). No Log row (the cloud Log of a hybrid business is read-only); the row keeps who and when.
      - Listed: the customer app's sitemap (go.fasolya.com/sitemap.xml) names go.fasolya.com/<slug>, read with
        list_search_listings, which a visitor (anon) may call and which gives only the listed open businesses' link names
-       and when each was set; and the page lets search engines show it. Not listed: the page tells them to leave it out
+       and when each was set (or, never chosen, when it signed up); and the page lets search engines show it. Not listed: the page tells them to leave it out
        (get_business's in_search, "noindex"), even when someone links to it.
      - A closed business is never listed, whatever its row says (CLOSED BUSINESS RULE).
      - Any owner login may set it (no fresh password, OWNER REAUTH RULE): it makes public only the page anyone with the link
        already sees; an unpaid business may set it (it starts nothing new); a closed one may not.
-     Why opt-in: the list of businesses is for signed-in customers only (point 2); a sitemap of every business would have
-     shown it to anyone. Example: Riva turns it on, and "Riva Erbil" in Google finds go.fasolya.com/riva; a home kitchen
-     that takes orders only from its regulars leaves it off and never appears.
+     Why on by default (owner, 2026-12-12, 0294; replaced the same day: "opt-in, off until the owner turns it on"): a new
+     restaurant should be found in Google from its first day, without first finding a setting; the owner who does not want
+     it turns it off. The cost, accepted: the sitemap names every open business's link (only its link name, never its
+     name or place), so a test business or one still setting up is shown too until its owner turns it off. Example: Riva
+     signs up, and "Riva Erbil" in Google finds go.fasolya.com/riva; a home kitchen that takes orders only from its
+     regulars turns it off and its page is left out.
   Why: a customer in Erbil opens the app, taps "near me", and Riva's restaurant appears 2 km away with its street and
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
   search by name.

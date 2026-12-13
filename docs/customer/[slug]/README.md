@@ -87,15 +87,15 @@ so a shared link gave no reason to tap it. Tested on the development project's r
 **Search engines (owner, 2026-12-12):** a place's own page may be found in Google ("Riva menu"): it names its lower-case
 address as the one to show (canonical), and tells Google what it is in schema.org's words (`placeData`: a `Restaurant`,
 from the type's file `business-types/<type>.ts`, its city and its menu). A link to no place or to a closed one is marked
-`noindex`, and so is a place whose owner has not turned on "Show in Google and other search engines" (get_business's
+`noindex`, and so is a place whose owner turned off "Show in Google and other search engines" (get_business's
 `in_search`, SEARCH LISTING RULE; its shared link's card still names it); a slow or failed read is not, so a slow moment while Google reads the page never takes a real place out of its
 results. `app/robots.ts` keeps the customer's own pages (login, orders, account) and every table's join link out of
 search: a join link carries the table's secret, and one found in Google would seat a stranger at someone's table.
-`app/sitemap.ts` (`go.fasolya.com/sitemap.xml`, named in robots.txt) lists only the places whose owners listed them
-(list_search_listings as a visitor, built again at most every hour; a failed read answers an error, so Google keeps the
-sitemap it read before). Why only those (owner, 2026-12-12): the list of businesses is for signed-in customers only
-(sql/RULES.md: BUSINESS DIRECTORY RULE). Example: Riva turns it on and "Riva Erbil" in Google finds her page; a home
-kitchen that takes orders only from its regulars leaves it off and is never listed.
+`app/sitemap.ts` (`go.fasolya.com/sitemap.xml`, named in robots.txt) lists every open place whose owner did not turn it
+off (list_search_listings as a visitor, built again at most every hour; a failed read answers an error, so Google keeps the
+sitemap it read before). Why on by default (owner, 2026-12-12, 0294; replaced the same day: only the places whose owners
+turned it on): a place is found from its first day without finding a setting. Example: "Riva Erbil" in Google finds her
+page; a home kitchen that takes orders only from its regulars turns it off and is left out.
 
 **The place or its menu could not be read (2026-12-03):** the page says why, with Try again, and reads again by itself when the
 internet is back; "no place has this link" is said only when the cloud answered it. While the place takes no orders from the

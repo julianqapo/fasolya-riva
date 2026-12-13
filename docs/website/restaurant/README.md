@@ -31,7 +31,7 @@ Arabic and names `fasolya.com/` as the one to show (canonical).
 | Shared-link picture | `fasolya.com/og.png`, 1200×630, made at build from the brand logo (`app/og.png/route.tsx`) | The 512px square logo was cut to a strip in the wide card of X, LinkedIn and Discover. |
 
 The other apps: the staff app is never shown in search (`noindex` in `apps/staff/app/layout.tsx`); the customer app lets a
-place's own page be found when its owner listed it, and names those places in `go.fasolya.com/sitemap.xml`
+place's own page be found unless its owner turned it off, and names those places in `go.fasolya.com/sitemap.xml`
 (docs/customer/[slug]/README.md, Search engines).
 
 **Set up once by the owner, outside the repo:** in Google Search Console, add the domain `fasolya.com` (a TXT record at

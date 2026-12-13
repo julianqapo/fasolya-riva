@@ -8,7 +8,7 @@
 --            (in_search, SEARCH LISTING RULE, 0290). Never the owner's email.
 -- INPUTS:    the slug
 -- OUTPUT:    {id, name, type, is_closed, takes_orders, location, currency, in_search} or NULL
---            in_search: true only when the owner turned it on and the business is open
+--            in_search: true when the business is open and its owner did not turn it off (never chosen = shown, 0294)
 --            currency: the base currency {code, symbol} every price is in (0147; no decimal places since 0244, MONEY IS A NUMBER RULE)
 --            location: {city: {id, name_en, name_ar, name_syr, name_ku, province_en, …}, country: {code, name_en, …},
 --                       street, unit_number, directions, latitude, longitude} or NULL
@@ -38,7 +38,7 @@ BEGIN
                                             'takes_orders', b.closed_at IS NULL AND COALESCE(b.subscribed_until > pg_catalog.now(), false),
                                             'location', public.fn_business_location_json(b.id),
                                             'currency', (SELECT pg_catalog.jsonb_build_object('code', c.code, 'symbol', c.symbol) FROM public.currency c WHERE c.id_business = b.id AND c.is_base),
-                                            'in_search', b.closed_at IS NULL AND COALESCE((SELECT s.is_listed FROM public.business_search_listing s WHERE s.id_business = b.id), false))
+                                            'in_search', b.closed_at IS NULL AND COALESCE((SELECT s.is_listed FROM public.business_search_listing s WHERE s.id_business = b.id), true))
             FROM public.business b JOIN public.business_type t ON t.id = b.id_business_type WHERE b.organization_slug = p_organization_slug);
 END
 $$;

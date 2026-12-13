@@ -46,9 +46,9 @@ export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: str
           .select(`id_city, street, unit_number, directions, latitude, city:city!business_location_city_fkey(${CITY})`).maybeSingle()).catch(() => null),
         rows<{ username: string | null }[]>(client.from("staff").select("username").eq("is_admin", true).limit(1)),
         notes(),
-        // cloud only: no row = never chosen = not listed; the shop PC of a hybrid business has no such table (null)
+        // cloud only: no row = never chosen = listed (0294); the shop PC of a hybrid business has no such table (null)
         rows<{ is_listed: boolean } | null>(client.from("business_search_listing").select("is_listed").maybeSingle())
-          .then((r) => r?.is_listed ?? false, () => null),
+          .then((r) => r?.is_listed ?? true, () => null),
       ]);
       const c = loc ? (Array.isArray(loc.city) ? loc.city[0] : loc.city) : null;
       return { location: loc && c ? { city: city(c), street: loc.street, unit: loc.unit_number, directions: loc.directions, point: loc.latitude !== null } : null,

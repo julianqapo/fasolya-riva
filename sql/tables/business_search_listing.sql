@@ -6,12 +6,12 @@
 --
 -- EXISTS ON:     cloud only
 -- PURPOSE:       Whether the owner lets search engines show the business (SEARCH LISTING RULE, part 5 of BUSINESS DIRECTORY
---                RULE, owner 2026-12-12): listed, its page go.fasolya.com/<slug> may be found in Google and is named in the
---                customer app's sitemap; not listed (and no row = never chosen), its page tells search engines to leave it
---                out. One row per business, set by the owner.
---                Why opt-in: the list of businesses is for signed-in customers only; a business shows itself to the whole
---                web only by its owner's choice. Example: a home kitchen that takes orders only from its regulars never
---                appears in Google unless its owner turns it on.
+--                RULE, owner 2026-12-12): listed (and no row = never chosen = listed, 0294), its page go.fasolya.com/<slug>
+--                may be found in Google and is named in the customer app's sitemap; turned off, its page tells search
+--                engines to leave it out. One row per business, set by the owner.
+--                Why on by default (owner, 2026-12-12, 0294; replaced the same day: off until the owner turned it on): a new
+--                restaurant should be found in Google from its first day without finding a setting. Example: Riva signs up
+--                and "Riva Erbil" finds go.fasolya.com/riva; a home kitchen for its regulars only turns it off.
 --                Why cloud only: the customer app and its sitemap run only on the cloud; in hybrid mode the owner sets it on
 --                the cloud address, as the location (business_location).
 -- USED BY:       set_search_listing (writes), list_search_listings (the sitemap), get_business (in_search), the owner's
@@ -20,7 +20,7 @@
 --                staff (id_business, id) → business_search_listing (id_business, id_staff)   (many-to-one: who set it last)
 -- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id_business  (bigint) the business; also the primary key (one choice per business)
---   is_listed    (boolean) true: search engines may show it; false: they are told to leave it out
+--   is_listed    (boolean) true: search engines may show it; false: they are told to leave it out (no row: shown)
 --   id_staff     (bigint) who set it last: the owner
 --   updated_at   (timestamptz) when it was set last; the sitemap's "last changed" for the page
 -- TRIGGERS:      none

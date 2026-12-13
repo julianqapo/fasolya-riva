@@ -430,7 +430,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [get_business](rpc/get_business.sql) — (cloud) what the customer app needs to open go.fasolya.com/<slug>: the business id, name, type, whether it is closed, whether it takes orders now (SUBSCRIPTION RULE), and where it is (BUSINESS DIRECTORY RULE); a visitor who is not signed in may call it (0119)
 - [set_business_location](rpc/set_business_location.sql) — (cloud) the owner sets where the business is: city from the list, street, unit, directions, map point; both modes (BUSINESS DIRECTORY RULE)
 - [set_search_listing](rpc/set_search_listing.sql) — (cloud) the owner lets search engines show the business, or not; both modes (SEARCH LISTING RULE)
-- [list_search_listings](rpc/list_search_listings.sql) — (cloud) a visitor's read: the link names of the open businesses whose owners listed them, for the sitemap (SEARCH LISTING RULE)
+- [list_search_listings](rpc/list_search_listings.sql) — (cloud) a visitor's read: the link names of the open businesses whose owners did not turn it off (never chosen = shown, 0294), for the sitemap (SEARCH LISTING RULE)
 - [fn_business_location_json](rpc/fn_business_location_json.sql) — (cloud) where one business is, with city and country names, as the customer app shows it (internal)
 - [fn_distance_km](rpc/fn_distance_km.sql) — (cloud) the straight-line distance in km between two map points; the one formula for near me and the 50 km check (internal)
 - [search_businesses](rpc/search_businesses.sql) — (cloud) signed-in customers find open businesses by name or city (typed, in any of the four languages), type and near me; pinned first; 30 a page (BUSINESS DIRECTORY RULE)
@@ -968,3 +968,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0291_customer_name_required](migrations/0291_customer_name_required.sql) — cloud: every customer account has a name and a nickname (register_customer NAME_REQUIRED, NICKNAME_REQUIRED; update_my_profile never takes them away; customer_complete_check NOT VALID; PASSKEY SIGN-UP RULE point 3)
 - [0292_my_bill_lines](migrations/0292_my_bill_lines.sql) — cloud: get_my_bill marks the caller's own lines (mine) and adds my_total, for the Bill tab's "Only mine" filter
 - [0293_my_bill_discount](migrations/0293_my_bill_discount.sql) — cloud: get_my_bill's my_total takes the caller's share of the bill's discount, in proportion to what they ordered
+- [0294_search_listing_on_by_default](migrations/0294_search_listing_on_by_default.sql) — cloud: every open business is shown to search engines unless its owner turned it off; never chosen counts as shown (SEARCH LISTING RULE)
