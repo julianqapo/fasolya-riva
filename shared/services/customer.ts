@@ -234,7 +234,11 @@ export type PayChoice = "full" | "mine" | "custom";
 export type Wish = { id: number; nickname: string; idProduct: number; table: string | null };
 export type Person = { idJoin: number; nickname: string; table: string | null };
 export type Chat = { id: number; status: "requested" | "accepted" | "declined"; askedByMe: boolean; idJoin: number; nickname: string; table: string | null };
-export type Message = { id: number; mine: boolean; body: string; at: string };
+/** A chat message, opened on this phone (CHAT ENCRYPTION RULE). body null: locked for another phone of this account (another
+ *  device, a cleared browser), so it cannot be read here. */
+export type Message = { id: number; mine: boolean; body: string | null; at: string };
+/** A chat as this phone sees it: its messages, and the six pictures both people compare (null until both phones have a key). */
+export type ChatView = { messages: Message[]; code: string[] | null };
 
 export interface TableService {
   /** Joins a bill by its QR code (go.fasolya.com/<slug>/join/<bill>/<code>). Errors: NOT_FOUND (closed or wrong code), BUSINESS_CLOSED. */
@@ -256,7 +260,11 @@ export interface TableService {
   askToChat(idBusiness: number, idJoin: number): Promise<void>;
   answerChat(idBusiness: number, idChat: number, accept: boolean): Promise<void>;
   block(idBusiness: number, idJoin: number | null, idChat: number | null): Promise<void>;
-  messages(idChat: number): Promise<Message[]>;
+  /** The chat's messages, opened on this phone, and its picture code. Puts this phone's key on the chat first when it is not
+   *  the one saved there (set_chat_key). Errors: NOT_FOUND, OFFLINE, TIMEOUT. */
+  messages(idBusiness: number, idChat: number): Promise<ChatView>;
+  /** Locks the text on this phone, then sends it (send_chat_message). Errors: CHAT_KEY_MISSING (the other phone has no key
+   *  yet), NOT_SEATED, NOT_FOUND, OFFLINE, TIMEOUT. */
   send(idBusiness: number, idChat: number, body: string): Promise<void>;
   /** Live: called on every new message or chat change at this place; returns the way to stop. */
   watch(idBusiness: number, onChange: () => void): () => void;

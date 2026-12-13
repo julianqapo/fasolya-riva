@@ -14,12 +14,12 @@ export const WRITES = new Set([
   "checkout_order", "cancel_pending_order", "restore_cancelled_order",
   "join_reservation", "leave_table", "ask_for_bill",
   "create_gift_wish", "gift_wish",
-  "request_chat", "answer_chat", "send_chat_message", "block_customer", "unblock_customer",
+  "request_chat", "answer_chat", "send_chat_message", "set_chat_key", "block_customer", "unblock_customer",
   "answer_debt", "answer_debt_request", "save_push_subscription", "remove_push_subscription",
 ]);
 
 /** Inputs never written to the error log: chat text, phones and addresses (WHO LOGS A FAILED ACTION). */
-const SECRET_INPUTS = new Set(["p_body", "p_phone_number", "p_street", "p_unit_number", "p_delivery_phone", "p_delivery_address",
+const SECRET_INPUTS = new Set(["p_body", "p_ciphertext", "p_iv", "p_phone_number", "p_street", "p_unit_number", "p_delivery_phone", "p_delivery_address",
   "p_endpoint", "p_p256dh", "p_auth_secret"]);
 
 export type Call = { fn: string; args: Record<string, unknown> };

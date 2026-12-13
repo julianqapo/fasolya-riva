@@ -201,7 +201,11 @@ test("chat: Lana asks Sara, Sara accepts, they write; a block ends it and Lana c
   await sara.table.answerChat(RIVA, asked.id, true);
   await lana.table.send(RIVA, asked.id, "Hi from table 77");
   await sara.table.send(RIVA, asked.id, "Hi!");
-  assert.deepEqual((await lana.table.messages(asked.id)).map((m) => [m.mine, m.body]), [[true, "Hi from table 77"], [false, "Hi!"]]);
+  const lanaView = await lana.table.messages(RIVA, asked.id), saraView = await sara.table.messages(RIVA, asked.id);
+  assert.deepEqual(lanaView.messages.map((m) => [m.mine, m.body]), [[true, "Hi from table 77"], [false, "Hi!"]]);
+  assert.deepEqual(saraView.messages.map((m) => [m.mine, m.body]), [[false, "Hi from table 77"], [true, "Hi!"]]);
+  assert.equal(lanaView.code?.length, 6, "six pictures");
+  assert.deepEqual(lanaView.code, saraView.code, "both phones show the same pictures (CHAT ENCRYPTION RULE)");
   await sara.table.block(RIVA, null, asked.id);
   assert.deepEqual((await sara.account.blocks()).map((b) => b.nickname), ["Lana"]);
   assert.equal((await lana.table.people(RIVA)).some((p) => p.nickname === "Sara"), false, "Sara is gone from Lana's list");

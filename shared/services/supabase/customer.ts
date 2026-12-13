@@ -18,6 +18,7 @@ import { addPasskey, confirmAddEmailCode, dropPasskeySignUp, forgetAfter, forget
   startPasskeySignUp } from "./passkey.ts";
 import { newRequestKey } from "../request-key.ts";
 import { supabasePush } from "./push.ts";
+import { browserKeyStore, lock, myKeys, open as openMessage, publicText, safetyCode, type KeyStore } from "../chat-lock.ts";
 
 /** Runs one customer write through the cloud API, as the signed-in customer. */
 export type Api = <R = Record<string, unknown>>(fn: string, args?: Record<string, unknown>) => Promise<R>;
@@ -49,8 +50,9 @@ export function profileFrom(row: Record<string, unknown> | null): Profile | null
     photoChoice: photo, photoPath: (row.photo_path as string | null) ?? null, enableChat: row.enable_chat !== false };
 }
 
-/** `pushKey`: the VAPID public key the cloud's push sender signs with (public), or none: then push shows as unsupported. */
-export function supabaseCustomerServices(url: string, publishableKey: string, pushKey?: string): CustomerServices {
+/** `pushKey`: the VAPID public key the cloud's push sender signs with (public), or none: then push shows as unsupported.
+ *  `keys`: where this phone keeps its chat key (the browser's IndexedDB; chat-lock.ts). */
+export function supabaseCustomerServices(url: string, publishableKey: string, pushKey?: string, keys: KeyStore = browserKeyStore()): CustomerServices {
   const client = createClient(url, publishableKey, { auth: { persistSession: true, autoRefreshToken: true } });
   const api = customerApi(client, `${url}/functions/v1`, publishableKey);
   // the payment-gateway cloud function (ONLINE PAYMENT GATEWAY RULE): it asks ZainCash before it answers, so 25 seconds
@@ -65,6 +67,21 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
     const answer = await res.json().catch(() => null) as ({ code?: string } & R) | null;
     if (!res.ok) throw new DbError(typeof answer?.code === "string" ? answer.code : res.status >= 500 ? "PAYMENTS_UNAVAILABLE" : "UNKNOWN");
     return answer as R;
+  };
+  /** A chat's keys as this phone needs them (CHAT ENCRYPTION RULE): this phone's key pair, its public half, and the other
+   *  phone's public half (null until it has one). When the key saved for this account on the chat is not this phone's, this
+   *  phone's goes on it (set_chat_key): new messages are then for this phone, older ones stay with the other device. */
+  const chatKeys = async (idBusiness: number, idChat: number) => {
+    const me = (await deviceLogin(client))?.user.id;
+    if (!me) throw new DbError("LOGIN_AGAIN");
+    const pair = await myKeys(keys, me), mine = await publicText(pair);
+    const [c] = await rows<Record<string, unknown>[]>(client.from("customer_chat")
+      .select("id_customer_requester, requester_key, receiver_key").eq("id_business", idBusiness).eq("id", idChat));
+    if (!c) throw new DbError("NOT_FOUND");
+    const asker = c.id_customer_requester === me;
+    const saved = (asker ? c.requester_key : c.receiver_key) as string | null;
+    if (saved !== mine) await api("set_chat_key", { p_id_business: idBusiness, p_id_customer_chat: idChat, p_public_key: mine });
+    return { me, pair, mine, theirs: ((asker ? c.receiver_key : c.requester_key) as string | null) ?? null };
   };
   const listeners = new Set<(s: CustomerSession | null) => void>();
   const tell = (s: CustomerSession | null) => listeners.forEach((l) => l(s));
@@ -325,16 +342,31 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
         nickname: String(p.nickname), table: p.table_number == null ? null : String(p.table_number) }));
     },
     async chats(idBusiness) { return ((await call<Record<string, unknown>[]>("list_my_chats", { p_id_business: idBusiness })) ?? []).map(chatFrom); },
-    async askToChat(idBusiness, idJoin) { await api("request_chat", { p_id_business: idBusiness, p_id_join_table: idJoin }); },
-    async answerChat(idBusiness, idChat, accept) { await api("answer_chat", { p_id_business: idBusiness, p_id_customer_chat: idChat, p_accept: accept }); },
-    async block(idBusiness, idJoin, idChat) { await api("block_customer", { p_id_business: idBusiness, p_id_join_table: idJoin, p_id_customer_chat: idChat }); },
-    async messages(idChat) {
-      const me = (await deviceLogin(client))?.user.id;
-      const r = await rows<Record<string, unknown>[]>(client.from("customer_chat_message").select("id, id_customer_sender, body, created_at")
-        .eq("id_customer_chat", idChat).order("id"));
-      return r.map((m) => ({ id: Number(m.id), mine: m.id_customer_sender === me, body: String(m.body), at: String(m.created_at) }));
+    async askToChat(idBusiness, idJoin) {
+      const r = await api<{ id?: number }>("request_chat", { p_id_business: idBusiness, p_id_join_table: idJoin });
+      if (r?.id) await chatKeys(idBusiness, Number(r.id));   // this phone's key is on the request from the start
     },
-    async send(idBusiness, idChat, body) { await api("send_chat_message", { p_id_business: idBusiness, p_id_customer_chat: idChat, p_body: body }); },
+    async answerChat(idBusiness, idChat, accept) {
+      await api("answer_chat", { p_id_business: idBusiness, p_id_customer_chat: idChat, p_accept: accept });
+      if (accept) await chatKeys(idBusiness, idChat);
+    },
+    async block(idBusiness, idJoin, idChat) { await api("block_customer", { p_id_business: idBusiness, p_id_join_table: idJoin, p_id_customer_chat: idChat }); },
+    async messages(idBusiness, idChat) {
+      const c = await chatKeys(idBusiness, idChat);
+      const r = await rows<Record<string, unknown>[]>(client.from("customer_chat_message")
+        .select("id, id_customer_sender, ciphertext, iv, sender_key, receiver_key, created_at").eq("id_business", idBusiness)
+        .eq("id_customer_chat", idChat).order("id"));
+      const messages = await Promise.all(r.map(async (m) => ({ id: Number(m.id), mine: m.id_customer_sender === c.me, at: String(m.created_at),
+        body: m.ciphertext == null ? null : await openMessage(c.pair, c.mine, idChat, { ciphertext: String(m.ciphertext), iv: String(m.iv),
+          senderKey: String(m.sender_key), receiverKey: String(m.receiver_key) }) })));
+      return { messages, code: c.theirs ? await safetyCode(c.mine, c.theirs) : null };
+    },
+    async send(idBusiness, idChat, body) {
+      const c = await chatKeys(idBusiness, idChat);
+      if (!c.theirs) throw new DbError("CHAT_KEY_MISSING", "the other phone has no key on this chat yet");
+      const locked = await lock(c.pair, c.theirs, idChat, body);
+      await api("send_chat_message", { p_id_business: idBusiness, p_id_customer_chat: idChat, p_ciphertext: locked.ciphertext, p_iv: locked.iv });
+    },
     watch(idBusiness, onChange) {
       const ch = client.channel(`table-${idBusiness}-${Math.random().toString(36).slice(2)}`)
         .on("postgres_changes", { event: "*", schema: "public", table: "customer_chat_message", filter: `id_business=eq.${idBusiness}` }, onChange)

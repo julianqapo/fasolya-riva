@@ -28,7 +28,7 @@ import { useWhenOnline } from "../../../online.ts";
 import { useSession } from "../../../session.tsx";
 import { addressOf, putBack, readAddress, type Tab } from "./table.address.ts";
 
-const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_SEATED", "BILL_CLOSED", "NICKNAME_REQUIRED", "PRODUCT_UNAVAILABLE", "WISH_EXISTS", "WISH_MONTH_USED",
+const KNOWN = ["OFFLINE", "TIMEOUT", "CHAT_KEY_MISSING", "CHAT_NOT_ENCRYPTED", "NOT_SEATED", "BILL_CLOSED", "NICKNAME_REQUIRED", "PRODUCT_UNAVAILABLE", "WISH_EXISTS", "WISH_MONTH_USED",
   "PRICE_MISSING", "WISH_TAKEN", "WISH_ALREADY_GIFTED", "ORDER_NOT_PENDING", "CHAT_EXISTS", "CHAT_UNAVAILABLE", "CHAT_OFF", "NOT_FOUND", "INVALID_VALUE",
   "NO_PERMISSION", "CUSTOMER_INACTIVE", "BUSINESS_CLOSED", "SUBSCRIPTION_EXPIRED",
   // Pay online (ONLINE PAYMENT GATEWAY RULE)
@@ -60,6 +60,7 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
   const [chats, setChats] = useState<Chat[]>([]);
   // per chat, so what was written to Lana never shows, or goes, to Sara; a chat not read yet has no entry
   const [messages, setMessages] = useState<Record<number, Message[]>>({});
+  const [codes, setCodes] = useState<Record<number, string[] | null>>({});   // each chat's six pictures (CHAT ENCRYPTION RULE)
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [chatError, setChatError] = useState<{ chat: number; key: string } | null>(null);
   const [win, setWin] = useState<Win>(null);
@@ -92,10 +93,13 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
   useWhenOnline(!!error, load);
 
   const loadMessages = useCallback(async () => {
-    if (!chatId) return;
-    try { const m = await table.messages(chatId); setMessages((all) => ({ ...all, [chatId]: m })); setChatError(null); }
+    if (!chatId || id === null) return;
+    try {
+      const v = await table.messages(id, chatId);
+      setMessages((all) => ({ ...all, [chatId]: v.messages })); setCodes((all) => ({ ...all, [chatId]: v.code })); setChatError(null);
+    }
     catch (e) { setChatError({ chat: chatId, key: tableErrorKey(errorCode(e)) }); }   // shown only while nothing was read yet
-  }, [table, chatId]);
+  }, [table, chatId, id]);
   useEffect(() => { void loadMessages(); }, [loadMessages]);
   useEffect(() => {   // a chat just accepted in the bell is not in the list read before it: without this it opened up to 20 seconds later
     if (chatId && id !== null) void table.chats(id).then(setChats, () => {});
@@ -178,7 +182,7 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     /** "Only mine" on the Bill tab, and what it lists: the whole table, or the dishes ordered from this phone (billShown). */
     onlyMine, setOnlyMine, billShown: bill ? billShown(bill, onlyMine) : null, waiting, wishes, myWish, giftThisMonth, people, chats, chatOf, chat, draft, setDraft: (text: string) => { if (chat) write(chat.id, text); },
     /** The open chat's messages; undefined until they are read (chatError: why they could not be). */
-    messages: chat ? messages[chat.id] : undefined, chatError: chat && chatError?.chat === chat.id ? chatError.key : null, retryChat: loadMessages,
+    messages: chat ? messages[chat.id] : undefined, code: chat ? codes[chat.id] ?? null : null, chatError: chat && chatError?.chat === chat.id ? chatError.key : null, retryChat: loadMessages,
     win, wishPick, setWishPick, error, winError, busy, orderOpen,
     retry: () => { if (o.loadError) void o.retry(); void load(); }, back: () => router.push("/"),
     openOrder: () => setOrderOpen(true), closeOrder: () => setOrderOpen(false),

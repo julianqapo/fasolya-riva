@@ -53,7 +53,7 @@ INSERT INTO gate (fn, g) VALUES
   ('add_location','customer'), ('remove_location','customer'), ('join_reservation','customer'), ('leave_table','customer'), ('ask_for_bill','customer'),
   ('checkout_order','customer'), ('cancel_pending_order','customer'), ('restore_cancelled_order','customer'), ('create_gift_wish','customer'), ('list_gift_wishes','customer'),
   ('gift_wish','customer'), ('list_people_here','customer'), ('request_chat','customer'), ('answer_chat','customer'),
-  ('send_chat_message','customer'), ('block_customer','customer'), ('unblock_customer','customer'), ('list_my_blocks','customer'),
+  ('send_chat_message','customer'), ('set_chat_key','customer'), ('block_customer','customer'), ('unblock_customer','customer'), ('list_my_blocks','customer'),
   ('delete_customer_account','customer'), ('get_business','public'), ('get_menu','public'), ('get_my_bill','customer'), ('get_my_profile','customer'),
   ('list_my_orders','customer'), ('get_my_seat','customer'), ('list_my_chats','customer'), ('set_my_photo','customer'), ('set_enable_chat','customer'), ('set_my_customer_language','customer'), ('set_my_customer_email','customer'), ('list_my_visits','customer'), ('list_my_debts','customer'), ('answer_debt','customer'),
   ('search_businesses','customer'), ('start_online_payment','customer'), ('my_online_payment','customer'),   -- ONLINE PAYMENT GATEWAY RULE (0296)

@@ -427,7 +427,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [list_people_here](rpc/list_people_here.sql) — (cloud) for chat (CUSTOMER CHAT RULE): the other seated customers here who have a nickname and chat on (0153): nickname, table ("A5") and join number only, never an id, name, phone or email; nobody blocked either way
 - [request_chat](rpc/request_chat.sql) — (cloud) asks a person picked by their join number for a one-to-one chat (CUSTOMER CHAT RULE)
 - [answer_chat](rpc/answer_chat.sql) — (cloud) the person asked accepts or declines a chat
-- [send_chat_message](rpc/send_chat_message.sql) — (cloud) sends a text message in an accepted chat, only while both people are still seated here
+- [send_chat_message](rpc/send_chat_message.sql) — (cloud) sends a message locked on the phone in an accepted chat, only while both people are still seated here; plain text refused, the two keys copied from the chat (CHAT ENCRYPTION RULE, 0298)
+- [set_chat_key](rpc/set_chat_key.sql) — (cloud) the customer's phone puts its public key on a chat it is in (CHAT ENCRYPTION RULE, 0298)
 - [block_customer](rpc/block_customer.sql) — (cloud) blocks someone picked from the list (join number) or from an open chat: any chat between the two is deleted at once, and neither can ask the other again anywhere until the blocker unblocks
 - [unblock_customer](rpc/unblock_customer.sql) — (cloud) the blocker removes a block (hard delete on the SOFT-DELETE RULE's list)
 - [list_my_blocks](rpc/list_my_blocks.sql) — (cloud) the people the caller blocked, by nickname only, so they can unblock
@@ -988,3 +989,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0295_payment_gateways](migrations/0295_payment_gateways.sql) — cloud: fasolya_payments, business_payment_gateway, customer_online_payment, the owner's check, save, test, switch and read (ONLINE PAYMENT GATEWAY RULE)
 - [0296_pay_online](migrations/0296_pay_online.sql) — cloud: the customer's Pay online (full, mine, custom), ZainCash's id, its answer on the bill as card, get_my_bill's pay_online and online payments (ONLINE PAYMENT GATEWAY RULE)
 - [0297_switch_waits_for_cleanup](migrations/0297_switch_waits_for_cleanup.sql) — cloud: fn_move_cloud_counters waits up to 2 seconds per table, above deadlock_timeout, so Postgres's cleanup (autovacuum) steps aside instead of the move back to the cloud failing with SWITCH_BUSY
+- [0298_chat_encryption](migrations/0298_chat_encryption.sql) — cloud: customer chats locked on the phones: each phone's public key on the chat (set_chat_key), messages saved only locked, plain text refused and the old plain messages deleted (CHAT ENCRYPTION RULE)

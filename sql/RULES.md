@@ -3030,6 +3030,25 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
   LOGIN RULE). Chat message text is never written to system_error_log: a failed
   send_chat_message logs the error without p_body (WHO LOGS A FAILED ACTION).
 
+CHAT ENCRYPTION RULE (owner, 2026-12-13; 0298): a customer chat is locked on the two phones; nobody else can read it, not the
+restaurant, not Fasolya, not anyone with the database.
+  1. Each phone makes its own key pair (ECDH P-256, the browser's Web Crypto) once per account. The secret half never leaves
+     the phone and cannot be read back out even by the app (IndexedDB, extractable: false; shared/services/chat-lock.ts).
+  2. The public half goes on the chat (customer_chat.requester_key, receiver_key) through set_chat_key: after asking, after
+     accepting, and when the person opens the chat on a phone whose key is not the saved one.
+  3. A message is locked with AES-GCM under a key both phones work out alone; the chat's id is bound into it. The database
+     keeps only the locked text, its iv and the two public keys it was locked for, which send_chat_message copies from the
+     chat, never from the request. Plain text is refused by the function (CHAT_NOT_ENCRYPTED) and by the table
+     (customer_chat_message_locked_check). The messages saved before 0298 were deleted by it.
+  4. One phone only (owner, 2026-12-13): another device of the same account, or a cleared browser, sees the older messages
+     as "can't be read on this device" and continues with its own key; the other person's new messages are then for it.
+  5. Six pictures at the top of the chat, made from both public keys (safetyCode): both phones show the same six only if no
+     key was swapped on the way. The two people check each other's screen by eye; no scanning (owner, 2026-12-13).
+  Why: the owner promises that only the sender and the receiver can read a chat. Example: before 0298, anyone with access to
+  the database could read what Lana wrote to Sara at table 4.
+  Limits: who reports harassment shows the messages from their own phone, since no readable copy exists anywhere else; and
+  the pictures only prove the keys if the two people really compare them.
+
 CUSTOMER ID RULE (closed decision): Customer, customer_contact and customer_location live only
 on the cloud and are never copied to a local server. So the fields that hold their ids on tables
 written by the local server have NO FOREIGN KEY, otherwise every local insert that fills them

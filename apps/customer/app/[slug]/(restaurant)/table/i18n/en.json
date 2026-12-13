@@ -222,5 +222,11 @@
   "help.win.pay.title": "Help: Pay online",
   "help.win.pay.purpose": "Pays your bill, or part of it, with ZainCash.",
   "help.win.pay.step.1": "Choose Pay full, Pay mine or Custom.",
-  "help.win.pay.step.2": "Tap Pay with ZainCash and finish on ZainCash's page."
+  "help.win.pay.step.2": "Tap Pay with ZainCash and finish on ZainCash's page.",
+  "lock.title": "Locked chat",
+  "lock.line": "Check {name} sees the same pictures. Then only your two phones can read this chat.",
+  "lock.waiting": "Locking the chat: waiting for {name}'s phone.",
+  "lock.elsewhere": "Sent to your other device. It can't be read on this one.",
+  "error.CHAT_KEY_MISSING": "The other phone isn't ready yet. Try again in a moment.",
+  "error.CHAT_NOT_ENCRYPTED": "Update the app to send messages."
 }

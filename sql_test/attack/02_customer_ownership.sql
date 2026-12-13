@@ -35,12 +35,15 @@ SELECT atk.refused(atk.cust(atk.c(5)), format('SELECT public.join_reservation(90
 -- B05: a chat between c1 and c2; c5 (not seated) and c3 (another business) cannot act in it
 SELECT atk.allowed(atk.cust(atk.c(1)), format('SELECT public.request_chat(901, %s)', atk.ctx('join_c2')), 'B05 allowed: c1 asks c2 to chat');
 SELECT (SELECT id FROM public.customer_chat ORDER BY id DESC LIMIT 1) AS chat \gset
+SELECT atk.allowed(atk.cust(atk.c(1)), format($$SELECT public.set_chat_key(901, %s, 'B' || repeat('A', 86) || '=')$$, :chat), 'B05 allowed: c1''s phone puts its key on the request (0298)');
 SELECT atk.refused(atk.cust(atk.c(5)), format('SELECT public.answer_chat(901, %s, true)', :chat), 'NOT_FOUND', 'B05 c5 (not seated) accepts c1''s request for c2');
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_chat(901, %s, true)', :chat), 'NOT_FOUND', 'B05 c1 accepts their own request');
 SELECT atk.allowed(atk.cust(atk.c(2)), format('SELECT public.answer_chat(901, %s, true)', :chat), 'B05 allowed: c2 accepts');
-SELECT atk.refused(atk.cust(atk.c(3)), format($$SELECT public.send_chat_message(901, %s, 'hi')$$, :chat), 'NOT_FOUND', 'B05 c3 writes in c1 and c2''s chat');
-SELECT atk.refused(atk.cust(atk.c(3)), format($$SELECT public.send_chat_message(902, %s, 'hi')$$, :chat), 'CHAT_UNAVAILABLE', 'B05 c3 writes in it under their own business (a clinic: no chat)');
-SELECT atk.allowed(atk.cust(atk.c(1)), format($$SELECT public.send_chat_message(901, %s, 'hi')$$, :chat), 'B05 allowed: c1 writes to c2');
+SELECT atk.allowed(atk.cust(atk.c(2)), format($$SELECT public.set_chat_key(901, %s, 'B' || repeat('B', 86) || '=')$$, :chat), 'B05 allowed: c2''s phone puts its key on it');
+SELECT atk.refused(atk.cust(atk.c(3)), format($$SELECT public.set_chat_key(901, %s, 'B' || repeat('C', 86) || '=')$$, :chat), 'NOT_FOUND', 'B05 c3 puts their key on c1 and c2''s chat');
+SELECT atk.refused(atk.cust(atk.c(3)), format($$SELECT public.send_chat_message(901, %s, p_ciphertext => 'QUJDQUJDQUJDQUJDQUJDQUJD', p_iv => 'AAAAAAAAAAAAAAAA')$$, :chat), 'NOT_FOUND', 'B05 c3 writes in c1 and c2''s chat');
+SELECT atk.refused(atk.cust(atk.c(3)), format($$SELECT public.send_chat_message(902, %s, p_ciphertext => 'QUJDQUJDQUJDQUJDQUJDQUJD', p_iv => 'AAAAAAAAAAAAAAAA')$$, :chat), 'CHAT_UNAVAILABLE', 'B05 c3 writes in it under their own business (a clinic: no chat)');
+SELECT atk.allowed(atk.cust(atk.c(1)), format($$SELECT public.send_chat_message(901, %s, p_ciphertext => 'QUJDQUJDQUJDQUJDQUJDQUJD', p_iv => 'AAAAAAAAAAAAAAAA')$$, :chat), 'B05 allowed: c1 writes to c2');
 SELECT is(atk.q(atk.cust(atk.c(5)), 'SELECT count(*) FROM public.customer_chat_message'), '0', 'B05 c5 reads none of the messages');
 
 -- B06: gift wishes: no gift to oneself

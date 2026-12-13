@@ -121,7 +121,7 @@ view_reports, grant_permissions`. The owner holds all of them.
 | cancel waiting order | cancel_pending_order | still pending; a gifted wish cannot be cancelled |
 | own orders | list_my_orders | own rows |
 | gift wishes | create_gift_wish, list_gift_wishes, gift_wish | restaurant; nickname; seated; one open wish; one gift per month |
-| people and chat | list_people_here, request_chat, answer_chat, send_chat_message, block_customer, unblock_customer, list_my_blocks | restaurant; seated; no block either way; picked by join number |
+| people and chat | list_people_here, request_chat, answer_chat, send_chat_message, set_chat_key, block_customer, unblock_customer, list_my_blocks | restaurant; seated; no block either way; picked by join number; locked on the phone only (0298) |
 
 ### 2.4 Local server and sync account actions (cloud)
 

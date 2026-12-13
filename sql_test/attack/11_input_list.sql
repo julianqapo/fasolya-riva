@@ -177,7 +177,8 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('return_items', 'p_request_key:key p_id_reservation:row p_items:json p_back_to_stock:choice p_refund_way:choice p_note:text p_debts:json p_refund_id_currency:currency', '{id_reservation_order,quantity,id_business_customer,amount}'),
   ('save_push_subscription', 'p_endpoint:device p_p256dh:device p_auth_secret:device p_language:choice p_app:choice', NULL),
   ('send_order', 'p_request_key:key p_id_reservation:row p_lines:json', '{id_product,quantity,note,customer_number}'),   -- SEND ORDER RULE (0107)
-  ('send_chat_message', 'p_id_business:row p_id_customer_chat:row p_body:text', NULL),
+  ('send_chat_message', 'p_id_business:row p_id_customer_chat:row p_body:text p_ciphertext:device p_iv:device', NULL),   -- locked on the phone (0298)
+  ('set_chat_key', 'p_id_business:row p_id_customer_chat:row p_public_key:device', NULL),   -- the phone's public key (0298)
   ('set_discount', 'p_id_reservation:row p_id_invoice:row p_type:choice p_value:choice', NULL),
   ('set_exchange_rate', 'p_id_currency:row p_rate:price_setting p_direction:choice', NULL),
   ('set_line_done', 'p_id_reservation_order:row p_is_done:choice', NULL),

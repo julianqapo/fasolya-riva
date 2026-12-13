@@ -5,7 +5,7 @@
 // wish). Props in, callbacks out; no data access.
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { useEffect, useRef } from "react";
-import { Armchair, Ban, Check, ChevronRight, Clock, Gift, LogOut, QrCode as QrIcon, Receipt, UserPlus, Wallet, X } from "lucide-react";
+import { Armchair, Ban, Check, ChevronRight, Clock, Gift, Lock, LogOut, QrCode as QrIcon, Receipt, UserPlus, Wallet, X } from "lucide-react";
 import { Input } from "@fasolya/ui/components/Input";
 import { Button } from "../../../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import { Choice } from "@fasolya/ui/components/Choice";
@@ -304,10 +304,17 @@ export function ChatPane({ t, lang, s }: P) {
         <div className={ui.grow}><b>{c.nickname}</b><span className={ui.sub}>{c.table ? <>{t("table_n", { n: c.table })} · </> : null}{t("deleted_when_leave")}</span></div>
         <Button data-help="block" onClick={() => s.block(c)}>{t("block")}</Button>
       </div>
+      {/* the six pictures both people compare (CHAT ENCRYPTION RULE): the same on both phones, nobody else can read this chat */}
+      <div className={styles.lockCode} role="note" aria-label={t("lock.title")}>
+        <Icon icon={Lock} size={14} />
+        {s.code ? <><span className={styles.lockPics} aria-label={s.code.join(" ")}>{s.code.join(" ")}</span>
+          <span className={ui.sub}>{t("lock.line", { name: c.nickname })}</span></>
+          : <span className={ui.sub}>{t("lock.waiting", { name: c.nickname })}</span>}
+      </div>
       <div className={styles.msgs} ref={box}>
         {!s.messages ? (s.chatError ? <Failure text={t(s.chatError)} onRetry={() => void s.retryChat()} t={t} /> : <Loading t={t} count={2} />)
           : s.messages.length ? s.messages.map((m) => (
-          <div key={m.id} className={`${styles.bub} ${m.mine ? styles.me : styles.them}`}><span>{m.body}</span><em>{clock(m.at, lang)}</em></div>
+          <div key={m.id} className={`${styles.bub} ${m.mine ? styles.me : styles.them}`}>{m.body === null ? <span className={styles.lockedText}>{t("lock.elsewhere")}</span> : <span>{m.body}</span>}<em>{clock(m.at, lang)}</em></div>
         )) : <p className={ui.sub}>{t("say_hello", { name: c.nickname })}</p>}
       </div>
       <form className={styles.compose} onSubmit={(e) => { e.preventDefault(); void s.send(); }}>

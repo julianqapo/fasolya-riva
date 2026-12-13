@@ -32,11 +32,13 @@
 --   -status                  (ENUM: 'requested', 'accepted', 'declined')
 --   created_at                (timestamptz)
 --   -answered_at             (timestamptz, nullable. When the receiver accepted or declined.)
+--   -requester_key           (text, nullable. The asker's phone's P-256 public key, base64; set by set_chat_key; CHAT ENCRYPTION RULE, 0298.)
+--   -receiver_key            (text, nullable. The same for the person asked.)
 -- TRIGGERS:      trg_customer_chat_answer_final  BEFORE UPDATE → triggers/fn_answer_final.sql: an answered request keeps
 --                its answer (DATABASE IS THE GATE RULE, 0069)
 --                trg_customer_chat_subscription  BEFORE INSERT → triggers/fn_require_subscription_row.sql: only for a business with
 --                paid time left (SUBSCRIPTION_EXPIRED, SUBSCRIPTION RULE, 0114)
--- FUNCTIONS:     rpc/request_chat.sql, rpc/answer_chat.sql, rpc/send_chat_message.sql,
+-- FUNCTIONS:     rpc/request_chat.sql, rpc/answer_chat.sql, rpc/send_chat_message.sql, rpc/set_chat_key.sql,
 --                rpc/block_customer.sql, rpc/fn_discharge_join_row.sql
 -- RULES:
 --   CHECK requester <> receiver; answered_at set exactly when answered.
@@ -51,6 +53,7 @@
 --                        GREATEST(id_customer_requester, id_customer_receiver))
 --     one chat per pair per restaurant, whoever asked first. A declined row stays until the
 --     visit ends, which is what blocks asking the same person again that evening.
+--   CHECK the two keys' shape ("B" + 86 base64 characters + "=": an uncompressed P-256 point), NOT VALID (0298).
 --   No foreign keys to Customer (CUSTOMER ID RULE). Hard-deleted by step 6.
 
 CREATE TABLE public.customer_chat (
@@ -63,13 +66,16 @@ CREATE TABLE public.customer_chat (
   status                   public.chat_status NOT NULL DEFAULT 'requested',
   created_at               timestamptz NOT NULL DEFAULT pg_catalog.now(),
   answered_at              timestamptz NULL,
+  requester_key            text        NULL,
+  receiver_key             text        NULL,
   CONSTRAINT customer_chat_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT customer_chat_requester_bill_fkey FOREIGN KEY (id_business, id_reservation_requester)
     REFERENCES public.reservation (id_business, id) ON DELETE RESTRICT,
   CONSTRAINT customer_chat_receiver_bill_fkey FOREIGN KEY (id_business, id_reservation_receiver)
     REFERENCES public.reservation (id_business, id) ON DELETE RESTRICT,
   CONSTRAINT customer_chat_not_self_check CHECK (id_customer_requester <> id_customer_receiver),
-  CONSTRAINT customer_chat_answered_check CHECK ((status = 'requested') = (answered_at IS NULL))
+  CONSTRAINT customer_chat_answered_check CHECK ((status = 'requested') = (answered_at IS NULL)),
+  CONSTRAINT customer_chat_keys_check CHECK ((requester_key IS NULL OR requester_key ~ '^B[A-Za-z0-9+/]{86}=$') AND (receiver_key IS NULL OR receiver_key ~ '^B[A-Za-z0-9+/]{86}=$')) NOT VALID
 );
 
 CREATE UNIQUE INDEX customer_chat_pair_idx ON public.customer_chat (id_business,

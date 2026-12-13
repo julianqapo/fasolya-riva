@@ -46,6 +46,11 @@
 .round:active { transform: scale(0.92); }
 .chatHead { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border-hairline); flex: none; }
 .chatHead b { display: block; font-size: 17px; font-weight: 700; }
+/* the chat's six pictures (CHAT ENCRYPTION RULE): under the chat's head, before the messages */
+.lockCode { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 8px 16px;
+  border-bottom: 1px solid var(--border-hairline); color: var(--text-secondary); font-size: 13px; }
+.lockPics { font-size: 18px; letter-spacing: 2px; }
+.lockedText { font-style: italic; opacity: 0.75; }
 .msgs { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; }
 .msgs > :first-child { margin-top: auto; }
 .msgs > * { flex: none; }

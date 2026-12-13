@@ -222,5 +222,11 @@
   "help.win.pay.title": "ܥܘܕܪܢܐ: ܦܘܪܥܢܐ ܐܘܢܠܐܝܢ",
   "help.win.pay.purpose": "ܦܪܥ ܦܬܘܪܟ، ܐܘ ܡܢܢܗ، ܒ ZainCash.",
   "help.win.pay.step.1": "ܓܒܝ ܟܠܗ، ܕܝܠܝ، ܐܘ ܡܢܝܢܐ ܐܚܪܢܐ.",
-  "help.win.pay.step.2": "ܕܘܫ ܦܪܘܥ ܒ ZainCash ܘܫܠܡ ܓܘ ܦܐܬܐ ܕ ZainCash."
+  "help.win.pay.step.2": "ܕܘܫ ܦܪܘܥ ܒ ZainCash ܘܫܠܡ ܓܘ ܦܐܬܐ ܕ ZainCash.",
+  "lock.title": "ܡܡܠܠܐ ܩܦܝܠܐ",
+  "lock.line": "ܚܙܝ ܕ{name} ܚܙܐ ܨܘܪ̈ܬܐ ܗܢܝܢ ܗܢܝܢ. ܗܝܕܝܢ ܬܪܝܢ ܛܠܝܦܘܢ̈ܝܟܘܢ ܒܠܚܘܕ ܩܪܝܢ ܗܢܐ ܡܡܠܠܐ.",
+  "lock.waiting": "ܡܩܦܠ ܡܡܠܠܐ: ܡܣܟܐ ܠܛܠܝܦܘܢ ܕ{name}.",
+  "lock.elsewhere": "ܐܫܬܕܪ ܠܡܐܢܐ ܐܚܪܢܐ ܕܝܠܟ. ܠܐ ܡܫܟܚ ܠܡܬܩܪܝܘ ܗܪܟܐ.",
+  "error.CHAT_KEY_MISSING": "ܛܠܝܦܘܢ ܐܚܪܢܐ ܠܐ ܛܝܒ ܥܕܟܝܠ. ܢܣܝ ܬܘܒ ܒܬܪ ܩܠܝܠ.",
+  "error.CHAT_NOT_ENCRYPTED": "ܚܕܬ ܠܦܘܪܫܓܢܐ ܠܡܫܕܪ ܐܓܪ̈ܬܐ."
 }

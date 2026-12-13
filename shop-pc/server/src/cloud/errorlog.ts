@@ -10,7 +10,7 @@ import type { Claims } from "../tablets/jwt.ts";
 /** Hidden by what it is, under any name. Why not exact names: only delivery_phone was listed, so a refused booking sent the
  *  guest's p_booker_phone to the developer's log on the cloud. A search too: staff find a customer by typing their phone.
  *  errorlog.test.ts refuses a new text input that is neither hidden here nor on its list of what may be read. */
-const SECRET = /password|token|hash|^p_body$|phone|email|address|street|unit_number|search|endpoint|p256dh|secret/i;
+const SECRET = /password|token|hash|^p_body$|^p_ciphertext$|^p_iv$|phone|email|address|street|unit_number|search|endpoint|p256dh|secret/i;   // a locked chat message too (0298)
 
 /** The inputs with every secret or private value replaced, at any depth. */
 export function redact(value: unknown): unknown {
