@@ -24,7 +24,7 @@ test("only the business location, the shop PC's approval, stopping a switch to i
   const all = ["apps/staff/app/(shared)/settings/settings.sections.tsx"].map(src).join("\n");
   const ok = [...all.matchAll(/viewOnlyOk (?:loading=\{s\.busy\} )?data-help="([^"]+)"/g)].map((m) => m[1]).sort();
   // link-copy changes nothing: it copies the customers' link, which a hybrid owner on the cloud address needs too (owner, 2026-12-06)
-  assert.deepEqual(ok, ["city-change", "link-copy", "link-search", "locate", "location-change", "location-save", "pay-change", "pay-change", "pay-online", "pay-save", "pay-test", "pc-approve", "pc-approve-confirm", "pc-back", "pc-back-confirm",
+  assert.deepEqual(ok, ["city-change", "link-copy", "link-search", "locate", "location-change", "location-save", "pay-change", "pay-online", "pay-save", "pay-setup", "pay-test", "pc-approve", "pc-approve-confirm", "pc-back", "pc-back-confirm",
     "pc-cancel-move", "pc-move", "pc-move-confirm", "pc-reject", "pos-reset", "pos-reset-save"]);
 });
 

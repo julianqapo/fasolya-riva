@@ -56,10 +56,10 @@ SELECT id AS owner901 FROM public.staff WHERE id_business = 901 AND is_admin \gs
 SELECT is(atk.val(atk.owner_email(901), $$SELECT public.payment_gateway_owner('zaincash')$$),
   jsonb_build_object('id_business', 901, 'id_staff', :owner901, 'secret_id', NULL, 'is_test_mode', NULL),
   'G01 allowed: the owner with a fresh email login; nothing saved yet');
-SELECT atk.refused(atk.owner(901), $$SELECT public.payment_gateway_owner('zaincash')$$, 'REAUTH_NEEDED',
-  'G02 the owner''s POS login cannot choose where the money goes');
-SELECT atk.refused(atk.owner_email(901, '11 minutes'), $$SELECT public.payment_gateway_owner('zaincash')$$, 'REAUTH_NEEDED',
-  'G02 an email login older than 10 minutes');
+SELECT atk.refused(atk.owner(901), $$SELECT public.payment_gateway_owner('zaincash')$$, 'EMAIL_LOGIN_NEEDED',
+  'G02 the owner''s POS login cannot choose where the money goes (its own code since 0310)');
+SELECT is(atk.val(atk.owner_email(901, '9 hours'), $$SELECT public.payment_gateway_owner('zaincash')$$) ->> 'id_business', '901',
+  'G02 allowed: an email login made hours ago (0310, owner 2026-12-13: "no matter how long they have been logged in"; refused before)');
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.payment_gateway_owner('zaincash')$$, 'NO_PERMISSION', 'G02 a staff member with every permission');
 SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.payment_gateway_owner('zaincash')$$, 'STAFF_INACTIVE', 'G02 a suspended staff member');
 SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.payment_gateway_owner('zaincash')$$, 'NO_PERMISSION', 'G02 a customer');

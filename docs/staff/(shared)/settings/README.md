@@ -55,21 +55,26 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     owner only, on the cloud; a point more than 50 km from the city is refused (LOCATION_TOO_FAR).
   - **Online payments** (owner only, on the cloud; owner 2026-12-13; sql/RULES.md: ONLINE PAYMENT GATEWAY RULE): the
     business's own ZainCash, FastPay and Qi Card accounts (0299: one, two or all three; customers choose among those switched
-    on), so customers pay its bills straight from their phone into them; Fasolya never holds the money. Before any is set
-    up: "Not set up", one line on what it does, and **Set it**. After: one block per account: the provider and its server
-    (test or live), its ids under their labels (ZainCash's client id, FastPay's store id, Qi Card's terminal id and
-    username), the secret's last 4 characters only, the provider's last answer with its time, the switch **Customers can
-    pay with …** (faded until the provider accepted the logins), **Test connection** (asks that provider again; a refusal
-    switches paying with it off) and **Change**; **Add another** opens the window on a provider not set up yet. The window
-    (owner, 2026-12-13: "simple, step one two three"): the provider first (ZainCash, FastPay, Qi Card), then three numbered
-    steps for it (apply, with **Apply** opening the provider's own page; what it sends you; enter them and tap Check and
-    save), Test or Live, the provider's own fields and its secret or password (typed only to set or change it), a line on
-    what Test or Live means for that provider, and **Check and save**: the payment-gateway cloud function asks the provider
-    with them and saves only if it accepts (GATEWAY_REFUSED saves nothing; GATEWAY_UNREACHABLE; GATEWAY_LIVE_UNAVAILABLE
-    until ZainCash's or Qi Card's live address is set; PAY_FIELDS_REQUIRED when a field is not as the provider gives it).
-    Saving needs the owner's email login from the last 10 minutes (REAUTH_NEEDED). It stays on in hybrid view-only mode
-    and is not drawn on the shop PC's address. Example: Riva sets up ZainCash and FastPay; Sara at table 4 picks FastPay in
-    Pay online.
+    on), so customers pay its bills straight from their phone into them; Fasolya never holds the money. Every provider has
+    its own card on the Payments tab, the ones set up first, then the rest, each group in the order ZainCash, FastPay, Qi Card
+    (owner, 2026-12-13: "it should list all the providers on the page … list the one that has been setup at the beginning";
+    replaced: one card with **Add another** and a provider switch inside the window. Why: the owner saw at once which are set
+    and which are not, without opening anything). A card that is set up and moves glides to its new place. Not set up: "Not
+    set up", what to ask that provider for, and **Set up**. Set up: its server (Test or Live), its ids under their labels
+    (ZainCash's client id, FastPay's store id, Qi Card's terminal id and username), the secret's last 4 characters only, the
+    provider's last answer with its time, the switch **Customers can pay with …** (faded until the provider accepted the
+    logins), **Test connection** (asks that provider again; a refusal switches paying with it off) and **Change**. Set up and
+    Change open the same window, on that provider only (owner, 2026-12-13: "simple, step one two three"): three numbered steps
+    (apply, with **Apply** opening the provider's own page; what it sends you; enter them and tap Check and save), Test or
+    Live, the provider's own fields and its secret or password (typed only to set or change it), a line on what Test or Live
+    means for that provider, and **Check and save**: the payment-gateway cloud function asks the provider with them and saves
+    only if it accepts (GATEWAY_REFUSED saves nothing; GATEWAY_UNREACHABLE; GATEWAY_LIVE_UNAVAILABLE until ZainCash's or Qi
+    Card's live address is set; PAY_FIELDS_REQUIRED when a field is not as the provider gives it). What changes inside the
+    window (Test or Live, an error) glides; nothing jumps (owner, 2026-12-13). Saving and Test connection take the owner's
+    email login at any time (0310; replaced: one made in the last 10 minutes, REAUTH_NEEDED); the owner's POS login is refused
+    (EMAIL_LOGIN_NEEDED). Why: Riva, signed in since the morning, was told to sign in again to save Qi Card. It stays on in
+    hybrid view-only mode and is not drawn on the shop PC's address. Example: Riva sets up ZainCash and FastPay; Sara at table
+    4 picks FastPay in Pay online.
   - Username and password login (the owner's POS login): the owner's own username and password to log in without their
     email (set_owner_pos_login), needed to log in on the shop PC, which allows only a username and password (LOCAL LOGIN
     RULE); a first login needs a password. Under the password, the shared `PasswordRules` ticks each part of the STAFF
@@ -146,8 +151,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     PC installs): the owner is told by a line on every screen of the shop PC's address (`apps/staff/app/update-notice.tsx`). The window closes on "Updating: the shop PC is starting the
     new version" (for a business that works on the cloud the PC first asks the cloud who the owner is, so without internet it
     says "The cloud can't be reached"); the PC answers before it stops, so the owner never sees "no connection" for an update that is starting.
-- **Payments** (owner, 2026-12-13): the Online payments card on its own tab (above); on the shop PC's address, one line
-  that payments are set on the cloud address.
+- **Payments** (owner, 2026-12-13): one card per provider on its own tab (Online payments, above); on the shop PC's address,
+  one line that payments are set on the cloud address.
 
 ## Each device
 Large screen: the table, its legend and closing the business beside the currency picked (340px column). Tablet: the
@@ -155,7 +160,7 @@ currencies as one list with its sort picker. Phone: the list and closing the bus
 Measured with no page scroll at 390×844, 820×1180 and 1180×820, on each of the three parts.
 
 ## Answers
-INVALID_VALUE, NOT_FOUND, CURRENCY_LOCKED, BASE_CURRENCY_DELETE, CURRENCY_IN_USE, CURRENCY_HAS_MONEY, REAUTH_NEEDED, LOGIN_AGAIN, and the
+INVALID_VALUE, NOT_FOUND, CURRENCY_LOCKED, BASE_CURRENCY_DELETE, CURRENCY_IN_USE, CURRENCY_HAS_MONEY, REAUTH_NEEDED, EMAIL_LOGIN_NEEDED, LOGIN_AGAIN, and the
 page's own RATE_REQUIRED, CODE_REQUIRED, CONFIRM_REQUIRED; for General and Payments LOCATION_TOO_FAR, BUSINESS_CLOSED,
 WEAK_PASSWORD, USERNAME_TAKEN, SERVER_NOT_PENDING, SERVER_ELSEWHERE, CLOUD_ONLY and the page's own CITY_REQUIRED, STREET_REQUIRED, NAME_REQUIRED, PASSWORD_REQUIRED,
 GPS_DENIED, GPS_FAILED; plus the shared ones; anything else UNKNOWN.

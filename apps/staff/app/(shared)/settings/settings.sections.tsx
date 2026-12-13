@@ -5,7 +5,9 @@
 // the detail column (its symbol and rate, "Taken at the counter" saved at once; Remove, Set rate, Edit); and the
 // windows (add or edit a currency, remove one, its rate, close the business). Props in, callbacks out; no data access.
 import { useViewOnly } from "@fasolya/ui/view-only";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
+import { duration, easing } from "@fasolya/ui/motion";
+import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { ArrowLeftRight, ChevronLeft, ChevronRight, Coins, DoorClosed, KeyRound, Link2, LocateFixed, MapPin, MessageSquareText, Plus, Server, Trash2,
   TriangleAlert, Wallet, X } from "lucide-react";
 import { businessZone } from "@fasolya/services/zone";
@@ -20,7 +22,7 @@ import { PasswordRules } from "@fasolya/ui/components/PasswordRules";
 import { ProgressBar } from "@fasolya/ui/components/ProgressBar";
 import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Modal } from "@fasolya/ui/components/Modal";
-import { Reveal } from "@fasolya/ui/components/Reveal";
+import { Reveal, SmoothHeight } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
@@ -312,15 +314,25 @@ export function GeneralPart({ t, language, s, touch }: P) {
   );
 }
 
-/** The Payments part (owner, 2026-12-13): the business's own ZainCash, FastPay and Qi Card accounts; on the shop PC's
- *  address, or for a login that cannot read them, one line on where they are set. */
+/** The Payments part (owner, 2026-12-13): every provider listed on the page, each in its own card, the ones set up first
+ *  and then the rest, each group in the owner's order (PAY_PROVIDERS); no "add" button (owner: "it will just show the one that
+ *  has been set as set, and those which are not set, as click to setup"). A card that changes group glides to its new place.
+ *  On the shop PC's address, or for a login that cannot read them, one line on where they are set. */
 export function PaymentsPart({ t, language, s, touch }: P) {
-  const state = bizState({ t, s, touch }, 1);
+  const reduce = useReduceMotion();
+  const state = bizState({ t, s, touch }, 3);
   if (state || !s.biz) return state;
+  if (s.biz.payments === null) return <div className={styles.partBody}><div className={styles.empty}><Icon icon={Wallet} /><p>{t("pay.cloud_only")}</p></div></div>;
+  // a stable sort: set up first, the rest after, each in PAY_PROVIDERS' order
+  const order = [...PAY_PROVIDERS].sort((a, b) => Number(!s.savedPay(a)) - Number(!s.savedPay(b)));
   return (
     <div className={styles.partBody}>
-      {s.biz.payments !== null ? <div className={styles.cards}><PaymentsCard t={t} language={language} s={s} touch={touch} /></div>
-        : <div className={styles.empty}><Icon icon={Wallet} /><p>{t("pay.cloud_only")}</p></div>}
+      <div className={styles.cards}>
+        {order.map((p) => (
+          <m.div key={p} layout="position" transition={reduce ? { duration: 0 } : { duration: duration.base / 1000, ease: easing.inOut }}>
+            <ProviderCard provider={p} t={t} language={language} s={s} touch={touch} />
+          </m.div>))}
+      </div>
     </div>
   );
 }
@@ -428,45 +440,37 @@ function ShopPcCard({ t, language, s, touch }: P) {
   );
 }
 
-/** Online payments (ONLINE PAYMENT GATEWAY RULE): the business's own ZainCash, FastPay and Qi Card accounts (0299), so customers
- *  pay straight from their phone. Shown only on the cloud, to the owner (payments null elsewhere). Before any is set up: one
- *  line on what it does and Set up. After: one block per account, its server, the secret's last 4 characters only, its id,
- *  the provider's last answer, the switch that lets customers pay with it (faded until the provider accepted the logins),
- *  Test connection and Change. Add another opens the window on a provider not set up yet. All stay open on a hybrid
+/** One provider's card on the Payments part (ONLINE PAYMENT GATEWAY RULE): the business's own ZainCash, FastPay or Qi Card
+ *  account (0299), so customers pay straight from their phone. Not set up: "Not set up", what to ask the provider for, and
+ *  Set up. Set up: its server, its ids, the secret's last 4 characters only, the provider's last answer, the switch that lets
+ *  customers pay with it (faded until the provider accepted the logins), Test connection and Change. All stay open on a hybrid
  *  business's cloud address: payments live only there. */
-function PaymentsCard({ t, language, s, touch }: P) {
-  const saved = PAY_PROVIDERS.map((p) => s.savedPay(p)).filter((g): g is NonNullable<typeof g> => g !== null);
-  const next = PAY_PROVIDERS.find((p) => !s.savedPay(p));
-  const lines: [string, string][] = saved.length ? [[t("pay.ways"), saved.map((g) => PAY_NAMES[g.provider]).join(" · ")]] : [[t("pay.provider"), t("pay.not_set")]];
+function ProviderCard({ provider, t, language, s, touch }: P & { provider: PaymentProvider }) {
+  const g = s.savedPay(provider), name = PAY_NAMES[provider];
+  const open = (e: React.MouseEvent<HTMLButtonElement>) => s.openPay(provider, e.currentTarget.getBoundingClientRect());
+  if (!g) {
+    return (
+      <Card icon={Wallet} title={name} lines={[[t("pay.provider"), t("pay.not_set")]]} extra={<p className={styles.hint}>{t(`pay.${provider}.step1`)}</p>}>
+        <Button touch={touch} viewOnlyOk data-help="pay-setup" onClick={open}>{t("pay.setup")}</Button>
+      </Card>
+    );
+  }
   return (
-    <Card icon={Wallet} title={t("pay.title")} lines={lines}
+    <Card icon={Wallet} title={name} lines={[[t("pay.server"), t(g.testMode ? "pay.test_server" : "pay.live")]]}
       extra={<>
-        <Reveal show={!saved.length} gap={8}><p className={styles.hint}>{t("pay.how")}</p></Reveal>
-        {saved.map((g) => {
-          const name = PAY_NAMES[g.provider];
-          return (
-            <div key={g.provider} className={styles.payAccount}>
-              <b>{t(g.testMode ? "pay.mode_test" : "pay.mode_live", { name })}</b>
-              {/* under their label, as the link: an id is one long word, and the check's answer and time share no line well */}
-              {Object.keys(PAY_FIELDS[g.provider]).map((k) => (
-                <span key={k} className={styles.cardLink}><span>{t(`pay.f.${k}`)}</span><b dir="ltr">{g.settings[k] || "—"}</b></span>))}
-              <span className={styles.cardLink}><span>{t(`pay.${g.provider}.secret`)}</span><b dir="ltr">{isolate(`••••${g.secretLast4}`)}</b></span>
-              <span className={styles.cardLink}><span>{t("pay.checked")}</span>
-                <b>{g.checkedAt ? t(g.checkPassed ? "pay.passed" : "pay.refused", { date: when(g.checkedAt, language) }) : "—"}</b></span>
-              <Switch on={g.enabled} label={t("pay.online", { name })} touch={touch} disabled={s.paySwitching !== null || (!g.enabled && !g.checkPassed)}
-                onChange={(on) => void s.setPayOn(g.provider, on)} className={styles.searchRow} viewOnlyOk data-help="pay-online" />
-              <Reveal show={!g.checkPassed} gap={8}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} size={18} />{t("pay.fix", { name })}</p></Reveal>
-              <div className={styles.cardActs}>
-                <Button touch={touch} viewOnlyOk data-help="pay-test" loading={s.testing === g.provider} disabled={s.testing !== null && s.testing !== g.provider}
-                  onClick={() => void s.testPayment(g.provider)}>{t("pay.test")}</Button>
-                <Button touch={touch} viewOnlyOk data-help="pay-change" onClick={(e) => s.openPay(g.provider, e.currentTarget.getBoundingClientRect())}>{t("change")}</Button>
-              </div>
-            </div>
-          );
-        })}
+        {/* under their label, as the link: an id is one long word, and the check's answer and time share no line well */}
+        {Object.keys(PAY_FIELDS[provider]).map((k) => (
+          <span key={k} className={styles.cardLink}><span>{t(`pay.f.${k}`)}</span><b dir="ltr">{g.settings[k] || "—"}</b></span>))}
+        <span className={styles.cardLink}><span>{t(`pay.${provider}.secret`)}</span><b dir="ltr">{isolate(`••••${g.secretLast4}`)}</b></span>
+        <span className={styles.cardLink}><span>{t("pay.checked")}</span>
+          <b>{g.checkedAt ? t(g.checkPassed ? "pay.passed" : "pay.refused", { date: when(g.checkedAt, language) }) : "—"}</b></span>
+        <Switch on={g.enabled} label={t("pay.online", { name })} touch={touch} disabled={s.paySwitching !== null || (!g.enabled && !g.checkPassed)}
+          onChange={(on) => void s.setPayOn(provider, on)} className={styles.searchRow} viewOnlyOk data-help="pay-online" />
+        <Reveal show={!g.checkPassed} gap={8}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} size={18} />{t("pay.fix", { name })}</p></Reveal>
       </>}>
-      {next && <Button variant={saved.length ? undefined : "primary"} touch={touch} viewOnlyOk data-help="pay-change"
-        onClick={(e) => s.openPay(next, e.currentTarget.getBoundingClientRect())}>{t(saved.length ? "pay.add" : "set_it")}</Button>}
+      <Button touch={touch} viewOnlyOk data-help="pay-test" loading={s.testing === provider} disabled={s.testing !== null && s.testing !== provider}
+        onClick={() => void s.testPayment(provider)}>{t("pay.test")}</Button>
+      <Button touch={touch} viewOnlyOk data-help="pay-change" onClick={open}>{t("change")}</Button>
     </Card>
   );
 }
@@ -512,9 +516,9 @@ export function BusinessWindows({ t, language, s, touch }: P) {
       <Modal help={{ of: settingsWindows.windows.payment, t }} open={w?.kind === "payment"} onClose={s.close} title={PAY_NAMES[s.pay.provider]} icon={Wallet} context={t("pay.title")}
         closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} viewOnlyOk loading={s.busy} data-help="pay-save" onClick={() => void s.savePayment()}>{t("pay.check_save")}</Button>}>
-        <div className={styles.form}>
-          <Choice label={t("pay.choose")} value={s.pay.provider} data-help="pay-provider" touch={touch} fill
-            onPick={(v) => s.pickPay(v as PaymentProvider)} options={PAY_PROVIDERS.map((p) => ({ id: p, label: PAY_NAMES[p] }))} />
+        {/* one provider per window (its card's Set up or Change); what changes inside (Test or Live, an error) glides (owner,
+            2026-12-13: "it should grow slowly in smooth effect") */}
+        <SmoothHeight><div className={styles.form}>
           {/* how to set it up, in three steps (owner, 2026-12-13: "simple, step one two three") */}
           <ol className={styles.steps}>
             <li>{t(`pay.${s.pay.provider}.step1`)} <a className={styles.stepLink} href={PAY_APPLY[s.pay.provider]} target="_blank"
@@ -531,10 +535,10 @@ export function BusinessWindows({ t, language, s, touch }: P) {
             <Input label={t(`pay.${s.pay.provider}.secret`)} touch={touch} dir="ltr" type="password" autoComplete="off" maxLength={200}
               value={s.pay.secret} onChange={(e) => s.setPay("secret", e.target.value)} />
           </div>
-          {s.savedPay(s.pay.provider) && <p className={styles.hint}>{t("pay.keep_secret", { last4: s.savedPay(s.pay.provider)!.secretLast4 })}</p>}
+          <Reveal show={!!s.savedPay(s.pay.provider)} gap={12}><p className={styles.hint}>{t("pay.keep_secret", { last4: s.savedPay(s.pay.provider)?.secretLast4 ?? "" })}</p></Reveal>
           <p className={styles.hint}>{s.pay.testMode ? t(`pay.${s.pay.provider}.hint_test`) : t("pay.hint_live", { name: PAY_NAMES[s.pay.provider] })}</p>
           <Problem t={t} code={s.problem} />
-        </div>
+        </div></SmoothHeight>
       </Modal>
 
       <Modal help={{ of: settingsWindows.windows.pos, t }} open={w?.kind === "pos"} onClose={s.close} title={t("pos.title")} icon={KeyRound} context={t("title")} closeLabel={t("close")} origin={s.origin}

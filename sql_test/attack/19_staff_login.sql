@@ -123,15 +123,19 @@ SELECT atk.allowed(atk.owner_email(902, '9 minutes', 'otp'), format('SELECT publ
 --   reads only, the Shop PC card (0159): get_local_server_status; the Online payments card (0295): get_payment_gateways
 --   switching online payment on or off with logins the provider already accepted, which changes where no money goes (ONLINE
 --   PAYMENT GATEWAY RULE; saving the logins asks for the email login, payment_gateway_owner): set_payment_gateway_enabled
+--   the owner's email login at any time, never the POS login (owner, 2026-12-13, 0310: saving a payment account must not
+--   need a sign-in from the last 10 minutes): payment_gateway_owner (its own check, tested in 91_payment_gateway and below)
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
             AND p.prosrc ~ 'fn_staff_login\(NULL, true\)' AND p.prosrc !~ 'fn_owner_reauth\('
             AND p.proname <> ALL (ARRAY['add_currency', 'update_currency', 'delete_currency', 'set_exchange_rate', 'add_staff',
                                         'update_staff', 'set_owner_pos_login', 'reject_local_server', 'cancel_move_to_cloud', 'set_business_location', 'set_search_listing',
-                                        'get_local_server_status', 'get_payment_gateways', 'set_payment_gateway_enabled'])), NULL,
+                                        'get_local_server_status', 'get_payment_gateways', 'set_payment_gateway_enabled', 'payment_gateway_owner'])), NULL,
   'S08 GUARD every owner-only function asks for the email login or is listed with its reason');
 SELECT is((SELECT string_agg(f, ', ') FROM unnest(ARRAY['approve_local_server', 'close_business', 'request_mode_switch', 'go_back_to_cloud',
             'request_email_change']) f WHERE NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = f AND prosrc ~ 'fn_owner_reauth\(')), NULL,
   'S08 GUARD the five still ask for it');
+SELECT ok((SELECT prosrc ~ 'EMAIL_LOGIN_NEEDED' AND prosrc ~ '''otp''' FROM pg_proc WHERE proname = 'payment_gateway_owner'),
+  'S08 GUARD payment_gateway_owner still refuses a login without an email code (the POS login)');
 
 -- S09: STAFF TOKEN RULE (0063). A POS token as signed by a login server, issued p_ago before now, lasting p_life.
 CREATE FUNCTION pg_temp.pos(p_b bigint, p_s bigint, p_ago interval, p_life interval DEFAULT '8 hours') RETURNS jsonb LANGUAGE sql AS

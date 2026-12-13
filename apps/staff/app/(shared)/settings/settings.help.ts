@@ -25,7 +25,7 @@ const entries: HelpEntry[] = [
     { id: "pay-test", title: "pay.test", summary: "help.pay_test.summary", steps: ["help.pay_test.step.1"], needs: [OWNER] },
     { id: "pay-online", title: "pay.online", summary: "help.pay_online.summary", steps: ["help.pay_online.step.1"], needs: [OWNER] },
     { id: "pay-save", title: "pay.check_save", summary: "help.pay_save.summary", steps: ["help.pay_save.step.1"], needs: [OWNER] },
-    { id: "pay-provider", title: "pay.choose", summary: "help.pay_provider.summary", steps: ["help.pay_provider.step.1"], needs: [OWNER] },
+    { id: "pay-setup", title: "pay.setup", summary: "help.pay_setup.summary", steps: ["help.pay_setup.step.1"], needs: [OWNER] },
     { id: "pay-apply", title: "pay.apply", summary: "help.pay_apply.summary", steps: ["help.pay_apply.step.1"] },
     { id: "pay-mode", title: "pay.server", summary: "help.pay_mode.summary", steps: ["help.pay_mode.step.1"], needs: [OWNER] },
     { id: "location-change", title: "location.title", summary: "help.location.summary", steps: ["help.location.step.1"], needs: [OWNER] },
@@ -67,7 +67,7 @@ const win = (name: string, opener: string, ids: string[]): PageHelp => {
   return { page: `settings/${name}`, title: o.title, purpose: o.summary, steps: [], notes: [], buttons: pick(ids) };
 };
 /** Buttons drawn only inside a window: explained by that window's "?", not the page's. */
-const onlyInWindows = new Set(["city-change", "city-pick", "close-confirm", "currency-delete-confirm", "locate", "location-save", "pc-approve-confirm", "pc-back-confirm", "pc-move-confirm", "pc-switch-confirm", "pc-update-confirm", "pos-reset-save", "rate-way", "pay-save", "pay-mode", "pay-provider", "pay-apply"]);
+const onlyInWindows = new Set(["city-change", "city-pick", "close-confirm", "currency-delete-confirm", "locate", "location-save", "pc-approve-confirm", "pc-back-confirm", "pc-move-confirm", "pc-switch-confirm", "pc-update-confirm", "pos-reset-save", "rate-way", "pay-save", "pay-mode", "pay-apply"]);
 
 export const settingsWindows = {
   windows: {
@@ -77,7 +77,7 @@ export const settingsWindows = {
     close: win("close", "close-business", ["close-confirm"]),
     location: win("location", "location-change", ["city-change", "city-pick", "locate", "location-save"]),
     pos: win("pos", "pos-change", []),
-    payment: win("payment", "pay-change", ["pay-provider", "pay-apply", "pay-mode", "pay-save"]),
+    payment: win("payment", "pay-change", ["pay-apply", "pay-mode", "pay-save"]),
     pos_reset: win("pos_reset", "pos-reset", ["pos-reset-save"]),
     pc_approve: win("pc_approve", "pc-approve", ["pc-approve-confirm"]),
     pc_update: win("pc_update", "pc-update", ["pc-update-confirm"]),

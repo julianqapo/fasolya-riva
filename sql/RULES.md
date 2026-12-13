@@ -2056,8 +2056,9 @@ which never holds the money.
      Why the Vault: the secret lets anyone take or refund the business's money; in a column, one wrong policy, a copied
      backup or the shop PC's sync would show it in plain text.
   2. Saving: only through the payment-gateway cloud function (cloud/functions/payment-gateway). With the owner's own login
-     it asks payment_gateway_owner (the owner, with an email login made in the last 10 minutes: OWNER REAUTH RULE, since
-     the logins decide where customers' money goes); then it asks the provider whether the logins typed work (ZainCash: a
+     it asks payment_gateway_owner (the owner's email login, never the POS login, since the logins decide where customers'
+     money goes: EMAIL_LOGIN_NEEDED; at any time, owner 2026-12-13, 0310: "they should be able to change it no matter how long
+     they have been logged in"; replaced: an email login made in the last 10 minutes, OWNER REAUTH RULE); then it asks the provider whether the logins typed work (ZainCash: a
      login; FastPay: an order that cannot exist, answered "not found" to a store it knows; Qi Card: a payment's status) (or the
      saved secret, when only the settings change); only if the provider gives one does it write the secret to the Vault
      and call save_payment_gateway, as the role fasolya_payments, in one transaction. A refused check saves nothing.
@@ -2298,7 +2299,8 @@ sent to the email (EMAIL CODE LOGIN RULE; amr method 'otp' only, 0186; a passwor
 (OWNER EMAIL CHANGE RULE). All five call fn_owner_reauth right after the owner check; it reads the token's amr time,
 which a POS token never has (the login servers never add one), so the owner's POS login is refused with REAUTH_NEEDED.
 The other owner-only functions (staff, currencies, exchange rates, the owner's POS login) run on both servers and
-accept the POS login, because the local server has no email login. A guard test makes every new owner-only function
+accept the POS login, because the local server has no email login. Saving or testing a payment account (payment_gateway_owner,
+ONLINE PAYMENT GATEWAY RULE) takes the owner's email login at any time, never the POS login (owner, 2026-12-13, 0310). A guard test makes every new owner-only function
 either call fn_owner_reauth or be listed with its reason.
   Why: the owner's POS login is reachable from the internet. Example: a waiter watches the owner type the POS password
   on a tablet; at home he pairs his laptop as Riva's server (the real PC is switched off and its unsent sales are lost),

@@ -25,7 +25,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
 const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "LOCATION_TOO_FAR", "BUSINESS_CLOSED", "WEAK_PASSWORD", "USERNAME_TAKEN", "CITY_REQUIRED",
-  "STREET_REQUIRED", "NAME_REQUIRED", "PASSWORD_REQUIRED", "GPS_DENIED", "GPS_FAILED", "CURRENCY_LOCKED", "BASE_CURRENCY_DELETE", "CURRENCY_IN_USE", "CURRENCY_HAS_MONEY", "REAUTH_NEEDED", "LOGIN_AGAIN",
+  "STREET_REQUIRED", "NAME_REQUIRED", "PASSWORD_REQUIRED", "GPS_DENIED", "GPS_FAILED", "CURRENCY_LOCKED", "BASE_CURRENCY_DELETE", "CURRENCY_IN_USE", "CURRENCY_HAS_MONEY", "REAUTH_NEEDED", "EMAIL_LOGIN_NEEDED", "LOGIN_AGAIN",
   "RATE_REQUIRED", "CODE_REQUIRED", "CONFIRM_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED",
   "SERVER_NOT_PENDING", "SERVER_ELSEWHERE", "SWITCH_FINISHED", "SWITCH_BUSY", "CLOUD_ONLY", "OWNER_ONLY", "NO_UPDATE", "CLOUD_UNREACHABLE", "UPDATE_BAD_SIGNATURE", "UPDATE_BAD_PACKAGE", "UPDATE_POSTGRES_FAILED",
   "UPDATE_NOT_FOUND", "UPDATE_DISK_FULL", "UPDATE_NOT_SAVED",
@@ -162,8 +162,7 @@ export function useSettings(t: T) {
     if (kind === "location") { setLoc({ search: "", city: l?.city ?? null, street: l?.street ?? "", unit: l?.unit ?? "", directions: l?.directions ?? "",
       latitude: null, longitude: null, locating: false }); setCities([]); }
     if (kind === "pos" || kind === "pos_reset") setPos({ username: biz?.posUsername ?? "", password: "" });
-    if (kind === "payment") pickPay("zaincash");
-  }, [biz]);   // eslint-disable-line react-hooks/exhaustive-deps -- pickPay reads the same biz
+  }, [biz]);
   // `ms`: how long to wait (a ZainCash check takes up to 25 seconds, the rest 10)
   const runBiz = useCallback(async (work: () => Promise<unknown>, message: string, ms?: number) => {
     setBusy(true); setProblem(null);
@@ -205,7 +204,8 @@ export function useSettings(t: T) {
   // ONLINE PAYMENT GATEWAY RULE: the logins go to the payment-gateway cloud function, which saves them only if ZainCash accepts
   // them; the secret is typed again only to change it (the saved one is never shown, only its last 4 characters)
   const savedPay = (provider: PaymentProvider) => biz?.payments?.find((g) => g.provider === provider) ?? null;
-  /** The window on one provider: its saved fields (never the secret), or empty ones. */
+  /** The window on one provider (its card's Set up or Change; owner, 2026-12-13: no provider switch inside it): its saved
+   *  fields (never the secret), or empty ones. */
   const pickPay = (provider: PaymentProvider) => {
     const g = biz?.payments?.find((x) => x.provider === provider);
     setPay({ provider, testMode: g?.testMode ?? true, secret: "",
@@ -354,7 +354,7 @@ export function useSettings(t: T) {
     loc, setLoc: <K extends keyof typeof loc>(k: K, v: (typeof loc)[K]) => { setLoc((l) => ({ ...l, [k]: v })); setProblem(null); }, cities, locate, saveLocation,
     pos, posChecks: passwordChecks(pos.password), setPos: <K extends keyof typeof pos>(k: K, v: (typeof pos)[K]) => { setPos((p) => ({ ...p, [k]: v })); setProblem(null); }, savePos, savePosReset,
     pc, pcError, approvePc, rejectPc, switchPc, movePc, cancelMove, backPc, pcVer, updatePc,
-    savedPay, pay, pickPay, setPay: <K extends keyof typeof pay>(k: K, v: (typeof pay)[K]) => { setPay((p) => ({ ...p, [k]: v })); setProblem(null); },
+    savedPay, pay, setPay: <K extends keyof typeof pay>(k: K, v: (typeof pay)[K]) => { setPay((p) => ({ ...p, [k]: v })); setProblem(null); },
     setPayField: (k: string, v: string) => { setPay((p) => ({ ...p, fields: { ...p.fields, [k]: v } })); setProblem(null); },
     openPay: (provider: PaymentProvider, from: DOMRect | null) => { openBiz("payment", from); pickPay(provider); },
     savePayment, testPayment, testing, setPayOn, paySwitching,

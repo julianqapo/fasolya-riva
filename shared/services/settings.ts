@@ -68,7 +68,7 @@ export interface SettingsDb {
    *  NO_PERMISSION, BUSINESS_CLOSED. */
   setSearchListing(on: boolean): Promise<void>;
   /** Owner only, on the cloud: the business's account with one provider, checked with that provider before it is saved
-   *  (`secret` null keeps the saved one). Errors: REAUTH_NEEDED (log in with the email in the last 10 minutes), GATEWAY_REFUSED
+   *  (`secret` null keeps the saved one). Errors: EMAIL_LOGIN_NEEDED (the owner's POS login: only the email login may, at any time; 0310), GATEWAY_REFUSED
    *  (the provider said no to these logins: nothing saved), GATEWAY_UNREACHABLE, GATEWAY_LIVE_UNAVAILABLE (the live server is not set up yet),
    *  SECRET_REQUIRED, INVALID_VALUE, BUSINESS_CLOSED, PAYMENTS_UNAVAILABLE. */
   savePaymentGateway(input: PaymentGatewayInput): Promise<void>;

@@ -1,7 +1,7 @@
 // cloud/functions/payment-gateway/index.ts — the payment-gateway cloud function (ONLINE PAYMENT GATEWAY RULE): the one place
 // that touches a business's payment secret, for ZainCash, FastPay and Qi Card alike (gateway.ts: one shape for the three).
 // The owner's Settings page sends a provider's logins here; it checks the owner
-// with their own login (payment_gateway_owner: the owner, with an email login made in the last 10 minutes), asks the provider
+// with their own login (payment_gateway_owner: the owner's email login, at any time; never the POS login), asks the provider
 // whether they work, and only if it accepts them puts the secret in the project's Vault and saves the account
 // (save_payment_gateway, as the role fasolya_payments) in one transaction. "Test connection" checks the saved logins again
 // and records the answer (record_payment_gateway_test); a refusal switches online payment off. The secret is never sent
@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    // the caller's own login, checked by the database: only the business's owner, with a fresh email login
+    // the caller's own login, checked by the database: only the business's owner, with their email login (0310: at any time)
     const who = await fetch(`${URL_}/rest/v1/rpc/payment_gateway_owner`, { method: "POST",
       headers: { apikey: ANON, authorization, "content-type": "application/json" }, body: JSON.stringify({ p_provider: ask.provider }) });
     if (!who.ok) {
