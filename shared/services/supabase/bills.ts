@@ -170,15 +170,15 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
     async removeDebt(id) { await call("remove_debt_request", { p_id_debt_request: id }); },
     async kitchen() {
       const data = fullLines(await allPages((from) => rows<{ id: number; parent_order_id: number | null; id_reservation: number; quantity: number | string;
-        note: string | null; created_at: string; product: { name: LocalText } | { name: LocalText }[] | null;
+        note: string | null; created_at: string; product: { name: LocalText; id_menu: number | null } | { name: LocalText; id_menu: number | null }[] | null;
         bill: { order_type: OrderType; is_discharged: boolean; place: { number: number } | { number: number }[] | null } | null }[]>(
         client.from("reservation_order")
-          .select("id, parent_order_id, id_reservation, quantity, note, created_at, product:product!reservation_order_product_fkey(name)," +
+          .select("id, parent_order_id, id_reservation, quantity, note, created_at, product:product!reservation_order_product_fkey(name, id_menu)," +
             " bill:reservation!reservation_order_bill_fkey(order_type, is_discharged, place:place!reservation_place_fkey(number))")
           .eq("is_done", false).eq("is_deleted", false).order("created_at").order("id").range(from, from + PAGE - 1))));
       return data.filter((l) => l.bill && !l.bill.is_discharged).map((l): KitchenLine => ({ id: l.id, idBill: l.id_reservation,
         placeNumber: one(l.bill!.place)?.number ?? null, orderType: l.bill!.order_type, name: one(l.product)?.name ?? {},
-        quantity: Number(l.quantity), note: l.note, createdAt: new Date(l.created_at) }));
+        quantity: Number(l.quantity), note: l.note, createdAt: new Date(l.created_at), idMenu: one(l.product)?.id_menu ?? null }));
     },
     async setDone(idLine, done) { await call("set_line_done", { p_id_reservation_order: idLine, p_is_done: done }); },
     watch: (onChange) => watchTables(client, "bills", ["reservation", "reservation_order"], onChange),

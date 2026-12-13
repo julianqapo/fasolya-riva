@@ -103,6 +103,10 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-13, Kitchen sections (owner): `ui-sweep.js` on the Kitchen with five menu sections (made by the owner through
+addSection) and two bills, signed in as Riva's owner on the local development cloud, with all sections and with one chosen, at
+360×600, 390×844, 768×1024, 1024×768, 1280×800 and 1920×1080, in English and Arabic: no fault. Found and fixed by eye: on the
+phone the chips ran off the edge ("Kitc…"); they now wrap onto a second row. Not checked: dark theme.
 2026-12-13, Pay online (owner): `ui-sweep.js` on the table's Bill tab, its Pay online window and the window's Custom amount,
 signed in as a customer seated at Riva's table 5 on the local development cloud (a bill made by the owner, ZainCash saved and switched
 on by the real functions), at 360×600, 390×844, 768×1024, 1024×768, 1280×800 and 1920×1080, in English and Arabic: no fault. Found

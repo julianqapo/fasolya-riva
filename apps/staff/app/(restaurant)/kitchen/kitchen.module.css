@@ -2,6 +2,16 @@
    2026-11-27): white tickets on the page's grey, a header row tinted when late, dish rows with a round tick, and the
    count under them. Tokens only, logical sides only. */
 .page { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg-canvas); }
+/* the menu sections this screen shows: a row of chips under the filter, scrolling sideways when they do not fit */
+/* the menu sections: they wrap onto a second row rather than run off the edge (rule 14); a business with very many
+   sections scrolls them inside this row, never the page; 4px inside keeps the keyboard ring whole */
+.sections { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px 0; margin: 4px 4px 0; max-height: 84px;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.chip { flex: none; min-height: 32px; padding: 0 12px; border: 1px solid var(--border-hairline); border-radius: 999px; background: var(--bg-card);
+  color: var(--text-primary); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.chip[aria-pressed="true"] { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--on-accent-primary); }
+.chip:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; }
 .grid { display: grid; gap: 12px; align-items: start; grid-auto-rows: max-content; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
 .ticket { display: flex; flex-direction: column; border-radius: 12px; background: var(--bg-card); overflow: hidden; }

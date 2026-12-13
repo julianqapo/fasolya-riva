@@ -55,8 +55,9 @@ export type BillDetail = {
  *  2026-12-01: "takeaway everywhere"). Before, the Floor showed it as takeaway and the Kitchen as a table bill. */
 export const isTakeaway = (b: { placeNumber: number | null }) => b.placeNumber === null;
 
+/** `idMenu`: the dish's menu section (Grill, Bar…), for a kitchen screen that shows only its own sections. */
 export type KitchenLine = { id: number; idBill: number; placeNumber: number | null; orderType: OrderType; name: LocalText;
-  quantity: number; note: string | null; createdAt: Date };
+  quantity: number; note: string | null; createdAt: Date; idMenu: number | null };
 
 /** What the waiter sends (SEND ORDER RULE): the product, how many, a note. Never a price (MINIMUM INPUT RULE). */
 export type SendLine = { idProduct: number; quantity: number; note?: string };

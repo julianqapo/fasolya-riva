@@ -1,12 +1,16 @@
 // apps/staff/app/(restaurant)/kitchen/kitchen.logic.ts — the Kitchen page's state and actions: every dish still to cook,
 // grouped by bill (one ticket per table or takeaway order, oldest first), live; which tickets are shown (all, tables,
-// takeaway); marking one dish or a whole ticket ready (set_line_done). Data only through useServices(). No JSX.
+// takeaway); which menu sections this screen shows (owner, 2026-12-13: the bar sees only the bar's dishes; the sections are
+// the ones the owner made on the Menu page, chosen on each device and remembered there); marking one dish or a whole ticket
+// ready (set_line_done). Data only through useServices(). No JSX.
 "use client";
 import { isTakeaway } from "@fasolya/services/bills";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { KitchenLine } from "@fasolya/services/bills";
+import type { MenuSection } from "@fasolya/services/menu";
+import { useStored } from "@fasolya/ui/stored";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { kitchenHelp } from "./kitchen.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
@@ -35,6 +39,12 @@ export function useKitchen(t: T) {
   const [filter, setFilter] = useState<Filter>("all");
   const [doing, setDoing] = useState<Set<number>>(new Set());   // the dishes being marked now: one tap = one request
   const [now, setNow] = useState(() => Date.now());
+  // the business's menu sections, and the ones this screen shows ("" = all), remembered on this device
+  const [sections, setSections] = useState<MenuSection[]>([]);
+  const [shownText, setShown] = useStored("fasolya:kitchen-sections", "");
+  const shown = useMemo(() => new Set(shownText.split(",").filter(Boolean).map(Number)), [shownText]);
+  // a section removed since it was chosen no longer hides everything: only sections that still exist count
+  const picked = useMemo(() => new Set([...shown].filter((id) => sections.some((x) => x.id === id))), [shown, sections]);
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) { setLoadError(null); setLines(null); }
@@ -42,19 +52,20 @@ export function useKitchen(t: T) {
     catch (e) { if (!quiet) setLoadError(errorKey(errorCode(e))); }
   }, [db]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void withTimeout(db.menu.sections()).then((r) => setSections(r.sections), () => setSections([])); }, [db]);
   useEffect(() => db.bills.watch(() => { void load(true); }), [db, load]);
   useEffect(() => { const h = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(h); }, []);
 
   const all = useMemo((): Ticket[] => {
     const by = new Map<number, Ticket>();
-    for (const l of lines ?? []) {
+    for (const l of (lines ?? []).filter((x) => picked.size === 0 || (x.idMenu !== null && picked.has(x.idMenu)))) {
       const tk = by.get(l.idBill) ?? { idBill: l.idBill, placeNumber: l.placeNumber, takeaway: isTakeaway(l), since: l.createdAt, lines: [] };
       tk.lines.push(l);
       if (l.createdAt < tk.since) tk.since = l.createdAt;
       by.set(l.idBill, tk);
     }
     return [...by.values()].sort((a, b) => a.since.getTime() - b.since.getTime());
-  }, [lines]);
+  }, [lines, picked]);
   const tickets = useMemo(() => all.filter((x) => filter === "all" || (filter === "takeaway") === x.takeaway), [all, filter]);
   const counts = useMemo(() => ({ all: all.length, tables: all.filter((x) => !x.takeaway).length, takeaway: all.filter((x) => x.takeaway).length }), [all]);
   const minutes = (d: Date) => Math.max(0, Math.floor((now - d.getTime()) / 60_000));
@@ -77,6 +88,14 @@ export function useKitchen(t: T) {
   return {
     loading: lines === null && loadError === null, loadError, retry: () => void load(),
     tickets, counts, filter, setFilter, minutes, done, doing,
+    sections, picked,
+    /** All sections again, or one section turned on or off on this screen. */
+    pickSection: (id: number | null) => {
+      if (id === null) return setShown("");
+      const next = new Set(picked);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      setShown(next.size === sections.length ? "" : [...next].join(","));
+    },
   };
 }
 export type KitchenState = ReturnType<typeof useKitchen>;

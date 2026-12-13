@@ -4,7 +4,8 @@ What it is for: the cooks' screen. Every dish still to cook, one ticket per tabl
 
 - Who sees it: restaurant staff (often a tablet or a screen on the kitchen wall). Marking ready needs the kitchen
   permission the database checks in set_line_done (NO_PERMISSION otherwise).
-- Data: `shared/services/bills.ts` (`kitchen`, `setDone`, `watch`): reads `reservation_order` with its product and bill
+- Data: `shared/services/bills.ts` (`kitchen`, `setDone`, `watch`): reads `reservation_order` with its product (name and section) and bill;
+  `shared/services/menu.ts` (`sections`) for the sections row
   (only open bills, lines not done, not cancelled); writes only through set_line_done. Live: a new order or a cancel
   anywhere refreshes the list (Realtime).
 
@@ -12,6 +13,12 @@ What it is for: the cooks' screen. Every dish still to cook, one ticket per tabl
 As designed in `parked/apple-design/` (owner, 2026-11-27).
 - **Top bar:** at its end, beside the `?`, as designed: All, Tables and Takeaway as a segmented switch with how many
   tickets wait.
+- **Sections** (owner, 2026-12-13): under the top bar, a row of chips: All sections, then each menu section the
+  owner made on the Menu page (Grill, Bar, Cold drinks…), read from the database, never written in the code. Tapping a
+  section shows or hides its dishes on this screen only; this device remembers the choice (`fasolya:kitchen-sections`), so
+  the bar's tablet stays on Bar. Choosing every section is All again; a section removed later no longer hides anything.
+  Not drawn while the business has fewer than two sections. Why: each station prepares only its own dishes. Example: the bar's
+  tablet shows the colas and juices of table 5, while the grill's shows its two burgers.
 - **Tickets:** white cards on the page's grey, oldest first: the table (or "Takeaway 12") and how long it has waited on
   top, then its dishes, each a row with a round tick, how many and the waiter's note under the name. A ticket waiting 15
   minutes or more has its top tinted orange (`LATE_MINUTES`).

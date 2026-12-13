@@ -25,6 +25,22 @@ export function FilterStrip({ t, language, s }: Omit<P, "touch">) {
   return <TileStrip label={t("filter.label")} data-help="kitchen-filter" tiles={tiles} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />;
 }
 
+/** The menu sections this screen shows (owner, 2026-12-13): All, then each section the owner made; tapped, a section is
+ *  shown or hidden on this screen only. Under the filter, above the tickets; not drawn before the business has two sections. */
+export function SectionChips({ t, language, s }: Omit<P, "touch">) {
+  if (s.sections.length < 2) return null;
+  return (
+    <div className={styles.sections} role="group" aria-label={t("sections.label")}>
+      <button type="button" className={styles.chip} aria-pressed={s.picked.size === 0} data-help="kitchen-sections"
+        onClick={() => s.pickSection(null)}>{t("sections.all")}</button>
+      {s.sections.map((x) => (
+        <button key={x.id} type="button" className={styles.chip} aria-pressed={s.picked.has(x.id)} data-help="kitchen-sections"
+          onClick={() => s.pickSection(x.id)}>{pickText(x.name, language)}</button>
+      ))}
+    </div>
+  );
+}
+
 function TicketCard({ t, language, s, x, touch }: P & { x: Ticket }) {
   const viewOnly = useViewOnly();   // a hybrid business on its cloud address changes nothing (shared/ui/view-only.ts)
   const wait = s.minutes(x.since);

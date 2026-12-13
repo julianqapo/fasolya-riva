@@ -33,5 +33,9 @@
   "legend.count": "{tickets} ܦܬܩ̈ܐ · {dishes} ܡܐܟܘܠ̈ܬܐ ܠܡܒܫܠܘ",
   "legend.late": "ܡܣܟܝܐ {n} ܩܛܝܢ̈ܬܐ ܐܘ ܝܬܝܪ",
   "hours": "{h} ܫ {m} ܩ",
-  "days": "{d} ܝ {h} ܫ"
+  "days": "{d} ܝ {h} ܫ",
+  "sections.label": "ܦܠܓܘܬ̈ܐ ܕܡܬܚܙܝܢ ܓܘ ܗܢܐ ܡܚܙܝܢܐ",
+  "sections.all": "ܟܠ ܦܠܓܘܬ̈ܐ",
+  "help.sections.summary": "ܚܘܝ ܡܐܟܘܠܬ̈ܐ ܕܦܠܓܘܬ̈ܐ ܕܗܢܐ ܡܚܙܝܢܐ ܡܛܝܒ ܒܠܚܘܕ.",
+  "help.sections.step.1": "ܕܘܫ ܥܠ ܦܠܓܘܬܐ ܠܡܚܘܝܘܗ̇ ܐܘ ܛܫܝܘܗ̇. ܗܢܐ ܡܐܢܐ ܥܗܕ ܠܗ."
 }
