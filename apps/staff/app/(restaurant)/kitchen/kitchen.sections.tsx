@@ -4,8 +4,14 @@
 // Props in, callbacks out; no data access.
 import { useViewOnly } from "@fasolya/ui/view-only";
 import { AnimatePresence } from "motion/react";
-import { Check, ChefHat, TriangleAlert, Utensils } from "lucide-react";
+import { BellRing, Check, ChefHat, TriangleAlert, Utensils, Volume2 } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
+import { Modal } from "@fasolya/ui/components/Modal";
+import { Switch } from "@fasolya/ui/components/Switch";
+import { Choice } from "@fasolya/ui/components/Choice";
+import { Reveal } from "@fasolya/ui/components/Reveal";
+import { FLASH_SECONDS } from "./kitchen.alert.ts";
+import { kitchenWindows } from "./kitchen.help.ts";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
@@ -104,5 +110,56 @@ export function Tickets({ t, language, s, touch }: P) {
         {s.tickets.map((x, i) => <ListRow key={x.idBill} index={i}><TicketCard t={t} language={language} s={s} x={x} touch={touch} /></ListRow>)}
       </AnimatePresence>
     </div>
+  );
+}
+
+/** The new-order alert's button, before the "?" in the top bar: opens its window (kitchen.alert.ts). */
+export function AlertButton({ t, s }: Pick<P, "t" | "s">) {
+  const label = t("alert.title");
+  return (
+    <button type="button" className={styles.headIcon} data-help="kitchen-alert" aria-label={label} title={label}
+      onClick={(e) => s.openAlert(e.currentTarget.getBoundingClientRect())}>
+      <Icon icon={BellRing} size={16} /></button>
+  );
+}
+
+/** Until the browser allows sound on this page: one line and the tap it waits for. */
+export function SoundLine({ t, s, touch }: Omit<P, "language">) {
+  return (
+    <Reveal show={s.soundBlocked}>
+      <div className={styles.soundLine}>
+        <span>{t("sound.blocked")}</span>
+        <Button touch={touch} data-help="kitchen-sound-on" viewOnlyOk onClick={() => s.turnOnSound()}>
+          <Icon icon={Volume2} />{t("sound.on")}</Button>
+      </div>
+    </Reveal>
+  );
+}
+
+/** The soft flash over the whole screen for a new order; taps go through it. */
+export function Flash({ s }: Pick<P, "s">) {
+  if (!s.flashing) return null;
+  return <div key={s.flashing} className={styles.flash} style={{ animationDuration: `${s.alert.seconds}s` }} aria-hidden />;
+}
+
+/** The alert's window: sound, flash and how long it lasts, remembered on this device, and Try it. */
+export function AlertWindow({ t, language, s, touch }: P) {
+  const a = s.alert;
+  return (
+    <Modal help={{ of: kitchenWindows.windows.alert, t }} open={s.alertWindow !== false} onClose={s.closeAlert} title={t("alert.title")}
+      icon={BellRing} context={t("title")} closeLabel={t("close")} origin={s.alertWindow || null}
+      footer={<div className={styles.windowActions}>
+        <Button variant="primary" touch={touch} data-help="kitchen-alert-test" viewOnlyOk onClick={() => s.tryAlert()}>{t("alert.test")}</Button>
+      </div>}>
+      <div className={styles.form}>
+        <Switch on={a.sound} label={t("alert.sound")} touch={touch} viewOnlyOk data-help="kitchen-alert-sound" onChange={(on) => s.setAlert({ sound: on })} />
+        <Switch on={a.flash} label={t("alert.flash")} touch={touch} viewOnlyOk data-help="kitchen-alert-flash" onChange={(on) => s.setAlert({ flash: on })} />
+        <Reveal show={a.flash}>
+          <Choice segmented fill touch={touch} label={t("alert.seconds")} value={a.seconds} data-help="kitchen-alert-seconds"
+            options={FLASH_SECONDS.map((n) => ({ id: n, label: t("alert.secs", { n: formatNumber(n, language) }) }))}
+            onPick={(n) => s.setAlert({ seconds: n })} />
+        </Reveal>
+      </div>
+    </Modal>
   );
 }

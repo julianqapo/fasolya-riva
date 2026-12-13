@@ -38,5 +38,21 @@
   "sections.all": "ܟܠ ܦܠܓܘܬ̈ܐ",
   "sections.none": "ܓܒܝ ܦܢܝܬܐ ܠܡܚܙܐ ܡܐܟܘܠܬ̈ܗ.",
   "help.sections.summary": "ܡܚܘܐ ܒܠܚܘܕ ܡܐܟܘܠܬ̈ܐ ܕܦܢܝܬ̈ܐ ܕܡܛܝܒܐ ܗܢܐ ܡܚܙܝܢܐ.",
-  "help.sections.step.1": "ܩܪܘܫ ܦܢܝܬ̈ܐ ܠܡܚܘܝܘܬܗܝܢ ܐܘ ܠܡܛܫܝܘܬܗܝܢ؛ ܟܠ ܡܚܘܐ ܟܠܗܝܢ. ܗܢܐ ܡܐܢܐ ܥܗܕ ܠܗ."
+  "help.sections.step.1": "ܩܪܘܫ ܦܢܝܬ̈ܐ ܠܡܚܘܝܘܬܗܝܢ ܐܘ ܠܡܛܫܝܘܬܗܝܢ؛ ܟܠ ܡܚܘܐ ܟܠܗܝܢ. ܗܢܐ ܡܐܢܐ ܥܗܕ ܠܗ.",
+  "alert.title": "ܡܙܗܪܢܘܬܐ ܕܦܘܩܕܢܐ ܚܕܬܐ",
+  "alert.sound": "ܩܠܐ",
+  "alert.flash": "ܒܪܩܐ ܕܡܚܙܝܢܐ",
+  "alert.seconds": "ܐܘܪܟܐ ܕܒܪܩܐ",
+  "alert.secs": "{n} ܪ",
+  "alert.test": "ܢܣܝ",
+  "sound.blocked": "ܩܠܐ ܫܠܝܐ ܥܕܡܐ ܕܡܬܩܪܫ ܗܢܐ ܡܚܙܝܢܐ ܚܕ ܙܒܢܐ.",
+  "sound.on": "ܐܕܠܩ ܩܠܐ",
+  "help.alert.summary": "ܡܛܝܒ ܢܩܫܐ ܘܒܪܩܐ ܢܝܚܐ ܠܦܘܩܕܢܐ ܚܕܬܐ.",
+  "help.alert.step.1": "ܟܠ ܡܐܢܐ ܢܛܪ ܓܒܝܬܗ.",
+  "help.sound_on.summary": "ܫܒܩ ܠܗܢܐ ܡܚܙܝܢܐ ܠܡܩܫ ܢܩܫܐ.",
+  "help.sound_on.step.1": "ܦܐܬܐ ܫܒܩܝܢ ܩܠܐ ܒܬܪ ܚܕ ܩܪܫܐ ܒܠܚܘܕ.",
+  "help.alert_sound.summary": "ܡܩܫ ܢܩܫܐ ܟܪܝܐ ܠܟܠ ܦܘܩܕܢܐ ܚܕܬܐ.",
+  "help.alert_flash.summary": "ܡܒܪܩ ܡܚܙܝܢܐ ܒܢܝܚܘܬܐ ܠܟܠ ܦܘܩܕܢܐ ܚܕܬܐ.",
+  "help.alert_seconds.summary": "ܟܡܐ ܡܓܪܓ ܒܪܩܐ.",
+  "help.alert_test.summary": "ܡܩܫ ܡܙܗܪܢܘܬܐ ܗܫܐ ܠܡܒܨܝܘ."
 }

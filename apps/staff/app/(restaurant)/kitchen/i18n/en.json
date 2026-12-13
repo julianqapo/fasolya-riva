@@ -39,5 +39,21 @@
   "sections.all": "All sections",
   "sections.none": "Choose a section to see its dishes.",
   "help.sections.summary": "Shows only the dishes of the sections this screen prepares.",
-  "help.sections.step.1": "Tap sections to show or hide them; All shows every one. This device remembers it."
+  "help.sections.step.1": "Tap sections to show or hide them; All shows every one. This device remembers it.",
+  "alert.title": "New order alert",
+  "alert.sound": "Sound",
+  "alert.flash": "Flash the screen",
+  "alert.seconds": "Flash length",
+  "alert.secs": "{n} s",
+  "alert.test": "Try it",
+  "sound.blocked": "Sound is off until this screen is tapped once.",
+  "sound.on": "Turn on sound",
+  "help.alert.summary": "Sets the chime and the soft flash for a new order.",
+  "help.alert.step.1": "Each device keeps its own choice.",
+  "help.sound_on.summary": "Lets this screen play the chime.",
+  "help.sound_on.step.1": "Browsers allow sound only after one tap.",
+  "help.alert_sound.summary": "Plays a short chime for each new order.",
+  "help.alert_flash.summary": "Flashes the screen softly for each new order.",
+  "help.alert_seconds.summary": "How long the flash lasts.",
+  "help.alert_test.summary": "Plays the alert now, to check it."
 }

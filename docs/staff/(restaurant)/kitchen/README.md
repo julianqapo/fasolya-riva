@@ -13,6 +13,14 @@ What it is for: the cooks' screen. Every dish still to cook, one ticket per tabl
 As designed in `parked/apple-design/` (owner, 2026-11-27).
 - **Top bar:** at its end, beside the `?`, as designed: All, Tables and Takeaway as a segmented switch with how many
   tickets wait.
+- **New order alert** (owner, 2026-12-13; `kitchen.alert.ts`): a dish that arrives after the page opened, of a section this
+  screen shows, flashes the screen softly (three gentle pulses, 2, 3 or 5 seconds; one still tint with the device's reduce
+  motion) and plays a short chime made by the browser. The bell before the `?` opens its window: Sound, Flash the screen,
+  Flash length and Try it, remembered on this device (`fasolya:kitchen-alert`), since the grill's screen and the bar's
+  tablet sit in different places. Browsers play no sound before the page is touched once; until then a line says "Sound is
+  off until this screen is tapped once" with Turn on sound (any tap on the page does it). The first read of the page rings
+  for nothing (those dishes were already waiting), and a dish seen once never rings again.
+  Why: a cook with their back to the screen misses a ticket that only appears on it.
 - **Sections** (owner, 2026-12-13): under the top bar, one line of chips that slides sideways on every size (owner: a second row took the
   tickets' space): All sections, then each menu section the
   owner made on the Menu page (Grill, Bar, Cold drinks…), read from the database, never written in the code. Several at once

@@ -2,15 +2,16 @@
 // grouped by bill (one ticket per table or takeaway order, oldest first), live; which tickets are shown (all, tables,
 // takeaway); which menu sections this screen shows (owner, 2026-12-13: the bar sees only the bar's dishes; the sections are
 // the ones the owner made on the Menu page, chosen on each device and remembered there); marking one dish or a whole ticket
-// ready (set_line_done). Data only through useServices(). No JSX.
+// ready (set_line_done); the new-order alert, a soft flash and a chime (kitchen.alert.ts). Data only through useServices(). No JSX.
 "use client";
 import { isTakeaway } from "@fasolya/services/bills";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { KitchenLine } from "@fasolya/services/bills";
 import type { MenuSection } from "@fasolya/services/menu";
 import { shownSections, tapSection } from "./kitchen.choice.ts";
+import { chime, newDishes, readAlert, soundReady, unlockSound, type AlertSettings } from "./kitchen.alert.ts";
 import { useStored } from "@fasolya/ui/stored";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { kitchenHelp } from "./kitchen.help.ts";
@@ -84,6 +85,42 @@ export function useKitchen(t: T) {
     await load(true);
   }, [db, doing, toast, t, load]);
 
+  // ---- the new-order alert (kitchen.alert.ts): what this device chose, the flash on screen now, and whether the browser
+  // still needs a tap before it plays sound ----
+  const [alertText, setAlertText] = useStored("fasolya:kitchen-alert", "");
+  const alert = useMemo(() => readAlert(alertText), [alertText]);
+  const [flashing, setFlashing] = useState(0);            // > 0 while the screen flashes; a new number restarts the flash
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [soundBlocked, setSoundBlocked] = useState(false);
+  const [alertWindow, setAlertWindow] = useState<DOMRect | null | false>(false);
+  const seen = useRef<Set<number> | null>(null);
+
+  const ring = useCallback((a: AlertSettings) => {
+    if (a.flash) {
+      setFlashing((n) => n + 1);
+      if (flashTimer.current) clearTimeout(flashTimer.current);
+      flashTimer.current = setTimeout(() => setFlashing(0), a.seconds * 1000);
+    }
+    if (a.sound && !chime()) setSoundBlocked(true);
+  }, []);
+  useEffect(() => () => { if (flashTimer.current) clearTimeout(flashTimer.current); }, []);
+  // a dish never seen before, of a section this screen shows: the alert. The first read of the page only learns the list.
+  useEffect(() => {
+    if (lines === null) return;
+    const fresh = new Set(newDishes(seen.current, lines.map((l) => l.id)));
+    seen.current = new Set([...(seen.current ?? []), ...lines.map((l) => l.id)]);
+    if (lines.some((l) => fresh.has(l.id) && (allShown || (l.idMenu !== null && picked.has(l.idMenu))))) ring(alert);
+  }, [lines]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new list rings, never a changed choice
+  // until the browser allows sound, the page says so; any tap on the page allows it (unlockSound)
+  useEffect(() => {
+    if (!alert.sound) { setSoundBlocked(false); return; }
+    setSoundBlocked(!soundReady());
+    const tap = () => { void unlockSound().then((ok) => { if (ok) setSoundBlocked(false); }); };
+    window.addEventListener("pointerdown", tap);
+    return () => window.removeEventListener("pointerdown", tap);
+  }, [alert.sound]);
+  const setAlert = (change: Partial<AlertSettings>) => setAlertText(JSON.stringify({ ...alert, ...change }));
+
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
   useOnReturn(() => { void load(true); });
   return {
@@ -92,6 +129,14 @@ export function useKitchen(t: T) {
     sections, picked, allShown, noSection: sections.length > 0 && picked.size === 0,
     /** A section turned on or off on this screen, or All (null): every one on, or off when all are on (kitchen.choice.ts). */
     pickSection: (id: number | null) => setShown(tapSection(shownText, ids, id)),
+    alert, flashing, soundBlocked, alertWindow,
+    openAlert: (from: DOMRect | null) => setAlertWindow(from),
+    closeAlert: () => setAlertWindow(false),
+    setAlert,
+    /** Plays the alert now, from the window (a tap: the browser allows the sound). */
+    tryAlert: async () => { if (alert.sound) await unlockSound(); ring(alert); },
+    /** "Turn on sound": the tap the browser waits for. */
+    turnOnSound: async () => { if (await unlockSound()) setSoundBlocked(false); },
   };
 }
 export type KitchenState = ReturnType<typeof useKitchen>;
