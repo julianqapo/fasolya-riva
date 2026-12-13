@@ -1227,6 +1227,9 @@ One line each; the full rule with its why is below in this section (and section 
    arrangement and navigation; never one design stretched, squeezed or stacked.
 2. **FITS THE SCREEN:** on every size, phones included, the page never scrolls; sizes follow the screen's height
    (`dvh`, `clamp()`), less important lines step aside on short screens, and each part scrolls inside itself.
+   One exception (owner, 2026-12-13): the product website `fasolya.com` (`apps/website/`) scrolls as one page, its
+   Fasolya header fixed at the top and the phone's tab bar at the bottom. Why: it is read like a website, not used like an
+   app, and a page whose middle part alone scrolled felt stuck and not smooth.
 3. **COLLAPSES TO FOCUS:** the side menu collapses to its icons (shared `AppShell`), remembered on the device and
    animated, and the page widens into its space. A page's parts follow its design in `parked/apple-design/`: the pages
    designed there (Bill, Floor, Inventory, Kitchen) have fixed parts with no title bars, as in the playground (owner,

@@ -26,6 +26,8 @@ export const PAID_LINES = 7;
 
 export function useRestaurantPage() {
   const [section, setSection] = useState<Section>("home");
+  // the page scrolls as one (owner, 2026-12-13): another part starts at its top, not where the last one was scrolled to
+  useEffect(() => { try { window.scrollTo({ top: 0 }); } catch { /* no window while the page is built */ } }, [section]);
   const [group, setGroup] = useState<Group>(GROUPS[0]);
   const [feature, setFeature] = useState<Feature>(FEATURE_GROUPS[GROUPS[0]][0]);
   const [featureOpen, setFeatureOpen] = useState(false);   // the phone opens a feature in a sheet

@@ -1,6 +1,6 @@
 // apps/website/app/restaurant/restaurant.view.desktop.tsx — fasolya.com on a large screen: the top bar (Fasolya and what
 // it is for, the four parts in a pill, theme and language, Start free, the "?" at its end), then the chosen part, which
-// fits the screen (Home beside its two cards, the feature list beside the open feature, the two apps and the two prices
+// the page scrolls as one under the fixed top bar (owner, 2026-12-13; Home beside its two cards, the feature list beside the open feature, the two apps and the two prices
 // side by side). Props in, callbacks out; no data access.
 "use client";
 import { Apps, Brand, ChoicesButton, Features, Help, Home, Price, SectionSwitch, SectionTabs, StartLink, Windows, type ViewProps } from "./restaurant.sections.tsx";

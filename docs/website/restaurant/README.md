@@ -125,8 +125,10 @@ in their groups and the price are plain data in `restaurant.content.ts`, which t
   (a container query) keeps the list beside a narrower feature, or stacks Home's cards under the promise.
 - **Phone:** a slim row (Fasolya, globe, `?`), the part's large title and its line (on Home the promise's line, "Orders,
   kitchen, stock and exact profit…", never a second copy of the three facts under it: 2026-12-11), the part in one column, and the floating
-  tab bar. Measured with no page scroll and no part scrolling at 390×844 and up in all four languages; smaller phones
-  scroll only inside the part.
+  tab bar.
+- **Scrolling (owner, 2026-12-13):** the one exception to FITS THE SCREEN: the whole page scrolls as one, like any website,
+  the Fasolya header fixed at the top and the phone's tab bar at the bottom; a part opened from the tabs starts at its top.
+  Why: a page whose middle part alone scrolled felt stuck and not smooth.
 
 The browser tab's title follows the visitor's language ("Fasolya — Run your restaurant with one app"); the server's Arabic
 title stays for Google and shared links. Why: an English page sat under an Arabic tab (2026-12-11).

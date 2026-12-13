@@ -1,7 +1,7 @@
 /* apps/website/app/restaurant/restaurant.module.css — fasolya.com's restaurant page, in the apps' look "Apple-like" (the
-   customer app's white page, Apple's pill of tabs, the premium orange only for "press here"). FITS THE SCREEN on every
-   size: the page is exactly the screen's height, each part sizes by the screen's height (dvh, clamp) and scrolls inside
-   itself only as a last resort on the smallest screens. Tokens only, logical sides only. */
+   customer app's white page, Apple's pill of tabs, the premium orange only for "press here"). The one exception to FITS
+   THE SCREEN (owner, 2026-12-13): the whole page scrolls as one, the Fasolya header stays fixed at the top, and on the phone
+   the tab bar stays at the bottom (the end of this file). Tokens only, logical sides only. */
 
 /* ===== Tablet and large screen ===== */
 .shell { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-surface); }
@@ -183,10 +183,6 @@
 .missing { margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--border-hairline); font-size: 13px; color: var(--text-muted); }
 
 /* short large screens: the less important lines step aside first */
-@media (max-height: 700px) {
-  .shell .kicker, .shell .soonLine { display: none; }
-  .shell .lines li { font-size: 15px; }
-}
 
 /* ===== Phone ===== */
 .pshell { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; padding-top: max(env(safe-area-inset-top), 8px);
@@ -230,6 +226,16 @@
   cursor: pointer; transition: color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 .phoneTabs button:active { transform: scale(0.94); }
 .phoneTabs button.on { color: var(--accent-primary-text); }
-/* short phones: the part's line steps aside first, then the promise's second line */
-@media (max-height: 720px) { .psub { display: none; } .pshell .lt { padding-bottom: 8px; } }
-@media (max-height: 640px) { .pshell .soonLine { display: none; } }
+
+/* ===== The page scrolls as one (owner, 2026-12-13: "I don't like that only the middle part scrolls, and it is not smooth") =====
+   fasolya.com is the one page that is not an app screen: the browser scrolls the whole page, so it glides like any website,
+   and nothing has to step aside on a short screen. The header stays at the top (sticky); the phone's tab bar at the bottom. */
+.shell, .pshell { height: auto; min-height: 100dvh; overflow: visible; }
+.top { position: sticky; top: 0; z-index: 10; background: var(--bg-surface); }
+.main, .switch, .home, .features, .featureColumn, .featureList, .detailCard, .apps, .appCards, .appCard, .plans, .plan {
+  flex: none; min-height: auto; overflow: visible; }
+.pshell { padding-top: 0; }
+.ptop { position: sticky; top: 0; z-index: 10; padding-top: max(env(safe-area-inset-top), 8px); background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-hairline); }
+.pbody { flex: 1 0 auto; min-height: auto; overflow: visible; padding-top: 12px; }
+.phoneTabs { position: sticky; bottom: max(env(safe-area-inset-bottom), 12px); z-index: 10; margin-bottom: max(env(safe-area-inset-bottom), 12px); }
