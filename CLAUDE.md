@@ -1710,6 +1710,18 @@ Goal: anyone can understand any page in a few seconds, with no training.
   marked `unlisted: "window"` or `"plain"` (`HelpEntry`, `shared/ui/help.ts`). Why: "it is describing everything, even the
   simplest things". Example: the Bill's help listed 15 buttons, "Sections", "A dish" and "Take payment" among them; now it
   lists only Send to kitchen. Done on the Bill first; the other pages follow once the owner approves it there.
+- **HELP IS QUESTIONS — on Expenses first (owner, 2026-12-13).** A page's help lists "How do I …?" questions; each opens
+  its steps in order: what to tap, which field, in what order (at most 8 questions of at most 6 steps). Nothing obvious is
+  said (no "collapse the sidebar"), and no button is described one by one. It opens in the shared `HelpPanel`, not the
+  shared `Modal`: it never blocks the page and floats above its windows, so the person keeps working while following the
+  steps. On a tablet and a large screen it is dragged by its header anywhere and resized from its corner; on a phone it
+  is a sheet at the bottom whose top edge sets its height. Its buttons keep only their mark (`data-help` id and `needs`,
+  no words), and its windows pass `help={null}`: no `?` of their own, since the steps walk through them. Built in
+  `PageHelp.questions` (`shared/ui/help.ts`); checked by `shared/ui/help-check.test.ts`. Why: "describing the button does
+  not help much"; people need how to do the complicated things and the right order. Example: "How do I record money I
+  spent?": tap + Expense, choose the kind, write who got it, type the amount, Save expense. Only Expenses has it until the
+  owner approves it; the rules above (ONLY WHAT MATTERS, EVERY WINDOW EXPLAINS ITSELF, PLAIN BUTTONS, HELP LISTS ONLY WHAT
+  NEEDS EXPLAINING) still hold for every other page until then.
 - **WHAT YOUR LOGIN CAN'T DO — the same on every staff page (owner, 2026-12-09).** A button that needs a permission is
   marked in its help entry (`needs`, `OWNER` for the owner's own), and so is a page whose rows need one; every page's logic
   hook calls `usePageAllowed` with its help. A login without it sees those buttons faded and one line under the top bar

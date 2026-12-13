@@ -2,7 +2,8 @@
 // page (a folder with a <page>.help.ts): every button in its view files carries a data-help id that its help explains;
 // every help entry belongs to a button that still exists; a page with collapsible parts or the sidebar lists their
 // help too; and every help text exists in all four languages. Finds every page by itself, so a new page is covered
-// without editing this file.
+// without editing this file. A page whose help is questions (help.questions; CLAUDE.md section 7, HELP IS QUESTIONS) keeps
+// only marks for its buttons (no words), and its windows pass help={null}: their buttons are checked as the page's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, globSync, readFileSync } from "node:fs";
@@ -78,18 +79,26 @@ for (const helpFile of pages) {
 
 // Help says only what matters (owner, 2026-11-27: "do not overwhelm the user"): the purpose in one line, at most 3 steps,
 // at most 2 things good to know, at most 2 steps per button, and every help line short. A longer help is split or cut.
+// A page whose help is questions (owner, 2026-12-13): at most 8 questions of at most 6 steps, no page steps or notes, no
+// window help, and its buttons are marks with no words (the questions replace them).
 for (const helpFile of pages) {
   const dir = dirname(helpFile);
   test(`${dir}: its help is short (only what matters)`, async () => {
     const mod = await import(pathToFileURL(resolve(helpFile)).href) as Record<string, unknown>;
     const help = Object.values(mod).find((v): v is PageHelp => typeof v === "object" && v !== null && "buttons" in v)!;
+    if (help.questions) {
+      assert.ok(help.questions.length >= 1 && help.questions.length <= 8, `${helpFile}: ${help.questions.length} questions; 1 to 8`);
+      for (const q of help.questions) assert.ok(q.steps.length >= 1 && q.steps.length <= 6, `${helpFile}: "${q.q}" has ${q.steps.length} steps; 1 to 6`);
+      assert.ok(!help.steps.length && !help.notes.length && !help.windows, `${helpFile}: a page of questions has no steps, notes or window help`);
+      for (const b of help.buttons) assert.ok(!b.title && !b.summary && !b.steps && !b.warnings, `${helpFile}: "${b.id}" is a mark only: its id and needs, no words`);
+    } else for (const b of help.buttons) assert.ok(b.title && b.summary && b.steps, `${helpFile}: "${b.id}" needs its title, summary and steps`);
     assert.ok(help.steps.length <= 3, `${helpFile}: ${help.steps.length} steps; at most 3`);
     assert.ok(help.notes.length <= 2, `${helpFile}: ${help.notes.length} notes; at most 2`);
-    for (const b of help.buttons) assert.ok(b.steps.length <= 2, `${helpFile}: "${b.id}" has ${b.steps.length} steps; at most 2`);
+    for (const b of help.buttons) assert.ok((b.steps ?? []).length <= 2, `${helpFile}: "${b.id}" has ${b.steps?.length} steps; at most 2`);
     for (const [name, w] of Object.entries(help.windows ?? {})) {
       assert.ok(w.steps.length <= 2, `${helpFile}: window "${name}" has ${w.steps.length} steps; at most 2`);
       assert.ok(w.notes.length <= 2, `${helpFile}: window "${name}" has ${w.notes.length} notes; at most 2`);
-      for (const b of w.buttons) assert.ok(b.steps.length <= 2, `${helpFile}: "${name}" → "${b.id}" has ${b.steps.length} steps; at most 2`);
+      for (const b of w.buttons) assert.ok((b.steps ?? []).length <= 2, `${helpFile}: "${name}" → "${b.id}" has ${b.steps?.length} steps; at most 2`);
     }
     const frame = dir.startsWith("apps/customer/") ? JSON.parse(readFileSync("apps/customer/app/i18n/en.json", "utf8")) as Record<string, string> : {};
     const en = { ...SHARED_WORDS.en, ...frame, ...JSON.parse(readFileSync(`${dir}/i18n/en.json`, "utf8")) as Record<string, string> };
@@ -129,7 +138,8 @@ type Scanned = { view: string; source: string; found: ReturnType<typeof scan> };
  *  A part drawn on the page as well stays the page's: the dish photos, also in the big photo window. */
 function placesIn(views: string[]) {
   const all: Scanned[] = views.map((view) => { const source = readFileSync(view, "utf8"); return { view, source, found: scan(source, view) }; });
-  const keyOf = (f: Scanned, win: string) => { const m = win.match(/(\w+)\.windows\.(\w+)/); return m ? `${importedFrom(f.view, f.source, m[1])}#${m[2]}` : `<no help: ${f.view}>`; };
+  // help={null}: a window of a page whose help is questions; its buttons are the page's (checked by the window test)
+  const keyOf = (f: Scanned, win: string) => { if (win === "null") return "page"; const m = win.match(/(\w+)\.windows\.(\w+)/); return m ? `${importedFrom(f.view, f.source, m[1])}#${m[2]}` : `<no help: ${f.view}>`; };
   const uses = new Map<string, { f: Scanned; window: string | null; comp: string | null }[]>();
   for (const f of all) for (const x of f.found.tags) uses.set(x.tag, [...(uses.get(x.tag) ?? []), { f, window: x.window, comp: x.comp }]);
   const memo = new Map<string, Set<string>>();
@@ -168,12 +178,25 @@ function importedFrom(file: string, source: string, name: string): string | null
   return null;
 }
 
+/** Whether the page in this folder has questions for its help (help.questions), so its windows carry no "?" of their own. */
+async function asksQuestions(dir: string): Promise<boolean> {
+  for (const f of globSync("*.help.ts", { cwd: dir })) {
+    const mod = await import(pathToFileURL(resolve(dir, f)).href) as Record<string, unknown>;
+    if (Object.values(mod).some((v) => typeof v === "object" && v !== null && "questions" in v)) return true;
+  }
+  return false;
+}
+
 test("every window has its own help, and its help explains every button in it", async () => {
   const used = new Map<string, { help: PageHelp; file: string; ids: Set<string> }>();
   const dirs = [...new Set(windowFiles.map((f) => dirname(f)))];
   for (const dir of dirs) {
     const { all, where } = placesIn(windowFiles.filter((f) => dirname(f) === dir));
     for (const f of all) for (const w of f.found.windows) {
+      if (w.help === "null") {
+        assert.ok(await asksQuestions(dir), `${f.view}:${w.line} a window without its own help: pass help={{ of: <page>Windows.windows.<name>, t }} (help={null} only on a page whose help is questions)`);
+        continue;
+      }
       const m = w.help?.match(/^\{\s*of:\s*(\w+)\.windows\.(\w+)\s*,\s*t\s*\}$/);
       assert.ok(m, `${f.view}:${w.line} a window without its own help: pass help={{ of: <page>Windows.windows.<name>, t }}`);
       const from = importedFrom(f.view, f.source, m[1]);

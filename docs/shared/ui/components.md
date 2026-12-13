@@ -253,6 +253,14 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   top, under the bell's row on the phone and under the top bar on large screens; they grow out of the bell (`from`) and
   shrink back into it on a tap outside. The app gives the notices and what their buttons do (the customer app:
   frame.tsx, alerts.logic.ts). Why shared: one bell, the same on every page of every app.
+- `HelpPanel` — the help of a page whose help is questions (`PageHelp.questions`; CLAUDE.md section 7, HELP IS
+  QUESTIONS): "How do I …?" cards, each opening its ordered steps (a red warning when a step cannot be undone). Not the
+  `Modal`: it never blocks the page and sits above its windows (z-index 150), so the person keeps working. Tablet and
+  large screen: dragged by its header within the screen, resized from the corner at the reading end of its bottom edge
+  (at least 280×220), and moved back onto the screen when the screen gets smaller (a tablet turned upright). Phone: a
+  bottom sheet, its top edge dragged for its height. Escape inside it closes only it, never the window under it (`Modal`
+  skips keys from `[data-help-panel]`). The `?` opens and closes it (`HelpButton`). Why: the owner wants the steps open
+  beside the work, not a window that has to be closed before the first step.
 - `HelpButton` — the "?" of every page, always the last thing in the page's top bar (HELP AT THE END OF THE TOP BAR;
   pages pass it as `headerActions`, and `AppShell` puts it there, on the phone at the end of the large
   title's row): turns, then opens the page's help with only what matters (the purpose in one line, at most 3

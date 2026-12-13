@@ -34,6 +34,8 @@
   "menu.context": "Go to another page, or change the look",
   "help.context": "How this page works. Reading it changes nothing.",
   "help.window_context": "How this window works. Reading it changes nothing.",
+  "help.panel_context": "Keep it open while you work. Drag it to move or resize it.",
+  "help.panel_context_phone": "Keep it open while you work. Drag its top edge to make it taller or shorter.",
   "loading": "Loading…",
   "wrong_type": "This account is for another kind of business. Open {address} to use it.",
   "sign_out": "Log out",

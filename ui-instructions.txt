@@ -350,6 +350,10 @@ Goal: anyone can use the app with no training.
 - Use a `HelpEntry` content structure, typed in TypeScript, with fields `id`, `title`, `summary`, `steps[]`, `warnings[]` and `relatedActions[]`. Each button references a `HelpEntry` id.
 - Add a build-time check (a script or test) that fails if any button lacks a help entry, or if any help entry is missing a translation in any of the four languages. (Built: `shared/ui/help-check.test.ts`, run by `npm run check` before every commit; CLAUDE.md section 7.)
 - All help text uses short, simple sentences, written for a non-technical person.
+- A page whose help is questions (Expenses first; CLAUDE.md section 7, HELP IS QUESTIONS) shows "How do I …?" with ordered
+  steps in the `HelpPanel` instead: it floats over the page and its windows without blocking them, is dragged and resized
+  (on a phone, a bottom sheet whose top edge sets its height), opens with a short scale and fade (on a phone, rises from the
+  bottom), and closes with Close, Escape or the `?` again. Its buttons keep only their mark, and its windows have no `?`.
 - Build one reusable `HelpModal` driven by this data. Help content lives in translation files, separate from the components.
 
 ## 8. Separation of UI and logic

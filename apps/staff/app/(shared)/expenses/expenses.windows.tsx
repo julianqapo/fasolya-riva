@@ -1,7 +1,8 @@
 // apps/staff/app/(shared)/expenses/expenses.windows.tsx — the Expenses page's windows (ADD AND CHANGE IN A WINDOW), each
 // made for what it records: an expense (its kind, who got it, paid by, the number pad), the kinds of expense (add,
 // rename, remove), cash in or out of the drawer or tips handed out (the pad), and cancelling an expense or a cash move.
-// Props in, callbacks out; no data access.
+// No window has a "?" of its own: the page's help is questions whose steps walk through them, in a panel that stays open
+// above them (CLAUDE.md section 7, HELP IS QUESTIONS). Props in, callbacks out; no data access.
 import { ArrowDownToLine, ArrowUpFromLine, Ban, Banknote, CreditCard, HandCoins, Landmark, Plus, Receipt, Save, Settings2, Trash2,
   TriangleAlert, Wallet } from "lucide-react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
@@ -15,7 +16,6 @@ import { Select } from "@fasolya/ui/components/Select";
 import { errorKey } from "./expenses.logic.ts";
 import { money, type P, type T } from "./expenses.sections.tsx";
 import styles from "./expenses.module.css";
-import { expensesWindows } from "./expenses.help.ts";
 
 const METHODS = [{ id: "cash" as const, icon: Banknote }, { id: "card" as const, icon: CreditCard }, { id: "transfer" as const, icon: Landmark }];
 
@@ -39,7 +39,7 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
   return (
     <>
       {/* an expense */}
-      <Modal help={{ of: expensesWindows.windows.add, t }} open={w?.kind === "expense"} onClose={s.close} title={t("add_expense")} icon={Receipt} context={t("title")} closeLabel={t("close")}
+      <Modal help={null} open={w?.kind === "expense"} onClose={s.close} title={t("add_expense")} icon={Receipt} context={t("title")} closeLabel={t("close")}
         origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="expense-save" onClick={() => void s.saveExpense()}>
           <Icon icon={Save} />{t("save_expense")}</Button>}>
@@ -65,7 +65,7 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
       </Modal>
 
       {/* the kinds of expense */}
-      <Modal help={{ of: expensesWindows.windows.kinds, t }} open={w?.kind === "types"} onClose={s.close} title={t("kinds")} icon={Settings2} context={t(w?.kind === "types" && w.back ? "add_expense" : "title")}
+      <Modal help={null} open={w?.kind === "types"} onClose={s.close} title={t("kinds")} icon={Settings2} context={t(w?.kind === "types" && w.back ? "add_expense" : "title")}
         closeLabel={t("close")} origin={s.origin} back={w?.kind === "types" && w.back ? { label: t("add_expense"), onBack: s.backToExpense } : undefined}>
         {d && (
           <div className={styles.form}>
@@ -94,7 +94,7 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
       </Modal>
 
       {/* cash in or out of the drawer */}
-      <Modal help={{ of: expensesWindows.windows.cash, t }} open={w?.kind === "cash"} onClose={s.close} title={t("cash_in_out")} icon={Wallet} context={t("drawer")} closeLabel={t("close")} origin={s.origin} wide
+      <Modal help={null} open={w?.kind === "cash"} onClose={s.close} title={t("cash_in_out")} icon={Wallet} context={t("drawer")} closeLabel={t("close")} origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveCash()}>
           <Icon icon={Save} />{t(`save_${s.form.way}`)}</Button>}>
         {d && (
@@ -115,7 +115,7 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
       </Modal>
 
       {/* cancel an expense or a cash move */}
-      <Modal help={{ of: expensesWindows.windows.cancel, t }} open={w?.kind === "cancel_expense" || w?.kind === "cancel_cash"} onClose={s.close} tone="danger" icon={Ban} closeLabel={t("close")} origin={s.origin}
+      <Modal help={null} open={w?.kind === "cancel_expense" || w?.kind === "cancel_cash"} onClose={s.close} tone="danger" icon={Ban} closeLabel={t("close")} origin={s.origin}
         title={w?.kind === "cancel_expense" ? w.expense.kind : w?.kind === "cancel_cash" ? t(w.move.isTipPayout ? "way.tips" : w.move.amount > 0 ? "way.in" : "way.out") : ""}
         context={t(w?.kind === "cancel_cash" ? "drawer" : "title")}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="cancel-confirm" onClick={() => void s.cancel()}>

@@ -8,7 +8,8 @@
 // title, one line saying where you are, Back when it was opened from another window, and Close. icon and context are
 // required, so a window without them does not compile. Every window also has its own "?" just before Close (owner,
 // 2026-12-08: one help that explains everything becomes overwhelming): help is that window's own help (its page's
-// help.windows), and only the help windows themselves pass null. shared/ui/help-check.test.ts checks each window's buttons.
+// help.windows); only the help windows themselves pass null, and the windows of a page whose help is questions (owner,
+// 2026-12-13: its steps walk through the windows, and its panel floats above them). shared/ui/help-check.test.ts checks each window's buttons.
 import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, m, useIsPresent } from "motion/react";
@@ -37,7 +38,7 @@ type Props = {
   footer?: ReactNode;
   wide?: boolean;                  // a window with a list beside its form or the number pad: up to 760px on a large screen
   children: ReactNode;
-  help: ModalHelp | null;          // required: the window's own "?" (null only for the help windows themselves; CLAUDE.md section 7)
+  help: ModalHelp | null;          // required: the window's own "?" (null for the help windows, and on a page whose help is questions; CLAUDE.md section 7)
 };
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -83,6 +84,7 @@ function ModalLayer({ onClose, title, icon, context, tone = "accent", back, clos
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!present || !modalStack.isTop(id)) return;
+      if ((e.target as Element | null)?.closest?.("[data-help-panel]")) return;   // the help panel's own keys (HelpPanel.tsx)
       if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
       if (e.key !== "Tab" || !cardRef.current) return;
       const items = [...cardRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
