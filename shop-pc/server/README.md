@@ -188,6 +188,13 @@ granted to staff logins.
    changes), then marks the payment on the cloud. A cloud that cannot be reached leaves the drawer lowered and the payment
    listed; "Try again" marks it without lowering the drawer again. Example: the cashier hands Sara 18,000 from Riva's
    drawer for a ZainCash payment that came after table 4 closed; the night's count expects 18,000 less.
+
+**Reservation history's app guests** (cloud/history.ts, 0309; hybrid): who joined a bill with the app is the cloud's
+   (join_table), so a tablet's list_bill_guests is checked here first (an active staff member of this business with
+   `view_reports`; only a name of 1 to 60 characters and at most 50 bill ids, nothing else) and passed on as
+   list_bill_guests_server with this PC's login. No internet, or a PC not paired yet: the page shows the bills without the app
+   guests and says it needs the internet for them. Example: Riva's internet is down; the bills of the night still show, with
+   "Needs an internet connection to show who joined with the app".
 **Online payments during a move** (sync.ts, start/download.ts; 0307; ONLINE PAYMENT GATEWAY RULE point 11): from the owner's request
    until the move ends, the cloud starts no new online payment (PAYMENTS_PAUSED). The move back to the cloud locks only once
    get_sync_position says no payment is on its way to a bill (still on the provider's page, or paid and not taken here yet);

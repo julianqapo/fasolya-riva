@@ -29,7 +29,7 @@ else
   CONN=(-d fasolya_test)
 fi
 
-files=("$@"); [[ ${#files[@]} -gt 0 ]] || files=([0-9][0-9]_*.sql)
+files=("$@"); [[ ${#files[@]} -gt 0 ]] || files=([0-9][0-9]*_*.sql)   # two digits, then three from 100 on
 fail=0; todo=0; fixed=0; total=0
 # STORED TOTALS CHECK (owner, 2026-12-10): every file also checks, just before its finish(), that every stored total
 # (business_customer.debt, business_summary.balance / tips / debt / customer_debt, reservation.paid and final_total,

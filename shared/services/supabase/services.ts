@@ -19,6 +19,7 @@ import { supabaseLogs } from "./logs.ts";
 import { supabasePrinters } from "./printers.ts";
 import { supabaseBookings } from "./bookings.ts";
 import { supabaseCorrections } from "./corrections.ts";
+import { supabaseHistory } from "./history.ts";
 import { supabaseShopPc } from "./shop-pc.ts";
 import { browserStaffToken } from "./staff-token.ts";
 import { deviceLogin } from "./device-login.ts";
@@ -49,5 +50,6 @@ export function supabaseServices(url: string, publishableKey: string, pushKey?: 
     // the printers this PC reaches, and the app orders cancelled after they went on a bill here
     printers: supabasePrinters(dataClient, loginGone, shopPc),
     bookings: supabaseBookings(dataClient, loginGone), corrections: supabaseCorrections(dataClient, loginGone),
+    history: supabaseHistory(dataClient, loginGone),
     shopPc: supabaseShopPc(dataClient, url, loginGone, shopPc) } };
 }

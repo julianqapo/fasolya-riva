@@ -23,6 +23,7 @@
     "./printers": "./printers.ts",
     "./bookings": "./bookings.ts",
     "./corrections": "./corrections.ts",
+    "./history": "./history.ts",
     "./auth": "./auth.ts",
     "./sign-in": "./sign-in.ts",
     "./text": "./text.ts",

@@ -15,6 +15,7 @@ import type { LogsDb } from "./logs.ts";
 import type { PrintersDb } from "./printers.ts";
 import type { BookingsDb } from "./bookings.ts";
 import type { CorrectionsDb } from "./corrections.ts";
+import type { HistoryDb } from "./history.ts";
 import type { ShopPcDb } from "./shop-pc.ts";
 import type { AuthService } from "./auth.ts";
 
@@ -33,6 +34,7 @@ export type Db = {
   printers: PrintersDb;
   bookings: BookingsDb;
   corrections: CorrectionsDb;
+  history: HistoryDb;
   shopPc: ShopPcDb;
 };
 

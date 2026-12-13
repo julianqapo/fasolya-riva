@@ -1,0 +1,68 @@
+/* apps/staff/app/(shared)/history/history.module.css — the Reservation history page's own layout: the table (a list on the tablet
+   and phone) beside the bill picked, as Corrections. Tokens only, logical sides only. */
+/* the page: the table beside the bill picked */
+.page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: 100%; }
+.touchPage { grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); }
+.main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-canvas); }
+.tableArea { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); }
+.listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 16px 16px; background: var(--bg-canvas); }
+.phoneArea { padding: 8px 16px 12px; }
+.legend { flex: none; display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 12px 16px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface);
+  font-size: 12px; color: var(--text-secondary); }
+/* the table's cells (the table itself is the shared Table) */
+.cellName { font-weight: 600; }
+.subCell { font-size: 12px; color: var(--text-secondary); text-align: start; }
+.r { text-align: end; }
+.faded { opacity: 0.55; }
+.badgeOff { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--danger-tint); color: var(--danger-text); }
+.small { min-height: 28px; padding: 0 12px; font-size: 12px; border-radius: 8px; }
+.amount { flex: none; font-weight: 600; }
+.key { color: var(--text-secondary); }
+/* the list on the tablet and the phone */
+.listHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 2px 8px; }
+.listCount { font-size: 12px; color: var(--text-secondary); }
+.inset { border-radius: 12px; overflow: hidden; background: var(--bg-surface); }
+.insetRow { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
+  background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; text-align: start; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+.insetRow:last-child { border-bottom: 0; }
+.insetRow:active { transform: scale(0.99); }
+.insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.insetRow.sel { background: var(--accent-primary-tint); }
+.rowText { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.chev { display: grid; color: var(--text-muted); }
+/* the phone: one level at a time, sliding in */
+.level { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.level > .detail { border: 0; flex: 1; }
+/* the bill picked: the detail column */
+.detail { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); border-inline-start: 1px solid var(--border-hairline); }
+.head { flex: none; display: grid; padding: 16px 16px 12px; border-bottom: 1px solid var(--border-hairline); }
+.headSub { font-size: 12px; color: var(--text-secondary); text-align: start; }
+.headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; text-align: start; }
+.back { justify-self: start; margin-bottom: 8px; }   /* where the shared BackLink sits in the heading */
+.lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 2px 12px 2px 16px;
+  border-bottom: 1px solid var(--border-hairline); font-size: 14px; }
+/* nothing to show, or it could not load: centred in the part it fills (STRICT SCREEN RULES 23, 28): centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28;
+   owner, 2026-12-06: it sat at the top of its list with a padding of its own on each page) */
+.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--text-muted); text-align: center; }
+.empty p { margin: 0; max-width: 34ch; }
+/* the Filters window */
+.form { container-type: inline-size; display: grid; gap: clamp(12px, 1.4dvh, 16px); }
+.warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--accent-highlight-tint);
+  color: var(--accent-highlight-text); font-size: 14px; }
+.error { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
+.pair { display: grid; gap: 12px; }
+@container (min-width: 420px) { .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.tools { display: inline-flex; align-items: center; gap: 8px; }
+/* the name search and Filters above the list on the tablet and the phone */
+.searchRow { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.searchRow > :first-child { flex: 1; min-width: 0; }
+/* the total and, under it, paid / open / what is owed */
+.totalCell { flex: none; display: grid; justify-items: end; gap: 2px; }
+.owed { color: var(--accent-highlight-text); }
+.whoCell { overflow-wrap: anywhere; }
+/* who joined could not be read (no internet on a hybrid shop PC): one line above the list */
+.note { flex: none; display: flex; gap: 8px; align-items: center; margin: 0; padding: 12px 16px; font-size: 13px; color: var(--accent-highlight-text);
+  background: var(--accent-highlight-tint); border-bottom: 1px solid var(--border-hairline); }

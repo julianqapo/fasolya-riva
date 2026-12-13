@@ -2,7 +2,7 @@
 // pages and its home page (CLAUDE.md section 1, Business types: the only place that decides what a type sees). A page
 // joins the menu here when it is built (docs/INDEX.md lists the planned ones). The Bill is opened from the Floor, so it
 // is not in the menu (it marks Floor as the open page).
-import { BarChart3, Boxes, CalendarDays, ChefHat, Gauge, History, Printer, Receipt, RotateCcw, Settings, UserCog, LayoutGrid, ShoppingBag, Truck, Users, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { BarChart3, Boxes, CalendarDays, ChefHat, ClipboardList, Gauge, History, Printer, Receipt, RotateCcw, Settings, UserCog, LayoutGrid, ShoppingBag, Truck, Users, UtensilsCrossed, type LucideIcon } from "lucide-react";
 
 // label: a translation key (shared/ui/i18n); group: the side menu's section it sits under (nav.group.<group>), as in
 // parked/apple-design/ (owner, 2026-11-27): Service is the work of the shift, Business everything around it
@@ -20,6 +20,7 @@ export const restaurant = {
     { href: "/menu/", label: "nav.menu", icon: UtensilsCrossed, group: "business" },
     { href: "/customers/", label: "nav.customers", icon: Users, group: "business" },
     { href: "/corrections/", label: "nav.corrections", icon: RotateCcw, group: "business" },
+    { href: "/history/", label: "nav.history", icon: ClipboardList, group: "business" },
     { href: "/suppliers/", label: "nav.suppliers", icon: Truck, group: "business" },
     { href: "/inventory/", label: "nav.inventory", icon: Boxes, group: "business" },
     { href: "/expenses/", label: "nav.expenses", icon: Receipt, group: "business" },

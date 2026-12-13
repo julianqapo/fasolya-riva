@@ -17,6 +17,7 @@ import { createHandler } from "../tablets/server.ts";
 import { readFileSync } from "node:fs";
 import { CLOUD_ONLY_FUNCTIONS, RELAYED_FUNCTIONS } from "../tablets/cloud-calls.ts";
 import { createDebtRelay } from "../cloud/debts.ts";
+import { createHistoryRelay } from "../cloud/history.ts";
 import { createLatePaymentRelay } from "../cloud/online-payments.ts";
 import { CloudError } from "../cloud/cloud.ts";
 import { claimsFor } from "../../../../cloud/functions/staff-login/login.ts";
@@ -710,6 +711,52 @@ test("a hybrid tablet's online payments on no bill (0303): listed for correction
   assert.equal(await answer(await call("give_back_online_payment", ok, cashier)), "403 NO_PERMISSION");
   assert.deepEqual(sent, [], "the cloud was never asked");
   assert.deepEqual(await answer(await call("list_late_online_payments", {})), late, "a real tablet is still answered");
+});
+
+test("a hybrid tablet's Reservation history (0309): who joined is asked of the cloud for staff who view reports; refused here otherwise", { skip }, async (t) => {
+  // the cloud stands in for itself (its own side is tested in sql_test/attack/100_bill_history.sql); the login check is this PC's
+  const sent: [string, unknown][] = [];
+  let reachable = true;
+  const guests = { named: [5], guests: [{ id_reservation: 5, nicknames: ["Lana"] }] };
+  const cloud = { businessId: () => 1, rpc: async (fn: string, body: unknown) => {
+    sent.push([fn, body]);
+    if (!reachable) throw new CloudError("CLOUD_UNREACHABLE", 502);
+    return guests;
+  } } as never;
+  const pc = await anotherPc({ history: createHistoryRelay({ db, cloud }) });
+  t.after(pc.close);
+  const idOwner = Number((await admin.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id);
+  const owner = await signJwt(claimsFor(1, idOwner, Math.floor(Date.now() / 1000), randomUUID()), KEY);
+  const call = (body: unknown, tok = owner) => fetch(`${pc.url}/rest/v1/rpc/list_bill_guests`, { method: "POST",
+    body: typeof body === "string" ? body : JSON.stringify(body), headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" } });
+  const answer = async (r: Response) => {
+    const j = await r.json();
+    if (r.status === 200) return j;
+    let c = j.code;
+    try { c = JSON.parse(j.details).code ?? c; } catch { /* its own code */ }
+    return `${r.status} ${c}`;
+  };
+  assert.deepEqual(await answer(await call({ p_name: "lana", p_ids: [5] })), guests, "the cloud's answer, asked with this PC's login");
+  assert.deepEqual(sent, [["list_bill_guests_server", { p_name: "lana", p_ids: [5] }]]);
+  assert.deepEqual(await answer(await call({})), guests, "nothing given: both empty");
+  reachable = false;
+  assert.equal(await answer(await call({ p_ids: [5] })), "502 CLOUD_UNREACHABLE", "no internet: the page shows the bills without them");
+  reachable = true;
+  // NOTHING STOPS THE PROGRAM: what no app sends is refused here, the cloud is never asked, and a real call is still answered
+  sent.length = 0;
+  for (const [body, want] of [["{", "400 PGRST102"], ["[]", "400 PGRST102"], ["null", "400 PGRST102"], [{ p_name: 5 }, "400 INVALID_VALUE"],
+    [{ p_ids: "5" }, "400 INVALID_VALUE"], [{ p_ids: [5.5] }, "400 INVALID_VALUE"], [{ p_ids: Array(51).fill(1) }, "400 INVALID_VALUE"],
+    [{ p_ids: [5], p_id_business: 2 }, "404 PGRST202"], ["x".repeat(5000), "400 PGRST102"]] as [unknown, string][])
+    assert.equal(await answer(await call(body)), want, JSON.stringify(body).slice(0, 40));
+  const adam = await signJwt(claimsFor(2, 1000, Math.floor(Date.now() / 1000), randomUUID()), KEY);
+  assert.equal(await answer(await call({ p_ids: [5] }, adam)), "403 NO_PERMISSION", "another business's login");
+  const name = `rep${randomUUID().slice(0, 6)}`;
+  assert.equal((await fetch(`${pc.url}/rest/v1/rpc/add_staff`, { method: "POST", body: JSON.stringify({ p_username: name, p_password: "Wait#2026x" }),
+    headers: { authorization: `Bearer ${owner}`, "content-type": "application/json" } })).status, 200);
+  const waiter = (await (await loginAs(name, "Wait#2026x")).json()).token as string;
+  assert.equal(await answer(await call({ p_ids: [5] }, waiter)), "403 NO_PERMISSION", "staff who may not view reports");
+  assert.deepEqual(sent, [], "the cloud was never asked");
+  assert.deepEqual(await answer(await call({ p_ids: [5] })), guests, "a real tablet is still answered");
 });
 
 test("a waiter switched off while their login still lasts: refused at every door this PC answers itself, in both modes, live updates too", { skip }, async (t) => {

@@ -60,6 +60,7 @@ INSERT INTO gate (fn, g) VALUES
   ('list_online_payments','server'), ('mark_online_payments_taken','server'),   -- 0300: a hybrid shop PC takes the online payments
   ('list_late_online_payments','corrections'), ('give_back_online_payment','corrections'),   -- 0303: online payments on no bill
   ('list_late_online_payments_server','server'), ('give_back_online_payment_server','server'),
+  ('list_bill_history','view_reports'), ('list_bill_guests','view_reports'), ('list_bill_guests_server','server'),   -- 0308, 0309: Reservation history
   ('list_my_debt_requests','customer'), ('answer_debt_request','customer'), ('add_favourite_business','customer'), ('remove_favourite_business','customer'),
   ('register_business','signup'),
   ('apply_sync_batch','sync'),
