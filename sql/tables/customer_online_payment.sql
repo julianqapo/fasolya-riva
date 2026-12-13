@@ -13,6 +13,7 @@
 -- -created_at
 -- -paid_at
 -- -updated_at
+-- -request_key
 --
 -- EXISTS ON:     cloud only
 -- PURPOSE:       One row each time a customer tries to pay a bill online, with the business's own provider account
@@ -25,10 +26,11 @@
 --                nothing is lost while the shop is offline. Example: Riva's internet drops while Sara pays 25,000 IQD with
 --                ZainCash; the payment waits on the cloud, Sara's phone shows "Paid online", and the shop PC puts it on
 --                table 4's bill when the internet is back.
---                The table is made now with the owner's settings; the functions that write it (start a payment, confirm it,
---                put it on the bill) come with the customer's "Pay online" (pending-issues.md: Online payments, the
---                customer side). Until then no row can exist.
--- USED BY:       none yet (the customer's "Pay online" and the shop PC's fetch come next).
+--                A try is started by the customer (start_online_payment), given ZainCash's id and finished by the
+--                payment-gateway cloud function, which asks ZainCash itself (0296); the shop PC's fetch comes next
+--                (pending-issues.md: Online payments, a business on its shop PC).
+-- USED BY:       start_online_payment (insert), set_online_payment_ref, finish_online_payment (update), my_online_payment,
+--                get_my_bill (read); the shop PC's fetch comes next (pending-issues.md).
 -- RELATIONSHIPS: business.id → customer_online_payment.id_business   (one-to-many)
 --                reservation (id_business, id) → customer_online_payment (id_business, id_reservation)   (one-to-many: a bill
 --                  may be paid in parts, and a failed try is followed by another)
@@ -55,10 +57,13 @@
 --   created_at                    (timestamptz) when the customer started paying
 --   paid_at                       (timestamptz) when the provider confirmed it
 --   updated_at                    (timestamptz) last changed
+--   request_key                   (uuid) the customer's tap (REQUEST KEY RULE): a "Try again" gives back the same try (0296)
 -- TRIGGERS:      none
--- FUNCTIONS:     none yet
+-- FUNCTIONS:     rpc/start_online_payment.sql, rpc/set_online_payment_ref.sql, rpc/finish_online_payment.sql,
+--                rpc/my_online_payment.sql, rpc/get_my_bill.sql
 -- RULES:
 --   PRIMARY KEY (id_business, id), UNIQUE (id) (BUSINESS ISOLATION RULE).
+--   UNIQUE (id_customer, request_key): one try per tap (0296).
 --   UNIQUE (id_business_payment_gateway, provider_ref): the provider's id is one payment, so a confirmation that arrives
 --     twice (the return to the app and the provider's notice) is saved once.
 --   CHECK amount > 0.
@@ -68,7 +73,7 @@
 --   CHECK id_reservation_transaction only on a payment that was confirmed.
 --   CHECK a confirmed payment has its provider_ref.
 --   Never deleted: a failed or abandoned try keeps its row, as the customer's and the business's record.
---   No login reads or writes it yet: RLS on, no policy, no grant.
+--   No login reads or writes the table: RLS on, no policy, no grant; the customer reads their own through get_my_bill.
 
 CREATE TABLE public.customer_online_payment (
   id                           bigserial      NOT NULL,
@@ -85,9 +90,11 @@ CREATE TABLE public.customer_online_payment (
   created_at                   timestamptz    NOT NULL DEFAULT pg_catalog.now(),
   paid_at                      timestamptz    NULL,
   updated_at                   timestamptz    NOT NULL DEFAULT pg_catalog.now(),
+  request_key                  uuid           NULL,
   CONSTRAINT customer_online_payment_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT customer_online_payment_id_key UNIQUE (id),
   CONSTRAINT customer_online_payment_ref_key UNIQUE (id_business_payment_gateway, provider_ref),
+  CONSTRAINT customer_online_payment_request_key UNIQUE (id_customer, request_key),
   CONSTRAINT customer_online_payment_business_fkey FOREIGN KEY (id_business) REFERENCES public.business (id) ON DELETE RESTRICT,
   CONSTRAINT customer_online_payment_reservation_fkey FOREIGN KEY (id_business, id_reservation)
     REFERENCES public.reservation (id_business, id) ON DELETE RESTRICT,

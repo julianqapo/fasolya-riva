@@ -2070,7 +2070,18 @@ ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295): each business takes onlin
      business's bill gets its payment at once; a hybrid shop PC fetches each confirmed payment from the cloud and puts it
      on its own bill, as with reservation_order_pending; the customer sees their own payments in the app (the table's
      Bill tab and History) at once, also while the shop PC is offline. The functions that write it come with the
-     customer's "Pay online" (pending-issues.md: Online payments, the customer side); until then no row can exist.
+     customer's "Pay online" (0296, below).
+  7. Pay online (owner, 2026-12-13; 0296): a seated customer's Bill tab offers it when the place's ZainCash is on and its base
+     currency is the Iraqi dinar. Three choices: Pay full (all that is left), Pay mine (my dishes with my share of the
+     discount, less what I already paid online), Custom (whole dinars, up to what is left); start_online_payment works out
+     the amount, counting the tries still waiting at ZainCash (pending, under 15 minutes), so the bill is never paid twice
+     (PAYMENT_WAITING). The payment-gateway cloud function starts the ZainCash payment (set_online_payment_ref keeps
+     ZainCash's id), sends the customer to ZainCash's page, and on the way back asks ZainCash itself (never trusting the
+     return) and records the answer with finish_online_payment (fasolya_payments only): paid puts a card payment with no
+     staff member on a cloud business's bill (owner: "it should be card"), at most once; failed keeps ZainCash's reason.
+     A paid try the bill could no longer take (closed or paid meanwhile) stays paid with no bill row, for staff to settle.
+     Why the database works out the amount: a phone could send any number. Example: two friends both tap Pay full on a
+     40,000 bill; the second is refused while the first is on ZainCash's page.
      Why the cloud: it always has internet, so a payment is never lost or unnoticed on a shop PC. Example: Riva's internet
      drops while Sara pays 25,000 IQD; Sara's phone shows "Paid online", and the payment reaches table 4's bill when the
      shop PC is back.

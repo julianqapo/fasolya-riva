@@ -23,25 +23,24 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
-## Online payments, the customer side (owner, 2026-12-13: next, after the owner's settings)
+## Online payments: what is left after Pay online (owner, 2026-12-13)
 
-- **Where it stands:** the owner saves the business's own ZainCash account, it is checked with ZainCash and switched on
-  (ONLINE PAYMENT GATEWAY RULE, 0295; Settings → Business, Online payments). Customers cannot pay with it yet:
-  customer_online_payment exists but nothing writes it.
-- **Example:** Riva switches ZainCash on; Sara at table 4 still has no "Pay online" on her Bill tab.
-- **Proposed fix:** a "Pay online" button on the customer's Bill tab: the database works out what is left to pay and
-  makes the customer_online_payment row; the payment-gateway cloud function starts the ZainCash payment and sends the
-  customer to ZainCash's page; on the way back (and by ZainCash's own notice, live only) the cloud function asks
-  ZainCash for the payment's status and only then marks it paid; a cloud business's bill gets its payment row at once, a
-  hybrid shop PC fetches it from the cloud. The customer sees "Paid online" on the Bill tab and in History. To settle
-  then: which payment method the bill shows (today cash, card or transfer), the amount when two people pay at once,
-  and a refund from the Bill page.
-- **Also waiting on others:** ZainCash's live server address (given at the contract; ZAINCASH_LIVE_URL on the cloud
-  function), and Qi Card's test logins (Qi or the bank gives them per business; its documentation is public at
-  developers-gate.qi.iq, but no test logins are, so nothing for Qi Card can be proven to work before then).
-- **What it changes:** new database functions and their attack tests, the payment-gateway cloud function, the
-  customer app's Bill tab and History, the shop PC's fetch, the bill's payment rows.
-
+- **Where it stands:** the owner saves the business's own ZainCash account (0295), and a seated customer pays with Pay full,
+  Pay mine or Custom (0296): ZainCash's page, then the cloud asks ZainCash and a cloud business's bill gets a card payment.
+- **Left, each with its example:**
+  - A business on its shop PC: the payment is saved paid on the cloud, but its shop PC does not fetch it yet, so its bill
+    does not show it. Example: Riva (hybrid) — Sara pays 18,000 online; the cashier still sees 18,000 to pay. Fix: the shop
+    PC fetches paid tries without a bill row, like reservation_order_pending, and puts each on its bill once.
+  - A paid try the bill could no longer take (closed, or paid by someone else meanwhile) has no bill row; staff have no
+    screen for it yet. Example: the cashier closes table 4 with cash while Sara is on ZainCash's page. Fix: a list for
+    staff, and a refund through ZainCash (its reverse call needs the merchant's reverse:write).
+  - A customer who never comes back from ZainCash's page: the try stays pending; it holds the bill 15 minutes, then is
+    ignored. ZainCash's notices (webhooks) work only on its live server; to add with the live address.
+  - Qi Card: its sandbox logins are public after all (developers-gate.qi.iq, Sandbox Environment: user paymentgatewaytest,
+    terminal 237984, test card 5213720304238582); to build the same way, then tested with its test card.
+  - ZainCash's live server address, given at the contract (ZAINCASH_LIVE_URL on the cloud function).
+- **What it changes:** the shop PC's fetch and a local function, a staff list of online payments, Qi Card in the cloud
+  function and the owner's window.
 ---
 
 ## Iraqi cards declined by Stripe

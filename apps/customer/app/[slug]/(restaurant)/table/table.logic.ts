@@ -2,7 +2,9 @@
 // seated customer orders, sees the bill, gifts and chats, in four tabs (owner, 2026-11-27):
 //   Menu: the place's menu ordering to this table (useOrder, at my table).
 //   Bill (and the top of Menu): the orders waiting for the place or refused by it, the bill (get_my_bill) for the whole table or
-//   only what I ordered (0292), Ask for the bill (ask_for_bill), Leave table.
+//   only what I ordered (0292), Ask for the bill (ask_for_bill), Pay online with the place's ZainCash (0296: Pay full, Pay mine or a
+//   custom amount; the payment-gateway cloud function sends the customer to ZainCash's page and confirms it on the way back),
+//   Leave table.
 //   Gifts: this month's gift (one received per restaurant a month: GIFT WISH RULE), the customer's own wish (make,
 //   cancel), the wishes of others here (gift one: it goes on this table's bill).
 //   Chat: "Open to chat" (set_enable_chat, the same switch as Account's: off = nobody here sees or asks them), the people
@@ -15,7 +17,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { DbError, errorCode } from "@fasolya/services/errors";
-import type { Chat, Message, MyBill, MyOrders, Person, Seat, Wish } from "@fasolya/services/customer";
+import type { Chat, Message, MyBill, MyOrders, PayChoice, Person, Seat, Wish } from "@fasolya/services/customer";
+import { newRequestKey } from "@fasolya/services/request-key";
+import { useLanguage } from "@fasolya/ui/language";
+import { parseAmount } from "@fasolya/ui/i18n";
 import { billShown } from "./table.bill.ts";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useOrder } from "../../../order.logic.ts";
@@ -25,9 +30,12 @@ import { addressOf, putBack, readAddress, type Tab } from "./table.address.ts";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_SEATED", "BILL_CLOSED", "NICKNAME_REQUIRED", "PRODUCT_UNAVAILABLE", "WISH_EXISTS", "WISH_MONTH_USED",
   "PRICE_MISSING", "WISH_TAKEN", "WISH_ALREADY_GIFTED", "ORDER_NOT_PENDING", "CHAT_EXISTS", "CHAT_UNAVAILABLE", "CHAT_OFF", "NOT_FOUND", "INVALID_VALUE",
-  "NO_PERMISSION", "CUSTOMER_INACTIVE", "BUSINESS_CLOSED", "SUBSCRIPTION_EXPIRED"];
+  "NO_PERMISSION", "CUSTOMER_INACTIVE", "BUSINESS_CLOSED", "SUBSCRIPTION_EXPIRED",
+  // Pay online (ONLINE PAYMENT GATEWAY RULE)
+  "PAYMENTS_OFF", "GATEWAY_CURRENCY", "NOTHING_TO_PAY", "PAYMENT_WAITING", "OVERPAY", "NEGATIVE_VALUE", "AMOUNT_DECIMALS", "GATEWAY_UNREACHABLE",
+  "PAYMENTS_UNAVAILABLE", "AMOUNT_REQUIRED"];
 export const tableErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
-export type Win = null | "leave" | "wish" | "invite" | { gift: Wish };
+export type Win = null | "leave" | "wish" | "invite" | "pay" | { gift: Wish };
 
 export function useTable(slug: string, t: (k: string, v?: Record<string, string | number>) => string) {
   const { place: placeSvc, table, orders, account } = useCustomerServices();
@@ -63,6 +71,10 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
   // reason stays in the window until it is closed (CLEAR ERRORS). Example: Make a wish without a nickname said nothing.
   const [winError, setWinError] = useState<string | null>(null);
   const sending = useRef(false);
+  // Pay online: the choice, the amount typed for "custom", and the tap's key (a "Try again" sends the same one: REQUEST KEY RULE)
+  const [pay, setPay] = useState({ choice: "mine" as PayChoice, amount: "" });
+  const payKey = useRef<string | null>(null);
+  const { language } = useLanguage();
 
   const id = o.place?.id ?? null;
   const here = !!seat && id !== null && seat.idBusiness === id;
@@ -122,6 +134,42 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     setDrafts((all) => ({ ...all, [c]: typeof text === "string" ? text : text(all[c]) }));
   useEffect(() => { setOrderOpen(false); }, [tab]);   // another tab: the phone's order screen is closed
 
+  // ── Pay online (0296) ── what each choice comes to as shown; the database works out the real amount when Pay is tapped
+  const left = bill ? Math.max(0, Math.floor(bill.total - bill.paid)) : 0;
+  const paidMine = (bill?.online ?? []).filter((p) => p.status === "paid" || p.status === "pending").reduce((a, p) => a + p.amount, 0);
+  const payAmounts = { full: left, mine: Math.max(0, Math.min(left, Math.floor((bill?.myTotal ?? 0) - paidMine))) };
+  /** Pay: the payment-gateway cloud function starts the ZainCash payment, then the customer goes to ZainCash's page. */
+  const startPay = useCallback(async () => {
+    if (id === null || sending.current) return;
+    const typed = pay.choice === "custom" ? parseAmount(pay.amount) : null;   // the shared reader: any language's digits
+    if (pay.choice === "custom" && (!typed || !Number.isFinite(typed) || typed <= 0)) { setWinError(tableErrorKey("AMOUNT_REQUIRED")); return; }
+    if (typed !== null && !Number.isInteger(typed)) { setWinError(tableErrorKey("AMOUNT_DECIMALS")); return; }   // dinars have no decimals
+    payKey.current ??= newRequestKey();
+    sending.current = true; setBusy(true); setWinError(null);
+    try {
+      const r = await table.payOnline(id, pay.choice, typed, payKey.current, language);
+      payKey.current = null;
+      window.location.assign(r.redirectUrl);   // ZainCash's own page; it sends the customer back to ?paid=<try>
+    } catch (e) {
+      const code = e instanceof DbError ? e.code : errorCode(e);
+      // the first tap's try was saved (its answer was lost) or ZainCash already started it: the next tap is a new try
+      if (code === "REQUEST_KEY_REUSED" || code === "PAYMENT_WAITING") { payKey.current = null; void load(); }
+      setWinError(tableErrorKey(code)); sending.current = false; setBusy(false);
+    }
+  }, [id, pay, table, language, load]);
+  // back from ZainCash's page (?paid=<try>): asked once, never trusting the way back; the address is cleaned at once
+  const paidId = Number(params.get("paid") ?? NaN);
+  const confirmed = useRef<number | null>(null);
+  useEffect(() => {
+    if (id === null || !Number.isSafeInteger(paidId) || paidId <= 0 || confirmed.current === paidId) return;
+    confirmed.current = paidId;
+    const u = new URL(window.location.href); u.searchParams.delete("paid"); window.history.replaceState(null, "", u.pathname + u.search);
+    void table.confirmOnline(id, paidId).then((r) => {
+      toast(t(r.status === "paid" ? "pay.done" : r.status === "failed" ? "pay.failed" : "pay.waiting"), r.status === "failed" ? "danger" : undefined);
+      void load();
+    }, (e) => toast(t(tableErrorKey(errorCode(e))), "danger"));
+  }, [id, paidId, table, toast, t, load]);
+
   return {
     o, seat, here, tab, setTab: (x: Tab) => go(x, x === tab ? chatId : null),
     // giftReady: my orders are loaded, so the gift card can tell unused, wished, gifted and used apart (before, it said
@@ -135,7 +183,9 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     retry: () => { if (o.loadError) void o.retry(); void load(); }, back: () => router.push("/"),
     openOrder: () => setOrderOpen(true), closeOrder: () => setOrderOpen(false),
     openChat: (c: Chat) => go("chat", c.id), closeChat: () => go("chat"),
-    openWin: (w: Win) => { setWinError(null); setWishPick(null); setWin(w); }, closeWin: () => { setWin(null); setWinError(null); },
+    // the pay window starts on Pay mine, or on Pay full when nothing was ordered from this phone
+    openWin: (w: Win) => { setWinError(null); setWishPick(null); if (w === "pay") setPay({ choice: payAmounts.mine > 0 ? "mine" : "full", amount: "" }); setWin(w); },
+    pay, setPay: (p: Partial<typeof pay>) => { setPay((x) => ({ ...x, ...p })); setWinError(null); }, payAmounts, startPay, closeWin: () => { setWin(null); setWinError(null); },
     copyInvite: async () => {
       if (!inviteLink) return;
       try { await navigator.clipboard.writeText(inviteLink); toast(t("link_copied")); } catch { toast(t("copy_failed"), "danger"); }

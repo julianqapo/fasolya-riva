@@ -443,6 +443,10 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [set_payment_gateway_enabled](rpc/set_payment_gateway_enabled.sql) — (cloud) the owner lets customers pay online with a checked account, or stops it; both modes (ONLINE PAYMENT GATEWAY RULE)
 - [get_payment_gateways](rpc/get_payment_gateways.sql) — (cloud) the owner's Online payments card: each account without its secret, only the last 4 characters (ONLINE PAYMENT GATEWAY RULE)
 - [fn_payment_gateway_settings_ok](rpc/fn_payment_gateway_settings_ok.sql) — (cloud) internal: each provider's settings keys, shared by the table's CHECK and the save (ONLINE PAYMENT GATEWAY RULE)
+- [start_online_payment](rpc/start_online_payment.sql) — (cloud) a seated customer's Pay online: full, mine or custom, the amount worked out by the database, tries still waiting counted (ONLINE PAYMENT GATEWAY RULE)
+- [set_online_payment_ref](rpc/set_online_payment_ref.sql) — (cloud) keeps ZainCash's id on a try; fasolya_payments only (ONLINE PAYMENT GATEWAY RULE)
+- [finish_online_payment](rpc/finish_online_payment.sql) — (cloud) ZainCash's answer: paid (a card payment on a cloud business's bill, once) or failed; fasolya_payments only (ONLINE PAYMENT GATEWAY RULE)
+- [my_online_payment](rpc/my_online_payment.sql) — (cloud) the customer's own try, for the confirmation on the way back from ZainCash (ONLINE PAYMENT GATEWAY RULE)
 - [fn_business_location_json](rpc/fn_business_location_json.sql) — (cloud) where one business is, with city and country names, as the customer app shows it (internal)
 - [fn_distance_km](rpc/fn_distance_km.sql) — (cloud) the straight-line distance in km between two map points; the one formula for near me and the 50 km check (internal)
 - [search_businesses](rpc/search_businesses.sql) — (cloud) signed-in customers find open businesses by name or city (typed, in any of the four languages), type and near me; pinned first; 30 a page (BUSINESS DIRECTORY RULE)
@@ -982,3 +986,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0293_my_bill_discount](migrations/0293_my_bill_discount.sql) — cloud: get_my_bill's my_total takes the caller's share of the bill's discount, in proportion to what they ordered
 - [0294_search_listing_on_by_default](migrations/0294_search_listing_on_by_default.sql) — cloud: every open business is shown to search engines unless its owner turned it off; never chosen counts as shown (SEARCH LISTING RULE)
 - [0295_payment_gateways](migrations/0295_payment_gateways.sql) — cloud: fasolya_payments, business_payment_gateway, customer_online_payment, the owner's check, save, test, switch and read (ONLINE PAYMENT GATEWAY RULE)
+- [0296_pay_online](migrations/0296_pay_online.sql) — cloud: the customer's Pay online (full, mine, custom), ZainCash's id, its answer on the bill as card, get_my_bill's pay_online and online payments (ONLINE PAYMENT GATEWAY RULE)

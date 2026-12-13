@@ -52,6 +52,8 @@ const ALLOWED: Record<string, string> = {
   "apps/staff/app/(restaurant)/bill/bill.logic.ts:holds": "the login's own permission",
   "apps/staff/app/(restaurant)/bill/bill.logic.ts:bill": "the page's one bill: its id comes from the address once; another bill is another page",
   "apps/staff/app/(restaurant)/bill/bill.logic.ts:debts": "the page's one bill",
+  "apps/customer/app/[slug]/(restaurant)/table/table.logic.ts:payOnline": "an action on the page's one seat, not a read; its answer leaves the page for ZainCash's",
+  "apps/customer/app/[slug]/(restaurant)/table/table.logic.ts:confirmOnline": "the one try named in the address on the way back from ZainCash, asked once",
   "apps/customer/app/order.logic.ts:get": "the page's one place: its link name is the address; another place is another page",
   "apps/customer/app/order.logic.ts:menu": "the page's one place",
   "apps/customer/app/order.logic.ts:photos": "the page's one place: its dishes' photos",

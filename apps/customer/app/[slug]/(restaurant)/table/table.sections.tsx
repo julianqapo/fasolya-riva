@@ -5,7 +5,8 @@
 // wish). Props in, callbacks out; no data access.
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { useEffect, useRef } from "react";
-import { Armchair, Ban, Check, ChevronRight, Clock, Gift, LogOut, QrCode as QrIcon, Receipt, UserPlus, X } from "lucide-react";
+import { Armchair, Ban, Check, ChevronRight, Clock, Gift, LogOut, QrCode as QrIcon, Receipt, UserPlus, Wallet, X } from "lucide-react";
+import { Input } from "@fasolya/ui/components/Input";
 import { Button } from "../../../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Switch } from "@fasolya/ui/components/Switch";
@@ -119,8 +120,37 @@ export function BillLines({ t, lang, s, withRows }: P & { withRows: boolean }) {
         <Reveal show={s.onlyMine && shown.lines.length === 0} gap={0}><div className={ui.row}><span className={ui.sub}>{t("bill_mine_none")}</span></div></Reveal>
         <div className={ui.row}><b className={ui.grow}>{t(s.onlyMine ? "bill_mine_total" : "total_so_far")}</b><b className={ui.amt}>{money(shown.total, money0(s), lang)}</b></div>
         {withRows && <AskRow t={t} lang={lang} s={s} />}
+        {withRows && <PayRow t={t} lang={lang} s={s} />}
       </div>
+      <OnlinePaid t={t} lang={lang} s={s} />
     </>
+  );
+}
+
+/** Pay online (ONLINE PAYMENT GATEWAY RULE, 0296): offered when the place takes ZainCash and something is left to pay. */
+export function PayRow({ t, lang, s, first }: P & { first?: boolean }) {
+  const b = s.bill;
+  if (!b?.payOnline || s.payAmounts.full <= 0) return null;
+  return (
+    <button type="button" className={`${styles.link} ${first ? styles.first : ""}`} data-help="pay-online" onClick={() => s.openWin("pay")}>
+      <Icon icon={Wallet} size={16} /><span className={ui.grow}>{t("pay.online")}</span>
+      <span className={ui.sub}>{money(s.payAmounts.full, money0(s), lang)}</span><span className={`${ui.sub} ${styles.next}`}><Icon icon={ChevronRight} size={16} /></span>
+    </button>
+  );
+}
+
+/** My own online payments on this bill, newest first: paid, waiting at ZainCash, or failed. */
+function OnlinePaid({ t, lang, s }: P) {
+  const online = s.bill?.online ?? [];
+  return (
+    <Reveal show={online.length > 0} gap={0}>
+      <h2 className={ui.area}>{t("pay.mine_title")}</h2>
+      <div className={`${ui.inset} ${ui.list}`}>{online.map((p) => (
+        <div key={p.id} className={ui.row}><Icon icon={p.status === "paid" ? Check : p.status === "pending" ? Clock : X} size={16} />
+          <span className={ui.grow}>{t(`pay.status.${p.status}`)}<span className={ui.sub}> · {clock(p.at, lang)}</span></span>
+          <span className={ui.amt}>{money(p.amount, money0(s), lang)}</span></div>
+      ))}</div>
+    </Reveal>
   );
 }
 
@@ -300,6 +330,25 @@ export function TableWindows({ t, lang, s }: P) {
           <Button touch variant="danger" data-help="leave" loading={s.busy} onClick={() => void s.leave()}>{t("leave_table")}</Button></>}>
         <ol className={ui.steps}><li>{t("leave.1")}</li><li>{t("leave.2")}</li><li>{t("leave.3")}</li></ol>
         {err}
+      </Modal>
+      {/* Pay online: three choices (owner, 2026-12-13): all that is left, my dishes, or an amount I type; then ZainCash's page */}
+      <Modal open={s.win === "pay"} onClose={s.closeWin} title={t("pay.online")} icon={Wallet} context={tableName(t, s.seat?.place)} closeLabel={t("close")}
+        help={{ of: tableWindows.windows.pay, t }}
+        footer={<Button touch variant="primary" data-help="pay-go" loading={s.busy} onClick={() => void s.startPay()}>{t("pay.go")}</Button>}>
+        <div className={ui.form}>
+          <Choice label={t("pay.how_much")} value={s.pay.choice} data-help="pay-choice" fill onPick={(v) => s.setPay({ choice: v as "full" | "mine" | "custom" })}
+            options={[{ id: "full", label: t("pay.full") }, { id: "mine", label: t("pay.mine") }, { id: "custom", label: t("pay.custom") }]} />
+          <Reveal show={s.pay.choice !== "custom"} gap={0}>
+            <div className={ui.row}><b className={ui.grow}>{t(s.pay.choice === "full" ? "pay.full_line" : "pay.mine_line")}</b>
+              <b className={ui.amt}>{money(s.pay.choice === "full" ? s.payAmounts.full : s.payAmounts.mine, money0(s), lang)}</b></div>
+          </Reveal>
+          <Reveal show={s.pay.choice === "custom"} gap={0}>
+            <Input label={t("pay.amount", { max: money(s.payAmounts.full, money0(s), lang) })} touch inputMode="numeric" dir="ltr" value={s.pay.amount}
+              onChange={(e) => s.setPay({ amount: e.target.value })} />
+          </Reveal>
+          <p className={ui.sub}>{t("pay.zaincash_note")}</p>
+          {err}
+        </div>
       </Modal>
       <Modal open={s.win === "invite"} onClose={s.closeWin} title={t("invite")} icon={QrIcon} context={tableName(t, s.seat?.place)} closeLabel={t("close")} help={{ of: tableWindows.windows.invite, t }}
         footer={<Button touch variant="primary" data-help="obvious" onClick={() => s.copyInvite()}>{t("copy_link")}</Button>}>

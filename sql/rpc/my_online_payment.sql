@@ -1,0 +1,36 @@
+-- my_online_payment(p_id_business bigint, p_id bigint) RETURNS jsonb
+--
+-- RUNS ON:   cloud only
+-- PURPOSE:   ONLINE PAYMENT GATEWAY RULE point 6: back from ZainCash's page, the customer's app asks the payment-gateway cloud
+--            function to confirm the try; the cloud function first asks this, with the customer's own login, so a customer
+--            can only ever have their own try confirmed.
+-- INPUTS:    p_id_business, p_id   the try (in the address ZainCash sent the customer back to)
+-- OUTPUT:    {"id", "status", "provider_ref", "amount"}
+-- TABLES:    customer_online_payment (read)
+-- LOCKS:     none (a read)
+-- CHECKS:    a customer login (NO_PERMISSION); the customer's own try in that business (NOT_FOUND)
+-- RECORD:    none
+-- CALLED BY: cloud/functions/payment-gateway (action "confirm"), with the customer's own login
+-- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', the customer from the login.
+-- ERRORS:    NO_PERMISSION, NOT_FOUND
+
+CREATE FUNCTION public.my_online_payment(p_id_business bigint, p_id bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE v_me uuid; v jsonb;
+BEGIN
+  v_me := public.fn_customer_login();
+  SELECT pg_catalog.jsonb_build_object('id', id, 'status', status, 'provider_ref', provider_ref, 'amount', amount) INTO v
+    FROM public.customer_online_payment WHERE id_business = p_id_business AND id = p_id AND id_customer = v_me;
+  IF v IS NULL THEN
+    PERFORM public.fn_raise('NOT_FOUND', 'no such online payment of yours', 'customer_online_payment', p_id);
+  END IF;
+  RETURN v;
+END
+$$;
+ALTER FUNCTION public.my_online_payment(bigint, bigint) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.my_online_payment(bigint, bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.my_online_payment(bigint, bigint) TO authenticated;

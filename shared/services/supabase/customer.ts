@@ -3,7 +3,7 @@
 // customer cloud API (cloud/functions/customer-api), which runs it as the same login and logs a failure for the
 // developer (WHO LOGS A FAILED ACTION). Both give up after 10 seconds (TIMEOUT) and answer with the database's own code.
 import { createClient, type SupabaseClient, type Session } from "@supabase/supabase-js";
-import type { AccountService, Chat, Currency, CustomerAuth, CustomerServices, CustomerSession, Dish, Line, MyOrders, OrdersService, Place, PlaceInfo, PlacePageService, PlaceRef,
+import type { AccountService, Chat, Currency, OnlinePayment, CustomerAuth, CustomerServices, CustomerSession, Dish, Line, MyOrders, OrdersService, Place, PlaceInfo, PlacePageService, PlaceRef,
   PlacesService, Profile, ProfileService, SearchListing, SignInService, TableService, Visit } from "../customer.ts";
 import { DbError, errorCode, withTimeout } from "../errors.ts";
 
@@ -53,6 +53,19 @@ export function profileFrom(row: Record<string, unknown> | null): Profile | null
 export function supabaseCustomerServices(url: string, publishableKey: string, pushKey?: string): CustomerServices {
   const client = createClient(url, publishableKey, { auth: { persistSession: true, autoRefreshToken: true } });
   const api = customerApi(client, `${url}/functions/v1`, publishableKey);
+  // the payment-gateway cloud function (ONLINE PAYMENT GATEWAY RULE): it asks ZainCash before it answers, so 25 seconds
+  const gateway = async <R,>(body: Record<string, unknown>): Promise<R> => {
+    const token = (await deviceLogin(client))?.access_token;
+    if (!token) throw new DbError("LOGIN_AGAIN");
+    let res: Response;
+    try {
+      res = await withTimeout(fetch(`${url}/functions/v1/payment-gateway`, { method: "POST",
+        headers: { "Content-Type": "application/json", apikey: publishableKey, Authorization: `Bearer ${token}` }, body: JSON.stringify(body) }), 25_000);
+    } catch (e) { throw e instanceof DbError ? e : new DbError("OFFLINE"); }
+    const answer = await res.json().catch(() => null) as ({ code?: string } & R) | null;
+    if (!res.ok) throw new DbError(typeof answer?.code === "string" ? answer.code : res.status >= 500 ? "PAYMENTS_UNAVAILABLE" : "UNKNOWN");
+    return answer as R;
+  };
   const listeners = new Set<(s: CustomerSession | null) => void>();
   const tell = (s: CustomerSession | null) => listeners.forEach((l) => l(s));
 
@@ -289,8 +302,16 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
         askedAt: (r.bill_requested_at as string | null) ?? null, total: Number(r.final_total ?? r.total ?? 0), paid: Number(r.paid ?? 0),
         myTotal: Number(r.my_total ?? 0),   // before 0292 runs on this database: 0, and no line is mine
         lines: ((r.lines as Record<string, unknown>[]) ?? []).map((l) => ({ idProduct: Number(l.id_product), quantity: Number(l.quantity),
-          price: Number(l.price ?? 0), mine: l.mine === true })) } : null;
+          price: Number(l.price ?? 0), mine: l.mine === true })),
+        payOnline: r.pay_online === true,   // before 0296 runs on this database: no Pay online
+        online: ((r.online as Record<string, unknown>[]) ?? []).map((o) => ({ id: Number(o.id), amount: Number(o.amount),
+          status: String(o.status) as OnlinePayment["status"], at: String(o.paid_at ?? o.created_at) })) } : null;
     },
+    async payOnline(idBusiness, choice, amount, requestKey, language) {
+      const r = await gateway<{ redirect_url: string }>({ action: "start", idBusiness, choice, amount: choice === "custom" ? amount : null, requestKey, language });
+      return { redirectUrl: r.redirect_url };
+    },
+    async confirmOnline(idBusiness, id) { return await gateway<{ status: string }>({ action: "confirm", idBusiness, id }); },
     async askForBill(idBusiness) { await api("ask_for_bill", { p_id_business: idBusiness }); },
     async leave(idBusiness) { await api("leave_table", { p_id_business: idBusiness }); },
     async wishes(idBusiness) {

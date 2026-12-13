@@ -5,7 +5,7 @@
 // ON ANY MACHINE).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dbCode, last4, readAsk, vaultName, ZAINCASH_TEST_URL, zaincashBase, zaincashCheck } from "./gateway.ts";
+import { dbCode, last4, paidOf, readAsk, vaultName, ZAINCASH_TEST_URL, zaincashBase, zaincashCheck, zaincashStart, zaincashStatus } from "./gateway.ts";
 
 test("only a ZainCash save or test is read, strictly", () => {
   assert.deepEqual(readAsk({ action: "save", provider: "zaincash", testMode: true, clientId: " 758055f4a8044779 ", secret: "bibLCGTxVAig5To3" }),
@@ -22,6 +22,39 @@ test("only a ZainCash save or test is read, strictly", () => {
     { action: "save", provider: "zaincash", testMode: true, clientId: "758055f4a8044779", secret: 12345678 },
     { action: "save", provider: "zaincash", testMode: true, clientId: "758055f4a8044779", secret: "x".repeat(201) },
     { action: "delete", provider: "zaincash" }]) assert.equal(readAsk(bad), null, JSON.stringify(bad));
+});
+
+test("a customer's Pay online and its confirmation are read strictly (0296)", () => {
+  const key = "4d7cf471-9255-4915-a73a-f48bda04290d";
+  assert.deepEqual(readAsk({ action: "start", idBusiness: 1, choice: "mine", requestKey: key, language: "syr" }),
+    { action: "start", idBusiness: 1, choice: "mine", amount: null, requestKey: key, language: "ar" }, "Syriac readers get ZainCash's Arabic page");
+  assert.deepEqual(readAsk({ action: "start", idBusiness: 1, choice: "custom", amount: 5000, requestKey: key, language: "ku" }),
+    { action: "start", idBusiness: 1, choice: "custom", amount: 5000, requestKey: key, language: "ku" });
+  assert.deepEqual(readAsk({ action: "start", idBusiness: 1, choice: "full", amount: 999, requestKey: key }),
+    { action: "start", idBusiness: 1, choice: "full", amount: null, requestKey: key, language: "en" }, "an amount counts only for custom");
+  assert.deepEqual(readAsk({ action: "confirm", idBusiness: 1, id: 7 }), { action: "confirm", idBusiness: 1, id: 7 });
+  for (const bad of [{ action: "start", idBusiness: 1, choice: "custom", requestKey: key }, { action: "start", idBusiness: 1, choice: "custom", amount: 10.5, requestKey: key },
+    { action: "start", idBusiness: 1, choice: "custom", amount: -5, requestKey: key }, { action: "start", idBusiness: 1, choice: "all", requestKey: key },
+    { action: "start", idBusiness: "1", choice: "full", requestKey: key }, { action: "start", idBusiness: 1, choice: "full", requestKey: "x" },
+    { action: "confirm", idBusiness: 1 }, { action: "confirm", idBusiness: 0, id: 1 }]) assert.equal(readAsk(bad), null, JSON.stringify(bad));
+});
+
+test("starting a payment and asking about it read ZainCash's real answers (as its test server gave them)", async () => {
+  const start = zaincash(200, { status: "SUCCESS", transactionDetails: { transactionId: "4d7cf471-9255-4915-a73a-f48bda04290d", orderId: "1-7" },
+    redirectUrl: "https://pg-uat.zaincash.iq/transaction/pay?id=4d7cf471&token=x" });
+  assert.deepEqual(await zaincashStart(ZAINCASH_TEST_URL, "tok", { orderId: "1-7", amount: 18000, language: "ar", successUrl: "https://go.fasolya.com/riva/table/?paid=7",
+    failureUrl: "https://go.fasolya.com/riva/table/?paid=7" }, start.fetcher), { transactionId: "4d7cf471-9255-4915-a73a-f48bda04290d",
+    redirectUrl: "https://pg-uat.zaincash.iq/transaction/pay?id=4d7cf471&token=x" });
+  assert.equal(start.sent[0].url, `${ZAINCASH_TEST_URL}/api/v2/payment-gateway/transaction/init`);
+  assert.equal(await zaincashStart(ZAINCASH_TEST_URL, "tok", { orderId: "1", amount: 1, language: "en", successUrl: "x", failureUrl: "x" },
+    zaincash(200, { status: "SUCCESS", transactionDetails: { transactionId: "a" }, redirectUrl: "https://evil.example/pay" }).fetcher), null,
+    "the customer is only ever sent to a ZainCash page");
+  assert.equal(await zaincashStart(ZAINCASH_TEST_URL, "tok", { orderId: "1", amount: 1, language: "en", successUrl: "x", failureUrl: "x" }, zaincash(400, {}).fetcher), null);
+  assert.deepEqual(await zaincashStatus(ZAINCASH_TEST_URL, "tok", "a", zaincash(200, { status: "PENDING" }).fetcher), { state: "pending", status: "PENDING" });
+  assert.deepEqual(await zaincashStatus(ZAINCASH_TEST_URL, "tok", "a", zaincash(200, { status: "SUCCESS" }).fetcher), { state: "paid", status: "SUCCESS" });
+  assert.equal(await zaincashStatus(ZAINCASH_TEST_URL, "tok", "a", zaincash(500, {}).fetcher), null);
+  assert.deepEqual(["SUCCESS", "FAILED", "EXPIRED", "OTP_SENT", "PENDING", "REFUNDED", ""].map(paidOf),
+    ["paid", "failed", "failed", "pending", "pending", "pending", "pending"]);
 });
 
 test("the test server always; the live one only once ZainCash gave it", () => {

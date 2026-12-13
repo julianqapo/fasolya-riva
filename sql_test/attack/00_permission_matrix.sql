@@ -56,7 +56,8 @@ INSERT INTO gate (fn, g) VALUES
   ('send_chat_message','customer'), ('block_customer','customer'), ('unblock_customer','customer'), ('list_my_blocks','customer'),
   ('delete_customer_account','customer'), ('get_business','public'), ('get_menu','public'), ('get_my_bill','customer'), ('get_my_profile','customer'),
   ('list_my_orders','customer'), ('get_my_seat','customer'), ('list_my_chats','customer'), ('set_my_photo','customer'), ('set_enable_chat','customer'), ('set_my_customer_language','customer'), ('set_my_customer_email','customer'), ('list_my_visits','customer'), ('list_my_debts','customer'), ('answer_debt','customer'),
-  ('search_businesses','customer'), ('list_my_debt_requests','customer'), ('answer_debt_request','customer'), ('add_favourite_business','customer'), ('remove_favourite_business','customer'),
+  ('search_businesses','customer'), ('start_online_payment','customer'), ('my_online_payment','customer'),   -- ONLINE PAYMENT GATEWAY RULE (0296)
+  ('list_my_debt_requests','customer'), ('answer_debt_request','customer'), ('add_favourite_business','customer'), ('remove_favourite_business','customer'),
   ('register_business','signup'),
   ('apply_sync_batch','sync'),
   ('push_system_errors','server'), ('set_pending_order_status','server'), ('read_bill_joins','server'), ('read_bill_debts','server'), ('list_bill_debts_server','server'), ('ask_debt_server','server'), ('remove_debt_request_server','server'), ('list_deleted_customers','server'),

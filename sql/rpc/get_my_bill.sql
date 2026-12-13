@@ -8,10 +8,11 @@
 --            not: never who else ordered a line. A dish the waiter typed in has no customer, so it is never anyone's own.
 -- INPUTS:    the business
 -- OUTPUT:    {id_reservation, join_token, lines [{id_product, quantity, price, mine}], total, final_total, paid, my_total, place,
---            since, bill_requested_at} or NULL
+--            since, bill_requested_at, pay_online, online [{id, amount, status, created_at, paid_at}]} or NULL
 --            place: the table's name ("5", "A12"); since: when the customer sat down; bill_requested_at: when they asked
 --            for the bill (0147: the table page's title, "since 20:40", and "You asked for the bill at …")
--- TABLES:    join_table, reservation, reservation_order, product, place (read)
+-- TABLES:    join_table, reservation, reservation_order, product, place, business_payment_gateway, currency,
+--            customer_online_payment (read)
 -- LOCKS:     none (a read)
 -- CHECKS:    a customer login
 -- CALLED BY: the customer app
@@ -34,7 +35,15 @@ BEGIN
   IF v_bill IS NULL THEN RETURN NULL; END IF;
   RETURN (SELECT pg_catalog.jsonb_build_object('id_reservation', r.id, 'join_token', r.join_token, 'total', r.total, 'final_total', r.final_total,
            'paid', r.paid, 'place', (SELECT COALESCE(pl.characters, '') || pl.number FROM public.place pl WHERE pl.id_business = r.id_business AND pl.id = r.id_place),
-           'since', v_since, 'bill_requested_at', r.bill_requested_at, 'lines', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_product', x.id_product, 'quantity', x.q,
+           'since', v_since, 'bill_requested_at', r.bill_requested_at,
+           -- ONLINE PAYMENT GATEWAY RULE (0296): whether "Pay online" is offered (ZainCash switched on, the base currency the
+           -- Iraqi dinar), and my own online payments on this bill, newest first
+           'pay_online', EXISTS (SELECT 1 FROM public.business_payment_gateway g WHERE g.id_business = r.id_business AND g.provider = 'zaincash' AND g.is_enabled)
+             AND EXISTS (SELECT 1 FROM public.currency c WHERE c.id_business = r.id_business AND c.is_base AND c.code = 'IQD'),
+           'online', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', p.id, 'amount', p.amount, 'status', p.status,
+             'created_at', p.created_at, 'paid_at', p.paid_at) ORDER BY p.created_at DESC) FROM public.customer_online_payment p
+             WHERE p.id_business = r.id_business AND p.id_reservation = r.id AND p.id_customer = v_me), '[]'::jsonb),
+           'lines', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_product', x.id_product, 'quantity', x.q,
              'price', x.price_sell, 'mine', x.mine) ORDER BY x.id_product, x.price_sell, x.mine) FROM (SELECT id_product, price_sell, COALESCE(id_customer = v_me, false) mine, SUM(quantity) q
              FROM public.reservation_order WHERE id_business = r.id_business AND id_reservation = r.id AND NOT is_deleted
              GROUP BY id_product, price_sell, COALESCE(id_customer = v_me, false)) x), '[]'::jsonb),

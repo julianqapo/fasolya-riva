@@ -115,6 +115,8 @@ SELECT is(array_agg(conrelid::regclass::text || ' -> ' || confrelid::regclass::t
 --     set_payment_gateway_enabled (business_payment_gateway keeps who set it and when: ONLINE PAYMENT GATEWAY RULE)
 --   reads only, for the owner's Online payments card and the payment-gateway cloud function's owner check (0295):
 --     get_payment_gateways, payment_gateway_owner
+--   a customer's own try to pay online, which keeps itself (customer_online_payment, 0296): start_online_payment; and its read:
+--     my_online_payment
 --   the owner taking back their own move back to the cloud, only ever for a hybrid business, whose cloud Log is read only, and
 --     changing no row of the business (SYNC BARRIER, 0285): cancel_move_to_cloud
 --     (business_location keeps who set it, id_staff, and when, updated_at)
@@ -130,7 +132,7 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
                 'list_my_debts', 'list_my_orders', 'get_my_seat', 'list_my_visits', 'list_my_chats', 'list_people_here', 'list_deleted_customers', 'read_bill_joins', 'get_sync_position', 'read_costs', 'list_stock', 'list_stock_outs', 'list_menu_products', 'list_customers', 'list_suppliers', 'list_expenses', 'list_logs', 'list_month_ends', 'report_period_sales', 'list_currencies', 'list_printers', 'list_bookings', 'list_closed_bills', 'list_app_orders', 'get_local_server_status', 'download_rows', 'get_sync_checksum', 'list_print_jobs_cloud', 'list_bill_prints_cloud', 'list_print_problems', 'server_dns_name', 'list_orphan_product_images', 'list_bill_requests', 'apply_sync_batch', 'switch_step',
                 'set_pending_order_status', 'mark_lines_printed_cloud', 'mark_bill_printed_cloud', 'push_system_errors', 'report_local_server', 'confirm_owner_pos_password', 'request_owner_pos_password', 'save_push_subscription',
                 'remove_push_subscription', 'save_push_subscription_server', 'remove_push_subscription_server', 'mark_bill_requests_sent', 'mark_product_image_uploaded', 'register_business', 'set_business_location', 'set_search_listing', 'cancel_move_to_cloud',
-                'set_payment_gateway_enabled', 'get_payment_gateways', 'payment_gateway_owner'])),
+                'set_payment_gateway_enabled', 'get_payment_gateways', 'payment_gateway_owner', 'start_online_payment', 'my_online_payment'])),
           NULL, 'P10 every login function that writes calls fn_log or is listed with its reason (add a Log row, or list it here)');
 SELECT is((SELECT string_agg(proname, ', ' ORDER BY proname) FROM pg_proc WHERE pronamespace = 'public'::regnamespace
             AND proname IN ('approve_online_order', 'update_staff', 'fn_record_movement') AND prosrc !~ 'fn_log\('),

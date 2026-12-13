@@ -17,6 +17,7 @@ export const tableWindows = {
     invite: win("invite", 2, []),
     wish: win("wish", 2, [b("wish-pick", "help.wish-pick.title"), b("wish-ok", "wish_for_it")]),
     gift: win("gift", 1, [b("gift-it", "gift_it", true)]),
+    pay: win("pay", 2, [b("pay-choice", "pay.how_much"), b("pay-go", "pay.go")]),
   },
 };
 
@@ -32,6 +33,7 @@ export const tableHelp: PageHelp = {
     b("cancel-waiting", "cancel_this_order"),
     b("bill-filter", "help.bill-filter.title"),
     b("ask-bill", "ask_for_bill"),
+    b("pay-online", "pay.online"),
     b("invite", "invite"),
     b("leave", "leave_table", true),
     b("make-wish", "make_wish"),

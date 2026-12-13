@@ -103,6 +103,12 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-13, Pay online (owner): `ui-sweep.js` on the table's Bill tab, its Pay online window and the window's Custom amount,
+signed in as a customer seated at Riva's table 5 on the local development cloud (a bill made by the owner, ZainCash saved and switched
+on by the real functions), at 360×600, 390×844, 768×1024, 1024×768, 1280×800 and 1920×1080, in English and Arabic: no fault. Found
+and fixed by eye: the window opened on Pay mine at 0 IQD for a customer who ordered nothing from the phone; it now opens on Pay full.
+Not checked: ZainCash's own page and the way back (needs the cloud function live), dark theme, Syriac and Kurdish, a real phone.
+
 2026-12-13, Online payments (owner): `ui-sweep.js` on Settings → Business and on its ZainCash window, signed in with the owner's
 username and password on the local development cloud (cloud/scripts/dev-setup.sh: Riva with a ZainCash account saved by the real
 save_payment_gateway, Adam with none), at 360×600, 390×844, 768×1024, 820×1180, 1024×768, 1280×800, 1366×600 and 1920×1080, in

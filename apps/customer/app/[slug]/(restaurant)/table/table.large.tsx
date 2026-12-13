@@ -6,7 +6,7 @@ import { CustomerShell } from "../../../customer-shell.tsx";
 import { Frame } from "../../../frame.tsx";
 import { MenuList, NotTaking, OrderCard, SectionRail } from "../../../menu-parts.tsx";
 import { tableHelp } from "./table.help.ts";
-import { AskRow, BillLines, ChatPane, GiftCard, LeaveRow, NotHere, head, People, SideHead, TableWindows, Tabs, Waiting, Wishes, type ViewProps } from "./table.sections.tsx";
+import { AskRow, PayRow, BillLines, ChatPane, GiftCard, LeaveRow, NotHere, head, People, SideHead, TableWindows, Tabs, Waiting, Wishes, type ViewProps } from "./table.sections.tsx";
 import menu from "../../../menu.module.css";
 import ui from "../../../ui.module.css";
 import styles from "./table.module.css";
@@ -17,7 +17,7 @@ export function TableLarge({ t, rtl, lang, s, layout }: ViewProps & { layout: "t
   if (!s.here)
     return <CustomerShell t={t} rtl={rtl} layout={layout} help={tableHelp} title={title} subtitle={subtitle} buttons={<Frame t={t} />} back={back}><NotHere t={t} s={s} /></CustomerShell>;
   const side = s.tab === "menu" ? <OrderCard t={t} lang={lang} o={s.o} onPlace={() => void s.placeOrder()} />
-    : s.tab === "bill" ? <><SideHead {...P} of="bill" /><div className={styles.side}><div className={ui.inset}><AskRow {...P} first /></div><LeaveRow t={t} s={s} /></div></>
+    : s.tab === "bill" ? <><SideHead {...P} of="bill" /><div className={styles.side}><div className={ui.inset}><AskRow {...P} first /><PayRow {...P} /></div><LeaveRow t={t} s={s} /></div></>
     : s.tab === "gifts" ? <><SideHead {...P} of="gifts" /><div className={styles.side}><GiftCard {...P} /></div></>
     : <ChatPane {...P} />;
   return (

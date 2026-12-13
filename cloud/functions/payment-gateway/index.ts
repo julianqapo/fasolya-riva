@@ -7,10 +7,17 @@
 // back: the owner sees only its last 4 characters. Deployed with JWT checking on.
 //   {action: "save", provider: "zaincash", testMode, clientId, secret?}  → {ok: true, is_enabled}
 //   {action: "test", provider: "zaincash"}                               → {test_passed, is_enabled}
+// A seated customer's "Pay online" (0296), with the customer's own login:
+//   {action: "start", idBusiness, choice: "full" | "mine" | "custom", amount?, requestKey, language}
+//       → {id, amount, redirect_url}: start_online_payment works out the amount; ZainCash starts the payment; the app sends the
+//         customer to redirect_url (ZainCash's page), which sends them back to <place>/table/?paid=<id>
+//   {action: "confirm", idBusiness, id} → {status}: never trusting the way back, it asks ZainCash about the try and records the
+//         answer (finish_online_payment, as fasolya_payments): paid goes on the bill
+const SITE = "https://go.fasolya.com";
 // Secret: ZAINCASH_LIVE_URL (the live server, given by ZainCash at the contract; without it only the test server works).
 import postgres from "npm:postgres@3.4.5";
 import { allowedOrigin } from "../customer-api/api.ts";
-import { dbCode, last4, readAsk, vaultName, zaincashBase, zaincashCheck } from "./gateway.ts";
+import { dbCode, last4, readAsk, vaultName, zaincashBase, zaincashCheck, zaincashStart, zaincashStatus, zaincashToken } from "./gateway.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -35,6 +42,67 @@ Deno.serve(async (req) => {
   if (!authorization) return reply(401, { code: "NO_PERMISSION" });
   const ask = readAsk(await req.json().catch(() => null));
   if (!ask) return reply(400, { code: "INVALID_VALUE" });
+
+  // the caller's own login, passed on: the database checks who it is, as on a direct call; its refusal's code is passed back
+  const asCaller = async <T,>(fn: string, args: object): Promise<{ ok: true; body: T } | { ok: false; status: number; code: string }> => {
+    const r = await fetch(`${URL_}/rest/v1/rpc/${fn}`, { method: "POST",
+      headers: { apikey: ANON, authorization: authorization!, "content-type": "application/json" }, body: JSON.stringify(args) });
+    if (r.ok) return { ok: true, body: await r.json() as T };
+    let code = "NO_PERMISSION";
+    try { code = (JSON.parse((await r.json() as { details?: string }).details ?? "{}") as { code?: string }).code ?? code; } catch { /* keep */ }
+    return { ok: false, status: r.status === 401 ? 401 : r.status === 403 ? 403 : 400, code };
+  };
+  // the business's ZainCash account with its secret (read here only, never sent anywhere but to ZainCash)
+  const account = async (idBusiness: number) => (await sql`SELECT g.settings ->> 'client_id' AS client_id, g.is_test_mode, s.decrypted_secret AS secret
+      FROM public.business_payment_gateway g JOIN vault.decrypted_secrets s ON s.id = g.secret_id
+     WHERE g.id_business = ${idBusiness} AND g.provider = 'zaincash'`)[0] as { client_id: string; is_test_mode: boolean; secret: string } | undefined;
+  const asPayments = <T,>(run: (tx: postgres.TransactionSql) => Promise<T>) => sql.begin(async (tx) => {
+    await tx`SET LOCAL ROLE fasolya_payments`;
+    return await run(tx);
+  });
+
+  if (ask.action === "start" || ask.action === "confirm") {
+    try {
+      if (ask.action === "start") {
+        const started = await asCaller<{ id: number; amount: string | number; slug: string }>("start_online_payment",
+          { p_request_key: ask.requestKey, p_id_business: ask.idBusiness, p_choice: ask.choice, p_amount: ask.amount });
+        if (!started.ok) return reply(started.status, { code: started.code });
+        const { id, slug } = started.body, amount = Number(started.body.amount);
+        // a "Try again" after ZainCash already started this try: its page cannot be given again; the customer waits for it
+        const [row] = await sql`SELECT provider_ref, status FROM public.customer_online_payment WHERE id_business = ${ask.idBusiness} AND id = ${id}`;
+        if (row?.provider_ref || row?.status !== "pending") return reply(409, { code: "PAYMENT_WAITING" });
+        const fail = (reason: string) => asPayments((tx) => tx`SELECT public.finish_online_payment(${ask.idBusiness}, ${id}, false, ${reason})`);
+        const acc = await account(ask.idBusiness);
+        const base = acc ? zaincashBase(acc.is_test_mode !== false, LIVE) : null;
+        if (!acc || !base) { await fail("ZainCash is not set up"); return reply(503, { code: "PAYMENTS_UNAVAILABLE" }); }
+        const t = await zaincashToken(base, acc.client_id, acc.secret);
+        if (typeof t === "string") { await fail(`ZainCash login ${t}`); return reply(502, { code: "GATEWAY_UNREACHABLE" }); }
+        const back = `${origin ?? SITE}/${slug}/table/?paid=${id}`;
+        const z = await zaincashStart(base, t.token, { orderId: `${ask.idBusiness}-${id}`, amount, language: ask.language, successUrl: back, failureUrl: back });
+        if (!z) { await fail("ZainCash did not start the payment"); return reply(502, { code: "GATEWAY_UNREACHABLE" }); }
+        await asPayments((tx) => tx`SELECT public.set_online_payment_ref(${ask.idBusiness}, ${id}, ${z.transactionId})`);
+        return reply(200, { id, amount, redirect_url: z.redirectUrl });
+      }
+      const mine = await asCaller<{ status: string; provider_ref: string | null }>("my_online_payment", { p_id_business: ask.idBusiness, p_id: ask.id });
+      if (!mine.ok) return reply(mine.status, { code: mine.code });
+      if (mine.body.status !== "pending" || !mine.body.provider_ref) return reply(200, { status: mine.body.status });
+      const acc = await account(ask.idBusiness);
+      const base = acc ? zaincashBase(acc.is_test_mode !== false, LIVE) : null;
+      if (!acc || !base) return reply(503, { code: "PAYMENTS_UNAVAILABLE" });
+      const t = await zaincashToken(base, acc.client_id, acc.secret);
+      if (typeof t === "string") return reply(502, { code: "GATEWAY_UNREACHABLE" });
+      const z = await zaincashStatus(base, t.token, mine.body.provider_ref);
+      if (!z) return reply(502, { code: "GATEWAY_UNREACHABLE" });
+      if (z.state === "pending") return reply(200, { status: "pending" });
+      const [done] = await asPayments((tx) => tx`SELECT public.finish_online_payment(${ask.idBusiness}, ${ask.id}, ${z.state === "paid"}, ${z.status}) AS r`);
+      return reply(200, { status: (done.r as { status: string }).status });
+    } catch (e) {
+      const code = dbCode(e);
+      if (code) return reply(400, { code });
+      console.error("payment-gateway (customer) failed", e instanceof Error ? e.message : e);
+      return reply(500, { code: "PAYMENTS_UNAVAILABLE" });
+    }
+  }
 
   try {
     // the caller's own login, checked by the database: only the business's owner, with a fresh email login
