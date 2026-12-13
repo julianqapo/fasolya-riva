@@ -2,7 +2,9 @@
 // development shop PC database Riva's waiter sells two dishes on a takeaway paid by card, and the owner later corrects the
 // closed bill as a real complaint goes: money back, one dish returned, and the payment saved with the wrong method and
 // amount; after each one the database keeps the bill balanced (CLOSED BILL BALANCE RULE). Money goes back by card, so the
-// drawer is never touched. Skipped without the development database.
+// drawer is never touched. The refusals are tried by Ali, a new hire the owner gives only "take orders" on the Staff page:
+// Riva's test waiter holds corrections since 0262 (sql_test/01_two_businesses.sql), so a refusal tried with the waiter
+// tested nothing. Skipped without the development database.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { startDevServer, devSkip as skip, type DevServer } from "./dev-server.int.ts";
@@ -10,13 +12,17 @@ import { supabaseCorrections } from "./corrections.ts";
 import { supabaseBills } from "./bills.ts";
 import { supabaseMenu } from "./menu.ts";
 import { supabaseCustomers } from "./customers.ts";
+import { supabaseStaff } from "./staff.ts";
 import { newRequestKey } from "../request-key.ts";
 import { errorCode } from "../errors.ts";
 import { leftToPay, type BillsDb } from "../bills.ts";
 import type { CorrectionsDb, ClosedQuery } from "../corrections.ts";
+import type { StaffDb } from "../staff.ts";
 
 const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
-let dev: DevServer, owner: CorrectionsDb, waiter: CorrectionsDb, adam: CorrectionsDb, bills: BillsDb, ownerBills: BillsDb;
+let dev: DevServer, owner: CorrectionsDb, cook: CorrectionsDb, adam: CorrectionsDb, bills: BillsDb, ownerBills: BillsDb, staff: StaffDb;
+/** This run's new hire, who may only take orders (a removed person keeps their username, so a name is never used twice). */
+const ali = `ali.${Date.now().toString(36)}`, ALI_PASSWORD = "Ali#Cook2026";
 let base = 0, dish = 0, price = 0, bill = 0;
 const opened: number[] = [];
 const q = (more: Partial<ClosedQuery> = {}): ClosedQuery => ({ period: "today", number: bill, sort: "closed", descending: true, offset: 0, ...more });
@@ -29,7 +35,11 @@ before(async () => {
   dev = await startDevServer();
   const o = await dev.owner(1), w = await dev.waiter("riva");
   owner = supabaseCorrections(o, () => {});
-  waiter = supabaseCorrections(w, () => {});
+  staff = supabaseStaff(o, () => {});
+  const idAli = await staff.add(ali, ALI_PASSWORD);
+  await staff.setPermission(idAli, (await staff.load()).permissions.find((p) => p.code === "take_orders")!.id, true);
+  assert.equal(await staff.holds(idAli, "corrections"), false, "the refusals below are tried by someone without corrections");
+  cook = supabaseCorrections(await dev.login("riva", ali, ALI_PASSWORD), () => {});
   adam = supabaseCorrections(await dev.owner(2), () => {});
   bills = supabaseBills(w, () => {});
   ownerBills = supabaseBills(o, () => {});
@@ -44,6 +54,8 @@ after(async () => {
       const b = await ownerBills.bill(id);
       if (!b.isClosed) await ownerBills.close(newRequestKey(), id, leftToPay(b) > 0 ? { way: "write_off", note: "test day ends" } : { way: "none", refundIdCurrency: base });
     }
+    const hire = (await staff.load()).staff.find((m) => m.username === ali);
+    if (hire) await staff.update(hire, { username: ali, password: null, isActive: false, removed: true });
   } finally { await dev.close(); }
 });
 
@@ -58,14 +70,14 @@ test("a closed bill is found by its number in today's list; only a login with co
   const today = await owner.page(q({ number: null, sort: "bill" }));
   assert.ok(today.rows.every((r, i, a) => i === 0 || a[i - 1].id > r.id), "the last bill first");
   assert.equal(today.rows.length, Math.min(50, today.total));
-  assert.equal(await code(waiter.page(q())), "NO_PERMISSION");
+  assert.equal(await code(cook.page(q())), "NO_PERMISSION");
   assert.equal((await adam.page(q())).total, 0);
 });
 
 test("money back for a complaint: a why needed, never more than the bill, once per key, never on an open bill", { skip }, async () => {
   assert.equal(await code(owner.refund(newRequestKey(), bill, 1000, "card", base, " ")), "NOTE_REQUIRED");
   assert.equal(await code(owner.refund(newRequestKey(), bill, 2 * price + 1, "card", base, "cold")), "INVALID_VALUE");
-  assert.equal(await code(waiter.refund(newRequestKey(), bill, 1000, "card", base, "cold")), "NO_PERMISSION");
+  assert.equal(await code(cook.refund(newRequestKey(), bill, 1000, "card", base, "cold")), "NO_PERMISSION");
   const key = newRequestKey();
   assert.deepEqual(await owner.refund(key, bill, 1000, "card", base, "cold"), { amount: 1000, idCurrency: base },
     "it says what to hand over, in the currency chosen (REFUND CURRENCY RULE)");
@@ -93,7 +105,7 @@ test("items back: never more than the line had; the discount shrinks with the bi
 test("a payment saved wrong: the right method and amount; the old row is cancelled once; a gap is written off", { skip }, async () => {
   const pay = () => ownerBills.bill(bill).then((b) => b.money.find((m) => m.type === "payment" && !m.cancelled && !m.isReversal)!);
   const first = await pay();
-  assert.equal(await code(waiter.fixPayment(newRequestKey(), first.id, "cash", first.amount, first.amount, base, "was cash")), "NO_PERMISSION");
+  assert.equal(await code(cook.fixPayment(newRequestKey(), first.id, "cash", first.amount, first.amount, base, "was cash")), "NO_PERMISSION");
   assert.equal(await code(owner.fixPayment(newRequestKey(), first.id, "card", first.amount, first.amount, base, "nothing")), "INVALID_VALUE", "nothing changes");
   await owner.fixPayment(newRequestKey(), first.id, "transfer", first.amount, first.amount, base, "was a transfer");
   assert.equal(await code(owner.fixPayment(newRequestKey(), first.id, "cash", first.amount, first.amount, base, "")), "NOTE_REQUIRED");

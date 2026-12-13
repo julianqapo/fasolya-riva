@@ -12,7 +12,9 @@ page's "Paid online, not on a bill" (ONLINE PAYMENT GATEWAY RULE point 10, 0303)
 
 `supabase/corrections.ts`, tested on real rows in `supabase/corrections.int.test.ts`: on the development database Riva's
 waiter sells two dishes on a takeaway paid by card, and the owner gives money back, takes a dish back and fixes the payment;
-after each one the bill stays balanced (CLOSED BILL BALANCE RULE; NO DUMMY DATA RULE). The online payments in
+after each one the bill stays balanced (CLOSED BILL BALANCE RULE; NO DUMMY DATA RULE). Ali, a new hire the owner lets only
+take orders, is refused each one (NO_PERMISSION). Why Ali and not the waiter: Riva's test waiter holds corrections since 0262,
+so the refusals tried with the waiter failed and proved nothing. The online payments in
 `supabase/late-payments.int.test.ts`, on the development copy of the cloud: Sara pays twice with FastPay while the cashier closes
 table 5 with cash; the waiter sees both, gives 1,000 back in cash (the drawer goes down once, a retry changes nothing, another
 tap is refused) and 500 through FastPay's app (the drawer unchanged); Adam sees none.
