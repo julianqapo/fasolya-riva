@@ -1704,6 +1704,12 @@ Goal: anyone can understand any page in a few seconds, with no training.
   `data-help="obvious"` (`OBVIOUS`, `shared/ui/help.ts`) and has no help entry. It still carries the marker, so every
   button is a decision the check sees, never forgotten. Why: "some buttons are obvious; explaining simple things makes it
   overwhelming". Example: the delete window explained "Keep my account".
+- **HELP LISTS ONLY WHAT NEEDS EXPLAINING (owner, 2026-12-13).** A help lists only the complicated buttons that open no
+  window. A button that opens a window is not listed, since that window explains itself from its own `?`; a plain button
+  whose entry must stay (its `needs` fades it, or it names the window it opens) is not listed either. Both keep their entry,
+  marked `unlisted: "window"` or `"plain"` (`HelpEntry`, `shared/ui/help.ts`). Why: "it is describing everything, even the
+  simplest things". Example: the Bill's help listed 15 buttons, "Sections", "A dish" and "Take payment" among them; now it
+  lists only Send to kitchen. Done on the Bill first; the other pages follow once the owner approves it there.
 - **WHAT YOUR LOGIN CAN'T DO — the same on every staff page (owner, 2026-12-09).** A button that needs a permission is
   marked in its help entry (`needs`, `OWNER` for the owner's own), and so is a page whose rows need one; every page's logic
   hook calls `usePageAllowed` with its help. A login without it sees those buttons faded and one line under the top bar

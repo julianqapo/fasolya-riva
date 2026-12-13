@@ -32,6 +32,7 @@ export function HelpButton({ help, t, rtl, className, inWindow = false }: { help
   const [seen, setSeen] = useStored(`fasolya:help-seen:${help.page}`, "0");
   const [showButtons, setShowButtons] = useState(false);
   const [entry, setEntry] = useState<{ e: HelpEntry; from: DOMRect } | null>(null);
+  const listed = help.buttons.filter((b) => !b.unlisted);   // a button that opens a window, or is plain, is not listed
   const Next = rtl ? ChevronLeft : ChevronRight;   // points the reading direction
   const viewOnly = useViewOnly();   // a view-only screen says, in its help too, where changes are made
 
@@ -51,14 +52,14 @@ export function HelpButton({ help, t, rtl, className, inWindow = false }: { help
         <Section title={t("help.how")} items={help.steps.map(t)} ordered />
         <Section title={t("help.notes")} items={help.notes.map(t)} className={styles.notes} />
         {/* the buttons are there for whoever looks for one, folded so they never crowd the window */}
-        {help.buttons.length > 0 && <div className={styles.section}>
+        {listed.length > 0 && <div className={styles.section}>
           <button type="button" className={styles.fold} aria-expanded={showButtons} onClick={() => setShowButtons((v) => !v)}>
-            <span>{t(inWindow ? "help.window_buttons" : "help.buttons")} <span className={styles.count}>{help.buttons.length}</span></span>
+            <span>{t(inWindow ? "help.window_buttons" : "help.buttons")} <span className={styles.count}>{listed.length}</span></span>
             <m.span className={styles.chevron} animate={{ rotate: showButtons ? 180 : 0 }}><Icon icon={ChevronDown} /></m.span>
           </button>
           <Reveal show={showButtons}>
             <div className={styles.buttons}>
-              {help.buttons.map((b) => (
+              {listed.map((b) => (
                 <button key={b.id} type="button" className={styles.entry}
                   onClick={(ev) => setEntry({ e: b, from: ev.currentTarget.getBoundingClientRect() })}>
                   <span>{t(b.title)}</span>

@@ -13,6 +13,10 @@ export type HelpEntry = {
   /** The permission the button's database function needs (access_list.code), any one of them, or OWNER for what only the
    *  owner may do. A login without it sees the button faded and the page's line "Your login can't: …" (allowed.ts). */
   needs?: string[];
+  /** Not listed in the help window (owner, 2026-12-13: "help explains only complicated buttons"): "window" when the button
+   *  opens a window, which explains itself from its own "?"; "plain" when its meaning is plain but its entry must stay (its
+   *  `needs` fades it for a login without the permission). The entry still names the window it opens (its title and line). */
+  unlisted?: "window" | "plain";
 };
 
 /** A whole page's help: only what matters (owner, 2026-11-27: "do not overwhelm the user"): what the page is for in one

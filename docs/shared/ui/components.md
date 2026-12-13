@@ -261,7 +261,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   In a window (`inWindow`, drawn by `Modal` from its `help` prop) it is a plain 32x30 `?` just before Close: it opens that
   window's own help (what the window is for, at most 2 steps, only its buttons), with Back to the window (CLAUDE.md
   section 7, EVERY WINDOW EXPLAINS ITSELF). The help windows themselves have no `?` and an open-book icon, never a
-  question mark (owner, 2026-12-08). A plain button carries `data-help="obvious"` and is not listed (PLAIN BUTTONS NEED NO HELP).
+  question mark (owner, 2026-12-08). A plain button carries `data-help="obvious"` and is not listed (PLAIN BUTTONS NEED NO HELP). An entry marked `unlisted` (it opens a window, or is plain but must stay
+  for its `needs`) is kept but not listed (HELP LISTS ONLY WHAT NEEDS EXPLAINING).
   The help's shape is `PageHelp` / `HelpEntry` in `help.ts`; every text is a translation key. Until its help has been
   opened once on the device, the "?" gently pulses (remembered per page, `PageHelp.page`).
   The top bar stays put when the page changes (only the content slides), so the "?" never rides along with a page
