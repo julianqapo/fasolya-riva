@@ -34,7 +34,7 @@ kitchen, what was paid, what is left, and closing it.
   paper got wet, the customer wants a copy, or the printer was off when they asked. The bill prints by itself when someone
   asks for it (Wants bill, or the customer's app) and the receipt when the bill closes; this button is only for again.
 - **The bill column (right):** "Bill — Table 5", then **Not sent yet** (each with how many; no "New" badge, since the heading already says it (owner, 2026-12-06: the same fact twice per dish is noise); tapping one opens
-  its window: − / +, a note for the kitchen with the saved notes as chips under it (a tap adds one: Settings, Notes),
+  its window: − / +, a note for the kitchen with the saved notes as chips under it (a tap adds one: Menu, Notes),
   Remove, Done), **In the kitchen** (each sent line with Cooking or Ready;
   tapping one opens **Cancel, not made** (stock goes back) or **Cancel, wasted** (stays used), with the warning that it
   cannot be undone), and **Money** (every payment, debt or write-off; a cancelled one stays struck through; tapping one

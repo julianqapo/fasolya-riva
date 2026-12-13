@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { MenuData, MenuPage, MenuProduct, MenuSection, MenuSort, Unit } from "@fasolya/services/menu";
+import type { SavedNote } from "@fasolya/services/settings";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { pickText, type LocalText } from "@fasolya/services/text";
 import { amountText, parseAmount, type Language } from "@fasolya/ui/i18n";
@@ -78,6 +79,33 @@ export function useMenu(t: T, language: Language) {
   const { session } = useSession();
   const menuLink = session?.business.slug ? placeLink(session.business.slug) : null;
   const [qrFrom, setQrFrom] = useState<DOMRect | null | false>(false);   // false = closed; else where it grows from
+  // the saved notes ("No onion"), waiters tap them on a dish and they print on the kitchen's ticket (moved here from Settings,
+  // owner 2026-12-13: they belong to the menu); read when their window opens, added and removed in it (manage_menu)
+  const [notesFrom, setNotesFrom] = useState<DOMRect | null | false>(false);
+  const [notes, setNotes] = useState<SavedNote[] | null>(null);
+  const [noteText, setNoteText] = useState("");
+  const [noteBusy, setNoteBusy] = useState<number | "add" | null>(null);   // the note being removed, or "add": one tap = one request
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const loadNotes = useCallback(async () => {
+    try { setNotes(await withTimeout(db.settings.notes())); setNoteError(null); }
+    catch (e) { setNoteError(errorKey(errorCode(e))); }
+  }, [db]);
+  const addNote = useCallback(async () => {
+    const text = noteText.trim();
+    if (!text) { setNoteError("error.NOTE_REQUIRED"); return; }
+    if (noteBusy !== null) return;
+    setNoteBusy("add"); setNoteError(null);
+    try { await withTimeout(db.settings.addNote(text)); setNoteText(""); toast(t("toast.note_added", { note: text })); await loadNotes(); }
+    catch (e) { setNoteError(errorKey(errorCode(e))); }   // the note stays in the field
+    finally { setNoteBusy(null); }
+  }, [noteText, noteBusy, db, toast, t, loadNotes]);
+  const removeNote = useCallback(async (n: SavedNote) => {
+    if (noteBusy !== null) return;
+    setNoteBusy(n.id); setNoteError(null);
+    try { await withTimeout(db.settings.removeNote(n.id)); toast(t("toast.note_removed", { note: n.text })); await loadNotes(); }
+    catch (e) { setNoteError(errorKey(errorCode(e))); }
+    finally { setNoteBusy(null); }
+  }, [noteBusy, db, toast, t, loadNotes]);
   const copyMenuLink = useCallback(async () => {
     if (!menuLink) return;
     try { await navigator.clipboard.writeText(menuLink); toast(t("toast.copied")); }
@@ -313,6 +341,9 @@ export function useMenu(t: T, language: Language) {
     switching, toggleActive,
     sectionForm, openSection, setSectionName, saveSection, closeSection: () => setSectionForm(null), sectionProblem,
     removing, removingName, askRemove, confirmRemove, cancelRemove: () => setRemoving(null), removeProblem, name, photos,
+    notesOpen: notesFrom !== false, notesFrom: notesFrom || null, notes, noteText, noteBusy, noteError,
+    openNotes: (from: DOMRect | null) => { setNotesFrom(from); setNoteText(""); setNoteError(null); setNotes(null); void loadNotes(); },
+    closeNotes: () => setNotesFrom(false), setNoteText: (v: string) => { setNoteText(v); setNoteError(null); }, addNote, removeNote,
     menuLink, qrOpen: qrFrom !== false, qrFrom: qrFrom || null, openQr: (from: DOMRect | null) => setQrFrom(from), closeQr: () => setQrFrom(false),
     copyMenuLink, downloadQr,
   };

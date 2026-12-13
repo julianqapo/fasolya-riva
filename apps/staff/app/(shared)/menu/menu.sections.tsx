@@ -5,7 +5,7 @@
 // the chosen product in the detail column (its photos, its name in each language, its money, On sale, Remove, Change
 // price, Edit); and the windows (the product, a section, removing, adding a photo, one photo, the menu's QR code). Props in, callbacks out; no data access.
 import { AnimatePresence, m } from "motion/react";
-import { ImageOff, ImagePlus, ChefHat, ChevronDown, ChevronLeft, ChevronRight, Package, Pencil, Plus, TriangleAlert, Trash2, UtensilsCrossed, FolderPlus, Languages, Copy, Download, QrCode as QrIcon } from "lucide-react";
+import { ImageOff, ImagePlus, ChefHat, ChevronDown, ChevronLeft, ChevronRight, Package, Pencil, Plus, TriangleAlert, Trash2, UtensilsCrossed, FolderPlus, Languages, Copy, Download, MessageSquareText, X, QrCode as QrIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -26,6 +26,7 @@ import styles from "./menu.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { menuWindows } from "./menu.help.ts";
 import { BackLink } from "@fasolya/ui/components/BackLink";
+import { useViewOnly } from "@fasolya/ui/view-only";
 import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -41,6 +42,8 @@ export function TopTools({ t, s, search = true, add = true }: Pick<P, "t" | "s">
     <div className={styles.tools}>
       {search && <SearchField t={t} s={s} />}
       <MenuQrButton t={t} s={s} />
+      <Button className={styles.small} data-help="menu-notes" onClick={(e) => s.openNotes(e.currentTarget.getBoundingClientRect())}>
+        <Icon icon={MessageSquareText} />{t("notes.button")}</Button>
       <Button className={styles.small} data-help="section-add" onClick={(e) => s.openSection(null, e.currentTarget.getBoundingClientRect())}>
         <Icon icon={FolderPlus} />{t("section.add")}</Button>
       {add && <AddProduct t={t} s={s} />}
@@ -442,6 +445,36 @@ export function QrWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
         <div className={styles.qrBox}>{s.menuLink && <QrCode text={s.menuLink} label={t("qr.title")} size={220} />}</div>
         <p className={styles.qrLink} dir="ltr">{s.menuLink}</p>
         <p className={styles.hint}>{t("qr.hint")}</p>
+      </div>
+    </Modal>
+  );
+}
+
+/** The saved notes (owner, 2026-12-13: moved here from Settings): each as a chip with ✕ to remove it at once, and the field to
+ *  add one ("No onion"). Waiters tap them under a dish's note on the Bill; they print on the kitchen's ticket. */
+export function NotesWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
+  const viewOnly = useViewOnly();   // a hybrid business on its cloud address changes nothing (shared/ui/view-only.ts)
+  return (
+    <Modal help={{ of: menuWindows.windows.notes, t }} open={s.notesOpen} onClose={s.closeNotes} title={t("notes.title")} icon={MessageSquareText}
+      context={t("title")} closeLabel={t("close")} origin={s.notesFrom}>
+      <div className={styles.form}>
+        {s.notes === null ? (s.noteError ? null : <Skeleton height={40} radius={10} />)
+          : s.notes.length === 0 ? <p className={styles.hint}>{t("notes.empty")}</p> : (
+          <div className={styles.noteChips}>
+            {s.notes.map((n) => (
+              <span key={n.id} className={styles.noteChip}>{isolate(n.text)}
+                <button type="button" className={styles.noteX} data-help="note-remove" aria-label={t("notes.remove", { note: n.text })}
+                  disabled={viewOnly || s.noteBusy !== null} onClick={() => void s.removeNote(n)}><Icon icon={X} size={13} /></button>
+              </span>
+            ))}
+          </div>
+        )}
+        <form className={styles.noteAdd} onSubmit={(e) => { e.preventDefault(); void s.addNote(); }}>
+          <Input label={t("notes.note")} touch={touch} maxLength={100} value={s.noteText} onChange={(e) => s.setNoteText(e.target.value)} />
+          <Button type="submit" touch={touch} data-help="note-save" loading={s.noteBusy === "add"}>{t("notes.add")}</Button>
+        </form>
+        <p className={styles.hint}>{t("notes.hint")}</p>
+        <Reveal show={s.noteError !== null} gap={0}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} size={18} />{s.noteError ? t(s.noteError) : ""}</p></Reveal>
       </div>
     </Modal>
   );

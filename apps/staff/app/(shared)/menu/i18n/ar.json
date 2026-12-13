@@ -196,5 +196,22 @@
   "help.menu_qr.step.1": "اعرضه على الزبون، أو دعه يمسحه من الشاشة.",
   "help.menu_qr.step.2": "للطلب منه، يسجّل الزبون الدخول.",
   "help.qr_download.summary": "يحفظ رمز QR كصورة جاهزة للطباعة.",
-  "help.qr_download.step.1": "اطبعه لطاولاتك أو للكاونتر أو للواجهة."
+  "help.qr_download.step.1": "اطبعه لطاولاتك أو للكاونتر أو للواجهة.",
+  "notes.title": "الملاحظات المحفوظة",
+  "notes.empty": "لا ملاحظات محفوظة بعد. اكتب واحدة في الأسفل، مثل بدون بصل.",
+  "notes.remove": "إزالة {note}",
+  "notes.hint": "في الفاتورة، اضغط واحدة تحت ملاحظة الصنف لإضافتها.",
+  "notes.add": "أضف الملاحظة",
+  "notes.note": "الملاحظة",
+  "toast.note_added": "أُضيفت {note}",
+  "toast.note_removed": "أُزيلت {note}",
+  "error.NOTE_REQUIRED": "اكتب الملاحظة، مثل بدون بصل.",
+  "help.note_save.summary": "يحفظ الملاحظة.",
+  "help.note_save.step.1": "الملاحظة المحفوظة تبقى مرة واحدة.",
+  "help.note_remove.summary": "يزيل الملاحظة فوراً.",
+  "help.note_remove.step.1": "الأصناف المرسلة تبقيها.",
+  "notes.button": "الملاحظات",
+  "help.notes.summary": "ملاحظات سريعة يضغطها النادل على الطبق، مثل بدون بصل.",
+  "help.notes.step.1": "تُطبع على تذكرة المطبخ مع الطبق.",
+  "help.note_remove.title": "احذف ملاحظة"
 }

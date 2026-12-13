@@ -79,5 +79,11 @@ NAME_REQUIRED (checked before sending, and by the database), SECTION_REQUIRED, P
 NOT_FOUND (removed on another device: the menu refreshes), NEGATIVE_VALUE, INVALID_VALUE, NO_PERMISSION,
 SUBSCRIPTION_EXPIRED, STAFF_INACTIVE, TIMEOUT, OFFLINE; anything else UNKNOWN.
 
+## Saved notes (owner, 2026-12-13: moved here from Settings)
+**Notes** in the top bar opens the saved notes ("No onion") as chips, each with ✕ to remove it at once (remove_shortcut_order),
+and a field with **Add note** (add_shortcut_order, 1–100 characters; a note already saved is kept once). Both need
+`manage_menu`. On the Bill, a dish's note window shows them as chips; a tap adds the note to the dish, and it prints on the
+kitchen's ticket. Why here: the notes belong to the dishes, and the people who keep the menu keep them.
+
 ## Not yet
-Making another photo the main one (needs its own function). Saved notes live on Settings (Notes).
+Making another photo the main one (needs its own function).

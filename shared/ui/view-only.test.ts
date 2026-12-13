@@ -30,6 +30,6 @@ test("only the business location, the shop PC's approval, stopping a switch to i
 
 test("a page's own plain buttons that write read the view-only screen", () => {
   for (const p of ["apps/staff/app/(restaurant)/kitchen/kitchen.sections.tsx", "apps/staff/app/(restaurant)/floor/floor.sections.tsx",
-    "apps/staff/app/(restaurant)/bill/bill.windows.tsx", "apps/staff/app/(shared)/settings/settings.sections.tsx"])
+    "apps/staff/app/(restaurant)/bill/bill.windows.tsx", "apps/staff/app/(shared)/menu/menu.sections.tsx"])   // the notes' ✕ moved from Settings to the Menu (2026-12-13)
     assert.match(src(p), /disabled=\{viewOnly \|\|/, p);
 });

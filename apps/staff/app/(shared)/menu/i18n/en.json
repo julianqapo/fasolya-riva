@@ -188,5 +188,22 @@
   "help.menu_qr.step.1": "Show it to a customer, or let them scan it from the screen.",
   "help.menu_qr.step.2": "To order from it, the customer signs in.",
   "help.qr_download.summary": "Saves the QR code as an image, ready to print.",
-  "help.qr_download.step.1": "Print it for your tables, the counter or the window."
+  "help.qr_download.step.1": "Print it for your tables, the counter or the window.",
+  "notes.title": "Saved notes",
+  "notes.empty": "No saved notes yet. Write one below, like No onion.",
+  "notes.remove": "Remove {note}",
+  "notes.hint": "On the Bill, tap one under a dish's note to add it.",
+  "notes.add": "Add note",
+  "notes.note": "Note",
+  "toast.note_added": "{note} added",
+  "toast.note_removed": "{note} removed",
+  "error.NOTE_REQUIRED": "Write the note, like No onion.",
+  "help.note_save.summary": "Saves the note.",
+  "help.note_save.step.1": "A note already saved is kept once.",
+  "help.note_remove.summary": "Removes the note at once.",
+  "help.note_remove.step.1": "Dishes already sent keep it.",
+  "notes.button": "Notes",
+  "help.notes.summary": "Quick notes waiters tap on a dish, like No onion.",
+  "help.notes.step.1": "They print on the kitchen's ticket with the dish.",
+  "help.note_remove.title": "Remove a note"
 }

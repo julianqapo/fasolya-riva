@@ -54,9 +54,6 @@ const entries: HelpEntry[] = [
       warnings: ["shoppc.back_lost"], needs: [OWNER] },
     { id: "pc-back-confirm", title: "shoppc.back", summary: "help.pc_back.summary", steps: ["help.pc_back.step.1", "help.pc_back.step.2"],
       warnings: ["shoppc.back_lost"], needs: [OWNER] },
-    { id: "note-add", title: "note_short", summary: "help.note_add.summary", steps: ["help.note_add.step.1"], needs: ["manage_menu"] },
-    { id: "note-save", title: "notes.add", summary: "help.note_save.summary", steps: ["help.note_save.step.1"], needs: ["manage_menu"] },
-    { id: "note-remove", title: "notes.title", summary: "help.note_remove.summary", steps: ["help.note_remove.step.1"], needs: ["manage_menu"] },
     tableHelp,
     installHelp,
     sidebarHelp,
@@ -70,7 +67,7 @@ const win = (name: string, opener: string, ids: string[]): PageHelp => {
   return { page: `settings/${name}`, title: o.title, purpose: o.summary, steps: [], notes: [], buttons: pick(ids) };
 };
 /** Buttons drawn only inside a window: explained by that window's "?", not the page's. */
-const onlyInWindows = new Set(["city-change", "city-pick", "close-confirm", "currency-delete-confirm", "locate", "location-save", "note-save", "pc-approve-confirm", "pc-back-confirm", "pc-move-confirm", "pc-switch-confirm", "pc-update-confirm", "pos-reset-save", "rate-way", "pay-save", "pay-mode", "pay-provider", "pay-apply"]);
+const onlyInWindows = new Set(["city-change", "city-pick", "close-confirm", "currency-delete-confirm", "locate", "location-save", "pc-approve-confirm", "pc-back-confirm", "pc-move-confirm", "pc-switch-confirm", "pc-update-confirm", "pos-reset-save", "rate-way", "pay-save", "pay-mode", "pay-provider", "pay-apply"]);
 
 export const settingsWindows = {
   windows: {
@@ -82,7 +79,6 @@ export const settingsWindows = {
     pos: win("pos", "pos-change", []),
     payment: win("payment", "pay-change", ["pay-provider", "pay-apply", "pay-mode", "pay-save"]),
     pos_reset: win("pos_reset", "pos-reset", ["pos-reset-save"]),
-    note: win("note", "note-add", ["note-save"]),
     pc_approve: win("pc_approve", "pc-approve", ["pc-approve-confirm"]),
     pc_update: win("pc_update", "pc-update", ["pc-update-confirm"]),
     pc_move: win("pc_move", "pc-move", ["pc-move-confirm"]),

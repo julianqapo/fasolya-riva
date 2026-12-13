@@ -138,7 +138,7 @@ export function useBill(t: T, language: string) {
   }, [db, id]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => db.bills.watch(() => { void load(true); }), [db, load]);
-  // the saved notes ("no onion") a waiter taps under a dish's note (Settings, Notes); none if they cannot be read
+  // the saved notes ("no onion") a waiter taps under a dish's note (Menu, Notes); none if they cannot be read
   const [savedNotes, setSavedNotes] = useState<string[]>([]);
   useEffect(() => { void withTimeout(db.settings.notes()).then((n) => setSavedNotes(n.map((x) => x.text)), () => setSavedNotes([])); }, [db]);
   // the menu beside an open bill, loaded with it (once)

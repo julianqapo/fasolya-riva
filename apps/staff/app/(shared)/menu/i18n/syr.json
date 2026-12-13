@@ -186,5 +186,22 @@
   "help.menu_qr.step.1": "ܚܘܝ ܠܗ ܠܙܒܘܢܐ، ܐܘ ܫܒܘܩ ܕܢܒܨܐ ܠܗ ܡܢ ܡܚܙܝܬܐ.",
   "help.menu_qr.step.2": "ܠܡܦܩܕ ܡܢܗ، ܙܒܘܢܐ ܥܐܠ.",
   "help.qr_download.summary": "ܢܛܪ ܪܘܫܡܐ QR ܐܝܟ ܨܘܪܬܐ، ܡܛܝܒܐ ܠܛܒܥܐ.",
-  "help.qr_download.step.1": "ܛܒܘܥ ܠܗ ܠܦܬܘܪ̈ܐ ܕܝܠܟ ܐܘ ܠܟܘܬܐ."
+  "help.qr_download.step.1": "ܛܒܘܥ ܠܗ ܠܦܬܘܪ̈ܐ ܕܝܠܟ ܐܘ ܠܟܘܬܐ.",
+  "notes.title": "ܡܥܝܪ̈ܢܘܬܐ ܢܛܝܪ̈ܬܐ",
+  "notes.empty": "ܠܐ ܡܥܝܪ̈ܢܘܬܐ ܢܛܝܪ̈ܬܐ ܥܕܟܝܠ. ܟܬܘܒ ܚܕܐ ܠܬܚܬ، ܐܝܟ ܕܠܐ ܒܨܠܐ.",
+  "notes.remove": "ܫܩܘܠ {note}",
+  "notes.hint": "ܒܦܬܩܐ، ܩܪܘܫ ܚܕܐ ܬܚܬ ܡܥܝܪܢܘܬܐ ܕܡܢܬܐ ܕܬܘܣܦܝܗ.",
+  "notes.add": "ܐܘܣܦ ܡܥܝܪܢܘܬܐ",
+  "notes.note": "ܡܥܝܪܢܘܬܐ",
+  "toast.note_added": "{note} ܐܬܬܘܣܦܬ",
+  "toast.note_removed": "{note} ܐܫܬܩܠܬ",
+  "error.NOTE_REQUIRED": "ܟܬܘܒ ܡܥܝܪܢܘܬܐ، ܐܝܟ ܕܠܐ ܒܨܠܐ.",
+  "help.note_save.summary": "ܢܛܪ ܡܥܝܪܢܘܬܐ.",
+  "help.note_save.step.1": "ܡܥܝܪܢܘܬܐ ܢܛܝܪܬܐ ܦܝܫܐ ܚܕ ܙܒܢ.",
+  "help.note_remove.summary": "ܫܩܠ ܡܥܝܪܢܘܬܐ ܡܚܕܐ.",
+  "help.note_remove.step.1": "ܡܢ̈ܘܬܐ ܕܐܫܬܕܪ ܢܛܪܢ ܠܗ.",
+  "notes.button": "ܡܥܝܪ̈ܢܘܬܐ",
+  "help.notes.summary": "ܡܥܝܪ̈ܢܘܬܐ ܩܠܝܠ̈ܬܐ ܕܡܫܡܫܢܐ ܩܪܫ ܥܠ ܡܐܟܘܠܬܐ، ܐܝܟ ܕܠܐ ܒܨܠܐ.",
+  "help.notes.step.1": "ܡܬܛܒܥܢ ܥܠ ܦܬܩܐ ܕܡܛܒܚܐ ܥܡ ܡܐܟܘܠܬܐ.",
+  "help.note_remove.title": "ܥܛܝ ܡܥܝܪܢܘܬܐ"
 }

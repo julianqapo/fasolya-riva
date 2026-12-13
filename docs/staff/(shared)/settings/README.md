@@ -10,8 +10,14 @@ find it by it), the owner's own username and password login, the saved order not
 
 ## What the owner sees and does
 As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
-- **Top bar:** **Currencies / Business / Notes** (Apple's segmented switch), with **+ Currency** or **+ Note** at its end (the
-  phone: the switch under the large title, the add button in the action bar at the bottom, owner, 2026-12-06). Why three parts: one page with all of it would scroll; each part fits the screen.
+- **Top bar:** four tabs (owner, 2026-12-13; Apple's segmented switch): **General / Preferences / Currencies / Payments**,
+  with **+ Currency** at its end on Currencies (the phone: the switch under the large title, the add button in the action bar
+  at the bottom, owner, 2026-12-06). General opens first. Why tabs: one page with all of it would scroll; each part fits the
+  screen. (Replaced 2026-12-13: Currencies / Business / Notes; the saved notes moved to the Menu page, Payments got its own
+  tab, and the theme, language and notifications are also under Preferences.)
+- **Preferences** (owner, 2026-12-13): the person's own theme (Light, Dark, Automatic) and language and "Notifications on
+  this device", the same shared parts as in the user card's window (AppearanceCard, PushSwitch), in one card. They are the
+  person's own, so they work on a view-only screen too.
 - **Currencies:** the shared Table (Currency, Symbol, Rate read the natural way: "1 USD = 1,310 IQD", "—" for the base currency, which has
   no rate; Base or Off at the end: owner, 2026-12-07, "Base" was written twice in one row; on the tablet and phone the base's
   line says "All totals are in IQD"), sorted by the heading tapped, 50 at a time; "2 of 2 currencies" under it. A switched-off one is faded.
@@ -39,7 +45,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   not drawn on the shop PC's address (the shop PC cannot read it). Why on by default (owner, 2026-12-12; replaced the same
   day: off until turned on): a new place is found in Google from its first day; a place that takes orders only from its
   regulars turns it off. Example: Riva signs up, and "Riva Erbil" in Google finds go.fasolya.com/riva.
-- **Business:** three small cards, each changed in its window (ADD AND CHANGE IN A WINDOW), then **Close the business**
+- **General:** where the business is, the owner's POS login, the link, the shop PC, each changed in its window (ADD AND CHANGE IN A WINDOW), then **Close the business**
   set apart in red ("Everything is kept; no one can sell any more"; moved here from under the currencies). Its window's
   **Close it for good** stays faded until the word is typed (owner, 2026-12-07: lit before, it looked like one tap closes):
   - Where the business is (BUSINESS DIRECTORY RULE): city, street, building, directions, map point set or not; until it is
@@ -136,9 +142,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     PC installs): the owner is told by a line on every screen of the shop PC's address (`apps/staff/app/update-notice.tsx`). The window closes on "Updating: the shop PC is starting the
     new version" (for a business that works on the cloud the PC first asks the cloud who the owner is, so without internet it
     says "The cloud can't be reached"); the PC answers before it stops, so the owner never sees "no connection" for an update that is starting.
-- **Notes:** the saved order notes ("No onion") as chips, each with ✕ to remove it at once (remove_shortcut_order);
-  **+ Note** opens its window (add_shortcut_order, 1–100 characters; a note already saved is kept once). Both need
-  `manage_menu`. On the Bill, a dish's note window shows them as chips: a tap adds the note to the dish.
+- **Payments** (owner, 2026-12-13): the Online payments card on its own tab (above); on the shop PC's address, one line
+  that payments are set on the cloud address.
 
 ## Each device
 Large screen: the table, its legend and closing the business beside the currency picked (340px column). Tablet: the
@@ -147,9 +152,9 @@ Measured with no page scroll at 390×844, 820×1180 and 1180×820, on each of th
 
 ## Answers
 INVALID_VALUE, NOT_FOUND, CURRENCY_LOCKED, BASE_CURRENCY_DELETE, CURRENCY_IN_USE, CURRENCY_HAS_MONEY, REAUTH_NEEDED, LOGIN_AGAIN, and the
-page's own RATE_REQUIRED, CODE_REQUIRED, CONFIRM_REQUIRED; for Business and Notes LOCATION_TOO_FAR, BUSINESS_CLOSED,
+page's own RATE_REQUIRED, CODE_REQUIRED, CONFIRM_REQUIRED; for General and Payments LOCATION_TOO_FAR, BUSINESS_CLOSED,
 WEAK_PASSWORD, USERNAME_TAKEN, SERVER_NOT_PENDING, SERVER_ELSEWHERE, CLOUD_ONLY and the page's own CITY_REQUIRED, STREET_REQUIRED, NAME_REQUIRED, PASSWORD_REQUIRED,
-NOTE_REQUIRED, GPS_DENIED, GPS_FAILED; plus the shared ones; anything else UNKNOWN.
+GPS_DENIED, GPS_FAILED; plus the shared ones; anything else UNKNOWN.
 
 **2026-12-01:** the rate line ("1 USD = 1.39 CAD") and a currency's symbol ("CA$") are isolated, so they keep their order
 inside Arabic, Syriac and Kurdish text. Why: unisolated they read "USD = 1.39 CAD 1" and "$CA".

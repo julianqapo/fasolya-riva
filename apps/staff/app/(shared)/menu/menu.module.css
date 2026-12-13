@@ -123,3 +123,15 @@
 /* the menu's QR window: the code centred, the link under it whole (it wraps, never cut: STRICT SCREEN RULES 14) */
 .qrBox { display: grid; place-items: center; }
 .qrLink { margin: 0; text-align: center; font-size: 14px; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+
+/* the saved notes' window (owner, 2026-12-13): the notes as chips, each with its ✕; the field and Add on one row */
+.noteChips { display: flex; flex-wrap: wrap; gap: 8px; }
+.noteChip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding-inline: 12px 4px; border-radius: 999px;
+  border: 1px solid var(--border-hairline); background: var(--bg-card); font-size: 14px; overflow-wrap: anywhere; }
+.noteX { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: transparent;
+  color: var(--text-secondary); cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .noteX:hover { background: var(--bg-canvas); color: var(--text-primary); } }
+.noteX:disabled { opacity: 0.4; cursor: default; }
+.noteX:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.noteAdd { display: flex; align-items: flex-end; gap: 8px; }
+.noteAdd > :first-child { flex: 1; min-width: 0; }

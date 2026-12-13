@@ -103,6 +103,9 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-13, Settings tabs and the Menu's saved notes (owner): `ui-sweep.js` on Settings' four tabs (General, Preferences,
+Currencies, Payments) and the Menu's Saved notes window (four notes, one in Arabic), signed in as Riva's owner on the local
+development cloud, at 390×844, 768×1024, 1280×800 and 1920×1080, in English and Arabic: no fault. Not checked: dark theme.
 2026-12-13, Kitchen sections (owner): `ui-sweep.js` on the Kitchen with five menu sections (made by the owner through
 addSection) and two bills, signed in as Riva's owner on the local development cloud, with all sections and with one chosen, at
 360×600, 390×844, 768×1024, 1024×768, 1280×800 and 1920×1080, in English and Arabic: no fault. Found and fixed by eye: on the

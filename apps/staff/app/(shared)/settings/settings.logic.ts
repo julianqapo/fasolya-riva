@@ -24,7 +24,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
 const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "LOCATION_TOO_FAR", "BUSINESS_CLOSED", "WEAK_PASSWORD", "USERNAME_TAKEN", "CITY_REQUIRED",
-  "STREET_REQUIRED", "NAME_REQUIRED", "PASSWORD_REQUIRED", "NOTE_REQUIRED", "GPS_DENIED", "GPS_FAILED", "CURRENCY_LOCKED", "BASE_CURRENCY_DELETE", "CURRENCY_IN_USE", "CURRENCY_HAS_MONEY", "REAUTH_NEEDED", "LOGIN_AGAIN",
+  "STREET_REQUIRED", "NAME_REQUIRED", "PASSWORD_REQUIRED", "GPS_DENIED", "GPS_FAILED", "CURRENCY_LOCKED", "BASE_CURRENCY_DELETE", "CURRENCY_IN_USE", "CURRENCY_HAS_MONEY", "REAUTH_NEEDED", "LOGIN_AGAIN",
   "RATE_REQUIRED", "CODE_REQUIRED", "CONFIRM_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED",
   "SERVER_NOT_PENDING", "SERVER_ELSEWHERE", "SWITCH_FINISHED", "SWITCH_BUSY", "CLOUD_ONLY", "OWNER_ONLY", "NO_UPDATE", "CLOUD_UNREACHABLE", "UPDATE_BAD_SIGNATURE", "UPDATE_BAD_PACKAGE", "UPDATE_POSTGRES_FAILED",
   "UPDATE_NOT_FOUND", "UPDATE_DISK_FULL", "UPDATE_NOT_SAVED",
@@ -33,11 +33,14 @@ const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "LOCATION_TOO_FAR", "BUSINESS_CLOSE
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 type Win = { kind: "currency"; currency: SettingsCurrency | null } | { kind: "remove"; currency: SettingsCurrency }
-  | { kind: "rate"; currency: SettingsCurrency } | { kind: "close" } | { kind: "location" } | { kind: "pos" } | { kind: "note" }
+  | { kind: "rate"; currency: SettingsCurrency } | { kind: "close" } | { kind: "location" } | { kind: "pos" }
   | { kind: "approve_pc" } | { kind: "switch_pc" } | { kind: "move_pc" } | { kind: "back_pc" } | { kind: "pos_reset" } | { kind: "update_pc" }
   | { kind: "payment" };
 /** The three parts of Settings, a switch in the top bar (as designed in parked/apple-design/studio.html). */
-export type Part = "currencies" | "business" | "notes";
+/** The four tabs (owner, 2026-12-13): General (where the business is, the POS login, the link, the shop PC, closing it),
+ *  Preferences (theme, language, notifications on this device), Currencies, Payments. The saved notes moved to the Menu page.
+ *  (Replaced: Currencies, Business, Notes.) */
+export type Part = "general" | "preferences" | "currencies" | "payments";
 
 /** The three providers in the order the owner sees them (0299), their names (brand names, never translated), and the fields
  *  each one gives at its contract, with the shapes the database checks (fn_payment_gateway_settings_ok). */
@@ -68,19 +71,17 @@ export function useSettings(t: T) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [form, setForm] = useState({ code: "", symbol: "", isActive: true, rate: "", direction: "base_per_unit" as RateDirection, confirm: "" });
-  // the Business and Notes parts
-  const [part, setPart] = useState<Part>("currencies");
+  // the General and Payments parts
+  const [part, setPart] = useState<Part>("general");
   const [biz, setBiz] = useState<BusinessSettings | null>(null);
   const [bizError, setBizError] = useState<string | null>(null);
   const [loc, setLoc] = useState({ search: "", city: null as City | null, street: "", unit: "", directions: "", latitude: null as number | null,
     longitude: null as number | null, locating: false });
   const [cities, setCities] = useState<City[]>([]);
   const [pos, setPos] = useState({ username: "", password: "" });
-  const [noteText, setNoteText] = useState("");
   // the ZainCash window: test server or live, the client id, and a new secret (empty keeps the saved one)
   // the window's provider and what the owner types: the provider's fields (PAY_FIELDS) and its secret
   const [pay, setPay] = useState({ provider: "zaincash" as PaymentProvider, testMode: true, fields: {} as Record<string, string>, secret: "" });
-  const [removing, setRemoving] = useState<number | null>(null);
   // the Shop PC card (SERVER APPROVAL RULE): its own load, so a refusal on the shop PC's address (CLOUD_ONLY) leaves the rest
   const [pc, setPc] = useState<ShopPcStatus | null>(null);
   const [pcError, setPcError] = useState<string | null>(null);
@@ -128,7 +129,7 @@ export function useSettings(t: T) {
   }, []);
   const close = useCallback(() => setWin(null), []);
 
-  // ── the Business and Notes parts ──
+  // ── the General and Payments parts ──
   const loadPc = useCallback(async () => {
     setPcError(null);
     void withTimeout(db.shopPc.pcVersion()).then(setPcVer, () => setPcVer(null));
@@ -147,20 +148,19 @@ export function useSettings(t: T) {
     void loadPc();
     try { setBiz(await withTimeout(db.settings.business())); } catch (e) { setBizError(errorKey(errorCode(e))); }
   }, [db, loadPc]);
-  useEffect(() => { if (part !== "currencies" && !biz) void loadBiz(); }, [part, biz, loadBiz]);
+  useEffect(() => { if ((part === "general" || part === "payments") && !biz) void loadBiz(); }, [part, biz, loadBiz]);
   // the cities matching what is typed (a pause first, so each letter is not a request)
   useEffect(() => {
     if (win?.kind !== "location" || loc.city) return;
     const id = setTimeout(() => { void withTimeout(db.settings.cities(loc.search)).then(setCities, () => setCities([])); }, 250);
     return () => clearTimeout(id);
   }, [db, win?.kind, loc.search, loc.city]);
-  const openBiz = useCallback((kind: "location" | "pos" | "pos_reset" | "note" | "approve_pc" | "switch_pc" | "move_pc" | "back_pc" | "update_pc" | "payment", from: DOMRect | null) => {
+  const openBiz = useCallback((kind: "location" | "pos" | "pos_reset" | "approve_pc" | "switch_pc" | "move_pc" | "back_pc" | "update_pc" | "payment", from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin({ kind });
     const l = biz?.location;
     if (kind === "location") { setLoc({ search: "", city: l?.city ?? null, street: l?.street ?? "", unit: l?.unit ?? "", directions: l?.directions ?? "",
       latitude: null, longitude: null, locating: false }); setCities([]); }
     if (kind === "pos" || kind === "pos_reset") setPos({ username: biz?.posUsername ?? "", password: "" });
-    if (kind === "note") setNoteText("");
     if (kind === "payment") pickPay("zaincash");
   }, [biz]);   // eslint-disable-line react-hooks/exhaustive-deps -- pickPay reads the same biz
   // `ms`: how long to wait (a ZainCash check takes up to 25 seconds, the rest 10)
@@ -238,18 +238,6 @@ export function useSettings(t: T) {
     catch (e) { toast(t(errorKey(errorCode(e)))); }
     finally { await loadBiz(); setPaySwitching(null); }
   }, [paySwitching, db, toast, t, loadBiz]);
-  const saveNote = useCallback(async () => {
-    if (!noteText.trim()) return setProblem("NOTE_REQUIRED");
-    await runBiz(() => db.settings.addNote(noteText), t("toast.note_added", { note: noteText.trim() }));
-  }, [noteText, runBiz, db, t]);
-  // a note goes at once, as the studio's ✕ on its chip; one at a time
-  const removeNote = useCallback(async (id: number, text: string) => {
-    if (removing !== null) return;
-    setRemoving(id);
-    try { await withTimeout(db.settings.removeNote(id)); toast(t("toast.note_removed", { note: text })); }
-    catch (e) { toast(t(errorKey(errorCode(e)))); }
-    finally { await loadBiz(); setRemoving(null); }
-  }, [removing, db, toast, t, loadBiz]);
   // the Shop PC: approve exactly the PC shown (another may have asked since: SERVER_NOT_PENDING, and the card is read again),
   // say no to it, or switch the business to the approved one
   const approvePc = useCallback(async () => {
@@ -364,7 +352,6 @@ export function useSettings(t: T) {
     part, setPart, biz, bizError, retryBiz: () => void loadBiz(), openBiz, listing, setInSearch,
     loc, setLoc: <K extends keyof typeof loc>(k: K, v: (typeof loc)[K]) => { setLoc((l) => ({ ...l, [k]: v })); setProblem(null); }, cities, locate, saveLocation,
     pos, posChecks: passwordChecks(pos.password), setPos: <K extends keyof typeof pos>(k: K, v: (typeof pos)[K]) => { setPos((p) => ({ ...p, [k]: v })); setProblem(null); }, savePos, savePosReset,
-    noteText, setNoteText: (v: string) => { setNoteText(v); setProblem(null); }, saveNote, removeNote, removing,
     pc, pcError, approvePc, rejectPc, switchPc, movePc, cancelMove, backPc, pcVer, updatePc,
     savedPay, pay, pickPay, setPay: <K extends keyof typeof pay>(k: K, v: (typeof pay)[K]) => { setPay((p) => ({ ...p, [k]: v })); setProblem(null); },
     setPayField: (k: string, v: string) => { setPay((p) => ({ ...p, fields: { ...p.fields, [k]: v } })); setProblem(null); },

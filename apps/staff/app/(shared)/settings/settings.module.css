@@ -104,3 +104,7 @@
 /* one provider's account on the Online payments card (0299): its lines, its switch, its two buttons; a hairline between two */
 .payAccount { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-hairline); }
 .payAccount > b { font-size: 14px; font-weight: 600; }
+
+/* the Preferences part (owner, 2026-12-13): the theme, the language and this device's notifications in one card, as in the
+   user card's window */
+.prefs { display: flex; flex-direction: column; gap: 12px; max-width: 480px; padding: 16px; border-radius: 12px; background: var(--bg-card); }

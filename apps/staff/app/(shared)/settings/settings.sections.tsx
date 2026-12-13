@@ -26,6 +26,10 @@ import { Switch } from "@fasolya/ui/components/Switch";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
 import { formatDateTime, formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
 import type { SettingsCurrency } from "@fasolya/services/settings";
+import { AppearanceCard } from "@fasolya/ui/components/AppearanceCard";
+import { PushSwitch, type PushSwitchProps } from "@fasolya/ui/components/PushSwitch";
+import { useT } from "@fasolya/ui/language";
+import { ViewOnlyProvider } from "@fasolya/ui/view-only";
 import { errorKey, PAY_FIELDS, PAY_NAMES, PAY_PROVIDERS, type Part, type SettingsState } from "./settings.logic.ts";
 
 /** Where each provider takes a business's application (the window's Apply link). */
@@ -237,15 +241,10 @@ export function SettingsWindows({ t, s, touch }: P) {
 
 /** Currencies, Business, Notes: the three parts of Settings, as Apple's segmented switch. */
 export function PartStrip({ t, s }: Pick<P, "t" | "s">) {
-  return <TileStrip label={t("part.label")} data-help="part" tiles={(["currencies", "business", "notes"] as const).map((x) => ({ id: x, label: t(`part.${x}`) }))}
+  return <TileStrip label={t("part.label")} data-help="part" tiles={(["general", "preferences", "currencies", "payments"] as const).map((x) => ({ id: x, label: t(`part.${x}`) }))}
     selected={s.part} onPick={(id) => s.setPart(id as Part)} />;
 }
 
-/** + Note: small, at the end of the top bar while Notes is shown. */
-export function AddNote({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
-  return <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="note-add" onClick={(e) => s.openBiz("note", e.currentTarget.getBoundingClientRect())}>
-    <Icon icon={Plus} />{t("note_short")}</Button>;
-}
 
 /** A city's name in the person's language (English when it has none there), with its province. */
 const cityName = (c: City, language: Language) => (language === "en" ? c.name.en : c.name[language] || c.name.en);
@@ -263,13 +262,20 @@ function Card({ icon, title, lines, extra, children }: { icon: typeof MapPin; ti
   );
 }
 
-/** The Business part: where the business is (customers find it by it), the owner's POS login, and closing the business,
- *  set apart in red. Each is changed in its window. */
-export function BusinessPart({ t, language, s, touch }: P) {
+/** Loading or failed, the same for the two parts that read the business (General, Payments). */
+function bizState({ t, s, touch }: Pick<P, "t" | "s" | "touch">, shapes: number) {
   if (s.bizError && !s.biz) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.bizError)}</p>
     {retryHelps(s.bizError) && <Button touch={touch} data-help="obvious" onClick={s.retryBiz}>{t("retry")}</Button>}</div>;
-  if (!s.biz) return <div className={styles.cards}>{[0, 1].map((i) => <Skeleton key={i} height={150} radius={12} />)}</div>;
-  const viewOnly = useViewOnly();   // a hybrid business on its cloud address (shared/ui/view-only.ts)
+  if (!s.biz) return <div className={styles.cards}>{Array.from({ length: shapes }, (_, i) => <Skeleton key={i} height={150} radius={12} />)}</div>;
+  return null;
+}
+
+/** The General part (owner, 2026-12-13): where the business is (customers find it by it), the owner's POS login, the link
+ *  with Copy and "Show in Google", the shop PC, and closing the business, set apart in red. Each is changed in its window. */
+export function GeneralPart({ t, language, s, touch }: P) {
+  const viewOnly = useViewOnly();   // a hybrid business on its cloud address (shared/ui/view-only.ts); first, never skipped
+  const state = bizState({ t, s, touch }, 3);
+  if (state || !s.biz) return state;
   const l = s.biz.location;
   return (
     <div className={styles.partBody}>
@@ -299,10 +305,39 @@ export function BusinessPart({ t, language, s, touch }: P) {
           </>}>
           <Button touch={touch} viewOnlyOk data-help="link-copy" onClick={() => s.copyLink()}>{t("link.copy")}</Button>
         </Card>}
-        {s.biz.payments !== null && <PaymentsCard t={t} language={language} s={s} touch={touch} />}
         <ShopPcCard t={t} language={language} s={s} touch={touch} />
       </div>
       <DangerZone t={t} s={s} touch={touch} />
+    </div>
+  );
+}
+
+/** The Payments part (owner, 2026-12-13): the business's own ZainCash, FastPay and Qi Card accounts; on the shop PC's
+ *  address, or for a login that cannot read them, one line on where they are set. */
+export function PaymentsPart({ t, language, s, touch }: P) {
+  const state = bizState({ t, s, touch }, 1);
+  if (state || !s.biz) return state;
+  return (
+    <div className={styles.partBody}>
+      {s.biz.payments !== null ? <div className={styles.cards}><PaymentsCard t={t} language={language} s={s} touch={touch} /></div>
+        : <div className={styles.empty}><Icon icon={Wallet} /><p>{t("pay.cloud_only")}</p></div>}
+    </div>
+  );
+}
+
+/** The Preferences part (owner, 2026-12-13): the person's own theme and language and this device's notifications, the same
+ *  ones as in the user card's window (shared AppearanceCard and PushSwitch), so they are found where people look for them.
+ *  They are the person's own, so they work on a view-only screen too. */
+export function PreferencesPart({ notifications }: { notifications: PushSwitchProps }) {
+  const shared = useT();
+  return (
+    <div className={styles.partBody}>
+      <ViewOnlyProvider value={false}>
+        <section className={styles.prefs}>
+          <AppearanceCard t={shared} />
+          <PushSwitch {...notifications} />
+        </section>
+      </ViewOnlyProvider>
     </div>
   );
 }
@@ -436,33 +471,8 @@ function PaymentsCard({ t, language, s, touch }: P) {
   );
 }
 
-/** The Notes part: the saved order notes as chips, each with ✕ to remove it at once. */
-export function NotesPart({ t, s, touch }: P) {
-  const viewOnly = useViewOnly();   // a hybrid business on its cloud address changes nothing (shared/ui/view-only.ts)
-  if (s.bizError && !s.biz) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.bizError)}</p>
-    {retryHelps(s.bizError) && <Button touch={touch} data-help="obvious" onClick={s.retryBiz}>{t("retry")}</Button>}</div>;
-  if (!s.biz) return <div className={styles.partBody}><Skeleton height={120} radius={12} /></div>;
-  return (
-    <div className={styles.partBody}>
-      <section className={styles.card}>
-        <h2 className={styles.cardTitle}><Icon icon={MessageSquareText} size={14} />{t("notes.title")}</h2>
-        {s.biz.notes.length === 0 ? <p className={styles.hint}>{t("notes.empty")}</p> : (
-          <div className={styles.chips}>
-            {s.biz.notes.map((n) => (
-              <span key={n.id} className={styles.chip}>{isolate(n.text)}
-                <button type="button" className={styles.chipX} data-help="note-remove" aria-label={t("notes.remove", { note: n.text })}
-                  disabled={viewOnly || s.removing !== null} onClick={() => void s.removeNote(n.id, n.text)}><Icon icon={X} size={13} /></button>
-              </span>
-            ))}
-          </div>
-        )}
-        <p className={styles.hint}>{t("notes.hint")}</p>
-      </section>
-    </div>
-  );
-}
 
-/** The windows of the Business and Notes parts: where the business is, the owner's POS login, a new note. */
+/** The windows of the General and Payments parts: where the business is, the owner's POS login, a payment account. */
 export function BusinessWindows({ t, language, s, touch }: P) {
   const w = s.win;
   return (
@@ -558,14 +568,6 @@ export function BusinessWindows({ t, language, s, touch }: P) {
         </div>
       </Modal>
 
-      <Modal help={{ of: settingsWindows.windows.note, t }} open={w?.kind === "note"} onClose={s.close} title={t("notes.new")} icon={MessageSquareText} context={t("title")} closeLabel={t("close")} origin={s.origin}
-        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="note-save" onClick={() => void s.saveNote()}>{t("notes.add")}</Button>}>
-        <div className={styles.form}>
-          <Input label={t("notes.note")} touch={touch} maxLength={100} value={s.noteText} onChange={(e) => s.setNoteText(e.target.value)} />
-          <p className={styles.hint}>{t("notes.limit")}</p>
-          <Problem t={t} code={s.problem} />
-        </div>
-      </Modal>
       <Modal help={{ of: settingsWindows.windows.pc_approve, t }} open={w?.kind === "approve_pc"} onClose={s.close} title={t("shoppc.approve_title")} icon={Server} tone={s.pc?.hasServer ? "danger" : undefined}
         context={t("shoppc.title")} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} viewOnlyOk loading={s.busy} data-help="pc-approve-confirm" onClick={() => void s.approvePc()}>
