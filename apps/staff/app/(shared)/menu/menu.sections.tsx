@@ -436,9 +436,9 @@ export function SectionsWindow({ t, language, s, touch }: P) {
       </div>}>
       {s.sections.length === 0
         ? <p className={styles.hint}>{t("sections.empty")}</p>
-        : <div className={styles.inset}>
+        : <div className={styles.choices}>
             {s.sections.map((x) => (
-              <button key={x.id} type="button" className={styles.insetRow} data-help="section-open"
+              <button key={x.id} type="button" className={styles.choice} data-help="section-open"
                 onClick={(e) => s.openSection(x, e.currentTarget.getBoundingClientRect())}>
                 <span className={styles.rowText}><span className={styles.cellName}>{isolate(s.name(x.name))}</span>
                   <span className={styles.subCell}>{t("sections.count", { n: x.count })}</span></span>
