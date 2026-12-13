@@ -10,13 +10,13 @@
 -- OUTPUT:    {...}
 -- TABLES:    business_sync, business (update), log (insert); every synced table and its id counter (fn_move_cloud_counters)
 -- LOCKS:     the business lock (fn_staff_login), then the rows; every synced table for a moment (fn_move_cloud_counters)
--- CHECKS:    owner only, from the owner's email login made in the last 10 minutes (an email code, 0186)
---            (REAUTH_NEEDED, OWNER REAUTH RULE: a POS login is refused); a switch to hybrid in progress (INVALID_VALUE)
+-- CHECKS:    owner only, from the owner's email login at any time (an email code, 0186; 0313: no longer the last 10 minutes)
+--            (EMAIL_LOGIN_NEEDED, OWNER REAUTH RULE: a POS login is refused); a switch to hybrid in progress (INVALID_VALUE)
 -- RECORD:    a Log row (0048)
 -- CALLED BY: settings (owner)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, REAUTH_NEEDED, INVALID_VALUE, SWITCH_BUSY (try again)
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, EMAIL_LOGIN_NEEDED, INVALID_VALUE, SWITCH_BUSY (try again)
 
 CREATE FUNCTION public.go_back_to_cloud()
 RETURNS jsonb
@@ -27,7 +27,7 @@ AS $$
 DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login(NULL, true);
-  PERFORM public.fn_owner_reauth();   -- OWNER REAUTH RULE: the owner's email login, password typed in the last 10 minutes
+  PERFORM public.fn_owner_reauth();   -- OWNER REAUTH RULE: the owner's email login, at any time (0313); never the POS login
 
   UPDATE public.business_sync SET switch_requested_to = NULL, id_local_server = NULL, updated_at = pg_catalog.now()
    WHERE id_business = l.o_id_business AND switch_requested_to = 'hybrid';

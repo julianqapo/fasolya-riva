@@ -231,7 +231,6 @@ export function SettingsWindows({ t, s, touch }: P) {
           <Icon icon={DoorClosed} />{t("close.confirm")}</Button>}>
         <div className={styles.form}>
           <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("close.what")}</p>
-          <p className={styles.hint}>{t("close.reauth")}</p>
           <Input label={t("close.type", { word: t("close.word") })} touch={touch} value={s.form.confirm} onChange={(e) => s.setForm("confirm", e.target.value)} />
           <Problem t={t} code={s.problem} />
         </div>
@@ -567,7 +566,6 @@ export function BusinessWindows({ t, language, s, touch }: P) {
             value={s.pos.password} onChange={(e) => s.setPos("password", e.target.value)} />
           <PasswordRules checks={s.posChecks} />
           <p className={styles.hint}>{t("pos.reset_when")}</p>
-          <p className={styles.hint}>{t("close.reauth")}</p>
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
@@ -579,7 +577,6 @@ export function BusinessWindows({ t, language, s, touch }: P) {
         <div className={styles.form}>
           <p className={styles.hint}>{s.pc?.pending?.requestedBy ? t("shoppc.approve_what", { name: s.pc.pending.requestedBy }) : t("shoppc.approve_mine")}</p>
           {s.pc?.hasServer && <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.approve_old")}</p>}
-          <p className={styles.hint}>{t("close.reauth")}</p>
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
@@ -603,7 +600,6 @@ export function BusinessWindows({ t, language, s, touch }: P) {
           <p className={styles.hint}>{t("shoppc.move_what")}</p>
           <p className={styles.hint}>{t("shoppc.move_pause")}</p>
           <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.move_after")}</p>
-          <p className={styles.hint}>{t("close.reauth")}</p>
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
@@ -616,7 +612,6 @@ export function BusinessWindows({ t, language, s, touch }: P) {
           <p className={styles.hint}>{t("shoppc.back_what")}</p>
           <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.back_lost")}</p>
           <p className={styles.hint}>{t("shoppc.back_after")}</p>
-          <p className={styles.hint}>{t("close.reauth")}</p>
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
@@ -629,7 +624,6 @@ export function BusinessWindows({ t, language, s, touch }: P) {
           <p className={styles.hint}>{t("shoppc.switch_what")}</p>
           <p className={styles.hint}>{t("shoppc.switch_after")}</p>
           {!s.pc?.ownerPosLogin && <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.need_pos")}</p>}
-          <p className={styles.hint}>{t("close.reauth")}</p>
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>

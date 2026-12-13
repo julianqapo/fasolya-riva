@@ -7,13 +7,13 @@
 -- OUTPUT:    {...}
 -- TABLES:    business_sync (update), business, staff (read), log (insert, cloud mode)
 -- LOCKS:     the business lock (fn_staff_login), then the rows
--- CHECKS:    owner only, from the owner's email login made in the last 10 minutes (an email code, 0186)
---            (REAUTH_NEEDED, OWNER REAUTH RULE: a POS login is refused); another mode, and the owner's POS login for hybrid (INVALID_VALUE)
+-- CHECKS:    owner only, from the owner's email login at any time (an email code, 0186; 0313: no longer the last 10 minutes)
+--            (EMAIL_LOGIN_NEEDED, OWNER REAUTH RULE: a POS login is refused); another mode, and the owner's POS login for hybrid (INVALID_VALUE)
 -- RECORD:    a Log row in cloud mode; business_sync.switch_requested_at always (0048)
 -- CALLED BY: settings (owner)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, REAUTH_NEEDED, INVALID_VALUE
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, EMAIL_LOGIN_NEEDED, INVALID_VALUE
 
 CREATE FUNCTION public.request_mode_switch(p_to public.sync_type)
 RETURNS jsonb
@@ -24,7 +24,7 @@ AS $$
 DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb; v_mode public.sync_type;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login(NULL, true);
-  PERFORM public.fn_owner_reauth();   -- OWNER REAUTH RULE: the owner's email login, password typed in the last 10 minutes
+  PERFORM public.fn_owner_reauth();   -- OWNER REAUTH RULE: the owner's email login, at any time (0313); never the POS login
 
   SELECT sync_type INTO v_mode FROM public.business WHERE id = l.o_id_business;
   IF p_to IS NULL OR p_to = v_mode THEN PERFORM public.fn_raise('INVALID_VALUE', 'the business is already in this mode', 'business', l.o_id_business); END IF;

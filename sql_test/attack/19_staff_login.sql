@@ -92,24 +92,25 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p 
             AND p.prosrc !~ 'fn_check_password\('), NULL,
   'S06 GUARD every function that saves a password hash checks the password first');
 
--- S07: OWNER REAUTH RULE: the four dangerous owner actions refuse the owner's POS login and an old email login, made
--- with the password or with an email code (0093), and a token whose only time is a refresh
-SELECT atk.refused(c, f, 'REAUTH_NEEDED', 'S07 ' || l || ': ' || f)
-  FROM unnest(ARRAY[atk.owner(902), atk.owner_email(902, '11 minutes'), atk.owner_email(902, '11 minutes', 'otp'),
-                    atk.owner_email(902, '0', 'token_refresh')])
+-- S07: OWNER REAUTH RULE: the six dangerous owner actions refuse every login without an email code: the owner's POS login,
+-- a password login (0186) and a token whose only entry is a refresh (EMAIL_LOGIN_NEEDED, 0313)
+SELECT atk.refused(c, f, 'EMAIL_LOGIN_NEEDED', 'S07 ' || l || ': ' || f)
+  FROM unnest(ARRAY[atk.owner(902), atk.owner_email(902, '0', 'password'), atk.owner_email(902, '0', 'token_refresh')])
          WITH ORDINALITY x(c, i)
-       CROSS JOIN LATERAL (SELECT (ARRAY['the POS login', 'a password login 11 minutes old', 'an email-code login 11 minutes old',
-                                         'only a token refresh'])[x.i] AS l) y,
+       CROSS JOIN LATERAL (SELECT (ARRAY['the POS login', 'a password just typed', 'only a token refresh'])[x.i] AS l) y,
        unnest(ARRAY['SELECT public.close_business()', 'SELECT public.approve_local_server(gen_random_uuid())',
-                    $$SELECT public.request_mode_switch('hybrid')$$, 'SELECT public.go_back_to_cloud()']) f;
+                    $$SELECT public.request_mode_switch('hybrid')$$, 'SELECT public.go_back_to_cloud()',
+                    $$SELECT public.request_email_change(gen_random_uuid(), 'new@atk.test')$$,
+                    $$SELECT public.request_owner_pos_password('New#Pass2026')$$]) f;
 SELECT atk.refused(atk.staff(902, 5003) || '{"email":"owner902@atk.test","amr":[{"method":"password","timestamp":9999999999}]}',
   'SELECT public.close_business()', 'NO_PERMISSION', 'S07 staff with every permission and a fresh password time are still not the owner');
 SELECT atk.refused(atk.owner_email(902) || '{"email":"old@atk.test"}', 'SELECT public.close_business()', 'LOGIN_AGAIN', 'S07 an email login with the old email');
 SELECT atk.allowed(atk.staff(902, 5001), format('SELECT public.request_local_server(%L)', atk.secret('pc 1')), 'S07 setup: a PC waits');
-SELECT atk.allowed(atk.owner_email(902, '9 minutes'), format('SELECT public.approve_local_server(%L)', atk.pc('pc 1')), 'S07 allowed: the owner typed the password 9 minutes ago');
+SELECT atk.allowed(atk.owner_email(902, '9 hours'), format('SELECT public.approve_local_server(%L)', atk.pc('pc 1')),
+  'S07 allowed: the owner signed in with an email code 9 hours ago (0313; refused before)');
 SELECT atk.allowed(atk.staff(902, 5001), format('SELECT public.request_local_server(%L)', atk.secret('pc 2')), 'S07 setup: another PC waits');
 SELECT atk.allowed(atk.owner_email(902, '9 minutes', 'otp'), format('SELECT public.approve_local_server(%L)', atk.pc('pc 2')),
-  'S07 allowed: the owner logged in with an email code 9 minutes ago (0093; refused before)');
+  'S07 allowed: the owner logged in with an email code 9 minutes ago (0093)');
 
 -- S08 GUARD: every owner-only function calls fn_owner_reauth, or is listed here with its reason, so a new dangerous
 -- owner action cannot skip it.
@@ -132,8 +133,8 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p 
                                         'get_local_server_status', 'get_payment_gateways', 'set_payment_gateway_enabled', 'payment_gateway_owner'])), NULL,
   'S08 GUARD every owner-only function asks for the email login or is listed with its reason');
 SELECT is((SELECT string_agg(f, ', ') FROM unnest(ARRAY['approve_local_server', 'close_business', 'request_mode_switch', 'go_back_to_cloud',
-            'request_email_change']) f WHERE NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = f AND prosrc ~ 'fn_owner_reauth\(')), NULL,
-  'S08 GUARD the five still ask for it');
+            'request_email_change', 'request_owner_pos_password']) f WHERE NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = f AND prosrc ~ 'fn_owner_reauth\(')), NULL,
+  'S08 GUARD the six still ask for it');
 SELECT ok((SELECT prosrc ~ 'EMAIL_LOGIN_NEEDED' AND prosrc ~ '''otp''' FROM pg_proc WHERE proname = 'payment_gateway_owner'),
   'S08 GUARD payment_gateway_owner still refuses a login without an email code (the POS login)');
 

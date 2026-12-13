@@ -10,12 +10,12 @@
 -- LOCKS:     the business lock and the owner's staff row (fn_staff_login); the open request (one UPDATE); the
 --            one-open-request UNIQUE index for "only one"
 -- CHECKS:    owner only, from the owner's own Supabase login whose email is still business.email (LOGIN_AGAIN, in
---            fn_staff_login); a fresh email code login in the last 10 minutes (0186) (REAUTH_NEEDED: the token's amr time, OWNER REAUTH RULE);
+--            fn_staff_login); the owner's email code login at any time (0186; 0313: no longer the last 10 minutes) (EMAIL_LOGIN_NEEDED: the token's amr, OWNER REAUTH RULE);
 --            a valid email, not the current one (INVALID_VALUE), not another business's (EMAIL_TAKEN)
 -- CALLED BY: settings (owner), "Change email"
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff from the login, never from inputs (RPC ONLY RULE).
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, REAUTH_NEEDED, INVALID_VALUE, EMAIL_TAKEN, REQUEST_KEY_MISSING,
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, EMAIL_LOGIN_NEEDED, INVALID_VALUE, EMAIL_TAKEN, REQUEST_KEY_MISSING,
 --            REQUEST_KEY_REUSED, BUSINESS_CLOSED
 
 CREATE FUNCTION public.request_email_change(p_request_key uuid, p_new_email text)
@@ -28,8 +28,8 @@ DECLARE l record; v_prev jsonb; v_id bigint; v_email text := pg_catalog.lower(pg
   v_exp timestamptz;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login(NULL, true);
-  -- the owner's own Supabase login made just now (password or email code) (a POS login has no amr): someone holding
-  -- an unlocked phone cannot change the email (OWNER REAUTH RULE)
+  -- the owner's own Supabase login with an email code, at any time (a POS login has no amr): someone who saw the POS
+  -- password cannot change the email (OWNER REAUTH RULE, 0313)
   PERFORM public.fn_owner_reauth();
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'request_email_change', pg_catalog.jsonb_build_object('e', pg_catalog.md5(v_email)));
   IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;

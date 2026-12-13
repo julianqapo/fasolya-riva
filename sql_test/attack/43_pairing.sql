@@ -69,7 +69,7 @@ SELECT pg_temp.ask(atk.staff(901, 5003), atk.secret('thief'), 'P11 setup: a staf
 SELECT is(pg_temp.pc(atk.secret('thief')) ->> 'code', 'SERVER_NOT_APPROVED', 'P11 the laptop gets no login');
 SELECT is(pg_temp.pc(atk.secret('riva')) ->> 'ok', 'true', 'P11 the restaurant''s PC works on');
 SELECT atk.refused(r, format('SELECT public.approve_local_server(%L)', atk.pc('thief')), c, 'P11 only the owner''s email login says yes: ' || n)
-  FROM (VALUES (atk.staff(901, 5003), 'NO_PERMISSION', 'not the staff member'), (atk.owner(901), 'REAUTH_NEEDED', 'not the owner''s POS login'),
+  FROM (VALUES (atk.staff(901, 5003), 'NO_PERMISSION', 'not the staff member'), (atk.owner(901), 'EMAIL_LOGIN_NEEDED', 'not the owner''s POS login'),
                (atk.server(901, 'server', atk.pc('riva')), 'NO_PERMISSION', 'not the PC itself'), (atk.owner_email(902), 'SERVER_NOT_PENDING', 'not another owner')) v(r, c, n);
 SELECT atk.refused(atk.staff(901, 5003), format('UPDATE public.business_sync SET id_local_server = %L WHERE id_business = 901', atk.pc('thief')), '42501',
   'P11 nor by writing the table');

@@ -7,7 +7,7 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
   `copy` while its first copy runs, `move` (changes sent of those to send) while it moves back to the cloud, `posResetAt`
   (the owner's new shop PC password still waiting for the PC), `unsent`,
   `lastSyncedAt`, `pcSeenAt` and `syncProblem` OUT_OF_TOUCH / STUCK / SWITCH_REFUSED), `approve(id)`
-  (`approve_local_server`, exactly the PC shown; REAUTH_NEEDED without a fresh email login, SERVER_NOT_PENDING when another PC
+  (`approve_local_server`, exactly the PC shown; EMAIL_LOGIN_NEEDED from the owner's POS login (the email login at any time, 0313), SERVER_NOT_PENDING when another PC
   asked since, SERVER_ELSEWHERE for a PC that is another business's server), `reject()` (`reject_local_server`), `switchToShopPc()` (`request_mode_switch('hybrid')`), `goBackToCloud()` (`go_back_to_cloud`, only while that
   switch is still going on, GO BACK TO CLOUD; SWITCH_FINISHED when it is over, SWITCH_BUSY: try again), `moveToCloud()` (`request_mode_switch('cloud')`, SYNC BARRIER;
   INVALID_VALUE when the business is not on its shop PC), `cancelMove()` (`cancel_move_to_cloud`, 0285: takes the move back before

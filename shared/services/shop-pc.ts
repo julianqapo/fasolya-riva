@@ -103,24 +103,24 @@ export type UnsentCard = { bill: { id: number; place: number | null; orderType: 
 export interface ShopPcDb {
   /** The owner's Shop PC card. Errors: NO_PERMISSION (owner only), CLOUD_ONLY (on the shop PC's own address). */
   status(): Promise<ShopPcStatus>;
-  /** Approves the waiting PC; any older one stops for good. Errors: REAUTH_NEEDED (sign in with the email code in the last
-   *  10 minutes), SERVER_NOT_PENDING (another PC asked since: look again), SERVER_ELSEWHERE (it is another business's server),
+  /** Approves the waiting PC; any older one stops for good. Errors: EMAIL_LOGIN_NEEDED (only the owner's email login, at
+   *  any time; 0313), SERVER_NOT_PENDING (another PC asked since: look again), SERVER_ELSEWHERE (it is another business's server),
    *  NO_PERMISSION. */
   approve(id: string): Promise<void>;
   /** Says no to the waiting PC. Errors: SERVER_NOT_PENDING, NO_PERMISSION. */
   reject(): Promise<void>;
-  /** Switches the business to the shop PC: the PC freezes the cloud and copies the business. Errors: REAUTH_NEEDED,
+  /** Switches the business to the shop PC: the PC freezes the cloud and copies the business. Errors: EMAIL_LOGIN_NEEDED,
    *  INVALID_VALUE (the owner's POS login is not set, or no PC is approved), NO_PERMISSION. */
   switchToShopPc(): Promise<void>;
   /** Moves the business back to the cloud (SYNC BARRIER): the shop PC sends what waits, the two copies are compared, then
-   *  the cloud takes over. Errors: REAUTH_NEEDED, INVALID_VALUE (already on the cloud), NO_PERMISSION. */
+   *  the cloud takes over. Errors: EMAIL_LOGIN_NEEDED, INVALID_VALUE (already on the cloud), NO_PERMISSION. */
   moveToCloud(): Promise<void>;
   /** Takes back the move back to the cloud before the shop PC finished it (`switchRequestedTo` 'cloud'): the business stays
    *  on its shop PC, which stops the move within 30 seconds; a lock already on comes off within 5 minutes. Errors:
    *  SWITCH_FINISHED (the move is over: the cloud took over, or it was taken back already), NO_PERMISSION. */
   cancelMove(): Promise<void>;
   /** GO BACK TO CLOUD, while a switch to the shop PC is still going on (`switchRequestedTo` 'hybrid'): the cloud takes orders
-   *  again at once, and that PC is switched off at its next word with the cloud. Errors: REAUTH_NEEDED, SWITCH_FINISHED (the
+   *  again at once, and that PC is switched off at its next word with the cloud. Errors: EMAIL_LOGIN_NEEDED, SWITCH_FINISHED (the
    *  switch is over: the PC took over, or it was stopped already), SWITCH_BUSY (try again), NO_PERMISSION. */
   goBackToCloud(): Promise<void>;
   /** On a switched-off shop PC: what people did there that never reached the cloud, oldest first (the owner and staff with

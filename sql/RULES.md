@@ -400,7 +400,7 @@ WRITE-FLOW RULE:
        usernames and the business email in lowercase (0068); an app order's final status and a gifter never change, chat
        and debt answers are final (0069). Tested by writing each bad row straight into its table
        (sql_test/attack/22_database_gate.sql). Held by the functions and RLS, as point 4 says: permissions and logins,
-       "you are not seated", weak passwords, request keys, the owner's fresh email login, and the sync checks.
+       "you are not seated", weak passwords, request keys, the owner's email login, and the sync checks.
        Since then: a menu section's or product's name filled in at least one language, a section removed only when it
        holds no active product, and no active product put in a removed section (0123: NAME FILLED RULE, SECTION EMPTY
        RULE).
@@ -1991,7 +1991,7 @@ and "near me", pin their favourites, and may look at a business before they sign
        so the location only needs to live there, and the cloud copy of a hybrid business accepts no other write.
      - No Log row, because a hybrid business's Log on the cloud is read-only (SYNC LOCK GUARD); the row keeps who set
        it last (id_staff) and when (updated_at).
-     - Any owner login may set it (no fresh password, OWNER REAUTH RULE): it is a public address and switches nothing
+     - Any owner login may set it, the POS login too (OWNER REAUTH RULE): it is a public address and switches nothing
        off. An unpaid business may set it (SUBSCRIPTION RULE: it starts nothing new); a closed one may not.
      - Without a point the business is still found by name and city, only not by "near me".
      - The point is at most 50 km from the centre of the chosen city (0120, owner's decision 2026-11-25): the table's
@@ -2033,7 +2033,7 @@ and "near me", pin their favourites, and may look at a business before they sign
        and when each was set (or, never chosen, when it signed up); and the page lets search engines show it. Not listed: the page tells them to leave it out
        (get_business's in_search, "noindex"), even when someone links to it.
      - A closed business is never listed, whatever its row says (CLOSED BUSINESS RULE).
-     - Any owner login may set it (no fresh password, OWNER REAUTH RULE): it makes public only the page anyone with the link
+     - Any owner login may set it, the POS login too (OWNER REAUTH RULE): it makes public only the page anyone with the link
        already sees; an unpaid business may set it (it starts nothing new); a closed one may not.
      Why on by default (owner, 2026-12-12, 0294; replaced the same day: "opt-in, off until the owner turns it on"): a new
      restaurant should be found in Google from its first day, without first finding a setting; the owner who does not want
@@ -2231,8 +2231,8 @@ so a forged or local one can do nothing more.
 OWNER EMAIL CHANGE RULE (closed decision, 2026-11-22): the owner is recognised by business.email (the Supabase login
 only proves that the person can read that inbox; nothing points to the Supabase account). So when the owner changes
 their email, business.email changes, and only after the new inbox is proven:
-  1. The owner types the new email, logged in again just now (a fresh Supabase login with an email code to the current
-     email: the token's amr time must be under 10 minutes old, OWNER REAUTH RULE). request_email_change saves a business_email_change row 'pending', valid 1 hour,
+  1. The owner types the new email, from their email login (a Supabase login with an email code to the current email, at
+     any time: OWNER REAUTH RULE, 0313; replaced: one made in the last 10 minutes). request_email_change saves a business_email_change row 'pending', valid 1 hour,
      and expires any older open request: only the newest can be confirmed.
   2. The app asks Supabase to send a code to the new email (its email-code login, used only as an inbox check). The
      code is made, stored and checked by Supabase, expires and limits wrong tries there; it never reaches the screen
@@ -2248,7 +2248,7 @@ their email, business.email changes, and only after the new inbox is proven:
   every function for it. The rows are never deleted: they are the record of who changed it and when.
   Why: business.email is the key to the business. Example: Riva moves from riva@rivacafe.com to riva@gmail.com.
   Without this, nothing changed business.email: she was locked out, and whoever later got the old address became the
-  owner. Why a fresh login: someone holding Riva's unlocked phone could otherwise move the business to their own
+  owner. Why the email login: someone who saw the owner's POS password could otherwise move the business to their own
   inbox. Why the code is Supabase's: the database cannot send email, and a code that passed through the app would
   prove nothing.
 
@@ -2293,22 +2293,28 @@ the same whatever its language setting. No business uses the app yet, so there a
   Why: a 4-character password is guessed in minutes. Example: "1234" or "riva" are refused; "Riva#2026", "ريڤا#2026"
   and "ܪܝܒܐ!123" are accepted.
 
-OWNER REAUTH RULE (closed decision, 2026-11-23): on the cloud, the owner's actions that cannot be undone or that hand
-the business to someone else need the owner's own email login (Supabase Auth) made in the last 10 minutes, with a code
-sent to the email (EMAIL CODE LOGIN RULE; amr method 'otp' only, 0186; a password login counts for nothing): close_business, approve_local_server, request_mode_switch, go_back_to_cloud, and request_email_change
-(OWNER EMAIL CHANGE RULE). All five call fn_owner_reauth right after the owner check; it reads the token's amr time,
-which a POS token never has (the login servers never add one), so the owner's POS login is refused with REAUTH_NEEDED.
+OWNER REAUTH RULE (closed decision, 2026-11-23; at any time since 2026-12-13, 0313): on the cloud, the owner's actions that
+cannot be undone or that hand the business to someone else need the owner's own email login (Supabase Auth), made with a
+code sent to the email (EMAIL CODE LOGIN RULE; amr method 'otp' only, 0186; a password login counts for nothing), however
+long ago: close_business, approve_local_server, request_mode_switch, go_back_to_cloud, request_owner_pos_password (OWNER
+PASSWORD FROM THE CLOUD RULE) and request_email_change (OWNER EMAIL CHANGE RULE). All six call fn_owner_reauth right after
+the owner check; it looks for the email code in the token's amr, which a POS token never has (the login servers never add
+one), so the owner's POS login is refused with EMAIL_LOGIN_NEEDED.
 The other owner-only functions (staff, currencies, exchange rates, the owner's POS login) run on both servers and
 accept the POS login, because the local server has no email login. Saving or testing a payment account (payment_gateway_owner,
-ONLINE PAYMENT GATEWAY RULE) takes the owner's email login at any time, never the POS login (owner, 2026-12-13, 0310). A guard test makes every new owner-only function
-either call fn_owner_reauth or be listed with its reason.
+ONLINE PAYMENT GATEWAY RULE) takes the same login with a check of its own (owner, 2026-12-13, 0310). A guard test makes every
+new owner-only function either call fn_owner_reauth or be listed with its reason.
   Why: the owner's POS login is reachable from the internet. Example: a waiter watches the owner type the POS password
   on a tablet; at home he pairs his laptop as Riva's server (the real PC is switched off and its unsent sales are lost),
   or closes the business for good. With this rule he would also need Riva's mailbox.
   Why the email code: it is how owners log in (EMAIL CODE LOGIN RULE), and it proves the person holds the owner's
-  mailbox right now. Example: Riva logs in with the code from her email and approves her new shop PC.
+  mailbox. Example: Riva logs in with the code from her email and approves her new shop PC.
+  Why at any time (owner, 2026-12-13: "Drop it too"): a login from the last 10 minutes sent the owner to sign in again in
+  the middle of a day's work. Example: Riva, signed in since 9 am, was told to sign in again before she could approve her
+  new shop PC at 6 pm. Accepted by the owner: someone holding her unlocked phone, signed in, can now do these with no new code.
   (Replaced: only a password login counted, so an owner who logged in with an email code was refused every time; then
-  "password or email code", replaced by the EMAIL CODE LOGIN RULE.)
+  "password or email code", replaced by the EMAIL CODE LOGIN RULE; then an email login made in the last 10 minutes,
+  REAUTH_NEEDED, 0062 to 0312.)
 
 OWNER ROW RULE (closed decision): the owner's Staff row is created by registration and no staff
 function can make anyone else the owner or take the owner out. (No manager role exists: only the
@@ -3565,9 +3571,9 @@ ERROR LAYERS RULE (closed decision):
   (switch_step('finish_to_cloud') or go_back_to_cloud while another business held a synced table: try again, 0142),
   TOO_MANY_ITEMS (checkout_order: more than 1,000 different items in one checkout, INPUT SIZE RULE, 0143),
   QUANTITY_DECIMALS, AMOUNT_DECIMALS and NUMBER_TOO_BIG (a quantity with more than 3 decimals or too big, an amount with
-  more than 3 decimals (0244) or above 10^15: NUMBER LIMIT RULE, MONEY IS A NUMBER RULE, 0144, 0145), REAUTH_NEEDED (closing the business, pairing a
-  server, switching modes or changing the email without the owner's email login made in the last 10 minutes, with an
-  email code, OWNER REAUTH RULE), WEAK_PASSWORD (a new staff or owner POS password that is too weak,
+  more than 3 decimals (0244) or above 10^15: NUMBER LIMIT RULE, MONEY IS A NUMBER RULE, 0144, 0145), EMAIL_LOGIN_NEEDED (closing the business, pairing a
+  server, switching modes, a new shop PC password, changing the email or a payment account from a login without an email
+  code, such as the owner's POS login, OWNER REAUTH RULE; replaced: REAUTH_NEEDED, a login older than 10 minutes, 0313), WEAK_PASSWORD (a new staff or owner POS password that is too weak,
   STAFF PASSWORD RULE),
   NO_PERMISSION (the staff
   member does not hold the permission the action needs, e.g. 'corrections' for a write-off, WRITE-OFF
@@ -4205,7 +4211,7 @@ business and refuses every other one.
   the server, every call it makes is refused (SERVER_REPLACED, point 2), and the current server keeps working. One
   request waits at a time; a new one replaces it. ONLY the owner answers: approve_local_server approves exactly the
   waiting PC the owner was shown (SERVER_NOT_PENDING otherwise: none waits, or a newer request replaced it), with the
-  owner's fresh email login (OWNER REAUTH RULE), and clears the request; reject_local_server says no, with any owner
+  owner's email login (OWNER REAUTH RULE), and clears the request; reject_local_server says no, with any owner
   login, because it switches nothing off. The table holds it too (DATABASE IS THE GATE RULE): on the cloud,
   trg_business_sync_server_guard lets id_local_server change only to the waiting PC or to none, and a CHECK keeps the
   three fields together and the waiting PC never the active one.
@@ -4742,7 +4748,7 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
    They also count when nobody asks for the move any more while the business is still locked: the lock comes off.
    For the same reason finishing b after the cloud took over never runs the 5-minute unlock.
 BUILT (0171-0172, 2026-12-01): the owner's "Move back to the cloud" (Settings → Shop PC, request_mode_switch('cloud'),
-  the owner's fresh email login; enabled on the view-only cloud address, it exists only there).
+  the owner's email login; enabled on the view-only cloud address, it exists only there).
   CANCEL THE MOVE (0285, 2026-12-11): until the cloud took over, the owner may take the request back (Settings → Shop PC,
   "Cancel the move", cancel_move_to_cloud: any owner login, since it switches nothing off; also after a refusal, step 4c).
   The cloud clears switch_requested_to in one compare-and-set under the business lock; switch_step('finish_to_cloud') needs
@@ -4776,8 +4782,8 @@ password from the cloud address, with the email code, e.g. after forgetting it.
   Why: in hybrid the shop PC accepts only the username and password, and the cloud copy is read only (SYNC LOCK GUARD), so
   an owner who forgot that password could get in nowhere. Example: Riva forgets it at home on a Friday night; she sets a
   new one from her phone, and her shop PC takes it within 30 seconds.
-  1. On the cloud, request_owner_pos_password(p_password): the owner only, from their email login made in the last 10
-     minutes (OWNER REAUTH RULE: a POS login is refused, so a stolen shop PC login can never set a new password); only
+  1. On the cloud, request_owner_pos_password(p_password): the owner only, from their email login at any time (0313;
+     OWNER REAUTH RULE: a POS login is refused, so a stolen shop PC login can never set a new password); only
      their own password (it takes no staff; the username stays); a strong one (STAFF PASSWORD RULE). It is hashed there
      (bcrypt) and kept in business_sync.pos_reset_hash with pos_reset_at; a newer request replaces an older one. The
      table refuses anything but a bcrypt hash with its time (business_sync_pos_reset_check, DATABASE IS THE GATE).
@@ -4801,7 +4807,7 @@ SWITCH FROM CLOUD TO HYBRID (the other direction):
 4. Reconnect. Apps read sync_type = 'hybrid' and connect to the local server.
 GO BACK TO CLOUD (closed decision): while the switch is still in progress (cloud business_sync.switch_requested_to = 'hybrid'), for example the download fails (no internet, broken install) or looks stuck, the owner may press "Go back to cloud" on the cloud. The button exists only in that state; once the local server has finished step 3, going back is the normal SYNC BARRIER.
   1. The screen first warns: "Orders taken on the local server since the switch started will be lost and must be entered again here."
-     BUILT (2026-12-04): Settings → Shop PC, "Go back to the cloud" (the owner's email login of the last 10 minutes; pressable although the screen is view only then). Pressed after the switch was over, it says so and changes nothing. Why it matters: no screen called go_back_to_cloud before. Example: the new PC's disk breaks in the middle of the copy; the cloud stayed closed for orders and the owner had no way to open it again.
+     BUILT (2026-12-04): Settings → Shop PC, "Go back to the cloud" (the owner's email login, at any time since 0313; pressable although the screen is view only then). Pressed after the switch was over, it says so and changes nothing. Why it matters: no screen called go_back_to_cloud before. Example: the new PC's disk breaks in the middle of the copy; the cloud stayed closed for orders and the owner had no way to open it again.
   2. On the cloud, in one transaction: take the business lock, then UPDATE business_sync SET switch_requested_to = NULL, id_local_server = NULL WHERE id_business = this business AND switch_requested_to = 'hybrid' (0 rows: the switch already finished, refused); then every cloud id counter is moved past this business's highest id (fn_move_cloud_counters, 0142, as in SYNC BARRIER step 4: rows the new local server already pushed keep their ids); then Business.sync_type = 'cloud'. The cloud is the source of truth from that commit; its data wins, and the local server's data is never synced.
   3. The local server may keep running until its next call to the cloud. That call is refused with SERVER_REPLACED (id_local_server no longer matches), so it stops taking orders for good (ONE ACTIVE SERVER RULE, step 3) and opens the UNSENT CHANGES screen.
   4. Staff enter those changes by hand on the cloud, using that screen.

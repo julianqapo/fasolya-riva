@@ -56,7 +56,7 @@ test("the owner's POS login: wrong password or link name is the same refusal; th
   const s = await app.auth.signInStaff(slug, "boss", POS);
   assert.deepEqual([s.isOwner, s.username, s.business.slug], [true, "boss", slug]);
   assert.equal((await app.auth.current())?.username, "boss", "the device keeps this login");
-  assert.equal(await code(app.db.settings.closeBusiness()), "REAUTH_NEEDED", "closing needs the owner's email code, never a password");
+  assert.equal(await code(app.db.settings.closeBusiness()), "EMAIL_LOGIN_NEEDED", "closing needs the owner's email login, never the POS password");
   await app.auth.signOut();
   assert.equal(await app.auth.current(), null);
 });

@@ -148,7 +148,7 @@ SELECT is(pg_temp.waiting(902) LIKE atk.pc('A') || '%', false, 'Q11 another busi
 SELECT is(atk.run(atk.server(903, 'sync', atk.pc('A')), 'SELECT public.get_sync_position()'), 'SERVER_REPLACED',
   'Q11 the waiting PC is refused by the cloud: it is not the server yet');
 SELECT atk.refused(atk.staff(903, 5003), format('SELECT public.approve_local_server(%L)', atk.pc('A')), 'NO_PERMISSION', 'Q11 staff with every permission approve it');
-SELECT atk.refused(atk.owner(903), format('SELECT public.approve_local_server(%L)', atk.pc('A')), 'REAUTH_NEEDED', 'Q11 the owner''s POS login approves it');
+SELECT atk.refused(atk.owner(903), format('SELECT public.approve_local_server(%L)', atk.pc('A')), 'EMAIL_LOGIN_NEEDED', 'Q11 the owner''s POS login approves it');
 SELECT atk.refused(atk.owner_email(903), format('SELECT public.approve_local_server(%L)', gen_random_uuid()), 'SERVER_NOT_PENDING',
   'Q11 the owner approves a PC that is not waiting');
 SELECT atk.allowed(atk.staff(903, 5001), format('SELECT public.request_local_server(%L)', atk.secret('B')), 'Q11 allowed: a newer request (PC B) replaces A');

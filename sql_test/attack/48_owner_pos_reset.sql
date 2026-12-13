@@ -21,16 +21,17 @@ UPDATE public.business_sync SET switch_requested_to = 'hybrid', switch_requested
 SELECT atk.allowed(:'pc', $$SELECT public.switch_step('freeze_for_hybrid')$$, 'O01 setup: frozen for the shop PC');
 SELECT atk.allowed(:'pc', $$SELECT public.switch_step('hybrid_started')$$, 'O01 setup: the shop PC took over');
 
--- O02 who may ask: the owner's own fresh email login only
+-- O02 who may ask: the owner's own email login only, at any time (0313)
 SELECT atk.refused(r, $$SELECT public.request_owner_pos_password('New#Pass2026')$$, c, 'O02 refused: ' || d)
-  FROM (VALUES (atk.owner(901), 'REAUTH_NEEDED', 'the owner''s POS login'), (atk.owner_email(901, '11 minutes'), 'REAUTH_NEEDED', 'an email login 11 minutes old'),
+  FROM (VALUES (atk.owner(901), 'EMAIL_LOGIN_NEEDED', 'the owner''s POS login'),
                (atk.staff(901, 5003), 'NO_PERMISSION', 'staff'), (atk.cust(atk.c(1)), 'NO_PERMISSION', 'a customer'),
                (:'sync'::jsonb, 'NO_PERMISSION', 'the shop PC'), (atk.anon(), '42501', 'anon')) v(r, c, d);
 -- O03 a weak password is refused, and nothing is kept
 SELECT atk.refused(atk.owner_email(901), format('SELECT public.request_owner_pos_password(%L)', p), 'WEAK_PASSWORD', 'O03 refused: ' || coalesce(p, 'none'))
   FROM unnest(ARRAY['short#1', 'nonumber#here', 'NoSign2026x', NULL]) p;
 -- O04 allowed: kept as a bcrypt hash, the plain password nowhere
-SELECT atk.allowed(atk.owner_email(901, '2 minutes', 'otp'), $$SELECT public.request_owner_pos_password('New#Pass2026')$$, 'O04 the owner asks with the email code');
+SELECT atk.allowed(atk.owner_email(901, '9 hours', 'otp'), $$SELECT public.request_owner_pos_password('New#Pass2026')$$,
+  'O04 the owner asks with the email code typed 9 hours ago (0313; refused before)');
 SELECT is((SELECT pos_reset_hash = extensions.crypt('New#Pass2026', pos_reset_hash) FROM public.business_sync WHERE id_business = 901), true,
   'O04 the cloud keeps the hash of the new password');
 SELECT is((SELECT password_hash FROM public.staff WHERE id_business = 901 AND id = :owner), :'old_hash', 'O04 the cloud copy of the owner''s row is untouched (read only)');

@@ -82,13 +82,13 @@ export interface SettingsDb {
    *  USERNAME_TAKEN. */
   setPosLogin(username: string, password: string | null): Promise<void>;
   /** Owner only, on the cloud address of a business working on its shop PC: a new shop PC password, which the PC takes
-   *  the next time it reaches the cloud (OWNER PASSWORD FROM THE CLOUD RULE). Errors: REAUTH_NEEDED (log in with the email
-   *  in the last 10 minutes), WEAK_PASSWORD, INVALID_VALUE (the business is on the cloud), NO_PERMISSION. */
+   *  the next time it reaches the cloud (OWNER PASSWORD FROM THE CLOUD RULE). Errors: EMAIL_LOGIN_NEEDED (the owner's POS
+   *  login: only the email login may, at any time; 0313), WEAK_PASSWORD, INVALID_VALUE (the business is on the cloud), NO_PERMISSION. */
   resetPosPassword(password: string): Promise<void>;
   /** Errors: NO_PERMISSION (manage_menu), INVALID_VALUE (1–100 characters). A note already saved is kept once. */
   addNote(text: string): Promise<void>;
   /** Errors: NO_PERMISSION, NOT_FOUND (removed on another device). */
   removeNote(id: number): Promise<void>;
-  /** Closes the business for good. Errors: REAUTH_NEEDED (log in with the email in the last 10 minutes), NO_PERMISSION. */
+  /** Closes the business for good. Errors: EMAIL_LOGIN_NEEDED (only the owner's email login, at any time; 0313), NO_PERMISSION. */
   closeBusiness(): Promise<void>;
 }

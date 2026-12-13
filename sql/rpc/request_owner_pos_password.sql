@@ -6,12 +6,12 @@
 --            username and password, and the cloud copy of a hybrid business is read only). The password is checked
 --            (STAFF PASSWORD RULE), hashed here and kept in business_sync until the shop PC takes it (get_sync_position,
 --            apply_owner_pos_password, confirm_owner_pos_password). Only the owner's own password: the function takes no
---            staff, the username stays, and it works only from the owner's own fresh email login.
+--            staff, the username stays, and it works only from the owner's own email login.
 -- INPUTS:    the new password
 -- OUTPUT:    {"requested_at": when}
 -- TABLES:    business_sync (update: pos_reset_hash, pos_reset_at), business, staff (read)
 -- LOCKS:     the business lock (fn_staff_login), then the business_sync row by its UPDATE
--- CHECKS:    the owner only (NO_PERMISSION), from their email login made in the last 10 minutes (REAUTH_NEEDED, OWNER
+-- CHECKS:    the owner only (NO_PERMISSION), from their email login at any time (0313; EMAIL_LOGIN_NEEDED, OWNER
 --            REAUTH RULE: a POS login is refused, so a stolen shop PC login can never set a new password); the business
 --            works on its shop PC (INVALID_VALUE: on the cloud, set_owner_pos_login changes it at once); the owner has a
 --            username login (INVALID_VALUE); a strong password (WEAK_PASSWORD)
@@ -20,7 +20,7 @@
 -- CALLED BY: settings (owner), on the cloud address of a hybrid business
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and staff from the login,
 --            never from inputs (RPC ONLY RULE).
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, REAUTH_NEEDED, INVALID_VALUE, WEAK_PASSWORD
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, EMAIL_LOGIN_NEEDED, INVALID_VALUE, WEAK_PASSWORD
 
 CREATE FUNCTION public.request_owner_pos_password(p_password text)
 RETURNS jsonb
@@ -31,7 +31,7 @@ AS $$
 DECLARE l record; v_at timestamptz := pg_catalog.now();
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login(NULL, true);
-  PERFORM public.fn_owner_reauth();   -- OWNER REAUTH RULE: the owner's email login, made in the last 10 minutes
+  PERFORM public.fn_owner_reauth();   -- OWNER REAUTH RULE: the owner's email login, at any time (0313); never the POS login
   IF (SELECT sync_type FROM public.business WHERE id = l.o_id_business) <> 'hybrid' THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'on the cloud, change it with your username and password login', 'business', l.o_id_business);
   END IF;

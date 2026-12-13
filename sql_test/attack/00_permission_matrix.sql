@@ -40,10 +40,10 @@ INSERT INTO gate (fn, g) VALUES
   ('add_currency','owner'), ('update_currency','owner'), ('delete_currency','owner'), ('set_exchange_rate','owner'), ('add_staff','owner'),
   ('update_staff','owner'), ('set_owner_pos_login','owner'), ('set_business_location','owner'), ('set_search_listing','owner'),
   ('get_payment_gateways','owner'), ('set_payment_gateway_enabled','owner'),   -- ONLINE PAYMENT GATEWAY RULE (0295)
-  -- OWNER REAUTH RULE (0062): the owner's email login with the password just typed; the owner's POS login is refused
+  -- OWNER REAUTH RULE (0062, 0313): the owner's email login at any time; the owner's POS login is refused (EMAIL_LOGIN_NEEDED)
   ('approve_local_server','owner_email'), ('request_mode_switch','owner_email'), ('request_owner_pos_password','owner_email'), ('go_back_to_cloud','owner_email'),
   ('close_business','owner_email'), ('request_email_change','owner_email'),
-  ('payment_gateway_owner','owner_email_any'),   -- the owner's email login at any time, never the POS login (0310)
+  ('payment_gateway_owner','owner_email'),   -- the same, checked by the function itself (0310)
   ('confirm_email_change','email_proof'),   -- any login; only one proven for the request's new email gets past NOT_FOUND
   ('set_my_theme','any_staff'), ('set_my_language','any_staff'), ('read_costs','any_staff'), ('list_stock','any_staff'), ('list_stock_outs','any_staff'), ('list_menu_products','any_staff'), ('list_products_on_sale','any_staff'), ('list_customers','take_payment'), ('list_suppliers','any_staff'), ('list_expenses','expenses'), ('list_logs','any_staff'), ('list_month_ends','view_reports'), ('report_period_sales','view_reports'), ('list_currencies','any_staff'), ('list_printers','any_staff'), ('list_bookings','any_staff'), ('list_closed_bills','corrections'), ('list_app_orders','online_orders'),   -- or manage_customers or corrections (DEBT CUSTOMER READ RULE)
     -- TABLE READ RULE (0124)
@@ -96,7 +96,7 @@ INSERT INTO who VALUES
   ('staff_waiter',  atk.staff(901, 5001), '{take_orders,cancel_order_line,take_payment}'),
   ('staff_all',     atk.staff(901, 5003), (SELECT array_agg(code) FROM public.access_list)),
   ('owner',         atk.owner(901), NULL),                 -- the owner's POS login (no email, no password time)
-  ('owner_email',   atk.owner_email(901), NULL),           -- the owner's email login, password typed just now
+  ('owner_email',   atk.owner_email(901, '9 hours'), NULL), -- the owner's email login, its code typed 9 hours ago (0313: any time)
   ('suspended',     atk.staff(901, 5004), NULL),
   ('removed',       atk.staff(901, 5005), NULL),
   ('sync',          atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'), NULL),
@@ -124,8 +124,7 @@ SELECT w.w, g.fn, g.g,
          WHEN g.g = 'signup' THEN CASE WHEN w.w IN ('customer', 'sync', 'server', 'replaced_sync', 'forged_kind') THEN 'pass' ELSE 'NO_PERMISSION' END
          WHEN g.g = 'sync' THEN CASE w.w WHEN 'sync' THEN 'pass' WHEN 'replaced_sync' THEN 'SERVER_REPLACED' ELSE 'NO_PERMISSION' END
          WHEN g.g = 'server' THEN CASE WHEN w.w IN ('sync', 'server') THEN 'pass' WHEN w.w = 'replaced_sync' THEN 'SERVER_REPLACED' ELSE 'NO_PERMISSION' END
-         WHEN g.g = 'owner_email' THEN CASE w.w WHEN 'owner_email' THEN 'pass' WHEN 'owner' THEN 'REAUTH_NEEDED' ELSE 'NO_PERMISSION' END
-         WHEN g.g = 'owner_email_any' THEN CASE w.w WHEN 'owner_email' THEN 'pass' WHEN 'owner' THEN 'EMAIL_LOGIN_NEEDED' ELSE 'NO_PERMISSION' END
+         WHEN g.g = 'owner_email' THEN CASE w.w WHEN 'owner_email' THEN 'pass' WHEN 'owner' THEN 'EMAIL_LOGIN_NEEDED' ELSE 'NO_PERMISSION' END
          WHEN w.w IN ('owner', 'owner_email') THEN 'pass'
          WHEN g.g = 'owner' THEN 'NO_PERMISSION'
          WHEN w.w IN ('staff_nobody', 'staff_waiter', 'staff_all') THEN
@@ -158,7 +157,7 @@ SELECT w.w, g.fn, g.g, atk.try(w.claims, format('SELECT public.%I(%s)', g.fn,
   FROM who w CROSS JOIN gate g
  WHERE w.w IN ('owner', 'owner_email', 'staff_nobody', 'staff_waiter', 'staff_all', 'sync', 'server')
    AND g.g NOT IN ('rls', 'public', 'customer', 'signup', 'email_proof');
-SELECT ok(got IN ('BUSINESS_CLOSED', 'NO_PERMISSION', 'STAFF_INACTIVE', 'REAUTH_NEEDED', 'EMAIL_LOGIN_NEEDED', 'SERVER_REPLACED', 'SYNC_NOT_HYBRID'), format('C13 closed business: %s as %s is refused (got %s)', fn, w, got))
+SELECT ok(got IN ('BUSINESS_CLOSED', 'NO_PERMISSION', 'STAFF_INACTIVE', 'EMAIL_LOGIN_NEEDED', 'SERVER_REPLACED', 'SYNC_NOT_HYBRID'), format('C13 closed business: %s as %s is refused (got %s)', fn, w, got))
   FROM closed ORDER BY fn, w;
 
 SELECT * FROM finish();

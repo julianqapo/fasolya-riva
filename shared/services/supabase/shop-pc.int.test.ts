@@ -67,7 +67,7 @@ test("a PC asks; the owner rejects it, approves exactly the next one shown, neve
   const thirdPc = newPc(), second = await ask(pos), third = await ask(pos, thirdPc);
   assert.equal((await phone.db.shopPc.status()).pending?.id, third, "a new request replaces the waiting one");
   assert.equal(await code(phone.db.shopPc.approve(second)), "SERVER_NOT_PENDING", "the owner approves only the PC shown");
-  assert.equal(await code(supabaseShopPc(pos, cloud.url, () => {}).approve(third)), "REAUTH_NEEDED", "a password login, reachable from the internet");
+  assert.equal(await code(supabaseShopPc(pos, cloud.url, () => {}).approve(third)), "EMAIL_LOGIN_NEEDED", "a password login, reachable from the internet");
   assert.equal(await code(supabaseShopPc(await cloud.waiter(), cloud.url, () => {}).status()), "NO_PERMISSION");
   await phone.db.shopPc.approve(third);
   const s = await phone.db.shopPc.status();
@@ -100,7 +100,7 @@ test("SHOP PC SECRET RULE, the PC's own program against the real cloud functions
 });
 
 test("with an approved PC and a POS login, the owner asks to switch to it; asking to move back while on the cloud is refused", { skip }, async () => {
-  assert.equal(await code(supabaseShopPc(await cloud.login(slug, "boss", POS), cloud.url, () => {}).switchToShopPc()), "REAUTH_NEEDED");
+  assert.equal(await code(supabaseShopPc(await cloud.login(slug, "boss", POS), cloud.url, () => {}).switchToShopPc()), "EMAIL_LOGIN_NEEDED");
   await phone.db.shopPc.switchToShopPc();
   const s = await phone.db.shopPc.status();
   assert.deepEqual([s.syncType, s.switchRequestedTo], ["cloud", "hybrid"], "nothing moves until the PC starts the switch");
@@ -108,7 +108,7 @@ test("with an approved PC and a POS login, the owner asks to switch to it; askin
 });
 
 test("GO BACK TO CLOUD: the owner stops a switch that is still going on; not with the shop's password, and not twice", { skip }, async () => {
-  assert.equal(await code(supabaseShopPc(await cloud.login(slug, "boss", POS), cloud.url, () => {}).goBackToCloud()), "REAUTH_NEEDED");
+  assert.equal(await code(supabaseShopPc(await cloud.login(slug, "boss", POS), cloud.url, () => {}).goBackToCloud()), "EMAIL_LOGIN_NEEDED");
   assert.equal(await code(supabaseShopPc(await cloud.waiter(), cloud.url, () => {}).goBackToCloud()), "NO_PERMISSION");
   assert.equal((await phone.db.shopPc.status()).switchRequestedTo, "hybrid", "a refusal stops nothing");
   await phone.db.shopPc.goBackToCloud();

@@ -30,8 +30,11 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   CURRENCY_LOCKED. No decimal places: an amount is typed as it is said, 1.5 is 1.5, MONEY IS A NUMBER RULE. Why: the owner
   had to choose "decimals" without knowing what it meant, and a wrong choice broke every amount of that currency), remove (a warning; a currency money uses cannot be removed: CURRENCY_IN_USE), its
   rate (which way round you say it, then the number: the database keeps it with 15 decimals, RATE PRECISION RULE), closing
-  (a warning, the email re-sign-in it needs: OWNER REAUTH RULE, and typing a word to confirm). The studio's closing window
-  asks for an email password, but owners have none (EMAIL CODE LOGIN RULE), so the word and the fresh email sign-in stay.
+  (a warning, and typing a word to confirm; it takes the owner's email login at any time, never the POS login:
+  EMAIL_LOGIN_NEEDED, OWNER REAUTH RULE, 0313). The studio's closing window asks for an email password, but owners have none
+  (EMAIL CODE LOGIN RULE), so only the word stays. (Replaced 2026-12-13: a line saying the owner must have signed in within
+  the last 10 minutes; the owner dropped that limit, "Drop it too". Example: Riva, signed in since 9 am, was sent to sign in
+  again before she could approve her new shop PC at 6 pm.)
 
 - **Your link** (owner, 2026-12-06): a card with the business's link name, which staff type at sign-in on
   `<type>.fasolya.com`, and the link customers open (`go.fasolya.com/<link>`, on its own line under its label), with
@@ -82,7 +85,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     empty one keeps the old one (owner, 2026-12-07: "(empty keeps it)" in the label spilled out of the field). Why the name: "POS login" told an owner nothing; this says what it is and why.
     (Replaced 2026-11-30: "Your POS login".)
     On the cloud address of a business working on its shop PC (view only), the button is **New password** instead: its
-    window takes only a new password (with the same checklist) and the fresh email sign-in; the shop PC takes it within a
+    window takes only a new password (with the same checklist), from the owner's email login; the shop PC takes it within a
     minute while it has internet, and every device logged in as the owner there must log in again (request_owner_pos_password,
     OWNER PASSWORD FROM THE CLOUD RULE). Until the PC has it, the card says "New one waiting for the shop PC". Why: the
     shop PC takes only that password and the cloud copy is read only, so an owner who forgot it could get in nowhere.
@@ -92,8 +95,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     waiting ("Ali asked 30 Nov, 09:10", or "You asked"), and what the business works on (the cloud, the shop PC, or
     switching). With no PC yet, a line says how to get one: install Fasolya on a computer at the business, and it then asks
     for approval here (owner, 2026-12-07: "None yet" alone left the owner stuck). **Reject** answers at once (reject_local_server: it switches nothing off). **Approve** opens its window: whose
-    PC becomes the server, a red warning when an older PC is switched off for good (what it has not sent is lost), and the
-    fresh email sign-in it needs (approve_local_server, exactly the PC shown: SERVER_NOT_PENDING when another asked since, SERVER_ELSEWHERE
+    PC becomes the server, and a red warning when an older PC is switched off for good (what it has not sent is lost); the
+    owner's email login approves it, never the POS login (approve_local_server, exactly the PC shown: SERVER_NOT_PENDING when another asked since, SERVER_ELSEWHERE
     when that PC is already another business's server).
     Both stay open on a hybrid business's cloud address, which is otherwise view only: a dead PC is replaced from there.
     Once a PC is approved and the business is in cloud mode, **Switch to the shop PC** opens its window: the cloud stops taking
@@ -103,7 +106,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     card says to do this on the cloud address (CLOUD_ONLY).
     While that switch is still going on, **Go back to the cloud** opens its window (red): the switch stops and the cloud takes
     orders again at once; what was ordered on the PC since then is lost and entered again here, and the PC must be approved
-    again for another try (go_back_to_cloud, the fresh email sign-in; GO BACK TO CLOUD). It stays open on the view-only cloud
+    again for another try (go_back_to_cloud, the owner's email login; GO BACK TO CLOUD). It stays open on the view-only cloud
     address, and the page is no longer view only right after. Pressed once the switch is over: SWITCH_FINISHED; the cloud busy
     for a moment: SWITCH_BUSY. Why: until the copy is done nobody can take an order anywhere. Example: the new PC's disk breaks
     at 40% at 11:00; Riva goes back to the cloud, and lunch is served.
@@ -113,8 +116,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     when Riva taps Move back to the cloud; her 18,000 lands on table 4's bill first, then the shop locks.
     On a business working on its shop PC, **Move back to the cloud** opens its window (red: from then
     on the shop needs the internet to take orders): the PC sends every change still waiting, then both copies are checked; orders pause for a few minutes at the end;
-    then staff log in again at the same address and the PC keeps printing (request_mode_switch('cloud'), the fresh email
-    sign-in; SYNC BARRIER, AFTER THE MOVE). It stays open
+    then staff log in again at the same address and the PC keeps printing (request_mode_switch('cloud'), the owner's email
+    login; SYNC BARRIER, AFTER THE MOVE). It stays open
     on the view-only cloud address: the owner can ask only there. Example: Riva stops using her shop PC at 23:00; her last
     40 changes are sent, the copies match, and at 23:03 the cloud takes over with not one bill lost. If the copies still
     differ after one repair, the move stops and the card says so in red (SWITCH_REFUSED: "contact support"); the button
@@ -160,7 +163,7 @@ currencies as one list with its sort picker. Phone: the list and closing the bus
 Measured with no page scroll at 390×844, 820×1180 and 1180×820, on each of the three parts.
 
 ## Answers
-INVALID_VALUE, NOT_FOUND, CURRENCY_LOCKED, BASE_CURRENCY_DELETE, CURRENCY_IN_USE, CURRENCY_HAS_MONEY, REAUTH_NEEDED, EMAIL_LOGIN_NEEDED, LOGIN_AGAIN, and the
+INVALID_VALUE, NOT_FOUND, CURRENCY_LOCKED, BASE_CURRENCY_DELETE, CURRENCY_IN_USE, CURRENCY_HAS_MONEY, EMAIL_LOGIN_NEEDED, LOGIN_AGAIN, and the
 page's own RATE_REQUIRED, CODE_REQUIRED, CONFIRM_REQUIRED; for General and Payments LOCATION_TOO_FAR, BUSINESS_CLOSED,
 WEAK_PASSWORD, USERNAME_TAKEN, SERVER_NOT_PENDING, SERVER_ELSEWHERE, CLOUD_ONLY and the page's own CITY_REQUIRED, STREET_REQUIRED, NAME_REQUIRED, PASSWORD_REQUIRED,
 GPS_DENIED, GPS_FAILED; plus the shared ones; anything else UNKNOWN.

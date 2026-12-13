@@ -93,7 +93,7 @@ SELECT ok(public.custom_access_token_hook('{"claims":{"email":"owner901@atk.test
 SELECT ok(public.custom_access_token_hook('{"authentication_method":"password","claims":{"email":"owner901@atk.test"}}') #> '{claims,id_business}' IS NULL,
   'C10b a password login (the event''s method): no claims');
 SELECT atk.refused(atk.owner_email(901, '0', 'password'), $$SELECT public.request_email_change(gen_random_uuid(), 'new@atk.test')$$,
-  'REAUTH_NEEDED', 'C10b a password just typed is no fresh owner login');
+  'EMAIL_LOGIN_NEEDED', 'C10b a password just typed is no owner email login');
 SELECT atk.refused(atk.cust(atk.c(1)) || '{"amr":[{"method":"password","timestamp":1}]}', $$SELECT public.add_contact('0770')$$,
   'NO_PERMISSION', 'C10b a password login is no customer');
 SELECT atk.refused(atk.cust(atk.c(1)) || '{"amr":[{"method":"otp","timestamp":1},{"method":"password","timestamp":2}]}',
@@ -181,10 +181,10 @@ BEGIN
   END IF;
   RETURN jsonb_build_object('sub', u, 'role', 'authenticated', 'email', p_email);
 END $f$;
-SELECT atk.refused(atk.owner(901), $$SELECT public.request_email_change(gen_random_uuid(), 'new@atk.test')$$, 'REAUTH_NEEDED',
-  'C18 a POS login (no password just typed) asks for an email change');
-SELECT atk.refused(pg_temp.fresh(901, 'owner901@atk.test', '20 minutes'), $$SELECT public.request_email_change(gen_random_uuid(), 'new@atk.test')$$,
-  'REAUTH_NEEDED', 'C18 the password was typed 20 minutes ago');
+SELECT atk.refused(atk.owner(901), $$SELECT public.request_email_change(gen_random_uuid(), 'new@atk.test')$$, 'EMAIL_LOGIN_NEEDED',
+  'C18 a POS login (no email code) asks for an email change');
+SELECT atk.refused(pg_temp.fresh(901, 'owner901@atk.test', '20 hours'), $$SELECT public.request_email_change(gen_random_uuid(), 'not an email')$$,
+  'INVALID_VALUE', 'C18 an email code from 20 hours ago gets past the login check (0313; refused before): only the bad email is refused');
 SELECT atk.refused(atk.staff(901, 5003) || '{"email":"owner901@atk.test","amr":[{"method":"password","timestamp":9999999999}]}',
   $$SELECT public.request_email_change(gen_random_uuid(), 'new@atk.test')$$, 'NO_PERMISSION', 'C18 a staff member with every permission (not the owner)');
 SELECT atk.refused(pg_temp.fresh(901, 'owner901@atk.test'), $$SELECT public.request_email_change(gen_random_uuid(), 'not an email')$$, 'INVALID_VALUE', 'C18 not an email');
