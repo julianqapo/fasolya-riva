@@ -1,19 +1,30 @@
-// cloud/functions/payment-gateway/gateway.test.ts — the payment-gateway cloud function's rules (gateway.ts): only a ZainCash
-// save or test is read, with a well-formed client id and secret; the live server only once it is known; what ZainCash's
+// cloud/functions/payment-gateway/gateway.test.ts — the payment-gateway cloud function's rules (gateway.ts): only a save or
+// test of ZainCash, FastPay or Qi Card is read, each with exactly its provider's well-formed settings and a secret; the live server only once it is known; what ZainCash's
 // answer to a login means, against a stand-in for ZainCash (its server holds no business's data), and, where this machine
 // reaches it, against ZainCash's real test server with the logins its documentation publishes (skipped elsewhere: TESTS RUN
 // ON ANY MACHINE).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dbCode, last4, paidOf, readAsk, vaultName, ZAINCASH_TEST_URL, zaincashBase, zaincashCheck, zaincashStart, zaincashStatus } from "./gateway.ts";
+import { baseOf, dbCode, FASTPAY_LIVE_URL, FASTPAY_TEST_URL, fastpayCheck, fastpayOrder, fastpayStart, fastpayStatus, last4, paidOf, QICARD_TEST_URL, qicardCheck,
+  qicardStart, qicardStatus, readAsk, vaultName, ZAINCASH_TEST_URL, zaincashBase, zaincashCheck, zaincashStart, zaincashStatus } from "./gateway.ts";
 
-test("only a ZainCash save or test is read, strictly", () => {
+test("a save or test is read strictly, with exactly its provider's settings", () => {
   assert.deepEqual(readAsk({ action: "save", provider: "zaincash", testMode: true, clientId: " 758055f4a8044779 ", secret: "bibLCGTxVAig5To3" }),
-    { action: "save", provider: "zaincash", testMode: true, clientId: "758055f4a8044779", secret: "bibLCGTxVAig5To3" });
-  assert.deepEqual(readAsk({ action: "save", provider: "zaincash", testMode: false, clientId: "758055f4a8044779" }),
-    { action: "save", provider: "zaincash", testMode: false, clientId: "758055f4a8044779", secret: null }, "no secret: keep the saved one");
+    { action: "save", provider: "zaincash", testMode: true, settings: { client_id: "758055f4a8044779" }, secret: "bibLCGTxVAig5To3" }, "an app from before FastPay");
+  assert.deepEqual(readAsk({ action: "save", provider: "zaincash", testMode: false, settings: { client_id: "758055f4a8044779" } }),
+    { action: "save", provider: "zaincash", testMode: false, settings: { client_id: "758055f4a8044779" }, secret: null }, "no secret: keep the saved one");
+  assert.deepEqual(readAsk({ action: "save", provider: "fastpay", testMode: true, settings: { store_id: " 749347_291 " }, secret: "store-password" }),
+    { action: "save", provider: "fastpay", testMode: true, settings: { store_id: "749347_291" }, secret: "store-password" });
+  assert.deepEqual(readAsk({ action: "save", provider: "qicard", testMode: true, settings: { terminal_id: "237984", username: "paymentgatewaytest" }, secret: "WHaNFE5C3qlChqNbAzH4" }),
+    { action: "save", provider: "qicard", testMode: true, settings: { terminal_id: "237984", username: "paymentgatewaytest" }, secret: "WHaNFE5C3qlChqNbAzH4" });
   assert.deepEqual(readAsk({ action: "test", provider: "zaincash" }), { action: "test", provider: "zaincash" });
+  assert.deepEqual(readAsk({ action: "test", provider: "fastpay" }), { action: "test", provider: "fastpay" });
   for (const bad of [null, [], "save", {}, { action: "save", provider: "qicard", testMode: true, clientId: "758055f4a8044779" },
+    { action: "save", provider: "paypal", testMode: true, settings: { client_id: "758055f4a8044779" } },
+    { action: "save", provider: "fastpay", testMode: true, settings: { store_id: "x" } },
+    { action: "save", provider: "fastpay", testMode: true, settings: { store_id: "749347_291", client_id: "758055f4a8044779" } },
+    { action: "save", provider: "qicard", testMode: true, settings: { terminal_id: "237984" } },
+    { action: "save", provider: "qicard", testMode: true, settings: { terminal_id: "23\n7984", username: "u" } },
     { action: "save", provider: "zaincash", testMode: "yes", clientId: "758055f4a8044779" },
     { action: "save", provider: "zaincash", testMode: true, clientId: "short" },
     { action: "save", provider: "zaincash", testMode: true, clientId: "7580 55f4a8044779" },
@@ -27,16 +38,18 @@ test("only a ZainCash save or test is read, strictly", () => {
 test("a customer's Pay online and its confirmation are read strictly (0296)", () => {
   const key = "4d7cf471-9255-4915-a73a-f48bda04290d";
   assert.deepEqual(readAsk({ action: "start", idBusiness: 1, choice: "mine", requestKey: key, language: "syr" }),
-    { action: "start", idBusiness: 1, choice: "mine", amount: null, requestKey: key, language: "ar" }, "Syriac readers get ZainCash's Arabic page");
+    { action: "start", idBusiness: 1, choice: "mine", amount: null, requestKey: key, language: "ar", provider: "zaincash" }, "Syriac readers get the Arabic page; no provider: ZainCash");
   assert.deepEqual(readAsk({ action: "start", idBusiness: 1, choice: "custom", amount: 5000, requestKey: key, language: "ku" }),
-    { action: "start", idBusiness: 1, choice: "custom", amount: 5000, requestKey: key, language: "ku" });
+    { action: "start", idBusiness: 1, choice: "custom", amount: 5000, requestKey: key, language: "ku", provider: "zaincash" });
+  assert.equal((readAsk({ action: "start", idBusiness: 1, choice: "full", requestKey: key, provider: "fastpay" }) as { provider: string }).provider, "fastpay");
   assert.deepEqual(readAsk({ action: "start", idBusiness: 1, choice: "full", amount: 999, requestKey: key }),
-    { action: "start", idBusiness: 1, choice: "full", amount: null, requestKey: key, language: "en" }, "an amount counts only for custom");
+    { action: "start", idBusiness: 1, choice: "full", amount: null, requestKey: key, language: "en", provider: "zaincash" }, "an amount counts only for custom");
   assert.deepEqual(readAsk({ action: "confirm", idBusiness: 1, id: 7 }), { action: "confirm", idBusiness: 1, id: 7 });
   for (const bad of [{ action: "start", idBusiness: 1, choice: "custom", requestKey: key }, { action: "start", idBusiness: 1, choice: "custom", amount: 10.5, requestKey: key },
     { action: "start", idBusiness: 1, choice: "custom", amount: -5, requestKey: key }, { action: "start", idBusiness: 1, choice: "all", requestKey: key },
     { action: "start", idBusiness: "1", choice: "full", requestKey: key }, { action: "start", idBusiness: 1, choice: "full", requestKey: "x" },
-    { action: "confirm", idBusiness: 1 }, { action: "confirm", idBusiness: 0, id: 1 }]) assert.equal(readAsk(bad), null, JSON.stringify(bad));
+    { action: "confirm", idBusiness: 1 }, { action: "confirm", idBusiness: 0, id: 1 },
+    { action: "start", idBusiness: 1, choice: "full", requestKey: key, provider: "cash" }]) assert.equal(readAsk(bad), null, JSON.stringify(bad));
 });
 
 test("starting a payment and asking about it read ZainCash's real answers (as its test server gave them)", async () => {
@@ -130,4 +143,67 @@ test("ZainCash's test server: a payment started and asked about (its answers pri
     console.log("ZAINCASH inquiry", q.status, (await q.text()).slice(0, 1500));
   }
   assert.ok(init.status < 500, "ZainCash answered the start of a payment");
+});
+
+/** A provider's server for these tests: answers as its documentation says (it holds no business's data). */
+const answering = (fn: (url: string, body: Record<string, unknown> | null, headers: Record<string, string>) => [number, unknown]) =>
+  (async (url: string | URL | Request, init?: RequestInit) => {
+    const [status, body] = fn(String(url), init?.body ? JSON.parse(String(init.body)) : null, (init?.headers ?? {}) as Record<string, string>);
+    return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+
+test("FastPay: logins checked, a payment started and read, as its documentation answers", async () => {
+  const seen: Record<string, unknown>[] = [];
+  const fp = answering((url, body) => {
+    seen.push({ url, ...body });
+    if (body?.store_password !== "good-pass") return [200, { code: 422, messages: ["Invalid credentials"] }];
+    if (url.endsWith("/initiation")) return [200, { code: 200, data: { redirect_uri: "https://staging-pgw.fast-pay.iq/pay?token=t" } }];
+    if (body?.order_id === "fasolya1x7") return [200, { code: 200, data: { status: "Success", received_amount: 5000 } }];
+    if (body?.order_id === "fasolya1x8") return [200, { code: 200, data: { status: "Cancel" } }];
+    return [200, { code: 404, messages: ["Not found"] }];
+  });
+  assert.equal(await fastpayCheck(FASTPAY_TEST_URL, "749347_291", "good-pass", fp), "ok", "a store it knows: order not found");
+  assert.equal(await fastpayCheck(FASTPAY_TEST_URL, "749347_291", "bad-pass", fp), "refused");
+  assert.equal(await fastpayCheck(FASTPAY_TEST_URL, "749347_291", "good-pass", (async () => { throw new Error("down"); }) as typeof fetch), "unreachable");
+  assert.equal(fastpayOrder(1, 7), "fasolya1x7");
+  assert.match(fastpayOrder(123456789012, 9007199254740991), /^[a-z0-9]{8,32}$/, "8 to 32 letters and digits, whatever the ids");
+  const started = await fastpayStart(FASTPAY_TEST_URL, "749347_291", "good-pass", { orderId: "fasolya1x7", amount: 5000, successUrl: "https://go.fasolya.com/riva/table/?paid=7", cancelUrl: "https://go.fasolya.com/riva/table/?paid=7" }, fp);
+  assert.deepEqual(started, { ref: "fasolya1x7", redirectUrl: "https://staging-pgw.fast-pay.iq/pay?token=t" });
+  const init = seen.find((x) => String(x.url).endsWith("/initiation"))!;
+  assert.equal(init.bill_amount, 5000); assert.equal(init.currency, "IQD"); assert.equal(typeof init.cart, "string", "the cart goes as a JSON string");
+  assert.deepEqual(await fastpayStatus(FASTPAY_TEST_URL, "749347_291", "good-pass", "fasolya1x7", fp), { state: "paid", status: "Success" });
+  assert.deepEqual(await fastpayStatus(FASTPAY_TEST_URL, "749347_291", "good-pass", "fasolya1x8", fp), { state: "failed", status: "Cancel" });
+  assert.equal((await fastpayStatus(FASTPAY_TEST_URL, "749347_291", "good-pass", "fasolya1x9", fp))?.state, "pending", "not paid yet");
+  const fake = answering(() => [200, { code: 200, data: { redirect_uri: "https://fast-pay.iq.evil.example/pay" } }]);
+  assert.equal(await fastpayStart(FASTPAY_TEST_URL, "749347_291", "good-pass", { orderId: "fasolya1x7", amount: 5000, successUrl: "x", cancelUrl: "x" }, fake), null,
+    "a page that is not FastPay's own is never given to the customer");
+  assert.equal(baseOf({ provider: "fastpay", testMode: false }, {}), FASTPAY_LIVE_URL);
+});
+
+test("Qi Card: logins checked, a payment started and read, as its documentation answers", async () => {
+  const qi = answering((url, body, h) => {
+    if (h.Authorization !== `Basic ${btoa("paymentgatewaytest:WHaNFE5C3qlChqNbAzH4")}` || h["X-Terminal-Id"] !== "237984")
+      return [400, { error: { code: 27, description: "BAD_CREDENTIALS" } }];
+    if (url.endsWith("/payment") && body) return [200, { paymentId: "p-1", status: "CREATED", formUrl: "https://uat-sandbox-3ds.qi.iq/pay/p-1" }];
+    if (url.includes("/payment/p-1/status")) return [200, { paymentId: "p-1", status: "SUCCESS", canceled: false }];
+    if (url.includes("/payment/p-2/status")) return [200, { paymentId: "p-2", status: "CREATED", canceled: true }];
+    return [404, { error: { code: 4, description: "PAYMENT_NOT_FOUND" } }];
+  });
+  assert.equal(await qicardCheck(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4", qi), "ok");
+  assert.equal(await qicardCheck(QICARD_TEST_URL, "237984", "paymentgatewaytest", "wrong-password", qi), "refused");
+  assert.deepEqual(await qicardStart(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4",
+    { requestId: "r", amount: 5000, language: "ar", finishUrl: "https://go.fasolya.com/riva/table/?paid=7", notificationUrl: "https://x.supabase.co/functions/v1/payment-gateway" }, qi),
+    { ref: "p-1", redirectUrl: "https://uat-sandbox-3ds.qi.iq/pay/p-1" });
+  assert.equal((await qicardStatus(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4", "p-1", qi))?.state, "paid");
+  assert.equal((await qicardStatus(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4", "p-2", qi))?.state, "failed", "cancelled");
+  assert.equal(baseOf({ provider: "qicard", testMode: false }, {}), null, "no live server until the contract gives it");
+});
+
+// Qi Card's real sandbox, with the test logins its documentation publishes (developers-gate.qi.iq: sandbox-test). Skipped on a
+// machine that cannot reach it (TESTS RUN ON ANY MACHINE).
+test("Qi Card's real sandbox accepts its published test logins and refuses a wrong password", async (t) => {
+  const reach = await fetch(`${QICARD_TEST_URL}/payment/x/status`, { signal: AbortSignal.timeout(8_000) }).then(() => true, () => false);
+  if (!reach) return t.skip("Qi Card's sandbox cannot be reached from this machine");
+  assert.equal(await qicardCheck(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4"), "ok");
+  assert.equal(await qicardCheck(QICARD_TEST_URL, "237984", "paymentgatewaytest", "not-the-password"), "refused");
 });

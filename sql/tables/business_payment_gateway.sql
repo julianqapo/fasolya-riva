@@ -15,7 +15,7 @@
 --
 -- EXISTS ON:     cloud only
 -- PURPOSE:       A business's own online payment account with a provider (ONLINE PAYMENT GATEWAY RULE, owner 2026-12-13):
---                ZainCash now, Qi Card later. The owner enters the logins their provider gave them; customers then pay
+--                ZainCash and FastPay (0299), Qi Card next. The owner enters the logins their provider gave them; customers then pay
 --                that business's bills online, straight into the business's own account. Fasolya never holds the money.
 --                One row per business and provider.
 --                Why the secret is not in this table: it lets anyone take or refund the business's money. It is kept
@@ -36,7 +36,7 @@
 -- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id            (bigint) the row
 --   id_business   (bigint) the business whose account it is
---   provider      (varchar 20) 'zaincash' or 'qicard'
+--   provider      (varchar 20) 'zaincash', 'qicard' or 'fastpay' (0299)
 --   settings      (jsonb) what is not secret, its keys fixed per provider (fn_payment_gateway_settings_ok):
 --                   zaincash: {"client_id"}; qicard: {"terminal_id", "username"}
 --   secret_id     (uuid) the Vault secret that holds the provider's secret (ZainCash: the client secret)
@@ -56,7 +56,7 @@
 --   PRIMARY KEY (id_business, id), UNIQUE (id): the two-column key every link uses (BUSINESS ISOLATION RULE).
 --   UNIQUE (id_business, provider): one account per provider; a new save replaces it.
 --   UNIQUE (secret_id): one Vault secret belongs to one row, so a business can never point at another's.
---   CHECK provider IN ('zaincash', 'qicard').
+--   CHECK provider IN ('zaincash', 'qicard', 'fastpay') (FastPay since 0299, NOT VALID: a wider list breaks no row).
 --   CHECK fn_payment_gateway_settings_ok(provider, settings): exactly that provider's keys, each a short string.
 --     Why in the table: a wrong key would make every payment fail at the customer's checkout (DATABASE IS THE GATE RULE).
 --   CHECK secret_last4 is 4 characters.
@@ -89,7 +89,7 @@ CREATE TABLE public.business_payment_gateway (
   CONSTRAINT business_payment_gateway_secret_key UNIQUE (secret_id),
   CONSTRAINT business_payment_gateway_business_fkey FOREIGN KEY (id_business) REFERENCES public.business (id) ON DELETE RESTRICT,
   CONSTRAINT business_payment_gateway_staff_fkey FOREIGN KEY (id_business, id_staff) REFERENCES public.staff (id_business, id) ON DELETE RESTRICT,
-  CONSTRAINT business_payment_gateway_provider_check CHECK (provider IN ('zaincash', 'qicard')),
+  CONSTRAINT business_payment_gateway_provider_check CHECK (provider IN ('zaincash', 'qicard', 'fastpay')) NOT VALID,
   CONSTRAINT business_payment_gateway_settings_check CHECK (public.fn_payment_gateway_settings_ok(provider, settings)),
   CONSTRAINT business_payment_gateway_last4_check CHECK (pg_catalog.char_length(secret_last4) = 4),
   CONSTRAINT business_payment_gateway_enabled_check CHECK (NOT is_enabled OR test_passed),

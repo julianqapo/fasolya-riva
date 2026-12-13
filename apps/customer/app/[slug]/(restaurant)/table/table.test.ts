@@ -50,7 +50,7 @@ test("guard: a place not taking orders says so wherever its menu shows", () => {
 });
 
 test("Bill: the whole table merges the same dish again; Only mine shows the customer's own and their total (0292)", () => {
-  const bill = { idReservation: 1, joinToken: "x", table: "4", since: "", askedAt: null, total: 48000, paid: 0, myTotal: 30000, payOnline: false, online: [],
+  const bill = { idReservation: 1, joinToken: "x", table: "4", since: "", askedAt: null, total: 48000, paid: 0, myTotal: 30000, payOnline: false, payMethods: [], online: [],
     lines: [{ idProduct: 5000, quantity: 2, price: 1500, mine: false }, { idProduct: 5001, quantity: 1, price: 15000, mine: false },
       { idProduct: 5001, quantity: 2, price: 15000, mine: true }] };
   assert.deepEqual(billShown(bill, false), { total: 48000, lines: [{ idProduct: 5000, quantity: 2, price: 1500 }, { idProduct: 5001, quantity: 3, price: 15000 }] });

@@ -5,7 +5,7 @@
 --            Switching on needs logins the provider accepted at their last check (test_passed); switching off is always
 --            allowed. Works in both modes, like set_search_listing: a hybrid business sets it on its <type>.fasolya.com,
 --            because payments run only on the cloud.
--- INPUTS:    p_provider     'zaincash' or 'qicard'
+-- INPUTS:    p_provider     'zaincash', 'qicard' or 'fastpay'
 --            p_is_enabled   true: customers may pay with it; false: they may not
 -- OUTPUT:    {"provider", "is_enabled"}
 -- TABLES:    business_payment_gateway (update)

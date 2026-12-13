@@ -7,7 +7,7 @@
 --            that refuses the business. Example: Riva's ZainCash contract ends; her next test fails, and customers no
 --            longer see "Pay online" until she saves new logins.
 -- INPUTS:    p_id_business   the business (from payment_gateway_owner's answer for the owner's login)
---            p_provider      'zaincash' or 'qicard'
+--            p_provider      'zaincash', 'qicard' or 'fastpay'
 --            p_passed        what the provider answered: true, it gave a login; false, it refused the logins
 -- OUTPUT:    {"test_passed", "is_enabled"}
 -- TABLES:    business_payment_gateway (update)

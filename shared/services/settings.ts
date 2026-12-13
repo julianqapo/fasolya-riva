@@ -27,9 +27,12 @@ export type BusinessSettings = { location: BusinessLocation | null; posUsername:
   payments: PaymentGateway[] | null };
 /** A business's own payment account with a provider: what is not secret, and only the secret's last 4 characters.
  *  `testMode`: the provider's test server (no real money). `checkedAt` / `checkPassed`: the provider's last answer. */
-export type PaymentGateway = { provider: "zaincash" | "qicard"; clientId: string | null; secretLast4: string; testMode: boolean; enabled: boolean;
+/** The three providers (0299): ZainCash, FastPay, Qi Card. */
+export type PaymentProvider = "zaincash" | "fastpay" | "qicard";
+/** `settings`: what is not secret, its keys per provider: ZainCash {client_id}, FastPay {store_id}, Qi Card {terminal_id, username}. */
+export type PaymentGateway = { provider: PaymentProvider; settings: Record<string, string>; secretLast4: string; testMode: boolean; enabled: boolean;
   checkedAt: Date | null; checkPassed: boolean };
-export type PaymentGatewayInput = { testMode: boolean; clientId: string; secret: string | null };
+export type PaymentGatewayInput = { provider: PaymentProvider; testMode: boolean; settings: Record<string, string>; secret: string | null };
 
 /** The currency table: the column sorted by and the rows already shown. */
 export type CurrencySort = "code" | "symbol" | "rate";
@@ -62,17 +65,17 @@ export interface SettingsDb {
   /** Owner only, on the cloud: search engines may show the place (true), or are told to leave it out (false). Errors:
    *  NO_PERMISSION, BUSINESS_CLOSED. */
   setSearchListing(on: boolean): Promise<void>;
-  /** Owner only, on the cloud: the business's ZainCash account, checked with ZainCash before it is saved (`secret` null keeps
-   *  the saved one). Errors: REAUTH_NEEDED (log in with the email in the last 10 minutes), GATEWAY_REFUSED (ZainCash said no to
-   *  these logins: nothing saved), GATEWAY_UNREACHABLE, GATEWAY_LIVE_UNAVAILABLE (the live server is not set up yet),
+  /** Owner only, on the cloud: the business's account with one provider, checked with that provider before it is saved
+   *  (`secret` null keeps the saved one). Errors: REAUTH_NEEDED (log in with the email in the last 10 minutes), GATEWAY_REFUSED
+   *  (the provider said no to these logins: nothing saved), GATEWAY_UNREACHABLE, GATEWAY_LIVE_UNAVAILABLE (the live server is not set up yet),
    *  SECRET_REQUIRED, INVALID_VALUE, BUSINESS_CLOSED, PAYMENTS_UNAVAILABLE. */
   savePaymentGateway(input: PaymentGatewayInput): Promise<void>;
-  /** Owner only, on the cloud: checks the saved logins with ZainCash again; a refusal switches online payment off. Errors as
+  /** Owner only, on the cloud: checks one provider's saved logins again; a refusal switches that way of paying off. Errors as
    *  savePaymentGateway, and NOT_FOUND (nothing saved). */
-  testPaymentGateway(): Promise<{ passed: boolean }>;
-  /** Owner only, on the cloud: customers may pay online with it, or not. Errors: GATEWAY_NOT_TESTED (ZainCash refused the
-   *  logins at their last check), NOT_FOUND, NO_PERMISSION, BUSINESS_CLOSED. */
-  setPaymentGatewayEnabled(on: boolean): Promise<void>;
+  testPaymentGateway(provider: PaymentProvider): Promise<{ passed: boolean }>;
+  /** Owner only, on the cloud: customers may pay with this provider, or not. Errors: GATEWAY_NOT_TESTED (the provider refused
+   *  the logins at their last check), NOT_FOUND, NO_PERMISSION, BUSINESS_CLOSED. */
+  setPaymentGatewayEnabled(provider: PaymentProvider, on: boolean): Promise<void>;
   /** Owner only: the owner's own POS username and password (null keeps the password). Errors: INVALID_VALUE, WEAK_PASSWORD,
    *  USERNAME_TAKEN. */
   setPosLogin(username: string, password: string | null): Promise<void>;

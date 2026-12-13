@@ -15,7 +15,7 @@ import { Icon } from "@fasolya/ui/components/Icon";
 import { Modal } from "@fasolya/ui/components/Modal";
 import { QrCode } from "@fasolya/ui/components/QrCode";
 import type { Language } from "@fasolya/ui/i18n";
-import type { Person } from "@fasolya/services/customer";
+import type { Person, PayMethod } from "@fasolya/services/customer";
 import { Empty, Failure, Loading, PageFailure } from "../../../ui.tsx";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { clock, money, word } from "../../../format.ts";
@@ -29,6 +29,9 @@ import styles from "./table.module.css";
 export type ViewProps = { t: T; rtl: boolean; lang: Language; s: TableState };
 type P = Omit<ViewProps, "rtl">;
 
+
+/** The three ways to pay online, by their own names (brand names, never translated). */
+const PAY_NAME: Record<PayMethod, string> = { zaincash: "ZainCash", fastpay: "FastPay", qicard: "Qi Card" };
 export function Tabs({ t, s }: { t: T; s: TableState }) {
   const asks = s.chats.filter((c) => c.status === "requested" && !c.askedByMe).length;
   return (
@@ -338,11 +341,14 @@ export function TableWindows({ t, lang, s }: P) {
         <ol className={ui.steps}><li>{t("leave.1")}</li><li>{t("leave.2")}</li><li>{t("leave.3")}</li></ol>
         {err}
       </Modal>
-      {/* Pay online: three choices (owner, 2026-12-13): all that is left, my dishes, or an amount I type; then ZainCash's page */}
+      {/* Pay online: three choices (owner, 2026-12-13): all that is left, my dishes, or an amount I type; the way to pay when the
+          place has more than one (0299); then that provider's page */}
       <Modal open={s.win === "pay"} onClose={s.closeWin} title={t("pay.online")} icon={Wallet} context={tableName(t, s.seat?.place)} closeLabel={t("close")}
         help={{ of: tableWindows.windows.pay, t }}
-        footer={<Button touch variant="primary" data-help="pay-go" loading={s.busy} onClick={() => void s.startPay()}>{t("pay.go")}</Button>}>
+        footer={<Button touch variant="primary" data-help="pay-go" loading={s.busy} onClick={() => void s.startPay()}>{t("pay.go", { name: PAY_NAME[s.payMethod ?? "zaincash"] })}</Button>}>
         <div className={ui.form}>
+          {s.payMethods.length > 1 && <Choice label={t("pay.with")} value={s.payMethod ?? "zaincash"} data-help="pay-method" fill
+            onPick={(v) => s.setPay({ method: v as PayMethod })} options={s.payMethods.map((m) => ({ id: m, label: PAY_NAME[m] }))} />}
           <Choice label={t("pay.how_much")} value={s.pay.choice} data-help="pay-choice" fill onPick={(v) => s.setPay({ choice: v as "full" | "mine" | "custom" })}
             options={[{ id: "full", label: t("pay.full") }, { id: "mine", label: t("pay.mine") }, { id: "custom", label: t("pay.custom") }]} />
           <Reveal show={s.pay.choice !== "custom"} gap={0}>
@@ -353,7 +359,7 @@ export function TableWindows({ t, lang, s }: P) {
             <Input label={t("pay.amount", { max: money(s.payAmounts.full, money0(s), lang) })} touch inputMode="numeric" dir="ltr" value={s.pay.amount}
               onChange={(e) => s.setPay({ amount: e.target.value })} />
           </Reveal>
-          <p className={ui.sub}>{t("pay.zaincash_note")}</p>
+          <p className={ui.sub}>{t("pay.note", { name: PAY_NAME[s.payMethod ?? "zaincash"] })}</p>
           {err}
         </div>
       </Modal>

@@ -9,7 +9,7 @@
 --            passed (tested_at, test_passed), since the cloud function saves nothing the provider refused.
 -- INPUTS:    p_id_business    the business (from payment_gateway_owner's answer for the owner's login)
 --            p_id_staff       the owner (the same)
---            p_provider       'zaincash' or 'qicard'
+--            p_provider       'zaincash', 'qicard' or 'fastpay'
 --            p_settings       what is not secret (fn_payment_gateway_settings_ok)
 --            p_is_test_mode   true: the provider's test server; false: the live one
 --            p_secret_id      the Vault secret holding the provider's secret

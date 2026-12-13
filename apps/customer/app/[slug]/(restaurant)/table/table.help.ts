@@ -17,7 +17,7 @@ export const tableWindows = {
     invite: win("invite", 2, []),
     wish: win("wish", 2, [b("wish-pick", "help.wish-pick.title"), b("wish-ok", "wish_for_it")]),
     gift: win("gift", 1, [b("gift-it", "gift_it", true)]),
-    pay: win("pay", 2, [b("pay-choice", "pay.how_much"), b("pay-go", "pay.go")]),
+    pay: win("pay", 2, [b("pay-method", "pay.with"), b("pay-choice", "pay.how_much"), b("pay-go", "pay.go")]),
   },
 };
 

@@ -100,3 +100,7 @@
 .cityRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .locate { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .tools { display: inline-flex; align-items: center; gap: 8px; }
+
+/* one provider's account on the Online payments card (0299): its lines, its switch, its two buttons; a hairline between two */
+.payAccount { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-hairline); }
+.payAccount > b { font-size: 14px; font-weight: 600; }

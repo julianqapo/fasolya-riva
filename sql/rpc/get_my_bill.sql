@@ -8,7 +8,8 @@
 --            not: never who else ordered a line. A dish the waiter typed in has no customer, so it is never anyone's own.
 -- INPUTS:    the business
 -- OUTPUT:    {id_reservation, join_token, lines [{id_product, quantity, price, mine}], total, final_total, paid, my_total, place,
---            since, bill_requested_at, pay_online, online [{id, amount, status, created_at, paid_at}]} or NULL
+--            since, bill_requested_at, pay_online, pay_methods ['zaincash', 'qicard', 'fastpay': the ways switched on, 0299],
+--            online [{id, amount, status, created_at, paid_at}]} or NULL
 --            place: the table's name ("5", "A12"); since: when the customer sat down; bill_requested_at: when they asked
 --            for the bill (0147: the table page's title, "since 20:40", and "You asked for the bill at …")
 -- TABLES:    join_table, reservation, reservation_order, product, place, business_payment_gateway, currency,
@@ -38,8 +39,13 @@ BEGIN
            'since', v_since, 'bill_requested_at', r.bill_requested_at,
            -- ONLINE PAYMENT GATEWAY RULE (0296): whether "Pay online" is offered (ZainCash switched on, the base currency the
            -- Iraqi dinar), and my own online payments on this bill, newest first
-           'pay_online', EXISTS (SELECT 1 FROM public.business_payment_gateway g WHERE g.id_business = r.id_business AND g.provider = 'zaincash' AND g.is_enabled)
+           'pay_online', EXISTS (SELECT 1 FROM public.business_payment_gateway g WHERE g.id_business = r.id_business AND g.provider IN ('zaincash', 'fastpay', 'qicard') AND g.is_enabled)
              AND EXISTS (SELECT 1 FROM public.currency c WHERE c.id_business = r.id_business AND c.is_base AND c.code = 'IQD'),
+           -- the ways switched on (0299), the customer's choice in the Pay online window; none unless the base currency is the dinar
+           'pay_methods', CASE WHEN EXISTS (SELECT 1 FROM public.currency c WHERE c.id_business = r.id_business AND c.is_base AND c.code = 'IQD')
+             THEN COALESCE((SELECT pg_catalog.jsonb_agg(g.provider ORDER BY g.provider DESC) FROM public.business_payment_gateway g
+                             WHERE g.id_business = r.id_business AND g.provider IN ('zaincash', 'fastpay', 'qicard') AND g.is_enabled), '[]'::jsonb)
+             ELSE '[]'::jsonb END,
            'online', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', p.id, 'amount', p.amount, 'status', p.status,
              'created_at', p.created_at, 'paid_at', p.paid_at) ORDER BY p.created_at DESC) FROM public.customer_online_payment p
              WHERE p.id_business = r.id_business AND p.id_reservation = r.id AND p.id_customer = v_me), '[]'::jsonb),

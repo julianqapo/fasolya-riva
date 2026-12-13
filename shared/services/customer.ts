@@ -227,10 +227,12 @@ export type MyBill = { idReservation: number; joinToken: string; table: string |
   myTotal: number; lines: { idProduct: number; quantity: number; price: number; mine: boolean }[];
   /** ONLINE PAYMENT GATEWAY RULE (0296): the place takes payments online (its ZainCash switched on), and my own online
    *  payments on this bill, newest first. */
-  payOnline: boolean; online: OnlinePayment[] };
+  payOnline: boolean; payMethods: PayMethod[]; online: OnlinePayment[] };
 export type OnlinePayment = { id: number; amount: number; status: "pending" | "paid" | "failed" | "cancelled" | "refunded"; at: string };
 /** The three ways to pay online (owner, 2026-12-13): all that is left, my own dishes, or an amount I type. */
 export type PayChoice = "full" | "mine" | "custom";
+/** The ways the place switched on (0299): the customer picks one when there is more than one. */
+export type PayMethod = "zaincash" | "fastpay" | "qicard";
 export type Wish = { id: number; nickname: string; idProduct: number; table: string | null };
 export type Person = { idJoin: number; nickname: string; table: string | null };
 export type Chat = { id: number; status: "requested" | "accepted" | "declined"; askedByMe: boolean; idJoin: number; nickname: string; table: string | null };
@@ -245,10 +247,10 @@ export interface TableService {
   join(idBusiness: number, idReservation: number, token: string): Promise<void>;
   bill(idBusiness: number): Promise<MyBill | null>;
   askForBill(idBusiness: number): Promise<void>;
-  /** Starts paying online (the payment-gateway cloud function): the database works out the amount; the answer is ZainCash's
-   *  page to send the customer to. Errors: NOT_SEATED, BILL_CLOSED, PAYMENTS_OFF, GATEWAY_CURRENCY, NOTHING_TO_PAY,
+  /** Starts paying online (the payment-gateway cloud function) with the way chosen: the database works out the amount; the
+   *  answer is that provider's page to send the customer to. Errors: NOT_SEATED, BILL_CLOSED, PAYMENTS_OFF, GATEWAY_CURRENCY, NOTHING_TO_PAY,
    *  PAYMENT_WAITING, OVERPAY, NEGATIVE_VALUE, AMOUNT_DECIMALS, SUBSCRIPTION_EXPIRED, GATEWAY_UNREACHABLE, PAYMENTS_UNAVAILABLE. */
-  payOnline(idBusiness: number, choice: PayChoice, amount: number | null, requestKey: string, language: string): Promise<{ redirectUrl: string }>;
+  payOnline(idBusiness: number, choice: PayChoice, amount: number | null, requestKey: string, language: string, method: PayMethod): Promise<{ redirectUrl: string }>;
   /** Back from ZainCash: asks ZainCash about the try and records it; "paid", "failed" or still "pending". */
   confirmOnline(idBusiness: number, id: number): Promise<{ status: string }>;
   leave(idBusiness: number): Promise<void>;

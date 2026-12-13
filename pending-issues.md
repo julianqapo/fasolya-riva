@@ -25,8 +25,9 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ## Online payments: what is left after Pay online (owner, 2026-12-13)
 
-- **Where it stands:** the owner saves the business's own ZainCash account (0295), and a seated customer pays with Pay full,
-  Pay mine or Custom (0296): ZainCash's page, then the cloud asks ZainCash and a cloud business's bill gets a card payment.
+- **Where it stands:** the owner saves the business's own ZainCash, FastPay or Qi Card account (0295, 0299), and a seated
+  customer pays with Pay full, Pay mine or Custom (0296), choosing the way when the place has more than one: the provider's
+  page, then the cloud asks the provider and a cloud business's bill gets a card payment.
 - **Left, each with its example:**
   - A business on its shop PC: the payment is saved paid on the cloud, but its shop PC does not fetch it yet, so its bill
     does not show it. Example: Riva (hybrid) — Sara pays 18,000 online; the cashier still sees 18,000 to pay. Fix: the shop
@@ -36,11 +37,12 @@ Other open issues kept in `sql/` or the design notes themselves: none.
     staff, and a refund through ZainCash (its reverse call needs the merchant's reverse:write).
   - A customer who never comes back from ZainCash's page: the try stays pending; it holds the bill 15 minutes, then is
     ignored. ZainCash's notices (webhooks) work only on its live server; to add with the live address.
-  - Qi Card: its sandbox logins are public after all (developers-gate.qi.iq, Sandbox Environment: user paymentgatewaytest,
-    terminal 237984, test card 5213720304238582); to build the same way, then tested with its test card.
-  - ZainCash's live server address, given at the contract (ZAINCASH_LIVE_URL on the cloud function).
-- **What it changes:** the shop PC's fetch and a local function, a staff list of online payments, Qi Card in the cloud
-  function and the owner's window.
+  - Not yet paid through end to end: ZainCash with its test wallet, Qi Card with its sandbox test card (developers-gate.qi.iq:
+    user paymentgatewaytest, terminal 237984, card 5213720304238582, OTP 123123), FastPay only with a test store FastPay
+    gives the business (no public one). Example: a field FastPay's page answers differently than its documentation shows
+    would show only then.
+  - The live addresses of ZainCash and Qi Card, given at each contract (ZAINCASH_LIVE_URL, QICARD_LIVE_URL on the cloud function).
+- **What it changes:** the shop PC's fetch and a local function, a staff list of online payments.
 ---
 
 ## Iraqi cards declined by Stripe

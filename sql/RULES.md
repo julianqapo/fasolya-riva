@@ -2041,10 +2041,11 @@ and "near me", pin their favourites, and may look at a business before they sign
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
   search by name.
 
-ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295): each business takes online payments into its own ZainCash account
-(Qi Card later), never through Fasolya, which never holds the money.
+ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299): each business takes online payments into its own ZainCash,
+FastPay or Qi Card account (one, two or all three; the customer chooses among those switched on), never through Fasolya,
+which never holds the money.
   1. The account: business_payment_gateway, cloud only, one row per business and provider. What is not secret is in
-     settings (fn_payment_gateway_settings_ok: ZainCash {"client_id"}; Qi Card {"terminal_id", "username"}); the provider's
+     settings (fn_payment_gateway_settings_ok: ZainCash {"client_id"}; FastPay {"store_id"}; Qi Card {"terminal_id", "username"}); the provider's
      secret is kept encrypted in the project's Vault (vault.secrets, named payment_gateway/<id_business>/<provider>), and
      the row keeps only its id and last 4 characters. No login reads or writes the table; the owner reads it through
      get_payment_gateways, which never gives the Vault id.
@@ -2052,7 +2053,8 @@ ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295): each business takes onlin
      backup or the shop PC's sync would show it in plain text.
   2. Saving: only through the payment-gateway cloud function (cloud/functions/payment-gateway). With the owner's own login
      it asks payment_gateway_owner (the owner, with an email login made in the last 10 minutes: OWNER REAUTH RULE, since
-     the logins decide where customers' money goes); then it asks the provider for a login with the logins typed (or the
+     the logins decide where customers' money goes); then it asks the provider whether the logins typed work (ZainCash: a
+     login; FastPay: an order that cannot exist, answered "not found" to a store it knows; Qi Card: a payment's status) (or the
      saved secret, when only the settings change); only if the provider gives one does it write the secret to the Vault
      and call save_payment_gateway, as the role fasolya_payments, in one transaction. A refused check saves nothing.
      Example: a waiter who saw the owner's POS password cannot put his own ZainCash account on Riva's bills.
@@ -2061,9 +2063,10 @@ ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295): each business takes onlin
      "Test connection" checks the saved logins again (record_payment_gateway_test, fasolya_payments); a failed check
      switches it off. Example: Riva types her secret with one letter wrong; the check fails, nothing is saved, and her
      customers never meet a payment that cannot work.
-  4. Test or live: is_test_mode sends the business's payments to the provider's test server (no real money); the live
-     server's address is set on the cloud function (ZAINCASH_LIVE_URL) once ZainCash gives it at the contract, and until
-     then a live account cannot be saved (GATEWAY_LIVE_UNAVAILABLE).
+  4. Test or live: is_test_mode sends the business's payments to the provider's test server (no real money). FastPay's
+     live server is in its documentation; ZainCash's and Qi Card's are set on the cloud function (ZAINCASH_LIVE_URL,
+     QICARD_LIVE_URL) once each gives it at the contract, and until then a live account with it cannot be saved
+     (GATEWAY_LIVE_UNAVAILABLE). ZainCash and Qi Card publish test logins; FastPay gives each merchant its own test store.
   5. Both modes: a hybrid business sets it on its <type>.fasolya.com (a cloud-only setting, not view only there), as its
      location. No Log row (the cloud Log of a hybrid business is read-only); the row keeps who (id_staff) and when.
   6. The customers' payments: customer_online_payment, cloud only, the cloud their source of truth in both modes: a cloud
@@ -2071,17 +2074,19 @@ ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295): each business takes onlin
      on its own bill, as with reservation_order_pending; the customer sees their own payments in the app (the table's
      Bill tab and History) at once, also while the shop PC is offline. The functions that write it come with the
      customer's "Pay online" (0296, below).
-  7. Pay online (owner, 2026-12-13; 0296): a seated customer's Bill tab offers it when the place's ZainCash is on and its base
-     currency is the Iraqi dinar. Three choices: Pay full (all that is left), Pay mine (my dishes with my share of the
+  7. Pay online (owner, 2026-12-13; 0296, 0299): a seated customer's Bill tab offers it when one of the place's accounts is
+     on and its base currency is the Iraqi dinar; with more than one on (get_my_bill's pay_methods), the customer picks the
+     way (start_online_payment's p_provider, only one switched on, else PAYMENTS_OFF). Three choices: Pay full (all that is left), Pay mine (my dishes with my share of the
      discount, less what I already paid online), Custom (whole dinars, up to what is left); start_online_payment works out
      the amount, counting the tries still waiting at ZainCash (pending, under 15 minutes), so the bill is never paid twice
-     (PAYMENT_WAITING). The payment-gateway cloud function starts the ZainCash payment (set_online_payment_ref keeps
-     ZainCash's id), sends the customer to ZainCash's page, and on the way back asks ZainCash itself (never trusting the
-     return) and records the answer with finish_online_payment (fasolya_payments only): paid puts a card payment with no
-     staff member on a cloud business's bill (owner: "it should be card"), at most once; failed keeps ZainCash's reason.
+     (PAYMENT_WAITING). The payment-gateway cloud function starts the payment with that provider (set_online_payment_ref keeps
+     its reference: ZainCash's transaction id, FastPay's order id, Qi Card's payment id), sends the customer to the provider's
+     own page (never another address), and on the way back asks the provider itself (never trusting the return) and
+     records the answer with finish_online_payment (fasolya_payments only): paid puts a card payment with no staff member on
+     a cloud business's bill (owner: "it should be card"), at most once; failed keeps the provider's reason.
      A paid try the bill could no longer take (closed or paid meanwhile) stays paid with no bill row, for staff to settle.
      Why the database works out the amount: a phone could send any number. Example: two friends both tap Pay full on a
-     40,000 bill; the second is refused while the first is on ZainCash's page.
+     40,000 bill; the second is refused while the first is on the provider's page.
      Why the cloud: it always has internet, so a payment is never lost or unnoticed on a shop PC. Example: Riva's internet
      drops while Sara pays 25,000 IQD; Sara's phone shows "Paid online", and the payment reaches table 4's bill when the
      shop PC is back.

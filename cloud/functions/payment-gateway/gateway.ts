@@ -1,17 +1,20 @@
 // cloud/functions/payment-gateway/gateway.ts — the rules of the payment-gateway cloud function (ONLINE PAYMENT GATEWAY
-// RULE), on their own so they are tested without the cloud (gateway.test.ts): what the owner's request may hold, where
-// ZainCash is reached, and what ZainCash's answer to a login means. Only ZainCash for now; Qi Card comes once its test
-// sandbox is built in (pending-issues.md: Online payments: what is left after Pay online).
-//
-// ZainCash (docs.zaincash.iq): a business's logins are a client id and a client secret. The check asks ZainCash for a
-// login (POST /oauth2/token, client_credentials, the scopes a payment needs); an access token back means the logins work.
-
-export type SaveAsk = { action: "save"; provider: "zaincash"; testMode: boolean; clientId: string; secret: string | null };
-export type TestAsk = { action: "test"; provider: "zaincash" };
+// RULE), on their own so they are tested without the cloud (gateway.test.ts): what the owner's request may hold, where each
+// provider is reached, and what its answers mean. Three providers, one shape (Provider, below):
+//   ZainCash (docs.zaincash.iq): a client id and a client secret; a login (POST /oauth2/token) proves them; public test server.
+//   FastPay (fast-pay.iq; owner, 2026-12-13): a store id and a store password, sent in every call; payment/initiation and
+//     payment/validate. Its staging server takes only stores FastPay gives out, so no public test logins.
+//   Qi Card (developers-gate.qi.iq; owner, 2026-12-13): a terminal id, a username and a password (Basic login and the
+//     X-Terminal-Id header); POST /payment and GET /payment/<id>/status; a public sandbox with its own test logins.
+export type ProviderName = "zaincash" | "fastpay" | "qicard";
+/** What is not secret, per provider: the keys the database checks (fn_payment_gateway_settings_ok). */
+export type Settings = Record<string, string>;
+export type SaveAsk = { action: "save"; provider: ProviderName; testMode: boolean; settings: Settings; secret: string | null };
+export type TestAsk = { action: "test"; provider: ProviderName };
 /** A customer's "Pay online" (0296): the place, the choice, the amount only for "custom", the tap's key and the language of
  *  ZainCash's page. */
 export type StartAsk = { action: "start"; idBusiness: number; choice: "full" | "mine" | "custom"; amount: number | null; requestKey: string;
-  language: "en" | "ar" | "ku" };
+  language: "en" | "ar" | "ku"; provider: ProviderName };
 /** Back from ZainCash's page: which try to confirm. */
 export type ConfirmAsk = { action: "confirm"; idBusiness: number; id: number };
 export type Ask = SaveAsk | TestAsk | StartAsk | ConfirmAsk;
@@ -22,8 +25,14 @@ export const ZAINCASH_TEST_URL = "https://pg-api-uat.zaincash.iq";
 /** What a payment needs from ZainCash: start one, and read its status. */
 export const ZAINCASH_SCOPE = "payment:read payment:write";
 
-/** The same shape the database checks (fn_payment_gateway_settings_ok), so a wrong id never reaches ZainCash. */
-const CLIENT_ID = /^[A-Za-z0-9._-]{8,100}$/;
+/** The same shapes the database checks (fn_payment_gateway_settings_ok), so a wrong id never reaches a provider. */
+const SETTINGS: Record<ProviderName, Record<string, RegExp>> = {
+  zaincash: { client_id: /^[A-Za-z0-9._-]{8,100}$/ },
+  fastpay: { store_id: /^[A-Za-z0-9._-]{3,64}$/ },
+  qicard: { terminal_id: /^[^\x00-\x1f\x7f]{1,100}$/, username: /^[^\x00-\x1f\x7f]{1,100}$/ },
+};
+const PROVIDERS = Object.keys(SETTINGS) as ProviderName[];
+const isProvider = (v: unknown): v is ProviderName => typeof v === "string" && (PROVIDERS as string[]).includes(v);
 /** A secret: 8 to 200 visible characters, no space (a space is a copy mistake). */
 const SECRET = /^[\x21-\x7e]{8,200}$/;
 
@@ -38,24 +47,37 @@ export function readAsk(body: unknown): Ask | null {
     if (typeof b.requestKey !== "string" || !UUID.test(b.requestKey)) return null;
     let amount: number | null = null;
     if (b.choice === "custom") { amount = id(b.amount); if (!amount) return null; }
-    const language = b.language === "ar" || b.language === "syr" ? "ar" : b.language === "ku" ? "ku" : "en";   // ZainCash's page has no Syriac
-    return { action: "start", idBusiness, choice: b.choice, amount, requestKey: b.requestKey, language };
+    const language = b.language === "ar" || b.language === "syr" ? "ar" : b.language === "ku" ? "ku" : "en";   // no provider's page has Syriac
+    const provider = b.provider === undefined ? "zaincash" : b.provider;   // an app from before FastPay sends none
+    if (!isProvider(provider)) return null;
+    return { action: "start", idBusiness, choice: b.choice, amount, requestKey: b.requestKey, language, provider };
   }
   if (b.action === "confirm") {
     const idBusiness = id(b.idBusiness), pay = id(b.id);
     return idBusiness && pay ? { action: "confirm", idBusiness, id: pay } : null;
   }
-  if (b.provider !== "zaincash") return null;
-  if (b.action === "test") return { action: "test", provider: "zaincash" };
-  if (b.action !== "save" || typeof b.testMode !== "boolean" || typeof b.clientId !== "string") return null;
-  const clientId = b.clientId.trim();
-  if (!CLIENT_ID.test(clientId)) return null;
+  if (!isProvider(b.provider)) return null;
+  const provider = b.provider;
+  if (b.action === "test") return { action: "test", provider };
+  if (b.action !== "save" || typeof b.testMode !== "boolean") return null;
+  // the settings: exactly this provider's keys; ZainCash's may still come as clientId (an app from before FastPay)
+  const given = (b.settings && typeof b.settings === "object" && !Array.isArray(b.settings) ? b.settings
+    : provider === "zaincash" && typeof b.clientId === "string" ? { client_id: b.clientId } : null) as Record<string, unknown> | null;
+  if (!given) return null;
+  const want = SETTINGS[provider];
+  if (Object.keys(given).sort().join() !== Object.keys(want).sort().join()) return null;
+  const settings: Settings = {};
+  for (const [k, re] of Object.entries(want)) {
+    const v = typeof given[k] === "string" ? (given[k] as string).trim() : null;
+    if (v === null || !re.test(v)) return null;
+    settings[k] = v;
+  }
   let secret: string | null = null;
   if (b.secret !== undefined && b.secret !== null && b.secret !== "") {
     if (typeof b.secret !== "string" || !SECRET.test(b.secret.trim())) return null;
     secret = b.secret.trim();
   }
-  return { action: "save", provider: "zaincash", testMode: b.testMode, clientId, secret };
+  return { action: "save", provider, testMode: b.testMode, settings, secret };
 }
 
 /** Where ZainCash is reached: its test server, or the live one set on the function (ZAINCASH_LIVE_URL, an https address);
@@ -146,4 +168,152 @@ export function dbCode(e: unknown): string | null {
   const detail = (e as { detail?: unknown })?.detail;
   if (typeof detail !== "string") return null;
   try { const code = (JSON.parse(detail) as { code?: unknown }).code; return typeof code === "string" ? code : null; } catch { return null; }
+}
+
+// ---------------------------------------------------------------- FastPay ----------------------------------------------------
+/** FastPay's two servers (its documentation): staging for its test stores, and the live one. */
+export const FASTPAY_TEST_URL = "https://staging-apigw-merchant.fast-pay.iq";
+export const FASTPAY_LIVE_URL = "https://apigw-merchant.fast-pay.iq";
+const FASTPAY = "/api/v1/public/pgw/payment";
+/** FastPay's order id: 8 to 32 letters and digits, unique per store; ours is the business and the try. */
+export const fastpayOrder = (idBusiness: number, id: number) => `fasolya${idBusiness}x${id}`.slice(0, 32);
+
+async function fastpayCall(base: string, path: string, body: object, fetcher: typeof fetch):
+  Promise<{ code: number; data: Record<string, unknown> } | null> {
+  try {
+    const res = await fetcher(`${base}${FASTPAY}/${path}`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) });
+    const b = await res.json().catch(() => null) as { code?: unknown; data?: unknown } | null;
+    const code = Number(b?.code ?? res.status);
+    return Number.isFinite(code) ? { code, data: (b?.data && typeof b.data === "object" ? b.data : {}) as Record<string, unknown> } : null;
+  } catch { return null; }
+}
+
+/** Asks FastPay about an order that cannot exist: it answers "not found" to a store it knows, and 422 to wrong logins. */
+export async function fastpayCheck(base: string, storeId: string, password: string, fetcher: typeof fetch = fetch): Promise<Check> {
+  const r = await fastpayCall(base, "validate", { store_id: storeId, store_password: password, order_id: "fasolyacheck0000" }, fetcher);
+  if (!r) return "unreachable";
+  if (r.code === 422 || r.code === 401 || r.code === 403) return "refused";
+  return r.code === 200 || r.code === 404 ? "ok" : "unreachable";
+}
+
+/** Starts a FastPay payment; its reference is our own order id. The page must be FastPay's own. */
+export async function fastpayStart(base: string, storeId: string, password: string, p: { orderId: string; amount: number; successUrl: string;
+  cancelUrl: string }, fetcher: typeof fetch = fetch): Promise<{ ref: string; redirectUrl: string } | null> {
+  const r = await fastpayCall(base, "initiation", { store_id: storeId, store_password: password, order_id: p.orderId, bill_amount: p.amount,
+    currency: "IQD", cart: JSON.stringify([{ name: "Fasolya bill", qty: 1, unit_price: p.amount, sub_total: p.amount }]),
+    success_url: p.successUrl, cancel_url: p.cancelUrl }, fetcher);
+  const url = r?.data.redirect_uri;
+  return r && r.code === 200 && typeof url === "string" && /^https:\/\/[a-z0-9.-]*fast-pay\.iq\//.test(url) ? { ref: p.orderId, redirectUrl: url } : null;
+}
+
+/** What FastPay says of an order now: Success is paid; Failed or Cancel(led) failed; "not found" or anything else still
+ *  pending (the customer is on its page); null when it did not answer. */
+export async function fastpayStatus(base: string, storeId: string, password: string, orderId: string, fetcher: typeof fetch = fetch):
+  Promise<{ state: "paid" | "failed" | "pending"; status: string } | null> {
+  const r = await fastpayCall(base, "validate", { store_id: storeId, store_password: password, order_id: orderId }, fetcher);
+  if (!r) return null;
+  if (r.code === 404) return { state: "pending", status: "NOT_FOUND" };
+  if (r.code !== 200) return null;
+  const status = String(r.data.status ?? "");
+  return { state: /^success$/i.test(status) ? "paid" : /^(failed|cancel|cancelled|canceled)$/i.test(status) ? "failed" : "pending", status };
+}
+
+// ---------------------------------------------------------------- Qi Card ----------------------------------------------------
+/** Qi Card's public sandbox (developers-gate.qi.iq; its own test logins). The live address is given at the contract. */
+export const QICARD_TEST_URL = "https://uat-sandbox-3ds-api.qi.iq/api/v1";
+const qiHeaders = (terminalId: string, username: string, password: string) => ({ "X-Terminal-Id": terminalId,
+  Authorization: `Basic ${btoa(`${username}:${password}`)}`, "Content-Type": "application/json", Accept: "application/json" });
+
+/** Asks Qi Card about a payment that cannot exist: wrong logins answer 401 or its BAD_CREDENTIALS (code 27). */
+export async function qicardCheck(base: string, terminalId: string, username: string, password: string, fetcher: typeof fetch = fetch): Promise<Check> {
+  try {
+    const res = await fetcher(`${base}/payment/${crypto.randomUUID()}/status`, { headers: qiHeaders(terminalId, username, password),
+      signal: AbortSignal.timeout(10_000) });
+    const b = await res.json().catch(() => null) as { error?: { code?: unknown } } | null;
+    if (res.status === 401 || res.status === 403 || Number(b?.error?.code) === 27) return "refused";
+    return res.status < 500 ? "ok" : "unreachable";
+  } catch { return "unreachable"; }
+}
+
+/** Starts a Qi Card payment: its paymentId and the page the customer pays on (Qi Card's own). */
+export async function qicardStart(base: string, terminalId: string, username: string, password: string, p: { requestId: string; amount: number;
+  language: string; finishUrl: string; notificationUrl: string }, fetcher: typeof fetch = fetch): Promise<{ ref: string; redirectUrl: string } | null> {
+  try {
+    const res = await fetcher(`${base}/payment`, { method: "POST", headers: qiHeaders(terminalId, username, password), signal: AbortSignal.timeout(10_000),
+      body: JSON.stringify({ requestId: p.requestId, amount: p.amount, currency: "IQD", locale: p.language === "ar" ? "ar_IQ" : "en_US",
+        finishPaymentUrl: p.finishUrl, notificationUrl: p.notificationUrl }) });
+    if (!res.ok) return null;
+    const b = await res.json() as { paymentId?: unknown; formUrl?: unknown };
+    return typeof b.paymentId === "string" && b.paymentId && typeof b.formUrl === "string" && /^https:\/\/[a-z0-9.-]*qi\.iq\//.test(b.formUrl)
+      ? { ref: b.paymentId, redirectUrl: b.formUrl } : null;
+  } catch { return null; }
+}
+
+/** What Qi Card says of a payment now: SUCCESS paid; FAILED, AUTHENTICATION_FAILED or cancelled failed; CREATED pending. */
+export async function qicardStatus(base: string, terminalId: string, username: string, password: string, paymentId: string, fetcher: typeof fetch = fetch):
+  Promise<{ state: "paid" | "failed" | "pending"; status: string } | null> {
+  try {
+    const res = await fetcher(`${base}/payment/${encodeURIComponent(paymentId)}/status`, { headers: qiHeaders(terminalId, username, password),
+      signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) return null;
+    const b = await res.json() as { status?: unknown; canceled?: unknown };
+    const status = String(b.status ?? "");
+    return { state: status === "SUCCESS" ? "paid" : status === "FAILED" || status === "AUTHENTICATION_FAILED" || b.canceled === true ? "failed" : "pending", status };
+  } catch { return null; }
+}
+
+// ---------------------------------------------------------------- one shape for the three ---------------------------------
+/** A saved account as the function reads it from the Vault: its provider, settings, secret and server. */
+export type Account = { provider: ProviderName; settings: Settings; secret: string; testMode: boolean };
+/** Where each provider's live server is (ZainCash's and Qi Card's come at the contract, set on the function). */
+export type LiveUrls = { zaincash?: string; qicard?: string };
+
+const liveOf = (url: string | undefined) => {
+  const live = (url ?? "").trim().replace(/\/+$/, "");
+  return /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[A-Za-z0-9/._-]*)?$/i.test(live) ? live : null;
+};
+/** The provider's server for this account, or null while its live one is not known. */
+export function baseOf(a: Pick<Account, "provider" | "testMode">, live: LiveUrls): string | null {
+  if (a.provider === "zaincash") return zaincashBase(a.testMode, live.zaincash);
+  if (a.provider === "fastpay") return a.testMode ? FASTPAY_TEST_URL : FASTPAY_LIVE_URL;
+  return a.testMode ? QICARD_TEST_URL : liveOf(live.qicard);
+}
+
+/** Checks an account's logins with its provider. */
+export async function checkAccount(a: Account, base: string, fetcher: typeof fetch = fetch): Promise<Check> {
+  if (a.provider === "zaincash") return zaincashCheck(base, a.settings.client_id, a.secret, fetcher);
+  if (a.provider === "fastpay") return fastpayCheck(base, a.settings.store_id, a.secret, fetcher);
+  return qicardCheck(base, a.settings.terminal_id, a.settings.username, a.secret, fetcher);
+}
+
+/** Starts a payment with the account's provider: its reference and the page to send the customer to; a string says why not. */
+export async function startPayment(a: Account, base: string, p: { idBusiness: number; id: number; amount: number; language: string; backUrl: string;
+  notificationUrl: string }, fetcher: typeof fetch = fetch): Promise<{ ref: string; redirectUrl: string } | string> {
+  if (a.provider === "zaincash") {
+    const t = await zaincashToken(base, a.settings.client_id, a.secret, fetcher);
+    if (typeof t === "string") return `ZainCash login ${t}`;
+    const z = await zaincashStart(base, t.token, { orderId: `${p.idBusiness}-${p.id}`, amount: p.amount, language: p.language,
+      successUrl: p.backUrl, failureUrl: p.backUrl }, fetcher);
+    return z ? { ref: z.transactionId, redirectUrl: z.redirectUrl } : "ZainCash did not start the payment";
+  }
+  if (a.provider === "fastpay") {
+    const f = await fastpayStart(base, a.settings.store_id, a.secret, { orderId: fastpayOrder(p.idBusiness, p.id), amount: p.amount,
+      successUrl: p.backUrl, cancelUrl: p.backUrl }, fetcher);
+    return f ?? "FastPay did not start the payment";
+  }
+  const q = await qicardStart(base, a.settings.terminal_id, a.settings.username, a.secret, { requestId: crypto.randomUUID(), amount: p.amount,
+    language: p.language, finishUrl: p.backUrl, notificationUrl: p.notificationUrl }, fetcher);
+  return q ?? "Qi Card did not start the payment";
+}
+
+/** What the provider says of a payment now. */
+export async function paymentStatus(a: Account, base: string, ref: string, fetcher: typeof fetch = fetch):
+  Promise<{ state: "paid" | "failed" | "pending"; status: string } | null> {
+  if (a.provider === "zaincash") {
+    const t = await zaincashToken(base, a.settings.client_id, a.secret, fetcher);
+    return typeof t === "string" ? null : zaincashStatus(base, t.token, ref, fetcher);
+  }
+  if (a.provider === "fastpay") return fastpayStatus(base, a.settings.store_id, a.secret, ref, fetcher);
+  return qicardStatus(base, a.settings.terminal_id, a.settings.username, a.secret, ref, fetcher);
 }

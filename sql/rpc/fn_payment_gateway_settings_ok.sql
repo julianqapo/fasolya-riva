@@ -6,9 +6,10 @@
 --            save_payment_gateway use it, so the rule is one place.
 --              zaincash: {"client_id"}: letters, digits, dot, dash, underscore, 8 to 100 characters
 --              qicard:   {"terminal_id", "username"}: each 1 to 100 characters with no control character
+--              fastpay:  {"store_id"}: letters, digits, dot, dash, underscore, 3 to 64 characters (0299)
 --            Why exact keys: a key the payment code does not read is a mistake that fails only at the customer's checkout,
 --            and an extra key could carry what does not belong in the table (a secret pasted in the wrong field).
--- INPUTS:    p_provider   'zaincash' or 'qicard'
+-- INPUTS:    p_provider   'zaincash', 'qicard' or 'fastpay'
 --            p_settings   the settings object
 -- OUTPUT:    true when they are right; false otherwise (also for an unknown provider or no object)
 -- TABLES:    none
@@ -33,6 +34,10 @@ AS $$
       (SELECT pg_catalog.array_agg(k ORDER BY k) FROM pg_catalog.jsonb_object_keys(p_settings) k) = ARRAY['terminal_id', 'username']
       AND pg_catalog.jsonb_typeof(p_settings -> 'terminal_id') = 'string' AND pg_catalog.jsonb_typeof(p_settings -> 'username') = 'string'
       AND (p_settings ->> 'terminal_id') ~ '^[^[:cntrl:]]{1,100}$' AND (p_settings ->> 'username') ~ '^[^[:cntrl:]]{1,100}$'
+    WHEN 'fastpay' THEN
+      (SELECT pg_catalog.array_agg(k ORDER BY k) FROM pg_catalog.jsonb_object_keys(p_settings) k) = ARRAY['store_id']
+      AND pg_catalog.jsonb_typeof(p_settings -> 'store_id') = 'string'
+      AND (p_settings ->> 'store_id') ~ '^[A-Za-z0-9._-]{3,64}$'
     ELSE false END, false)
 $$;
 ALTER FUNCTION public.fn_payment_gateway_settings_ok(text, jsonb) OWNER TO fasolya_api;

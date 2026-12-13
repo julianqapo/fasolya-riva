@@ -111,7 +111,7 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
        - passkey_signup      (the Face ID sign-ups counted per address; customer accounts are made
                               only on the cloud, PASSKEY SIGN-UP RULE)
        - business_payment_gateway, customer_online_payment   (ONLINE PAYMENT GATEWAY RULE: a business's own
-                              ZainCash or Qi Card account, and its customers' online payments. The provider and
+                              ZainCash, FastPay or Qi Card account, and its customers' online payments. The provider and
                               customers talk only to the cloud, its source of truth in both modes; a hybrid shop PC
                               fetches each confirmed payment, as it does reservation_order_pending)
 
@@ -262,7 +262,7 @@ says which ones it uses.
 - [city](tables/city.sql) — the fixed list of towns in those countries, names in 4 languages, province and map point; read only (CITY LIST RULE)
 - [business_location](tables/business_location.sql) — where a business is: city, street, unit, directions, map point; set by the owner (BUSINESS DIRECTORY RULE)
 - [business_search_listing](tables/business_search_listing.sql) — whether the owner lets search engines show the business (SEARCH LISTING RULE)
-- [business_payment_gateway](tables/business_payment_gateway.sql) — a business's own ZainCash (later Qi Card) account; the secret in the Vault, only its last 4 here (ONLINE PAYMENT GATEWAY RULE)
+- [business_payment_gateway](tables/business_payment_gateway.sql) — a business's own ZainCash, FastPay or Qi Card account; the secret in the Vault, only its last 4 here (ONLINE PAYMENT GATEWAY RULE)
 - [customer_online_payment](tables/customer_online_payment.sql) — one row per customer's try to pay a bill online, the cloud its source of truth in both modes; written by the customer's "Pay online" (next) (ONLINE PAYMENT GATEWAY RULE)
 - [customer_favourite_business](tables/customer_favourite_business.sql) — the businesses a customer pinned; first in their home list and search (BUSINESS DIRECTORY RULE)
 - [passkey_signup](tables/passkey_signup.sql) — one row per customer account made with Face ID or a fingerprint (address, time), to refuse the 31st from one address in an hour (PASSKEY SIGN-UP RULE)
@@ -445,9 +445,9 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [get_payment_gateways](rpc/get_payment_gateways.sql) — (cloud) the owner's Online payments card: each account without its secret, only the last 4 characters (ONLINE PAYMENT GATEWAY RULE)
 - [fn_payment_gateway_settings_ok](rpc/fn_payment_gateway_settings_ok.sql) — (cloud) internal: each provider's settings keys, shared by the table's CHECK and the save (ONLINE PAYMENT GATEWAY RULE)
 - [start_online_payment](rpc/start_online_payment.sql) — (cloud) a seated customer's Pay online: full, mine or custom, the amount worked out by the database, tries still waiting counted (ONLINE PAYMENT GATEWAY RULE)
-- [set_online_payment_ref](rpc/set_online_payment_ref.sql) — (cloud) keeps ZainCash's id on a try; fasolya_payments only (ONLINE PAYMENT GATEWAY RULE)
-- [finish_online_payment](rpc/finish_online_payment.sql) — (cloud) ZainCash's answer: paid (a card payment on a cloud business's bill, once) or failed; fasolya_payments only (ONLINE PAYMENT GATEWAY RULE)
-- [my_online_payment](rpc/my_online_payment.sql) — (cloud) the customer's own try, for the confirmation on the way back from ZainCash (ONLINE PAYMENT GATEWAY RULE)
+- [set_online_payment_ref](rpc/set_online_payment_ref.sql) — (cloud) keeps the provider's reference on a try; fasolya_payments only (ONLINE PAYMENT GATEWAY RULE)
+- [finish_online_payment](rpc/finish_online_payment.sql) — (cloud) the provider's answer: paid (a card payment on a cloud business's bill, once) or failed; fasolya_payments only (ONLINE PAYMENT GATEWAY RULE)
+- [my_online_payment](rpc/my_online_payment.sql) — (cloud) the customer's own try and its provider, for the confirmation on the way back from the provider's page (ONLINE PAYMENT GATEWAY RULE)
 - [fn_business_location_json](rpc/fn_business_location_json.sql) — (cloud) where one business is, with city and country names, as the customer app shows it (internal)
 - [fn_distance_km](rpc/fn_distance_km.sql) — (cloud) the straight-line distance in km between two map points; the one formula for near me and the 50 km check (internal)
 - [search_businesses](rpc/search_businesses.sql) — (cloud) signed-in customers find open businesses by name or city (typed, in any of the four languages), type and near me; pinned first; 30 a page (BUSINESS DIRECTORY RULE)
@@ -990,3 +990,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0296_pay_online](migrations/0296_pay_online.sql) — cloud: the customer's Pay online (full, mine, custom), ZainCash's id, its answer on the bill as card, get_my_bill's pay_online and online payments (ONLINE PAYMENT GATEWAY RULE)
 - [0297_switch_waits_for_cleanup](migrations/0297_switch_waits_for_cleanup.sql) — cloud: fn_move_cloud_counters waits up to 2 seconds per table, above deadlock_timeout, so Postgres's cleanup (autovacuum) steps aside instead of the move back to the cloud failing with SWITCH_BUSY
 - [0298_chat_encryption](migrations/0298_chat_encryption.sql) — cloud: customer chats locked on the phones: each phone's public key on the chat (set_chat_key), messages saved only locked, plain text refused and the old plain messages deleted (CHAT ENCRYPTION RULE)
+- [0299_fastpay](migrations/0299_fastpay.sql) — cloud: FastPay as a provider ({store_id}); the customer picks among the ways switched on (start_online_payment's p_provider, get_my_bill's pay_methods), Qi Card included; my_online_payment says the provider (ONLINE PAYMENT GATEWAY RULE)

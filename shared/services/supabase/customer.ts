@@ -3,7 +3,7 @@
 // customer cloud API (cloud/functions/customer-api), which runs it as the same login and logs a failure for the
 // developer (WHO LOGS A FAILED ACTION). Both give up after 10 seconds (TIMEOUT) and answer with the database's own code.
 import { createClient, type SupabaseClient, type Session } from "@supabase/supabase-js";
-import type { AccountService, Chat, Currency, OnlinePayment, CustomerAuth, CustomerServices, CustomerSession, Dish, Line, MyOrders, OrdersService, Place, PlaceInfo, PlacePageService, PlaceRef,
+import type { AccountService, Chat, Currency, OnlinePayment, PayMethod, CustomerAuth, CustomerServices, CustomerSession, Dish, Line, MyOrders, OrdersService, Place, PlaceInfo, PlacePageService, PlaceRef,
   PlacesService, Profile, ProfileService, SearchListing, SignInService, TableService, Visit } from "../customer.ts";
 import { DbError, errorCode, withTimeout } from "../errors.ts";
 
@@ -321,11 +321,14 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
         lines: ((r.lines as Record<string, unknown>[]) ?? []).map((l) => ({ idProduct: Number(l.id_product), quantity: Number(l.quantity),
           price: Number(l.price ?? 0), mine: l.mine === true })),
         payOnline: r.pay_online === true,   // before 0296 runs on this database: no Pay online
+        // before 0299: only ZainCash existed, so Pay online meant ZainCash
+        payMethods: Array.isArray(r.pay_methods) ? (r.pay_methods as PayMethod[]) : r.pay_online === true ? ["zaincash"] : [],
         online: ((r.online as Record<string, unknown>[]) ?? []).map((o) => ({ id: Number(o.id), amount: Number(o.amount),
           status: String(o.status) as OnlinePayment["status"], at: String(o.paid_at ?? o.created_at) })) } : null;
     },
-    async payOnline(idBusiness, choice, amount, requestKey, language) {
-      const r = await gateway<{ redirect_url: string }>({ action: "start", idBusiness, choice, amount: choice === "custom" ? amount : null, requestKey, language });
+    async payOnline(idBusiness, choice, amount, requestKey, language, method) {
+      const r = await gateway<{ redirect_url: string }>({ action: "start", idBusiness, choice, amount: choice === "custom" ? amount : null, requestKey, language,
+        provider: method });
       return { redirectUrl: r.redirect_url };
     },
     async confirmOnline(idBusiness, id) { return await gateway<{ status: string }>({ action: "confirm", idBusiness, id }); },

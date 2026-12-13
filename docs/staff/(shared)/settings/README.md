@@ -48,22 +48,22 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     device's point, asked of the browser; refused or failed says so: GPS_DENIED, GPS_FAILED). set_business_location: the
     owner only, on the cloud; a point more than 50 km from the city is refused (LOCATION_TOO_FAR).
   - **Online payments** (owner only, on the cloud; owner 2026-12-13; sql/RULES.md: ONLINE PAYMENT GATEWAY RULE): the
-    business's own ZainCash account, so customers pay its bills straight from their phone into it; Fasolya never holds the
-    money. Before it is set up: "Not set up", one line on what it does, and **Set it**. After: the account (ZainCash, test
-    server or live), the secret's last 4 characters only (••••7Pef), the client id and ZainCash's last answer with its time,
-    each under its label (a client id is one long word), the switch **Customers can pay online** (faded until ZainCash
-    accepted the logins: GATEWAY_NOT_TESTED; a red line says to fix them when it refused), **Test connection** (asks
-    ZainCash again; a refusal switches online payment off) and **Change**. The window (owner, 2026-12-13: "simple, step one two three"): first the provider, ZainCash or Qi Card
-    (Qi Card says it is coming soon, and nothing can be saved for it yet); for ZainCash, three numbered steps: apply for a
-    ZainCash business account (**Apply** opens ZainCash's form), ZainCash sends the client id and secret, enter them and tap
-    Check and save. Then Test or Live, the client
-    id, the client secret (changing it, "New client secret", and a line that an empty one keeps the saved one), a line on
-    what Test or Live means, and **Check and save**: the payment-gateway cloud function asks ZainCash with them and saves
-    only if ZainCash accepts (GATEWAY_REFUSED saves nothing; GATEWAY_UNREACHABLE, GATEWAY_LIVE_UNAVAILABLE until ZainCash's
-    live address is set). Saving needs the owner's email sign-in from the last 10 minutes (REAUTH_NEEDED, OWNER REAUTH
-    RULE): the logins decide where customers' money goes. The secret is never shown again. It lives on the cloud, so it
-    stays on in hybrid view-only mode and is not drawn on the shop PC's address. Example: Riva enters the logins ZainCash
-    gave her, the check passes, she switches it on; customers' "Pay online" comes next (pending-issues.md).
+    business's own ZainCash, FastPay and Qi Card accounts (0299: one, two or all three; customers choose among those switched
+    on), so customers pay its bills straight from their phone into them; Fasolya never holds the money. Before any is set
+    up: "Not set up", one line on what it does, and **Set it**. After: one block per account: the provider and its server
+    (test or live), its ids under their labels (ZainCash's client id, FastPay's store id, Qi Card's terminal id and
+    username), the secret's last 4 characters only, the provider's last answer with its time, the switch **Customers can
+    pay with …** (faded until the provider accepted the logins), **Test connection** (asks that provider again; a refusal
+    switches paying with it off) and **Change**; **Add another** opens the window on a provider not set up yet. The window
+    (owner, 2026-12-13: "simple, step one two three"): the provider first (ZainCash, FastPay, Qi Card), then three numbered
+    steps for it (apply, with **Apply** opening the provider's own page; what it sends you; enter them and tap Check and
+    save), Test or Live, the provider's own fields and its secret or password (typed only to set or change it), a line on
+    what Test or Live means for that provider, and **Check and save**: the payment-gateway cloud function asks the provider
+    with them and saves only if it accepts (GATEWAY_REFUSED saves nothing; GATEWAY_UNREACHABLE; GATEWAY_LIVE_UNAVAILABLE
+    until ZainCash's or Qi Card's live address is set; PAY_FIELDS_REQUIRED when a field is not as the provider gives it).
+    Saving needs the owner's email login from the last 10 minutes (REAUTH_NEEDED). It stays on in hybrid view-only mode
+    and is not drawn on the shop PC's address. Example: Riva sets up ZainCash and FastPay; Sara at table 4 picks FastPay in
+    Pay online.
   - Username and password login (the owner's POS login): the owner's own username and password to log in without their
     email (set_owner_pos_login), needed to log in on the shop PC, which allows only a username and password (LOCAL LOGIN
     RULE); a first login needs a password. Under the password, the shared `PasswordRules` ticks each part of the STAFF

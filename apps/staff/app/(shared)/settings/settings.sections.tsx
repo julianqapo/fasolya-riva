@@ -11,7 +11,7 @@ import { ArrowLeftRight, ChevronLeft, ChevronRight, Coins, DoorClosed, KeyRound,
 import { businessZone } from "@fasolya/services/zone";
 import { photoBar } from "@fasolya/services/shop-pc";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
-import type { City } from "@fasolya/services/settings";
+import type { City, PaymentProvider } from "@fasolya/services/settings";
 import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -26,7 +26,11 @@ import { Switch } from "@fasolya/ui/components/Switch";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
 import { formatDateTime, formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
 import type { SettingsCurrency } from "@fasolya/services/settings";
-import { errorKey, type Part, type SettingsState } from "./settings.logic.ts";
+import { errorKey, PAY_FIELDS, PAY_NAMES, PAY_PROVIDERS, type Part, type SettingsState } from "./settings.logic.ts";
+
+/** Where each provider takes a business's application (the window's Apply link). */
+const PAY_APPLY: Record<PaymentProvider, string> = { zaincash: "https://zaincash.iq/business/business-wallet-registration",
+  fastpay: "https://fast-pay.iq/integration", qicard: "https://developers-gate.qi.iq/" };
 import styles from "./settings.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { settingsWindows } from "./settings.help.ts";
@@ -389,31 +393,45 @@ function ShopPcCard({ t, language, s, touch }: P) {
   );
 }
 
-/** Online payments (ONLINE PAYMENT GATEWAY RULE): the business's own ZainCash account, so customers pay it straight from their
- *  phone. Shown only on the cloud, to the owner (payments null elsewhere). Before it is set up: one line on what it does and
- *  Set up. After: the client id, the secret's last 4 characters only, test server or live, ZainCash's last answer, and the
- *  switch that lets customers pay (faded until ZainCash accepted the logins). Set up / Change opens the ZainCash window;
- *  Test connection asks ZainCash again. All stay open on a hybrid business's cloud address: payments live only there. */
+/** Online payments (ONLINE PAYMENT GATEWAY RULE): the business's own ZainCash, FastPay and Qi Card accounts (0299), so customers
+ *  pay straight from their phone. Shown only on the cloud, to the owner (payments null elsewhere). Before any is set up: one
+ *  line on what it does and Set up. After: one block per account, its server, the secret's last 4 characters only, its id,
+ *  the provider's last answer, the switch that lets customers pay with it (faded until the provider accepted the logins),
+ *  Test connection and Change. Add another opens the window on a provider not set up yet. All stay open on a hybrid
+ *  business's cloud address: payments live only there. */
 function PaymentsCard({ t, language, s, touch }: P) {
-  const z = s.zaincash;
-  const lines: [string, string][] = !z ? [[t("pay.provider"), t("pay.not_set")]] : [
-    [t("pay.provider"), t(z.testMode ? "pay.zaincash_test" : "pay.zaincash_live")],
-    [t("pay.secret"), isolate(`••••${z.secretLast4}`)]];
+  const saved = PAY_PROVIDERS.map((p) => s.savedPay(p)).filter((g): g is NonNullable<typeof g> => g !== null);
+  const next = PAY_PROVIDERS.find((p) => !s.savedPay(p));
+  const lines: [string, string][] = saved.length ? [[t("pay.ways"), saved.map((g) => PAY_NAMES[g.provider]).join(" · ")]] : [[t("pay.provider"), t("pay.not_set")]];
   return (
     <Card icon={Wallet} title={t("pay.title")} lines={lines}
       extra={<>
-        {/* under their label, as the link: a client id is one long word, and the check's answer and time share no line well */}
-        {z && <span className={styles.cardLink}><span>{t("pay.client_id")}</span><b dir="ltr">{z.clientId ?? "—"}</b></span>}
-        {z && <span className={styles.cardLink}><span>{t("pay.checked")}</span>
-          <b>{z.checkedAt ? t(z.checkPassed ? "pay.passed" : "pay.refused", { date: when(z.checkedAt, language) }) : "—"}</b></span>}
-        <Reveal show={!z} gap={8}><p className={styles.hint}>{t("pay.how")}</p></Reveal>
-        {z && <Switch on={z.enabled} label={t("pay.online")} touch={touch} disabled={s.paySwitching || (!z.enabled && !z.checkPassed)}
-          onChange={(on) => void s.setPayOn(on)} className={styles.searchRow} viewOnlyOk data-help="pay-online" />}
-        <Reveal show={!!z && !z.checkPassed} gap={8}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} size={18} />{t("pay.fix")}</p></Reveal>
+        <Reveal show={!saved.length} gap={8}><p className={styles.hint}>{t("pay.how")}</p></Reveal>
+        {saved.map((g) => {
+          const name = PAY_NAMES[g.provider];
+          return (
+            <div key={g.provider} className={styles.payAccount}>
+              <b>{t(g.testMode ? "pay.mode_test" : "pay.mode_live", { name })}</b>
+              {/* under their label, as the link: an id is one long word, and the check's answer and time share no line well */}
+              {Object.keys(PAY_FIELDS[g.provider]).map((k) => (
+                <span key={k} className={styles.cardLink}><span>{t(`pay.f.${k}`)}</span><b dir="ltr">{g.settings[k] || "—"}</b></span>))}
+              <span className={styles.cardLink}><span>{t("pay.secret")}</span><b dir="ltr">{isolate(`••••${g.secretLast4}`)}</b></span>
+              <span className={styles.cardLink}><span>{t("pay.checked")}</span>
+                <b>{g.checkedAt ? t(g.checkPassed ? "pay.passed" : "pay.refused", { date: when(g.checkedAt, language) }) : "—"}</b></span>
+              <Switch on={g.enabled} label={t("pay.online", { name })} touch={touch} disabled={s.paySwitching !== null || (!g.enabled && !g.checkPassed)}
+                onChange={(on) => void s.setPayOn(g.provider, on)} className={styles.searchRow} viewOnlyOk data-help="pay-online" />
+              <Reveal show={!g.checkPassed} gap={8}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} size={18} />{t("pay.fix", { name })}</p></Reveal>
+              <div className={styles.cardActs}>
+                <Button touch={touch} viewOnlyOk data-help="pay-test" loading={s.testing === g.provider} disabled={s.testing !== null && s.testing !== g.provider}
+                  onClick={() => void s.testPayment(g.provider)}>{t("pay.test")}</Button>
+                <Button touch={touch} viewOnlyOk data-help="pay-change" onClick={(e) => s.openPay(g.provider, e.currentTarget.getBoundingClientRect())}>{t("change")}</Button>
+              </div>
+            </div>
+          );
+        })}
       </>}>
-      {z && <Button touch={touch} viewOnlyOk data-help="pay-test" loading={s.testing} onClick={() => void s.testPayment()}>{t("pay.test")}</Button>}
-      <Button variant={z ? undefined : "primary"} touch={touch} viewOnlyOk data-help="pay-change"
-        onClick={(e) => s.openBiz("payment", e.currentTarget.getBoundingClientRect())}>{t(z ? "change" : "set_it")}</Button>
+      {next && <Button variant={saved.length ? undefined : "primary"} touch={touch} viewOnlyOk data-help="pay-change"
+        onClick={(e) => s.openPay(next, e.currentTarget.getBoundingClientRect())}>{t(saved.length ? "pay.add" : "set_it")}</Button>}
     </Card>
   );
 }
@@ -479,37 +497,32 @@ export function BusinessWindows({ t, language, s, touch }: P) {
         </div>
       </Modal>
 
-      {/* the business's ZainCash logins: checked with ZainCash before anything is saved; the secret is typed only to set or
-          change it (the saved one is never shown) */}
-      <Modal help={{ of: settingsWindows.windows.payment, t }} open={w?.kind === "payment"} onClose={s.close} title={s.pay.provider === "qicard" ? "Qi Card" : t("pay.window")} icon={Wallet} context={t("pay.title")}
+      {/* a provider's logins: checked with that provider before anything is saved; the secret is typed only to set or change it
+          (the saved one is never shown) */}
+      <Modal help={{ of: settingsWindows.windows.payment, t }} open={w?.kind === "payment"} onClose={s.close} title={PAY_NAMES[s.pay.provider]} icon={Wallet} context={t("pay.title")}
         closeLabel={t("close")} origin={s.origin}
-        footer={<Button variant="primary" touch={touch} viewOnlyOk loading={s.busy} data-help="pay-save" disabled={s.pay.provider !== "zaincash"} onClick={() => void s.savePayment()}>{t("pay.check_save")}</Button>}>
+        footer={<Button variant="primary" touch={touch} viewOnlyOk loading={s.busy} data-help="pay-save" onClick={() => void s.savePayment()}>{t("pay.check_save")}</Button>}>
         <div className={styles.form}>
-          {/* the provider first: ZainCash now, Qi Card once its test logins are given (pending-issues.md) */}
           <Choice label={t("pay.choose")} value={s.pay.provider} data-help="pay-provider" touch={touch} fill
-            onPick={(v) => s.setPay("provider", v as "zaincash" | "qicard")} options={[{ id: "zaincash", label: "ZainCash" }, { id: "qicard", label: "Qi Card" }]} />
-          <Reveal show={s.pay.provider === "qicard"} gap={0}><p className={styles.hint}>{t("pay.qicard_soon")}</p></Reveal>
-          <Reveal show={s.pay.provider === "zaincash"} gap={0}>
-          <div className={styles.form}>
+            onPick={(v) => s.pickPay(v as PaymentProvider)} options={PAY_PROVIDERS.map((p) => ({ id: p, label: PAY_NAMES[p] }))} />
           {/* how to set it up, in three steps (owner, 2026-12-13: "simple, step one two three") */}
           <ol className={styles.steps}>
-            <li>{t("pay.step1")} <a className={styles.stepLink} href="https://zaincash.iq/business/business-wallet-registration" target="_blank"
+            <li>{t(`pay.${s.pay.provider}.step1`)} <a className={styles.stepLink} href={PAY_APPLY[s.pay.provider]} target="_blank"
               rel="noopener noreferrer" data-help="pay-apply">{t("pay.apply")}</a></li>
-            <li>{t("pay.step2")}</li>
+            <li>{t(`pay.${s.pay.provider}.step2`)}</li>
             <li>{t("pay.step3")}</li>
           </ol>
           <Choice label={t("pay.server")} value={s.pay.testMode ? "test" : "live"} data-help="pay-mode" touch={touch} fill
             onPick={(v) => s.setPay("testMode", v === "test")} options={[{ id: "test", label: t("pay.test_server") }, { id: "live", label: t("pay.live") }]} />
           <div className={styles.pair}>
-            <Input label={t("pay.client_id")} touch={touch} dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={100}
-              value={s.pay.clientId} onChange={(e) => s.setPay("clientId", e.target.value)} />
-            <Input label={t(s.zaincash ? "pay.new_secret" : "pay.secret")} touch={touch} dir="ltr" type="password" autoComplete="off" maxLength={200}
+            {Object.keys(PAY_FIELDS[s.pay.provider]).map((k) => (
+              <Input key={`${s.pay.provider}-${k}`} label={t(`pay.f.${k}`)} touch={touch} dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false}
+                maxLength={100} value={s.pay.fields[k] ?? ""} onChange={(e) => s.setPayField(k, e.target.value)} />))}
+            <Input label={t(s.savedPay(s.pay.provider) ? "pay.new_secret" : "pay.secret")} touch={touch} dir="ltr" type="password" autoComplete="off" maxLength={200}
               value={s.pay.secret} onChange={(e) => s.setPay("secret", e.target.value)} />
           </div>
-          {s.zaincash && <p className={styles.hint}>{t("pay.keep_secret", { last4: s.zaincash.secretLast4 })}</p>}
-          <p className={styles.hint}>{t(s.pay.testMode ? "pay.hint_test" : "pay.hint_live")}</p>
-          </div>
-          </Reveal>
+          {s.savedPay(s.pay.provider) && <p className={styles.hint}>{t("pay.keep_secret", { last4: s.savedPay(s.pay.provider)!.secretLast4 })}</p>}
+          <p className={styles.hint}>{s.pay.testMode ? t(`pay.${s.pay.provider}.hint_test`) : t("pay.hint_live", { name: PAY_NAMES[s.pay.provider] })}</p>
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>

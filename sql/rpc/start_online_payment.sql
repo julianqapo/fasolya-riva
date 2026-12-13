@@ -1,4 +1,5 @@
--- start_online_payment(p_request_key uuid, p_id_business bigint, p_choice text, p_amount numeric) RETURNS jsonb   [K]
+-- start_online_payment(p_request_key uuid, p_id_business bigint, p_choice text, p_amount numeric, p_provider text DEFAULT 'zaincash')
+--   RETURNS jsonb   [K]
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   ONLINE PAYMENT GATEWAY RULE point 6: a customer seated at a bill starts paying it online with the business's own
@@ -14,12 +15,14 @@
 --            p_id_business   the place the customer sits at
 --            p_choice        'full', 'mine' or 'custom'
 --            p_amount        for 'custom' only: the amount in Iraqi dinars, whole; NULL otherwise
+--            p_provider      the way the customer chose: 'zaincash', 'fastpay' or 'qicard' (0299; an app from before sends none: ZainCash),
+--                            one the owner switched on (its logins passed their test)
 -- OUTPUT:    {"id": the try, "amount", "slug": the place's link name, "id_reservation"}
 -- TABLES:    join_table, reservation (lock), reservation_order, business, business_payment_gateway, currency (read),
 --            customer_online_payment (read, insert)
 -- LOCKS:     the business lock (fn_block_on_lockdown) → the bill (FOR UPDATE), so two taps at one table count each other's tries
 -- CHECKS:    a customer login (NO_PERMISSION); a key (INVALID_VALUE); seated at an open bill of that place (NOT_SEATED,
---            BILL_CLOSED); the place open and paid up (BUSINESS_CLOSED, SUBSCRIPTION_EXPIRED); its ZainCash switched on
+--            BILL_CLOSED); the place open and paid up (BUSINESS_CLOSED, SUBSCRIPTION_EXPIRED); the chosen provider switched on
 --            (PAYMENTS_OFF) and its base currency the Iraqi dinar (GATEWAY_CURRENCY); something left that no one is already
 --            paying (NOTHING_TO_PAY, PAYMENT_WAITING); a known choice (INVALID_VALUE); a custom amount above 0, whole and
 --            at most what is left (NEGATIVE_VALUE, AMOUNT_DECIMALS, NUMBER_TOO_BIG, OVERPAY)
@@ -30,7 +33,8 @@
 -- ERRORS:    NO_PERMISSION, INVALID_VALUE, NOT_SEATED, BILL_CLOSED, BUSINESS_CLOSED, SUBSCRIPTION_EXPIRED, PAYMENTS_OFF,
 --            GATEWAY_CURRENCY, NOTHING_TO_PAY, PAYMENT_WAITING, NEGATIVE_VALUE, AMOUNT_DECIMALS, NUMBER_TOO_BIG, OVERPAY
 
-CREATE FUNCTION public.start_online_payment(p_request_key uuid, p_id_business bigint, p_choice text, p_amount numeric)
+CREATE FUNCTION public.start_online_payment(p_request_key uuid, p_id_business bigint, p_choice text, p_amount numeric,
+                                            p_provider text DEFAULT 'zaincash')
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -70,13 +74,13 @@ BEGIN
     PERFORM public.fn_raise('SUBSCRIPTION_EXPIRED', 'this place does not take payments online right now', 'business', p_id_business);
   END IF;
   SELECT id INTO v_gateway FROM public.business_payment_gateway
-   WHERE id_business = p_id_business AND provider = 'zaincash' AND is_enabled;
+   WHERE id_business = p_id_business AND provider = COALESCE(p_provider, 'zaincash') AND is_enabled;
   IF v_gateway IS NULL THEN
     PERFORM public.fn_raise('PAYMENTS_OFF', 'this place does not take payments online', 'business_payment_gateway', p_id_business);
   END IF;
   SELECT id INTO v_currency FROM public.currency WHERE id_business = p_id_business AND is_base AND code = 'IQD';
   IF v_currency IS NULL THEN
-    PERFORM public.fn_raise('GATEWAY_CURRENCY', 'ZainCash takes Iraqi dinars only', 'currency', p_id_business);
+    PERFORM public.fn_raise('GATEWAY_CURRENCY', 'online payments take Iraqi dinars only', 'currency', p_id_business);
   END IF;
 
   SELECT COALESCE(SUM(amount), 0) INTO v_waiting FROM public.customer_online_payment
@@ -126,6 +130,6 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('id', v_id, 'amount', v_amount, 'slug', b.organization_slug, 'id_reservation', v_bill);
 END
 $$;
-ALTER FUNCTION public.start_online_payment(uuid, bigint, text, numeric) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.start_online_payment(uuid, bigint, text, numeric) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.start_online_payment(uuid, bigint, text, numeric) TO authenticated;
+ALTER FUNCTION public.start_online_payment(uuid, bigint, text, numeric, text) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.start_online_payment(uuid, bigint, text, numeric, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.start_online_payment(uuid, bigint, text, numeric, text) TO authenticated;

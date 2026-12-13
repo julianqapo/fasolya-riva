@@ -12,9 +12,9 @@ type CityRow = { id: number; name_en: string; name_ar: string | null; name_syr: 
 const city = (c: CityRow): City => ({ id: c.id, name: { en: c.name_en, ar: c.name_ar, syr: c.name_syr, ku: c.name_ku }, province: c.province_en });
 const CITY = "id, name_en, name_ar, name_syr, name_ku, province_en";
 
-type GatewayRow = { provider: "zaincash" | "qicard"; settings: { client_id?: string }; secret_last4: string; is_test_mode: boolean; is_enabled: boolean;
+type GatewayRow = { provider: PaymentGateway["provider"]; settings: Record<string, string>; secret_last4: string; is_test_mode: boolean; is_enabled: boolean;
   tested_at: string | null; test_passed: boolean };
-const gateway = (g: GatewayRow): PaymentGateway => ({ provider: g.provider, clientId: g.settings.client_id ?? null, secretLast4: g.secret_last4,
+const gateway = (g: GatewayRow): PaymentGateway => ({ provider: g.provider, settings: g.settings ?? {}, secretLast4: g.secret_last4,
   testMode: g.is_test_mode, enabled: g.is_enabled, checkedAt: g.tested_at ? new Date(g.tested_at) : null, checkPassed: g.test_passed });
 
 /** `functions`: the cloud functions' address, the project's public key and the login this device holds, for the
@@ -22,7 +22,7 @@ const gateway = (g: GatewayRow): PaymentGateway => ({ provider: g.provider, clie
 export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: string) => void,
   functions?: { url: string; key: string; token: () => Promise<string | null> }): SettingsDb {
   const { call, rows } = caller(client, onLoginGone);
-  // the payment-gateway cloud function: it asks ZainCash (up to 10 seconds) before it answers, so 25 seconds in all
+  // the payment-gateway cloud function: it asks the provider (up to 10 seconds) before it answers, so 25 seconds in all
   const payments = async <R>(body: Record<string, unknown>): Promise<R> => {
     if (!functions) throw new DbError("CLOUD_ONLY");
     const token = await functions.token();
@@ -99,13 +99,14 @@ export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: str
     },
     async setSearchListing(on) { await call("set_search_listing", { p_is_listed: on }); },
     async savePaymentGateway(g) {
-      await payments({ action: "save", provider: "zaincash", testMode: g.testMode, clientId: g.clientId.trim(), secret: g.secret?.trim() || null });
+      const settings = Object.fromEntries(Object.entries(g.settings).map(([k, v]) => [k, v.trim()]));
+      await payments({ action: "save", provider: g.provider, testMode: g.testMode, settings, secret: g.secret?.trim() || null });
     },
-    async testPaymentGateway() {
-      const r = await payments<{ test_passed: boolean }>({ action: "test", provider: "zaincash" });
+    async testPaymentGateway(provider) {
+      const r = await payments<{ test_passed: boolean }>({ action: "test", provider });
       return { passed: r.test_passed === true };
     },
-    async setPaymentGatewayEnabled(on) { await call("set_payment_gateway_enabled", { p_provider: "zaincash", p_is_enabled: on }); },
+    async setPaymentGatewayEnabled(provider, on) { await call("set_payment_gateway_enabled", { p_provider: provider, p_is_enabled: on }); },
     async setPosLogin(username, password) { await call("set_owner_pos_login", { p_username: username.trim().toLowerCase(), p_password: password }); },
     async resetPosPassword(password) { await call("request_owner_pos_password", { p_password: password }); },
     async addNote(text) { await call("add_shortcut_order", { p_shortcut: text.trim() }); },

@@ -17,7 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { DbError, errorCode } from "@fasolya/services/errors";
-import type { Chat, Message, MyBill, MyOrders, PayChoice, Person, Seat, Wish } from "@fasolya/services/customer";
+import type { Chat, Message, MyBill, MyOrders, PayChoice, PayMethod, Person, Seat, Wish } from "@fasolya/services/customer";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { useLanguage } from "@fasolya/ui/language";
 import { parseAmount } from "@fasolya/ui/i18n";
@@ -73,7 +73,7 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
   const [winError, setWinError] = useState<string | null>(null);
   const sending = useRef(false);
   // Pay online: the choice, the amount typed for "custom", and the tap's key (a "Try again" sends the same one: REQUEST KEY RULE)
-  const [pay, setPay] = useState({ choice: "mine" as PayChoice, amount: "" });
+  const [pay, setPay] = useState({ choice: "mine" as PayChoice, amount: "", method: "zaincash" as PayMethod });
   const payKey = useRef<string | null>(null);
   const { language } = useLanguage();
 
@@ -142,7 +142,7 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
   const left = bill ? Math.max(0, Math.floor(bill.total - bill.paid)) : 0;
   const paidMine = (bill?.online ?? []).filter((p) => p.status === "paid" || p.status === "pending").reduce((a, p) => a + p.amount, 0);
   const payAmounts = { full: left, mine: Math.max(0, Math.min(left, Math.floor((bill?.myTotal ?? 0) - paidMine))) };
-  /** Pay: the payment-gateway cloud function starts the ZainCash payment, then the customer goes to ZainCash's page. */
+  /** Pay: the payment-gateway cloud function starts the payment with the way chosen, then the customer goes to its page. */
   const startPay = useCallback(async () => {
     if (id === null || sending.current) return;
     const typed = pay.choice === "custom" ? parseAmount(pay.amount) : null;   // the shared reader: any language's digits
@@ -151,9 +151,10 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     payKey.current ??= newRequestKey();
     sending.current = true; setBusy(true); setWinError(null);
     try {
-      const r = await table.payOnline(id, pay.choice, typed, payKey.current, language);
+      const method = bill?.payMethods.includes(pay.method) ? pay.method : bill?.payMethods[0] ?? "zaincash";
+      const r = await table.payOnline(id, pay.choice, typed, payKey.current, language, method);
       payKey.current = null;
-      window.location.assign(r.redirectUrl);   // ZainCash's own page; it sends the customer back to ?paid=<try>
+      window.location.assign(r.redirectUrl);   // the provider's own page; it sends the customer back to ?paid=<try>
     } catch (e) {
       const code = e instanceof DbError ? e.code : errorCode(e);
       // the first tap's try was saved (its answer was lost) or ZainCash already started it: the next tap is a new try
@@ -188,7 +189,8 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     openOrder: () => setOrderOpen(true), closeOrder: () => setOrderOpen(false),
     openChat: (c: Chat) => go("chat", c.id), closeChat: () => go("chat"),
     // the pay window starts on Pay mine, or on Pay full when nothing was ordered from this phone
-    openWin: (w: Win) => { setWinError(null); setWishPick(null); if (w === "pay") setPay({ choice: payAmounts.mine > 0 ? "mine" : "full", amount: "" }); setWin(w); },
+    openWin: (w: Win) => { setWinError(null); setWishPick(null); if (w === "pay") setPay((x) => ({ ...x, choice: payAmounts.mine > 0 ? "mine" : "full", amount: "" })); setWin(w); },
+    payMethods: bill?.payMethods ?? [], payMethod: bill?.payMethods.includes(pay.method) ? pay.method : bill?.payMethods[0] ?? null,
     pay, setPay: (p: Partial<typeof pay>) => { setPay((x) => ({ ...x, ...p })); setWinError(null); }, payAmounts, startPay, closeWin: () => { setWin(null); setWinError(null); },
     copyInvite: async () => {
       if (!inviteLink) return;

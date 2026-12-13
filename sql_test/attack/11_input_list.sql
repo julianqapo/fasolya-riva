@@ -31,7 +31,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('set_search_listing', 'p_is_listed:choice', NULL),
   ('payment_gateway_owner', 'p_provider:choice', NULL),   -- ONLINE PAYMENT GATEWAY RULE (0295)
   ('get_payment_gateways', '', NULL),
-  ('start_online_payment', 'p_request_key:key p_id_business:row p_choice:choice p_amount:money', NULL),   -- 0296: the amount only for "custom", checked against the bill
+  ('start_online_payment', 'p_request_key:key p_id_business:row p_choice:choice p_amount:money p_provider:choice', NULL),   -- 0296: the amount only for "custom", checked against the bill
   ('my_online_payment', 'p_id_business:row p_id:row', NULL),
   ('set_payment_gateway_enabled', 'p_provider:choice p_is_enabled:choice', NULL),
   ('list_search_listings', '', NULL),   -- a visitor's read for the sitemap: no input at all

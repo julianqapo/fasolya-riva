@@ -441,7 +441,7 @@ owner row, and her sign-up fails.
   Eight exceptions stay enabled, because they exist only on the cloud: the "Pay" button
   (SUBSCRIPTION RULE), the owner's business location setting (sql/RULES.md: BUSINESS DIRECTORY
   RULE), which search uses, "Show in Google and other search engines" (Settings → Business, Your link; sql/RULES.md:
-  SEARCH LISTING RULE), the business's own ZainCash account and whether customers may pay with it (Settings → Business,
+  SEARCH LISTING RULE), the business's own ZainCash, FastPay and Qi Card accounts and whether customers may pay with each (Settings → Business,
   Online payments; sql/RULES.md: ONLINE PAYMENT GATEWAY RULE), approving or rejecting a new shop PC (Settings → Shop PC, SERVER APPROVAL RULE), "Go back to
   the cloud" while a switch to the shop PC is still going on (Settings → Shop PC, GO BACK TO CLOUD), "Move
   back to the cloud" and "Cancel the move" (Settings → Shop PC, SYNC BARRIER), and a new shop PC password for the owner (Settings → Username and
