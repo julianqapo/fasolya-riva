@@ -5,7 +5,7 @@ import { isOpenPage, isUnknownAddress } from "./auth-gate.paths.ts";
 
 test("only the login, the unknown-address and the shop PC's setup page are open", () => {
   for (const open of ["/login", "/login/", "/unknown-address", "/unknown-address/", "/setup", "/setup/"]) assert.ok(isOpenPage(open), open);
-  for (const closed of ["/", "/online-orders/", "/design/", "/design/motion/", "/loginx/", "/setupx/", "/settings/", "/no-such-page/"])
+  for (const closed of ["/", "/online-orders/", "/loginx/", "/setupx/", "/settings/", "/no-such-page/"])
     assert.ok(!isOpenPage(closed), closed);
 });
 

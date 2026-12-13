@@ -274,7 +274,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   missing in a language.
 
 ## Checked
-- 2026-11-26, the motion page (`docs/staff/design/motion/README.md`): rows added one and eight at a time, removed,
+- 2026-11-26, the motion page (a preview page, removed 2026-12-13 with Design, owner): rows added one and eight at a time, removed,
   sorted; statuses changed; the total counting; the message at the top (desktop) and above the action bar (phone);
   loading placeholders; moving between Design and Motion; "Reduce animations" on and off; desktop, tablet portrait
   and phone; Arabic and English; no console errors.

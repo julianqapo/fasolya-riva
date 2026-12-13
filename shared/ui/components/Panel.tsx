@@ -18,7 +18,7 @@ import { panelHelp } from "../help.ts";
 import styles from "./Panel.module.css";
 
 type Props = {
-  page: string;                 // the page's path, e.g. "design/motion": with id, the key the choice is remembered under
+  page: string;                 // the page's path, e.g. "inventory": with id, the key the choice is remembered under
   id: string;
   title: string;
   t: (key: string) => string;

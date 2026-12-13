@@ -19,7 +19,7 @@ export type HelpEntry = {
  *  line, how to use it in at most 3 steps, at most 2 things good to know, and every button (folded in the window until
  *  asked for). help-check.test.ts holds the limits. */
 export type PageHelp = {
-  page: string;               // the page's path ("design", "design/motion"): remembers on this device that its help was opened
+  page: string;               // the page's path ("settings", "inventory"): remembers on this device that its help was opened
   title: string;
   purpose: string;            // one line
   steps: string[];            // at most 3
