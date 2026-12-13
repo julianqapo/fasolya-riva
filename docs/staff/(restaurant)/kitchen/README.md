@@ -13,7 +13,8 @@ What it is for: the cooks' screen. Every dish still to cook, one ticket per tabl
 As designed in `parked/apple-design/` (owner, 2026-11-27).
 - **Top bar:** at its end, beside the `?`, as designed: All, Tables and Takeaway as a segmented switch with how many
   tickets wait.
-- **Sections** (owner, 2026-12-13): under the top bar, a row of chips: All sections, then each menu section the
+- **Sections** (owner, 2026-12-13): under the top bar, one line of chips that slides sideways on every size (owner: a second row took the
+  tickets' space): All sections, then each menu section the
   owner made on the Menu page (Grill, Bar, Cold drinks…), read from the database, never written in the code. Tapping a
   section shows or hides its dishes on this screen only; this device remembers the choice (`fasolya:kitchen-sections`), so
   the bar's tablet stays on Bar. Choosing every section is All again; a section removed later no longer hides anything.
