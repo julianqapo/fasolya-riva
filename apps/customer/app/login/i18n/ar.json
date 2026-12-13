@@ -65,5 +65,8 @@
   "error.NICKNAME_REQUIRED": "اكتب اسماً مستعاراً.",
   "name.by_passkey": "مسجّل الدخول بـ Face ID",
   "name.use_email": "لديك حساب؟ استخدم بريدك",
-  "name.email_later": "البريد اختياري: أضفه لاحقاً من الحساب."
+  "name.email_later": "البريد اختياري: أضفه لاحقاً من الحساب.",
+  "brand.feature.find": "اعثر على أماكن قريبة منك",
+  "brand.feature.order": "اطلب على الطاولة أو سفري أو توصيل",
+  "brand.feature.table": "قسّم الفاتورة وأرسل هدايا ودردش على الطاولة"
 }

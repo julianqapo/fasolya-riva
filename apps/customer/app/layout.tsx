@@ -16,6 +16,12 @@ import { Providers } from "./providers.tsx";
 export const metadata: Metadata = {
   metadataBase: new URL("https://go.fasolya.com"),
   title: "Fasolya", applicationName: "Fasolya", manifest: "/manifest.webmanifest",
+  // what search engines and a shared link say about go.fasolya.com itself (owner, 2026-12-12); a place's page has its own
+  // ([slug].preview.ts). Arabic, the app's default, then English, so either reader sees what the app is.
+  description: "فاسوليا: اعثر على مطاعم وأماكن قريبة منك، اطلب على الطاولة أو سفري أو توصيل، وقسّم الفاتورة مع أصدقائك. "
+    + "Fasolya: find places near you, order at the table, to take away or delivered, and split the bill with friends.",
+  openGraph: { title: "Fasolya", siteName: "Fasolya", type: "website", locale: "ar_IQ", url: "https://go.fasolya.com/",
+    description: "اعثر على أماكن قريبة منك واطلب من هاتفك · Find places near you and order from your phone" },
   icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };

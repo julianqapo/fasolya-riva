@@ -65,5 +65,8 @@
   "error.NICKNAME_REQUIRED": "Write a nickname.",
   "name.by_passkey": "Signed in with Face ID",
   "name.use_email": "Have an account? Use your email",
-  "name.email_later": "Email is optional: add one later in Account."
+  "name.email_later": "Email is optional: add one later in Account.",
+  "brand.feature.find": "Find places near you",
+  "brand.feature.order": "Order at the table, to take away or to your door",
+  "brand.feature.table": "Split the bill, send gifts and chat at the table"
 }

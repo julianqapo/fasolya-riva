@@ -7,6 +7,14 @@ RULE), or their email and a code (EMAIL CODE LOGIN RULE).
 Not drawn in the customer studio: it uses the staff app's login look (Fasolya's mark and name above one centred card,
 the theme and language in a card under it), so both apps greet people the same way.
 
+**What Fasolya is, before signing in (owner, 2026-12-12):** on the first step, under "Order from any place, from your
+phone.", three short lines with their icons: find places near you; order at the table, to take away or to your door; split
+the bill, send gifts and chat at the table. Why: a first visitor of go.fasolya.com (sent here when not signed in) saw only a
+login and could not tell what the app is for. They slide away at the code and name steps, and step aside on a screen under
+760px high (FITS THE SCREEN). Checked 2026-12-12 at 390×844, 375×667, 820×1180 and 1440×900, English and Arabic: no page
+scroll, nothing cut. For search engines and shared links, go.fasolya.com's own description (Arabic, then English) is in
+`app/layout.tsx`'s metadata; a place's page has its own ([slug].preview.ts).
+
 | Step | What happens |
 |---|---|
 | **Use Face ID or fingerprint** (highlighted, first; one tap, owner 2026-12-12) | The finger, and the person is in; nothing is typed. When this browser made or used a passkey of ours (`fasolya:passkey` in its storage), or in the installed app (an iPhone keeps its storage apart from Safari's), the phone shows the passkeys it keeps for go.fasolya.com and the one chosen opens its account; that window closed (it showed none, or the person closed it), the same tap goes on to a new account, and closing that one too makes the browser forget, so the next tap goes straight to a new account (owner, 2026-12-12: a passkey deleted in the phone's password manager left people stuck on an empty window). Otherwise the same tap makes a new account: the `customer-signup` cloud function makes the login (at most 30 an hour from one network address, SIGNUP_LIMIT), the phone saves its passkey (its window says "Fasolya") and the name step comes, with no email (owner, 2026-12-12, 0291: a name and a nickname for every account). The phone's window closed: the login just made is removed at once, nothing is kept (owner: "do not save anything if they don't put their finger"). Shown only where the browser can use passkeys; elsewhere one line says to use the email (an app's built-in browser, an old phone). Why one tap: the phone's empty "Scan QR code" window made people stop. |

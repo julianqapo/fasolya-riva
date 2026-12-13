@@ -65,5 +65,8 @@
   "error.NICKNAME_REQUIRED": "ܟܬܘܒ ܫܡܐ ܕܚܘܒܐ.",
   "name.by_passkey": "ܥܠܝܠ ܒ Face ID",
   "name.use_email": "ܐܝܬ ܠܟ ܚܘܫܒܢܐ؟ ܦܠܘܚ ܒܐܝܡܝܠܟ",
-  "name.email_later": "ܐܝܡܝܠ ܓܒܝܐ ܗܘ: ܐܘܣܦ ܠܗ ܒܬܪܟܢ ܒܚܘܫܒܢܐ."
+  "name.email_later": "ܐܝܡܝܠ ܓܒܝܐ ܗܘ: ܐܘܣܦ ܠܗ ܒܬܪܟܢ ܒܚܘܫܒܢܐ.",
+  "brand.feature.find": "ܐܫܟܚ ܕܘ̈ܟܐ ܩܪ̈ܝܒܐ ܠܟ",
+  "brand.feature.order": "ܫܐܠ ܥܠ ܦܬܘܪܐ، ܠܡܫܩܠ ܐܘ ܠܒܝܬܟ",
+  "brand.feature.table": "ܦܠܓ ܚܘܫܒܢܐ، ܫܕܪ ܡܘܗܒ̈ܬܐ ܘܡܠܠ ܥܠ ܦܬܘܪܐ"
 }
