@@ -214,3 +214,15 @@ Why it may not matter: the PC was in touch and caught up, which is what last_syn
 (get_local_server_status, unsent changes older than 30 minutes with no contact).
 Proposed fix, if wanted: update last_synced_at only when v_n > 0 (one condition, in a new cloud migration). Its cost: after a
 lost answer the time would not move, so the STUCK warning could show a little more easily while the PC is in fact sending.
+
+## Sync: the UNSENT CHANGES list and a Log row queued twice (owner, 2026-12-14: pending, to be discussed)
+
+What the audit said: on a shop PC that was switched off, the UNSENT CHANGES screen (list_unsent_changes, which reads the
+Log rows still waiting in sync_queue) could show one action twice, e.g. "Ali closed table 4's bill", if that Log row waited
+in sync_queue twice after the move back to the cloud queued the Log again (sync_barrier_requeue).
+What the code shows: it should never happen. sync_barrier_compare runs only while the business is locked and nothing waits
+in the queue, and sync_barrier_requeue, right after it, queues each row of the table once; so the first copy was already
+sent. A second repair after a restart (the audit's 14) also comes only after the queue drained again.
+Already done: 0332 (2026-12-14) makes the list show each Log row once anyway. It was pushed before the check above; it changes
+nothing that can be reached and cannot be taken back (migrations are never undone). To decide: keep it as a guard (nothing
+to do) or replace it by a new migration with the old query.
