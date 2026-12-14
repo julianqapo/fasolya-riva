@@ -50,6 +50,29 @@ SELECT is(atk.run(:'pc', format('SELECT public.download_rows(%L, 0)', t)), 'INVA
   FROM unnest(ARRAY['customer', 'join_table', 'reservation_order_pending', 'pg_authid', 'staff; drop table x', 'login_attempt']) t;
 SELECT is(atk.run(:'pc', $$SELECT public.download_rows('staff', -1)$$), 'INVALID_VALUE', 'D06 a negative offset');
 SELECT is(atk.run(:'pc', $$SELECT public.download_rows('staff', NULL)$$), 'INVALID_VALUE', 'D06 no offset');
+-- D07 a big business (0329): a page after the last id the PC has, the rows counted one table a call, the list alone. Before,
+-- pages skipped every row before them (OFFSET) and every table was counted in one call, past the cloud's time on years of data
+SELECT is(atk.val(:'pc', $$SELECT public.download_rows('staff', 0, 0)$$) -> 'rows', atk.val(:'pc', $$SELECT public.download_rows('staff', 0)$$) -> 'rows',
+  'D07 from id 0: the same first page');
+SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(:'pc', format('SELECT public.download_rows(''staff'', 0, %s)',
+             (SELECT min(id) FROM public.staff WHERE id_business = 901))) -> 'rows') r
+            WHERE (r ->> 'id')::bigint <= (SELECT min(id) FROM public.staff WHERE id_business = 901) OR (r ->> 'id_business')::bigint <> 901), 0::bigint,
+  'D07 after an id: only later rows, and only of this business');
+SELECT is(jsonb_array_length(atk.val(:'pc', format('SELECT public.download_rows(''staff'', 0, %s)',
+             (SELECT min(id) FROM public.staff WHERE id_business = 901))) -> 'rows'),
+  (SELECT count(*)::integer - 1 FROM public.staff WHERE id_business = 901), 'D07 every later row of 901');
+SELECT is(atk.val(:'pc', $$SELECT public.download_rows('staff', 0, NULL, true)$$),
+  jsonb_build_object('count', (SELECT count(*) FROM public.staff WHERE id_business = 901)), 'D07 one table counted: 901''s rows only');
+SELECT is(atk.val(:'pc', $$SELECT public.download_rows('business', 0, NULL, true)$$), '{"count": 1}'::jsonb, 'D07 its one Business row counted');
+SELECT is(atk.val(:'pc', 'SELECT public.download_rows(NULL, 0, NULL, false)'),
+  atk.val(:'pc', 'SELECT public.download_rows(NULL, 0)') - 'total_rows', 'D07 the list alone: the same tables and Log id, nothing counted');
+SELECT is(atk.run(:'pc', $$SELECT public.download_rows('business_sync', 0, 0)$$), 'INVALID_VALUE', 'D07 refused: after an id on a table not keyed by it');
+SELECT is(atk.run(:'pc', $$SELECT public.download_rows('staff', 0, -1)$$), 'INVALID_VALUE', 'D07 refused: a negative id');
+SELECT is(atk.run(:'pc', $$SELECT public.download_rows('customer', 0, NULL, true)$$), 'INVALID_VALUE', 'D07 refused: counting a table not on the list');
+SELECT is(atk.run(atk.owner(901), $$SELECT public.download_rows('staff', 0, NULL, true)$$), 'NO_PERMISSION', 'D07 refused: the owner counts nothing');
+SELECT is((SELECT array_agg(DISTINCT s) FROM pg_proc p, unnest(p.proconfig) s WHERE p.oid = 'public.download_rows(text,integer,bigint,boolean)'::regprocedure
+            AND s LIKE 'statement_timeout=%'), ARRAY['statement_timeout=55s'], 'D07 up to 55 seconds a call');
+
 -- D08 the shop PC's own sync functions (0161) are not on the cloud: they take the business as an input
 SELECT is(to_regprocedure(f), NULL, 'D08 not on the cloud: ' || f)
   FROM unnest(ARRAY['public.next_sync_batch(bigint,integer)', 'public.finish_sync_rows(bigint,bigint[])', 'public.fail_sync_row(bigint,bigint,text)',

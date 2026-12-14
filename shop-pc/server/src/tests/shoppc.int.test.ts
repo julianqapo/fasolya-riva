@@ -49,13 +49,16 @@ const KEY = "the test shop PC's key";
 let PC = "";   // this PC's id, from its key and its database (SHOP PC SECRET RULE)
 
 /** The pretend cloud's copy: the dev database's rows of business 1, the way download_rows answers (0160). */
-async function sourceRows(table: string, offset: number) {
+async function sourceRows(table: string, offset: number, after: number | null = null) {
   const pk = (await source.query(`SELECT string_agg(quote_ident(a.attname), ', ' ORDER BY k.ord) AS pk FROM pg_index i
       CROSS JOIN LATERAL unnest(i.indkey) WITH ORDINALITY k(attnum, ord) JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
      WHERE i.indrelid = $1::regclass AND i.indisprimary`, [`public.${table}`])).rows[0].pk;
   const where = table === "business" ? "id" : "id_business";
-  return (await source.query(`SELECT COALESCE(jsonb_agg(to_jsonb(x)), '[]') AS r FROM (SELECT * FROM public.${table} WHERE ${where} = 1 ORDER BY ${pk} OFFSET $1 LIMIT 1000) x`,
-    [offset])).rows[0].r as unknown[];
+  // after an id (0329) for a table keyed by it, as the cloud answers p_after; else from row `offset`
+  return (await source.query(after === null
+    ? `SELECT COALESCE(jsonb_agg(to_jsonb(x)), '[]') AS r FROM (SELECT * FROM public.${table} WHERE ${where} = 1 ORDER BY ${pk} OFFSET $1 LIMIT 1000) x`
+    : `SELECT COALESCE(jsonb_agg(to_jsonb(x)), '[]') AS r FROM (SELECT * FROM public.${table} WHERE ${where} = 1 AND id > $1 ORDER BY ${pk} LIMIT 1000) x`,
+    [after === null ? offset : after])).rows[0].r as unknown[];
 }
 let syncedTables: string[] = [];
 /** Riva's highest Log id, as the real cloud answers it (download_rows: log_max_id). Why read, never a fixed number: other
@@ -74,7 +77,7 @@ const cloudState = { failOn: null as number | null, replaced: false, position: 0
   // the customers who deleted their account, as the cloud lists them for this business
   deleted: [] as string[],
   // the first copy: every page asked, and the internet lost at the n-th page (null: never)
-  pages: [] as { table: string; offset: number }[], loseAtPage: null as number | null };
+  pages: [] as { table: string; offset: number; after: number | null }[], loseAtPage: null as number | null };
 let ordered = () => {};
 const fakeCloud: Cloud = {
   businessId: () => 1,
@@ -93,14 +96,17 @@ const fakeCloud: Cloud = {
       return { sync_type: cloudState.syncType } as T;
     }
     if (name === "download_rows") {
+      if (body.p_table === null && body.p_count === false) return { tables: ["business", "business_sync", ...syncedTables], log_max_id: await logMaxId() } as T;
+      if (body.p_count === true) return { count: await count(source, String(body.p_table)) } as T;
       if (body.p_table === null) {
         let total = 0;
         for (const t of ["business", "business_sync", ...syncedTables].filter((x) => x !== "log")) total += await count(source, t);
         return { tables: ["business", "business_sync", ...syncedTables], log_max_id: await logMaxId(), total_rows: total } as T;
       }
-      cloudState.pages.push({ table: String(body.p_table), offset: Number(body.p_offset) });
+      const after = body.p_after === undefined || body.p_after === null ? null : Number(body.p_after);
+      cloudState.pages.push({ table: String(body.p_table), offset: Number(body.p_offset), after });
       if (cloudState.pages.length === cloudState.loseAtPage) throw new CloudError("CLOUD_UNREACHABLE", 0, "the internet dropped");
-      return { rows: await sourceRows(String(body.p_table), Number(body.p_offset)) } as T;
+      return { rows: await sourceRows(String(body.p_table), Number(body.p_offset), after) } as T;
     }
     if (name === "push_system_errors") {
       const rows = body.p_rows as { id: number; error_code: string }[];
@@ -201,12 +207,16 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
   assert.equal(await count(shop, "business"), 1, "the business copied before the drop is kept");
   const own = ownDatabase(shopAdmin), half = await own.read();
   assert.deepEqual(half.copy, { id_business: 1, slug: "riva", type: "restaurant", pc: PC, replaced: false, stage: "half" }, "a restart now knows its business and that the copy is not whole");
-  const had = new Map<string, number>();
-  for (const b of before) had.set(b.table, await count(shop, b.table));
+  const had = new Map<string, number>(), hadId = new Map<string, number>();
+  for (const b of before) {
+    had.set(b.table, await count(shop, b.table));
+    if (b.after !== null) hadId.set(b.table, Number((await shop.query(`SELECT COALESCE(max(id), 0) AS m FROM public.${b.table} WHERE ${b.table === "business" ? "id" : "id_business"} = 1`)).rows[0].m));
+  }
   cloudState.pages.length = 0;
   const seen: Progress[] = [];
   const done = await downloadBusiness({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, idLocalServer: PC, freeze: false, onProgress: (p) => seen.push(p) });
-  const askedAgain = cloudState.pages.filter((x) => x.offset < (had.get(x.table) ?? 0));
+  const askedAgain = cloudState.pages.filter((x) => x.after === null ? x.offset < (had.get(x.table) ?? 0) : x.after < (hadId.get(x.table) ?? 0));
+  assert.ok(cloudState.pages.some((x) => x.table === "reservation" && x.after !== null), "a table keyed by its id is asked for after the last id (0329)");
   assert.deepEqual(askedAgain, [], "the next try asks only for rows not copied yet");
   assert.deepEqual([seen[0].rows, seen.at(-1)!.rows], [0, done.rows], "the progress starts at 0 and ends at every row copied");
   assert.equal(seen.at(-1)!.total, done.rows, "of the total the cloud announced: 100%");
@@ -254,7 +264,7 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
   {
     const logExtra: Cloud = { ...fakeCloud, async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
       if (name === "download_rows" && body.p_table === "log") {
-        const rows = await sourceRows("log", Number(body.p_offset)) as Record<string, unknown>[];
+        const rows = await sourceRows("log", Number(body.p_offset), body.p_after === undefined || body.p_after === null ? null : Number(body.p_after)) as Record<string, unknown>[];
         return { rows: rows.map((r) => ({ ...r, brand_new: true })) } as T;
       }
       return fakeCloud.rpc(name, body);
@@ -272,15 +282,16 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
   let from = 0, drop = true;
   const dropping: Cloud = { ...fakeCloud, async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
     if (name === "download_rows" && body.p_table === "log") {
-      logPages.push(Number(body.p_offset));
-      if (drop && Number(body.p_offset) > 0) { drop = false; throw new CloudError("CLOUD_UNREACHABLE", 0, "the internet dropped"); }
+      logPages.push(Number(body.p_after));
+      if (drop && Number(body.p_after) > 0) { drop = false; throw new CloudError("CLOUD_UNREACHABLE", 0, "the internet dropped"); }
     }
     return fakeCloud.rpc(name, body);
   } };
   const old = async () => downloadLog({ adminUrl: shopAdmin, cloud: dropping, idBusiness: 1, logMaxId: await logMaxId(), from, onPage: (next) => { from = next; } });
   await assert.rejects(old(), /internet dropped/);
   assert.ok(await old() !== null);
-  assert.deepEqual(logPages.slice(0, 3), [0, 1000, 1000], "not from the start again");
+  assert.equal(logPages[0], 0, "the first page after id 0");
+  assert.ok(logPages[1] > 0 && logPages[2] === logPages[1], "then after the last id of the first page, and again from there: not from the start again");
   assert.equal(await count(shop, "log"), await count(source, "log"), "every row, once");
   await source.query("ROLLBACK TO SAVEPOINT long_history");
   await shop.query("BEGIN");

@@ -79,7 +79,9 @@ granted to staff logins.
    (`download.ts`, `download_rows`, LOCAL START RULE). The old change history follows in the background, tried again every 5 minutes, from where
    it stopped, until it is done: the business cannot move back to the cloud before. The copy runs as the
    database's owner, the installer's login, the only one that may turn the triggers off; a copy cut off (internet, restart)
-   goes on where it stopped, asking each table only from the rows it already holds. A field the cloud has and this PC's table
+   goes on where it stopped, asking each table only from the rows it already holds: after the last id it holds for a table keyed by
+   its id (0329), so the last page of a big table is as fast as the first. The rows to bring are counted one table a call, each call
+   may take up to 55 seconds on the cloud, and a start after the old change history is here asks the cloud nothing (2026-12-14). A field the cloud has and this PC's table
    does not, or a whole table it lacks, stops the copy (PC_OLDER) and saves that page nothing: the insert would drop it and still
    say the copy worked. The PC looks for the new version at once, its setup page offers Update now (Updates, below), and the copy goes on after it. A PC holding another business, or an
    older copy under another PC id, is refused (LOCAL_NOT_EMPTY): the owner empties it with "Start again on this PC". Its progress ("46% · 1,380 of 3,000 records") shows on the setup page and, through report_local_server every

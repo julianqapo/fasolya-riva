@@ -20,6 +20,10 @@
 //   3. this PC recorded as the server in its own business_sync; then the cloud is told (switch_step 'hybrid_started') and
 //      only then does the PC take logins and orders;
 //   5. the old Log rows afterwards, in the background (they are the biggest table, and nothing is calculated from them).
+// A big business (0329): a table keyed by its id is asked for page by page after the last id here (p_after), never by how
+// many rows to skip, so every page is as fast as the first; the rows to bring are counted one table a call; each call may
+// take up to 55 seconds on the cloud. Why: on years of a busy restaurant the count of every table in one call and the last
+// pages took longer than the cloud's 8 seconds, and the copy failed again and again. Example: Riva's 2 million Log rows.
 // The copy runs as the database's owner (the installer's login, like the migrations): only that login may turn the
 // triggers off for its own transaction (session_replication_role).
 // The product photos' files are not part of the copy: the photo worker fetches them afterwards (photos.ts, LOCAL START RULE
@@ -49,6 +53,26 @@ async function columnsOf(client: { query: (sql: string, params: unknown[]) => Pr
   return new Set(r.rows.map((row) => row.n));
 }
 
+/** Whether the table's primary key is its id, alone or after id_business: only such a table is asked for after an id (0329). */
+async function keyedById(client: { query: (sql: string, params: unknown[]) => Promise<{ rows: { k: string | null }[] }> }, table: string): Promise<boolean> {
+  const r = await client.query(`SELECT pg_catalog.string_agg(a.attname, ',' ORDER BY k.ord) AS k FROM pg_catalog.pg_index i
+      CROSS JOIN LATERAL pg_catalog.unnest(i.indkey) WITH ORDINALITY k(attnum, ord)
+      JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+     WHERE i.indrelid = $1::regclass AND i.indisprimary`, [`public.${table}`]);
+  return r.rows[0]?.k === "id" || r.rows[0]?.k === "id_business,id";
+}
+
+/** Whether this PC already holds the old Log rows (business_sync.is_log_download_done): then nothing is asked of the cloud. */
+export async function logCopied(adminUrl: string, idBusiness: number): Promise<boolean> {
+  const client = openClient(adminUrl);
+  await client.connect();
+  try {
+    return (await client.query("SELECT is_log_download_done AS d FROM public.business_sync WHERE id_business = $1", [idBusiness])).rows[0]?.d !== false;
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+}
+
 /** The copy refused before it began, with the setup page's code. */
 export class DownloadError extends Error {
   code: string;
@@ -58,14 +82,13 @@ export class DownloadError extends Error {
 export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; idBusiness: number; idLocalServer: string;
   freeze: boolean; onProgress?: (p: Progress) => void }): Promise<{ rows: number; logMaxId: number }> {
   if (opts.freeze) await opts.cloud.rpc("switch_step", { p_step: "freeze_for_hybrid" });
-  const list = await opts.cloud.rpc<{ tables: string[]; log_max_id: number; total_rows?: number }>("download_rows", { p_table: null, p_offset: 0 }, {});
+  const list = await opts.cloud.rpc<{ tables: string[]; log_max_id: number }>("download_rows", { p_table: null, p_offset: 0, p_count: false }, {});
   // the names come from the cloud's own catalog; still checked, since they are written into SQL below
   if (!list.tables.every((t) => NAME.test(t))) throw new DownloadError("UNKNOWN", "the cloud sent a table name that is not one");
   const tables = list.tables.filter((t) => t !== "log");
-  const total = typeof list.total_rows === "number" ? list.total_rows : null;
-  opts.onProgress?.({ table: tables[0] ?? "", tablesDone: 0, tables: tables.length + 1, rows: 0, total });   // "0 of n" at once
   const client = openClient(opts.adminUrl);
   await client.connect();
+  let total: number | null = 0;
   let rows = 0;
   /** One step saved on its own, triggers off; a failure undoes only that step. */
   const step = async (work: () => Promise<void>) => {
@@ -80,10 +103,12 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
     }
   };
   const known = new Map<string, Set<string>>();
-  /** One page of a table from `offset`, saved; a row already here is skipped. Returns how many rows the page had.
-   *  A field this PC's table does not have refuses the page before the insert (PC_OLDER): nothing of it is saved. */
-  const page = async (table: string, offset: number) => {
-    const got = await opts.cloud.rpc<{ rows: unknown[] }>("download_rows", { p_table: table, p_offset: offset }, {});
+  /** One page of a table, after the id `after` (a table keyed by its id) or from row `offset`, saved; a row already here is
+   *  skipped. Returns the page's rows. A field this PC's table does not have refuses the page before the insert (PC_OLDER):
+   *  nothing of it is saved. */
+  const page = async (table: string, offset: number, after: number | null = null) => {
+    const got = await opts.cloud.rpc<{ rows: { id?: number }[] }>("download_rows",
+      after === null ? { p_table: table, p_offset: offset } : { p_table: table, p_offset: 0, p_after: after }, {});
     if (got.rows.length) {
       let cols = known.get(table);
       if (!cols) { cols = await columnsOf(client, table); known.set(table, cols); }
@@ -92,7 +117,7 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
       await client.query(`INSERT INTO public.${table} SELECT * FROM pg_catalog.jsonb_populate_recordset(NULL::public.${table}, $1) ON CONFLICT DO NOTHING`,
         [JSON.stringify(got.rows)]);
     }
-    return got.rows.length;
+    return got.rows;
   };
   try {
     // LOCAL START RULE: an empty database, or this PC's own copy that stopped half way. Another business's data, or an
@@ -112,21 +137,35 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
         await client.query("UPDATE public.business SET sync_type = 'cloud' WHERE id = $1", [opts.idBusiness]);   // not finished: pairing.ts reads it at a restart
       });
     }
-    for (const [i, table] of tables.entries()) {
+    // a table this PC lacks stops the copy before anything is asked of it (PC_OLDER)
+    for (const table of tables) {
       if ((await client.query("SELECT pg_catalog.to_regclass($1) AS r", [`public.${table}`])).rows[0].r === null) {
         throw new DownloadError("PC_OLDER", `the table ${table} is missing on this PC: its program is older than the cloud`);
       }
-      // the rows already here are the table's first rows (key order, frozen cloud): go on after them
-      let offset = Number((await client.query(`SELECT count(*) AS n FROM public.${table} WHERE ${table === "business" ? "id" : "id_business"} = $1`,
-        [opts.idBusiness])).rows[0].n);
+    }
+    // how many rows the copy brings, one table a call (0329): one call for every table took longer than the cloud allows
+    for (const t of tables) {
+      const c = await opts.cloud.rpc<{ count?: number }>("download_rows", { p_table: t, p_offset: 0, p_count: true }, {});
+      if (typeof c?.count !== "number") { total = null; break; }
+      total += c.count;
+    }
+    opts.onProgress?.({ table: tables[0] ?? "", tablesDone: 0, tables: tables.length + 1, rows: 0, total });   // "0 of n" at once
+    for (const [i, table] of tables.entries()) {
+      // the rows already here are the table's first rows (key order, frozen cloud): go on after them, after the last id here
+      // for a table keyed by its id (0329), else after as many rows
+      const owner = table === "business" ? "id" : "id_business";
+      const here = (await client.query(`SELECT count(*) AS n, ${await keyedById(client, table) ? "COALESCE(max(id), 0)" : "NULL"} AS last
+          FROM public.${table} WHERE ${owner} = $1`, [opts.idBusiness])).rows[0];
+      let offset = Number(here.n), after = here.last === null ? null : Number(here.last);
       rows += offset;
       for (;;) {
-        let n = 0;
-        await step(async () => { n = await page(table, offset); });
-        offset += n;
-        rows += n;
+        let got: { id?: number }[] = [];
+        await step(async () => { got = await page(table, offset, after); });
+        offset += got.length;
+        if (after !== null && got.length) after = Number(got[got.length - 1].id);
+        rows += got.length;
         opts.onProgress?.({ table, tablesDone: i, tables: tables.length + 1, rows, total });
-        if (n < PAGE) break;
+        if (got.length < PAGE) break;
       }
     }
     await step(async () => {
@@ -151,9 +190,10 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
   return { rows, logMaxId: list.log_max_id };
 }
 
-/** LOCAL START RULE step 5: the old Log rows, oldest first, after the PC has started. A restart simply goes on (a row
- *  already here is skipped). `from`: the row to go on from after a try that failed, as `onPage` told it (Log rows are never deleted,
- *  so a row keeps its place). Why: on slow internet a long history that began again at each try would never end. Rows past the cloud's highest Log id at the start are this PC's own, sent up meanwhile.
+/** LOCAL START RULE step 5: the old Log rows, oldest first, after the PC has started. A restart goes on after the last old
+ *  row here (0329: by its id, never by how many to skip). `from`: the id to go on after, after a try that failed, as `onPage`
+ *  told it. Why: on slow internet a long history that began again at each try would never end. Rows past the cloud's highest
+ *  Log id at the start are this PC's own, sent up meanwhile.
  *  Returns how many rows came, or null when it was done already. */
 export async function downloadLog(opts: { adminUrl: string; cloud: Cloud; idBusiness: number; logMaxId: number;
   from?: number; onPage?: (next: number) => void }): Promise<number | null> {
@@ -164,9 +204,12 @@ export async function downloadLog(opts: { adminUrl: string; cloud: Cloud; idBusi
     // done once already (null): nothing to do
     if ((await client.query("SELECT is_log_download_done AS d FROM public.business_sync WHERE id_business = $1", [opts.idBusiness])).rows[0]?.d !== false) return null;
     const logColumns = await columnsOf(client, "log");
-    for (let offset = opts.from ?? 0; ; offset += PAGE) {
-      opts.onPage?.(offset);
-      const page = await opts.cloud.rpc<{ rows: { id: number }[] }>("download_rows", { p_table: "log", p_offset: offset }, {});
+    // the old rows already here (a restart): go on after the last of them; this PC's own rows are past the cloud's highest id
+    const here = Number((await client.query("SELECT COALESCE(max(id), 0) AS m FROM public.log WHERE id_business = $1 AND id <= $2",
+      [opts.idBusiness, opts.logMaxId])).rows[0].m);
+    for (let after = Math.max(opts.from ?? 0, here); ;) {
+      opts.onPage?.(after);
+      const page = await opts.cloud.rpc<{ rows: { id: number }[] }>("download_rows", { p_table: "log", p_offset: 0, p_after: after }, {});
       if (page.rows.length) {
         const extra = fieldThisPcLacks("log", page.rows, logColumns);
         if (extra) throw new DownloadError("PC_OLDER", `the cloud has ${extra}, which this PC's program does not: update this PC`);
@@ -178,6 +221,7 @@ export async function downloadLog(opts: { adminUrl: string; cloud: Cloud; idBusi
         total += page.rows.length;
       }
       if (page.rows.length < PAGE || page.rows[page.rows.length - 1].id >= opts.logMaxId) break;
+      after = Number(page.rows[page.rows.length - 1].id);
     }
     await client.query("UPDATE public.business_sync SET is_log_download_done = true, updated_at = now() WHERE id_business = $1", [opts.idBusiness]);
   } finally {

@@ -40,8 +40,8 @@ Who uses it: any active staff member (or the owner with their POS login), standi
 - **Copying the business:** the shared bar (ProgressBar): the percentage, "1,240 of 3,000 records" and the time left
   ("About 3 min left", from how fast the count rose since the page opened; "Working out the time left…" before), rising
   every second (the page
-  reads the PC every second while it copies): the cloud says first how many records the copy brings (download_rows'
-  total_rows, 0162), and the PC counts each page it writes. Why: a bar that moved only between tables sat still for
+  reads the PC every second while it copies): the cloud says first how many records the copy brings (download_rows,
+  one table a call since 0329; total_rows, 0162, for an older program), and the PC counts each page it writes. Why: a bar that moved only between tables sat still for
   minutes on a business with thousands of bills, and the owner could not tell a slow copy from a stuck one. The cloud
   takes no orders meanwhile (SWITCH FROM CLOUD TO HYBRID). A business already in hybrid (a replaced PC) is copied at once.
   The old change history comes afterwards in the background, tried again by itself until it is done, and is not in the percentage.

@@ -32,7 +32,7 @@ function pretend(unsent: number) {
   return { db, cloud, watched, rpcs };
 }
 
-function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }>; onOlder?: () => void; downloadLog?: (o: { from?: number; onPage?: (next: number) => void }) => Promise<number | null> } = {}) {
+function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }>; onOlder?: () => void; downloadLog?: (o: { from?: number; onPage?: (next: number) => void }) => Promise<number | null>; logCopied?: () => Promise<boolean> } = {}) {
   const calls: string[] = [];
   const pairing = {
     stage: () => stage, state: () => ({ switch_requested_to: more.switchTo ?? null, sync_type: syncType, id_local_server: "pc" }),
@@ -43,7 +43,7 @@ function setup(stage: string, unsent: number, syncType = "hybrid", more: { switc
   const { db, cloud, watched, rpcs } = pretend(unsent);
   const life = startLifecycle({ send: async () => undefined, db, dbUrl: "", adminUrl: "postgres://nobody@127.0.0.1:1/none", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined,
     zone: async () => "Asia/Baghdad",
-    onOlder: more.onOlder, download: more.download as never, downloadLog: more.downloadLog as never });
+    onOlder: more.onOlder, download: more.download as never, downloadLog: more.downloadLog as never, logCopied: more.logCopied ?? (async () => false) });
   return { life, calls, watched, rpcs };
 }
 /** This PC's own database: it holds Riva's copy at that stage, or nothing. */
@@ -189,6 +189,21 @@ test("the old change history: a try that fails is made again every 5 minutes, fr
   assert.deepEqual(tries, [0, 3000, 3000], "on from the page it stopped at");
   await pass(60 * 60_000);
   assert.equal(tries.length, 3, "done: never again");
+  t.mock.timers.reset();
+  await life.stop();
+});
+
+// every start after the first days: the old Log rows are here, so the cloud is asked nothing (0329). Before, every start asked it
+// to count every table of the business, for nothing, and a count longer than the cloud allows failed every 5 minutes for good
+test("the old change history: copied long ago, the cloud is asked nothing at a start", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settled = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
+  let tries = 0;
+  const { life, rpcs } = setup("ready", 0, "hybrid", { logCopied: async () => true, downloadLog: async () => { tries++; return null; } });
+  await settled();
+  await (async () => { t.mock.timers.tick(10 * 60_000); await settled(); })();
+  assert.equal(tries, 0, "never copied again");
+  assert.equal(rpcs.filter((r) => r === "download_rows").length, 0, "nothing counted on the cloud");
   t.mock.timers.reset();
   await life.stop();
 });

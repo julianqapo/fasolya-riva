@@ -1051,3 +1051,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0326_refusal_names_its_request](migrations/0326_refusal_names_its_request.sql) — local: a refused move names the request it refuses (sync_barrier_end), and sync_barrier_lock matches it by that value, never by the PC's clock
 - [0327_refusal_names_its_request_cloud](migrations/0327_refusal_names_its_request_cloud.sql) — cloud: the owner's card shows SWITCH_REFUSED by the request the refusal names, never by the PC's clock
 - [0328_sync_batch_key_in_column_order](migrations/0328_sync_batch_key_in_column_order.sql) — cloud: apply_sync_batch lists the primary key's columns in column order everywhere, so a row sent again is never a false id collision
+- [0329_download_rows_big_business](migrations/0329_download_rows_big_business.sql) — cloud: download_rows takes up to 55 seconds, pages after the last id, counts one table a call, and gives the list without counting

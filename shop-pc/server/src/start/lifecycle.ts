@@ -15,7 +15,7 @@
 import type { Database } from "../database/db.ts";
 import type { Cloud } from "../cloud/cloud.ts";
 import { PairingError, type Pairing } from "./pairing.ts";
-import { downloadBusiness, downloadLog, DownloadError, type Progress } from "./download.ts";
+import { downloadBusiness, downloadLog, DownloadError, logCopied, type Progress } from "./download.ts";
 import { startSync, type MoveState, type Sync } from "../cloud/sync.ts";
 import { startLogPush, type LogPush } from "../cloud/logs.ts";
 import { startPrinting, type Printing } from "../printing/print.ts";
@@ -63,7 +63,9 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   /** the first copy (download.ts); a test passes its own so the steps around it can be tried without a database */
   download?: typeof downloadBusiness;
   /** the old Log rows after it (download.ts); a test passes its own, for the same reason */
-  downloadLog?: typeof downloadLog }) {
+  downloadLog?: typeof downloadLog;
+  /** whether the old Log rows are here already (download.ts); a test passes its own, for the same reason */
+  logCopied?: typeof logCopied }) {
   const say = opts.log ?? ((m: string) => console.log(`shop PC: ${m}`));
   const p = opts.pairing;
   let progress: Progress | null = null, problem: string | null = null, preparing = false, sync: Sync | null = null, stopped = false;
@@ -126,7 +128,10 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   async function copyLog(idBusiness: number, work: Sync, from = 0) {
     if (stopped || sync !== work) return;
     try {
-      const list = await opts.cloud.rpc<{ log_max_id: number }>("download_rows", { p_table: null, p_offset: 0 }, {});
+      // done long ago (every start after the first days): nothing is asked of the cloud (0329). Before, every start asked it to
+      // count every table of the business, for nothing, and a count longer than the cloud allows failed every 5 minutes for good
+      if (await (opts.logCopied ?? logCopied)(opts.adminUrl, idBusiness)) return;
+      const list = await opts.cloud.rpc<{ log_max_id: number }>("download_rows", { p_table: null, p_offset: 0, p_count: false }, {});
       const n = await (opts.downloadLog ?? downloadLog)({ adminUrl: opts.adminUrl, cloud: opts.cloud, idBusiness, logMaxId: list.log_max_id,
         from, onPage: (next) => { from = next; } });
       if (n !== null) say(`old change history copied (${n} rows)`);
