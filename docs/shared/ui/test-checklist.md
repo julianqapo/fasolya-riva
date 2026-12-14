@@ -151,8 +151,10 @@ its amount field), signed in as a customer with a 30,000 IQD debt confirmed at R
 debt request, confirmation and split close made by the real functions, ZainCash switched on), at all 13 sizes of section 3, in
 Arabic and English (dark): no fault. Found and fixed by eye: at 360×600 in English the window's Back ("Debts to confirm") left the
 title two lines and broke the place's name mid-word; the window, which now also lists confirmed debts to pay, is called "Debts".
-Not checked: the provider's page and the way back (the cloud function was not yet on the development project), light theme,
-Syriac and Kurdish, a real phone.
+Then, once the cloud function was on the development project, at 390×844 in Arabic: 40,000 typed was refused in the window
+("more than you still owe"); 10,000 opened ZainCash's test page (try 660, waiting, on the debt's customer); the address coming
+back said "not confirmed yet" and cleaned itself, with 30,000 still owed. Not checked: paying on ZainCash's page, the sweep of
+the refusal shown, light theme, Syriac and Kurdish, a real phone.
 
 2026-12-13, Pay online (owner): `ui-sweep.js` on the table's Bill tab, its Pay online window and the window's Custom amount,
 signed in as a customer seated at Riva's table 5 on the local development cloud (a bill made by the owner, ZainCash saved and switched
