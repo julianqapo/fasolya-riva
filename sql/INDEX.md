@@ -333,7 +333,9 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [list_closed_bills](rpc/list_closed_bills.sql) — the Corrections table: the bills closed in a period or the bill of a number, sorted, counted and paged by the database, 50 a page, for corrections (TABLE READ RULE)
 - [list_bill_history](rpc/list_bill_history.sql) — the Reservation history table: every closed bill (0311), filtered by paid / unpaid, days, final total, a dish, one bill (a scanned QR code) and a name (on a debt, or the bills an app guest of that name joined), sorted, counted and paged by the database, for view_reports; names on debts only for a login that may read them (0308)
 - [list_app_orders](rpc/list_app_orders.sql) — the Online orders page's Approved table: the app's takeaway and delivery orders still on their way, with their step, sorted, counted and paged by the database, 50 a page (TABLE READ RULE)
-- [create_invoice](rpc/create_invoice.sql) — [K] opens a supplier invoice (number and rate set by the database)
+- [create_invoice](rpc/create_invoice.sql) — [K] opens a supplier invoice (number and rate set by the database), with its due day if the paper gives one (0322)
+- [set_invoice_due_date](rpc/set_invoice_due_date.sql) — sets, moves or clears an invoice's due day; an unpaid invoice past it is overdue (0322)
+- [list_supplier_invoices](rpc/list_supplier_invoices.sql) — a supplier's invoices filtered (overdue, not paid, paid), sorted, counted and paged by the database, with what was bought, paid, owed and is overdue (TABLE READ RULE, 0322)
 - [receive_stock](rpc/receive_stock.sql) — [K] adds a stock batch, bought on an invoice or made in-house, at the total on the supplier's paper (BATCH TOTAL RULE)
 - [correct_batch](rpc/correct_batch.sql) — fixes a batch's quantity or total and everything that came from it
 - [delete_unused_batch](rpc/delete_unused_batch.sql) — deletes a batch nothing was taken from
@@ -1038,3 +1040,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0319_online_debt_payment_cloud](migrations/0319_online_debt_payment_cloud.sql) — cloud: a customer pays a confirmed debt online: customer_online_payment.id_business_customer (its foreign key NOT VALID), start_debt_payment, finish_online_payment's debt branch, list_online_payments' id_business_customer, list_my_debts' pay_methods
 - [0320_online_debt_payment_local](migrations/0320_online_debt_payment_local.sql) — local: apply_online_debt_payment, the shop PC's step for a debt paid online
 - [0321_late_online_debt_payment_cloud](migrations/0321_late_online_debt_payment_cloud.sql) — cloud: Corrections names a debt's online payment that came after the debt was paid (fn_late_online_payments)
+- [0322_invoice_due_date](migrations/0322_invoice_due_date.sql) — both: invoice.due_date, create_invoice's p_due_date, set_invoice_due_date and list_supplier_invoices (a supplier's own page)

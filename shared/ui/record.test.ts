@@ -96,7 +96,7 @@ test("no page reads one record's part its own way: every such read goes through 
 test("the pages that show one record's part beside a list read it with useRecord", () => {
   const pages = {
     "(shared)/customers/customers.logic.ts": ["debtsRecord"], "(shared)/corrections/corrections.logic.ts": ["detailRecord"],
-    "(shared)/inventory/inventory.logic.ts": ["record"], "(shared)/suppliers/suppliers.logic.ts": ["invoicesRecord", "detailRecord"],
+    "(shared)/inventory/inventory.logic.ts": ["record"], "(shared)/suppliers/supplier/supplier.logic.ts": ["supplierRecord", "detailRecord"],
     "(shared)/menu/menu.photos.ts": ["record"], "(restaurant)/floor/floor.logic.ts": ["detailRecord"],
   };
   for (const [page, names] of Object.entries(pages)) {

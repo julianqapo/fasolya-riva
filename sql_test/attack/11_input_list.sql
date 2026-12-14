@@ -81,7 +81,9 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('create_booking', 'p_request_key:key p_id_place:row p_booked_for:choice p_people_count:count p_booker_name:text p_booker_phone:text p_departure_at:choice p_note:text', NULL),
   ('create_expenditure_type', 'p_request_key:key p_name:text', NULL),
   ('create_gift_wish', 'p_id_business:row p_id_product:row', NULL),
-  ('create_invoice', 'p_request_key:key p_id_supplier:row p_id_currency:currency', NULL),
+  ('create_invoice', 'p_request_key:key p_id_supplier:row p_id_currency:currency p_due_date:choice', NULL),   -- the day on the supplier's paper (0322)
+  ('set_invoice_due_date', 'p_id_invoice:row p_due_date:choice', NULL),   -- 0322
+  ('list_supplier_invoices', 'p_id_supplier:row p_status:choice p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0322)
   ('create_menu', 'p_request_key:key p_name:text', NULL),
   ('create_place', 'p_request_key:key p_number:choice p_characters:text', NULL),
   ('create_product', 'p_request_key:key p_id_menu:row p_name:text p_unit:choice p_is_prepared:choice', NULL),

@@ -834,6 +834,13 @@ WRITE-FLOW RULE:
                                 NUMBER RULE, at business_invoice_counter). Its exchange_rate
                                 comes from fn_current_rate, never from the app
                                 (EXCHANGE RATE RULE).
+                                Its due day (Invoice.due_date) is the one the supplier's paper
+                                gives, or empty (0322; owner, 2026-12-14).
+    set_invoice_due_date      → sets, moves or clears an invoice's due day (receive_stock). Locks
+                                the Invoice; the same day again saves nothing. A supplier removed
+                                refuses it (SUPPLIER_REMOVED). Why: an unpaid invoice past this day
+                                shows as overdue on the supplier's page, so the owner pays the late
+                                ones first.
     record_invoice_payment(id_invoice, type, amount, id_currency, payment_method, note)
                               → insert invoice_transaction: type 'payment' (we pay the supplier),
                                 'refund' (the supplier gives money back) or 'write_off' (the

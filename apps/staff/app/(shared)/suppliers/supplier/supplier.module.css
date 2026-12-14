@@ -1,0 +1,152 @@
+/* apps/staff/app/(shared)/suppliers/supplier/supplier.module.css — a supplier's own page: the cards, the filter and the
+   invoices beside the invoice tapped; each invoice in its state's colour (owner, 2026-12-14: overdue raspberry, paid green,
+   the rest plain), with the legend that says so, as the Floor's. Tokens only, logical sides only. */
+
+/* ===== the page: the invoices beside a fixed detail column ===== */
+.page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: 100%; }
+.touchPage { grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); }
+.main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-canvas); }
+.top { flex: none; display: grid; gap: 12px; padding: 16px 16px 12px; }
+.tableArea { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); border-top: 1px solid var(--border-hairline); }
+.listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px;
+  padding: 16px; background: var(--bg-canvas); }
+.listArea > * { flex-shrink: 0; }   /* the list scrolls; its parts keep their height (STRICT SCREEN RULES 22) */
+.phoneArea { padding: 8px 16px 12px; }
+/* the phone: one level at a time, sliding in */
+.level { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.level > .detail { border: 0; flex: 1; }
+.small { min-height: 28px; padding: 0 12px; font-size: 12px; border-radius: 8px; }
+
+/* ===== the four cards: what you owe, what is late, what you bought, what you paid ===== */
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.listArea .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.card { min-width: 0; display: grid; gap: 4px; align-content: start; padding: clamp(8px, 1.4dvh, 12px) 16px; border-radius: 12px;
+  border: 1px solid var(--border-hairline); background: var(--bg-card); box-shadow: var(--elev-1); }
+.cardLabel { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.cardValue { font-size: clamp(16px, 2.4dvh, 20px); font-weight: 700; color: var(--text-primary); overflow-wrap: anywhere; }
+.cardLine { font-size: 12px; color: var(--text-secondary); }
+.cardMain .cardValue { color: var(--accent-primary-text); }
+.cardOverdue { background: var(--accent-highlight-tint); border-color: transparent; }
+.cardOverdue .cardLabel, .cardOverdue .cardValue, .cardOverdue .cardLine { color: var(--accent-highlight-text); }
+.cardPaid .cardValue { color: var(--accent-secondary-text); }
+
+/* ===== the colours: overdue raspberry, paid green, not paid plain (the legend, the badges, the rows) ===== */
+.legend { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; border-top: 1px solid var(--border-hairline);
+  background: var(--bg-surface); font-size: 12px; color: var(--text-secondary); }
+.listArea .legend { padding: 0 4px; border: 0; background: transparent; }
+.legendEnd { margin-inline-start: auto; }
+.state { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); }
+.overdue { color: var(--accent-highlight-text); } .overdue .dot { background: var(--accent-highlight); }
+.paid { color: var(--accent-secondary-text); } .paid .dot { background: var(--accent-secondary); }
+.open { color: var(--text-secondary); } .open .dot { background: var(--text-muted); }
+.badge { display: inline-flex; align-items: center; gap: 4px; justify-self: start; width: max-content; padding: 2px 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 500; white-space: nowrap; background: var(--bg-surface); }
+.badge.overdue { background: var(--accent-highlight-tint); }
+.badge.paid { background: var(--accent-secondary-tint); }
+/* a row in its state's colour; the chosen row keeps the table's own tint */
+.tableArea tbody tr.row_overdue:not([aria-selected="true"]) td { background: color-mix(in srgb, var(--accent-highlight-tint) 70%, transparent); }
+.tableArea tbody tr.row_paid:not([aria-selected="true"]) td { background: color-mix(in srgb, var(--accent-secondary-tint) 55%, transparent); }
+.dueLate { font-size: 12px; font-weight: 600; color: var(--accent-highlight-text); text-align: start; }
+
+/* the table's cells (the table itself is the shared Table) */
+.cellName { font-weight: 600; }
+.subCell { font-size: 12px; color: var(--text-secondary); text-align: start; }
+.r { text-align: end; }
+
+/* ===== the list on the tablet and the phone ===== */
+.listHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 2px; }
+.inset { border-radius: 12px; overflow: hidden; background: var(--bg-surface); }
+.insetRow { width: 100%; min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
+  border-inline-start: 3px solid transparent; background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; text-align: start; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+.insetRow:last-child { border-bottom: 0; }
+.insetRow:active { transform: scale(0.99); }
+.insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.insetRow.row_overdue { border-inline-start-color: var(--accent-highlight); background: color-mix(in srgb, var(--accent-highlight-tint) 60%, transparent); }
+.insetRow.row_paid { border-inline-start-color: var(--accent-secondary); }
+.insetRow.sel { background: var(--accent-primary-tint); }
+.rowText { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.rowEnd { flex: none; display: grid; gap: 2px; justify-items: end; text-align: end; }
+.chev { display: grid; color: var(--text-muted); }
+.amount { flex: none; font-weight: 600; }
+
+/* ===== the invoice: the detail column ===== */
+.detail { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); border-inline-start: 1px solid var(--border-hairline); }
+.head { flex: none; display: grid; gap: 2px; padding: 16px 16px 12px; border-bottom: 1px solid var(--border-hairline); }
+.headSub { font-size: 12px; color: var(--text-secondary); text-align: start; overflow-wrap: anywhere; }
+.headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.headLine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.back { justify-self: start; margin-bottom: 8px; }   /* where the shared BackLink sits in the heading */
+.lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 16px 16px; }
+.list { display: grid; gap: 8px; }
+.list > * { min-width: 0; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.fact { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 10px; background: var(--bg-card); border: 1px solid var(--border-hairline);
+  color: var(--text-secondary); font-size: 12px; }
+.fact strong { color: var(--text-primary); font-size: clamp(14px, 2dvh, 17px); white-space: nowrap; }
+.factDue strong { color: var(--accent-primary-text); }
+.factLate { background: var(--accent-highlight-tint); border-color: transparent; color: var(--accent-highlight-text); }
+.factLate strong { color: var(--accent-highlight-text); }
+.factDone strong { color: var(--accent-secondary-text); }
+/* the due day: a row that opens its window */
+.dueRow { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 12px; border: 1px solid var(--border-hairline);
+  background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start; cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
+@media (hover: hover) { .dueRow:not(:disabled):hover { box-shadow: var(--elev-2); } }
+.dueRow:active:not(:disabled) { transform: scale(0.99); }
+.dueRow:disabled { cursor: default; }
+.dueRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.dueRowLate { background: var(--accent-highlight-tint); border-color: transparent; color: var(--accent-highlight-text); }
+.dueRowLate .meta { color: var(--accent-highlight-text); }
+.change { flex: none; font-size: 13px; font-weight: 500; color: var(--accent-primary-text); }
+.dueRow:disabled .change { opacity: 0; }
+.sub { margin: 12px 0 0; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.item { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card); }
+.qty { flex: none; min-width: 40px; height: 40px; padding-inline: 8px; border-radius: 20px; display: grid; place-items: center;
+  background: var(--accent-secondary-tint); color: var(--accent-secondary-text); font-weight: 600; }
+.name { font-weight: 600; overflow-wrap: anywhere; }
+.meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.discountRow { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 12px; border: 1px dashed var(--border-input); color: var(--accent-highlight-text); }
+.discountRow .name { flex: 1; }
+.sumRow { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 8px 4px 0; font-size: 13px; color: var(--text-secondary); }
+.sumRow > :nth-child(even) { text-align: end; }
+.sumRow b { color: var(--text-primary); font-size: 15px; }
+.row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 12px; border: 1px solid var(--border-hairline);
+  background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start; cursor: pointer;
+  transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
+@media (hover: hover) { .row:not(:disabled):hover { box-shadow: var(--elev-2); } }
+.row:active:not(:disabled) { transform: scale(0.99); }
+.row:disabled { cursor: default; }
+.row:focus-visible, .pick:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.cancelled { opacity: 0.55; }
+.cancelled .amount { text-decoration: line-through; }
+.docIcon { flex: none; width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; background: var(--bg-surface); color: var(--text-secondary); }
+.acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border-hairline); }
+/* nothing to show, or it could not load: centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28) */
+.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--text-muted); text-align: center; }
+.empty p { margin: 0; max-width: 34ch; }
+
+/* ===== the windows ===== */
+.actions { width: 100%; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; align-items: center; }
+.form { display: grid; gap: clamp(12px, 1.4dvh, 16px); align-content: start; min-width: 0; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.error { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
+.warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--accent-highlight-tint);
+  color: var(--accent-highlight-text); font-size: 14px; }
+.wrap { container-type: inline-size; }
+.grid2 { display: grid; gap: 16px; }
+@container (min-width: 640px) { .grid2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+.search { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding-bottom: 4px; background: var(--bg-card); color: var(--text-muted); }
+.search > :last-child { flex: 1; min-width: 0; }
+.pickList { display: grid; gap: 8px; max-height: clamp(120px, 20dvh, 320px); overflow: auto; padding: 2px; }
+.pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 16px; border-radius: 10px;
+  border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start; cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.pickOn { background: var(--accent-primary); color: var(--on-accent-primary); border-color: var(--accent-primary); }
+.pickOn .meta { color: var(--on-accent-primary); }
+.exact { min-height: 32px; padding-inline: 12px; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-card);
+  color: var(--accent-primary-text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }
+.exact:active { transform: scale(0.96); }
+.exact:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }

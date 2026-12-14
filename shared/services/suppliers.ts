@@ -1,7 +1,8 @@
-// shared/services/suppliers.ts — what the Suppliers page needs from the database: the business's suppliers and what is
-// still due to each (supplier, business_supplier_summary), their invoices (invoice, invoice_discount), the stock
+// shared/services/suppliers.ts — what the Suppliers page and a supplier's page need from the database: the business's
+// suppliers and what is still due to each (supplier, business_supplier_summary), their invoices (invoice, invoice_discount;
+// a supplier's page through list_supplier_invoices), the stock
 // received on an invoice (product_finish) and the money paid on it (invoice_transaction), and the functions that change
-// them (create_supplier, update_supplier, create_invoice, receive_stock, record_invoice_payment,
+// them (create_supplier, update_supplier, create_invoice, set_invoice_due_date, receive_stock, record_invoice_payment,
 // cancel_invoice_transaction, set_discount, remove_discount). Money is a plain number in its currency (MONEY IS A NUMBER RULE). The page knows
 // only this interface; services.container.ts gives it the Supabase one.
 import type { Currency, Discount, PaymentMethod } from "./bills.ts";
@@ -11,9 +12,23 @@ import type { LocalText } from "./text.ts";
 /** A supplier. `due`: what is still owed to them over all their invoices, in the base currency. */
 export type Supplier = { id: number; name: string; email: string | null; isActive: boolean; due: number };
 
-/** An invoice, in its own currency. `paid`: what is settled so far (payments and write-offs, less refunds). */
+/** An invoice, in its own currency. `paid`: what is settled so far (payments and write-offs, less refunds). `dueDate`: the
+ *  day the supplier wants to be paid by, "YYYY-MM-DD", or null (invoice.due_date, 0322). */
 export type Invoice = { id: number; number: number; idSupplier: number; currency: Currency; total: number; finalTotal: number;
-  paid: number; isPaid: boolean; createdAt: Date };
+  paid: number; isPaid: boolean; createdAt: Date; dueDate: string | null };
+
+/** An invoice's state on a supplier's page (list_supplier_invoices): overdue (not paid, its day passed in the business's
+ *  own today), open (not paid, not overdue) or paid. */
+export type InvoiceStatus = "overdue" | "open" | "paid";
+export type InvoiceFilter = "all" | InvoiceStatus;
+export type InvoiceSort = "number" | "date" | "due" | "status" | "total" | "paid" | "left";
+export type InvoiceQuery = { idSupplier: number; filter: InvoiceFilter; sort: InvoiceSort; descending: boolean; offset: number };
+/** One row of a supplier's invoices: `left` what is still to pay (never below 0), `daysLate` only when overdue. */
+export type InvoiceRow = Invoice & { left: number; status: InvoiceStatus; daysLate: number | null };
+/** One page of a supplier's invoices, and the supplier's totals in the base currency over every invoice, whatever the
+ *  filter: bought, paid (payments and write-offs, less refunds), due (what the business owes them), overdueDue. */
+export type InvoicePage = { rows: InvoiceRow[]; total: number; today: string; counts: Record<InvoiceFilter, number>;
+  bought: number; paid: number; due: number; overdueDue: number };
 
 /** One batch received on an invoice: the product, how many, and the total the supplier charged for it (invoice currency;
  *  null when this login may not see costs: COST READ RULE). */
@@ -53,12 +68,21 @@ export interface SuppliersDb {
   /** Errors: NOT_FOUND, INVALID_VALUE, EMAIL_TAKEN (another supplier has this email), and on a removal SUPPLIER_OWED (the
    *  business still owes them) or SUPPLIER_OWES_US (they owe it back): REMOVED SUPPLIER RULE, 0259. */
   updateSupplier(s: Supplier, next: { name: string; email: string | null; isActive: boolean; removed: boolean }): Promise<void>;
+  /** One supplier, with what is owed to them (a supplier's page). Errors: NOT_FOUND (none in this business, or removed). */
+  supplier(id: number): Promise<Supplier>;
+  /** One page of a supplier's invoices, filtered, sorted and counted by the database (list_supplier_invoices, TABLE READ
+   *  RULE). Errors: NO_PERMISSION (no supplier money permission), NOT_FOUND, INVALID_VALUE. */
+  invoicePage(q: InvoiceQuery): Promise<InvoicePage>;
+  /** Sets, moves or clears an invoice's due day ("YYYY-MM-DD" or null). Errors: NOT_FOUND, INVALID_VALUE (a day outside 2000
+   *  to 2199), SUPPLIER_REMOVED, NO_PERMISSION. */
+  setDueDate(idInvoice: number, dueDate: string | null): Promise<void>;
   /** The supplier's invoices, newest first. */
   invoices(idSupplier: number): Promise<Invoice[]>;
   invoice(id: number): Promise<InvoiceDetail>;
   stockProducts(): Promise<StockProduct[]>;
-  /** Opens an invoice in one currency, at today's rate. Errors: NOT_FOUND (an inactive supplier), RATE_MISSING. */
-  addInvoice(requestKey: string, idSupplier: number, idCurrency: number): Promise<number>;
+  /** Opens an invoice in one currency, at today's rate, with its due day ("YYYY-MM-DD") or none. Errors: NOT_FOUND (an
+   *  inactive supplier), RATE_MISSING, INVALID_VALUE (a day outside 2000 to 2199). */
+  addInvoice(requestKey: string, idSupplier: number, idCurrency: number, dueDate?: string | null): Promise<number>;
   /** One batch on the invoice: the total from the supplier's paper (MINIMUM INPUT RULE: only the user knows it).
    *  Errors: PRODUCT_IS_PREPARED, NEGATIVE_VALUE, NOT_FOUND, INVALID_VALUE, SUPPLIER_REMOVED (a removed supplier's invoice). */
   receive(requestKey: string, idInvoice: number, idProduct: number, quantity: number, totalCost: number, expiry: string | null): Promise<void>;

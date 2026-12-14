@@ -14,7 +14,7 @@ const keyed = ["apps/staff/app", "apps/customer/app"].flatMap((dir) =>
     .filter((f) => readFileSync(f, "utf8").includes("newRequestKey(")));
 
 test("the guard finds the pages that send a request key", () => {
-  for (const page of ["bill", "customers", "expenses", "inventory", "suppliers", "corrections", "bookings", "floor", "menu"])
+  for (const page of ["bill", "customers", "expenses", "inventory", "suppliers", "supplier", "corrections", "bookings", "floor", "menu"])
     assert.ok(keyed.some((f) => f.endsWith(`/${page}.logic.ts`)), `${page}.logic.ts sends a key`);
 });
 

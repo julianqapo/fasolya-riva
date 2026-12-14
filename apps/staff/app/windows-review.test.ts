@@ -9,19 +9,18 @@ const read = (p: string) => readFileSync(join(import.meta.dirname, p), "utf8");
 const json = (p: string) => JSON.parse(read(p)) as Record<string, string>;
 const LANGS = ["en", "ar", "syr", "ku"];
 
-test("Suppliers: the windows opened over an invoice have Back to it", () => {
-  const src = read("(shared)/suppliers/suppliers.windows.tsx");
-  for (const kind of ["receive", "pay", "money", "discount"]) {
-    const at = src.indexOf(`w?.kind === "${kind}"`);
-    assert.ok(at > 0, kind);
-    assert.match(src.slice(at, src.indexOf(">", src.indexOf("origin=", at))), /back=\{toInvoice\}/, kind);
-  }
+// Since 2026-12-14 the invoice sits on the supplier's own page, not in a window, so its windows open from the page and have
+// no Back (CLEAR HEADERS: Back is for a window opened from a window). Replaced: Back to the invoice's window.
+test("Supplier: the invoice's windows open from the page, so none has Back", () => {
+  const src = read("(shared)/suppliers/supplier/supplier.windows.tsx");
+  for (const kind of ["receive", "pay", "money", "discount", "due"]) assert.ok(src.indexOf(`w?.kind === "${kind}"`) > 0, kind);
+  assert.doesNotMatch(src, /back=\{/);
 });
 
-test("Suppliers: one currency is said, not asked", () => {
-  const src = read("(shared)/suppliers/suppliers.windows.tsx");
+test("Supplier: one currency is said, not asked", () => {
+  const src = read("(shared)/suppliers/supplier/supplier.windows.tsx");
   assert.match(src, /s\.currencies\.length > 1\s*\? <><Choice label=\{t\("invoice_currency"\)\}/);
-  for (const l of LANGS) assert.match(json(`(shared)/suppliers/i18n/${l}.json`).invoice_in, /\{code\}/, l);
+  for (const l of LANGS) assert.match(json(`(shared)/suppliers/supplier/i18n/${l}.json`).invoice_in, /\{code\}/, l);
 });
 
 test("Corrections: every money-back window lists the people on the bill's debt; both refund windows say the write-off comes off first", () => {

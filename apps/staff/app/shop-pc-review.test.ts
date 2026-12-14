@@ -70,8 +70,8 @@ test("an empty list names a button only for a login that may press it", () => {
   const lists: [string, string, string][] = [
     ["(shared)/customers/customers.sections.tsx", "empty.all", "customer-add"],
     ["(shared)/suppliers/suppliers.sections.tsx", "empty.all", "supplier-add"],
-    ["(shared)/suppliers/suppliers.sections.tsx", "empty.invoices", "invoice-add"],
-    ["(shared)/suppliers/suppliers.sections.tsx", "empty.batches", "receive"],
+    ["(shared)/suppliers/supplier/supplier.sections.tsx", "empty.invoices", "invoice-add"],
+    ["(shared)/suppliers/supplier/supplier.sections.tsx", "empty.batches", "receive"],
     ["(shared)/staff/staff.sections.tsx", "empty.all", "person-add"],
     ["(restaurant)/floor/floor.sections.tsx", "empty.all", "table-add"],
   ];

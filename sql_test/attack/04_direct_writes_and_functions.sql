@@ -124,6 +124,7 @@ SELECT is(array_agg(conrelid::regclass::text || ' -> ' || confrelid::regclass::t
 --     give_back_online_payment_server (a hybrid shop PC's mark; the cloud Log of a hybrid business is read only, so the shop
 --     PC writes the Log row, and the drawer's take-out, on its own database: record_online_payment_given_back)
 --   Reservation history (0308, 0309), reads only: list_bill_history, list_bill_guests, list_bill_guests_server
+--   a supplier's page (0322), a read only: list_supplier_invoices
 --   the owner taking back their own move back to the cloud, only ever for a hybrid business, whose cloud Log is read only, and
 --     changing no row of the business (SYNC BARRIER, 0285): cancel_move_to_cloud
 --     (business_location keeps who set it, id_staff, and when, updated_at)
@@ -141,7 +142,7 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
                 'remove_push_subscription', 'save_push_subscription_server', 'remove_push_subscription_server', 'mark_bill_requests_sent', 'mark_product_image_uploaded', 'register_business', 'set_business_location', 'set_search_listing', 'cancel_move_to_cloud',
                 'set_payment_gateway_enabled', 'get_payment_gateways', 'payment_gateway_owner', 'start_online_payment', 'start_debt_payment', 'my_online_payment',
                 'list_online_payments', 'mark_online_payments_taken', 'list_late_online_payments', 'list_late_online_payments_server',
-                'list_bill_history', 'list_bill_guests', 'list_bill_guests_server',
+                'list_bill_history', 'list_bill_guests', 'list_bill_guests_server', 'list_supplier_invoices',
                 'give_back_online_payment_server'])),
           NULL, 'P10 every login function that writes calls fn_log or is listed with its reason (add a Log row, or list it here)');
 SELECT is((SELECT string_agg(proname, ', ' ORDER BY proname) FROM pg_proc WHERE pronamespace = 'public'::regnamespace

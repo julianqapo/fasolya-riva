@@ -13,6 +13,7 @@
 -- -amount_paid_base
 -- -is_paid
 -- -created_at
+-- -due_date
 --
 -- EXISTS ON:     both, synced
 -- PURPOSE:       A supplier invoice: the goods received on it (its batches, product_finish), its
@@ -104,6 +105,13 @@
 --     marked paid.)
 --     Type: boolean.
 --   created_at        (timestamptz)
+--   -due_date     (date, nullable. The day the supplier wants to be paid by, as written on their paper; empty = no day
+--                  given. Set when the invoice is opened (create_invoice) and changed later (set_invoice_due_date); the
+--                  app sends only the day the person picked (MINIMUM INPUT RULE: only they know it). An invoice not paid
+--                  (is_paid false) whose due_date is before the business's today (fn_business_today) is overdue
+--                  (list_supplier_invoices). Why (owner, 2026-12-14): an owner with ten open invoices must see at a glance
+--                  which ones are late. Example: Al-Noor's invoice 214 for 180,000 was due on 1 December; on 14 December it
+--                  shows red, "Overdue 13 days", while invoice 219, due on 20 December, stays plain.)
 -- TRIGGERS:
 --   trg_invoice_subscription  BEFORE INSERT, skips sync pushes → triggers/fn_require_subscription_row.sql (on the cloud, a new
 --                 row only for a business with paid time left: SUBSCRIPTION_EXPIRED, SUBSCRIPTION RULE, 0113)
@@ -119,14 +127,18 @@
 --   trg_invoice_paid_above_total     BEFORE UPDATE WHEN final_total goes down below amount_paid, skips sync pushes
 --                                    → triggers/fn_invoice_paid_above_total.sql (OVERPAY, 0254)
 --   trg_invoice_supplier_removed_insert BEFORE INSERT, skips sync pushes → triggers/fn_invoice_supplier_removed.sql
---   trg_invoice_supplier_removed     BEFORE UPDATE WHEN final_total or amount_paid change, skips sync pushes
+--   trg_invoice_supplier_removed     BEFORE UPDATE WHEN final_total, amount_paid or due_date change, skips sync pushes
 --                                    → triggers/fn_invoice_supplier_removed.sql (SUPPLIER_REMOVED, 0259)
--- FUNCTIONS:     rpc/create_invoice.sql, rpc/record_invoice_payment.sql, rpc/receive_stock.sql,
+-- FUNCTIONS:     rpc/create_invoice.sql, rpc/set_invoice_due_date.sql, rpc/list_supplier_invoices.sql (read),
+--                rpc/record_invoice_payment.sql, rpc/receive_stock.sql,
 --                rpc/fn_reconcile_fix.sql (nightly recount, run_daily_jobs)
 -- RULES:
 --   CHECK exchange_rate a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
 --     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   Supplier, currency, rate and number never change (INVOICE_LOCKED).
+--   CHECK due_date empty or from 2000-01-01 to 2199-12-31 (invoice_due_date_range, 0322; NOT VALID, though no older row has
+--     one). Why: a slip of the keyboard (the year 0202 or 20260) would put the invoice years late or never late, and
+--     the overdue list would lie. Example: 1 Dec 0202 typed for 1 Dec 2026 made a paid-on-time invoice "Overdue 1,824 years".
 --   Never hard-deleted (SOFT-DELETE RULE).
 --   Its total never goes down below what is paid on it (OVERPAY; sql/RULES.md: INVOICE PAID ABOVE TOTAL RULE, 0254):
 --     a delete, return, correction or discount waits for the supplier's refund. Why: a deleted paid batch left
@@ -242,6 +254,7 @@ CREATE TABLE public.invoice (
   amount_paid_base numeric(19,3)         NOT NULL DEFAULT 0,
   is_paid          boolean        NOT NULL DEFAULT true,
   created_at       timestamptz    NOT NULL DEFAULT pg_catalog.now(),
+  due_date         date           NULL,
   CONSTRAINT invoice_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT invoice_number_key UNIQUE (id_business, inv_num),
   CONSTRAINT invoice_supplier_fkey FOREIGN KEY (id_business, id_supplier)
@@ -250,7 +263,9 @@ CREATE TABLE public.invoice (
     REFERENCES public.currency (id_business, id) ON DELETE RESTRICT,
   CONSTRAINT invoice_rate_check CHECK (exchange_rate > 0),
   -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
-  CONSTRAINT invoice_exchange_rate_finite CHECK (exchange_rate <> 'NaN'::numeric AND exchange_rate <> 'Infinity'::numeric AND exchange_rate <> '-Infinity'::numeric)
+  CONSTRAINT invoice_exchange_rate_finite CHECK (exchange_rate <> 'NaN'::numeric AND exchange_rate <> 'Infinity'::numeric AND exchange_rate <> '-Infinity'::numeric),
+  -- a day a person could mean: a mistyped year never makes an invoice decades late (0322)
+  CONSTRAINT invoice_due_date_range CHECK (due_date IS NULL OR due_date BETWEEN DATE '2000-01-01' AND DATE '2199-12-31') NOT VALID
 );
 
 CREATE INDEX invoice_supplier_idx ON public.invoice (id_business, id_supplier, id_currency);
