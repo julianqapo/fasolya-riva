@@ -4630,7 +4630,7 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
       and the owner's Shop PC card shows them with a red line when the PC has been silent for 30 minutes (OUT_OF_TOUCH)
       or its changes have waited 30 minutes with none arriving (STUCK), on the database's clock (get_local_server_status).
       Why: the alert above reaches only the developer; the owner is the one who can check the shop's internet.
-    - Daily check: once a day, per business, compare each synced table's number of this business's rows between the local server and the cloud (Log is skipped while business_sync.is_log_download_done = false, because it is still arriving on purpose). Any difference is written to system_error_log (error_code='SYNC_CHECKSUM_MISMATCH') with the table name and both counts.
+    - Daily check: once a day, per business, compare each synced table's number of this business's rows between the local server and the cloud (no check at all while business_sync.is_log_download_done = false, the Log still arriving on purpose: owner, 2026-12-14, 0331. Why: the check left only the Log out then, and a copy that finished in the middle of a check made its end expect the Log and log a false critical error). Any difference is written to system_error_log (error_code='SYNC_CHECKSUM_MISMATCH') with the table name and both counts.
       WHAT IS COMPARED (owner, 2026-12-06, 0240; the same function on both servers, also used by SYNC BARRIER step 4):
         fn_sync_checksum(p_table, p_id_business, p_columns text[]) RETURNS text: the business's row count of the table, as text.
         p_columns (the columns both servers have, without product_img.local_path) is still sent and no longer read.
