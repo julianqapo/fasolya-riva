@@ -6,6 +6,7 @@
 -- -lockdown_pending_at_start
 -- -lockdown_last_progress_at
 -- -lockdown_last_progress_count
+-- -lockdown_repaired_at
 -- -consecutive_failed_lockdowns
 -- -last_lockdown_failure_at
 -- -last_lockdown_failure_pending
@@ -82,6 +83,12 @@
 --   -lockdown_last_progress_count     (int, nullable. Pending count at the
 --                                      last progress moment. Used to detect
 --                                      that a decrease actually happened.)
+--   -lockdown_repaired_at             (timestamp, nullable. Local copy, 0333: when the move's repair (SYNC BARRIER step 4b,
+--                                      sync_barrier_requeue's last table) was queued. It counts only for the lock it was
+--                                      made under (at or after lockdown_started_at), and every unlock clears it, so it can
+--                                      never refuse a later move without its own repair. Why in the database: the worker
+--                                      kept it in memory, so a restart repaired the same tables twice, the restaurant locked
+--                                      meanwhile. NULL on the cloud copy.)
 --   -consecutive_failed_lockdowns     (int, NOT NULL, default 0. THE
 --                                      circuit breaker. Incremented on
 --                                      every timeout auto-unlock. Reset to
@@ -268,6 +275,7 @@ CREATE TABLE public.business_sync (
   last_compared_day             date        NULL,
   pos_reset_hash                text        NULL,
   pos_reset_at                  timestamptz NULL,
+  lockdown_repaired_at          timestamptz NULL,
   created_at                    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   updated_at                    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   CONSTRAINT business_sync_pkey PRIMARY KEY (id_business),

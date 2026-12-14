@@ -100,7 +100,7 @@ SELECT is((SELECT sync_type::text FROM public.business WHERE id = 901), 'cloud',
 -- M05 the shop PC's own steps are not on the cloud: they take the business as an input
 SELECT is(to_regprocedure(f), NULL, 'M05 not on the cloud: ' || f)
   FROM unnest(ARRAY['public.sync_barrier_lock(bigint,timestamptz)', 'public.sync_barrier_progress(bigint,boolean)',
-                    'public.sync_barrier_compare(bigint,jsonb)', 'public.sync_barrier_requeue(bigint,text)',
+                    'public.sync_barrier_compare(bigint,jsonb)', 'public.sync_barrier_requeue(bigint,text,boolean)',   -- p_last since 0334
                     'public.sync_barrier_end(bigint,boolean,text[],timestamptz)']) f;
 
 -- M07 the repair on the move sends tables parents first (0325, sync_barrier_compare); that holds only while no loop of

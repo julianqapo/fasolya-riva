@@ -36,7 +36,7 @@ BEGIN
   ELSIF s.lockdown_last_progress_at < pg_catalog.now() - interval '5 minutes' THEN
     -- step 5: unlock, count it, tell the developer; the request stays
     UPDATE public.business_sync SET is_lockdown_mode = false, lockdown_started_at = NULL, lockdown_pending_at_start = NULL,
-           lockdown_last_progress_at = NULL, lockdown_last_progress_count = NULL,
+           lockdown_last_progress_at = NULL, lockdown_last_progress_count = NULL, lockdown_repaired_at = NULL,
            consecutive_failed_lockdowns = consecutive_failed_lockdowns + 1, last_lockdown_failure_at = pg_catalog.now(),
            last_lockdown_failure_pending = v_n, updated_at = pg_catalog.now()
      WHERE id_business = p_id_business;

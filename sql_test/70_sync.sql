@@ -442,7 +442,10 @@ SELECT test.eq((SELECT lockdown_last_progress_count FROM public.business_sync WH
 UPDATE public.business_sync SET lockdown_last_progress_at = now() - interval '6 minutes' WHERE id_business = 1;
 SELECT test.eq(public.sync_barrier_progress(1, true) ->> 'state', 'draining', 'busy comparing is progress too, never a stall');
 UPDATE public.business_sync SET lockdown_last_progress_at = now() - interval '6 minutes' WHERE id_business = 1;
+UPDATE public.business_sync SET lockdown_repaired_at = now() WHERE id_business = 1;   -- as if this lock's repair had been queued
 SELECT test.eq(public.sync_barrier_progress(1, false) ->> 'state', 'timeout', '5 minutes without progress: unlocked');
+SELECT test.eq((SELECT lockdown_repaired_at FROM public.business_sync WHERE id_business = 1), NULL::timestamptz,
+  'the repair''s mark cleared with the lock (0334): the next move repairs again');
 SELECT test.eq((SELECT is_lockdown_mode::text || ' ' || consecutive_failed_lockdowns || ' ' || switch_requested_to FROM public.business_sync WHERE id_business = 1),
   'false 3 cloud', 'unlocked, one more failure counted (2 before), the request still there');
 SELECT test.eq((SELECT severity::text FROM public.system_error_log WHERE error_code = 'SYNC_BARRIER_TIMEOUT' AND id_business = 1), 'warning',
@@ -458,15 +461,15 @@ SELECT test.eq((SELECT v ->> 'state' || ' ' || (v -> 'tables' ? 'log') FROM (SEL
 -- step 4: compare; a table that differs is queued again once, whole
 CREATE TEMP TABLE bar_cloud AS SELECT jsonb_object_agg(k, public.fn_sync_checksum(k, 1, ARRAY(SELECT jsonb_array_elements_text(c)))) AS v
   FROM jsonb_each(public.fn_sync_compare_columns(true)) e(k, c);
-SELECT test.eq(public.sync_barrier_compare(1, (SELECT v FROM bar_cloud)), '{"mismatches": []}'::jsonb, 'the same on both sides');
-SELECT test.eq(public.sync_barrier_compare(1, (SELECT v || '{"place": "0:x"}' FROM bar_cloud)), '{"mismatches": ["place"]}'::jsonb, 'place differs');
+SELECT test.eq(public.sync_barrier_compare(1, (SELECT v FROM bar_cloud)), '{"mismatches": [], "repaired": false}'::jsonb, 'the same on both sides');
+SELECT test.eq(public.sync_barrier_compare(1, (SELECT v || '{"place": "0:x"}' FROM bar_cloud)), '{"mismatches": ["place"], "repaired": false}'::jsonb, 'place differs, not repaired yet');
 SELECT test.expect_error($$SELECT public.sync_barrier_compare(1, '{"place": "0:x"}')$$, 'INVALID_VALUE');
 -- step 4b sends the tables that differ again in the order compare answers them: parents first (0325). Before: alphabetical,
 -- so a booking went before its missing place, was refused, and the place waited behind it for good
 SELECT test.eq(public.sync_barrier_compare(1, (SELECT v || '{"booking": "0:x", "place": "0:x"}' FROM bar_cloud)),
-  '{"mismatches": ["place", "booking"]}'::jsonb, 'booking and place differ: place first');
+  '{"mismatches": ["place", "booking"], "repaired": false}'::jsonb, 'booking and place differ: place first');
 SELECT test.eq(public.sync_barrier_compare(1, (SELECT v || '{"invoice": "0:x", "supplier": "0:x", "currency": "0:x"}' FROM bar_cloud)),
-  '{"mismatches": ["currency", "supplier", "invoice"]}'::jsonb, 'an invoice after its supplier and its currency');
+  '{"mismatches": ["currency", "supplier", "invoice"], "repaired": false}'::jsonb, 'an invoice after its supplier and its currency');
 -- every table differs: each comes after every synced table it points to
 CREATE TEMP TABLE bar_all AS SELECT ordinality AS pos, name FROM jsonb_array_elements_text(public.sync_barrier_compare(1,
   (SELECT jsonb_object_agg(k, '0:x') FROM jsonb_object_keys(public.fn_sync_compare_columns(true)) k)) -> 'mismatches') WITH ORDINALITY x(name, ordinality);
@@ -480,8 +483,20 @@ SELECT test.eq((SELECT coalesce(string_agg(ch.relname || ' before ' || pa.relnam
 SELECT test.eq(public.sync_barrier_requeue(1, 'place'), (SELECT count(*)::integer FROM public.place WHERE id_business = 1), 'every place row of Riva queued again');
 SELECT test.eq((SELECT count(*) FROM public.sync_queue WHERE status = 'pending' AND table_name = 'place' AND id_business = 1 AND op = 'upsert'
                   AND payload ? 'number'), (SELECT count(*) FROM public.place WHERE id_business = 1), 'as whole rows, to be overwritten on the cloud');
+-- the repair is marked done only by its last table (0334), so a PC that stops in the middle repairs again, whole; marked, it
+-- holds through a restart (before, only in the worker's memory: a restart repaired twice, the restaurant locked meanwhile)
+SELECT test.eq((SELECT lockdown_repaired_at FROM public.business_sync WHERE id_business = 1), NULL::timestamptz, 'not the last table: not marked');
+SELECT test.eq(public.sync_barrier_requeue(1, 'currency', true) > 0, true, 'the last table');
+UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE table_name IN ('place', 'currency') AND status = 'pending';
+SELECT test.eq(public.sync_barrier_compare(1, (SELECT v || '{"place": "0:x"}' FROM bar_cloud)), '{"mismatches": ["place"], "repaired": true}'::jsonb,
+  'still differs after the repair: repaired, for this lock, read from the database');
+-- a mark from an earlier lock never counts
+UPDATE public.business_sync SET lockdown_repaired_at = lockdown_started_at - interval '1 second' WHERE id_business = 1;
+SELECT test.eq(public.sync_barrier_compare(1, (SELECT v FROM bar_cloud)) ->> 'repaired', 'false', 'a mark from before this lock: not repaired');
+UPDATE public.business_sync SET lockdown_repaired_at = now() WHERE id_business = 1;
 SELECT test.expect_error($$SELECT public.sync_barrier_requeue(1, 'sync_queue')$$, 'INVALID_VALUE');
 SELECT test.expect_error($$SELECT public.sync_barrier_requeue(1, 'staff; drop table x')$$, 'INVALID_VALUE');
+SELECT test.eq(public.sync_barrier_requeue(1, 'place') > 0, true, 'queued again (the repair''s rows waiting)');
 SELECT test.expect_error($$SELECT public.sync_barrier_compare(1, '{}')$$, 'SYNC_NOT_LOCKED');
 UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE table_name = 'place' AND status = 'pending';
 -- step 4c: still different after the repair: refused, unlocked, the developer told; not again until the owner asks again
@@ -490,6 +505,7 @@ SELECT test.eq(public.sync_barrier_end(1, false, '{place}', '2026-12-14 21:03:00
 SELECT test.eq((SELECT error_details -> 'switch_requested_at' FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH' AND id_business = 1),
   to_jsonb(EXTRACT(EPOCH FROM '2026-12-14 21:03:00.123456+00'::timestamptz)), 'the refusal names the request it refuses, to the microsecond');
 SELECT test.eq((SELECT is_lockdown_mode FROM public.business_sync WHERE id_business = 1), false, 'back to normal hybrid work');
+SELECT test.eq((SELECT lockdown_repaired_at FROM public.business_sync WHERE id_business = 1), NULL::timestamptz, 'the repair''s mark cleared with the lock');
 SELECT test.eq((SELECT severity::text || ' ' || (error_details ->> 'switch') || ' ' || (error_details -> 'tables' ->> 0) FROM public.system_error_log
                   WHERE error_code = 'SYNC_CHECKSUM_MISMATCH' AND id_business = 1), 'critical true place', 'critical, for the switch, with the table');
 -- the PC's clock 4 minutes behind the cloud's: its refusal is stamped before the request it refuses. It is still this request's
@@ -520,7 +536,7 @@ SELECT test.eq((SELECT is_lockdown_mode FROM public.business_sync WHERE id_busin
 SELECT test.expect_error($$SELECT public.sync_barrier_lock(-1, now())$$, 'NOT_FOUND');
 SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r,
                  unnest(ARRAY['public.sync_barrier_lock(bigint,timestamptz)', 'public.sync_barrier_progress(bigint,boolean)',
-                              'public.sync_barrier_compare(bigint,jsonb)', 'public.sync_barrier_requeue(bigint,text)',
+                              'public.sync_barrier_compare(bigint,jsonb)', 'public.sync_barrier_requeue(bigint,text,boolean)',
                               'public.sync_barrier_end(bigint,boolean,text[],timestamptz)']) f
                  WHERE has_function_privilege(r, f, 'EXECUTE')), 0::bigint, 'no login may run the move to the cloud');
 -- put Riva back as she was (the lock first: every write to her rows is refused while it is on)

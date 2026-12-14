@@ -77,7 +77,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
   // wake-up was lost and the change waited the full 30 seconds, or longer after the daily comparison. Example: a bill closed
   // during the 2 minutes of the comparison reached the owner's screen at home 2.5 minutes late
   let stopped = false, asked = false, wakeUp: (() => void) | null = null, lockClient: pg.Client | null = null, reportedAt = 0, comparedAt = 0;
-  let position: Position | null = null, move: MoveState = null, moveTotal = 0, repaired = false, movedReportAt = 0;
+  let position: Position | null = null, move: MoveState = null, moveTotal = 0, movedReportAt = 0;
   // compared: the furthest a comparison under the lock got, in tables. mayHaveMoved: the cloud may have taken over without this PC
   // having heard it: not known after a start, and while the last step's answer is out
   let compared = 0, mayHaveMoved = true, mayBeLocked = true;
@@ -167,7 +167,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     await opts.cloud.rpc("report_local_server", { p_copied: moveTotal - left, p_to_copy: moveTotal, p_unsent: left }).catch(() => undefined);
   }
 
-  const timedOut = () => { compared = 0; repaired = false; say("the move to the cloud made no progress for 5 minutes: unlocked, tried again later"); move = null; };
+  const timedOut = () => { compared = 0; say("the move to the cloud made no progress for 5 minutes: unlocked, tried again later"); move = null; };
 
   /** The 5 minutes also count while the cloud cannot be reached. Why: the steps below start by asking the cloud, so an
    *  outage in the middle of the move kept the restaurant locked until the internet was back. Example: it drops on a Friday
@@ -199,7 +199,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
       // nobody asks for the move any more (the owner cancelled it, cancel_move_to_cloud): a lock still on is taken off by its
       // own 5 minutes, never left for good
       if (mayBeLocked) mayBeLocked = !["unlocked", "timeout"].includes((await asPc<Barrier>("SELECT public.sync_barrier_progress($1, false) AS r", [id])).state);
-      move = null; moveTotal = 0; repaired = false; compared = 0;
+      move = null; moveTotal = 0; compared = 0;
       return "idle";
     }
     // an app order the cloud approved whose dishes are not on a bill here yet is finished first: locked, the bill could no
@@ -240,12 +240,16 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
       compared = i + 1;
       await asPc("SELECT public.sync_barrier_progress($1, true) AS r", [id]);
     }
-    const { mismatches } = await asPc<{ mismatches: string[] }>("SELECT public.sync_barrier_compare($1, $2::jsonb) AS r", [id, JSON.stringify(cloud)], COMPARE_LIMIT_MS);
+    // repaired: this lock's repair was already queued, read from the database (0334), so a restart never repairs twice.
+    // Why: it was kept in memory; a PC restarted during a failing move sent every differing table again, the restaurant
+    // locked meanwhile (the audit's 14). Each new lock starts with no mark, and every unlock clears it
+    const { mismatches, repaired } = await asPc<{ mismatches: string[]; repaired?: boolean }>("SELECT public.sync_barrier_compare($1, $2::jsonb) AS r", [id, JSON.stringify(cloud)], COMPARE_LIMIT_MS);
     if (mismatches.length && !repaired) {
       // in the database's order, parents first (0325): a booking sent before its missing place was refused, and the place
       // waited behind it for good
-      for (const t of mismatches) await asPc("SELECT public.sync_barrier_requeue($1, $2) AS r", [id, t], COMPARE_LIMIT_MS);
-      repaired = true;
+      // the last table marks the repair done: a PC that stops before it repairs again, whole
+      for (const [i, t] of mismatches.entries())
+        await asPc("SELECT public.sync_barrier_requeue($1, $2, $3) AS r", [id, t, i === mismatches.length - 1], COMPARE_LIMIT_MS);
       compared = 0;
       say(`moving to the cloud: ${mismatches.join(", ")} differed; sent again once`);
       return "busy";
@@ -253,7 +257,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     if (mismatches.length) {
       // the refusal names the request it refuses (0326), so the next round knows it by that value, never by this PC's clock
       await asPc("SELECT public.sync_barrier_end($1, false, $2::text[], $3::timestamptz) AS r", [id, mismatches, pos.switch_requested_at ?? null]);
-      repaired = false; compared = 0;
+      compared = 0;
       move = { stage: "refused", sent: 0, total: 0 };
       say(`the move to the cloud was refused: ${mismatches.join(", ")} still differ`);
       return "idle";

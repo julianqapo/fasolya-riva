@@ -11,7 +11,10 @@
 --            the sync for good. Example: the cloud lacks table 12 (place) and its booking; in alphabetical order the booking went
 --            first, was refused for its missing place, and table 12 waited behind it forever.
 -- INPUTS:    the business (the shop PC's own); the cloud's checksums ({table name: checksum}), one for every table of the list
--- OUTPUT:    {"mismatches": [table names, parents first]}
+-- OUTPUT:    {"mismatches": [table names, parents first], "repaired": bool}. repaired (0334): the differing tables were already
+--            queued again under this same lock (business_sync.lockdown_repaired_at at or after lockdown_started_at, written by
+--            sync_barrier_requeue's last call), so the worker refuses instead of repairing twice, even after a restart. A mark
+--            from an earlier lock never counts: each lock starts again.
 -- TABLES:    business_sync, sync_queue (read), the synced tables (read, through fn_sync_checksum), pg_constraint (their foreign keys)
 -- LOCKS:     none: the business is locked (no write can start) and only the one sync worker calls it
 -- CHECKS:    the business locked and nothing waiting (SYNC_NOT_LOCKED: comparing then means nothing); a checksum from the cloud
@@ -59,7 +62,8 @@ BEGIN
         FROM chain c JOIN edge e ON e.child = c.path[pg_catalog.array_length(c.path, 1)]
        WHERE e.parent <> ALL (c.path))   -- never round a loop of foreign keys (none today: guard M07)
     SELECT pg_catalog.jsonb_agg(x.tbl ORDER BY x.depth, x.tbl)
-      FROM (SELECT tbl, pg_catalog.max(depth) AS depth FROM chain GROUP BY tbl) x), '[]'::jsonb));
+      FROM (SELECT tbl, pg_catalog.max(depth) AS depth FROM chain GROUP BY tbl) x), '[]'::jsonb),
+    'repaired', COALESCE((SELECT lockdown_repaired_at >= lockdown_started_at FROM public.business_sync WHERE id_business = p_id_business), false));
 END
 $$;
 ALTER FUNCTION public.sync_barrier_compare(bigint, jsonb) OWNER TO fasolya_api;

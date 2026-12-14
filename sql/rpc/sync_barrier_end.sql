@@ -46,7 +46,7 @@ BEGIN
     PERFORM public.fn_raise('INVALID_VALUE', 'the tables that differ', 'business_sync', p_id_business);
   END IF;
   UPDATE public.business_sync SET is_lockdown_mode = false, lockdown_started_at = NULL, lockdown_pending_at_start = NULL,
-         lockdown_last_progress_at = NULL, lockdown_last_progress_count = NULL, updated_at = pg_catalog.now()
+         lockdown_last_progress_at = NULL, lockdown_last_progress_count = NULL, lockdown_repaired_at = NULL, updated_at = pg_catalog.now()
    WHERE id_business = p_id_business;
   PERFORM public.log_system_error(p_id_business, 'sync', 'SYNC_CHECKSUM_MISMATCH',
     pg_catalog.format('the move to the cloud was refused: %s still differ after one repair', pg_catalog.array_to_string(p_tables, ', ')),
