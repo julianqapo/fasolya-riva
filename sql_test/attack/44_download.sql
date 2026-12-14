@@ -79,7 +79,8 @@ SELECT is(to_regprocedure(f), NULL, 'D08 not on the cloud: ' || f)
                     'public.mark_server_replaced(bigint)', 'public.count_unsent_sync_rows(bigint)', 'public.check_stale_sync_queue(bigint)',
                     'public.next_system_errors(bigint,integer)', 'public.mark_system_errors_synced(bigint,bigint[])',
                     'public.carry_on_system_errors(bigint,bigint,bigint)',
-                    'public.list_unsent_changes()', 'public.list_product_images(bigint)', 'public.check_photo_upload(bigint)',
+                    'public.list_unsent_changes()',   -- local only; each Log row once since 0332 (70_sync.sql)
+                    'public.list_product_images(bigint)', 'public.check_photo_upload(bigint)',
                     'public.mark_product_image_sent(bigint,bigint)', 'public.mark_product_image_lost(bigint,bigint)',
                     'public.apply_bill_request(bigint,bigint,timestamptz)',
                     'public.apply_online_payment(bigint,bigint,bigint,numeric,bigint,text)',

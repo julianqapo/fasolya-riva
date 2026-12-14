@@ -1054,3 +1054,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0329_download_rows_big_business](migrations/0329_download_rows_big_business.sql) — cloud: download_rows takes up to 55 seconds, pages after the last id, counts one table a call, and gives the list without counting
 - [0330_requeue_never_holds_up_orders](migrations/0330_requeue_never_holds_up_orders.sql) — local: the look before every batch and the hourly cleanup never take the business lock; an index for the sent rows by id
 - [0331_no_daily_check_while_log_copies](migrations/0331_no_daily_check_while_log_copies.sql) — local: no daily comparison while the old Log rows are still copied, so the copy never ends in the middle of one
+- [0332_unsent_changes_each_log_once](migrations/0332_unsent_changes_each_log_once.sql) — local: the UNSENT CHANGES list shows each Log row once, even when it waits in the queue twice

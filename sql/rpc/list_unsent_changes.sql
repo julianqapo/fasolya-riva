@@ -4,7 +4,8 @@
 -- PURPOSE:   UNSENT CHANGES screen: on a shop PC that was switched off (business_sync.is_replaced: a newer PC was approved,
 --            or GO BACK TO CLOUD), what people did here that never reached the cloud, so staff enter each one again on the
 --            cloud address: the Log rows still waiting in sync_queue ('pending' or 'in_progress'), every action writes one,
---            with the staff member and the time. A bill's lines, payments, discounts and the bill itself are grouped on one
+--            with the staff member and the time; each Log row once, even when the move back to the cloud queued it again
+--            (sync_barrier_requeue; 0332, before it showed twice). A bill's lines, payments, discounts and the bill itself are grouped on one
 --            card (with its table number, kind and opening time); every other action is a card of its own; oldest first.
 --            Each entry carries its dish's name (an order line) and the currency of its money, so the screen says
 --            "2 × Shawarma" and "11,500 IQD", never a row number. Totals, stock counts and summaries are left out: the
@@ -62,10 +63,12 @@ BEGIN
            (SELECT pg_catalog.jsonb_build_object('code', c.code) FROM public.currency c
              WHERE c.id_business = v_biz AND (c.id = NULLIF(g.details ->> 'id_currency', '')::bigint
                                               OR (g.details ->> 'id_currency' IS NULL AND c.is_base)) LIMIT 1) AS currency
-      FROM public.sync_queue q
-      JOIN public.log g ON g.id_business = q.id_business AND g.id = q.record_id
+      FROM public.log g
       LEFT JOIN public.staff st ON st.id_business = g.id_business AND st.id = g.id_staff
-     WHERE q.id_business = v_biz AND q.table_name = 'log' AND q.status <> 'completed'
+     WHERE g.id_business = v_biz
+       -- each Log row once, even when it waits in the queue twice (sync_barrier_requeue queued it again: 0332)
+       AND EXISTS (SELECT 1 FROM public.sync_queue q WHERE q.id_business = v_biz AND q.table_name = 'log'
+                    AND q.record_id = g.id AND q.status <> 'completed')
        AND (v_all OR g.id_staff = v_staff)
   ), c AS (   -- one card per bill, one per other action (its own Log id)
     SELECT COALESCE('b' || e.bill, 'g' || e.id) AS card, e.bill, pg_catalog.min(e.created_at) AS first_at,

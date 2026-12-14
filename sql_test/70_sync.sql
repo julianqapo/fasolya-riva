@@ -609,6 +609,14 @@ SET ROLE authenticated;
 CREATE TEMP TABLE un_owner AS SELECT public.list_unsent_changes() AS v;
 RESET ROLE;
 SELECT test.eq((SELECT (v ->> 'total')::int >= 2 FROM un_owner), true, 'the owner sees every unsent action');
+-- a Log row queued twice (the move back to the cloud queued it again, sync_barrier_requeue) shows once (0332; before, twice)
+INSERT INTO public.sync_queue (id_business, table_name, record_id, payload)
+  SELECT id_business, 'log', record_id, payload FROM public.sync_queue
+   WHERE id_business = 1 AND table_name = 'log' AND status <> 'completed' ORDER BY id DESC LIMIT 1;
+SET ROLE authenticated;
+SELECT test.eq((SELECT public.list_unsent_changes() ->> 'total' FROM un_owner), (SELECT v ->> 'total' FROM un_owner),
+  'a Log row queued twice shows once');
+RESET ROLE;
 SELECT test.eq((SELECT count(*) FROM un_owner, jsonb_array_elements(v -> 'cards') c WHERE (c ->> 'id_reservation')::bigint = (SELECT id FROM un_bill)
                   AND c ->> 'order_type' = 'takeaway' AND c ->> 'opened_at' IS NOT NULL
                   AND EXISTS (SELECT 1 FROM jsonb_array_elements(c -> 'entries') e WHERE e ->> 'table_name' = 'reservation')), 1::bigint,

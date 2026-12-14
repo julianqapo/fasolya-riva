@@ -41,3 +41,4 @@ END
 $$;
 ALTER FUNCTION public.cleanup_sync_queue() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.cleanup_sync_queue() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.cleanup_sync_queue() TO fasolya_local_server;   -- given by 0029; the hourly job (hourly.ts) runs it
