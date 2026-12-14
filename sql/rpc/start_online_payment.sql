@@ -8,8 +8,9 @@
 --            to what is left). The database works out the amount; the phone sends only the choice, and the amount only for
 --            "custom" (MINIMUM INPUT RULE). It saves the try as 'pending'; the payment-gateway cloud function then starts the
 --            ZainCash payment and sends the customer to ZainCash's page.
---            What is left counts the tries still waiting at ZainCash (pending, under 15 minutes old), so two people at one
---            table who both tap "Pay full" never pay the bill twice. Example: 40,000 left; Sara pays full; while she is on
+--            What is left counts the tries still waiting (pending and holding the bill, fn_online_payment_holds: 15 minutes
+--            once the provider gave its page, 1 minute before, 0317), so two people at one table who both tap "Pay full"
+--            never pay the bill twice. Example: 40,000 left; Sara pays full; while she is on
 --            ZainCash's page, Ali's "Pay full" is refused (PAYMENT_WAITING) instead of taking 40,000 more.
 -- INPUTS:    p_request_key   the tap's key (REQUEST KEY RULE: a "Try again" gives the same try back; the same key with another
 --                            choice, amount, provider or place is REQUEST_KEY_REUSED, 0314)
@@ -112,7 +113,7 @@ BEGIN
   END IF;
 
   SELECT COALESCE(SUM(amount), 0) INTO v_waiting FROM public.customer_online_payment
-   WHERE id_business = p_id_business AND id_reservation = v_bill AND status = 'pending' AND created_at > pg_catalog.now() - interval '15 minutes';
+   WHERE id_business = p_id_business AND id_reservation = v_bill AND status = 'pending' AND public.fn_online_payment_holds(provider_ref, created_at);
   v_left := pg_catalog.floor(r.final_total - r.paid - v_waiting);
   IF v_left <= 0 THEN
     PERFORM public.fn_raise(CASE WHEN v_waiting > 0 THEN 'PAYMENT_WAITING' ELSE 'NOTHING_TO_PAY' END,
@@ -130,7 +131,7 @@ BEGIN
      WHERE rr.id_business = p_id_business AND rr.id = v_bill GROUP BY rr.total, rr.final_total;
     v_mine := v_mine - (SELECT COALESCE(SUM(amount), 0) FROM public.customer_online_payment
       WHERE id_business = p_id_business AND id_reservation = v_bill AND id_customer = v_me
-        AND (status = 'paid' OR (status = 'pending' AND created_at > pg_catalog.now() - interval '15 minutes')));
+        AND (status = 'paid' OR (status = 'pending' AND public.fn_online_payment_holds(provider_ref, created_at))));
     v_amount := LEAST(pg_catalog.floor(v_mine), v_left);
     IF v_amount <= 0 THEN
       PERFORM public.fn_raise('NOTHING_TO_PAY', 'your dishes are paid', 'reservation', v_bill);

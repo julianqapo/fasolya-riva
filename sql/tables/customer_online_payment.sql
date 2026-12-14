@@ -71,13 +71,17 @@
 --                                 payment whose bill had closed would be listed to the shop PC every 20 seconds forever.
 -- TRIGGERS:      trg_online_payment_not_during_move BEFORE INSERT → triggers/fn_online_payment_not_during_move.sql: no new try
 --                while the business moves between the cloud and its shop PC (PAYMENTS_PAUSED; ONLINE PAYMENT GATEWAY RULE point 11, 0307)
+--                trg_online_payment_ref_in_time BEFORE INSERT OR UPDATE OF provider_ref → triggers/fn_online_payment_ref_in_time.sql:
+--                the provider's id (its page) only while the try holds its bill, a minute without an id (PAYMENT_TRY_FAILED;
+--                point 7, 0317)
 -- FUNCTIONS:     rpc/start_online_payment.sql, rpc/set_online_payment_ref.sql, rpc/finish_online_payment.sql,
 --                rpc/my_online_payment.sql, rpc/get_my_bill.sql, rpc/list_online_payments.sql, rpc/mark_online_payments_taken.sql,
 --                rpc/list_waiting_online_payments.sql and rpc/wake_payment_sweep.sql (the payment sweep, 0302),
 --                rpc/fn_late_online_payments.sql, rpc/list_late_online_payments.sql, rpc/list_late_online_payments_server.sql,
 --                rpc/fn_give_back_online_payment.sql, rpc/give_back_online_payment.sql and
 --                rpc/give_back_online_payment_server.sql (Given back, 0303),
---                rpc/fn_online_payments_waiting.sql (what a move waits for, 0307)
+--                rpc/fn_online_payments_waiting.sql (what a move waits for, 0307), rpc/fn_online_payment_holds.sql (how long a
+--                waiting try holds its bill: 15 minutes with the provider's page, 1 minute without, 0317)
 -- RULES:
 --   PRIMARY KEY (id_business, id), UNIQUE (id) (BUSINESS ISOLATION RULE).
 --   UNIQUE (id_customer, request_key): one try per tap (0296).

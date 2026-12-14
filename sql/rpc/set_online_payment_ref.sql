@@ -9,12 +9,16 @@
 -- OUTPUT:    none
 -- TABLES:    customer_online_payment (update)
 -- LOCKS:     the try (FOR UPDATE)
--- CHECKS:    the try exists in that business, still pending, with no id yet (NOT_FOUND, INVALID_VALUE); an id of 1 to 100
---            characters (INVALID_VALUE)
+-- CHECKS:    the try exists in that business, still pending, with no id yet (NOT_FOUND, INVALID_VALUE); still holding its bill,
+--            under a minute old (PAYMENT_TRY_FAILED, fn_online_payment_holds, 0317: the function then marks it failed and the
+--            customer gets no page); an id of 1 to 100 characters (INVALID_VALUE)
+--            Why: after that minute the try no longer holds the bill, so someone else at the table may be paying the same
+--            money. Example: a slow database saves Qi Card's id for Sara's 48,000 at 21:02; Ali started paying the 48,000 at
+--            21:01:30; with Sara's page too, both would pay and the cashier would give 48,000 back.
 -- RECORD:    the try's provider_ref
 -- CALLED BY: cloud/functions/payment-gateway (action "start"), as the role fasolya_payments
 -- ACCESS:    granted only to fasolya_payments. SECURITY DEFINER, SET search_path = ''.
--- ERRORS:    NOT_FOUND, INVALID_VALUE
+-- ERRORS:    NOT_FOUND, INVALID_VALUE, PAYMENT_TRY_FAILED
 
 CREATE FUNCTION public.set_online_payment_ref(p_id_business bigint, p_id bigint, p_ref text)
 RETURNS void
@@ -27,12 +31,15 @@ BEGIN
   IF p_ref IS NULL OR pg_catalog.char_length(p_ref) NOT BETWEEN 1 AND 100 THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'ZainCash''s id is 1 to 100 characters', 'customer_online_payment', p_id);
   END IF;
-  SELECT status, provider_ref INTO p FROM public.customer_online_payment WHERE id_business = p_id_business AND id = p_id FOR UPDATE;
+  SELECT status, provider_ref, created_at INTO p FROM public.customer_online_payment WHERE id_business = p_id_business AND id = p_id FOR UPDATE;
   IF NOT FOUND THEN
     PERFORM public.fn_raise('NOT_FOUND', 'no such online payment', 'customer_online_payment', p_id);
   END IF;
   IF p.status <> 'pending' OR p.provider_ref IS NOT NULL THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'this try already has ZainCash''s id or is finished', 'customer_online_payment', p_id);
+  END IF;
+  IF NOT public.fn_online_payment_holds(NULL, p.created_at) THEN
+    PERFORM public.fn_raise('PAYMENT_TRY_FAILED', 'this try no longer holds the bill: no page for it, tap again', 'customer_online_payment', p_id);
   END IF;
   UPDATE public.customer_online_payment SET provider_ref = p_ref, updated_at = pg_catalog.now() WHERE id_business = p_id_business AND id = p_id;
 END

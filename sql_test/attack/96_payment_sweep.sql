@@ -48,8 +48,9 @@ SELECT atk.allowed(atk.owner(901), format('SELECT public.set_payment_gateway_ena
 SELECT (atk.val(atk.cust(atk.c(1)), $$SELECT public.start_online_payment(gen_random_uuid(), 901, 'custom', 1000)$$) ->> 'id')::bigint AS t1 \gset
 SELECT pg_temp.age(:t1, 5);
 SELECT is(pg_temp.waiting(), '[]'::jsonb, 'PS01 a try the provider never started (no reference) cannot be asked about');
-SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :t1, 'zc-ps-1')), 'ok', 'PS setup: ZainCash started c1''s 1,000');
+-- (a try gets its reference within its first minute, 0317)
 SELECT pg_temp.age(:t1, 0);
+SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :t1, 'zc-ps-1')), 'ok', 'PS setup: ZainCash started c1''s 1,000');
 SELECT is(pg_temp.waiting(), '[]'::jsonb, 'PS01 under a minute old: the customer''s own way back asks first');
 SELECT pg_temp.age(:t1, 2);
 SELECT is(pg_temp.waiting(), jsonb_build_array(jsonb_build_object('id_business', 901, 'id', :t1, 'provider', 'zaincash', 'provider_ref', 'zc-ps-1',

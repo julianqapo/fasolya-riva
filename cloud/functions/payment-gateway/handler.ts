@@ -96,7 +96,11 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
           const z = await startPayment(acc, base, { idBusiness: ask.idBusiness, id, amount, language: ask.language, backUrl: back,
             notificationUrl: `${url}/functions/v1/payment-gateway` });
           if (typeof z === "string") { await fail(z); return reply(502, { code: "GATEWAY_UNREACHABLE" }); }
-          await asPayments((q) => q("SELECT public.set_online_payment_ref($1, $2, $3)", [ask.idBusiness, id, z.ref]));
+          // a try over a minute old without its page no longer holds the bill (0317): someone else at the table may be paying
+          // the same money, so it gets no page; it ends, and the customer's next tap is a new try
+          const late = await asPayments((q) => q("SELECT public.set_online_payment_ref($1, $2, $3)", [ask.idBusiness, id, z.ref]))
+            .then(() => false, (e) => { if (dbCode(e) === "PAYMENT_TRY_FAILED") return true; throw e; });
+          if (late) { await fail("no payment page within a minute"); return reply(409, { code: "PAYMENT_TRY_FAILED" }); }
           return reply(200, { id, amount, redirect_url: z.redirectUrl });
         }
         const mine = await asCaller<{ status: string; provider_ref: string | null; provider: ProviderName | null }>("my_online_payment",

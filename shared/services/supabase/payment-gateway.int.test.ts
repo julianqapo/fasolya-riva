@@ -160,6 +160,35 @@ test("Sara pays: ZainCash's page, then Qi Card's; each tap gets back only its ow
   assert.equal((await tries())[0].status, "failed", "the try production could not start is over");
 });
 
+/** The cloud functions' connection, with a database so slow that Qi Card's id is saved two minutes after the tap (time cannot
+ *  pass in a test: the try's start is moved back just before the save, as the database tests do). */
+const slowSave: () => Db = () => ({
+  query: (text, params) => cloud.functionsDb.query(text, params),
+  begin: (run) => cloud.functionsDb.begin((q) => run(async (text, params) => {
+    if (text.includes("set_online_payment_ref")) {
+      await cloud.admin.query("UPDATE public.customer_online_payment SET created_at = now() - interval '2 minutes' WHERE id_business = $1 AND id = $2",
+        [params![0], params![1]]);
+    }
+    return q(text, params);
+  })),
+});
+
+// 0317. Before: the page was given however late, while the try had stopped holding the bill after its first minute, so Ali
+// could already be paying the same money; and a try whose start broke held the table 15 minutes.
+test("a payment page that would come over a minute late is not given: the try ends, and Sara's next tap pays", { skip }, async () => {
+  const slow = paymentGateway({ db: slowSave(), url: cloud.url, anon: cloud.publishableKey, live: {}, testPayments: true });
+  assert.deepEqual(await ask(slow, saraToken, { action: "start", idBusiness: ADAM, choice: "custom", amount: 1000, requestKey: newRequestKey(),
+    language: "en", provider: "qicard" }), { status: 409, body: { code: "PAYMENT_TRY_FAILED" } }, "no Qi Card page for Sara");
+  const [late] = await tries();
+  assert.deepEqual([late.provider, late.status, late.provider_ref], ["qicard", "failed", null], "the try ended, without Qi Card's id");
+  // the app makes a new tap after PAYMENT_TRY_FAILED: a new try, with Qi Card's own page
+  const q = await sara.table.payOnline(ADAM, "custom", 1000, newRequestKey(), "en", "qicard");
+  assert.ok(PAGE.qicard.test(q.redirectUrl), `Qi Card's own page: ${q.redirectUrl}`);
+  const [next] = await tries();
+  assert.notEqual(next.id, late.id);
+  await finishTry(cloud.functionsDb, ADAM, Number(next.id), false, "FAILED", "api");
+});
+
 test("the sweep asks the provider about a try left waiting, and writes what fails to the developer's log", { skip }, async () => {
   await sara.table.payOnline(ADAM, "custom", 1000, newRequestKey(), "en", "zaincash");
   const [w] = await tries();

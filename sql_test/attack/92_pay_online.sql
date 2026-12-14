@@ -3,7 +3,7 @@
 -- dishes are 30,000, the bill 48,000. Only a seated customer starts a try, only when 901 switched ZainCash on; the database
 -- works out the amount (full, mine, custom); tries waiting at ZainCash are counted, so the bill is never paid twice; only the
 -- payment-gateway cloud function's role (fasolya_payments) finishes a try, once; a paid try puts a card payment with no staff
--- member on a cloud business's bill. Categories A (another business), C (permission), D (anonymous), E (direct writes),
+-- member on a cloud business's bill; a try without the provider's page holds the bill a minute and gets no page after it (0317). Categories A (another business), C (permission), D (anonymous), E (direct writes),
 -- F (bad values), M (modes), R (retry).
 BEGIN;
 \ir _setup.sql
@@ -175,6 +175,48 @@ SELECT is((atk.val(atk.cust(atk.c(5)), pg_temp.tap(:'k11', 901, 'custom', 1000, 
 SELECT is((atk.val(atk.cust(atk.c(5)), pg_temp.tap(:'k11', 901, 'custom', 1000, 'zaincash')) ->> 'id')::bigint, :t11::bigint,
   'PO11 and again, now from its request_key row');
 
+-- ---------------------------------------------------------------- PO12 (R, E, M): a try without its page holds the bill a minute (0317)
+-- before, a try whose start broke before the provider's page (a database error) held the table for 15 minutes with nobody
+-- paying, and a move waited for it; and a page given after that minute would let two people pay the same money
+UPDATE public.customer_online_payment SET status = 'failed', failure_reason = 'test' WHERE id_business = 901 AND status = 'pending';
+CREATE FUNCTION pg_temp.direct(p_sql text) RETURNS text LANGUAGE plpgsql AS $f$
+DECLARE v_detail text; v_state text;
+BEGIN
+  BEGIN
+    EXECUTE p_sql;
+    RETURN 'ok';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_detail = PG_EXCEPTION_DETAIL, v_state = RETURNED_SQLSTATE;
+    RETURN CASE WHEN v_detail LIKE '{%code%' THEN COALESCE(v_detail::jsonb ->> 'code', v_state) ELSE v_state END;
+  END;
+END $f$;
+-- a try made n seconds ago (time cannot pass in a test: the start is moved back, a test setup step)
+CREATE FUNCTION pg_temp.made_ago(p_id bigint, p_secs int) RETURNS void LANGUAGE sql AS
+  $f$ UPDATE public.customer_online_payment SET created_at = now() - make_interval(secs => p_secs) WHERE id_business = 901 AND id = p_id $f$;
+SELECT pg_temp.left5000() AS left12 \gset
+SELECT (atk.val(atk.cust(atk.c(1)), pg_temp.start('full')) ->> 'id')::bigint AS t12 \gset
+SELECT is((SELECT amount FROM public.customer_online_payment WHERE id = :t12), :left12::numeric, 'PO12 c1 taps Pay full: all that is left');
+SELECT atk.refused(atk.cust(atk.c(5)), pg_temp.start('full'), 'PAYMENT_WAITING', 'PO12 while c1''s start runs (no page yet), c5 waits');
+SELECT is(public.fn_online_payments_waiting(901), 1, 'PO12 (M) and a move waits for it');
+SELECT pg_temp.made_ago(:t12, 61);
+SELECT is(public.fn_online_payments_waiting(901), 0, 'PO12 (M) a minute with no page: a move no longer waits (before 0317: 15 minutes)');
+SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :t12, 'zc-late')), 'PAYMENT_TRY_FAILED',
+  'PO12 (R) the provider''s id comes after that minute: no page for c1');
+SELECT is((SELECT row(status, provider_ref)::text FROM public.customer_online_payment WHERE id = :t12), row('pending', NULL::text)::text,
+  'PO12 refused, nothing saved (the payment-gateway function then marks it failed)');
+SELECT is(pg_temp.direct(format('UPDATE public.customer_online_payment SET provider_ref = %L WHERE id_business = 901 AND id = %s', 'zc-late', :t12)),
+  'PAYMENT_TRY_FAILED', 'PO12 (E) the id written straight into the table, past set_online_payment_ref: refused by the table');
+SELECT (atk.val(atk.cust(atk.c(5)), pg_temp.start('full')) ->> 'id')::bigint AS t13 \gset
+SELECT is((SELECT amount FROM public.customer_online_payment WHERE id = :t13), :left12::numeric,
+  'PO12 c5 pays all that is left now (before 0317: 14 more minutes of "someone at your table is paying")');
+SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :t13, 'zc-13')), 'ok', 'PO12 c5''s page within the minute');
+SELECT pg_temp.made_ago(:t13, 14 * 60);
+SELECT atk.refused(atk.cust(atk.c(1)), pg_temp.start('full'), 'PAYMENT_WAITING', 'PO12 with its page, a try holds the bill 15 minutes, as before');
+SELECT atk.refused(atk.cust(atk.c(5)), pg_temp.start('custom', 1), 'PAYMENT_WAITING', 'PO12 not even 1 dinar more');
+SELECT is(public.fn_online_payments_waiting(901), 1, 'PO12 (M) and a move waits for it');
+SELECT pg_temp.made_ago(:t13, 15 * 60 + 1);
+SELECT is(public.fn_online_payments_waiting(901), 0, 'PO12 (M) after 15 minutes it holds nothing');
+
 -- ---------------------------------------------------------------- PO10: guards
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('fasolya_payments', p.oid, 'EXECUTE')
@@ -185,6 +227,16 @@ SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_l
                 unnest(ARRAY['public.finish_online_payment(bigint,bigint,boolean,text)', 'public.set_online_payment_ref(bigint,bigint,text)',
                              'public.list_waiting_online_payments()']) f
             WHERE has_function_privilege(r, f::regprocedure, 'EXECUTE')), 0::bigint, 'PO10 guard: no login role can call the three');
+-- how long a waiting try holds its bill is written once (fn_online_payment_holds, 0317), so a new count cannot keep 15 minutes
+-- for a try that never got its page
+SELECT is((SELECT string_agg(p.proname, ', ') FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
+            AND p.prosrc ~ 'customer_online_payment' AND p.prosrc ~* 'interval\s+''15 minutes'''), NULL,
+  'PO10 guard: no function counts waiting tries by its own 15 minutes');
+SELECT is((SELECT count(*) FROM pg_trigger WHERE tgrelid = 'public.customer_online_payment'::regclass
+            AND tgname = 'trg_online_payment_ref_in_time' AND tgenabled <> 'D'), 1::bigint, 'PO10 guard: the table''s own minute is on');
+SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login', 'fasolya_billing', 'fasolya_local_server', 'fasolya_payments']) r
+            WHERE has_function_privilege(r, 'public.fn_online_payment_holds(text,timestamptz)', 'EXECUTE')), 0::bigint,
+  'PO10 guard: the rule itself is never called by a login');
 
 SELECT * FROM finish();
 ROLLBACK;

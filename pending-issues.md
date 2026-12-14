@@ -57,10 +57,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
       but the phone still says "Paid. It's on the bill." Example: Sara pays 18,000 on ZainCash's page while the cashier
       closes table 4 with her friend's cash; she leaves, and nobody gives her the 18,000. Proposed fix: confirm answers when
       the payment reached no bill, and the app says "Paid, but the bill was already closed. Ask the cashier to give it back."
-    - A half-started payment holds the table for 15 minutes: a try saved whose start failed unforeseen (before the provider's
-      reference was saved) stays pending. Example: Sara's Pay full of 48,000 is saved, a lock times out before Qi Card's
-      reference is kept, and for 15 minutes Ali reads "Someone at your table is paying". Today the same tap starts it again.
-      Proposed fix: mark the try failed whenever a start fails before its reference is saved.
     - Qi Card's check passes any answer it does not know: only "wrong password" or "wrong terminal" counts as refused. Example:
       the live Qi Card address is set with a typo, Qi Card answers "page not found", and the check says the logins work; every
       customer's payment then fails. Proposed fix: count only Qi Card's "payment not found" (what its sandbox answers right

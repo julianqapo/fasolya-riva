@@ -2,8 +2,9 @@
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   ONLINE PAYMENT GATEWAY RULE point 11 (0307): how many of the business's online payments are still on their way to
---            a bill, so a move between the cloud and the shop PC waits for them: tries still on the provider's page (pending,
---            under 15 minutes old: the same 15 minutes start_online_payment holds the bill for), and, on a business on its shop
+--            a bill, so a move between the cloud and the shop PC waits for them: tries still on the provider's page (pending
+--            and holding the bill, fn_online_payment_holds: the same time start_online_payment holds it for, 15 minutes once
+--            the provider gave its page, 1 minute before, 0317), and, on a business on its shop
 --            PC (hybrid), payments confirmed paid that the shop PC has not taken yet (taken_at empty; it looks every 20
 --            seconds). A payment paid after its bill closed on a business on the cloud is not counted: it is on Corrections.
 --            Why: a payment that finished in the middle of a move reached no bill. Example: Sara pays 18,000 IQD with ZainCash
@@ -29,7 +30,7 @@ AS $$
     FROM public.customer_online_payment p
     JOIN public.business b ON b.id = p.id_business
    WHERE p.id_business = p_id_business
-     AND ((p.status = 'pending' AND p.created_at > pg_catalog.now() - interval '15 minutes')
+     AND ((p.status = 'pending' AND public.fn_online_payment_holds(p.provider_ref, p.created_at))
        OR (p.status = 'paid' AND p.taken_at IS NULL AND p.id_reservation_transaction IS NULL AND b.sync_type = 'hybrid'))
 $$;
 ALTER FUNCTION public.fn_online_payments_waiting(bigint) OWNER TO fasolya_api;
