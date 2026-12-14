@@ -25,13 +25,15 @@ kitchen, what was paid, what is left, and closing it.
   **List or cards** (owner, 2026-12-13): the switch at the end of the section chips (shared `ViewSwitch`, remembered on the
   device, rows by default) shows the dishes as cards instead: each dish's main photo big and square, its name and price
   under it. Why: a waiter wants to see the dish clearly, and rows keep three times as many on screen; each picks.
-  **A photo opens big:** tapping a dish's photo, in either view, opens a window just as big as its square photo, with
-  rounded corners, holding all of its photos (shared `PhotoSlides`): swipe, the arrows or the keyboard's arrows, a dot per photo, and at its foot the price with **Add to
-  bill**, or − and + once the dish is under Not sent yet. Tapping the dish's name and price still adds it; a dish without
-  a photo shows its icon, and tapping it adds the dish. Why the photo is its own button: a waiter who only wanted to look
-  must not put a dish on the bill. A tap on the name puts one under **Not sent
-  yet** in the bill beside it (CLAUDE.md section 6, rule 16's one exception: a waiter taps dish after dish, and a window
-  per dish would hide the bill they are building). Prices come from the menu: the page never sends a price (MINIMUM
+  **Only + adds (owner, 2026-12-14: "only make the add button add the product, everything else will open the image
+  modal"):** each dish has a small + (at the end of its row; on a card, on the photo's top corner), and only it puts one
+  under **Not sent yet** in the bill beside it (CLAUDE.md section 6, rule 16's one exception: a waiter taps dish after dish,
+  and a window per dish would hide the bill they are building). Tapping the rest of the dish, its photo, name or price, in
+  either view, opens a window just as big as its square photo, with rounded corners, holding all of its photos (shared
+  `PhotoSlides`): swipe, the arrows or the keyboard's arrows, a dot per photo, and at its foot the price with **Add to
+  bill**, or − and + once the dish is under Not sent yet. A dish without a photo does nothing when tapped; only its + adds
+  it. Why: one way to add, the same as the customer app's menu; a tap meant to look must never put a dish on the bill.
+  Once the dish is under Not sent yet, its + fades out (keeping its place) and − its count + shows under it. Prices come from the menu: the page never sends a price (MINIMUM
   INPUT RULE). Only dishes that can be sold now are shown: active, with a price, and a kitchen cost (made here) or stock
   (bought), as the database says (list_products_on_sale; owner, 2026-12-13). Why: Send refused the rest. Example: Ayran had
   no kitchen cost; the waiter tapped it and Send answered "Ayran has no kitchen cost yet". The Menu page says why a dish is missing.
@@ -49,7 +51,7 @@ kitchen, what was paid, what is left, and closing it.
 - **− and + on both sides (owner, 2026-12-13):** a dish under Not sent yet shows − its count + on its card in the menu (the
   card's edge turns orange) and at the start of its line in the bill; at one, − is a bin and takes it off. Why: "the staff
   work as fast as possible"; changing how many took a tap on the line, the window's + and Done. Example: a table of four
-  wants two more teas; the waiter taps + twice on the Tea card, without leaving the menu. The card itself still adds one.
+  wants two more teas; the waiter taps + twice on the Tea card, without leaving the menu.
 - **The bill column (right):** "Bill — Table 5", then **Not sent yet** (each with − how many +; no "New" badge, since the heading already says it (owner, 2026-12-06: the same fact twice per dish is noise); tapping its name opens
   its window: − / +, a note for the kitchen with the saved notes as chips under it (a tap adds one: Menu, Notes),
   Remove, Done), **In the kitchen** (each sent line with Cooking or Ready;

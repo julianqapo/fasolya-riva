@@ -109,6 +109,11 @@ the photo window open from each) at 360×600, 390×844, 768×1024, 1024×768, 11
 1180×820, 1366×600, 1440×900 and 1920×1080 in Arabic: no fault; the photo is a square of 326 to 406px in a window 34px
 wider, 372px at 1366×600. Not checked: light theme, the customer menu in English.
 
+2026-12-14, the Bill's dishes: only + adds, a tap on the rest opens the photos (owner): `ui-sweep.js` on bill 12128 (Riva
+Test Restaurant, table 15, one dish under Not sent yet), rows and cards, at 360×600, 390×844, 768×1024, 1024×768, 1366×600
+and 1440×900 in Arabic: nothing found. + added one and the dish's name opened its photos. Not checked: English on screen
+(only words changed), light theme.
+
 2026-12-13, the Bill's list / cards switch and the big photo window, and the customer menu on the shared `PhotoSlides` and
 `ViewSwitch` (owner): `ui-sweep.js` on bill 11072 (Riva Test Restaurant; Grilled chicken has 3 photos), rows and cards, each
 with its photo window open, at 360×600, 375×667, 375×812, 390×844, 430×932, 768×1024, 820×1180, 1024×768, 1180×820,

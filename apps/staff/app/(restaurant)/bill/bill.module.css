@@ -20,13 +20,13 @@
    the tall picture area showed 10 dishes where 30 fit, and no dish shows a photo here) */
 .menu { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); grid-auto-rows: max-content; gap: 12px; }
-/* a card holds its tap (one more) and, once the dish is under "Not sent yet", its stepper under it; the card is not one
+/* a card holds the dish (it opens its photos), its + and, once the dish is under "Not sent yet", its stepper under it; the card is not one
    button, since the stepper's buttons cannot sit inside another button */
 .dish { display: flex; flex-direction: column; border-radius: 10px; background: var(--bg-card); color: var(--text-primary);
   border: 1px solid transparent; transition: transform var(--dur-instant) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 .dishOn { border-color: var(--accent-primary); }   /* in "Not sent yet": its edge in the accent, as a chosen chip */
 @media (hover: hover) { .dish:hover { box-shadow: var(--elev-1); } }
-.dish:has(.dishTap:active) { transform: scale(0.97); }
+.dish:has(button.dishTap:active) { transform: scale(0.97); }
 .dishTap { display: flex; flex-direction: row; align-items: center; gap: 12px; min-height: 62px; padding: 8px; border: 0; border-radius: 10px;
   background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; touch-action: manipulation; }
 .dishTap:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
@@ -34,23 +34,26 @@
 .photo { flex: none; width: 48px; height: 48px; border-radius: 8px; display: grid; place-items: center; background: var(--bg-canvas); color: var(--text-muted); }
 .dishText { display: grid; gap: 4px; min-width: 0; }
 .photo svg { width: 22px; height: 22px; }
-/* a row: the photo is a button of its own (it opens the photos big), the rest of the row adds the dish */
-.dishRow { display: flex; align-items: center; gap: 8px; }   /* the two taps never meet (STRICT SCREEN RULES 19) */
+/* a row: the dish (its photo, name and price) opens its photos; its + at the end adds it (owner, 2026-12-14) */
+.dishRow { position: relative; display: flex; align-items: center; gap: 8px; }   /* the two taps never meet (STRICT SCREEN RULES 19) */
 .dishRow > .dishTap { flex: 1; min-width: 0; }
-.photoBtn { margin-inline-start: 8px; padding: 0; border: 0; cursor: zoom-in; transition: transform var(--dur-instant) var(--ease-out); }
-.photoBtn:active { transform: scale(0.94); }
-.photoBtn:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.photoBtn + .dishTap { padding-inline-start: 4px; }   /* 8px gap + 4px: the text 12px from the photo, as without one */
+button.dishTap { cursor: zoom-in; }
+div.dishTap { cursor: default; }
+.add { padding-inline-end: 8px; transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+/* under "Not sent yet" the stepper below takes over: + fades out but keeps its place, so nothing moves */
+.add[data-on] { opacity: 0; transform: scale(0.6); pointer-events: none; }
 /* cards (owner, 2026-12-13): the main photo big and square on top, the name and price under it; no photo: its icon on a
    grey square, the same size, inside the card's tap */
 .cardGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); }
 .dishCard .dishTap { flex-direction: column; align-items: stretch; gap: 0; min-height: 0; padding: 0; }
 .dishCard .dishText { padding: 8px 12px 12px; }
-.cardPhoto { position: relative; aspect-ratio: 1; border-start-start-radius: 10px; border-start-end-radius: 10px; overflow: hidden; background: var(--bg-canvas); }
+/* on a card the + sits on the photo's top corner, raised on white so it shows on any photo */
+.dishCard .add { position: absolute; top: 8px; inset-inline-end: 8px; padding: 0; }
+.dishCard .add .step { background: var(--bg-card); box-shadow: var(--elev-1); }
 .cardIcon { aspect-ratio: 1; display: grid; place-items: center; border-start-start-radius: 10px; border-start-end-radius: 10px; background: var(--bg-canvas); color: var(--text-muted); }
 .cardIcon svg { width: 36px; height: 36px; }
 /* the dish's main photo covers its icon, cut to the square, and fades in once it has loaded (nothing pops in) */
-.photo { position: relative; overflow: hidden; }
+.photo, .cardIcon { position: relative; overflow: hidden; }
 .dishImg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; opacity: 0;
   transition: opacity var(--dur-fast) var(--ease-out); }
 .dishImg[data-loaded] { opacity: 1; }
