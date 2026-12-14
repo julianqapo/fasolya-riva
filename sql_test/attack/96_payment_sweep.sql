@@ -22,14 +22,17 @@ BEGIN
     RETURN CASE WHEN v_detail LIKE '{%code%' THEN COALESCE(v_detail::jsonb ->> 'code', v_state) ELSE v_state END;
   END;
 END $f$;
--- what the sweep reads, as its role
+-- what the sweep reads, as its role, for the four test businesses only (901-904), in its own order. Why: the list is every
+-- business's, and the development database holds real ones; a try waiting there (2026-12-14: one from a person trying Pay
+-- online) made every PS01 and PS02 count fail on the development database, though the function was right
 CREATE FUNCTION pg_temp.waiting() RETURNS jsonb LANGUAGE plpgsql AS $f$
 DECLARE v jsonb;
 BEGIN
   SET LOCAL ROLE fasolya_payments;
   v := public.list_waiting_online_payments();
   RESET ROLE;
-  RETURN v;
+  RETURN COALESCE((SELECT jsonb_agg(e ORDER BY n) FROM jsonb_array_elements(v) WITH ORDINALITY x(e, n)
+                    WHERE (e ->> 'id_business')::bigint BETWEEN 901 AND 904), '[]'::jsonb);
 END $f$;
 -- a try the customer started n minutes ago (time cannot pass in a test: the start is moved back, a test setup step)
 CREATE FUNCTION pg_temp.age(p_id bigint, p_minutes int) RETURNS void LANGUAGE sql AS
