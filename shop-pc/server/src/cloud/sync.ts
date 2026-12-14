@@ -50,7 +50,7 @@ const SLEEP_MS = 30_000;
 const REPORT_MS = 30_000;   // the card calls the PC out of touch after 30 minutes of silence, so every 30 seconds is plenty
 const COMPARE_MS = 3_600_000;   // the daily comparison is tried at most once an hour (SYNC HEALTH RULE)
 const COMPARE_LIMIT_MS = 240_000;   // comparing every table in this PC's database: below the 5 minutes that unlock a move
-const BARRIER_MS = 1_000;   // while the business is locked for the move, the worker looks every second
+const BARRIER_MS = 1_000;   // while the business is locked for the move and nothing was sent, the worker looks every second
 const RELOCK_MS = 2_000;   // the database is not answering (restarting), or the lock is still held: try again for it every 2 seconds
 const LOCK_HELD_MS = 60_000;   // held by another connection this long: no longer one that is just closing, so the developer is told
 type Comparison = { due: boolean; quiet?: boolean; queue_id?: number; tables?: Record<string, string[]> };
@@ -332,7 +332,10 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
         await report().catch((e) => jobFailed(say, "the changes waiting, told to the owner", e));
         const b = await barrier();
         if (b === "moved") { opts.onMoved?.(); break; }
-        if (b === "busy") { await sleep(opts.barrierMs ?? BARRIER_MS); continue; }
+        // the move goes on: at once when this round sent changes, else a second's pause (nothing due yet, or a failure).
+        // Why: the restaurant is locked meanwhile; a pause after every batch kept it locked longer for nothing. Example: a
+        // repair resends a table of 20,000 rows, 100 batches, and the lock lasted 100 seconds more (the audit's 13, 2026-12-14)
+        if (b === "busy") { if (!busy) await sleep(opts.barrierMs ?? BARRIER_MS); continue; }
         if (!busy && !position?.switch_requested_to) await compare().catch((e) => jobFailed(say, "the daily comparison", e));
       } catch (e) {
         if (e instanceof CloudError && e.code === "SERVER_REPLACED") {

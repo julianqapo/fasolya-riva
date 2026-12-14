@@ -865,7 +865,9 @@ test("moving back to the cloud: sent, locked, compared; refused while the copies
   let moved = false, ordersWaiting = false, asked = 0;
   const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, onMoved: () => { moved = true; },
     appOrdersWaiting: async () => { asked++; return ordersWaiting; },
-    log: (m) => said.push(m), sleepMs: 100, reportMs: 0, compareMs: 3_600_000, barrierMs: 20 });
+    // barrierMs a minute: a round that sent changes goes on at once, so the whole move, its repair included, never waits it
+    // (the audit's 13; before, every batch while locked waited the full pause and this test ran out of time)
+    log: (m) => said.push(m), sleepMs: 100, reportMs: 0, compareMs: 3_600_000, barrierMs: 60_000 });
   const until = async (ok: () => boolean | Promise<boolean>) => { for (let i = 0; i < 400 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 50)); };
   await until(() => sync.move()?.stage === "refused");
   assert.equal(sync.move()?.stage, "refused", "refused: the copies still differ after one repair");
