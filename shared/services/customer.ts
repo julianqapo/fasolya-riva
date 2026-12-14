@@ -254,9 +254,11 @@ export interface TableService {
   /** Starts paying online (the payment-gateway cloud function) with the way chosen: the database works out the amount; the
    *  answer is that provider's page to send the customer to. Errors: NOT_SEATED, BILL_CLOSED, PAYMENTS_OFF, PAYMENTS_PAUSED (the place is
    *  moving between the cloud and its shop PC), GATEWAY_CURRENCY, NOTHING_TO_PAY,
-   *  PAYMENT_WAITING, OVERPAY, NEGATIVE_VALUE, AMOUNT_DECIMALS, SUBSCRIPTION_EXPIRED, GATEWAY_UNREACHABLE, PAYMENTS_UNAVAILABLE. */
+   *  PAYMENT_WAITING, OVERPAY, NEGATIVE_VALUE, AMOUNT_DECIMALS, SUBSCRIPTION_EXPIRED, GATEWAY_UNREACHABLE, PAYMENTS_UNAVAILABLE, and for
+   *  the same tap again: PAYMENT_STARTED (it already reached the provider's page), PAYMENT_TRY_FAILED (it ended), REQUEST_KEY_REUSED
+   *  (the key was used with another amount, choice or provider, 0314). */
   payOnline(idBusiness: number, choice: PayChoice, amount: number | null, requestKey: string, language: string, method: PayMethod): Promise<{ redirectUrl: string }>;
-  /** Back from ZainCash: asks ZainCash about the try and records it; "paid", "failed" or still "pending". */
+  /** Back from the provider's page: asks the provider about the try and records it; "paid", "failed" or still "pending". */
   confirmOnline(idBusiness: number, id: number): Promise<{ status: string }>;
   leave(idBusiness: number): Promise<void>;
   wishes(idBusiness: number): Promise<Wish[]>;

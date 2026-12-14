@@ -1,8 +1,8 @@
 // shared/services/supabase/payments.int.test.ts — the Settings service's online payment account (ONLINE PAYMENT GATEWAY
 // RULE) on real rows (NO DUMMY DATA RULE): Riva's owner and waiter on the development cloud database (dev-cloud.int.ts).
 // The account is saved the way the payment-gateway cloud function saves it once ZainCash accepted the logins: the real
-// save_payment_gateway, as the role fasolya_payments (the cloud function itself, and ZainCash, are tested in
-// cloud/functions/payment-gateway/gateway.test.ts; this database has no Vault, so the secret's id is only an id). Then the
+// save_payment_gateway, as the role fasolya_payments (the cloud function itself, with the Vault and ZainCash's test server, is
+// tested in payment-gateway.int.test.ts on Adam's business; here the secret's id is only an id). Then the
 // owner reads it and switches it on and off as on the page; a refused check switches it off. Runs again from any state.
 // Skipped without the development cloud database.
 import { test, before, after } from "node:test";

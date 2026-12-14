@@ -37,6 +37,20 @@ done
 # sql_test/50_cloud_customers.sql makes it. dev-cloud.int.ts adds a row when an email code is entered, as Supabase does.
 "${PSQL[@]}" -d "$DB" -c "CREATE TABLE IF NOT EXISTS auth.users (id uuid PRIMARY KEY, email text UNIQUE, email_confirmed_at timestamptz)" \
                       -c "GRANT SELECT ON auth.users TO fasolya_api"
+# Supabase's Vault, which only a Supabase project has (it holds each business's payment secret, ONLINE PAYMENT GATEWAY RULE):
+# the parts the payment-gateway function uses, with Supabase's own names, unencrypted, only on this computer. It holds only
+# the providers' published test logins that the tests save. Why: the tests then run the function's own code, save included.
+"${PSQL[@]}" -d "$DB" <<'SQL'
+CREATE SCHEMA IF NOT EXISTS vault;
+CREATE TABLE IF NOT EXISTS vault.secrets (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text UNIQUE, description text NOT NULL DEFAULT '',
+  secret text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+CREATE OR REPLACE VIEW vault.decrypted_secrets AS SELECT id, name, description, secret, secret AS decrypted_secret, created_at, updated_at FROM vault.secrets;
+CREATE OR REPLACE FUNCTION vault.create_secret(new_secret text, new_name text DEFAULT NULL, new_description text DEFAULT '') RETURNS uuid
+LANGUAGE sql AS $$ INSERT INTO vault.secrets (secret, name, description) VALUES (new_secret, new_name, new_description) RETURNING id $$;
+CREATE OR REPLACE FUNCTION vault.update_secret(secret_id uuid, new_secret text DEFAULT NULL, new_name text DEFAULT NULL, new_description text DEFAULT NULL)
+RETURNS void LANGUAGE sql AS $$ UPDATE vault.secrets SET secret = COALESCE(new_secret, secret), name = COALESCE(new_name, name),
+  description = COALESCE(new_description, description), updated_at = now() WHERE id = secret_id $$;
+SQL
 # the starting businesses, inserted as the database owner like the database tests do (NO DUMMY DATA RULE: only what no
 # function makes); everything else the tests make through the real functions
 "${PSQL[@]}" -d "$DB" -f sql_test/00_test_helpers.sql -f sql_test/01_two_businesses.sql

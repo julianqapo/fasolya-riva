@@ -121,14 +121,18 @@ export function roundMoney(amount: number): number {
   return Math.round(amount * 1000) / 1000;
 }
 
+/** Arabic (٠-٩) and Persian (۰-۹) digits as 0-9, the rest of the text unchanged: what an Arabic keyboard types for a number
+ *  or an id. */
+export function latinDigits(text: string): string {
+  return text.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}
+
 /** What a person typed as an amount, as a plain number (MONEY IS A NUMBER RULE), or null when it is not one. Takes the
  *  digits of every language (Arabic ١٥٠٠٠, Persian ۱۵۰۰۰). "." or "٫" is the decimal point; "," "٬" and spaces are
  *  thousands marks, so "15,000" is 15000 and "1.5" is 1.5. More than 3 decimals: null, as the database refuses them
  *  (AMOUNT_DECIMALS). */
 export function parseAmount(text: string): number | null {
-  const normal = text.trim()
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
-    .replace(/٫/g, ".").replace(/[٬,\s]/g, "");
+  const normal = latinDigits(text.trim()).replace(/٫/g, ".").replace(/[٬,\s]/g, "");
   if (!/^\d+(\.\d{0,3})?$/.test(normal)) return null;
   const value = Number(normal);
   return Number.isFinite(value) && value <= 1e15 ? value : null;   // NUMBER LIMIT RULE

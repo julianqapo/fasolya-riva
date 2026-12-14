@@ -92,5 +92,21 @@ SELECT is((SELECT t.note FROM public.reservation_transaction t JOIN public.custo
             ON p.id_business = t.id_business AND p.id_reservation_transaction = t.id WHERE p.id = v.id), v.note, 'FP05 noted ' || v.note)
   FROM (VALUES (:fp, 'FastPay · online payment ' || :fp), (:qi, 'Qi Card · online payment ' || :qi)) v(id, note);
 
+-- FP06 (F, E): Qi Card's terminal and username in plain English letters, digits and signs only (0315): a header and a Basic
+-- login carry nothing else, so ٢٣٧٩٨٤ never reached Qi Card and the owner read "the provider did not answer" forever
+SELECT is(public.fn_payment_gateway_settings_ok('qicard', '{"terminal_id":"237984","username":"payment gateway-test_1@x"}'), true,
+  'FP06 letters, digits, a space and signs');
+SELECT is(public.fn_payment_gateway_settings_ok('qicard', v.s::jsonb), false, 'FP06 refused: ' || v.why)
+  FROM (VALUES ('{"terminal_id":"٢٣٧٩٨٤","username":"paymentgatewaytest"}', 'Arabic digits'),
+               ('{"terminal_id":"۲۳۷۹۸۴","username":"paymentgatewaytest"}', 'Persian digits'),
+               ('{"terminal_id":"237984","username":"ريفا"}', 'Arabic letters'),
+               ('{"terminal_id":"237984","username":"rivé"}', 'a Latin-1 letter'),
+               ('{"terminal_id":"237984","username":"riva\t"}', 'a control character')) v(s, why);
+SELECT is(pg_temp.save('qicard', '{"terminal_id":"٢٣٧٩٨٤","username":"paymentgatewaytest"}'), 'INVALID_VALUE', 'FP06 save refuses Arabic digits');
+SELECT is((SELECT settings ->> 'terminal_id' FROM public.business_payment_gateway WHERE id_business = 901 AND provider = 'qicard'), '237984',
+  'FP06 and the saved account is unchanged');
+SELECT throws_ok($$UPDATE public.business_payment_gateway SET settings = '{"terminal_id":"٢٣٧٩٨٤","username":"paymentgatewaytest"}'
+  WHERE id_business = 901 AND provider = 'qicard'$$, '23514', NULL, 'FP06 (E) Arabic digits straight into the table, past the function');
+
 SELECT * FROM finish();
 ROLLBACK;

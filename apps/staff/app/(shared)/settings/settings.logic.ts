@@ -14,6 +14,7 @@ import type { PcVersion, ShopPcStatus } from "@fasolya/services/shop-pc";
 import { PAY_NAMES } from "@fasolya/services/settings";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { useToast } from "@fasolya/ui/components/Toast";
+import { latinDigits } from "@fasolya/ui/i18n";
 import { useSession } from "../../session.tsx";
 import { joinPage } from "@fasolya/ui/table-pages";
 import { settingsHelp } from "./settings.help.ts";
@@ -30,7 +31,7 @@ const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "LOCATION_TOO_FAR", "BUSINESS_CLOSE
   "SERVER_NOT_PENDING", "SERVER_ELSEWHERE", "SWITCH_FINISHED", "SWITCH_BUSY", "CLOUD_ONLY", "OWNER_ONLY", "NO_UPDATE", "CLOUD_UNREACHABLE", "UPDATE_BAD_SIGNATURE", "UPDATE_BAD_PACKAGE", "UPDATE_POSTGRES_FAILED",
   "UPDATE_NOT_FOUND", "UPDATE_DISK_FULL", "UPDATE_NOT_SAVED",
   // the business's own payment account (ONLINE PAYMENT GATEWAY RULE)
-  "GATEWAY_REFUSED", "GATEWAY_UNREACHABLE", "GATEWAY_LIVE_UNAVAILABLE", "GATEWAY_NOT_TESTED", "SECRET_REQUIRED", "PAY_FIELDS_REQUIRED", "PAYMENTS_UNAVAILABLE"];
+  "GATEWAY_REFUSED", "GATEWAY_UNREACHABLE", "GATEWAY_LIVE_UNAVAILABLE", "TEST_PAYMENTS_OFF", "GATEWAY_NOT_TESTED", "SECRET_REQUIRED", "PAY_FIELDS_REQUIRED", "PAYMENTS_UNAVAILABLE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 type Win = { kind: "currency"; currency: SettingsCurrency | null } | { kind: "remove"; currency: SettingsCurrency }
@@ -50,7 +51,9 @@ export { PAY_NAMES };   // shared/services/settings.ts: Corrections names them t
 export const PAY_FIELDS: Record<PaymentProvider, Record<string, RegExp>> = {
   zaincash: { client_id: /^[A-Za-z0-9._-]{8,100}$/ },
   fastpay: { store_id: /^[A-Za-z0-9._-]{3,64}$/ },
-  qicard: { terminal_id: /^[^\x00-\x1f\x7f]{1,100}$/, username: /^[^\x00-\x1f\x7f]{1,100}$/ },
+  // plain English letters, digits and signs (0315): Qi Card's header and login carry nothing else; Arabic digits are turned
+  // into 0-9 as they are typed (setPayField)
+  qicard: { terminal_id: /^[\x20-\x7e]{1,100}$/, username: /^[\x20-\x7e]{1,100}$/ },
 };
 
 export function useSettings(t: T) {
@@ -82,7 +85,7 @@ export function useSettings(t: T) {
   const [pos, setPos] = useState({ username: "", password: "" });
   // the ZainCash window: test server or live, the client id, and a new secret (empty keeps the saved one)
   // the window's provider and what the owner types: the provider's fields (PAY_FIELDS) and its secret
-  const [pay, setPay] = useState({ provider: "zaincash" as PaymentProvider, testMode: true, fields: {} as Record<string, string>, secret: "" });
+  const [pay, setPay] = useState({ provider: "zaincash" as PaymentProvider, testMode: false, fields: {} as Record<string, string>, secret: "" });
   // the Shop PC card (SERVER APPROVAL RULE): its own load, so a refusal on the shop PC's address (CLOUD_ONLY) leaves the rest
   const [pc, setPc] = useState<ShopPcStatus | null>(null);
   const [pcError, setPcError] = useState<string | null>(null);
@@ -208,7 +211,8 @@ export function useSettings(t: T) {
    *  fields (never the secret), or empty ones. */
   const pickPay = (provider: PaymentProvider) => {
     const g = biz?.payments?.find((x) => x.provider === provider);
-    setPay({ provider, testMode: g?.testMode ?? true, secret: "",
+    // test payments only where the cloud takes them (the development project): elsewhere always live, with no choice shown
+    setPay({ provider, testMode: !!biz?.testPayments && (g?.testMode ?? true), secret: "",
       fields: Object.fromEntries(Object.keys(PAY_FIELDS[provider]).map((k) => [k, g?.settings[k] ?? ""])) });
     setProblem(null);
   };
@@ -355,7 +359,7 @@ export function useSettings(t: T) {
     pos, posChecks: passwordChecks(pos.password), setPos: <K extends keyof typeof pos>(k: K, v: (typeof pos)[K]) => { setPos((p) => ({ ...p, [k]: v })); setProblem(null); }, savePos, savePosReset,
     pc, pcError, approvePc, rejectPc, switchPc, movePc, cancelMove, backPc, pcVer, updatePc,
     savedPay, pay, setPay: <K extends keyof typeof pay>(k: K, v: (typeof pay)[K]) => { setPay((p) => ({ ...p, [k]: v })); setProblem(null); },
-    setPayField: (k: string, v: string) => { setPay((p) => ({ ...p, fields: { ...p.fields, [k]: v } })); setProblem(null); },
+    setPayField: (k: string, v: string) => { setPay((p) => ({ ...p, fields: { ...p.fields, [k]: latinDigits(v) } })); setProblem(null); },
     openPay: (provider: PaymentProvider, from: DOMRect | null) => { openBiz("payment", from); pickPay(provider); },
     savePayment, testPayment, testing, setPayOn, paySwitching,
   };

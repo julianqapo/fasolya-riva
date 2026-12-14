@@ -11,7 +11,8 @@
 --            What is left counts the tries still waiting at ZainCash (pending, under 15 minutes old), so two people at one
 --            table who both tap "Pay full" never pay the bill twice. Example: 40,000 left; Sara pays full; while she is on
 --            ZainCash's page, Ali's "Pay full" is refused (PAYMENT_WAITING) instead of taking 40,000 more.
--- INPUTS:    p_request_key   the tap's key (REQUEST KEY RULE: a "Try again" gives the same try back)
+-- INPUTS:    p_request_key   the tap's key (REQUEST KEY RULE: a "Try again" gives the same try back; the same key with another
+--                            choice, amount, provider or place is REQUEST_KEY_REUSED, 0314)
 --            p_id_business   the place the customer sits at
 --            p_choice        'full', 'mine' or 'custom'
 --            p_amount        for 'custom' only: the amount in Iraqi dinars, whole; NULL otherwise
@@ -19,9 +20,11 @@
 --                            one the owner switched on (its logins passed their test)
 -- OUTPUT:    {"id": the try, "amount", "slug": the place's link name, "id_reservation"}
 -- TABLES:    join_table, reservation (lock), reservation_order, business, business_sync, business_payment_gateway, currency (read),
---            customer_online_payment (read, insert)
--- LOCKS:     the business lock (fn_block_on_lockdown) → the bill (FOR UPDATE), so two taps at one table count each other's tries
--- CHECKS:    a customer login (NO_PERMISSION); a key (INVALID_VALUE); seated at an open bill of that place (NOT_SEATED,
+--            customer_online_payment (read, insert), request_key (insert, read: fn_request_key_begin, fn_request_key_finish)
+-- LOCKS:     the business lock (fn_block_on_lockdown) → the tap's key (request_key's UNIQUE) → the bill (FOR UPDATE), so two taps
+--            at one table count each other's tries
+-- CHECKS:    a customer login (NO_PERMISSION); a key (INVALID_VALUE), not used before for another choice, amount, provider or
+--            place (REQUEST_KEY_REUSED, 0314); seated at an open bill of that place (NOT_SEATED,
 --            BILL_CLOSED); the place open and paid up (BUSINESS_CLOSED, SUBSCRIPTION_EXPIRED); not moving between the cloud and
 --            its shop PC (PAYMENTS_PAUSED, point 11, 0307); the chosen provider switched on
 --            (PAYMENTS_OFF) and its base currency the Iraqi dinar (GATEWAY_CURRENCY); something left that no one is already
@@ -31,7 +34,13 @@
 --            cloud Log is read only)
 -- CALLED BY: cloud/functions/payment-gateway (action "start"), with the customer's own login
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', the customer from the login.
--- ERRORS:    NO_PERMISSION, INVALID_VALUE, NOT_SEATED, BILL_CLOSED, BUSINESS_CLOSED, SUBSCRIPTION_EXPIRED, PAYMENTS_PAUSED, PAYMENTS_OFF,
+-- WHY THE KEY IS CHECKED (0314): a "Try again" after a failure the customer saw used to give back the first tap's try, even
+--            with another provider chosen, and the payment-gateway function started it with the new one while the try still
+--            named the old. Example: Sara's first tap (ZainCash, 30,000) stops at a database hiccup; she switches to Qi Card and
+--            taps again; she pays 30,000 at Qi Card, the try is asked about at ZainCash, never recorded, and after 15 minutes
+--            the bill asks for it again. Now that tap is REQUEST_KEY_REUSED, and the app's next tap is a new try. The key is
+--            also looked for only at this place: one used at another place gave that place's try back with this place's link.
+-- ERRORS:    NO_PERMISSION, INVALID_VALUE, REQUEST_KEY_REUSED, NOT_SEATED, BILL_CLOSED, BUSINESS_CLOSED, SUBSCRIPTION_EXPIRED, PAYMENTS_PAUSED, PAYMENTS_OFF,
 --            GATEWAY_CURRENCY, NOTHING_TO_PAY, PAYMENT_WAITING, NEGATIVE_VALUE, AMOUNT_DECIMALS, NUMBER_TOO_BIG, OVERPAY
 
 CREATE FUNCTION public.start_online_payment(p_request_key uuid, p_id_business bigint, p_choice text, p_amount numeric,
@@ -42,7 +51,7 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE v_me uuid; v_bill bigint; r record; b record; v_gateway bigint; v_currency bigint; v_waiting numeric; v_left numeric;
-  v_mine numeric; v_amount numeric; v_id bigint; v_prev record;
+  v_mine numeric; v_amount numeric; v_id bigint; v_prev record; v_first jsonb;
 BEGIN
   v_me := public.fn_customer_login();
   IF p_request_key IS NULL THEN
@@ -50,12 +59,24 @@ BEGIN
   END IF;
   -- the business lock first, before the bill, the order every writer keeps (LOCK BEFORE READ RULE); a closed business stops here
   PERFORM public.fn_block_on_lockdown(p_id_business);
-  -- a "Try again" after a lost reply: the same try, never a second one
-  SELECT p.id, p.amount, p.id_reservation INTO v_prev FROM public.customer_online_payment p
+  -- a "Try again" after a lost reply: the same try, never a second one; the same key with other inputs is refused (0314)
+  v_first := public.fn_request_key_begin(p_id_business, p_request_key, 'start_online_payment', pg_catalog.jsonb_build_object(
+    'customer', v_me, 'choice', p_choice, 'amount', p_amount, 'provider', COALESCE(p_provider, 'zaincash')));
+  IF v_first IS NOT NULL THEN
+    RETURN v_first;
+  END IF;
+  -- the key on a try of this customer's with no request_key row: made at another place, or before 0314 (or over 2 days ago,
+  -- cleanup_request_keys); the same try only at this place and with the same provider
+  SELECT p.id, p.amount, p.id_reservation, p.id_business, g.provider INTO v_prev FROM public.customer_online_payment p
+    JOIN public.business_payment_gateway g ON g.id_business = p.id_business AND g.id = p.id_business_payment_gateway
    WHERE p.id_customer = v_me AND p.request_key = p_request_key;
   IF FOUND THEN
-    RETURN pg_catalog.jsonb_build_object('id', v_prev.id, 'amount', v_prev.amount, 'id_reservation', v_prev.id_reservation,
-      'slug', (SELECT organization_slug FROM public.business WHERE id = p_id_business));
+    IF v_prev.id_business <> p_id_business OR v_prev.provider <> COALESCE(p_provider, 'zaincash') THEN
+      PERFORM public.fn_raise('REQUEST_KEY_REUSED', 'this tap was already used for another payment', 'customer_online_payment', v_prev.id);
+    END IF;
+    RETURN public.fn_request_key_finish(p_id_business, p_request_key, pg_catalog.jsonb_build_object('id', v_prev.id,
+      'amount', v_prev.amount, 'id_reservation', v_prev.id_reservation,
+      'slug', (SELECT organization_slug FROM public.business WHERE id = p_id_business)));
   END IF;
 
   SELECT j.id_reservation INTO v_bill FROM public.join_table j
@@ -134,7 +155,8 @@ BEGIN
     id_currency, request_key)
   VALUES (p_id_business, v_bill, v_me, v_gateway, v_amount, v_currency, p_request_key)
   RETURNING id INTO v_id;
-  RETURN pg_catalog.jsonb_build_object('id', v_id, 'amount', v_amount, 'slug', b.organization_slug, 'id_reservation', v_bill);
+  RETURN public.fn_request_key_finish(p_id_business, p_request_key,
+    pg_catalog.jsonb_build_object('id', v_id, 'amount', v_amount, 'slug', b.organization_slug, 'id_reservation', v_bill));
 END
 $$;
 ALTER FUNCTION public.start_online_payment(uuid, bigint, text, numeric, text) OWNER TO fasolya_api;

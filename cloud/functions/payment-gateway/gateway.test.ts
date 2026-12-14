@@ -5,7 +5,8 @@
 // ON ANY MACHINE).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { baseOf, dbCode, FASTPAY_LIVE_URL, FASTPAY_TEST_URL, fastpayCheck, fastpayOrder, fastpayStart, fastpayStatus, last4, paidOf, QICARD_TEST_URL, qicardCheck,
+import { DEV_PROJECT as APP_DEV_PROJECT, testPaymentsAllowed as appTakesTestPayments } from "../../../shared/services/settings.ts";
+import { DEV_PROJECT, PAGE, testPaymentsAllowed, baseOf, dbCode, FASTPAY_LIVE_URL, FASTPAY_TEST_URL, fastpayCheck, fastpayOrder, fastpayStart, fastpayStatus, last4, paidOf, QICARD_TEST_URL, qicardCheck,
   qicardStart, qicardStatus, readAsk, vaultName, ZAINCASH_TEST_URL, zaincashBase, zaincashCheck, zaincashStart, zaincashStatus } from "./gateway.ts";
 
 test("a save or test is read strictly, with exactly its provider's settings", () => {
@@ -25,6 +26,9 @@ test("a save or test is read strictly, with exactly its provider's settings", ()
     { action: "save", provider: "fastpay", testMode: true, settings: { store_id: "749347_291", client_id: "758055f4a8044779" } },
     { action: "save", provider: "qicard", testMode: true, settings: { terminal_id: "237984" } },
     { action: "save", provider: "qicard", testMode: true, settings: { terminal_id: "23\n7984", username: "u" } },
+    // 0315: a header and a Basic login carry plain characters only, so Arabic digits never reached Qi Card
+    { action: "save", provider: "qicard", testMode: true, settings: { terminal_id: "٢٣٧٩٨٤", username: "paymentgatewaytest" } },
+    { action: "save", provider: "qicard", testMode: true, settings: { terminal_id: "237984", username: "ريفا" } },
     { action: "save", provider: "zaincash", testMode: "yes", clientId: "758055f4a8044779" },
     { action: "save", provider: "zaincash", testMode: true, clientId: "short" },
     { action: "save", provider: "zaincash", testMode: true, clientId: "7580 55f4a8044779" },
@@ -222,4 +226,25 @@ test("Qi Card's real sandbox accepts its published test logins and refuses a wro
   assert.equal(await qicardCheck(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4"), "ok");
   assert.equal(await qicardCheck(QICARD_TEST_URL, "237984", "paymentgatewaytest", "not-the-password"), "refused");
   assert.equal(await qicardCheck(QICARD_TEST_URL, "999999", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4"), "refused", "a wrong terminal");
+});
+
+// Test payments only on the development project and this computer (owner, 2026-12-13): on production a Qi Card account left on its
+// test server let a customer pay with Qi Card's published test card, and the bill closed with no money taken.
+test("test payments: the development project and this computer only, and the app agrees", () => {
+  for (const [url, yes] of [[`https://${DEV_PROJECT}.supabase.co`, true], ["http://127.0.0.1:54321", true], ["http://localhost:3000", true],
+    ["http://[::1]:8000", true], ["https://abcdefghijklmnopqrst.supabase.co", false], [`https://${DEV_PROJECT}.supabase.co.evil.io`, false],
+    [`https://evil.io/${DEV_PROJECT}.supabase.co`, false], ["", false], ["not a url", false], [undefined, false]] as const) {
+    assert.equal(testPaymentsAllowed(url), yes, String(url));
+    assert.equal(appTakesTestPayments(url), yes, `the app: ${url}`);
+  }
+  assert.equal(APP_DEV_PROJECT, DEV_PROJECT, "shared/services/settings.ts names the same development project");
+});
+
+// 0302 trusted any address ending in the provider's name: payzaincash.iq is not ZainCash's.
+test("a payment page is the provider's own address, and nothing else", () => {
+  for (const [p, url, yes] of [["zaincash", "https://pg-api-uat.zaincash.iq/pay/1", true], ["zaincash", "https://zaincash.iq/x", true],
+    ["zaincash", "https://payzaincash.iq/x", false], ["zaincash", "http://pg-api-uat.zaincash.iq/x", false], ["zaincash", "https://zaincash.iq.evil.io/x", false],
+    ["fastpay", "https://staging-apigw-merchant.fast-pay.iq/pay", true], ["fastpay", "https://notfast-pay.iq/pay", false],
+    ["qicard", "https://uat-sandbox-3ds.qi.iq/pay/p-1", true], ["qicard", "https://taxi.iq/pay", false], ["qicard", "https://evil.io/?u=https://qi.iq/", false]] as const)
+    assert.equal(PAGE[p].test(url), yes, `${p} ${url}`);
 });

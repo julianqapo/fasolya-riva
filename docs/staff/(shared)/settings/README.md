@@ -69,10 +69,14 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     logins), **Test connection** (asks that provider again; a refusal switches paying with it off) and **Change**. Set up and
     Change open the same window, on that provider only (owner, 2026-12-13: "simple, step one two three"): three numbered steps
     (apply, with **Apply** opening the provider's own page; what it sends you; enter them and tap Check and save), Test or
-    Live, the provider's own fields and its secret or password (typed only to set or change it), a line on what Test or Live
+    Live (only on the development project and the developer's computer, `testPayments`; on production every account is
+    live and the choice is not shown, owner 2026-12-13: a test account there took a provider's published test card as money),
+    the provider's own fields and its secret or password (typed only to set or change it; Arabic digits typed in an id become
+    0-9, since Qi Card's terminal and username take plain characters only, 0315), a line on what Test or Live
     means for that provider, and **Check and save**: the payment-gateway cloud function asks the provider with them and saves
     only if it accepts (GATEWAY_REFUSED saves nothing; GATEWAY_UNREACHABLE; GATEWAY_LIVE_UNAVAILABLE until ZainCash's or Qi
-    Card's live address is set; PAY_FIELDS_REQUIRED when a field is not as the provider gives it). What changes inside the
+    Card's live address is set; TEST_PAYMENTS_OFF for a test account on production; PAY_FIELDS_REQUIRED when a field is not
+    as the provider gives it). What changes inside the
     window (Test or Live, an error) glides; nothing jumps (owner, 2026-12-13). Saving and Test connection take the owner's
     email login at any time (0310; replaced: one made in the last 10 minutes, REAUTH_NEEDED); the owner's POS login is refused
     (EMAIL_LOGIN_NEEDED). Why: Riva, signed in since the morning, was told to sign in again to save Qi Card. It stays on in

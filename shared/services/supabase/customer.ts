@@ -55,7 +55,7 @@ export function profileFrom(row: Record<string, unknown> | null): Profile | null
 export function supabaseCustomerServices(url: string, publishableKey: string, pushKey?: string, keys: KeyStore = browserKeyStore()): CustomerServices {
   const client = createClient(url, publishableKey, { auth: { persistSession: true, autoRefreshToken: true } });
   const api = customerApi(client, `${url}/functions/v1`, publishableKey);
-  // the payment-gateway cloud function (ONLINE PAYMENT GATEWAY RULE): it asks ZainCash before it answers, so 25 seconds
+  // the payment-gateway cloud function (ONLINE PAYMENT GATEWAY RULE): it asks the provider before it answers, so 25 seconds
   const gateway = async <R,>(body: Record<string, unknown>): Promise<R> => {
     const token = (await deviceLogin(client))?.access_token;
     if (!token) throw new DbError("LOGIN_AGAIN");

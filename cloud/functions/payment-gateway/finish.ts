@@ -5,25 +5,35 @@
 // log (system_error_log). Why: the provider already holds the customer's money; a failure only printed to the function's
 // console went unseen. Example: Sara's 18,000 IQD is confirmed by ZainCash during a moment's database error; her phone says
 // "not confirmed yet", the sweep records it a minute later, and the developer sees the error.
-import type postgres from "npm:postgres@3.4.5";
+// logFailure is the same log for every other failure of the two functions nobody foresaw (CLAUDE.md section 9, NOTHING STOPS
+// THE PROGRAM: the developer hears it, never only a line in the function's console).
+import type { Db } from "./db.ts";
 import { dbCode } from "./gateway.ts";
 
+/** Writes a failure to the developer's log (system_error_log); a log that itself fails is printed, and never throws. `code`:
+ *  the database's own code when it gave one, else PROGRAM_ERROR (a failure nobody foresaw; a log code, never sent to an app). */
+export async function logFailure(db: Db, f: { idBusiness: number; source: "api" | "cron_job"; code?: string | null; error: unknown;
+  details: Record<string, unknown>; severity: "warning" | "critical"; table?: string; id?: number }): Promise<void> {
+  try {
+    await db.query(`SELECT public.log_system_error($1, $2::public.error_source, $3, $4, $5::jsonb, $6::public.error_severity, $7, $8)`,
+      [f.idBusiness, f.source, f.code ?? "PROGRAM_ERROR", f.error instanceof Error ? f.error.message : String(f.error), JSON.stringify(f.details), f.severity,
+        f.table ?? null, f.id ?? null]);
+  } catch (x) { console.error("payments: could not log", x instanceof Error ? x.message : x); }
+}
+
 /** The try's status once recorded ("paid", "failed", …), or null when it could not be recorded (logged; it stays waiting). */
-export async function finishTry(sql: postgres.Sql, idBusiness: number, id: number, paid: boolean, providerStatus: string | null,
+export async function finishTry(db: Db, idBusiness: number, id: number, paid: boolean, providerStatus: string | null,
   source: "api" | "cron_job"): Promise<string | null> {
   try {
-    const rows = await sql.begin(async (tx) => {
-      await tx`SET LOCAL ROLE fasolya_payments`;
-      return await tx`SELECT public.finish_online_payment(${idBusiness}, ${id}, ${paid}, ${providerStatus}) AS r`;
+    const rows = await db.begin(async (q) => {
+      await q("SET LOCAL ROLE fasolya_payments");
+      return await q("SELECT public.finish_online_payment($1, $2, $3, $4) AS r", [idBusiness, id, paid, providerStatus]);
     });
-    return ((rows[0] as { r: { status: string } }).r).status;
+    return (rows[0].r as { status: string }).status;
   } catch (e) {
     const code = dbCode(e) ?? (e as { code?: unknown })?.code ?? "PAYMENT_NOT_RECORDED";
-    try {
-      await sql`SELECT public.log_system_error(${idBusiness}, ${source}::public.error_source, ${String(code)},
-        ${e instanceof Error ? e.message : String(e)}, ${sql.json({ function: "finish_online_payment", paid })},
-        'critical'::public.error_severity, 'customer_online_payment', ${id})`;
-    } catch (x) { console.error("payments: could not log", x instanceof Error ? x.message : x); }
+    await logFailure(db, { idBusiness, source, code: String(code), error: e, details: { function: "finish_online_payment", paid },
+      severity: "critical", table: "customer_online_payment", id });
     return null;
   }
 }

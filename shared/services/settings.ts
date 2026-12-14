@@ -24,7 +24,9 @@ export type SavedNote = { id: number; text: string };
 export type BusinessSettings = { location: BusinessLocation | null; posUsername: string | null; notes: SavedNote[]; inSearch: boolean | null;
   /** The business's own online payment accounts (ONLINE PAYMENT GATEWAY RULE): null where they cannot be read (the shop PC,
    *  whose database does not hold them; a login that is not the owner). */
-  payments: PaymentGateway[] | null };
+  payments: PaymentGateway[] | null;
+  /** Whether this cloud takes test payments (testPaymentsAllowed): the window shows Test or Live only then. */
+  testPayments: boolean };
 /** A business's own payment account with a provider: what is not secret, and only the secret's last 4 characters.
  *  `testMode`: the provider's test server (no real money). `checkedAt` / `checkPassed`: the provider's last answer. */
 /** The three providers (0299): ZainCash, FastPay, Qi Card. */
@@ -35,6 +37,19 @@ export const PAY_NAMES: Record<PaymentProvider, string> = { zaincash: "ZainCash"
 export type PaymentGateway = { provider: PaymentProvider; settings: Record<string, string>; secretLast4: string; testMode: boolean; enabled: boolean;
   checkedAt: Date | null; checkPassed: boolean };
 export type PaymentGatewayInput = { provider: PaymentProvider; testMode: boolean; settings: Record<string, string>; secret: string | null };
+
+/** The development project (scripts/release: DEV_REF). */
+export const DEV_PROJECT = "ujnhhywkyiucczmmgtto";
+/** Whether a cloud takes test payments (a provider's test server, no real money): the development project and this computer
+ *  only, never production (owner, 2026-12-13), told by the cloud's address. The payment-gateway cloud function holds the same
+ *  rule (cloud/functions/payment-gateway/gateway.ts, which no app may import) and refuses a test account anywhere else
+ *  (TEST_PAYMENTS_OFF). Why: on production a Qi Card account left on its test server let a customer pay with Qi Card's
+ *  published test card, and the bill closed with no money taken. */
+export function testPaymentsAllowed(cloudUrl: string | undefined): boolean {
+  let host: string;
+  try { host = new URL(cloudUrl ?? "").hostname; } catch { return false; }
+  return host === `${DEV_PROJECT}.supabase.co` || host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+}
 
 /** The currency table: the column sorted by and the rows already shown. */
 export type CurrencySort = "code" | "symbol" | "rate";
@@ -70,6 +85,7 @@ export interface SettingsDb {
   /** Owner only, on the cloud: the business's account with one provider, checked with that provider before it is saved
    *  (`secret` null keeps the saved one). Errors: EMAIL_LOGIN_NEEDED (the owner's POS login: only the email login may, at any time; 0310), GATEWAY_REFUSED
    *  (the provider said no to these logins: nothing saved), GATEWAY_UNREACHABLE, GATEWAY_LIVE_UNAVAILABLE (the live server is not set up yet),
+   *  TEST_PAYMENTS_OFF (a test account where only live ones are taken: production),
    *  SECRET_REQUIRED, INVALID_VALUE, BUSINESS_CLOSED, PAYMENTS_UNAVAILABLE. */
   savePaymentGateway(input: PaymentGatewayInput): Promise<void>;
   /** Owner only, on the cloud: checks one provider's saved logins again; a refusal switches that way of paying off. Errors as

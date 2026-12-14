@@ -20,6 +20,28 @@ export type ConfirmAsk = { action: "confirm"; idBusiness: number; id: number };
 export type Ask = SaveAsk | TestAsk | StartAsk | ConfirmAsk;
 export type Check = "ok" | "refused" | "unreachable";
 
+/** The page a customer is sent to must be the provider's own: its domain or one under it, never a look-alike
+ *  ("payzaincash.iq", "taxi.iq"). */
+export const PAGE: Record<ProviderName, RegExp> = {
+  zaincash: /^https:\/\/([a-z0-9-]+\.)*zaincash\.iq\//,
+  fastpay: /^https:\/\/([a-z0-9-]+\.)*fast-pay\.iq\//,
+  qicard: /^https:\/\/([a-z0-9-]+\.)*qi\.iq\//,
+};
+
+/** The development project (scripts/release: DEV_REF), the one place test payments are taken besides this computer. */
+export const DEV_PROJECT = "ujnhhywkyiucczmmgtto";
+/** Whether this project takes test payments (a provider's test server, no real money): the development project and this
+ *  computer's test databases only, never production (owner, 2026-12-13), told by the project's own address (SUPABASE_URL).
+ *  Why the address: hosted Supabase refuses a database setting, and both projects run the same migrations, so the database
+ *  cannot tell them apart. Example: on production a Qi Card account left on the test server would let Omar pay table 4's
+ *  40,000 IQD with Qi Card's published test card; the bill closed and Riva received nothing. shared/services/settings.ts has
+ *  the same rule for the Settings page, which shows the Test or Live choice only here. */
+export function testPaymentsAllowed(projectUrl: string | undefined): boolean {
+  let host: string;
+  try { host = new URL(projectUrl ?? "").hostname; } catch { return false; }
+  return host === `${DEV_PROJECT}.supabase.co` || host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+}
+
 /** ZainCash's test server, public in its documentation (no real money). The live one is given at the contract. */
 export const ZAINCASH_TEST_URL = "https://pg-api-uat.zaincash.iq";
 /** What a payment needs from ZainCash: start one, and read its status. */
@@ -29,7 +51,9 @@ export const ZAINCASH_SCOPE = "payment:read payment:write";
 const SETTINGS: Record<ProviderName, Record<string, RegExp>> = {
   zaincash: { client_id: /^[A-Za-z0-9._-]{8,100}$/ },
   fastpay: { store_id: /^[A-Za-z0-9._-]{3,64}$/ },
-  qicard: { terminal_id: /^[^\x00-\x1f\x7f]{1,100}$/, username: /^[^\x00-\x1f\x7f]{1,100}$/ },
+  // plain English letters, digits and signs only (0315): a header and a Basic login carry nothing else, so an Arabic digit was
+  // never sent and the owner read "the provider did not answer" forever
+  qicard: { terminal_id: /^[\x20-\x7e]{1,100}$/, username: /^[\x20-\x7e]{1,100}$/ },
 };
 const PROVIDERS = Object.keys(SETTINGS) as ProviderName[];
 const isProvider = (v: unknown): v is ProviderName => typeof v === "string" && (PROVIDERS as string[]).includes(v);
@@ -125,7 +149,7 @@ export async function zaincashStart(base: string, token: string, p: { orderId: s
     if (!res.ok) return null;
     const b = await res.json() as { transactionDetails?: { transactionId?: unknown }; redirectUrl?: unknown };
     const transactionId = b.transactionDetails?.transactionId, redirectUrl = b.redirectUrl;
-    return typeof transactionId === "string" && transactionId && typeof redirectUrl === "string" && /^https:\/\/[a-z0-9.-]*zaincash\.iq\//.test(redirectUrl)
+    return typeof transactionId === "string" && transactionId && typeof redirectUrl === "string" && PAGE.zaincash.test(redirectUrl)
       ? { transactionId, redirectUrl } : null;
   } catch {
     return null;
@@ -204,7 +228,7 @@ export async function fastpayStart(base: string, storeId: string, password: stri
     currency: "IQD", cart: JSON.stringify([{ name: "Fasolya bill", qty: 1, unit_price: p.amount, sub_total: p.amount }]),
     success_url: p.successUrl, cancel_url: p.cancelUrl }, fetcher);
   const url = r?.data.redirect_uri;
-  return r && r.code === 200 && typeof url === "string" && /^https:\/\/[a-z0-9.-]*fast-pay\.iq\//.test(url) ? { ref: p.orderId, redirectUrl: url } : null;
+  return r && r.code === 200 && typeof url === "string" && PAGE.fastpay.test(url) ? { ref: p.orderId, redirectUrl: url } : null;
 }
 
 /** What FastPay says of an order now: Success is paid; Failed or Cancel(led) failed; "not found" or anything else still
@@ -248,7 +272,7 @@ export async function qicardStart(base: string, terminalId: string, username: st
         finishPaymentUrl: p.finishUrl, notificationUrl: p.notificationUrl }) });
     if (!res.ok) return null;
     const b = await res.json() as { paymentId?: unknown; formUrl?: unknown };
-    return typeof b.paymentId === "string" && b.paymentId && typeof b.formUrl === "string" && /^https:\/\/[a-z0-9.-]*qi\.iq\//.test(b.formUrl)
+    return typeof b.paymentId === "string" && b.paymentId && typeof b.formUrl === "string" && PAGE.qicard.test(b.formUrl)
       ? { ref: b.paymentId, redirectUrl: b.formUrl } : null;
   } catch { return null; }
 }

@@ -3,7 +3,8 @@
 // Adam with the same ids) answered at the paths of a Supabase project, so a service under test runs exactly as the apps run
 // on the cloud: table reads (rest.ts) and function calls (rpc.ts) as the login, with its claims, under the database's own
 // grants and RLS; the customer API (cloud/functions/customer-api: its own readCall and error log); the staff login
-// (cloud/functions/staff-login: check_staff_password as fasolya_login, claimsFor). The rows are real: made by the real
+// (cloud/functions/staff-login: check_staff_password as fasolya_login, claimsFor); the payment-gateway function itself
+// (cloud/functions/payment-gateway/handler.ts, with the providers' real test servers). The rows are real: made by the real
 // functions, read back from the real tables.
 // The one stand-in is Supabase Auth's email code: a test cannot read a mailbox, so the code "sent" is kept here for the test
 // to type (codeFor), as the person would read it from the email. The login it gives is made the way Supabase makes it:
@@ -19,6 +20,8 @@ import { buildRead, RequestError } from "../../../shop-pc/server/src/tablets/res
 import { buildCall, pickFunction } from "../../../shop-pc/server/src/tablets/rpc.ts";
 import { claimsFor, readInput, readServerSecret, serverClaimsFor } from "../../../cloud/functions/staff-login/login.ts";
 import { businessOf, codeOf, customerOf, loggableInputs, readCall, severityOf } from "../../../cloud/functions/customer-api/api.ts";
+import { paymentGateway } from "../../../cloud/functions/payment-gateway/handler.ts";
+import type { Db } from "../../../cloud/functions/payment-gateway/db.ts";
 
 const DB_URL = process.env.FASOLYA_DEV_CLOUD_URL;
 /** The `skip` of every test that needs the development cloud database. */
@@ -35,8 +38,13 @@ export type DevCloud = {
   url: string; publishableKey: string;
   /** The database owner's connection, for reading what was saved. */
   admin: pg.Client;
+  /** The cloud functions' own connection (the database owner, as Supabase's SUPABASE_DB_URL), as payment-gateway and
+   *  payment-sweep take it (cloud/functions/payment-gateway/db.ts). */
+  functionsDb: Db;
   /** A client logged in as Riva's (1) or Adam's (2) owner with an email code entered just now. */
   owner(idBusiness?: 1 | 2): Promise<SupabaseClient>;
+  /** That owner's login itself, as a page sends it to a cloud function (Authorization: Bearer). */
+  ownerToken(idBusiness?: 1 | 2): Promise<string>;
   /** A client logged in through the real staff login (cloud/functions/staff-login) with this username and password. */
   login(slug: string, username: string, password: string): Promise<SupabaseClient>;
   /** The business's waiter (password from cloud/scripts/dev-setup.sh). */
@@ -97,6 +105,22 @@ export async function startDevCloud(): Promise<DevCloud> {
   const names = (await admin.query(`SELECT DISTINCT p.proname AS n FROM pg_catalog.pg_proc p WHERE p.pronamespace = 'public'::regnamespace
      AND (pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE') OR pg_catalog.has_function_privilege('anon', p.oid, 'EXECUTE'))`)).rows.map((r) => r.n as string);
   const catalog: Catalog = await readCatalog((t, p) => admin.query(t, p), names);
+
+  // the cloud functions' own connection: payment-gateway (answered below, its own code) and payment-sweep (run by its tests)
+  const functionsDb: Db = {
+    query: async (text, params = []) => (await pool.query(text, params)).rows,
+    begin: async (run) => {
+      const c = await pool.connect();
+      try {
+        await c.query("BEGIN");
+        const out = await run(async (text, params = []) => (await c.query(text, params)).rows);
+        await c.query("COMMIT");
+        return out;
+      } catch (e) { await c.query("ROLLBACK").catch(() => undefined); throw e; } finally { c.release(); }
+    },
+  };
+  // set once the server listens: the function calls the database's functions at this project's own address
+  let payments: ((req: Request) => Promise<Response>) | null = null;
 
   const codes = new Map<string, string>();
   /** A Supabase login for this email: its auth.users row, and the claims the database's access token hook gives. */
@@ -197,6 +221,17 @@ export async function startDevCloud(): Promise<DevCloud> {
         }
         return;
       }
+      // the payment-gateway cloud function: its own code (handler.ts), on this database, the providers' real test servers
+      if (path === "/functions/v1/payment-gateway" && payments) {
+        const headers = Object.entries(req.headers).flatMap(([k, v]) => (v === undefined ? [] : [[k, String(v)] as [string, string]]));
+        const chunks: Buffer[] = [];
+        for await (const c of req) chunks.push(c as Buffer);
+        const r = await payments(new Request(`http://127.0.0.1${path}`, { method: req.method, headers,
+          body: req.method === "POST" || req.method === "PUT" ? Buffer.concat(chunks) : undefined }));
+        res.writeHead(r.status, Object.fromEntries(r.headers));
+        res.end(Buffer.from(await r.arrayBuffer()));
+        return;
+      }
       if (path.startsWith("/rest/v1/")) {
         if (bearer && bearer !== PUBLISHABLE && !claims) { json(res, 401, { code: "PGRST301", message: "JWT expired", details: null, hint: null }); return; }
         const role: Role = claims ? "authenticated" : "anon", rest = decodeURIComponent(path.slice("/rest/v1/".length));
@@ -229,6 +264,8 @@ export async function startDevCloud(): Promise<DevCloud> {
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  // this computer takes test payments (testPaymentsAllowed), and knows no provider's live server
+  payments = paymentGateway({ db: functionsDb, url: base, anon: PUBLISHABLE, live: {}, testPayments: true });
   const client = (token: string) => createClient(base, PUBLISHABLE, { accessToken: async () => token });
   const login = async (slug: string, username: string, password: string) => {
     const r = await fetch(`${base}/functions/v1/staff-login`, { method: "POST", headers: { "content-type": "application/json" },
@@ -236,12 +273,14 @@ export async function startDevCloud(): Promise<DevCloud> {
     if (r.status !== 200) throw new Error(`${username} login failed: ${await r.text()}`);
     return client((await r.json()).token);
   };
+  const ownerToken = async (idBusiness = 1) => {
+    const email = (await admin.query("SELECT email FROM public.business WHERE id = $1", [idBusiness])).rows[0].email as string;
+    return (await session(email)).access_token;
+  };
   return {
-    url: base, publishableKey: PUBLISHABLE, admin,
-    async owner(idBusiness = 1) {
-      const email = (await admin.query("SELECT email FROM public.business WHERE id = $1", [idBusiness])).rows[0].email as string;
-      return client((await session(email)).access_token);
-    },
+    url: base, publishableKey: PUBLISHABLE, admin, functionsDb,
+    owner: async (idBusiness = 1) => client(await ownerToken(idBusiness)),
+    ownerToken,
     login,
     waiter: (slug = "riva") => login(slug, "waiter", "Waiter#2026"),
     codeFor: (email) => codes.get(email.trim().toLowerCase()),

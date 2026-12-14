@@ -41,7 +41,10 @@
 --                   zaincash: {"client_id"}; qicard: {"terminal_id", "username"}
 --   secret_id     (uuid) the Vault secret that holds the provider's secret (ZainCash: the client secret)
 --   secret_last4  (varchar 4) the secret's last 4 characters, shown as ••••7Pef
---   is_test_mode  (boolean) true: the provider's test server (no real money); false: the live one
+--   is_test_mode  (boolean) true: the provider's test server (no real money); false: the live one. True only on the
+--                 development project (owner, 2026-12-13): the payment-gateway function saves, checks and uses a test account
+--                 nowhere else (testPaymentsAllowed in cloud/functions/payment-gateway/gateway.ts; the database cannot tell
+--                 the two projects apart, so the function, the only way in, holds the rule)
 --   is_enabled    (boolean) customers may pay this business online with it
 --   tested_at     (timestamptz) the last check against the provider (a save, or "Test connection")
 --   test_passed   (boolean) whether that check passed: the provider gave a login for these logins
@@ -57,7 +60,8 @@
 --   UNIQUE (id_business, provider): one account per provider; a new save replaces it.
 --   UNIQUE (secret_id): one Vault secret belongs to one row, so a business can never point at another's.
 --   CHECK provider IN ('zaincash', 'qicard', 'fastpay') (FastPay since 0299, NOT VALID: a wider list breaks no row).
---   CHECK fn_payment_gateway_settings_ok(provider, settings): exactly that provider's keys, each a short string.
+--   CHECK fn_payment_gateway_settings_ok(provider, settings): exactly that provider's keys, each a short string (Qi Card's
+--     in plain English letters, digits and signs, 0315: a header and a Basic login carry nothing else).
 --     Why in the table: a wrong key would make every payment fail at the customer's checkout (DATABASE IS THE GATE RULE).
 --   CHECK secret_last4 is 4 characters.
 --   CHECK NOT is_enabled OR test_passed: customers can pay only with logins the provider accepted.

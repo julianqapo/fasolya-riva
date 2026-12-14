@@ -33,7 +33,12 @@ const KNOWN = ["OFFLINE", "TIMEOUT", "CHAT_KEY_MISSING", "CHAT_NOT_ENCRYPTED", "
   "NO_PERMISSION", "CUSTOMER_INACTIVE", "BUSINESS_CLOSED", "SUBSCRIPTION_EXPIRED",
   // Pay online (ONLINE PAYMENT GATEWAY RULE)
   "PAYMENTS_OFF", "PAYMENTS_PAUSED", "GATEWAY_CURRENCY", "NOTHING_TO_PAY", "PAYMENT_WAITING", "OVERPAY", "NEGATIVE_VALUE", "AMOUNT_DECIMALS", "GATEWAY_UNREACHABLE",
-  "PAYMENTS_UNAVAILABLE", "AMOUNT_REQUIRED"];
+  "PAYMENTS_UNAVAILABLE", "AMOUNT_REQUIRED", "PAYMENT_STARTED", "PAYMENT_TRY_FAILED", "REQUEST_KEY_REUSED"];
+/** After these (and REQUEST_KEY_REUSED: the key was used for something else) the tap's try is over or already with the
+ *  provider: the next tap is a new try. Why GATEWAY_UNREACHABLE too: the cloud function marked that try failed, so the same key only gave it back, and
+ *  the customer read "Someone at your table is paying" with nobody else there. PAYMENTS_UNAVAILABLE keeps the key: a try cut
+ *  off halfway is started again by the same tap. */
+const NEW_TAP = ["PAYMENT_WAITING", "PAYMENT_STARTED", "PAYMENT_TRY_FAILED", "GATEWAY_UNREACHABLE"];
 export const tableErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 export type Win = null | "leave" | "wish" | "invite" | "pay" | { gift: Wish };
 
@@ -157,12 +162,11 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
       window.location.assign(r.redirectUrl);   // the provider's own page; it sends the customer back to ?paid=<try>
     } catch (e) {
       const code = e instanceof DbError ? e.code : errorCode(e);
-      // the first tap's try was saved (its answer was lost) or ZainCash already started it: the next tap is a new try
-      if (code === "REQUEST_KEY_REUSED" || code === "PAYMENT_WAITING") { payKey.current = null; void load(); }
+      if (code === "REQUEST_KEY_REUSED" || NEW_TAP.includes(code)) { payKey.current = null; void load(); }
       setWinError(tableErrorKey(code)); sending.current = false; setBusy(false);
     }
   }, [id, pay, table, language, load]);
-  // back from ZainCash's page (?paid=<try>): asked once, never trusting the way back; the address is cleaned at once
+  // back from the provider's page (?paid=<try>): asked once, never trusting the way back; the address is cleaned at once
   const paidId = Number(params.get("paid") ?? NaN);
   const confirmed = useRef<number | null>(null);
   useEffect(() => {
@@ -172,7 +176,11 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     void table.confirmOnline(id, paidId).then((r) => {
       toast(t(r.status === "paid" ? "pay.done" : r.status === "failed" ? "pay.failed" : "pay.waiting"), r.status === "failed" ? "danger" : undefined);
       void load();
-    }, (e) => toast(t(tableErrorKey(errorCode(e))), "danger"));
+    }, (e) => {
+      // the provider did not answer the check: the payment may well be done, and the sweep records it within minutes (0302)
+      const code = errorCode(e);
+      toast(t(code === "GATEWAY_UNREACHABLE" ? "pay.waiting" : tableErrorKey(code)), code === "GATEWAY_UNREACHABLE" ? undefined : "danger");
+    });
   }, [id, paidId, table, toast, t, load]);
 
   return {

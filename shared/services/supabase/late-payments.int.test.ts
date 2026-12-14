@@ -6,8 +6,9 @@
 // FastPay's own app (the drawer does not move); a second tap is refused, and Adam sees nothing. FastPay, not ZainCash: the test
 // files run at the same time, and payments.int.test.ts switches Riva's ZainCash off and on. The payment-gateway cloud
 // function's steps are done as it does them: start_online_payment with the customer's own login, then set_online_payment_ref and
-// finish_online_payment as the role fasolya_payments (FastPay itself is tested in cloud/functions/payment-gateway/gateway.test.ts;
-// this database has no Vault, so the secret's id is only an id). Skipped without the development cloud database.
+// finish_online_payment as the role fasolya_payments (FastPay itself is tested in cloud/functions/payment-gateway/gateway.test.ts,
+// the function's own code in payment-gateway.int.test.ts; here the secret's id is only an id). Skipped without the development
+// cloud database.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";

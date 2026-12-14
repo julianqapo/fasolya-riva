@@ -2045,11 +2045,13 @@ and "near me", pin their favourites, and may look at a business before they sign
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
   search by name.
 
-ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307): each business takes online payments into its own ZainCash,
+ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307, 0314, 0315): each business takes online payments into its own ZainCash,
 FastPay or Qi Card account (one, two or all three; the customer chooses among those switched on), never through Fasolya,
 which never holds the money.
   1. The account: business_payment_gateway, cloud only, one row per business and provider. What is not secret is in
-     settings (fn_payment_gateway_settings_ok: ZainCash {"client_id"}; FastPay {"store_id"}; Qi Card {"terminal_id", "username"}); the provider's
+     settings (fn_payment_gateway_settings_ok: ZainCash {"client_id"}; FastPay {"store_id"}; Qi Card {"terminal_id", "username"},
+     in plain English letters, digits and signs, 0315: Qi Card's header and Basic login carry nothing else, so a terminal
+     typed in Arabic digits (٢٣٧٩٨٤) never reached Qi Card; the Settings page turns those digits into 0-9 as they are typed); the provider's
      secret is kept encrypted in the project's Vault (vault.secrets, named payment_gateway/<id_business>/<provider>), and
      the row keeps only its id and last 4 characters. No login reads or writes the table; the owner reads it through
      get_payment_gateways, which never gives the Vault id.
@@ -2072,6 +2074,15 @@ which never holds the money.
      live server is in its documentation; ZainCash's and Qi Card's are set on the cloud function (ZAINCASH_LIVE_URL,
      QICARD_LIVE_URL) once each gives it at the contract, and until then a live account with it cannot be saved
      (GATEWAY_LIVE_UNAVAILABLE). ZainCash and Qi Card publish test logins; FastPay gives each merchant its own test store.
+     Test payments only on the development project and the developer's computer (owner, 2026-12-13: "it should show only on
+     development, not on production"): the payment-gateway cloud function tells them apart by the project's own address
+     (testPaymentsAllowed), and on production never saves or checks a test account (TEST_PAYMENTS_OFF), nor starts or asks
+     about a payment with one (the customer gets PAYMENTS_UNAVAILABLE, the try ends at once); the sweep skips one. The
+     Settings page shows Test or Live only where test payments are taken; elsewhere every account is live.
+     Why the function and not the table: hosted Supabase lets no migration set a database setting, so the database cannot
+     tell the development project from production; the function is the only way a secret reaches a provider.
+     Example: an owner left Qi Card on its test server; a customer paid 40,000 IQD with Qi Card's published test card,
+     the bill closed and no money was taken.
   5. Both modes: a hybrid business sets it on its <type>.fasolya.com (a cloud-only setting, not view only there), as its
      location. No Log row (the cloud Log of a hybrid business is read-only); the row keeps who (id_staff) and when.
   6. The customers' payments: customer_online_payment, cloud only, the cloud their source of truth in both modes: a cloud
@@ -2084,9 +2095,15 @@ which never holds the money.
      way (start_online_payment's p_provider, only one switched on, else PAYMENTS_OFF). Three choices: Pay full (all that is left), Pay mine (my dishes with my share of the
      discount, less what I already paid online), Custom (whole dinars, up to what is left); start_online_payment works out
      the amount, counting the tries still waiting at ZainCash (pending, under 15 minutes), so the bill is never paid twice
-     (PAYMENT_WAITING). The payment-gateway cloud function starts the payment with that provider (set_online_payment_ref keeps
+     (PAYMENT_WAITING). A tap's request key gives back only its own try (0314, REQUEST KEY RULE): the same key with another
+     place, choice, amount or provider is refused (REQUEST_KEY_REUSED), and the try is started and asked about with the
+     provider it was saved with. The customer's own earlier tap answers for itself, never as "someone at your table": it
+     already reached the provider's page (PAYMENT_STARTED) or it ended (PAYMENT_TRY_FAILED), and the app's next tap is a new
+     try. Example: Sara taps Pay with ZainCash, gets no answer, picks Qi Card and taps again; before 0314 the first tap's try
+     came back and was started at Qi Card while it named ZainCash, so the sweep asked ZainCash about it for an hour.
+     The payment-gateway cloud function starts the payment with that provider (set_online_payment_ref keeps
      its reference: ZainCash's transaction id, FastPay's order id, Qi Card's payment id), sends the customer to the provider's
-     own page (never another address), and on the way back asks the provider itself (never trusting the return) and
+     own page (its own address and nothing else: payzaincash.iq is not ZainCash), and on the way back asks the provider itself (never trusting the return) and
      records the answer with finish_online_payment (fasolya_payments only): paid puts a card payment with no staff member on
      a cloud business's bill (owner: "it should be card"), at most once, noted with its provider and try ("Qi Card · online
      payment 812", 0302; before, every one was noted "ZainCash", so the owner looked for a Qi Card payment in ZainCash's
@@ -2097,6 +2114,8 @@ which never holds the money.
      Why the cloud: it always has internet, so a payment is never lost or unnoticed on a shop PC. Example: Riva's internet
      drops while Sara pays 25,000 IQD; Sara's phone shows "Paid online", and the payment reaches table 4's bill when the
      shop PC is back.
+     A failure nobody foresaw in the payment-gateway function or the sweep is written to system_error_log (PROGRAM_ERROR,
+     or the database's own code; critical for a customer's payment), never only to the function's console, which nobody reads.
   8. A hybrid business (owner, 2026-12-13: "build the fetch"; 0300, 0301): the cloud cannot write a hybrid business's bill
      (SYNC LOCK GUARD), so finish_online_payment leaves the paid payment without a bill row, and the business's active shop
      PC takes it: list_online_payments (cloud, its own login; a cloud business gets none) gives the paid payments it has not

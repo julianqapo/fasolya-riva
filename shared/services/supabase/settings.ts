@@ -3,7 +3,7 @@
 // The business's own payment account (ONLINE PAYMENT GATEWAY RULE) is read with get_payment_gateways and saved or checked only
 // through the payment-gateway cloud function, which alone touches the secret.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { City, PaymentGateway, SettingsDb } from "../settings.ts";
+import { testPaymentsAllowed, type City, type PaymentGateway, type SettingsDb } from "../settings.ts";
 import { DbError, withTimeout } from "../errors.ts";
 import { caller } from "./rpc.ts";
 import { allPages, PAGE } from "./pages.ts";
@@ -83,7 +83,8 @@ export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: str
       ]);
       const c = loc ? (Array.isArray(loc.city) ? loc.city[0] : loc.city) : null;
       return { location: loc && c ? { city: city(c), street: loc.street, unit: loc.unit_number, directions: loc.directions, point: loc.latitude !== null } : null,
-        posUsername: owner[0]?.username || null, notes: saved, inSearch: listing, payments: payments_ };
+        posUsername: owner[0]?.username || null, notes: saved, inSearch: listing, payments: payments_,
+        testPayments: !!functions && testPaymentsAllowed(functions.url) };
     },
     notes,
     async cities(text) {

@@ -52,6 +52,31 @@ Other open issues kept in `sql/` or the design notes themselves: none.
     still open. Example: table 4 is never closed; the internet drops just as Sara's 18,000 goes on it and is back on Monday;
     the cloud lists the payment again, and the bill shows 36,000 paid. Fix if it is ever seen: a lasting record on the shop
     PC of each online payment it took. Why it waits: a new table for a case that almost never happens.
+  - Found in the review of 2026-12-13, owner: "discuss later" (each a real gap, none fixed yet):
+    - "It's on the bill" when it isn't (cloud mode): a try paid after its bill closed stays paid with no bill row (point 10),
+      but the phone still says "Paid. It's on the bill." Example: Sara pays 18,000 on ZainCash's page while the cashier
+      closes table 4 with her friend's cash; she leaves, and nobody gives her the 18,000. Proposed fix: confirm answers when
+      the payment reached no bill, and the app says "Paid, but the bill was already closed. Ask the cashier to give it back."
+    - A payment not confirmed within an hour is never asked again: the sweep asks tries 1 to 60 minutes old. Example: Sara
+      pays 40,000 with Qi Card at 21:00 and loses signal; Qi Card's status service is down until 22:10; the money is in
+      Riva's account and customer_online_payment.status stays 'pending' for ever. Proposed fix: ask for 24 hours (every
+      minute the first hour, then every 10 minutes), and after the first hour also record "failed" or "expired". Note:
+      customer_online_payment.provider_ref keeps each payment's own id at the provider, so a later check is always possible.
+    - One payment the provider answers with an error stops the sweep for that business's whole account: the run treats the
+      account as down, and the same try comes first every minute. Example: Qi Card answers "payment not found" for try 901,
+      so tries 880 and 885, paid by customers who lost signal, are never asked. Proposed fix: skip the account only when the
+      provider gives no answer at all; an error about one payment skips only that payment.
+    - A half-started payment holds the table for 15 minutes: a try saved whose start failed unforeseen (before the provider's
+      reference was saved) stays pending. Example: Sara's Pay full of 48,000 is saved, a lock times out before Qi Card's
+      reference is kept, and for 15 minutes Ali reads "Someone at your table is paying". Today the same tap starts it again.
+      Proposed fix: mark the try failed whenever a start fails before its reference is saved.
+    - Qi Card's check passes any answer it does not know: only "wrong password" or "wrong terminal" counts as refused. Example:
+      the live Qi Card address is set with a typo, Qi Card answers "page not found", and the check says the logins work; every
+      customer's payment then fails. Proposed fix: count only Qi Card's "payment not found" (what its sandbox answers right
+      logins) as working; anything else is "didn't answer, try again".
+    - Qi Card's "paid" notices are refused: the address given to Qi Card wants a customer's login. Nothing is lost (the
+      return and the sweep ask Qi Card), but Qi Card may retry or mark the business's notices as failing. Proposed fix: send
+      no address if Qi Card allows it (not confirmed in its documentation); else a small address that only wakes the sweep.
 - **What it changes:** nothing on the screens: the sweep's setup and the end-to-end payments with each provider.
 ---
 

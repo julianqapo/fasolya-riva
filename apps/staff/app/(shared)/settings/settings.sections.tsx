@@ -525,8 +525,9 @@ export function BusinessWindows({ t, language, s, touch }: P) {
             <li>{t(`pay.${s.pay.provider}.step2`)}</li>
             <li>{t("pay.step3")}</li>
           </ol>
-          <Choice label={t("pay.server")} value={s.pay.testMode ? "test" : "live"} data-help="pay-mode" touch={touch} fill
-            onPick={(v) => s.setPay("testMode", v === "test")} options={[{ id: "test", label: t("pay.test_server") }, { id: "live", label: t("pay.live") }]} />
+          {/* Test or Live only where test payments are taken (the development project); production is always live */}
+          {s.biz?.testPayments && <Choice label={t("pay.server")} value={s.pay.testMode ? "test" : "live"} data-help="pay-mode" touch={touch} fill
+            onPick={(v) => s.setPay("testMode", v === "test")} options={[{ id: "test", label: t("pay.test_server") }, { id: "live", label: t("pay.live") }]} />}
           <div className={styles.pair}>
             {Object.keys(PAY_FIELDS[s.pay.provider]).map((k) => (
               <Input key={`${s.pay.provider}-${k}`} label={t(`pay.f.${k}`)} touch={touch} dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false}

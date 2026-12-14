@@ -332,7 +332,8 @@ export function TableWindows({ t, lang, s }: P) {
   const p = s.o.place;
   const gift = s.win && typeof s.win === "object" ? s.win.gift : null;
   const d = gift ? s.o.dishes.find((x) => x.id === gift.idProduct) : null;
-  const err = <Reveal show={!!s.winError}><p className={ui.err} role="alert">{s.winError ? t(s.winError) : ""}</p></Reveal>;   // slides in, never pops
+  // slides in, never pops; a provider's failure names the one chosen ("Qi Card didn't answer"), never always ZainCash
+  const err = <Reveal show={!!s.winError}><p className={ui.err} role="alert">{s.winError ? t(s.winError, { provider: PAY_NAME[s.payMethod ?? "zaincash"] }) : ""}</p></Reveal>;
   return (
     <>
       <Modal open={s.win === "leave"} onClose={s.closeWin} title={t("leave_q")} icon={X} tone="danger" context={tableName(t, s.seat?.place)} closeLabel={t("close")} help={{ of: tableWindows.windows.leave, t }}

@@ -143,6 +143,38 @@ SELECT is(pg_temp.left5000(), 18000::numeric, 'PO09 the cloud''s copy of the bil
 SET LOCAL app.origin = 'cloud';
 UPDATE public.business SET sync_type = 'cloud' WHERE id = 901;
 
+-- ---------------------------------------------------------------- PO11 (R, A, F): a tap's key gives back its own try only (0314)
+-- the same key with another choice, amount, provider or place is refused and saves nothing; before, a "Try again" with another
+-- provider got the first try back, and the cloud function started it with the new provider while the try named the old
+UPDATE public.customer_online_payment SET status = 'failed', failure_reason = 'test' WHERE id_business = 901 AND status = 'pending';
+SELECT is(pg_temp.pay(format('SELECT public.save_payment_gateway(901, %s, %L, %L::jsonb, true, gen_random_uuid(), %L)',
+  (SELECT id FROM public.staff WHERE id_business = 901 AND is_admin), 'qicard', '{"terminal_id":"237984","username":"paymentgatewaytest"}', 'word')), 'ok',
+  'PO11 setup: 901 saves Qi Card');
+SELECT atk.allowed(atk.owner(901), $$SELECT public.set_payment_gateway_enabled('qicard', true)$$, 'PO11 setup: and switches it on');
+SELECT gen_random_uuid() AS k11 \gset
+CREATE FUNCTION pg_temp.tap(p_key uuid, p_b bigint, p_choice text, p_amount numeric, p_provider text) RETURNS text LANGUAGE sql AS
+  $f$ SELECT format('SELECT public.start_online_payment(%L, %s, %L, %s, %L)', p_key, p_b, p_choice, COALESCE(p_amount::text, 'NULL'), p_provider) $f$;
+SELECT (atk.val(atk.cust(atk.c(5)), pg_temp.tap(:'k11', 901, 'custom', 1000, 'zaincash')) ->> 'id')::bigint AS t11 \gset
+SELECT is((SELECT count(*) FROM public.customer_online_payment WHERE id_business = 901 AND status = 'pending'), 1::bigint, 'PO11 c5''s first tap: one try');
+SELECT is((atk.val(atk.cust(atk.c(5)), pg_temp.tap(:'k11', 901, 'custom', 1000, 'zaincash')) ->> 'id')::bigint, :t11::bigint,
+  'PO11 "Try again" with the same: the same try');
+SELECT atk.refused(atk.cust(atk.c(5)), pg_temp.tap(:'k11', 901, 'custom', 1000, 'qicard'), 'REQUEST_KEY_REUSED', 'PO11 the same tap with Qi Card instead');
+SELECT atk.refused(atk.cust(atk.c(5)), pg_temp.tap(:'k11', 901, 'custom', 2000, 'zaincash'), 'REQUEST_KEY_REUSED', 'PO11 the same tap with another amount');
+SELECT atk.refused(atk.cust(atk.c(5)), pg_temp.tap(:'k11', 901, 'full', NULL, 'zaincash'), 'REQUEST_KEY_REUSED', 'PO11 the same tap with another choice');
+SELECT atk.refused(atk.cust(atk.c(1)), pg_temp.tap(:'k11', 901, 'custom', 1000, 'zaincash'), 'REQUEST_KEY_REUSED', 'PO11 another customer with the same key');
+SELECT atk.refused(atk.cust(atk.c(5)), pg_temp.tap(:'k11', 902, 'custom', 1000, 'zaincash'), 'REQUEST_KEY_REUSED',
+  'PO11 (A) the same key at another place: never this place''s try back');
+SELECT is((SELECT count(*) FROM public.customer_online_payment WHERE id_business = 901 AND status = 'pending'), 1::bigint, 'PO11 every refusal saved nothing');
+-- a try made before 0314 (or over 2 days ago) has no request_key row: its key gives it back only at the same place, with the
+-- same provider
+DELETE FROM public.request_key WHERE id_business = 901 AND request_key = :'k11'::uuid;
+SELECT atk.refused(atk.cust(atk.c(5)), pg_temp.tap(:'k11', 901, 'custom', 1000, 'qicard'), 'REQUEST_KEY_REUSED', 'PO11 an older try''s key with another provider');
+SELECT atk.refused(atk.cust(atk.c(5)), pg_temp.tap(:'k11', 902, 'custom', 1000, 'zaincash'), 'REQUEST_KEY_REUSED', 'PO11 (A) an older try''s key at another place');
+SELECT is((atk.val(atk.cust(atk.c(5)), pg_temp.tap(:'k11', 901, 'custom', 1000, 'zaincash')) ->> 'id')::bigint, :t11::bigint,
+  'PO11 an older try''s key, same place and provider: the same try');
+SELECT is((atk.val(atk.cust(atk.c(5)), pg_temp.tap(:'k11', 901, 'custom', 1000, 'zaincash')) ->> 'id')::bigint, :t11::bigint,
+  'PO11 and again, now from its request_key row');
+
 -- ---------------------------------------------------------------- PO10: guards
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('fasolya_payments', p.oid, 'EXECUTE')

@@ -1,0 +1,186 @@
+// cloud/functions/payment-gateway/handler.ts — what the payment-gateway cloud function does with a request (ONLINE PAYMENT
+// GATEWAY RULE): the one place that touches a business's payment secret, for ZainCash, FastPay and Qi Card alike (gateway.ts:
+// one shape for the three). index.ts gives it the cloud's database and the project's settings; the tests give it the
+// development copy of the cloud database (shared/services/supabase/dev-cloud.int.ts), so they send real requests to this code.
+// The owner's Settings page sends a provider's logins here; it checks the owner
+// with their own login (payment_gateway_owner: the owner's email login, at any time; never the POS login), asks the provider
+// whether they work, and only if it accepts them puts the secret in the project's Vault and saves the account
+// (save_payment_gateway, as the role fasolya_payments) in one transaction. "Test connection" checks the saved logins again
+// and records the answer (record_payment_gateway_test); a refusal switches online payment off. The secret is never sent
+// back: the owner sees only its last 4 characters.
+//   {action: "save", provider, testMode, settings: {client_id} | {store_id} | {terminal_id, username}, secret?} → {ok: true, is_enabled}
+//   {action: "test", provider}                                                                              → {test_passed, is_enabled}
+// A seated customer's "Pay online" (0296), with the customer's own login:
+//   {action: "start", idBusiness, choice: "full" | "mine" | "custom", amount?, requestKey, language, provider}
+//       → {id, amount, redirect_url}: start_online_payment works out the amount; the try's own provider starts the payment; the
+//         app sends the customer to redirect_url (the provider's page), which sends them back to <place>/table/?paid=<id>
+//   {action: "confirm", idBusiness, id} → {status}: never trusting the way back, it asks the provider about the try and records the
+//         answer (finish_online_payment, as fasolya_payments): paid goes on the bill
+// Test payments (a provider's test server) only where testPaymentsAllowed says (the development project, this computer): on
+// production a test account is never saved, checked or used (TEST_PAYMENTS_OFF; a customer gets PAYMENTS_UNAVAILABLE).
+import { allowedOrigin } from "../customer-api/api.ts";
+import { readAccount } from "./account.ts";
+import type { Db, Query } from "./db.ts";
+import { finishTry, logFailure } from "./finish.ts";
+import { baseOf, checkAccount, dbCode, last4, paymentStatus, readAsk, startPayment, vaultName, type Account, type LiveUrls,
+  type ProviderName } from "./gateway.ts";
+
+const SITE = "https://go.fasolya.com";
+
+/** The project the function runs on: its database, its address and public key, the live servers set on it (ZAINCASH_LIVE_URL,
+ *  QICARD_LIVE_URL), and whether it takes test payments (testPaymentsAllowed). */
+export type Project = { db: Db; url: string; anon: string; live: LiveUrls; testPayments: boolean };
+
+type Owner = { id_business: number; id_staff: number; secret_id: string | null; is_test_mode: boolean | null };
+
+export function paymentGateway({ db, url, anon, live, testPayments }: Project): (req: Request) => Promise<Response> {
+  // a business's account with one provider, with its secret (account.ts; never sent anywhere but to that provider)
+  const account = (idBusiness: number, provider: ProviderName) => readAccount(db, idBusiness, provider);
+  /** The provider's server for an account, or null: none saved, its live server not known yet, or a test account where test
+   *  payments are off (production). */
+  const serverOf = (a: Account | undefined) => (a && (!a.testMode || testPayments) ? baseOf(a, live) : null);
+  const asPayments = <T,>(run: (q: Query) => Promise<T>) => db.begin(async (q) => {
+    await q("SET LOCAL ROLE fasolya_payments");
+    return await run(q);
+  });
+
+  return async (req) => {
+    const origin = allowedOrigin(req.headers.get("origin"));
+    const cors: Record<string, string> = origin
+      ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-client-info",
+          "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" }
+      : {};
+    const reply = (status: number, body: object) =>
+      new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    if (req.method !== "POST") return reply(405, { code: "INVALID_VALUE" });
+    if (Number(req.headers.get("content-length") ?? 0) > 4096) return reply(413, { code: "INVALID_VALUE" });
+    const authorization = req.headers.get("authorization");
+    if (!authorization) return reply(401, { code: "NO_PERMISSION" });
+    const ask = readAsk(await req.json().catch(() => null));
+    if (!ask) return reply(400, { code: "INVALID_VALUE" });
+
+    // the caller's own login, passed on: the database checks who it is, as on a direct call; its refusal's code is passed back
+    const asCaller = async <T,>(fn: string, args: object): Promise<{ ok: true; body: T } | { ok: false; status: number; code: string }> => {
+      const r = await fetch(`${url}/rest/v1/rpc/${fn}`, { method: "POST",
+        headers: { apikey: anon, authorization, "content-type": "application/json" }, body: JSON.stringify(args) });
+      if (r.ok) return { ok: true, body: await r.json() as T };
+      let code = "NO_PERMISSION";
+      try { code = (JSON.parse((await r.json() as { details?: string }).details ?? "{}") as { code?: string }).code ?? code; } catch { /* keep */ }
+      return { ok: false, status: r.status === 401 ? 401 : r.status === 403 ? 403 : 400, code };
+    };
+
+    if (ask.action === "start" || ask.action === "confirm") {
+      try {
+        if (ask.action === "start") {
+          const started = await asCaller<{ id: number; amount: string | number; slug: string }>("start_online_payment",
+            { p_request_key: ask.requestKey, p_id_business: ask.idBusiness, p_choice: ask.choice, p_amount: ask.amount, p_provider: ask.provider });
+          if (!started.ok) return reply(started.status, { code: started.code });
+          const { id, slug } = started.body, amount = Number(started.body.amount);
+          // the try as saved, with its own provider: a "Try again" gives back the first tap's try, and it is started (and later
+          // asked about) with the provider it was saved with, never the one this request names (0314 also refuses another one)
+          const [row] = await db.query(`SELECT p.provider_ref, p.status, g.provider FROM public.customer_online_payment p
+              JOIN public.business_payment_gateway g ON g.id_business = p.id_business AND g.id = p.id_business_payment_gateway
+             WHERE p.id_business = $1 AND p.id = $2`, [ask.idBusiness, id]);
+          // the customer's own earlier tap, not someone else at the table: it ended (a new tap starts a new try), or it already
+          // reached the provider's page, which cannot be given twice (the customer waits for it)
+          if (row?.status === "failed" || row?.status === "cancelled") return reply(409, { code: "PAYMENT_TRY_FAILED" });
+          if (!row || row.provider_ref || row.status !== "pending") return reply(409, { code: "PAYMENT_STARTED" });
+          const provider = row.provider as ProviderName;
+          const fail = (reason: string) => asPayments((q) => q("SELECT public.finish_online_payment($1, $2, false, $3)", [ask.idBusiness, id, reason]));
+          const acc = await account(ask.idBusiness, provider);
+          const base = serverOf(acc);
+          if (!acc || !base) { await fail(`${provider} is not set up`); return reply(503, { code: "PAYMENTS_UNAVAILABLE" }); }
+          const back = `${origin ?? SITE}/${slug}/table/?paid=${id}`;
+          const z = await startPayment(acc, base, { idBusiness: ask.idBusiness, id, amount, language: ask.language, backUrl: back,
+            notificationUrl: `${url}/functions/v1/payment-gateway` });
+          if (typeof z === "string") { await fail(z); return reply(502, { code: "GATEWAY_UNREACHABLE" }); }
+          await asPayments((q) => q("SELECT public.set_online_payment_ref($1, $2, $3)", [ask.idBusiness, id, z.ref]));
+          return reply(200, { id, amount, redirect_url: z.redirectUrl });
+        }
+        const mine = await asCaller<{ status: string; provider_ref: string | null; provider: ProviderName | null }>("my_online_payment",
+          { p_id_business: ask.idBusiness, p_id: ask.id });
+        if (!mine.ok) return reply(mine.status, { code: mine.code });
+        if (mine.body.status !== "pending" || !mine.body.provider_ref) return reply(200, { status: mine.body.status });
+        const acc = await account(ask.idBusiness, mine.body.provider ?? "zaincash");
+        const base = serverOf(acc);
+        if (!acc || !base) return reply(503, { code: "PAYMENTS_UNAVAILABLE" });
+        const z = await paymentStatus(acc, base, mine.body.provider_ref);
+        if (!z) return reply(502, { code: "GATEWAY_UNREACHABLE" });
+        if (z.state === "pending") return reply(200, { status: "pending" });
+        // not recorded (a database error, logged): the try stays waiting and the sweep records it within a minute (0303)
+        return reply(200, { status: (await finishTry(db, ask.idBusiness, ask.id, z.state === "paid", z.status, "api")) ?? "pending" });
+      } catch (e) {
+        const code = dbCode(e);
+        await logFailure(db, { idBusiness: ask.idBusiness, source: "api", code, error: e,
+          details: { function: "payment-gateway", action: ask.action }, severity: "critical",
+          ...(ask.action === "confirm" ? { table: "customer_online_payment", id: ask.id } : {}) });
+        return code ? reply(400, { code }) : reply(500, { code: "PAYMENTS_UNAVAILABLE" });
+      }
+    }
+
+    let idBusiness = 0;   // known once the owner is
+    try {
+      // the caller's own login, checked by the database: only the business's owner, with their email login (0310: at any time)
+      const who = await asCaller<Owner>("payment_gateway_owner", { p_provider: ask.provider });
+      if (!who.ok) return reply(who.status === 401 ? 401 : 403, { code: who.code });
+      const owner = who.body;
+      idBusiness = owner.id_business;
+
+      const saved = owner.secret_id ? await account(owner.id_business, ask.provider) : undefined;
+
+      if (ask.action === "test") {
+        if (!saved) return reply(404, { code: "NOT_FOUND" });
+        if (saved.testMode && !testPayments) return reply(400, { code: "TEST_PAYMENTS_OFF" });
+        const base = baseOf(saved, live);
+        if (!base) return reply(503, { code: "GATEWAY_LIVE_UNAVAILABLE" });
+        const check = await checkAccount(saved, base);
+        if (check === "unreachable") return reply(502, { code: "GATEWAY_UNREACHABLE" });
+        const [row] = await asPayments((q) => q("SELECT public.record_payment_gateway_test($1, $2, $3) AS r", [owner.id_business, ask.provider, check === "ok"]));
+        return reply(200, row.r as object);
+      }
+
+      // production takes no test payments: an account on a provider's test server is never saved there
+      if (ask.testMode && !testPayments) return reply(400, { code: "TEST_PAYMENTS_OFF" });
+      const secret = ask.secret ?? saved?.secret ?? null;
+      if (!secret) return reply(400, { code: "SECRET_REQUIRED" });
+      const trying: Account = { provider: ask.provider, settings: ask.settings, secret, testMode: ask.testMode };
+      const base = baseOf(trying, live);
+      if (!base) return reply(503, { code: "GATEWAY_LIVE_UNAVAILABLE" });
+      const check = await checkAccount(trying, base);
+      if (check === "refused") return reply(422, { code: "GATEWAY_REFUSED" });
+      if (check === "unreachable") return reply(502, { code: "GATEWAY_UNREACHABLE" });
+
+      // the provider accepted them: the secret into the Vault and the account saved, in one transaction (both, or neither)
+      const save = () => db.begin(async (q) => {
+        let secretId = owner.secret_id;
+        if (ask.secret && secretId) {
+          await q("SELECT vault.update_secret($1::uuid, $2)", [secretId, ask.secret]);
+        } else if (ask.secret) {
+          const name = vaultName(owner.id_business, ask.provider);
+          const [old] = await q("SELECT id FROM vault.secrets WHERE name = $1", [name]);   // left by a save whose row was refused
+          if (old) { secretId = old.id as string; await q("SELECT vault.update_secret($1::uuid, $2)", [secretId, ask.secret]); }
+          else secretId = (await q("SELECT vault.create_secret($1, $2, 'Fasolya: a business''s payment secret') AS id", [ask.secret, name]))[0].id as string;
+        }
+        await q("SET LOCAL ROLE fasolya_payments");
+        const [row] = await q("SELECT public.save_payment_gateway($1, $2, $3, $4::jsonb, $5, $6::uuid, $7) AS r",
+          [owner.id_business, owner.id_staff, ask.provider, JSON.stringify(ask.settings), ask.testMode, secretId, last4(secret)]);
+        return row.r as { is_enabled: boolean };
+      });
+      let done: { is_enabled: boolean };
+      try { done = await save(); } catch (e) {
+        // two saves at the same moment both made the Vault secret: the second finds it the next time
+        if ((e as { code?: string }).code !== "23505") throw e;
+        done = await save();
+      }
+      return reply(200, { ok: true, is_enabled: done.is_enabled });
+    } catch (e) {
+      const code = dbCode(e);
+      await logFailure(db, { idBusiness, source: "api", code, error: e,
+        details: { function: "payment-gateway", action: ask.action, provider: ask.provider }, severity: "warning" });
+      if (code) return reply(code === "NO_PERMISSION" ? 403 : 400, { code });
+      return reply(500, { code: "PAYMENTS_UNAVAILABLE" });
+    }
+  };
+}
