@@ -45,7 +45,7 @@ export function PhotoWindow({ t, language, s, touch }: P) {
   const name = p ? pickText(p.name, language) : "";
   return (
     <Modal help={null} open={s.win?.kind === "photos"} onClose={s.close} title={name} icon={Images} context={billTitle(t, language, s)}
-      closeLabel={t("close")} origin={s.origin} wide
+      closeLabel={t("close")} origin={s.origin}
       footer={p && <div className={styles.photoFoot}>
         <span className="numeric">{money(p.price ?? 0, cur, language)}</span>
         {n > 0 ? <CartStepper t={t} language={language} s={s} idProduct={p.id} quantity={n} />

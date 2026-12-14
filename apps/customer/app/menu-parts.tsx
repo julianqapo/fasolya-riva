@@ -379,7 +379,7 @@ function PhotoWindow({ t, lang, o }: P) {
   const name = word(d.name, lang);
   const urls = d.photos.map((x) => o.photos[x]).filter(Boolean);
   return (
-    <Modal open={!!o.viewer} onClose={o.closePhotos} title={name} icon={Images} context={p.name} closeLabel={t("close")} wide help={{ of: menuWindows.windows.photos, t }}
+    <Modal open={!!o.viewer} onClose={o.closePhotos} title={name} icon={Images} context={p.name} closeLabel={t("close")} help={{ of: menuWindows.windows.photos, t }}
       footer={<div className={styles.bigFoot}><span className={styles.price}>{money(d.price, p.currency, lang)}</span><Amount t={t} o={o} id={d.id} name={name} /></div>}>
       <PhotoSlides key={`${v!.id}:${v!.index}`} urls={urls} start={v!.index} name={name} big />
     </Modal>

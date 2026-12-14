@@ -15,11 +15,12 @@
 .dots i { width: 6px; height: 6px; border-radius: 99px; background: var(--text-muted); opacity: 0.5;
   transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
 .dots i.on { opacity: 1; transform: scale(1.35); background: var(--accent-primary); }
-/* the big view: the photo as large as the window allows, whole (never cropped), sliding the same way */
+/* the big view: a square as wide as the window, as the photos are square (the photo editor crops them so), so no empty
+   sides; on a short screen the square shrinks to the screen's height, centred. A photo of another shape (made before the
+   editor) fills the square too, its edges cut, as on the menu's card: never a band of empty colour around it. */
 .bigSlides { display: flex; flex-direction: column; gap: 12px; }
-.bigSlides .slides { height: clamp(220px, 58dvh, 620px); border-radius: 14px; background: var(--bg-canvas); }
+.bigSlides .slides { width: min(100%, 62dvh); aspect-ratio: 1; height: auto; margin-inline: auto; border-radius: 14px; background: var(--bg-canvas); }
 .bigSlides .slide { cursor: default; }
-.bigSlides .slide img { object-fit: contain; }
 .nav { position: relative; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 99px; background: var(--bg-canvas);
   color: var(--text-primary); cursor: pointer; transition: opacity var(--dur-base) var(--ease-out); }
 .nav:disabled { opacity: 0.35; cursor: default; }

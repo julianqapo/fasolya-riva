@@ -310,7 +310,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   sits beside its tools, on a narrow one over them (a container query).
 - `PhotoSlides` (owner, 2026-12-13): a dish's photos side by side, slid by swiping (scroll snap) or with Previous and Next
   (and the arrow keys), with a dot for each photo; RTL slides the other way. Given `onOpen`, each photo is a button
-  (`dish-photo`) that opens them big; with `big` it is the big view inside a window. Used by the customer menu and the
+  (`dish-photo`) that opens them big; with `big` it is the big view inside a window: a square as wide as the normal window
+  (440px), shrinking to 62% of a short screen's height, each photo filling it with its corners rounded (owner, 2026-12-13:
+  the wide window left empty sides around a square photo). Used by the customer menu and the
   staff Bill, so a dish's photos look and slide the same in both apps (STRICT SCREEN RULES 28); its words are the shared
   `photos.*`. Why shared: the Bill needed the customer menu's slider, and a copy would drift.
 - `ViewSwitch` (owner, 2026-12-13): the List / Cards switch of a menu (`menu-view`), two icons in Apple's segmented strip;

@@ -25,8 +25,8 @@ kitchen, what was paid, what is left, and closing it.
   **List or cards** (owner, 2026-12-13): the switch at the end of the section chips (shared `ViewSwitch`, remembered on the
   device, rows by default) shows the dishes as cards instead: each dish's main photo big and square, its name and price
   under it. Why: a waiter wants to see the dish clearly, and rows keep three times as many on screen; each picks.
-  **A photo opens big:** tapping a dish's photo, in either view, opens a window with all of its photos (shared
-  `PhotoSlides`): swipe, the arrows or the keyboard's arrows, a dot per photo, and at its foot the price with **Add to
+  **A photo opens big:** tapping a dish's photo, in either view, opens a window just as big as its square photo, with
+  rounded corners, holding all of its photos (shared `PhotoSlides`): swipe, the arrows or the keyboard's arrows, a dot per photo, and at its foot the price with **Add to
   bill**, or − and + once the dish is under Not sent yet. Tapping the dish's name and price still adds it; a dish without
   a photo shows its icon, and tapping it adds the dish. Why the photo is its own button: a waiter who only wanted to look
   must not put a dish on the bill. A tap on the name puts one under **Not sent

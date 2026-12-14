@@ -103,6 +103,12 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-13, the big photo window as big as its square photo (owner): `ui-sweep.js` on the staff Bill 12128 (rows and cards,
+the photo window open from each) at 360×600, 390×844, 768×1024, 1024×768, 1180×820, 1366×600 and 1920×1080 in Arabic and
+390×844, 1024×768 in English, and on the customer menu (riva-test) at 360×600, 375×667, 390×844, 768×1024, 1024×768,
+1180×820, 1366×600, 1440×900 and 1920×1080 in Arabic: no fault; the photo is a square of 326 to 406px in a window 34px
+wider, 372px at 1366×600. Not checked: light theme, the customer menu in English.
+
 2026-12-13, the Bill's list / cards switch and the big photo window, and the customer menu on the shared `PhotoSlides` and
 `ViewSwitch` (owner): `ui-sweep.js` on bill 11072 (Riva Test Restaurant; Grilled chicken has 3 photos), rows and cards, each
 with its photo window open, at 360×600, 375×667, 375×812, 390×844, 430×932, 768×1024, 820×1180, 1024×768, 1180×820,
