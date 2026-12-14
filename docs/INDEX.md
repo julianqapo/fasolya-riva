@@ -52,7 +52,7 @@ Built exactly as the customer studio's Fresh layout (owner, 2026-11-27); the fra
 - [Your table](customer/[slug]/(restaurant)/table/README.md) — seated at a restaurant: Menu, Bill, Gifts and Chat tabs
 - [Orders](customer/orders/README.md) — your orders on their way and where each one is now
 - [History](customer/orders/history/README.md) — every closed bill you were on, newest first: paid / unpaid (your own debt), days, and a QR code staff scan
-- [Account](customer/account/README.md) — photo, name, nickname, theme, language, phones, addresses, debts, blocks, delete
+- [Account](customer/account/README.md) — photo (placed in the photo editor), name, nickname, theme, language, phones, addresses, debts, blocks, delete
 
 The top-level pages use only names already on the reserved list (sql/RULES.md: SLUG RULE: login, account, orders), so
 no business link can hide them. Built for restaurants (the list above); hotels, clinics and shops later (pending-issues.md).
@@ -79,7 +79,7 @@ Add one line per component: `- [Name](shared/ui/<component>.md) — what it does
 - [Motion tokens and base styles](shared/ui/motion.md) — every duration and easing, the font, page colors and the 0.25s theme change
 - [Languages and direction](shared/ui/i18n.md) — the four languages, right to left, the translate function with type words, money and dates, the key check
 - [Test checklist](shared/ui/test-checklist.md) — what every screen must pass: automatic checks, themes, layouts, languages, motion, accessibility, failures; and its last run
-- [Components and providers](shared/ui/components.md) — the shell (Blanc side menu, Apple top bar, phone tab bar, Install app), the install guide and banner, the offline screen and New version ready, Tile strip (segmented switch), the user card's look window, Modal (light opening, modals on top), Notifications (the bell's cards), Table (sorts by its headings, 50 rows at a time, loaded of total, pages joined once each by joinPage), Help button, Help panel (the movable "How do I…?" help, docked beside an open window by help-dock), Button, Back link, Search field, Checkbox, Section title, Icon, Monogram badge, Panel (scrolls inside, collapses), Input, Password rules (the ticking password checklist), Progress bar (percentage and time left), StatusPill, AnimatedNumber, ListRow, Toast, Skeleton, Tilt; the photo editor maths (photo-edit.ts); appearance, language, reduce-animations and screen-size providers
+- [Components and providers](shared/ui/components.md) — the shell (Blanc side menu, Apple top bar, phone tab bar, Install app), the install guide and banner, the offline screen and New version ready, Tile strip (segmented switch), the user card's look window, Modal (light opening, modals on top), Notifications (the bell's cards), Table (sorts by its headings, 50 rows at a time, loaded of total, pages joined once each by joinPage), Help button, Help panel (the movable "How do I…?" help, docked beside an open window by help-dock), Button, Back link, Search field, Checkbox, Section title, Icon, Monogram badge, Panel (scrolls inside, collapses), Input, Password rules (the ticking password checklist), Progress bar (percentage and time left), StatusPill, AnimatedNumber, ListRow, Toast, Skeleton, Tilt; Photo editor (crop, turn, looks: the Menu's photos and the customer's own) and its maths (photo-edit.ts); appearance, language, reduce-animations and screen-size providers
 
 ## Services (`shared/services/`)
 

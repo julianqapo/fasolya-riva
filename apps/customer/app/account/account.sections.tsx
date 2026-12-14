@@ -5,13 +5,14 @@
 // row opens (the shared Modal). Props in, callbacks out; no data access.
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { useRef } from "react";
-import { BellRing, ChevronRight, ChevronLeft, Download, Globe, Mail, MailCheck, MapPin, MessageCircle, Phone, ScanFace, Sun, Trash2, UserRound, Wallet, LogOut } from "lucide-react";
+import { BellRing, ChevronRight, ImagePlus, ChevronLeft, Download, Globe, Mail, MailCheck, MapPin, MessageCircle, Phone, ScanFace, Sun, Trash2, UserRound, Wallet, LogOut } from "lucide-react";
 import { Button } from "../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Checkbox } from "@fasolya/ui/components/Checkbox";
 import { Input } from "@fasolya/ui/components/Input";
 import { Modal } from "@fasolya/ui/components/Modal";
+import { PhotoEditor } from "@fasolya/ui/components/PhotoEditor";
 import { Switch } from "@fasolya/ui/components/Switch";
 import { LANGUAGES, type Language } from "@fasolya/ui/i18n";
 import { Avatar } from "../avatar.tsx";
@@ -121,7 +122,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
     <>
       <Modal open={s.win === "profile"} onClose={s.close} title={t("your_profile")} icon={UserRound} context={t("title")} closeLabel={close} help={null}
         footer={<>{me.photoChoice !== "none" && <Button touch data-help="obvious" loading={s.busy} onClick={() => void s.setPhoto("none")}>{t("remove_photo")}</Button>}
-          <Button touch variant="primary" data-help="obvious" onClick={() => file.current?.click()}>{t("choose_photo")}</Button></>}>
+          <Button touch variant="primary" data-help="photo-choose" onClick={() => file.current?.click()}>{t("choose_photo")}</Button></>}>
         <div className={ui.form}>
         <div className={styles.photo}>
           <Avatar profile={me} url={photoUrl} size="huge" />
@@ -135,6 +136,16 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
           </button>
         </div>
         {err}
+        </div>
+      </Modal>
+
+      <Modal open={s.win === "photo"} onClose={s.close} title={t("photo_title")} icon={ImagePlus} context={t("your_profile")} closeLabel={close} help={null}
+        back={{ label: t("your_profile"), onBack: () => s.open("profile") }} wide
+        footer={<Button touch variant="primary" data-help="photo-save" loading={s.busy} disabled={!s.picked} onClick={() => void s.savePhoto()}>{t("save_photo")}</Button>}>
+        <div className={ui.form}>
+          {s.picked && <PhotoEditor src={s.picked.preview} w={s.picked.size.w} h={s.picked.size.h} edit={s.picked.edit} onEdit={s.editPhoto}
+            touch onPick={(f) => { if (f) void s.pickPhoto(f); }} />}
+          {err}
         </div>
       </Modal>
 

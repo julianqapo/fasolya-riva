@@ -33,6 +33,8 @@ function partIds(tags: FoundTag[], view: string): string[] {
   if (has(/^(Table|SortPicker|PageEnd)$/)) out.push(tableHelp.id);
   if (has(/^(AppShell|StaffShell)$/)) out.push(sidebarHelp.id, installHelp.id);
   if (has(/^StaffShell$/)) out.push(signOutHelp.id);
+  // the photo editor (PhotoEditor.tsx) draws its turn, look and Other photo buttons itself: each page using it lists them
+  if (has(/^PhotoEditor$/)) out.push("photo-turn", "photo-look", "photo-choose");
   if (view.startsWith("apps/customer/")) for (const [part, ids] of Object.entries(CUSTOMER_PARTS)) if (has(new RegExp(`^${part}$`))) out.push(...ids);
   return out;
 }

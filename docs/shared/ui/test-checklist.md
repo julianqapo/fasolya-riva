@@ -103,6 +103,13 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-13, the customer's Place your photo (the shared photo editor, owner): `ui-sweep.js` on Account → Your photo → Choose
+photo with a picked 900×1600 photo, both tabs (Looks, Adjust), signed in on the development cloud, at 360×600, 375×667,
+375×812, 390×844, 430×932, 768×1024, 820×1180, 1024×768, 1180×820, 1280×800, 1366×600, 1440×900 and 1920×1080 in Arabic,
+and 360×600, 375×667, 390×844, 768×1024, 1024×768, 1366×600, 1440×900 and 1920×1080 in English: no fault. Back returns to
+Your photo. The sweep first reported the crop square as squashed by a tall photo (a crop on purpose); it now skips a box
+holding a placed picture (data-rests-moved). Not saved (the account's own picture kept; saving is the same renderEdit the
+Menu's check saved), not checked: light theme, a real finger's pinch.
 2026-12-13, the Menu's photo editor (owner): `ui-sweep.js` on Add photo with a picked 1600×900 photo, both tabs (Looks,
 Adjust), signed in on the development cloud, at 360×600, 375×667, 375×812, 390×844, 430×932, 768×1024, 820×1180, 1024×768,
 1180×820, 1280×800, 1366×600 and 1920×1080 in Arabic, and 360×600, 375×667, 390×844, 768×1024, 1180×820, 1366×600 and

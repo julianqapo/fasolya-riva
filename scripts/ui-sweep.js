@@ -59,7 +59,9 @@
     if (c.display === "none" || c.visibility === "hidden") continue;
     const r = e.getBoundingClientRect();
     if (!r.width && !r.height) continue;
-    if (/hidden|clip/.test(c.overflowY) && e.children.length && e.scrollHeight > e.clientHeight + 2) out.squash.push(`${name(e)} ${e.clientHeight}<${e.scrollHeight}`);
+    // a crop square holds a photo larger than itself on purpose: the photo editor's picture placed by its matrix
+    // (data-rests-moved, PhotoEditor.tsx; a tall photo was reported squashed, 2026-12-13)
+    if (/hidden|clip/.test(c.overflowY) && e.children.length && !e.querySelector(":scope > [data-rests-moved]") && e.scrollHeight > e.clientHeight + 2) out.squash.push(`${name(e)} ${e.clientHeight}<${e.scrollHeight}`);
     // a word kept only for screen readers is clipped to 1px on purpose (the password rules' "missing", 2026-12-07)
     if (/hidden|clip/.test(c.overflowX) && e.clientWidth > 1 && e.textContent.trim() && e.scrollWidth > e.clientWidth + 2) out.cut.push(`${name(e)} w${e.clientWidth}<${e.scrollWidth}`);
     if (e.matches("button,a,input,select,[role=radio],h1,h2") && (r.bottom > H + 1 || r.right > W + 1 || r.left < -1) && !inScroller(e)) out.off.push(name(e));

@@ -37,6 +37,11 @@ heights and looked unplanned; a third card under one column left a hole beside i
   customer who wants a quiet evening keeps their nickname for gift wishes and is still left alone. Rows as designed: icons as tall as the words, small grey values and arrows,
   Theme with the sun icon, Delete my account and Log out in red, each with its icon (the door for Log out, as iOS's own Sign Out is red). The card at the top opens Your photo as
   designed (the photo, Remove photo, Choose photo); its name row opens Your name (name and nickname, Back to the photo).
+  **Choose photo** picks one from the device, then opens **Place your photo** (owner, 2026-12-13; Back to Your photo): the
+  shared photo editor (`PhotoEditor`, the same as the staff Menu's Add photo): drag it into the square, zoom, turn, mirror,
+  a look or light, contrast and colour, then **Save photo**, which draws the edit, makes it a small WebP and saves it as
+  their own photo (CUSTOMER PHOTO RULE). Why: a selfie taken sideways or too far away showed as a tilted speck in the round
+  picture. Example: Lana's photo came out on its side; she turns it once and moves her face into the square before saving.
 - **Sign-in** (PASSKEY SIGN-UP RULE): **Face ID and fingerprint** opens the phones that sign in to this account (Supabase
   Auth's passkeys, never a column of ours), each with when it was added and last used, **Remove** on each, and **Add this
   phone** (hidden where the browser cannot make passkeys, or while Face ID sign-in is off on the project). One account

@@ -1,5 +1,6 @@
 // apps/customer/app/account/account.logic.ts — Account: the customer's own details and choices, kept on their account so
-// they follow them to any device. Their picture (Fasolya's illustration, their own photo made small WebP first, or none:
+// they follow them to any device. Their picture (Fasolya's illustration, their own photo turned, cropped and coloured in
+// the shared photo editor, then made small WebP, or none:
 // CUSTOMER PHOTO RULE), name and nickname (update_my_profile), theme (light, dark, automatic) and language, the phones
 // and addresses a delivery uses (the city from the city list: CITY LIST RULE), the debts a place asks them to confirm
 // (DEBT CONFIRMATION RULE; a "confirm this debt" notification opens /account?window=debts), notifications on this device
@@ -14,7 +15,7 @@ import { useCustomerServices } from "@fasolya/services/customer-services";
 import { DbError, errorCode } from "@fasolya/services/errors";
 import type { Address, Contact, Debt, Passkey } from "@fasolya/services/customer";
 import { useToast } from "@fasolya/ui/components/Toast";
-import { toWebp } from "@fasolya/ui/to-webp";
+import { NO_EDIT, clamp, renderEdit, type PhotoEdit } from "@fasolya/ui/photo-edit";
 import { useAppearance } from "@fasolya/ui/appearance";
 import { useLanguage } from "@fasolya/ui/language";
 import type { Language } from "@fasolya/ui/i18n";
@@ -30,7 +31,7 @@ const KNOWN = ["OFFLINE", "TIMEOUT", "INVALID_VALUE", "NOT_FOUND", "NO_PERMISSIO
   "EMAIL_TAKEN", "CODE_TOO_SOON", "EMAIL_LIMIT", "WRONG_CODE", "CODE_REQUIRED", "FIELDS_REQUIRED", "LOGIN_BLOCKED", "EMAIL_NOT_CHANGED"];
 export const accountErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
-export type Window = null | "profile" | "name" | "language" | "phones" | "addresses" | "debts" | "blocks" | "delete" | "passkeys" | "email";
+export type Window = null | "profile" | "photo" | "name" | "language" | "phones" | "addresses" | "debts" | "blocks" | "delete" | "passkeys" | "email";
 
 export function useAccount(t: (k: string, v?: Record<string, string | number>) => string) {
   const { account, profile: profiles, auth, signIn } = useCustomerServices();
@@ -58,6 +59,11 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
   const [newEmail, setNewEmail] = useState("");
   const [emailCode, setEmailCode] = useState("");
   const sending = useRef(false);
+  // the photo picked, as it came (its size once read), its preview and the edit, until Save in the photo window; the edit
+  // is drawn into the saved file only at Save (photo-edit.ts renderEdit), so moving and turning stay instant
+  const [picked, setPicked] = useState<{ file: File; preview: string; size: { w: number; h: number }; edit: PhotoEdit } | null>(null);
+  // its preview link is let go when another photo is picked or the page closes
+  useEffect(() => () => { if (picked) URL.revokeObjectURL(picked.preview); }, [picked?.preview]);   // eslint-disable-line react-hooks/exhaustive-deps
   const appearance = useAppearance();
   const { language, setLanguage } = useLanguage();
   const push = useCustomerPush();
@@ -115,12 +121,25 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
       await profiles.update({ name: next.name, nickname: next.nickname, colorMode: next.colorMode });
       setProfile(next); setWin("profile");   // back to the photo window it was opened from
     }, "saved"),
+    picked,
+    /** A photo chosen on this device: read once to know it is a picture and its size, then the photo window opens on it. */
     pickPhoto: (file: File) => run(async () => {
-      if (!me) return;
-      const webp = await toWebp(file).catch((e: { code?: string }) => { throw new DbError(e?.code ?? "IMAGE_UNREADABLE"); });
-      if (webp.size > 1_048_576) throw new DbError("IMAGE_TOO_BIG");
+      const bitmap = await createImageBitmap(file).catch(() => { throw new DbError("IMAGE_UNREADABLE"); });
+      const size = { w: bitmap.width, h: bitmap.height };
+      bitmap.close();
+      setPicked({ file, preview: URL.createObjectURL(file), size, edit: NO_EDIT });
+      setWin("photo");
+    }),
+    /** Changes the edit of the photo picked, kept inside the photo (clamp). */
+    editPhoto: (change: (e: PhotoEdit, w: number, h: number) => PhotoEdit) =>
+      setPicked((p) => p && { ...p, edit: clamp(p.size.w, p.size.h, change(p.edit, p.size.w, p.size.h)) }),
+    /** Save in the photo window: the edit drawn and made small WebP, saved as their own photo, back to Your profile. */
+    savePhoto: () => run(async () => {
+      if (!me || !picked) return;
+      const webp = await renderEdit(picked.file, picked.edit).catch((e: { code?: string }) => { throw new DbError(e?.code ?? "IMAGE_UNREADABLE"); });
       const r = await account.setPhoto("own", webp);
       setProfile({ ...me, ...r });
+      setPicked(null); setWin("profile");
     }, "photo_saved"),
     setPhoto: (choice: "default" | "none") => run(async () => {
       if (!me) return;

@@ -1,8 +1,9 @@
 // shared/ui/photo-edit.ts — the photo editor's maths (owner, 2026-12-13): a menu photo is turned, flipped, cropped to the
 // square customers see it in (apps/customer/app/menu.module.css: aspect-ratio 1), zoomed, and given a look and light,
-// colour and contrast, all in the browser before it is saved. One matrix places the photo both in the window's preview
-// (a CSS transform) and on the canvas that is saved, so what is saved is exactly what was shown. Used by the Menu page
-// (apps/staff/app/(shared)/menu/menu.photos.ts). Then canvasToWebp makes it small (IMAGE SYNC RULE).
+// colour and contrast, all in the browser before it is saved; a customer's own photo the same way. One matrix places the
+// photo both in the window's preview (a CSS transform) and on the canvas that is saved, so what is saved is exactly what
+// was shown. Used by the shared PhotoEditor, the Menu page (apps/staff/app/(shared)/menu/menu.photos.ts) and Account
+// (apps/customer/app/account/account.logic.ts). Then canvasToWebp makes it small (IMAGE SYNC RULE).
 import { canvasToWebp, fitSize } from "./to-webp.ts";
 
 /** The looks offered, each a CSS filter (the canvas takes the same words, so preview and saved photo match). */
@@ -85,7 +86,7 @@ export function canFilter(): boolean {
 /** The square's size when saved: its own pixels, at most 1280 (never made bigger). */
 export const outSize = (w: number, h: number, e: PhotoEdit) => fitSize(Math.round(side(w, h, e)), 1).w;
 
-/** The edited photo as WebP, the size the menu needs. Throws IMAGE_UNREADABLE / IMAGE_TOO_BIG as toWebp does. */
+/** The edited photo as WebP, the size the menu needs. Throws IMAGE_UNREADABLE (not a picture, or no WebP) and IMAGE_TOO_BIG (canvasToWebp). */
 export async function renderEdit(file: Blob, e: PhotoEdit): Promise<Blob> {
   let bitmap: ImageBitmap;
   try { bitmap = await createImageBitmap(file); } catch { throw Object.assign(new Error("not a picture"), { code: "IMAGE_UNREADABLE" }); }

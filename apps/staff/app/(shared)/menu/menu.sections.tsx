@@ -24,7 +24,7 @@ import { UNITS, type MenuProduct, type SaleReason } from "@fasolya/services/menu
 import type { LocalText } from "@fasolya/services/text";
 import { errorKey, type MenuState } from "./menu.logic.ts";
 import styles from "./menu.module.css";
-import { PhotoEditor } from "./menu.photo-edit.tsx";
+import { PhotoEditor } from "@fasolya/ui/components/PhotoEditor";
 import { retryHelps } from "@fasolya/services/errors";
 import { BackLink } from "@fasolya/ui/components/BackLink";
 import { useViewOnly } from "@fasolya/ui/view-only";
@@ -251,7 +251,7 @@ function PhotoStrip({ t, s }: Pick<P, "t" | "s">) {
 }
 
 /** Adding a photo: one picked from this device, then turned, cropped and coloured in the editor before it is saved
- *  (ADD AND CHANGE IN A WINDOW; menu.photo-edit.tsx). */
+ *  (ADD AND CHANGE IN A WINDOW; the shared PhotoEditor). */
 export function AddPhotoWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const ph = s.photos;
   const a = ph.adding;
@@ -262,7 +262,7 @@ export function AddPhotoWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
         data-help="photo-save" onClick={() => void ph.saveAdd()}>{t("photo.save")}</Button></div>}>
       <div className={styles.form}>
         {a?.preview && a.size
-          ? <PhotoEditor t={t} src={a.preview} w={a.size.w} h={a.size.h} edit={a.edit} onEdit={ph.editPhoto} touch={touch}
+          ? <PhotoEditor src={a.preview} w={a.size.w} h={a.size.h} edit={a.edit} onEdit={ph.editPhoto} touch={touch}
               onPick={(f) => void ph.pickFile(f)} />
           : <>
               <p className={styles.hint}>{t("photo.add_hint")}</p>

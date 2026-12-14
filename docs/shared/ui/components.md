@@ -297,11 +297,18 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - In the browser (the design page, below), 2026-11-26: desktop, tablet portrait and phone; Arabic right to left and
   English left to right; the three themes and Automatic; the modal's light opening from its button, a modal on top,
   Escape closing the top one first; the help modal and its sub-modals; the phone menu sheet; no console errors.
-- `to-webp.ts` (`toWebp`, `fitSize`): makes a photo the person picked at most 1280px on its long side and WebP,
-  lowering its quality until it is under 300 KB (IMAGE SYNC RULE), before it is uploaded. Used by the Menu page's photos.
+- `to-webp.ts` (`canvasToWebp`, `fitSize`): makes a photo the person edited at most 1280px on its long side and WebP,
+  lowering its quality until it is under 300 KB (IMAGE SYNC RULE), before it is uploaded: `canvasToWebp` takes the photo
+  editor's canvas (`fitSize` gives the size), for the Menu's photos and the customer's own.
   Why: a 4 MB phone photo would be refused by the bucket (1 MB, WebP only) and load slowly on a customer's mobile data.
-  `canvasToWebp` does the same for a canvas already at its size (the photo editor's).
+- `PhotoEditor` (owner, 2026-12-13): the photo editor inside a window once a photo is picked, used by the staff Menu's Add
+  photo and the customer's profile photo (Account), so both look and work the same (STRICT SCREEN RULES 28): the photo in a
+  square (drag, pinch, scroll or the Zoom slider; arrows and + / - from a keyboard), Turn left, Turn right, Mirror, Start
+  over, Other photo, and Looks or Adjust (hidden where the canvas cannot filter). Props in (`src`, `w`, `h`, `edit`), callbacks
+  out (`onEdit`, `onPick`); its words are the shared `photo_edit.*`. Its buttons carry `photo-turn`, `photo-look` and
+  `photo-choose`: every page using it lists them in its help (help-check.test.ts, partIds). On a wide window the square
+  sits beside its tools, on a narrow one over them (a container query).
 - `photo-edit.ts` (`matrix`, `turn`, `flip`, `pan`, `clamp`, `filterOf`, `canFilter`, `renderEdit`; owner, 2026-12-13): the
-  Menu page's photo editor maths: a quarter turn, a mirror, a square crop with zoom 1–4, a look and light, contrast and
+  photo editor's maths: a quarter turn, a mirror, a square crop with zoom 1–4, a look and light, contrast and
   colour, drawn into a square of at most 1280px, then `canvasToWebp`. One matrix places the photo in the preview (a CSS
   transform) and on the saved canvas, so what is saved is what was shown. Tested in `photo-edit.test.ts`.

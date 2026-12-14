@@ -1,20 +1,23 @@
-// apps/staff/app/(shared)/menu/menu.photo-edit.tsx — the Menu page's photo editor, inside the Add photo window once a
-// photo is picked (owner, 2026-12-13): the photo in the square customers see it in (drag to move it, pinch, scroll or
-// slide to zoom), turn left or right, mirror, start over, and a look (Original, Warm, …) or the light, contrast and colour
-// sliders. The maths is shared/ui/photo-edit.ts, the same matrix the saved photo is drawn with, so what is shown is what
-// is saved. Props in, callbacks out; no data access.
+"use client";
+// shared/ui/components/PhotoEditor.tsx — the photo editor, inside a window once a photo is picked (owner, 2026-12-13): the
+// photo in a square (drag to move it, pinch, scroll or slide to zoom), turn left or right, mirror, start over, and a look
+// (Original, Warm, …) or the light, contrast and colour sliders. Used by the staff Menu page's Add photo and the customer's
+// profile photo (Account), so both look and work the same (STRICT SCREEN RULES 28). The maths is ../photo-edit.ts, the same
+// matrix the saved photo is drawn with, so what is shown is what is saved. Its words are the shared ones (photo_edit.*);
+// its buttons carry photo-turn, photo-look and photo-choose, which each page using it lists in its help (help-check.test.ts:
+// partIds). Props in, callbacks out; no data access.
 import { useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Contrast, Droplet, FlipHorizontal2, ImagePlus, RotateCcw, RotateCw, Sun, Undo2, ZoomIn } from "lucide-react";
-import { Button } from "@fasolya/ui/components/Button";
-import { Choice } from "@fasolya/ui/components/Choice";
-import { Icon } from "@fasolya/ui/components/Icon";
-import { SmoothHeight } from "@fasolya/ui/components/Reveal";
-import { LOOKS, MAX_ZOOM, NO_EDIT, canFilter, filterOf, flip, matrix, pan, turn, type Look, type PhotoEdit } from "@fasolya/ui/photo-edit";
-import styles from "./menu.module.css";
+import { Button } from "./Button.tsx";
+import { Choice } from "./Choice.tsx";
+import { Icon } from "./Icon.tsx";
+import { SmoothHeight } from "./Reveal.tsx";
+import { useT } from "../language.tsx";
+import { LOOKS, MAX_ZOOM, NO_EDIT, canFilter, filterOf, flip, matrix, pan, turn, type Look, type PhotoEdit } from "../photo-edit.ts";
+import styles from "./PhotoEditor.module.css";
 
-type T = (key: string, vars?: Record<string, string | number>) => string;
 type Edit = (change: (e: PhotoEdit, w: number, h: number) => PhotoEdit) => void;
-type Props = { t: T; src: string; w: number; h: number; edit: PhotoEdit; onEdit: Edit; onPick: (f: File | null) => void; touch: boolean };
+type Props = { src: string; w: number; h: number; edit: PhotoEdit; onEdit: Edit; onPick: (f: File | null) => void; touch: boolean };
 
 /** The photo as it will be saved, drawn in a square that measures itself (the matrix needs its size in pixels). */
 function Shown({ src, w, h, edit, className, children, ...rest }: { src: string; w: number; h: number; edit: PhotoEdit; className: string;
@@ -38,7 +41,8 @@ function Shown({ src, w, h, edit, className, children, ...rest }: { src: string;
   );
 }
 
-export function PhotoEditor({ t, src, w, h, edit, onEdit, onPick, touch }: Props) {
+export function PhotoEditor({ src, w, h, edit, onEdit, onPick, touch }: Props) {
+  const t = useT();
   // the looks and sliders only where the canvas can save them (Safari before 18 cannot: photo-edit.ts canFilter)
   const [filters] = useState(canFilter);
   const [tab, setTab] = useState<"looks" | "adjust">("looks");
@@ -75,7 +79,7 @@ export function PhotoEditor({ t, src, w, h, edit, onEdit, onPick, touch }: Props
 
   const slider = (field: "light" | "contrast" | "color", icon: typeof Sun) => (
     <label className={styles.edSlider}>
-      <Icon icon={icon} size={16} /><span>{t(`photo.${field}`)}</span>
+      <Icon icon={icon} size={16} /><span>{t(`photo_edit.${field}`)}</span>
       <input type="range" min={0.5} max={1.5} step={0.05} value={edit[field]}
         onChange={(e) => { const v = Number(e.target.value); onEdit((ed) => ({ ...ed, [field]: v })); }} />
     </label>
@@ -84,46 +88,46 @@ export function PhotoEditor({ t, src, w, h, edit, onEdit, onPick, touch }: Props
   return (
     <div className={styles.editorBox}><div className={styles.editor}>
       <div className={styles.edStage}>
-        <Shown src={src} w={w} h={h} edit={edit} className={styles.edCrop} role="img" aria-label={t("photo.square")} tabIndex={0}
+        <Shown src={src} w={w} h={h} edit={edit} className={styles.edCrop} role="img" aria-label={t("photo_edit.square")} tabIndex={0}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}
           onWheel={(e) => zoomBy(Math.exp(-e.deltaY / 400))}>
           <span className={styles.edGrid} aria-hidden />
         </Shown>
-        <p className={styles.hint}>{t("photo.edit_hint")}</p>
+        <p className={styles.hint}>{t("photo_edit.edit_hint")}</p>
       </div>
       <div className={styles.edControls}>
         <div className={styles.edTools}>
-          <Button touch={touch} data-help="photo-turn" aria-label={t("photo.turn_left")} title={t("photo.turn_left")}
+          <Button touch={touch} data-help="photo-turn" aria-label={t("photo_edit.turn_left")} title={t("photo_edit.turn_left")}
             onClick={() => onEdit((e, pw, ph) => turn(pw, ph, e, -1))}><Icon icon={RotateCcw} /></Button>
-          <Button touch={touch} data-help="photo-turn" aria-label={t("photo.turn_right")} title={t("photo.turn_right")}
+          <Button touch={touch} data-help="photo-turn" aria-label={t("photo_edit.turn_right")} title={t("photo_edit.turn_right")}
             onClick={() => onEdit((e, pw, ph) => turn(pw, ph, e, 1))}><Icon icon={RotateCw} /></Button>
-          <Button touch={touch} data-help="photo-turn" aria-label={t("photo.flip")} title={t("photo.flip")}
+          <Button touch={touch} data-help="photo-turn" aria-label={t("photo_edit.flip")} title={t("photo_edit.flip")}
             onClick={() => onEdit((e, pw, ph) => flip(pw, ph, e))}><Icon icon={FlipHorizontal2} /></Button>
-          <Button touch={touch} data-help="obvious" aria-label={t("photo.reset")} title={t("photo.reset")}
+          <Button touch={touch} data-help="obvious" aria-label={t("photo_edit.reset")} title={t("photo_edit.reset")}
             onClick={() => onEdit(() => NO_EDIT)}><Icon icon={Undo2} /></Button>
           <label className={`${styles.edOther} ${touch ? styles.edOtherTouch : ""}`}>
-            <Icon icon={ImagePlus} size={16} /><span>{t("photo.other")}</span>
-            <input type="file" accept="image/*" data-help="photo-choose" aria-label={t("photo.other")}
+            <Icon icon={ImagePlus} size={16} /><span>{t("photo_edit.other")}</span>
+            <input type="file" accept="image/*" data-help="photo-choose" aria-label={t("photo_edit.other")}
               onChange={(e) => { onPick(e.target.files?.[0] ?? null); e.target.value = ""; }} />
           </label>
         </div>
         <label className={styles.edSlider}>
-          <Icon icon={ZoomIn} size={16} /><span>{t("photo.zoom")}</span>
+          <Icon icon={ZoomIn} size={16} /><span>{t("photo_edit.zoom")}</span>
           <input type="range" min={1} max={MAX_ZOOM} step={0.01} value={edit.zoom}
             onChange={(e) => { const v = Number(e.target.value); onEdit((ed) => ({ ...ed, zoom: v })); }} />
         </label>
         {filters && <>
-          <Choice segmented fill touch={touch} hideLabel label={t("photo.tabs")} value={tab} onPick={setTab} data-help="photo-look"
-            options={[{ id: "looks", label: t("photo.tab.looks") }, { id: "adjust", label: t("photo.tab.adjust") }]} />
+          <Choice segmented fill touch={touch} hideLabel label={t("photo_edit.tabs")} value={tab} onPick={setTab} data-help="photo-look"
+            options={[{ id: "looks", label: t("photo_edit.tab.looks") }, { id: "adjust", label: t("photo_edit.tab.adjust") }]} />
           <SmoothHeight>
             {tab === "looks"
-              ? <div className={styles.edLooks} role="radiogroup" aria-label={t("photo.tab.looks")}>
+              ? <div className={styles.edLooks} role="radiogroup" aria-label={t("photo_edit.tab.looks")}>
                   {(Object.keys(LOOKS) as Look[]).map((look) => (
                     <button key={look} type="button" role="radio" aria-checked={edit.look === look} data-help="photo-look"
                       className={`${styles.edLook} ${edit.look === look ? styles.edLookOn : ""}`}
                       onClick={() => onEdit((e) => ({ ...e, look }))}>
                       <Shown src={src} w={w} h={h} edit={{ ...edit, look, light: 1, contrast: 1, color: 1 }} className={styles.edThumb} />
-                      <span>{t(`photo.look.${look}`)}</span>
+                      <span>{t(`photo_edit.look.${look}`)}</span>
                     </button>
                   ))}
                 </div>

@@ -81,7 +81,7 @@ export interface MenuDb {
   setDescription(id: number, description: LocalText | null): Promise<void>;
   /** The product's uploaded photos, the main one first (a photo still uploading is left out: PHOTO PATH RULE). */
   photos(idProduct: number): Promise<MenuPhoto[]>;
-  /** Adds a photo already made small and WebP (`renderEdit` in shared/ui/photo-edit.ts, or `toWebp`): add_product_image builds its path, the file is uploaded there,
+  /** Adds a photo already made small and WebP (`renderEdit` in shared/ui/photo-edit.ts): add_product_image builds its path, the file is uploaded there,
    *  then mark_product_image_uploaded. The first photo becomes the main one. A failed upload removes its row again, so it
    *  never takes one of the 3 places. Errors: MAX_IMAGES, NOT_FOUND, NO_PERMISSION, UPLOAD_FAILED, TIMEOUT. */
   addPhoto(idProduct: number, file: Blob): Promise<void>;

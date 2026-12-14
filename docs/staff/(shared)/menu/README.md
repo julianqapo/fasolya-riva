@@ -49,7 +49,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 - **Photos (owner, 2026-11-27, as designed in the studio):** up to 3 square tiles, the main one marked "Main" (the one
   customers see first; the first photo added is the main one), and **+ Photo** while there are fewer than 3. + Photo
   opens a window: choose a photo from the device (or its camera); the window then becomes the **photo editor**
-  (owner, 2026-12-13; `menu.photo-edit.tsx`, maths in `shared/ui/photo-edit.ts`):
+  (owner, 2026-12-13; the shared `PhotoEditor` in `shared/ui/components/`, also the customer's profile photo; maths in `shared/ui/photo-edit.ts`):
   - the photo in the square customers see it in (the customer menu shows photos square): drag to move it, pinch, scroll
     or slide **Zoom** (1–4×) to come closer; arrow keys and + / - do the same from a keyboard; thirds lines help place the dish;
   - **Turn left**, **Turn right**, **Mirror**, **Start over**, and **Other photo** to pick a different one;
