@@ -28,7 +28,7 @@ SELECT is(atk.val(atk.cust(atk.c(2)), 'SELECT public.list_my_debts()'), '[]'::js
 -- D02: a customer without the app (Ahmed, by name and phone) is not asked
 SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.close_bill(gen_random_uuid(), 5001, 'debt', p_id_business_customer => 5000)$$,
   'D02 setup: bill 5001 goes on Ahmed''s tab');
-SELECT is((SELECT count(*) FROM public.debt_confirmation)::int, 1, 'D02 a no-app customer''s debt asks nobody');
+SELECT is((SELECT count(*) FROM public.debt_confirmation WHERE id_business = 901)::int, 1, 'D02 a no-app customer''s debt asks nobody');
 
 -- D03: who may answer (B: another customer's question answers like a missing one)
 SELECT atk.refused(atk.cust(atk.c(2)), format('SELECT public.answer_debt(901, %s, false)', :q1), 'NOT_FOUND', 'D03 c2 denies c1''s debt');
