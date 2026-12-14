@@ -75,6 +75,10 @@ const say = (m: string) => console.log(`app orders: ${m}`);
 /** A refusal of the database itself (a 5-character SQLSTATE), not a database that did not answer. */
 const refusedByDb = (e: unknown) => { const c = (e as { code?: unknown }).code; return typeof c === "string" && c.length === 5; };
 
+/** now: the right time (the program gives clock.ts's, the cloud's while this PC's clock is wrong). Why: approved_at goes to the
+ *  cloud and the APPROVAL CHECK compares it with the cloud's own times, so this PC's wrong clock would date the approval wrong
+ *  and look over the wrong 12 hours (the audit's 11, 2026-12-14). Example: the PC 20 minutes behind dated Sara's 21:00 order
+ *  20:40, and a gift wish approved at 00:10 on the 1st counted for the month before. */
 export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Date }) {
   const now = deps.now ?? (() => new Date());
   const busy = new Map<string, Promise<unknown>>();   // one answer per order at a time on this PC (two tablets, a retry, the check)

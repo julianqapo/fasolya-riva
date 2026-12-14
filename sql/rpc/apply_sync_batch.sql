@@ -11,7 +11,11 @@
 --            compare it (a retry is skipped, a different row is an id collision); deletes by primary key. In the same
 --            transaction it raises business_sync.last_applied_queue_id to the batch's highest queue id (SYNC POSITION RULE),
 --            so a restored cloud tells the local server which sent rows it lost.
--- INPUTS:    [{queue_id, table_name, op ('upsert' | 'delete'), payload (the full row)}] in queue order
+-- INPUTS:    [{queue_id, table_name, op ('upsert' | 'delete'), payload (the full row), sent_at}] in queue order. sent_at (0335,
+--            optional): the shop PC's own clock as it sent the batch. Only how far that clock is from the cloud's is used
+--            (app.sync_clock_skew, for this transaction): the rows' times come from the same clock, so the push triggers judge
+--            "late" by it (fn_order_status_push). Missing, unreadable or more than 30 days off: 0, as before. Why: a PC 40 minutes
+--            behind made every "Done" look 40 minutes late, so no customer was told their order was ready (the audit's 11).
 -- OUTPUT:    {"applied": n, "skipped": rows already saved before, "dropped": [...], "last_applied_queue_id": the cloud's position after this batch}
 -- TABLES:    every group-1 table (insert, update, delete), business_sync (read; last_applied_queue_id and last_synced_at updated), business (read),
 --            system_error_log (insert)
@@ -36,7 +40,7 @@ AS $$
 DECLARE
   v_claims jsonb := auth.jwt(); v_biz bigint; v_server uuid; v_type public.sync_type; x jsonb; v_t text; v_cols text; v_pk text;
   v_set text; v_n integer := 0; v_queue bigint; v_dropped jsonb := '[]'::jsonb; v_ins integer; v_same boolean; v_append boolean;
-  v_top bigint; v_pos bigint; v_skipped integer := 0;
+  v_top bigint; v_pos bigint; v_skipped integer := 0; v_skew double precision;
 BEGIN
   IF COALESCE(v_claims ->> 'login_kind', '') <> 'sync' THEN PERFORM public.fn_raise('NO_PERMISSION', 'not a sync account', NULL, NULL); END IF;
   v_biz := NULLIF(v_claims ->> 'id_business', '')::bigint;
@@ -61,6 +65,13 @@ BEGIN
   -- SYNC PUSH SESSION RULE: the cloud saves exactly what the local server sent. Every trigger of group 1 skips while this
   -- flag is on and the role is fasolya_sync_apply (their WHEN clause, 0033); hosted Supabase refuses session_replication_role.
   PERFORM pg_catalog.set_config('app.sync_push', 'on', true);
+  -- the PC's clock against this one (0335), never trusted beyond 30 days and never able to stop the sync
+  BEGIN
+    v_skew := EXTRACT(EPOCH FROM pg_catalog.now() - (p_rows -> 0 ->> 'sent_at')::timestamptz);
+  EXCEPTION WHEN OTHERS THEN v_skew := NULL;
+  END;
+  IF v_skew IS NULL OR v_skew <> v_skew OR abs(v_skew) > 2592000 THEN v_skew := 0; END IF;
+  PERFORM pg_catalog.set_config('app.sync_clock_skew', v_skew::text, true);
   BEGIN
     FOR x IN SELECT * FROM pg_catalog.jsonb_array_elements(COALESCE(p_rows, '[]')) ORDER BY (value ->> 'queue_id')::bigint LOOP
       v_queue := (x ->> 'queue_id')::bigint;
@@ -122,6 +133,7 @@ BEGIN
       DETAIL = pg_catalog.json_build_object('code', 'SYNC_ROW_FAILED', 'table', 'sync_queue', 'id', v_queue)::text;
   END;
   PERFORM pg_catalog.set_config('app.sync_push', 'off', true);
+  PERFORM pg_catalog.set_config('app.sync_clock_skew', '', true);
   -- SYNC POSITION RULE: saved with the rows, so a restore of the cloud moves it back together with them; never lowered here
   -- (a retry re-sends lower ids)
   SELECT pg_catalog.max((value ->> 'queue_id')::bigint) INTO v_top FROM pg_catalog.jsonb_array_elements(COALESCE(p_rows, '[]'));

@@ -102,7 +102,9 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
 
   async function send(rows: QueueRow[]): Promise<boolean> {
     try {
-      await opts.cloud.rpc("apply_sync_batch", { p_rows: rows }, { quit: quit.signal });
+      // sent_at: this PC's clock now, the same clock its rows' times come from, so the cloud judges "late" on it (0335)
+      const sentAt = new Date().toISOString(), sent = rows.map((r) => ({ ...r, sent_at: sentAt }));
+      await opts.cloud.rpc("apply_sync_batch", { p_rows: sent }, { quit: quit.signal });
     } catch (e) {
       if (stopped) return false;   // dropped because the PC stops: no row failed, they go again at the next start
       const err = e instanceof CloudError ? e : new CloudError("UNKNOWN", 500, (e as Error).message);

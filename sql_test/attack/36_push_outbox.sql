@@ -87,6 +87,30 @@ INSERT INTO public.order_status (id_business, id_customer_order_tracking, status
 SELECT is((SELECT count(*) FROM public.push_outbox WHERE id_business = 901 AND event = 'order_cancelled'
             AND ref = (SELECT max(id)::text FROM public.order_status WHERE id_business = 901))::int, 0,
   'N30 a step synced 2 hours late tells nobody');
+-- 0335: on a shop PC whose clock is 90 minutes behind (apply_sync_batch sets the difference for its batch), a step made just
+-- now carries a time 90 minutes old; it is not late, so the customer is told. Before, no "ready" ever reached them
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order('eeeeeeee-0000-4000-8000-000000000003', 901, '[{"id_product":5001,"quantity":1}]', 'takeaway', 5000, NULL)$$,
+  'N30 setup: a third order');
+SELECT atk.allowed(atk.staff(901, 5003), 'SELECT public.approve_online_order_cloud(''' ||
+  (SELECT order_group FROM public.reservation_order_pending WHERE id_customer = atk.c(5) AND status = 'pending' LIMIT 1) || ''')', 'N30 setup: approved');
+SELECT (SELECT id FROM public.customer_order_tracking WHERE id_business = 901 ORDER BY id DESC LIMIT 1) AS trk3 \gset
+SELECT is(set_config('app.sync_clock_skew', '5400', true), '5400', 'N30 setup: a batch from a PC 90 minutes behind');
+INSERT INTO public.order_status (id_business, id_customer_order_tracking, status, cancel_reason, created_at)
+  VALUES (901, :trk3, 'cancelled', 'synced at once from a slow PC', now() - interval '90 minutes');
+SELECT is(set_config('app.sync_clock_skew', '', true), '', 'N30 setup: the batch ends');
+SELECT is((SELECT count(*) FROM public.push_outbox WHERE id_business = 901 AND event = 'order_cancelled'
+            AND ref = (SELECT max(id)::text FROM public.order_status WHERE id_business = 901))::int, 1,
+  'N30 a step from a PC 90 minutes behind, synced at once, tells the customer');
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order('eeeeeeee-0000-4000-8000-000000000004', 901, '[{"id_product":5001,"quantity":1}]', 'takeaway', 5000, NULL)$$,
+  'N30 setup: a fourth order');
+SELECT atk.allowed(atk.staff(901, 5003), 'SELECT public.approve_online_order_cloud(''' ||
+  (SELECT order_group FROM public.reservation_order_pending WHERE id_customer = atk.c(5) AND status = 'pending' LIMIT 1) || ''')', 'N30 setup: approved');
+SELECT (SELECT id FROM public.customer_order_tracking WHERE id_business = 901 ORDER BY id DESC LIMIT 1) AS trk4 \gset
+INSERT INTO public.order_status (id_business, id_customer_order_tracking, status, cancel_reason, created_at)
+  VALUES (901, :trk4, 'cancelled', 'the same time, from a right clock', now() - interval '90 minutes');
+SELECT is((SELECT count(*) FROM public.push_outbox WHERE id_business = 901 AND event = 'order_cancelled'
+            AND ref = (SELECT max(id)::text FROM public.order_status WHERE id_business = 901))::int, 0,
+  'N30 the same time from a right clock is late: nobody');
 -- the push triggers never skip during a sync push (no app.sync_push condition): a hybrid kitchen's "Done" still tells the customer
 SELECT ok(pg_get_triggerdef(t.oid) NOT LIKE '%sync_push%', 'N30 ' || t.tgname || ' runs for sync pushes too')
   FROM pg_trigger t WHERE t.tgname IN ('trg_order_status_push', 'trg_debt_confirmation_push_ask', 'trg_debt_confirmation_push_denied', 'trg_reservation_order_pending_push');

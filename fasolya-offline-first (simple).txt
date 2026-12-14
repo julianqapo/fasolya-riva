@@ -178,6 +178,13 @@ MODE A — HYBRID (local server is source of truth)
       hours; for 36 hours no app order came in and nothing was synced.
       (Replaced: compared on every sync push. Why: a PC years off is refused by the cloud's
       certificate and never gets to push, so the worst case was the one nobody was told about.)
+    - What the PC exchanges with the cloud is put on the right clock (2026-12-14, the audit's 11): a customer's
+      "Ask for the bill" (the cloud's time) is moved onto the PC's clock before it is marked here, so it is never
+      refused as "from the future" (bill-requests.ts); an app order's approval time sent to the cloud, and the 12 hours
+      the approval check looks back, are the cloud's time (orders.ts); and each sync batch says the PC's clock, so the
+      cloud judges a "Done" late on the PC's clock and the customer is still told (apply_sync_batch, 0335).
+      Example: Riva's PC 40 minutes behind; Sara's "Ask for the bill" never lit table 4, and her takeaway's "ready" never
+      reached her phone.
     - Bills already saved with a wrong date are not changed: nobody can know their real time.
       A PC with no internet since its start cannot compare, so it says nothing.
     Why: every created_at, every expiry check and every report uses the local

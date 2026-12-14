@@ -152,5 +152,23 @@ SELECT is((SELECT coalesce(string_agg(DISTINCT p.proname, ', '), 'none')
             WHERE p.pronamespace = 'public'::regnamespace AND p.prosrc LIKE '%indisprimary%' AND m[1] !~* 'ORDER BY'),
   'none', 'Q11 every list of a primary key''s columns is in column order');
 
+-- Q12 (0335): the PC's clock (sent_at) only tells the push triggers how far it is from the cloud's; a missing, broken or absurd
+-- one is ignored and never stops the sync, and it lasts only for the batch
+SELECT is((atk.val(atk.server(901, 'sync', atk.pc('new')), format('SELECT public.apply_sync_batch(%L)',
+  jsonb_build_array(jsonb_build_object('queue_id', 1, 'table_name', 'place', 'op', 'upsert', 'sent_at', 'not a time', 'payload',
+    jsonb_build_object('id', 7102, 'id_business', 901, 'number', 504, 'status', 'available', 'is_deleted', false)))::text))
+           ->> 'applied')::int, 1, 'Q12 a broken sent_at is ignored: the batch is saved');
+SELECT is((atk.val(atk.server(901, 'sync', atk.pc('new')), format('SELECT public.apply_sync_batch(%L)',
+  jsonb_build_array(jsonb_build_object('queue_id', 2, 'table_name', 'place', 'op', 'upsert', 'sent_at', '1990-01-01T00:00:00Z', 'payload',
+    jsonb_build_object('id', 7103, 'id_business', 901, 'number', 505, 'status', 'available', 'is_deleted', false)))::text))
+           ->> 'applied')::int, 1, 'Q12 a clock 36 years off is ignored: the batch is saved');
+SELECT is((atk.val(atk.server(901, 'sync', atk.pc('new')), format('SELECT public.apply_sync_batch(%L)',
+  jsonb_build_array(jsonb_build_object('queue_id', 3, 'table_name', 'place', 'op', 'upsert', 'sent_at', (now() - interval '90 minutes')::text, 'payload',
+    jsonb_build_object('id', 7104, 'id_business', 901, 'number', 506, 'status', 'available', 'is_deleted', false)))::text))
+           ->> 'applied')::int, 1, 'Q12 a PC 90 minutes behind: saved');
+SELECT is(coalesce(current_setting('app.sync_clock_skew', true), ''), '', 'Q12 the PC''s clock counts only inside its batch');
+SELECT ok(prosrc LIKE '%app.sync_clock_skew%', 'Q12 fn_order_status_push judges a synced step late on the PC''s clock')
+  FROM pg_proc WHERE proname = 'fn_order_status_push';
+
 SELECT * FROM finish();
 ROLLBACK;

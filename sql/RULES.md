@@ -3006,7 +3006,9 @@ cloud, in both modes, through one queue.
   3. Each event makes one row at most (UNIQUE on the event and its row), so a retried sync push or a second nightly run
      never sends twice.
   4. A status change that reaches the cloud more than 30 minutes after it happened makes no push. The customer still
-     sees it in the app.
+     sees it in the app. For a step that came by sync, "after it happened" is measured on the shop PC's own clock: each batch
+     carries that clock (sent_at), and the trigger moves the step's time by how far it is from the cloud's (0335,
+     app.sync_clock_skew, for that batch only). Why: a PC 40 minutes behind made every "Done" look late, so nobody was told.
   5. One cloud Edge Function (cloud/functions/push-sender) sends the waiting rows. push_batch takes up to 100 and marks
      them claimed in the same statement (FOR UPDATE SKIP LOCKED), so two runs never take the same one (a run that died is
      taken over after 2 minutes); push_done marks each one sent with a compare-and-set (UPDATE … WHERE sent_at IS NULL)

@@ -147,7 +147,9 @@ const cloudAs = (kind: "server" | "sync") => (pairing ? createCloud({ url: confi
   token: () => pairing.login(kind), business: () => pairing.identity()?.id_business ?? null }) : null);
 const cloud = cloudAs("server"), syncCloud = cloudAs("sync");
 const zone = createBusinessZone({ adminUrl: config.adminDbUrl, cloud });   // for the tickets
-const orders = cloud ? createOrders({ db, cloud }) : undefined;
+// the cloud's time also while this PC's clock is wrong (clock.ts): the approval time it gives the cloud, and the 12 hours it
+// looks back over, are on the cloud's clock (the audit's 11, 2026-12-14)
+const orders = cloud ? createOrders({ db, cloud, now: () => new Date(clock?.loginNow() ?? Date.now()) }) : undefined;
 // a hybrid tablet's push sign-up, passed on for the staff member this PC checked (push.ts)
 const push = cloud ? createPushRelay({ db, cloud }) : undefined;
 // a hybrid tablet's debt requests, passed on to the cloud, and the cloud's answers for closing a bill (debts.ts)
@@ -183,7 +185,7 @@ if (pairing && cloud && syncCloud) {
  *  the bill" (bill-requests.ts) and their online payments (online-payments.ts). */
 function keepHybridWork() {
   const stopOrderWatch = keepOrdersLive(cloud!, orders!, live.deliver);
-  const asks = keepBillRequests({ db, cloud: cloud! });
+  const asks = keepBillRequests({ db, cloud: cloud!, pcAheadMs: () => Date.now() - (clock?.loginNow() ?? Date.now()) });
   const paid = keepOnlinePayments({ db, cloud: cloud! });
   return () => { stopOrderWatch(); asks.stop(); paid.stop(); };
 }

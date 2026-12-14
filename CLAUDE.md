@@ -1773,7 +1773,7 @@ know without watching the screen.
   kitchen's "Done" or a cancel is saved on the shop PC and reaches the cloud through sync, where the
   cloud's normal triggers skip. The cloud's push triggers are the exception: they also run for synced
   rows, so the customer still gets "Your order is ready". A status that reaches the cloud more than
-  30 minutes after it happened (the shop was offline) sends no push; the customer still sees it in
+  30 minutes after it happened (the shop was offline; measured on the shop PC's own clock, 0335) sends no push; the customer still sees it in
   the app. Example: Riva's (hybrid) kitchen taps "Done" on Sara's takeaway; the shop PC syncs it,
   and Sara's phone shows "Your order is ready". Without this, Sara would wait at home not knowing.
 - Notification text is translated into the receiver's language, and tapping it opens the order.

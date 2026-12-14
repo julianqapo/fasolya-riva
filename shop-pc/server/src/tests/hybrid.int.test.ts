@@ -128,6 +128,19 @@ test("Ask for the bill: the customer's ask lights the bill here, is marked taken
     await asks.check();
     cloudState.down = false;
   } finally { asks.stop(); }
+  // this PC's clock 20 minutes behind the cloud's: the ask, 20 minutes "ahead" by this clock, still lights the bill, dated on
+  // this PC's clock (the audit's 11; before, the database refused it as from the future and the table never showed Wants bill)
+  const bill3 = Number((await (await rpc("open_bill", { p_request_key: randomUUID(), p_id_place: null, p_order_type: "takeaway" }, owner)).json()).id_reservation);
+  const cloudAt = Date.now() + 20 * 60_000 - 30_000;
+  cloudState.asks = [{ id: 74, id_reservation: bill3, requested_at: new Date(cloudAt).toISOString() }];
+  const behind = keepBillRequests({ db, cloud: fakeCloud, everyMs: 3_600_000, log: () => undefined, pcAheadMs: () => -20 * 60_000 });
+  try {
+    await behind.check();
+    const at3 = (await admin.query("SELECT bill_requested_at FROM public.reservation WHERE id_business = 1 AND id = $1", [bill3])).rows[0].bill_requested_at;
+    assert.ok(at3, "lit, although the ask is 20 minutes ahead of this clock");
+    assert.ok(Math.abs(new Date(at3).getTime() - (cloudAt - 20 * 60_000)) < 1_000, "dated on this PC's clock");
+    assert.deepEqual(cloudState.asks, [], "marked taken on the cloud, with the time as it came");
+  } finally { behind.stop(); }
 });
 
 // ONLINE PAYMENT GATEWAY RULE point 12 (owner, 2026-12-13): a customer pays their debt from the app. Before 0320 the shop PC put it
