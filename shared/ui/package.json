@@ -32,8 +32,8 @@
     "./camera": "./camera.ts"
   },
   "peerDependencies": {
-    "react": "^19.3.0",
+    "lucide-react": "^1.90.0",
     "motion": "^14.14.0",
-    "lucide-react": "^1.80.0"
+    "react": "^19.3.0"
   }
 }

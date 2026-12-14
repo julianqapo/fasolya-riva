@@ -27,8 +27,8 @@
     "start:shop-pc": "npm run start -w @fasolya/shop-pc-server"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
-    "sharp": "^0.35.5",
+    "@types/node": "^24.19.5",
+    "sharp": "^0.35.6",
     "typescript": "^5.9.0"
   }
 }

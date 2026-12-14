@@ -11,12 +11,12 @@
   "dependencies": {
     "@fasolya/services": "*",
     "@fasolya/ui": "*",
-    "@supabase/supabase-js": "2.119.2",
+    "@supabase/supabase-js": "2.120.0",
     "barcode-detector": "^3.2.6",
     "jsqr": "^1.4.0",
-    "lucide-react": "^1.80.0",
+    "lucide-react": "^1.90.0",
     "motion": "^14.14.0",
-    "next": "^16.4.6",
+    "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
