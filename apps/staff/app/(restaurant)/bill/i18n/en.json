@@ -252,5 +252,10 @@
   "close.add_tab": "Add to debts",
   "close.on_tab": "On their debt",
   "close.tab_remove": "Take off the debts",
-  "money.unknown": "Money"
+  "money.unknown": "Money",
+  "photo_add": "Add to bill",
+  "help.q.photos": "How do I see a dish's photos bigger?",
+  "help.q.photos.1": "Tap the list or cards switch at the end of the sections: Cards shows each dish with a big photo.",
+  "help.q.photos.2": "Tap a dish's photo to open it big; swipe, or use the arrows, to see its other photos.",
+  "help.q.photos.3": "Tap Add to bill there, or tap the dish's name in the menu."
 }

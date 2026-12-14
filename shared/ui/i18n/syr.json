@@ -365,5 +365,13 @@
   "photo_edit.look.cool": "ܩܪܝܪܬܐ",
   "photo_edit.look.vivid": "ܢܗܝܪܬܐ",
   "photo_edit.look.mono": "ܚܘܪܐ ܘܐܘܟܡܐ",
-  "photo_edit.look.retro": "ܥܬܝܩܬܐ"
+  "photo_edit.look.retro": "ܥܬܝܩܬܐ",
+  "photos.open": "ܚܘܝ ܨܘܪ̈ܬܐ ܕ{name}",
+  "photos.of": "ܨܘܪ̈ܬܐ ܕ{name}",
+  "photos.n": "{name}، ܨܘܪܬܐ {n} ܡܢ {count}",
+  "photos.prev": "ܨܘܪܬܐ ܕܩܕܡ",
+  "photos.next": "ܨܘܪܬܐ ܕܒܬܪ",
+  "menu_view": "ܚܘܝ ܡܐܢܘ ܐܝܟ",
+  "menu_view.rows": "ܣܕܪܐ",
+  "menu_view.cards": "ܦܬܩ̈ܐ"
 }

@@ -4,7 +4,9 @@
 // the totals, Pay and Send to kitchen or Close bill) on the right, or on the phone a floating bar that opens it as a sheet.
 // Other changes open a window (bill.windows.tsx). Props in, callbacks out; no data access.
 import { businessZone } from "@fasolya/services/zone";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, m as motion } from "motion/react";
+import { duration, easing } from "@fasolya/ui/motion";
+import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { Ban, ChefHat, Lock, Minus, Package, Plus, Printer, QrCode, Send, Trash2, TriangleAlert, Wallet } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -21,6 +23,8 @@ import { retryHelps } from "@fasolya/services/errors";
 import { BackLink } from "@fasolya/ui/components/BackLink";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField";
+import { PhotoSlides } from "@fasolya/ui/components/PhotoSlides";
+import { ViewSwitch } from "@fasolya/ui/components/ViewSwitch";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; rtl: boolean; s: BillState; touch: boolean; phone?: boolean };   // phone: a window folds its number keys when it needs their room
@@ -79,14 +83,18 @@ export function BillSearch({ t, s }: Pick<P, "t" | "s">) {
 export function SectionChips({ t, language, s, phone = false }: Omit<P, "touch" | "rtl"> & { phone?: boolean }) {
   const m = s.menu;
   if (!m) return null;
-  // on the phone the chips sit in the shell's tool row under the title: the full width, with no strip of their own around them
+  // on the phone the chips sit in the shell's tool row under the title: the full width, with no strip of their own around them;
+  // the list / cards switch at the row's end, outside the chips that scroll (owner, 2026-12-13)
   return (
+    <div className={`${styles.chipBar} ${phone ? styles.chipBarPhone : ""}`}>
     <div className={`${styles.chips} ${phone ? styles.chipsPhone : ""}`}>
       {[{ id: null as number | null, name: t("sections.all") }, ...m.sections.map((x) => ({ id: x.id as number | null, name: pickText(x.name, language) }))]
         .map((x) => (
           <button key={x.id ?? "all"} type="button" data-help="picker-section" aria-pressed={s.section === x.id}
             className={`${styles.chip} ${s.section === x.id ? styles.chipOn : ""}`} onClick={() => s.setSection(x.id)}>{x.name}</button>
         ))}
+    </div>
+    <ViewSwitch value={s.view} onChange={s.setView} touch={phone} />
     </div>
   );
 }
@@ -107,10 +115,13 @@ export function CartStepper({ t, language, s, idProduct, quantity, small = false
   );
 }
 
-/** The dishes as cards (a picture area, the name, the price); a tap puts one under "Not sent yet". On the phone each card is
- *  compact: a small icon square beside the name and price, so about three times as many dishes fit on the screen. */
+/** The dishes, as compact rows (a small square beside the name and price, so about three times as many fit) or as cards
+ *  with a big photo (s.view, owner 2026-12-13). The square or photo shows the dish's main photo, else its icon; tapping the
+ *  photo opens it big (PhotoWindow), tapping the rest of the card puts one under "Not sent yet". */
 export function DishGrid({ t, language, s, touch = false }: Omit<P, "touch" | "rtl"> & { touch?: boolean }) {
+  const reduce = useReduceMotion();
   const m = s.menu;
+  const cards = s.view === "cards";
   const cur = m ? { id: 0, code: m.currency.code, symbol: "", isBase: true } : s.base;
   // a bill that could not be read says so here, the page's main area, on every screen; the menu is never read for it, so
   // its placeholders would pulse forever (2026-12-10: "No bill was chosen" sat under 8 pulsing cards, and on a phone,
@@ -124,33 +135,62 @@ export function DishGrid({ t, language, s, touch = false }: Omit<P, "touch" | "r
   if (s.menuError) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.menuError)}</p></div>;
   if (!m) return <div className={styles.grid}>{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} height={64} radius={10} />)}</div>;
   if (s.products.length === 0) return <div className={styles.empty}><Icon icon={ChefHat} /><p>{t("empty.dishes")}</p></div>;
+  // switching list / cards slides the new arrangement in (nothing pops in)
   return (
-    <div className={styles.grid}>
+    <AnimatePresence initial={false} mode="wait">
+    <motion.div key={s.view} className={`${styles.grid} ${cards ? styles.cardGrid : ""}`}
+      transition={{ duration: (reduce ? 120 : duration.base) / 1000, ease: easing.out }}
+      initial={{ opacity: 0, y: reduce ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reduce ? 0 : -8 }}>
       {s.products.map((p) => {
         // a dish already under "Not sent yet" shows its stepper under its price; the card itself still adds one
         const n = s.cart.find((l) => l.idProduct === p.id)?.quantity ?? 0;
+        const name = pickText(p.name, language);
+        const icon = <Icon icon={p.isPrepared ? ChefHat : Package} size={cards ? 36 : 26} />;
+        const text = (
+          <span className={styles.dishText}>
+            <span className={styles.dishName}>{name}</span>
+            <span className={`numeric ${styles.dishPrice}`}>{money(p.price ?? 0, cur, language)}</span>
+          </span>
+        );
+        const show = (e: { currentTarget: Element }) => s.open({ kind: "photos", idProduct: p.id }, e.currentTarget.getBoundingClientRect());
         return (
-          <div key={p.id} className={`${styles.dish} ${n ? styles.dishOn : ""}`}>
-            <button type="button" data-help="picker-dish" className={styles.dishTap} onClick={() => s.addToCart(p.id)}>
-              <span className={styles.photo}>
-                <Icon icon={p.isPrepared ? ChefHat : Package} size={26} />
-                {/* the dish's main photo over its icon (owner, 2026-12-13): fades in once loaded; a file that cannot load
-                    leaves the icon showing. alt is empty: the dish's name is written beside it */}
-                {p.photo && <img className={styles.dishImg} src={p.photo} alt="" loading="lazy" decoding="async"
-                  onLoad={(e) => { e.currentTarget.dataset.loaded = ""; }} onError={(e) => { e.currentTarget.hidden = true; }} />}
-              </span>
-              <span className={styles.dishText}>
-                <span className={styles.dishName}>{pickText(p.name, language)}</span>
-                <span className={`numeric ${styles.dishPrice}`}>{money(p.price ?? 0, cur, language)}</span>
-              </span>
-            </button>
+          <div key={p.id} className={`${styles.dish} ${n ? styles.dishOn : ""} ${cards ? styles.dishCard : ""}`}>
+            {cards ? (
+              <>
+                {/* the main photo, big; tapped, all its photos open big. No photo: the icon on a grey tile, which adds it */}
+                {p.photo
+                  ? <div className={styles.cardPhoto}><PhotoSlides urls={[p.photo]} name={name} touch={touch} onOpen={() => s.open({ kind: "photos", idProduct: p.id })} /></div>
+                  : null}
+                <button type="button" data-help="picker-dish" className={styles.dishTap} onClick={() => s.addToCart(p.id)}>
+                  {!p.photo && <span className={styles.cardIcon}>{icon}</span>}
+                  {text}
+                </button>
+              </>
+            ) : (
+              <div className={styles.dishRow}>
+                {/* the dish's main photo (owner, 2026-12-13), a button of its own that opens it big; it fades in once loaded,
+                    and a file that cannot load leaves the icon showing */}
+                {p.photo && (
+                  <button type="button" data-help="dish-photo" className={`${styles.photo} ${styles.photoBtn}`} aria-label={t("photos.open", { name })} onClick={show}>
+                    {icon}
+                    <img className={styles.dishImg} src={p.photo} alt="" loading="lazy" decoding="async"
+                      onLoad={(e) => { e.currentTarget.dataset.loaded = ""; }} onError={(e) => { e.currentTarget.hidden = true; }} />
+                  </button>
+                )}
+                <button type="button" data-help="picker-dish" className={styles.dishTap} onClick={() => s.addToCart(p.id)}>
+                  {!p.photo && <span className={styles.photo}>{icon}</span>}
+                  {text}
+                </button>
+              </div>
+            )}
             <Reveal show={n > 0} gap={0}>
               <div className={styles.dishSteps}>{n > 0 && <CartStepper t={t} language={language} s={s} idProduct={p.id} quantity={n} small />}</div>
             </Reveal>
           </div>
         );
       })}
-    </div>
+    </motion.div>
+    </AnimatePresence>
   );
 }
 

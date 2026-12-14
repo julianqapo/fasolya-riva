@@ -1,0 +1,8 @@
+/* shared/ui/components/ViewSwitch.module.css — the list / cards switch (ViewSwitch.tsx): two icons in a small grey strip,
+   the chosen one raised in white (Apple's segmented switch). Tokens only. */
+.vsw { display: flex; flex: none; align-self: flex-start; gap: 0; padding: 2px; border-radius: 8px; background: var(--bg-canvas); }
+.vsw button { position: relative; width: 36px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none;
+  color: var(--text-secondary); cursor: pointer; transition: background-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
+.vsw button.on { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--elev-1); }
+.vsw svg { width: 18px; height: 18px; }
+.touch button::after, :global([data-layout="phone"]) .vsw button::after, :global([data-layout="tablet"]) .vsw button::after { content: ""; position: absolute; inset: -8px 0; }   /* a 48px touch area, invisible */

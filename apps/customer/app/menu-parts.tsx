@@ -2,7 +2,7 @@
 // the table page's Menu tab, exactly as the Fresh layout draws them (parked/apple-design/customer.html): the place's band
 // (large screens), how you order and where it goes, the sections (chips on the phone, a list on the side on large
 // screens), the list / cards switch, each dish (a row: name, the line under it, price, photo; or a card: its photos to
-// slide on top, name and price), its amount (+, then − 2 +), the big view of its photos (PhotoWindow, sliding with photo-parts.tsx), the order card with each dish's note for the kitchen
+// slide on top, name and price), its amount (+, then − 2 +), the big view of its photos (PhotoWindow, sliding with the shared PhotoSlides), the order card with each dish's note for the kitchen
 // and its window, a delivery's phone and address (chosen by the customer in their windows, never picked for them), the
 // phone's floating bar.
 // Props in, callbacks out; no data access. Their words: the app dictionary app/i18n/ (withMenu); their buttons' marks: each page's help.ts; their windows' help: menuWindows (menu-help.ts).
@@ -11,7 +11,8 @@ import { AnimatePresence, m } from "motion/react";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { duration, easing } from "@fasolya/ui/motion";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
-import { Slides } from "./photo-parts.tsx";
+import { PhotoSlides } from "@fasolya/ui/components/PhotoSlides";
+import { ViewSwitch as ListCards } from "@fasolya/ui/components/ViewSwitch";
 import { menuWindows } from "./menu-help.ts";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Button } from "./ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
@@ -22,7 +23,7 @@ import type { OrderType } from "@fasolya/services/customer";
 import type { OrderState } from "./order.logic.ts";
 import { money, word } from "./format.ts";
 import { Empty, Loading, Logo, PageFailure } from "./ui.tsx";
-import { Images, LayoutGrid, List, MapPin, MessageSquareText, Phone, ShoppingBag, UtensilsCrossed } from "lucide-react";
+import { Images, MapPin, MessageSquareText, Phone, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { AddressFields, PhoneFields } from "./contact-parts.tsx";
 import type { Address } from "@fasolya/services/customer";
 import { NOTE_MAX } from "./order.notes.ts";
@@ -97,16 +98,9 @@ export function SectionChips({ t, lang, o }: P) {
 
 /** List or cards: two icons in a small switch, at the end of the phone's chips and at the top of the large screens'
  *  sections (owner, 2026-12-07). The choice is kept on the device for this place (order.logic.ts: view). */
-export function ViewSwitch({ t, o }: { t: T; o: OrderState }) {
+export function ViewSwitch({ o }: { t: T; o: OrderState }) {
   if (!o.dishes.length) return null;
-  return (
-    <div role="radiogroup" aria-label={t("view")} className={styles.vsw}>
-      {([["rows", List], ["cards", LayoutGrid]] as const).map(([v, Icon]) => (
-        <button key={v} type="button" role="radio" aria-checked={o.view === v} aria-label={t(`view.${v}`)} title={t(`view.${v}`)}
-          className={o.view === v ? styles.on : ""} data-help="menu-view" onClick={() => o.setView(v)}><Icon aria-hidden /></button>
-      ))}
-    </div>
-  );
+  return <ListCards value={o.view} onChange={o.setView} />;
 }
 
 /** The phone's sections as chips, with the list / cards switch at the row's end. */
@@ -214,7 +208,7 @@ export function MenuList({ t, lang, o }: P) {
                     // then the name and price; the line under the name stays in the list view
                     <div key={d.id} className={`${styles.dishCard} ${d.available ? "" : styles.off}`}>
                       <div className={`${styles.cph} ${urls.length ? "" : styles.noPhoto}`}>
-                        {urls.length ? <Slides t={t} urls={urls} name={name} onOpen={(i) => o.openPhotos(d.id, i)} /> : letter}
+                        {urls.length ? <PhotoSlides urls={urls} name={name} onOpen={(i) => o.openPhotos(d.id, i)} /> : letter}
                         <span className={styles.onCard}><DishNote t={t} o={o} id={d.id} name={name} /><Amount t={t} o={o} id={d.id} name={name} /></span>
                       </div>
                       <button {...tap} className={styles.ctxt}><b>{name}</b><span className={styles.price}>{money(d.price, p.currency, lang)}</span></button>
@@ -238,7 +232,7 @@ export function MenuList({ t, lang, o }: P) {
                       <span className={`${styles.ph} ${urls.length ? "" : styles.noPhoto}`}>
                         {urls.length
                           // eslint-disable-next-line @next/next/no-img-element -- a photo already made small on upload
-                          ? <button type="button" className={styles.phBtn} data-help="dish-photo" aria-label={t("photo.open", { name })} onClick={() => o.openPhotos(d.id, 0)}><img src={urls[0]} alt="" /></button>
+                          ? <button type="button" className={styles.phBtn} data-help="dish-photo" aria-label={t("photos.open", { name })} onClick={() => o.openPhotos(d.id, 0)}><img src={urls[0]} alt="" /></button>
                           : letter}
                       </span>
                     </div>
@@ -387,7 +381,7 @@ function PhotoWindow({ t, lang, o }: P) {
   return (
     <Modal open={!!o.viewer} onClose={o.closePhotos} title={name} icon={Images} context={p.name} closeLabel={t("close")} wide help={{ of: menuWindows.windows.photos, t }}
       footer={<div className={styles.bigFoot}><span className={styles.price}>{money(d.price, p.currency, lang)}</span><Amount t={t} o={o} id={d.id} name={name} /></div>}>
-      <Slides key={`${v!.id}:${v!.index}`} t={t} urls={urls} start={v!.index} name={name} big />
+      <PhotoSlides key={`${v!.id}:${v!.index}`} urls={urls} start={v!.index} name={name} big />
     </Modal>
   );
 }

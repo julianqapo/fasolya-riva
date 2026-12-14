@@ -9,6 +9,9 @@ const marks: HelpMark[] = [
   { id: "join-qr" },
   { id: "picker-section" },
   { id: "picker-dish", needs: ["take_orders"] },
+  { id: "menu-view" },
+  { id: "dish-photo" },
+  { id: "photo-add", needs: ["take_orders"] },
   { id: "cart-line" },
   { id: "bill-sheet" },
   { id: "send", needs: ["take_orders"] },
@@ -61,5 +64,5 @@ export const billHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("send", 3), q("pay", 4), q("close", 4, true), q("debt", 4), q("cancel", 2, true), q("discount", 3), q("table", 3)],
+  questions: [q("send", 3), q("pay", 4), q("close", 4, true), q("debt", 4), q("cancel", 2, true), q("discount", 3), q("table", 3), q("photos", 3)],
 };

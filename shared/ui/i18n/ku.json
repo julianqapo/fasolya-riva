@@ -365,5 +365,13 @@
   "photo_edit.look.cool": "فێنک",
   "photo_edit.look.vivid": "زیندوو",
   "photo_edit.look.mono": "ڕەش و سپی",
-  "photo_edit.look.retro": "کۆن"
+  "photo_edit.look.retro": "کۆن",
+  "photos.open": "وێنەکانی {name} پیشان بدە",
+  "photos.of": "وێنەکانی {name}",
+  "photos.n": "{name}، وێنەی {n} لە {count}",
+  "photos.prev": "وێنەی پێشوو",
+  "photos.next": "وێنەی دواتر",
+  "menu_view": "لیستی خواردن پیشان بدە وەک",
+  "menu_view.rows": "لیست",
+  "menu_view.cards": "کارت"
 }

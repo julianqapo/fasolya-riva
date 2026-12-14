@@ -4,7 +4,8 @@
 // pad, what happens to the extra), one money row (cancel it), and closing the bill (payments, parts on the tabs of several
 // people, a write-off, in any mix). Props in, callbacks out; no data access.
 import { useViewOnly } from "@fasolya/ui/view-only";
-import { ArrowRightLeft, Banknote, BadgePercent, Ban, CreditCard, HandCoins, Landmark, Lock, PackageX, Plus, Receipt, Send,
+import { PhotoSlides } from "@fasolya/ui/components/PhotoSlides";
+import { ArrowRightLeft, Banknote, Images, BadgePercent, Ban, CreditCard, HandCoins, Landmark, Lock, PackageX, Plus, Receipt, Send,
   ShoppingBasket, Smartphone, Trash2, TriangleAlert, Undo2, UserPlus, Users, X, QrCode as QrIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
@@ -31,6 +32,27 @@ function Problem({ t, s }: Pick<P, "t" | "s">) {
     <Reveal show={!!s.problem} gap={12}>
       <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.problem ? s.problemText(s.problem) : ""}</p>
     </Reveal>
+  );
+}
+
+// ── a dish's photos, big (owner, 2026-12-13): swiped or Previous / Next, and its price with one more in the footer ──────
+/** Opened by tapping a dish's photo, on a row or a card. Every photo of the dish is read when it opens (until then, the main
+ *  one); it keeps the dish while the window shrinks away. The footer adds it to "Not sent yet", or shows − and + once it is. */
+export function PhotoWindow({ t, language, s, touch }: P) {
+  const p = s.viewed;
+  const n = p ? s.cart.find((l) => l.idProduct === p.id)?.quantity ?? 0 : 0;
+  const cur = s.menu ? { id: 0, code: s.menu.currency.code, symbol: "", isBase: true } : s.base;
+  const name = p ? pickText(p.name, language) : "";
+  return (
+    <Modal help={null} open={s.win?.kind === "photos"} onClose={s.close} title={name} icon={Images} context={billTitle(t, language, s)}
+      closeLabel={t("close")} origin={s.origin} wide
+      footer={p && <div className={styles.photoFoot}>
+        <span className="numeric">{money(p.price ?? 0, cur, language)}</span>
+        {n > 0 ? <CartStepper t={t} language={language} s={s} idProduct={p.id} quantity={n} />
+          : <Button variant="primary" touch={touch} data-help="photo-add" onClick={() => s.addToCart(p.id)}><Icon icon={Plus} />{t("photo_add")}</Button>}
+      </div>}>
+      {p && <PhotoSlides key={`${p.id}:${s.viewedUrls.length}`} urls={s.viewedUrls} name={name} touch={touch} big />}
+    </Modal>
   );
 }
 

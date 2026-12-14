@@ -385,5 +385,13 @@
   "photo_edit.look.cool": "باردة",
   "photo_edit.look.vivid": "زاهية",
   "photo_edit.look.mono": "أبيض وأسود",
-  "photo_edit.look.retro": "قديمة"
+  "photo_edit.look.retro": "قديمة",
+  "photos.open": "اعرض صور {name}",
+  "photos.of": "صور {name}",
+  "photos.n": "{name}، صورة {n} من {count}",
+  "photos.prev": "الصورة السابقة",
+  "photos.next": "الصورة التالية",
+  "menu_view": "اعرض القائمة كـ",
+  "menu_view.rows": "قائمة",
+  "menu_view.cards": "بطاقات"
 }

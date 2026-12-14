@@ -1,0 +1,28 @@
+/* shared/ui/components/PhotoSlides.module.css — a dish's photos side by side (PhotoSlides.tsx), sliding under a finger and
+   snapping to each, the browser's own smooth scroll; no bar. Tokens only. */
+.slidesWrap { position: absolute; inset: 0; }
+.slides { display: flex; width: 100%; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+  scrollbar-width: none; }
+.slides::-webkit-scrollbar { display: none; }
+.slide { flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.slide:focus-visible { outline-offset: -2px; }   /* inside itself: the card around it clips outside */
+.slide img { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; }
+/* a dot per photo, centred at the bottom; the shown one grows (transform only, smoothly) */
+.dotsRow { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.slidesWrap .dotsRow { position: absolute; inset-inline: 0; bottom: 8px; pointer-events: none; }
+.dots { display: flex; gap: 4px; padding: 4px 8px; border-radius: 99px; }
+.slidesWrap .dots { background: var(--bg-card); opacity: 0.85; box-shadow: var(--elev-1); }
+.dots i { width: 6px; height: 6px; border-radius: 99px; background: var(--text-muted); opacity: 0.5;
+  transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
+.dots i.on { opacity: 1; transform: scale(1.35); background: var(--accent-primary); }
+/* the big view: the photo as large as the window allows, whole (never cropped), sliding the same way */
+.bigSlides { display: flex; flex-direction: column; gap: 12px; }
+.bigSlides .slides { height: clamp(220px, 58dvh, 620px); border-radius: 14px; background: var(--bg-canvas); }
+.bigSlides .slide { cursor: default; }
+.bigSlides .slide img { object-fit: contain; }
+.nav { position: relative; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 99px; background: var(--bg-canvas);
+  color: var(--text-primary); cursor: pointer; transition: opacity var(--dur-base) var(--ease-out); }
+.nav:disabled { opacity: 0.35; cursor: default; }
+.nav svg { width: 18px; height: 18px; }
+.touch .nav::after, :global([data-layout="phone"]) .nav::after, :global([data-layout="tablet"]) .nav::after { content: ""; position: absolute; inset: -8px; }   /* a 48px touch area, invisible */
+:global([dir="rtl"]) .flip { transform: scaleX(-1); }   /* Previous points to the start side in Arabic too */

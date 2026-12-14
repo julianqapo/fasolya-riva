@@ -369,5 +369,13 @@
   "photo_edit.look.cool": "Cool",
   "photo_edit.look.vivid": "Vivid",
   "photo_edit.look.mono": "Mono",
-  "photo_edit.look.retro": "Retro"
+  "photo_edit.look.retro": "Retro",
+  "photos.open": "Show the photos of {name}",
+  "photos.of": "Photos of {name}",
+  "photos.n": "{name}, photo {n} of {count}",
+  "photos.prev": "Previous photo",
+  "photos.next": "Next photo",
+  "menu_view": "Show the menu as",
+  "menu_view.rows": "List",
+  "menu_view.cards": "Cards"
 }

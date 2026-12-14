@@ -35,6 +35,10 @@ function partIds(tags: FoundTag[], view: string): string[] {
   if (has(/^StaffShell$/)) out.push(signOutHelp.id);
   // the photo editor (PhotoEditor.tsx) draws its turn, look and Other photo buttons itself: each page using it lists them
   if (has(/^PhotoEditor$/)) out.push("photo-turn", "photo-look", "photo-choose");
+  // a dish's photo slider (PhotoSlides.tsx) and the list / cards switch (ViewSwitch.tsx) draw their own buttons
+  // on a page its photos are buttons; in a window it is the big view, whose photos are plain pictures
+  if (tags.some((x) => x.tag === "PhotoSlides" && x.window === null)) out.push("dish-photo");
+  if (has(/^ViewSwitch$/)) out.push("menu-view");
   if (view.startsWith("apps/customer/")) for (const [part, ids] of Object.entries(CUSTOMER_PARTS)) if (has(new RegExp(`^${part}$`))) out.push(...ids);
   return out;
 }

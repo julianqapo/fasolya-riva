@@ -103,6 +103,15 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-13, the Bill's list / cards switch and the big photo window, and the customer menu on the shared `PhotoSlides` and
+`ViewSwitch` (owner): `ui-sweep.js` on bill 11072 (Riva Test Restaurant; Grilled chicken has 3 photos), rows and cards, each
+with its photo window open, at 360×600, 375×667, 375×812, 390×844, 430×932, 768×1024, 820×1180, 1024×768, 1180×820,
+1280×800, 1366×600, 1440×900 and 1920×1080 in Arabic, and 360×600, 375×667, 390×844, 768×1024, 1024×768, 1280×800,
+1366×600 and 1920×1080 in English: no fault after the row's photo and dish taps were given 8px between them. The customer
+menu (riva-test) in cards, rows and its big photos at 360×600, 390×844, 768×1024, 1024×768 and 1440×900, in Arabic: no
+fault. Not checked: the customer menu in English (the account keeps Arabic; the shared parts' English words were checked on
+the Bill), light theme, a real swipe by finger (Next and its dot were checked).
+
 2026-12-13, the Bill's dish squares with their main photo (owner): `ui-sweep.js` on bill 11072 (Riva Test Restaurant, two
 dishes with a photo, two without), signed in on the development cloud, at 360×600, 375×667, 375×812, 390×844, 430×932,
 768×1024, 820×1180, 1024×768, 1180×820, 1280×800, 1366×600, 1440×900 and 1920×1080 in Arabic, and 360×600, 375×667, 390×844,

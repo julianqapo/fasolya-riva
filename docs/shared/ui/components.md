@@ -308,6 +308,14 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   out (`onEdit`, `onPick`); its words are the shared `photo_edit.*`. Its buttons carry `photo-turn`, `photo-look` and
   `photo-choose`: every page using it lists them in its help (help-check.test.ts, partIds). On a wide window the square
   sits beside its tools, on a narrow one over them (a container query).
+- `PhotoSlides` (owner, 2026-12-13): a dish's photos side by side, slid by swiping (scroll snap) or with Previous and Next
+  (and the arrow keys), with a dot for each photo; RTL slides the other way. Given `onOpen`, each photo is a button
+  (`dish-photo`) that opens them big; with `big` it is the big view inside a window. Used by the customer menu and the
+  staff Bill, so a dish's photos look and slide the same in both apps (STRICT SCREEN RULES 28); its words are the shared
+  `photos.*`. Why shared: the Bill needed the customer menu's slider, and a copy would drift.
+- `ViewSwitch` (owner, 2026-12-13): the List / Cards switch of a menu (`menu-view`), two icons in Apple's segmented strip;
+  its words are the shared `menu_view.*`. Used by the customer menu and the staff Bill, each remembering the choice on the
+  device. Why: cards show each dish's photo big, rows fit three times as many dishes; the person picks.
 - `photo-edit.ts` (`matrix`, `turn`, `flip`, `pan`, `clamp`, `filterOf`, `canFilter`, `renderEdit`; owner, 2026-12-13): the
   photo editor's maths: a quarter turn, a mirror, a square crop with zoom 1–4, a look and light, contrast and
   colour, drawn into a square of at most 1280px, then `canvasToWebp`. One matrix places the photo in the preview (a CSS

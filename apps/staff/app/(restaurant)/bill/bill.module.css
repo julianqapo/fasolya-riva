@@ -3,7 +3,12 @@
    rows split by hairlines, the totals, two buttons), and on the phone a floating bar. Tokens only, logical properties only. */
 .page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: 100%; }
 .main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-canvas); }
-/* the sections as chips: grey, the chosen one orange */
+/* the sections as chips: grey, the chosen one orange; the list / cards switch at the row's end, outside the chips that scroll */
+.chipBar { flex: none; display: flex; align-items: center; gap: 12px; padding-inline-end: 16px; border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-surface); }
+.chipBar > .chips { flex: 1; min-width: 0; border-bottom: 0; }
+.chipBar > [role="radiogroup"] { align-self: center; }
+.chipBarPhone { flex: 1 1 100%; min-width: 0; padding: 0; border: 0; background: transparent; }
 .chips { flex: none; display: flex; gap: 8px; padding: 12px 16px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border-hairline);
   background: var(--bg-surface); }
 .chips::-webkit-scrollbar { display: none; }
@@ -29,6 +34,21 @@
 .photo { flex: none; width: 48px; height: 48px; border-radius: 8px; display: grid; place-items: center; background: var(--bg-canvas); color: var(--text-muted); }
 .dishText { display: grid; gap: 4px; min-width: 0; }
 .photo svg { width: 22px; height: 22px; }
+/* a row: the photo is a button of its own (it opens the photos big), the rest of the row adds the dish */
+.dishRow { display: flex; align-items: center; gap: 8px; }   /* the two taps never meet (STRICT SCREEN RULES 19) */
+.dishRow > .dishTap { flex: 1; min-width: 0; }
+.photoBtn { margin-inline-start: 8px; padding: 0; border: 0; cursor: zoom-in; transition: transform var(--dur-instant) var(--ease-out); }
+.photoBtn:active { transform: scale(0.94); }
+.photoBtn:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.photoBtn + .dishTap { padding-inline-start: 4px; }   /* 8px gap + 4px: the text 12px from the photo, as without one */
+/* cards (owner, 2026-12-13): the main photo big and square on top, the name and price under it; no photo: its icon on a
+   grey square, the same size, inside the card's tap */
+.cardGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); }
+.dishCard .dishTap { flex-direction: column; align-items: stretch; gap: 0; min-height: 0; padding: 0; }
+.dishCard .dishText { padding: 8px 12px 12px; }
+.cardPhoto { position: relative; aspect-ratio: 1; border-start-start-radius: 10px; border-start-end-radius: 10px; overflow: hidden; background: var(--bg-canvas); }
+.cardIcon { aspect-ratio: 1; display: grid; place-items: center; border-start-start-radius: 10px; border-start-end-radius: 10px; background: var(--bg-canvas); color: var(--text-muted); }
+.cardIcon svg { width: 36px; height: 36px; }
 /* the dish's main photo covers its icon, cut to the square, and fades in once it has loaded (nothing pops in) */
 .photo { position: relative; overflow: hidden; }
 .dishImg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; opacity: 0;
@@ -134,6 +154,8 @@
 
 .cartTop { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 20px; font-weight: 700; }
 .cartTop .rowTitle { flex: 1; min-width: 0; }
+/* the photo window's footer: the price, then Add or the dish's − and +, at the reading end like every window's buttons */
+.photoFoot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; font-size: 17px; font-weight: 600; }
 .stepper { flex: none; display: flex; align-items: center; gap: 8px; }
 .step { width: 36px; height: 36px; border-radius: 18px; border: 0; background: var(--bg-canvas); color: var(--accent-primary-text);
   display: grid; place-items: center; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }

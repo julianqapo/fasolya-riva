@@ -24,6 +24,8 @@ import { billHelp } from "./bill.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 import { useOnReturn } from "../../on-return.ts";
 import { joinLink as linkToJoin } from "../../customer-link.ts";
+import { useRecord } from "@fasolya/ui/record";
+import type { MenuView } from "@fasolya/ui/components/ViewSwitch";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -45,7 +47,10 @@ type PayForm = { idCurrency: number; method: PaymentMethod; amount: string };
 type BillWindow =
   | { kind: "add" } | { kind: "line"; line: BillLine } | { kind: "discount" } | { kind: "pay" }
   | { kind: "money"; money: BillMoney } | { kind: "close" } | { kind: "cart"; idProduct: number } | { kind: "sheet" } | { kind: "move" }
-  | { kind: "join" };
+  | { kind: "join" } | { kind: "photos"; idProduct: number };
+
+/** The dishes as compact rows or as cards with a big photo (owner, 2026-12-13), kept on the device. */
+const VIEW_KEY = "fasolya:bill-menu-view";
 
 
 export function useBill(t: T, language: string) {
@@ -145,6 +150,19 @@ export function useBill(t: T, language: string) {
   const loadMenu = useCallback(() => {
     void withTimeout(db.menu.load()).then((m) => { setMenu(m); setMenuError(null); }).catch((e) => setMenuError(errorKey(errorCode(e))));
   }, [db]);
+  // list or cards (owner, 2026-12-13: "a button which will increase the product card size"): rows by default, which fit
+  // about three times as many dishes; the choice is kept on this device
+  const [view, setViewState] = useState<MenuView>("rows");
+  useEffect(() => { try { if (localStorage.getItem(VIEW_KEY) === "cards") setViewState("cards"); } catch { /* private mode */ } }, []);
+  const setView = useCallback((v: MenuView) => { setViewState(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* this visit only */ } }, []);
+  // a dish's photos, big: every photo read when its window opens (the menu holds only the main one), shown only under the
+  // dish they were read for (useRecord, ONE RECORD, ITS OWN ANSWER); until they come, the main photo alone
+  const viewing = win?.kind === "photos" ? win.idProduct : null;
+  const lastViewed = useRef<number | null>(null);
+  if (viewing !== null) lastViewed.current = viewing;
+  const photoRecord = useRecord(viewing, (idProduct) => withTimeout(db.menu.photos(idProduct)));
+  const viewed = menu?.products.find((p) => p.id === lastViewed.current) ?? null;   // kept while the window shrinks away
+  const viewedUrls = photoRecord.data?.filter((p) => !p.lost).map((p) => p.url) ?? (viewed?.photo ? [viewed.photo] : []);
   const billOpen = bill !== null && !bill.isClosed;
   useEffect(() => { if (billOpen && !menu) loadMenu(); }, [billOpen, menu, loadMenu]);
 
@@ -581,6 +599,7 @@ export function useBill(t: T, language: string) {
     problemText: (code: string) => words(code, noCost),
     id, bill, joinLink, loading: bill === null && loadError === null, loadError, retry: () => void load(), base, left, currencyOf,
     win, origin, open, close, done, fromSheet: fromSheet.current, busy, problem,
+    view, setView, viewed, viewedUrls,
     menu, menuError, section, setSection, search, setSearch, products, cart, addToCart, setCartNote, savedNotes, cartTotal, send,
     cancelLine,
     discount, setDiscountForm: (k: "type" | "value", v: string) => { setDiscountForm((d) => ({ ...d, [k]: v })); setProblem(null); },
