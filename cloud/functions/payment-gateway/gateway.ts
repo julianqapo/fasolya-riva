@@ -15,9 +15,13 @@ export type TestAsk = { action: "test"; provider: ProviderName };
  *  ZainCash's page. */
 export type StartAsk = { action: "start"; idBusiness: number; choice: "full" | "mine" | "custom"; amount: number | null; requestKey: string;
   language: "en" | "ar" | "ku"; provider: ProviderName };
+/** A customer pays a debt a place put on their account online (0319, ONLINE PAYMENT GATEWAY RULE point 12): the place, the
+ *  debt (list_my_debts' id), the amount (null: all of it), the tap's key, the language of the provider's page. */
+export type StartDebtAsk = { action: "start_debt"; idBusiness: number; idDebt: number; amount: number | null; requestKey: string;
+  language: "en" | "ar" | "ku"; provider: ProviderName };
 /** Back from ZainCash's page: which try to confirm. */
 export type ConfirmAsk = { action: "confirm"; idBusiness: number; id: number };
-export type Ask = SaveAsk | TestAsk | StartAsk | ConfirmAsk;
+export type Ask = SaveAsk | TestAsk | StartAsk | StartDebtAsk | ConfirmAsk;
 export type Check = "ok" | "refused" | "unreachable";
 
 /** The page a customer is sent to must be the provider's own: its domain or one under it, never a look-alike
@@ -75,6 +79,16 @@ export function readAsk(body: unknown): Ask | null {
     const provider = b.provider === undefined ? "zaincash" : b.provider;   // an app from before FastPay sends none
     if (!isProvider(provider)) return null;
     return { action: "start", idBusiness, choice: b.choice, amount, requestKey: b.requestKey, language, provider };
+  }
+  if (b.action === "start_debt") {
+    const idBusiness = id(b.idBusiness), idDebt = id(b.idDebt);
+    if (!idBusiness || !idDebt || typeof b.requestKey !== "string" || !UUID.test(b.requestKey)) return null;
+    const amount = b.amount === null || b.amount === undefined ? null : id(b.amount);
+    if (b.amount !== null && b.amount !== undefined && !amount) return null;
+    const language = b.language === "ar" || b.language === "syr" ? "ar" : b.language === "ku" ? "ku" : "en";
+    const provider = b.provider === undefined ? "zaincash" : b.provider;
+    if (!isProvider(provider)) return null;
+    return { action: "start_debt", idBusiness, idDebt, amount, requestKey: b.requestKey, language, provider };
   }
   if (b.action === "confirm") {
     const idBusiness = id(b.idBusiness), pay = id(b.id);

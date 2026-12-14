@@ -72,7 +72,7 @@ before(async () => {
   sara = supabaseCustomerServices(cloud.url, cloud.publishableKey);
   await sara.auth.sendCode(email, "ar");
   await sara.auth.verifyCode(email, cloud.codeFor(email)!);
-  await sara.auth.register("Sara Ali", "Sara");
+  await sara.auth.register(`Sara Ali ${Date.now()}`, "Sara");   // her own name each run: closing on her debt makes her Adam's customer
   // the same login, as the app sends it to the function (Authorization: Bearer)
   const login = createClient(cloud.url, cloud.publishableKey, { auth: { persistSession: false } });
   await sendEmailCode(login, email, undefined, "ar");
@@ -242,4 +242,41 @@ test("the sweep: one payment Qi Card does not know never stops the others; a fai
   assert.deepEqual(await status(ids[1]), { status: "paid", failure_reason: null }, "paid 90 minutes ago: recorded (before 0316, never asked)");
   assert.deepEqual(await status(ids[0]), { status: "failed", failure_reason: "FAILED" }, "failed over an hour ago: final, off the list");
   assert.equal((await bills.bill(bill)).paid - paidBefore, 1000, "table 7's bill shows the 1,000 paid, once");
+});
+
+// 0319, ONLINE PAYMENT GATEWAY RULE point 12 (owner, 2026-12-13). Before: a debt was paid only at the cashier, and a payment
+// made after the bill closed reached no bill and no debt.
+test("Sara pays her debt online, from Account: Qi Card's page, then it goes on her debt, never on the closed bill (0319)", { skip }, async () => {
+  for (const t of await tries()) if (t.status === "pending") await finishTry(cloud.functionsDb, ADAM, Number(t.id), false, "test over", "api");
+  // what is left of table 7 goes on Sara, once she said yes with a phone Adam's may call
+  const open = await bills.bill(bill), owed = open.finalTotal - open.paid;
+  const [seat] = (await bills.debts(bill)).people;
+  const asked = await bills.askDebt(seat.idJoin, owed);
+  await sara.account.addContact("07701230000");
+  const [phone] = await sara.account.contacts();
+  await sara.account.answerDebtRequest((await sara.account.debtRequests()).find((d) => d.id === asked)!, true, phone.id);
+  await bills.close(newRequestKey(), bill, { way: "split", debts: [{ debtRequest: asked, amount: owed }], writeOff: 0, note: "" });
+  const mine = async () => (await sara.account.debts()).find((d) => d.idBusiness === ADAM)!;
+  const debt = await mine();
+  assert.deepEqual([debt.stillOwed, debt.status, debt.payMethods.includes("qicard")], [owed, "confirmed", true], "Account offers Qi Card for it");
+
+  const key = newRequestKey();
+  const q = await sara.account.payDebt(debt, 1000, key, "ar", "qicard");
+  assert.ok(PAGE.qicard.test(q.redirectUrl), `Qi Card's own page: ${q.redirectUrl}`);
+  const [t] = await tries();
+  assert.deepEqual([t.provider, t.status, !!t.provider_ref], ["qicard", "pending", true]);
+  assert.equal(await code(sara.account.payDebt(debt, 1000, key, "ar", "qicard")), "PAYMENT_STARTED", "the same tap again: never a second page");
+  assert.equal(await code(sara.account.payDebt(debt, owed, newRequestKey(), "ar", "qicard")), "OVERPAY", "the 1,000 on its way is counted: all of it is more than is left");
+  assert.deepEqual(await sara.table.confirmOnline(ADAM, Number(t.id)), { status: "pending" }, "back from the page without paying: still waiting");
+
+  // Qi Card says paid: a card debt payment on Sara, by no staff member; the closed bill still balances
+  assert.equal(await finishTry(cloud.functionsDb, ADAM, Number(t.id), true, "SUCCESS", "api"), "paid");
+  assert.equal((await mine()).stillOwed, owed - 1000, "her debt went down by 1,000");
+  const closed = await bills.bill(bill);
+  assert.equal(closed.finalTotal - closed.paid, 0, "the closed bill's paid never moved");
+  const [row] = (await cloud.admin.query(`SELECT r.type, r.payment_method, r.amount::int AS amount, r.id_staff FROM public.reservation_transaction r
+      JOIN public.customer_online_payment p ON p.id_business = r.id_business AND p.id_reservation_transaction = r.id
+     WHERE p.id_business = $1 AND p.id = $2`, [ADAM, t.id])).rows;
+  assert.deepEqual(row, { type: "debt_payment", payment_method: "card", amount: 1000, id_staff: null });
+  await sara.account.removeContact(phone.id);
 });

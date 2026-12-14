@@ -31,7 +31,14 @@ heights and looked unplanned; a third card under one column left a hole beside i
   debts page).
 - **For orders:** phones, delivery addresses (city search; the form to add one is shared with the order's Phone and
   Address windows, `app/contact-parts.tsx` and `app/contact.logic.ts`, so both look and work the same; a delivery uses the
-  ones the customer chooses for each order, never the first saved), debts to confirm or deny (DEBT CONFIRMATION RULE), Chats
+  ones the customer chooses for each order, never the first saved), debts to confirm or deny (DEBT CONFIRMATION RULE) and,
+  for a confirmed one still owed at a place that takes payments online, Pay (0319, sql/RULES.md: ONLINE PAYMENT GATEWAY RULE
+  point 12): its window (Back to Debts) takes all of it or a part, with the way chosen when the place has more than one, and
+  "Pay with …" sends the customer to the provider's page (`payDebt`, the payment-gateway cloud function's `start_debt`). The
+  page sends them back to `/account?window=debts&place=<business>&paid=<try>`; Account asks about the try once
+  (`confirmOnline`, never trusting the way back), says paid, failed or still going through, and cleans the address. Why: a
+  customer away from the place could not pay a debt. Example: Ahmed owes 25,000 IQD, taps Pay, chooses A part, types
+  10,000, pays on ZainCash's page, and Debts shows 15,000 still owed. Chats
   (Open to chat on or off, `set_enable_chat`, the same switch as the table page's Chat tab, CUSTOMER CHAT RULE point 0: off, nobody at a restaurant sees you or can
   ask you, and requests waiting for you are declined; then the people you blocked, with unblock). Why the switch: a
   customer who wants a quiet evening keeps their nickname for gift wishes and is still left alone. Rows as designed: icons as tall as the words, small grey values and arrows,

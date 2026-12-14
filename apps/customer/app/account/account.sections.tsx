@@ -2,7 +2,7 @@
 // (picture, name, email), Choices (theme, language, notifications on this device, install) in the first column, For orders (phones, addresses, debts to confirm, blocked
 // people and chat on or off), Sign-in (Face ID and fingerprint, the email: PASSKEY SIGN-UP RULE) and Your data (delete my
 // account, log out) in the second (side by side where the page is wide, one under the other elsewhere), and the window each
-// row opens (the shared Modal). Props in, callbacks out; no data access.
+// row opens (the shared Modal); Debts opens Pay for a confirmed debt the place takes online (0319). Props in, callbacks out; no data access.
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { useRef } from "react";
 import { BellRing, ChevronRight, ImagePlus, ChevronLeft, Download, Globe, Mail, MailCheck, MapPin, MessageCircle, Phone, ScanFace, Sun, Trash2, UserRound, Wallet, LogOut } from "lucide-react";
@@ -19,11 +19,15 @@ import { Avatar } from "../avatar.tsx";
 import { AddressFields, PhoneFields } from "../contact-parts.tsx";
 import { day, money, word } from "../format.ts";
 import type { T } from "../customer-shell.tsx";
+import type { PayMethod } from "@fasolya/services/customer";
 import type { AccountState } from "./account.logic.ts";
 import ui from "../ui.module.css";
 import styles from "./account.module.css";
 
 export type ViewProps = { t: T; rtl: boolean; lang: Language; photoUrl: string | null; s: AccountState };
+
+/** The providers' own names, the same in every language (as the Bill tab's Pay online). */
+const PAY_NAME: Record<PayMethod, string> = { zaincash: "ZainCash", fastpay: "FastPay", qicard: "Qi Card" };
 
 /** A row's inside: its icon, label, value and the arrow (the button around it carries its help id). */
 function RowBody({ icon, label, value, danger, rtl }: { icon?: typeof Phone; label: string; value?: string; danger?: boolean; rtl: boolean }) {
@@ -116,7 +120,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
   const file = useRef<HTMLInputElement>(null);
   const me = s.me;
   if (!me) return null;
-  const err = <Reveal show={!!s.error}><p className={ui.err} role="alert">{s.error ? t(s.error) : ""}</p></Reveal>;   // slides in, never pops
+  const err = <Reveal show={!!s.error}><p className={ui.err} role="alert">{s.error ? t(s.error, { provider: PAY_NAME[s.payMethod ?? "zaincash"] }) : ""}</p></Reveal>;   // slides in, never pops
   const close = t("close");
   return (
     <>
@@ -202,15 +206,38 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         {s.debts.length ? <div className={ui.inset}>
           {s.debts.map((d) => (
             <div key={d.id} className={`${ui.row} ${styles.debt}`}>
-              <div className={ui.grow}>{d.placeName}<div className={ui.sub}>{money(d.amount, d.currency, lang)} · {t(`debt.${d.status}`)}</div></div>
+              <div className={ui.grow}>{d.placeName}<div className={ui.sub}>{money(d.amount, d.currency, lang)} · {t(`debt.${d.status}`)}</div>
+                {d.status === "confirmed" && <div className={ui.sub}>{d.stillOwed > 0 ? t("debt.still_owed", { amount: money(d.stillOwed, d.currency, lang) }) : t("debt.paid")}</div>}</div>
               {d.status === "pending" && <>
                 <Button data-help="deny-debt" onClick={() => s.answerDebt(d, false)}>{t("deny")}</Button>
                 <Button variant="primary" data-help="confirm-debt" onClick={() => s.answerDebt(d, true)}>{t("confirm")}</Button>
               </>}
+              {d.status === "confirmed" && d.stillOwed > 0 && d.payMethods.length > 0 &&
+                <Button variant="primary" data-help="pay-debt" onClick={() => s.openPayDebt(d)}>{t("debt.pay")}</Button>}
             </div>
           ))}
         </div> : <p className={ui.sub}>{t("no_debts")}</p>}
         {err}
+      </Modal>
+
+      <Modal open={s.win === "payDebt"} onClose={s.close} title={t("debt_pay.title")} icon={Wallet} context={s.paying?.placeName ?? t("debts")} closeLabel={close}
+        help={null} back={{ label: t("debts"), onBack: () => s.open("debts") }}
+        footer={<Button touch variant="primary" data-help="pay-debt-go" loading={s.busy} onClick={() => void s.payDebt()}>{t("debt_pay.go", { name: PAY_NAME[s.payMethod ?? "zaincash"] })}</Button>}>
+        {s.paying && <div className={ui.form}>
+          {s.paying.payMethods.length > 1 && <Choice label={t("debt_pay.with")} value={s.payMethod ?? "zaincash"} data-help="pay-debt-method" fill
+            onPick={(v) => s.setPayForm({ method: v as PayMethod })} options={s.paying.payMethods.map((m) => ({ id: m, label: PAY_NAME[m] }))} />}
+          <Choice label={t("debt_pay.how_much")} value={s.payForm.all ? "all" : "part"} data-help="pay-debt-how" fill onPick={(v) => s.setPayForm({ all: v === "all" })}
+            options={[{ id: "all", label: t("debt_pay.all") }, { id: "part", label: t("debt_pay.part") }]} />
+          <Reveal show={s.payForm.all} gap={0}>
+            <div className={ui.row}><b className={ui.grow}>{t("debt_pay.all_line")}</b><b className={ui.amt}>{money(s.paying.stillOwed, s.paying.currency, lang)}</b></div>
+          </Reveal>
+          <Reveal show={!s.payForm.all} gap={0}>
+            <Input label={t("debt_pay.amount", { max: money(s.paying.stillOwed, s.paying.currency, lang) })} touch inputMode="numeric" dir="ltr" value={s.payForm.amount}
+              onChange={(e) => s.setPayForm({ amount: e.target.value })} />
+          </Reveal>
+          <p className={ui.sub}>{t("debt_pay.note", { name: PAY_NAME[s.payMethod ?? "zaincash"] })}</p>
+          {err}
+        </div>}
       </Modal>
 
       <Modal open={s.win === "blocks"} onClose={s.close} title={t("chats")} icon={MessageCircle} context={t("title")} closeLabel={close} help={null}>

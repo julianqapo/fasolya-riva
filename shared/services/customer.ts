@@ -189,8 +189,10 @@ export interface OrdersService {
 export type Contact = { id: number; phone: string };
 export type Address = { id: number; idCity: number | null; city: Words | null; street: string | null; unit: string | null };
 export type City = { id: number; name: Words; province: Words };
+/** payMethods: the ways the place takes payments online, so a confirmed debt can be paid from the app (0319); none: only at
+ *  the place. */
 export type Debt = { id: number; idBusiness: number; placeName: string; amount: number; stillOwed: number; currency: Currency;
-  status: "pending" | "confirmed" | "denied"; createdAt: string };
+  status: "pending" | "confirmed" | "denied"; createdAt: string; payMethods: PayMethod[] };
 
 /** A debt a place asks the customer to confirm before it exists (DEBT CONFIRMED FIRST RULE, 0235): the bill stays open
  *  until they answer. */
@@ -207,6 +209,12 @@ export interface AccountService {
   removeAddress(id: number): Promise<void>;
   debts(): Promise<Debt[]>;
   answerDebt(d: Debt, confirm: boolean): Promise<void>;
+  /** Pays a confirmed debt online (the payment-gateway cloud function, 0319): amount null pays all that is still owed; the
+   *  answer is the provider's page, which sends the customer back to Account's Debts, where TableService.confirmOnline asks
+   *  about it. Errors: DEBT_NOT_CONFIRMED, NOT_FOUND, PAYMENTS_OFF, PAYMENTS_PAUSED, GATEWAY_CURRENCY, NOTHING_TO_PAY,
+   *  PAYMENT_WAITING, OVERPAY, NEGATIVE_VALUE, AMOUNT_DECIMALS, BUSINESS_CLOSED, SUBSCRIPTION_EXPIRED, GATEWAY_UNREACHABLE,
+   *  PAYMENTS_UNAVAILABLE, and for the same tap again PAYMENT_STARTED, PAYMENT_TRY_FAILED, REQUEST_KEY_REUSED. */
+  payDebt(d: Debt, amount: number | null, requestKey: string, language: string, method: PayMethod): Promise<{ redirectUrl: string }>;
   /** The debts places ask this customer to confirm, not answered yet (list_my_debt_requests). */
   debtRequests(): Promise<DebtAsk[]>;
   /** Confirms with the phone the place may call (one of the customer's own), or denies (answer_debt_request). The same answer

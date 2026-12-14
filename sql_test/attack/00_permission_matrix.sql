@@ -58,6 +58,7 @@ INSERT INTO gate (fn, g) VALUES
   ('delete_customer_account','customer'), ('get_business','public'), ('get_menu','public'), ('get_my_bill','customer'), ('get_my_profile','customer'),
   ('list_my_orders','customer'), ('get_my_seat','customer'), ('list_my_chats','customer'), ('set_my_photo','customer'), ('set_enable_chat','customer'), ('set_my_customer_language','customer'), ('set_my_customer_email','customer'), ('list_my_visits','customer'), ('list_my_debts','customer'), ('answer_debt','customer'),
   ('search_businesses','customer'), ('start_online_payment','customer'), ('my_online_payment','customer'),   -- ONLINE PAYMENT GATEWAY RULE (0296)
+  ('start_debt_payment','customer'),   -- 0319: a customer pays a debt online
   ('list_online_payments','server'), ('mark_online_payments_taken','server'),   -- 0300: a hybrid shop PC takes the online payments
   ('list_late_online_payments','corrections'), ('give_back_online_payment','corrections'),   -- 0303: online payments on no bill
   ('list_late_online_payments_server','server'), ('give_back_online_payment_server','server'),

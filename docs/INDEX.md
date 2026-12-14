@@ -52,7 +52,7 @@ Built exactly as the customer studio's Fresh layout (owner, 2026-11-27); the fra
 - [Your table](customer/[slug]/(restaurant)/table/README.md) — seated at a restaurant: Menu, Bill, Gifts and Chat tabs
 - [Orders](customer/orders/README.md) — your orders on their way and where each one is now
 - [History](customer/orders/history/README.md) — every closed bill you were on, newest first: paid / unpaid (your own debt), days, and a QR code staff scan
-- [Account](customer/account/README.md) — photo (placed in the photo editor), name, nickname, theme, language, phones, addresses, debts, blocks, delete
+- [Account](customer/account/README.md) — photo (placed in the photo editor), name, nickname, theme, language, phones, addresses, debts (confirm, and pay online: 0319), blocks, delete
 
 The top-level pages use only names already on the reserved list (sql/RULES.md: SLUG RULE: login, account, orders), so
 no business link can hide them. Built for restaurants (the list above); hotels, clinics and shops later (pending-issues.md).

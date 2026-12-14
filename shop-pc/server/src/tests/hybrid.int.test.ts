@@ -2,7 +2,8 @@
 // development shop PC database (fasolya_dev, scripts/dev-setup.sh) and a pretend cloud:
 //   - push: a tablet's "turn notifications on" passed on for the staff member this PC checked (push.ts);
 //   - "Ask for the bill": a customer's ask taken from the cloud and marked on the bill here (bill-requests.ts);
-//   - online payments: a customer's payment confirmed on the cloud put on the bill here, once (online-payments.ts).
+//   - online payments: a customer's payment confirmed on the cloud put on the bill here, once, and a debt's on that debt
+//     (online-payments.ts).
 // Runs only when FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADMIN_URL are set; skipped otherwise.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -24,7 +25,7 @@ const skip = !DB_URL || !ADMIN_URL ? "set FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADM
 const KEY = "test-local-key-".padEnd(48, "x");
 
 const calls: { name: string; body: Record<string, unknown> }[] = [];
-type Paid = { id: number; id_reservation: number; amount: number; id_currency: number; provider: string };
+type Paid = { id: number; id_reservation: number; amount: number; id_currency: number; provider: string; id_business_customer?: number | null };
 const cloudState = { down: false, asks: [] as { id: number; id_reservation: number; requested_at: string }[], paid: [] as Paid[],
   marked: [] as { id: number; id_reservation_transaction: number | null }[], markFails: false };
 let watched: { table: string; change: () => void; connected: () => void } | null = null;
@@ -127,6 +128,55 @@ test("Ask for the bill: the customer's ask lights the bill here, is marked taken
     await asks.check();
     cloudState.down = false;
   } finally { asks.stop(); }
+});
+
+// ONLINE PAYMENT GATEWAY RULE point 12 (owner, 2026-12-13): a customer pays their debt from the app. Before 0320 the shop PC put it
+// on the debt's closed bill as a bill's payment, which a closed bill refuses: the money reached no row and the debt stayed owed.
+test("Online payments: a debt paid online goes on that debt here once; one bigger than what is still owed goes on none", { skip }, async () => {
+  const owner = await signJwt(claimsFor(1, Number((await admin.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id),
+    Math.floor(Date.now() / 1000), randomUUID()), KEY);
+  const call = async (fn: string, body: object) => {
+    const r = await rpc(fn, body, owner);
+    assert.equal(r.status, 200, `${fn}: ${await r.clone().text()}`);
+    return await r.json();
+  };
+  const bill = Number((await call("open_bill", { p_request_key: randomUUID(), p_id_place: null, p_order_type: "takeaway" })).id_reservation);
+  const product = Number((await admin.query("SELECT id FROM public.product WHERE id_business = 1 AND NOT is_deleted AND is_active ORDER BY id LIMIT 1")).rows[0].id);
+  await call("send_order", { p_request_key: randomUUID(), p_id_reservation: bill, p_lines: [{ id_product: product, quantity: 1 }] });
+  // the kitchen says it is ready, as a real day runs, so the takeaway may close
+  for (const t of (await admin.query("SELECT id FROM public.customer_order_tracking WHERE id_business = 1 AND id_reservation = $1", [bill])).rows)
+    await call("set_order_status", { p_id_customer_order_tracking: Number(t.id), p_status: "done" });
+  const ahmed = Number((await call("find_or_create_business_customer", { p_name: `Ahmed ${randomUUID().slice(0, 8)}` })).id);
+  await call("close_bill", { p_request_key: randomUUID(), p_id_reservation: bill, p_settle_way: "debt", p_id_business_customer: ahmed });
+  const debt = async () => Number((await admin.query("SELECT debt FROM public.business_customer WHERE id_business = 1 AND id = $1", [ahmed])).rows[0].debt);
+  const owed = await debt();
+  assert.ok(owed > 1, "the whole bill is Ahmed's debt");
+  const cur = Number((await admin.query("SELECT id FROM public.currency WHERE id_business = 1 AND is_base")).rows[0].id);
+  const rows = async () => (await admin.query(`SELECT id, type, payment_method, amount::float AS amount, id_staff, note FROM public.reservation_transaction
+    WHERE id_business = 1 AND id_reservation = $1 AND type = 'debt_payment' ORDER BY id`, [bill])).rows;
+  const pay = 8_000_000 + Math.floor(Math.random() * 1_000_000);
+  cloudState.paid = [{ id: pay, id_reservation: bill, amount: owed - 1, id_currency: cur, provider: "zaincash", id_business_customer: ahmed }];
+  cloudState.marked = [];
+  const paid = keepOnlinePayments({ db, cloud: fakeCloud, everyMs: 3_600_000, log: () => undefined });
+  try {
+    cloudState.markFails = true;   // the internet drops right after the debt got it
+    await paid.check();
+    cloudState.markFails = false;
+    await paid.check();
+    const r = await rows();
+    assert.equal(r.length, 1, "taken again: one debt payment, never two");
+    assert.deepEqual({ ...r[0], id: undefined }, { id: undefined, type: "debt_payment", payment_method: "card", amount: owed - 1, id_staff: null,
+      note: `ZainCash · online payment ${pay}` });
+    assert.equal(await debt(), 1, "the debt went down by what was paid online");
+    assert.equal(Number((await admin.query("SELECT paid - final_total AS d FROM public.reservation WHERE id_business = 1 AND id = $1", [bill])).rows[0].d), 0,
+      "the closed bill still balances");
+    // 1 is still owed; a payment of 5 (the cashier took cash meanwhile) goes on no row, and the cloud is told so
+    cloudState.paid = [{ id: pay + 1, id_reservation: bill, amount: 5, id_currency: cur, provider: "qicard", id_business_customer: ahmed }];
+    await paid.check();
+    assert.equal((await rows()).length, 1, "nothing more on the debt");
+    assert.equal(await debt(), 1);
+    assert.deepEqual(cloudState.marked.at(-1), { id: pay + 1, id_reservation_transaction: null }, "Corrections lists it on the cloud");
+  } finally { paid.stop(); }
 });
 
 test("Online payments: a payment confirmed on the cloud goes on the bill here once, even when the cloud never heard it was taken", { skip }, async () => {

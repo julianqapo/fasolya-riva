@@ -33,6 +33,10 @@ const marks: HelpMark[] = [
   { id: "add-address" },
   { id: "confirm-debt" },
   { id: "deny-debt" },
+  { id: "pay-debt" },
+  { id: "pay-debt-method" },
+  { id: "pay-debt-how" },
+  { id: "pay-debt-go" },
   { id: "chat-switch" },
   { id: "delete-sure" },
   { id: "add-passkey" },
@@ -50,5 +54,5 @@ export const accountHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("profile", 5), q("delivery", 2), q("debts", 2, true), q("signin", 3), q("choices", 3), q("delete", 3, true)],
+  questions: [q("profile", 5), q("delivery", 2), q("debts", 2, true), q("pay_debt", 5), q("signin", 3), q("choices", 3), q("delete", 3, true)],
 };

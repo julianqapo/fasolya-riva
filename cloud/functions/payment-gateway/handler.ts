@@ -14,8 +14,11 @@
 //   {action: "start", idBusiness, choice: "full" | "mine" | "custom", amount?, requestKey, language, provider}
 //       → {id, amount, redirect_url}: start_online_payment works out the amount; the try's own provider starts the payment; the
 //         app sends the customer to redirect_url (the provider's page), which sends them back to <place>/table/?paid=<id>
+//   {action: "start_debt", idBusiness, idDebt, amount?, requestKey, language, provider}
+//       → the same, for a debt the place put on the customer's account (0319): start_debt_payment works out the amount (none:
+//         all that is still owed) and the provider's page sends them back to /account?window=debts&place=<business>&paid=<id>
 //   {action: "confirm", idBusiness, id} → {status}: never trusting the way back, it asks the provider about the try and records the
-//         answer (finish_online_payment, as fasolya_payments): paid goes on the bill
+//         answer (finish_online_payment, as fasolya_payments): paid goes on the bill, or on the debt
 // Test payments (a provider's test server) only where testPaymentsAllowed says (the development project, this computer): on
 // production a test account is never saved, checked or used (TEST_PAYMENTS_OFF; a customer gets PAYMENTS_UNAVAILABLE).
 import { allowedOrigin } from "../customer-api/api.ts";
@@ -71,11 +74,14 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
       return { ok: false, status: r.status === 401 ? 401 : r.status === 403 ? 403 : 400, code };
     };
 
-    if (ask.action === "start" || ask.action === "confirm") {
+    if (ask.action === "start" || ask.action === "start_debt" || ask.action === "confirm") {
       try {
-        if (ask.action === "start") {
-          const started = await asCaller<{ id: number; amount: string | number; slug: string }>("start_online_payment",
-            { p_request_key: ask.requestKey, p_id_business: ask.idBusiness, p_choice: ask.choice, p_amount: ask.amount, p_provider: ask.provider });
+        if (ask.action === "start" || ask.action === "start_debt") {
+          const started = ask.action === "start"
+            ? await asCaller<{ id: number; amount: string | number; slug: string }>("start_online_payment",
+              { p_request_key: ask.requestKey, p_id_business: ask.idBusiness, p_choice: ask.choice, p_amount: ask.amount, p_provider: ask.provider })
+            : await asCaller<{ id: number; amount: string | number; slug: string }>("start_debt_payment",
+              { p_request_key: ask.requestKey, p_id_business: ask.idBusiness, p_id_debt: ask.idDebt, p_amount: ask.amount, p_provider: ask.provider });
           if (!started.ok) return reply(started.status, { code: started.code });
           const { id, slug } = started.body, amount = Number(started.body.amount);
           // the try as saved, with its own provider: a "Try again" gives back the first tap's try, and it is started (and later
@@ -92,7 +98,8 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
           const acc = await account(ask.idBusiness, provider);
           const base = serverOf(acc);
           if (!acc || !base) { await fail(`${provider} is not set up`); return reply(503, { code: "PAYMENTS_UNAVAILABLE" }); }
-          const back = `${origin ?? SITE}/${slug}/table/?paid=${id}`;
+          const back = ask.action === "start" ? `${origin ?? SITE}/${slug}/table/?paid=${id}`
+            : `${origin ?? SITE}/account?window=debts&place=${ask.idBusiness}&paid=${id}`;
           // no address for the provider's own "paid" notice (owner, 2026-12-13): this function answers only logins, so Qi Card's
           // notice was refused every time; the customer's way back and the payment sweep ask the provider themselves
           const z = await startPayment(acc, base, { idBusiness: ask.idBusiness, id, amount, language: ask.language, backUrl: back });

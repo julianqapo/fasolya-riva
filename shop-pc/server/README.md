@@ -180,6 +180,10 @@ granted to staff logins.
    (apply_online_payment, once per cloud payment, so a payment listed again after a lost "taken" adds nothing), and marked
    taken with the row it made, or none when the bill is closed or not here (mark_online_payments_taken). Example: Sara pays
    18,000 IQD with ZainCash at table 4; within 20 seconds the cashier's tablet shows it paid.
+   A payment of a debt (it names id_business_customer, 0319) goes on that debt instead, as a card debt payment
+   (apply_online_debt_payment, 0320, once per cloud payment), or on none when it is more than is still owed: the cloud's
+   Corrections lists it (ONLINE PAYMENT GATEWAY RULE point 12). Example: Ahmed pays 10,000 of his 25,000 debt from home; the
+   PC's Customers page shows 15,000 owed.
 **Online payments on no bill** (online-payments.ts, 0303, 0304; hybrid; ONLINE PAYMENT GATEWAY RULE point 10): a tablet's
    list_late_online_payments and give_back_online_payment are checked here first (an active staff member of this business
    with `corrections`; the key a request key, the payment a whole number, the cash choice true or false, nothing else) and

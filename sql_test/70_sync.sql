@@ -831,6 +831,55 @@ SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.record_onl
   'only the shop PC program''s role');
 UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
 
+-- A DEBT PAID ONLINE, ON THE SHOP PC (0320, ONLINE PAYMENT GATEWAY RULE point 12): the cloud's paid payment of Ahmed's debt goes
+-- on that debt as a card debt payment with no staff member, once per cloud payment; a payment bigger than what is still owed
+-- (the cashier took cash meanwhile), or for a bill or customer not here, goes on none; only the shop PC program's role calls it.
+-- Before 0320 the PC put it on the closed bill as a bill's payment, which a closed bill refuses: the debt stayed owed.
+SELECT test.login(1, 1);
+SET ROLE authenticated;
+SELECT (public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation')::bigint AS od_bill \gset
+SELECT public.send_order(gen_random_uuid(), :od_bill, '[{"id_product":1001,"quantity":1}]');
+SELECT (public.find_or_create_business_customer('Ahmed online', '07700008888') ->> 'id')::bigint AS od_ahmed \gset
+SELECT public.close_bill(gen_random_uuid(), :od_bill, 'debt', p_id_business_customer => :od_ahmed);
+RESET ROLE;
+SELECT debt AS od_owed FROM public.business_customer WHERE id_business = 1 AND id = :od_ahmed \gset
+SELECT public.apply_online_debt_payment(1, 830, :od_bill, :od_ahmed, :od_owed - 100, :op_cur, 'zaincash') AS od_r \gset
+SELECT test.eq(:'od_r'::jsonb ->> 'applied', 'true', 'Ahmed''s debt paid with ZainCash, all but 100');
+SELECT test.eq((SELECT row(type, payment_method, amount, id_business_customer, id_staff, note)::text FROM public.reservation_transaction
+                 WHERE id_business = 1 AND id = (:'od_r'::jsonb ->> 'id_reservation_transaction')::bigint),
+               row('debt_payment', 'card', :od_owed - 100, :od_ahmed, NULL::bigint, 'ZainCash · online payment 830')::text,
+               'a card debt payment on Ahmed, no staff member, the provider and the cloud''s payment in its note');
+SELECT test.eq((SELECT debt FROM public.business_customer WHERE id_business = 1 AND id = :od_ahmed), 100.000, 'his debt is 100');
+SELECT test.eq((SELECT paid - final_total FROM public.reservation WHERE id_business = 1 AND id = :od_bill), 0.000, 'the closed bill still balances');
+SELECT test.eq((SELECT count(*) FROM public.sync_queue WHERE id_business = 1 AND table_name = 'reservation_transaction'
+                  AND record_id = (:'od_r'::jsonb ->> 'id_reservation_transaction')::bigint AND status = 'pending'), 1::bigint, 'and it goes to the cloud');
+SELECT test.eq(public.apply_online_debt_payment(1, 830, :od_bill, :od_ahmed, :od_owed - 100, :op_cur, 'zaincash'), :'od_r'::jsonb,
+  'taken again (the "taken" mark was lost): the same answer');
+SELECT test.eq((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND id_reservation = :od_bill AND type = 'debt_payment'),
+  1::bigint, 'one debt payment, never two');
+SELECT test.expect_error(format('SELECT public.apply_online_debt_payment(1, 830, %s, %s, 50, %s, %L)', :od_bill, :od_ahmed, :op_cur, 'zaincash'), 'REQUEST_KEY_REUSED');
+SELECT test.eq(public.apply_online_debt_payment(1, 831, :od_bill, :od_ahmed, 101, :op_cur, 'qicard'), '{"applied": false, "reason": "not_owed"}'::jsonb,
+  'more than the 100 still owed: nothing (Corrections lists it on the cloud)');
+SELECT test.eq(public.apply_online_debt_payment(1, 832, :od_bill, :od_ahmed + 100000, 50, :op_cur, 'qicard') ->> 'applied', 'false', 'a customer not here: nothing');
+SELECT test.eq(public.apply_online_debt_payment(1, 833, :od_bill + 100000, :od_ahmed, 50, :op_cur, 'qicard') ->> 'applied', 'false', 'a bill not here: nothing');
+SELECT test.expect_error(format('SELECT public.apply_online_debt_payment(1, 834, %s, %s, 50, %s, %L)', :od_bill, :od_ahmed, :op_cur, 'paypal'), 'INVALID_VALUE');
+SELECT test.expect_error(format('SELECT public.apply_online_debt_payment(1, 835, %s, %s, 0, %s, %L)', :od_bill, :od_ahmed, :op_cur, 'zaincash'), 'NEGATIVE_VALUE');
+SELECT test.expect_error(format('SELECT public.apply_online_debt_payment(1, 836, %s, NULL, 50, %s, %L)', :od_bill, :op_cur, 'zaincash'), 'INVALID_VALUE');
+SELECT test.expect_error(format('SELECT public.apply_online_debt_payment(1, NULL, %s, %s, 50, %s, %L)', :od_bill, :od_ahmed, :op_cur, 'zaincash'), 'INVALID_VALUE');
+UPDATE public.business_sync SET is_lockdown_mode = true WHERE id_business = 1;
+SELECT test.expect_error(format('SELECT public.apply_online_debt_payment(1, 837, %s, %s, 50, %s, %L)', :od_bill, :od_ahmed, :op_cur, 'zaincash'), 'SYNC_LOCKDOWN');
+UPDATE public.business_sync SET is_lockdown_mode = false WHERE id_business = 1;
+SELECT test.eq((SELECT debt FROM public.business_customer WHERE id_business = 1 AND id = :od_ahmed), 100.000, 'no refusal changed the debt');
+SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r
+                 WHERE has_function_privilege(r, 'public.apply_online_debt_payment(bigint,bigint,bigint,bigint,numeric,bigint,text)', 'EXECUTE')), 0::bigint,
+  'no login puts an online payment on a debt');
+SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.apply_online_debt_payment(bigint,bigint,bigint,bigint,numeric,bigint,text)', 'EXECUTE'), true,
+  'only the shop PC program''s role');
+SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login', 'fasolya_local_server']) r
+                 WHERE has_function_privilege(r, 'public.fn_take_online_debt_payment(bigint,bigint,bigint,numeric,bigint,text)', 'EXECUTE')), 0::bigint,
+  'the inner step is never called directly');
+UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
+
 -- A DEBT ON THE SHOP PC (0235, DEBT CONFIRMED FIRST RULE; replaced the check of who joined, 0210): on a customer with the
 -- app only from a debt request they confirmed, as the cloud said for this save (app.bill_debts, set by the shop PC program
 -- from read_bill_debts); a customer without the app as always, nothing asked

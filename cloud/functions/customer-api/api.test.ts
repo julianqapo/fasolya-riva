@@ -22,8 +22,8 @@ test("every write on the list is a customer function in sql/rpc, and every custo
     if (name.startsWith("fn_") || /^(get|list|search)_/.test(name)) continue;
     const src = readFileSync(`sql/rpc/${f}`, "utf8");
     // the customer's Pay online is called only by cloud/functions/payment-gateway (ONLINE PAYMENT GATEWAY RULE), which must ask
-    // ZainCash in the same request; a refusal there goes back to the customer's window with its code
-    if (["start_online_payment", "my_online_payment"].includes(name)) continue;
+    // ZainCash in the same request; a refusal there goes back to the customer's window with its code (a debt's too: 0319)
+    if (["start_online_payment", "start_debt_payment", "my_online_payment"].includes(name)) continue;
     if (/fn_customer_(login|uid)\(\)/.test(src)) assert.ok(WRITES.has(name), `${name} is a customer write but not on the API's list`);
   }
 });

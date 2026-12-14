@@ -2045,7 +2045,7 @@ and "near me", pin their favourites, and may look at a business before they sign
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
   search by name.
 
-ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307, 0314, 0315): each business takes online payments into its own ZainCash,
+ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307, 0314, 0315, 0318, 0319, 0320): each business takes online payments into its own ZainCash,
 FastPay or Qi Card account (one, two or all three; the customer chooses among those switched on), never through Fasolya,
 which never holds the money.
   1. The account: business_payment_gateway, cloud only, one row per business and provider. What is not secret is in
@@ -2194,6 +2194,29 @@ which never holds the money.
      Why: a payment that finished in the middle of a move reached no bill. Example: Sara pays 18,000 IQD with ZainCash while
      Riva moves back to the cloud; the shop PC, already locked, cannot put it on table 4's bill, and the cloud then lists it
      as paid after the bill closed, although table 4 is still open on the cloud.
+  12. Pay a debt online (owner, 2026-12-13: "the customer should be able to make an online payment to the selected debt, and
+     it will automatically deduct from the debt"; 0318, 0319, 0320): in the customer app, Account → Debts shows Pay beside a
+     debt the customer confirmed (DEBT CONFIRMATION RULE) that is still owed, when the place takes payments online
+     (list_my_debts' pay_methods). start_debt_payment (cloud, the customer's own login) takes the debt (list_my_debts' id),
+     the amount (none: all that is still owed) and the provider; it refuses a debt not theirs (NOT_FOUND), not confirmed
+     (DEBT_NOT_CONFIRMED), more than is left (OVERPAY), and counts the tries on their way (PAYMENT_WAITING) as Pay online does
+     (points 7 and 11). The try is a customer_online_payment row on the debt's bill that names the debt's customer
+     (id_business_customer).
+     - Paid, it becomes a card 'debt_payment' row on that customer, by no staff member, noted with the provider and the try
+       (fn_take_online_debt_payment, one step for both servers): the debt goes down (business_customer.debt), and the closed
+       bill's paid never moves (CLOSED BILL BALANCE RULE: a debt payment is not in the bill's paid). Cloud: inside
+       finish_online_payment. Hybrid: the shop PC takes it (list_online_payments gives id_business_customer) and calls
+       apply_online_debt_payment, once per payment (its request key).
+     - All or nothing: a payment bigger than what is still owed (the cashier took cash meanwhile) goes on no row; it stays
+       paid on no bill and Corrections lists it (point 10), for staff to give back. Why not part of it: the rest would be
+       money nobody sees.
+     - Hybrid: until the shop PC's debt payment reaches the cloud, a paid try still counts as on its way, so the same debt is
+       never paid twice from the app; meanwhile the app shows the old amount still owed, for about half a minute.
+     - A shop PC still on a version before 0320 sends a debt's payment to apply_online_payment, which finds the bill closed:
+       Corrections lists it, nothing is lost.
+     Why: a debt could be paid only at the counter, so a customer far from the place could not pay it. Example: Ahmed owes
+     Riva 25,000 IQD from Friday; at home he taps Pay, pays 10,000 with ZainCash, and his debt shows 15,000; the closed
+     bill still balances.
 
 TIME RULE (closed decision):
   - Every time field in this document (created_at, updated_at, changed_at, booked_for,

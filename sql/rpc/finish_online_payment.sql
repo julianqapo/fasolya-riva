@@ -10,6 +10,9 @@
 --            apply_online_payment, mark_online_payments_taken, 0300), with the same note. Failed (the provider refused it, or
 --            it expired): marked failed with the provider's reason. Asked again about
 --            a try already finished, it changes nothing and answers what it is (two returns, or a return and a later check).
+--            A debt's payment (id_business_customer set, point 12, 0319) goes on that debt as a debt payment
+--            (fn_take_online_debt_payment), never on the bill; when less is still owed than it paid (the cashier took cash for
+--            it meanwhile), on no row, and Corrections lists it like a bill's that came too late.
 --            When the bill was closed meanwhile (BILL_CLOSED), the payment stays paid without a bill row, and Corrections
 --            lists it under "Paid online, not on a bill" for staff to give back (list_late_online_payments,
 --            give_back_online_payment, 0303). A bill paid by someone else meanwhile still takes it (a card payment is saved
@@ -24,8 +27,9 @@
 --            p_reason        the provider's words (its status), or NULL
 -- OUTPUT:    {"status", "id_reservation_transaction"}
 -- TABLES:    customer_online_payment (lock, update), business, business_payment_gateway (read), reservation_transaction (insert,
---            through fn_take_payment)
--- LOCKS:     the try (FOR UPDATE), then the bill (fn_take_payment)
+--            through fn_take_payment, or fn_take_online_debt_payment for a debt), business_customer (lock, a debt's)
+-- LOCKS:     the try (FOR UPDATE), then the bill (fn_take_payment), and for a debt the bill, then its customer
+--            (fn_take_online_debt_payment)
 -- CHECKS:    the try exists in that business (NOT_FOUND); an answer (INVALID_VALUE)
 -- RECORD:    the try's status and paid_at; the bill's payment row
 -- CALLED BY: cloud/functions/payment-gateway (actions "start" on a failed start, "confirm") and cloud/functions/payment-sweep
@@ -63,7 +67,14 @@ BEGIN
   UPDATE public.customer_online_payment SET status = 'paid', paid_at = pg_catalog.now(), updated_at = pg_catalog.now()
    WHERE id_business = p_id_business AND id = p_id;
   SELECT sync_type INTO v_mode FROM public.business WHERE id = p_id_business;
-  IF v_mode = 'cloud' THEN
+  IF v_mode = 'cloud' AND p.id_business_customer IS NOT NULL THEN
+    -- a debt's payment (point 12, 0319): on that debt, or on no row when less is still owed than it paid (Corrections)
+    v_tx := public.fn_take_online_debt_payment(p_id_business, p.id_reservation, p.id_business_customer, p.amount, p.id_currency,
+      (SELECT CASE g.provider WHEN 'zaincash' THEN 'ZainCash' WHEN 'fastpay' THEN 'FastPay' WHEN 'qicard' THEN 'Qi Card' END
+         FROM public.business_payment_gateway g WHERE g.id_business = p_id_business AND g.id = p.id_business_payment_gateway)
+        || ' · online payment ' || p.id);
+    UPDATE public.customer_online_payment SET id_reservation_transaction = v_tx WHERE id_business = p_id_business AND id = p_id;
+  ELSIF v_mode = 'cloud' THEN
     BEGIN
       v_take := public.fn_take_payment(p_id_business, NULL, p.id_reservation, p.amount, p.id_currency, 'card', 0, NULL, 0, false,
         (SELECT CASE g.provider WHEN 'zaincash' THEN 'ZainCash' WHEN 'fastpay' THEN 'FastPay' WHEN 'qicard' THEN 'Qi Card' END

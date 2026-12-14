@@ -3,17 +3,21 @@
 // the shared photo editor, then made small WebP, or none:
 // CUSTOMER PHOTO RULE), name and nickname (update_my_profile), theme (light, dark, automatic) and language, the phones
 // and addresses a delivery uses (the city from the city list: CITY LIST RULE), the debts a place asks them to confirm
-// (DEBT CONFIRMATION RULE; a "confirm this debt" notification opens /account?window=debts), notifications on this device
+// (DEBT CONFIRMATION RULE; a "confirm this debt" notification opens /account?window=debts) and paying a confirmed one online
+// (0319: the payment-gateway cloud function sends them to the provider's page, which sends them back to
+// /account?window=debts&place=<business>&paid=<try>; asked once on the way back, never trusted), notifications on this device
 // (customer-push.ts), installing the app (the shared install window), chat on or off (CUSTOMER CHAT RULE point 0) and the people they blocked, deleting the account (CUSTOMER ACCOUNT DELETION RULE), Log out.
 // How they sign in (PASSKEY SIGN-UP RULE): their passkeys (Face ID or a fingerprint, one per phone; never the last way in)
 // and, for an account made with Face ID, adding an email with a 6-digit code.
 // Each change is saved at once. Data only through useCustomerServices().
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { newRequestKey } from "@fasolya/services/request-key";
+import { parseAmount } from "@fasolya/ui/i18n";
 import { useRouter } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { DbError, errorCode } from "@fasolya/services/errors";
-import type { Address, Contact, Debt, Passkey } from "@fasolya/services/customer";
+import type { Address, Contact, Debt, Passkey, PayMethod } from "@fasolya/services/customer";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { NO_EDIT, clamp, renderEdit, type PhotoEdit } from "@fasolya/ui/photo-edit";
 import { useAppearance } from "@fasolya/ui/appearance";
@@ -28,13 +32,19 @@ import { canDelete, confirmWord, emailMatches } from "./delete-confirm.ts";
 const KNOWN = ["OFFLINE", "TIMEOUT", "INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "CUSTOMER_INACTIVE", "PHOTO_NOT_UPLOADED", "UPLOAD_FAILED",
   "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "DEBT_ALREADY_ANSWERED", "ORDER_ACTIVE", "NAME_REQUIRED", "NICKNAME_REQUIRED", "NICKNAME_LONG", "PHONE_REQUIRED", "ADDRESS_REQUIRED",
   "PASSKEY_CANCELLED", "PASSKEY_ALREADY_ADDED", "PASSKEY_LIMIT", "PASSKEY_UNSUPPORTED", "PASSKEY_UNAVAILABLE", "PASSKEY_FAILED", "LAST_SIGN_IN",
-  "EMAIL_TAKEN", "CODE_TOO_SOON", "EMAIL_LIMIT", "WRONG_CODE", "CODE_REQUIRED", "FIELDS_REQUIRED", "LOGIN_BLOCKED", "EMAIL_NOT_CHANGED"];
+  "EMAIL_TAKEN", "CODE_TOO_SOON", "EMAIL_LIMIT", "WRONG_CODE", "CODE_REQUIRED", "FIELDS_REQUIRED", "LOGIN_BLOCKED", "EMAIL_NOT_CHANGED",
+  // paying a debt online (0319, ONLINE PAYMENT GATEWAY RULE point 12)
+  "DEBT_NOT_CONFIRMED", "BUSINESS_CLOSED", "SUBSCRIPTION_EXPIRED", "PAYMENTS_OFF", "PAYMENTS_PAUSED", "GATEWAY_CURRENCY", "NOTHING_TO_PAY",
+  "PAYMENT_WAITING", "OVERPAY", "NEGATIVE_VALUE", "AMOUNT_DECIMALS", "GATEWAY_UNREACHABLE", "PAYMENTS_UNAVAILABLE", "AMOUNT_REQUIRED",
+  "PAYMENT_STARTED", "PAYMENT_TRY_FAILED", "REQUEST_KEY_REUSED"];
+/** After these the tap's try is over or already with the provider: the next tap is a new try (as the Bill tab's Pay online). */
+const NEW_TAP = ["PAYMENT_WAITING", "PAYMENT_STARTED", "PAYMENT_TRY_FAILED", "GATEWAY_UNREACHABLE"];
 export const accountErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
-export type Window = null | "profile" | "photo" | "name" | "language" | "phones" | "addresses" | "debts" | "blocks" | "delete" | "passkeys" | "email";
+export type Window = null | "profile" | "photo" | "name" | "language" | "phones" | "addresses" | "debts" | "payDebt" | "blocks" | "delete" | "passkeys" | "email";
 
 export function useAccount(t: (k: string, v?: Record<string, string | number>) => string) {
-  const { account, profile: profiles, auth, signIn } = useCustomerServices();
+  const { account, profile: profiles, auth, signIn, table } = useCustomerServices();
   const { session, setProfile, signOut } = useSession();
   const toast = useToast();
   const router = useRouter();
@@ -45,6 +55,11 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [debts, setDebts] = useState<Debt[]>([]);
+  // Pay a debt online: the debt, all of it or a part (the amount typed), the way, and the tap's key (a "Try again" sends the
+  // same one: REQUEST KEY RULE)
+  const [paying, setPaying] = useState<Debt | null>(null);
+  const [payForm, setPayForm] = useState({ all: true, amount: "", method: "zaincash" as PayMethod });
+  const payKey = useRef<string | null>(null);
   const [blocks, setBlocks] = useState<{ id: number; nickname: string }[]>([]);
   const [name, setName] = useState(me?.name ?? "");
   const [nickname, setNickname] = useState(me?.nickname ?? "");
@@ -78,6 +93,23 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
     } catch (e) { toast(t(accountErrorKey(errorCode(e))), "danger"); }
   }, [account, toast, t]);
   useEffect(() => { void loadLists(); }, [loadLists]);
+  // back from the provider's page (?place=<business>&paid=<try>): asked once, never trusting the way back; the address is
+  // cleaned at once, so a refresh never asks again
+  const confirmed = useRef(false);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search), place = Number(q.get("place")), paid = Number(q.get("paid"));
+    if (confirmed.current || !Number.isSafeInteger(place) || place <= 0 || !Number.isSafeInteger(paid) || paid <= 0) return;
+    confirmed.current = true;
+    window.history.replaceState(null, "", "/account?window=debts");
+    void table.confirmOnline(place, paid).then((r) => {
+      toast(t(r.status === "paid" ? "debt_pay.done" : r.status === "failed" ? "debt_pay.failed" : "debt_pay.waiting"), r.status === "failed" ? "danger" : undefined);
+      void loadLists();
+    }, (e) => {
+      // the provider did not answer the check: the payment may well be done, and the sweep records it within minutes (0302)
+      const code = errorCode(e);
+      toast(t(code === "GATEWAY_UNREACHABLE" ? "debt_pay.waiting" : accountErrorKey(code)), code === "GATEWAY_UNREACHABLE" ? undefined : "danger");
+    });
+  }, [table, toast, t, loadLists]);
   // the passkeys are read on their own and quietly: a project with passkeys off must not show an error on every visit
   const loadPasskeys = useCallback(async () => { try { setPasskeys(await signIn.passkeys()); } catch { setPasskeys(null); } }, [signIn]);
   useEffect(() => { setCanPasskey(auth.passkeySupported()); void loadPasskeys(); }, [auth, loadPasskeys]);
@@ -153,6 +185,30 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
     removeAddress: (id: number) => run(async () => { await account.removeAddress(id); setAddresses(await account.addresses()); }),
     answerDebt: (d: Debt, confirm: boolean) => run(async () => { await account.answerDebt(d, confirm); setDebts(await account.debts()); },
       confirm ? "debt_confirmed" : "debt_denied"),
+    paying, payForm, payMethod: paying?.payMethods.includes(payForm.method) ? payForm.method : paying?.payMethods[0] ?? null,
+    setPayForm: (p: Partial<typeof payForm>) => { setPayForm((x) => ({ ...x, ...p })); setError(null); },
+    /** Pay on a confirmed debt: its own window, from Debts, on all that is still owed. */
+    // the tap's key is kept until a payment starts: a "Try again" on another debt or amount is REQUEST_KEY_REUSED, then a new tap
+    openPayDebt: (d: Debt) => { setError(null); setPaying(d); setPayForm((x) => ({ ...x, all: true, amount: "" })); setWin("payDebt"); },
+    /** Pay with …: the cloud function starts the payment (the database works out what is owed), then the provider's page. */
+    payDebt: async () => {
+      if (!paying || sending.current) return;
+      const typed = payForm.all ? null : parseAmount(payForm.amount);   // the shared reader: any language's digits
+      if (!payForm.all && (!typed || !Number.isFinite(typed) || typed <= 0)) { setError(accountErrorKey("AMOUNT_REQUIRED")); return; }
+      if (typed !== null && !Number.isInteger(typed)) { setError(accountErrorKey("AMOUNT_DECIMALS")); return; }   // dinars have no decimals
+      payKey.current ??= newRequestKey();
+      sending.current = true; setBusy(true); setError(null);
+      try {
+        const method = paying.payMethods.includes(payForm.method) ? payForm.method : paying.payMethods[0] ?? "zaincash";
+        const r = await account.payDebt(paying, typed, payKey.current, language, method);
+        payKey.current = null;
+        window.location.assign(r.redirectUrl);   // the provider's own page; it sends the customer back to ?paid=<try>
+      } catch (e) {
+        const code = e instanceof DbError ? e.code : errorCode(e);
+        if (code === "REQUEST_KEY_REUSED" || NEW_TAP.includes(code)) { payKey.current = null; void loadLists(); }
+        setError(accountErrorKey(code)); sending.current = false; setBusy(false);
+      }
+    },
     setChat: (on: boolean) => run(async () => {
       if (!me) return;
       await account.setChat(on);

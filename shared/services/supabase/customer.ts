@@ -272,9 +272,15 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
     async debts() {
       return ((await call<Record<string, unknown>[]>("list_my_debts")) ?? []).map((d) => ({ id: Number(d.id), idBusiness: Number(d.id_business),
         placeName: String(d.business_name ?? ""), amount: Number(d.amount ?? 0), stillOwed: Number(d.still_owed ?? 0),
-        currency: currencyFrom(d.currency as Record<string, unknown>), status: d.status as "pending", createdAt: String(d.created_at) }));
+        currency: currencyFrom(d.currency as Record<string, unknown>), status: d.status as "pending", createdAt: String(d.created_at),
+        payMethods: Array.isArray(d.pay_methods) ? (d.pay_methods as PayMethod[]) : [] }));   // before 0319: only at the place
     },
     async answerDebt(d, confirm) { await api("answer_debt", { p_id_business: d.idBusiness, p_id_debt_confirmation: d.id, p_confirm: confirm }); },
+    async payDebt(d, amount, requestKey, language, method) {
+      const r = await gateway<{ redirect_url: string }>({ action: "start_debt", idBusiness: d.idBusiness, idDebt: d.id, amount, requestKey, language,
+        provider: method });
+      return { redirectUrl: r.redirect_url };
+    },
     async debtRequests() {
       return ((await call<Record<string, unknown>[]>("list_my_debt_requests")) ?? []).map((d) => ({ id: Number(d.id), idBusiness: Number(d.id_business),
         placeName: String(d.business ?? ""), slug: String(d.slug ?? ""), amount: Number(d.amount ?? 0),

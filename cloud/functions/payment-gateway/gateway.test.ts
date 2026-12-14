@@ -56,6 +56,18 @@ test("a customer's Pay online and its confirmation are read strictly (0296)", ()
     { action: "start", idBusiness: 1, choice: "full", requestKey: key, provider: "cash" }]) assert.equal(readAsk(bad), null, JSON.stringify(bad));
 });
 
+test("a customer's payment of a debt is read strictly (0319)", () => {
+  const key = "4d7cf471-9255-4915-a73a-f48bda04290d";
+  assert.deepEqual(readAsk({ action: "start_debt", idBusiness: 1, idDebt: 9, requestKey: key, language: "ar", provider: "qicard" }),
+    { action: "start_debt", idBusiness: 1, idDebt: 9, amount: null, requestKey: key, language: "ar", provider: "qicard" }, "no amount: all of it");
+  assert.deepEqual(readAsk({ action: "start_debt", idBusiness: 1, idDebt: 9, amount: 4000, requestKey: key }),
+    { action: "start_debt", idBusiness: 1, idDebt: 9, amount: 4000, requestKey: key, language: "en", provider: "zaincash" }, "a part; no provider: ZainCash");
+  for (const bad of [{ action: "start_debt", idBusiness: 1, requestKey: key }, { action: "start_debt", idBusiness: 1, idDebt: 0, requestKey: key },
+    { action: "start_debt", idBusiness: 1, idDebt: 9, amount: 10.5, requestKey: key }, { action: "start_debt", idBusiness: 1, idDebt: 9, amount: 0, requestKey: key },
+    { action: "start_debt", idBusiness: 1, idDebt: 9, amount: "500", requestKey: key }, { action: "start_debt", idBusiness: 1, idDebt: 9, requestKey: "x" },
+    { action: "start_debt", idBusiness: 1, idDebt: 9, requestKey: key, provider: "cash" }]) assert.equal(readAsk(bad), null, JSON.stringify(bad));
+});
+
 test("starting a payment and asking about it read ZainCash's real answers (as its test server gave them)", async () => {
   const start = zaincash(200, { status: "SUCCESS", transactionDetails: { transactionId: "4d7cf471-9255-4915-a73a-f48bda04290d", orderId: "1-7" },
     redirectUrl: "https://pg-uat.zaincash.iq/transaction/pay?id=4d7cf471&token=x" });

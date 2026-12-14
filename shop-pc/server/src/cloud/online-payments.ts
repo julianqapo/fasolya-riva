@@ -7,6 +7,8 @@
 // bill-requests.ts does: no login may read the cloud's payment table (it holds every customer's payments), so a live
 // subscription would hear nothing. Why 20 seconds: the cashier must see the payment before taking the money again. Example: Sara pays 18,000 IQD at table 4; within 20 seconds the
 // cashier's tablet shows it paid.
+// A payment of a customer's debt (id_business_customer set, ONLINE PAYMENT GATEWAY RULE point 12, 0320) goes on that debt
+// instead (apply_online_debt_payment), or on none when less is still owed than it paid; Corrections then lists it.
 // A payment the PC could not put on the bill (moving back to the cloud, a database error) is not marked taken, so the next look
 // tries it again; a bill that is closed or not here is marked taken with no row, and Corrections lists it for staff to give back.
 // Given back on a hybrid tablet (createLatePaymentRelay, 0303, 0304): the list is the cloud's, so this PC checks the tablet's login
@@ -21,7 +23,8 @@ import type { Claims } from "../tablets/jwt.ts";
 import { jobFailed } from "../tablets/guard.ts";
 import { RequestError } from "../tablets/rest.ts";
 
-type Paid = { id: number; id_reservation: number; amount: string | number; id_currency: number; provider: string };
+type Paid = { id: number; id_reservation: number; amount: string | number; id_currency: number; provider: string;
+  id_business_customer?: number | null };
 type Applied = { applied: boolean; id_reservation_transaction?: number | null };
 
 export function keepOnlinePayments(opts: { db: Database; cloud: Cloud; everyMs?: number; log?: (m: string) => void }): { check(): Promise<void>; stop(): void } {
@@ -36,9 +39,11 @@ export function keepOnlinePayments(opts: { db: Database; cloud: Cloud; everyMs?:
     const taken: { id: number; id_reservation_transaction: number | null }[] = [];
     for (const p of paid) {
       try {
-        const r = await opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(
-          "SELECT public.apply_online_payment($1, $2, $3, $4::numeric, $5, $6) AS r",
-          [biz, p.id, p.id_reservation, String(p.amount), p.id_currency, p.provider])).rows[0]?.r as Applied | undefined);
+        const r = await opts.db.asLogin("fasolya_local_server", {}, async (q) => (await (p.id_business_customer
+          ? q("SELECT public.apply_online_debt_payment($1, $2, $3, $4, $5::numeric, $6, $7) AS r",
+              [biz, p.id, p.id_reservation, p.id_business_customer, String(p.amount), p.id_currency, p.provider])
+          : q("SELECT public.apply_online_payment($1, $2, $3, $4::numeric, $5, $6) AS r",
+              [biz, p.id, p.id_reservation, String(p.amount), p.id_currency, p.provider]))).rows[0]?.r as Applied | undefined);
         if (r) taken.push({ id: p.id, id_reservation_transaction: r.applied ? Number(r.id_reservation_transaction) || null : null });
       } catch (e) {
         jobFailed(say, "a customer's online payment", e);

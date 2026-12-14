@@ -10,7 +10,8 @@
 --            A business that works on the cloud gets an empty list: the cloud put its payments on its bills itself.
 -- INPUTS:    none (the business from the login)
 -- OUTPUT:    [{"id": the payment, "id_reservation": the bill, "amount", "id_currency", "provider": 'zaincash' | 'fastpay' |
---            'qicard'}], oldest paid first, at most 200
+--            'qicard', "id_business_customer": empty for a bill's payment, else the customer whose debt it pays (0319: the shop
+--            PC puts it on that debt, apply_online_debt_payment)}], oldest paid first, at most 200
 -- TABLES:    customer_online_payment, business_payment_gateway, business (read), business_sync (read, through fn_server_login)
 -- LOCKS:     the business lock (fn_server_login)
 -- CHECKS:    the business's active local server (NO_PERMISSION, SERVER_REPLACED)
@@ -31,8 +32,9 @@ BEGIN
     RETURN '[]'::jsonb;
   END IF;
   SELECT COALESCE(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', x.id, 'id_reservation', x.id_reservation,
-           'amount', x.amount, 'id_currency', x.id_currency, 'provider', x.provider) ORDER BY x.paid_at, x.id), '[]'::jsonb) INTO v
-    FROM (SELECT p.id, p.id_reservation, p.amount, p.id_currency, g.provider, p.paid_at
+           'amount', x.amount, 'id_currency', x.id_currency, 'provider', x.provider, 'id_business_customer', x.id_business_customer)
+           ORDER BY x.paid_at, x.id), '[]'::jsonb) INTO v
+    FROM (SELECT p.id, p.id_reservation, p.amount, p.id_currency, g.provider, p.paid_at, p.id_business_customer
             FROM public.customer_online_payment p
             JOIN public.business_payment_gateway g ON g.id_business = p.id_business AND g.id = p.id_business_payment_gateway
            WHERE p.id_business = v_biz AND p.status = 'paid' AND p.id_reservation_transaction IS NULL AND p.taken_at IS NULL

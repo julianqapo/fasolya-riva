@@ -44,8 +44,9 @@ SELECT is((SELECT row(status, id_reservation_transaction, taken_at)::text FROM p
 
 -- ---------------------------------------------------------------- OP02: the PC lists it, with what its bill needs
 SELECT is(pg_temp.list(), jsonb_build_array(jsonb_build_object('id', :t1, 'id_reservation', 5000, 'amount', 1000.000,
-  'id_currency', (SELECT id_currency FROM public.customer_online_payment WHERE id = :t1), 'provider', 'zaincash')),
-  'OP02 901''s PC lists c1''s paid 1,000 for bill 5000; the try still at ZainCash is not listed');
+  'id_currency', (SELECT id_currency FROM public.customer_online_payment WHERE id = :t1), 'provider', 'zaincash',
+  'id_business_customer', NULL)),
+  'OP02 901''s PC lists c1''s paid 1,000 for bill 5000 (no debt: 0319); the try still at ZainCash is not listed');
 
 -- ---------------------------------------------------------------- OP03 (A, C, D): nobody else lists or marks
 SELECT is(atk.run(r, q), c, 'OP03 refused: ' || d || ' / ' || left(q, 40))
