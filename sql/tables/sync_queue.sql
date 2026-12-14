@@ -89,6 +89,7 @@
 --     WHERE status IN ('pending','in_progress')   -- sync worker hot path
 --
 --   INDEX (id_business, status, completed_at)
+--   INDEX (id_business, id) WHERE status = 'completed' (sent rows by id, for requeue_after_cloud_restore, 0330)
 --     WHERE status = 'completed'                  -- cleanup / audit
 --
 --   INDEX (id_business, status, attempts)
@@ -167,5 +168,8 @@ CREATE INDEX sync_queue_due_idx ON public.sync_queue (id_business, status, next_
   WHERE status IN ('pending', 'in_progress');
 CREATE INDEX sync_queue_completed_idx ON public.sync_queue (id_business, status, completed_at)
   WHERE status = 'completed';
+-- the sent rows by id, for requeue_after_cloud_restore's look before every batch (0330): "any sent row after the cloud's
+-- position" reads only those rows, never every sent row of 30 days
+CREATE INDEX sync_queue_completed_after_idx ON public.sync_queue (id_business, id) WHERE status = 'completed';
 CREATE INDEX sync_queue_retrying_idx ON public.sync_queue (id_business, status, attempts)
   WHERE status = 'pending' AND attempts >= 10;

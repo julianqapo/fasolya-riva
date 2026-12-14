@@ -40,3 +40,25 @@ if [[ "$A_OUT" == "A sold" && "$B_OUT" == *INSUFFICIENT_STOCK* && "$LEFT" == "0.
 else
   echo "FAIL concurrency: A=[$A_OUT] B=[$B_OUT] left=$LEFT sold=$SOLD"; exit 1
 fi
+
+# SYNC POSITION RULE (0330), the shop PC only: the sync worker's look before every batch (requeue_after_cloud_restore) and the
+# hourly cleanup never wait for the business lock that every order and payment takes. Before, they took it, so after a long
+# outage every waiter's Send paused before every batch. A session holds the business lock for 3 seconds; both must finish
+# within 1.5 seconds, the quick look and a real repair alike.
+if [[ $("${PSQL[@]}" -c "SELECT to_regprocedure('public.requeue_after_cloud_restore(bigint,bigint)') IS NOT NULL") == "t" ]]; then
+  CLEANED=$("${PSQL[@]}" -c "SELECT COALESCE(last_cleaned_queue_id, 0) FROM public.business_sync WHERE id_business = 1")
+  "${PSQL[@]}" -c "INSERT INTO public.sync_queue (id, id_business, table_name, record_id, op, payload, status, completed_at)
+                   VALUES (9100000, 1, 'place', 1000, 'upsert', '{}'::jsonb, 'completed', now())" >/dev/null
+  ( "${PSQL[@]}" -c "BEGIN; SELECT pg_advisory_xact_lock(1); SELECT pg_sleep(3); COMMIT;" >/dev/null 2>&1 ) &
+  sleep 0.5
+  R_OUT=$("${PSQL[@]}" -c "SET statement_timeout = '1500ms';
+                           SELECT public.requeue_after_cloud_restore(1, 9100000);
+                           SELECT public.requeue_after_cloud_restore(1, $CLEANED) >= 1;
+                           SELECT public.cleanup_sync_queue() >= 0;" 2>&1 | tr '\n' ' ' || true)
+  wait
+  if [[ "$R_OUT" == "0 t t " ]]; then
+    echo "ok  the look before every batch, a repair and the cleanup never wait for the business lock"
+  else
+    echo "FAIL concurrency: requeue and cleanup waited for the business lock: [$R_OUT]"; exit 1
+  fi
+fi

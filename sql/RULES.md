@@ -4671,7 +4671,11 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
     2. Before every batch, and at the daily check (so a quiet shop is filled in by the next day at the latest), the sync
        worker reads it with get_sync_position() and calls requeue_after_cloud_restore(the business, that number) on the
        local server. Every 'completed' queue row with a higher id is set back to 'pending', and the worker sends them again
-       in queue order (SYNC BATCH RULE, ORDER). Normally the cloud is not behind and nothing changes.
+       in queue order (SYNC BATCH RULE, ORDER). Normally the cloud is not behind and nothing changes: it only looks, with no
+       lock, and never takes the business lock (owner, 2026-12-14, 0330; it shares only the business_sync row with the
+       cleanup). Why: it runs before every batch, and it held the lock every order takes while it read a month of sent rows,
+       so after a long outage waiters' orders paused before every batch. Example: 6,000 rows after a 3-hour outage, 30
+       batches, 30 pauses.
     3. Sending them again is safe. Every queue row is a full copy of the row at that moment, in commit order: a changed row
        (a bill that was opened, then closed) ends in its latest version, and an append-only row the cloud still has is
        compared and skipped as a retry (CONFLICT HANDLING). A row at or below the cloud's position is never written again

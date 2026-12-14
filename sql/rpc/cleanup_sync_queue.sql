@@ -8,8 +8,10 @@
 -- INPUTS:    none
 -- OUTPUT:    how many rows were deleted
 -- TABLES:    sync_queue (delete), business_sync (lock, update last_cleaned_queue_id)
--- LOCKS:     per business: the business lock, then its business_sync row FOR UPDATE (requeue_after_cloud_restore reads
---            last_cleaned_queue_id and the rows under the same lock, so a row is never deleted while it is being sent again)
+-- LOCKS:     per business: its business_sync row FOR UPDATE (requeue_after_cloud_restore reads last_cleaned_queue_id and
+--            sets rows back under the same row lock, so a row is never deleted while it is being sent again). Never the
+--            business lock (0330): it deletes only sent queue rows, which no order touches. Why: every hour it held the lock
+--            every order and payment takes while it deleted a month of rows.
 -- CHECKS:    only 'completed' rows
 -- CALLED BY: the local server's hourly job (shop-pc/server/src/database/hourly.ts)
 -- ACCESS:    internal, never granted. SET search_path = ''. Granted to fasolya_local_server.
@@ -25,7 +27,6 @@ DECLARE b bigint; v_n integer := 0; v_top bigint; v_count integer;
 BEGIN
   FOR b IN SELECT DISTINCT id_business FROM public.sync_queue WHERE status = 'completed' AND completed_at < pg_catalog.now() - interval '30 days'
             ORDER BY 1 LOOP
-    PERFORM pg_catalog.pg_advisory_xact_lock(b);
     PERFORM 1 FROM public.business_sync WHERE id_business = b FOR UPDATE;
     WITH d AS (DELETE FROM public.sync_queue WHERE id_business = b AND status = 'completed'
                 AND completed_at < pg_catalog.now() - interval '30 days' RETURNING id)
