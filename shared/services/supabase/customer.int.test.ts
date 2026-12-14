@@ -27,7 +27,7 @@ const stamp = Date.now();
 async function signUp(name: string, nickname: string) {
   const c = supabaseCustomerServices(cloud.url, cloud.publishableKey);
   const email = `${nickname.toLowerCase()}.${stamp}@test.io`;
-  await c.auth.sendCode(email);
+  await c.auth.sendCode(email, "ar");
   await c.auth.verifyCode(email, cloud.codeFor(email)!);
   await c.auth.register(name, nickname);
   people.push(c);
@@ -67,7 +67,7 @@ after(async () => {
 test("sign-up: a wrong code is refused; the right one signs in without an account; the name step makes it", { skip }, async () => {
   const c = supabaseCustomerServices(cloud.url, cloud.publishableKey);
   const email = `Mona.${stamp}@Test.io`;
-  await c.auth.sendCode(email);
+  await c.auth.sendCode(email, "ar");
   const right = cloud.codeFor(email.toLowerCase())!;
   assert.ok(right, "the code is sent to the email written in small letters");
   assert.equal(await code(c.auth.verifyCode(email, right === "000000" ? "111111" : "000000")), "WRONG_CODE");
@@ -87,7 +87,7 @@ test("the right code, then no answer: the same code again logs in; any other cod
   const phone = supabaseCustomerServices(cloud.url, cloud.publishableKey), email = `sara.${stamp}@test.io`;
   const realFetch = globalThis.fetch;
   try {
-    await phone.auth.sendCode(email);
+    await phone.auth.sendCode(email, "ar");
     const right = cloud.codeFor(email)!;
     globalThis.fetch = (u, o) => (String(u).includes("get_my_profile") ? Promise.reject(new TypeError("fetch failed")) : realFetch(u, o));
     assert.equal(await code(phone.auth.verifyCode(email, right)), "OFFLINE", "the code was accepted, her account could not be read");
@@ -101,7 +101,7 @@ test("the right code, then no answer: the same code again logs in; any other cod
 
 test("no internet: a kept login is \"not known\", never \"signed out\"; logging out still leaves this phone, and only this phone", { skip }, async () => {
   const phone = supabaseCustomerServices(cloud.url, cloud.publishableKey), email = `sara.${stamp}@test.io`;
-  await phone.auth.sendCode(email);
+  await phone.auth.sendCode(email, "ar");
   await phone.auth.verifyCode(email, cloud.codeFor(email)!);
   const realFetch = globalThis.fetch, now = Date.now, asked: string[] = [];
   const offline = () => { globalThis.fetch = () => Promise.reject(new TypeError("fetch failed")); };
@@ -120,7 +120,7 @@ test("no internet: a kept login is \"not known\", never \"signed out\"; logging 
     await phone.auth.signOut();
     online();
     assert.equal(await phone.auth.current(), null, "logged out with no internet, and it stays so when it is back");
-    await phone.auth.sendCode(email);
+    await phone.auth.sendCode(email, "ar");
     await phone.auth.verifyCode(email, cloud.codeFor(email)!);
     await phone.auth.signOut();
     assert.ok(asked.some((u) => u.includes("/logout?scope=local")), "the cloud is told to end this device's login");

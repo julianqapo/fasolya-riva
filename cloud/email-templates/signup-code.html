@@ -1,22 +1,56 @@
+{{- $l := "ar" -}}{{- with .Data -}}{{- with index . "language" -}}{{- $l = printf "%v" . -}}{{- end -}}{{- end -}}
+{{- $dir := "rtl" -}}{{- $lang := "ar" -}}
+{{- $title := "رمز التسجيل الخاص بك" -}}
+{{- $line := "اكتب هذا الرمز في فاصوليا على أي جهاز لإكمال التسجيل." -}}
+{{- $button := "أكمل التسجيل على هذا الجهاز" -}}
+{{- $buttonNote := "فقط إن فتحت هذا البريد على الجهاز الذي تدخل منه" -}}
+{{- $expiry := "ينتهي الرمز والزر بعد 10 دقائق. إن لم تطلبه، تجاهل هذا البريد: لن يحدث شيء." -}}
+{{- $or := "أو" -}}
+{{- if eq $l "en" -}}
+{{- $dir = "ltr" -}}
+{{- $lang = "en" -}}
+{{- $title = "Your sign-up code" -}}
+{{- $line = "Type this code in Fasolya on any device to finish signing up." -}}
+{{- $button = "Finish signing up on this device" -}}
+{{- $buttonNote = "Only if this email is open on the device you are logging in on" -}}
+{{- $expiry = "The code and the button expire in 10 minutes. If you did not ask for it, ignore this email: nothing will happen." -}}
+{{- $or = "or" -}}
+{{- else if eq $l "syr" -}}
+{{- $lang = "syr" -}}
+{{- $title = "ܪܡܙܐ ܕܡܟܬܒܢܘܬܐ ܕܝܠܟ" -}}
+{{- $line = "ܟܬܘܒ ܗܢܐ ܪܡܙܐ ܒܦܐܣܘܠܝܐ ܥܠ ܟܠ ܡܐܢܐ ܠܡܫܠܡܘ ܡܟܬܒܢܘܬܐ." -}}
+{{- $button = "ܫܠܡ ܡܟܬܒܢܘܬܐ ܥܠ ܗܢܐ ܡܐܢܐ" -}}
+{{- $buttonNote = "ܒܠܚܘܕ ܐܢ ܗܢܐ ܐܝܡܝܠ ܦܬܝܚ ܥܠ ܡܐܢܐ ܕܥܐܠܬ ܡܢܗ" -}}
+{{- $expiry = "ܪܡܙܐ ܘܩܠܝܕܐ ܫܠܡܝܢ ܒܬܪ 10 ܩܛܝܢ̈ܬܐ. ܐܢ ܠܐ ܫܐܠܬ ܠܗ، ܫܒܘܩ ܗܢܐ ܐܝܡܝܠ: ܡܕܡ ܠܐ ܗܘܐ." -}}
+{{- $or = "ܐܘ" -}}
+{{- else if eq $l "ku" -}}
+{{- $lang = "ku" -}}
+{{- $title = "کۆدی خۆتۆمارکردنت" -}}
+{{- $line = "ئەم کۆدە لە فاسۆلیا لەسەر هەر ئامێرێک بنووسە بۆ تەواوکردنی خۆتۆمارکردن." -}}
+{{- $button = "خۆتۆمارکردن لەسەر ئەم ئامێرە تەواو بکە" -}}
+{{- $buttonNote = "تەنها ئەگەر ئەم ئیمەیڵە لەسەر ئەو ئامێرە کراوەتەوە کە لێیەوە دەچیتە ژوورەوە" -}}
+{{- $expiry = "کۆدەکە و دوگمەکە دوای 10 خولەک بەسەردەچن. ئەگەر داوات نەکردووە، ئەم ئیمەیڵە پشتگوێ بخە: هیچ ڕوو نادات." -}}
+{{- $or = "یان" -}}
+{{- end -}}
 <!doctype html>
 <!-- cloud/email-templates/signup-code.html — the email with the 6-digit code (sign up), for owners and customers
      (sql/RULES.md: EMAIL CODE LOGIN RULE). Paste it into each Supabase project: Authentication > Emails > Templates >
-     Confirm signup. Fasolya's look (ui-instructions.txt section 1): a calm grey page, one white card with a soft shadow; both
-     titles at the top (Arabic, the default language, then English); the code large and spaced, to type on any device
-     (the email is often read on the phone while logging in on the PC); then, after "or", a button that logs in on the
-     device where the email is opened. Email apps ignore most CSS, so everything is inline and laid out with tables;
-     colours are the Light theme's. -->
-<html lang="ar" dir="rtl">
+     Confirm signup. The same look as login-code.html.
+     Each email shows only the person's language: the one saved on their login (user_metadata.language, read as .Data),
+     copied there by the app when they pick a language or sign in, and set at sign-up from the screen they asked from;
+     Arabic, the app's default, when there is none (cloud/email-templates/README.md). The four languages share one
+     layout: each string is set once per language at the top, so a change to the layout is made once for all four. -->
+<html lang="{{ $lang }}" dir="{{ $dir }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>رمز التسجيل الخاص بك · Your sign-up code</title>
+<title>{{ $title }}</title>
 </head>
 <body style="margin:0;padding:0;background:#F5F5F7;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F5F7;">
 <tr><td align="center" style="padding:40px 16px;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border:1px solid #DCDCE0;border-radius:18px;box-shadow:0 2px 4px rgba(29,36,51,0.06),0 18px 40px rgba(29,36,51,0.10);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',Arial,'Noto Sans Arabic',sans-serif;color:#1D1D1F;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="{{ $dir }}" style="max-width:480px;background:#FFFFFF;border:1px solid #DCDCE0;border-radius:18px;box-shadow:0 2px 4px rgba(29,36,51,0.06),0 18px 40px rgba(29,36,51,0.10);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',Arial,'Noto Sans Arabic','Noto Sans Syriac',sans-serif;color:#1D1D1F;">
     <tr><td align="center" style="padding:36px 32px 0;">
       <table role="presentation" cellpadding="0" cellspacing="0"><tr>
         <td align="center" valign="middle" style="width:56px;height:56px;border-radius:16px;background:#0071E3;color:#FFFFFF;font-size:28px;font-weight:700;">F</td>
@@ -24,41 +58,35 @@
       <p style="margin:12px 0 0;font-size:14px;font-weight:600;color:#515154;">Fasolya</p>
     </td></tr>
     <tr><td align="center" style="padding:22px 32px 0;">
-      <h1 dir="rtl" style="margin:0;font-size:22px;font-weight:600;letter-spacing:-0.02em;">رمز التسجيل الخاص بك</h1>
-      <p dir="ltr" style="margin:4px 0 0;font-size:17px;font-weight:600;letter-spacing:-0.01em;color:#515154;">Your sign-up code</p>
+      <h1 style="margin:0;font-size:22px;font-weight:600;letter-spacing:-0.02em;">{{ $title }}</h1>
     </td></tr>
     <tr><td align="center" style="padding:22px 32px 0;">
       <div dir="ltr" style="display:inline-block;padding:16px 24px;border-radius:14px;background:#E8F2FC;border:1px solid #CFE3FA;color:#0067CE;font-size:36px;font-weight:700;letter-spacing:10px;font-variant-numeric:tabular-nums;">{{ .Token }}</div>
     </td></tr>
     <tr><td align="center" style="padding:14px 32px 0;font-size:14px;line-height:1.6;color:#515154;">
-      <p dir="rtl" style="margin:0;">اكتب هذا الرمز في فاصوليا على أي جهاز لإكمال التسجيل.</p>
-      <p dir="ltr" style="margin:2px 0 0;">Type this code in Fasolya on any device to finish signing up.</p>
+      <p style="margin:0;">{{ $line }}</p>
     </td></tr>
     <tr><td style="padding:24px 32px 0;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
         <td valign="middle"><div style="height:1px;line-height:1px;font-size:1px;background:#DCDCE0;">&nbsp;</div></td>
-        <td width="1%" style="padding:0 12px;font-size:13px;color:#68686D;white-space:nowrap;">أو · or</td>
+        <td width="1%" style="padding:0 12px;font-size:13px;color:#68686D;white-space:nowrap;">{{ $or }}</td>
         <td valign="middle"><div style="height:1px;line-height:1px;font-size:1px;background:#DCDCE0;">&nbsp;</div></td>
       </tr></table>
     </td></tr>
     <tr><td align="center" style="padding:20px 32px 0;">
       <table role="presentation" cellpadding="0" cellspacing="0"><tr>
         <td align="center" style="border-radius:12px;background:#0071E3;box-shadow:0 1px 2px rgba(29,36,51,0.08),0 6px 16px rgba(0,113,227,0.18);">
-          <a href="{{ .ConfirmationURL }}" style="display:block;padding:12px 28px;color:#FFFFFF;text-decoration:none;border-radius:12px;text-align:center;">
-            <span dir="rtl" style="display:block;font-size:16px;font-weight:600;">أكمل التسجيل على هذا الجهاز</span>
-            <span dir="ltr" style="display:block;font-size:13px;font-weight:500;opacity:0.9;">Finish signing up on this device</span>
-          </a>
+          <a href="{{ .ConfirmationURL }}" style="display:block;padding:12px 28px;color:#FFFFFF;text-decoration:none;border-radius:12px;text-align:center;font-size:16px;font-weight:600;">{{ $button }}</a>
         </td>
       </tr></table>
-      <p style="margin:10px 0 0;font-size:12px;color:#68686D;"><span dir="rtl">فقط إن فتحت هذا البريد على الجهاز الذي تدخل منه</span><br><span dir="ltr">Only if this email is open on the device you are logging in on</span></p>
+      <p style="margin:10px 0 0;font-size:12px;color:#68686D;">{{ $buttonNote }}</p>
     </td></tr>
     <tr><td style="padding:24px 32px 0;"><div style="height:1px;background:#DCDCE0;"></div></td></tr>
     <tr><td align="center" style="padding:16px 32px 32px;font-size:13px;line-height:1.7;color:#68686D;">
-      <p dir="rtl" style="margin:0;">ينتهي الرمز والزر بعد 10 دقائق. إن لم تطلبه، تجاهل هذا البريد: لن يحدث شيء.</p>
-      <p dir="ltr" style="margin:6px 0 0;">The code and the button expire in 10 minutes. If you did not ask for it, ignore this email: nothing will happen.</p>
+      <p style="margin:0;">{{ $expiry }}</p>
     </td></tr>
   </table>
-  <p style="margin:18px 0 0;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',Arial,'Noto Sans Arabic',sans-serif;font-size:12px;color:#68686D;">Fasolya · {{ .Email }}</p>
+  <p dir="ltr" style="margin:18px 0 0;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',Arial,'Noto Sans Arabic','Noto Sans Syriac',sans-serif;font-size:12px;color:#68686D;">Fasolya · {{ .Email }}</p>
 </td></tr>
 </table>
 </body>

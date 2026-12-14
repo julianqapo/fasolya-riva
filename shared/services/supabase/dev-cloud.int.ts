@@ -51,6 +51,8 @@ export type DevCloud = {
   waiter(slug?: "riva" | "adam"): Promise<SupabaseClient>;
   /** The last code "emailed" to this address: what the person reads in their mailbox. */
   codeFor(email: string): string | undefined;
+  /** The language kept on this email's login (user_metadata.language), the one its code emails are written in. */
+  languageFor(email: string): string | undefined;
   close(): Promise<void>;
 };
 
@@ -123,6 +125,9 @@ export async function startDevCloud(): Promise<DevCloud> {
   let payments: ((req: Request) => Promise<Response>) | null = null;
 
   const codes = new Map<string, string>();
+  // each login's user_metadata, by email, as Supabase keeps it: set by a code request only when it makes the login, merged
+  // by a PUT to /auth/v1/user (the code emails read its language: cloud/email-templates/README.md)
+  const meta = new Map<string, Record<string, unknown>>();
   /** A Supabase login for this email: its auth.users row, and the claims the database's access token hook gives. */
   const session = async (email: string) => {
     const user = (await admin.query(`INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (gen_random_uuid(), $1, now())
@@ -133,7 +138,7 @@ export async function startDevCloud(): Promise<DevCloud> {
     const claims = (await admin.query("SELECT public.custom_access_token_hook($1) -> 'claims' AS c",
       [{ user_id: user, claims: base, authentication_method: "otp" }])).rows[0].c;
     return { access_token: sign(claims), token_type: "bearer", expires_in: HOUR, expires_at: now + HOUR, refresh_token: randomUUID(),
-      user: { id: user, aud: "authenticated", role: "authenticated", email, email_confirmed_at: new Date().toISOString(), app_metadata: {}, user_metadata: {},
+      user: { id: user, aud: "authenticated", role: "authenticated", email, email_confirmed_at: new Date().toISOString(), app_metadata: {}, user_metadata: meta.get(email) ?? {},
         created_at: new Date().toISOString() } };
   };
   const refreshes = new Map<string, string>();   // refresh token → email
@@ -151,8 +156,10 @@ export async function startDevCloud(): Promise<DevCloud> {
     try {
       // Supabase Auth, email code only (the stand-in: see the file header)
       if (path === "/auth/v1/otp") {
-        const b = await readBody(req);
-        codes.set(String(b.email).toLowerCase(), String(randomInt(100000, 1000000)));
+        const b = await readBody(req), email = String(b.email).toLowerCase();
+        const known = (await admin.query("SELECT 1 FROM auth.users WHERE email = $1", [email])).rowCount;
+        if (!known && !meta.has(email)) meta.set(email, { ...(b.data ?? {}) });   // only a new login takes the request's data
+        codes.set(email, String(randomInt(100000, 1000000)));
         json(res, 200, {});
         return;
       }
@@ -178,7 +185,12 @@ export async function startDevCloud(): Promise<DevCloud> {
       }
       if (path === "/auth/v1/user") {
         if (!claims) { json(res, 401, { code: 401, error_code: "bad_jwt", msg: "invalid JWT" }); return; }
-        json(res, 200, { id: claims.sub, aud: "authenticated", role: "authenticated", email: claims.email, app_metadata: {}, user_metadata: {} });
+        const email = String(claims.email).toLowerCase();
+        if (req.method === "PUT") {
+          const b = await readBody(req);
+          if (b?.data) meta.set(email, { ...(meta.get(email) ?? {}), ...b.data });
+        }
+        json(res, 200, { id: claims.sub, aud: "authenticated", role: "authenticated", email: claims.email, app_metadata: {}, user_metadata: meta.get(email) ?? {} });
         return;
       }
       if (path === "/auth/v1/logout") { res.writeHead(204).end(); return; }
@@ -284,6 +296,7 @@ export async function startDevCloud(): Promise<DevCloud> {
     login,
     waiter: (slug = "riva") => login(slug, "waiter", "Waiter#2026"),
     codeFor: (email) => codes.get(email.trim().toLowerCase()),
+    languageFor: (email) => meta.get(email.trim().toLowerCase())?.language as string | undefined,
     async close() { server.close(); await pool.end(); await admin.end(); },
   };
 }

@@ -9,7 +9,7 @@ import type { AuthService, StaffSession } from "../auth.ts";
 import { DbError, withTimeout } from "../errors.ts";
 import { toDbError } from "./errors.ts";
 import type { StaffToken } from "./staff-token.ts";
-import { sendEmailCode, verifyEmailCode } from "./email-code.ts";
+import { keepEmailLanguage, sendEmailCode, verifyEmailCode } from "./email-code.ts";
 import { deviceLogin, leaveDevice } from "./device-login.ts";
 import { checkSignIn } from "../sign-in.ts";
 
@@ -48,7 +48,12 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
       business: { name: data.name, slug: data.organization_slug, type, syncType: data.sync_type === "hybrid" ? "hybrid" : "cloud",
         timeZone: data.timezone } };
   };
-  const ownerSession = (session: Session | null) => load(session?.access_token, true);   // the hook gives claims to the owner only
+  // the hook gives claims to the owner only; their code emails follow the language saved on their staff row
+  const ownerSession = async (session: Session | null) => {
+    const s = await load(session?.access_token, true);
+    if (s) await keepEmailLanguage(authClient, session, s.language);
+    return s;
+  };
 
   // a staff login ends by itself after its 12 hours: the device goes back to the login page then, not on its next tap
   let expiry: ReturnType<typeof setTimeout> | undefined;
@@ -65,9 +70,9 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
       return ownerSession(await deviceLogin(authClient));
     },
 
-    async sendOwnerCode(email) {
+    async sendOwnerCode(email, language) {
       // the email's own button logs in on the device where it is opened: it comes back to this login page
-      await sendEmailCode(authClient, email, typeof window === "undefined" ? undefined : `${window.location.origin}/login/`);
+      await sendEmailCode(authClient, email, typeof window === "undefined" ? undefined : `${window.location.origin}/login/`, language);
     },
 
     async verifyOwnerCode(email, code) {
@@ -135,6 +140,8 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
     async saveLanguage(language) {
       const { error } = await withTimeout(Promise.resolve(dataClient.rpc("set_my_language", { p_language: language })));
       if (error) throw toDbError(error);
+      // the owner's email login (none under a username and password login: its next email sign-in copies it)
+      await keepEmailLanguage(authClient, await deviceLogin(authClient), language);
     },
 
     async signOut() {

@@ -164,7 +164,7 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
     removePasskey: (id: string) => run(async () => { await signIn.removePasskey(id, !!me?.email); setPasskeys(await signIn.passkeys()); }, "passkey_removed"),
     sendEmailCode: () => run(async () => {
       if (!newEmail.trim()) throw new DbError("FIELDS_REQUIRED");
-      await signIn.sendEmailCode(newEmail); setEmailCode(""); setEmailStep("code");
+      await signIn.sendEmailCode(newEmail, language); setEmailCode(""); setEmailStep("code");
     }),
     confirmEmail: () => run(async () => {
       if (!/^\d{6}$/.test(emailCode)) throw new DbError("CODE_REQUIRED");

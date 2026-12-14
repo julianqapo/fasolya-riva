@@ -59,11 +59,11 @@ before(async () => {
   // Sara signs up in the customer app; the same login, held as the payment-gateway function holds the caller's
   const email = `sara.late.${Date.now()}@test.io`;
   sara = supabaseCustomerServices(cloud.url, cloud.publishableKey);
-  await sara.auth.sendCode(email);
+  await sara.auth.sendCode(email, "ar");
   await sara.auth.verifyCode(email, cloud.codeFor(email)!);
   await sara.auth.register("Sara Ali", "Sara");
   saraLogin = createClient(cloud.url, cloud.publishableKey, { auth: { persistSession: false } });
-  await sendEmailCode(saraLogin, email, undefined);
+  await sendEmailCode(saraLogin, email, undefined, "ar");
   await verifyEmailCode(saraLogin, email, cloud.codeFor(email)!);
 });
 after(async () => {

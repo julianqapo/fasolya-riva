@@ -56,7 +56,7 @@ before(async () => {
   bills = supabaseBills(owner, () => {});
   lana = supabaseCustomerServices(cloud.url, cloud.publishableKey);
   const email = `lana.push.${stamp}@test.io`;
-  await lana.auth.sendCode(email);
+  await lana.auth.sendCode(email, "ar");
   await lana.auth.verifyCode(email, cloud.codeFor(email)!);
   await lana.auth.register("Lana Aziz", "Lana");
   // the same customer on her phone's browser, where the notifications switch is

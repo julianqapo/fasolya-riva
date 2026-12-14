@@ -11,7 +11,7 @@ import { DbError, errorCode, withTimeout } from "../errors.ts";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import { toDbError } from "./errors.ts";
 import { onReturn } from "./live.ts";
-import { sendEmailCode, verifyEmailCode } from "./email-code.ts";
+import { keepEmailLanguage, sendEmailCode, verifyEmailCode } from "./email-code.ts";
 import { deviceLogin, leaveDevice } from "./device-login.ts";
 import { addPasskey, confirmAddEmailCode, dropPasskeySignUp, forgetAfter, forgetPasskey, installedApp, isStandIn, listPasskeys, newAccountAfter,
   passkeyRemembered, passkeySupported, rememberPasskey, removePasskey, sendAddEmailCode, signInFirst, signInWithPasskey,
@@ -90,8 +90,9 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
     if (!session) return null;
     const { data, error } = await withTimeout(Promise.resolve(client.rpc("get_my_profile")));
     if (error) throw toDbError(error);
-    const email = session.user.email ?? "";
-    return { email: isStandIn(email) ? "" : email, profile: profileFrom(data as Record<string, unknown> | null) };   // a Face ID account's stand-in is never shown
+    const email = session.user.email ?? "", profile = profileFrom(data as Record<string, unknown> | null);
+    await keepEmailLanguage(client, session, profile?.language);   // the code emails follow the account's language
+    return { email: isStandIn(email) ? "" : email, profile };   // a Face ID account's stand-in is never shown
   };
 
   /** Signed in with a passkey: who it is, with the account when the name step was done (profileComplete); otherwise the
@@ -105,8 +106,8 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
 
   const auth: CustomerAuth = {
     async current() { return read(await deviceLogin(client)); },
-    async sendCode(email) {
-      await sendEmailCode(client, email, typeof window === "undefined" ? undefined : `${window.location.origin}/login`);
+    async sendCode(email, language) {
+      await sendEmailCode(client, email, typeof window === "undefined" ? undefined : `${window.location.origin}/login`, language);
     },
     async verifyCode(email, code) {
       const s = await read(await verifyEmailCode(client, email, code));
@@ -159,7 +160,12 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
     passkeys: () => listPasskeys(client),
     addPasskey: () => addPasskey(client),
     removePasskey: (id, hasEmail) => removePasskey(client, id, hasEmail),
-    sendEmailCode: (email) => sendAddEmailCode(client, email),
+    async sendEmailCode(email, language) {
+      // a Face ID account that never chose a language: the code comes in the one on screen, not in Arabic
+      const s = await deviceLogin(client);
+      if (!s?.user.user_metadata?.language) await keepEmailLanguage(client, s, language);
+      await sendAddEmailCode(client, email);
+    },
     async confirmEmailCode(email, code) {
       await confirmAddEmailCode(client, email, code);
       await api("set_my_customer_email");
@@ -176,6 +182,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
     },
     async setLanguage(language) {
       await api("set_my_customer_language", { p_language: language });
+      await keepEmailLanguage(client, await deviceLogin(client), language);
     },
   };
 

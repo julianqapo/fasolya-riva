@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { profileComplete } from "@fasolya/services/customer";
 import { DbError, errorCode } from "@fasolya/services/errors";
+import { useLanguage } from "@fasolya/ui/language";
 import { useSession } from "../session.tsx";
 import { nextPage, nicknameOk } from "./login.next.ts";
 
@@ -22,6 +23,7 @@ const RESEND_AFTER = 60;   // Supabase sends one code a minute per email
 
 export function useLogin() {
   const { auth } = useCustomerServices();
+  const { language } = useLanguage();   // a new account's first code email comes in the language on screen
   const { session, ready, setProfile } = useSession();
   const router = useRouter();
   const [step, setStep] = useState<"email" | "code" | "name">("email");
@@ -80,8 +82,8 @@ export function useLogin() {
     e?.preventDefault();
     if (!email.trim()) { setError(loginErrorKey("FIELDS_REQUIRED")); return; }
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) { setError(loginErrorKey("INVALID_VALUE")); return; }
-    void run(async () => { await auth.sendCode(email); setStep("code"); setCodeValue(""); setResendIn(RESEND_AFTER); }, "email");
-  }, [auth, email, run]);
+    void run(async () => { await auth.sendCode(email, language); setStep("code"); setCodeValue(""); setResendIn(RESEND_AFTER); }, "email");
+  }, [auth, email, language, run]);
 
   const verify = useCallback((value: string) => {
     if (!/^\d{6}$/.test(value)) { setError(loginErrorKey("CODE_REQUIRED")); return; }

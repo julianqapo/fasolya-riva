@@ -6,10 +6,15 @@ import { DbError, withTimeout } from "../errors.ts";
 import { toDbError } from "./errors.ts";
 import { deviceLogin } from "./device-login.ts";
 
-/** `back`: the page the email's own button opens (it logs in on the device where the email is opened). */
-export async function sendEmailCode(client: SupabaseClient, email: string, back: string | undefined): Promise<void> {
+/** The app's four languages: the one a code email is written in (cloud/email-templates/README.md). */
+export type EmailLanguage = "en" | "ar" | "syr" | "ku";
+
+/** `back`: the page the email's own button opens (it logs in on the device where the email is opened). `language`: the one
+ *  the screen shows. Supabase keeps it on the login only when this email makes a new one (a first sign-up), so the very first
+ *  code email already comes in it; an existing login keeps the language saved on it (keepEmailLanguage). */
+export async function sendEmailCode(client: SupabaseClient, email: string, back: string | undefined, language: EmailLanguage): Promise<void> {
   const { error } = await withTimeout(client.auth.signInWithOtp({ email: email.trim().toLowerCase(),
-    options: { shouldCreateUser: true, emailRedirectTo: back } }));
+    options: { shouldCreateUser: true, emailRedirectTo: back, data: { language } } }));
   if (!error) return;
   const msg = error.message.toLowerCase();
   // two different refusals: the project's email sender has used up its emails for the hour (Supabase's built-in one
@@ -20,6 +25,16 @@ export async function sendEmailCode(client: SupabaseClient, email: string, back:
   if (error.code === "otp_disabled" || msg.includes("signups not allowed")) throw new DbError("SIGNUPS_CLOSED", error.message);
   if (msg.includes("invalid") && msg.includes("email")) throw new DbError("INVALID_VALUE", error.message);
   throw toDbError(error);
+}
+
+/** Keeps the person's chosen language on their Supabase login (user_metadata.language), the only place the code emails can
+ *  read it ({{ .Data }}): called when they pick a language and on every sign-in with their saved one (owner, 2026-12-13).
+ *  Why the app and not the database: Supabase lets no database function write its logins. Nothing is sent when the login
+ *  already says it. A failure is left: the language itself is saved on their row, and the next sign-in copies it again.
+ *  Example: Lana picks Kurdish on her phone; her next login code, read on her PC, comes in Kurdish. */
+export async function keepEmailLanguage(client: SupabaseClient, session: Session | null, language: EmailLanguage | null | undefined): Promise<void> {
+  if (!session || !language || session.user.user_metadata?.language === language) return;
+  await withTimeout(client.auth.updateUser({ data: { language } })).catch(() => undefined);
 }
 
 /** The email and code each app sent last and that were not refused: a code works once, so it is never checked twice. */

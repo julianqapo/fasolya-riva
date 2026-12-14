@@ -38,7 +38,7 @@ before(async () => {
   if (skip) return;
   cloud = await startDevCloud();
   phone = supabaseServices(cloud.url, cloud.publishableKey);
-  await phone.auth.sendOwnerCode(email);
+  await phone.auth.sendOwnerCode(email, "ar");
   await phone.auth.verifyOwnerCode(email, cloud.codeFor(email)!);
   await phone.auth.registerBusiness({ name: "Shop PC Grill", slug, timezone: "Asia/Baghdad", currency: { code: "IQD", symbol: "IQD" } });
 });

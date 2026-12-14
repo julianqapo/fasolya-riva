@@ -36,7 +36,7 @@ async function finish(idBill: number) {
 async function signUp(name: string, nickname: string) {
   const c = supabaseCustomerServices(cloud.url, cloud.publishableKey);
   const email = `${nickname.toLowerCase()}.${Date.now()}@test.io`;
-  await c.auth.sendCode(email);
+  await c.auth.sendCode(email, "ar");
   const s = await c.auth.verifyCode(email, cloud.codeFor(email)!);
   assert.equal(s.profile, null, "a new email has no account until the name step");
   await c.auth.register(name, nickname);

@@ -90,7 +90,8 @@ CODE_REQUIRED (checked before sending), anything else UNKNOWN.
 ## The email (the code and a button)
 `cloud/email-templates/login-code.html` (Supabase's Magic Link template) and `signup-code.html` (Confirm signup):
 Fasolya's mark, the code large in a tinted box (to type on any device), then a button that logs in on the device where
-the email is opened (it returns to this login page, which goes on as after a typed code), Arabic then English, "expires
+the email is opened (it returns to this login page, which goes on as after a typed code), in the owner's own language only
+(the one on this screen for a first sign-up; owner, 2026-12-13), "expires
 in 10 minutes; ignore it if you did not ask". Pasted into each Supabase project; see `cloud/email-templates/README.md`.
 
 ## Layouts (THREE APPS, ONE PER SCREEN; centred: owner, 2026-11-27)

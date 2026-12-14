@@ -139,7 +139,7 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 - **Where it stands:** the customer app's Face ID button (one tap: signs in or makes the account), the `customer-signup`
   function and the add-email window are built; the development project has Passkeys on since 2026-12-12 (go.fasolya.com,
-  tried by the owner on a phone); the email template and "Secure email change" there are not checked yet, and production
+  tried by the owner on a phone); the email template and "Secure email change" there were set on 2026-12-13, and production
   gets all three at launch.
 - **Example of what goes wrong if forgotten:** launch day on a new production project without them; Sara taps "Use Face ID
   or fingerprint", the function makes her login, her iPhone cannot save the passkey, the login is removed again, and she
@@ -151,6 +151,17 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   shared/services/supabase/passkey.int.test.ts` against that project (on development it passed on 2026-12-12, passkey half included).
   Passkeys work only on go.fasolya.com, never on `localhost` (a passkey belongs to one address); the test uses a software
   passkey for that address. Then remove this entry.
+
+## The code emails in Syriac and Kurdish need a reader's check before launch (owner, 2026-12-13)
+
+- **Where it stands:** each code email (login, sign-up, add email) now comes in the person's own language only
+  (cloud/email-templates/README.md). The Syriac and Kurdish words were written from the apps' own login and account pages,
+  but nobody who reads those languages has read the emails.
+- **Example of what goes wrong:** a Kurdish reader gets a sign-up email whose one line reads oddly, and doubts the email is
+  really from Fasolya.
+- **Fix:** someone who reads Syriac and Kurdish reads the three files in `cloud/email-templates/` and their subjects in the
+  README; any change is made there and pasted again. At launch, the production project gets the three templates and their
+  subjects too. Then remove this entry.
 
 ## The code emails need Fasolya's own email sender before launch
 

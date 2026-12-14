@@ -3200,11 +3200,12 @@ password, because the shop's own server checks them without internet: LOCAL LOGI
      passkey with no email (PASSKEY SIGN-UP RULE); either way a new account then gives its name and nickname, both
      required (0291, PASSKEY SIGN-UP RULE point 3).
      (Replaced: "logging in never makes an account; only the sign-up page of each app does.")
-  2. The code email is Fasolya's own design (cloud/email-templates/), in Arabic and English: the 6-digit code to type on
+  2. The code email is Fasolya's own design (cloud/email-templates/), in the person's own language only (owner, 2026-12-13:
+     the language kept on their login, else the one on screen when they first asked, else Arabic; cloud/email-templates/README.md): the 6-digit code to type on
      any device, and a button that logs in on the device where the email is opened (owner, 2026-11-26: the email is
      often read on the phone while the owner logs in on the PC). Both expire after 10 minutes; one email a minute.
-  3. Every Supabase project has these in its Magic Link and Confirm signup templates ({{ .Token }} and
-     {{ .ConfirmationURL }}), and allows the app's addresses as redirect URLs (the button returns to the login page).
+  3. Every Supabase project has these in its Magic Link and Confirm signup templates ({{ .Token }},
+     {{ .ConfirmationURL }} and {{ .Data }} for the language), and allows the app's addresses as redirect URLs (the button returns to the login page).
   4. A login made with a password gets nothing (0186, 0187): Supabase's own public sign-up address still accepts an email
      with a password, so the database refuses such a login itself: custom_access_token_hook gives it no business claims,
      fn_owner_reauth never counts it, and fn_customer_uid refuses it (NO_PERMISSION). Why: that address never proves the

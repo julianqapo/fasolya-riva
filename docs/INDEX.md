@@ -108,7 +108,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 ## Cloud functions (`cloud/functions/`)
 
 - [Cloud functions](../cloud/functions/README.md) — `staff-login`, the signing function for staff logins; `customer-api`; `customer-signup`, a customer account made with Face ID and no email; `push-sender`, the push notifications; `payment-gateway`, a business's own ZainCash, FastPay or Qi Card account, checked with the provider and its secret kept in the Vault; `payment-sweep`, every minute asks the provider about online payments whose customer never came back
-- [Email templates](../cloud/email-templates/README.md) — the 6-digit code emails, and the code that adds an email to a Face ID account
+- [Email templates](../cloud/email-templates/README.md) — the 6-digit code emails, each in the person's own language, and the code that adds an email to a Face ID account
 
 ## Shop PC (`shop-pc/`)
 

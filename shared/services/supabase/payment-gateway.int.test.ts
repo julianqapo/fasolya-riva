@@ -70,12 +70,12 @@ before(async () => {
   // Sara signs up in the customer app and sits at Adam's table 7, which sends a burger
   const email = `sara.gateway.${Date.now()}@test.io`;
   sara = supabaseCustomerServices(cloud.url, cloud.publishableKey);
-  await sara.auth.sendCode(email);
+  await sara.auth.sendCode(email, "ar");
   await sara.auth.verifyCode(email, cloud.codeFor(email)!);
   await sara.auth.register("Sara Ali", "Sara");
   // the same login, as the app sends it to the function (Authorization: Bearer)
   const login = createClient(cloud.url, cloud.publishableKey, { auth: { persistSession: false } });
-  await sendEmailCode(login, email, undefined);
+  await sendEmailCode(login, email, undefined, "ar");
   await verifyEmailCode(login, email, cloud.codeFor(email)!);
   saraToken = (await login.auth.getSession()).data.session!.access_token;
   const place = (await bills.floor()).places.find((p) => p.number === TABLE)?.id ?? await bills.addPlace(newRequestKey(), TABLE, null);

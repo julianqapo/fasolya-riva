@@ -9,8 +9,11 @@ What it is for: who is using the staff app on this device.
   TIMEOUT, UNKNOWN; from a shop PC also DATABASE_AWAY, DATABASE_BUSY, CLOUD_UNREACHABLE, EMERGENCY_CLOSED), never "nobody"; a login the server refuses is
   LOGIN_AGAIN. Both apps read it through `checkSignIn` (`shared/services/sign-in.ts`), which tells the two apart: only a refusal
   is signed out. Example: one failed read on a weak Wi-Fi asked a waiter for their password again.
-- `sendOwnerCode(email)` — emails a 6-digit code (Supabase email OTP, never a password: EMAIL CODE LOGIN RULE); an email
-  with no account gets one (owners sign up this way). Answers: CODE_TOO_SOON, EMAIL_LIMIT, SIGNUPS_CLOSED, INVALID_VALUE,
+- `sendOwnerCode(email, language)` — emails a 6-digit code (Supabase email OTP, never a password: EMAIL CODE LOGIN RULE); an email
+  with no account gets one (owners sign up this way), keeping `language` (the screen's) so its first code email comes in it.
+  The owner's language on their staff row is copied onto their email login on every sign-in and every `saveLanguage`
+  (`keepEmailLanguage`, `email-code.ts`), where the code emails read it (cloud/email-templates/README.md). Under the POS
+  username and password there is no email login to copy to: the next email sign-in copies it (owner, 2026-12-13). Answers: CODE_TOO_SOON, EMAIL_LIMIT, SIGNUPS_CLOSED, INVALID_VALUE,
   OFFLINE, TIMEOUT.
 - `verifyOwnerCode(email, code)` — checks it and signs in: the session, or null when the email has no business yet.
   Answers: WRONG_CODE, LOGIN_BLOCKED, OFFLINE, TIMEOUT. The right code whose answer (or the account read after it) was lost:

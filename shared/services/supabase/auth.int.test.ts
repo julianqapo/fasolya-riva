@@ -33,7 +33,7 @@ before(async () => {
 after(async () => { if (!skip) await cloud.close(); });
 
 test("a new owner: a wrong code is refused; the right one signs in with no business; creating it opens it", { skip }, async () => {
-  await app.auth.sendOwnerCode(email);
+  await app.auth.sendOwnerCode(email, "ar");
   const right = cloud.codeFor(email)!;
   assert.equal(await code(app.auth.verifyOwnerCode(email, right === "000000" ? "111111" : "000000")), "WRONG_CODE");
   assert.equal(await app.auth.verifyOwnerCode(email, right), null, "signed in, no business yet");
@@ -79,17 +79,17 @@ test("Riva's waiter logs in to Riva only; a customer's email has no business", {
   await app.auth.signOut();
   const lana = supabaseCustomerServices(cloud.url, cloud.publishableKey);
   const theirs = `lana.auth.${stamp}@test.io`;
-  await lana.auth.sendCode(theirs);
+  await lana.auth.sendCode(theirs, "ar");
   await lana.auth.verifyCode(theirs, cloud.codeFor(theirs)!);
   await lana.auth.register("Lana Aziz", "Lana");
-  await app.auth.sendOwnerCode(theirs);
+  await app.auth.sendOwnerCode(theirs, "ar");
   assert.equal(await app.auth.verifyOwnerCode(theirs, cloud.codeFor(theirs)!), null, "the staff app asks her for a business");
   await app.auth.signOut();
   await lana.account.deleteAccount();
 });
 
 test("a weak signal or none: a kept login is \"not known\", never \"signed out\"; log out leaves this device, and only this device", { skip }, async () => {
-  const signIn = async () => { await app.auth.sendOwnerCode(email); return app.auth.verifyOwnerCode(email, cloud.codeFor(email)!); };
+  const signIn = async () => { await app.auth.sendOwnerCode(email, "ar"); return app.auth.verifyOwnerCode(email, cloud.codeFor(email)!); };
   const realFetch = globalThis.fetch, now = Date.now, asked: string[] = [], told: (string | null)[] = [];
   const offline = (only = "") => { globalThis.fetch = (u, o) => (String(u).includes(only) ? Promise.reject(new TypeError("fetch failed")) : realFetch(u, o)); };
   const online = () => { globalThis.fetch = (u, o) => { asked.push(String(u)); return realFetch(u, o); }; };
@@ -169,7 +169,7 @@ test("cloud mode at the shop: the owner signed in with their email asks the shop
   await new Promise<void>((r) => pc.listen(0, "127.0.0.1", r));
   const shop = supabaseServices(`http://127.0.0.1:${(pc.address() as AddressInfo).port}`, "shop-pc");
   try {
-    await shop.auth.sendOwnerCode(email);
+    await shop.auth.sendOwnerCode(email, "ar");
     assert.equal((await shop.auth.verifyOwnerCode(email, cloud.codeFor(email)!))?.isOwner, true);
     assert.deepEqual(await shop.db.printers.found(), []);
     assert.deepEqual(await shop.db.onlineOrders.conflicts(), []);
@@ -190,13 +190,13 @@ test("a login the server refuses, or that may no longer read its business, is si
 });
 
 test("closing the business: nobody logs in any more, and its link stays taken", { skip }, async () => {
-  await app.auth.sendOwnerCode(email);
+  await app.auth.sendOwnerCode(email, "ar");
   await app.auth.verifyOwnerCode(email, cloud.codeFor(email)!);
   await app.db.settings.closeBusiness();
   assert.equal(await code(app.auth.signInStaff(slug, "boss", POS)), "BUSINESS_CLOSED");
   await app.auth.signOut();
   const other = `other.${stamp}@test.io`;
-  await app.auth.sendOwnerCode(other);
+  await app.auth.sendOwnerCode(other, "ar");
   await app.auth.verifyOwnerCode(other, cloud.codeFor(other)!);
   assert.equal(await code(app.auth.registerBusiness({ ...business, slug })), "SLUG_TAKEN");
   await app.auth.signOut();

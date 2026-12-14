@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
 import { DbError, errorCode } from "@fasolya/services/errors";
 import { useStored } from "@fasolya/ui/stored";
+import { useLanguage } from "@fasolya/ui/language";
 import { useSession } from "../session.tsx";
 import { TYPE } from "../../business-types/current.ts";
 import { nextPage } from "./login.next.ts";
@@ -28,6 +29,7 @@ const RESEND_AFTER = 60;   // Supabase sends one code a minute per email
 
 export function useLogin() {
   const { auth } = useServices();
+  const { language } = useLanguage();   // a new owner's first code email comes in the language on screen
   const { session, ready } = useSession();
   const router = useRouter();
   const [storedMode, setMode] = useStored("fasolya:login-mode", "owner");
@@ -86,12 +88,12 @@ export function useLogin() {
     if (!email.trim()) { setError(loginErrorKey("FIELDS_REQUIRED")); return; }
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) { setError(loginErrorKey("INVALID_VALUE")); return; }
     void run(async () => {
-      await auth.sendOwnerCode(email);
+      await auth.sendOwnerCode(email, language);
       setStep("code");
       setCodeValue("");
       setResendIn(RESEND_AFTER);
     });
-  }, [auth, email, run]);
+  }, [auth, email, language, run]);
 
   const verify = useCallback((value: string) => {
     if (!/^\d{6}$/.test(value)) { setError(loginErrorKey("CODE_REQUIRED")); return; }
