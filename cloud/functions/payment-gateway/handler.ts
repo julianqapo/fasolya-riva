@@ -93,8 +93,9 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
           const base = serverOf(acc);
           if (!acc || !base) { await fail(`${provider} is not set up`); return reply(503, { code: "PAYMENTS_UNAVAILABLE" }); }
           const back = `${origin ?? SITE}/${slug}/table/?paid=${id}`;
-          const z = await startPayment(acc, base, { idBusiness: ask.idBusiness, id, amount, language: ask.language, backUrl: back,
-            notificationUrl: `${url}/functions/v1/payment-gateway` });
+          // no address for the provider's own "paid" notice (owner, 2026-12-13): this function answers only logins, so Qi Card's
+          // notice was refused every time; the customer's way back and the payment sweep ask the provider themselves
+          const z = await startPayment(acc, base, { idBusiness: ask.idBusiness, id, amount, language: ask.language, backUrl: back });
           if (typeof z === "string") { await fail(z); return reply(502, { code: "GATEWAY_UNREACHABLE" }); }
           // a try over a minute old without its page no longer holds the bill (0317): someone else at the table may be paying
           // the same money, so it gets no page; it ends, and the customer's next tap is a new try

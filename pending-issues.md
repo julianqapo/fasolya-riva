@@ -57,9 +57,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
       but the phone still says "Paid. It's on the bill." Example: Sara pays 18,000 on ZainCash's page while the cashier
       closes table 4 with her friend's cash; she leaves, and nobody gives her the 18,000. Proposed fix: confirm answers when
       the payment reached no bill, and the app says "Paid, but the bill was already closed. Ask the cashier to give it back."
-    - Qi Card's "paid" notices are refused: the address given to Qi Card wants a customer's login. Nothing is lost (the
-      return and the sweep ask Qi Card), but Qi Card may retry or mark the business's notices as failing. Proposed fix: send
-      no address if Qi Card allows it (not confirmed in its documentation); else a small address that only wakes the sweep.
 - **What it changes:** nothing on the screens: the sweep's setup and the end-to-end payments with each provider.
 ---
 

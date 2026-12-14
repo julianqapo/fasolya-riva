@@ -185,7 +185,9 @@ test("FastPay: logins checked, a payment started and read, as its documentation 
 });
 
 test("Qi Card: logins checked, a payment started and read, as its documentation answers", async () => {
+  let started: Record<string, unknown> | null = null;
   const qi = answering((url, body, h) => {
+    if (url.endsWith("/payment") && body) started = body;
     if (h.Authorization !== `Basic ${btoa("paymentgatewaytest:WHaNFE5C3qlChqNbAzH4")}` || h["X-Terminal-Id"] !== "237984")
       return [400, { error: { code: 27, description: "BAD_CREDENTIALS" } }];
     if (url.endsWith("/payment") && body) return [200, { paymentId: "p-1", status: "CREATED", formUrl: "https://uat-sandbox-3ds.qi.iq/pay/p-1" }];
@@ -196,8 +198,11 @@ test("Qi Card: logins checked, a payment started and read, as its documentation 
   assert.equal(await qicardCheck(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4", qi), "ok");
   assert.equal(await qicardCheck(QICARD_TEST_URL, "237984", "paymentgatewaytest", "wrong-password", qi), "refused");
   assert.deepEqual(await qicardStart(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4",
-    { requestId: "r", amount: 5000, language: "ar", finishUrl: "https://go.fasolya.com/riva/table/?paid=7", notificationUrl: "https://x.supabase.co/functions/v1/payment-gateway" }, qi),
+    { requestId: "r", amount: 5000, language: "ar", finishUrl: "https://go.fasolya.com/riva/table/?paid=7" }, qi),
     { ref: "p-1", redirectUrl: "https://uat-sandbox-3ds.qi.iq/pay/p-1" });
+  // no address for Qi Card's own "paid" notice (owner, 2026-12-13): the payment-gateway function answers only logins, so every
+  // notice was refused; the customer's way back and the payment sweep ask Qi Card themselves
+  assert.deepEqual(Object.keys(started!).sort(), ["amount", "currency", "finishPaymentUrl", "locale", "requestId"]);
   assert.equal((await qicardStatus(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4", "p-1", qi))?.state, "paid");
   assert.equal((await qicardStatus(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4", "p-2", qi))?.state, "failed", "cancelled");
   assert.equal(baseOf({ provider: "qicard", testMode: false }, {}), null, "no live server until the contract gives it");

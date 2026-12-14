@@ -86,7 +86,7 @@
 --   PRIMARY KEY (id_business, id), UNIQUE (id) (BUSINESS ISOLATION RULE).
 --   UNIQUE (id_customer, request_key): one try per tap (0296).
 --   UNIQUE (id_business_payment_gateway, provider_ref): the provider's id is one payment, so a confirmation that arrives
---     twice (the return to the app and the provider's notice) is saved once.
+--     twice (the customer's return to the app and the payment sweep) is saved once.
 --   CHECK amount > 0.
 --   CHECK status IN ('pending', 'paid', 'failed', 'cancelled', 'refunded').
 --   CHECK paid_at is set exactly when the status is 'paid' or 'refunded'.

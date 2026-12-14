@@ -278,11 +278,11 @@ export async function qicardCheck(base: string, terminalId: string, username: st
 
 /** Starts a Qi Card payment: its paymentId and the page the customer pays on (Qi Card's own). */
 export async function qicardStart(base: string, terminalId: string, username: string, password: string, p: { requestId: string; amount: number;
-  language: string; finishUrl: string; notificationUrl: string }, fetcher: typeof fetch = fetch): Promise<{ ref: string; redirectUrl: string } | null> {
+  language: string; finishUrl: string }, fetcher: typeof fetch = fetch): Promise<{ ref: string; redirectUrl: string } | null> {
   try {
     const res = await fetcher(`${base}/payment`, { method: "POST", headers: qiHeaders(terminalId, username, password), signal: AbortSignal.timeout(10_000),
       body: JSON.stringify({ requestId: p.requestId, amount: p.amount, currency: "IQD", locale: p.language === "ar" ? "ar_IQ" : "en_US",
-        finishPaymentUrl: p.finishUrl, notificationUrl: p.notificationUrl }) });
+        finishPaymentUrl: p.finishUrl }) });
     if (!res.ok) return null;
     const b = await res.json() as { paymentId?: unknown; formUrl?: unknown };
     return typeof b.paymentId === "string" && b.paymentId && typeof b.formUrl === "string" && PAGE.qicard.test(b.formUrl)
@@ -334,8 +334,8 @@ export async function checkAccount(a: Account, base: string, fetcher: typeof fet
 }
 
 /** Starts a payment with the account's provider: its reference and the page to send the customer to; a string says why not. */
-export async function startPayment(a: Account, base: string, p: { idBusiness: number; id: number; amount: number; language: string; backUrl: string;
-  notificationUrl: string }, fetcher: typeof fetch = fetch): Promise<{ ref: string; redirectUrl: string } | string> {
+export async function startPayment(a: Account, base: string, p: { idBusiness: number; id: number; amount: number; language: string; backUrl: string },
+  fetcher: typeof fetch = fetch): Promise<{ ref: string; redirectUrl: string } | string> {
   if (a.provider === "zaincash") {
     const t = await zaincashToken(base, a.settings.client_id, a.secret, fetcher);
     if (typeof t === "string") return `ZainCash login ${t}`;
@@ -349,7 +349,7 @@ export async function startPayment(a: Account, base: string, p: { idBusiness: nu
     return f ?? "FastPay did not start the payment";
   }
   const q = await qicardStart(base, a.settings.terminal_id, a.settings.username, a.secret, { requestId: crypto.randomUUID(), amount: p.amount,
-    language: p.language, finishUrl: p.backUrl, notificationUrl: p.notificationUrl }, fetcher);
+    language: p.language, finishUrl: p.backUrl }, fetcher);
   return q ?? "Qi Card did not start the payment";
 }
 
