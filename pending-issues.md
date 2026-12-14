@@ -203,3 +203,14 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   (key "Supabase Integration", sender Fasolya `support@fasolya.com`, owner's choice). Checked: a code sent to a yahoo
   address was delivered.
 - **Still to do before launch:** the same Resend connection for the production project.
+
+## Sync: last_synced_at on a batch the cloud skipped whole (owner, 2026-12-14: pending, to be judged again)
+
+What: apply_sync_batch sets business_sync.last_synced_at = now() even when it saved no row (every row of the batch was at or
+below the cloud's position, so skipped).
+How it happens: only when the shop PC sends a batch again after the cloud's answer was lost on the way back; the cloud already
+holds those rows and skips them. The PC never sends an empty batch.
+Why it may not matter: the PC was in touch and caught up, which is what last_synced_at feeds: the owner's STUCK warning
+(get_local_server_status, unsent changes older than 30 minutes with no contact).
+Proposed fix, if wanted: update last_synced_at only when v_n > 0 (one condition, in a new cloud migration). Its cost: after a
+lost answer the time would not move, so the STUCK warning could show a little more easily while the PC is in fact sending.
