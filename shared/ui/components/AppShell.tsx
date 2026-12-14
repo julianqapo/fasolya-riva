@@ -91,8 +91,14 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
   // the page list scrolls inside the menu when there are many pages: the open one is always brought into view
   const navRef = useRef<HTMLElement>(null);
   const activeHref = nav.find((n) => n.active)?.href;
-  // the open page's row is brought to the middle, never left on the bottom edge where the menu fades (below)
-  useEffect(() => { navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "center" }); }, [activeHref]);
+  // the open page's row is brought to the middle, never left on the bottom edge where the menu fades (below); a row
+  // already in clear view stays put, or the list would jump under the sliding highlight (a lower row it slid in from the top)
+  useEffect(() => {
+    const list = navRef.current, row = list?.querySelector('[aria-current="page"]');
+    if (!list || !row) return;
+    const l = list.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (r.top < l.top || r.bottom > l.bottom - 32) row.scrollIntoView({ block: "center" });
+  }, [activeHref]);
   // more pages below the menu's edge: its bottom fades, so the owner knows to scroll (2026-12-11: on a 1366x768 laptop
   // the menu ended at Staff, and Reports, Change history, Printers and Settings were hidden with nothing to say so)
   useEffect(() => {
@@ -153,7 +159,9 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
   // `inSheet`: the list inside More (and the rail's menu) is not a scroller of its own, so a swipe on it scrolls the
   // whole window; in the side menu it scrolls by itself (AppShell.test.ts)
   const links = (compact: boolean, inSheet = false) => (
-    <nav ref={inSheet ? undefined : navRef} className={inSheet ? `${styles.nav} ${styles.navSheet}` : styles.nav} aria-label={businessName}>
+    // layoutScroll: the side menu scrolls by itself, so the sliding highlight must count its scroll, or on a lower item
+    // (Business and below) it starts from where that item would sit unscrolled and slides in from the top
+    <m.nav ref={inSheet ? undefined : navRef} layoutScroll={!inSheet} className={inSheet ? `${styles.nav} ${styles.navSheet}` : styles.nav} aria-label={businessName}>
       {nav.map((n, i) => (
         <Fragment key={`${n.href}|${n.label}`}>
         {/* the section's small title where a new group starts (not on the narrow rail) */}
@@ -171,7 +179,7 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
         </Link>
         </Fragment>
       ))}
-    </nav>
+    </m.nav>
   );
   // "Install app": always in the menu while this device has not installed the app (CLAUDE.md section 6, Install guide);
   // it opens the one install window, in an app that has the install provider
