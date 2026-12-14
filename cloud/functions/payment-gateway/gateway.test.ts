@@ -218,6 +218,23 @@ test("Qi Card: its sandbox's own answers, right logins ok, a wrong password or t
   assert.equal(await qicardCheck(QICARD_TEST_URL, "999999", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4", qi), "refused");
 });
 
+// Before: any answer but "wrong logins" read as working. Example: Qi Card's live address set with a typo answers "page not
+// found"; Riva's account was saved as checked, and every customer's Qi Card payment then failed.
+test("Qi Card: only its \"payment not found\" means the logins work; any other answer is 'didn't answer', never 'ok'", async () => {
+  const check = (status: number, body: unknown) => qicardCheck(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4",
+    answering(() => [status, body]));
+  assert.equal(await check(403, { error: { code: 12 } }), "ok", "its sandbox's not found");
+  assert.equal(await check(404, { error: { code: 4, description: "PAYMENT_NOT_FOUND" } }), "ok", "its documentation's not found");
+  assert.equal(await check(401, {}), "refused");
+  assert.equal(await check(400, { error: { code: 27 } }), "refused", "wrong logins, whatever the status");
+  assert.equal(await check(403, { error: { code: 9 } }), "refused", "an unknown terminal");
+  for (const [status, body, why] of [[404, "<html>Not Found</html>", "a page that does not exist (an address with a typo)"],
+    [404, { error: { code: 5 } }, "another 404"], [200, { status: "CREATED" }, "an answer about a payment it should not know"],
+    [400, { error: { code: 2 } }, "a request it cannot read"], [429, {}, "too many questions"], [503, {}, "down"]] as const) {
+    assert.equal(await check(status, body), "unreachable", why);
+  }
+});
+
 // Qi Card's real sandbox, with the test logins its documentation publishes (developers-gate.qi.iq: sandbox-test). Skipped on a
 // machine that cannot reach it (TESTS RUN ON ANY MACHINE).
 test("Qi Card's real sandbox accepts its published test logins and refuses a wrong password", async (t) => {
@@ -263,7 +280,7 @@ test("a provider's refusal about one payment is 'still waiting'; no answer or re
     [429, {}, "too many questions"], [503, {}, "down"]] as const) assert.equal(await qiState(qi(status, body)), null, why);
   const zc = (status: number, body: unknown) => answering(() => [status, body]);
   assert.deepEqual(await zaincashStatus(ZAINCASH_TEST_URL, "t", "x", zc(200, { err: { msg: "Incorrect transaction ID" } })), { state: "pending", status: "" },
-    "ZainCash's answer for a transaction it does not know (its test server, 2026-12-14)");
+    "ZainCash's answer for a transaction it does not know (its test server, 2026-12-13)");
   assert.deepEqual(await zaincashStatus(ZAINCASH_TEST_URL, "t", "x", zc(400, { title: "Bad Request" })), { state: "pending", status: "HTTP_400" });
   for (const status of [401, 403, 429, 500]) assert.equal(await zaincashStatus(ZAINCASH_TEST_URL, "t", "x", zc(status, {})), null, `HTTP ${status}`);
 });

@@ -57,10 +57,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
       but the phone still says "Paid. It's on the bill." Example: Sara pays 18,000 on ZainCash's page while the cashier
       closes table 4 with her friend's cash; she leaves, and nobody gives her the 18,000. Proposed fix: confirm answers when
       the payment reached no bill, and the app says "Paid, but the bill was already closed. Ask the cashier to give it back."
-    - Qi Card's check passes any answer it does not know: only "wrong password" or "wrong terminal" counts as refused. Example:
-      the live Qi Card address is set with a typo, Qi Card answers "page not found", and the check says the logins work; every
-      customer's payment then fails. Proposed fix: count only Qi Card's "payment not found" (what its sandbox answers right
-      logins) as working; anything else is "didn't answer, try again".
     - Qi Card's "paid" notices are refused: the address given to Qi Card wants a customer's login. Nothing is lost (the
       return and the sweep ask Qi Card), but Qi Card may retry or mark the business's notices as failing. Proposed fix: send
       no address if Qi Card allows it (not confirmed in its documentation); else a small address that only wakes the sweep.

@@ -260,15 +260,19 @@ const qiHeaders = (terminalId: string, username: string, password: string) => ({
 
 /** Asks Qi Card about a payment that cannot exist. Its sandbox answers (measured 2026-12-13): right logins 403 with code 12
  *  ("payment not found": the logins worked), a wrong username or password 401 with code 27, a wrong terminal 403 with code 9;
- *  its documentation: 404 for a payment not found. So 401, code 27, or a 403 other than "not found" means refused. */
+ *  its documentation: 404 with code 4 for a payment not found. So only those two "not found" answers mean the logins work;
+ *  401, code 27, or another 403 means refused; anything else is "unreachable": nothing is saved, and the owner tries again
+ *  (owner, 2026-12-13). Why: any other answer read as working. Example: the live address set with a typo, Qi Card's server answers "page
+ *  not found" (404, no code 4), Riva's account is saved as checked, and every customer's Qi Card payment then fails. */
 export async function qicardCheck(base: string, terminalId: string, username: string, password: string, fetcher: typeof fetch = fetch): Promise<Check> {
   try {
     const res = await fetcher(`${base}/payment/${crypto.randomUUID()}/status`, { headers: qiHeaders(terminalId, username, password),
       signal: AbortSignal.timeout(10_000) });
     const b = await res.json().catch(() => null) as { error?: { code?: unknown } } | null;
     const code = Number(b?.error?.code);
-    if (res.status === 401 || code === 27 || (res.status === 403 && code !== 12)) return "refused";
-    return res.status < 500 ? "ok" : "unreachable";
+    if ((res.status === 403 && code === 12) || (res.status === 404 && code === 4)) return "ok";
+    if (res.status === 401 || code === 27 || res.status === 403) return "refused";
+    return "unreachable";
   } catch { return "unreachable"; }
 }
 
