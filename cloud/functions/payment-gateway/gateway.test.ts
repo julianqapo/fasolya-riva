@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEV_PROJECT as APP_DEV_PROJECT, testPaymentsAllowed as appTakesTestPayments } from "../../../shared/services/settings.ts";
 import { DEV_PROJECT, PAGE, testPaymentsAllowed, baseOf, dbCode, FASTPAY_LIVE_URL, FASTPAY_TEST_URL, fastpayCheck, fastpayOrder, fastpayStart, fastpayStatus, last4, paidOf, QICARD_TEST_URL, qicardCheck,
-  qicardStart, qicardStatus, readAsk, vaultName, ZAINCASH_TEST_URL, zaincashBase, zaincashCheck, zaincashStart, zaincashStatus } from "./gateway.ts";
+  qicardStart, qicardStatus, readAsk, vaultName, ZAINCASH_TEST_URL, zaincashBase, zaincashCheck, zaincashStart, zaincashStatus, zaincashToken } from "./gateway.ts";
 
 test("a save or test is read strictly, with exactly its provider's settings", () => {
   assert.deepEqual(readAsk({ action: "save", provider: "zaincash", testMode: true, clientId: " 758055f4a8044779 ", secret: "bibLCGTxVAig5To3" }),
@@ -247,4 +247,36 @@ test("a payment page is the provider's own address, and nothing else", () => {
     ["fastpay", "https://staging-apigw-merchant.fast-pay.iq/pay", true], ["fastpay", "https://notfast-pay.iq/pay", false],
     ["qicard", "https://uat-sandbox-3ds.qi.iq/pay/p-1", true], ["qicard", "https://taxi.iq/pay", false], ["qicard", "https://evil.io/?u=https://qi.iq/", false]] as const)
     assert.equal(PAGE[p].test(url), yes, `${p} ${url}`);
+});
+
+// 0316: a refusal about one payment leaves only it waiting; only no answer, or logins refused, stops the account for a sweep run.
+// Before, Qi Card's "payment not found" (403, code 12) for one try stopped every other try of the account, every run.
+test("a provider's refusal about one payment is 'still waiting'; no answer or refused logins is null", async () => {
+  const qi = (status: number, body: unknown) => answering(() => [status, body]);
+  const qiState = async (f: typeof fetch) => (await qicardStatus(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4", "p-9", f));
+  assert.deepEqual(await qiState(qi(403, { error: { code: 12, description: "Payment with provided paymentId not found." } })), { state: "pending", status: "NOT_FOUND" },
+    "its sandbox's not found");
+  assert.deepEqual(await qiState(qi(404, { error: { code: 4, description: "PAYMENT_NOT_FOUND" } })), { state: "pending", status: "NOT_FOUND" },
+    "its documentation's not found");
+  assert.deepEqual(await qiState(qi(400, { error: { code: 2 } })), { state: "pending", status: "HTTP_400" }, "an id it cannot read");
+  for (const [status, body, why] of [[403, { error: { code: 9 } }, "an unknown terminal"], [401, { error: { code: 27 } }, "wrong logins"],
+    [429, {}, "too many questions"], [503, {}, "down"]] as const) assert.equal(await qiState(qi(status, body)), null, why);
+  const zc = (status: number, body: unknown) => answering(() => [status, body]);
+  assert.deepEqual(await zaincashStatus(ZAINCASH_TEST_URL, "t", "x", zc(200, { err: { msg: "Incorrect transaction ID" } })), { state: "pending", status: "" },
+    "ZainCash's answer for a transaction it does not know (its test server, 2026-12-14)");
+  assert.deepEqual(await zaincashStatus(ZAINCASH_TEST_URL, "t", "x", zc(400, { title: "Bad Request" })), { state: "pending", status: "HTTP_400" });
+  for (const status of [401, 403, 429, 500]) assert.equal(await zaincashStatus(ZAINCASH_TEST_URL, "t", "x", zc(status, {})), null, `HTTP ${status}`);
+});
+
+// The same, from Qi Card's and ZainCash's real test servers, where this machine reaches them (TESTS RUN ON ANY MACHINE).
+test("the real test servers: a payment they do not know is 'still waiting', never 'no answer'", async (t) => {
+  const reach = await fetch(`${QICARD_TEST_URL}/payment/x/status`, { signal: AbortSignal.timeout(8_000) }).then(() => true, () => false)
+    && await fetch(`${ZAINCASH_TEST_URL}/oauth2/token`, { method: "POST", signal: AbortSignal.timeout(8_000) }).then(() => true, () => false);
+  if (!reach) return t.skip("Qi Card's or ZainCash's test server cannot be reached from this machine");
+  assert.deepEqual(await qicardStatus(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4", crypto.randomUUID()),
+    { state: "pending", status: "NOT_FOUND" });
+  assert.equal(await qicardStatus(QICARD_TEST_URL, "237984", "paymentgatewaytest", "not-the-password", crypto.randomUUID()), null, "wrong logins");
+  const token = await zaincashToken(ZAINCASH_TEST_URL, "758055f4a8044779a35f6ceb69f858b3", "bibLCGTxVAig5To3OLLKPJQMlRR7Pefp");
+  assert.ok(typeof token !== "string", "ZainCash's published test logins work");
+  assert.equal((await zaincashStatus(ZAINCASH_TEST_URL, token.token, crypto.randomUUID()))?.state, "pending");
 });

@@ -156,14 +156,23 @@ export async function zaincashStart(base: string, token: string, p: { orderId: s
   }
 }
 
+/** Whether a refusal is about the account or the provider itself, not about one payment: no answer worth reading (5xx), too
+ *  many questions (429), or logins it no longer takes (401, 403). A status check then answers null, and the payment sweep asks
+ *  that account nothing more this run. Any other refusal is about the one payment asked (not found, an id it cannot read): it
+ *  answers "pending", so only that payment is left waiting (0316). Why: Qi Card answers a payment it does not know with 403
+ *  (code 12), and that one try, first in every run, stopped the sweep for the whole account. Example: Qi Card does not know try
+ *  901; tries 880 and 885, paid by customers who lost signal, were never asked, and the bill asked for their money again. */
+export const aboutTheAccount = (status: number) => status >= 500 || status === 429 || status === 401 || status === 403;
+
 /** What ZainCash says of a payment now (GET …/transaction/inquiry/<id>): "paid" (SUCCESS), "failed" (FAILED, EXPIRED, with
- *  the status as the reason), "pending" (anything else: still on its page), or null when it did not answer. */
+ *  the status as the reason), "pending" (anything else: still on its page; a transaction it does not know, which it answers
+ *  200 "Incorrect transaction ID"; an id it cannot read, 400), or null when it did not answer (aboutTheAccount). */
 export async function zaincashStatus(base: string, token: string, transactionId: string, fetcher: typeof fetch = fetch):
   Promise<{ state: "paid" | "failed" | "pending"; status: string } | null> {
   try {
     const res = await fetcher(`${base}/api/v2/payment-gateway/transaction/inquiry/${encodeURIComponent(transactionId)}`, {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) return null;
+    if (!res.ok) return aboutTheAccount(res.status) ? null : { state: "pending", status: `HTTP_${res.status}` };
     const status = String((await res.json() as { status?: unknown }).status ?? "");
     return { state: paidOf(status), status };
   } catch {
@@ -277,13 +286,19 @@ export async function qicardStart(base: string, terminalId: string, username: st
   } catch { return null; }
 }
 
-/** What Qi Card says of a payment now: SUCCESS paid; FAILED, AUTHENTICATION_FAILED or cancelled failed; CREATED pending. */
+/** What Qi Card says of a payment now: SUCCESS paid; FAILED, AUTHENTICATION_FAILED or cancelled failed; CREATED pending; a
+ *  payment it does not know (its sandbox: 403 code 12; its documentation: 404 code 4) pending, as any other refusal about the
+ *  one payment; null when it did not answer or refused the logins (aboutTheAccount). */
 export async function qicardStatus(base: string, terminalId: string, username: string, password: string, paymentId: string, fetcher: typeof fetch = fetch):
   Promise<{ state: "paid" | "failed" | "pending"; status: string } | null> {
   try {
     const res = await fetcher(`${base}/payment/${encodeURIComponent(paymentId)}/status`, { headers: qiHeaders(terminalId, username, password),
       signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const code = Number((await res.json().catch(() => null) as { error?: { code?: unknown } } | null)?.error?.code);
+      if ((res.status === 403 && code === 12) || (res.status === 404 && code === 4)) return { state: "pending", status: "NOT_FOUND" };
+      return aboutTheAccount(res.status) ? null : { state: "pending", status: `HTTP_${res.status}` };
+    }
     const b = await res.json() as { status?: unknown; canceled?: unknown };
     const status = String(b.status ?? "");
     return { state: status === "SUCCESS" ? "paid" : status === "FAILED" || status === "AUTHENTICATION_FAILED" || b.canceled === true ? "failed" : "pending", status };

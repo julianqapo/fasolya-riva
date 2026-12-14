@@ -2133,11 +2133,21 @@ which never holds the money.
   9. The payment sweep (owner, 2026-12-13: fix "a customer who pays but doesn't come back pays twice"; 0302): a try was asked
      about only when the customer's phone came back from the provider's page. Now every minute (pg_cron) wake_payment_sweep
      wakes the payment-sweep cloud function when a try waits without an answer; it asks the provider about the tries
-     list_waiting_online_payments gives (pending, started by the provider, 1 to 60 minutes old, newest first, at most 100)
-     and records only "paid" with finish_online_payment, so the bill gets it as if the customer had come back (a hybrid
-     business's shop PC then takes it, point 8). Only "paid": the customer may still be on the provider's page, where a
-     failure can still become a payment (a wrong code typed again), and "paid" is final; a try still waiting stops holding
-     the bill after 15 minutes anyway (point 7). Up to 60 minutes: paying takes minutes, and an abandoned try is never paid.
+     list_waiting_online_payments gives (pending, started by the provider, newest first, at most 100) and records the answer
+     with finish_online_payment: "paid" at once, so the bill gets it as if the customer had come back (a hybrid business's
+     shop PC then takes it, point 8); "failed" only once the try is over an hour old. A try is asked for 24 hours: every
+     minute in its first hour, then every 10 minutes of its own age (0316; replaced: 1 to 60 minutes, only "paid").
+     Why 24 hours: a provider that cannot answer for an hour left a paid try pending for ever. Example: Sara pays 40,000 at
+     21:00, Qi Card's status service is down until 22:10, and the money sat in Riva's account on no bill and no screen. Why
+     every 10 minutes after the first hour: an abandoned try asked every minute for a day is 1,440 calls. Why "failed" only
+     after an hour: the customer may still be on the provider's page, where a failure can still become a payment (a wrong
+     PIN typed again); after an hour the page cannot be used, so "failed" is final, and recording it takes the abandoned
+     tries off the list. A try still waiting stops holding the bill after 15 minutes anyway (point 7). Every payment keeps
+     the provider's own id (customer_online_payment.provider_ref), so it can be asked about at any time.
+     An account is asked nothing more in a run only when its provider gives no answer (down, too many questions, logins
+     refused); an answer about one payment (Qi Card's "payment not found", an id the provider cannot read) leaves only that
+     payment waiting (0316). Why: that one try, asked first every minute, stopped the whole account. Example: Qi Card does
+     not know try 901; tries 880 and 885, paid by customers who lost signal, were never asked.
      Its address and key are in each project's Vault ('payment_sweep_url', 'payment_sweep_key', and PAYMENT_SWEEP_KEY on the
      function); until they are set nothing is asked, and a payment is recorded only when the phone comes back.
      Why: after 15 minutes the bill asked for the money again. Example: Sara pays 40,000 IQD with Qi Card at table 4 and

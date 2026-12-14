@@ -1,7 +1,8 @@
 -- sql_test/attack/96_payment_sweep.sql — ONLINE PAYMENT GATEWAY RULE point 9 (0302, cloud): the payment sweep. Every minute
 -- wake_payment_sweep wakes the payment-sweep cloud function when a try waits without an answer; it asks the provider about the
--- tries list_waiting_online_payments gives (pending, started by the provider, 1 to 60 minutes old, newest first) and records
--- only "paid" with finish_online_payment. c1 sits at 901's bill 5000 and pays with ZainCash and Qi Card; c1 never comes back
+-- tries list_waiting_online_payments gives (pending, started by the provider, 1 minute to 24 hours old: every minute the first
+-- hour, then every 10 minutes of the try's age, 0316; newest first) and records "paid", and "failed" once the list says it is
+-- final (over an hour old), with finish_online_payment. c1 sits at 901's bill 5000 and pays with ZainCash and Qi Card; c1 never comes back
 -- from the provider's page, so only the sweep can tell the bill. Categories C (permission), D (anonymous), M (modes), R (retry).
 BEGIN;
 \ir _setup.sql
@@ -51,17 +52,32 @@ SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)'
 SELECT pg_temp.age(:t1, 0);
 SELECT is(pg_temp.waiting(), '[]'::jsonb, 'PS01 under a minute old: the customer''s own way back asks first');
 SELECT pg_temp.age(:t1, 2);
-SELECT is(pg_temp.waiting(), jsonb_build_array(jsonb_build_object('id_business', 901, 'id', :t1, 'provider', 'zaincash', 'provider_ref', 'zc-ps-1')),
-  'PS01 two minutes with no answer: listed with its business, provider and reference');
+SELECT is(pg_temp.waiting(), jsonb_build_array(jsonb_build_object('id_business', 901, 'id', :t1, 'provider', 'zaincash', 'provider_ref', 'zc-ps-1',
+  'final', false)), 'PS01 two minutes with no answer: listed with its business, provider and reference; a "failed" is not final yet');
 SELECT (atk.val(atk.cust(atk.c(1)), $$SELECT public.start_online_payment(gen_random_uuid(), 901, 'custom', 500, 'qicard')$$) ->> 'id')::bigint AS t2 \gset
 SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :t2, 'qi-ps-2')), 'ok', 'PS setup: Qi Card started c1''s 500');
 SELECT pg_temp.age(:t2, 30);
 SELECT is((SELECT jsonb_agg((e ->> 'id')::bigint) FROM jsonb_array_elements(pg_temp.waiting()) e), jsonb_build_array(:t1, :t2),
   'PS01 both, newest first (a try under 15 minutes still holds the bill, so it is asked first)');
 SELECT is(pg_temp.waiting() -> 1 ->> 'provider', 'qicard', 'PS01 each with its own provider');
-SELECT pg_temp.age(:t2, 61);
-SELECT is((SELECT jsonb_agg((e ->> 'id')::bigint) FROM jsonb_array_elements(pg_temp.waiting()) e), jsonb_build_array(:t1),
-  'PS01 over an hour: no longer asked (an abandoned try is never paid)');
+-- 0316: asked for 24 hours (before, never after the first hour: a provider down that long left a paid try pending for ever);
+-- after the first hour only when its age in whole minutes ends in 0, and then a "failed" is final
+-- the ids listed once a try is n minutes old, in that order (aged first, then read)
+CREATE FUNCTION pg_temp.ids_at(p_id bigint, p_minutes int) RETURNS jsonb LANGUAGE plpgsql AS $f$
+BEGIN
+  PERFORM pg_temp.age(p_id, p_minutes);
+  RETURN (SELECT COALESCE(jsonb_agg((e ->> 'id')::bigint), '[]') FROM jsonb_array_elements(pg_temp.waiting()) e);
+END $f$;
+SELECT is(pg_temp.ids_at(:t2, v.m), CASE WHEN v.asked THEN jsonb_build_array(:t1, :t2) ELSE jsonb_build_array(:t1) END, 'PS01 ' || v.why)
+  FROM (VALUES (59, true, '59 minutes old: still every minute'), (61, false, '61 minutes: after the first hour, not every minute'),
+               (70, true, '70 minutes: asked every 10 minutes'), (125, false, '2 hours 5 minutes: not this minute'),
+               (1430, true, '23 hours 50 minutes: still asked'), (1450, false, 'over 24 hours: no longer asked'),
+               (1440, false, 'exactly 24 hours: no longer asked')) v(m, asked, why);
+SELECT pg_temp.age(:t2, 59);
+SELECT is(pg_temp.waiting() -> 1 -> 'final', 'false'::jsonb, 'PS01 under an hour: a "failed" is not final (the customer may still pay on the page)');
+SELECT pg_temp.age(:t2, 90);
+SELECT is(pg_temp.waiting() -> 1 -> 'final', 'true'::jsonb, 'PS01 over an hour: a "failed" is final (the page can no longer be used)');
+SELECT pg_temp.age(:t2, 30);
 
 -- ---------------------------------------------------------------- PS02 (R): the sweep hears "paid"; the bill gets it once
 SELECT pg_temp.age(:t2, 20);

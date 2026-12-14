@@ -57,15 +57,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
       but the phone still says "Paid. It's on the bill." Example: Sara pays 18,000 on ZainCash's page while the cashier
       closes table 4 with her friend's cash; she leaves, and nobody gives her the 18,000. Proposed fix: confirm answers when
       the payment reached no bill, and the app says "Paid, but the bill was already closed. Ask the cashier to give it back."
-    - A payment not confirmed within an hour is never asked again: the sweep asks tries 1 to 60 minutes old. Example: Sara
-      pays 40,000 with Qi Card at 21:00 and loses signal; Qi Card's status service is down until 22:10; the money is in
-      Riva's account and customer_online_payment.status stays 'pending' for ever. Proposed fix: ask for 24 hours (every
-      minute the first hour, then every 10 minutes), and after the first hour also record "failed" or "expired". Note:
-      customer_online_payment.provider_ref keeps each payment's own id at the provider, so a later check is always possible.
-    - One payment the provider answers with an error stops the sweep for that business's whole account: the run treats the
-      account as down, and the same try comes first every minute. Example: Qi Card answers "payment not found" for try 901,
-      so tries 880 and 885, paid by customers who lost signal, are never asked. Proposed fix: skip the account only when the
-      provider gives no answer at all; an error about one payment skips only that payment.
     - A half-started payment holds the table for 15 minutes: a try saved whose start failed unforeseen (before the provider's
       reference was saved) stays pending. Example: Sara's Pay full of 48,000 is saved, a lock times out before Qi Card's
       reference is kept, and for 15 minutes Ali reads "Someone at your table is paying". Today the same tap starts it again.
