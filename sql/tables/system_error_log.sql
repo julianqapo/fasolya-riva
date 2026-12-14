@@ -109,8 +109,9 @@
                 after the cloud's highest, 0203), rpc/check_stale_sync_queue.sql (local: reads it so each
 --                SYNC_STUCK_ROWS row is written once), rpc/finish_sync_comparison.sql (local: SYNC_CHECKSUM_MISMATCH, through
 --                log_system_error), rpc/sync_barrier_progress.sql and rpc/sync_barrier_end.sql (local:
---                SYNC_BARRIER_TIMEOUT, SYNC_CHECKSUM_MISMATCH with "switch": true), rpc/sync_barrier_lock.sql (local: reads
---                that row), rpc/get_local_server_status.sql (cloud: reads it for SWITCH_REFUSED),
+--                SYNC_BARRIER_TIMEOUT, SYNC_CHECKSUM_MISMATCH with "switch": true and the request it refuses,
+--                "switch_requested_at", 0326), rpc/sync_barrier_lock.sql (local: reads that row, matched by that request),
+--                rpc/get_local_server_status.sql (cloud: reads it for SWITCH_REFUSED, the same way, 0327),
 --                rpc/mark_product_image_lost.sql (local: IMAGE_LOST, through log_system_error)
 -- RULES:
 --   PRIMARY KEY (origin, id_business, id). Why: every local server numbers from 1, so without

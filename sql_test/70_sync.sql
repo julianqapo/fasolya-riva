@@ -482,14 +482,26 @@ SELECT test.expect_error($$SELECT public.sync_barrier_compare(1, '{}')$$, 'SYNC_
 UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE table_name = 'place' AND status = 'pending';
 -- step 4c: still different after the repair: refused, unlocked, the developer told; not again until the owner asks again
 SELECT test.expect_error($$SELECT public.sync_barrier_end(1, false, '{}')$$, 'INVALID_VALUE');
-SELECT test.eq(public.sync_barrier_end(1, false, '{place}'), '{"state": "refused"}'::jsonb, 'refused');
+SELECT test.eq(public.sync_barrier_end(1, false, '{place}', '2026-12-14 21:03:00.123456+00'), '{"state": "refused"}'::jsonb, 'refused');
+SELECT test.eq((SELECT error_details -> 'switch_requested_at' FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH' AND id_business = 1),
+  to_jsonb(EXTRACT(EPOCH FROM '2026-12-14 21:03:00.123456+00'::timestamptz)), 'the refusal names the request it refuses, to the microsecond');
 SELECT test.eq((SELECT is_lockdown_mode FROM public.business_sync WHERE id_business = 1), false, 'back to normal hybrid work');
 SELECT test.eq((SELECT severity::text || ' ' || (error_details ->> 'switch') || ' ' || (error_details -> 'tables' ->> 0) FROM public.system_error_log
                   WHERE error_code = 'SYNC_CHECKSUM_MISMATCH' AND id_business = 1), 'critical true place', 'critical, for the switch, with the table');
-SELECT test.eq(public.sync_barrier_lock(1, now() - interval '1 hour') ->> 'state', 'refused', 'the same request: not again');
+-- the PC's clock 4 minutes behind the cloud's: its refusal is stamped before the request it refuses. It is still this request's
+-- (0326; before, the next round never saw it and locked, compared and refused again and again)
+UPDATE public.system_error_log SET created_at = '2026-12-14 20:59:00+00' WHERE error_code = 'SYNC_CHECKSUM_MISMATCH' AND id_business = 1;
+SELECT test.eq(public.sync_barrier_lock(1, '2026-12-14 21:03:00.123456+00') ->> 'state', 'refused', 'the same request, refused by a slow clock: not again');
+-- a refusal written before 0326 names no request: still read by its time
+UPDATE public.system_error_log SET error_details = error_details - 'switch_requested_at', created_at = '2026-12-14 21:04:00+00'
+ WHERE error_code = 'SYNC_CHECKSUM_MISMATCH' AND id_business = 1;
+SELECT test.eq(public.sync_barrier_lock(1, '2026-12-14 21:03:00.123456+00') ->> 'state', 'refused', 'an older refusal row: read by its time');
+-- the PC's clock ahead of the cloud's: a refusal stamped after the owner's next request does not refuse that request
+UPDATE public.system_error_log SET error_details = error_details || jsonb_build_object('switch_requested_at', EXTRACT(EPOCH FROM '2026-12-14 21:03:00.123456+00'::timestamptz)),
+       created_at = '2026-12-14 22:00:00+00' WHERE error_code = 'SYNC_CHECKSUM_MISMATCH' AND id_business = 1;
 SELECT test.expect_error($$SELECT public.sync_barrier_end(1, true, NULL)$$, 'SYNC_NOT_LOCKED');
 -- the owner asks again after someone looked: locked; the copies match: moved for good
-SELECT test.eq(public.sync_barrier_lock(1, now() + interval '1 second') ->> 'state', 'locked', 'a new request starts again');
+SELECT test.eq(public.sync_barrier_lock(1, '2026-12-14 21:30:00+00') ->> 'state', 'locked', 'a new request starts again, whatever the PC''s clock says');
 SELECT test.eq(public.sync_barrier_end(1, true, NULL), '{"state": "moved"}'::jsonb, 'moved');
 SELECT test.eq((SELECT sync_type::text FROM public.business WHERE id = 1) || ' ' || (SELECT is_lockdown_mode::text || ' ' || coalesce(switch_requested_to, 'none')
                   || ' ' || consecutive_failed_lockdowns FROM public.business_sync WHERE id_business = 1), 'cloud true none 0',
@@ -505,7 +517,7 @@ SELECT test.expect_error($$SELECT public.sync_barrier_lock(-1, now())$$, 'NOT_FO
 SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r,
                  unnest(ARRAY['public.sync_barrier_lock(bigint,timestamptz)', 'public.sync_barrier_progress(bigint,boolean)',
                               'public.sync_barrier_compare(bigint,jsonb)', 'public.sync_barrier_requeue(bigint,text)',
-                              'public.sync_barrier_end(bigint,boolean,text[])']) f
+                              'public.sync_barrier_end(bigint,boolean,text[],timestamptz)']) f
                  WHERE has_function_privilege(r, f, 'EXECUTE')), 0::bigint, 'no login may run the move to the cloud');
 -- put Riva back as she was (the lock first: every write to her rows is refused while it is on)
 UPDATE public.business SET sync_type = (SELECT t FROM bar_before) WHERE id = 1;

@@ -1048,3 +1048,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0323_invoice_lines_and_barcode](migrations/0323_invoice_lines_and_barcode.sql) — both: product.barcode, create_invoice_with_stock, receive_stock_lines, fn_receive_lines and set_product_barcode (INVOICE LINES RULE)
 - [0324_menu_product_barcode](migrations/0324_menu_product_barcode.sql) — both: list_menu_products returns the barcode and finds a product by it (INVOICE LINES RULE)
 - [0325_barrier_repair_parents_first](migrations/0325_barrier_repair_parents_first.sql) — local: sync_barrier_compare answers the tables that differ parents first, so the repair on the move back never sends a child table before its parent
+- [0326_refusal_names_its_request](migrations/0326_refusal_names_its_request.sql) — local: a refused move names the request it refuses (sync_barrier_end), and sync_barrier_lock matches it by that value, never by the PC's clock
+- [0327_refusal_names_its_request_cloud](migrations/0327_refusal_names_its_request_cloud.sql) — cloud: the owner's card shows SWITCH_REFUSED by the request the refusal names, never by the PC's clock

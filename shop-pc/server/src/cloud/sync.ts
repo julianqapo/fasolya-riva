@@ -251,7 +251,8 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
       return "busy";
     }
     if (mismatches.length) {
-      await asPc("SELECT public.sync_barrier_end($1, false, $2::text[]) AS r", [id, mismatches]);
+      // the refusal names the request it refuses (0326), so the next round knows it by that value, never by this PC's clock
+      await asPc("SELECT public.sync_barrier_end($1, false, $2::text[], $3::timestamptz) AS r", [id, mismatches, pos.switch_requested_at ?? null]);
       repaired = false; compared = 0;
       move = { stage: "refused", sent: 0, total: 0 };
       say(`the move to the cloud was refused: ${mismatches.join(", ")} still differ`);

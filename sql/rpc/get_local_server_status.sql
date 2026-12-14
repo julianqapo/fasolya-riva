@@ -14,7 +14,8 @@
 --                            the last arrival, the approval or the switch, whichever is latest (the cloud refuses a
 --                            row: RETRY RULE).
 --              SWITCH_REFUSED the move back to the cloud stopped: the shop PC found the two copies different (SYNC BARRIER
---                            step 4c, 0171); a person must look before the owner asks again.
+--                            step 4c, 0171); a person must look before the owner asks again. The PC's refusal names the
+--                            request it refused (0326), so a PC clock behind the cloud's no longer hides it.
 --            During the move back to the cloud (0171) the card follows it too: "move" is how many changes the shop PC has
 --            sent of those it had to send (it reports them in copy_rows / copy_total during the request), and OUT_OF_TOUCH
 --            and STUCK keep working, so a move stuck on a silent PC is seen.
@@ -61,7 +62,12 @@ BEGIN
     -- request reached the cloud's log (SYSTEM ERROR LOG SYNC RULE)
     IF v_type = 'hybrid' AND s.switch_requested_to = 'cloud' AND EXISTS (SELECT 1 FROM public.system_error_log e
          WHERE e.id_business = l.o_id_business AND e.origin = 'local' AND e.error_code = 'SYNC_CHECKSUM_MISMATCH'
-           AND e.error_details ->> 'switch' = 'true' AND e.created_at >= s.switch_requested_at) THEN
+           AND e.error_details ->> 'switch' = 'true'
+           -- the refusal names its request (0326), so the PC's clock is never compared with the cloud's; one from before 0326
+           -- names none and is still read by its time
+           AND CASE WHEN e.error_details ? 'switch_requested_at'
+                    THEN e.error_details -> 'switch_requested_at' = pg_catalog.to_jsonb(EXTRACT(EPOCH FROM s.switch_requested_at))
+                    ELSE e.created_at >= s.switch_requested_at END) THEN
       v_problem := 'SWITCH_REFUSED';
     ELSIF v_type = 'hybrid' AND s.switch_requested_to IS DISTINCT FROM 'hybrid' THEN
       v_problem := CASE

@@ -53,12 +53,26 @@ UPDATE public.system_error_log SET error_details = '{"tables": ["place"], "switc
  WHERE id_business = 901 AND error_code = 'SYNC_CHECKSUM_MISMATCH';
 SELECT isnt(pg_temp.card() ->> 'sync_problem', 'SWITCH_REFUSED', 'M04 a refusal before this request does not count');
 SELECT is(pg_temp.card() ->> 'sync_problem', 'OUT_OF_TOUCH', 'M04 (still silent)');
+-- the refusal names the request it refused (0326, 0327): its own time no longer matters. With the PC's clock 4 minutes slow it
+-- is stamped before the request and still shows (before: hidden); one that names an earlier request never shows
+UPDATE public.system_error_log SET error_details = jsonb_build_object('tables', '["place"]'::jsonb, 'switch', true,
+         'switch_requested_at', (SELECT EXTRACT(EPOCH FROM switch_requested_at) FROM public.business_sync WHERE id_business = 901)),
+       created_at = (SELECT switch_requested_at FROM public.business_sync WHERE id_business = 901) - interval '4 minutes'
+ WHERE id_business = 901 AND error_code = 'SYNC_CHECKSUM_MISMATCH';
+SELECT is(pg_temp.card() ->> 'sync_problem', 'SWITCH_REFUSED', 'M04 a refusal of this request, by a PC clock 4 minutes slow, shows');
+UPDATE public.system_error_log SET error_details = jsonb_set(error_details, '{switch_requested_at}',
+         to_jsonb((SELECT EXTRACT(EPOCH FROM switch_requested_at) - 3600 FROM public.business_sync WHERE id_business = 901))),
+       created_at = now() + interval '1 hour'
+ WHERE id_business = 901 AND error_code = 'SYNC_CHECKSUM_MISMATCH';
+SELECT isnt(pg_temp.card() ->> 'sync_problem', 'SWITCH_REFUSED', 'M04 a refusal of an earlier request does not, even stamped by a PC clock ahead');
 -- another business's refusal is not 901's
 SELECT is(atk.val(atk.owner(902), 'SELECT public.get_local_server_status()') ->> 'sync_problem', NULL, 'M04 902 sees nothing of 901');
 
 -- M06 CANCEL THE MOVE (0285): the owner takes the request back, also after a refusal; the PC sees no request, the card no move,
 -- and the cloud's last step can no longer finish it. Nobody else may, and nothing of another business moves
-UPDATE public.system_error_log SET created_at = now() WHERE id_business = 901 AND error_code = 'SYNC_CHECKSUM_MISMATCH';
+UPDATE public.system_error_log SET created_at = now(), error_details = error_details || jsonb_build_object('switch_requested_at',
+         (SELECT EXTRACT(EPOCH FROM switch_requested_at) FROM public.business_sync WHERE id_business = 901))
+ WHERE id_business = 901 AND error_code = 'SYNC_CHECKSUM_MISMATCH';
 SELECT is(pg_temp.card() ->> 'sync_problem', 'SWITCH_REFUSED', 'M06 setup: the move was refused at this request');
 SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.cancel_move_to_cloud()', 'NO_PERMISSION', 'M06 staff with every permission cannot cancel it');
 SELECT atk.refused(:'pc', 'SELECT public.cancel_move_to_cloud()', 'NO_PERMISSION', 'M06 nor the shop PC itself');
@@ -87,7 +101,7 @@ SELECT is((SELECT sync_type::text FROM public.business WHERE id = 901), 'cloud',
 SELECT is(to_regprocedure(f), NULL, 'M05 not on the cloud: ' || f)
   FROM unnest(ARRAY['public.sync_barrier_lock(bigint,timestamptz)', 'public.sync_barrier_progress(bigint,boolean)',
                     'public.sync_barrier_compare(bigint,jsonb)', 'public.sync_barrier_requeue(bigint,text)',
-                    'public.sync_barrier_end(bigint,boolean,text[])']) f;
+                    'public.sync_barrier_end(bigint,boolean,text[],timestamptz)']) f;
 
 -- M07 the repair on the move sends tables parents first (0325, sync_barrier_compare); that holds only while no loop of
 -- foreign keys joins the synced tables. A new foreign key that closes one (supplier pointing to invoice) fails here first

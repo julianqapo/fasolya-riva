@@ -11,7 +11,10 @@
 --            forever. Example: Riva's paid time ended on 1 December with 40 changes waiting; she asked to move back, and every
 --            hour no waiter could send an order for 5 minutes. It locks as soon as that change goes.
 --            Not again within an hour after 2 timeouts in a row (step 5), and not again after the copies were found to
---            differ (step 4c) until the owner asks again (a later p_requested_at): a person must look first.
+--            differ (step 4c) until the owner asks again (a later p_requested_at): a person must look first. The refusal is
+--            matched to this request by the request's own value, which it carries (0326; sync_barrier_end), never by
+--            comparing this PC's clock with the cloud's: a PC clock a few minutes slow never saw its refusal and locked again
+--            and again.
 -- INPUTS:    the business (the shop PC's own); when the owner asked (the cloud's switch_requested_at)
 -- OUTPUT:    {"state": "locked" | "moved" | "replaced" | "refused" | "waiting", "reason": DRAINING | REFUSED | PHOTOS | LOG |
 --            COOLDOWN (waiting only), "pending": changes waiting}
@@ -44,7 +47,11 @@ BEGIN
   -- step 4c: the copies differed at this request; only a new request from the owner starts again
   ELSIF EXISTS (SELECT 1 FROM public.system_error_log WHERE id_business = p_id_business AND origin = 'local'
                    AND error_code = 'SYNC_CHECKSUM_MISMATCH' AND error_details ->> 'switch' = 'true'
-                   AND created_at >= COALESCE(p_requested_at, '-infinity')) THEN
+                   -- the refusal names its request (0326): the same value, never two clocks compared; a refusal from before
+                   -- 0326 names none and is still read by its time
+                   AND CASE WHEN error_details ? 'switch_requested_at'
+                            THEN error_details -> 'switch_requested_at' = pg_catalog.to_jsonb(EXTRACT(EPOCH FROM p_requested_at))
+                            ELSE created_at >= COALESCE(p_requested_at, '-infinity') END) THEN
     RETURN pg_catalog.jsonb_build_object('state', 'refused', 'pending', v_n);
   END IF;
   v_reason := CASE
