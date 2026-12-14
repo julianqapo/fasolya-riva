@@ -22,6 +22,9 @@
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted to authenticated; refuses every login that is not the business's active sync account. Owned by
 --            fasolya_sync_apply, which owns no other function (RPC ONLY RULE point 5): only it can make the triggers skip.
+--            Every list of the primary key's columns is in column order (ORDER BY a.attnum, 0328): the retry's comparison
+--            matches (t.id_business, t.id) against the same order. Why: without it PostgreSQL may list them in any order, and a
+--            row sent again would find no match and stop the sync as a false id collision.
 -- ERRORS:    NO_PERMISSION, SERVER_REPLACED, SYNC_NOT_HYBRID, SUBSCRIPTION_EXPIRED, SYNC_WRONG_BUSINESS, SYNC_ROW_FAILED (with the failing queue id)
 
 CREATE FUNCTION public.apply_sync_batch(p_rows jsonb)
@@ -77,7 +80,7 @@ BEGIN
        WHERE i.indrelid = ('public.' || pg_catalog.quote_ident(v_t))::regclass AND i.indisprimary;
       IF x ->> 'op' = 'delete' THEN
         EXECUTE pg_catalog.format('DELETE FROM public.%I t USING pg_catalog.jsonb_populate_record(NULL::public.%I, $1) p WHERE %s',
-          v_t, v_t, (SELECT pg_catalog.string_agg(pg_catalog.format('t.%1$I = p.%1$I', a.attname), ' AND ')
+          v_t, v_t, (SELECT pg_catalog.string_agg(pg_catalog.format('t.%1$I = p.%1$I', a.attname), ' AND ' ORDER BY a.attnum)
                        FROM pg_catalog.pg_index i JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
                       WHERE i.indrelid = ('public.' || pg_catalog.quote_ident(v_t))::regclass AND i.indisprimary))
           USING x -> 'payload';
@@ -98,7 +101,7 @@ BEGIN
             EXECUTE pg_catalog.format('SELECT (SELECT pg_catalog.jsonb_object_agg(k, v) FROM pg_catalog.jsonb_each(pg_catalog.to_jsonb(t)) e(k, v) WHERE $1 ? k)
                 = (SELECT pg_catalog.jsonb_object_agg(k, v) FROM pg_catalog.jsonb_each(pg_catalog.to_jsonb(p)) e(k, v) WHERE $1 ? k)
                 FROM public.%I t, pg_catalog.jsonb_populate_record(NULL::public.%I, $1) p WHERE (%s) = (SELECT %s FROM pg_catalog.jsonb_populate_record(NULL::public.%I, $1))',
-              v_t, v_t, (SELECT pg_catalog.string_agg('t.' || pg_catalog.quote_ident(a.attname), ', ') FROM pg_catalog.pg_index i
+              v_t, v_t, (SELECT pg_catalog.string_agg('t.' || pg_catalog.quote_ident(a.attname), ', ' ORDER BY a.attnum) FROM pg_catalog.pg_index i
                            JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
                           WHERE i.indrelid = ('public.' || pg_catalog.quote_ident(v_t))::regclass AND i.indisprimary), v_pk, v_t)
               INTO v_same USING x -> 'payload';

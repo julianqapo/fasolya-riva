@@ -144,5 +144,13 @@ SELECT is((SELECT last_applied_queue_id FROM public.business_sync WHERE id_busin
 SELECT is((atk.val(atk.server(901, 'sync', atk.pc('new')), 'SELECT public.get_sync_position()')
            ->> 'last_applied_queue_id')::bigint, 0::bigint, 'Q09 the new server reads 0: nothing applied yet');
 
+-- Q11 (0328): every function that reads a table's primary key columns lists them in column order. Why: apply_sync_batch's
+-- retry compared (t.id, t.id_business) with (id_business, id) whenever PostgreSQL listed them in another order, and a row sent
+-- again stopped the sync as a false id collision. Fails before 0328 (apply_sync_batch's retry and delete)
+SELECT is((SELECT coalesce(string_agg(DISTINCT p.proname, ', '), 'none')
+             FROM pg_proc p, regexp_matches(p.prosrc, 'string_agg\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)', 'g') m
+            WHERE p.pronamespace = 'public'::regnamespace AND p.prosrc LIKE '%indisprimary%' AND m[1] !~* 'ORDER BY'),
+  'none', 'Q11 every list of a primary key''s columns is in column order');
+
 SELECT * FROM finish();
 ROLLBACK;
