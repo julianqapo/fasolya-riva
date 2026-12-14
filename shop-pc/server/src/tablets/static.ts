@@ -14,6 +14,8 @@ const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".json": "application/json", ".txt": "text/plain; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
   ".ico": "image/x-icon", ".webp": "image/webp", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json",
+  // the barcode reader of the New invoice window (zxing_reader.wasm): a browser compiles it only when served as wasm
+  ".wasm": "application/wasm",
 };
 const TYPE_FILES = new Set(["/manifest.webmanifest", "/icon.svg", "/apple-touch-icon.png", "/badge.png", "/favicon.ico"]);
 

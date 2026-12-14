@@ -108,11 +108,11 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
       if (error) throw fail(error);
       const page = data as { rows: { id: number; id_menu: number; name: LocalText; section: LocalText; unit: Unit; is_prepared: boolean; is_active: boolean;
         price: number | string | null; cost: number | string | null; stock: number | string; locked: boolean; description: LocalText | null;
-        on_sale: boolean; reasons: SaleReason[] }[]; total: number; costs_seen: boolean };
+        on_sale: boolean; barcode: string | null; reasons: SaleReason[] }[]; total: number; costs_seen: boolean };
       return { total: page.total, costsSeen: page.costs_seen, rows: page.rows.map((p) => ({ id: p.id, idMenu: p.id_menu, name: p.name, section: p.section,
         unit: p.unit, isPrepared: p.is_prepared, isActive: p.is_active, price: p.price == null ? null : Number(p.price),
         cost: p.cost == null ? null : Number(p.cost), stock: Number(p.stock), locked: p.locked, description: p.description ?? null,
-        onSale: p.on_sale, reasons: p.reasons })) };
+        onSale: p.on_sale, reasons: p.reasons, barcode: p.barcode ?? null })) };
     },
     async addSection(requestKey, name) { return (await call("create_menu", { p_request_key: requestKey, p_name: fullName(name) })).id; },
     async renameSection(id, name) { await call("update_menu", { p_id_menu: id, p_name: fullName(name), p_is_deleted: false }); },
@@ -132,6 +132,7 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
     async setPrice(id, price) { await call("set_product_price", { p_id_product: id, p_price: price }); },
     async setCost(id, cost) { await call("set_product_prep_cost", { p_id_product: id, p_cost: cost }); },
     async setDescription(id, description) { await call("set_product_description", { p_id_product: id, p_description: description }); },
+    async setBarcode(id, barcode) { await call("set_product_barcode", { p_id_product: id, p_barcode: barcode }); },
     // photos: the row through its functions, the file in the 'products' bucket (public to read, 0224) at the path the database built
     async photos(idProduct) {
       const data = await allPages(async (from) => {

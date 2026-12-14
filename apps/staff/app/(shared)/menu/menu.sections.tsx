@@ -326,7 +326,7 @@ function NameFields({ t, language, value, onChange, touch, description = false }
   );
 }
 
-/** The product form: name, description, section, kind (kitchen or stock), unit, price, cost (kitchen only), sold now. */
+/** The product form: name, description, section, kind (kitchen or stock), unit, barcode (stock only), price, cost (kitchen only), sold now. */
 export function ProductFields({ t, language, s, touch }: P) {
   const f = s.form;
   const locked = s.current?.locked ?? false;
@@ -351,6 +351,10 @@ export function ProductFields({ t, language, s, touch }: P) {
       </div>
       <Select label={t("field.unit")} touch={touch} value={f.unit} disabled={locked} onChange={(e) => s.setField("unit", e.target.value as typeof f.unit)}
         options={UNITS.map((u) => ({ value: u, label: t(`unit.${u}`) }))} />
+      {/* the code on a bought product's box, saved from a supplier's paper or here; corrected or cleared here only */}
+      <Reveal show={!f.isPrepared}>
+        <Input label={t("field.barcode")} touch={touch} dir="ltr" value={f.barcode} onChange={(e) => s.setField("barcode", e.target.value)} />
+      </Reveal>
       <div className={styles.pair}>
         <Input label={t("field.price", { code })} touch={touch} inputMode="decimal" dir="ltr" value={groupAmount(f.price)}
           onChange={(e) => s.setField("price", ungroupAmount(e.target.value))} />

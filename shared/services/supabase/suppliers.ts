@@ -5,7 +5,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Currency } from "../bills.ts";
 import type { Unit } from "../menu.ts";
-import type { Invoice, InvoiceMoney, InvoiceStatus, SuppliersDb } from "../suppliers.ts";
+import type { Invoice, InvoiceLine, InvoiceMoney, InvoiceStatus, SuppliersDb } from "../suppliers.ts";
+import { fullName } from "../menu.ts";
 import type { LocalText } from "../text.ts";
 import { caller } from "./rpc.ts";
 import { allPages, PAGE } from "./pages.ts";
@@ -15,6 +16,10 @@ type CurrencyRow = { id: number; code: string; symbol: string; is_base: boolean 
 type InvoiceRow = { id: number; inv_num: number; id_supplier: number; id_currency: number; total: number | string; final_total: number | string;
   amount_paid: number | string; is_paid: boolean; created_at: string; due_date: string | null };
 const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, isBase: c.is_base });
+// a paper's line as fn_receive_lines reads it: a known product by its id, a new one by its name in the four languages
+const lineJson = (l: InvoiceLine) => ({
+  ...("id" in l.product ? { id_product: l.product.id } : { name: fullName(l.product.name), id_menu: l.product.idMenu, unit: l.product.unit }),
+  quantity: l.quantity, total: l.total, expiry: l.expiry, barcode: l.barcode });
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
 
 export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: string) => void): SuppliersDb {
@@ -113,9 +118,9 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
         rows<InvoiceRow>(client.from("invoice").select(INVOICE).eq("id", id).single()),
         rows<{ type: "amount" | "percent"; value: number | string } | null>(client.from("invoice_discount").select("type, value").eq("id_invoice", id).maybeSingle()),
         // the cost columns are not readable from the table (COST READ RULE): read_costs gives them below
-        allPages((from) => rows<{ id: number; id_product: number; quantity: number | string; expiry_date: string | null; created_at: string;
-          product: { name: LocalText; unit: Unit } | { name: LocalText; unit: Unit }[] | null }[]>(
-          client.from("product_finish").select("id, id_product, quantity, expiry_date, created_at, product:product!product_finish_product_fkey(name, unit)")
+        allPages((from) => rows<{ id: number; id_product: number; quantity: number | string; item_left: number | string; expiry_date: string | null;
+          created_at: string; product: { name: LocalText; unit: Unit; barcode: string | null } | { name: LocalText; unit: Unit; barcode: string | null }[] | null }[]>(
+          client.from("product_finish").select("id, id_product, quantity, item_left, expiry_date, created_at, product:product!product_finish_product_fkey(name, unit, barcode)")
             .eq("id_invoice", id).order("id").range(from, from + PAGE - 1))),
         allPages((from) => rows<{ id: number; type: InvoiceMoney["type"]; payment_method: InvoiceMoney["method"]; amount: number | string; id_currency: number;
           id_reversed_transaction: number | null; note: string | null; created_at: string }[]>(client.from("invoice_transaction")
@@ -128,7 +133,7 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
         invoice: invoice(inv, cur),
         discount: discount ? { type: discount.type, value: Number(discount.value) } : null,
         batches: batches.map((b) => ({ id: b.id, idProduct: b.id_product, name: one(b.product)?.name ?? {}, unit: one(b.product)?.unit ?? null,
-          quantity: Number(b.quantity),
+          quantity: Number(b.quantity), left: Number(b.item_left), barcode: one(b.product)?.barcode ?? null,
           // a missing total (a shop PC before 0087): 3 decimals, as the database fills it
           totalCost: ((c) => (c ? c.total ?? Math.round(c.cost * Number(b.quantity) * 1000) / 1000 : null))(costs.get(b.id)), expiry: b.expiry_date, createdAt: new Date(b.created_at) })),
         money: money.map((m) => ({ id: m.id, type: m.type, method: m.payment_method, amount: Math.abs(Number(m.amount)),
@@ -137,13 +142,20 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
       };
     },
     async stockProducts() {
-      const data = await allPages((from) => rows<{ id: number; name: LocalText; unit: Unit }[]>(client.from("product").select("id, name, unit")
-        .eq("is_prepared", false).eq("is_deleted", false).order("id").range(from, from + PAGE - 1)));
-      return data.map((p) => ({ id: p.id, name: p.name, unit: p.unit }));
+      const data = await allPages((from) => rows<{ id: number; name: LocalText; unit: Unit; barcode: string | null }[]>(client.from("product")
+        .select("id, name, unit, barcode").eq("is_prepared", false).eq("is_deleted", false).order("id").range(from, from + PAGE - 1)));
+      return data.map((p) => ({ id: p.id, name: p.name, unit: p.unit, barcode: p.barcode }));
     },
     async addInvoice(requestKey, idSupplier, idCurrency, dueDate = null) {
       return (await call<{ id_invoice: number }>("create_invoice", { p_request_key: requestKey, p_id_supplier: idSupplier, p_id_currency: idCurrency,
         p_due_date: dueDate })).id_invoice;
+    },
+    async addInvoiceWithStock(requestKey, idSupplier, idCurrency, dueDate, lines) {
+      return (await call<{ id_invoice: number }>("create_invoice_with_stock", { p_request_key: requestKey, p_id_supplier: idSupplier,
+        p_id_currency: idCurrency, p_due_date: dueDate, p_lines: lines.map(lineJson) })).id_invoice;
+    },
+    async receiveLines(requestKey, idInvoice, lines) {
+      await call("receive_stock_lines", { p_request_key: requestKey, p_id_invoice: idInvoice, p_lines: lines.map(lineJson) });
     },
     async receive(requestKey, idInvoice, idProduct, quantity, totalCost, expiry) {
       await call("receive_stock", { p_request_key: requestKey, p_id_product: idProduct, p_quantity: quantity, p_total_cost: totalCost,

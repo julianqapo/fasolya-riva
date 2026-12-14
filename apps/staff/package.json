@@ -12,6 +12,7 @@
     "@fasolya/services": "*",
     "@fasolya/ui": "*",
     "@supabase/supabase-js": "2.119.2",
+    "barcode-detector": "^3.2.6",
     "jsqr": "^1.4.0",
     "lucide-react": "^1.80.0",
     "motion": "^14.14.0",

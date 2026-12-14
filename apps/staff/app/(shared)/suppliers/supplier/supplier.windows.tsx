@@ -1,9 +1,9 @@
 // apps/staff/app/(shared)/suppliers/supplier/supplier.windows.tsx — a supplier's own page's windows (ADD AND CHANGE IN A
 // WINDOW), each made for what it records: changing or removing the supplier (the one supplier window, suppliers.windows.tsx),
-// a new invoice (its currency and its due day), the invoice's due day, receiving stock (the products to pick from beside how
-// many and the paper's total on a number pad), money on an invoice (payment, refund or write-off, paid by, the pad),
+// a new invoice (its currency, its due day and the supplier's whole paper, supplier.lines.tsx), the invoice's due day, more
+// of the paper's lines (Receive stock), the camera that reads a barcode, money on an invoice (payment, refund or write-off, paid by, the pad),
 // cancelling a money row, and the invoice's discount. Props in, callbacks out.
-import { BadgePercent, Ban, Banknote, CalendarClock, CreditCard, FilePlus2, HandCoins, Landmark, PackagePlus, Search, Trash2, TriangleAlert,
+import { BadgePercent, Ban, Banknote, CalendarClock, CreditCard, FilePlus2, HandCoins, Landmark, PackagePlus, Trash2, TriangleAlert,
   Undo2 } from "lucide-react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
 import { Button } from "@fasolya/ui/components/Button";
@@ -11,12 +11,10 @@ import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { Modal } from "@fasolya/ui/components/Modal";
-import { Reveal, SmoothHeight } from "@fasolya/ui/components/Reveal";
-import { Skeleton } from "@fasolya/ui/components/Skeleton";
-import { Select } from "@fasolya/ui/components/Select";
+import { SmoothHeight } from "@fasolya/ui/components/Reveal";
 import { amountText, formatNumber } from "@fasolya/ui/i18n";
-import { pickText } from "@fasolya/services/text";
 import { errorKey } from "./supplier.logic.ts";
+import { PaperLines, ScanCode } from "./supplier.lines.tsx";
 import { money, type P, type T } from "./supplier.sections.tsx";
 import { Problem as Refusal, SupplierWindow } from "../suppliers.windows.tsx";
 import styles from "./supplier.module.css";
@@ -26,31 +24,34 @@ const METHODS = [{ id: "cash" as const, icon: Banknote }, { id: "card" as const,
 /** The refusal's words, as the supplier window says them. */
 const Problem = ({ t, code }: { t: T; code: string | null }) => <Refusal t={t} code={code} errorKey={errorKey} />;
 
-/** `compact`: the phone, where the products are a dropdown instead of a list, so the whole sheet fits. */
+/** `compact`: the phone, where the pay window keeps its pad narrow. */
 export function SupplierWindows(p: P & { compact?: boolean }) {
   const { t, language, s, touch, compact = false } = p;
   const w = s.win;
   const inv = s.inv;
+  const lineProps = { t, language, touch, paper: s.paper, products: s.products, productsFailed: s.productsFailed,
+    retryProducts: () => s.loadProducts(), sections: s.sections };
   const where = s.current ? (inv ? `${s.current.name} · ${t("invoice", { n: formatNumber(inv.number, language) })}` : s.current.name) : t("title");
   return (
     <>
       {/* the supplier: changed or removed */}
       <SupplierWindow t={t} w={s.supplierWin} touch={touch} context={s.current?.name ?? t("title")} />
 
-      {/* a new invoice */}
+      {/* a new invoice: its currency, due day and every line of the supplier's paper, saved in one go (INVOICE LINES RULE) */}
       <Modal help={null} open={w?.kind === "invoice"} onClose={s.close} title={t("new_invoice")} icon={FilePlus2} context={s.current?.name ?? t("title")}
-        closeLabel={t("close")} origin={s.origin}
+        closeLabel={t("close")} origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="invoice-save" onClick={() => void s.saveInvoice()}>
-          <Icon icon={FilePlus2} />{t("open_invoice")}</Button>}>
+          <Icon icon={FilePlus2} />{t("save_invoice")}</Button>}>
         <div className={styles.form}>
-          {/* one currency: nothing to choose, so it is only said (owner, 2026-12-07) */}
-          {s.currencies.length > 1
-            ? <><Choice label={t("invoice_currency")} value={s.idCurrency} data-help="invoice-currency" touch={touch} fill
-                options={s.currencies.map((c) => ({ id: c.id, label: c.code }))} onPick={s.setIdCurrency} />
-              <p className={styles.hint}>{t("invoice_currency_hint")}</p></>
-            : <p className={styles.hint}>{t("invoice_in", { code: s.currencies[0]?.code ?? "" })}</p>}
-          <Input label={t("due_field")} touch={touch} type="date" dir="ltr" value={s.newDue} onChange={(e) => s.setNewDue(e.target.value)} />
-          <p className={styles.hint}>{t("due_field_hint")}</p>
+          <div className={styles.paperTop}>
+            {/* one currency: nothing to choose, so it is only said (owner, 2026-12-07) */}
+            {s.currencies.length > 1
+              ? <Choice label={t("invoice_currency")} value={s.idCurrency} data-help="invoice-currency" touch={touch}
+                  options={s.currencies.map((c) => ({ id: c.id, label: c.code }))} onPick={s.setIdCurrency} />
+              : <p className={styles.hint}>{t("invoice_in", { code: s.currencies[0]?.code ?? "" })}</p>}
+            <Input label={t("due_field")} touch={touch} type="date" dir="ltr" value={s.newDue} onChange={(e) => s.setNewDue(e.target.value)} />
+          </div>
+          <PaperLines {...lineProps} currency={s.currencies.find((c) => c.id === s.idCurrency)?.code ?? ""} />
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
@@ -70,47 +71,19 @@ export function SupplierWindows(p: P & { compact?: boolean }) {
         </div>
       </Modal>
 
-      {/* receive stock */}
+      {/* more of the paper's lines on the open invoice, saved in one go */}
       <Modal help={null} open={w?.kind === "receive"} onClose={s.close} title={t("receive")} icon={PackagePlus} context={where} closeLabel={t("close")}
         origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="receive-save" onClick={() => void s.saveReceive()}>
           <Icon icon={PackagePlus} />{t("receive_save")}</Button>}>
         {inv && (
-          <div className={styles.wrap}><div className={styles.grid2}>
-            {compact
-              ? <Select label={t("product")} touch={touch} value={s.receive.idProduct ? String(s.receive.idProduct) : ""} placeholder={t("choose")}
-                  options={(s.products ?? []).map((x) => ({ value: String(x.id), label: pickText(x.name, language) }))}
-                  onChange={(e) => s.setReceive("idProduct", Number(e.target.value))} />
-              : <div className={styles.form}>
-                  <label className={styles.search}><Icon icon={Search} size={18} />
-                    <Input label={t("search_product")} touch={touch} value={s.productSearch} onChange={(e) => s.setProductSearch(e.target.value)} /></label>
-                  <div className={styles.pickList}>
-                    {s.products === null && !s.productsFailed && [0, 1, 2].map((i) => <Skeleton key={i} height={48} radius={14} />)}
-                    {s.products?.length === 0 && <p className={styles.hint}>{t("empty.products")}</p>}
-                    {s.shownProducts.map((x) => (
-                      <button key={x.id} type="button" data-help="receive-product" aria-pressed={s.receive.idProduct === x.id}
-                        className={`${styles.pick} ${s.receive.idProduct === x.id ? styles.pickOn : ""}`} onClick={() => s.setReceive("idProduct", x.id)}>
-                        <span className={styles.name}>{pickText(x.name, language)}</span><span className={styles.meta}>{t(`unit.${x.unit}`)}</span></button>
-                    ))}
-                  </div>
-                </div>}
-            <div className={styles.form}>
-              <div className={styles.pair}>
-                <Input label={t("quantity", { unit: t(`unit.${s.products?.find((x) => x.id === s.receive.idProduct)?.unit ?? "piece"}`) })} touch={touch}
-                  inputMode="decimal" dir="ltr" value={s.receive.quantity} onChange={(e) => s.setReceive("quantity", e.target.value)} />
-                <Input label={t("expiry")} touch={touch} type="date" dir="ltr" value={s.receive.expiry} onChange={(e) => s.setReceive("expiry", e.target.value)} />
-              </div>
-              <AmountPad value={s.receive.total} onChange={(v) => s.setReceive("total", v)} label={t("paper_total")} currency={inv.currency.code}
-                eraseLabel={t("erase")} touch={touch} />
-              <Problem t={t} code={s.problem} />
-              {/* the list of products could not be loaded: nothing can be received without it, so it is asked again here */}
-              <Reveal show={s.productsFailed}>
-                <Button touch={touch} data-help="obvious" onClick={() => s.loadProducts()}>{t("retry")}</Button>
-              </Reveal>
-            </div>
-          </div></div>
+          <div className={styles.form}>
+            <PaperLines {...lineProps} currency={inv.currency.code} />
+            <Problem t={t} code={s.problem} />
+          </div>
         )}
       </Modal>
+      <ScanCode t={t} touch={touch} paper={s.paper} context={w?.kind === "invoice" ? t("new_invoice") : t("receive")} />
 
       {/* money on the invoice */}
       <Modal help={null} open={w?.kind === "pay"} onClose={s.close} title={t("pay")} icon={HandCoins} context={where} closeLabel={t("close")} origin={s.origin} wide

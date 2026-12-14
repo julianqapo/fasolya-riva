@@ -318,7 +318,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [read_costs](rpc/read_costs.sql) — the cost and profit of batches, order lines or bills a screen shows, for the owner, view_reports (and receive_stock for batches); logins cannot read those columns from the tables (COST READ RULE)
 - [list_stock_outs](rpc/list_stock_outs.sql) — one product's stock outs (damaged, expired, used, returned) on Inventory, newest first, 50 a page, counted, each saying whether it was cancelled (TABLE READ RULE, 0286)
 - [list_stock](rpc/list_stock.sql) — the Inventory table: stock products sorted, filtered, counted and paged by the database, 50 a page, with cost each and value only for those read_costs answers (TABLE READ RULE)
-- [list_menu_products](rpc/list_menu_products.sql) — the Menu table: products in a section or all, sorted, searched, counted and paged by the database, 50 a page, with the kitchen cost only for those allowed (TABLE READ RULE); on sale or not, and why (0305)
+- [list_menu_products](rpc/list_menu_products.sql) — the Menu table: products in a section or all, sorted, searched, counted and paged by the database, 50 a page, with the kitchen cost only for those allowed (TABLE READ RULE); on sale or not, and why (0305); its barcode, also searched (0324)
 - [list_products_on_sale](rpc/list_products_on_sale.sql) — the ids of the products that can be sold now, for the Bill's menu (0305)
 - [fn_sale_reasons](rpc/fn_sale_reasons.sql) — why a product cannot be sold now: no_price, no_cost, no_stock (0305)
 - [list_customers](rpc/list_customers.sql) — the Customers table: customers (all, owing, switched off) sorted, searched, counted and paged by the database, 50 a page, for those the customer list's read policy lets in (TABLE READ RULE)
@@ -334,9 +334,11 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [list_bill_history](rpc/list_bill_history.sql) — the Reservation history table: every closed bill (0311), filtered by paid / unpaid, days, final total, a dish, one bill (a scanned QR code) and a name (on a debt, or the bills an app guest of that name joined), sorted, counted and paged by the database, for view_reports; names on debts only for a login that may read them (0308)
 - [list_app_orders](rpc/list_app_orders.sql) — the Online orders page's Approved table: the app's takeaway and delivery orders still on their way, with their step, sorted, counted and paged by the database, 50 a page (TABLE READ RULE)
 - [create_invoice](rpc/create_invoice.sql) — [K] opens a supplier invoice (number and rate set by the database), with its due day if the paper gives one (0322)
+- [create_invoice_with_stock](rpc/create_invoice_with_stock.sql) — [K] a supplier's whole paper in one go: the invoice and every line on it, known or new products, expiry, barcode; all or nothing (INVOICE LINES RULE, 0323)
 - [set_invoice_due_date](rpc/set_invoice_due_date.sql) — sets, moves or clears an invoice's due day; an unpaid invoice past it is overdue (0322)
 - [list_supplier_invoices](rpc/list_supplier_invoices.sql) — a supplier's invoices filtered (overdue, not paid, paid), sorted, counted and paged by the database, with what was bought, paid, owed and is overdue (TABLE READ RULE, 0322)
 - [receive_stock](rpc/receive_stock.sql) — [K] adds a stock batch, bought on an invoice or made in-house, at the total on the supplier's paper (BATCH TOTAL RULE)
+- [receive_stock_lines](rpc/receive_stock_lines.sql) — [K] more of a paper's lines on an invoice already open, all at once (INVOICE LINES RULE, 0323)
 - [correct_batch](rpc/correct_batch.sql) — fixes a batch's quantity or total and everything that came from it
 - [delete_unused_batch](rpc/delete_unused_batch.sql) — deletes a batch nothing was taken from
 - [record_invoice_payment](rpc/record_invoice_payment.sql) — [K] pays a supplier, records a supplier refund or write-off
@@ -350,6 +352,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [create_product](rpc/create_product.sql) — [K] adds a product (a dish, a drink, a room night, an item)
 - [update_product](rpc/update_product.sql) — changes a product: its section, name, whether it is sold now, or removes it (soft delete)
 - [set_product_description](rpc/set_product_description.sql) — the owner writes a dish's short line for the customer app's menu, per language ('manage_menu')
+- [set_product_barcode](rpc/set_product_barcode.sql) — gives, changes or clears a product's barcode from the Menu page ('manage_menu'; one product per code, 0323)
 - [set_my_photo](rpc/set_my_photo.sql) — the customer's picture: Fasolya's illustration, their own photo, or none (0148)
 - [set_enable_chat](rpc/set_enable_chat.sql) — the customer turns chat on or off; off also declines the requests waiting for them (0153)
 - [set_my_customer_language](rpc/set_my_customer_language.sql) — (cloud) the customer chooses their app language (en, ar, syr, ku); it follows them to any phone (0199)
@@ -404,6 +407,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_refund_money](rpc/fn_refund_money.sql) — REFUND CURRENCY RULE: saves money handed back as one 'refund' row in the currency staff chose, worth at least what goes back, the bill counting exactly that (0276)
 - [fn_close_debt](rpc/fn_close_debt.sql) — one person's part of a bill put on their tab while close_bill closes it: a customer without the app, or a guest through the request they confirmed for exactly this amount (0253)
 - [fn_close_debts](rpc/fn_close_debts.sql) — SEVERAL ON THE TAB RULE: the people at a table who each take part of the bill on their tab; locks their customers in id order, then saves each part through fn_close_debt (0253); the same request or customer twice is INVALID_VALUE before anything is saved (0255)
+- [fn_receive_lines](rpc/fn_receive_lines.sql) — INVOICE LINES RULE: a paper's lines saved as batches on one invoice, new products made and barcodes given, the known products locked in id order first (0323)
 - [write_off_debt](rpc/write_off_debt.sql) — [K] forgives all or part of a customer's debt on one bill (a customer who will never pay): a 'debt_write_off' row in the base currency
 - [refund_bill](rpc/refund_bill.sql) — [K] money back on a closed bill with no item coming back (a complaint): raises the bill's discount by the amount (a percent discount is first turned into the amount it took off), then gives the same amount back as MONEY BACK says; money goes back in the currency chosen (0276)
 - [return_items](rpc/return_items.sql) — [K] a customer brings items back (above all a shop's return the next day); a fixed discount shrinks with the bill (RETURN DISCOUNT RULE); money goes back only when the bill is already closed (OPEN BILL RULE); money goes back in the currency chosen (0276)
@@ -1041,3 +1045,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0320_online_debt_payment_local](migrations/0320_online_debt_payment_local.sql) — local: apply_online_debt_payment, the shop PC's step for a debt paid online
 - [0321_late_online_debt_payment_cloud](migrations/0321_late_online_debt_payment_cloud.sql) — cloud: Corrections names a debt's online payment that came after the debt was paid (fn_late_online_payments)
 - [0322_invoice_due_date](migrations/0322_invoice_due_date.sql) — both: invoice.due_date, create_invoice's p_due_date, set_invoice_due_date and list_supplier_invoices (a supplier's own page)
+- [0323_invoice_lines_and_barcode](migrations/0323_invoice_lines_and_barcode.sql) — both: product.barcode, create_invoice_with_stock, receive_stock_lines, fn_receive_lines and set_product_barcode (INVOICE LINES RULE)
+- [0324_menu_product_barcode](migrations/0324_menu_product_barcode.sql) — both: list_menu_products returns the barcode and finds a product by it (INVOICE LINES RULE)

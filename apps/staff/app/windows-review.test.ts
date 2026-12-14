@@ -19,7 +19,7 @@ test("Supplier: the invoice's windows open from the page, so none has Back", () 
 
 test("Supplier: one currency is said, not asked", () => {
   const src = read("(shared)/suppliers/supplier/supplier.windows.tsx");
-  assert.match(src, /s\.currencies\.length > 1\s*\? <><Choice label=\{t\("invoice_currency"\)\}/);
+  assert.match(src, /s\.currencies\.length > 1\s*\? (<>)?<Choice label=\{t\("invoice_currency"\)\}/);
   for (const l of LANGS) assert.match(json(`(shared)/suppliers/supplier/i18n/${l}.json`).invoice_in, /\{code\}/, l);
 });
 

@@ -174,5 +174,8 @@
   "sections.button": "ܡܢܘ̈ܬܐ",
   "sections.title": "ܡܢܘ̈ܬܐ",
   "sections.count": "{n} ܡܐܟܘ̈ܠܬܐ",
-  "sections.empty": "ܠܝܬ ܡܢܘ̈ܬܐ ܥܕܡܐ ܠܗܫܐ. ܕܘܫ ܐܘܣܦ ܡܢܬܐ."
+  "sections.empty": "ܠܝܬ ܡܢܘ̈ܬܐ ܥܕܡܐ ܠܗܫܐ. ܕܘܫ ܐܘܣܦ ܡܢܬܐ.",
+  "field.barcode": "ܒܪܟܘܕ (ܨܒܝܢܐܝܬ)",
+  "error.BARCODE_INVALID": "ܠܐ ܡܫܟܚ ܠܡܬܚܫܚܘ ܗܢܐ ܒܪܟܘܕ: ܡܢ 3 ܥܕܡܐ 64 ܐܬܘ̈ܬܐ، ܡܢܝ̈ܢܐ، ܢܘܩܙ̈ܐ ܐܘ ܣܪ̈ܛܐ.",
+  "error.BARCODE_TAKEN": "ܡܥܒܕܐ ܐܚܪܢܐ ܐܝܬ ܠܗ ܗܢܐ ܒܪܟܘܕ. ܒܨܝ ܪܘܫܡܐ."
 }

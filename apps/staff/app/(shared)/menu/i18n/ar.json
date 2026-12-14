@@ -189,5 +189,8 @@
   "sections.count.two": "منتجان",
   "sections.count.few": "{n} منتجات",
   "sections.count.many": "{n} منتجًا",
-  "sections.empty": "لا أقسام بعد. اضغط أضف قسماً."
+  "sections.empty": "لا أقسام بعد. اضغط أضف قسماً.",
+  "field.barcode": "الباركود (اختياري)",
+  "error.BARCODE_INVALID": "لا يمكن استخدام هذا الباركود: من 3 إلى 64 حرفًا أو رقمًا أو نقطة أو شرطة.",
+  "error.BARCODE_TAKEN": "لمنتج آخر هذا الباركود نفسه. تحقّق من الرمز."
 }

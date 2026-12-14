@@ -92,6 +92,40 @@ test("an invoice grows with each batch received from the paper; kitchen dishes a
   assert.equal((await owner.load()).suppliers.find((x) => x.id === supplier)!.due, 15000);
 });
 
+test("a whole paper in one go: a known product with its expiry and barcode, and a new one; all or nothing (0323)", { skip }, async () => {
+  const lines = [
+    { product: { id: oil }, quantity: 4, total: 6000, expiry: "2027-01-31", barcode: `OLV${stamp}` },
+    { product: { name: { en: `Saffron ${stamp}` }, idMenu: section, unit: "g" as const }, quantity: 5, total: 25000, expiry: null, barcode: null },
+  ];
+  // a refused last line saves nothing: no invoice, no new product, no barcode
+  // its own supplier, so the later tests' totals stay as they expect; removed at the end (or by the next run's start)
+  const paperSupplier = await owner.addSupplier(newRequestKey(), `Olive House ${stamp + 1}`, null);
+  const dish = (await menu.load()).products.find((p) => p.isPrepared)!;
+  const before = (await owner.invoices(paperSupplier)).length;
+  assert.equal(await code(owner.addInvoiceWithStock(newRequestKey(), paperSupplier, base, null, [...lines, { product: { id: dish.id }, quantity: 1, total: 1, expiry: null, barcode: null }])),
+    "PRODUCT_IS_PREPARED");
+  assert.equal((await owner.invoices(paperSupplier)).length, before, "no invoice");
+  assert.equal((await owner.stockProducts()).some((p) => p.name.en === `Saffron ${stamp}`), false, "no new product");
+  assert.equal(await code(waiter.addInvoiceWithStock(newRequestKey(), paperSupplier, base, null, lines)), "NO_PERMISSION");
+  const key = newRequestKey();
+  const paper = await owner.addInvoiceWithStock(key, paperSupplier, base, "2027-01-15", lines);
+  assert.equal(await owner.addInvoiceWithStock(key, paperSupplier, base, "2027-01-15", lines), paper, "a Try again saves nothing twice");
+  const d = await owner.invoice(paper);
+  assert.deepEqual([d.invoice.total, d.invoice.dueDate], [31000, "2027-01-15"]);
+  assert.deepEqual(d.batches.map((b) => [b.quantity, b.left, b.totalCost, b.expiry, b.barcode]),
+    [[4, 4, 6000, "2027-01-31", `OLV${stamp}`], [5, 5, 25000, null, null]]);
+  const products = await owner.stockProducts();
+  assert.equal(products.find((p) => p.id === oil)?.barcode, `OLV${stamp}`, "the scan finds the oil next time");
+  assert.equal(products.filter((p) => p.name.en === `Saffron ${stamp}`).length, 1, "one new product");
+  // the same code on the new saffron: refused, the oil has it
+  const saffron = products.find((p) => p.name.en === `Saffron ${stamp}`)!.id;
+  assert.equal(await code(owner.receiveLines(newRequestKey(), paper, [{ product: { id: saffron }, quantity: 1, total: 1, expiry: null, barcode: `OLV${stamp}` }])),
+    "BARCODE_TAKEN");
+  await owner.receiveLines(newRequestKey(), paper, [{ product: { id: saffron }, quantity: 1, total: 5000, expiry: null, barcode: null }]);
+  assert.equal((await owner.invoice(paper)).invoice.total, 36000, "one more line on the paper");
+  await clearSupplier(paperSupplier);
+});
+
 test("money: never above the invoice, never a refund above what was paid; a write-off settles it; a cancel counts once", { skip }, async () => {
   assert.equal(await code(owner.pay(newRequestKey(), invoice, "payment", 15001, base, "transfer", null)), "OVERPAY");
   assert.equal(await code(owner.pay(newRequestKey(), invoice, "payment", 1000, base, null, null)), "INVALID_VALUE", "money needs a method");

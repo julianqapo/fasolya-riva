@@ -82,6 +82,7 @@ INSERT INTO list_checked VALUES
   ('refund_bill', '73_several_on_the_tab ST08'), ('correct_transaction', '73_several_on_the_tab ST06'),
   ('create_menu', 'L04'), ('update_menu', 'L04'), ('create_product', 'L04'), ('update_product', 'L04'),
   ('send_order', 'L05; 07_orders_and_payments I15'), ('set_product_description', '32_product_description'),
+  ('create_invoice_with_stock', '104_invoice_lines_and_barcode IL03'), ('receive_stock_lines', '104_invoice_lines_and_barcode IL03, IL07'),
   ('read_costs', 'a read of this business only: an id of another business or none gives nothing; 1 to 1000 ids'),
   ('fn_rls_staff_business_with', 'a read-policy helper: the codes are only compared with the login''s permissions'),
   ('apply_sync_batch', 'the shop PC''s login only: 18_sync_push'), ('push_system_errors', 'the shop PC''s login only: 40_local_server_error_log'),

@@ -27,15 +27,16 @@ import { qrPng, saveFile } from "@fasolya/ui/qr-image";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (its i18n or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "MAX_IMAGES", "UPLOAD_FAILED", "PHOTO_REQUIRED", "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "NAME_REQUIRED", "SECTION_REQUIRED", "SECTION_NOT_EMPTY", "SECTION_REMOVED", "PRICE_INVALID", "COST_INVALID", "PRICE_KEEP", "PRODUCT_LOCKED", "DESCRIPTION_TOO_LONG",
+const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "MAX_IMAGES", "UPLOAD_FAILED", "PHOTO_REQUIRED", "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "NAME_REQUIRED", "SECTION_REQUIRED", "SECTION_NOT_EMPTY", "SECTION_REMOVED", "PRICE_INVALID", "COST_INVALID", "PRICE_KEEP", "PRODUCT_LOCKED", "DESCRIPTION_TOO_LONG", "BARCODE_INVALID", "BARCODE_TAKEN",
   "NOT_FOUND", "NEGATIVE_VALUE", "INVALID_VALUE", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 /** What the product form holds while the person types: amounts as typed text, so nothing typed is ever lost. */
-export type ProductForm = { idMenu: number | null; name: LocalText; description: LocalText; unit: Unit; isPrepared: boolean; isActive: boolean; price: string; cost: string };
+export type ProductForm = { idMenu: number | null; name: LocalText; description: LocalText; unit: Unit; isPrepared: boolean; isActive: boolean; price: string; cost: string;
+  barcode: string };
 
 const blank = (idMenu: number | null): ProductForm =>
-  ({ idMenu, name: {}, description: {}, unit: "portion", isPrepared: true, isActive: true, price: "", cost: "" });
+  ({ idMenu, name: {}, description: {}, unit: "portion", isPrepared: true, isActive: true, price: "", cost: "", barcode: "" });
 /** A text in every language, trimmed, empty ones left out, in one fixed order: two of them compare as plain JSON. */
 export const cleanText = (d: LocalText): LocalText =>
   Object.fromEntries(Object.entries(d).map(([l, v]) => [l, v?.trim() ?? ""] as const).filter(([, v]) => v).sort(([a], [b]) => a.localeCompare(b)));
@@ -185,7 +186,7 @@ export function useMenu(t: T, language: Language) {
     setEditing(p.id);
     setProblem(null);
     setForm({ idMenu: p.idMenu, name: { ...p.name }, description: { ...(p.description ?? {}) }, unit: p.unit, isPrepared: p.isPrepared, isActive: p.isActive,
-      price: p.price === null ? "" : amountText(p.price), cost: p.cost === null ? "" : amountText(p.cost) });
+      price: p.price === null ? "" : amountText(p.price), cost: p.cost === null ? "" : amountText(p.cost), barcode: p.barcode ?? "" });
   }, []);
   const newProduct = useCallback(() => {
     setEditing("new");
@@ -233,6 +234,9 @@ export function useMenu(t: T, language: Language) {
       const description = cleanText(f.description);
       if (JSON.stringify(description) !== JSON.stringify(cleanText(editing === "new" ? {} : (current?.description ?? {}))))
         await withTimeout(db.menu.setDescription(id, Object.keys(description).length ? description : null));
+      // the code on its box (bought products only): sent only when it changed, so a wrong one saved from a paper is corrected
+      const code = f.isPrepared ? "" : f.barcode.trim();
+      if (code !== (editing === "new" ? "" : (current?.barcode ?? ""))) await withTimeout(db.menu.setBarcode(id, code || null));
       productKey.current = null;
       toast(t(editing === "new" ? "toast.added" : "toast.saved", { name: name(f.name) }));
       // the form now shows what was saved, as the database holds it ("٦٠٠٠" typed reads back as 6000)

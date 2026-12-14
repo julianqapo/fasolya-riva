@@ -559,7 +559,8 @@ WRITE-FLOW RULE:
       member, the customer, the bill's currency or type, dates, flags, counters, or any id of
       a row the database can find itself.
       A cost or a batch is an input only where the user alone knows it: the supplier's price
-      when stock is received or corrected (receive_stock, correct_batch), and the batch staff
+      when stock is received or corrected (receive_stock, correct_batch, and the "total" of each line of
+      create_invoice_with_stock and receive_stock_lines: INVOICE LINES RULE), and the batch staff
       physically found damaged, expired, returned or used (record_damage, record_write_off,
       record_return_to_supplier, record_consumption). A sale never takes a price, cost or
       batch: fn_place_order_line reads them (LINE PRICE RULE, FEFO/FIFO). The function reads them from the database (and the
@@ -586,7 +587,8 @@ WRITE-FLOW RULE:
     or a value the business's own server supplies. Two kinds are allowed only where this rule names them:
     a price, cost or rate only in the functions whose whole job is to set it (set_product_price,
     set_product_prep_cost, set_exchange_rate), and the supplier's price (what the supplier charged for a
-    batch, BATCH TOTAL RULE) only in receive_stock and correct_batch. The test reads the real database: a new function, a new input or a renamed one fails
+    batch, BATCH TOTAL RULE) only in receive_stock and correct_batch, and as the "total" key of the lines of
+    create_invoice_with_stock and receive_stock_lines (INVOICE LINES RULE). The test reads the real database: a new function, a new input or a renamed one fails
     until it is on the list, and an input whose name speaks of a price, cost, rate, total, balance or saved
     stock fails unless it is one of those two kinds.
     From a list the user sends (a json input), only the keys written next to it may be read: by the function itself, and
@@ -6275,4 +6277,22 @@ counts and pages in the database, never in the app:
   Why: the screen loads 50 at a time, so only the database sees every row. Example: Riva has 312 products; sorting
   the 50 loaded on the tablet by value would show chicken as the dearest stock while lamb, worth twice as much,
   waits in the next 50.
+#############################################################################
+        INVOICE LINES RULE (owner, 2026-12-14, 0323)
+#############################################################################
+A supplier's paper is saved whole, in one transaction: create_invoice_with_stock opens the invoice with every line on it,
+and receive_stock_lines adds more lines to an invoice already open, both through fn_receive_lines.
+  - A line is a known product (its id) or a new one (its name, menu section and unit; it needs 'manage_menu' as well as
+    'receive_stock'), how many, the total the supplier charged for it (BATCH TOTAL RULE), its expiry, and the barcode
+    on its box. Only those keys are read (MINIMUM INPUT RULE); 1 to 100 lines.
+  - The barcode is saved on the product (product.barcode), never on the batch: the same box carries the same code on
+    every delivery, so the next paper's scan picks the product at once. One product per code among the products in use
+    (BARCODE_TAKEN, product_barcode_key). A paper never replaces a product's own other code (PRODUCT_HAS_BARCODE); a
+    wrong code is changed or cleared in the Menu page's product window (set_product_barcode), which shows it, and Menu's
+    search finds a product by it (list_menu_products, 0324).
+  - All or nothing: one refused line saves no invoice, no line, no new product and no barcode. The request key makes a
+    "Try again" answer the first save.
+  - The known products are locked in id order before anything else (LOCK BEFORE READ RULE).
+  Why: one window for the whole paper. Example: Al-Noor's paper has 6 lines; saved one call per line, the internet
+  dropping on line 3 left an invoice of 2 products that matched no paper. Now the 6 are saved, or none.
 #############################################################################

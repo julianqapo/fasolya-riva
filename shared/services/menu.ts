@@ -26,6 +26,8 @@ export type MenuProduct = {
   description: LocalText | null;
   /** Its main photo's address, only from `load()` (the Bill's dish squares; owner, 2026-12-13); none: no photo, or not here yet. */
   photo?: string;
+  /** The code on its box (product.barcode, INVOICE LINES RULE), only from `list()`: none when no code is saved. */
+  barcode?: string | null;
 };
 
 export type MenuData = { currency: { code: string }; sections: MenuSection[]; products: MenuProduct[] };
@@ -81,6 +83,9 @@ export interface MenuDb {
   /** The line under the name in the customer app (set_product_description); null or no text clears it.
    *  Errors: DESCRIPTION_TOO_LONG (over 120 characters), NOT_FOUND, INVALID_VALUE, NO_PERMISSION. */
   setDescription(id: number, description: LocalText | null): Promise<void>;
+  /** The code on its box (set_product_barcode, 0323): changed or, with null or no text, cleared, to correct a wrong one.
+   *  Errors: BARCODE_INVALID, BARCODE_TAKEN (another product has it), NOT_FOUND, NO_PERMISSION. */
+  setBarcode(id: number, barcode: string | null): Promise<void>;
   /** The product's uploaded photos, the main one first (a photo still uploading is left out: PHOTO PATH RULE). */
   photos(idProduct: number): Promise<MenuPhoto[]>;
   /** Adds a photo already made small and WebP (`renderEdit` in shared/ui/photo-edit.ts): add_product_image builds its path, the file is uploaded there,

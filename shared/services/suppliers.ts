@@ -2,7 +2,8 @@
 // suppliers and what is still due to each (supplier, business_supplier_summary), their invoices (invoice, invoice_discount;
 // a supplier's page through list_supplier_invoices), the stock
 // received on an invoice (product_finish) and the money paid on it (invoice_transaction), and the functions that change
-// them (create_supplier, update_supplier, create_invoice, set_invoice_due_date, receive_stock, record_invoice_payment,
+// them (create_supplier, update_supplier, create_invoice, create_invoice_with_stock, set_invoice_due_date, receive_stock,
+// receive_stock_lines, record_invoice_payment,
 // cancel_invoice_transaction, set_discount, remove_discount). Money is a plain number in its currency (MONEY IS A NUMBER RULE). The page knows
 // only this interface; services.container.ts gives it the Supabase one.
 import type { Currency, Discount, PaymentMethod } from "./bills.ts";
@@ -33,7 +34,9 @@ export type InvoicePage = { rows: InvoiceRow[]; total: number; today: string; co
 /** One batch received on an invoice: the product, how many, and the total the supplier charged for it (invoice currency;
  *  null when this login may not see costs: COST READ RULE). */
 export type InvoiceBatch = { id: number; idProduct: number; name: LocalText; unit: Unit | null; quantity: number; totalCost: number | null;
-  expiry: string | null; createdAt: Date };
+  expiry: string | null; createdAt: Date;
+  /** How many of the batch are still in stock (product_finish.item_left), and the product's barcode (product.barcode). */
+  left: number; barcode: string | null };
 
 export type InvoiceMoneyType = "payment" | "refund" | "write_off";
 /** A money row of an invoice. `cancelled`: a reversal row undid it. */
@@ -43,7 +46,15 @@ export type InvoiceMoney = { id: number; type: InvoiceMoneyType; method: Payment
 export type InvoiceDetail = { invoice: Invoice; discount: Discount | null; batches: InvoiceBatch[]; money: InvoiceMoney[] };
 
 /** A product kept in stock (not made in the kitchen): only these are received on an invoice (PRODUCT_IS_PREPARED). */
-export type StockProduct = { id: number; name: LocalText; unit: Unit };
+export type StockProduct = { id: number; name: LocalText; unit: Unit; barcode: string | null };
+
+/** One line of a supplier's paper (INVOICE LINES RULE, 0323): a known product or a new one (its name, menu section and
+ *  unit), how many, the total the supplier charged for it (BATCH TOTAL RULE), its expiry ("YYYY-MM-DD") and the barcode on
+ *  its box, saved on the product. */
+export type InvoiceLine = {
+  product: { id: number } | { name: LocalText; idMenu: number; unit: Unit };
+  quantity: number; total: number; expiry: string | null; barcode: string | null;
+};
 
 export type SuppliersData = { base: Currency; currencies: Currency[]; suppliers: Supplier[] };
 
@@ -83,6 +94,14 @@ export interface SuppliersDb {
   /** Opens an invoice in one currency, at today's rate, with its due day ("YYYY-MM-DD") or none. Errors: NOT_FOUND (an
    *  inactive supplier), RATE_MISSING, INVALID_VALUE (a day outside 2000 to 2199). */
   addInvoice(requestKey: string, idSupplier: number, idCurrency: number, dueDate?: string | null): Promise<number>;
+  /** A supplier's whole paper in one go: the invoice and every line on it, all or nothing (create_invoice_with_stock).
+   *  Returns the invoice. Errors: NOT_FOUND (an inactive supplier, a product or section gone), RATE_MISSING, INVALID_VALUE,
+   *  NEGATIVE_VALUE, NAME_REQUIRED, NO_PERMISSION (a new product without the menu permission), PRODUCT_IS_PREPARED,
+   *  BARCODE_INVALID, BARCODE_TAKEN, PRODUCT_HAS_BARCODE, NUMBER_TOO_BIG, QUANTITY_DECIMALS, AMOUNT_DECIMALS. */
+  addInvoiceWithStock(requestKey: string, idSupplier: number, idCurrency: number, dueDate: string | null, lines: InvoiceLine[]): Promise<number>;
+  /** More lines on an invoice already open, all or nothing (receive_stock_lines). Errors: those of addInvoiceWithStock,
+   *  SUPPLIER_REMOVED (a removed supplier's invoice). */
+  receiveLines(requestKey: string, idInvoice: number, lines: InvoiceLine[]): Promise<void>;
   /** One batch on the invoice: the total from the supplier's paper (MINIMUM INPUT RULE: only the user knows it).
    *  Errors: PRODUCT_IS_PREPARED, NEGATIVE_VALUE, NOT_FOUND, INVALID_VALUE, SUPPLIER_REMOVED (a removed supplier's invoice). */
   receive(requestKey: string, idInvoice: number, idProduct: number, quantity: number, totalCost: number, expiry: string | null): Promise<void>;

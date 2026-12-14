@@ -82,6 +82,8 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('create_expenditure_type', 'p_request_key:key p_name:text', NULL),
   ('create_gift_wish', 'p_id_business:row p_id_product:row', NULL),
   ('create_invoice', 'p_request_key:key p_id_supplier:row p_id_currency:currency p_due_date:choice', NULL),   -- the day on the supplier's paper (0322)
+  ('create_invoice_with_stock', 'p_request_key:key p_id_supplier:row p_id_currency:currency p_due_date:choice p_lines:json',
+    ARRAY['id_product', 'name', 'id_menu', 'unit', 'quantity', 'total', 'expiry', 'barcode']),   -- the paper's lines (0323): "total" is the supplier's price, the rule's third named case
   ('set_invoice_due_date', 'p_id_invoice:row p_due_date:choice', NULL),   -- 0322
   ('list_supplier_invoices', 'p_id_supplier:row p_status:choice p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0322)
   ('create_menu', 'p_request_key:key p_name:text', NULL),
@@ -163,6 +165,8 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('list_closed_bills', 'p_period:choice p_number:row p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0139)
   ('list_app_orders', 'p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0141)
   ('receive_stock', 'p_request_key:key p_id_product:row p_quantity:count p_total_cost:supplier_cost p_source:choice p_id_invoice:row p_expiry_date:choice', NULL),
+  ('receive_stock_lines', 'p_request_key:key p_id_invoice:row p_lines:json', ARRAY['id_product', 'name', 'id_menu', 'unit', 'quantity', 'total', 'expiry', 'barcode']),   -- 0323, as create_invoice_with_stock
+  ('set_product_barcode', 'p_id_product:row p_barcode:text', NULL),   -- the code on the box, typed or scanned (0323)
   ('record_add_take_money', 'p_request_key:key p_amount:money p_id_currency:currency p_is_tip_payout:choice p_note:text', NULL),
   ('record_consumption', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),
   ('record_damage', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),

@@ -7,7 +7,7 @@
 // and Receive stock. Every change opens a window (supplier.windows.tsx). Props in, callbacks out; no data access.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { BadgePercent, Ban, CalendarClock, ChevronLeft, ChevronRight, FilePlus2, FileText, HandCoins, PackagePlus, Pencil, Truck, TriangleAlert,
+import { BadgePercent, Ban, Barcode, CalendarClock, ChevronLeft, ChevronRight, FilePlus2, FileText, HandCoins, PackagePlus, Pencil, Truck, TriangleAlert,
   Undo2 } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -16,7 +16,7 @@ import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { BackLink } from "@fasolya/ui/components/BackLink";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
-import { formatDateTime, formatMoney, formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
+import { formatDateTime, formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
 import type { Currency } from "@fasolya/services/bills";
 import type { InvoiceFilter, InvoiceRow, InvoiceStatus } from "@fasolya/services/suppliers";
 import { pickText } from "@fasolya/services/text";
@@ -205,7 +205,6 @@ export function InvoicePanel({ t, language, s, touch, back }: P & { back?: { rtl
   const head = (
     <div className={styles.head}>
       {back && <BackLink className={styles.back} rtl={back.rtl} label={t("to_invoices")} data-help="obvious" onClick={s.backToInvoices} />}
-      <span className={styles.headSub}>{s.current ? isolate(s.current.name) : ""}</span>
       <b className={styles.headTitle}>{inv ? t("invoice", { n: formatNumber(inv.number, language) }) : t("invoice_title")}</b>
       {inv && s.invStatus && <span className={styles.headLine}>
         <StatusBadge t={t} language={language} status={s.invStatus} daysLate={s.invStatus === "overdue" && inv.dueDate && s.today ? daysBetween(inv.dueDate, s.today) : null} />
@@ -241,20 +240,31 @@ export function InvoicePanel({ t, language, s, touch, back }: P & { back?: { rtl
         </button>
         <h3 className={styles.sub}>{t("stock_received")}</h3>
         {d.batches.length === 0 && <p className={styles.hint}>{t(noBatches)}</p>}
-        <AnimatePresence mode="popLayout" initial={false}>
-          {d.batches.map((b, i) => (
-            <ListRow key={b.id} index={i}>
-              <div className={styles.item}>
-                <span className={`numeric ${styles.qty}`}>{formatNumber(b.quantity, language, Number.isInteger(b.quantity) ? 0 : 3)}</span>
-                <span className={styles.rowText}>
-                  <span className={styles.name}>{pickText(b.name, language)}</span>
-                  <span className={styles.meta}>{b.unit ? t(`unit.${b.unit}`) : ""}{b.expiry ? ` · ${t("expires", { date: dayOf(b.expiry, language) })}` : ""}</span>
-                </span>
-                <span className={`numeric ${styles.amount}`}>{b.totalCost === null ? "—" : money(b.totalCost, c, language)}</span>
-              </div>
-            </ListRow>
-          ))}
-        </AnimatePresence>
+        {/* the batches as one compact list (owner, 2026-12-14: "as a list so it does not take time"): each line what was bought,
+            how many at what each, how many are still in stock, its expiry and the barcode on its box */}
+        {d.batches.length > 0 && <div className={styles.batches}>
+          <AnimatePresence mode="popLayout" initial={false}>
+            {d.batches.map((b, i) => {
+              const n = (x: number) => formatNumber(x, language, Number.isInteger(x) ? 0 : 3);
+              const unit = b.unit ? ` ${t(`unit.${b.unit}`)}` : "";
+              const each = b.totalCost !== null && b.quantity > 0 ? ` × ${money(b.totalCost / b.quantity, c, language)}` : "";
+              return (
+                <ListRow key={b.id} index={i}>
+                  <div className={styles.batch}>
+                    <span className={styles.name}>{pickText(b.name, language)}</span>
+                    <span className={`numeric ${styles.amount}`}>{b.totalCost === null ? "—" : money(b.totalCost, c, language)}</span>
+                    <span className={`numeric ${styles.batchLine}`}>
+                      <span dir="auto">{n(b.quantity)}{unit}{each}</span>
+                      <span className={b.left > 0 ? styles.batchLeft : ""}>{t("in_stock", { n: n(b.left) })}</span>
+                      {b.expiry && <span>{t("expires", { date: dayOf(b.expiry, language) })}</span>}
+                      {b.barcode && <span className={styles.batchCode}><Icon icon={Barcode} size={14} /><span dir="ltr">{b.barcode}</span></span>}
+                    </span>
+                  </div>
+                </ListRow>
+              );
+            })}
+          </AnimatePresence>
+        </div>}
         {d.discount && <div className={styles.discountRow}><Icon icon={BadgePercent} size={18} />
           <span className={styles.name}>{d.discount.type === "percent" ? t("discount_percent", { n: formatNumber(d.discount.value, language) }) : t("discount")}</span>
           <span className={`numeric ${styles.amount}`}>−{money(off, c, language)}</span></div>}

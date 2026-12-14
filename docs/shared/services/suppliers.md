@@ -11,7 +11,9 @@ What it is for: what the Suppliers page needs from the database, as one interfac
   and the products kept in stock.
 - Writes, only through the database functions: `addSupplier`/`updateSupplier` (create_supplier, update_supplier),
   `addInvoice` (create_invoice, with its due day or none), `setDueDate` (set_invoice_due_date), `receive` (receive_stock with source purchase: the total from the supplier's paper,
-  never a unit cost: MINIMUM INPUT RULE), `pay` (record_invoice_payment: payment, refund or write-off; a write-off sends
+  never a unit cost: MINIMUM INPUT RULE), `addInvoiceWithStock` (create_invoice_with_stock) and `receiveLines`
+  (receive_stock_lines): a supplier's whole paper in one go, each line a known product or a new one with its expiry and
+  barcode, all or nothing (INVOICE LINES RULE, 0323; the New invoice and Receive stock windows use these two), `pay` (record_invoice_payment: payment, refund or write-off; a write-off sends
   no payment method), `cancelMoney` (cancel_invoice_transaction), `setDiscount`/`removeDiscount` (on the invoice only; `removeDiscount` takes a request key, 0251).
 - `supabase/suppliers.ts`, tested on real rows in `supabase/suppliers.int.test.ts`: Riva's owner adds a supplier on the
   development database, receives stock on an invoice from the paper, pays, writes off the rounding, gives a discount and

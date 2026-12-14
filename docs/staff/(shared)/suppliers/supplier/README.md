@@ -7,9 +7,10 @@ type uses it.
 - Who sees it: as Suppliers; the money (totals, what is paid, left and overdue) only for the money permissions (FINANCE READ
   RULE: list_supplier_invoices needs view_reports, receive_stock, pay_suppliers or cancel_supplier_payment).
 - Data: `shared/services/suppliers.ts` (`supplier`, `invoicePage`, `invoice`, `currencies`, `stockProducts`, `updateSupplier`,
-  `addInvoice`, `setDueDate`, `receive`, `pay`, `cancelMoney`, `setDiscount`, `removeDiscount`): reads `supplier`,
+  `addInvoiceWithStock`, `receiveLines`, `setDueDate`, `pay`, `cancelMoney`, `setDiscount`, `removeDiscount`; `menu.sections`
+  for a new product's section): reads `supplier`,
   `business_supplier_summary`, list_supplier_invoices, `invoice`, `invoice_discount`, `product_finish`, `invoice_transaction`;
-  writes only through update_supplier, create_invoice, set_invoice_due_date, receive_stock (source purchase),
+  writes only through update_supplier, create_invoice_with_stock, receive_stock_lines (INVOICE LINES RULE), set_invoice_due_date,
   record_invoice_payment, cancel_invoice_transaction, set_discount, remove_discount.
 
 ## What staff see and do
@@ -27,12 +28,21 @@ type uses it.
   (list_supplier_invoices, TABLE READ RULE); money columns sort by their value in the base currency, an empty due day last.
   Why the database: sorting only the 50 loaded would show the most overdue of those 50 as the most overdue.
 - **The invoice beside them** (the first one until one is tapped): its state ("Overdue 13 days", "Not paid", "Paid") and
-  date; Total, Paid and Left to pay; its **due day** row ("Due 12 Jan · 3 days late", or "No due day"; a tap opens its
-  window); the products received (how many, unit, expiry, the paper's total); the discount and the total before it; the
+  date (the supplier's name is not repeated: the top bar already says it; owner, 2026-12-14: "we are losing space"); Total,
+  Paid and Left to pay; its **due day** row ("Due 12 Jan · 3 days late", or "No due day"; a tap opens its window); the
+  products bought as one compact list, a hairline between rows (owner, 2026-12-14: "as a list so it does not take time"):
+  each with the paper's total, how many at what each ("10 kg × 2,000"), how many are still in stock, its expiry and the
+  barcode on its box; the discount and the total before it; the
   money rows (a cancelled one struck through; a tap cancels it); **Discount**, **Pay** and **Receive stock** under it.
 - **Windows** (ADD AND CHANGE IN A WINDOW): the supplier (name, email, active, remove: the same window as Suppliers');
-  a new invoice (its currency, and its due day if the paper gives one; Receive stock opens right after); the due day (Save;
-  Clear takes it off); receive stock; pay (payment, refund or write-off); cancel a money row; the discount. They open from
+  a new invoice: the whole paper in one window (owner, 2026-12-14: "it should show the entire thing all in one modal"):
+  its currency and due day, then one field that finds a product by its name or its barcode (a scanner gun types the code
+  and Enter there), **Scan** (the camera), **New product** (a name, a menu section and a unit; needs manage_menu), and one
+  card per line: how many, the total on the paper, the expiry and the barcode (its own scan inside the field). A scanned
+  code that a product has adds that product; an unknown one waits for the product it belongs to ("No product has code …"),
+  then is saved on it. **Save invoice** saves the invoice and every line in one go, or nothing (create_invoice_with_stock):
+  the line with a problem is marked and named. **Receive stock** opens the same lines for an invoice already open
+  (receive_stock_lines), for what was left off. The due day (Save; Clear takes it off); pay (payment, refund or write-off); cancel a money row; the discount. They open from
   the page, so none has Back (CLEAR HEADERS: Back is for a window opened from a window).
 - A due day outside 2000 to 2199 is said before it is sent (DUE_DATE_INVALID); the table refuses it too
   (invoice_due_date_range).
@@ -45,7 +55,12 @@ type uses it.
 - A wrong or old link (`?id=` missing, or a supplier removed) shows "This supplier can't be found" with the way back.
 
 ## Each device
-- Large screen: the cards, the filter and the table beside a 360px column for the invoice, each scrolling inside itself.
+- Large screen: the cards, the filter and the table beside the invoice's column (360 to 480px, 38% of the page), each
+  scrolling inside itself. The paper window is the wide window (760px), its lines four fields to a row.
+- The camera reads barcodes with zxing (`barcode-detector`); its program (`zxing_reader.wasm`) is served from the app's own
+  files, never from the internet, so a shop PC with no internet still reads codes. Why: the library fetches it from a
+  public address by default, and a hybrid shop in an outage could not scan. On a plain http page (the emergency page) the
+  browser gives no camera: the window says so, and the code is typed or scanned with a scanner gun.
 - Tablet: the same, the invoices as a touch-sized list with its sort, the invoice beside them.
 - Phone: Back and Edit on the title's row; the cards (two by two), the filter, the legend and the invoices in one list that
   scrolls inside itself, New invoice in the action bar; a tap slides the invoice in as its own screen with Back, and
@@ -54,7 +69,9 @@ type uses it.
 ## Answers
 SUPPLIER_MISSING, DUE_DATE_INVALID, INVALID_VALUE, NOT_FOUND, RATE_MISSING, PRODUCT_IS_PREPARED, NEGATIVE_VALUE, OVERPAY,
 REFUND_TOO_BIG, INSUFFICIENT_FUNDS, ALREADY_CANCELLED, ALREADY_A_REVERSAL, SUPPLIER_OWED, SUPPLIER_OWES_US, SUPPLIER_REMOVED,
-CURRENCY_INACTIVE, EMAIL_TAKEN, NAME_REQUIRED, AMOUNT_REQUIRED, QUANTITY_REQUIRED, PRODUCT_REQUIRED, PERCENT_INVALID, plus the
+CURRENCY_INACTIVE, EMAIL_TAKEN, NAME_REQUIRED, AMOUNT_REQUIRED, QUANTITY_REQUIRED, PERCENT_INVALID, LINES_REQUIRED,
+PRODUCT_NAME_REQUIRED (a new product's name; the database's NAME_REQUIRED there is said this way), SECTION_REQUIRED,
+EXPIRY_INVALID, BARCODE_INVALID, BARCODE_TAKEN, PRODUCT_HAS_BARCODE, CAMERA_BLOCKED, NO_PERMISSION, plus the
 shared ones; anything else UNKNOWN.
 
 ## Known limits

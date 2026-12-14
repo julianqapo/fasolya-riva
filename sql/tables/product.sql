@@ -10,6 +10,7 @@
 -- -unit
 -- -item_left
 -- -is_prepared
+-- -barcode
 --
 -- EXISTS ON:     both, synced
 -- PURPOSE:       Everything the business sells or keeps in stock: a dish, a drink, a room night,
@@ -78,6 +79,14 @@
 --     Writing off the expired goods at the first warning keeps it from happening.
 --   -is_prepared (whether it was something made or finished product)
 --     Type: boolean.
+--   -barcode (text, NULL = none. The code printed on the product's box (EAN, UPC or the supplier's own), 3 to 64 letters,
+--     digits, dot, hyphen or underscore (product_barcode_format). One product per code among the products in use
+--     (product_barcode_key; a removed product is never brought back, so its code is free again). Saved by scanning it on a
+--     supplier's paper (fn_receive_lines, which never replaces one already there) or in the Menu page's product window
+--     (set_product_barcode). Read by the New invoice window, where a scan picks the product at once (owner, 2026-12-14;
+--     0323). Why on the product, not the batch: the same box carries the same code on every delivery, so the next paper's
+--     scan finds it. Example: Al-Noor's water bottle 6281234567890 is scanned once; on the next invoice the scan fills
+--     "Water bottle".)
 -- TRIGGERS:
 --   trg_product_subscription  BEFORE INSERT, skips sync pushes → triggers/fn_require_subscription_row.sql (on the cloud, a new
 --                 row only for a business with paid time left: SUBSCRIPTION_EXPIRED, SUBSCRIPTION RULE, 0113)
@@ -89,7 +98,8 @@
 --   trg_product_menu_guard  BEFORE INSERT / UPDATE OF id_menu, name, skips sync pushes → triggers/fn_product_menu_guard.sql
 --                 (NAME FILLED RULE: NAME_REQUIRED; SECTION EMPTY RULE: an active product never in a removed section,
 --                 SECTION_REMOVED; 0123)
--- FUNCTIONS:     rpc/create_product.sql, rpc/update_product.sql, rpc/set_product_description.sql, rpc/fn_description_ok.sql (its table rule), rpc/fn_name_filled.sql (the name test), rpc/fn_name_valid.sql (its table rule), rpc/fn_place_order_line.sql (reads),
+-- FUNCTIONS:     rpc/create_product.sql, rpc/update_product.sql, rpc/set_product_description.sql, rpc/set_product_barcode.sql and
+--                rpc/fn_receive_lines.sql (a new product, a barcode; 0323), rpc/fn_description_ok.sql (its table rule), rpc/fn_name_filled.sql (the name test), rpc/fn_name_valid.sql (its table rule), rpc/fn_place_order_line.sql (reads),
 --                triggers/fn_product_apply_item_left.sql (keeps item_left), rpc/fn_reconcile_fix.sql (nightly recount, run_daily_jobs)
 -- RULES:
 --   CHECK item_left a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
@@ -104,6 +114,10 @@
 --     product is an empty line on the bill and the kitchen ticket.
 --   An active product is never put in a removed section, new or moved (SECTION EMPTY RULE, trg_product_menu_guard, 0123).
 --   unit and is_prepared never change once it has stock, a cost or a sale (PRODUCT_LOCKED).
+--   CHECK barcode empty or 3 to 64 letters, digits, dot, hyphen or underscore (product_barcode_format, 0323, NOT VALID: the
+--     column is new). Why: a code with spaces or a line break never matches the scanner's next read.
+--   UNIQUE (id_business, barcode) among the products in use (product_barcode_key, 0323). Why: one scan must name one
+--     product. Example: two products with 6281234567890 and the scan could fill either.
 --   PRIMARY KEY (id_business, id)
 --
 --   Trigger:
@@ -143,6 +157,7 @@ CREATE TABLE public.product (
   unit        public.product_unit NOT NULL,
   item_left   numeric(14,3) NOT NULL DEFAULT 0,
   is_prepared boolean       NOT NULL,
+  barcode     text          NULL,
   CONSTRAINT product_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT product_menu_fkey FOREIGN KEY (id_business, id_menu)
     REFERENCES public.menu (id_business, id) ON DELETE RESTRICT,
@@ -153,5 +168,7 @@ CREATE TABLE public.product (
   CONSTRAINT product_item_left_check CHECK (item_left >= 0),
   CONSTRAINT product_prepared_no_stock_check CHECK (NOT is_prepared OR item_left = 0),
   -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
-  CONSTRAINT product_item_left_finite CHECK (item_left <> 'NaN'::numeric AND item_left <> 'Infinity'::numeric AND item_left <> '-Infinity'::numeric)
+  CONSTRAINT product_item_left_finite CHECK (item_left <> 'NaN'::numeric AND item_left <> 'Infinity'::numeric AND item_left <> '-Infinity'::numeric),
+  CONSTRAINT product_barcode_format CHECK (barcode IS NULL OR barcode ~ '^[0-9A-Za-z._-]{3,64}$')
 );
+CREATE UNIQUE INDEX product_barcode_key ON public.product (id_business, barcode) WHERE barcode IS NOT NULL AND NOT is_deleted;

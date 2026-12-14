@@ -177,5 +177,8 @@
   "sections.title": "Sections",
   "sections.count": "{n} products",
   "sections.count.one": "1 product",
-  "sections.empty": "No sections yet. Tap Add section."
+  "sections.empty": "No sections yet. Tap Add section.",
+  "field.barcode": "Barcode (optional)",
+  "error.BARCODE_INVALID": "The barcode can't be used: 3 to 64 letters, digits, dots or dashes.",
+  "error.BARCODE_TAKEN": "Another product already has this barcode. Check the code."
 }

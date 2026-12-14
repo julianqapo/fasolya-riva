@@ -14,7 +14,7 @@ first job after sign-up: nothing can be sold until a product has a price.
 
 ## What the owner sees and does
 As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
-- **The top bar:** at its end, beside the `?`: the search (every section, every language), **Menu QR**, **Sections** and
+- **The top bar:** at its end, beside the `?`: the search (every section, every language, or a barcode: a scanner gun finds the product, 0324), **Menu QR**, **Sections** and
   + Product, small (the phone: Menu QR and Sections under the large title).
 - **Menu QR (owner, 2026-12-11):** opens a window with the QR code of the business's own page, `go.fasolya.com/<link name>`
   (`apps/staff/app/customer-link.ts`, the same address as Settings' Copy link), the link written under it, **Copy link**
@@ -80,6 +80,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   clears it. Why: a customer choosing a dish they do not know reads one line, e.g. "with garlic sauce and pickles";
   DESCRIPTION_TOO_LONG has its own message), section, **Made here** (a dish: no stock,
   an optional cost to make one) or **From stock** (bought ready: counted by supplier bills), the unit it is sold by,
+  its **barcode** (From stock only: the code on its box, saved from a supplier's paper or typed here; changed or cleared
+  only here, since a paper never replaces one: set_product_barcode, BARCODE_INVALID, BARCODE_TAKEN; INVOICE LINES RULE),
   the price in the base currency, and Sold now. Kind and unit lock once the product has stock, a cost or a sale
   (PRODUCT_LOCKED), and say so. A price can be changed but not emptied (PRICE_KEEP). Amounts are read as people type
   them, in Arabic or Persian digits too (`parseAmount`, tested): "١٥٬٠٠٠" is 15,000.

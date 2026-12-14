@@ -3,7 +3,7 @@
    the rest plain), with the legend that says so, as the Floor's. Tokens only, logical sides only. */
 
 /* ===== the page: the invoices beside a fixed detail column ===== */
-.page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: 100%; }
+.page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 38%, 480px); grid-template-rows: 100%; }
 .touchPage { grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); }
 .main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-canvas); }
 .top { flex: none; display: grid; gap: 12px; padding: 16px 16px 12px; }
@@ -74,7 +74,6 @@
 /* ===== the invoice: the detail column ===== */
 .detail { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); border-inline-start: 1px solid var(--border-hairline); }
 .head { flex: none; display: grid; gap: 2px; padding: 16px 16px 12px; border-bottom: 1px solid var(--border-hairline); }
-.headSub { font-size: 12px; color: var(--text-secondary); text-align: start; overflow-wrap: anywhere; }
 .headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .headLine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
 .back { justify-self: start; margin-bottom: 8px; }   /* where the shared BackLink sits in the heading */
@@ -103,9 +102,6 @@
 .dueRow:disabled .change { opacity: 0; }
 .sub { margin: 12px 0 0; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
 .hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
-.item { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card); }
-.qty { flex: none; min-width: 40px; height: 40px; padding-inline: 8px; border-radius: 20px; display: grid; place-items: center;
-  background: var(--accent-secondary-tint); color: var(--accent-secondary-text); font-weight: 600; }
 .name { font-weight: 600; overflow-wrap: anywhere; }
 .meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .discountRow { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 12px; border: 1px dashed var(--border-input); color: var(--accent-highlight-text); }
@@ -150,3 +146,60 @@
   color: var(--accent-primary-text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }
 .exact:active { transform: scale(0.96); }
 .exact:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+
+/* an invoice's batches: one compact list in one container, rows split by a hairline (owner, 2026-12-14: "as a list") */
+.batches { display: grid; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card); overflow: hidden; }
+.batch { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 12px; }
+.batches > * + * .batch, .batches > .batch + .batch { border-top: 1px solid var(--border-hairline); }
+.batchLine { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--text-secondary); }
+.batchLeft { color: var(--accent-secondary-text); }
+.batchCode { display: inline-flex; align-items: center; gap: 4px; color: var(--text-muted); }
+
+/* the supplier's paper in its window (supplier.lines.tsx) */
+.paperTop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: end; }
+.paper { display: grid; gap: 12px; min-width: 0; }
+/* the field that adds lines stays in view while the lines scroll under it */
+.finder { position: sticky; top: -16px; z-index: 2; margin-top: -4px; padding-block: 4px 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  background: var(--bg-card); }
+.searchField { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
+.searchField > :last-child { flex: 1; min-width: 0; }
+.found { display: grid; gap: 8px; padding: 2px; max-height: clamp(120px, 26dvh, 280px); overflow: auto; overscroll-behavior: contain; }
+.found > * { flex-shrink: 0; }
+.pending { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--accent-highlight-tint);
+  color: var(--accent-highlight-text); font-size: 13px; overflow-wrap: anywhere; }
+.paperLines { display: grid; gap: 12px; }
+.emptyLines { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 24px 16px; border-radius: 12px;
+  border: 1px dashed var(--border-input); color: var(--text-secondary); font-size: 14px; text-align: center; }
+.lineCard { container-type: inline-size; display: grid; gap: 12px; padding: 12px; border-radius: 12px; border: 1px solid var(--border-hairline);
+  background: var(--bg-surface); }
+.lineBad { border-color: var(--danger-text); }
+.lineHead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lineHead .name { flex: 1; min-width: 0; }
+.lineNum { flex: none; min-width: 24px; height: 24px; padding-inline: 8px; border-radius: 12px; display: grid; place-items: center; font-size: 12px;
+  font-weight: 600; background: var(--bg-canvas); color: var(--text-secondary); }
+.newTag { flex: 1; font-size: 13px; font-weight: 600; color: var(--accent-primary); }
+/* two fields to a row, never four: "How many (piece)" and "Expiry date (optional)" were cut in four (2026-12-14) */
+.lineNew, .lineFields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.lineNew > :first-child { grid-column: 1 / -1; }
+@container (min-width: 560px) {
+  .lineNew { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .lineNew > :first-child { grid-column: auto; }
+}
+.inScan { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: var(--accent-primary);
+  cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }
+.inScan:active { transform: scale(0.92); }
+.inScan:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.paperSum { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 4px 0; font-size: 13px; color: var(--text-secondary); }
+.paperSum b { color: var(--text-primary); font-size: 15px; }
+
+/* the camera that reads a barcode: dark in both themes, as the Scan of Reservation History */
+.cam { position: relative; aspect-ratio: 1; inline-size: min(100%, 300px); margin: 0 auto; border-radius: 18px; background: var(--text-primary); overflow: hidden; display: grid; place-items: center; }
+.cam video { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; }
+.aim { position: relative; inline-size: 78%; aspect-ratio: 2; border-radius: 16px; border: 3px solid var(--bg-card); animation: aim 1.6s ease-in-out infinite alternate; }
+@keyframes aim { to { transform: scale(0.94); } }
+@media (prefers-reduced-motion: reduce) { .aim { animation: none; } }
+.camOff .aim { opacity: 0.3; }
+:global(html[data-theme="dark"]) .cam { background: var(--shadow); }
+:global(html[data-theme="dark"]) .aim { border-color: var(--text-primary); }
+.camLine { margin: 0; text-align: center; font-size: 13px; color: var(--text-secondary); }
+.camError { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
