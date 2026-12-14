@@ -319,10 +319,16 @@ SELECT test.eq((SELECT max(counter) < 80000 FROM public.system_error_log WHERE i
 -- the cloud writes one SYNC_CHECKSUM_MISMATCH row; a change saved meanwhile throws the result away
 UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
 UPDATE public.business_sync SET last_compared_day = NULL, is_log_download_done = false WHERE id_business IN (1, 2);
--- not while the old Log rows are still copied (0331): the copy could end in the middle of the check. Before, the check left the
--- Log out and, when the copy ended meanwhile, its end expected the Log and logged a false INVALID_VALUE
-SELECT test.eq(public.start_sync_comparison(1), '{"due": false}'::jsonb, 'no check while the Log is still copied');
+-- while the old Log rows are still copied, the check runs without the Log (0336; 0331 ran none at all then)
+CREATE TEMP TABLE cmp0 AS SELECT public.start_sync_comparison(1) AS v;
+SELECT test.eq((SELECT v ->> 'due' = 'true' AND NOT v -> 'tables' ? 'log' FROM cmp0), true, 'a check without the Log while it is copied');
+-- the copy ends in the middle of the check: busy, never a false error, nothing saved (before 0331: INVALID_VALUE)
 UPDATE public.business_sync SET is_log_download_done = true WHERE id_business IN (1, 2);
+SELECT test.eq(public.finish_sync_comparison(1, (SELECT (v ->> 'queue_id')::bigint FROM cmp0),
+  (SELECT pg_catalog.jsonb_object_agg(k, 'x') FROM cmp0, pg_catalog.jsonb_object_keys(v -> 'tables') k)),
+  '{"status": "busy"}'::jsonb, 'the Log copy ended during the check: busy, tried again next hour');
+SELECT test.eq((SELECT last_compared_day FROM public.business_sync WHERE id_business = 1), NULL::date, 'nothing saved');
+SELECT test.expect_error($$SELECT public.finish_sync_comparison(1, 0, '{"log": "x"}')$$, 'INVALID_VALUE');
 CREATE TEMP TABLE cmp AS SELECT public.start_sync_comparison(1) AS v;
 -- the cloud's answer, as get_sync_checksum would give it for the same data
 CREATE FUNCTION pg_temp.cloud(p jsonb) RETURNS jsonb LANGUAGE sql AS $$

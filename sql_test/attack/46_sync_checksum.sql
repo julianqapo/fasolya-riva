@@ -2,8 +2,8 @@
 -- get_sync_checksum gives the business's active PC the cloud's checksum of one synced table, over the columns it names.
 -- Only that PC, only while the business is hybrid, only its own business's rows, only a synced table by a name from the
 -- catalog; it changes nothing. The shop PC's own side (start_sync_comparison, finish_sync_comparison, 0169, local only) is
--- checked here to be absent; what it does is checked by sql_test/70_sync.sql (0331 there: no daily check while the old Log rows
--- are still copied). K07 (0170): numbers without trailing zeros.
+-- checked here to be absent; what it does is checked by sql_test/70_sync.sql (0336 there: the check without the Log while it is
+-- copied, and busy when the copy ends during it). K07 (0170): numbers without trailing zeros.
 BEGIN;
 \ir _setup.sql
 SELECT * FROM no_plan();

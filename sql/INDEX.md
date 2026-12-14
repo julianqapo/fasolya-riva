@@ -1058,3 +1058,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0333_business_sync_lockdown_repaired_at](migrations/0333_business_sync_lockdown_repaired_at.sql) — both: business_sync.lockdown_repaired_at, when the move's repair was queued
 - [0334_move_repair_survives_restart](migrations/0334_move_repair_survives_restart.sql) — local: the move back to the cloud repairs once per lock, even across a restart (sync_barrier_requeue p_last, compare's repaired, every unlock clears it)
 - [0335_push_on_the_pcs_clock](migrations/0335_push_on_the_pcs_clock.sql) — cloud: apply_sync_batch reads the shop PC's clock (sent_at), and a synced step is judged late for its push on that clock
+- [0336_daily_check_while_log_copies](migrations/0336_daily_check_while_log_copies.sql) — local: the daily check runs without the Log while it is copied again (replaces 0331's none); a copy ending during it is a quiet retry

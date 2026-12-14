@@ -226,3 +226,15 @@ sent. A second repair after a restart (the audit's 14) also comes only after the
 Already done: 0332 (2026-12-14) makes the list show each Log row once anyway. It was pushed before the check above; it changes
 nothing that can be reached and cannot be taken back (migrations are never undone). To decide: keep it as a guard (nothing
 to do) or replace it by a new migration with the old query.
+
+## Push: a step dated by a wrong clock, sent after it was set right (owner, 2026-12-14: pending)
+
+What: 0335 judges a synced order step "more than 30 minutes late" on the shop PC's clock as it sends the batch. A step saved
+while the clock was wrong and sent after it was set right keeps its wrong time, so the cloud can take it for late and send no
+"order ready" push.
+How it happens: rare. The PC's clock is behind (a dead motherboard battery, no internet); staff tap Done; before that change is
+sent, the clock is set right (Windows does it at a restart). Example: Riva's PC wakes 40 minutes behind with no internet,
+Sara's takeaway is marked Done, the internet returns and Windows fixes the clock before the sync: Sara gets no push.
+Effect: no data is wrong; the customer still sees "ready" in the app.
+Why not fixed now: the cloud cannot tell a wrong old time from a really late change. A fix would date each step with the
+corrected time on the PC (clock.ts loginNow) or record the PC's clock difference with each queue row.

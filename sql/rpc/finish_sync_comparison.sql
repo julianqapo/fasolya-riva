@@ -16,7 +16,11 @@
 -- TABLES:    sync_queue (read), the synced tables (read, through fn_sync_checksum), business_sync (update:
 --            last_compared_day), system_error_log (written through log_system_error)
 -- LOCKS:     the business_sync row by its UPDATE; only the one sync worker calls it, holding the business's sync lock
--- CHECKS:    a checksum from the cloud for every table of the list (INVALID_VALUE: nothing is compared or saved)
+-- CHECKS:    a checksum from the cloud for every table of the list (INVALID_VALUE: nothing is compared or saved). One case
+--            apart (0336): the Log alone missing while it is now on the list means the old Log rows finished copying during
+--            this check (the start left the Log out): 'busy', nothing saved, and the next hour compares it too. Why: it was
+--            INVALID_VALUE, a false error for the developer. Example: Riva's new PC finishes its Log copy at 03:00:05, in
+--            the middle of the 03:00 check.
 -- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    INVALID_VALUE
@@ -31,6 +35,11 @@ DECLARE v_tables jsonb; v_local jsonb := '{}'; v_bad text[] := '{}'; t text; v_s
 BEGIN
   v_tables := public.fn_sync_compare_columns(COALESCE((SELECT is_log_download_done FROM public.business_sync
                                                         WHERE id_business = p_id_business), false));
+  IF pg_catalog.jsonb_typeof(p_cloud) = 'object' AND v_tables ? 'log' AND NOT p_cloud ? 'log'
+     AND NOT EXISTS (SELECT 1 FROM pg_catalog.jsonb_object_keys(v_tables) k
+                      WHERE k <> 'log' AND pg_catalog.jsonb_typeof(p_cloud -> k) IS DISTINCT FROM 'string') THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'busy');   -- the Log copy ended during this check: next hour (0336)
+  END IF;
   IF pg_catalog.jsonb_typeof(p_cloud) IS DISTINCT FROM 'object'
      OR EXISTS (SELECT 1 FROM pg_catalog.jsonb_object_keys(v_tables) k
                  WHERE pg_catalog.jsonb_typeof(p_cloud -> k) IS DISTINCT FROM 'string') THEN
