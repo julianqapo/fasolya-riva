@@ -254,11 +254,16 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   shrink back into it on a tap outside. The app gives the notices and what their buttons do (the customer app:
   frame.tsx, alerts.logic.ts). Why shared: one bell, the same on every page of every app.
 - `HelpPanel` — the help of a page whose help is questions (`PageHelp.questions`; CLAUDE.md section 7, HELP IS
-  QUESTIONS): "How do I …?" cards, each opening its ordered steps (a red warning when a step cannot be undone). Not the
-  `Modal`: it never blocks the page and sits above its windows (z-index 150), so the person keeps working. Tablet and
-  large screen: dragged by its header within the screen, resized from the corner at the reading end of its bottom edge
-  (at least 280×220), and moved back onto the screen when the screen gets smaller (a tablet turned upright). Phone: a
-  bottom sheet, its top edge dragged for its height. Escape inside it closes only it, never the window under it (`Modal`
+  QUESTIONS): "How do I …?" rows; one tapped replaces the list with only its ordered steps and Back (a red warning when
+  a step cannot be undone). Not the `Modal`: it never blocks the page and sits above its windows (z-index 150), so the
+  person keeps working. Tablet and large screen: dragged by its header, resized from every edge and corner (at least
+  280×220), let go off the screen it glides back on, and moved back onto the screen when the screen gets smaller (a tablet
+  turned upright). Phone: a bottom sheet, its top edge dragged for its height. Where and how big it was left is kept on
+  the device (`fasolya:help-panel`, `fasolya:help-sheet` in localStorage) and it opens there again. With a window open it
+  docks (`help-dock.ts`, tested in `help-dock.test.ts`): the window and the panel glide to sit side by side, centred
+  together, the window keeping its full width while the panel gives way down to 280px (nothing moves on a screen too
+  narrow for both); on a phone the help glides to the top (at most 45% of the screen) and the window's sheet ends under
+  it. The `Modal` moves itself aside (`.dock`, `data-rests-moved`, which `scripts/ui-sweep.js` reads as resting). Escape inside it closes only it, never the window under it (`Modal`
   skips keys from `[data-help-panel]`). The `?` opens and closes it (`HelpButton`). Why: the owner wants the steps open
   beside the work, not a window that has to be closed before the first step.
 - `HelpButton` — the "?" of every page, always the last thing in the page's top bar (HELP AT THE END OF THE TOP BAR;

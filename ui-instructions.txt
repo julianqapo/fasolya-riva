@@ -351,9 +351,12 @@ Goal: anyone can use the app with no training.
 - Add a build-time check (a script or test) that fails if any button lacks a help entry, or if any help entry is missing a translation in any of the four languages. (Built: `shared/ui/help-check.test.ts`, run by `npm run check` before every commit; CLAUDE.md section 7.)
 - All help text uses short, simple sentences, written for a non-technical person.
 - A page whose help is questions (Expenses first; CLAUDE.md section 7, HELP IS QUESTIONS) shows "How do I …?" with ordered
-  steps in the `HelpPanel` instead: it floats over the page and its windows without blocking them, is dragged and resized
-  (on a phone, a bottom sheet whose top edge sets its height), opens with a short scale and fade (on a phone, rises from the
-  bottom), and closes with Close, Escape or the `?` again. Its buttons keep only their mark, and its windows have no `?`.
+  steps in the `HelpPanel` instead: a question opens alone with Back (the list slides out, its steps slide in). It never
+  blocks the page, is dragged and resized from every edge and corner (on a phone, a bottom sheet whose top edge sets its
+  height), and opens again where and as big as it was left. A window opened beside it: both glide (0.42s, ease in-out,
+  transform only) to sit side by side; on a phone the help glides to the top and the window sits under it. It opens with
+  a short scale and fade (on a phone, rises from the bottom), and closes with Close, Escape or the `?` again. Its buttons
+  keep only their mark, and its windows have no `?`.
 - Build one reusable `HelpModal` driven by this data. Help content lives in translation files, separate from the components.
 
 ## 8. Separation of UI and logic

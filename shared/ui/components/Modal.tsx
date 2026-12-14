@@ -18,6 +18,7 @@ import { Icon } from "./Icon.tsx";
 import { HelpButton } from "./HelpButton.tsx";
 import type { ModalHelp } from "../help.ts";
 import { modalStack } from "./modal-stack.ts";
+import { dockLayout, helpDock } from "./help-dock.ts";
 import { duration, easing } from "../motion.ts";
 import { useLayoutClass } from "../useLayoutClass.ts";
 import { useReduceMotion } from "../reduce-motion.tsx";
@@ -58,6 +59,9 @@ function ModalLayer({ onClose, title, icon, context, tone = "accent", back, clos
   const phone = useLayoutClass() === "phone";
   const stack = useSyncExternalStore(modalStack.subscribe, modalStack.snapshot, modalStack.snapshot);
   const covered = stack.includes(id) && stack[stack.length - 1] !== id;
+  // the help panel open beside it (a page whose help is questions): the window glides aside and both sit side by side
+  // (help-dock.ts; owner, 2026-12-13). Not on a phone, where the help is a sheet at the bottom.
+  const dock = useSyncExternalStore(helpDock.subscribe, helpDock.snapshot, helpDock.snapshot);
 
   // join the stack and lock the page's scroll; leave it the moment closing starts, not when the closing animation ends,
   // so the next tap, Escape and scroll already reach the page or the modal underneath (a waiter taps again at once)
@@ -122,6 +126,12 @@ function ModalLayer({ onClose, title, icon, context, tone = "accent", back, clos
     return () => { watch.disconnect(); window.clearTimeout(wait); };
   }, [reduce]);
 
+  useLayoutEffect(() => {
+    helpDock.setModal(id, wide ? 760 : 440);
+    return () => helpDock.setModal(id, null);
+  }, [id, wide]);
+  const lay = !phone && dock.panel && typeof window !== "undefined" ? dockLayout(window.innerWidth, wide ? 760 : 440, dock.panel.w, dock.panel.side) : null;
+
   const open = s(duration.modal);
   const close = 0.3;
   const full = wide ? 760 : 440;   // the card's own width (Modal.module.css), so the line of light spans exactly the window
@@ -147,7 +157,7 @@ function ModalLayer({ onClose, title, icon, context, tone = "accent", back, clos
           transition: { duration: open, times: [0, 0.46, 0.5, 1], ease: easing.out } },
         exit: { opacity: [1, 1, 0], scaleY: [1, 0.012, 0.012], transition: { duration: close, times: [0, 0.6, 1], ease: easing.in } },
       })}
-      style={{ originY: 0.5 }}
+      style={{ originY: 0.5, maxWidth: lay?.windowW, maxHeight: phone && dock.panel?.sheet ? `calc(100dvh - ${dock.panel.sheet + 8}px)` : undefined }}
     >
       {phone && !reduce && <m.div className={styles.sheetLine} initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: s(duration.slow) }} />}
       <m.div
@@ -186,6 +196,8 @@ function ModalLayer({ onClose, title, icon, context, tone = "accent", back, clos
       <m.div className={styles.backdrop} onClick={onClose} aria-hidden
         initial={{ opacity: 0 }} animate={{ opacity: covered ? 0 : 0.7 }} exit={{ opacity: 0 }}
         transition={{ duration: reduce ? 0.12 : s(duration.fast) }} />
+      <m.div className={styles.dock} data-rests-moved initial={false} animate={{ x: lay?.dx ?? 0 }}
+        transition={{ duration: reduce ? 0 : s(duration.slow), ease: easing.inOut }}>
       {!reduce && !phone && (
         <m.div className={styles.light} aria-hidden
           initial={{ opacity: 0, x: from.x, y: from.y, scaleX: 1 }}
@@ -195,6 +207,7 @@ function ModalLayer({ onClose, title, icon, context, tone = "accent", back, clos
         />
       )}
       {card}
+      </m.div>
     </m.div>
   );
 }

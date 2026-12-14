@@ -34,6 +34,9 @@
     // a window with another window opened from it steps back and rests at 0.7 and 96% (Modal.tsx); taken for moving, no
     // window opened from a window was ever measured (2026-12-07: an invoice's Pay, Discount and Receive stock)
     if (behind(e)) return false;
+    // a part placed by a shift on purpose: the help panel where the person left it, a window moved aside beside it
+    // (data-rests-moved; HelpPanel.tsx, help-dock.ts, 2026-12-13); a running animation is still caught by getAnimations
+    if (e.hasAttribute("data-rests-moved")) return false;
     const m = new DOMMatrixReadOnly(c.transform === "none" ? undefined : c.transform);
     return Math.abs(m.m41) > 0.5 || Math.abs(m.m42) > 0.5 || Math.abs(m.a - 1) > 0.01 || (st.opacity !== "" && +c.opacity > 0 && +c.opacity < 1)
       || (st.opacity !== "" && +c.opacity === 0 && e.getBoundingClientRect().height > 40);

@@ -6,6 +6,9 @@
 .light { position: absolute; top: 50%; inset-inline-start: 50%; width: 6px; height: 6px; margin-block-start: -4px; margin-inline-start: -4px; border-radius: 3px;
   background: var(--glow); pointer-events: none; }
 /* sizes as designed (parked/apple-design/studio.css .win, measured): 440px, 16px corners */
+/* the window and its line of light, moved aside together when the help panel sits beside it (help-dock.ts) */
+.dock { width: 100%; display: grid; place-items: center; }
+.sheetLayer .dock { place-items: end stretch; }
 .card { position: relative; width: min(440px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column;
   background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 16px; overflow: hidden;
   box-shadow: var(--elev-4); }

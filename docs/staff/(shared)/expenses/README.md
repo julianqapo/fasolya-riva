@@ -28,7 +28,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   returns to the expense with what was typed and a kind chosen (owner, 2026-12-07). Why: every expense needs a kind;
   before, a new business typed the whole expense and Save only answered KIND_REQUIRED, with no way to make one there.
 - **Help** (CLAUDE.md section 7, HELP IS QUESTIONS; owner, 2026-12-13, the first page with it): the `?` opens the
-  `HelpPanel` with six questions: record money spent, cash in or out of the drawer, hand out tips, fix a row saved by
+  `HelpPanel` (a question opens alone, with Back; opening a window puts the help beside it) with six questions: record money spent, cash in or out of the drawer, hand out tips, fix a row saved by
   mistake, add / rename / remove a kind, where a supplier's invoice is paid. The windows have no `?` of their own.
   Why: the owner wants how to do things and in what order, not each button described.
 - Every add and cancel carries a request key; a double tap or "Try again" saves it once. Why the cancels too (0248): a cancel whose reply was lost answered Try again with

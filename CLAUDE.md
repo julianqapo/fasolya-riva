@@ -1711,11 +1711,15 @@ Goal: anyone can understand any page in a few seconds, with no training.
   simplest things". Example: the Bill's help listed 15 buttons, "Sections", "A dish" and "Take payment" among them; now it
   lists only Send to kitchen. Done on the Bill first; the other pages follow once the owner approves it there.
 - **HELP IS QUESTIONS — on Expenses first (owner, 2026-12-13).** A page's help lists "How do I …?" questions; each opens
-  its steps in order: what to tap, which field, in what order (at most 8 questions of at most 6 steps). Nothing obvious is
-  said (no "collapse the sidebar"), and no button is described one by one. It opens in the shared `HelpPanel`, not the
-  shared `Modal`: it never blocks the page and floats above its windows, so the person keeps working while following the
-  steps. On a tablet and a large screen it is dragged by its header anywhere and resized from its corner; on a phone it
-  is a sheet at the bottom whose top edge sets its height. Its buttons keep only their mark (`data-help` id and `needs`,
+  only its steps in order, with Back: what to tap, which field, in what order (at most 8 questions of at most 6 steps;
+  the other questions step aside, since they are not what the person needs now). Nothing obvious is said (no "collapse the
+  sidebar"), and no button is described one by one. It opens in the shared `HelpPanel`, not the shared `Modal`: it never
+  blocks the page, so the person keeps working while following the steps. On a tablet and a large screen it is dragged by
+  its header anywhere and resized from every edge and corner; on a phone it is a sheet at the bottom whose top edge sets
+  its height. It opens again exactly where and as big as it was left (remembered on the device). When a window opens
+  while it is open, both glide apart to sit side by side, the help on the side it was nearer (on a phone the help glides
+  to the top and the window sits under it), and the help glides back to its place when the window closes
+  (`help-dock.ts`). Why: read one, do it in the other (owner, 2026-12-13). Its buttons keep only their mark (`data-help` id and `needs`,
   no words), and its windows pass `help={null}`: no `?` of their own, since the steps walk through them. Built in
   `PageHelp.questions` (`shared/ui/help.ts`); checked by `shared/ui/help-check.test.ts`. Why: "describing the button does
   not help much"; people need how to do the complicated things and the right order. Example: "How do I record money I

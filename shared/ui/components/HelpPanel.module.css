@@ -1,12 +1,14 @@
 /* shared/ui/components/HelpPanel.module.css — the help panel of a page whose help is questions (HelpPanel.tsx; CLAUDE.md
-   section 7, HELP IS QUESTIONS). The header, badge and Close are the window's own (Modal.module.css), so it looks like
-   every window; only what makes it a panel is here. */
-/* the whole screen, for the drag's limits; it lets every tap through to the page and its windows except on the panel.
-   Above the windows (Modal.module.css .layer: 100), so its steps stay readable while a window is open. */
+   section 7, HELP IS QUESTIONS). The header, badge, Back and Close are the window's own (Modal.module.css), so it looks
+   like every window; only what makes it a panel is here. */
+/* the whole screen; it lets every tap through to the page and its windows except on the panel.
+   Above the windows (Modal.module.css .layer: 100), so its steps stay readable beside an open window. */
 .bounds { position: fixed; inset: 0; z-index: 150; pointer-events: none; }
-.panel { position: absolute; top: 72px; display: flex; flex-direction: column; pointer-events: auto;
+/* placed by its own x and y (where it was left), so it opens exactly there again */
+.panel { position: absolute; top: 0; inset-inline-start: 0; display: flex; flex-direction: column; pointer-events: auto;
   background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 16px; overflow: hidden;
   box-shadow: var(--elev-3); }
+[dir="rtl"] .panel { inset-inline-start: auto; inset-inline-end: 0; }   /* x counts from the screen's physical left */
 .panel:focus { outline: none; }
 .drag { cursor: grab; touch-action: none; user-select: none; }
 .drag:active { cursor: grabbing; }
@@ -14,20 +16,39 @@
 /* the phone: a sheet at the bottom, as wide as the screen; its grabber changes its height */
 .sheet { top: auto; bottom: 0; inset-inline: 0; border-radius: 22px 22px 0 0; border-bottom: 0;
   padding-bottom: env(safe-area-inset-bottom); }
+.sheetTop { border-radius: 0 0 22px 22px; border-bottom: 1px solid var(--border-hairline); padding-bottom: 0; }
 .grabber { flex: none; height: 24px; display: grid; place-items: center; touch-action: none; cursor: ns-resize; }
 .grabber::before { content: ""; width: 36px; height: 5px; border-radius: 3px; background: var(--border-input); }
-/* the corner grip at the reading end of the bottom edge: drawn as two short lines, 24px to grab */
-.corner { position: absolute; bottom: 0; inset-inline-end: 0; width: 24px; height: 24px; touch-action: none; cursor: nwse-resize; }
-.corner::before { content: ""; position: absolute; bottom: 4px; inset-inline-end: 4px; width: 10px; height: 10px;
+/* every edge and corner resizes it: 8px bands along the edges, 16px squares at the corners, unseen */
+.edge { position: absolute; touch-action: none; z-index: 1; }
+.n, .s { inset-inline: 16px; height: 8px; cursor: ns-resize; }
+.n { top: 0; }
+.s { bottom: 0; }
+.start, .end { top: 16px; bottom: 16px; width: 8px; cursor: ew-resize; }
+.start { inset-inline-start: 0; }
+.end { inset-inline-end: 0; }
+.nStart, .nEnd, .sStart, .sEnd { width: 16px; height: 16px; }
+.nStart, .sStart { inset-inline-start: 0; }
+.nEnd, .sEnd { inset-inline-end: 0; }
+.nStart, .nEnd { top: 0; }
+.sStart, .sEnd { bottom: 0; }
+.nStart, .sEnd { cursor: nwse-resize; }
+.nEnd, .sStart { cursor: nesw-resize; }
+[dir="rtl"] .nStart, [dir="rtl"] .sEnd { cursor: nesw-resize; }
+[dir="rtl"] .nEnd, [dir="rtl"] .sStart { cursor: nwse-resize; }
+/* the one grip drawn, at the reading end of the bottom edge: says it can be resized */
+.grip { position: absolute; bottom: 4px; inset-inline-end: 4px; width: 10px; height: 10px; pointer-events: none;
   border-bottom: 2px solid var(--border-input); border-inline-end: 2px solid var(--border-input); border-end-end-radius: 3px; }
-[dir="rtl"] .corner { cursor: nesw-resize; }
 .questions { display: grid; gap: 8px; }
-.question { border: 1px solid var(--border-hairline); border-radius: 12px; background: var(--bg-canvas); overflow: hidden; }
 .ask { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px;
-  padding: 8px 12px; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 15px;
-  font-weight: 600; text-align: start; cursor: pointer; }
-.ask:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }   /* inside the card, never cut */
-.chevron { display: grid; color: var(--text-secondary); transition: transform var(--dur-base) var(--ease-out); }
-.ask[aria-expanded="true"] .chevron { transform: rotate(180deg); }
-.steps { margin: 0; padding-block: 0 12px; padding-inline: 32px 12px; display: grid; gap: 8px; color: var(--text-primary); }
-.question :global([role="note"]) { margin: 0 12px 12px; }
+  padding: 8px 12px; border: 1px solid var(--border-hairline); border-radius: 12px; background: var(--bg-canvas);
+  color: var(--text-primary); font: inherit; font-size: 15px; font-weight: 600; text-align: start; cursor: pointer;
+  transition: transform var(--dur-instant) var(--ease-out); }
+.ask:active { transform: scale(0.98); }
+.ask:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.chevron { flex: none; display: grid; color: var(--text-secondary); }
+/* one question on its own: Back, the question, its steps */
+.back { margin-inline-start: -8px; margin-bottom: 8px; }
+.asked { margin: 0 0 12px; font-size: 16px; color: var(--text-primary); }
+.steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 8px; color: var(--text-primary); }
+.steps + [role="note"] { margin-top: 12px; }
