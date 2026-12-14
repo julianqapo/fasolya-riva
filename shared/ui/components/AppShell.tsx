@@ -13,7 +13,7 @@
 // inside themselves, and the side menu collapses to its icons, remembered on the device (CLAUDE.md section 6, FITS THE
 // SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS).
 import { Reveal } from "./Reveal.tsx";
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { m } from "motion/react";
@@ -37,6 +37,9 @@ import { InstallBanner, InstallWindow } from "./InstallGuide.tsx";
 import { NewVersionNotice } from "./AppStatus.tsx";
 import { PushSwitch, type PushSwitchProps } from "./PushSwitch.tsx";
 import styles from "./AppShell.module.css";
+
+// where the side menu was scrolled, kept for this tab, so each page's new menu opens where the last one was left
+const MENU_SCROLL = "menu-scroll";
 
 // group: the section title the item sits under (a new title starts where the group changes); count: how many wait there
 export type NavItem = { href: string; label: string; icon: LucideIcon; active?: boolean; group?: string; count?: number };
@@ -88,17 +91,25 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
   const [leaving, setLeaving] = useState(false);
   const safety = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(safety.current), []);
-  // the page list scrolls inside the menu when there are many pages: the open one is always brought into view
+  // the page list scrolls inside the menu when there are many pages. Every page draws its own shell, so a click builds a
+  // new menu: it opens exactly where the last one was left, before it is drawn, and never scrolls by itself (owner,
+  // 2026-12-13: "just keep things still"; it used to jump to centre the clicked row, so the person lost their place).
+  // Only a menu with nothing remembered (the app just opened on a lower page) brings a hidden open row into view.
   const navRef = useRef<HTMLElement>(null);
-  const activeHref = nav.find((n) => n.active)?.href;
-  // the open page's row is brought to the middle, never left on the bottom edge where the menu fades (below); a row
-  // already in clear view stays put, or the list would jump under the sliding highlight (a lower row it slid in from the top)
-  useEffect(() => {
-    const list = navRef.current, row = list?.querySelector('[aria-current="page"]');
-    if (!list || !row) return;
-    const l = list.getBoundingClientRect(), r = row.getBoundingClientRect();
-    if (r.top < l.top || r.bottom > l.bottom - 32) row.scrollIntoView({ block: "center" });
-  }, [activeHref]);
+  useLayoutEffect(() => {
+    const list = navRef.current;
+    if (!list) return;
+    const kept = sessionStorage.getItem(MENU_SCROLL);
+    if (kept !== null) list.scrollTop = Number(kept) || 0;
+    else {
+      const row = list.querySelector('[aria-current="page"]');
+      if (row && row.getBoundingClientRect().bottom > list.getBoundingClientRect().bottom - 32) row.scrollIntoView({ block: "center" });
+    }
+    const keep = () => sessionStorage.setItem(MENU_SCROLL, String(list.scrollTop));
+    keep();
+    list.addEventListener("scroll", keep, { passive: true });
+    return () => list.removeEventListener("scroll", keep);
+  }, []);
   // more pages below the menu's edge: its bottom fades, so the owner knows to scroll (2026-12-11: on a 1366x768 laptop
   // the menu ended at Staff, and Reports, Change history, Printers and Settings were hidden with nothing to say so)
   useEffect(() => {
