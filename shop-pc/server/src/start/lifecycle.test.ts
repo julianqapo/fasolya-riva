@@ -32,7 +32,7 @@ function pretend(unsent: number) {
   return { db, cloud, watched, rpcs };
 }
 
-function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }>; onOlder?: () => void; downloadLog?: (o: { from?: number; onPage?: (next: number) => void }) => Promise<number | null>; logCopied?: () => Promise<boolean> } = {}) {
+function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }>; onOlder?: () => void; downloadLog?: (o: { from?: number; onPage?: (next: number) => void }) => Promise<number | null>; logCopied?: () => Promise<boolean>; onStopWork?: () => void } = {}) {
   const calls: string[] = [];
   const pairing = {
     stage: () => stage, state: () => ({ switch_requested_to: more.switchTo ?? null, sync_type: syncType, id_local_server: "pc" }),
@@ -43,7 +43,7 @@ function setup(stage: string, unsent: number, syncType = "hybrid", more: { switc
   const { db, cloud, watched, rpcs } = pretend(unsent);
   const life = startLifecycle({ send: async () => undefined, db, dbUrl: "", adminUrl: "postgres://nobody@127.0.0.1:1/none", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined,
     zone: async () => "Asia/Baghdad",
-    onOlder: more.onOlder, download: more.download as never, downloadLog: more.downloadLog as never, logCopied: more.logCopied ?? (async () => false) });
+    onOlder: more.onOlder, download: more.download as never, downloadLog: more.downloadLog as never, logCopied: more.logCopied ?? (async () => false), onStopWork: more.onStopWork });
   return { life, calls, watched, rpcs };
 }
 /** This PC's own database: it holds Riva's copy at that stage, or nothing. */
@@ -72,6 +72,16 @@ test("switched off with nothing unsent: no question needed; the setup page is to
   assert.ok(life.status().start_again, "the setup page offers it");
   assert.equal(await code(life.startAgain("owner", "Right#2026", false)), "ok");
   assert.deepEqual(calls, ["owner"]);
+  await life.stop();
+});
+
+// a switched-off PC stops what main.ts started at onReady: the app orders, "Ask for the bill" and the online payments. Before,
+// they asked the cloud every 20 seconds to 5 minutes, refused every time, for as long as the program ran
+test("switched off: the app orders, bill requests and online payments stop too", async () => {
+  let stopped = 0;
+  const { life } = setup("replaced", 0, "hybrid", { onStopWork: () => { stopped++; } });
+  for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r));
+  assert.ok(stopped >= 1, "told to stop");
   await life.stop();
 });
 

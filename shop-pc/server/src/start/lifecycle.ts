@@ -45,6 +45,11 @@ export type SetupStatus = { stage: string; slug: string | null; asked_by: string
 export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: string; migrationsDir: string; pairing: Pairing; cloud: Cloud; syncCloud: Cloud;
   /** ready: the work on this PC's own copy began; moved: it ended, the business works on the cloud again */
   onReady: () => void; onMoved?: () => void; log?: (m: string) => void;
+  /** this PC's own work ended for good: switched off (replaced) or emptied for TRYING HYBRID AGAIN. What main.ts started at
+   *  onReady stops too (the app orders, "Ask for the bill" and the online payments). Why: they went on asking the cloud every
+   *  20 seconds to 5 minutes, refused every time, for as long as the program ran. Example: Riva's old laptop, replaced on
+   *  Monday, still called the cloud three times a minute on Friday */
+  onStopWork?: () => void;
   /** true while an app order the cloud approved is not on a bill here yet: the move back to the cloud waits (sync.ts) */
   appOrdersWaiting?: () => Promise<boolean>;
   /** prints on the printer with this hardware id (printers.ts) */
@@ -268,6 +273,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     if (stage === "replaced" && id)
       await opts.db.asLogin("fasolya_local_server", {}, (q) => q("SELECT public.mark_server_replaced($1)", [id.id_business]))
         .catch((e) => failed("switching this PC off", e));
+    if (stage === "replaced") opts.onStopWork?.();
     if (stage === "replaced" && sync) { await sync.stop(); sync = null; }
     if (stage === "replaced" && logs) { await logs.stop(); logs = null; }
     if (stage === "replaced" && printing) { await printing.stop(); printing = null; }
@@ -316,6 +322,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
         (await q("SELECT public.count_unsent_sync_rows($1) AS n", [id.id_business])).rows[0].n)) : 0;
       if (n > 0 && !confirm) throw new PairingError(409, "UNSENT_CHANGES");
       await p.startAgain(username, password, async () => {
+        opts.onStopWork?.();
         await sync?.stop(); sync = null; await logs?.stop(); logs = null; await printing?.stop(); printing = null;
         await photoWork?.stop(); photoWork = null; await hourly?.stop(); hourly = null; await cloudWork?.stop(); cloudWork = null;
         await emptyDatabase(opts.adminUrl);

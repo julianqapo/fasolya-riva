@@ -129,7 +129,8 @@ granted to staff logins.
    only, once, every owner device logged out) and tells the cloud (confirm_owner_pos_password).
 6. **Switched off** (SERVER_REPLACED from any cloud call, or SERVER_NOT_ACTIVE when its login is renewed): the PC marks itself
    replaced in its database (mark_server_replaced, again at every look, so a database not up yet is closed a
-   minute later), and takes no more writes (ONE ACTIVE SERVER RULE). It still takes staff logins and serves the app (`main.ts`: identity), only so staff read the UNSENT CHANGES
+   minute later), takes no more writes (ONE ACTIVE SERVER RULE), and stops asking the cloud for app orders, bill requests and
+   online payments (`onStopWork`, also when it is emptied to start again; 2026-12-14). It still takes staff logins and serves the app (`main.ts`: identity), only so staff read the UNSENT CHANGES
    screen: what people did here that never reached the cloud (list_unsent_changes), one card per bill, with Print list.
    Every save is refused by the database (SERVER_REPLACED).
 **The hourly jobs** (hourly.ts; hybrid only, the cloud does its own): at every start and then every hour, as the cloud's own

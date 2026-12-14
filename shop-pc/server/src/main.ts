@@ -174,7 +174,9 @@ if (pairing && cloud && syncCloud) {
     onReady: () => { if (!stopOrders && orders) stopOrders = keepHybridWork(); },
     appOrdersWaiting: orders ? () => orders.waiting() : undefined,
     // moved back to the cloud: the cloud approves the app orders itself now
-    onMoved: () => { stopOrders?.(); stopOrders = null; } });
+    onMoved: () => { stopOrders?.(); stopOrders = null; },
+    // switched off, or emptied to start again: nothing here may take an order or a payment any more
+    onStopWork: () => { stopOrders?.(); stopOrders = null; } });
   console.log(`this PC's setup page: http://localhost:${config.port}/setup/`);
 }
 /** What a hybrid PC at work keeps in step with the cloud: the waiting app orders (orders.ts), the customers' "Ask for
