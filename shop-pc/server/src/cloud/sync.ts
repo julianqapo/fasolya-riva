@@ -204,11 +204,21 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     }
     // an app order the cloud approved whose dishes are not on a bill here yet is finished first: locked, the bill could no
     // longer take them, and the cloud would say approved for food nobody cooks or bills. (orders.ts, finish)
-    if (await opts.appOrdersWaiting?.()) return "idle";
     // a customer's online payment still on the provider's page, or paid and not on its bill here yet (online-payments.ts takes it
     // within 20 seconds): locked, its bill could no longer take it. No new one starts meanwhile (PAYMENTS_PAUSED), so the wait
     // ends within 15 minutes (ONLINE PAYMENT GATEWAY RULE point 11, 0307)
-    if ((pos.online_payments_waiting ?? 0) > 0) return "idle";
+    if (await opts.appOrdersWaiting?.() || (pos.online_payments_waiting ?? 0) > 0) {
+      // already locked (it came after the lock: a try the provider confirmed paid after its 15 minutes, which the payment sweep
+      // asks about for a day): the lock's own 5 minutes still run, so the restaurant works again and the bill takes it, and the
+      // move is tried again after; nothing is compared meanwhile. Why: these waits came before the 5 minutes, so a payment paid
+      // after the lock kept the restaurant locked for good. Example: Sara's Qi Card payment is confirmed at 21:20, after the PC
+      // locked at 21:16; it could not go on table 4's bill while locked, and the PC waited for it with no waiter able to order
+      if (!mayBeLocked) return "idle";
+      const w = await asPc<Barrier>("SELECT public.sync_barrier_progress($1, false) AS r", [id]);
+      if (w.state === "timeout") timedOut();
+      mayBeLocked = !["unlocked", "timeout"].includes(w.state);
+      return "idle";
+    }
     const l = await asPc<Barrier>("SELECT public.sync_barrier_lock($1, $2::timestamptz) AS r", [id, pos.switch_requested_at ?? null]);
     if (l.state === "refused") { move = { stage: "refused", sent: 0, total: 0 }; return "idle"; }
     mayBeLocked = true;

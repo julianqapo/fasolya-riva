@@ -202,6 +202,8 @@ granted to staff logins.
 **Online payments during a move** (sync.ts, start/download.ts; 0307; ONLINE PAYMENT GATEWAY RULE point 11): from the owner's request
    until the move ends, the cloud starts no new online payment (PAYMENTS_PAUSED). The move back to the cloud locks only once
    get_sync_position says no payment is on its way to a bill (still on the provider's page, or paid and not taken here yet);
+   one that appears after the lock (confirmed paid late) waits out the lock's own 5 minutes instead, so it never keeps the
+   restaurant locked, and the move is tried again once it is on its bill (2026-12-14);
    the copy for a switch to this PC waits the same way (switch_step('freeze_for_hybrid') refuses PAYMENTS_IN_PROGRESS, shown on
    the setup page, tried again every 15 seconds). Example: Sara is on ZainCash's page when Riva taps Move back to the cloud;
    the PC takes her payment onto table 4's bill first, then locks.

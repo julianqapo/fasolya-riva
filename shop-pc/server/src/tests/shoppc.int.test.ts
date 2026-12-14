@@ -1005,6 +1005,30 @@ test("the internet drops in the middle of the move: orders go on after 5 minutes
   await until(async () => { await sixMinutes(); return !(await locked()); });
   await sync.stop();
   assert.equal(await locked(), false);
+
+  // 5. a customer's online payment confirmed paid after the lock (the cloud counts it again: paid, not on its bill here yet):
+  // the lock's own 5 minutes still run, so the bill can take it; then the move goes on. Before, the wait for it came first and
+  // the restaurant stayed locked for good
+  await ready();
+  assert.equal((await shop.query("SELECT public.sync_barrier_lock(1, now()) ->> 'state' AS s")).rows[0].s, "locked");
+  cloudState.paymentsWaiting = 1; moved = false;
+  let looked = 0;
+  const counting: Cloud = { ...fakeCloud, async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
+    if (name === "get_sync_position") looked++;
+    return fakeCloud.rpc<T>(name, body);
+  } };
+  sync = startSync({ db, dbUrl: shopUrl, cloud: counting, idBusiness: 1, onReplaced: () => undefined, onMoved: () => { moved = true; },
+    log: () => undefined, sleepMs: 50, reportMs: 3_600_000, compareMs: 3_600_000, barrierMs: 20 });
+  await until(() => looked > 4);
+  assert.equal(await locked(), true, "under 5 minutes: still locked");
+  assert.equal(moved, false, "never compared or moved while the payment waits");
+  await until(async () => { await sixMinutes(); return !(await locked()); });
+  assert.equal(await locked(), false, "5 minutes: unlocked although the payment still waits");
+  assert.ok(await open(), "the restaurant takes orders again, and the bill can take the payment");
+  cloudState.paymentsWaiting = 0;
+  await until(() => moved);
+  await sync.stop();
+  assert.equal(moved, true, "the payment on its bill: the move goes on");
   await shop.query("DELETE FROM public.system_error_log WHERE error_code = 'SYNC_BARRIER_TIMEOUT'");
 });
 
