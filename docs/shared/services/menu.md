@@ -20,7 +20,7 @@ What it is for: what the [Menu page](../../staff/(shared)/menu/README.md) needs 
   each at its public address in the 'products' bucket, public to read since 0224: a link that never ends; on a shop PC the
   PC's own address), adding one (add_product_image → upload → mark_product_image_uploaded,
   the row taken away again if the upload fails) and removing one (delete_product_image, then the file). The photo is
-  made small first by `toWebp` (`shared/ui/to-webp.ts`). A photo shows where its file is: the cloud once uploaded, and on a
+  turned, cropped and coloured in the Menu page's editor, then made small (`renderEdit`, `shared/ui/photo-edit.ts`). A photo shows where its file is: the cloud once uploaded, and on a
   hybrid shop PC also while it waits to go (local_path; the PC answers the upload and mark_product_image_uploaded itself,
   shop-pc/server/src/cloud/photos.ts). One whose file is nowhere (never uploaded, no local_path) comes back `lost`, with no link. On the cloud a photo not
   uploaded yet (a hybrid shop's, still on its PC) is left out until it is, since the cloud has no file for it.

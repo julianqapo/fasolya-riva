@@ -115,12 +115,67 @@
 .phLost { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; inline-size: 100%; block-size: 100%;
   padding: 4px; color: var(--text-secondary); font-size: 12px; font-weight: 500; text-align: center; }
 .phBig .phLost { gap: 8px; font-size: 14px; }
-.phBig { display: grid; place-items: center; block-size: min(40dvh, 260px); border-radius: 12px; overflow: hidden;
+/* one fixed cell, so the photo's 100% is the box's own height and a square photo is shown whole, never cut */
+.phBig { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; block-size: min(40dvh, 260px); border-radius: 12px; overflow: hidden;
   border: 1px solid var(--border-hairline); background: var(--bg-canvas); }
 .phBig img { inline-size: 100%; block-size: 100%; object-fit: contain; }
 .phPick { gap: 8px; border-style: dashed; color: var(--accent-primary-text); font-weight: 600; cursor: pointer; align-content: center; }
 .phPick:focus-within { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .phPick input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
+
+/* the photo editor (menu.photo-edit.tsx; owner, 2026-12-13): the square customers see beside its tools on a wide window,
+   over them on a narrow one (a container query on the window's body, STRICT SCREEN RULES 12); its size follows the
+   screen's height so the window never scrolls (rule 2) */
+.editorBox { container-type: inline-size; }
+.editor { display: grid; gap: 12px; }
+.edStage { display: grid; gap: 8px; justify-items: center; align-content: start; }
+.edCrop { position: relative; inline-size: min(100%, 34dvh, 300px); aspect-ratio: 1; border-radius: 12px; overflow: hidden;
+  border: 1px solid var(--border-hairline); background: var(--bg-canvas); touch-action: none; cursor: grab; user-select: none; }
+.edCrop:active { cursor: grabbing; }
+.edCrop:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.edImg { position: absolute; inset-block-start: 0; inset-inline-start: 0; max-inline-size: none; transform-origin: 0 0;
+  pointer-events: none; transition: filter var(--dur-fast) var(--ease-out); }
+/* thirds, as a camera shows them, to place the dish */
+.edGrid { position: absolute; inset: 0; pointer-events: none; opacity: 0.5;
+  background-image: linear-gradient(var(--bg-surface), var(--bg-surface)), linear-gradient(var(--bg-surface), var(--bg-surface)),
+    linear-gradient(var(--bg-surface), var(--bg-surface)), linear-gradient(var(--bg-surface), var(--bg-surface));
+  background-size: 1px 100%, 1px 100%, 100% 1px, 100% 1px; background-repeat: no-repeat;
+  background-position: 33.333% 0, 66.667% 0, 0 33.333%, 0 66.667%; }
+.edControls { display: grid; gap: 12px; align-content: start; min-inline-size: 0; }
+.edTools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.edOther { position: relative; display: inline-flex; align-items: center; gap: 8px; min-block-size: 34px; padding-inline: 12px;
+  margin-inline-start: auto; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-canvas);
+  color: var(--text-primary); font-size: 14px; font-weight: 500; cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .edOther:hover { box-shadow: var(--elev-1); } }
+.edOther:active { transform: scale(0.97); }
+.edOther:focus-within { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.edOther input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
+.edOtherTouch { min-block-size: 36px; }
+.edOtherTouch::after { content: ""; position: absolute; inset: -8px 0; }
+.edSlider { display: grid; grid-template-columns: auto minmax(64px, auto) 1fr; gap: 8px; align-items: center; min-block-size: 34px;
+  font-size: 14px; color: var(--text-primary); }
+.edSlider svg { color: var(--text-secondary); }
+.edSlider input { inline-size: 100%; min-inline-size: 0; accent-color: var(--accent-primary); }
+.edSliders { display: grid; gap: 8px; padding-block: 2px; }
+.edLooks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 4px 2px; }
+.edLook { display: grid; gap: 4px; justify-items: center; padding: 0; border: 0; background: none; color: var(--text-secondary);
+  font: inherit; font-size: 12px; font-weight: 500; text-align: center; cursor: pointer; }
+.edThumb { position: relative; inline-size: 100%; max-inline-size: 64px; aspect-ratio: 1; border-radius: 10px; overflow: hidden;
+  border: 1px solid var(--border-hairline); background: var(--bg-canvas); box-shadow: var(--elev-1);
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .edLook:hover .edThumb { transform: translateY(-2px); box-shadow: var(--elev-2); } }
+.edLook:active .edThumb { transform: scale(0.97); }
+.edLook:focus-visible { outline: none; }
+.edLook:focus-visible .edThumb { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.edLookOn { color: var(--accent-primary-text); font-weight: 600; }
+.edLookOn .edThumb { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+@container (min-width: 600px) {
+  .editor { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 24px; }
+  .edCrop { inline-size: min(44dvh, 320px); }
+  .edLooks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-height: 700px) { .edStage .hint { display: none; } }
 
 /* the menu's QR window: the code centred, the link under it whole (it wraps, never cut: STRICT SCREEN RULES 14) */
 .qrBox { display: grid; place-items: center; }

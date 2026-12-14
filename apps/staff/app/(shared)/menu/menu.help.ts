@@ -24,6 +24,8 @@ const marks: HelpMark[] = [
   { id: "sign-out" },
   { id: "photo-save", needs: ["manage_menu"] },
   { id: "photo-choose", needs: ["manage_menu"] },
+  { id: "photo-turn", needs: ["manage_menu"] },
+  { id: "photo-look", needs: ["manage_menu"] },
   { id: "photo-remove", needs: ["manage_menu"] },
   { id: "description-languages" },
   { id: "name-languages" },
@@ -49,5 +51,5 @@ export const menuHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("add", 4), q("price", 3), q("out", 2, true), q("photo", 4), q("sections", 4, true), q("notsold", 2), q("extras", 2)],
+  questions: [q("add", 4), q("price", 3), q("out", 2, true), q("photo", 6), q("sections", 4, true), q("notsold", 2), q("extras", 2)],
 };

@@ -103,6 +103,12 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-13, the Menu's photo editor (owner): `ui-sweep.js` on Add photo with a picked 1600×900 photo, both tabs (Looks,
+Adjust), signed in on the development cloud, at 360×600, 375×667, 375×812, 390×844, 430×932, 768×1024, 820×1180, 1024×768,
+1180×820, 1280×800, 1366×600 and 1920×1080 in Arabic, and 360×600, 375×667, 390×844, 768×1024, 1180×820, 1366×600 and
+1920×1080 in English: no fault (at 360×600 and 375×667 the window scrolls inside itself, under 390×844 as rule 15 allows).
+Turned, zoomed, dragged and saved one: a 450×450 WebP matching the preview; removed again. Not checked: light theme, a
+real finger's pinch (pinch was not tried on a device), Safari before 18 (looks hidden).
 2026-12-13, Settings tabs and the Menu's saved notes (owner): `ui-sweep.js` on Settings' four tabs (General, Preferences,
 Currencies, Payments) and the Menu's Saved notes window (four notes, one in Arabic), signed in as Riva's owner on the local
 development cloud, at 390×844, 768×1024, 1280×800 and 1920×1080, in English and Arabic: no fault. Not checked: dark theme.

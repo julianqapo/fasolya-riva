@@ -23,6 +23,7 @@
     "./allowed": "./allowed.ts",
     "./record": "./record.ts",
     "./to-webp": "./to-webp.ts",
+    "./photo-edit": "./photo-edit.ts",
     "./install": "./install.ts",
     "./install-state": "./install-state.tsx",
     "./log-words": "./log-words.ts",

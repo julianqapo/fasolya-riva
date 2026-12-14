@@ -48,8 +48,20 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   On sale (a switch: sold out for today in one tap); under it "Not on sale because" and the reasons, when there are any; Remove and Edit (the product window, where the price is changed too: owner, 2026-12-07, one button, since both opened the same window).
 - **Photos (owner, 2026-11-27, as designed in the studio):** up to 3 square tiles, the main one marked "Main" (the one
   customers see first; the first photo added is the main one), and **+ Photo** while there are fewer than 3. + Photo
-  opens a window: choose a photo from the device (or its camera); it is made at most 1280px and WebP before it is shown
-  and saved (IMAGE SYNC RULE; the bucket refuses anything else). Save photo: add_product_image builds its path, the file
+  opens a window: choose a photo from the device (or its camera); the window then becomes the **photo editor**
+  (owner, 2026-12-13; `menu.photo-edit.tsx`, maths in `shared/ui/photo-edit.ts`):
+  - the photo in the square customers see it in (the customer menu shows photos square): drag to move it, pinch, scroll
+    or slide **Zoom** (1–4×) to come closer; arrow keys and + / - do the same from a keyboard; thirds lines help place the dish;
+  - **Turn left**, **Turn right**, **Mirror**, **Start over**, and **Other photo** to pick a different one;
+  - **Looks** (Original, Warm, Cool, Vivid, Mono, Retro), each a small preview of this photo, or **Adjust**: Light,
+    Contrast and Colour sliders.
+  Why: a photo taken sideways or in a dark kitchen went on the menu as it was, and a customer saw a dish lying on its side.
+  Why square: what the owner frames is exactly what customers see; a free crop would be cut again on their screen.
+  What is saved is exactly what is shown: one matrix places the photo in the preview and on the canvas that is saved.
+  The edit is drawn only at Save, then made at most 1280px and WebP (IMAGE SYNC RULE; the bucket refuses anything else).
+  A browser whose canvas cannot apply a filter (Safari before 18) hides Looks and Adjust and keeps turn and crop. Why: a
+  colour chosen there would not reach the saved photo. Only a new photo is edited; a saved one is removed and added again.
+  On a wide window the square sits beside its tools, on a narrow one over them. Save photo: add_product_image builds its path, the file
   is uploaded there, mark_product_image_uploaded checks it arrived (PHOTO PATH RULE). A failed upload takes its row away
   again, so it never holds one of the 3 places. A tapped photo opens larger with **Remove photo** (red, cannot be
   undone: delete_product_image, then its file). Why: a customer chooses a dish they can see. Example: a new dish with no

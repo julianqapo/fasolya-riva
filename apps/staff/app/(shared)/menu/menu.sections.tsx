@@ -24,6 +24,7 @@ import { UNITS, type MenuProduct, type SaleReason } from "@fasolya/services/menu
 import type { LocalText } from "@fasolya/services/text";
 import { errorKey, type MenuState } from "./menu.logic.ts";
 import styles from "./menu.module.css";
+import { PhotoEditor } from "./menu.photo-edit.tsx";
 import { retryHelps } from "@fasolya/services/errors";
 import { BackLink } from "@fasolya/ui/components/BackLink";
 import { useViewOnly } from "@fasolya/ui/view-only";
@@ -249,21 +250,27 @@ function PhotoStrip({ t, s }: Pick<P, "t" | "s">) {
   );
 }
 
-/** Adding a photo: one picked from this device, shown before it is saved (ADD AND CHANGE IN A WINDOW). */
+/** Adding a photo: one picked from this device, then turned, cropped and coloured in the editor before it is saved
+ *  (ADD AND CHANGE IN A WINDOW; menu.photo-edit.tsx). */
 export function AddPhotoWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const ph = s.photos;
   const a = ph.adding;
   return (
     <Modal help={null} open={a !== null} onClose={ph.closeAdd} icon={ImagePlus} closeLabel={t("close")} origin={a?.from} context={t("title")}
-      title={t("photo.add_title", { name: s.shown ? isolate(s.name(s.shown.name)) : "" })}
+      title={t("photo.add_title", { name: s.shown ? isolate(s.name(s.shown.name)) : "" })} wide
       footer={<div className={styles.actions}><Button variant="primary" touch={touch} loading={ph.busy} disabled={!a?.file}
         data-help="photo-save" onClick={() => void ph.saveAdd()}>{t("photo.save")}</Button></div>}>
       <div className={styles.form}>
-        <p className={styles.hint}>{t("photo.add_hint")}</p>
-        <label className={`${styles.phBig} ${a?.preview ? "" : styles.phPick}`}>
-          {a?.preview ? <img src={a.preview} alt="" /> : <><Icon icon={ImagePlus} /><span>{t("photo.choose")}</span></>}
-          <input type="file" accept="image/*" data-help="photo-choose" aria-label={t("photo.choose")} onChange={(e) => void ph.pickFile(e.target.files?.[0] ?? null)} />
-        </label>
+        {a?.preview && a.size
+          ? <PhotoEditor t={t} src={a.preview} w={a.size.w} h={a.size.h} edit={a.edit} onEdit={ph.editPhoto} touch={touch}
+              onPick={(f) => void ph.pickFile(f)} />
+          : <>
+              <p className={styles.hint}>{t("photo.add_hint")}</p>
+              <label className={`${styles.phBig} ${styles.phPick}`}>
+                <Icon icon={ImagePlus} /><span>{t("photo.choose")}</span>
+                <input type="file" accept="image/*" data-help="photo-choose" aria-label={t("photo.choose")} onChange={(e) => void ph.pickFile(e.target.files?.[0] ?? null)} />
+              </label>
+            </>}
         <Reveal show={!!ph.problem} gap={16}>
           <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{ph.problem ? t(errorKey(ph.problem)) : ""}</p>
         </Reveal>

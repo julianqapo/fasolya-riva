@@ -300,3 +300,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `to-webp.ts` (`toWebp`, `fitSize`): makes a photo the person picked at most 1280px on its long side and WebP,
   lowering its quality until it is under 300 KB (IMAGE SYNC RULE), before it is uploaded. Used by the Menu page's photos.
   Why: a 4 MB phone photo would be refused by the bucket (1 MB, WebP only) and load slowly on a customer's mobile data.
+  `canvasToWebp` does the same for a canvas already at its size (the photo editor's).
+- `photo-edit.ts` (`matrix`, `turn`, `flip`, `pan`, `clamp`, `filterOf`, `canFilter`, `renderEdit`; owner, 2026-12-13): the
+  Menu page's photo editor maths: a quarter turn, a mirror, a square crop with zoom 1–4, a look and light, contrast and
+  colour, drawn into a square of at most 1280px, then `canvasToWebp`. One matrix places the photo in the preview (a CSS
+  transform) and on the saved canvas, so what is saved is what was shown. Tested in `photo-edit.test.ts`.

@@ -1,6 +1,6 @@
 // shared/ui/to-webp.ts — makes a photo the person picked small enough for the menu before it is uploaded (sql/RULES.md,
 // IMAGE SYNC RULE: at most 1280px on its long side, WebP, aimed under 300 KB; the 'products' bucket refuses anything
-// that is not WebP or is over 1 MB). Runs in the browser (a canvas); used by the Menu page.
+// that is not WebP or is over 1 MB). Runs in the browser (a canvas); used by the Menu page (through its photo editor, photo-edit.ts) and the customer's Account photo.
 
 /** The long side and the quality steps tried until the file is under the target. */
 const MAX_SIDE = 1280;
@@ -23,6 +23,12 @@ export async function toWebp(file: Blob): Promise<Blob> {
   canvas.width = w; canvas.height = h;
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, w, h);
   bitmap.close();
+  return canvasToWebp(canvas);
+}
+
+/** A canvas already at its final size, as WebP, lowering the quality until it is under 300 KB (the photo editor draws
+ *  its own canvas, photo-edit.ts). Same codes as toWebp. */
+export async function canvasToWebp(canvas: HTMLCanvasElement): Promise<Blob> {
   let out: Blob | null = null;
   for (const q of [0.82, 0.7, 0.55, 0.4]) {
     out = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", q));
