@@ -115,8 +115,8 @@ username and password your owner gave you."), cross-fading when the tab changes.
 ## Files
 `page.tsx`, `login.logic.ts` (`useLogin`), `login.next.ts` and `login.test.ts`, `login.view.desktop.tsx` /
 `.tablet.tsx` / `.phone.tsx`, `login.view.shared.ts`, `login.sections.tsx` (brand, header, the two steps),
-`login.module.css`, `login.help.ts` (the two tabs, Log in for staff, the eye, Send me a code, Log in, Send the code
-again, Use another email), `i18n/`.
+`login.module.css`, `login.help.ts` (three "How do I …?" questions: log in as the owner, as staff, create my business;
+CLAUDE.md section 7, HELP IS QUESTIONS), `i18n/`.
 
 ## Services
 `useServices().auth.sendOwnerCode`, `verifyOwnerCode` and `signInStaff` (`shared/services/auth.ts`); the session

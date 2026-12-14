@@ -13,7 +13,6 @@ import { billQrText } from "@fasolya/services/bill-qr";
 import { day as dayOf, dayTime, money, word } from "../../format.ts";
 import type { T } from "../../customer-shell.tsx";
 import { visitKey, type HistoryState } from "./history.logic.ts";
-import { historyWindows } from "./history.help.ts";
 import ui from "../../ui.module.css";
 import styles from "./history.module.css";
 
@@ -98,7 +97,7 @@ export function HistoryWindows({ t, lang, s }: Omit<ViewProps, "rtl">) {
   return (
     <>
       <Modal open={s.win === "qr" && !!v} onClose={s.closeWin} title={t("qr")} icon={QrIcon} context={v?.place.name ?? t("title")} closeLabel={t("close")}
-        help={{ of: historyWindows.windows.qr, t }}>
+        help={null}>
         {v && <div className={`${ui.form} ${styles.qr}`}>
           <QrCode text={billQrText(v.place.slug, v.idReservation)} label={t("qr_label", { n: v.idReservation, place: v.place.name })} size={220} />
           <b>{t("bill_n", { n: v.idReservation })} · {money(v.total, v.place.currency, lang)}</b>
@@ -106,7 +105,7 @@ export function HistoryWindows({ t, lang, s }: Omit<ViewProps, "rtl">) {
         </div>}
       </Modal>
       <Modal open={s.win === "days"} onClose={s.closeWin} title={t("days")} icon={CalendarDays} context={t("title")} closeLabel={t("close")}
-        help={{ of: historyWindows.windows.days, t }}
+        help={null}
         footer={<><Button touch data-help="obvious" onClick={s.clearDays}>{t("clear")}</Button>
           <Button touch variant="primary" data-help="days-show" onClick={s.showDays}>{t("show")}</Button></>}>
         <div className={ui.form}>

@@ -28,7 +28,6 @@ import { PAY_NAMES } from "@fasolya/services/settings";
 import { errorKey, fixable, type CorrectionsState } from "./corrections.logic.ts";
 import styles from "./corrections.module.css";
 import { retryHelps } from "@fasolya/services/errors";
-import { correctionsWindows } from "./corrections.help.ts";
 import { BackLink } from "@fasolya/ui/components/BackLink";
 import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField";
 
@@ -259,7 +258,7 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
   const why = <Input label={t("why")} touch={touch} maxLength={500} value={s.form.note} onChange={(e) => s.setForm("note", e.target.value)} />;
   return (
     <>
-      <Modal help={{ of: correctionsWindows.windows.money_back, t }} open={w?.kind === "money_back"} onClose={s.close} title={t("money_back_title", { n: d ? formatNumber(d.id, language) : "" })} icon={Wallet}
+      <Modal help={null} open={w?.kind === "money_back"} onClose={s.close} title={t("money_back_title", { n: d ? formatNumber(d.id, language) : "" })} icon={Wallet}
         context={t("title")} closeLabel={t("close")} origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="money-back-save" onClick={() => void s.saveMoneyBack()}>{t("give_back")}</Button>}>
         {d && (
@@ -279,7 +278,7 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
         )}
       </Modal>
 
-      <Modal help={{ of: correctionsWindows.windows.items_back, t }} open={w?.kind === "items_back"} onClose={s.close} title={t("items_back_title", { n: d ? formatNumber(d.id, language) : "" })} icon={Undo2}
+      <Modal help={null} open={w?.kind === "items_back"} onClose={s.close} title={t("items_back_title", { n: d ? formatNumber(d.id, language) : "" })} icon={Undo2}
         context={t("title")} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="items-back-save" onClick={() => void s.saveItemsBack()}>{t("take_back")}</Button>}>
         {d && (
@@ -312,7 +311,7 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
       </Modal>
 
       {/* an online payment on no bill (0303): only how it went back is asked; the amount, provider and bill are the cloud's */}
-      <Modal help={{ of: correctionsWindows.windows.give_back, t }} open={w?.kind === "give_back"} onClose={s.close}
+      <Modal help={null} open={w?.kind === "give_back"} onClose={s.close}
         title={t("late.window_title", { amount: w?.kind === "give_back" ? lateMoney(s, w.pay, language) : "" })} icon={Wallet}
         context={t("late.title")} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="give-back-save" onClick={() => void s.saveGiveBack()}>{t("late.save")}</Button>}>
@@ -333,7 +332,7 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
         )}
       </Modal>
 
-      <Modal help={{ of: correctionsWindows.windows.fix, t }} open={!!fix} onClose={s.close} title={t("fix_title", { n: d ? formatNumber(d.id, language) : "" })} icon={RotateCcw} context={t("title")}
+      <Modal help={null} open={!!fix} onClose={s.close} title={t("fix_title", { n: d ? formatNumber(d.id, language) : "" })} icon={RotateCcw} context={t("title")}
         closeLabel={t("close")} origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="fix-save" onClick={() => void s.saveFix()}>{t("fix_it")}</Button>}>
         {fix && (

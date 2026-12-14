@@ -343,14 +343,14 @@ Define all motion in one file (`motion.ts` plus CSS variables). Nothing may use 
 Goal: anyone can use the app with no training.
 - Every page has a question-mark (?) button in the same position: the last thing in the page's top bar, at its reading
   end (CLAUDE.md section 7, HELP AT THE END OF THE TOP BAR).
-- It opens a help modal with only what matters (CLAUDE.md section 7, ONLY WHAT MATTERS): the purpose in one line, at most 3 steps, at most 2 things good to know, and the page's buttons folded behind one row.
-- Inside it, each specific action opens a sub-modal with a detailed explanation.
-- Every window has its own `?` before Close, explaining only that window; the page's `?` explains only the page (CLAUDE.md section 7, EVERY WINDOW EXPLAINS ITSELF). A help window shows no question mark: its icon is an open book.
+- It opens the page's "How do I …?" questions in the `HelpPanel` (CLAUDE.md section 7, HELP IS QUESTIONS; replaced 2026-12-13: a help modal with the purpose, 3 steps, 2 notes and the page's buttons folded behind one row).
+- Inside it, each question opens alone: its ordered steps and Back.
+- A window drawn by a shared part (the customer menu's note, delivery and photos, the frame, the error windows) has its own `?` before Close, explaining only that window; a page's own windows have none, since its questions walk through them (CLAUDE.md section 7, EVERY WINDOW EXPLAINS ITSELF). A help window shows no question mark: its icon is an open book.
 - **Every button on every screen must be explained**, except a plain one (Cancel, Save, Copy link, picking from a list), marked `data-help="obvious"` (CLAUDE.md section 7, PLAIN BUTTONS NEED NO HELP). Each button gets a short plain-language label, a tooltip or long-press hint that says what it does, and an entry in the page's help. Buttons that cannot be undone (delete, void, refund, close day) show a clear warning before they run.
 - Use a `HelpEntry` content structure, typed in TypeScript, with fields `id`, `title`, `summary`, `steps[]`, `warnings[]` and `relatedActions[]`. Each button references a `HelpEntry` id.
 - Add a build-time check (a script or test) that fails if any button lacks a help entry, or if any help entry is missing a translation in any of the four languages. (Built: `shared/ui/help-check.test.ts`, run by `npm run check` before every commit; CLAUDE.md section 7.)
 - All help text uses short, simple sentences, written for a non-technical person.
-- A page whose help is questions (Expenses first; CLAUDE.md section 7, HELP IS QUESTIONS) shows "How do I …?" with ordered
+- Every page's help is questions (since 2026-12-13, every page of every app; CLAUDE.md section 7, HELP IS QUESTIONS): it shows "How do I …?" with ordered
   steps in the `HelpPanel` instead: a question opens alone with Back (the list slides out, its steps slide in). It never
   blocks the page, is dragged and resized from every edge and corner (on a phone, a bottom sheet whose top edge sets its
   height), and opens again where and as big as it was left. A window opened beside it: both glide (0.42s, ease in-out,

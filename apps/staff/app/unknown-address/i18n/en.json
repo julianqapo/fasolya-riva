@@ -7,8 +7,7 @@
   "website": "Go to fasolya.com",
   "help.title": "Help: Page not found",
   "help.purpose": "This address does not open any Fasolya app.",
-  "help.step.1": "Check the address for a typing mistake, then open it again.",
-  "help.step.2": "Or tap Go to fasolya.com and choose your app there.",
-  "help.website.summary": "Opens Fasolya's website, which links to every app.",
-  "help.website.step.1": "Owners and staff choose their business type; customers choose the customer app."
+  "help.q.open": "How do I reach my Fasolya app?",
+  "help.q.open.1": "Check the address for a typing mistake, then open it again.",
+  "help.q.open.2": "Or tap Go to fasolya.com and choose your app there."
 }

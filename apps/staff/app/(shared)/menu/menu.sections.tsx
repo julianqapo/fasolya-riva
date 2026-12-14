@@ -25,7 +25,6 @@ import type { LocalText } from "@fasolya/services/text";
 import { errorKey, type MenuState } from "./menu.logic.ts";
 import styles from "./menu.module.css";
 import { retryHelps } from "@fasolya/services/errors";
-import { menuWindows } from "./menu.help.ts";
 import { BackLink } from "@fasolya/ui/components/BackLink";
 import { useViewOnly } from "@fasolya/ui/view-only";
 import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField";
@@ -255,7 +254,7 @@ export function AddPhotoWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const ph = s.photos;
   const a = ph.adding;
   return (
-    <Modal help={{ of: menuWindows.windows.photo_add, t }} open={a !== null} onClose={ph.closeAdd} icon={ImagePlus} closeLabel={t("close")} origin={a?.from} context={t("title")}
+    <Modal help={null} open={a !== null} onClose={ph.closeAdd} icon={ImagePlus} closeLabel={t("close")} origin={a?.from} context={t("title")}
       title={t("photo.add_title", { name: s.shown ? isolate(s.name(s.shown.name)) : "" })}
       footer={<div className={styles.actions}><Button variant="primary" touch={touch} loading={ph.busy} disabled={!a?.file}
         data-help="photo-save" onClick={() => void ph.saveAdd()}>{t("photo.save")}</Button></div>}>
@@ -278,7 +277,7 @@ export function PhotoWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const ph = s.photos;
   const v = ph.viewing;
   return (
-    <Modal help={{ of: menuWindows.windows.photo, t }} open={v !== null} onClose={ph.closeView} icon={ImagePlus} closeLabel={t("close")} origin={v?.from} context={t("title")}
+    <Modal help={null} open={v !== null} onClose={ph.closeView} icon={ImagePlus} closeLabel={t("close")} origin={v?.from} context={t("title")}
       title={t("photo.title", { name: s.shown ? isolate(s.name(s.shown.name)) : "" })}
       footer={<div className={styles.actions}><Button variant="danger" touch={touch} loading={ph.busy} data-help="photo-remove"
         onClick={() => void ph.remove()}><Icon icon={Trash2} />{t("photo.remove")}</Button></div>}>
@@ -388,7 +387,7 @@ export function ProductActions({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
  *  page keeps the products in view; a sheet from the bottom on a phone, with Save under the thumb. */
 export function ProductWindow({ t, language, s, touch }: P) {
   return (
-    <Modal help={{ of: menuWindows.windows.product, t }} open={s.editing !== null} onClose={s.closeProduct} title={editorTitle(t, s)} icon={s.form.isPrepared ? ChefHat : Package}
+    <Modal help={null} open={s.editing !== null} onClose={s.closeProduct} title={editorTitle(t, s)} icon={s.form.isPrepared ? ChefHat : Package}
       context={t("title")} closeLabel={t("close")} footer={<ProductActions t={t} s={s} touch={touch} />}>
       <ProductFields t={t} language={language} s={s} touch={touch} />
     </Modal>
@@ -400,7 +399,7 @@ export function SectionModal({ t, language, s, touch }: P) {
   const f = s.sectionForm;
   const existing = f?.id != null ? s.sections.find((x) => x.id === f.id) ?? null : null;
   return (
-    <Modal help={{ of: menuWindows.windows.section, t }} open={f !== null} onClose={s.closeSection} title={t(existing ? "section.edit" : "section.add")} icon={FolderPlus}
+    <Modal help={null} open={f !== null} onClose={s.closeSection} title={t(existing ? "section.edit" : "section.add")} icon={FolderPlus}
       context={t("sections.title")} closeLabel={t("close")} origin={f?.from} back={{ label: t("back"), onBack: s.closeSection }}
       footer={<div className={styles.actions}>
         {existing && (
@@ -428,7 +427,7 @@ export function SectionModal({ t, language, s, touch }: P) {
  *  section window, with Back to this list), and Add section makes a new one. */
 export function SectionsWindow({ t, language, s, touch }: P) {
   return (
-    <Modal help={{ of: menuWindows.windows.sections, t }} open={s.sectionsOpen} onClose={s.closeSections} title={t("sections.title")} icon={FolderCog}
+    <Modal help={null} open={s.sectionsOpen} onClose={s.closeSections} title={t("sections.title")} icon={FolderCog}
       context={t("title")} closeLabel={t("close")} origin={s.sectionsFrom}
       footer={<div className={styles.actions}>
         <Button variant="primary" touch={touch} data-help="section-add" onClick={(e) => s.openSection(null, e.currentTarget.getBoundingClientRect())}>
@@ -454,7 +453,7 @@ export function SectionsWindow({ t, language, s, touch }: P) {
 export function RemoveModal({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const r = s.removing;
   return (
-    <Modal help={{ of: menuWindows.windows.remove, t }} open={r !== null} onClose={s.cancelRemove} title={t("remove.title", { name: isolate(s.removingName) })} icon={Trash2} tone="danger"
+    <Modal help={null} open={r !== null} onClose={s.cancelRemove} title={t("remove.title", { name: isolate(s.removingName) })} icon={Trash2} tone="danger"
       context={t("title")} closeLabel={t("close")} origin={r?.from}
       footer={<div className={styles.actions}>
         <Button touch={touch} data-help="obvious" onClick={s.cancelRemove}>{t("cancel")}</Button>
@@ -475,7 +474,7 @@ export function RemoveModal({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
  *  code as an image to print for the tables or the window. Always dark squares on a light card (QrCode), in both themes. */
 export function QrWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   return (
-    <Modal help={{ of: menuWindows.windows.qr, t }} open={s.qrOpen} onClose={s.closeQr} title={t("qr.title")} icon={QrIcon}
+    <Modal help={null} open={s.qrOpen} onClose={s.closeQr} title={t("qr.title")} icon={QrIcon}
       context={t("title")} closeLabel={t("close")} origin={s.qrFrom}
       footer={<div className={styles.actions}>
         <Button touch={touch} viewOnlyOk data-help="obvious" onClick={() => s.copyMenuLink()}><Icon icon={Copy} />{t("qr.copy")}</Button>
@@ -495,7 +494,7 @@ export function QrWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
 export function NotesWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const viewOnly = useViewOnly();   // a hybrid business on its cloud address changes nothing (shared/ui/view-only.ts)
   return (
-    <Modal help={{ of: menuWindows.windows.notes, t }} open={s.notesOpen} onClose={s.closeNotes} title={t("notes.title")} icon={MessageSquareText}
+    <Modal help={null} open={s.notesOpen} onClose={s.closeNotes} title={t("notes.title")} icon={MessageSquareText}
       context={t("title")} closeLabel={t("close")} origin={s.notesFrom}>
       <div className={styles.form}>
         {s.notes === null ? (s.noteError ? null : <Skeleton height={40} radius={10} />)

@@ -22,7 +22,6 @@ import { pickText } from "@fasolya/services/text";
 import { errorKey, type PrinterRow, type PrintersState } from "./printers.logic.ts";
 import styles from "./printers.module.css";
 import { retryHelps } from "@fasolya/services/errors";
-import { printersWindows } from "./printers.help.ts";
 import { BackLink } from "@fasolya/ui/components/BackLink";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -163,7 +162,7 @@ export function PrinterDetail({ t, language, s, touch, back }: P & { back?: { rt
 export function NameWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const w = s.naming;
   return (
-    <Modal help={{ of: printersWindows.windows.name, t }} open={!!w} onClose={s.closeName} title={w ? t(w.row.id === null ? "name_title" : "name_paper") : ""} icon={w?.row.id === null ? Printer : Pencil}
+    <Modal help={null} open={!!w} onClose={s.closeName} title={w ? t(w.row.id === null ? "name_title" : "name_paper") : ""} icon={w?.row.id === null ? Printer : Pencil}
       context={w ? `${t("title")} · ${isolate(w.row.name)}` : ""} closeLabel={t("close")} origin={w?.from}
       footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveName()}>{t("save")}</Button>}>
       <div className={styles.form}>
@@ -182,7 +181,7 @@ export function NameWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
 export function ForgetWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const w = s.forgetting;
   return (
-    <Modal help={{ of: printersWindows.windows.forget, t }} open={!!w} onClose={s.closeForget} tone="danger" title={w ? t("forget_title", { printer: w.row.name }) : ""} icon={Trash2} context={t("title")}
+    <Modal help={null} open={!!w} onClose={s.closeForget} tone="danger" title={w ? t("forget_title", { printer: w.row.name }) : ""} icon={Trash2} context={t("title")}
       closeLabel={t("close")} origin={w?.from}
       footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="forget-confirm" onClick={() => void s.forget()}>{t("forget")}</Button>}>
       <div className={styles.form}>

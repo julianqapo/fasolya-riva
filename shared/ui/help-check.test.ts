@@ -225,7 +225,7 @@ test("every window has its own help, and its help explains every button in it", 
       }
     }
   }
-  assert.ok(used.size >= 10, "windows with help are found");
+  assert.ok(used.size >= 4, `windows with help are found (${used.size})`);   // since 2026-12-13 only the shared windows (menu, frame) keep their own help
   for (const [k, w] of used) {
     for (const e of w.help.buttons) assert.ok(w.ids.has(e.id), `${k}: "${e.id}" explains a button that is not in this window`);
     const dir = dirname(w.file);

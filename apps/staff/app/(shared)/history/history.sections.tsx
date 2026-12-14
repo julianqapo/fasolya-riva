@@ -28,7 +28,6 @@ import { retryHelps } from "@fasolya/services/errors";
 import { BackLink } from "@fasolya/ui/components/BackLink";
 import { SearchField } from "@fasolya/ui/components/SearchField";
 import { errorKey, type HistoryState } from "./history.logic.ts";
-import { historyWindows } from "./history.help.ts";
 import styles from "./history.module.css";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -232,7 +231,7 @@ export function FiltersWindow({ t, language, s, touch }: P) {
   const dishes = [...s.dishes].sort((a, b) => pickText(a.name, language).localeCompare(pickText(b.name, language), language))
     .map((p) => ({ value: String(p.id), label: pickText(p.name, language) }));
   return (
-    <Modal help={{ of: historyWindows.windows.filters, t }} open={s.win} onClose={s.closeFilters} title={t("filters")} icon={SlidersHorizontal}
+    <Modal help={null} open={s.win} onClose={s.closeFilters} title={t("filters")} icon={SlidersHorizontal}
       context={t("title")} closeLabel={t("close")} origin={s.origin}
       footer={<>
         <Button touch={touch} data-help="obvious" onClick={s.resetDraft}>{t("clear")}</Button>
@@ -287,7 +286,7 @@ export function ScanWindow({ t, s, touch }: P) {
     return () => { live = false; clearTimeout(timer); close(); };
   }, [s.scanning]);
   return (
-    <Modal help={{ of: historyWindows.windows.scan, t }} open={s.scanning} onClose={s.closeScan} title={t("scan.title")} icon={ScanLine}
+    <Modal help={null} open={s.scanning} onClose={s.closeScan} title={t("scan.title")} icon={ScanLine}
       context={t("title")} closeLabel={t("close")}
       footer={<Button touch={touch} data-help="obvious" onClick={s.closeScan}>{t("cancel")}</Button>}>
       <div className={styles.form}>

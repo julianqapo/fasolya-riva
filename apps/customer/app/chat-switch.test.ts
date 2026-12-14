@@ -9,15 +9,14 @@ import { readFileSync } from "node:fs";
 const TABLE = "apps/customer/app/[slug]/(restaurant)/table";
 const ACCOUNT = "apps/customer/app/account";
 const read = (f: string) => readFileSync(f, "utf8");
-const KEYS = ["chat_on", "chat_on.hint_on", "chat_on.hint_off", "chat_turned_on", "chat_turned_off",
-  "help.chat-switch.summary", "help.chat-switch.step.1"];
+const KEYS = ["chat_on", "chat_on.hint_on", "chat_on.hint_off", "chat_turned_on", "chat_turned_off"];
 
 test("the table's Chat tab and Account both draw the switch, with its help, through set_enable_chat", () => {
   for (const dir of [TABLE, ACCOUNT]) {
     const name = dir === TABLE ? "table" : "account";
     assert.match(read(`${dir}/${name}.sections.tsx`), /<Switch data-help="chat-switch"/, `${name} draws the switch`);
     assert.match(read(`${dir}/${name}.logic.ts`), /account\.setChat\(on\)/, `${name} calls set_enable_chat`);
-    assert.match(read(`${dir}/${name}.help.ts`), /b\("chat-switch", "chat_on"\)/, `${name} explains the switch`);
+    assert.match(read(`${dir}/${name}.help.ts`), /\{ id: "chat-switch" \}/, `${name} marks the switch`);   // its help: the page's questions (HELP IS QUESTIONS)
   }
 });
 

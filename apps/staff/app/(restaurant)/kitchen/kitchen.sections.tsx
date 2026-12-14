@@ -11,7 +11,6 @@ import { Switch } from "@fasolya/ui/components/Switch";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { FLASH_SECONDS } from "./kitchen.alert.ts";
-import { kitchenWindows } from "./kitchen.help.ts";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
@@ -146,7 +145,7 @@ export function Flash({ s }: Pick<P, "s">) {
 export function AlertWindow({ t, language, s, touch }: P) {
   const a = s.alert;
   return (
-    <Modal help={{ of: kitchenWindows.windows.alert, t }} open={s.alertWindow !== false} onClose={s.closeAlert} title={t("alert.title")}
+    <Modal help={null} open={s.alertWindow !== false} onClose={s.closeAlert} title={t("alert.title")}
       icon={BellRing} context={t("title")} closeLabel={t("close")} origin={s.alertWindow || null}
       footer={<div className={styles.windowActions}>
         <Button variant="primary" touch={touch} data-help="kitchen-alert-test" viewOnlyOk onClick={() => s.tryAlert()}>{t("alert.test")}</Button>

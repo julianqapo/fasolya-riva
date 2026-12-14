@@ -109,7 +109,7 @@ even when the shop is offline; nothing touches money or stock until someone insi
 error codes), `online-orders.view.desktop.tsx` / `.tablet.tsx` / `.phone.tsx`, `online-orders.view.shared.tsx` (the
 open order's panel), `online-orders.sections.tsx` (list, order, actions, reject window), `online-orders.approved.ts`
 (`useApproved`: paging, next step, cancel) and `online-orders.approved.tsx` (its table, list, detail and cancel window), `online-orders.module.css`,
-`online-orders.help.ts` (every button, with warnings for Approve and Reject), `i18n/`.
+`online-orders.help.ts` ("How do I …?" questions and every button's mark; CLAUDE.md section 7, HELP IS QUESTIONS), `i18n/`.
 
 ## Services, functions, tables
 - `useServices().db.onlineOrders` (`shared/services/online-orders.ts`): `listWaiting`, `approve`, `watch`, `approved`,

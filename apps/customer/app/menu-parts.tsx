@@ -5,7 +5,7 @@
 // slide on top, name and price), its amount (+, then − 2 +), the big view of its photos (PhotoWindow, sliding with photo-parts.tsx), the order card with each dish's note for the kitchen
 // and its window, a delivery's phone and address (chosen by the customer in their windows, never picked for them), the
 // phone's floating bar.
-// Props in, callbacks out; no data access. Their words: the app dictionary app/i18n/ (withMenu); their help: menuHelp (menu-help.ts).
+// Props in, callbacks out; no data access. Their words: the app dictionary app/i18n/ (withMenu); their buttons' marks: each page's help.ts; their windows' help: menuWindows (menu-help.ts).
 import { useId, useRef } from "react";
 import { AnimatePresence, m } from "motion/react";
 import { Reveal } from "@fasolya/ui/components/Reveal";

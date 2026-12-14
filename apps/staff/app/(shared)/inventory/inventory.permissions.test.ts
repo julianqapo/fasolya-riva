@@ -31,10 +31,11 @@ test("each button that changes stock is faded without its own permission", () =>
   }
 });
 
-test("each of those buttons' help says which permission it needs", () => {
+// since 2026-12-13 a button's help is only its mark (HELP IS QUESTIONS): the page's "Your login can't" line names it from there
+test("each of those buttons' help mark says which permission it needs", () => {
   const src = read("inventory.help.ts");
   for (const [id, need] of Object.entries(NEEDS)) {
     const entry = src.match(new RegExp(`\\{ id: "${id}",[^}]*\\}`))?.[0] ?? "";
-    assert.match(entry, new RegExp(`"help\\.needs\\.${CODE[need]}"`), `${id}'s help names ${CODE[need]}`);
+    assert.match(entry, new RegExp(`needs: \\[[^\\]]*"${CODE[need]}"`), `${id}'s mark names ${CODE[need]}`);
   }
 });

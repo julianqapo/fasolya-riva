@@ -21,7 +21,6 @@ import { invoiceLeft } from "@fasolya/services/suppliers";
 import type { SuppliersState } from "./suppliers.logic.ts";
 import styles from "./suppliers.module.css";
 import { retryHelps } from "@fasolya/services/errors";
-import { suppliersWindows } from "./suppliers.help.ts";
 import { BackLink } from "@fasolya/ui/components/BackLink";
 import { useTapKey } from "@fasolya/ui/allowed";
 
@@ -160,7 +159,7 @@ export function SupplierDetail({ t, language, s, touch, back }: P & { back?: { r
  *  Discount, Pay and Receive stock open their own windows over it. */
 export function InvoiceWindow({ t, language, s, touch }: P) {
   return (
-    <Modal help={{ of: suppliersWindows.windows.invoice, t }} open={s.pickedInvoice !== null} onClose={s.closeInvoice} wide icon={FileText} closeLabel={t("close")}
+    <Modal help={null} open={s.pickedInvoice !== null} onClose={s.closeInvoice} wide icon={FileText} closeLabel={t("close")}
       title={s.inv ? t("invoice", { n: formatNumber(s.inv.number, language) }) : t("invoice_title")} context={s.current?.name ?? t("title")}
       footer={<InvoiceActions t={t} s={s} touch={touch} />}>
       <InvoiceDetail t={t} language={language} s={s} touch={touch} />

@@ -22,7 +22,6 @@ import { pickText } from "@fasolya/services/text";
 import { errorKey, type OnlineOrdersState } from "./online-orders.logic.ts";
 import styles from "./online-orders.module.css";
 import { retryHelps } from "@fasolya/services/errors";
-import { onlineOrdersWindows } from "./online-orders.help.ts";
 import { BackLink } from "@fasolya/ui/components/BackLink";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -197,7 +196,7 @@ const QUICK = ["quick.closed", "quick.busy", "quick.out", "quick.far"];
 export function RejectModal({ t, s, touch }: Omit<P, "language">) {
   const o = s.orders.find((x) => x.orderGroup === s.rejecting?.group);
   return (
-    <Modal help={{ of: onlineOrdersWindows.windows.reject, t }} open={s.rejecting !== null} onClose={s.closeReject} title={t("reject.title", { name: nameOf(t, o?.customerName ?? "") })}
+    <Modal help={null} open={s.rejecting !== null} onClose={s.closeReject} title={t("reject.title", { name: nameOf(t, o?.customerName ?? "") })}
       icon={TriangleAlert} tone="danger" context={t("title")} closeLabel={t("close")} origin={s.rejecting?.from}
       footer={<>
         <Button touch={touch} onClick={s.closeReject} data-help="obvious">{t("cancel")}</Button>

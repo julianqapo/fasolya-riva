@@ -21,7 +21,6 @@ import type { Permission, StaffMember } from "@fasolya/services/staff";
 import { GROUPS, errorKey, type StaffState } from "./staff.logic.ts";
 import styles from "./staff.module.css";
 import { retryHelps } from "@fasolya/services/errors";
-import { staffWindows } from "./staff.help.ts";
 import { BackLink } from "@fasolya/ui/components/BackLink";
 import { useTapKey } from "@fasolya/ui/allowed";
 
@@ -135,7 +134,7 @@ export function StaffWindows({ t, s, touch }: P) {
   const rm = w?.kind === "remove" ? w : null;
   return (
     <>
-      <Modal help={{ of: staffWindows.windows.person, t }} open={!!pw} onClose={s.close} title={pw?.person ? t("edit_title", { name: nameOf(t, pw.person) }) : t("add")} icon={pw?.person ? Pencil : UserPlus}
+      <Modal help={null} open={!!pw} onClose={s.close} title={pw?.person ? t("edit_title", { name: nameOf(t, pw.person) }) : t("add")} icon={pw?.person ? Pencil : UserPlus}
         context={t("title")} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.savePerson()}>
           {t(pw?.person ? "save" : "add_person")}</Button>}>
@@ -153,7 +152,7 @@ export function StaffWindows({ t, s, touch }: P) {
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
-      <Modal help={{ of: staffWindows.windows.remove, t }} open={!!rm} onClose={s.close} tone="danger" title={rm ? t("remove_title", { name: nameOf(t, rm.person) }) : ""} icon={UserMinus}
+      <Modal help={null} open={!!rm} onClose={s.close} tone="danger" title={rm ? t("remove_title", { name: nameOf(t, rm.person) }) : ""} icon={UserMinus}
         context={t("title")} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="person-remove-confirm" onClick={() => void s.savePerson(true)}>
           <Icon icon={Trash2} />{t("remove")}</Button>}>

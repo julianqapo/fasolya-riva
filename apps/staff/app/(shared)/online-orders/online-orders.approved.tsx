@@ -21,7 +21,6 @@ import { nextStep, type ApprovedOrder } from "@fasolya/services/online-orders";
 import { errorKey, type OnlineOrdersState } from "./online-orders.logic.ts";
 import styles from "./online-orders.module.css";
 import { retryHelps } from "@fasolya/services/errors";
-import { onlineOrdersWindows } from "./online-orders.help.ts";
 import { BackLink } from "@fasolya/ui/components/BackLink";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -150,7 +149,7 @@ export function CancelOrderWindow({ t, language, s, touch }: P & { touch: boolea
   const a = s.approved;
   const c = a.cancelling;
   return (
-    <Modal help={{ of: onlineOrdersWindows.windows.cancel, t }} open={!!c} onClose={a.closeCancel} tone="danger" icon={Ban} closeLabel={t("close")} origin={c?.from}
+    <Modal help={null} open={!!c} onClose={a.closeCancel} tone="danger" icon={Ban} closeLabel={t("close")} origin={c?.from}
       title={c ? t("approved.cancel_title", { n: formatNumber(c.order.idBill, language) }) : ""} context={t("title")}
       footer={<Button variant="danger" touch={touch} loading={a.busy} data-help="order-cancel-save" onClick={() => void a.cancel()}>{t("approved.cancel")}</Button>}>
       <div className={styles.form}>

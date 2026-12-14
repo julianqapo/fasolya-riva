@@ -1,42 +1,50 @@
-// apps/customer/app/account/account.help.ts — the help of Account and of every button on it and in its windows
-// (CLAUDE.md section 7).
-import type { PageHelp } from "@fasolya/ui/help";
-import { frameHelp } from "../frame-help.ts";
+// apps/customer/app/account/account.help.ts — the help of this page (account): how-to questions, each with its steps in
+// order (CLAUDE.md section 7, HELP IS QUESTIONS; owner, 2026-12-13). Its panel stays open while the person works
+// (HelpPanel.tsx), so the page's own windows have no "?" of their own. Each button keeps only its mark: its id.
+import type { HelpMark, PageHelp } from "@fasolya/ui/help";
 
-const b = (id: string, title: string, steps = 1, warn = false) => ({ id, title, summary: `help.${id}.summary`,
-  steps: Array.from({ length: steps }, (_, i) => `help.${id}.step.${i + 1}`), ...(warn ? { warnings: [`help.${id}.warning`] } : {}) });
+const marks: HelpMark[] = [
+  { id: "profile" },
+  { id: "theme" },
+  { id: "language" },
+  { id: "push" },
+  { id: "install" },
+  { id: "phones" },
+  { id: "addresses" },
+  { id: "debts" },
+  { id: "blocks" },
+  { id: "passkeys" },
+  { id: "add-email" },
+  { id: "delete-account" },
+  { id: "log-out" },
+  { id: "tabs" },
+  { id: "sidebar" },
+  { id: "brand" },
+  { id: "back" },
+  { id: "scan" },
+  { id: "bell" },
+  { id: "alert" },
+  { id: "alert-phone" },
+  { id: "add-phone" },
+  { id: "add-address" },
+  { id: "confirm-debt" },
+  { id: "deny-debt" },
+  { id: "chat-switch" },
+  { id: "delete-sure" },
+  { id: "add-passkey" },
+  { id: "send-email-code" },
+  { id: "confirm-email" },
+];
 
-/** A window's help: its title, one line on what it is for, its steps, and only the buttons inside it. */
-const win = (name: string, steps: number, buttons: ReturnType<typeof b>[]) => ({ page: `account/${name}`, title: `help.win.${name}.title`,
-  purpose: `help.win.${name}.purpose`, steps: Array.from({ length: steps }, (_, i) => `help.win.${name}.step.${i + 1}`), notes: [], buttons });
-
-/** Account's windows, each explaining only itself from its own "?" (owner, 2026-12-08). */
-export const accountWindows = {
-  windows: {
-    profile: win("profile", 2, []),
-    name: win("name", 1, []),
-    language: win("language", 1, []),
-    phones: win("phones", 1, [b("add-phone", "add_phone")]),
-    addresses: win("addresses", 1, [b("add-address", "add_address")]),
-    debts: win("debts", 1, [b("confirm-debt", "confirm", 1, true), b("deny-debt", "deny")]),
-    blocks: win("blocks", 2, [b("chat-switch", "chat_on")]),
-    delete: win("delete", 2, [b("delete-sure", "delete.sure"), b("delete-account", "delete_account", 2, true)]),
-    passkeys: win("passkeys", 2, [b("add-passkey", "add_passkey")]),
-    email: win("email", 2, [b("send-email-code", "send_code"), b("confirm-email", "add_email", 1, true)]),
-  },
-};
+const q = (name: string, steps: number, warning = false) => ({ q: `help.q.${name}`,
+  steps: Array.from({ length: steps }, (_, i) => `help.q.${name}.${i + 1}`), ...(warning ? { warning: `help.q.${name}.warning` } : {}) });
 
 export const accountHelp: PageHelp = {
   page: "account",
   title: "help.title",
   purpose: "help.purpose",
-  steps: ["help.step.1", "help.step.2", "help.step.3"],
+  steps: [],
   notes: [],
-  buttons: [
-    b("profile", "your_profile"), b("theme", "theme"), b("language", "language"), b("push", "push.label"), b("install", "install"),
-    b("phones", "phones"), b("addresses", "addresses"), b("debts", "debts"), b("blocks", "chats"), b("passkeys", "passkeys"), b("add-email", "add_email"),
-    b("delete-account", "delete_account", 2, true), b("log-out", "log_out"),
-    ...frameHelp,
-  ],
-  windows: accountWindows.windows,
+  buttons: marks,
+  questions: [q("profile", 3), q("delivery", 2), q("debts", 2, true), q("signin", 3), q("choices", 3), q("delete", 3, true)],
 };

@@ -107,8 +107,8 @@ visits** (Google Analytics: which page, which device, roughly where from; no ads
 Switzerland; a cookie elsewhere, Visitor counts above); **Your choice** (Google's opt-out add-on, and support@fasolya.com).
 - **Its own address:** `fasolya.com/#privacy` (and `/en/#privacy`, …) opens it at once, and the address follows the window
   as it opens and closes. Why: Google's Analytics terms ask the site to post what it counts, and a link must lead to it.
-- **A window, not a page:** it reuses the shared `Modal` and the page's frame, so it is checked like every window (its own
-  `?`, every size). Its two links are plain (`obvious`), so its help is only what it is for.
+- **A window, not a page:** it reuses the shared `Modal` and the page's frame, so it is checked like every window (every
+  size). Its two links are plain (`obvious`); the page's question "read about privacy" leads to it (HELP IS QUESTIONS).
 - **Only what is true of the website:** the staff and customer apps are not described here. When this changes (a form, a
   new tool from another company), the window changes in the same change.
 

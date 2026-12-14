@@ -19,7 +19,6 @@ import { AddressFields, PhoneFields } from "../contact-parts.tsx";
 import { day, money, word } from "../format.ts";
 import type { T } from "../customer-shell.tsx";
 import type { AccountState } from "./account.logic.ts";
-import { accountWindows } from "./account.help.ts";
 import ui from "../ui.module.css";
 import styles from "./account.module.css";
 
@@ -120,7 +119,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
   const close = t("close");
   return (
     <>
-      <Modal open={s.win === "profile"} onClose={s.close} title={t("your_profile")} icon={UserRound} context={t("title")} closeLabel={close} help={{ of: accountWindows.windows.profile, t }}
+      <Modal open={s.win === "profile"} onClose={s.close} title={t("your_profile")} icon={UserRound} context={t("title")} closeLabel={close} help={null}
         footer={<>{me.photoChoice !== "none" && <Button touch data-help="obvious" loading={s.busy} onClick={() => void s.setPhoto("none")}>{t("remove_photo")}</Button>}
           <Button touch variant="primary" data-help="obvious" onClick={() => file.current?.click()}>{t("choose_photo")}</Button></>}>
         <div className={ui.form}>
@@ -139,7 +138,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         </div>
       </Modal>
 
-      <Modal open={s.win === "name"} onClose={s.close} title={t("name_title")} icon={UserRound} context={t("your_profile")} closeLabel={close} help={{ of: accountWindows.windows.name, t }}
+      <Modal open={s.win === "name"} onClose={s.close} title={t("name_title")} icon={UserRound} context={t("your_profile")} closeLabel={close} help={null}
         back={{ label: t("your_profile"), onBack: () => s.open("profile") }}
         footer={<Button touch variant="primary" data-help="obvious" loading={s.busy} onClick={() => void s.saveProfile()}>{t("save")}</Button>}>
         <div className={ui.form}>
@@ -150,7 +149,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         </div>
       </Modal>
 
-      <Modal open={s.win === "language"} onClose={s.close} title={t("language")} icon={Globe} context={t("title")} closeLabel={close} help={{ of: accountWindows.windows.language, t }}>
+      <Modal open={s.win === "language"} onClose={s.close} title={t("language")} icon={Globe} context={t("title")} closeLabel={close} help={null}>
         <div className={ui.inset}>
           {(Object.keys(LANGUAGES) as Language[]).map((l) => (
             <button key={l} type="button" className={`${ui.row} ${l === lang ? ui.sel : ""}`} data-help="obvious" onClick={() => s.setLanguage(l)}>
@@ -160,7 +159,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         </div>
       </Modal>
 
-      <Modal open={s.win === "phones"} onClose={s.close} title={t("phones")} icon={Phone} context={t("title")} closeLabel={close} help={{ of: accountWindows.windows.phones, t }}
+      <Modal open={s.win === "phones"} onClose={s.close} title={t("phones")} icon={Phone} context={t("title")} closeLabel={close} help={null}
         footer={<Button touch variant="primary" data-help="add-phone" loading={s.busy} onClick={() => void s.addPhone()}>{t("add_phone")}</Button>}>
         <div className={ui.form}>
         {s.contacts.length > 0 && <div className={ui.inset}>
@@ -174,7 +173,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         </div>
       </Modal>
 
-      <Modal open={s.win === "addresses"} onClose={s.close} title={t("addresses")} icon={MapPin} context={t("title")} closeLabel={close} help={{ of: accountWindows.windows.addresses, t }} wide
+      <Modal open={s.win === "addresses"} onClose={s.close} title={t("addresses")} icon={MapPin} context={t("title")} closeLabel={close} help={null} wide
         footer={<Button touch variant="primary" data-help="add-address" loading={s.busy} onClick={() => void s.addAddress()}>{t("add_address")}</Button>}>
         <div className={ui.form}>
         {s.addresses.length > 0 && <div className={ui.inset}>
@@ -188,7 +187,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         </div>
       </Modal>
 
-      <Modal open={s.win === "debts"} onClose={s.close} title={t("debts")} icon={Wallet} context={t("title")} closeLabel={close} help={{ of: accountWindows.windows.debts, t }}>
+      <Modal open={s.win === "debts"} onClose={s.close} title={t("debts")} icon={Wallet} context={t("title")} closeLabel={close} help={null}>
         {s.debts.length ? <div className={ui.inset}>
           {s.debts.map((d) => (
             <div key={d.id} className={`${ui.row} ${styles.debt}`}>
@@ -203,7 +202,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         {err}
       </Modal>
 
-      <Modal open={s.win === "blocks"} onClose={s.close} title={t("chats")} icon={MessageCircle} context={t("title")} closeLabel={close} help={{ of: accountWindows.windows.blocks, t }}>
+      <Modal open={s.win === "blocks"} onClose={s.close} title={t("chats")} icon={MessageCircle} context={t("title")} closeLabel={close} help={null}>
         {me && <div className={ui.inset}>
           <div className={ui.row}>
             <div className={ui.grow}>{t("chat_on")}<div className={ui.sub}>{t(me.enableChat ? "chat_on.hint_on" : "chat_on.hint_off")}</div></div>
@@ -221,7 +220,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         {err}
       </Modal>
 
-      <Modal open={s.win === "passkeys"} onClose={s.close} title={t("passkeys")} icon={ScanFace} context={t("title")} closeLabel={close} help={{ of: accountWindows.windows.passkeys, t }}
+      <Modal open={s.win === "passkeys"} onClose={s.close} title={t("passkeys")} icon={ScanFace} context={t("title")} closeLabel={close} help={null}
         footer={s.canPasskey && s.passkeys !== null ? <Button touch variant="primary" data-help="add-passkey" loading={s.busy} onClick={() => void s.addPasskey()}>{t("add_passkey")}</Button> : undefined}>
         <div className={ui.form}>
           {s.passkeys === null ? <p className={`${ui.sub} ${ui.flush}`}>{t("error.PASSKEY_UNAVAILABLE")}</p>
@@ -238,7 +237,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         </div>
       </Modal>
 
-      <Modal open={s.win === "email"} onClose={s.close} title={t("add_email")} icon={Mail} context={t("title")} closeLabel={close} help={{ of: accountWindows.windows.email, t }}
+      <Modal open={s.win === "email"} onClose={s.close} title={t("add_email")} icon={Mail} context={t("title")} closeLabel={close} help={null}
         footer={s.emailStep === "email"
           ? <Button touch variant="primary" data-help="send-email-code" loading={s.busy} onClick={() => void s.sendEmailCode()}>{t("send_code")}</Button>
           : <><Button touch data-help="obvious" disabled={s.busy} onClick={s.emailAgain}>{t("other_email")}</Button>
@@ -263,7 +262,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         </div>
       </Modal>
 
-      <Modal open={s.win === "delete"} onClose={s.close} title={t("delete_account")} icon={Trash2} tone="danger" context={t("title")} closeLabel={close} help={{ of: accountWindows.windows.delete, t }}
+      <Modal open={s.win === "delete"} onClose={s.close} title={t("delete_account")} icon={Trash2} tone="danger" context={t("title")} closeLabel={close} help={null}
         footer={<><Button touch data-help="obvious" onClick={s.close}>{t("keep_account")}</Button>
           <Button touch variant="danger" data-help="delete-account" loading={s.busy} disabled={!s.canDelete} onClick={() => void s.deleteAccount()}>{t("delete")}</Button></>}>
         <div className={ui.form}>

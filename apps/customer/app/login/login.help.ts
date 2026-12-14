@@ -1,21 +1,26 @@
-// apps/customer/app/login/login.help.ts — the help of the customer login page and of every button on it (CLAUDE.md
-// section 7).
-import type { PageHelp } from "@fasolya/ui/help";
+// apps/customer/app/login/login.help.ts — the help of this page (login): how-to questions, each with its steps in
+// order (CLAUDE.md section 7, HELP IS QUESTIONS; owner, 2026-12-13). Its panel stays open while the person works
+// (HelpPanel.tsx), so the page's own windows have no "?" of their own. Each button keeps only its mark: its id.
+import type { HelpMark, PageHelp } from "@fasolya/ui/help";
+
+const marks: HelpMark[] = [
+  { id: "passkey-in" },
+  { id: "send-code" },
+  { id: "log-in" },
+  { id: "resend" },
+  { id: "change-email" },
+  { id: "start" },
+];
+
+const q = (name: string, steps: number, warning = false) => ({ q: `help.q.${name}`,
+  steps: Array.from({ length: steps }, (_, i) => `help.q.${name}.${i + 1}`), ...(warning ? { warning: `help.q.${name}.warning` } : {}) });
 
 export const loginHelp: PageHelp = {
   page: "login",
   title: "help.title",
   purpose: "help.purpose",
-  steps: ["help.step.1", "help.step.2", "help.step.3"],
+  steps: [],
   notes: [],
-  buttons: [
-    // Face ID or a fingerprint (PASSKEY SIGN-UP RULE): one tap signs in, or makes a new account with no email (its name and nickname next)
-    { id: "passkey-in", title: "passkey.sign_in", summary: "help.passkey_in.summary", steps: ["help.passkey_in.step.1", "help.passkey_in.step.2"],
-      warnings: ["help.passkey_in.warning"] },
-    { id: "send-code", title: "send_code", summary: "help.send_code.summary", steps: ["help.send_code.step.1"] },
-    { id: "log-in", title: "log_in", summary: "help.log_in.summary", steps: ["help.log_in.step.1"], warnings: ["help.log_in.warning"] },
-    { id: "resend", title: "resend", summary: "help.resend.summary", steps: ["help.resend.step.1"] },
-    { id: "change-email", title: "change_email", summary: "help.change.summary", steps: ["help.change.step.1"] },
-    { id: "start", title: "start", summary: "help.start.summary", steps: ["help.start.step.1"] },
-  ],
+  buttons: marks,
+  questions: [q("face", 3), q("email", 3), q("nocode", 3, true)],
 };

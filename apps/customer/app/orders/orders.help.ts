@@ -1,20 +1,34 @@
-// apps/customer/app/orders/orders.help.ts — the help of Orders and of every button on it (CLAUDE.md section 7).
-import type { PageHelp } from "@fasolya/ui/help";
-import { frameHelp } from "../frame-help.ts";
+// apps/customer/app/orders/orders.help.ts — the help of this page (orders): how-to questions, each with its steps in
+// order (CLAUDE.md section 7, HELP IS QUESTIONS; owner, 2026-12-13). Its panel stays open while the person works
+// (HelpPanel.tsx), so the page's own windows have no "?" of their own. Each button keeps only its mark: its id.
+import type { HelpMark, PageHelp } from "@fasolya/ui/help";
+
+const marks: HelpMark[] = [
+  { id: "order" },
+  { id: "cancel-order" },
+  { id: "restore-order" },
+  { id: "order-again" },
+  { id: "history-link" },
+  { id: "retry" },
+  { id: "tabs" },
+  { id: "sidebar" },
+  { id: "brand" },
+  { id: "back" },
+  { id: "scan" },
+  { id: "bell" },
+  { id: "alert" },
+  { id: "alert-phone" },
+];
+
+const q = (name: string, steps: number, warning = false) => ({ q: `help.q.${name}`,
+  steps: Array.from({ length: steps }, (_, i) => `help.q.${name}.${i + 1}`), ...(warning ? { warning: `help.q.${name}.warning` } : {}) });
 
 export const ordersHelp: PageHelp = {
   page: "orders",
   title: "help.title",
   purpose: "help.purpose",
-  steps: ["help.step.1", "help.step.2", "help.step.3"],
+  steps: [],
   notes: [],
-  buttons: [
-    { id: "order", title: "help.order.title", summary: "help.order.summary", steps: ["help.order.step.1"] },
-    { id: "cancel-order", title: "cancel_order", summary: "help.cancel.summary", steps: ["help.cancel.step.1"], warnings: ["help.cancel.warning"] },
-    { id: "restore-order", title: "still_want", summary: "help.restore.summary", steps: ["help.restore.step.1"], warnings: ["help.restore.warning"] },
-    { id: "order-again", title: "order_again", summary: "help.again.summary", steps: ["help.again.step.1"] },
-    { id: "history-link", title: "tab.history", summary: "help.history.summary", steps: ["help.history.step.1"] },
-    { id: "retry", title: "try_again", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
-    ...frameHelp,
-  ],
+  buttons: marks,
+  questions: [q("follow", 3), q("cancel", 2, true)],
 };

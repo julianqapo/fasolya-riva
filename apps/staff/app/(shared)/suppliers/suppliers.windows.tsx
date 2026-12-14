@@ -19,7 +19,6 @@ import { pickText } from "@fasolya/services/text";
 import { errorKey } from "./suppliers.logic.ts";
 import { money, type P, type T } from "./suppliers.sections.tsx";
 import styles from "./suppliers.module.css";
-import { suppliersWindows } from "./suppliers.help.ts";
 
 const METHODS = [{ id: "cash" as const, icon: Banknote }, { id: "card" as const, icon: CreditCard }, { id: "transfer" as const, icon: Landmark }];
 
@@ -46,7 +45,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
   return (
     <>
       {/* a supplier */}
-      <Modal help={{ of: suppliersWindows.windows.supplier, t }} open={!!sw} onClose={s.close} title={t(sw?.supplier ? "edit_supplier" : "add_supplier")} icon={sw?.supplier ? Pencil : Truck}
+      <Modal help={null} open={!!sw} onClose={s.close} title={t(sw?.supplier ? "edit_supplier" : "add_supplier")} icon={sw?.supplier ? Pencil : Truck}
         context={t("title")} closeLabel={t("close")} origin={s.origin}
         footer={<div className={styles.actions}>
           {sw?.supplier && <Button variant="quietDanger" touch={touch} data-help="supplier-remove" disabled={s.busy} onClick={() => s.saveSupplier(true)}>
@@ -69,7 +68,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
       </Modal>
 
       {/* a new invoice */}
-      <Modal help={{ of: suppliersWindows.windows.new_invoice, t }} open={w?.kind === "invoice"} onClose={s.close} title={t("new_invoice")} icon={FilePlus2} context={s.current?.name ?? t("title")}
+      <Modal help={null} open={w?.kind === "invoice"} onClose={s.close} title={t("new_invoice")} icon={FilePlus2} context={s.current?.name ?? t("title")}
         closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="invoice-save" onClick={() => void s.saveInvoice()}>
           <Icon icon={FilePlus2} />{t("open_invoice")}</Button>}>
@@ -85,7 +84,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
       </Modal>
 
       {/* receive stock */}
-      <Modal help={{ of: suppliersWindows.windows.receive, t }} open={w?.kind === "receive"} onClose={s.close} title={t("receive")} icon={PackagePlus} context={where} back={toInvoice} closeLabel={t("close")}
+      <Modal help={null} open={w?.kind === "receive"} onClose={s.close} title={t("receive")} icon={PackagePlus} context={where} back={toInvoice} closeLabel={t("close")}
         origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="receive-save" onClick={() => void s.saveReceive()}>
           <Icon icon={PackagePlus} />{t("receive_save")}</Button>}>
@@ -127,7 +126,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
       </Modal>
 
       {/* money on the invoice */}
-      <Modal help={{ of: suppliersWindows.windows.pay, t }} open={w?.kind === "pay"} onClose={s.close} title={t("pay")} icon={HandCoins} context={where} back={toInvoice} closeLabel={t("close")} origin={s.origin} wide
+      <Modal help={null} open={w?.kind === "pay"} onClose={s.close} title={t("pay")} icon={HandCoins} context={where} back={toInvoice} closeLabel={t("close")} origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="pay-save" onClick={() => void s.savePay()}>
           <Icon icon={HandCoins} />{t(`save.${s.pay.type}`)}</Button>}>
         {inv && s.payCurrency && (
@@ -156,7 +155,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
       </Modal>
 
       {/* cancel a money row */}
-      <Modal help={{ of: suppliersWindows.windows.money, t }} open={w?.kind === "money"} onClose={s.close} title={w?.kind === "money" ? t(`type.${w.money.type}`) : ""} icon={Ban} tone="danger"
+      <Modal help={null} open={w?.kind === "money"} onClose={s.close} title={w?.kind === "money" ? t(`type.${w.money.type}`) : ""} icon={Ban} tone="danger"
         context={where} back={toInvoice} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="money-cancel" onClick={() => void s.cancelMoney()}>
           <Icon icon={Ban} />{t("cancel_money")}</Button>}>
@@ -171,7 +170,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
       </Modal>
 
       {/* the invoice's discount */}
-      <Modal help={{ of: suppliersWindows.windows.discount, t }} open={w?.kind === "discount"} onClose={s.close} title={t("discount")} icon={BadgePercent} context={where} back={toInvoice} closeLabel={t("close")} origin={s.origin}
+      <Modal help={null} open={w?.kind === "discount"} onClose={s.close} title={t("discount")} icon={BadgePercent} context={where} back={toInvoice} closeLabel={t("close")} origin={s.origin}
         footer={<div className={styles.actions}>
           {s.detail?.discount && <Button variant="quietDanger" touch={touch} data-help="discount-remove" disabled={s.busy} onClick={() => s.removeDiscount()}>
             <Icon icon={Trash2} />{t("remove")}</Button>}

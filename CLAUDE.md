@@ -1242,8 +1242,8 @@ One line each; the full rule with its why is below in this section (and section 
    (a window of one field may hold its one button inside the field instead, as the note's Save: owner, 2026-12-07).
    The bell's notification cards are not a window and have none of these (section 8, The bell).
 6. **HELP AT THE END OF THE TOP BAR:** the shared `HelpButton` (`?`) is the last thing in the page's top bar, at its
-   reading end, on every page and size; every window has its own `?` before Close, explaining only that window; every
-   button has its help entry, except a plain one marked `data-help="obvious"` (owner, 2026-12-08).
+   reading end, on every page and size; it opens the page's "How do I …?" questions (owner, 2026-12-13); every button
+   carries its help mark, or `data-help="obvious"` for a plain one; only the shared windows keep a `?` of their own.
 7. **DEPTH AND SHADOWS:** soft, thin shadows (`--elev-1..4` only, with the `1px` hairline); hover lifts a card a
    little, press sinks it; no 3D tilt, no gradients, no raw shadows.
 8. **NOTHING POPS IN:** every appear, disappear, grow, shrink or switch animates (`Reveal`, `SmoothHeight`, motion
@@ -1682,14 +1682,16 @@ Goal: anyone can understand any page in a few seconds, with no training.
   `AppShell` puts it there, so no page can move it. Why: help that moves from page to page has to be searched for, and
   a person who needs help is exactly the one who will not find it. (Replaced 2026-11-27: fixed in the screen's top
   corner, floating over the page; the new look has a top bar for it.)
-- **ONLY WHAT MATTERS — strict (owner, 2026-11-27).** Clicking it makes the icon rotate, then opens a help modal that
+- **ONLY WHAT MATTERS — replaced 2026-12-13 by HELP IS QUESTIONS, below; kept for its why (owner, 2026-11-27).** Clicking it makes the icon rotate, then opens a help modal that
   never overwhelms: what this page is for in one line, how to use it in at most 3 steps, at most 2 things good to know
   (a limit, what cannot be undone), and **every button on the page** folded behind one row ("Buttons on this page")
   until the person opens it. Clicking a button opens a second modal: what it does in one line, at most 2 steps, and its
   warning. Every help line is at most 120 characters. Why: a window with four lists and nine buttons is not read at
   all. Example: the Online orders help showed 3 "can do", 4 steps, 3 "cannot do" and 9 buttons with a line each.
   (Replaced: "what you can do here … and what you cannot do here", every button listed open.)
-- **EVERY WINDOW EXPLAINS ITSELF — strict (owner, 2026-12-08).** Every window (the shared `Modal`) has its own `?` in its
+- **EVERY WINDOW EXPLAINS ITSELF — since 2026-12-13 only the shared windows (owner, 2026-12-08).** Since every page's help
+  became questions, a page's own windows pass `help={null}` and its steps walk through them; this rule now holds only for
+  the windows drawn by shared parts (the customer app's menu: note, delivery, photos; its frame; the error windows). Every window (the shared `Modal`) has its own `?` in its
   header, just before Close. It opens help for that window only: what it is for in one line, at most 2 steps, and only the
   buttons inside it, with Back to the window. The page's `?` then explains only the page itself, never a window's buttons.
   A help window has no `?` and never shows a question mark: its icon is an open book (owner: "it is describing something,
@@ -1704,13 +1706,14 @@ Goal: anyone can understand any page in a few seconds, with no training.
   `data-help="obvious"` (`OBVIOUS`, `shared/ui/help.ts`) and has no help entry. It still carries the marker, so every
   button is a decision the check sees, never forgotten. Why: "some buttons are obvious; explaining simple things makes it
   overwhelming". Example: the delete window explained "Keep my account".
-- **HELP LISTS ONLY WHAT NEEDS EXPLAINING (owner, 2026-12-13).** A help lists only the complicated buttons that open no
+- **HELP LISTS ONLY WHAT NEEDS EXPLAINING — replaced the same day by HELP IS QUESTIONS, below (owner, 2026-12-13).** A help lists only the complicated buttons that open no
   window. A button that opens a window is not listed, since that window explains itself from its own `?`; a plain button
   whose entry must stay (its `needs` fades it, or it names the window it opens) is not listed either. Both keep their entry,
   marked `unlisted: "window"` or `"plain"` (`HelpEntry`, `shared/ui/help.ts`). Why: "it is describing everything, even the
   simplest things". Example: the Bill's help listed 15 buttons, "Sections", "A dish" and "Take payment" among them; now it
   lists only Send to kitchen. Done on the Bill first; the other pages follow once the owner approves it there.
-- **HELP IS QUESTIONS — on Expenses first (owner, 2026-12-13).** A page's help lists "How do I …?" questions; each opens
+- **HELP IS QUESTIONS — every page of every app (owner, 2026-12-13: Expenses first, then "do it for all the pages and all
+  the apps").** A page's help lists "How do I …?" questions; each opens
   only its steps in order, with Back: what to tap, which field, in what order (at most 8 questions of at most 6 steps;
   the other questions step aside, since they are not what the person needs now). Nothing obvious is said (no "collapse the
   sidebar"), and no button is described one by one. It opens in the shared `HelpPanel`, not the shared `Modal`: it never
@@ -1723,9 +1726,9 @@ Goal: anyone can understand any page in a few seconds, with no training.
   no words), and its windows pass `help={null}`: no `?` of their own, since the steps walk through them. Built in
   `PageHelp.questions` (`shared/ui/help.ts`); checked by `shared/ui/help-check.test.ts`. Why: "describing the button does
   not help much"; people need how to do the complicated things and the right order. Example: "How do I record money I
-  spent?": tap + Expense, choose the kind, write who got it, type the amount, Save expense. Only Expenses has it until the
-  owner approves it; the rules above (ONLY WHAT MATTERS, EVERY WINDOW EXPLAINS ITSELF, PLAIN BUTTONS, HELP LISTS ONLY WHAT
-  NEEDS EXPLAINING) still hold for every other page until then.
+  spent?": tap + Expense, choose the kind, write who got it, type the amount, Save expense. Every page of the staff app,
+  the customer app and the website has it; the shared windows keep their own `?` (EVERY WINDOW EXPLAINS ITSELF, above), and
+  PLAIN BUTTONS still holds for the marks.
 - **WHAT YOUR LOGIN CAN'T DO — the same on every staff page (owner, 2026-12-09).** A button that needs a permission is
   marked in its help entry (`needs`, `OWNER` for the owner's own), and so is a page whose rows need one; every page's logic
   hook calls `usePageAllowed` with its help. A login without it sees those buttons faded and one line under the top bar
@@ -1735,13 +1738,14 @@ Goal: anyone can understand any page in a few seconds, with no training.
 - Buttons that cannot be undone (delete, void, refund, close day) also show a clear warning.
 - Help content lives in `<page>.help.ts` (structure) and the page's `i18n/` files (text), in
   all four languages. Short, simple sentences for a non-technical person.
-- Adding, removing or changing a button means updating its help entry (or its `obvious` mark) in the same change.
+- Adding, removing or changing a button means updating its help mark (or its `obvious` mark), and the questions whose
+  steps name it, in the same change.
 - Checked before every commit (`npm run check`, `shared/ui/help-check.test.ts`): every button, link and tappable
-  thing in a page's view files carries a `data-help` id its `<page>.help.ts` explains, or `obvious`; every window passes
-  its own help and every button in it is in that help, never the page's; no help entry is left for a
+  thing in a page's view files carries a `data-help` id its `<page>.help.ts` marks, or `obvious`; a page's own window passes
+  `help={null}` only when its page asks questions, and a shared window passes its own help with every button in it; no mark is left for a
   button that is gone; a page that uses the shared `Panel` or `AppShell` lists their help (`panelHelp`, `sidebarHelp`
-  in `shared/ui/help.ts`); every help text exists in en, ar, syr and ku; and every help keeps the ONLY WHAT MATTERS
-  limits. The buttons the shared parts draw for
+  in `shared/ui/help.ts`); every help text exists in en, ar, syr and ku; and every page has 1 to 8 questions of 1 to 6
+  steps. The buttons the shared parts draw for
   themselves (a modal's ×, the "?", the theme swatches) are explained once in their own place.
   Why: a button added without help is found at commit time, not by a waiter who cannot tell what it does.
 
@@ -1939,8 +1943,8 @@ builds from the second file builds the wrong thing, and nobody notices until it 
       window opened from a window (CLEAR HEADERS). The bell's notification cards are the one exception (section 8).
 - [ ] On every size (phone included) the page fits the screen with no page scroll; each part scrolls inside itself, and
       every part that can collapse does (FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS).
-- [ ] Every button has a help entry (in its window's help when it sits in a window) or is marked `obvious`; help text
-      and all strings exist in en, ar, syr, ku.
+- [ ] Every button has its help mark or is marked `obvious`, and the page's "How do I …?" questions still match the
+      screen; help text and all strings exist in en, ar, syr, ku.
 - [ ] Only the shared `Modal` and `Table` are used; tables keep column reordering, sort by every heading with its arrow,
       load 50 at a time and say how many are loaded of how many (STRICT SCREEN RULES 18).
 - [ ] The page is in the right business-type group, and what each type sees is decided only in

@@ -1,32 +1,36 @@
-// apps/customer/app/orders/history/history.help.ts — the help of History, of every button on it and of its two windows
-// (CLAUDE.md section 7).
-import type { PageHelp } from "@fasolya/ui/help";
-import { frameHelp } from "../../frame-help.ts";
+// apps/customer/app/orders/history/history.help.ts — the help of this page (history): how-to questions, each with its steps in
+// order (CLAUDE.md section 7, HELP IS QUESTIONS; owner, 2026-12-13). Its panel stays open while the person works
+// (HelpPanel.tsx), so the page's own windows have no "?" of their own. Each button keeps only its mark: its id.
+import type { HelpMark, PageHelp } from "@fasolya/ui/help";
 
-/** History's windows, each explaining only itself from its own "?" (owner, 2026-12-08). */
-export const historyWindows = {
-  windows: {
-    qr: { page: "history/qr", title: "qr", purpose: "help.win.qr.purpose", steps: ["help.win.qr.step.1"], notes: [], buttons: [] } as PageHelp,
-    days: { page: "history/days", title: "days", purpose: "help.win.days.purpose", steps: ["help.win.days.step.1"], notes: [],
-      buttons: [{ id: "days-show", title: "show", summary: "help.show.summary", steps: ["help.show.step.1"] }] } as PageHelp,
-  },
-};
+const marks: HelpMark[] = [
+  { id: "status" },
+  { id: "days" },
+  { id: "visit" },
+  { id: "qr" },
+  { id: "order-again" },
+  { id: "more" },
+  { id: "retry" },
+  { id: "tabs" },
+  { id: "sidebar" },
+  { id: "brand" },
+  { id: "back" },
+  { id: "scan" },
+  { id: "bell" },
+  { id: "alert" },
+  { id: "alert-phone" },
+  { id: "days-show" },
+];
+
+const q = (name: string, steps: number, warning = false) => ({ q: `help.q.${name}`,
+  steps: Array.from({ length: steps }, (_, i) => `help.q.${name}.${i + 1}`), ...(warning ? { warning: `help.q.${name}.warning` } : {}) });
 
 export const historyHelp: PageHelp = {
   page: "history",
   title: "help.title",
   purpose: "help.purpose",
-  steps: ["help.step.1", "help.step.2", "help.step.3"],
+  steps: [],
   notes: [],
-  buttons: [
-    { id: "status", title: "help.status.title", summary: "help.status.summary", steps: ["help.status.step.1"] },
-    { id: "days", title: "days", summary: "help.days.summary", steps: ["help.days.step.1"], unlisted: "window" },
-    { id: "visit", title: "help.visit.title", summary: "help.visit.summary", steps: ["help.visit.step.1"] },
-    { id: "qr", title: "qr", summary: "help.qr.summary", steps: ["help.qr.step.1"], unlisted: "window" },
-    { id: "order-again", title: "order_again", summary: "help.again.summary", steps: ["help.again.step.1"] },
-    { id: "more", title: "more", summary: "help.more.summary", steps: ["help.more.step.1"] },
-    { id: "retry", title: "try_again", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
-    ...frameHelp,
-  ],
-  windows: historyWindows.windows,
+  buttons: marks,
+  questions: [q("find", 3), q("qr", 2), q("again", 2)],
 };

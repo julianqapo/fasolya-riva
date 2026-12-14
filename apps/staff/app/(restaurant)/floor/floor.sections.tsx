@@ -21,7 +21,6 @@ import { pickText } from "@fasolya/services/text";
 import { errorKey, tileKey, type FloorState, type Tile } from "./floor.logic.ts";
 import styles from "./floor.module.css";
 import { retryHelps } from "@fasolya/services/errors";
-import { floorWindows } from "./floor.help.ts";
 import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField";
 import { useTapKey } from "@fasolya/ui/allowed";
 
@@ -195,7 +194,7 @@ export function TableDetail({ t, language, s, touch }: P) {
 export function TableWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const f = s.form;
   return (
-    <Modal help={{ of: floorWindows.windows.table, t }} open={f !== null} onClose={s.closeTable} title={t(f?.place ? "table.edit" : "table.add")} icon={Armchair} context={t("title")}
+    <Modal help={null} open={f !== null} onClose={s.closeTable} title={t(f?.place ? "table.edit" : "table.add")} icon={Armchair} context={t("title")}
       closeLabel={t("close")} origin={f?.from}
       footer={<div className={styles.windowActions}>
         {f?.place && <Button variant="quietDanger" touch={touch} data-help="table-remove" disabled={s.busy} onClick={() => s.saveTable(true)}>
@@ -228,7 +227,7 @@ export function MoveWindow({ t, language, s, touch }: Omit<P, "touch"> & { touch
   const m = s.move;
   const from = m && s.selected?.kind === "table" ? s.selected.place.number : null;
   return (
-    <Modal help={{ of: floorWindows.windows.move, t }} open={m !== null} onClose={s.closeMove} title={t("move_title", { n: from === null ? "" : formatNumber(from, language) })} icon={ArrowRightLeft}
+    <Modal help={null} open={m !== null} onClose={s.closeMove} title={t("move_title", { n: from === null ? "" : formatNumber(from, language) })} icon={ArrowRightLeft}
       context={t("title")} closeLabel={t("close")} origin={m?.from}>
       <div className={styles.form}>
         <p className={styles.hint}>{t("move_hint")}</p>

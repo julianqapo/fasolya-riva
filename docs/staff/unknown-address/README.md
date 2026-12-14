@@ -30,4 +30,4 @@ page, the address they typed, and a way to the website. Why: a person who mistyp
   between the safe areas, the 48px button under the thumb. On a short screen Fasolya's name steps aside first.
   Measured on every size of docs/shared/ui/test-checklist.md, in all four languages, light and dark: the page never
   scrolls and nothing is cut.
-- Help (`unknown-address.help.ts`): what the page is for, two steps, and the one button.
+- Help (`unknown-address.help.ts`): "How do I …?" questions (CLAUDE.md section 7, HELP IS QUESTIONS).

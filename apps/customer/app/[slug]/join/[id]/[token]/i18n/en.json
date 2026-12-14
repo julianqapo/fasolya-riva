@@ -10,9 +10,7 @@
   "error.CUSTOMER_INACTIVE": "This account was deleted. Log out, then log in again to start a new one.",
   "help.title": "Help: joining a table",
   "help.purpose": "Scanning your table's QR code puts you at that table.",
-  "help.step.1": "Then order from Menu; it goes to your table.",
-  "help.retry.summary": "Tries to join again.",
-  "help.retry.step.1": "Ask the waiter to open the table first.",
-  "help.to_place.summary": "Opens the place's menu without joining.",
-  "help.to_place.step.1": "You can still order takeaway."
+  "help.q.join": "What happens when I scan a table's code?",
+  "help.q.join.1": "You join that table; then order from Menu and it comes to your table.",
+  "help.q.join.2": "Only looking? Tap See the menu: it opens without joining."
 }

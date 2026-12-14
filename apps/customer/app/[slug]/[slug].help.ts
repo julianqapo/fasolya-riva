@@ -1,28 +1,43 @@
-// apps/customer/app/[slug]/[slug].help.ts — the help of a place's page and of every button on it (CLAUDE.md section 7).
-import type { PageHelp } from "@fasolya/ui/help";
-import { frameHelp } from "../frame-help.ts";
-import { menuHelp } from "../menu-help.ts";
+// apps/customer/app/[slug]/[slug].help.ts — the help of this page (place): how-to questions, each with its steps in
+// order (CLAUDE.md section 7, HELP IS QUESTIONS; owner, 2026-12-13). Its panel stays open while the person works
+// (HelpPanel.tsx), so the page's own windows have no "?" of their own. Each button keeps only its mark: its id.
+import type { HelpMark, PageHelp } from "@fasolya/ui/help";
 
-/** The page's own window: "Sign in to order", opened by a visitor's Add (owner, 2026-12-11), with its own "?". */
-export const placeWindows: { windows: Record<string, PageHelp> } = {
-  windows: {
-    sign_in: { page: "sign_in", title: "help.win_sign_in.title", purpose: "help.win_sign_in.purpose", steps: ["help.win_sign_in.step.1"], notes: [],
-      buttons: [{ id: "sign-in", title: "sign_in.go", summary: "help.sign_in.summary", steps: ["help.sign_in.step.1"] }] },
-  },
-};
+const marks: HelpMark[] = [
+  { id: "kind" },
+  { id: "section" },
+  { id: "menu-view" },
+  { id: "dish" },
+  { id: "dish-photo" },
+  { id: "qty" },
+  { id: "note" },
+  { id: "pick-phone" },
+  { id: "pick-address" },
+  { id: "view-order" },
+  { id: "place-order" },
+  { id: "pin" },
+  { id: "seat" },
+  { id: "retry" },
+  { id: "tabs" },
+  { id: "sidebar" },
+  { id: "brand" },
+  { id: "back" },
+  { id: "scan" },
+  { id: "bell" },
+  { id: "alert" },
+  { id: "alert-phone" },
+  { id: "sign-in" },
+];
+
+const q = (name: string, steps: number, warning = false) => ({ q: `help.q.${name}`,
+  steps: Array.from({ length: steps }, (_, i) => `help.q.${name}.${i + 1}`), ...(warning ? { warning: `help.q.${name}.warning` } : {}) });
 
 export const placeHelp: PageHelp = {
   page: "place",
   title: "help.title",
   purpose: "help.purpose",
-  steps: ["help.step.1", "help.step.2", "help.step.3"],
+  steps: [],
   notes: [],
-  buttons: [
-    ...menuHelp,
-    { id: "pin", title: "pin", summary: "help.pin.summary", steps: ["help.pin.step.1"] },
-    { id: "seat", title: "help.seat.title", summary: "help.seat.summary", steps: ["help.seat.step.1"] },
-    { id: "retry", title: "try_again", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
-    ...frameHelp,
-  ],
-  windows: placeWindows.windows,
+  buttons: marks,
+  questions: [q("order", 4, true), q("signin", 2), q("pin", 2)],
 };

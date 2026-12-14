@@ -9,7 +9,6 @@ import { Empty, Loading, PageFailure, PinStar } from "../ui.tsx";
 import type { Seat } from "@fasolya/services/customer";
 import type { T } from "../customer-shell.tsx";
 import type { PlacePageState } from "./[slug].logic.ts";
-import { placeWindows } from "./[slug].help.ts";
 import ui from "../ui.module.css";
 
 export type ViewProps = { t: T; rtl: boolean; lang: Language; s: PlacePageState; seat: Seat | null };
@@ -34,7 +33,7 @@ export function Star({ t, s }: { t: T; s: PlacePageState }) {
 export function SignInWindow({ t, s }: { t: T; s: PlacePageState }) {
   return (
     <Modal open={s.askSignIn} onClose={s.closeSignIn} title={t("sign_in.title")} icon={LogIn} context={s.o.place?.name ?? ""} closeLabel={t("close")}
-      help={{ of: placeWindows.windows.sign_in, t }}
+      help={null}
       footer={<><Button touch data-help="obvious" onClick={s.closeSignIn}>{t("not_now")}</Button>
         <Button touch variant="primary" data-help="sign-in" onClick={s.goSignIn}>{t("sign_in.go")}</Button></>}>
       <div className={ui.form}>

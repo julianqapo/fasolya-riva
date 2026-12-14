@@ -24,7 +24,6 @@ import type { Currency } from "@fasolya/services/bills";
 import { errorKey, type CustomersState } from "./customers.logic.ts";
 import styles from "./customers.module.css";
 import { retryHelps } from "@fasolya/services/errors";
-import { customersWindows } from "./customers.help.ts";
 import { BackLink } from "@fasolya/ui/components/BackLink";
 import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField";
 import { useTapKey } from "@fasolya/ui/allowed";
@@ -194,7 +193,7 @@ export function Windows({ t, language, s, touch }: P) {
   const c = s.payCurrency;
   return (
     <>
-      <Modal help={{ of: customersWindows.windows.customer, t }} open={!!cw} onClose={s.close} title={t(cw?.customer ? "edit_title" : "add")} icon={cw?.customer ? Pencil : UserPlus} context={t("title")}
+      <Modal help={null} open={!!cw} onClose={s.close} title={t(cw?.customer ? "edit_title" : "add")} icon={cw?.customer ? Pencil : UserPlus} context={t("title")}
         closeLabel={t("close")} origin={s.origin}
         footer={<div className={styles.actions}>
           {cw?.customer && <Button variant="quietDanger" touch={touch} data-help="customer-remove" disabled={s.busy} onClick={() => s.askRemove()}>
@@ -212,7 +211,7 @@ export function Windows({ t, language, s, touch }: P) {
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
-      <Modal help={{ of: customersWindows.windows.remove, t }} open={!!rm} onClose={s.close} tone="danger" icon={Trash2}
+      <Modal help={null} open={!!rm} onClose={s.close} tone="danger" icon={Trash2}
         title={rm ? t("remove_title", { name: rm.customer.name }) : ""} context={t("edit_title")} closeLabel={t("close")} origin={s.origin}
         back={{ label: t("edit_title"), onBack: s.backToEdit }}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="customer-remove-confirm" onClick={() => void s.removeCustomer()}>
@@ -222,7 +221,7 @@ export function Windows({ t, language, s, touch }: P) {
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
-      <Modal help={{ of: customersWindows.windows.debt, t }} open={!!dw} onClose={s.close} title={t(dw?.kind === "write_off" ? "write_off_title" : "pay_title")} icon={dw?.kind === "write_off" ? Trash2 : HandCoins}
+      <Modal help={null} open={!!dw} onClose={s.close} title={t(dw?.kind === "write_off" ? "write_off_title" : "pay_title")} icon={dw?.kind === "write_off" ? Trash2 : HandCoins}
         tone={dw?.kind === "write_off" ? "danger" : "accent"} closeLabel={t("close")} origin={s.origin} wide
         context={dw ? `${dw.customer.name} · ${t("bill", { n: String(dw.debt.idBill) })}` : t("title")}
         footer={dw?.kind === "write_off"

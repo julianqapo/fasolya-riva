@@ -1,23 +1,37 @@
-// apps/customer/app/places/places.help.ts — the help of Places and of every button on it (CLAUDE.md section 7).
-import type { PageHelp } from "@fasolya/ui/help";
-import { frameHelp } from "../frame-help.ts";
+// apps/customer/app/places/places.help.ts — the help of this page (places): how-to questions, each with its steps in
+// order (CLAUDE.md section 7, HELP IS QUESTIONS; owner, 2026-12-13). Its panel stays open while the person works
+// (HelpPanel.tsx), so the page's own windows have no "?" of their own. Each button keeps only its mark: its id.
+import type { HelpMark, PageHelp } from "@fasolya/ui/help";
+
+const marks: HelpMark[] = [
+  { id: "search" },
+  { id: "type" },
+  { id: "near" },
+  { id: "place" },
+  { id: "pin" },
+  { id: "seat" },
+  { id: "order" },
+  { id: "again" },
+  { id: "retry" },
+  { id: "tabs" },
+  { id: "sidebar" },
+  { id: "brand" },
+  { id: "back" },
+  { id: "scan" },
+  { id: "bell" },
+  { id: "alert" },
+  { id: "alert-phone" },
+];
+
+const q = (name: string, steps: number, warning = false) => ({ q: `help.q.${name}`,
+  steps: Array.from({ length: steps }, (_, i) => `help.q.${name}.${i + 1}`), ...(warning ? { warning: `help.q.${name}.warning` } : {}) });
 
 export const placesHelp: PageHelp = {
   page: "places",
   title: "help.title",
   purpose: "help.purpose",
-  steps: ["help.step.1", "help.step.2", "help.step.3"],
+  steps: [],
   notes: [],
-  buttons: [
-    { id: "search", title: "help.search.title", summary: "help.search.summary", steps: ["help.search.step.1"] },
-    { id: "type", title: "help.type.title", summary: "help.type.summary", steps: ["help.type.step.1"] },
-    { id: "near", title: "near", summary: "help.near.summary", steps: ["help.near.step.1"] },
-    { id: "place", title: "help.place.title", summary: "help.place.summary", steps: ["help.place.step.1"] },
-    { id: "pin", title: "pin", summary: "help.pin.summary", steps: ["help.pin.step.1"] },
-    { id: "seat", title: "help.seat.title", summary: "help.seat.summary", steps: ["help.seat.step.1"] },
-    { id: "order", title: "help.order.title", summary: "help.order.summary", steps: ["help.order.step.1"] },
-    { id: "again", title: "help.again.title", summary: "help.again.summary", steps: ["help.again.step.1"] },
-    { id: "retry", title: "try_again", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
-    ...frameHelp,
-  ],
+  buttons: marks,
+  questions: [q("find", 3), q("pin", 2), q("now", 3)],
 };
