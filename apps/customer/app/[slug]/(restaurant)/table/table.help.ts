@@ -6,7 +6,6 @@ import type { HelpMark, PageHelp } from "@fasolya/ui/help";
 const marks: HelpMark[] = [
   { id: "section" },
   { id: "menu-view" },
-  { id: "dish" },
   { id: "dish-photo" },
   { id: "qty" },
   { id: "note" },

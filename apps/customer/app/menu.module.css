@@ -40,8 +40,8 @@
 @media (hover: hover) { [data-layout="desktop"] .dish:hover { transform: translateY(-2px); box-shadow: var(--elev-2); } }   /* a dish not sold now: shown, not ordered */
 .dishTap { display: flex; flex-direction: column; padding: 0; border: 0; border-radius: 12px;
   background: none; color: inherit; text-align: start; cursor: pointer; transition: transform var(--dur-base) var(--ease-out); }
-.dishTap:disabled { cursor: default; }
-.dishTap:active:not(:disabled), .ctxt:active:not(:disabled) { transform: scale(0.97); }
+div.dishTap { cursor: default; }   /* a dish without photos: its name is plain text (only + adds) */
+button.dishTap:active, button.ctxt:active { transform: scale(0.97); }
 .dishTap b { display: block; font-size: 15px; font-weight: 600; }
 .desc { display: block; font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
 .price { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -100,7 +100,7 @@
 .cph.noPhoto { margin-inline-start: 0; width: auto; height: auto; border-radius: 0; font-size: 40px; background: var(--bg-canvas); color: var(--text-secondary); }
 .ctxt { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 12px; border: 0; background: none; color: inherit; text-align: start;
   cursor: pointer; flex: 1; transition: transform var(--dur-base) var(--ease-out); }
-.ctxt:disabled { cursor: default; }
+div.ctxt { cursor: default; }
 .ctxt b { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .ctxt .price { font-size: 14px; color: var(--text-secondary); }
 /* a dish's photos and their big view: the shared PhotoSlides (shared/ui/components/PhotoSlides.module.css) */

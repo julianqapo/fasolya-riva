@@ -7,7 +7,6 @@ const marks: HelpMark[] = [
   { id: "kind" },
   { id: "section" },
   { id: "menu-view" },
-  { id: "dish" },
   { id: "dish-photo" },
   { id: "qty" },
   { id: "note" },

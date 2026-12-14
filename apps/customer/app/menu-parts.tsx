@@ -175,8 +175,8 @@ function DishNote({ t, o, id, name }: { t: T; o: OrderState; id: number; name: s
 }
 
 /** Every section with its dishes (only the chosen one, when one is chosen), as rows or as cards (o.view). Tapping a
- *  dish's name and price adds one; its − and + change the amount; tapping its photo opens the big view (PhotoWindow),
- *  which a card's photos also slide through, with a dot per photo. A dish with no photo shows its first letter on a plain
+ *  dish (its photo, name or price) opens the big view (PhotoWindow); only its − and + change the amount. The big view,
+ *  like a card's photos, slides through every photo, with a dot per photo. A dish with no photo shows its first letter on a plain
  *  grey tile, so it never looks like a photo that failed to load. Switching list / cards or the section slides the new
  *  dishes in. A place not taking orders shows its menu without − and +, and NotTaking says why. While it is read,
  *  placeholder rows; a menu that could not be read says so, with Try again; a place with no dishes yet says that (STRICT
@@ -200,8 +200,9 @@ export function MenuList({ t, lang, o }: P) {
                 {o.dishes.filter((d) => d.idSection === s.id).map((d) => {
                   const name = word(d.name, lang);
                   const urls = d.photos.map((x) => o.photos[x]).filter(Boolean);
-                  const tap = { type: "button" as const, "data-help": "dish", disabled: !d.available || !p.takesOrders,
-                    onClick: () => o.add(d.id), "aria-label": t("add_dish", { name }) };
+                  // only + adds (owner, 2026-12-13: "don't make it confusing"); the rest of a dish opens its photos big, and a
+                  // dish without photos has nothing to open, so its name is plain text
+                  const tap = { type: "button" as const, "data-help": "dish-photo", onClick: () => o.openPhotos(d.id, 0), "aria-label": t("photos.open", { name }) };
                   const letter = <span>{name.slice(0, 1)}</span>;
                   if (o.view === "cards") return (
                     // a card: its photos on top (slide, dots, tap for the big view), the amount on the photo's top corner,
@@ -211,19 +212,21 @@ export function MenuList({ t, lang, o }: P) {
                         {urls.length ? <PhotoSlides urls={urls} name={name} onOpen={(i) => o.openPhotos(d.id, i)} /> : letter}
                         <span className={styles.onCard}><DishNote t={t} o={o} id={d.id} name={name} /><Amount t={t} o={o} id={d.id} name={name} /></span>
                       </div>
-                      <button {...tap} className={styles.ctxt}><b>{name}</b><span className={styles.price}>{money(d.price, p.currency, lang)}</span></button>
+                      {urls.length
+                        ? <button {...tap} className={styles.ctxt}><b>{name}</b><span className={styles.price}>{money(d.price, p.currency, lang)}</span></button>
+                        : <div className={styles.ctxt}><b>{name}</b><span className={styles.price}>{money(d.price, p.currency, lang)}</span></div>}
                     </div>
                   );
                   return (
-                    // a row: the name and its line (tapped: one more), under them the price with the amount at its end,
+                    // a row: the name and its line (tapped: its photos), under them the price with the amount at its end,
                     // in the order card's quiet look (owner, 2026-12-07: a pill over the photo looked pasted on); the
                     // photo stays clean, tapped for the big view
                     <div key={d.id} className={`${styles.dish} ${d.available ? "" : styles.off}`}>
                       <div className={styles.rowText}>
-                        <button {...tap} className={styles.dishTap}>
-                          <b>{name}</b>
-                          {d.description && <span className={styles.desc}>{word(d.description, lang)}</span>}
-                        </button>
+                        {(() => {
+                          const text = <><b>{name}</b>{d.description && <span className={styles.desc}>{word(d.description, lang)}</span>}</>;
+                          return urls.length ? <button {...tap} className={styles.dishTap}>{text}</button> : <div className={styles.dishTap}>{text}</div>;
+                        })()}
                         <div className={styles.priceLine}>
                           <span className={styles.price}>{money(d.price, p.currency, lang)}</span>
                           <span className={styles.qtyGroup}><DishNote t={t} o={o} id={d.id} name={name} /><Amount t={t} o={o} id={d.id} name={name} quiet /></span>
