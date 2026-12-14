@@ -103,6 +103,12 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-13, the Bill's dish squares with their main photo (owner): `ui-sweep.js` on bill 11072 (Riva Test Restaurant, two
+dishes with a photo, two without), signed in on the development cloud, at 360×600, 375×667, 375×812, 390×844, 430×932,
+768×1024, 820×1180, 1024×768, 1180×820, 1280×800, 1366×600, 1440×900 and 1920×1080 in Arabic, and 360×600, 375×667, 390×844,
+768×1024, 1024×768, 1366×600, 1440×900 and 1920×1080 in English: no fault; the photos fill their square, the others keep
+their icon. Not checked: light theme, a photo whose file is gone (the icon stays, by onError), a hybrid shop PC's tablet.
+
 2026-12-13, the customer's Place your photo (the shared photo editor, owner): `ui-sweep.js` on Account → Your photo → Choose
 photo with a picked 900×1600 photo, both tabs (Looks, Adjust), signed in on the development cloud, at 360×600, 375×667,
 375×812, 390×844, 430×932, 768×1024, 820×1180, 1024×768, 1180×820, 1280×800, 1366×600, 1440×900 and 1920×1080 in Arabic,

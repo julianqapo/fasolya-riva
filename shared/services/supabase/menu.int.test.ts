@@ -27,9 +27,9 @@ const photo = () => {
 before(async () => {
   if (skip) return;
   dev = await startDevServer();
-  owner = supabaseMenu(await dev.owner(1), () => {});
-  waiter = supabaseMenu(await dev.waiter("riva"), () => {});
-  adam = supabaseMenu(await dev.owner(2), () => {});
+  owner = supabaseMenu(await dev.owner(1), () => {}, true); // a shop PC: its photos wait there, never uploaded in this test
+  waiter = supabaseMenu(await dev.waiter("riva"), () => {}, true);
+  adam = supabaseMenu(await dev.owner(2), () => {}, true);
 });
 after(async () => { if (!skip) await dev.close(); });
 
@@ -102,10 +102,14 @@ test("photos: at most 3, the first is the main one, a removed one is gone", { sk
   assert.equal(await code(owner.addPhoto(soup, photo())), "MAX_IMAGES");
   const list = await owner.photos(soup);
   assert.deepEqual(list.map((p) => p.isMain), [true, false, false]);
+  // the Bill's dish square: the main photo, for a waiter too (load)
+  assert.equal((await product(soup, waiter)).photo, list[0].url);
   assert.ok(list.every((p) => p.url && !p.lost));
   await owner.removePhoto(list[1].id);
   assert.equal((await owner.photos(soup)).length, 2);
   assert.equal(await code(owner.removePhoto(list[1].id)), "NOT_FOUND", "a second tap on Remove");
+  await owner.removePhoto(list[0].id);
+  assert.equal((await product(soup)).photo, undefined, "a removed main photo leaves its square to the icon");
   assert.equal(await code(waiter.addPhoto(soup, photo())), "NO_PERMISSION");
 });
 

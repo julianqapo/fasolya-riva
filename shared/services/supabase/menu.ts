@@ -13,6 +13,7 @@ type ProductRow = {
   product_price: { price: number | string } | { price: number | string }[] | null;
   product_prep: { cost: number | string } | { cost: number | string }[] | null;
 };
+type PhotoRow = { cloud_path: string; is_uploaded: boolean; local_path: string | null };
 
 /** A one-to-one embed comes back as an object or a one-row list, depending on how the relation is read. */
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
@@ -30,6 +31,15 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
     if (error) throw fail(error);
     return data as { id: number };
   };
+  // IMAGE SYNC RULE: a photo shows where its file is: in the cloud once uploaded; on a hybrid shop PC also while it waits
+  // to go (local_path; the PC serves its own copy, and sends a tablet to the cloud for one it has not fetched yet).
+  // Neither (local_path NULL, never uploaded): lost.
+  const lost = (r: PhotoRow) => !r.is_uploaded && !r.local_path;
+  // on the cloud a photo still waiting on its shop PC has no file yet: left out until it is uploaded
+  const here = (r: PhotoRow) => r.is_uploaded || (onShopPc && !!r.local_path);
+  // its public address, which never ends (0224); shortcut: the plain file (already at most 1280px, PHOTO PATH RULE); use
+  // Storage's resizing (transform) once the project's plan has it and the menu shows many photos at once
+  const url = (path: string) => client.storage.from("products").getPublicUrl(path).data.publicUrl;
 
   return {
     async load() {
@@ -38,7 +48,7 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
         if (r.error) throw fail(r.error);
         return r.data ?? [];
       };
-      const [sections, products, currency, onSale] = await Promise.all([
+      const [sections, products, currency, onSale, mains] = await Promise.all([
         allPages((from) => read(client.from("menu").select("id, name").eq("is_deleted", false).order("id").range(from, from + PAGE - 1))),
         allPages((from) => read(client.from("product").select("id, id_menu, name, description, unit, is_prepared, is_active, item_left," +
           " product_price!product_price_product_fkey(price), product_prep!product_prep_product_fkey(cost)")
@@ -46,7 +56,12 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
         withTimeout(Promise.resolve(client.from("currency").select("code").eq("is_base", true).maybeSingle())),
         // what can be sold now, from the database: a waiter may not read kitchen costs (list_products_on_sale)
         withTimeout(Promise.resolve(client.rpc("list_products_on_sale"))),
+        // each product's main photo (one at most: uq_product_img_main), for the Bill's dish squares; its own list, since
+        // the shop PC answers at most 2 joined lists and no filter inside one
+        allPages((from) => read(client.from("product_img").select("id_product, cloud_path, is_uploaded, local_path")
+          .eq("is_main", true).order("id").range(from, from + PAGE - 1))),
       ]);
+      const photoOf = new Map((mains as (PhotoRow & { id_product: number })[]).filter(here).map((r) => [r.id_product, url(r.cloud_path)]));
       if (currency.error) throw fail(currency.error);
       if (onSale.error) throw fail(onSale.error);
       const sellable = new Set((onSale.data as number[] | null ?? []).map(Number));
@@ -57,9 +72,11 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
           const price = one(p.product_price)?.price;
           const cost = one(p.product_prep)?.cost;
           const stock = Number(p.item_left);
+          const photo = photoOf.get(p.id);
           return { id: p.id, idMenu: p.id_menu, name: p.name, unit: p.unit, isPrepared: p.is_prepared, isActive: p.is_active,
             price: price == null ? null : Number(price), cost: cost == null ? null : Number(cost), stock, description: p.description ?? null,
             onSale: sellable.has(p.id),
+            ...(photo ? { photo } : {}),
             // shortcut: a sale also locks them (fn_product_lock_fields), which this page cannot read; the save then
             // answers PRODUCT_LOCKED with its own message. Read sales here if owners trip over it.
             locked: stock > 0 || cost != null };
@@ -117,9 +134,6 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
     async setDescription(id, description) { await call("set_product_description", { p_id_product: id, p_description: description }); },
     // photos: the row through its functions, the file in the 'products' bucket (public to read, 0224) at the path the database built
     async photos(idProduct) {
-      // IMAGE SYNC RULE: a photo shows where its file is: in the cloud once uploaded; on a hybrid shop PC also while it waits
-      // to go (local_path; the PC serves its own copy, and sends a tablet to the cloud for one it has not fetched yet).
-      // Neither (local_path NULL, never uploaded): lost.
       const data = await allPages(async (from) => {
         const r = await withTimeout(Promise.resolve(client.from("product_img").select("id, cloud_path, is_main, is_uploaded, local_path")
           .eq("id_product", idProduct).order("is_main", { ascending: false }).order("id").range(from, from + PAGE - 1)));
@@ -127,12 +141,6 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
         return r.data ?? [];
       });
       if (!data?.length) return [];
-      const lost = (r: { is_uploaded: boolean; local_path: string | null }) => !r.is_uploaded && !r.local_path;
-      // on the cloud a photo still waiting on its shop PC has no file yet: left out until it is uploaded
-      const here = (r: { is_uploaded: boolean; local_path: string | null }) => r.is_uploaded || (onShopPc && !!r.local_path);
-      // its public address, which never ends (0224); shortcut: the plain file (already at most 1280px, PHOTO PATH RULE); use
-      // Storage's resizing (transform) once the project's plan has it and the menu shows many photos at once
-      const url = (path: string) => client.storage.from("products").getPublicUrl(path).data.publicUrl;
       return data.filter((r) => lost(r) || here(r))
         .map((r) => ({ id: r.id, isMain: r.is_main, lost: lost(r), url: lost(r) ? "" : url(r.cloud_path) }));
     },

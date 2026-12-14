@@ -29,6 +29,11 @@
 .photo { flex: none; width: 48px; height: 48px; border-radius: 8px; display: grid; place-items: center; background: var(--bg-canvas); color: var(--text-muted); }
 .dishText { display: grid; gap: 4px; min-width: 0; }
 .photo svg { width: 22px; height: 22px; }
+/* the dish's main photo covers its icon, cut to the square, and fades in once it has loaded (nothing pops in) */
+.photo { position: relative; overflow: hidden; }
+.dishImg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out); }
+.dishImg[data-loaded] { opacity: 1; }
 .dishName { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .dishPrice { font-size: 13px; color: var(--text-secondary); }
 /* the bill: a white column, its heading, sections of rows split by hairlines, the totals and two buttons */

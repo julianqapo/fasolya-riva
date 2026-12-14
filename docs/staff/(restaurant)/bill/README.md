@@ -16,9 +16,12 @@ kitchen, what was paid, what is left, and closing it.
 - **Top bar:** as designed: a Back chevron to the Floor before "Table 5 · Menu", and the dish search at the end beside
   the `?` (the phone: "← Floor" with its word); under it the sections as chips (on the phone across the full width, white
   on the page colour, with no strip of their own: owner, 2026-12-06; a strip there stopped halfway and looked broken). The bill's heading: "Open since 19:42".
-- **The menu:** the dishes as compact row cards on every screen: a small icon square beside the name and price (the phone
+- **The menu:** the dishes as compact row cards on every screen: a small square beside the name and price (the phone
   owner, 2026-12-06; the large screen and tablet owner, 2026-12-07), so about three times as many dishes fit: the tall
-  picture area showed two dishes per screen on a phone, and ten where thirty fit on a large screen, mostly empty black. A tap puts one under **Not sent
+  picture area showed two dishes per screen on a phone, and ten where thirty fit on a large screen, mostly empty black.
+  The square shows the dish's main photo, cut to fit and fading in once loaded, else its icon (a chef's hat for a dish made
+  here, a box for one from stock; owner, 2026-12-13). Why: a waiter finds the Ayran by its glass faster than by its name;
+  the photo was added on the Menu page and the Bill showed only a box. A tap puts one under **Not sent
   yet** in the bill beside it (CLAUDE.md section 6, rule 16's one exception: a waiter taps dish after dish, and a window
   per dish would hide the bill they are building). Prices come from the menu: the page never sends a price (MINIMUM
   INPUT RULE). Only dishes that can be sold now are shown: active, with a price, and a kitchen cost (made here) or stock

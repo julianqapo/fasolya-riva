@@ -24,6 +24,8 @@ export type MenuProduct = {
   onSale: boolean;
   /** One short line under the dish's name in the customer app's menu, per language (at most 120 characters each), or none. */
   description: LocalText | null;
+  /** Its main photo's address, only from `load()` (the Bill's dish squares; owner, 2026-12-13); none: no photo, or not here yet. */
+  photo?: string;
 };
 
 export type MenuData = { currency: { code: string }; sections: MenuSection[]; products: MenuProduct[] };

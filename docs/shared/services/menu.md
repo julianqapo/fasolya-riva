@@ -11,7 +11,9 @@ What it is for: what the [Menu page](../../staff/(shared)/menu/README.md) needs 
 - `load()` — (the Bill's dish picker) the sections and products still in use, the base currency (its code). Each product: section, name
   (`LocalText`), unit, made here or from stock, sold now, price (null = not sold yet), cost (made here only), stock
   left, `locked` (stock or a cost: its kind and unit can no longer change), and `onSale` from list_products_on_sale (the
-  database says it, since a waiter may not read costs; owner, 2026-12-13: the Bill shows only these).
+  database says it, since a waiter may not read costs; owner, 2026-12-13: the Bill shows only these), and `photo`: its
+  main photo's address where the file is (IMAGE SYNC RULE, as `photos()`), else none (owner, 2026-12-13: the Bill's dish
+  squares). The main photos are read as their own list, since the shop PC answers at most 2 joined lists.
 - `addSection`, `renameSection`, `removeSection`; `addProduct`, `updateProduct`, `removeProduct`; `setPrice`, `setCost`; `setDescription` (the line under the name in the customer app: set_product_description).
   The adds take a request key (REQUEST KEY RULE). No input is a business, a staff member or a total (MINIMUM INPUT RULE).
 - The database holds the NAME FILLED RULE (NAME_REQUIRED) and the SECTION EMPTY RULE (SECTION_NOT_EMPTY; a product

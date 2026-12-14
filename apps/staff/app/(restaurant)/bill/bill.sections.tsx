@@ -132,7 +132,13 @@ export function DishGrid({ t, language, s, touch = false }: Omit<P, "touch" | "r
         return (
           <div key={p.id} className={`${styles.dish} ${n ? styles.dishOn : ""}`}>
             <button type="button" data-help="picker-dish" className={styles.dishTap} onClick={() => s.addToCart(p.id)}>
-              <span className={styles.photo}><Icon icon={p.isPrepared ? ChefHat : Package} size={26} /></span>
+              <span className={styles.photo}>
+                <Icon icon={p.isPrepared ? ChefHat : Package} size={26} />
+                {/* the dish's main photo over its icon (owner, 2026-12-13): fades in once loaded; a file that cannot load
+                    leaves the icon showing. alt is empty: the dish's name is written beside it */}
+                {p.photo && <img className={styles.dishImg} src={p.photo} alt="" loading="lazy" decoding="async"
+                  onLoad={(e) => { e.currentTarget.dataset.loaded = ""; }} onError={(e) => { e.currentTarget.hidden = true; }} />}
+              </span>
               <span className={styles.dishText}>
                 <span className={styles.dishName}>{pickText(p.name, language)}</span>
                 <span className={`numeric ${styles.dishPrice}`}>{money(p.price ?? 0, cur, language)}</span>
