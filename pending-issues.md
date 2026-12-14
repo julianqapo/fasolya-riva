@@ -8,6 +8,27 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
+## Sync: the stuck-rows alert can miss rows that never fail (owner, 2026-12-14: later, if it is worth it)
+
+- **How it happens (so nobody has to work it out again):** check_stale_sync_queue (the hourly SYNC_STUCK_ROWS alert) measures
+  how long a row has waited from `updated_at` while its `attempts` is 0 (so a row sent again after a cloud restore counts from
+  then, not from when it was saved). next_sync_batch also sets `updated_at` each time it picks a row. So a row that is picked
+  again and again but never counted as failed (`attempts` stays 0, no fail_sync_row) looks fresh at every check, and the
+  alert never comes. That needs all of this, round after round:
+  - the cloud saves the batch but marking it sent on the shop PC keeps failing (finish_sync_rows: "saved there, not marked
+    here"), or the program restarts in the middle of a batch again and again;
+  - it does NOT happen for a batch that times out (it is halved down to one row, and then fail_sync_row counts it), nor for a
+    cloud that cannot be reached (get_sync_position fails before next_sync_batch picks anything), nor for a row the cloud
+    refuses (fail_sync_row counts it).
+- **Example:** the shop PC's disk is full, so every finish_sync_rows fails after the cloud saved the batch; the same 200 rows
+  go every round, the cloud skips them as already applied, and nobody is told the queue is not moving.
+- **Proposed fix:** a `requeued_at` column on sync_queue, set only by requeue_after_cloud_restore, and check_stale_sync_queue
+  measuring from `GREATEST(created_at, requeued_at)` instead of `updated_at`. A migration (local), the check's file and a
+  test that picks a row 10 times without failing it.
+- **What it changes:** only the alert; nothing is sent differently.
+
+---
+
 ## Customer app: hotels, clinics and shops have no pages yet (owner, 2026-12-01: later)
 
 - **What goes wrong:** the customer app shows only restaurants. A hotel, clinic or shop appears in Places, but its own
