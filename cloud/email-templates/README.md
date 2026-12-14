@@ -21,7 +21,10 @@ and types the code there (sql/RULES.md: PASSKEY SIGN-UP RULE point 6).
 Settings to set in every project (Authentication > Providers > Email): Email OTP expiration 600 seconds (10 minutes),
 Email OTP length 6, and "Secure email change" off. Why the last: on, Supabase also sends a code to the old address, and a
 Face ID account's old address is a stand-in no inbox receives, so its email could never be added. Why: the app's code box takes exactly 6 digits; the development project
-was on 8, so every typed code failed. Both templates are pasted on the development project (2026-11-26).
+was on 8, so every typed code failed. On the development project: the login and sign-up templates pasted 2026-11-26; the
+Change Email Address template pasted and "Secure email change" turned off 2026-12-13. Why: until then Supabase sent its own
+email with only a link, which went to the project's Site URL (`restaurant.localhost:3100`), and asked the stand-in address
+too, so a Face ID customer could not add an email. Production needs all of these before launch.
 
 Email sender (Authentication > Emails > SMTP Settings) and its limit (Authentication > Rate Limits > Rate limit for
 sending emails, 100 an hour): Supabase's built-in sender is fixed at about 2 emails an hour and cannot be raised, so each
