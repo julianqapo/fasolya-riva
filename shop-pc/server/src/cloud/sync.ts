@@ -232,6 +232,8 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     }
     const { mismatches } = await asPc<{ mismatches: string[] }>("SELECT public.sync_barrier_compare($1, $2::jsonb) AS r", [id, JSON.stringify(cloud)], COMPARE_LIMIT_MS);
     if (mismatches.length && !repaired) {
+      // in the database's order, parents first (0325): a booking sent before its missing place was refused, and the place
+      // waited behind it for good
       for (const t of mismatches) await asPc("SELECT public.sync_barrier_requeue($1, $2) AS r", [id, t], COMPARE_LIMIT_MS);
       repaired = true;
       compared = 0;

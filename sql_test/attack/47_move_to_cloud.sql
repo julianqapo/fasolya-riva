@@ -3,7 +3,7 @@
 -- send, as the PC reports them) and says SWITCH_REFUSED once the PC's refusal reached the cloud's log; OUT_OF_TOUCH keeps
 -- working during the move; the owner may cancel it until the cloud took over (M06, 0285). The shop PC's own steps (0172, local only) are checked here to be absent; what they do is
 -- checked by sql_test/70_sync.sql, the last step on the cloud (switch_step 'finish_to_cloud') by 10_modes_and_consistency.sql and
--- 29_switch_counters.sql.
+-- 29_switch_counters.sql. M07 guards the order the shop PC repairs tables in (0325).
 BEGIN;
 \ir _setup.sql
 SELECT * FROM no_plan();
@@ -88,6 +88,22 @@ SELECT is(to_regprocedure(f), NULL, 'M05 not on the cloud: ' || f)
   FROM unnest(ARRAY['public.sync_barrier_lock(bigint,timestamptz)', 'public.sync_barrier_progress(bigint,boolean)',
                     'public.sync_barrier_compare(bigint,jsonb)', 'public.sync_barrier_requeue(bigint,text)',
                     'public.sync_barrier_end(bigint,boolean,text[])']) f;
+
+-- M07 the repair on the move sends tables parents first (0325, sync_barrier_compare); that holds only while no loop of
+-- foreign keys joins the synced tables. A new foreign key that closes one (supplier pointing to invoice) fails here first
+SELECT is((WITH RECURSIVE synced AS (
+             SELECT c.oid FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+                AND EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'trg_' || c.relname || '_mirror_guard')),
+           edge AS (SELECT DISTINCT k.conrelid AS child, k.confrelid AS parent FROM pg_constraint k
+                     WHERE k.contype = 'f' AND k.conrelid <> k.confrelid
+                       AND k.conrelid IN (SELECT oid FROM synced) AND k.confrelid IN (SELECT oid FROM synced)),
+           walk (start, at, path) AS (
+             SELECT child, parent, ARRAY[child, parent] FROM edge
+             UNION ALL
+             SELECT w.start, e.parent, w.path || e.parent FROM walk w JOIN edge e ON e.child = w.at
+              WHERE w.at <> w.start AND e.parent <> ALL (w.path[2:]))
+          SELECT coalesce(string_agg(DISTINCT start::regclass::text, ', '), 'none') FROM walk WHERE at = start),
+  'none', 'M07 no loop of foreign keys between synced tables');
 
 SELECT * FROM finish();
 ROLLBACK;

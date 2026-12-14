@@ -457,6 +457,22 @@ CREATE TEMP TABLE bar_cloud AS SELECT jsonb_object_agg(k, public.fn_sync_checksu
 SELECT test.eq(public.sync_barrier_compare(1, (SELECT v FROM bar_cloud)), '{"mismatches": []}'::jsonb, 'the same on both sides');
 SELECT test.eq(public.sync_barrier_compare(1, (SELECT v || '{"place": "0:x"}' FROM bar_cloud)), '{"mismatches": ["place"]}'::jsonb, 'place differs');
 SELECT test.expect_error($$SELECT public.sync_barrier_compare(1, '{"place": "0:x"}')$$, 'INVALID_VALUE');
+-- step 4b sends the tables that differ again in the order compare answers them: parents first (0325). Before: alphabetical,
+-- so a booking went before its missing place, was refused, and the place waited behind it for good
+SELECT test.eq(public.sync_barrier_compare(1, (SELECT v || '{"booking": "0:x", "place": "0:x"}' FROM bar_cloud)),
+  '{"mismatches": ["place", "booking"]}'::jsonb, 'booking and place differ: place first');
+SELECT test.eq(public.sync_barrier_compare(1, (SELECT v || '{"invoice": "0:x", "supplier": "0:x", "currency": "0:x"}' FROM bar_cloud)),
+  '{"mismatches": ["currency", "supplier", "invoice"]}'::jsonb, 'an invoice after its supplier and its currency');
+-- every table differs: each comes after every synced table it points to
+CREATE TEMP TABLE bar_all AS SELECT ordinality AS pos, name FROM jsonb_array_elements_text(public.sync_barrier_compare(1,
+  (SELECT jsonb_object_agg(k, '0:x') FROM jsonb_object_keys(public.fn_sync_compare_columns(true)) k)) -> 'mismatches') WITH ORDINALITY x(name, ordinality);
+SELECT test.eq((SELECT count(*) FROM bar_all), (SELECT count(*) FROM jsonb_object_keys(public.fn_sync_compare_columns(true))),
+  'every table differs: every table listed once');
+SELECT test.eq((SELECT coalesce(string_agg(ch.relname || ' before ' || pa.relname, ', '), 'none')
+                  FROM pg_constraint k JOIN pg_class ch ON ch.oid = k.conrelid JOIN pg_class pa ON pa.oid = k.confrelid
+                  JOIN bar_all c ON c.name = ch.relname JOIN bar_all p ON p.name = pa.relname
+                 WHERE k.contype = 'f' AND k.conrelid <> k.confrelid AND c.pos < p.pos), 'none',
+  'no table comes before a table it points to');
 SELECT test.eq(public.sync_barrier_requeue(1, 'place'), (SELECT count(*)::integer FROM public.place WHERE id_business = 1), 'every place row of Riva queued again');
 SELECT test.eq((SELECT count(*) FROM public.sync_queue WHERE status = 'pending' AND table_name = 'place' AND id_business = 1 AND op = 'upsert'
                   AND payload ? 'number'), (SELECT count(*) FROM public.place WHERE id_business = 1), 'as whole rows, to be overwritten on the cloud');

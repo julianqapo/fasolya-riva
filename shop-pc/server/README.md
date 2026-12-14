@@ -110,7 +110,7 @@ granted to staff logins.
    the worker sends what waits while the restaurant works, locks the business once at most 100 changes wait and the oldest
    was never refused by the cloud (sync_barrier_lock, 0284: unpaid or refused, the restaurant keeps working and the move
    waits; the staff app shows "Orders pause…" once locked), sends the rest, compares every table with the cloud
-   (sync_barrier_compare, get_sync_checksum), sends a table that differs again once (sync_barrier_requeue), and only then
+   (sync_barrier_compare, get_sync_checksum), sends a table that differs again once, parents first (sync_barrier_requeue, 0325), and only then
    lets the cloud take over (switch_step 'finish_to_cloud') and locks this PC's own copy for good (sync_barrier_end); still different,
    it unlocks and refuses (SYNC_CHECKSUM_MISMATCH); no progress for 5 minutes unlocks too (sync_barrier_progress), also without
    internet and when the comparison keeps failing at the same table (only once the cloud may have taken over, its answer

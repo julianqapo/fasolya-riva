@@ -4,10 +4,15 @@
 -- PURPOSE:   SYNC BARRIER step 4a: under the lock, with nothing waiting, this PC's checksum (its row count since 0240) of every table of the list
 --            (fn_sync_compare_columns, the Log included) against the cloud's (get_sync_checksum); answers the tables that
 --            differ. It writes nothing: the worker repairs them once (sync_barrier_requeue) and compares again, and only a
---            second difference refuses the switch (sync_barrier_fail).
+--            second difference refuses the switch (sync_barrier_end, false).
+--            The tables that differ come parents first (0325): a table after every synced table it points to by a foreign key
+--            (the longest chain of parents above it, then the name), because the worker queues them again in this order. Why:
+--            the cloud checks every foreign key at once and sends nothing past a refused row, so a child table sent first stopped
+--            the sync for good. Example: the cloud lacks table 12 (place) and its booking; in alphabetical order the booking went
+--            first, was refused for its missing place, and table 12 waited behind it forever.
 -- INPUTS:    the business (the shop PC's own); the cloud's checksums ({table name: checksum}), one for every table of the list
--- OUTPUT:    {"mismatches": [table names]}
--- TABLES:    business_sync, sync_queue (read), the synced tables (read, through fn_sync_checksum)
+-- OUTPUT:    {"mismatches": [table names, parents first]}
+-- TABLES:    business_sync, sync_queue (read), the synced tables (read, through fn_sync_checksum), pg_constraint (their foreign keys)
 -- LOCKS:     none: the business is locked (no write can start) and only the one sync worker calls it
 -- CHECKS:    the business locked and nothing waiting (SYNC_NOT_LOCKED: comparing then means nothing); a checksum from the cloud
 --            for every table of the list (INVALID_VALUE)
@@ -36,7 +41,25 @@ BEGIN
       v_bad := v_bad || t;
     END IF;
   END LOOP;
-  RETURN pg_catalog.jsonb_build_object('mismatches', pg_catalog.to_jsonb(v_bad));
+  -- parents first: each table after the longest chain of synced tables it points to (a table's own parent, such as a
+  -- reservation_order's parent_order_id, is not counted: sync_barrier_requeue sends a table's rows in primary key order)
+  RETURN pg_catalog.jsonb_build_object('mismatches', COALESCE((
+    WITH RECURSIVE edge AS (
+      SELECT DISTINCT ch.relname::text COLLATE pg_catalog."default" AS child, pa.relname::text COLLATE pg_catalog."default" AS parent
+        FROM pg_catalog.pg_constraint k
+        JOIN pg_catalog.pg_class ch ON ch.oid = k.conrelid
+        JOIN pg_catalog.pg_class pa ON pa.oid = k.confrelid
+       WHERE k.contype = 'f' AND k.conrelid <> k.confrelid
+         AND ch.relnamespace = 'public'::pg_catalog.regnamespace AND pa.relnamespace = 'public'::pg_catalog.regnamespace
+         AND v_tables ? ch.relname::text AND v_tables ? pa.relname::text),
+    chain (tbl, depth, path) AS (
+      SELECT b, 0, ARRAY[b] FROM pg_catalog.unnest(v_bad) b
+      UNION ALL
+      SELECT c.tbl, c.depth + 1, c.path || e.parent
+        FROM chain c JOIN edge e ON e.child = c.path[pg_catalog.array_length(c.path, 1)]
+       WHERE e.parent <> ALL (c.path))   -- never round a loop of foreign keys (none today: guard M07)
+    SELECT pg_catalog.jsonb_agg(x.tbl ORDER BY x.depth, x.tbl)
+      FROM (SELECT tbl, pg_catalog.max(depth) AS depth FROM chain GROUP BY tbl) x), '[]'::jsonb));
 END
 $$;
 ALTER FUNCTION public.sync_barrier_compare(bigint, jsonb) OWNER TO fasolya_api;

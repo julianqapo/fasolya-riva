@@ -526,7 +526,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_sync_compare_columns](rpc/fn_sync_compare_columns.sql) — (local, internal) the tables and columns the daily comparison covers
 - [sync_barrier_lock](rpc/sync_barrier_lock.sql) — (local) the move back to the cloud, steps 1-2: lock once at most 100 changes wait, the oldest is not refused (0284), no photo waits and the Log is here
 - [sync_barrier_progress](rpc/sync_barrier_progress.sql) — (local) the move back to the cloud, steps 3 and 5: changes left, progress, the 5-minute timeout
-- [sync_barrier_compare](rpc/sync_barrier_compare.sql) — (local) the move back to the cloud, step 4a: the tables that differ from the cloud
+- [sync_barrier_compare](rpc/sync_barrier_compare.sql) — (local) the move back to the cloud, step 4a: the tables that differ from the cloud, parents first (0325)
 - [sync_barrier_requeue](rpc/sync_barrier_requeue.sql) — (local) the move back to the cloud, step 4b: a table that differs is sent again once, whole
 - [sync_barrier_end](rpc/sync_barrier_end.sql) — (local) the move back to the cloud ends: moved for good, or refused with SYNC_CHECKSUM_MISMATCH
 - [request_owner_pos_password](rpc/request_owner_pos_password.sql) — (cloud) the owner of a hybrid business sets a new shop PC password from the cloud, with a fresh email login
@@ -1047,3 +1047,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0322_invoice_due_date](migrations/0322_invoice_due_date.sql) — both: invoice.due_date, create_invoice's p_due_date, set_invoice_due_date and list_supplier_invoices (a supplier's own page)
 - [0323_invoice_lines_and_barcode](migrations/0323_invoice_lines_and_barcode.sql) — both: product.barcode, create_invoice_with_stock, receive_stock_lines, fn_receive_lines and set_product_barcode (INVOICE LINES RULE)
 - [0324_menu_product_barcode](migrations/0324_menu_product_barcode.sql) — both: list_menu_products returns the barcode and finds a product by it (INVOICE LINES RULE)
+- [0325_barrier_repair_parents_first](migrations/0325_barrier_repair_parents_first.sql) — local: sync_barrier_compare answers the tables that differ parents first, so the repair on the move back never sends a child table before its parent
