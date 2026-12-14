@@ -140,6 +140,14 @@ addSection) and two bills, signed in as Riva's owner on the local development cl
 phone the chips ran off the edge ("Kitc…"); they wrapped onto a second row, then the owner chose one line that slides sideways
 on every size, so the space goes to the tickets (the last chip may sit partly past the edge until the line is slid). Not
 checked: dark theme.
+2026-12-13, Pay a debt online (owner): `ui-sweep.js` on Account's Debts window and its Pay window (All of it, and A part with
+its amount field), signed in as a customer with a 30,000 IQD debt confirmed at Riva Test on the development database (bill,
+debt request, confirmation and split close made by the real functions, ZainCash switched on), at all 13 sizes of section 3, in
+Arabic and English (dark): no fault. Found and fixed by eye: at 360×600 in English the window's Back ("Debts to confirm") left the
+title two lines and broke the place's name mid-word; the window, which now also lists confirmed debts to pay, is called "Debts".
+Not checked: the provider's page and the way back (the cloud function was not yet on the development project), light theme,
+Syriac and Kurdish, a real phone.
+
 2026-12-13, Pay online (owner): `ui-sweep.js` on the table's Bill tab, its Pay online window and the window's Custom amount,
 signed in as a customer seated at Riva's table 5 on the local development cloud (a bill made by the owner, ZainCash saved and switched
 on by the real functions), at 360×600, 390×844, 768×1024, 1024×768, 1280×800 and 1920×1080, in English and Arabic: no fault. Found
