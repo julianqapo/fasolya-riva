@@ -43,9 +43,11 @@ export function supabaseCorrections(client: SupabaseClient, onLoginGone: (code: 
     },
     async latePayments() {
       const rows = await call<{ id: number; amount: number | string; id_currency: number; provider: LatePayment["provider"]; paid_at: string;
-        id_reservation: number; order_type: OrderType; place_number: number | null; nickname: string | null }[]>("list_late_online_payments", {});
+        id_reservation: number; order_type: OrderType; place_number: number | null; nickname: string | null;
+        id_business_customer?: number | null; customer_name?: string | null }[]>("list_late_online_payments", {});
       return rows.map((p) => ({ id: p.id, amount: Number(p.amount), idCurrency: p.id_currency, provider: p.provider, paidAt: new Date(p.paid_at),
-        idBill: p.id_reservation, orderType: p.order_type, placeNumber: p.place_number, nickname: p.nickname }));
+        idBill: p.id_reservation, orderType: p.order_type, placeNumber: p.place_number, nickname: p.nickname,
+        idDebtCustomer: p.id_business_customer ?? null, debtCustomerName: p.customer_name ?? null }));   // before 0321: a bill's
     },
     async giveBack(requestKey, id, fromDrawer) {
       await call("give_back_online_payment", { p_request_key: requestKey, p_id_online_payment: id, p_from_drawer: fromDrawer });

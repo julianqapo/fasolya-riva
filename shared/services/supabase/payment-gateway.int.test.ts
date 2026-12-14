@@ -13,6 +13,8 @@ import { startDevCloud, cloudSkip, type DevCloud } from "./dev-cloud.int.ts";
 import { supabaseSettings } from "./settings.ts";
 import { supabaseBills } from "./bills.ts";
 import { supabaseCustomerServices } from "./customer.ts";
+import { supabaseCustomers } from "./customers.ts";
+import { supabaseCorrections } from "./corrections.ts";
 import { createClient } from "@supabase/supabase-js";
 import { sendEmailCode, verifyEmailCode } from "./email-code.ts";
 import { newRequestKey } from "../request-key.ts";
@@ -278,5 +280,21 @@ test("Sara pays her debt online, from Account: Qi Card's page, then it goes on h
       JOIN public.customer_online_payment p ON p.id_business = r.id_business AND p.id_reservation_transaction = r.id
      WHERE p.id_business = $1 AND p.id = $2`, [ADAM, t.id])).rows;
   assert.deepEqual(row, { type: "debt_payment", payment_method: "card", amount: 1000, id_staff: null });
+
+  // the rest: Sara pays it on Qi Card's page while the cashier takes it in cash; the online one reaches no row, and Corrections
+  // says whose debt it was, never only table 7 (0321)
+  const rest = owed - 1000;
+  await sara.account.payDebt(await mine(), null, newRequestKey(), "ar", "qicard");
+  const [t2] = (await tries()).filter((x) => x.status === "pending");
+  const [{ bc }] = (await cloud.admin.query("SELECT id_business_customer::int AS bc FROM public.customer_online_payment WHERE id_business = $1 AND id = $2",
+    [ADAM, t2.id])).rows;
+  await supabaseCustomers(await cloud.owner(ADAM), () => {}).payDebt(newRequestKey(), bc, bill, rest, base, "cash");
+  assert.equal(await finishTry(cloud.functionsDb, ADAM, Number(t2.id), true, "SUCCESS", "api"), "paid");
+  assert.equal((await mine()).stillOwed, 0, "paid once: never less than nothing");
+  const corrections = supabaseCorrections(await cloud.owner(ADAM), () => {});
+  const late = (await corrections.latePayments()).find((p) => p.id === Number(t2.id))!;
+  assert.deepEqual([late.amount, late.idDebtCustomer, late.debtCustomerName?.startsWith("Sara Ali")], [rest, bc, true],
+    "Corrections lists it as Sara's debt, paid twice");
+  await corrections.giveBack(newRequestKey(), late.id, false);   // back through Qi Card's app: the next run starts the same
   await sara.account.removeContact(phone.id);
 });

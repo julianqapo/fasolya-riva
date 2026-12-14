@@ -6,7 +6,7 @@ counted by the database, TABLE READ RULE), `refund`
 written off, paid above goes back by the right method). Each takes `tab`, whose debt the money comes off first and how much
 (`TabPart`: a customer, and an amount or none for all they owe of what goes back), sent as p_debts; left out, everyone on
 the bill's debt, the first put on it first (SEVERAL ON THE TAB RULE, 0253).
-`latePayments` (list_late_online_payments: online payments that reached no bill, newest first) and `giveBack`
+`latePayments` (list_late_online_payments: online payments that reached no bill, newest first; a debt's names its customer, `idDebtCustomer` and `debtCustomerName`, 0321) and `giveBack`
 (give_back_online_payment: given back in cash from the drawer, or through the provider's own app; once per payment) are the
 page's "Paid online, not on a bill" (ONLINE PAYMENT GATEWAY RULE point 10, 0303).
 

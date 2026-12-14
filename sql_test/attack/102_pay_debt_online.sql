@@ -149,6 +149,11 @@ SELECT is((SELECT row(status, id_reservation_transaction IS NULL)::text FROM pub
 SELECT is((SELECT debt FROM public.business_customer WHERE id_business = 901 AND id = :b1), 0.000, 'PD09 c1 owes nothing, never less than nothing');
 SELECT is((SELECT string_agg(e ->> 'id', ' ') FROM jsonb_array_elements(atk.val(atk.staff(901, 5003), 'SELECT public.list_late_online_payments()')) e),
   :'t3'::jsonb ->> 'id', 'PD09 Corrections lists it for staff to give back');
+SELECT is((SELECT jsonb_build_object('id_business_customer', e -> 'id_business_customer', 'customer_name', e -> 'customer_name')
+             FROM jsonb_array_elements(atk.val(atk.staff(901, 5003), 'SELECT public.list_late_online_payments()')) e
+            WHERE e ->> 'id' = :'t3'::jsonb ->> 'id'),
+  jsonb_build_object('id_business_customer', :b1, 'customer_name', (SELECT name FROM public.business_customer WHERE id_business = 901 AND id = :b1)),
+  'PD09 it names the debt''s customer, so staff see whose debt was paid twice, not the old bill''s table (fails before 0321: empty)');
 SELECT atk.refused(atk.cust(atk.c(1)), pg_temp.start(901, :d1), 'NOTHING_TO_PAY', 'PD09 nothing left to pay');
 
 -- ---------------------------------------------------------------- PD10 (M): a hybrid business: counted until the cloud sees it

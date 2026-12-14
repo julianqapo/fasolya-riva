@@ -118,6 +118,8 @@
   "error.MORE_THAN_OWED": "ܡܢܬܐ ܝܬܝܪܐ ܡܢ ܡܐ ܕܚܝܒ ܒܪܢܫܐ ܗܢܐ ܥܕܡܐ ܠܗܫܐ ܒܦܬܩܐ ܗܢܐ.",
   "error.TAB_MORE_THAN_BACK": "ܡܢܘ̈ܬܐ ܡܢ ܚܘܒ̈ܐ ܝܬܝܪܢ ܡܢ ܡܐ ܕܡܬܗܦܟ.",
   "late.title": "ܦܪܝܥ ܒܐܝܢܛܪܢܛ، ܠܐ ܥܠ ܦܬܩܐ",
+  "late.debt": "ܚܘܒܐ ܕ{name}، ܦܪܝܥ ܡܢ ܩܕܡ",
+  "late.debt_unnamed": "ܚܘܒܐ ܦܪܝܥ ܡܢ ܩܕܡ",
   "late.give_back": "ܗܦܘܟ",
   "late.window_title": "ܗܦܘܟ {amount}",
   "late.how": "ܐܝܟܢ ܐܬܗܦܟ",

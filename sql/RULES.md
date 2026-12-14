@@ -2045,7 +2045,7 @@ and "near me", pin their favourites, and may look at a business before they sign
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
   search by name.
 
-ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307, 0314, 0315, 0318, 0319, 0320): each business takes online payments into its own ZainCash,
+ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307, 0314, 0315, 0318, 0319, 0320, 0321): each business takes online payments into its own ZainCash,
 FastPay or Qi Card account (one, two or all three; the customer chooses among those switched on), never through Fasolya,
 which never holds the money.
   1. The account: business_payment_gateway, cloud only, one row per business and provider. What is not secret is in
@@ -2209,7 +2209,9 @@ which never holds the money.
        apply_online_debt_payment, once per payment (its request key).
      - All or nothing: a payment bigger than what is still owed (the cashier took cash meanwhile) goes on no row; it stays
        paid on no bill and Corrections lists it (point 10), for staff to give back. Why not part of it: the rest would be
-       money nobody sees.
+       money nobody sees. Corrections names it as the debt's payment, "Debt of Ahmed, already paid", never the table of the
+       bill the debt came from (fn_late_online_payments: id_business_customer and customer_name, 0321; owner, 2026-12-14).
+       Why: shown as "Table 5", the cashier found Saturday's bill closed and balanced and could not tell what to give back.
      - Hybrid: until the shop PC's debt payment reaches the cloud, a paid try still counts as on its way, so the same debt is
        never paid twice from the app; meanwhile the app shows the old amount still owed, for about half a minute.
      - A shop PC still on a version before 0320 sends a debt's payment to apply_online_payment, which finds the bill closed:

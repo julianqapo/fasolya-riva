@@ -122,9 +122,12 @@ const lateMoney = (s: CorrectionsState, p: LatePayment, language: Language) => {
   const c = s.currencyOf(p.idCurrency);
   return c ? formatMoney(p.amount, c.code, language) : formatNumber(p.amount, language);
 };
-/** What a payment on no bill was: its provider, the bill's place, who paid (their nickname, when the app knew one) and when. */
+/** What a payment on no bill was: its provider, the bill's place, who paid (their nickname, when the app knew one) and when.
+ *  A debt's payment names whose debt it was instead (0321): the bill's place would send staff to a bill closed long ago. */
 const lateLine = (t: T, language: Language, p: LatePayment) =>
-  [PAY_NAMES[p.provider], where(t, language, p), p.nickname && isolate(p.nickname), when(p.paidAt, language)].filter(Boolean).join(" · ");
+  [PAY_NAMES[p.provider],
+   p.idDebtCustomer ? (p.debtCustomerName ? t("late.debt", { name: isolate(p.debtCustomerName) }) : t("late.debt_unnamed")) : where(t, language, p),
+   !p.idDebtCustomer && p.nickname && isolate(p.nickname), when(p.paidAt, language)].filter(Boolean).join(" · ");
 
 /** The online payments on no bill (0303): the bill had closed while the customer was still paying, so the money reached the
  *  business but no bill. Shown above the closed bills only while there are some; each opens Give back. Example: Sara pays

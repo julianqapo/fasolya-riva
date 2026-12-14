@@ -119,6 +119,8 @@
   "error.MORE_THAN_OWED": "A part is more than that person still owes on this bill.",
   "error.TAB_MORE_THAN_BACK": "The parts off the debts add up to more than goes back.",
   "late.title": "Paid online, not on a bill",
+  "late.debt": "Debt of {name}, already paid",
+  "late.debt_unnamed": "A debt, already paid",
   "late.give_back": "Give back",
   "late.window_title": "Give back {amount}",
   "late.how": "How it went back",

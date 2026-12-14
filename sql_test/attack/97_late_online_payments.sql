@@ -77,7 +77,8 @@ SELECT is((SELECT string_agg(row(status, id_reservation_transaction IS NULL)::te
   '(paid,t) (paid,t)', 'LP02 both paid, on no bill');
 SELECT is((pg_temp.late(atk.staff(901, 5003)) -> 1) - 'paid_at', jsonb_build_object('id', :t1, 'amount', 1000.000, 'id_currency', 5000,
   'provider', 'zaincash', 'id_reservation', 5000, 'order_type', (SELECT order_type FROM public.reservation WHERE id_business = 901 AND id = 5000),
-  'place_number', 5, 'nickname', (SELECT nickname FROM public.customer WHERE id = atk.c(1))), 'LP02 Corrections lists c1''s 1,000 with its table and nickname');
+  'place_number', 5, 'nickname', (SELECT nickname FROM public.customer WHERE id = atk.c(1)), 'id_business_customer', NULL,
+  'customer_name', NULL), 'LP02 Corrections lists c1''s 1,000 with its table and nickname, a bill''s, no debt''s customer (0321)');
 SELECT is((SELECT string_agg(e ->> 'id', ' ') FROM jsonb_array_elements(pg_temp.late(atk.staff(901, 5003))) e), :t2 || ' ' || :t1,
   'LP02 newest first; the payment on a bill (LP01) is not listed');
 SELECT is(jsonb_array_length(pg_temp.late(atk.owner(901))), 2, 'LP02 the owner sees them too');

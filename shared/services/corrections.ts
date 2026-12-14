@@ -21,7 +21,9 @@ export type TabPart = { idCustomer: number; amount?: number };
 /** A customer's online payment that reached no bill (the bill had closed), for staff to give back (0303): how much, in which
  *  currency, through which provider, when, and whose bill it was meant for (a table's number or takeaway, the payer's nickname). */
 export type LatePayment = { id: number; amount: number; idCurrency: number; provider: PaymentProvider; paidAt: Date;
-  idBill: number; orderType: OrderType; placeNumber: number | null; nickname: string | null };
+  idBill: number; orderType: OrderType; placeNumber: number | null; nickname: string | null;
+  /** A debt's payment (0321): the debt's customer and their name; it reached no row because the debt was already paid. */
+  idDebtCustomer: number | null; debtCustomerName: string | null };
 
 export interface CorrectionsDb {
   /** One page of closed bills, sorted and counted by the database (list_closed_bills, TABLE READ RULE). Errors: NO_PERMISSION. */

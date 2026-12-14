@@ -123,6 +123,8 @@
   "error.MORE_THAN_OWED": "جزء أكبر مما بقي على هذا الشخص في هذه الفاتورة.",
   "error.TAB_MORE_THAN_BACK": "مجموع ما يُخصم من الديون أكبر مما يُعاد.",
   "late.title": "مدفوع عبر الإنترنت، ليس على فاتورة",
+  "late.debt": "دين {name}، مدفوع من قبل",
+  "late.debt_unnamed": "دين مدفوع من قبل",
   "late.give_back": "إرجاع",
   "late.window_title": "إرجاع {amount}",
   "late.how": "كيف أُرجع",

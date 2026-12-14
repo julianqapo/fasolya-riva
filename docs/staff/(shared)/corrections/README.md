@@ -15,7 +15,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 - **Top bar:** Today / 7 days / 30 days and a **Bill number** search (a number finds its bill in any period).
 - **Paid online, not on a bill** (owner, 2026-12-13; ONLINE PAYMENT GATEWAY RULE point 10, 0303): shown only when there is one,
   above the closed bills, sliding in (`Reveal`). Each row: the amount, then the provider, where (table or takeaway), the
-  customer's nickname and when it was paid, and **Give back**. The same count stands beside Corrections in the menu
+  customer's nickname and when it was paid, and **Give back**. A debt's payment (0321) says "Debt of Ahmed, already paid"
+  instead of the table and nickname: it came while the cashier took the same debt in cash. Why: the table was the one of the
+  bill the debt came from, closed long ago, so staff could not tell what it was. The same count stands beside Corrections in the menu
   (`nav-counts.logic.ts`; a login without `corrections` is asked once, then never again). Why: a customer paid with ZainCash,
   FastPay or Qi Card after the cashier closed the bill, so the money is in the business's account but on no bill. Example:
   Sara pays 18,000 IQD with ZainCash as table 4 is closed with cash; the row reads "18,000 IQD · ZainCash · Table 4 · Sara".

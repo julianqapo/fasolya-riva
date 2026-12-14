@@ -98,7 +98,8 @@ test("paid online after the bill closed: Corrections lists it, and each is given
 
   const late = (await waiter.latePayments()).filter((p) => tries.includes(p.id));
   assert.deepEqual(late.map((p) => ({ ...p, paidAt: p.paidAt instanceof Date })), [500, 1000].map((amount, i) => ({ id: tries[1 - i], amount,
-    idCurrency: base, provider: "fastpay", paidAt: true, idBill: bill, orderType: "on_site", placeNumber: 5, nickname: "Sara" })), "newest first");
+    idCurrency: base, provider: "fastpay", paidAt: true, idBill: bill, orderType: "on_site", placeNumber: 5, nickname: "Sara",
+    idDebtCustomer: null, debtCustomerName: null })), "newest first: a bill's, no debt's customer (0321)");
   assert.deepEqual((await adam.latePayments()).filter((p) => tries.includes(p.id)), [], "Adam never sees Riva's");
   assert.equal(await code(adam.giveBack(newRequestKey(), tries[0], true)), "NOT_FOUND");
 
