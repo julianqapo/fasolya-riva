@@ -50,11 +50,13 @@ export function summary(p: Pick<StockItem, "id" | "name" | "section" | "unit" | 
   const held = live.reduce((s, b) => s + b.quantity, 0);
   // money to 3 decimals, as list_stock rounds it (MONEY IS A NUMBER RULE): a $0.40 bag stays $0.40, never $0
   const milli = (n: number) => Math.round(n * 1000) / 1000;
-  const value = costsSeen ? milli(live.reduce((s, b) => s + b.left * (b.costBase ?? 0), 0)) : null;
+  const worth = costsSeen ? live.reduce((s, b) => s + b.left * (b.costBase ?? 0), 0) : null;
+  const value = worth === null ? null : milli(worth);
   const leftLive = live.reduce((s, b) => s + b.left, 0);
   const expiry = live.map((b) => b.expiry).filter((e): e is string => !!e).sort()[0] ?? null;
   return { ...p, share: held > 0 ? Math.min(1, leftLive / held) : 0, batches: live.length, expiry, value,
-    costEach: value !== null && leftLive > 0 ? milli(value / leftLive) : null };
+    // the cost of one unit keeps 6 decimals (UNIT COST RULE, 0349): a gram of flour is $0.00036, never $0
+    costEach: worth !== null && leftLive > 0 ? Math.round(worth / leftLive * 1e6) / 1e6 : null };
 }
 
 export type InventoryData = { base: Currency; items: StockItem[] };

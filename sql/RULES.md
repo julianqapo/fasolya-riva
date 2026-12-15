@@ -874,7 +874,7 @@ WRITE-FLOW RULE:
                                 the same units take off the same as one return, and returning the
                                 whole batch takes off exactly total_cost. The cost of one unit
                                 (cost, and cost_base in the base currency, used for profit) is
-                                derived from the total and rounded once
+                                derived from the total and rounded once, to 6 decimals (UNIT COST RULE)
                                 (fn_product_finish_set_cost_base). The stock cost on the invoice
                                 (total_base) stays each movement's ROUND(units × cost_base).
                                 Why: the cost of one unit is a whole number, so a total that does
@@ -2594,6 +2594,15 @@ Three rules to write at the top of the schema
       sign up. Now 1.5 = 1,965 at a rate of 1,310 is all anyone types.
       (Replaced 2026-12-06, owner: "Every money field is bigint in the smallest unit of its
       currency (IQD = 0 decimals, USD = 2, …)", with currency.decimal_places 0–4.)
+
+    UNIT COST RULE (owner, 2026-12-15; 0349), the one exception: the cost of ONE unit of stock keeps 6
+    decimals (product_finish.cost and cost_base, and reservation_order.price_buy, copied from it), because
+    it is never paid, typed or owed: it is only multiplied by a quantity, and that result is rounded to 3
+    like every amount. Nobody types it (BATCH TOTAL RULE) and no total is kept in it.
+      Why: a product kept in grams, ml or pieces costs less than 0.001 in a strong currency. Example: 50 kg
+      of flour for $18 is $0.00036 a gram; at 3 decimals it was $0.000, so the stock was worth $0 and every
+      sale looked like pure profit, and 10,000 napkins for $5 counted as $10. A batch saved before 0349
+      keeps its old cost of one until its quantity or total is corrected.
 
     exchange_rate = base units per 1 unit of the other currency.
     Example: USD→IQD at 1310 → exchange_rate = 1310.

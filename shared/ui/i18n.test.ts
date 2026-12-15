@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createTranslator, applyLanguage, parseAmount, parseQuantity, amountText, groupAmount, ungroupAmount, formatMoney, roundMoney, formatNumber, formatQuantity, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
+import { formatUnitCost, createTranslator, applyLanguage, parseAmount, parseQuantity, amountText, groupAmount, ungroupAmount, formatMoney, roundMoney, formatNumber, formatQuantity, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
 
 test("Arabic is the default; ar, syr and ku are right to left, en left to right", () => {
   assert.equal(DEFAULT_LANGUAGE, "ar");
@@ -133,4 +133,11 @@ test("a quantity shows only the decimals it has, up to 3: 0.5 kg is never writte
   assert.equal(formatQuantity(1.25, "en"), "1.25");
   assert.equal(formatQuantity(0.125, "en"), "0.125");
   assert.equal(formatQuantity(1500.5, "en"), "1,500.5");
+});
+
+test("the cost of one unit shows what it is, never 0 for a gram that costs something (UNIT COST RULE)", () => {
+  assert.match(formatUnitCost(0.00036, "USD", "en"), /0\.00036 USD/);
+  assert.equal(formatUnitCost(750, "IQD", "en"), formatMoney(750, "IQD", "en"));
+  assert.equal(formatUnitCost(0.4716, "IQD", "en"), formatMoney(0.4716, "IQD", "en"));
+  assert.equal(formatUnitCost(0, "USD", "en"), formatMoney(0, "USD", "en"));
 });

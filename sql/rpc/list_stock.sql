@@ -18,7 +18,7 @@
 --             "total": rows matching filter and search, "counts": {all, in, out} (search applied, filter not),
 --             "batches": live batches of the matching rows, "value": their stock value (null without the cost
 --             permission), "costs_seen": bool}
---            share is 0 to 1; cost_each and value are rounded to whole base units, null without the permission
+--            share is 0 to 1; value has 3 decimals and cost_each 6 (UNIT COST RULE, 0349), null without the permission
 -- TABLES:    product, menu, product_finish (read)
 -- LOCKS:     none of its own (a read); fn_staff_login takes the business lock and the caller's staff row FOR SHARE
 -- CHECKS:    a staff login (fn_staff_login); a known filter, sort and language, a search of at most 100 characters,
@@ -59,7 +59,8 @@ BEGIN
 
   WITH live AS (   -- the batches that still hold some: the bar, the soonest expiry, the value
     SELECT f.id_product, pg_catalog.sum(f.quantity) AS held, pg_catalog.sum(f.item_left) AS left_live, pg_catalog.count(*) AS batches,
-           pg_catalog.min(f.expiry_date) AS expiry, pg_catalog.round(pg_catalog.sum(f.item_left * f.cost_base), 3) AS value
+           pg_catalog.min(f.expiry_date) AS expiry, pg_catalog.round(pg_catalog.sum(f.item_left * f.cost_base), 3) AS value,
+           pg_catalog.sum(f.item_left * f.cost_base) AS worth
       FROM public.product_finish f
      WHERE f.id_business = l.o_id_business AND f.item_left > 0
      GROUP BY f.id_product
@@ -67,7 +68,7 @@ BEGIN
     SELECT p.id, p.name, m.name AS section, p.unit, p.is_active, p.item_left AS left_now,
            COALESCE(LEAST(1, lv.left_live / NULLIF(lv.held, 0)), 0) AS share, COALESCE(lv.batches, 0) AS batches,
            lv.expiry, CASE WHEN v_costs THEN COALESCE(lv.value, 0) END AS value,
-           CASE WHEN v_costs AND lv.left_live > 0 THEN pg_catalog.round(lv.value / lv.left_live, 3) END AS cost_each,
+           CASE WHEN v_costs AND lv.left_live > 0 THEN pg_catalog.round(lv.worth / lv.left_live, 6) END AS cost_each,
            COALESCE(NULLIF(p.name ->> p_language, ''), NULLIF(p.name ->> 'ar', ''), NULLIF(p.name ->> 'en', ''),
                     NULLIF(p.name ->> 'syr', ''), p.name ->> 'ku') AS name_sort,
            COALESCE(NULLIF(m.name ->> p_language, ''), NULLIF(m.name ->> 'ar', ''), NULLIF(m.name ->> 'en', ''),

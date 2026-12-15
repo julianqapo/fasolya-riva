@@ -82,7 +82,7 @@ SELECT (atk.val(atk.owner(902), format($$SELECT public.receive_stock(gen_random_
 SELECT is((SELECT trim_scale(total) || '/' || trim_scale(final_total) FROM public.invoice WHERE id_business = 902 AND id = :h11inv), '10000/10000',
   'H11 "3 cartons for 10,000": the invoice is 10,000, as on the paper (fails before 0087)');
 SELECT is((SELECT trim_scale(total_cost) || '/' || trim_scale(cost) || '/' || trim_scale(cost_base) FROM public.product_finish WHERE id_business = 902 AND id = :h11b),
-  '10000/3333.333/3333.333', 'H11 the batch keeps the total; one carton costs 3,333.333 (3 digits after the point, 0244)');
+  '10000/3333.333333/3333.333333', 'H11 the batch keeps the total; one carton costs 3,333.333333 (6 digits after the point, 0349)');
 SELECT atk.allowed(atk.owner(902), format($$SELECT public.record_invoice_payment(gen_random_uuid(), %s, 'payment', 10000, 5000, 'cash')$$, :h11inv),
   'H11 allowed: paying the supplier the 10,000 on the paper');
 SELECT is((SELECT is_paid FROM public.invoice WHERE id_business = 902 AND id = :h11inv), true, 'H11 the invoice is paid, nothing left owed');
@@ -100,12 +100,12 @@ SELECT atk.allowed(atk.owner(902), format('SELECT public.record_return_to_suppli
 SELECT is((SELECT total FROM public.invoice WHERE id_business = 902 AND id = :h11inv), 6666.667, 'H11 the return took its share, 3,333.333, off the invoice');
 SELECT atk.allowed(atk.owner(902), format('SELECT public.record_return_to_supplier(gen_random_uuid(), %s, 2)', :h11b), 'H11 allowed: the last 2 back');
 SELECT is((SELECT total FROM public.invoice WHERE id_business = 902 AND id = :h11inv), 0::numeric, 'H11 everything returned: the invoice is 0, never below');
--- a dollar invoice: 3 for $10 at 1,310 is 13,100 IQD; one is 4,366.667 IQD, rounded once from the exact total (not $3.333 × 1,310 = 4,366.23)
+-- a dollar invoice: 3 for $10 at 1,310 is 13,100 IQD; one is 4,366.666667 IQD, rounded once from the exact total (not $3.333 × 1,310 = 4,366.23)
 SELECT (atk.val(atk.owner(902), 'SELECT public.create_invoice(gen_random_uuid(), 5000, 5001)') ->> 'id_invoice')::bigint AS h11usd \gset
 SELECT (atk.val(atk.owner(902), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 3, 10, 'purchase', %s)$$, :h11usd))
         ->> 'id_product_finish')::bigint AS h11ub \gset
 SELECT is((SELECT trim_scale(total) || '/' || trim_scale(final_total_base) FROM public.invoice WHERE id_business = 902 AND id = :h11usd), '10/13100', 'H11 the dollar invoice is $10 = 13,100 IQD');
-SELECT is((SELECT trim_scale(cost) || '/' || trim_scale(cost_base) FROM public.product_finish WHERE id_business = 902 AND id = :h11ub), '3.333/4366.667', 'H11 one costs $3.333, 4,366.667 IQD');
+SELECT is((SELECT trim_scale(cost) || '/' || trim_scale(cost_base) FROM public.product_finish WHERE id_business = 902 AND id = :h11ub), '3.333333/4366.666667', 'H11 one costs $3.333333, 4,366.666667 IQD');
 -- a correction: the supplier really charged $9 for 3 → the invoice and the cost of one follow
 SELECT atk.allowed(atk.owner(902), format('SELECT public.correct_batch(%s, 3, 9, %L)', :h11ub, 'supplier charged $9'), 'H11 allowed: correct the total');
 SELECT is((SELECT trim_scale(total) FROM public.invoice WHERE id_business = 902 AND id = :h11usd) || '/' ||

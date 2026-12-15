@@ -15,7 +15,7 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
 - **Top bar:** All, In stock and Out as a segmented switch with their counts, the search (large screen), and **Made batch** (records a batch the kitchen made; named Made here until 2026-12-07, which read
   like a filter, not a button).
 - **Products:** on a large screen one dense table: Product, Section (its menu section), Left with a bar of what is left,
-  Cost each, Value, Soonest expiry, and Low, Out or Off; the chosen row in the light orange tint (2026-12-07); under it "50 of 64 products · N
+  Cost each (up to 6 decimals when it is below 0.01, so a gram of flour shows $0.00036, never $0: UNIT COST RULE, 0349), Value, Soonest expiry, and Low, Out or Off; the chosen row in the light orange tint (2026-12-07); under it "50 of 64 products · N
   batches" and the stock's value. On a tablet and a phone a rounded list under the search: name and section, the state,
   the bar and what is left, with the sort (the column and its arrow) and "50 of 64" above it. A large screen and a tablet
   show the first product's batches at once; on a phone a tap opens them.

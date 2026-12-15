@@ -13,7 +13,7 @@ import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
-import { formatDateTime, formatMoney, formatNumber, formatQuantity, type Language } from "@fasolya/ui/i18n";
+import { formatDateTime, formatMoney, formatNumber, formatQuantity, formatUnitCost, type Language } from "@fasolya/ui/i18n";
 import type { Currency } from "@fasolya/services/bills";
 import { DETAIL_PAGE, isLow, type StockItem } from "@fasolya/services/inventory";
 import { pickText } from "@fasolya/services/text";
@@ -26,6 +26,8 @@ import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField"
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: InventoryState; touch: boolean };
 export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, language) : "");
+/** The cost of one unit: a gram of flour shows its $0.00036, never $0 (UNIT COST RULE, 0349). */
+const unitCost = (n: number, c: Currency | null, language: Language) => (c ? formatUnitCost(n, c.code, language) : "");
 /** A quantity with only the decimals it has (2, 2.5, 0.125): the shared formatQuantity. */
 export const qty = formatQuantity;
 
@@ -99,7 +101,7 @@ export function StockTable({ t, language, s }: Omit<P, "touch">) {
               <td className={styles.subCell}>{x.section ? pickText(x.section, language) : "—"}</td>
               <td className={`numeric ${styles.r}`}>{t("qty_unit", { n: qty(x.left, language), unit: unit(x) })}</td>
               <td><Bar share={x.share} out={x.left <= 0} low={isLow(x)} /></td>
-              <td className={`numeric ${styles.r}`}>{x.costEach === null ? "—" : money(x.costEach, s.base, language)}</td>
+              <td className={`numeric ${styles.r}`}>{x.costEach === null ? "—" : unitCost(x.costEach, s.base, language)}</td>
               <td className={`numeric ${styles.r}`}>{x.value === null ? "—" : money(x.value, s.base, language)}</td>
               <td>{x.expiry ? short(x.expiry, language) : "—"}</td>
               <td className={styles.r}><State t={t} x={x} /></td>
@@ -202,7 +204,7 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
                       <Bar share={share} low={b.left > 0 && share < 0.25} />
                       <span className={styles.top2}>
                         <span className="numeric">{t("of_line", { left: qty(b.left, language), n: qty(b.quantity, language), unit })}</span>
-                        <span className={styles.subCell}>{[b.costBase !== null ? t("per_unit", { n: money(b.costBase, s.base, language) }) : "",
+                        <span className={styles.subCell}>{[b.costBase !== null ? t("per_unit", { n: unitCost(b.costBase, s.base, language) }) : "",
                           b.expiry ? t("expires", { date: short(b.expiry, language) }) : ""].filter(Boolean).join(" · ")}</span>
                       </span>
                     </button>

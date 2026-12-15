@@ -122,6 +122,13 @@ export function formatMoney(amount: number, currencyCode: string, language: Lang
   return isolate(`${value} ${currencyCode}`);
 }
 
+/** The cost of ONE unit of stock (UNIT COST RULE): as formatMoney, but one below 0.01 shows up to its 6 decimals. Why: a gram of
+ *  flour at $0.00036 showed as "0 USD", as if it cost nothing. */
+export function formatUnitCost(cost: number, currencyCode: string, language: Language): string {
+  if (cost === 0 || Math.abs(cost) >= 0.01) return formatMoney(cost, currencyCode, language);
+  return isolate(`${new Intl.NumberFormat(LOCALE[language], { minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(cost)} ${currencyCode}`);
+}
+
 /** An amount rounded to the 3 decimals the database keeps (MONEY IS A NUMBER RULE), for sums made on screen. Why: 0.1 + 0.2
  *  is 0.30000000000000004 in JavaScript; rounded, the screen shows and sends what the database would save. */
 export function roundMoney(amount: number): number {
