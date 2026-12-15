@@ -195,7 +195,6 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
       if (!paying || sending.current) return;
       const typed = payForm.all ? null : parseAmount(payForm.amount);   // the shared reader: any language's digits
       if (!payForm.all && (!typed || !Number.isFinite(typed) || typed <= 0)) { setError(accountErrorKey("AMOUNT_REQUIRED")); return; }
-      if (typed !== null && !Number.isInteger(typed)) { setError(accountErrorKey("AMOUNT_DECIMALS")); return; }   // dinars have no decimals
       payKey.current ??= newRequestKey();
       sending.current = true; setBusy(true); setError(null);
       try {

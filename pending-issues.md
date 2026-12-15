@@ -238,3 +238,20 @@ Sara's takeaway is marked Done, the internet returns and Windows fixes the clock
 Effect: no data is wrong; the customer still sees "ready" in the app.
 Why not fixed now: the cloud cannot tell a wrong old time from a really late change. A fix would date each step with the
 corrected time on the PC (clock.ts loginNow) or record the PC's clock difference with each queue row.
+
+---
+
+## Monthly snapshot: an invoice changed before its month's snapshot (owner, 2026-12-15: leave it)
+
+- **How it happens:** make_monthly_snapshots works out the supplier debt of a past month from each invoice's total today
+  (`invoice.final_total`), minus what was paid before the month ended. An invoice changed after the month ended but before
+  that month's snapshot is saved (the cloud's hourly job: under an hour after midnight; a shop PC that was off: until its
+  first job after it starts) gives the month the new total.
+- **Example:** on 31 January Riva pays Abu Ali's 100,000 IQD invoice in full (she owes 0). Her shop PC is off until
+  2 February; that morning, before the hourly job, she sends 20,000 IQD of the goods back (`invoice.final_total` 80,000).
+  January is then saved as owing Abu Ali −20,000, for ever.
+- **Effect:** only that month's supplier debt on the monthly report; no money and no current total is wrong.
+- **Why not the month-end total:** the database keeps no history of an invoice (correct_batch changes a batch in place,
+  delete_unused_batch and remove_discount delete), so the total on the last day cannot be worked out later.
+- **Proposed fix if it is ever seen:** a trigger on `invoice` that saves the past months' snapshots before an old invoice's
+  `final_total` changes (not during sync or the nightly fix-up). A migration (both), the trigger's file and a test.

@@ -68,8 +68,8 @@ SELECT is((atk.val(atk.cust(atk.c(5)), 'SELECT public.get_my_bill(901)') ->> 'my
 SELECT is((atk.val(atk.cust(atk.c(1)), 'SELECT public.get_my_bill(901)') ->> 'my_total')::numeric, 0::numeric, 'MB07 c1, with nothing of their own, still 0');
 SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.set_discount(5000, NULL, 'amount', 5000)$$, 'MB setup: 5,000 off the bill instead');
 SELECT is((atk.val(atk.cust(atk.c(5)), 'SELECT public.get_my_bill(901)') ->> 'final_total')::numeric, 13000::numeric, 'MB07 the bill comes to 13,000');
-SELECT is((atk.val(atk.cust(atk.c(5)), 'SELECT public.get_my_bill(901)') ->> 'my_total')::numeric, 11917::numeric,
-  'MB07 c5''s own carries their share: 16,500 of 18,000 takes 4,583 of the 5,000 off, 11,917');
+SELECT is((atk.val(atk.cust(atk.c(5)), 'SELECT public.get_my_bill(901)') ->> 'my_total')::numeric, 11916.667::numeric,
+  'MB07 c5''s own carries their share, exact (0342): 16,500 of 18,000 takes 4,583.333 of the 5,000 off, 11,916.667');
 SELECT ok((atk.val(atk.cust(atk.c(5)), 'SELECT public.get_my_bill(901)') ->> 'my_total')::numeric
           <= (atk.val(atk.cust(atk.c(5)), 'SELECT public.get_my_bill(901)') ->> 'final_total')::numeric, 'MB07 never more than the bill itself');
 

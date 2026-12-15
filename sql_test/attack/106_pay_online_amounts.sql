@@ -2,7 +2,8 @@
 -- what is pending and exactly what Pay charges. get_my_bill's pay_amounts {pending, left, mine} come from the same
 -- calculation start_online_payment charges with (fn_bill_online_amounts), so a guest never reads one amount and pays another.
 -- Before 0339 the phone worked them out without anyone's pending payments: Ali read 40,000 and was charged 25,000. 901's
--- bill 5000 holds one cola (1,500, typed by the waiter); c1 sits at it. Categories C (permission), M (modes), R (retry).
+-- bill 5000 holds one cola (1,500, typed by the waiter); c1 sits at it. 0342 (PA07): the amounts are exact, and only what is
+-- charged goes down to the provider's step (fn_online_payment_step). Categories C (permission), M (modes), R (retry), V (values).
 BEGIN;
 \ir _setup.sql
 SELECT * FROM no_plan();
@@ -69,6 +70,26 @@ SELECT is(pg_temp.shown(), '{"pending": 1000, "left": 300, "mine": 0}'::jsonb,
 SELECT is(atk.run(r, 'SELECT public.fn_bill_online_amounts(901, 5000, ' || quote_literal(atk.c(1)) || '::uuid)'), '42501', 'PA06 refused: ' || d)
   FROM (VALUES (atk.cust(atk.c(1)), 'the customer'), (atk.cust(atk.c(3)), 'another business''s customer'),
                (atk.staff(901, 5003), 'staff'), (atk.owner(901), 'the owner'), (atk.anon(), 'anon')) v(r, d);
+
+-- ---------------------------------------------------------------- PA07 (0342): exact amounts, one rounding: the provider's step
+-- 901 back on the cloud; the dish priced 7,500.5 and ordered by c1 from the app.
+UPDATE public.business SET sync_type = 'cloud' WHERE id = 901;   -- back to the cloud, as before PA04
+SELECT is((SELECT public.fn_online_payment_step(p) FROM (VALUES ('zaincash'), ('fastpay'), ('qicard')) v(p) GROUP BY 1), 1::numeric,
+  'PA07 ZainCash, FastPay and Qi Card all charge whole dinars');
+SELECT is(public.fn_online_payment_step('paypal'), NULL, 'PA07 a provider it does not know has no step');
+SELECT atk.allowed(atk.owner(901), 'SELECT public.set_product_price(5001, 7500.5)', 'PA07 setup: the dish costs 7,500.5');
+SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5001,"quantity":1}]', 'on_site', NULL, NULL)$$,
+  'PA07 setup: c1 orders the dish');
+SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.approve_online_order_cloud(%L)',
+  (SELECT order_group FROM public.reservation_order_pending WHERE id_customer = atk.c(1) AND id_business = 901 ORDER BY id DESC LIMIT 1)), 'PA07 setup: 901 accepts it');
+SELECT is((atk.val(atk.cust(atk.c(1)), 'SELECT public.get_my_bill(901)') ->> 'my_total')::numeric, 7500.5::numeric,
+  'PA07 "Only mine" is exact: 7,500.5 (before 0342 each dish was rounded: 7,501)');
+SELECT is((pg_temp.shown() ->> 'mine')::numeric, 6300::numeric, 'PA07 Pay mine goes down to whole dinars only at the end: 7,500.5 less c1''s 1,200 paid online, 6,300');
+SELECT is((pg_temp.shown() ->> 'left')::numeric, 8800::numeric, 'PA07 and so does Pay full: 9,000.5 less the 200 on the bill is 8,800.5, charged 8,800');
+SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.start_online_payment(gen_random_uuid(), 901, 'custom', 100.5)$$, 'AMOUNT_DECIMALS',
+  'PA07 a custom amount ZainCash cannot charge (100.5) is refused');
+SELECT is((pg_temp.start('custom', 100) ->> 'amount')::numeric, 100::numeric, 'PA07 a whole number of the step (100) is taken');
+SELECT is((pg_temp.start('mine') ->> 'amount')::numeric, 6200::numeric, 'PA07 Pay mine then charges what the window says: 6,200.5 less the 100 c1 is paying, 6,200');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -154,7 +154,6 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     if (id === null || sending.current) return;
     const typed = pay.choice === "custom" ? parseAmount(pay.amount) : null;   // the shared reader: any language's digits
     if (pay.choice === "custom" && (!typed || !Number.isFinite(typed) || typed <= 0)) { setWinError(tableErrorKey("AMOUNT_REQUIRED")); return; }
-    if (typed !== null && !Number.isInteger(typed)) { setWinError(tableErrorKey("AMOUNT_DECIMALS")); return; }   // dinars have no decimals
     payKey.current ??= newRequestKey();
     sending.current = true; setBusy(true); setWinError(null);
     try {

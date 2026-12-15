@@ -2054,7 +2054,7 @@ and "near me", pin their favourites, and may look at a business before they sign
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
   search by name.
 
-ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307, 0314, 0315, 0318, 0319, 0320, 0321): each business takes online payments into its own ZainCash,
+ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307, 0314, 0315, 0318, 0319, 0320, 0321, 0342): each business takes online payments into its own ZainCash,
 FastPay or Qi Card account (one, two or all three; the customer chooses among those switched on), never through Fasolya,
 which never holds the money.
   1. The account: business_payment_gateway, cloud only, one row per business and provider. What is not secret is in
@@ -2103,7 +2103,7 @@ which never holds the money.
   7. Pay online (owner, 2026-12-13; 0296, 0299): a seated customer's Bill tab offers it when one of the place's accounts is
      on and its base currency is the Iraqi dinar; with more than one on (get_my_bill's pay_methods), the customer picks the
      way (start_online_payment's p_provider, only one switched on, else PAYMENTS_OFF). Three choices: Pay full (all that is left), Pay mine (my dishes with my share of the
-     discount, less what I already paid online), Custom (whole dinars, up to what is left); start_online_payment works out
+     discount, less what I already paid online), Custom (up to what is left); start_online_payment works out
      the amount, counting the tries still waiting (pending and holding the bill: 15 minutes once the provider gave its page,
      1 minute before, fn_online_payment_holds, 0317), and on a hybrid business the tries already paid that the cloud's bill
      does not show yet (not taken by the shop PC, or taken but their payment row not synced back: 0338, as start_debt_payment), so
@@ -2114,7 +2114,14 @@ which never holds the money.
      anyone pays (get_my_bill's pay_amounts, one calculation with start_online_payment: fn_bill_online_amounts, 0339): the bill's
      total, what is paid, what is pending until it is confirmed, and what is left, which is exactly what Pay full charges; with a
      payment pending it advises waiting until it is confirmed before paying a second time (owner, 2026-12-15). Example: table 4
-     owes 40,000 and Sara is paying 15,000; Ali reads 15,000 pending and 25,000 left, and Pay full charges 25,000. A try with no page
+     owes 40,000 and Sara is paying 15,000; Ali reads 15,000 pending and 25,000 left, and Pay full charges 25,000.
+     ONE ROUNDING, THE PROVIDER'S STEP (owner, 2026-12-15, 0342): every amount is exact (my dishes, my share of the discount,
+     what is left), and only the amount charged goes down to the smallest amount the provider can charge
+     (fn_online_payment_step: whole dinars for ZainCash, FastPay and Qi Card); a custom amount must be a whole number of it
+     (AMOUNT_DECIMALS). The step belongs to the provider, not the currency (a currency has no decimals, 0244), so a provider
+     that charges USD or CAD in cents is added there with 0.01. Why: each dish was rounded to a whole number, so in a USD
+     business a $3.50 coffee and a $2.50 tea showed "Only mine: $7" of a $6 bill. Example: 7,502.5 IQD left charges 7,502
+     with ZainCash, and the 0.5 stays on the bill. A try with no page
      after that minute gets none (set_online_payment_ref and the table's trg_online_payment_ref_in_time: PAYMENT_TRY_FAILED;
      the customer taps again). Only the provider's answer ends a try, paid or failed (owner, 2026-12-15): a failure of the
      payment-gateway function's own (the provider unreachable, no account, the page too late) leaves the try as it is, and
@@ -2218,8 +2225,10 @@ which never holds the money.
        hybrid business, payments paid that the shop PC has not taken yet. Back to
        the cloud: the shop PC locks (SYNC BARRIER step 2) only once get_sync_position says none is waiting. To the shop PC:
        switch_step('freeze_for_hybrid') refuses (PAYMENTS_IN_PROGRESS) and the PC asks again.
-     - Left on purpose (simple): a customer who stays on the provider's page more than 15 minutes and pays while the shop PC
-       is locked for the move reaches no bill; Corrections lists the payment (point 10) and staff give it back.
+     - One confirmed after the PC locked (a customer on the provider's page more than 15 minutes): the lock ends by its own
+       5 minutes, the PC puts it on its bill, and the move is tried again (SYNC BARRIER step 2); switch_step('finish_to_cloud')
+       refuses with PAYMENTS_IN_PROGRESS while one waits (0343, audit #21), so the cloud never takes over before the bill has
+       it. (Replaced: "left on purpose: it reaches no bill; Corrections lists it".)
      Why: a payment that finished in the middle of a move reached no bill. Example: Sara pays 18,000 IQD with ZainCash while
      Riva moves back to the cloud; the shop PC, already locked, cannot put it on table 4's bill, and the cloud then lists it
      as paid after the bill closed, although table 4 is still open on the cloud.
@@ -4791,7 +4800,7 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
    Why the Log condition: while old Log rows are still downloading after a local start, Log differs from the cloud on purpose, so the comparison in step 4 would refuse the switch. Waiting BEFORE locking keeps the restaurant working meanwhile.
    The image check and the lock are done in ONE transaction that first takes the business lock (pg_advisory_xact_lock(id_business)), the same lock every write takes first (fn_block_on_lockdown). So a photo added at that moment is either already counted (and the lock waits) or is blocked by the lock.
    Why wait for images: an image file is not a row; it is uploaded separately and the upload worker then sets is_uploaded = true. After the switch the local server is read-only forever, so that update could never happen again and a file still waiting on the local disk would never reach the cloud. The cloud would show a placeholder for that dish forever.
-   The PC also locks only once no customer's online payment is on its way to a bill (get_sync_position's online_payments_waiting is 0: none still on the provider's page under 15 minutes (1 minute before it gave its page, 0317), none paid that it has not taken yet), and no new one starts after the request (ONLINE PAYMENT GATEWAY RULE point 11, 0307). Why: locked, it could no longer put a paid payment on its bill. Example: Sara pays 18,000 IQD for table 4 a second after the lock; it would reach no bill. One that appears after the lock (a try the provider confirms paid after its 15 minutes, which the payment sweep asks about for a day) or an app order still on its way to a bill never holds the lock itself: the worker compares nothing meanwhile and the lock's own 5 minutes (step 5) still run, so the restaurant works again, the bill takes it, and the move is tried again (owner, 2026-12-14; shop-pc/server/src/cloud/sync.ts). Why: the worker waited for it before it looked at the 5 minutes, so the restaurant stayed locked until the owner cancelled the move. Example: Sara's Qi Card payment is confirmed at 21:20, after the PC locked at 21:16; no waiter could order.
+   The PC also locks only once no customer's online payment is on its way to a bill (get_sync_position's online_payments_waiting is 0: none still on the provider's page under 15 minutes (1 minute before it gave its page, 0317), none paid that it has not taken yet), and no new one starts after the request (ONLINE PAYMENT GATEWAY RULE point 11, 0307). Why: locked, it could no longer put a paid payment on its bill. Example: Sara pays 18,000 IQD for table 4 a second after the lock; it would reach no bill. One that appears after the lock (a try the provider confirms paid after its 15 minutes, which the payment sweep asks about for a day) or an app order still on its way to a bill never holds the lock itself: the worker compares nothing meanwhile and the lock's own 5 minutes (step 5) still run, so the restaurant works again, the bill takes it, and the move is tried again (owner, 2026-12-14; shop-pc/server/src/cloud/sync.ts). Why: the worker waited for it before it looked at the 5 minutes, so the restaurant stayed locked until the owner cancelled the move. Example: Sara's Qi Card payment is confirmed at 21:20, after the PC locked at 21:16; no waiter could order. The cloud checks it once more at the last step: switch_step('finish_to_cloud') refuses with PAYMENTS_IN_PROGRESS while one is on its way, its waiting tries locked first (FOR UPDATE NOWAIT), so the PC's lock ends, the PC takes the payment and asks again (0343, audit #21). Why: the sweep can confirm one between the PC's last look and that step; the cloud took over and the payment reached no bill. Example: Sara's 40,000 is confirmed while the PC compares the copies; table 4 was asked to pay again and Corrections listed her 40,000 to give back.
 3. While locked, the worker keeps draining. Each time the pending count goes down, it updates lockdown_last_progress_at and lockdown_last_progress_count.
 4. When no 'pending' or 'in_progress' rows are left, first CHECK THE CLOUD COPY:
    a. For every synced table, compare this business's row count between the local server and the cloud (the same count as the daily check, fn_sync_checksum; owner, 2026-12-06, 0240: the queue being empty already proves everything sent arrived, and the count finds a row that never entered the queue). Everything is locked, so the two sides must be identical; a difference is a real problem, not lag.

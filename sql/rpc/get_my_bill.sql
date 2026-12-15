@@ -61,9 +61,10 @@ BEGIN
              FROM public.reservation_order WHERE id_business = r.id_business AND id_reservation = r.id AND NOT is_deleted
              GROUP BY id_product, price_sell, COALESCE(id_customer = v_me, false)) x), '[]'::jsonb),
            -- my share of the bill's discount, in proportion to what I ordered (0293): 10% off the bill is 10% off mine; 5,000 off
-           -- a table where my dishes are 30% of it takes 1,500 off mine
-           'my_total', (SELECT CASE WHEN r.total > 0 THEN pg_catalog.round(COALESCE(SUM(pg_catalog.round(o.quantity * o.price_sell)), 0) * r.final_total / r.total)
-                                    ELSE COALESCE(SUM(pg_catalog.round(o.quantity * o.price_sell)), 0) END FROM public.reservation_order o
+           -- a table where my dishes are 30% of it takes 1,500 off mine. Exact (0342), to the database's 3 decimals: each dish was
+           -- rounded to a whole number, so a $3.50 coffee and a $2.50 tea showed $7 of a $6 bill
+           'my_total', (SELECT CASE WHEN r.total > 0 THEN pg_catalog.round(COALESCE(SUM(o.quantity * o.price_sell), 0) * r.final_total / r.total, 3)
+                                    ELSE COALESCE(SUM(o.quantity * o.price_sell), 0) END FROM public.reservation_order o
              WHERE o.id_business = r.id_business AND o.id_reservation = r.id AND NOT o.is_deleted AND o.id_customer = v_me))
             FROM public.reservation r WHERE r.id_business = p_id_business AND r.id = v_bill);
 END

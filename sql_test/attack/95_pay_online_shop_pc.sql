@@ -1,7 +1,7 @@
 -- sql_test/attack/95_pay_online_shop_pc.sql — ONLINE PAYMENT GATEWAY RULE point 7 (0300, cloud): a hybrid business's shop PC
 -- takes the online payments its customers paid on the cloud (list_online_payments, mark_online_payments_taken). c1 sits at
 -- 901's bill 5000 and pays with ZainCash; 901 works on its shop PC, so the cloud keeps the payment paid with no bill row and
--- only 901's active PC lists it, once, until it marks it taken. Categories A (another business), C (permission), D (anonymous),
+-- only 901's active PC lists it, once, until it marks it taken; the move back to the cloud waits for it (OP09, 0343). Categories A (another business), C (permission), D (anonymous),
 -- E (direct writes), F (bad values), M (modes), R (retry).
 BEGIN;
 \ir _setup.sql
@@ -100,6 +100,20 @@ SELECT throws_ok(format('UPDATE public.customer_online_payment SET taken_at = no
   'OP08 a try not paid can never be marked taken, even written straight into the table');
 SELECT is(atk.run(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'),
   format('UPDATE public.customer_online_payment SET taken_at = now() WHERE id = %s', :t1)), '42501', 'OP08 the PC''s login cannot write the table');
+
+-- ---------------------------------------------------------------- OP09 (M, audit #21, 0343): the move never takes over while a
+-- payment is on its way to a bill. The PC looked a moment ago; the sweep confirms c1's 100 before the PC's last step
+SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :t3, 'zc-op-3')), 'ok', 'OP09 setup: ZainCash started c1''s 100');
+UPDATE public.business_sync SET switch_requested_to = 'cloud', switch_requested_at = now() WHERE id_business = 901;   -- as request_mode_switch('cloud')
+SELECT is(pg_temp.pay(format('SELECT public.finish_online_payment(901, %s, true, %L)', :t3, 'SUCCESS')), 'ok', 'OP09 setup: the sweep says paid');
+SELECT atk.refused(:'pc', $$SELECT public.switch_step('finish_to_cloud')$$, 'PAYMENTS_IN_PROGRESS',
+  'OP09 refused: the cloud does not take over while c1''s paid 100 is not on its bill yet (before 0343 it took over, and the 100 reached no bill)');
+SELECT is((SELECT sync_type::text FROM public.business WHERE id = 901), 'hybrid', 'OP09 still on the shop PC');
+-- the PC's lock ends, it puts the 100 on the bill and marks it taken; the move then finishes
+SELECT is(atk.val(:'pc', format('SELECT public.mark_online_payments_taken(%L::jsonb)',
+  jsonb_build_array(jsonb_build_object('id', :t3, 'id_reservation_transaction', 779)))) ->> 'marked', '1', 'OP09 the PC took it');
+SELECT atk.allowed(:'pc', $$SELECT public.switch_step('finish_to_cloud')$$, 'OP09 then the cloud takes over');
+SELECT is((SELECT sync_type::text FROM public.business WHERE id = 901), 'cloud', 'OP09 on the cloud');
 
 SELECT * FROM finish();
 ROLLBACK;

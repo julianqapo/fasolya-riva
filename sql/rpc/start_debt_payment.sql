@@ -19,7 +19,8 @@
 --                            debt, amount or provider is REQUEST_KEY_REUSED)
 --            p_id_business   the place the debt is with
 --            p_id_debt       the debt, as list_my_debts gives it (debt_confirmation.id)
---            p_amount        NULL: all that is still owed; else the part to pay, in Iraqi dinars, whole
+--            p_amount        NULL: all that is still owed; else the part to pay, a whole number of the provider's step
+--                            (fn_online_payment_step, 0342: whole dinars for ZainCash, FastPay and Qi Card)
 --            p_provider      'zaincash', 'fastpay' or 'qicard', one the owner switched on
 -- OUTPUT:    {"id": the try, "amount", "slug": the place's link name, "id_reservation": the debt's bill}
 -- TABLES:    debt_confirmation (lock), reservation_transaction (read), reservation, business_customer (lock), business,
@@ -31,7 +32,7 @@
 --            the debt this customer's, of this account and this place (NOT_FOUND); confirmed (DEBT_NOT_CONFIRMED); the place
 --            open and paid up (BUSINESS_CLOSED, SUBSCRIPTION_EXPIRED); not moving between the cloud and its shop PC
 --            (PAYMENTS_PAUSED); the provider switched on (PAYMENTS_OFF), the base currency the Iraqi dinar (GATEWAY_CURRENCY);
---            something still owed that no try is already paying (NOTHING_TO_PAY, PAYMENT_WAITING); a part above 0, whole and at
+--            something still owed that no try is already paying (NOTHING_TO_PAY, PAYMENT_WAITING); a part above 0, a whole number of the step and at
 --            most what is owed (NEGATIVE_VALUE, AMOUNT_DECIMALS, NUMBER_TOO_BIG, OVERPAY)
 -- RECORD:    the try itself (customer_online_payment); no Log row (the customer is not staff)
 -- CALLED BY: cloud/functions/payment-gateway (action "start_debt"), with the customer's own login
@@ -48,7 +49,7 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE v_me uuid; v_first jsonb; d record; b record; v_status text; v_gateway bigint; v_currency bigint; v_waiting numeric;
-  v_left numeric; v_amount numeric; v_id bigint;
+  v_left numeric; v_amount numeric; v_id bigint; v_step numeric;
 BEGIN
   v_me := public.fn_customer_login();
   IF p_request_key IS NULL THEN
@@ -109,7 +110,9 @@ BEGIN
        OR (b.sync_type = 'hybrid' AND p.status = 'paid' AND p.id_reservation_transaction IS NOT NULL
            AND NOT EXISTS (SELECT 1 FROM public.reservation_transaction t
                             WHERE t.id_business = p.id_business AND t.id = p.id_reservation_transaction)));
-  v_left := pg_catalog.floor(public.fn_bill_open_debt(p_id_business, d.id_reservation, d.id_business_customer) - v_waiting);
+  -- exact, then down to the provider's step, the one rounding an online payment has (fn_online_payment_step, 0342)
+  v_step := public.fn_online_payment_step(COALESCE(p_provider, 'zaincash'));
+  v_left := pg_catalog.floor((public.fn_bill_open_debt(p_id_business, d.id_reservation, d.id_business_customer) - v_waiting) / v_step) * v_step;
   IF v_left <= 0 THEN
     PERFORM public.fn_raise(CASE WHEN v_waiting > 0 THEN 'PAYMENT_WAITING' ELSE 'NOTHING_TO_PAY' END,
       'nothing is left to pay online on this debt', 'debt_confirmation', p_id_debt);
@@ -121,8 +124,8 @@ BEGIN
     IF p_amount <= 0 THEN
       PERFORM public.fn_raise('NEGATIVE_VALUE', 'type an amount above 0', 'customer_online_payment', NULL);
     END IF;
-    IF p_amount <> pg_catalog.trunc(p_amount) THEN
-      PERFORM public.fn_raise('AMOUNT_DECIMALS', 'Iraqi dinars have no decimals', 'customer_online_payment', NULL);
+    IF p_amount % v_step <> 0 THEN
+      PERFORM public.fn_raise('AMOUNT_DECIMALS', 'this way of paying cannot charge that fraction', 'customer_online_payment', NULL);
     END IF;
     IF p_amount > v_left THEN
       PERFORM public.fn_raise('OVERPAY', pg_catalog.format('at most %s is left to pay', v_left), 'debt_confirmation', p_id_debt);

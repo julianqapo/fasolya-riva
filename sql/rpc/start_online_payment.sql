@@ -21,7 +21,8 @@
 --                            choice, amount, provider or place is REQUEST_KEY_REUSED, 0314)
 --            p_id_business   the place the customer sits at
 --            p_choice        'full', 'mine' or 'custom'
---            p_amount        for 'custom' only: the amount in Iraqi dinars, whole; NULL otherwise
+--            p_amount        for 'custom' only: the amount, a whole number of the provider's step
+--                            (fn_online_payment_step, 0342: whole dinars for ZainCash, FastPay and Qi Card); NULL otherwise
 --            p_provider      the way the customer chose: 'zaincash', 'fastpay' or 'qicard' (0299; an app from before sends none: ZainCash),
 --                            one the owner switched on (its logins passed their test)
 -- OUTPUT:    {"id": the try, "amount", "slug": the place's link name, "id_reservation"}
@@ -34,7 +35,7 @@
 --            BILL_CLOSED); the place open and paid up (BUSINESS_CLOSED, SUBSCRIPTION_EXPIRED); not moving between the cloud and
 --            its shop PC (PAYMENTS_PAUSED, point 11, 0307); the chosen provider switched on
 --            (PAYMENTS_OFF) and its base currency the Iraqi dinar (GATEWAY_CURRENCY); something left that no one is already
---            paying (NOTHING_TO_PAY, PAYMENT_WAITING); a known choice (INVALID_VALUE); a custom amount above 0, whole and
+--            paying (NOTHING_TO_PAY, PAYMENT_WAITING); a known choice (INVALID_VALUE); a custom amount above 0, a whole number of the step and
 --            at most what is left (NEGATIVE_VALUE, AMOUNT_DECIMALS, NUMBER_TOO_BIG, OVERPAY)
 -- RECORD:    the try itself (customer_online_payment); no Log row (the customer is not staff, and a hybrid business's
 --            cloud Log is read only)
@@ -121,7 +122,7 @@ BEGIN
   -- the tries on the provider's page and, on a hybrid business, those paid but not in the cloud's bill yet (0338)
   v_amounts := public.fn_bill_online_amounts(p_id_business, v_bill, v_me);
   v_waiting := (v_amounts ->> 'pending')::numeric;
-  v_left := pg_catalog.floor(r.final_total - r.paid - v_waiting);
+  v_left := (v_amounts ->> 'left')::numeric;   -- down to the provider's step (fn_online_payment_step, 0342), as the window shows
   IF v_left <= 0 THEN
     PERFORM public.fn_raise(CASE WHEN v_waiting > 0 THEN 'PAYMENT_WAITING' ELSE 'NOTHING_TO_PAY' END,
       'nothing is left to pay online on this bill', 'reservation', v_bill);
@@ -139,8 +140,8 @@ BEGIN
     IF p_amount IS NULL OR p_amount <= 0 THEN
       PERFORM public.fn_raise('NEGATIVE_VALUE', 'type an amount above 0', 'customer_online_payment', NULL);
     END IF;
-    IF p_amount <> pg_catalog.trunc(p_amount) THEN
-      PERFORM public.fn_raise('AMOUNT_DECIMALS', 'Iraqi dinars have no decimals', 'customer_online_payment', NULL);
+    IF p_amount % public.fn_online_payment_step(COALESCE(p_provider, 'zaincash')) <> 0 THEN   -- whole dinars for today's three (0342)
+      PERFORM public.fn_raise('AMOUNT_DECIMALS', 'this way of paying cannot charge that fraction', 'customer_online_payment', NULL);
     END IF;
     IF p_amount > v_left THEN
       PERFORM public.fn_raise('OVERPAY', pg_catalog.format('at most %s is left to pay', v_left), 'reservation', v_bill);
