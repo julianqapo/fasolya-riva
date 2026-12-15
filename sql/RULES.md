@@ -2104,7 +2104,11 @@ which never holds the money.
      way (start_online_payment's p_provider, only one switched on, else PAYMENTS_OFF). Three choices: Pay full (all that is left), Pay mine (my dishes with my share of the
      discount, less what I already paid online), Custom (whole dinars, up to what is left); start_online_payment works out
      the amount, counting the tries still waiting (pending and holding the bill: 15 minutes once the provider gave its page,
-     1 minute before, fn_online_payment_holds, 0317), so the bill is never paid twice (PAYMENT_WAITING). A try with no page
+     1 minute before, fn_online_payment_holds, 0317), and on a hybrid business the tries already paid that the cloud's bill
+     does not show yet (not taken by the shop PC, or taken but their payment row not synced back: 0338, as start_debt_payment), so
+     the bill is never paid twice (PAYMENT_WAITING). Why the paid ones: a hybrid bill lives on the shop PC, so the cloud's
+     reservation.paid shows a payment only after the PC takes it (every 20 seconds) and syncs. Example: Sara pays table 4's
+     40,000; a few seconds later Ali's Pay full asked for 40,000 more. A try with no page
      after that minute gets none (set_online_payment_ref and the table's trg_online_payment_ref_in_time: PAYMENT_TRY_FAILED;
      the payment-gateway function marks it failed, and the customer taps again). Why a minute: a start takes about 20
      seconds, and a try whose start broke (a database error) held the table 15 minutes with nobody paying. Example: Sara's
