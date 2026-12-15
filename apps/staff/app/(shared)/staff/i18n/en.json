@@ -71,6 +71,7 @@
   "perm.manage_customers": "Customers",
   "perm.manage_printers": "Printers",
   "perm.view_reports": "Reports and costs",
+  "perm.advanced_reports": "Advanced reports (Insights)",
   "perm.hybrid": "Shop computer mode",
   "no_pos_login": "No username and password login yet",
   "add_short": "Person",

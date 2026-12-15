@@ -1,0 +1,51 @@
+/* apps/staff/app/(shared)/insights/insights.module.css — the Insights page's own layout, in the Reports page's look
+   (parked/apple-design/studio.html). Tokens only, logical sides only. */
+/* the page: the cards over the tab's table, on the grey page colour */
+.body { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: clamp(12px, 1.6dvh, 16px); padding: 16px;
+  background: var(--bg-canvas); }
+/* the phone: the list keeps at least 180px under the cards; on a phone too short for both, the body scrolls inside itself */
+.phoneBody { padding: 8px 16px 12px; grid-template-rows: auto minmax(180px, 1fr); overflow-y: auto; overscroll-behavior: contain; }
+.band { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.phoneBody .cards { grid-template-columns: 1fr 1fr; }
+.card { display: grid; gap: 8px; align-content: start; padding: 16px; border-radius: 12px; background: var(--bg-surface); box-shadow: var(--elev-1); }
+.cardTitle { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; display: flex; align-items: center; gap: 8px; }
+.big { font-size: clamp(18px, 2.8dvh, 24px); font-weight: 700; overflow-wrap: break-word; }
+.phoneBody .big { font-size: 17px; }
+.occasions { font-size: 15px; font-weight: 600; }
+.line { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.main { min-height: 0; display: flex; flex-direction: column; }
+.sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 0 4px 8px; }
+.tableArea { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: var(--bg-surface); }
+.listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.listArea > * { flex-shrink: 0; }
+/* the table's cells */
+.cellName { font-weight: 600; }
+.sub { font-size: 12px; color: var(--text-secondary); }
+.subMuted { font-size: 12px; color: var(--text-muted); }
+.r { text-align: end; }
+.buy { color: var(--accent-primary-text); }
+.rise { color: var(--accent-highlight-text); }
+/* the list on the phone */
+.listHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 2px 8px; }
+.listCount { font-size: 12px; color: var(--text-secondary); }
+.inset { border-radius: 12px; overflow: hidden; background: var(--bg-surface); }
+.insetRow { min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--border-hairline); font-size: 15px; }
+.insetRow:last-child { border-bottom: 0; }
+.rowText { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.amount { flex: none; font-weight: 600; white-space: nowrap; }
+/* the shopping list: one titled group per supplier, scrolling inside its part */
+.groups { display: grid; gap: 24px; align-content: start; padding: 16px; overflow: auto; min-height: 0; }
+.group { display: grid; gap: 8px; }
+.groupHead { display: flex; justify-content: space-between; gap: 12px; padding: 0 4px; font-size: 15px; }
+.tableArea .inset { box-shadow: none; border: 1px solid var(--border-hairline); }
+/* busy hours: the week's days down, the hours across; the part scrolls inside itself when the hours do not fit */
+.grid { display: grid; gap: 4px; padding: 16px; overflow: auto; align-content: start; }
+.gridRow { display: contents; }
+.hour { font-size: 11px; color: var(--text-secondary); text-align: center; white-space: nowrap; }
+.weekday { font-size: 12px; font-weight: 600; color: var(--text-secondary); padding-inline-end: 8px; align-self: center; white-space: nowrap; }
+.cell { height: 28px; border-radius: 6px; background: var(--accent-primary); }
+.cell[data-empty] { background: var(--bg-canvas); }
+/* nothing to show, or it could not load: centred in the part it fills, the same on every page (STRICT SCREEN RULES 23) */
+.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--text-muted); text-align: center; }
+.empty p { margin: 0; max-width: 34ch; }

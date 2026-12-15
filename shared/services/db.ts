@@ -11,6 +11,7 @@ import type { ExpensesDb } from "./expenses.ts";
 import type { StaffDb } from "./staff.ts";
 import type { SettingsDb } from "./settings.ts";
 import type { ReportsDb } from "./reports.ts";
+import type { InsightsDb } from "./insights.ts";
 import type { LogsDb } from "./logs.ts";
 import type { PrintersDb } from "./printers.ts";
 import type { BookingsDb } from "./bookings.ts";
@@ -30,6 +31,7 @@ export type Db = {
   staff: StaffDb;
   settings: SettingsDb;
   reports: ReportsDb;
+  insights: InsightsDb;
   logs: LogsDb;
   printers: PrintersDb;
   bookings: BookingsDb;

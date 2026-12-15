@@ -71,6 +71,7 @@
   "perm.manage_customers": "ܙܒ̈ܘܢܐ",
   "perm.manage_printers": "ܡܛܒ̈ܥܢܐ",
   "perm.view_reports": "ܡܘܕܥܢܘ̈ܬܐ ܘܛܝܡ̈ܐ",
+  "perm.advanced_reports": "ܡܘܕܥ̈ܢܘܬܐ ܡܬܩܕܡ̈ܬܐ",
   "perm.hybrid": "ܐܘܪܚܐ ܕܡܚܫܒܐ ܕܚܢܘܬܐ",
   "no_pos_login": "ܠܝܬ ܡܥܠܬܐ ܒܫܡܐ ܘܡܠܬܐ ܕܥܘܒܪܐ ܥܕܟܝܠ",
   "add_short": "ܐܢܫܐ",

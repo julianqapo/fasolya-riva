@@ -30,7 +30,7 @@ export const GROUPS: { id: string; codes: string[] }[] = [
   { id: "orders", codes: ["take_orders", "cancel_order_line", "online_orders"] },
   { id: "bills", codes: ["take_payment", "cancel_payment", "corrections"] },
   { id: "stock", codes: ["receive_stock", "stock_loss", "pay_suppliers", "cancel_supplier_payment"] },
-  { id: "money", codes: ["expenses", "cancel_expense", "cash_drawer", "cancel_cash_drawer", "view_reports"] },
+  { id: "money", codes: ["expenses", "cancel_expense", "cash_drawer", "cancel_cash_drawer", "view_reports", "advanced_reports"] },
   { id: "setup", codes: ["manage_menu", "manage_places", "manage_customers", "manage_printers", "grant_permissions", "hybrid"] },
 ];
 

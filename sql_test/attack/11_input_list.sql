@@ -220,6 +220,12 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('download_rows', 'p_table:server p_offset:server p_after:server p_count:server', NULL),   -- the shop PC copies its business, table by table (0160)
   ('report_local_server', 'p_copied:server p_to_copy:server p_unsent:server p_photos_fetched:server p_photos_to_fetch:server p_photos_sent:server p_photos_to_send:server', NULL),   -- the shop PC's progress and queue (0164), its photos (0183)
   ('report_period_sales', 'p_from:choice', NULL),   -- the period the person picked (0205)
+  ('insight_forecast', 'p_sort:choice p_descending:choice p_language:choice p_offset:count', NULL),   -- Insights (0355), TABLE READ RULE
+  ('insight_waste', 'p_from:choice p_sort:choice p_descending:choice p_language:choice p_offset:count', NULL),
+  ('insight_profit', 'p_from:choice p_sort:choice p_descending:choice p_language:choice p_offset:count', NULL),
+  ('insight_busy_hours', 'p_from:choice', NULL),
+  ('insight_shopping_list', 'p_days:choice', NULL),   -- 7 or 30 (0356)
+  ('insight_suppliers', 'p_filter:choice p_sort:choice p_descending:choice p_language:choice p_offset:count', NULL),
   ('get_sync_checksum', 'p_table:server p_columns:server', NULL),
   ('request_owner_pos_password', 'p_password:text', NULL),   -- the owner's new shop PC password, from the cloud (0174)
   ('confirm_owner_pos_password', 'p_requested_at:server', NULL),   -- the shop PC took it (0174)   -- the daily comparison, one synced table (0168)

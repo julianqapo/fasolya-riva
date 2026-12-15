@@ -125,6 +125,8 @@ SELECT is(array_agg(conrelid::regclass::text || ' -> ' || confrelid::regclass::t
 --     PC writes the Log row, and the drawer's take-out, on its own database: record_online_payment_given_back)
 --   Reservation history (0308, 0309), reads only: list_bill_history, list_bill_guests, list_bill_guests_server
 --   a supplier's page (0322), a read only: list_supplier_invoices
+--   Insights (0355, 0356), reads only: insight_forecast, insight_waste, insight_profit, insight_busy_hours, insight_suppliers,
+--     insight_shopping_list
 --   a paper's lines on an open invoice (0323): receive_stock_lines, whose every batch, new product and barcode is logged by
 --     fn_receive_lines (the second check below)
 --   the owner taking back their own move back to the cloud, only ever for a hybrid business, whose cloud Log is read only, and
@@ -145,6 +147,7 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
                 'set_payment_gateway_enabled', 'get_payment_gateways', 'payment_gateway_owner', 'start_online_payment', 'start_debt_payment', 'my_online_payment',
                 'list_online_payments', 'mark_online_payments_taken', 'list_late_online_payments', 'list_late_online_payments_server',
                 'list_bill_history', 'list_bill_guests', 'list_bill_guests_server', 'list_supplier_invoices', 'receive_stock_lines',
+                'insight_forecast', 'insight_waste', 'insight_profit', 'insight_busy_hours', 'insight_suppliers', 'insight_shopping_list',
                 'give_back_online_payment_server'])),
           NULL, 'P10 every login function that writes calls fn_log or is listed with its reason (add a Log row, or list it here)');
 SELECT is((SELECT string_agg(proname, ', ' ORDER BY proname) FROM pg_proc WHERE pronamespace = 'public'::regnamespace

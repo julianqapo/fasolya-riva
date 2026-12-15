@@ -65,6 +65,8 @@ INSERT INTO gate (fn, g) VALUES
   ('create_invoice_with_stock','receive_stock'), ('receive_stock_lines','receive_stock'), ('set_product_barcode','manage_menu'), ('set_low_stock_limit','receive_stock'),   -- 0323; a new product on a paper needs manage_menu too (104 IL05)
   ('set_invoice_due_date','receive_stock'), ('list_supplier_invoices','receive_stock'),   -- 0322; the list: or view_reports, pay_suppliers, cancel_supplier_payment (FINANCE READ RULE)
   ('list_bill_history','view_reports'), ('list_bill_guests','view_reports'), ('list_bill_guests_server','server'),   -- 0308, 0309: Reservation history
+  ('insight_forecast','advanced_reports'), ('insight_waste','advanced_reports'), ('insight_profit','advanced_reports'),   -- 0355: Insights
+  ('insight_busy_hours','advanced_reports'), ('insight_suppliers','advanced_reports'), ('insight_shopping_list','advanced_reports'),   -- 0356
   ('list_my_debt_requests','customer'), ('answer_debt_request','customer'), ('add_favourite_business','customer'), ('remove_favourite_business','customer'),
   ('register_business','signup'),
   ('apply_sync_batch','sync'),
