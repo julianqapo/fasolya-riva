@@ -155,6 +155,24 @@ and any business that sells products and manages inventory. The type is stored p
    (npm 10 put Next.js in the shop PC's package, which the build had left to npm), and the error log test failed on Node 22
    (it counted Node's own "MockTimers is experimental" warning as a line of the program's text log).
 
+13. **A FIX BREAKS NOTHING ELSE — strict, no exceptions (owner, 2026-12-15).** The parts of the app are connected: a
+   function, table, trigger, service or page is used by others. Every fix, and every change, is made with the existing code
+   it touches in mind, so it fixes one thing without breaking another:
+   - before editing, find everything connected to what you change: every caller (functions, triggers, nightly jobs, sync,
+     the shop PC, both apps, the cloud functions), every reader of the rows or values it writes, every test and doc that
+     relies on how it works now (search the whole repo for its name, as section 11 says);
+   - check that each of them still works after the change: the same inputs still accepted, the same outputs and error codes
+     still answered, the same rows still written in the same state, unless changing them is the fix, and then each one is
+     updated in the same change;
+   - fix the cause once, where it lives, never a patch in one caller that leaves the others wrong;
+   - when the explanation of a fix is shown to the owner (point 5), it names what else the change touches and why each keeps
+     working;
+   - the full test suites (`sql_test/run.sh`, `sql_test/attack/run.sh`, `npm run check`) pass after the fix, not only the new
+     test.
+   Why: a fix that looks only at the line it changes breaks the code that depended on the old behaviour, and nobody sees it
+   until a real bill is wrong. Example: a fix makes a function refuse a closed bill; the nightly recount called the same
+   function on closed bills, and from that night on every recount fails.
+
 Reference notes that already exist (read when the task touches their area):
 - `ui-instructions.txt` — full UI spec: exact color tokens, modal animation, help system, a11y.
 - `pending-issues.md` — problems found and left for later by the owner, each with an example and
@@ -1955,6 +1973,8 @@ builds from the second file builds the wrong thing, and nobody notices until it 
       new door has a test that sends it garbage (NOTHING STOPS THE PROGRAM, section 9).
 - [ ] Docs README for the page, `docs/INDEX.md` and `sql/INDEX.md` updated.
 - [ ] Comments match what the code does now.
+- [ ] Found every caller and reader of what I changed, and each one still works, or was updated in the same change (A FIX
+      BREAKS NOTHING ELSE, section 0, point 13).
 - [ ] Walked through every state, every connected flow and the real-world situations (two
       tablets, retry, offline, late sync, crash); every case is covered, or reported to the
       owner with an example and a proposed fix (section 0, point 8).

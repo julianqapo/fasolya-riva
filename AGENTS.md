@@ -16,6 +16,9 @@ business would (CLAUDE.md section 0, NO DUMMY DATA RULE).
 Everything from outside is checked before it is used, and everything that can fail is handled: nothing may stop a program
 (CLAUDE.md section 9, NOTHING STOPS THE PROGRAM).
 
+The parts of the app are connected: before any fix, find every caller and reader of what you change, and make sure each
+still works after it (CLAUDE.md section 0, A FIX BREAKS NOTHING ELSE).
+
 Every commit runs `scripts/check-consistency.py`. Never skip it (`--no-verify`).
 
 (This file only points to CLAUDE.md so the rules live in one place and never drift.)
