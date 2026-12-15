@@ -13,7 +13,7 @@
 --            never pay the bill twice. Example: 40,000 left; Sara pays full; while she is on
 --            ZainCash's page, Ali's "Pay full" is refused (PAYMENT_WAITING) instead of taking 40,000 more.
             On a hybrid business it also counts the tries already paid that the cloud's bill does not show yet (the shop PC
-            has not taken them, or their payment row has not synced back), as start_debt_payment does (0338). Why: the bill
+            has not taken them, or their payment row has not synced back), as start_debt_payment does (0338); worked out with the Pay online window in one place (fn_bill_online_amounts, 0339). Why: the bill
             lives on the shop PC, so the cloud's reservation.paid stays 0 until the PC takes the payment and syncs, which
             takes up to 20 seconds, or the whole outage. Example: Sara's 40,000 is paid; Ali's "Pay full" a few seconds later
             asked for 40,000 more.
@@ -26,7 +26,7 @@
 --                            one the owner switched on (its logins passed their test)
 -- OUTPUT:    {"id": the try, "amount", "slug": the place's link name, "id_reservation"}
 -- TABLES:    join_table, reservation (lock), reservation_order, business, business_sync, business_payment_gateway, currency (read),
---            customer_online_payment (read, insert), reservation_transaction (read: a hybrid paid try's row reached the cloud), request_key (insert, read: fn_request_key_begin, fn_request_key_finish)
+--            customer_online_payment (insert), and through fn_bill_online_amounts (0339) customer_online_payment and reservation_transaction (read), request_key (insert, read: fn_request_key_begin, fn_request_key_finish)
 -- LOCKS:     the business lock (fn_block_on_lockdown) → the tap's key (request_key's UNIQUE) → the bill (FOR UPDATE), so two taps
 --            at one table count each other's tries
 -- CHECKS:    a customer login (NO_PERMISSION); a key (INVALID_VALUE), not used before for another choice, amount, provider or
@@ -57,7 +57,7 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE v_me uuid; v_bill bigint; r record; b record; v_gateway bigint; v_currency bigint; v_waiting numeric; v_left numeric;
-  v_mine numeric; v_amount numeric; v_id bigint; v_prev record; v_first jsonb;
+  v_amounts jsonb; v_amount numeric; v_id bigint; v_prev record; v_first jsonb;
 BEGIN
   v_me := public.fn_customer_login();
   IF p_request_key IS NULL THEN
@@ -94,7 +94,7 @@ BEGIN
   IF r.is_discharged THEN
     PERFORM public.fn_raise('BILL_CLOSED', 'this bill is closed', 'reservation', v_bill);
   END IF;
-  SELECT closed_at, subscribed_until, organization_slug, sync_type INTO b FROM public.business WHERE id = p_id_business;
+  SELECT closed_at, subscribed_until, organization_slug INTO b FROM public.business WHERE id = p_id_business;
   IF b.closed_at IS NOT NULL THEN
     PERFORM public.fn_raise('BUSINESS_CLOSED', 'this place is closed', 'business', p_id_business);
   END IF;
@@ -117,18 +117,10 @@ BEGIN
     PERFORM public.fn_raise('GATEWAY_CURRENCY', 'online payments take Iraqi dinars only', 'currency', p_id_business);
   END IF;
 
-  -- the tries on their way to this bill (0338): on the provider's page, or (hybrid) paid but not in the cloud's bill yet, as
-  -- start_debt_payment counts them. Why: a hybrid bill lives on the shop PC, so a paid try reaches the cloud's
-  -- reservation.paid only after the PC takes it and syncs; counting only the waiting ones let Ali pay the whole bill again
-  -- in those seconds. Example: Sara pays 40,000 for table 4; the cloud's bill still says 0 paid, and Ali's Pay full asked
-  -- for 40,000 more.
-  SELECT COALESCE(SUM(p.amount), 0) INTO v_waiting FROM public.customer_online_payment p
-   WHERE p.id_business = p_id_business AND p.id_reservation = v_bill
-     AND ((p.status = 'pending' AND public.fn_online_payment_holds(p.provider_ref, p.created_at))
-       OR (b.sync_type = 'hybrid' AND p.status = 'paid' AND p.taken_at IS NULL)
-       OR (b.sync_type = 'hybrid' AND p.status = 'paid' AND p.id_reservation_transaction IS NOT NULL
-           AND NOT EXISTS (SELECT 1 FROM public.reservation_transaction t
-                            WHERE t.id_business = p.id_business AND t.id = p.id_reservation_transaction)));
+  -- what is on its way, and what is left and mine: one calculation with the Pay online window (fn_bill_online_amounts, 0339):
+  -- the tries on the provider's page and, on a hybrid business, those paid but not in the cloud's bill yet (0338)
+  v_amounts := public.fn_bill_online_amounts(p_id_business, v_bill, v_me);
+  v_waiting := (v_amounts ->> 'pending')::numeric;
   v_left := pg_catalog.floor(r.final_total - r.paid - v_waiting);
   IF v_left <= 0 THEN
     PERFORM public.fn_raise(CASE WHEN v_waiting > 0 THEN 'PAYMENT_WAITING' ELSE 'NOTHING_TO_PAY' END,
@@ -138,16 +130,7 @@ BEGIN
   IF p_choice = 'full' THEN
     v_amount := v_left;
   ELSIF p_choice = 'mine' THEN
-    -- my dishes with my share of the discount, as get_my_bill's my_total, less what I already paid or am paying online
-    SELECT CASE WHEN rr.total > 0 THEN pg_catalog.round(COALESCE(SUM(pg_catalog.round(o.quantity * o.price_sell)), 0) * rr.final_total / rr.total)
-                ELSE COALESCE(SUM(pg_catalog.round(o.quantity * o.price_sell)), 0) END INTO v_mine
-      FROM public.reservation rr LEFT JOIN public.reservation_order o ON o.id_business = rr.id_business AND o.id_reservation = rr.id
-       AND NOT o.is_deleted AND o.id_customer = v_me
-     WHERE rr.id_business = p_id_business AND rr.id = v_bill GROUP BY rr.total, rr.final_total;
-    v_mine := v_mine - (SELECT COALESCE(SUM(amount), 0) FROM public.customer_online_payment
-      WHERE id_business = p_id_business AND id_reservation = v_bill AND id_customer = v_me
-        AND (status = 'paid' OR (status = 'pending' AND public.fn_online_payment_holds(provider_ref, created_at))));
-    v_amount := LEAST(pg_catalog.floor(v_mine), v_left);
+    v_amount := (v_amounts ->> 'mine')::numeric;   -- my dishes with my share of the discount, less what I paid or am paying
     IF v_amount <= 0 THEN
       PERFORM public.fn_raise('NOTHING_TO_PAY', 'your dishes are paid', 'reservation', v_bill);
     END IF;

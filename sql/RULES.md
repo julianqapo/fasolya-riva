@@ -2109,7 +2109,12 @@ which never holds the money.
      does not show yet (not taken by the shop PC, or taken but their payment row not synced back: 0338, as start_debt_payment), so
      the bill is never paid twice (PAYMENT_WAITING). Why the paid ones: a hybrid bill lives on the shop PC, so the cloud's
      reservation.paid shows a payment only after the PC takes it (every 20 seconds) and syncs. Example: Sara pays table 4's
-     40,000; a few seconds later Ali's Pay full asked for 40,000 more. A try with no page
+     40,000; a few seconds later Ali's Pay full asked for 40,000 more. Only a paid try not yet on any bill counts: one the cloud put on
+     the bill before a move to the shop PC is never taken by the PC (0339). The Pay online window shows the same numbers before
+     anyone pays (get_my_bill's pay_amounts, one calculation with start_online_payment: fn_bill_online_amounts, 0339): the bill's
+     total, what is paid, what is pending until it is confirmed, and what is left, which is exactly what Pay full charges; with a
+     payment pending it advises waiting until it is confirmed before paying a second time (owner, 2026-12-15). Example: table 4
+     owes 40,000 and Sara is paying 15,000; Ali reads 15,000 pending and 25,000 left, and Pay full charges 25,000. A try with no page
      after that minute gets none (set_online_payment_ref and the table's trg_online_payment_ref_in_time: PAYMENT_TRY_FAILED;
      the customer taps again). Only the provider's answer ends a try, paid or failed (owner, 2026-12-15): a failure of the
      payment-gateway function's own (the provider unreachable, no account, the page too late) leaves the try as it is, and

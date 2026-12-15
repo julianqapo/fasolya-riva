@@ -103,7 +103,9 @@ BEGIN
   SELECT COALESCE(SUM(p.amount), 0) INTO v_waiting FROM public.customer_online_payment p
    WHERE p.id_business = p_id_business AND p.id_reservation = d.id_reservation AND p.id_business_customer = d.id_business_customer
      AND ((p.status = 'pending' AND public.fn_online_payment_holds(p.provider_ref, p.created_at))
-       OR (b.sync_type = 'hybrid' AND p.status = 'paid' AND p.taken_at IS NULL)
+       -- not on a bill yet (0339): one the cloud put on the debt before the move to the shop PC is never taken, and counted
+       -- here it held that much of the debt forever
+       OR (b.sync_type = 'hybrid' AND p.status = 'paid' AND p.taken_at IS NULL AND p.id_reservation_transaction IS NULL)
        OR (b.sync_type = 'hybrid' AND p.status = 'paid' AND p.id_reservation_transaction IS NOT NULL
            AND NOT EXISTS (SELECT 1 FROM public.reservation_transaction t
                             WHERE t.id_business = p.id_business AND t.id = p.id_reservation_transaction)));

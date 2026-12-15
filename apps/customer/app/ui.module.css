@@ -88,7 +88,9 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 /* a window's stacked parts (its list, its fields, its message) 12px apart: the shared window body puts none between
    them, so three fields touched (STRICT SCREEN RULES 19) */
 .form { display: flex; flex-direction: column; gap: var(--space-item); }
-.flush { margin: 0; }   /* a paragraph in a .form takes the gap, not its own margins */
+.flush { margin: 0; }
+/* advice the person must act on, set apart in the highlight colour, as the menu's "not taking orders" (STRICT SCREEN RULES 13) */
+.advice { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 500; }   /* a paragraph in a .form takes the gap, not its own margins */
 .emptyAct { margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 /* loading placeholders (ui.tsx Loading): the shape of the rows or cards to come, where they will appear */
 .skel { display: flex; flex-direction: column; gap: var(--space-item); opacity: 0; animation: fadeIn var(--dur-base) var(--ease-out) 300ms forwards; }

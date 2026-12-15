@@ -338,7 +338,8 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
         // before 0299: only ZainCash existed, so Pay online meant ZainCash
         payMethods: Array.isArray(r.pay_methods) ? (r.pay_methods as PayMethod[]) : r.pay_online === true ? ["zaincash"] : [],
         online: ((r.online as Record<string, unknown>[]) ?? []).map((o) => ({ id: Number(o.id), amount: Number(o.amount),
-          status: String(o.status) as OnlinePayment["status"], at: String(o.paid_at ?? o.created_at) })) } : null;
+          status: String(o.status) as OnlinePayment["status"], at: String(o.paid_at ?? o.created_at) })),
+        payAmounts: amounts(r.pay_amounts) } : null;
     },
     async payOnline(idBusiness, choice, amount, requestKey, language, method) {
       const r = await gateway<{ redirect_url: string }>({ action: "start", idBusiness, choice, amount: choice === "custom" ? amount : null, requestKey, language,
@@ -479,4 +480,11 @@ export function placeFrom(r: Record<string, unknown>): Place {
   return { id: Number(r.id), slug: String(r.slug), name: String(r.name), type: String(r.type), takesOrders: !!r.takes_orders,
     pinned: !!r.is_favourite, distanceKm: r.distance_km == null ? null : Number(r.distance_km),
     city: city ? { en: city.name_en, ar: city.name_ar, syr: city.name_syr, ku: city.name_ku } : null };
+}
+
+/** get_my_bill's pay_amounts (0339): what each Pay online choice charges, as the database counts it; null before 0339. */
+function amounts(v: unknown): { pending: number; left: number; mine: number } | null {
+  if (!v || typeof v !== "object") return null;
+  const a = v as Record<string, unknown>;
+  return { pending: Number(a.pending ?? 0), left: Number(a.left ?? 0), mine: Number(a.mine ?? 0) };
 }

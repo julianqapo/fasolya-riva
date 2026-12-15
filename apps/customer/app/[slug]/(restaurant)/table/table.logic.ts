@@ -143,10 +143,12 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     setDrafts((all) => ({ ...all, [c]: typeof text === "string" ? text : text(all[c]) }));
   useEffect(() => { setOrderOpen(false); }, [tab]);   // another tab: the phone's order screen is closed
 
-  // ── Pay online (0296) ── what each choice comes to as shown; the database works out the real amount when Pay is tapped
+  // ── Pay online (0296) ── what each choice charges, from the database (get_my_bill's pay_amounts, 0339), so the window
+  // shows the others' pending payments and exactly what Pay charges. Before 0339: worked out here, without them.
   const left = bill ? Math.max(0, Math.floor(bill.total - bill.paid)) : 0;
   const paidMine = (bill?.online ?? []).filter((p) => p.status === "paid" || p.status === "pending").reduce((a, p) => a + p.amount, 0);
-  const payAmounts = { full: left, mine: Math.max(0, Math.min(left, Math.floor((bill?.myTotal ?? 0) - paidMine))) };
+  const payAmounts = bill?.payAmounts ? { full: bill.payAmounts.left, mine: bill.payAmounts.mine, pending: bill.payAmounts.pending }
+    : { full: left, mine: Math.max(0, Math.min(left, Math.floor((bill?.myTotal ?? 0) - paidMine))), pending: 0 };
   /** Pay: the payment-gateway cloud function starts the payment with the way chosen, then the customer goes to its page. */
   const startPay = useCallback(async () => {
     if (id === null || sending.current) return;
@@ -162,7 +164,8 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
       window.location.assign(r.redirectUrl);   // the provider's own page; it sends the customer back to ?paid=<try>
     } catch (e) {
       const code = e instanceof DbError ? e.code : errorCode(e);
-      if (code === "REQUEST_KEY_REUSED" || NEW_TAP.includes(code)) { payKey.current = null; void load(); }
+      if (code === "REQUEST_KEY_REUSED" || NEW_TAP.includes(code)) payKey.current = null;
+      void load();   // the bill read again: a payment that started or ended meanwhile shows in the window's numbers (0339)
       setWinError(tableErrorKey(code)); sending.current = false; setBusy(false);
     }
   }, [id, pay, table, language, load]);

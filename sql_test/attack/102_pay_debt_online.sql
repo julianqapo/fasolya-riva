@@ -169,6 +169,9 @@ SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_r
   'PD setup: the new bill closes on c1');
 SELECT (SELECT (e ->> 'id')::bigint FROM jsonb_array_elements(atk.val(atk.cust(atk.c(1)), 'SELECT public.list_my_debts()')) e
          WHERE (e ->> 'id_reservation')::bigint = :b9) AS d9 \gset
+-- 200 of it paid while 901 works on the cloud: the cloud puts it on the debt at once
+SELECT atk.val(atk.cust(atk.c(1)), pg_temp.start(901, :d9, 200)) AS t8 \gset
+SELECT is(pg_temp.answer((:'t8'::jsonb ->> 'id')::bigint, true), 'ok/ok', 'PD10 setup: 200 paid on the cloud, on the debt at once');
 UPDATE public.business SET sync_type = 'hybrid' WHERE id = 901;
 SELECT atk.val(atk.cust(atk.c(1)), pg_temp.start(901, :d9, 1000)) AS t9 \gset
 SELECT is(pg_temp.answer((:'t9'::jsonb ->> 'id')::bigint, true), 'ok/ok', 'PD10 1,000 paid while 901 works on its shop PC');
@@ -176,8 +179,8 @@ SELECT is((SELECT row(status, id_reservation_transaction IS NULL, taken_at IS NU
             WHERE id = (:'t9'::jsonb ->> 'id')::bigint), row('paid', true, true)::text, 'PD10 the cloud waits for the shop PC to put it on the debt');
 SELECT is(atk.val(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), 'SELECT public.list_online_payments()') -> 0 -> 'id_business_customer',
   to_jsonb(:b1::bigint), 'PD10 the shop PC is told whose debt it pays');
-SELECT is((atk.val(atk.cust(atk.c(1)), pg_temp.start(901, :d9)) ->> 'amount')::numeric, 500::numeric,
-  'PD10 only 500 more can be paid: the 1,000 is on its way, though the cloud''s debt still says 1,500');
+SELECT is((atk.val(atk.cust(atk.c(1)), pg_temp.start(901, :d9)) ->> 'amount')::numeric, 300::numeric,
+  'PD10 only 300 more can be paid: the 1,000 is on its way, though the cloud''s debt still says 1,300; the 200 paid on the cloud before the move counts once (before 0339: twice, 100)');
 SELECT atk.refused(atk.cust(atk.c(1)), pg_temp.start(901, :d9), 'PAYMENT_WAITING', 'PD10 and then nothing');
 -- the shop PC put it on the debt; its row has not reached the cloud yet: still counted
 SELECT is(atk.val(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), format('SELECT public.mark_online_payments_taken(%L::jsonb)',

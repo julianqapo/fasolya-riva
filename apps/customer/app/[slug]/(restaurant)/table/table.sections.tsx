@@ -132,11 +132,12 @@ export function BillLines({ t, lang, s, withRows }: P & { withRows: boolean }) {
 /** Pay online (ONLINE PAYMENT GATEWAY RULE, 0296): offered when the place takes ZainCash and something is left to pay. */
 export function PayRow({ t, lang, s, first }: P & { first?: boolean }) {
   const b = s.bill;
-  if (!b?.payOnline || s.payAmounts.full <= 0) return null;
+  // shown while something is left or still pending, so a guest always sees where the bill stands (0339)
+  if (!b?.payOnline || (s.payAmounts.full <= 0 && s.payAmounts.pending <= 0)) return null;
   return (
     <button type="button" className={`${styles.link} ${first ? styles.first : ""}`} data-help="pay-online" onClick={() => s.openWin("pay")}>
       <Icon icon={Wallet} size={16} /><span className={ui.grow}>{t("pay.online")}</span>
-      <span className={ui.sub}>{money(s.payAmounts.full, money0(s), lang)}</span><span className={`${ui.sub} ${styles.next}`}><Icon icon={ChevronRight} size={16} /></span>
+      <span className={ui.sub}>{s.payAmounts.full > 0 ? money(s.payAmounts.full, money0(s), lang) : t("pay.pending")}</span><span className={`${ui.sub} ${styles.next}`}><Icon icon={ChevronRight} size={16} /></span>
     </button>
   );
 }
@@ -345,17 +346,35 @@ export function TableWindows({ t, lang, s }: P) {
           place has more than one (0299); then that provider's page */}
       <Modal open={s.win === "pay"} onClose={s.closeWin} title={t("pay.online")} icon={Wallet} context={tableName(t, s.seat?.place)} closeLabel={t("close")}
         help={null}
-        footer={<Button touch variant="primary" data-help="pay-go" loading={s.busy} onClick={() => void s.startPay()}>{t("pay.go", { name: PAY_NAME[s.payMethod ?? "zaincash"] })}</Button>}>
+        footer={<Button touch variant="primary" data-help="pay-go" loading={s.busy} disabled={s.payAmounts.full <= 0} onClick={() => void s.startPay()}>{t("pay.go", { name: PAY_NAME[s.payMethod ?? "zaincash"] })}</Button>}>
         <div className={ui.form}>
+          {/* where the bill stands before anyone pays (owner, 2026-12-15): the total, what is paid, what is pending until it
+              is confirmed, and what is left, so a guest knows exactly what they will be charged and never guesses */}
+          {s.bill && <div className={`${ui.inset} ${ui.list}`}>
+            <div className={ui.row}><span className={ui.grow}>{t("pay.bill_total")}</span><span className={ui.amt}>{money(s.bill.total, money0(s), lang)}</span></div>
+            <Reveal show={s.bill.paid > 0} gap={0}>
+              <div className={ui.row}><span className={ui.grow}>{t("pay.status.paid")}</span><span className={ui.amt}>{money(s.bill.paid, money0(s), lang)}</span></div>
+            </Reveal>
+            <Reveal show={s.payAmounts.pending > 0} gap={0}>
+              <div className={ui.row}><Icon icon={Clock} size={16} /><span className={ui.grow}>{t("pay.pending")}</span>
+                <span className={ui.amt}>{money(s.payAmounts.pending, money0(s), lang)}</span></div>
+            </Reveal>
+            <div className={ui.row}><b className={ui.grow}>{t("pay.left")}</b><b className={ui.amt}>{money(s.payAmounts.full, money0(s), lang)}</b></div>
+          </div>}
+          <Reveal show={s.payAmounts.pending > 0} gap={0}>
+            <p className={ui.advice}>{t(s.payAmounts.full > 0 ? "pay.wait_advice" : "pay.all_pending")}</p>
+          </Reveal>
           {s.payMethods.length > 1 && <Choice label={t("pay.with")} value={s.payMethod ?? "zaincash"} data-help="pay-method" fill
             onPick={(v) => s.setPay({ method: v as PayMethod })} options={s.payMethods.map((m) => ({ id: m, label: PAY_NAME[m] }))} />}
+          <Reveal show={s.payAmounts.full > 0} gap={0}>
           <Choice label={t("pay.how_much")} value={s.pay.choice} data-help="pay-choice" fill onPick={(v) => s.setPay({ choice: v as "full" | "mine" | "custom" })}
             options={[{ id: "full", label: t("pay.full") }, { id: "mine", label: t("pay.mine") }, { id: "custom", label: t("pay.custom") }]} />
-          <Reveal show={s.pay.choice !== "custom"} gap={0}>
+          </Reveal>
+          <Reveal show={s.payAmounts.full > 0 && s.pay.choice !== "custom"} gap={0}>
             <div className={ui.row}><b className={ui.grow}>{t(s.pay.choice === "full" ? "pay.full_line" : "pay.mine_line")}</b>
               <b className={ui.amt}>{money(s.pay.choice === "full" ? s.payAmounts.full : s.payAmounts.mine, money0(s), lang)}</b></div>
           </Reveal>
-          <Reveal show={s.pay.choice === "custom"} gap={0}>
+          <Reveal show={s.payAmounts.full > 0 && s.pay.choice === "custom"} gap={0}>
             <Input label={t("pay.amount", { max: money(s.payAmounts.full, money0(s), lang) })} touch inputMode="numeric" dir="ltr" value={s.pay.amount}
               onChange={(e) => s.setPay({ amount: e.target.value })} />
           </Reveal>

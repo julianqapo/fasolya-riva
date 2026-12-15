@@ -55,5 +55,5 @@ export const tableHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("order", 3), q("bill", 3), q("gift", 2, true), q("chat", 3), q("friend", 2, true)],
+  questions: [q("order", 3), q("bill", 4), q("gift", 2, true), q("chat", 3), q("friend", 2, true)],
 };
