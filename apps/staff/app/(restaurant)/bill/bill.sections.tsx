@@ -176,6 +176,8 @@ export function DishGrid({ t, language, s, touch = false }: Omit<P, "touch" | "r
             <Reveal show={n > 0} gap={0}>
               <div className={styles.dishSteps}>{n > 0 && <CartStepper t={t} language={language} s={s} idProduct={p.id} quantity={n} small />}</div>
             </Reveal>
+            {/* a sale takes the soonest expiry first: the waiter checks the date before serving it (EXPIRED STOCK RULE) */}
+            <Reveal show={n > 0 && !!p.expired} gap={0}><p className={styles.expired}>{p.expired ? t("expired_warn", { n: count(p.expired, language) }) : ""}</p></Reveal>
           </div>
         );
       })}
@@ -208,7 +210,8 @@ export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
                   <CartStepper t={t} language={language} s={s} idProduct={l.idProduct} quantity={l.quantity} small />
                   <button type="button" className={styles.cartOpen} data-help="cart-line"
                     onClick={(e) => s.open({ kind: "cart", idProduct: l.idProduct }, e.currentTarget.getBoundingClientRect())}>
-                    <span className={styles.grow}>{p ? pickText(p.name, language) : ""}{l.note && <span className={styles.sub}>{l.note}</span>}</span>
+                    <span className={styles.grow}>{p ? pickText(p.name, language) : ""}{l.note && <span className={styles.sub}>{l.note}</span>}
+                      {!!p?.expired && <span className={styles.expiredLine}>{t("expired_warn", { n: count(p.expired, language) })}</span>}</span>
                     <span className="numeric">{money((p?.price ?? 0) * l.quantity, cur, language)}</span>
                   </button>
                 </div>

@@ -12,7 +12,9 @@ import type { LocalText } from "./text.ts";
  *  `share` what is left of what they held (0–1, the stock bar), `batches` how many, `expiry` the soonest date, and
  *  `costEach` / `value` in the base currency (null when this login may not see costs, COST READ RULE). */
 export type StockItem = { id: number; name: LocalText; section: LocalText | null; unit: Unit; isActive: boolean; left: number;
-  share: number; batches: number; expiry: string | null; costEach: number | null; value: number | null };
+  share: number; batches: number; expiry: string | null;
+  /** How many of the units left are past their expiry date ("20 left, 5 expired": EXPIRED STOCK RULE); that day itself is still good. */
+  expired: number; costEach: number | null; value: number | null };
 /** Under a quarter of what its live batches held: shown as Low (a display rule only; the database keeps no minimum). */
 export const isLow = (x: StockItem) => x.left > 0 && x.share < 0.25;
 /** The product open on the right has left the list the screen holds (its last unit taken out under "In stock", or a new
@@ -26,7 +28,9 @@ export const pickedGone = (picked: number | null, rows: { id: number }[] | null)
  *  supplier's name) or made in-house. `totalCost` in its own currency (the invoice's, or the base for
  *  one made in-house) and `costBase` for one unit in the base currency: null when this login may not see costs. */
 export type Batch = { id: number; source: "purchase" | "production"; idInvoice: number | null; invoiceNumber: number | null; supplier: string | null; currency: Currency; quantity: number;
-  left: number; totalCost: number | null; costBase: number | null; expiry: string | null; createdAt: Date };
+  left: number; totalCost: number | null; costBase: number | null; expiry: string | null;
+  /** Past its expiry date, in the business's own day. */
+  isExpired: boolean; createdAt: Date };
 
 /** How stock left a batch other than by sale: what staff record (LossKind) and what cancels it. */
 export type LossKind = "damaged" | "write_off" | "consumed" | "returned_to_supplier";
@@ -44,9 +48,9 @@ export type DetailWant = { batches: number; outs: number };
 export type ProductDetail = { batches: Batch[]; batchTotal: number; movements: Movement[]; movementTotal: number };
 
 /** One product's line from its live batches (each with what it held, what is left, its expiry and its unit cost in the
- *  base currency). `costsSeen` false: this login may not see costs, so cost each and value stay null. */
+ *  base currency). `today` ("2026-12-15", the business's day): what is expired is counted by it. `costsSeen` false: this login may not see costs, so cost each and value stay null. */
 export function summary(p: Pick<StockItem, "id" | "name" | "section" | "unit" | "isActive" | "left">,
-  live: { quantity: number; left: number; expiry: string | null; costBase: number | null }[], costsSeen: boolean): StockItem {
+  live: { quantity: number; left: number; expiry: string | null; costBase: number | null }[], costsSeen: boolean, today = ""): StockItem {
   const held = live.reduce((s, b) => s + b.quantity, 0);
   // money to 3 decimals, as list_stock rounds it (MONEY IS A NUMBER RULE): a $0.40 bag stays $0.40, never $0
   const milli = (n: number) => Math.round(n * 1000) / 1000;
@@ -55,6 +59,7 @@ export function summary(p: Pick<StockItem, "id" | "name" | "section" | "unit" | 
   const leftLive = live.reduce((s, b) => s + b.left, 0);
   const expiry = live.map((b) => b.expiry).filter((e): e is string => !!e).sort()[0] ?? null;
   return { ...p, share: held > 0 ? Math.min(1, leftLive / held) : 0, batches: live.length, expiry, value,
+    expired: live.reduce((s, b) => s + (b.expiry && b.expiry < today ? b.left : 0), 0),
     // the cost of one unit keeps 6 decimals (UNIT COST RULE, 0349): a gram of flour is $0.00036, never $0
     costEach: worth !== null && leftLive > 0 ? Math.round(worth / leftLive * 1e6) / 1e6 : null };
 }

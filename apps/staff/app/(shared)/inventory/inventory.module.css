@@ -18,6 +18,8 @@
 .off { opacity: 0.6; }
 .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--bg-canvas); color: var(--text-secondary); white-space: nowrap; }
 .badgeOut, .kind_damaged { background: var(--danger-tint); color: var(--danger-text); }
+/* past its date: said in words, red beside what is left */
+.expired { display: block; font-size: 12px; font-weight: 500; color: var(--danger-text); white-space: nowrap; }
 .badgeLow { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .kind_write_off, .kind_returned_to_supplier { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
 .kind_consumed { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }

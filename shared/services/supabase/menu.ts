@@ -1,6 +1,7 @@
 // shared/services/supabase/menu.ts — the Menu page's service on the cloud: reads the sections, products, prices and
 // kitchen costs (their staff read policies limit every row to the login's business, sql/migrations/0013), and changes
 // them only through the database functions (RPC ONLY RULE). The business always comes from the login, never from here.
+import { businessZone, dateField } from "../zone.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fullName, type MenuDb, type SaleReason, type Unit } from "../menu.ts";
 import type { LocalText } from "../text.ts";
@@ -48,7 +49,7 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
         if (r.error) throw fail(r.error);
         return r.data ?? [];
       };
-      const [sections, products, currency, onSale, mains] = await Promise.all([
+      const [sections, products, currency, onSale, mains, old] = await Promise.all([
         allPages((from) => read(client.from("menu").select("id, name").eq("is_deleted", false).order("id").range(from, from + PAGE - 1))),
         allPages((from) => read(client.from("product").select("id, id_menu, name, description, unit, is_prepared, is_active, item_left," +
           " product_price!product_price_product_fkey(price), product_prep!product_prep_product_fkey(cost)")
@@ -60,7 +61,12 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
         // the shop PC answers at most 2 joined lists and no filter inside one
         allPages((from) => read(client.from("product_img").select("id_product, cloud_path, is_uploaded, local_path")
           .eq("is_main", true).order("id").range(from, from + PAGE - 1))),
+        // the batches past their expiry date that still hold some, for the Bill's warning; unreadable, the menu still opens
+        allPages((from) => read(client.from("product_finish").select("id_product, item_left").gt("item_left", 0)
+          .lt("expiry_date", dateField(new Date(), businessZone())).order("id").range(from, from + PAGE - 1))).catch(() => []),
       ]);
+      const expired = new Map<number, number>();
+      for (const b of old as { id_product: number; item_left: number | string }[]) expired.set(b.id_product, (expired.get(b.id_product) ?? 0) + Number(b.item_left));
       const photoOf = new Map((mains as (PhotoRow & { id_product: number })[]).filter(here).map((r) => [r.id_product, url(r.cloud_path)]));
       if (currency.error) throw fail(currency.error);
       if (onSale.error) throw fail(onSale.error);
@@ -77,6 +83,7 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
             price: price == null ? null : Number(price), cost: cost == null ? null : Number(cost), stock, description: p.description ?? null,
             onSale: sellable.has(p.id),
             ...(photo ? { photo } : {}),
+            ...(expired.has(p.id) ? { expired: expired.get(p.id) } : {}),
             // shortcut: a sale also locks them (fn_product_lock_fields), which this page cannot read; the save then
             // answers PRODUCT_LOCKED with its own message. Read sales here if owners trip over it.
             locked: stock > 0 || cost != null };

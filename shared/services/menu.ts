@@ -24,6 +24,9 @@ export type MenuProduct = {
   onSale: boolean;
   /** One short line under the dish's name in the customer app's menu, per language (at most 120 characters each), or none. */
   description: LocalText | null;
+  /** Units left that are past their expiry date, only from `load()` and only when there are some: the Bill warns before it is
+   *  served, since a sale takes the soonest expiry first (EXPIRED STOCK RULE; owner, 2026-12-15). */
+  expired?: number;
   /** Its main photo's address, only from `load()` (the Bill's dish squares; owner, 2026-12-13); none: no photo, or not here yet. */
   photo?: string;
   /** The code on its box (product.barcode, INVOICE LINES RULE), only from `list()`: none when no code is saved. */

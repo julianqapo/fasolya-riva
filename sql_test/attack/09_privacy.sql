@@ -187,7 +187,7 @@ SELECT atk.refused(atk.staff(901, w), format('SELECT public.read_costs(%L, ARRAY
   FROM (VALUES (5001, 'the waiter'), (5002, 'a login with no permission')) l(w, n), unnest(ARRAY['batch', 'line', 'bill']) k;
 SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.read_costs('batch', ARRAY[5000])$$, 'STAFF_INACTIVE', 'N14 a suspended login asks read_costs');
 SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.read_costs('bill', ARRAY[5000])$$, 'NO_PERMISSION', 'N14 a customer asks read_costs');
-SELECT is(atk.val(atk.owner(901), $$SELECT public.read_costs('batch', ARRAY[5000, 5001])$$) -> 0 ->> 'cost', '750.000', 'N14 allowed: the owner reads batch 5000''s cost');
+SELECT is(atk.val(atk.owner(901), $$SELECT public.read_costs('batch', ARRAY[5000, 5001])$$) -> 0 ->> 'cost', '750.000000', 'N14 allowed: the owner reads batch 5000''s cost');
 SELECT is(jsonb_array_length(atk.val(atk.owner(901), $$SELECT public.read_costs('batch', ARRAY[5000, 5001])$$)), 2, 'N14 ... and both batches');
 SELECT is(jsonb_array_length(atk.val(atk.staff(901, 5003), $$SELECT public.read_costs('line', ARRAY(SELECT id FROM public.reservation_order WHERE id_business = 901 AND id_reservation = 5000))$$)), 1,
   'N14 allowed: view_reports reads the cost of a bill''s line');

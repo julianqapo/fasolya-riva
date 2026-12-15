@@ -75,6 +75,9 @@ div.dishTap { cursor: default; }
 .qty { flex: none; min-width: 26px; height: 22px; padding-inline: 4px; border-radius: 6px; display: grid; place-items: center; background: var(--bg-canvas);
   font-size: 12px; font-weight: 500; }
 .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* some of it is past its date: under the dish as it is added, and under its line on the bill */
+.expired { margin: 0; padding: 0 8px 8px; font-size: 12px; line-height: 1.4; color: var(--danger-text); text-align: start; }
+.expiredLine { display: block; font-size: 12px; line-height: 1.4; color: var(--danger-text); }
 .sub { display: block; font-size: 12px; color: var(--text-secondary); }
 .badge { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
 .badgeCooking { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }

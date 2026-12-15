@@ -62,7 +62,8 @@
 --     take the soonest expiry date first (an expired batch goes first), then batches with no
 --     date, oldest purchase first (FEFO/FIFO). A sale is never refused as out of stock while
 --     there are units left. The screen shows how many of the units
---     left are expired ("20 left (5 expired)").
+--     left are expired ("20 left (5 expired)": list_stock's expired_left on Inventory, and a warning under a product with
+--     expired units when a waiter adds it on the Bill, owner 2026-12-15, 0350).
 --     Why: the count must match the shelf; the expired cartons are physically there until someone
 --     removes them, and writing them off is the moment the loss is recorded. (Replaced: the count
 --     skipped expired batches by itself at midnight, which no trigger updated, so the nightly

@@ -14,11 +14,12 @@
 --            p_language    the language names are sorted in: 'en', 'ar', 'syr' or 'ku' (a name missing in it sorts
 --                          by Arabic, then English, as the screen shows it)
 --            p_offset      how many rows the screen already has (0 for the first page)
--- OUTPUT:    {"rows": [{id, name, section, unit, is_active, left, share, batches, expiry, cost_each, value}],
+-- OUTPUT:    {"rows": [{id, name, section, unit, is_active, left, share, batches, expiry, expired_left, cost_each, value}],
 --             "total": rows matching filter and search, "counts": {all, in, out} (search applied, filter not),
 --             "batches": live batches of the matching rows, "value": their stock value (null without the cost
 --             permission), "costs_seen": bool}
---            share is 0 to 1; value has 3 decimals and cost_each 6 (UNIT COST RULE, 0349), null without the permission
+--            expired_left: how many of the units left are past their expiry date (that day itself is still good), so the screen
+--            says "20 left, 5 expired" (EXPIRED STOCK RULE, 0350); share is 0 to 1; value has 3 decimals and cost_each 6 (UNIT COST RULE, 0349), null without the permission
 -- TABLES:    product, menu, product_finish (read)
 -- LOCKS:     none of its own (a read); fn_staff_login takes the business lock and the caller's staff row FOR SHARE
 -- CHECKS:    a staff login (fn_staff_login); a known filter, sort and language, a search of at most 100 characters,
@@ -36,7 +37,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; v_costs boolean; v_pat text; v_out jsonb;
+DECLARE l record; v_costs boolean; v_pat text; v_out jsonb; v_today date;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login(NULL);
   IF p_filter IS NULL OR p_filter NOT IN ('all', 'in', 'out') OR p_sort IS NULL
@@ -57,17 +58,19 @@ BEGIN
     v_pat := '%' || pg_catalog.replace(pg_catalog.replace(pg_catalog.replace(pg_catalog.btrim(p_search), '\', '\\'), '%', '\%'), '_', '\_') || '%';
   END IF;
 
+  v_today := public.fn_business_today(l.o_id_business);   -- the business's own day (TIME RULE), never the server's
   WITH live AS (   -- the batches that still hold some: the bar, the soonest expiry, the value
     SELECT f.id_product, pg_catalog.sum(f.quantity) AS held, pg_catalog.sum(f.item_left) AS left_live, pg_catalog.count(*) AS batches,
            pg_catalog.min(f.expiry_date) AS expiry, pg_catalog.round(pg_catalog.sum(f.item_left * f.cost_base), 3) AS value,
-           pg_catalog.sum(f.item_left * f.cost_base) AS worth
+           pg_catalog.sum(f.item_left * f.cost_base) AS worth,
+           COALESCE(pg_catalog.sum(f.item_left) FILTER (WHERE f.expiry_date < v_today), 0) AS expired_left
       FROM public.product_finish f
      WHERE f.id_business = l.o_id_business AND f.item_left > 0
      GROUP BY f.id_product
   ), found AS (
     SELECT p.id, p.name, m.name AS section, p.unit, p.is_active, p.item_left AS left_now,
            COALESCE(LEAST(1, lv.left_live / NULLIF(lv.held, 0)), 0) AS share, COALESCE(lv.batches, 0) AS batches,
-           lv.expiry, CASE WHEN v_costs THEN COALESCE(lv.value, 0) END AS value,
+           lv.expiry, COALESCE(lv.expired_left, 0) AS expired_left, CASE WHEN v_costs THEN COALESCE(lv.value, 0) END AS value,
            CASE WHEN v_costs AND lv.left_live > 0 THEN pg_catalog.round(lv.worth / lv.left_live, 6) END AS cost_each,
            COALESCE(NULLIF(p.name ->> p_language, ''), NULLIF(p.name ->> 'ar', ''), NULLIF(p.name ->> 'en', ''),
                     NULLIF(p.name ->> 'syr', ''), p.name ->> 'ku') AS name_sort,
@@ -93,7 +96,7 @@ BEGIN
   )
   SELECT pg_catalog.jsonb_build_object(
     'rows', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', id, 'name', name, 'section', section, 'unit', unit,
-              'is_active', is_active, 'left', left_now, 'share', share, 'batches', batches, 'expiry', expiry, 'cost_each', cost_each,
+              'is_active', is_active, 'left', left_now, 'share', share, 'batches', batches, 'expiry', expiry, 'expired_left', expired_left, 'cost_each', cost_each,
               'value', value) ORDER BY n)
               FROM ranked WHERE n > p_offset AND n <= p_offset + 50), '[]'::jsonb),
     'total', (SELECT pg_catalog.count(*) FROM shown),

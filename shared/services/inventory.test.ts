@@ -35,3 +35,10 @@ test("Low is under a quarter of what the live batches held, and never for a prod
   assert.equal(isLow(summary(p, [{ quantity: 100, left: 30, expiry: null, costBase: 1 }], true)), false);
   assert.equal(isLow(summary({ ...p, left: 0 }, [], true)), false);
 });
+
+test("what is expired is counted in the business's day: the expiry date itself is still good (EXPIRED STOCK RULE)", () => {
+  const b = (left: number, expiry: string | null) => ({ quantity: left, left, expiry, costBase: 1 });
+  const live = [b(5, "2026-12-14"), b(3, "2026-12-15"), b(12, "2027-01-31"), b(2, null)];
+  assert.equal(summary(p, live, true, "2026-12-15").expired, 5);
+  assert.equal(summary(p, live, true, "2026-12-16").expired, 8);
+});

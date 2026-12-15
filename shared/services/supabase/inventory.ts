@@ -10,10 +10,14 @@ import { errorCode } from "../errors.ts";
 import { allPages, PAGE } from "./pages.ts";
 import { caller } from "./rpc.ts";
 import { readCurrencies } from "./currencies.ts";
+import { businessZone, dateField } from "../zone.ts";
+
+/** Today in the business's own zone, as a date column holds it: a batch dated before it is expired. */
+const todayDate = () => dateField(new Date(), businessZone());
 
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
 type StockRow = { id: number; name: LocalText; section: LocalText | null; unit: Unit; is_active: boolean; left: number | string;
-  share: number | string; batches: number; expiry: string | null; cost_each: number | string | null; value: number | string | null };
+  share: number | string; batches: number; expiry: string | null; expired_left?: number | string; cost_each: number | string | null; value: number | string | null };
 const num = (v: number | string | null) => (v === null ? null : Number(v));
 type Inv = { id_currency: number; inv_num: number; supplier: { name: string } | { name: string }[] | null };
 type BatchRow = { id: number; source: "purchase" | "production"; id_invoice: number | null; quantity: number | string; item_left: number | string;
@@ -49,7 +53,7 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
       return { base: cur.find((c) => c.isBase) ?? cur[0],
         items: items.map((p) => summary({ id: p.id, name: p.name, section: one(p.menu)?.name ?? null, unit: p.unit, isActive: p.is_active,
           left: Number(p.item_left) }, live.filter((b) => b.id_product === p.id).map((b) => ({ quantity: Number(b.quantity), left: Number(b.item_left),
-          expiry: b.expiry_date, costBase: cost ? cost.get(b.id) ?? null : null })), cost !== null)) };
+          expiry: b.expiry_date, costBase: cost ? cost.get(b.id) ?? null : null })), cost !== null, todayDate())) };
     },
     // the Inventory table: one page sorted, filtered and counted by the database (list_stock, TABLE READ RULE)
     async list(q) {
@@ -60,7 +64,9 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
         currencies(),
       ]);
       const rows: StockItem[] = page.rows.map((r) => ({ id: r.id, name: r.name, section: r.section, unit: r.unit, isActive: r.is_active,
-        left: Number(r.left), share: Number(r.share), batches: r.batches, expiry: r.expiry, costEach: num(r.cost_each), value: num(r.value) }));
+        left: Number(r.left), share: Number(r.share), batches: r.batches, expiry: r.expiry,
+        expired: Number(r.expired_left ?? 0),   // none: a shop PC on the version before 0350
+        costEach: num(r.cost_each), value: num(r.value) }));
       return { base: cur.find((c) => c.isBase) ?? cur[0], rows, total: page.total, counts: page.counts, batches: Number(page.batches),
         value: num(page.value), costsSeen: page.costs_seen };
     },
@@ -93,7 +99,7 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
             supplier: one(one(b.invoice)?.supplier ?? null)?.name ?? null, quantity: q, left: Number(b.item_left),
             currency: cur.find((x) => x.id === one(b.invoice)?.id_currency) ?? base,
             totalCost: c ? (c.total_cost === null ? Math.round(Number(c.cost) * q * 1000) / 1000 : Number(c.total_cost)) : null,   // 3 decimals, as the database keeps money
-            costBase: c ? Number(c.cost_base) : null, expiry: b.expiry_date, createdAt: new Date(b.created_at) };
+            costBase: c ? Number(c.cost_base) : null, expiry: b.expiry_date, isExpired: b.expiry_date !== null && b.expiry_date < todayDate(), createdAt: new Date(b.created_at) };
         }),
         batchTotal: batchTotal ?? 0,
         movements: once(outPages.flatMap((p) => p.rows)).map((m) => ({ id: m.id, idBatch: m.id_product_finish, type: m.type,

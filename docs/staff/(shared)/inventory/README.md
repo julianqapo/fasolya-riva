@@ -59,6 +59,11 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   action anyway. Why: every button showed for everyone. Example: Sara, allowed only stock outs, opened Correct, guessed a
   total on an empty pad (she may not see costs) and got "no permission". A permission changed while the page is open
   shows the next time it opens; until then a removed one is still refused by the database (NO_PERMISSION).
+- **Expired units** (owner, 2026-12-15; list_stock's expired_left, 0350): "5 expired" in red under what is left, in the table, the
+  list and the product's heading, and "expired 28 Nov" on the batch itself (with its year when it is not this year's); the expiry day
+  itself is still good, in the business's own day. Why: sales take the soonest expiry first, so an expired batch left on the shelf
+  makes the counts drift. Example: 10 expired yogurts and 24 fresh, 5 fresh sold; writing off the 10 was refused, since 5 were
+  counted as sold from them (sql/tables/product.sql: EXPIRED STOCK RULE, STAFF DUTY).
 - **Windows** (ADD AND CHANGE IN A WINDOW): stock out (why: damaged, expired, used, or returned for a bought batch;
   how many; a note), correct (the right quantity and the paper's total on the number pad, with the warning that the
   cost of what was sold changes too: BATCH CORRECTION RULE), delete (a warning), cancel a stock out (the units go

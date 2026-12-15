@@ -128,6 +128,9 @@ kitchen, what was paid, what is left, and closing it.
   is DEBT_NEEDS_CONFIRMATION. Why: joining proves someone sat there, not that they agreed to pay later; and staff must not
   collect guests' numbers, but must have the number of someone who owes. Example: four friends leave table 5; the cashier
   asks Sara for 60,000; Sara taps Confirm and shares 0770…; only then does the bill close, and the phone shows on her row.
+- **Expired stock** (owner, 2026-12-15): a product with units past their date says "5 in stock are expired. Check the date before
+  serving." under it as it is added, and under its line until it is sent. It never stops the sale, which takes the soonest expiry
+  first (EXPIRED STOCK RULE). The count is read with the menu, as the page opens.
 - Every send, payment, close, dish cancel and discount removal carries a request key: a double tap or "Try again" saves
   it once. Why the cancel and the discount too (0251): their Try again after a lost reply said "cancelled on another
   device" or "no discount", so the waiter could not tell whether it worked; now it shows it done. Changed and tapped

@@ -176,6 +176,7 @@
   "menu_title": "{name} · ܡܐܢܝܘ",
   "menu_subtitle": "ܕܘܫ ܥܠ + ܕܡܐܟܘܠܬܐ ܠܡܘܣܦܘܬܗ ܠܚܘܫܒܢܐ",
   "not_sent": "ܠܐ ܫܕܝܪ ܥܕܡܐ ܠܗܫܐ",
+  "expired_warn": "{n} ܒܓܙܐ ܫܠܡ ܙܒܢܗ. ܚܙܝ ܣܝܩܘܡܐ ܩܕܡ ܕܬܩܪܒ.",
   "in_kitchen": "ܒܡܛܒܚܐ",
   "subtotal": "ܟܠܗ ܩܕܡܝܐ",
   "discount.add": "ܐܘܣܦ",
