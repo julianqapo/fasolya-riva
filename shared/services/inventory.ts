@@ -16,7 +16,7 @@ export type StockItem = { id: number; name: LocalText; section: LocalText | null
   /** How many of the units left are past their expiry date ("20 left, 5 expired": EXPIRED STOCK RULE); that day itself is still good. */
   expired: number; costEach: number | null; value: number | null };
 /** Under a quarter of what its live batches held: shown as Low (a display rule only; the database keeps no minimum). */
-export const isLow = (x: StockItem) => x.left > 0 && x.share < 0.25;
+export const isLow = (x: Pick<StockItem, "left" | "share">) => x.left > 0 && x.share < 0.25;
 /** The product open on the right has left the list the screen holds (its last unit taken out under "In stock", or a new
  *  filter or search), so the page closes it; `rows` null: the list is still loading, nothing is decided yet. Why: the
  *  page kept it open with no row to show, so a phone showed "Pick a product" with no Back and a large screen an empty
@@ -47,25 +47,6 @@ export type DetailWant = { batches: number; outs: number };
  *  there are. */
 export type ProductDetail = { batches: Batch[]; batchTotal: number; movements: Movement[]; movementTotal: number };
 
-/** One product's line from its live batches (each with what it held, what is left, its expiry and its unit cost in the
- *  base currency). `today` ("2026-12-15", the business's day): what is expired is counted by it. `costsSeen` false: this login may not see costs, so cost each and value stay null. */
-export function summary(p: Pick<StockItem, "id" | "name" | "section" | "unit" | "isActive" | "left">,
-  live: { quantity: number; left: number; expiry: string | null; costBase: number | null }[], costsSeen: boolean, today = ""): StockItem {
-  const held = live.reduce((s, b) => s + b.quantity, 0);
-  // money to 3 decimals, as list_stock rounds it (MONEY IS A NUMBER RULE): a $0.40 bag stays $0.40, never $0
-  const milli = (n: number) => Math.round(n * 1000) / 1000;
-  const worth = costsSeen ? live.reduce((s, b) => s + b.left * (b.costBase ?? 0), 0) : null;
-  const value = worth === null ? null : milli(worth);
-  const leftLive = live.reduce((s, b) => s + b.left, 0);
-  const expiry = live.map((b) => b.expiry).filter((e): e is string => !!e).sort()[0] ?? null;
-  return { ...p, share: held > 0 ? Math.min(1, leftLive / held) : 0, batches: live.length, expiry, value,
-    expired: live.reduce((s, b) => s + (b.expiry && b.expiry < today ? b.left : 0), 0),
-    // the cost of one unit keeps 6 decimals (UNIT COST RULE, 0349): a gram of flour is $0.00036, never $0
-    costEach: worth !== null && leftLive > 0 ? Math.round(worth / leftLive * 1e6) / 1e6 : null };
-}
-
-export type InventoryData = { base: Currency; items: StockItem[] };
-
 /** The Inventory table's columns the database sorts by (list_stock, TABLE READ RULE); cost and value only for a login that
  *  sees costs. */
 export type StockSort = "name" | "section" | "left" | "cost" | "value" | "expiry";
@@ -78,8 +59,6 @@ export type StockQuery = { filter: StockFilter; search: string; sort: StockSort;
 export type StockPage = { base: Currency; rows: StockItem[]; total: number; counts: Record<StockFilter, number>; batches: number;
   value: number | null; costsSeen: boolean };
 export interface InventoryDb {
-  /** Every stock product at once: for the Dashboard's counts only; the Inventory table uses list. */
-  load(): Promise<InventoryData>;
   /** One page of the Inventory table, sorted, filtered and counted by the database (list_stock, TABLE READ RULE).
    *  Errors: NO_PERMISSION (sort by cost or value without the cost permission), INVALID_VALUE. */
   list(q: StockQuery): Promise<StockPage>;

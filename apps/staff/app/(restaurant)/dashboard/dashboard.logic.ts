@@ -1,7 +1,6 @@
 // apps/staff/app/(restaurant)/dashboard/dashboard.logic.ts — the Dashboard's state: today's summary, one card per area,
-// each loaded on its own through the existing services (sales, tables, kitchen, app orders, drawer, debts, stock, latest
-// changes), so a card this login may not read shows why and never stops the others. Tables, kitchen and app orders stay
-// live (Realtime). Reads only. No JSX.
+// each loaded on its own through the existing services (sales, tables, kitchen, app orders, latest changes), so a
+// card this login may not read shows why and never stops the others. Tables, kitchen and app orders stay live (Realtime). Reads only. No JSX.
 "use client";
 import { businessZone, startOfDay } from "@fasolya/services/zone";
 import { useCallback, useEffect, useState } from "react";
@@ -11,7 +10,6 @@ import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { FloorData, KitchenLine } from "@fasolya/services/bills";
 import type { WaitingOrders } from "@fasolya/services/online-orders";
 import type { ReportsData } from "@fasolya/services/reports";
-import type { InventoryData } from "@fasolya/services/inventory";
 import type { LogEntry } from "@fasolya/services/logs";
 import { useOnReturn } from "../../on-return.ts";
 
@@ -35,7 +33,6 @@ export function useDashboard() {
   const [floor, setFloor] = useState<Part<FloorData>>({});
   const [kitchen, setKitchen] = useState<Part<KitchenLine[]>>({});
   const [orders, setOrders] = useState<Part<WaitingOrders>>({});
-  const [stock, setStock] = useState<Part<InventoryData>>({});
   const [latest, setLatest] = useState<Part<LogEntry[]>>({});
   const [now, setNow] = useState(() => Date.now());
 
@@ -54,24 +51,22 @@ export function useDashboard() {
   const loadAll = useCallback(() => {
     loadLive();
     part(() => db.reports.load(today()), setSales);
-    part(() => db.inventory.load(), setStock);
     part(() => db.logs.list({ from: today(), who: null, table: null, before: null, limit: LATEST }), setLatest);
   }, [db, part, loadLive]);
   useEffect(() => { loadAll(); }, [loadAll]);
   useEffect(() => db.bills.watch(() => loadLive(true)), [db, loadLive]);
   useEffect(() => db.onlineOrders.watch(() => part(() => db.onlineOrders.listWaiting(), setOrders, true)), [db, part]);
   useEffect(() => { const h = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(h); }, []);
-  // sales, stock and the latest changes have no live updates: they refresh by themselves every minute, quietly (the
+  // sales and the latest changes have no live updates: they refresh by themselves every minute, quietly (the
   // design has no Refresh button)
   const loadSlow = useCallback(() => {
     part(() => db.reports.load(today()), setSales, true);
-    part(() => db.inventory.load(), setStock, true);
     part(() => db.logs.list({ from: today(), who: null, table: null, before: null, limit: LATEST }), setLatest, true);
   }, [db, part]);
   useEffect(() => { const h = setInterval(loadSlow, 60_000); return () => clearInterval(h); }, [loadSlow]);
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
   useOnReturn(() => { loadLive(true); loadSlow(); });
-  return { sales, floor, kitchen, orders, stock, latest, now, go: (href: string) => router.push(href) };
+  return { sales, floor, kitchen, orders, latest, now, go: (href: string) => router.push(href) };
 }
 export type DashboardState = ReturnType<typeof useDashboard>;

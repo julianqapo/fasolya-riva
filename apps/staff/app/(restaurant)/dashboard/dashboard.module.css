@@ -4,14 +4,16 @@
 .page { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; background: var(--bg-canvas); container-type: inline-size;
   display: flex; flex-direction: column; gap: 12px; }
 .phone { padding: 8px 16px 16px; }
-/* the five cards with no hole (owner, 2026-12-06), Sales today first and twice as wide (owner, 2026-12-07, unslop pass:
+/* the four cards with no hole (owner, 2026-12-06), Sales today first and twice as wide (owner, 2026-12-07, unslop pass:
    five equal cards said every number matters as much; today's sales is the one the owner opens the page for). Large: one
-   row, Sales over two of six columns. Tablet: Sales beside Floor, then the other three. Phone: Sales across the width,
-   then two by two. Why: Stock alone on its own row left three empty places beside it */
-.grid { flex: none; display: grid; gap: 12px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+   row, Sales over two of five columns. Tablet: Sales beside Floor, then Kitchen beside Online orders. Phone: Sales across the
+   width, Floor beside Kitchen, Online orders across the width. Why: a card alone on its row left empty places beside it */
+.grid { flex: none; display: grid; gap: 12px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .grid > :first-child { grid-column: span 2; }
-@container (max-width: 899px) { .grid > * { grid-column: span 2; } .grid > :first-child { grid-column: span 4; } }
-@container (max-width: 460px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid > * { grid-column: auto; } .grid > :first-child { grid-column: 1 / -1; } }
+@container (max-width: 899px) { .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } .grid > * { grid-column: span 3; }
+  .grid > :first-child { grid-column: span 4; } .grid > :nth-child(2) { grid-column: span 2; } }
+@container (max-width: 460px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid > *, .grid > :nth-child(2) { grid-column: auto; }
+  .grid > :first-child, .grid > :last-child { grid-column: 1 / -1; } }
 .card { min-width: 0; display: grid; gap: 8px; align-content: start; padding: 16px; border-radius: 12px; border: 0; background: var(--bg-card);
   color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; box-shadow: var(--elev-1);
   transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out); }

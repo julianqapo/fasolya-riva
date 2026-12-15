@@ -5,7 +5,7 @@ than by sale. Every business type uses it.
 
 - Who sees it: staff; stock out and cancelling it need `stock_loss`, correcting, deleting and making a batch
   `receive_stock`; costs show only to the owner, `view_reports` or `receive_stock` (read_costs). The database checks each.
-- Data: `shared/services/inventory.ts` (`load`, `product`, `produce`, `loss`, `cancelMovement`, `correct`, `removeBatch`):
+- Data: `shared/services/inventory.ts` (`list`, `product`, `produce`, `loss`, `cancelMovement`, `correct`, `removeBatch`):
   reads `product` (item_left), `product_finish`, `product_finish_movement` (sales left out), `currency`; costs only through
   read_costs (COST READ RULE); writes only through receive_stock (source production), record_damage, record_write_off,
   record_consumption, record_return_to_supplier, cancel_movement, correct_batch, delete_unused_batch.

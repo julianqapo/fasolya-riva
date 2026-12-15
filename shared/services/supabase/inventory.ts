@@ -4,10 +4,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Currency } from "../bills.ts";
 import type { Unit } from "../menu.ts";
-import { DETAIL_PAGE, summary, type InventoryDb, type LossKind, type Movement, type StockItem } from "../inventory.ts";
+import { DETAIL_PAGE, type InventoryDb, type LossKind, type Movement, type StockItem } from "../inventory.ts";
 import type { LocalText } from "../text.ts";
 import { errorCode } from "../errors.ts";
-import { allPages, PAGE } from "./pages.ts";
+import { PAGE } from "./pages.ts";
 import { caller } from "./rpc.ts";
 import { readCurrencies } from "./currencies.ts";
 import { businessZone, dateField } from "../zone.ts";
@@ -36,25 +36,6 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
   // every currency, also one turned off later: a batch's cost shows in its own invoice's currency
   const currencies = async () => (await readCurrencies(client, rows)).all;
   return {
-    async load() {
-      const [items, live, cur] = await Promise.all([
-        allPages((from) => rows<{ id: number; name: LocalText; unit: Unit; is_active: boolean; item_left: number | string; menu: { name: LocalText } | { name: LocalText }[] | null }[]>(
-          client.from("product").select("id, name, unit, is_active, item_left, menu:menu!product_menu_fkey(name)")
-            .eq("is_prepared", false).eq("is_deleted", false).order("id").range(from, from + PAGE - 1))),
-        // the batches that still hold some: the bar, the soonest expiry, the value
-        allPages((from) => rows<{ id: number; id_product: number; quantity: number | string; item_left: number | string; expiry_date: string | null }[]>(
-          client.from("product_finish").select("id, id_product, quantity, item_left, expiry_date").gt("item_left", 0).order("id").range(from, from + PAGE - 1))),
-        currencies(),
-      ]);
-      const ids = live.map((b) => b.id);
-      const costs = ids.length ? await call<{ id: number; cost_base: number | string }[]>("read_costs", { p_kind: "batch", p_ids: ids })
-        .catch((e) => { if (errorCode(e) === "NO_PERMISSION") return null; throw e; }) : [];
-      const cost = costs && new Map(costs.map((c) => [c.id, Number(c.cost_base)]));
-      return { base: cur.find((c) => c.isBase) ?? cur[0],
-        items: items.map((p) => summary({ id: p.id, name: p.name, section: one(p.menu)?.name ?? null, unit: p.unit, isActive: p.is_active,
-          left: Number(p.item_left) }, live.filter((b) => b.id_product === p.id).map((b) => ({ quantity: Number(b.quantity), left: Number(b.item_left),
-          expiry: b.expiry_date, costBase: cost ? cost.get(b.id) ?? null : null })), cost !== null, todayDate())) };
-    },
     // the Inventory table: one page sorted, filtered and counted by the database (list_stock, TABLE READ RULE)
     async list(q) {
       const [page, cur] = await Promise.all([

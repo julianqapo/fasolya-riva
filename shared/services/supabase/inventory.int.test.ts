@@ -71,7 +71,6 @@ test("a batch made in-house: once per key, never for a kitchen dish, never 0; it
   assert.equal(page.total, 1);
   assert.deepEqual([page.rows[0].left, page.rows[0].batches, page.rows[0].expiry, page.rows[0].costEach, page.rows[0].value, page.rows[0].share],
     [20, 1, "2027-01-31", 1500, 30000, 1]);
-  assert.ok((await owner.load()).items.some((i) => i.id === rice && i.left === 20), "the Dashboard's counts see it too");
   assert.equal((await adam.list(q(name))).total, 0, "Adam never sees it");
 });
 

@@ -1,18 +1,17 @@
 // apps/staff/app/(restaurant)/dashboard/dashboard.sections.tsx — the Dashboard's cards, as designed in
-// parked/apple-design/studio.html (owner, 2026-11-27): sales today, the Floor, the Kitchen, online orders and stock, each a
+// parked/apple-design/studio.html (owner, 2026-11-27): sales today, the Floor, the Kitchen, and online orders, each a
 // small white card with its icon and title, one big number and two lines under it; and the latest changes across the
 // width. Each card shows its own loading or its own reason, and opens its page. Reads only. Props in, callbacks out.
 import { businessZone } from "@fasolya/services/zone";
 import type { ReactNode } from "react";
 import { m } from "motion/react";
 import type { LucideIcon } from "lucide-react";
-import { Boxes, ChefHat, ChevronRight, History, LayoutGrid, ShoppingBag, TrendingUp } from "lucide-react";
+import { ChefHat, ChevronRight, History, LayoutGrid, ShoppingBag, TrendingUp } from "lucide-react";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { changeAbout, sentence } from "@fasolya/ui/log-words";
 import { pickText } from "@fasolya/services/text";
 import { elapsed, formatMoney, formatNumber, formatDateTime, isolate, type Language } from "@fasolya/ui/i18n";
-import { isLow } from "@fasolya/services/inventory";
 import type { DashboardState, Part } from "./dashboard.logic.ts";
 import styles from "./dashboard.module.css";
 
@@ -53,7 +52,7 @@ export function Cards({ t, language, s }: Omit<P, "touch">) {
     const x = changeAbout(t, action, d, (name) => pickText(name as Parameters<typeof pickText>[0], language));
     return x ? `: ${isolate(x)}` : "";
   };
-  // the five cards in one grid, and the latest changes under them taking the rest of the height (owner, 2026-12-06)
+  // the four cards in one grid, and the latest changes under them taking the rest of the height (owner, 2026-12-06)
   return (
     <>
     <div className={styles.grid}>
@@ -83,12 +82,8 @@ export function Cards({ t, language, s }: Omit<P, "touch">) {
             lines={[[t("oldest"), Number.isFinite(oldest) ? elapsed(minutes(oldest, s.now), t, language) : "—"], [t("expire_after"), t("min", { n: n(30) })]]} />;
         }}
       </Card>
-      <Card {...c} index={4} part={s.stock} icon={Boxes} title={t("stock")} href="/inventory/">
-        {(d) => <Big value={t("out", { n: n(d.items.filter((i) => i.isActive && i.left <= 0).length) })}
-          lines={[[t("low"), n(d.items.filter((i) => i.isActive && isLow(i)).length)], [t("products"), n(d.items.length)]]} />}
-      </Card>
     </div>
-      <Card {...c} index={5} part={s.latest} icon={History} title={t("latest")} href="/logs/" wide>
+      <Card {...c} index={4} part={s.latest} icon={History} title={t("latest")} href="/logs/" wide>
         {/* nothing changed today: the same centred icon and line as every page's empty list (STRICT SCREEN RULES 23, 28);
             a grey line in the card's top corner left the rest of the card an empty box */}
         {(d) => d.length === 0 ? <span className={styles.empty}><Icon icon={History} /><span>{t("latest_none")}</span></span> : (
