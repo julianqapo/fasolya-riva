@@ -66,13 +66,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
     gives the business (no public one). Example: a field FastPay's page answers differently than its documentation shows
     would show only then.
   - The live addresses of ZainCash and Qi Card, given at each contract (ZAINCASH_LIVE_URL, QICARD_LIVE_URL on the cloud function).
-  - Left on purpose, low risk (owner, 2026-12-13): on a hybrid business, a payment can go on a bill twice after a very long
-    outage. The shop PC knows a payment is already on its bill by its request key (apply_online_payment), and request keys
-    are deleted after 2 days (cleanup_request_keys). It needs all three: the internet drops in the second between putting
-    the payment on the bill and telling the cloud (mark_online_payments_taken), stays down more than 2 days, and the bill is
-    still open. Example: table 4 is never closed; the internet drops just as Sara's 18,000 goes on it and is back on Monday;
-    the cloud lists the payment again, and the bill shows 36,000 paid. Fix if it is ever seen: a lasting record on the shop
-    PC of each online payment it took. Why it waits: a new table for a case that almost never happens.
   - Found in the review of 2026-12-13, owner: "discuss later" (each a real gap, none fixed yet):
     - "It's on the bill" when it isn't (cloud mode): a try paid after its bill closed stays paid with no bill row (point 10),
       but the phone still says "Paid. It's on the bill." Example: Sara pays 18,000 on ZainCash's page while the cashier

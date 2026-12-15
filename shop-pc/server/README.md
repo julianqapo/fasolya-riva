@@ -181,11 +181,12 @@ granted to staff logins.
 **Online payments** (online-payments.ts, 0300, 0301; hybrid; sql/RULES.md: ONLINE PAYMENT GATEWAY RULE point 8): a customer's
    payment confirmed on the cloud (ZainCash, FastPay, Qi Card) is taken by the PC (list_online_payments: when it starts and
    every 20 seconds; the payments table cannot be watched live), put on the bill here as a card payment with no staff member
-   (apply_online_payment, once per cloud payment, so a payment listed again after a lost "taken" adds nothing), and marked
+   (apply_online_payment, once per cloud payment, so a payment listed again after a lost "taken" adds nothing, also weeks later:
+   online_payment_taken, 0344), and marked
    taken with the row it made, or none when the bill is closed or not here (mark_online_payments_taken). Example: Sara pays
    18,000 IQD with ZainCash at table 4; within 20 seconds the cashier's tablet shows it paid.
    A payment of a debt (it names id_business_customer, 0319) goes on that debt instead, as a card debt payment
-   (apply_online_debt_payment, 0320, once per cloud payment), or on none when it is more than is still owed: the cloud's
+   (apply_online_debt_payment, 0320, once per cloud payment, for good: online_payment_taken, 0344), or on none when it is more than is still owed: the cloud's
    Corrections lists it (ONLINE PAYMENT GATEWAY RULE point 12). Example: Ahmed pays 10,000 of his 25,000 debt from home; the
    PC's Customers page shows 15,000 owed.
 **Online payments on no bill** (online-payments.ts, 0303, 0304; hybrid; ONLINE PAYMENT GATEWAY RULE point 10): a tablet's

@@ -118,6 +118,9 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
   4. LOCAL ONLY — created only on the local server:
        - sync_queue          (the queue itself. In cloud mode nothing is queued: there is no
                               local database and the cloud never pushes anywhere.)
+       - online_payment_taken   (every customer online payment the shop PC took from the cloud, kept for
+                              good, so it is never taken twice; on the cloud the payment's own row is the
+                              record, ONLINE PAYMENT GATEWAY RULE, 0344)
 
   FUNCTIONS AND TRIGGERS follow the same groups (closed decision):
     - A function or trigger that touches only tables of groups 1 and 2 is the SAME file on
@@ -270,6 +273,7 @@ says which ones it uses.
 ### Local only
 
 - [sync_queue](tables/sync_queue.sql) — hybrid: every change to a synced table, in order, waiting to be pushed to the cloud
+- [online_payment_taken](tables/online_payment_taken.sql) — (local) every customer online payment the shop PC took from the cloud, with its answer, never deleted, so the same payment is never taken twice, even after a long outage (0344)
 
 ## RPC / stored functions (`rpc/`)
 
@@ -581,8 +585,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [list_online_payments](rpc/list_online_payments.sql) — (cloud) a hybrid shop PC reads the customers' paid online payments it has not taken yet, and whose debt one pays (id_business_customer, 0319); a cloud business gets none (ONLINE PAYMENT GATEWAY RULE, 0300)
 - [mark_online_payments_taken](rpc/mark_online_payments_taken.sql) — (cloud) the shop PC marks them taken, with the payment row it made on its bill or none (0300)
 - [list_waiting_online_payments](rpc/list_waiting_online_payments.sql) — (cloud) the payment sweep's list: customers' online payments still waiting without an answer, 1 minute to 24 hours old (every 10 minutes after the first hour), newest first, each saying whether a "failed" is final yet (ONLINE PAYMENT GATEWAY RULE point 9, 0302, 0316)
-- [apply_online_payment](rpc/apply_online_payment.sql) — (local) the shop PC puts a customer's online payment on its bill as a card payment, once per cloud payment; never a closed bill (0301)
-- [apply_online_debt_payment](rpc/apply_online_debt_payment.sql) — (local) the shop PC puts a customer's online payment of a debt on that debt as a card debt payment, once per cloud payment; nothing when it is more than is still owed (0320)
+- [apply_online_payment](rpc/apply_online_payment.sql) — (local) the shop PC puts a customer's online payment on its bill as a card payment, once per cloud payment, for good (online_payment_taken, 0344); never a closed bill (0301)
+- [apply_online_debt_payment](rpc/apply_online_debt_payment.sql) — (local) the shop PC puts a customer's online payment of a debt on that debt as a card debt payment, once per cloud payment, for good (online_payment_taken, 0344); nothing when it is more than is still owed (0320)
 - [list_orphan_product_images](rpc/list_orphan_product_images.sql) — (cloud) the shop PC learns which files in its business's photo folder no photo row points to any more, and removes them
 - [list_app_order_lines](rpc/list_app_order_lines.sql) — local only, the shop PC program's own: the app orders already on one of its bills, by pending id: for the APPROVAL CHECK (cancelled lines too, marked: 0266) and the bill an order's accepted dishes are on (the open-bills form is unused since 2026-12-07)
 - [remove_app_line_after_cancel](rpc/remove_app_line_after_cancel.sql) — local only, the shop PC program's own: takes an app line off an open bill when the cloud row is cancelled, rejected or expired; stock goes back unless the kitchen already had it. Not called since 2026-12-07 (the cloud approves before the bill); kept, the schema only grows
@@ -1070,3 +1074,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0341_invoice_fix_up_when_paid_in_advance](migrations/0341_invoice_fix_up_when_paid_in_advance.sql) — both: correct_batch and set_discount no longer refuse a fix that raises an invoice paid above its total; the table rule (trg_invoice_paid_above_total) is the only check (audit #20)
 - [0342_online_payment_provider_step](migrations/0342_online_payment_provider_step.sql) — cloud: fn_online_payment_step; an online payment rounds only the amount charged, down to the provider's step; my_total and Pay mine are exact (get_my_bill, fn_bill_online_amounts, start_online_payment, start_debt_payment)
 - [0343_move_waits_for_late_online_payment](migrations/0343_move_waits_for_late_online_payment.sql) — cloud: switch_step('finish_to_cloud') refuses with PAYMENTS_IN_PROGRESS while an online payment is on its way to a bill, its waiting tries locked first, so a payment the sweep confirms during the move still reaches its bill (audit #21)
+- [0344_online_payment_taken_for_good](migrations/0344_online_payment_taken_for_good.sql) — local: online_payment_taken keeps every online payment the shop PC took, for good, and apply_online_payment and apply_online_debt_payment answer from it, so a payment listed again after an outage longer than the 2-day request key is never taken twice (audit #7)

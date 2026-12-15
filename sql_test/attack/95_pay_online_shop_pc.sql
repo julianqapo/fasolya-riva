@@ -2,7 +2,9 @@
 -- takes the online payments its customers paid on the cloud (list_online_payments, mark_online_payments_taken). c1 sits at
 -- 901's bill 5000 and pays with ZainCash; 901 works on its shop PC, so the cloud keeps the payment paid with no bill row and
 -- only 901's active PC lists it, once, until it marks it taken; the move back to the cloud waits for it (OP09, 0343). Categories A (another business), C (permission), D (anonymous),
--- E (direct writes), F (bad values), M (modes), R (retry).
+-- E (direct writes), F (bad values), M (modes), R (retry). OP10 (0344): the shop PC's own record of the payments it took
+-- (online_payment_taken, local only) is not on the cloud; what it does is checked by sql_test/70_sync.sql (taken again after
+-- the 2-day request key is gone, for a bill and for a debt).
 BEGIN;
 \ir _setup.sql
 SELECT * FROM no_plan();
@@ -114,6 +116,12 @@ SELECT is(atk.val(:'pc', format('SELECT public.mark_online_payments_taken(%L::js
   jsonb_build_array(jsonb_build_object('id', :t3, 'id_reservation_transaction', 779)))) ->> 'marked', '1', 'OP09 the PC took it');
 SELECT atk.allowed(:'pc', $$SELECT public.switch_step('finish_to_cloud')$$, 'OP09 then the cloud takes over');
 SELECT is((SELECT sync_type::text FROM public.business WHERE id = 901), 'cloud', 'OP09 on the cloud');
+
+-- OP10 (0344): the shop PC's record of the payments it took is local only; on the cloud the payment's own row is the record
+SELECT is(to_regclass('public.online_payment_taken'), NULL, 'OP10 no online_payment_taken on the cloud');
+SELECT is((SELECT count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace
+            AND proname IN ('apply_online_payment', 'apply_online_debt_payment')), 0::bigint,
+  'OP10 and none of the shop PC''s functions that take a payment');
 
 SELECT * FROM finish();
 ROLLBACK;

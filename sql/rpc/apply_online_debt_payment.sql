@@ -7,15 +7,18 @@
 --            same rows finish_online_payment saves on a cloud business). Example: Ahmed pays the 20,000 he owes on Saturday's
 --            bill with ZainCash; within 20 seconds Riva's Customers page shows his debt at 0.
 --            Once only: a key made from the cloud's payment id (REQUEST KEY RULE), so the same payment taken again (the
---            internet dropped before the cloud was told) adds nothing.
+--            internet dropped before the cloud was told) adds nothing. And for good (0344, audit #7): the key is deleted after
+            2 days, so each payment taken is also kept in online_payment_taken, never deleted. Example: Ahmed's 10,000 comes
+            off his 30,000 debt and the internet drops for 3 days; the cloud lists it again, and his debt stays 20,000.
 --            Not applied when the bill or the customer is not here, or less is still owed than it paid (the cashier took cash
 --            for it meanwhile): the cloud keeps it paid with no row, and staff give it back from Corrections (point 10).
 -- INPUTS:    the business (the shop PC's own); the cloud's payment, its bill, the business customer whose debt it pays, the
 --            amount, currency and provider (all read from the cloud by the program, never sent by a tablet)
 -- OUTPUT:    {"applied": true, "id_reservation_transaction"} or {"applied": false, "reason": "not_owed"}
 -- TABLES:    reservation, business_customer (lock), reservation_transaction (read, insert, through
---            fn_take_online_debt_payment), currency, exchange_rate (read), request_key
--- LOCKS:     the business lock (fn_block_on_lockdown) → the request key's row → the bill → the customer FOR UPDATE
+--            fn_take_online_debt_payment), currency, exchange_rate (read), request_key, online_payment_taken (read, insert)
+-- LOCKS:     the business lock (fn_block_on_lockdown) → the request key's row (two takes of one payment wait here, so the
+--            online_payment_taken read after it is never stale) → the bill → the customer FOR UPDATE
 -- CHECKS:    every input given, ids and the amount above 0 and within the number limit (INVALID_VALUE, NEGATIVE_VALUE,
 --            NUMBER_TOO_BIG); a known provider (INVALID_VALUE); the bill and the customer in this business and the amount still
 --            owed on that debt (else not applied)
@@ -31,7 +34,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE v_key uuid; v_prev jsonb; v_label text; v_tx bigint;
+DECLARE v_key uuid; v_prev jsonb; v_label text; v_tx bigint; v_res jsonb;
 BEGIN
   IF p_id_online_payment IS NULL OR p_id_online_payment <= 0 OR p_id_reservation IS NULL OR p_id_business_customer IS NULL
      OR p_id_currency IS NULL THEN
@@ -51,11 +54,18 @@ BEGIN
   v_prev := public.fn_request_key_begin(p_id_business, v_key, 'apply_online_debt_payment', pg_catalog.jsonb_build_object(
     'r', p_id_reservation, 'bc', p_id_business_customer, 'a', p_amount, 'c', p_id_currency, 'p', p_provider));
   IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
+  -- taken before, also after its key was deleted (2 days): the first answer again, nothing added (0344)
+  SELECT result INTO v_prev FROM public.online_payment_taken
+   WHERE id_business = p_id_business AND id_customer_online_payment = p_id_online_payment;
+  IF FOUND THEN RETURN public.fn_request_key_finish(p_id_business, v_key, v_prev); END IF;
   v_tx := public.fn_take_online_debt_payment(p_id_business, p_id_reservation, p_id_business_customer, p_amount, p_id_currency,
     v_label || ' · online payment ' || p_id_online_payment::text);
-  RETURN public.fn_request_key_finish(p_id_business, v_key, CASE WHEN v_tx IS NULL
+  v_res := CASE WHEN v_tx IS NULL
     THEN pg_catalog.jsonb_build_object('applied', false, 'reason', 'not_owed')
-    ELSE pg_catalog.jsonb_build_object('applied', true, 'id_reservation_transaction', v_tx) END);
+    ELSE pg_catalog.jsonb_build_object('applied', true, 'id_reservation_transaction', v_tx) END;
+  INSERT INTO public.online_payment_taken (id_business, id_customer_online_payment, result)
+  VALUES (p_id_business, p_id_online_payment, v_res);
+  RETURN public.fn_request_key_finish(p_id_business, v_key, v_res);
 END
 $$;
 ALTER FUNCTION public.apply_online_debt_payment(bigint, bigint, bigint, bigint, numeric, bigint, text) OWNER TO fasolya_api;

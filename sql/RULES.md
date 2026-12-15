@@ -2162,7 +2162,11 @@ which never holds the money.
      row, and staff give it back, point 10). The PC looks when it starts and every 20 seconds
      (shop-pc/server/src/cloud/online-payments.ts): the payments table cannot be watched live, since no login may read it.
      Once only: apply_online_payment's request key is made from the cloud's payment id (REQUEST KEY RULE), so a payment put
-     on the bill and then listed again (the internet dropped before the cloud heard it was taken) adds nothing. Not taken
+     on the bill and then listed again (the internet dropped before the cloud heard it was taken) adds nothing. And for good
+     (owner, 2026-12-15, audit #7; 0344): the key is deleted after 2 days, so every payment the PC takes, applied or not, is
+     also kept in online_payment_taken (local only, never deleted), and the same payment listed again even weeks later
+     answers the first answer. Example: the internet drops just as Sara's 18,000 goes on table 4 and is back 3 days later;
+     the cloud lists it again, and the bill still shows 18,000 paid. Not taken
      while it cannot be put on the bill (moving back to the cloud, an error): the next look tries again.
      Why 20 seconds: the cashier must see it paid before taking the money a second time. Example: Riva (hybrid); Sara pays
      18,000 IQD with ZainCash at table 4; within 20 seconds the cashier's tablet shows it paid.
@@ -2244,7 +2248,8 @@ which never holds the money.
        (fn_take_online_debt_payment, one step for both servers): the debt goes down (business_customer.debt), and the closed
        bill's paid never moves (CLOSED BILL BALANCE RULE: a debt payment is not in the bill's paid). Cloud: inside
        finish_online_payment. Hybrid: the shop PC takes it (list_online_payments gives id_business_customer) and calls
-       apply_online_debt_payment, once per payment (its request key).
+       apply_online_debt_payment, once per payment (its request key, and for good online_payment_taken, 0344: Ahmed's 10,000
+       comes off his 30,000 once, even when the internet was down 3 days before the cloud heard it was taken).
      - All or nothing: a payment bigger than what is still owed (the cashier took cash meanwhile) goes on no row; it stays
        paid on no bill and Corrections lists it (point 10), for staff to give back. Why not part of it: the rest would be
        money nobody sees. Corrections names it as the debt's payment, "Debt of Ahmed, already paid", never the table of the

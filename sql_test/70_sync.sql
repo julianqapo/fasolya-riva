@@ -814,6 +814,41 @@ RESET ROLE;
 SELECT test.eq(public.apply_online_payment(1, 814, :op_bill, 500, :op_cur, 'qicard'), '{"applied": false, "reason": "closed"}'::jsonb, 'a closed bill takes nothing');
 SELECT test.eq(public.apply_online_payment(1, 815, :op_bill + 100000, 500, :op_cur, 'qicard'), '{"applied": false, "reason": "not_found"}'::jsonb, 'a bill not here: nothing');
 SELECT test.eq((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND note LIKE '%online payment 81_' AND note LIKE 'Qi Card%'), 0::bigint, 'no row for either');
+-- FOR GOOD (0344, audit #7): the internet stays down more than 2 days after the payments went on the bill, so the nightly
+-- cleanup deletes their request keys; the cloud lists them again, and online_payment_taken answers the first answer again.
+-- Fails on the old code: 812 went on the bill a second time.
+UPDATE public.request_key SET created_at = now() - interval '3 days'
+ WHERE id_business = 1 AND function_name = 'apply_online_payment';
+SELECT public.cleanup_request_keys();
+SELECT test.eq((SELECT count(*) FROM public.request_key WHERE id_business = 1 AND function_name = 'apply_online_payment'), 0::bigint,
+  'the keys are gone after 2 days');
+SELECT test.eq(public.apply_online_payment(1, 812, :op_bill, 6000, :op_cur, 'zaincash'), :'op_r'::jsonb,
+  'taken again 3 days later: the same answer');
+SELECT test.eq((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND note = 'ZainCash · online payment 812'),
+  1::bigint, 'still one payment row for it');
+SELECT test.eq(public.apply_online_payment(1, 814, :op_bill, 500, :op_cur, 'qicard'), '{"applied": false, "reason": "closed"}'::jsonb,
+  'a payment that went on no row is answered the same too');
+SELECT test.eq((SELECT count(*) FROM public.online_payment_taken WHERE id_business = 1 AND id_customer_online_payment IN (812, 813, 814, 815)),
+  4::bigint, 'every payment taken is kept, applied or not');
+SELECT test.eq((SELECT result FROM public.online_payment_taken WHERE id_business = 1 AND id_customer_online_payment = 812), :'op_r'::jsonb,
+  'with its answer');
+SELECT test.eq((SELECT count(*) FROM public.online_payment_taken WHERE id_business = 2), 0::bigint, 'nothing for Adam (BUSINESS ISOLATION RULE)');
+-- a bill's payment is never taken again as a debt payment: refused while its key lives, the bill's answer after
+SELECT test.expect_error(format('SELECT public.apply_online_debt_payment(1, 812, %s, 1, 100, %s, %L)', :op_bill, :op_cur, 'zaincash'), 'REQUEST_KEY_REUSED');
+UPDATE public.request_key SET created_at = now() - interval '3 days'
+ WHERE id_business = 1 AND function_name = 'apply_online_payment';
+SELECT public.cleanup_request_keys();
+SELECT test.eq(public.apply_online_debt_payment(1, 812, :op_bill, 1, 100, :op_cur, 'zaincash'), :'op_r'::jsonb,
+  'the same payment as a debt payment after its key is gone: the bill''s answer, nothing written');
+SELECT test.eq((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND note LIKE '%online payment 812'),
+  1::bigint, 'still one row');
+-- the table holds the rule itself (DATABASE IS THE GATE RULE), and no login reads or writes it
+SELECT test.expect_error($$INSERT INTO public.online_payment_taken (id_business, id_customer_online_payment, result) VALUES (1, 812, '{}')$$, '23505');
+SELECT test.expect_error($$INSERT INTO public.online_payment_taken (id_business, id_customer_online_payment, result) VALUES (1, 0, '{}')$$, '23514');
+SELECT test.expect_error($$INSERT INTO public.online_payment_taken (id_business, id_customer_online_payment, result) VALUES (1, 990, NULL)$$, '23502');
+SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login', 'fasolya_local_server']) r, unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) pr
+                 WHERE has_table_privilege(r, 'public.online_payment_taken', pr)), 0::bigint, 'no login reads, writes or deletes it');
+SELECT test.eq(has_table_privilege('fasolya_api', 'public.online_payment_taken', 'DELETE'), false, 'never deleted, not even by the functions');
 -- refused: no provider it knows, no amount, no ids, a currency not of this business, while moving back to the cloud
 SELECT test.login(1, 1);
 SET ROLE authenticated;
@@ -920,6 +955,17 @@ SELECT test.eq(public.apply_online_debt_payment(1, 830, :od_bill, :od_ahmed, :od
 SELECT test.eq((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND id_reservation = :od_bill AND type = 'debt_payment'),
   1::bigint, 'one debt payment, never two');
 SELECT test.expect_error(format('SELECT public.apply_online_debt_payment(1, 830, %s, %s, 50, %s, %L)', :od_bill, :od_ahmed, :op_cur, 'zaincash'), 'REQUEST_KEY_REUSED');
+-- FOR GOOD (0344, audit #7): Ahmed's payment 830 taken again after the internet was down 3 days and its key was deleted.
+-- Fails on the old code: the second take answered "not_owed" here (only 100 was left), and on a debt still big enough it came
+-- off a second time.
+UPDATE public.request_key SET created_at = now() - interval '3 days'
+ WHERE id_business = 1 AND function_name = 'apply_online_debt_payment';
+SELECT public.cleanup_request_keys();
+SELECT test.eq(public.apply_online_debt_payment(1, 830, :od_bill, :od_ahmed, :od_owed - 100, :op_cur, 'zaincash'), :'od_r'::jsonb,
+  'taken again 3 days later: the same answer');
+SELECT test.eq((SELECT debt FROM public.business_customer WHERE id_business = 1 AND id = :od_ahmed), 100.000, 'his debt is still 100');
+SELECT test.eq((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND id_reservation = :od_bill AND type = 'debt_payment'),
+  1::bigint, 'still one debt payment');
 SELECT test.eq(public.apply_online_debt_payment(1, 831, :od_bill, :od_ahmed, 101, :op_cur, 'qicard'), '{"applied": false, "reason": "not_owed"}'::jsonb,
   'more than the 100 still owed: nothing (Corrections lists it on the cloud)');
 SELECT test.eq(public.apply_online_debt_payment(1, 832, :od_bill, :od_ahmed + 100000, 50, :op_cur, 'qicard') ->> 'applied', 'false', 'a customer not here: nothing');
