@@ -110,6 +110,17 @@ BEGIN
   RETURN v;
 END $$;
 
+-- A bought product, made the one way a business makes it (MENU MAKES PREPARED RULE, 0357): on a supplier's paper
+-- (receive_stock_lines on invoice 5000 of the login's business), its first batch then removed, so it has no stock.
+CREATE FUNCTION atk.bought(p_claims jsonb, p_id_menu bigint, p_name jsonb, p_unit text) RETURNS bigint LANGUAGE plpgsql AS $f$
+DECLARE v jsonb;
+BEGIN
+  v := atk.val(p_claims, format('SELECT public.receive_stock_lines(gen_random_uuid(), 5000, %L)', jsonb_build_array(jsonb_build_object(
+         'name', p_name, 'id_menu', p_id_menu, 'unit', p_unit, 'quantity', 1, 'total', 0))));
+  PERFORM atk.val(p_claims, format('SELECT public.delete_unused_batch(%s)', v -> 'batches' -> 0 ->> 'id_product_finish'));
+  RETURN (v -> 'batches' -> 0 ->> 'id_product')::bigint;
+END $f$;
+
 CREATE FUNCTION atk.q(p_claims jsonb, p_sql text) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE v text; v_detail text; v_state text; v_role text := COALESCE(p_claims ->> 'role', 'authenticated');
 BEGIN

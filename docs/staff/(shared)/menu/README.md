@@ -78,11 +78,12 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   NAME FILLED RULE), **description** (optional, one short line under the dish's name in the customer app's menu, at most
   120 characters in each language, own language first and the other three folded: set_product_description; an empty one
   clears it. Why: a customer choosing a dish they do not know reads one line, e.g. "with garlic sauce and pickles";
-  DESCRIPTION_TOO_LONG has its own message), section, **Made here** (a dish: no stock,
-  an optional cost to make one) or **From stock** (bought ready: counted by supplier bills), the unit it is sold by,
-  its **barcode** (From stock only: the code on its box, saved from a supplier's paper or typed here; changed or cleared
+  DESCRIPTION_TOO_LONG has its own message), section, the unit it is sold by (no choice of
+  kind: a product added here is always made here, with an optional cost to make one, and a line says so; a bought one is
+  added only on a supplier's paper and counted by supplier bills: MENU MAKES PREPARED RULE, 0357; the window says which
+  it is), its **barcode** (bought products only: the code on its box, saved from a supplier's paper or typed here; changed or cleared
   only here, since a paper never replaces one: set_product_barcode, BARCODE_INVALID, BARCODE_TAKEN; INVOICE LINES RULE),
-  the price in the base currency, and Sold now. Kind and unit lock once the product has stock, a cost or a sale
+  the price in the base currency, and Sold now. The unit locks once the product has stock, a cost or a sale
   (PRODUCT_LOCKED), and say so. A price can be changed but not emptied (PRICE_KEEP). Amounts are read as people type
   them, in Arabic or Persian digits too (`parseAmount`, tested): "١٥٬٠٠٠" is 15,000.
 - **Save** adds or saves, then the form shows what was saved. A new product is added once per tap even when "Try

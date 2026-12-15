@@ -64,7 +64,7 @@ INSERT INTO bad_name VALUES
   ('121 characters', jsonb_build_object('en', repeat('x', 121), 'ar', '-', 'syr', '-', 'ku', '-'));
 SELECT atk.refused(atk.owner(901), format($q$SELECT public.create_menu(gen_random_uuid(), %L)$q$, n), 'INVALID_VALUE', 'L04 create_menu: ' || why) FROM bad_name;
 SELECT atk.refused(atk.owner(901), format($q$SELECT public.update_menu(5000, %L, false)$q$, n), 'INVALID_VALUE', 'L04 update_menu: ' || why) FROM bad_name;
-SELECT atk.refused(atk.owner(901), format($q$SELECT public.create_product(gen_random_uuid(), 5000, %L, 'piece', false)$q$, n), 'INVALID_VALUE', 'L04 create_product: ' || why) FROM bad_name;
+SELECT atk.refused(atk.owner(901), format($q$SELECT public.create_product(gen_random_uuid(), 5000, %L, 'piece')$q$, n), 'INVALID_VALUE', 'L04 create_product: ' || why) FROM bad_name;
 SELECT atk.refused(atk.owner(901), format($q$SELECT public.update_product(5000, 5000, %L, 'piece', false, true, false)$q$, n), 'INVALID_VALUE', 'L04 update_product: ' || why) FROM bad_name;
 SELECT atk.allowed(atk.owner(901), format($q$SELECT public.create_menu(gen_random_uuid(), %L)$q$, jsonb_build_object('en', repeat('x', 120), 'ar', '', 'syr', '', 'ku', '')),
   'L04 allowed: 120 characters, the other languages empty');

@@ -22,3 +22,7 @@ still works after it (CLAUDE.md section 0, A FIX BREAKS NOTHING ELSE).
 Every commit runs `scripts/check-consistency.py`. Never skip it (`--no-verify`).
 
 (This file only points to CLAUDE.md so the rules live in one place and never drift.)
+
+Never guess: before saying what a table, field, function, page or button means or does, read its file (and, for what a
+person sees, the page's view and `i18n/` words); if the repo does not say, report it as not found and ask (CLAUDE.md
+section 0, NEVER GUESS — READ FIRST).

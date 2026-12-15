@@ -60,7 +60,7 @@ SELECT is(atk.fp(), (SELECT v FROM pfp), 'P06 nothing changed');
 -- P07 (0201) a dish whose section has no printer never holds the others back. Before 0201 it stayed "not printed" for good,
 -- and the list (then the 20 oldest bills with such a dish) was those 20 bills forever: table 21's grill never printed.
 SELECT (atk.val(atk.owner(901), $$SELECT public.create_menu(gen_random_uuid(), '{"en":"Cold drinks","ar":"-","syr":"-","ku":"-"}')$$) ->> 'id')::bigint AS drinks \gset
-SELECT (atk.val(atk.owner(901), format($$SELECT public.create_product(gen_random_uuid(), %s, '{"en":"Pepsi","ar":"-","syr":"-","ku":"-"}', 'piece', true)$$,
+SELECT (atk.val(atk.owner(901), format($$SELECT public.create_product(gen_random_uuid(), %s, '{"en":"Pepsi","ar":"-","syr":"-","ku":"-"}', 'piece')$$,
   :drinks)) ->> 'id')::bigint AS pepsi \gset
 SELECT atk.allowed(atk.owner(901), format('SELECT public.set_product_price(%s, 1000)', :pepsi), 'P07 setup: the Pepsi has a price');
 SELECT atk.allowed(atk.owner(901), format('SELECT public.set_product_prep_cost(%s, 300)', :pepsi), 'P07 setup: and a cost');

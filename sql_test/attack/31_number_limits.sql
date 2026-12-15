@@ -85,7 +85,7 @@ SELECT is(atk.drift(), '', 'F08 every cache still matches its rows');
 
 -- NL20 (0348): batches each within the limit whose sum is not: the product's stock, and the invoice's total in either currency.
 -- Fails before 0348: SQLSTATE 22003, "numeric field overflow", which the screens showed as "Something went wrong".
-SELECT (atk.val(atk.owner(903), $$SELECT public.create_product(gen_random_uuid(), 5000, '{"en":"Sand","ar":"-","syr":"-","ku":"-"}', 'g', false)$$) ->> 'id')::bigint AS nl20 \gset
+SELECT atk.bought(atk.owner(903), 5000, '{"en":"Sand","ar":"-","syr":"-","ku":"-"}', 'g') AS nl20 \gset
 SELECT atk.allowed(atk.owner(903), format($$SELECT public.receive_stock(gen_random_uuid(), %s, 99999999999, 0, 'production')$$, :nl20), 'NL20 allowed: the largest batch');
 SELECT atk.refused(atk.owner(903), format($$SELECT public.receive_stock(gen_random_uuid(), %s, 99999999999, 0, 'production')$$, :nl20), 'NUMBER_TOO_BIG', 'NL20 a second one: the stock would pass the limit');
 SELECT (atk.val(atk.owner(903), 'SELECT public.create_invoice(gen_random_uuid(), 5000, 5001)') ->> 'id_invoice')::bigint AS nl20i \gset

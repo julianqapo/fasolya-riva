@@ -181,7 +181,7 @@ race "two payments at the same second: two months in a row" \
 S18=$("${P[@]}" -c "SELECT atk.val($OWN901, \$\$SELECT public.create_menu(gen_random_uuid(), '{\"en\":\"Race bar\",\"ar\":\"\",\"syr\":\"\",\"ku\":\"\"}')\$\$) ->> 'id'")
 race "remove a section while a product is added to it: never a product in a removed section" \
   "$R($OWN901, 'SELECT public.update_menu($S18, ''{\"en\":\"Race bar\",\"ar\":\"\",\"syr\":\"\",\"ku\":\"\"}'', true)')" \
-  "$R($OWN901, 'SELECT public.create_product(gen_random_uuid(), $S18, ''{\"en\":\"Race beer\",\"ar\":\"\",\"syr\":\"\",\"ku\":\"\"}'', ''piece'', false)')" \
+  "$R($OWN901, 'SELECT public.create_product(gen_random_uuid(), $S18, ''{\"en\":\"Race beer\",\"ar\":\"\",\"syr\":\"\",\"ku\":\"\"}'', ''piece'')')" \
   "SELECT NOT EXISTS (SELECT 1 FROM public.menu m JOIN public.product p ON p.id_business = m.id_business AND p.id_menu = m.id
       WHERE m.id_business = 901 AND m.id = $S18 AND m.is_deleted AND NOT p.is_deleted)"
 

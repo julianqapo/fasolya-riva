@@ -35,10 +35,10 @@ SET ROLE authenticated;
 
 -- two suppliers; four stock products
 SELECT (public.create_supplier(gen_random_uuid(), 'Baghdad Drinks') ->> 'id')::bigint AS sup_b \gset
-SELECT (public.create_product(gen_random_uuid(), 1000, '{"en":"Flat Pepsi","ar":"بيبسي","syr":"-","ku":"-"}', 'piece', false) ->> 'id')::bigint AS p1 \gset
-SELECT (public.create_product(gen_random_uuid(), 1000, '{"en":"Feast Juice","ar":"عصير","syr":"-","ku":"-"}', 'piece', false) ->> 'id')::bigint AS p3 \gset
-SELECT (public.create_product(gen_random_uuid(), 1000, '{"en":"Two Supplier Water","ar":"ماء","syr":"-","ku":"-"}', 'piece', false) ->> 'id')::bigint AS p4 \gset
-SELECT (public.create_product(gen_random_uuid(), 1000, '{"en":"New Tea","ar":"شاي","syr":"-","ku":"-"}', 'piece', false) ->> 'id')::bigint AS p5 \gset
+SELECT test.bought(1000, '{"en":"Flat Pepsi","ar":"بيبسي","syr":"-","ku":"-"}', 'piece') AS p1 \gset
+SELECT test.bought(1000, '{"en":"Feast Juice","ar":"عصير","syr":"-","ku":"-"}', 'piece') AS p3 \gset
+SELECT test.bought(1000, '{"en":"Two Supplier Water","ar":"ماء","syr":"-","ku":"-"}', 'piece') AS p4 \gset
+SELECT test.bought(1000, '{"en":"New Tea","ar":"شاي","syr":"-","ku":"-"}', 'piece') AS p5 \gset
 SELECT public.set_product_price(:p1, 1000), public.set_product_price(:p3, 1000), public.set_product_price(:p5, 1000);
 
 -- stock: P1 4,250 at 450 each and P3 9,000 at 450 each from Al-Noor (supplier 1000), P5 50 just bought

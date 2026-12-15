@@ -11,9 +11,9 @@ CREATE FUNCTION pg_temp.onsale(b bigint) RETURNS bigint[] LANGUAGE sql AS
   $f$ SELECT ARRAY(SELECT jsonb_array_elements_text(atk.val(atk.staff(b, 5001), 'SELECT to_jsonb(public.list_products_on_sale())'))::bigint) $f$;
 
 -- the rows a real business makes: Ayran made here (no cost yet), Juice bought (no stock yet), Tea made here, switched off
-SELECT (atk.val(atk.owner(901), $$SELECT public.create_product(gen_random_uuid(), 5000, '{"en":"Ayran","ar":"-","syr":"-","ku":"-"}', 'piece', true)$$) ->> 'id')::bigint AS ayran \gset
-SELECT (atk.val(atk.owner(901), $$SELECT public.create_product(gen_random_uuid(), 5000, '{"en":"Juice","ar":"-","syr":"-","ku":"-"}', 'piece', false)$$) ->> 'id')::bigint AS juice \gset
-SELECT (atk.val(atk.owner(901), $$SELECT public.create_product(gen_random_uuid(), 5000, '{"en":"Tea","ar":"-","syr":"-","ku":"-"}', 'piece', true)$$) ->> 'id')::bigint AS tea \gset
+SELECT (atk.val(atk.owner(901), $$SELECT public.create_product(gen_random_uuid(), 5000, '{"en":"Ayran","ar":"-","syr":"-","ku":"-"}', 'piece')$$) ->> 'id')::bigint AS ayran \gset
+SELECT atk.bought(atk.owner(901), 5000, '{"en":"Juice","ar":"-","syr":"-","ku":"-"}', 'piece') AS juice \gset
+SELECT (atk.val(atk.owner(901), $$SELECT public.create_product(gen_random_uuid(), 5000, '{"en":"Tea","ar":"-","syr":"-","ku":"-"}', 'piece')$$) ->> 'id')::bigint AS tea \gset
 SELECT atk.val(atk.owner(901), format('SELECT public.set_product_price(%s, 2000)', p)) FROM unnest(ARRAY[:ayran, :juice]) p;
 SELECT atk.val(atk.owner(901), format($$SELECT public.update_product(%s, 5000, '{"en":"Tea","ar":"-","syr":"-","ku":"-"}', 'piece', true, false, false)$$, :tea));
 

@@ -210,7 +210,7 @@ SELECT atk.refused(atk.owner(901), $$SELECT public.create_booking(gen_random_uui
   'SUBSCRIPTION_EXPIRED', 'S11 a new booking');
 SELECT atk.refused(atk.owner(901), $$SELECT public.create_supplier(gen_random_uuid(), 'Al-Rafidain', NULL)$$, 'SUBSCRIPTION_EXPIRED', 'S11 a new supplier');
 SELECT atk.refused(atk.owner(901), $$SELECT public.create_invoice(gen_random_uuid(), 5000, 5000)$$, 'SUBSCRIPTION_EXPIRED', 'S11 a new supplier invoice');
-SELECT atk.refused(atk.owner(901), $$SELECT public.create_product(gen_random_uuid(), 5000, '{"en":"Tea","ar":"-","syr":"-","ku":"-"}', 'piece', false)$$,
+SELECT atk.refused(atk.owner(901), $$SELECT public.create_product(gen_random_uuid(), 5000, '{"en":"Tea","ar":"-","syr":"-","ku":"-"}', 'piece')$$,
   'SUBSCRIPTION_EXPIRED', 'S11 a new product');
 SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.approve_online_order_cloud(%L)', :'og'), 'SUBSCRIPTION_EXPIRED',
   'S11 approving an online order');

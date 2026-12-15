@@ -29,8 +29,6 @@ const marks: HelpMark[] = [
   { id: "photo-remove", needs: ["manage_menu"] },
   { id: "description-languages" },
   { id: "name-languages" },
-  { id: "kind-kitchen", needs: ["manage_menu"] },
-  { id: "kind-stock", needs: ["manage_menu"] },
   { id: "section-add", needs: ["manage_menu"] },
   { id: "section-open", needs: ["manage_menu"] },
   { id: "section-remove", needs: ["manage_menu"] },

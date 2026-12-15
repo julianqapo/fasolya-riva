@@ -74,7 +74,7 @@ BEGIN
       ('tea',             'drinks',  '{"en":"Tea","ar":"شاي","syr":"ܟܐܝ","ku":"چا"}', 'piece', 1500),
       ('ayran',           'drinks',  '{"en":"Ayran","ar":"لبن عيران","syr":"ܕܘܐ","ku":"دۆ"}', 'piece', 1500)
     ) x(key, menu, name, unit, price) LOOP
-    v_p := (pg_temp.as_login(v_owner, format('SELECT public.create_product(gen_random_uuid(), %s, %L, %L, true)',
+    v_p := (pg_temp.as_login(v_owner, format('SELECT public.create_product(gen_random_uuid(), %s, %L, %L)',
       CASE d.menu WHEN 'kitchen' THEN v_kitchen ELSE v_drinks END, d.name, d.unit)) ->> 'id')::bigint;
     PERFORM pg_temp.as_login(v_owner, format('SELECT public.set_product_price(%s, %s)', v_p, d.price));
     v_products := v_products || jsonb_build_object(d.key, v_p);

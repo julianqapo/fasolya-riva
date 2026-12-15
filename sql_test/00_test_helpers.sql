@@ -47,3 +47,16 @@ BEGIN
   RAISE NOTICE 'ok  %: %', p_label, p_actual;
 END $$;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA test TO PUBLIC;
+
+-- A bought product, made the one way a business makes it (MENU MAKES PREPARED RULE, 0357): on a supplier's paper
+-- (receive_stock_lines on invoice 1000 of the login's business), its first batch then removed (delete_unused_batch), so it
+-- has no stock. Runs as the login the test set (test.login); returns the product.
+CREATE FUNCTION test.bought(p_id_menu bigint, p_name jsonb, p_unit text) RETURNS bigint LANGUAGE plpgsql AS $$
+DECLARE v jsonb;
+BEGIN
+  v := public.receive_stock_lines(gen_random_uuid(), 1000, jsonb_build_array(jsonb_build_object('name', p_name, 'id_menu', p_id_menu,
+         'unit', p_unit, 'quantity', 1, 'total', 0)));
+  PERFORM public.delete_unused_batch((v -> 'batches' -> 0 ->> 'id_product_finish')::bigint);
+  RETURN (v -> 'batches' -> 0 ->> 'id_product')::bigint;
+END $$;
+GRANT EXECUTE ON FUNCTION test.bought(bigint, jsonb, text) TO PUBLIC;

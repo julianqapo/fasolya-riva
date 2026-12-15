@@ -221,7 +221,7 @@ export function useMenu(t: T, language: Language) {
       let id: number;
       if (editing === "new") {
         productKey.current ??= newRequestKey();
-        id = await withTimeout(db.menu.addProduct(productKey.current, input));
+        id = await withTimeout(db.menu.addProduct(productKey.current, { idMenu: input.idMenu, name: input.name, unit: input.unit }));
         if (!f.isActive) await withTimeout(db.menu.updateProduct(id, { ...input, isActive: false }));
       } else {
         id = editing as number;

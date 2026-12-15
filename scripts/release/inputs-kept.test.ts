@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { inputsAdded, inputsLost, parseInputs } from "./inputs-kept.ts";
+import { approvedRemovals, inputsAdded, inputsLost, parseInputs } from "./inputs-kept.ts";
 
 const before = parseInputs(`VALUES
   ('send_order', 'p_request_key:key p_id_reservation:row p_note:text', '{id_product}'),
@@ -30,4 +30,13 @@ test("an input added to an old function is found (it must have a default); a new
   ('close_bill', 'p_id_reservation:row', NULL), ('new_fn', 'p_x:row', NULL)`);
   assert.deepEqual(inputsLost(before, now), []);
   assert.deepEqual(inputsAdded(before, now), [["send_order", "p_seat"]]);
+});
+
+test("only an input the owner removed by name is let go, and the list names each with its reason", () => {
+  const approved = approvedRemovals(readFileSync(new URL("./inputs-removed.json", import.meta.url), "utf8"));
+  assert.ok(approved.has("create_product.p_is_prepared"));
+  const j = JSON.parse(readFileSync(new URL("./inputs-removed.json", import.meta.url), "utf8")) as { removed: Record<string, string> };
+  for (const [k, why] of Object.entries(j.removed)) assert.match(why, /owner, \d{4}-\d{2}-\d{2}/, `${k} names the owner's date`);
+  const now = parseInputs(`('send_order', 'p_request_key:key p_id_reservation:row', NULL)`);
+  assert.deepEqual(inputsLost(before, now).filter((x) => !approved.has(x)), ["send_order.p_note", "close_bill (the whole function)"]);
 });

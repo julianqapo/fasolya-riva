@@ -11,7 +11,7 @@ SELECT atk.val(atk.owner(901), $$SELECT public.record_payment(gen_random_uuid(),
 SELECT atk.val(atk.owner(901), $$SELECT public.record_damage(gen_random_uuid(), 5000, 1)$$);
 SELECT atk.val(atk.owner(901), $$SELECT public.create_invoice(gen_random_uuid(), 5000, 5000)$$);
 SELECT atk.val(atk.owner(901), $$SELECT public.create_expenditure_type(gen_random_uuid(), 'Rent')$$);
-SELECT atk.val(atk.owner(901), $$SELECT public.create_product(gen_random_uuid(), 5000, '{"en":"Tea","ar":"-","syr":"-","ku":"-"}', 'piece', false)$$);
+SELECT atk.bought(atk.owner(901), 5000, '{"en":"Tea","ar":"-","syr":"-","ku":"-"}', 'piece');
 SELECT atk.val(atk.owner(901), $$SELECT public.create_place(gen_random_uuid(), 77)$$);
 SELECT atk.val(atk.owner(901), $$SELECT public.create_booking(gen_random_uuid(), 5000, now() + interval '3 days', 2, 'Omar', NULL)$$);
 SELECT atk.val(atk.owner(901), $$SELECT public.find_or_create_business_customer('Lina', '07733333333')$$);

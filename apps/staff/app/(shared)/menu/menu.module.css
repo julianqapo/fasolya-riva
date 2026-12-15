@@ -14,16 +14,6 @@
 @media (hover: hover) { .more:hover { background: var(--accent-primary-tint); } }
 .otherNames { display: grid; gap: 8px; padding-top: 4px; }
 .fieldGroup { display: grid; gap: 8px; }
-.kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 10px; background: var(--bg-surface);
-  border: 1px solid var(--border-hairline); }
-.kind { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding-inline: 8px;
-  border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--text-secondary); font: inherit;
-  font-weight: 600; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-fast) var(--ease-out); }
-.touchKind { min-height: 48px; }
-.kind[aria-checked="true"] { background: var(--bg-card); color: var(--text-primary); border-color: var(--border-hairline); box-shadow: var(--elev-1); }
-.kind:disabled { cursor: default; }
-.kind:disabled:not([aria-checked="true"]) { opacity: 0.5; }
 .hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
 .pair { display: grid; gap: clamp(12px, 1.6dvh, 16px); }
 .soldNow { justify-self: start; }

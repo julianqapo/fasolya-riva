@@ -126,7 +126,7 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
     async removeSection(s) { await call("update_menu", { p_id_menu: s.id, p_name: fullName(s.name), p_is_deleted: true }); },
     async addProduct(requestKey, p) {
       return (await call("create_product", { p_request_key: requestKey, p_id_menu: p.idMenu, p_name: fullName(p.name),
-        p_unit: p.unit, p_is_prepared: p.isPrepared })).id;
+        p_unit: p.unit })).id;   // always made by the business (0357)
     },
     async updateProduct(id, p) {
       await call("update_product", { p_id_product: id, p_id_menu: p.idMenu, p_name: fullName(p.name), p_unit: p.unit,

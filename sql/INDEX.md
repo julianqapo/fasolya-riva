@@ -361,7 +361,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [record_consumption](rpc/record_consumption.sql) — [K] stock used up while cooking (end-of-day estimate)
 - [record_return_to_supplier](rpc/record_return_to_supplier.sql) — [K] stock given back to the supplier (lowers that invoice)
 - [cancel_movement](rpc/cancel_movement.sql) — [K] undoes a damage (including a wasted or broken line), write-off, consumption or return; a sale is undone only by cancelling the line; a retry with its key returns the first result (0248)
-- [create_product](rpc/create_product.sql) — [K] adds a product (a dish, a drink, a room night, an item)
+- [create_product](rpc/create_product.sql) — [K] adds a product made by the business (a dish, a room night, a visit): always is_prepared; a bought one comes in on a supplier's paper (MENU MAKES PREPARED RULE, 0357)
 - [update_product](rpc/update_product.sql) — changes a product: its section, name, whether it is sold now, or removes it (soft delete)
 - [set_product_description](rpc/set_product_description.sql) — the owner writes a dish's short line for the customer app's menu, per language ('manage_menu')
 - [set_product_barcode](rpc/set_product_barcode.sql) — gives, changes or clears a product's barcode from the Menu page ('manage_menu'; one product per code, 0323)
@@ -1099,3 +1099,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0354_read_owed](migrations/0354_read_owed.sql) — both: read_owed, what the business owes its suppliers (and how much is late) and what customers owe it, for the Dashboard
 - [0355_insights](migrations/0355_insights.sql) — both: the advanced_reports permission (access_list 23), fn_occasions and the five Insights reads: insight_forecast, insight_suppliers, insight_waste, insight_profit, insight_busy_hours (ADVANCED REPORTS RULE, INSIGHT FORECAST RULE, INSIGHT OCCASION RULE)
 - [0356_insights_shopping_list](migrations/0356_insights_shopping_list.sql) — both: insight_shopping_list, the Insights shopping list grouped by cheapest supplier (ADVANCED REPORTS RULE)
+- [0357_menu_makes_prepared](migrations/0357_menu_makes_prepared.sql) — both: MENU MAKES PREPARED RULE: create_product has no p_is_prepared; every product the Menu adds is made by the business, a bought one comes in on a supplier's paper

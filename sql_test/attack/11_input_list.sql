@@ -88,7 +88,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('list_supplier_invoices', 'p_id_supplier:row p_status:choice p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0322)
   ('create_menu', 'p_request_key:key p_name:text', NULL),
   ('create_place', 'p_request_key:key p_number:choice p_characters:text', NULL),
-  ('create_product', 'p_request_key:key p_id_menu:row p_name:text p_unit:choice p_is_prepared:choice', NULL),
+  ('create_product', 'p_request_key:key p_id_menu:row p_name:text p_unit:choice', NULL),   -- p_is_prepared removed by the owner (0357)
   ('create_supplier', 'p_request_key:key p_name:text p_email:text', NULL),
   ('delete_currency', 'p_id_currency:row', NULL),
   ('delete_customer_account', '', NULL),

@@ -1,6 +1,6 @@
 // scripts/release/inputs-kept.ts — going back one version stays safe (CLAUDE.md section 2, Releases and updates, Going
 // back): the release workflow refuses a release that removes or renames a function input the version before it sends, or
-// adds an input without a default. It compares the input list test (sql_test/attack/11_input_list.sql) with the previous
+// adds an input without a default, unless the owner removed it by name (inputs-removed.json, Database rules 1). It compares the input list test (sql_test/attack/11_input_list.sql) with the previous
 // release's copy, and reads the defaults from the test database's catalog.
 // Why: a shop PC back on the version before still sends its old inputs. Example: 1.9 renames send_order's p_note; a shop
 // back on 1.8 still sends p_note, and every "Send" fails.
@@ -27,6 +27,12 @@ export function inputsLost(before: Map<string, string[]>, now: Map<string, strin
     for (const i of inputs) if (!mine.includes(i)) lost.push(`${fn}.${i}`);
   }
   return lost;
+}
+
+/** The inputs the owner removed by name (scripts/release/inputs-removed.json): the one way past inputsLost. */
+export function approvedRemovals(text: string): Set<string> {
+  const j = JSON.parse(text) as { removed?: Record<string, string> };
+  return new Set(Object.keys(j.removed ?? {}));
 }
 
 /** The inputs this version adds to a function the version before already had: each needs a default. */
@@ -69,7 +75,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const before = parseInputs(readFileSync(beforeFile, "utf8"));
   const now = parseInputs(readFileSync(fileURLToPath(new URL("../../sql_test/attack/11_input_list.sql", import.meta.url)), "utf8"));
   if (!before.size || !now.size) { console.error("An input list could not be read: refusing."); process.exit(1); }
-  const lost = inputsLost(before, now);
+  const approved = approvedRemovals(readFileSync(fileURLToPath(new URL("./inputs-removed.json", import.meta.url)), "utf8"));
+  const lost = inputsLost(before, now).filter((x) => !approved.has(x));   // removed by the owner's name: let go
   const noDefault = await withoutDefault(url, inputsAdded(before, now));
   if (lost.length) console.error(`Removed or renamed since the last release (a shop PC going back still sends them):\n  ${lost.join("\n  ")}`);
   if (noDefault.length) console.error(`New inputs without a default (the version before does not send them):\n  ${noDefault.join("\n  ")}`);

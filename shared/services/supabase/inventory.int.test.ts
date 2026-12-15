@@ -7,6 +7,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { startDevCloud, cloudSkip as skip, type DevCloud } from "./dev-cloud.int.ts";
+import { boughtProduct } from "./bought-product.int.ts";
 import { startDevServer, devSkip } from "./dev-server.int.ts";
 import { supabaseInventory } from "./inventory.ts";
 import { supabaseMenu } from "./menu.ts";
@@ -47,7 +48,7 @@ before(async () => {
   // a run that stopped halfway left its section
   for (const s of (await menu.load()).sections.filter((x) => /^Stock test \d+$/.test(x.name.en ?? ""))) await clear(s.id);
   section = await menu.addSection(newRequestKey(), { en: `Stock test ${stamp}` });
-  rice = await menu.addProduct(newRequestKey(), { idMenu: section, name: { en: name }, unit: "kg", isPrepared: false });
+  rice = (await boughtProduct(o, section, { en: name }, "kg")).id;   // bought: on a paper, none left yet (0357)
   await menu.setPrice(rice, 1500);
 });
 after(async () => {

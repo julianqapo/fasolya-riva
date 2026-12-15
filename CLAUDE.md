@@ -2,7 +2,7 @@
 
 These rules apply to Claude and to every other AI agent or tool working in this repo.
 They are not suggestions. If a request conflicts with a rule here, stop and ask the owner
-before doing anything. If a rule here is unclear, ask. Never assume.
+before doing anything. If a rule here is unclear, ask. Never assume, never guess: read first (section 0, point 14).
 
 **What this app is:** one app for many business types — restaurants, hotels, retailers, clinics,
 and any business that sells products and manages inventory. The type is stored per business
@@ -172,6 +172,22 @@ and any business that sells products and manages inventory. The type is stored p
    Why: a fix that looks only at the line it changes breaks the code that depended on the old behaviour, and nobody sees it
    until a real bill is wrong. Example: a fix makes a function refuse a closed bill; the nightly recount called the same
    function on closed bills, and from that night on every recount fails.
+
+14. **NEVER GUESS — READ FIRST — strict, no exceptions, followed exactly as written (owner, 2026-12-15).** Every answer about
+   this app, and every design or change, is made from what the repo says, never from memory, a name, or what an app like it
+   usually does:
+   - before saying what a table, field, function, page, button or word means or does, open its file and read it: the
+     `sql/tables/` or `sql/rpc/` file, the page's code and its `i18n/` words, the docs README; quote what it says;
+   - what a person sees on screen is read from the page's view and `i18n/` files, never inferred from the database name
+     (a field called `is_active` is shown as "Sold now" under "On sale");
+   - if the repo does not answer it, say plainly "I have not found it", say where you looked, and ask the owner; never fill
+     the gap with a likely answer;
+   - this holds when talking too (a voice call, a quick question): a short answer is still a read answer, or "let me read
+     it" first.
+   Why: a guess sounds as sure as a fact, so the owner builds on it, and nobody notices until something is designed wrong.
+   Example: asked about the product table, an agent said `is_active` meant "sold out" (the Menu calls it "Sold now", under
+   "On sale") and that a recipe would point to `product_finish`, which is a stock batch (one row per delivery), not a dish;
+   both came from names, not from reading the files.
 
 Reference notes that already exist (read when the task touches their area):
 - `ui-instructions.txt` — full UI spec: exact color tokens, modal animation, help system, a11y.
@@ -677,6 +693,10 @@ owner row, and her sign-up fails.
    from one release to the next (Releases and updates, Going back). Only the owner makes an exception, by name: the
    theme_id columns of staff and customer were removed (owner, 2026-12-01; 0196, 0197), because color_mode alone holds
    the three choices; the functions keep their p_theme_id input, accepted and not saved, so going back stays safe.
+   And create_product's p_is_prepared (owner, 2026-12-15; 0357): the Menu page only adds prepared products and a bought
+   one comes in on a supplier's paper, so the input is gone (sql/RULES.md: MENU MAKES PREPARED RULE); the release check
+   lets it go because it is listed in `scripts/release/inputs-removed.json`, and a shop PC back one version cannot add a
+   product from its Menu until it updates again.
 2. Every schema change is applied to the **cloud first**, then each local server pulls and applies
    it (sql/RULES.md: SCHEMA DEPLOYMENT RULE). Why: a local server can then never push a column the
    cloud does not have.
@@ -1973,6 +1993,8 @@ builds from the second file builds the wrong thing, and nobody notices until it 
       new door has a test that sends it garbage (NOTHING STOPS THE PROGRAM, section 9).
 - [ ] Docs README for the page, `docs/INDEX.md` and `sql/INDEX.md` updated.
 - [ ] Comments match what the code does now.
+- [ ] Every claim I made about the app was read from its file, not guessed from a name or from memory (NEVER GUESS — READ
+      FIRST, section 0, point 14); anything I could not find is reported as not found.
 - [ ] Found every caller and reader of what I changed, and each one still works, or was updated in the same change (A FIX
       BREAKS NOTHING ELSE, section 0, point 13).
 - [ ] Walked through every state, every connected flow and the real-world situations (two

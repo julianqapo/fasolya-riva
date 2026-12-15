@@ -5,6 +5,7 @@
 // removes them. Skipped without the development database.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { boughtProduct } from "./bought-product.int.ts";
 import { startDevServer, devSkip as skip, type DevServer } from "./dev-server.int.ts";
 import { supabaseSuppliers } from "./suppliers.ts";
 import { supabaseInventory } from "./inventory.ts";
@@ -58,7 +59,7 @@ before(async () => {
   for (const s of (await menu.load()).sections.filter((x) => /^Supply test \d+$/.test(x.name.en ?? ""))) await clearSection(s.id);
   base = (await owner.currencies()).base.id;
   section = await menu.addSection(newRequestKey(), { en: `Supply test ${stamp}` });
-  oil = await menu.addProduct(newRequestKey(), { idMenu: section, name: { en: `Olive oil ${stamp}` }, unit: "l", isPrepared: false });
+  oil = (await boughtProduct(o, section, { en: `Olive oil ${stamp}` }, "l")).id;   // bought: on a paper, none left yet (0357)
 });
 after(async () => {
   if (skip) return;

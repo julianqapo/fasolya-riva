@@ -4,7 +4,7 @@ BEGIN;
 \ir _setup.sql
 SELECT * FROM no_plan();
 CREATE FUNCTION pg_temp.prod(n text) RETURNS bigint LANGUAGE sql AS $f$
-  SELECT (atk.val(atk.owner(901), format($$SELECT public.create_product(gen_random_uuid(), 5000, '{"en":"%s","ar":"-","syr":"-","ku":"-"}', 'g', false)$$, n)) ->> 'id')::bigint $f$;
+  SELECT atk.bought(atk.owner(901), 5000, jsonb_build_object('en', n, 'ar', '-', 'syr', '-', 'ku', '-'), 'g') $f$;
 CREATE FUNCTION pg_temp.row(n text) RETURNS jsonb LANGUAGE sql AS $f$
   SELECT atk.val(atk.owner(901), format($$SELECT public.list_stock('all', '%s', 'value', true, 'en', 0)$$, n)) -> 'rows' -> 0 $f$;
 SELECT pg_temp.prod('Flour') AS flour, pg_temp.prod('Napkin') AS napkin, pg_temp.prod('Sugar') AS sugar \gset

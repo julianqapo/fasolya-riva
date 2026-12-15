@@ -99,9 +99,9 @@ export interface SuppliersDb {
    *  NEGATIVE_VALUE, NAME_REQUIRED, NO_PERMISSION (a new product without the menu permission), PRODUCT_IS_PREPARED,
    *  BARCODE_INVALID, BARCODE_TAKEN, PRODUCT_HAS_BARCODE, NUMBER_TOO_BIG, QUANTITY_DECIMALS, AMOUNT_DECIMALS. */
   addInvoiceWithStock(requestKey: string, idSupplier: number, idCurrency: number, dueDate: string | null, lines: InvoiceLine[]): Promise<number>;
-  /** More lines on an invoice already open, all or nothing (receive_stock_lines). Errors: those of addInvoiceWithStock,
-   *  SUPPLIER_REMOVED (a removed supplier's invoice). */
-  receiveLines(requestKey: string, idInvoice: number, lines: InvoiceLine[]): Promise<void>;
+  /** More lines on an invoice already open, all or nothing (receive_stock_lines); returns each line's product (a new one too)
+   *  and batch, in the order sent. Errors: those of addInvoiceWithStock, SUPPLIER_REMOVED (a removed supplier's invoice). */
+  receiveLines(requestKey: string, idInvoice: number, lines: InvoiceLine[]): Promise<{ idProduct: number; idProductFinish: number }[]>;
   /** One batch on the invoice: the total from the supplier's paper (MINIMUM INPUT RULE: only the user knows it).
    *  Errors: PRODUCT_IS_PREPARED, NEGATIVE_VALUE, NOT_FOUND, INVALID_VALUE, SUPPLIER_REMOVED (a removed supplier's invoice). */
   receive(requestKey: string, idInvoice: number, idProduct: number, quantity: number, totalCost: number, expiry: string | null): Promise<void>;

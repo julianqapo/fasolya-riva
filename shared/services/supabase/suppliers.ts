@@ -153,7 +153,9 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
         p_id_currency: idCurrency, p_due_date: dueDate, p_lines: lines.map(lineJson) })).id_invoice;
     },
     async receiveLines(requestKey, idInvoice, lines) {
-      await call("receive_stock_lines", { p_request_key: requestKey, p_id_invoice: idInvoice, p_lines: lines.map(lineJson) });
+      const r = await call<{ batches: { id_product: number; id_product_finish: number }[] }>("receive_stock_lines",
+        { p_request_key: requestKey, p_id_invoice: idInvoice, p_lines: lines.map(lineJson) });
+      return (r.batches ?? []).map((b) => ({ idProduct: b.id_product, idProductFinish: b.id_product_finish }));
     },
     async receive(requestKey, idInvoice, idProduct, quantity, totalCost, expiry) {
       await call("receive_stock", { p_request_key: requestKey, p_id_product: idProduct, p_quantity: quantity, p_total_cost: totalCost,

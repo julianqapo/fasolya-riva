@@ -327,11 +327,13 @@ function NameFields({ t, language, value, onChange, touch, description = false }
 }
 
 /** The product form: name, description, section, kind (kitchen or stock), unit, barcode (stock only), price, cost (kitchen only), sold now. */
+/** A product being added (not yet saved): always made by the business. */
+const editingNew = (s: P["s"]) => s.current === null;
+
 export function ProductFields({ t, language, s, touch }: P) {
   const f = s.form;
   const locked = s.current?.locked ?? false;
   const code = s.currency.code;
-  const kindClass = `${styles.kind} ${touch ? styles.touchKind : ""}`;
   return (
     <div className={styles.form}>
       <NameFields t={t} language={language} value={f.name} touch={touch} onChange={s.setName} />
@@ -340,15 +342,9 @@ export function ProductFields({ t, language, s, touch }: P) {
       <Select label={t("field.section")} touch={touch} value={f.idMenu ?? ""} placeholder={t("field.choose")}
         onChange={(e) => s.setField("idMenu", Number(e.target.value))}
         options={s.sections.map((x) => ({ value: String(x.id), label: s.name(x.name) }))} />
-      <div className={styles.fieldGroup}>
-        <div className={styles.kinds} role="radiogroup" aria-label={t("field.kind")}>
-          <button type="button" role="radio" aria-checked={f.isPrepared} disabled={locked} className={kindClass} data-help="kind-kitchen"
-            onClick={() => s.setField("isPrepared", true)}><Icon icon={ChefHat} /><span>{t("kind.kitchen")}</span></button>
-          <button type="button" role="radio" aria-checked={!f.isPrepared} disabled={locked} className={kindClass} data-help="kind-stock"
-            onClick={() => s.setField("isPrepared", false)}><Icon icon={Package} /><span>{t("kind.stock")}</span></button>
-        </div>
-        <p className={styles.hint}>{t(locked ? "kind.locked" : f.isPrepared ? "kind.kitchen_hint" : "kind.stock_hint")}</p>
-      </div>
+      {/* made here or bought: never chosen here (MENU MAKES PREPARED RULE, 0357); a new product is made here, a bought one
+          comes in on a supplier's paper, so the window only says which it is */}
+      <p className={styles.hint}>{t(editingNew(s) || f.isPrepared ? "kind.kitchen_hint" : "kind.stock_hint")}</p>
       <Select label={t("field.unit")} touch={touch} value={f.unit} disabled={locked} onChange={(e) => s.setField("unit", e.target.value as typeof f.unit)}
         options={UNITS.map((u) => ({ value: u, label: t(`unit.${u}`) }))} />
       {/* the code on a bought product's box, saved from a supplier's paper or here; corrected or cleared here only */}

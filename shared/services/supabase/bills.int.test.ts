@@ -5,6 +5,7 @@
 // never assumed. Skipped without the development database.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { boughtProduct } from "./bought-product.int.ts";
 import { startDevServer, devSkip as skip, type DevServer } from "./dev-server.int.ts";
 import { supabaseBills } from "./bills.ts";
 import { supabaseMenu } from "./menu.ts";
@@ -78,7 +79,7 @@ test("send: every item at its own price, a Try again counted once; a product not
   const id = await open(places[91].id);
   // the owner adds a bottled drink with a price but nothing in stock yet
   const sec = (await menu.load()).sections[0].id;
-  const empty = await menu.addProduct(newRequestKey(), { idMenu: sec, name: { en: `Ayran ${Date.now()}` }, unit: "piece", isPrepared: false });
+  const empty = (await boughtProduct(await dev.owner(1), sec, { en: `Ayran ${Date.now()}` }, "piece")).id;   // on a paper, none left (0357)
   await menu.setPrice(empty, 1000);
   try {
     assert.equal(await code(waiter.send(newRequestKey(), id, [{ idProduct: burger, quantity: 1 }, { idProduct: empty, quantity: 1 }])), "INSUFFICIENT_STOCK");
@@ -99,7 +100,7 @@ test("a sale taken from two batches is one line with its full quantity, on the b
   // the owner keeps a bottled drink and its supplier for this test, like real ones; each run receives two batches of it
   const d = await menu.load();
   const kept = d.products.find((p) => p.name.en === "Split test cola" && p.isActive);
-  const cola = kept?.id ?? await menu.addProduct(newRequestKey(), { idMenu: d.sections[0].id, name: { en: "Split test cola" }, unit: "piece", isPrepared: false });
+  const cola = kept?.id ?? (await boughtProduct(await dev.owner(1), d.sections[0].id, { en: "Split test cola" }, "piece")).id;
   if (kept?.price !== 1000) await menu.setPrice(cola, 1000);
   const s = (await suppliers.load()).suppliers.find((x) => x.name === "Split test supplier")?.id
     ?? await suppliers.addSupplier(newRequestKey(), "Split test supplier", null);

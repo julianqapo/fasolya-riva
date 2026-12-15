@@ -41,7 +41,7 @@ SELECT throws_ok(format('UPDATE public.product SET low_stock_limit = %L WHERE id
 SELECT atk.allowed(atk.staff(901, 5003), 'SELECT public.set_low_stock_limit(5000, NULL)', 'LS09 allowed: cleared');
 SELECT is(pg_temp.lim(901), NULL, 'LS09 no warning again');
 -- LS10 a product never stocked, switched to made in the kitchen, loses its limit; renamed, it keeps it
-SELECT (atk.val(atk.owner(901), $$SELECT public.create_product(gen_random_uuid(), 5000, '{"en":"Tea","ar":"-","syr":"-","ku":"-"}', 'piece', false)$$) ->> 'id')::bigint AS tea \gset
+SELECT atk.bought(atk.owner(901), 5000, '{"en":"Tea","ar":"-","syr":"-","ku":"-"}', 'piece') AS tea \gset
 SELECT atk.allowed(atk.owner(901), format('SELECT public.set_low_stock_limit(%s, 3)', :tea), 'LS10 setup: 3 for the tea');
 SELECT atk.allowed(atk.owner(901), format($$SELECT public.update_product(%s, 5000, '{"en":"Black tea","ar":"-","syr":"-","ku":"-"}', 'piece', false, true, false)$$, :tea), 'LS10 renamed');
 SELECT is((SELECT low_stock_limit FROM public.product WHERE id_business = 901 AND id = :tea), 3.000, 'LS10 kept');

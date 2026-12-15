@@ -7,6 +7,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { boughtProduct } from "./bought-product.int.ts";
 import { startDevServer, devSkip as skip, type DevServer } from "./dev-server.int.ts";
 import { supabaseMenu } from "./menu.ts";
 import { newRequestKey } from "../request-key.ts";
@@ -41,11 +42,13 @@ test("a section and its products: saved once per tap, a name in one language is 
   assert.equal(await owner.addSection(key, name), section, "a Try again saves nothing twice");
   assert.equal(await code(owner.addSection(key, { en: "Other" })), "REQUEST_KEY_REUSED", "the same key for something else is refused");
   await owner.renameSection(section, { en: `Soups ${Date.now()}`, ku: "شۆربا" });
-  assert.equal(await code(owner.addProduct(newRequestKey(), { idMenu: section, name: {}, unit: "portion", isPrepared: true })), "NAME_REQUIRED");
+  assert.equal(await code(owner.addProduct(newRequestKey(), { idMenu: section, name: {}, unit: "portion" })), "NAME_REQUIRED");
   const soupKey = newRequestKey();
-  soup = await owner.addProduct(soupKey, { idMenu: section, name: { en: "Lentil soup" }, unit: "portion", isPrepared: true });
-  assert.equal(await owner.addProduct(soupKey, { idMenu: section, name: { en: "Lentil soup" }, unit: "portion", isPrepared: true }), soup);
-  drink = await owner.addProduct(newRequestKey(), { idMenu: section, name: { ar: "عصير" }, unit: "piece", isPrepared: false });
+  soup = await owner.addProduct(soupKey, { idMenu: section, name: { en: "Lentil soup" }, unit: "portion" });
+  assert.equal(await owner.addProduct(soupKey, { idMenu: section, name: { en: "Lentil soup" }, unit: "portion" }), soup);
+  drink = (await boughtProduct(await dev.owner(1), section, { ar: "عصير" }, "piece")).id;   // bought: on a paper only (0357)
+  assert.equal((await product(drink)).isPrepared, false);
+  assert.equal((await product(soup)).isPrepared, true, "the Menu always adds a dish made here (MENU MAKES PREPARED RULE)");
   const s = await product(soup);
   assert.deepEqual([s.name.en, s.price, s.cost, s.locked], ["Lentil soup", null, null, false], "not sold until it has a price");
   assert.equal(await product(soup, adam), undefined);
@@ -124,5 +127,5 @@ test("removing: a section only when empty, a removed product is never brought ba
   assert.equal(await code(owner.updateProduct(soup, { idMenu: section, name: s.name, unit: s.unit, isPrepared: true, isActive: true })), "INVALID_VALUE");
   await owner.removeSection(sec);
   assert.equal((await owner.load()).sections.some((x) => x.id === section), false);
-  assert.equal(await code(owner.addProduct(newRequestKey(), { idMenu: section, name: { en: "x" }, unit: "piece", isPrepared: true })), "NOT_FOUND");
+  assert.equal(await code(owner.addProduct(newRequestKey(), { idMenu: section, name: { en: "x" }, unit: "piece" })), "NOT_FOUND");
 });

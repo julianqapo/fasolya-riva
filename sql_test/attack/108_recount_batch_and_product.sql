@@ -8,7 +8,7 @@ SELECT * FROM no_plan();
 CREATE TEMP TABLE t (tag text, p bigint, b bigint);
 DO $$ DECLARE g text; p bigint; b bigint; BEGIN
   FOREACH g IN ARRAY ARRAY['one', 'two'] LOOP
-    p := (atk.val(atk.owner(901), format($q$SELECT public.create_product(gen_random_uuid(), 5000, '{"en":"%s","ar":"-","syr":"-","ku":"-"}', 'kg', false)$q$, g)) ->> 'id')::bigint;
+    p := atk.bought(atk.owner(901), 5000, jsonb_build_object('en', g, 'ar', '-', 'syr', '-', 'ku', '-'), 'kg');
     b := (atk.val(atk.owner(901), format($q$SELECT public.receive_stock(gen_random_uuid(), %s, 10, 1000, 'production')$q$, p)) ->> 'id_product_finish')::bigint;
     PERFORM atk.val(atk.owner(901), format('SELECT public.record_damage(gen_random_uuid(), %s, 8)', b));
     IF g = 'two' THEN PERFORM atk.val(atk.owner(901), format($q$SELECT public.receive_stock(gen_random_uuid(), %s, 10, 1000, 'production')$q$, p)); END IF;

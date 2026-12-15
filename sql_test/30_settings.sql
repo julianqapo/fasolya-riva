@@ -83,7 +83,7 @@ SELECT test.expect_error($$SELECT public.set_staff_permission($$ || :owner || $$
 SELECT test.expect_error($$SELECT public.add_staff('omar', 'Omar#2026')$$, 'NO_PERMISSION');
 SELECT test.expect_error($$SELECT public.update_staff($$ || :owner || $$, 'boss', NULL, false, false)$$, 'NO_PERMISSION');
 SELECT test.expect_error($$SELECT public.set_exchange_rate(1001, 1, 'base_per_unit')$$, 'NO_PERMISSION');
-SELECT test.expect_error($$SELECT public.create_product(gen_random_uuid(), 1000, '{"en":"x","ar":"x","syr":"x","ku":"x"}', 'piece', false)$$, 'NO_PERMISSION');
+SELECT test.expect_error($$SELECT public.create_product(gen_random_uuid(), 1000, '{"en":"x","ar":"x","syr":"x","ku":"x"}', 'piece')$$, 'NO_PERMISSION');
 RESET ROLE;
 
 -- the owner suspends Karim: his very next action is refused, and he reads nothing any more

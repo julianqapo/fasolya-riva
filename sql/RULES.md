@@ -2487,6 +2487,14 @@ person receiving stock must see the invoice the stock goes onto.
   (ADVANCED REPORTS RULE): insight_waste (the cost of what was thrown away), insight_profit (each item's cost and profit),
   insight_suppliers (each supplier's price for one unit).
 
+MENU MAKES PREPARED RULE (owner's decision, 2026-12-15, 0357): the Menu page adds only products the business makes
+(create_product always saves is_prepared = true, with no input for it). A product bought to sell or to cook with is added
+only on a supplier's paper (fn_receive_lines: receive_stock_lines, create_invoice_with_stock), together with its first
+stock. update_product keeps its p_is_prepared input, and a kind still changes only before the product has stock, a cost
+or a sale (PRODUCT_LOCKED).
+  Why: the switch on the Menu had one right answer. Example: a burger added with the switch left on "bought" has no stock,
+  so the Bill would refuse every burger.
+
 ADVANCED REPORTS RULE (owner's decision, 2026-12-15, 0355): the Insights page (the stock forecast, where to buy each
 product, the waste, each item's profit, the busy hours) is read by the owner and by staff with the advanced_reports
 permission (access_list id 23), and by nobody else. view_reports alone does not open it. Each of its functions

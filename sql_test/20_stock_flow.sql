@@ -42,7 +42,7 @@ SELECT test.eq((SELECT is_paid FROM public.invoice WHERE id_business = 1 AND id 
 -- list_stock: the Inventory table, sorted, counted and paged by the database (TABLE READ RULE, 0124)
 -- 55 more stock products, each with its own amount and cost, so a sort and a second page really have rows to order
 SELECT count(public.receive_stock(gen_random_uuid(),
-         (public.create_product(gen_random_uuid(), 1000, jsonb_build_object('en', 'Item ' || lpad(i::text, 2, '0'), 'ar', 'صنف ' || i, 'syr', '-', 'ku', '-'), 'kg', false) ->> 'id')::bigint,
+         test.bought(1000, jsonb_build_object('en', 'Item ' || lpad(i::text, 2, '0'), 'ar', 'صنف ' || i, 'syr', '-', 'ku', '-'), 'kg'),
          (i % 7) + 1, ((i * 37) % 50 + 1) * 1000, 'production'))
   FROM generate_series(1, 55) i;
 SELECT public.list_stock('all', '', 'name', false, 'en', 0) AS ls \gset
@@ -142,7 +142,7 @@ SELECT test.eq((SELECT count(*) FROM jsonb_array_elements(:'so'::jsonb -> 'rows'
   (SELECT id FROM public.product_finish_movement WHERE id_business = 1 AND (type = 'sold' OR id_reversed_movement IS NOT NULL))), 0::bigint,
   'no sale and no row that cancels one is listed');
 -- 55 bags of flour used one at a time: two pages, newest first, each bag once
-SELECT (public.create_product(gen_random_uuid(), 1000, '{"en": "Flour", "ar": "طحين", "syr": "-", "ku": "-"}'::jsonb, 'kg', false) ->> 'id')::bigint AS flour \gset
+SELECT test.bought(1000, '{"en": "Flour", "ar": "طحين", "syr": "-", "ku": "-"}'::jsonb, 'kg') AS flour \gset
 SELECT (public.receive_stock(gen_random_uuid(), :flour, 100, 50000, 'production') ->> 'id_product_finish')::bigint AS fb \gset
 SELECT count(public.record_consumption(gen_random_uuid(), :fb, 1)) FROM generate_series(1, 55);
 SELECT public.list_stock_outs(:flour, 0) AS so2 \gset

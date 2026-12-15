@@ -37,6 +37,9 @@ export type MenuData = { currency: { code: string }; sections: MenuSection[]; pr
 
 /** What the person chooses for a product (MINIMUM INPUT RULE: never a total, a business or a staff member). */
 export type ProductInput = { idMenu: number; name: LocalText; unit: Unit; isPrepared: boolean };
+/** A new product from the Menu page: always made by the business (MENU MAKES PREPARED RULE, 0357); a bought one comes in on
+ *  a supplier's paper (SuppliersDb.addInvoiceWithStock, receiveLines). */
+export type NewProduct = Omit<ProductInput, "isPrepared">;
 
 /** The Menu table's columns the database sorts by (list_menu_products, TABLE READ RULE); cost only for a login that may
  *  see kitchen costs. */
@@ -74,7 +77,7 @@ export interface MenuDb {
   /** Removes a section (soft delete). Errors: NOT_FOUND, NO_PERMISSION. */
   removeSection(section: MenuSection): Promise<void>;
   /** Errors: NOT_FOUND (the section was removed), INVALID_VALUE, NO_PERMISSION, SUBSCRIPTION_EXPIRED. Returns the id. */
-  addProduct(requestKey: string, product: ProductInput): Promise<number>;
+  addProduct(requestKey: string, product: NewProduct): Promise<number>;
   /** Errors: PRODUCT_LOCKED (unit or kind changed after stock, a cost or a sale), NOT_FOUND, INVALID_VALUE. */
   updateProduct(id: number, product: ProductInput & { isActive: boolean }): Promise<void>;
   /** Removes a product (soft delete: old bills keep it). Errors: PRODUCT_HAS_STOCK (some is left in stock: take it out first),
