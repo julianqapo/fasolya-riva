@@ -32,7 +32,7 @@
 --            (fn_take_online_debt_payment)
 -- CHECKS:    the try exists in that business (NOT_FOUND); an answer (INVALID_VALUE)
 -- RECORD:    the try's status and paid_at; the bill's payment row
--- CALLED BY: cloud/functions/payment-gateway (actions "start" on a failed start, "confirm") and cloud/functions/payment-sweep
+-- CALLED BY: cloud/functions/payment-gateway (action "confirm": only the provider's answer, owner 2026-12-15) and cloud/functions/payment-sweep
 --            (only paid answers, 0302), as the role fasolya_payments
 -- ACCESS:    granted only to fasolya_payments, never to logins (a login could mark its own try paid). SECURITY DEFINER,
 --            SET search_path = ''.

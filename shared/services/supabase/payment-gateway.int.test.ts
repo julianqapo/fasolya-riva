@@ -155,11 +155,15 @@ test("Sara pays: ZainCash's page, then Qi Card's; each tap gets back only its ow
   assert.deepEqual(await sara.table.confirmOnline(ADAM, Number(qi.id)), { status: "pending" });
   await finishTry(cloud.functionsDb, ADAM, Number(qi.id), false, "FAILED", "api");
 
-  // production: the test account is not used; the try ends at once, so the next tap is free
+  // production: the test account is not used. The try is left as it is (only the provider's answer ends a try, owner
+  // 2026-12-15): it has no page, so it holds the bill only its first minute (fn_online_payment_holds)
   const p = await ask(production(), saraToken, { action: "start", idBusiness: ADAM, choice: "custom", amount: 1000, requestKey: newRequestKey(),
     language: "en", provider: "zaincash" });
   assert.deepEqual(p, { status: 503, body: { code: "PAYMENTS_UNAVAILABLE" } });
-  assert.equal((await tries())[0].status, "failed", "the try production could not start is over");
+  const [none] = await tries();
+  assert.deepEqual([none.status, none.provider_ref], ["pending", null], "no provider answered: nothing marked");
+  await cloud.admin.query("UPDATE public.customer_online_payment SET created_at = now() - interval '2 minutes' WHERE id_business = $1 AND id = $2",
+    [ADAM, none.id]);   // its minute passes: it holds nothing, and Sara's next tap is free
 });
 
 /** The cloud functions' connection, with a database so slow that Qi Card's id is saved two minutes after the tap (time cannot
@@ -177,18 +181,49 @@ const slowSave: () => Db = () => ({
 
 // 0317. Before: the page was given however late, while the try had stopped holding the bill after its first minute, so Ali
 // could already be paying the same money; and a try whose start broke held the table 15 minutes.
-test("a payment page that would come over a minute late is not given: the try ends, and Sara's next tap pays", { skip }, async () => {
+test("a payment page that would come over a minute late is not given, and Sara's next tap pays", { skip }, async () => {
   const slow = paymentGateway({ db: slowSave(), url: cloud.url, anon: cloud.publishableKey, live: {}, testPayments: true });
   assert.deepEqual(await ask(slow, saraToken, { action: "start", idBusiness: ADAM, choice: "custom", amount: 1000, requestKey: newRequestKey(),
     language: "en", provider: "qicard" }), { status: 409, body: { code: "PAYMENT_TRY_FAILED" } }, "no Qi Card page for Sara");
   const [late] = await tries();
-  assert.deepEqual([late.provider, late.status, late.provider_ref], ["qicard", "failed", null], "the try ended, without Qi Card's id");
+  assert.deepEqual([late.provider, late.status, late.provider_ref], ["qicard", "pending", null],
+    "without Qi Card's id, and not marked: only the provider's answer ends a try; it no longer holds the bill");
   // the app makes a new tap after PAYMENT_TRY_FAILED: a new try, with Qi Card's own page
   const q = await sara.table.payOnline(ADAM, "custom", 1000, newRequestKey(), "en", "qicard");
   assert.ok(PAGE.qicard.test(q.redirectUrl), `Qi Card's own page: ${q.redirectUrl}`);
   const [next] = await tries();
   assert.notEqual(next.id, late.id);
   await finishTry(cloud.functionsDb, ADAM, Number(next.id), false, "FAILED", "api");
+});
+
+// Owner, 2026-12-15: only the provider's answer ends a try. Before, a failure of ours while starting marked the try failed,
+// even when the same tap's other request had just given Sara its page. Example: Sara taps Pay, the reply is slow, she taps
+// Try again; the first request opens Qi Card's page and she pays; the second cannot reach Qi Card and marks the try failed;
+// Qi Card's "paid" is then ignored, and the 1,000 never reaches table 7's bill.
+test("Try again beside the first tap: the second request's failure never ends the try the first gave a page", { skip }, async () => {
+  const paidBefore = (await bills.bill(bill)).paid;
+  const body = { action: "start", idBusiness: ADAM, choice: "custom", amount: 1000, requestKey: newRequestKey(), language: "en", provider: "qicard" };
+  let first: Awaited<ReturnType<typeof ask>> | undefined;
+  // the second request reads the try while it has no page yet; the first one (the same tap, the same try) then runs to the
+  // end and gives Sara Qi Card's page; the second one then fails on our side (production takes no test account)
+  const second = paymentGateway({ db: {
+    query: async (text, params) => {
+      const r = await cloud.functionsDb.query(text, params);
+      if (!first && text.includes("SELECT p.provider_ref, p.status, g.provider")) {
+        first = await ask(paymentGateway({ db: cloud.functionsDb, url: cloud.url, anon: cloud.publishableKey, live: {}, testPayments: true }), saraToken, body);
+      }
+      return r;
+    },
+    begin: (run) => cloud.functionsDb.begin(run),
+  }, url: cloud.url, anon: cloud.publishableKey, live: {}, testPayments: false });
+  assert.deepEqual(await ask(second, saraToken, body), { status: 503, body: { code: "PAYMENTS_UNAVAILABLE" } });
+  assert.equal(first?.status, 200);
+  assert.ok(PAGE.qicard.test(String(first?.body.redirect_url)), "the first request gave Sara Qi Card's page");
+  const [t] = await tries();
+  assert.deepEqual([t.status, !!t.provider_ref], ["pending", true], "the second request's failure changed nothing");
+  // Sara pays on that page: Qi Card's answer is recorded, and the bill shows it
+  assert.equal(await finishTry(cloud.functionsDb, ADAM, Number(t.id), true, "SUCCESS", "api"), "paid");
+  assert.equal((await bills.bill(bill)).paid - paidBefore, 1000, "table 7's bill shows Sara's 1,000");
 });
 
 test("the sweep asks the provider about a try left waiting, and writes what fails to the developer's log", { skip }, async () => {

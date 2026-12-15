@@ -203,7 +203,7 @@ SELECT is(public.fn_online_payments_waiting(901), 0, 'PO12 (M) a minute with no 
 SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :t12, 'zc-late')), 'PAYMENT_TRY_FAILED',
   'PO12 (R) the provider''s id comes after that minute: no page for c1');
 SELECT is((SELECT row(status, provider_ref)::text FROM public.customer_online_payment WHERE id = :t12), row('pending', NULL::text)::text,
-  'PO12 refused, nothing saved (the payment-gateway function then marks it failed)');
+  'PO12 refused, nothing saved (the try is left as it is: only the provider''s answer ends one)');
 SELECT is(pg_temp.direct(format('UPDATE public.customer_online_payment SET provider_ref = %L WHERE id_business = 901 AND id = %s', 'zc-late', :t12)),
   'PAYMENT_TRY_FAILED', 'PO12 (E) the id written straight into the table, past set_online_payment_ref: refused by the table');
 SELECT (atk.val(atk.cust(atk.c(5)), pg_temp.start('full')) ->> 'id')::bigint AS t13 \gset

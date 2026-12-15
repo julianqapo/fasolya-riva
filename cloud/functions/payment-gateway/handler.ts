@@ -94,21 +94,24 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
           if (row?.status === "failed" || row?.status === "cancelled") return reply(409, { code: "PAYMENT_TRY_FAILED" });
           if (!row || row.provider_ref || row.status !== "pending") return reply(409, { code: "PAYMENT_STARTED" });
           const provider = row.provider as ProviderName;
-          const fail = (reason: string) => asPayments((q) => q("SELECT public.finish_online_payment($1, $2, false, $3)", [ask.idBusiness, id, reason]));
+          // only the provider's answer ends a try (owner, 2026-12-15): a failure of ours below changes nothing on it. A try
+          // with no page stops holding its bill after a minute by itself (fn_online_payment_holds), so it needs no mark. Why:
+          // a "Try again" runs beside the first tap on the same try; its failed call to the provider marked failed the try
+          // the first tap had just given a page, and the customer's real payment never reached the bill
           const acc = await account(ask.idBusiness, provider);
           const base = serverOf(acc);
-          if (!acc || !base) { await fail(`${provider} is not set up`); return reply(503, { code: "PAYMENTS_UNAVAILABLE" }); }
+          if (!acc || !base) return reply(503, { code: "PAYMENTS_UNAVAILABLE" });
           const back = ask.action === "start" ? `${origin ?? SITE}/${slug}/table/?paid=${id}`
             : `${origin ?? SITE}/account?window=debts&place=${ask.idBusiness}&paid=${id}`;
           // no address for the provider's own "paid" notice (owner, 2026-12-13): this function answers only logins, so Qi Card's
           // notice was refused every time; the customer's way back and the payment sweep ask the provider themselves
           const z = await startPayment(acc, base, { idBusiness: ask.idBusiness, id, amount, language: ask.language, backUrl: back });
-          if (typeof z === "string") { await fail(z); return reply(502, { code: "GATEWAY_UNREACHABLE" }); }
+          if (typeof z === "string") return reply(502, { code: "GATEWAY_UNREACHABLE" });
           // a try over a minute old without its page no longer holds the bill (0317): someone else at the table may be paying
-          // the same money, so it gets no page; it ends, and the customer's next tap is a new try
+          // the same money, so it gets no page, and the customer's next tap is a new try
           const late = await asPayments((q) => q("SELECT public.set_online_payment_ref($1, $2, $3)", [ask.idBusiness, id, z.ref]))
             .then(() => false, (e) => { if (dbCode(e) === "PAYMENT_TRY_FAILED") return true; throw e; });
-          if (late) { await fail("no payment page within a minute"); return reply(409, { code: "PAYMENT_TRY_FAILED" }); }
+          if (late) return reply(409, { code: "PAYMENT_TRY_FAILED" });
           return reply(200, { id, amount, redirect_url: z.redirectUrl });
         }
         const mine = await asCaller<{ status: string; provider_ref: string | null; provider: ProviderName | null }>("my_online_payment",

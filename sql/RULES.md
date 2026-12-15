@@ -2086,7 +2086,8 @@ which never holds the money.
      Test payments only on the development project and the developer's computer (owner, 2026-12-13: "it should show only on
      development, not on production"): the payment-gateway cloud function tells them apart by the project's own address
      (testPaymentsAllowed), and on production never saves or checks a test account (TEST_PAYMENTS_OFF), nor starts or asks
-     about a payment with one (the customer gets PAYMENTS_UNAVAILABLE, the try ends at once); the sweep skips one. The
+     about a payment with one (the customer gets PAYMENTS_UNAVAILABLE; the try, with no page, holds the bill only its first
+     minute); the sweep skips one. The
      Settings page shows Test or Live only where test payments are taken; elsewhere every account is live.
      Why the function and not the table: hosted Supabase lets no migration set a database setting, so the database cannot
      tell the development project from production; the function is the only way a secret reaches a provider.
@@ -2110,7 +2111,12 @@ which never holds the money.
      reservation.paid shows a payment only after the PC takes it (every 20 seconds) and syncs. Example: Sara pays table 4's
      40,000; a few seconds later Ali's Pay full asked for 40,000 more. A try with no page
      after that minute gets none (set_online_payment_ref and the table's trg_online_payment_ref_in_time: PAYMENT_TRY_FAILED;
-     the payment-gateway function marks it failed, and the customer taps again). Why a minute: a start takes about 20
+     the customer taps again). Only the provider's answer ends a try, paid or failed (owner, 2026-12-15): a failure of the
+     payment-gateway function's own (the provider unreachable, no account, the page too late) leaves the try as it is, and
+     with no page it stops holding the bill after its minute. Why: a "Try again" runs beside the first tap on the same try;
+     its failed call marked failed the try the first tap had just given a page. Example: Sara pays 1,000 on Qi Card's page
+     from her first tap; her Try again cannot reach Qi Card and marked the try failed; Qi Card's "paid" was then ignored,
+     and the 1,000 never reached table 7's bill. Why a minute: a start takes about 20
      seconds, and a try whose start broke (a database error) held the table 15 minutes with nobody paying. Example: Sara's
      Pay full of 48,000 never reached Qi Card's page, and for 15 minutes Ali read "Someone at your table is paying right
      now". Why no page after it: Ali may then be paying the same 48,000, and both would pay. A tap's request key gives back only its own try (0314, REQUEST KEY RULE): the same key with another

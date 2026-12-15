@@ -10,7 +10,7 @@
 -- TABLES:    customer_online_payment (update)
 -- LOCKS:     the try (FOR UPDATE)
 -- CHECKS:    the try exists in that business, still pending, with no id yet (NOT_FOUND, INVALID_VALUE); still holding its bill,
---            under a minute old (PAYMENT_TRY_FAILED, fn_online_payment_holds, 0317: the function then marks it failed and the
+--            under a minute old (PAYMENT_TRY_FAILED, fn_online_payment_holds, 0317: the try is left as it is, holding nothing, and the
 --            customer gets no page); an id of 1 to 100 characters (INVALID_VALUE)
 --            Why: after that minute the try no longer holds the bill, so someone else at the table may be paying the same
 --            money. Example: a slow database saves Qi Card's id for Sara's 48,000 at 21:02; Ali started paying the 48,000 at
