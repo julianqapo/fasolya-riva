@@ -106,7 +106,8 @@ Customers → Edit, or choose another customer"; before, it said "removed"),
 DEBT_ALREADY_PAID, ALREADY_CANCELLED, RATE_MISSING, CURRENCY_INACTIVE (fixing a
 payment whose currency the owner has turned off: "turn it on again in Settings", 0260; why: it said "changed on another
 device" while the currency was only off. Example: Ahmed's $50 card payment, dollars off, fixed to cash), and the page's own
-AMOUNT_REQUIRED, ITEMS_REQUIRED, plus the shared ones; anything else UNKNOWN.
+AMOUNT_REQUIRED, ITEMS_REQUIRED, PRODUCT_REMOVED (items of a product removed since never come back, owner 2026-12-15: REMOVED
+PRODUCT RULE, 0346; Money back still works), plus the shared ones; anything else UNKNOWN.
 
 ## Known limits
 Only payments are fixed here; a debt on the wrong customer, a refund or a tip saved wrong are fixed by cancelling it on

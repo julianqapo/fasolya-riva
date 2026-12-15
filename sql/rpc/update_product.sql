@@ -10,11 +10,12 @@
 -- LOCKS:     business lock and staff row; the product FOR UPDATE, then its new section FOR SHARE
 -- CHECKS:    permission 'manage_menu'; product and section in this business, the section still in use unless it is the
 --            product's own (NOT_FOUND, 0123); a name of exactly the four languages, each text of at most 120 characters (INVALID_VALUE, fn_name_valid, 0193) filled in at least one language (NAME_REQUIRED); a removed
---            product is never brought back (INVALID_VALUE); PRODUCT_LOCKED (by trigger)
+--            product is never brought back (INVALID_VALUE); PRODUCT_LOCKED (by trigger); removed only with nothing left in
+--            stock (PRODUCT_HAS_STOCK, by trigger: REMOVED PRODUCT RULE, 0346)
 -- CALLED BY: menu page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, NAME_REQUIRED, PRODUCT_LOCKED
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, NAME_REQUIRED, PRODUCT_LOCKED, PRODUCT_HAS_STOCK
 
 CREATE FUNCTION public.update_product(p_id_product bigint, p_id_menu bigint, p_name jsonb, p_unit public.product_unit, p_is_prepared boolean,
   p_is_active boolean, p_is_deleted boolean)

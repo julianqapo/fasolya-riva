@@ -109,6 +109,8 @@ SELECT ok(atk.run(atk.owner(901), format('SELECT public.add_currency(%L, ''X'')'
   FROM unnest(ARRAY['usd', 'US', 'USDD', 'IQD', '12$']) v;
 
 -- G05: rows that were removed
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.record_write_off(gen_random_uuid(), %s, %s)$$, id, item_left), 'G05 setup: the cola left is written off (PRODUCT_HAS_STOCK)')
+  FROM public.product_finish WHERE id_business = 901 AND id_product = 5000 AND item_left > 0;
 SELECT atk.allowed(atk.owner(901), $$SELECT public.update_product(5000, 5000, '{"en":"Cola","ar":"-","syr":"-","ku":"-"}', 'piece', false, true, true)$$, 'G05 setup: remove the cola');
 SELECT ok(atk.run(atk.owner(901), 'SELECT public.send_order(gen_random_uuid(), 5000, ''[{"id_product":5000,"quantity":1}]'')') <> 'ok', 'G05 a removed product is not sold');
 SELECT ok(atk.run(atk.cust(atk.c(1)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5000,"quantity":1}]', 'takeaway', 5001, NULL)$$) <> 'ok',

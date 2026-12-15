@@ -145,6 +145,8 @@ SELECT count(*) AS logs FROM public.log WHERE id_business = 901 AND table_name =
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.set_product_barcode(%s, '6281234567890')$$, :saffron), 'IL06 allowed: the same code again');
 SELECT is((SELECT count(*) FROM public.log WHERE id_business = 901 AND table_name = 'product' AND record_id = :saffron), :logs::bigint, 'IL06 the same code writes no Log row');
 -- a removed product frees its code
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_write_off(gen_random_uuid(), %s, %s)$$, id, item_left), 'IL06 setup: the saffron left is written off (PRODUCT_HAS_STOCK)')
+  FROM public.product_finish WHERE id_business = 901 AND id_product = :saffron AND item_left > 0;
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.update_product(%s, 5000, '{"en":"Saffron","ar":"","syr":"","ku":""}', 'g', false, true, true)$$, :saffron),
   'IL06 setup: the saffron removed');
 SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.set_product_barcode(5000, '6281234567890')$$, 'IL06 allowed: the code of a removed product given to the cola');

@@ -18,7 +18,8 @@
 -- CALLED BY: bill screen (cancel_online_order and return_items cancel their lines themselves, through the same trigger)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Keyed (0251); without a key a second cancel finds the line cancelled.
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, LINE_ALREADY_CANCELLED, SPLIT_CHILD, BILL_CLOSED, REQUEST_KEY_REUSED
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, LINE_ALREADY_CANCELLED, SPLIT_CHILD, BILL_CLOSED, REQUEST_KEY_REUSED,
+--            PRODUCT_REMOVED (stock going back on a removed product, by trigger: REMOVED PRODUCT RULE, 0346)
 
 CREATE FUNCTION public.cancel_order_line(p_id_reservation_order bigint, p_is_wasted boolean, p_request_key uuid DEFAULT NULL)
 RETURNS jsonb

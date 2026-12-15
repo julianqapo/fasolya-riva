@@ -110,3 +110,5 @@ the supplier's refund on the invoice first (sql/RULES.md: INVOICE PAID ABOVE TOT
 the supplier owes us money we never asked back.
 SUPPLIER_REMOVED answers a correction, a delete or a return on a batch from a removed supplier: their invoices never change
 again (sql/RULES.md: REMOVED SUPPLIER RULE). Why: a corrected batch would make money owed to a supplier no screen shows.
+PRODUCT_REMOVED answers a stock out cancelled or a batch made or corrected up when the product was removed meanwhile on another
+tablet (sql/RULES.md: REMOVED PRODUCT RULE, 0346). Why: the units would be in stock where no screen shows them.

@@ -73,12 +73,16 @@ const RAISES = (fn: string) => [...readFileSync(fn.startsWith("trigger:") ? `sql
 // the money rows' drawer, tips and change checks: every page that saves or cancels money meets them
 const MONEY_TRIGGERS = ["trigger:fn_business_summary_no_negative_balance", "trigger:fn_business_summary_no_negative_tips",
   "trigger:fn_reservation_transaction_change_cash"];
+// stock going back on a removed product (REMOVED PRODUCT RULE, 0346): every page that cancels or brings back an item meets it
+const STOCK_TRIGGER = "trigger:fn_product_apply_item_left";
 for (const [page, fns] of [
   ["apps/staff/app/(restaurant)/bill/bill.logic.ts", ["send_order", "fn_place_order_line", "record_payment", "fn_take_payment", "close_bill",
-    "fn_close_debt", "fn_close_debts", "fn_refund_money", "cancel_transaction", ...MONEY_TRIGGERS]],
+    "fn_close_debt", "fn_close_debts", "fn_refund_money", "cancel_transaction", "cancel_order_line", STOCK_TRIGGER, ...MONEY_TRIGGERS]],
   ["apps/staff/app/(shared)/corrections/corrections.logic.ts", ["correct_transaction", "refund_bill", "return_items", "fn_money_back",
-    "fn_refund_money", ...MONEY_TRIGGERS]],
-  ["apps/staff/app/(shared)/online-orders/online-orders.logic.ts", ["approve_online_order_cloud", "fn_place_order_line"]],
+    "fn_refund_money", STOCK_TRIGGER, ...MONEY_TRIGGERS]],
+  ["apps/staff/app/(shared)/inventory/inventory.logic.ts", ["cancel_movement", "correct_batch", STOCK_TRIGGER]],
+  ["apps/staff/app/(shared)/menu/menu.logic.ts", ["update_product", "trigger:fn_product_removed_has_no_stock"]],
+  ["apps/staff/app/(shared)/online-orders/online-orders.logic.ts", ["approve_online_order_cloud", "fn_place_order_line", "cancel_online_order", STOCK_TRIGGER]],
 ] as const) {
   test(`${page}: every code ${fns.join(", ")} can raise has its words`, () => {
     const known = pages.find((p) => p.file === page)!.codes;

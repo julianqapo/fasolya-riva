@@ -19,7 +19,8 @@
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Keyed (0251).
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, ALREADY_CANCELLED, STATUS_ALREADY_CHANGED, NOTE_REQUIRED, REFUND_FIRST,
---            REQUEST_KEY_REUSED
+--            REQUEST_KEY_REUSED,
+--            PRODUCT_REMOVED (stock going back on a removed product, by trigger: REMOVED PRODUCT RULE, 0346)
 
 CREATE FUNCTION public.cancel_online_order(p_id_customer_order_tracking bigint, p_reason text, p_is_wasted boolean, p_request_key uuid DEFAULT NULL)
 RETURNS jsonb

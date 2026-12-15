@@ -3,12 +3,18 @@
 -- RUNS ON:  both
 -- PURPOSE:  Keeps product.item_left = the sum of its batches' item_left by adding each batch's change, so
 --           it costs the same with 3 batches or 3,000 and a product with no batch stays 0.
--- KIND:     COMPUTE
+--           REMOVED PRODUCT RULE (0346), second half: nothing puts stock back on a removed product. Every way in passes here
+--           (a batch received or made, a batch corrected up, a loss cancelled, a line cancelled, items brought back), so it is
+--           refused here once, with PRODUCT_REMOVED, and the whole action saves nothing. Stock going down is never refused.
+--           Let through: only the nightly recount (app.reconcile), which writes the true values whatever they are. Why: the
+--           units would be in stock where no screen shows them. Example: 10 broken cans are recorded, Cola is removed at 0,
+--           then the damage is cancelled: product.item_left 10 on a product nobody can see, sell or write off.
+-- KIND:     COMPUTE and GUARD
 -- ATTACHED: trg_product_finish_item_left_insert AFTER INSERT, trg_product_finish_item_left_delete AFTER
 --           DELETE, trg_product_finish_item_left_update AFTER UPDATE WHEN item_left changes, ON product_finish
 -- TABLES:   product (update)
 -- LOCKS:    the product row, by the one-statement UPDATE. Callers lock that product before any batch.
--- ERRORS:   none (the CHECK item_left >= 0 is the backstop).
+-- ERRORS:   PRODUCT_REMOVED (the CHECK item_left >= 0 is the backstop against going below 0).
 
 CREATE FUNCTION public.fn_product_apply_item_left()
 RETURNS trigger
@@ -19,12 +25,18 @@ AS $$
 DECLARE
   d numeric;
   r public.product_finish%ROWTYPE;
+  v_removed boolean;
 BEGIN
   IF TG_OP = 'INSERT' THEN d := NEW.item_left; r := NEW;
   ELSIF TG_OP = 'DELETE' THEN d := -OLD.item_left; r := OLD;
   ELSE d := NEW.item_left - OLD.item_left; r := NEW;
   END IF;
-  UPDATE public.product SET item_left = item_left + d WHERE id_business = r.id_business AND id = r.id_product;
+  UPDATE public.product SET item_left = item_left + d WHERE id_business = r.id_business AND id = r.id_product
+  RETURNING is_deleted INTO v_removed;
+  IF v_removed AND d > 0 AND COALESCE(pg_catalog.current_setting('app.reconcile', true), '') <> 'on' THEN
+    PERFORM public.fn_raise('PRODUCT_REMOVED', pg_catalog.format('product %s was removed; nothing goes back into its stock', r.id_product),
+      'product', r.id_product);
+  END IF;
   RETURN NULL;
 END
 $$;

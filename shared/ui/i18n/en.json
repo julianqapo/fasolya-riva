@@ -62,6 +62,7 @@
   "error.QUANTITY_DECIMALS": "A quantity can have at most 3 decimals. Check it and type it again.",
   "error.AMOUNT_DECIMALS": "An amount can have at most 3 decimals. Check it and type it again.",
   "error.NUMBER_TOO_BIG": "This number is too big. Check it and type it again.",
+  "error.PRODUCT_REMOVED": "This product was removed, so it can't go back into stock. Nothing was changed.",
   "theme": "Theme",
   "help.notes": "Good to know",
   "nav.menu": "Menu",

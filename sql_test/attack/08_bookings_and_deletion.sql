@@ -67,6 +67,8 @@ SELECT is(atk.run('{"role":"fasolya_api"}', x), c, 'L01 the function owner: ' ||
   ('DELETE FROM public.currency WHERE id_business = 901 AND id = 5000', 'BASE_CURRENCY_DELETE')) v(x, c);
 
 -- L02: removing what bills point to keeps the history
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.record_write_off(gen_random_uuid(), %s, %s)$$, id, item_left), 'L02 setup: the cola left is written off (PRODUCT_HAS_STOCK)')
+  FROM public.product_finish WHERE id_business = 901 AND id_product = 5000 AND item_left > 0;
 SELECT atk.allowed(atk.owner(901), $$SELECT public.update_product(5000, 5000, '{"en":"Cola","ar":"-","syr":"-","ku":"-"}', 'piece', false, false, true)$$, 'L02 remove the cola');
 SELECT is((SELECT count(*) FROM public.reservation_order WHERE id_business = 901 AND id_product = 5000), 2::bigint, 'L02 its two bill lines are still there');
 SELECT ok((SELECT is_deleted FROM public.product WHERE id_business = 901 AND id = 5000), 'L02 the product row is kept, marked removed');

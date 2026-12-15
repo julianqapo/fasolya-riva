@@ -71,7 +71,8 @@ even when the shop is offline; nothing touches money or stock until someone insi
   page, order 41 cancelled with its reply lost made the cancel of order 42 answer "already saved" while 42 was still on its way.
 - **Failures:** another tablet moved it first (STATUS_ALREADY_CHANGED), cancelled it first (ALREADY_CANCELLED) or it is
   gone (NOT_FOUND): a message and the
-  list refreshes; a step the order cannot take (STATUS_NOT_ALLOWED); no reason (NOTE_REQUIRED); TIMEOUT keeps the
+  list refreshes; an item's product was removed since, so the order can't be cancelled (PRODUCT_REMOVED, REMOVED PRODUCT RULE, 0346);
+  a step the order cannot take (STATUS_NOT_ALLOWED); no reason (NOTE_REQUIRED); TIMEOUT keeps the
   window and what was typed.
 
 ## Every failure, and what the page does (CLAUDE.md section 9)

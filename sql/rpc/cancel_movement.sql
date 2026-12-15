@@ -19,7 +19,8 @@
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Keyed (0248); without a key a second cancel finds the row cancelled.
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, ALREADY_A_REVERSAL, ALREADY_CANCELLED, MOVEMENT_LINKED, REQUEST_KEY_REUSED,
---            SUPPLIER_REMOVED (a return on an invoice of a removed supplier, by the table: 0259)
+--            SUPPLIER_REMOVED (a return on an invoice of a removed supplier, by the table: 0259),
+--            PRODUCT_REMOVED (stock going back on a removed product, by trigger: REMOVED PRODUCT RULE, 0346)
 
 CREATE FUNCTION public.cancel_movement(p_id_product_finish_movement bigint, p_note text DEFAULT NULL, p_request_key uuid DEFAULT NULL)
 RETURNS jsonb

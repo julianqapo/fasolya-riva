@@ -28,7 +28,8 @@
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, INSUFFICIENT_FUNDS,
 --            QUANTITY_DECIMALS, NUMBER_TOO_BIG (a quantity back, NUMBER LIMIT RULE, 0144), CUSTOMER_REMOVED (fn_money_back, 0252), BILL_CHANGED,
---            REFUND_MORE_THAN_PAID (fn_money_back, 0253)
+--            REFUND_MORE_THAN_PAID (fn_money_back, 0253),
+--            PRODUCT_REMOVED (stock going back on a removed product, by trigger: REMOVED PRODUCT RULE, 0346)
 
 CREATE FUNCTION public.return_items(p_request_key uuid, p_id_reservation bigint, p_items jsonb, p_back_to_stock boolean,
   p_refund_way public.payment_method, p_note text, p_debts jsonb DEFAULT NULL, p_refund_id_currency bigint DEFAULT NULL)

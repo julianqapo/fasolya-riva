@@ -95,6 +95,8 @@
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_product_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 --   trg_product_lock_fields  BEFORE UPDATE (unit or is_prepared changes) → triggers/fn_product_lock_fields.sql
+--   trg_product_removed_has_no_stock  BEFORE UPDATE WHEN is_deleted becomes true, skips sync pushes
+--                               → triggers/fn_product_removed_has_no_stock.sql (PRODUCT_HAS_STOCK, 0346)
 --   trg_product_menu_guard  BEFORE INSERT / UPDATE OF id_menu, name, skips sync pushes → triggers/fn_product_menu_guard.sql
 --                 (NAME FILLED RULE: NAME_REQUIRED; SECTION EMPTY RULE: an active product never in a removed section,
 --                 SECTION_REMOVED; 0123)
@@ -114,6 +116,8 @@
 --     product is an empty line on the bill and the kitchen ticket.
 --   An active product is never put in a removed section, new or moved (SECTION EMPTY RULE, trg_product_menu_guard, 0123).
 --   unit and is_prepared never change once it has stock, a cost or a sale (PRODUCT_LOCKED).
+--   Removed only with nothing left in stock (PRODUCT_HAS_STOCK), and nothing puts stock back on it afterwards (PRODUCT_REMOVED,
+--     fn_product_apply_item_left): sql/RULES.md REMOVED PRODUCT RULE, 0346.
 --   CHECK barcode empty or 3 to 64 letters, digits, dot, hyphen or underscore (product_barcode_format, 0323, NOT VALID: the
 --     column is new). Why: a code with spaces or a line break never matches the scanner's next read.
 --   UNIQUE (id_business, barcode) among the products in use (product_barcode_key, 0323). Why: one scan must name one

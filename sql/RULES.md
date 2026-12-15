@@ -3714,7 +3714,8 @@ ERROR LAYERS RULE (closed decision):
   batch), BATCH_BUSY (correct_batch: a sale used the batch at the same second; try again),
   BATCH_LOCKED and INVOICE_LOCKED (a saved batch's or invoice's fixed fields), CURRENCY_LOCKED
   and PRODUCT_LOCKED (a used currency's code, a used product's unit or
-  prepared flag), LINE_LOCKED (a saved order line's bill, product, quantity, prices or batch),
+  prepared flag), PRODUCT_HAS_STOCK and PRODUCT_REMOVED (removing a product with stock left; stock going back on a
+  removed one: REMOVED PRODUCT RULE), LINE_LOCKED (a saved order line's bill, product, quantity, prices or batch),
   ORDER_NOT_READY (close_bill on a takeaway or delivery order still 'preparing'),
   LINE_ALREADY_CANCELLED (cancel_order_line on a line that is already
   cancelled, REQUEST VALIDATION RULE), CUSTOMER_INACTIVE (a debt on an inactive or removed
@@ -5575,6 +5576,25 @@ money is open with them, in any currency, and a removed supplier's invoices neve
   is owed; the total drops by 400,000 and nobody can open the invoices to pay them. And without the
   second half, a tablet that still had a paid invoice of theirs open could record a refund of 50,000,
   so the business owes them again, out of sight.
+
+REMOVED PRODUCT RULE (closed decision, owner 2026-12-15; 0346): a product is removed only once nothing of
+it is left in stock, and nothing puts stock back on a removed product.
+  - The product table refuses a removal with PRODUCT_HAS_STOCK while product.item_left or any of its
+    batches is above 0 (trg_product_removed_has_no_stock, BEFORE UPDATE when is_deleted becomes true):
+    staff sell it, write it off, use it or send it back first. Expired units count too (EXPIRED STOCK RULE).
+  - Anything that would raise a removed product's stock is refused with PRODUCT_REMOVED and saves nothing,
+    in the one function every change of stock passes through (fn_product_apply_item_left): a batch
+    received, made or corrected up, a loss cancelled, an order line cancelled (put back or wasted), an
+    online order cancelled, items brought back. The owner's decision: blocked completely, also the money
+    back that goes with returned items; a removed product is never brought back (update_product).
+    Money alone can still go back with refund_bill.
+  - A dish made in the kitchen has no stock, so neither half touches it.
+  - Both skip sync pushes (the shop PC already checked it), and the second lets the nightly recount
+    through (app.reconcile). A product removed before 0346 with stock left stays as it was.
+  Why: a removed product leaves Inventory, so its units could no longer be written off or sent back and
+  their value vanished, while the supplier's invoice still counted them. Example: the owner removes Cola
+  with 10 cans left; or removes it at 0, and then the damage of 10 cans is cancelled: 10 cans in stock
+  that no screen shows.
 
 BEFORE INSERT on invoice_transaction,
 if v_type IN ('payment','refund','write_off') AND v_amount_inv > 0:
