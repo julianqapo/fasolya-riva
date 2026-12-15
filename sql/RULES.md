@@ -5584,6 +5584,8 @@ money is open with them, in any currency, and a removed supplier's invoices neve
     cancel, and a discount are refused by the rows themselves (fn_removed_supplier_stock_frozen), since the invoice guard
     sees only money. Example: 5 free crates added, or 10 crates corrected to 20 at the same total. Selling, using or writing
     off what their batches still hold goes on.
+  - Their own row neither (0351): a name or an email changed after the removal is refused (trg_supplier_removed_frozen);
+    removing them again changes nothing and answers as the first time.
   - All skip sync pushes (the shop PC already checked it) and the invoice guard lets only the nightly
     recount through (app.reconcile). A supplier removed before 0259 stays as it was.
   Why: a removed supplier leaves the Suppliers list and its "You owe" total, and their invoices can no

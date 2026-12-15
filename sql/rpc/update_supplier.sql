@@ -13,7 +13,8 @@
 -- CALLED BY: suppliers page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, EMAIL_TAKEN, SUPPLIER_OWED, SUPPLIER_OWES_US
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, EMAIL_TAKEN, SUPPLIER_OWED, SUPPLIER_OWES_US,
+--            SUPPLIER_REMOVED (a removed supplier's name or email changed, by trigger: 0351)
 
 CREATE FUNCTION public.update_supplier(p_id_supplier bigint, p_name text, p_email text, p_is_active boolean, p_is_deleted boolean)
 RETURNS jsonb

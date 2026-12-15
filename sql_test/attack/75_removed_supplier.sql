@@ -110,6 +110,13 @@ SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.delete_unused_bat
 SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.record_write_off(gen_random_uuid(), %s, 1)', :free), 'RS12 allowed: 1 of their crates written off');
 SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.send_order(gen_random_uuid(), 5000, '[{"id_product":5000,"quantity":12}]')$$, 'RS12 allowed: sold from their batches too');
 
-SELECT is(atk.drift(), '', 'RS01-RS12 every cache still matches its rows');
+-- RS13 their own row is frozen too (0351; saved before)
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.update_supplier(%s, 'Other Farms', NULL, true, true)$$, :fresh), 'SUPPLIER_REMOVED', 'RS13 renamed');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.update_supplier(%s, 'Fresh Farms', 'new@farm.io', true, true)$$, :fresh), 'SUPPLIER_REMOVED', 'RS13 another email');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.update_supplier(%s, 'Fresh Farms', NULL, true, false)$$, :fresh), 'INVALID_VALUE', 'RS13 brought back');
+SELECT is(pg_temp.direct(format('UPDATE public.supplier SET is_deleted = false, deleted_at = NULL WHERE id_business = 901 AND id = %s', :fresh)), 'SUPPLIER_REMOVED', 'RS13 brought back straight in the table');
+SELECT atk.allowed(atk.staff(901, 5003), pg_temp.remove(:fresh), 'RS13 allowed: removed again (Try again after a lost reply)');
+
+SELECT is(atk.drift(), '', 'RS01-RS13 every cache still matches its rows');
 SELECT * FROM finish();
 ROLLBACK;

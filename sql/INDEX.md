@@ -721,6 +721,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_staff_admin_update](triggers/fn_staff_admin_update.sql) — is_admin never changes, and the owner's row is never suspended or removed (OWNER ROW RULE)
 - [fn_supplier_create_business_supplier_summary](triggers/fn_supplier_create_business_supplier_summary.sql) — A new supplier gets one zero summary row per currency of the business
 - [fn_supplier_removed_owes_nothing](triggers/fn_supplier_removed_owes_nothing.sql) — guard: a supplier is removed only with no money open with them (SUPPLIER_OWED, SUPPLIER_OWES_US; REMOVED SUPPLIER RULE, 0259)
+- [fn_supplier_removed_frozen](triggers/fn_supplier_removed_frozen.sql) — guard: a removed supplier's own row never changes again (SUPPLIER_REMOVED; REMOVED SUPPLIER RULE, 0351)
 - [fn_removed_supplier_stock_frozen](triggers/fn_removed_supplier_stock_frozen.sql) — guard: a batch, a return or a discount on a removed supplier's invoice never changes, also when no money moves (SUPPLIER_REMOVED; REMOVED SUPPLIER RULE, 0348)
 - [fn_supplier_summary_recompute](triggers/fn_supplier_summary_recompute.sql) — Keeps what is owed to a supplier in one currency (business_supplier_summary) equal to the sum of its invoices' final_total − amount_paid, and the same at each invoice's own rate
 - [fn_business_location_near_city](triggers/fn_business_location_near_city.sql) — (cloud) a business's map point is at most 50 km from the city it chose (LOCATION_TOO_FAR, BUSINESS DIRECTORY RULE)
@@ -1083,3 +1084,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0348_removed_supplier_fully_frozen](migrations/0348_removed_supplier_fully_frozen.sql) — both: nothing on a removed supplier's invoice changes, also when no money moves (SUPPLIER_REMOVED), and stock or an invoice past the number limit answers NUMBER_TOO_BIG (inventory audit #8)
 - [0349_unit_cost_six_decimals](migrations/0349_unit_cost_six_decimals.sql) — both: UNIT COST RULE: the cost of one unit (product_finish.cost, cost_base, reservation_order.price_buy) keeps 6 decimals, every total still 3 (inventory audit #5)
 - [0350_expired_stock_shown](migrations/0350_expired_stock_shown.sql) — both: list_stock says how many of a product's units left are expired (EXPIRED STOCK RULE, inventory audit #4)
+- [0351_removed_supplier_row_frozen](migrations/0351_removed_supplier_row_frozen.sql) — both: a removed supplier's own row (name, email) never changes again (SUPPLIER_REMOVED, REMOVED SUPPLIER RULE)

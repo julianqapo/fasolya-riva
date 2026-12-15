@@ -33,6 +33,8 @@
 --   trg_supplier_create_business_supplier_summary  AFTER INSERT → triggers/fn_supplier_create_business_supplier_summary.sql
 --   trg_supplier_removed_owes_nothing  BEFORE UPDATE WHEN is_deleted becomes true, skips sync pushes
 --                               → triggers/fn_supplier_removed_owes_nothing.sql (SUPPLIER_OWED, SUPPLIER_OWES_US, 0259)
+--   trg_supplier_removed_frozen  BEFORE UPDATE of a removed supplier, skips sync pushes
+--                               → triggers/fn_supplier_removed_frozen.sql (SUPPLIER_REMOVED, 0351)
 -- FUNCTIONS:     rpc/create_supplier.sql, rpc/update_supplier.sql
 -- RULES:
 --   Active suppliers' emails are unique per business ignoring capitals (LOOK-ALIKE NAME RULE): the table refuses it
