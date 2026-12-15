@@ -104,6 +104,13 @@ export function formatNumber(value: number, language: Language, fractionDigits =
     .format(value);
 }
 
+/** A quantity with only the decimals it has (2, 2.5, 0.125), up to the 3 the database keeps. Why: a page that showed
+ *  quantities with none wrote 0.5 kg of nuts as "1" (Corrections, 2026-12-15). */
+export function formatQuantity(value: number, language: Language): string {
+  const places = Number.isInteger(value) ? 0 : Number.isInteger(value * 10) ? 1 : Number.isInteger(value * 100) ? 2 : 3;
+  return formatNumber(value, language, places);
+}
+
 /** A money amount always shows its currency (CLAUDE.md section 6, Multi-currency). Amounts are plain numbers, as typed
  *  (MONEY IS A NUMBER RULE): 1.5 USD is 1.5, 15000 IQD is 15000. A whole amount shows no decimals; one with a fraction
  *  shows 2 or 3 (1.50, 6,666.667), never more, since the database keeps 3. The currency code is isolated, so

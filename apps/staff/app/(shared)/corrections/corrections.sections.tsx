@@ -20,12 +20,13 @@ import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
-import { formatDateTime, formatMoney, formatNumber, isolate, parseAmount, type Language } from "@fasolya/ui/i18n";
+import { formatDateTime, formatMoney, formatNumber, formatQuantity, isolate, parseAmount, type Language } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import type { BillDetail, Currency } from "@fasolya/services/bills";
 import type { ClosedBill, ClosedPeriod, LatePayment } from "@fasolya/services/corrections";
 import { PAY_NAMES } from "@fasolya/services/settings";
 import { errorKey, fixable, type CorrectionsState } from "./corrections.logic.ts";
+import { backStep } from "./corrections.items.ts";
 import styles from "./corrections.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { BackLink } from "@fasolya/ui/components/BackLink";
@@ -177,7 +178,7 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
         {d && <>
           <div className={styles.sec}>{t("items")}</div>
           {d.lines.map((l) => (
-            <div key={l.id} className={styles.line}><span>{formatNumber(l.quantity, language)} × {isolate(pickText(l.name, language))}</span>
+            <div key={l.id} className={styles.line}><span>{formatQuantity(l.quantity, language)} × {isolate(pickText(l.name, language))}</span>
               <span className="numeric">{money(l.quantity * l.price)}</span></div>
           ))}
           {d.discount && <div className={styles.line}><span className={styles.subCell}>{t("discount")}</span><span className="numeric">−{money(d.total - d.finalTotal)}</span></div>}
@@ -292,11 +293,11 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
                 return (
                   <div key={l.id} className={styles.stepRow}>
                     <span className={styles.rowText}><span>{isolate(pickText(l.name, language))}</span>
-                      <span className={styles.subCell}>{t("of_n", { n: formatNumber(l.quantity, language) })}</span></span>
+                      <span className={styles.subCell}>{t("of_n", { n: formatQuantity(l.quantity, language) })}</span></span>
                     <span className={styles.stepper}>
-                      <Button touch={touch} data-help="items-count" aria-label={t("less")} disabled={n <= 0} onClick={() => s.setBack(l.id, n - 1)}><Icon icon={Minus} /></Button>
-                      <b className={`numeric ${styles.count}`}>{formatNumber(n, language)}</b>
-                      <Button touch={touch} data-help="items-count" aria-label={t("more_one")} disabled={n >= l.quantity} onClick={() => s.setBack(l.id, n + 1)}><Icon icon={Plus} /></Button>
+                      <Button touch={touch} data-help="items-count" aria-label={t("less")} disabled={n <= 0} onClick={() => s.setBack(l.id, backStep(n, l.quantity, -1))}><Icon icon={Minus} /></Button>
+                      <b className={`numeric ${styles.count}`}>{formatQuantity(n, language)}</b>
+                      <Button touch={touch} data-help="items-count" aria-label={t("more_one")} disabled={n >= l.quantity} onClick={() => s.setBack(l.id, backStep(n, l.quantity, 1))}><Icon icon={Plus} /></Button>
                     </span>
                   </div>
                 );

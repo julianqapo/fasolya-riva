@@ -60,7 +60,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     was removed" (CUSTOMER_REMOVED, 0252), and so does Fix a payment on their debt. Why: what goes back comes off what was
     forgiven, which a removed customer's debt can no longer change; before 0252 it showed "Something went wrong".
   - Items back: a −/+ count per item (never more than sold), "Can be sold again" (off: counted as damaged), how the money
-    goes back (return_items).
+    goes back (return_items). An item sold by weight shows its own decimals (0.5, 1.5, 0.125: the shared `formatQuantity`),
+    and + adds one at a time up to what was sold, so its last step is what is left (`corrections.items.ts`, 2026-12-15).
+    Why: + always added 1 and the count had no decimals, so 0.5 kg of nuts showed "1", + sent 1 (refused, INVALID_VALUE),
+    and 1.5 kg went 1 → 2: it could never be given back whole. Example: 1.5 kg goes 0 → 1 → 1.5, and − goes 1.5 → 0.5 → 0.
   - Money back and Items back also ask "Given back in": the currency, when the business uses more than one (owner,
     2026-12-09; REFUND CURRENCY RULE, 0276). The amount stays in the base currency; the database turns it into that
     currency at the owner's rate (never less, in steps of 0.01), cash comes out of that currency's drawer

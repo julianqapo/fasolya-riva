@@ -13,7 +13,7 @@ import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
-import { formatDateTime, formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
+import { formatDateTime, formatMoney, formatNumber, formatQuantity, type Language } from "@fasolya/ui/i18n";
 import type { Currency } from "@fasolya/services/bills";
 import { DETAIL_PAGE, isLow, type StockItem } from "@fasolya/services/inventory";
 import { pickText } from "@fasolya/services/text";
@@ -26,9 +26,8 @@ import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField"
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: InventoryState; touch: boolean };
 export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, language) : "");
-/** A quantity with only the decimals it has (2, 2.5, 0.125), up to the 3 the database keeps. */
-const places = (n: number) => (Number.isInteger(n) ? 0 : Number.isInteger(n * 10) ? 1 : Number.isInteger(n * 100) ? 2 : 3);
-export const qty = (n: number, language: Language) => formatNumber(n, language, places(n));
+/** A quantity with only the decimals it has (2, 2.5, 0.125): the shared formatQuantity. */
+export const qty = formatQuantity;
 
 /** All, In stock and Out in the top bar, each with its count. */
 export function FilterStrip({ t, language, s }: Omit<P, "touch">) {

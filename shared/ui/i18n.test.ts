@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createTranslator, applyLanguage, parseAmount, parseQuantity, amountText, groupAmount, ungroupAmount, formatMoney, roundMoney, formatNumber, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
+import { createTranslator, applyLanguage, parseAmount, parseQuantity, amountText, groupAmount, ungroupAmount, formatMoney, roundMoney, formatNumber, formatQuantity, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
 
 test("Arabic is the default; ar, syr and ku are right to left, en left to right", () => {
   assert.equal(DEFAULT_LANGUAGE, "ar");
@@ -125,4 +125,12 @@ test("a typed amount shows its thousands marks, so 15000 and 15.000 never look a
   assert.equal(groupAmount("١٥٠٠٠"), "١٥٠٠٠");                   // other digits are left as typed; parseAmount reads them
   assert.equal(ungroupAmount("1,234,567.5"), "1234567.5");
   for (const typed of ["15000", "15.000", "1234567.5", "0.5"]) assert.equal(parseAmount(groupAmount(typed)), parseAmount(typed));
+});
+
+test("a quantity shows only the decimals it has, up to 3: 0.5 kg is never written \"1\"", () => {
+  assert.equal(formatQuantity(2, "en"), "2");
+  assert.equal(formatQuantity(0.5, "en"), "0.5");
+  assert.equal(formatQuantity(1.25, "en"), "1.25");
+  assert.equal(formatQuantity(0.125, "en"), "0.125");
+  assert.equal(formatQuantity(1500.5, "en"), "1,500.5");
 });
