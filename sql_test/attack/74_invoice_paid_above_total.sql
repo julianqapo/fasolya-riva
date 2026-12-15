@@ -90,6 +90,28 @@ SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_r
   ->> 'id_product_finish')::bigint AS ubatch \gset
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.delete_unused_batch(%s)$$, :ubatch), 'IV09 allowed: nothing was paid on it');
 
-SELECT is(atk.drift(), '', 'IV00-IV09 every cache still matches its rows');
+-- IV10 (0341) paid in advance above its goods: a fix that raises the total is saved; one that lowers it is still refused.
+-- Fails before 0341: correct_batch and set_discount refused any change while the invoice was paid above its total.
+SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.create_invoice(gen_random_uuid(), 5000, 5000)$$) ->> 'id_invoice')::bigint AS ahead \gset
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_invoice_payment(gen_random_uuid(), %s, 'payment', 500000, 5000, 'card')$$, :ahead),
+  'IV10 500,000 paid to Abu Ali before the goods');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.set_discount(NULL, %s, 'percent', 10)$$, :ahead),
+  'IV10 a 10% discount agreed before the goods');
+SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 100, 400000, 'purchase', %s)$$, :ahead))
+  ->> 'id_product_finish')::bigint AS aheadbatch \gset
+SELECT is((SELECT ARRAY[final_total, amount_paid] FROM public.invoice WHERE id_business = 901 AND id = :ahead), ARRAY[360000, 500000]::numeric[],
+  'IV10 100 crates of 400,000 less 10%: 360,000 on 500,000 paid');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.correct_batch(%s, 110, 440000, 'it was 110 crates')$$, :aheadbatch),
+  'IV10 allowed: the batch fixed up to 110 crates (440,000)');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.set_discount(NULL, %s, 'percent', 5)$$, :ahead),
+  'IV10 allowed: the discount fixed down to 5%');
+SELECT is((SELECT ARRAY[final_total, amount_paid] FROM public.invoice WHERE id_business = 901 AND id = :ahead), ARRAY[418000, 500000]::numeric[],
+  'IV10 the invoice is 418,000 on 500,000 paid (the supplier owes 82,000 back)');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.correct_batch(%s, 100, 400000, 'typed wrong')$$, :aheadbatch),
+  'OVERPAY', 'IV10 the batch fixed down: its total goes further below what was paid');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.set_discount(NULL, %s, 'percent', 20)$$, :ahead),
+  'OVERPAY', 'IV10 a bigger discount: its total goes further below what was paid');
+
+SELECT is(atk.drift(), '', 'IV00-IV10 every cache still matches its rows');
 SELECT * FROM finish();
 ROLLBACK;

@@ -4,14 +4,15 @@
 -- PURPOSE:   Sets the one discount of a bill (permission 'corrections', 0262) or of a supplier invoice
 --            (permission 'receive_stock'): adds it or changes it. The totals follow by trigger. On a closed
 --            bill it fails at the end (BILL_CLOSED): money back after closing is refund_bill. On an invoice
---            it is refused when the invoice would then be paid more than its new total (OVERPAY).
+--            it is refused when it lowers the invoice's total below what is paid on it (OVERPAY, by the table: INVOICE
+--            PAID ABOVE TOTAL RULE, 0254); a smaller discount on an invoice paid above its total is saved (0341).
 -- INPUTS:    exactly one of the bill and the invoice; 'amount' (how much off, as typed) or 'percent' (above 0, at most 100; 12.5 is 12.5%)
 -- OUTPUT:    {"id": the discount row}
 -- TABLES:    reservation or invoice (lock), reservation_discount or invoice_discount (upsert), log
 -- LOCKS:     business lock and staff row; the bill or the invoice FOR UPDATE; the one-discount UNIQUE rule
 -- CHECKS:    one target (INVALID_VALUE); it is in this business (NOT_FOUND); value > 0 (NEGATIVE_VALUE), a
---            percent at most 100 (INVALID_VALUE); a bill still open (BILL_CLOSED, CLOSED BILL RULE); an invoice not
---            overpaid after it (OVERPAY)
+--            percent at most 100 (INVALID_VALUE); a bill still open (BILL_CLOSED, CLOSED BILL RULE); an invoice's total
+--            not lowered below what is paid (OVERPAY, by the table)
 -- CALLED BY: bill and invoice screens
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
@@ -23,7 +24,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; v_id bigint; v_paid numeric; v_final numeric; v_closed boolean;
+DECLARE l record; v_id bigint; v_closed boolean;
 BEGIN
   IF (p_id_reservation IS NULL) = (p_id_invoice IS NULL) OR p_type IS NULL THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'give exactly one bill or invoice, and a type', NULL, NULL);
@@ -60,11 +61,6 @@ BEGIN
     VALUES (l.o_id_business, p_id_invoice, p_type, p_value)
     ON CONFLICT (id_business, id_invoice) DO UPDATE SET type = EXCLUDED.type, value = EXCLUDED.value
     RETURNING id INTO v_id;
-    SELECT amount_paid, final_total INTO v_paid, v_final FROM public.invoice WHERE id_business = l.o_id_business AND id = p_id_invoice;
-    IF v_paid > v_final THEN
-      PERFORM public.fn_raise('OVERPAY', pg_catalog.format('invoice %s would be paid %s on a total of %s; record the supplier''s refund first',
-        p_id_invoice, v_paid, v_final), 'invoice', p_id_invoice);
-    END IF;
     PERFORM public.fn_log(l.o_id_business, 'invoice_discount', v_id, 'update',
       pg_catalog.jsonb_build_object('type', p_type, 'value', p_value, 'id_invoice', p_id_invoice), l.o_id_staff, NULL);
   END IF;

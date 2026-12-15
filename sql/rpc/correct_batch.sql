@@ -12,7 +12,9 @@
 --            product FOR UPDATE, then the batch FOR UPDATE (bill → product → batch); its invoice by the batch's trigger
 -- CHECKS:    permission 'receive_stock'; batch in this business (NOT_FOUND); quantity > 0, total >= 0 (NEGATIVE_VALUE);
 --            not smaller than what already left it (BATCH_TOO_SMALL); no new bill used it meanwhile (BATCH_BUSY);
---            its invoice not paid above its new total (OVERPAY)
+--            its invoice's total not lowered below what is paid on it (OVERPAY, by the table: INVOICE PAID ABOVE TOTAL
+--            RULE, 0254). A total that goes up is saved even on an invoice paid above it (0341). Why: paid in advance,
+--            500,000 on 100 crates of 400,000, the fix to 110 crates (440,000) was refused as "paid too much".
 -- CALLED BY: stock page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Not keyed: running it twice with the same values changes nothing more.
@@ -25,7 +27,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; b public.product_finish%ROWTYPE; v_bills bigint[]; v_prod bigint; v_moved numeric; v_paid numeric; v_final numeric;
+DECLARE l record; b public.product_finish%ROWTYPE; v_bills bigint[]; v_prod bigint; v_moved numeric;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('receive_stock');
   SELECT pg_catalog.array_agg(DISTINCT id_reservation ORDER BY id_reservation) INTO v_bills FROM public.reservation_order
@@ -57,13 +59,6 @@ BEGIN
   PERFORM pg_catalog.set_config('app.correct_batch', 'on', true);
   -- its triggers derive cost and cost_base from the total (BATCH TOTAL RULE) and redo item_left and the invoice
   UPDATE public.product_finish SET quantity = p_quantity, total_cost = p_total_cost WHERE id_business = l.o_id_business AND id = p_id_product_finish;
-  IF b.id_invoice IS NOT NULL THEN
-    SELECT amount_paid, final_total INTO v_paid, v_final FROM public.invoice WHERE id_business = l.o_id_business AND id = b.id_invoice;
-    IF v_paid > v_final THEN
-      PERFORM public.fn_raise('OVERPAY', 'the invoice would be paid more than its new total; record the supplier''s refund first',
-        'invoice', b.id_invoice);
-    END IF;
-  END IF;
   UPDATE public.reservation_order ro SET price_buy = pf.cost_base, updated_at = pg_catalog.now()
     FROM public.product_finish pf
    WHERE ro.id_business = l.o_id_business AND ro.id_product_finish = p_id_product_finish

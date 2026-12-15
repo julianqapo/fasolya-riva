@@ -5529,7 +5529,11 @@ the true values whatever they are).
   down until the refund, not even by deleting or returning its last batch. Why: "no goods
   left" cannot tell money paid before the goods came from money paid for goods that were then
   deleted, and Abu Ali's invoice above has exactly one batch. A total that only goes up (goods
-  received below what was paid in advance, PAYING A SUPPLIER IN ADVANCE) is never refused.
+  received below what was paid in advance, PAYING A SUPPLIER IN ADVANCE) is never refused, and
+  the table is the only check: correct_batch and set_discount have none of their own (0341).
+  Why: their own check refused every change while the invoice was paid above its total, even
+  one that raised it. Example: 500,000 paid to Abu Ali in advance, 100 crates of 400,000
+  arrive; fixing them to 110 crates (440,000) was refused as "paid too much".
 
 REMOVED SUPPLIER RULE (closed decision, owner 2026-12-09; 0259): a supplier is removed only once no
 money is open with them, in any currency, and a removed supplier's invoices never change again.
