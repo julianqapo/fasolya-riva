@@ -42,6 +42,12 @@ export function supabaseReports(client: SupabaseClient, onLoginGone: (code: stri
         suppliersOwed: owed === null ? null : new Set(owed.map((x) => x.id_supplier)).size, customersOwing: owing,
       };
     },
+    async owed() {
+      const [{ base }, r] = await Promise.all([currencies(), call<{ suppliers: { due: number | string; overdue_due: number | string; overdue: number } | null;
+        customers: { owed: number | string; customers: number; bills: number } | null }>("read_owed", {})]);
+      return { base, suppliers: r.suppliers && { due: Number(r.suppliers.due), overdueDue: Number(r.suppliers.overdue_due), overdue: r.suppliers.overdue },
+        customers: r.customers && { owed: Number(r.customers.owed), customers: r.customers.customers, bills: r.customers.bills } };
+    },
     async months(q) {
       const [{ of }, r] = await Promise.all([currencies(), call<{ rows: { period_month: string; id_currency: number; balance: number | string;
         debt: number | string; tips: number | string; customer_debt: number | string }[]; total: number }>("list_month_ends",

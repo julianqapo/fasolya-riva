@@ -3,7 +3,8 @@
 What it is for: the Reports page's figures (`ReportsDb.load(from)`): sales of the bills closed since `from`, counted by
 report_period_sales (how many, the total, the discounts; the bills stay in the database; never profit: COST READ RULE),
 business_summary per currency, and how many suppliers and customers are owed; `months` (the month-end table:
-list_month_ends, 50 a page, sorted and counted by the database, TABLE READ RULE).
+list_month_ends, 50 a page, sorted and counted by the database, TABLE READ RULE); `owed` (read_owed, 0354: the Dashboard's two cards, what is owed to suppliers with what is late, and by
+customers with how many unpaid bills, each null when the login may not see it).
 
 `supabase/reports.ts`, tested on real rows in `supabase/reports.int.test.ts`: on the development database Riva's waiter sells
 a dish with a discount for cash and closes a bill opened by mistake, and the owner puts a dish on a customer's tab; the

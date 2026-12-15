@@ -21,7 +21,7 @@ Built:
 - [Set up this shop PC](staff/setup/README.md) — on a new shop PC: a staff member asks for it, the owner approves it, the business is copied; then the login
 - [Page not found](staff/unknown-address/README.md) — an address on fasolya.com that is no Fasolya app: the address typed and a link to fasolya.com
 - [Bill](staff/(restaurant)/bill/README.md) — one bill: dishes tapped in the menu beside it and sent to the kitchen in one go, cancel an item, discount, payments with a number pad, closing (pay, debt, write-off), printing the bill or receipt again
-- [Dashboard](staff/(restaurant)/dashboard/README.md) — today at a glance as cards (sales, floor, kitchen, online orders, latest changes), each opening its page (the restaurant's home)
+- [Dashboard](staff/(restaurant)/dashboard/README.md) — today at a glance as cards (sales, owed to suppliers, owed by customers, floor, kitchen, online orders, latest changes), each opening its page (the restaurant's home)
 - [Kitchen](staff/(restaurant)/kitchen/README.md) — every dish still to cook, a ticket per table, oldest first; tap a dish or All ready
 - [Floor](staff/(restaurant)/floor/README.md) (Wants bill, Reserved, Move) — every table and takeaway bill as a card; tap to open or continue a bill; add or change a table in a window
 - [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live; follow approved ones to delivered or cancel them (dev database)

@@ -5,18 +5,25 @@ after login and on `/` (owner's decision, 2026-11-27), and it is first in the me
 
 - Who sees it: everyone; each card shows only what the login may read. A card the database refuses says why (for
   example "no permission") and never stops the other cards.
-- Data: no service of its own: it reuses `reports.load(today)` (sales), `bills.floor` and `bills.kitchen`,
+- Data: no service of its own: it reuses `reports.load(today)` (sales), `reports.owed` (both money cards, one read), `bills.floor` and `bills.kitchen`,
   `onlineOrders.listWaiting`, `logs.list(today, 4)`. The floor, kitchen and online orders stay live
-  (Realtime); sales and the latest changes reload by themselves every minute. Why no Refresh button: the design
+  (Realtime); sales, what is owed and the latest changes reload by themselves every minute. Why no Refresh button: the design
   has none, and a number that updates itself is never stale by forgetting to tap.
 
 ## The cards (as designed in `parked/apple-design/studio.html`, owner 2026-11-27)
 Each card: a small grey title with its icon and a › at its end, one big number, two lines (a label and its value); tapped,
 it opens its page. Why the ›: nothing showed the cards could be tapped (owner, 2026-12-07).
 - Sales today: the total (a refund made today on an older bill counts today, as a minus: REFUND DAY RULE); Bills,
-  Discounts → Reports. Twice as wide as the others, its total the page's one large figure
+  Discounts → Reports. Its total is the page's one large figure
   (owner, 2026-12-07, unslop pass). Why: equal cards said every number matters as much; today's sales is the one
   the owner opens the page for.
+- You owe suppliers (owner, 2026-12-15): what is owed over all their invoices, the same total as under the Suppliers table;
+  Overdue in red (what the invoices past their due day still owe) and Late invoices → Suppliers. Why: payments were
+  forgotten. Example: an invoice of 400,000 IQD due yesterday (invoice.due_date) shows as Overdue today; one with no due
+  day is owed, never late.
+- Customers owe you (owner, 2026-12-15): what every customer still owes, Unpaid bills (closed on debt, something still owed)
+  and how many customers → Customers.
+  Each of the two is refused alone for a login that may not see it (read_owed, 0354), as its own page would be.
 - Floor: "3 of 16 open" (the word says what is counted, as "2 dishes" and "3 waiting" do: a bare "1 of 1" told a waiter nothing; 2026-12-11); Tables open, Wants bill → Floor. Both lines count tables only (owner, 2026-12-06): counting
   takeaways too showed "Wants bill 8" beside "Tables open 1".
 - Kitchen: "10 dishes" waiting; Tickets, Oldest (minutes) → Kitchen.
@@ -29,14 +36,15 @@ it opens its page. Why the ›: nothing showed the cards could be tapped (owner,
   the first of their changes in a row, and a closed bill reads "Closed a bill: Payment" (shared log-words `closesBill`)
   (owner, 2026-12-07, unslop pass). Why: "riva ·" on every line hid what changed, and "Changed a bill: Closed by, Closed"
   named two fields instead of what happened.
-The cash in the drawer and what customers and suppliers owe are on Reports. (Replaced: nine cards, with those three.)
+The cash in the drawer is on Reports.
 What is out or low is on Inventory, not here (owner, 2026-12-15: "we don't need that card, it should be somewhere else").
 Why: the Stock card read every product and every batch each minute for three numbers, and past 1,000 batches with stock it
 only showed an error. Example: a shop with 1,200 live batches (product_finish.item_left above 0) saw no number at all.
 
 ## Each device
-The four cards with no empty place (owner, 2026-12-06): one row on a large screen (Sales over two of five columns), Sales
-beside Floor over Kitchen beside Online orders on a tablet, Sales across the width, Floor beside Kitchen and Online orders across the width on a phone (2026-12-15); the latest changes always across the width, under them. Why: a card alone on its
+The six cards with no empty place (owner, 2026-12-06), three to a row on a large screen and a tablet: the money (Sales, You
+owe suppliers, Customers owe you) above the work (Floor, Kitchen, Online orders); on a phone Sales and Online orders across the
+width, the others two by two (2026-12-15); the latest changes always across the width, under them. Why: a card alone on its
 row left empty places beside it, and half the screen was empty. The big number stays on one line.
 
 ## Known limit

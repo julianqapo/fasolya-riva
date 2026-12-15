@@ -327,6 +327,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_sale_reasons](rpc/fn_sale_reasons.sql) — why a product cannot be sold now: no_price, no_cost, no_stock (0305)
 - [list_customers](rpc/list_customers.sql) — the Customers table: customers (all, owing, switched off) sorted, searched, counted and paged by the database, 50 a page, for those the customer list's read policy lets in (TABLE READ RULE)
 - [list_suppliers](rpc/list_suppliers.sql) — the Suppliers table: suppliers sorted, searched, counted and paged by the database, 50 a page, what is owed and the invoices only for the money permissions (TABLE READ RULE)
+- [read_owed](rpc/read_owed.sql) — the Dashboard's two money cards: owed to suppliers with what is late, and owed by customers with how many unpaid bills, each part only for those who may see it (0354)
 - [list_expenses](rpc/list_expenses.sql) — the Expenses table: expenses sorted, counted and paged by the database, 50 a page, cancelled ones marked, this month's total, for those expenditure's read policy lets in (TABLE READ RULE)
 - [list_logs](rpc/list_logs.sql) — the Change history table: log rows of today, 7 or 30 days, everyone's or one person's, sorted, counted and paged by the database, 50 a page, as the LOG READ RULE allows (TABLE READ RULE)
 - [list_month_ends](rpc/list_month_ends.sql) — the Reports month-end table: one row per month and currency, sorted, counted and paged by the database, 50 a page, for the owner and view_reports (TABLE READ RULE)
@@ -1088,3 +1089,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0351_removed_supplier_row_frozen](migrations/0351_removed_supplier_row_frozen.sql) — both: a removed supplier's own row (name, email) never changes again (SUPPLIER_REMOVED, REMOVED SUPPLIER RULE)
 - [0352_product_on_open_bill_stays](migrations/0352_product_on_open_bill_stays.sql) — both: a product sold from stock is not removed while it is on an open bill (PRODUCT_ON_OPEN_BILL, REMOVED PRODUCT RULE)
 - [0353_low_stock_limit](migrations/0353_low_stock_limit.sql) — both: LOW STOCK RULE: product.low_stock_limit, set per product by set_low_stock_limit, marks it Low at that many left
+- [0354_read_owed](migrations/0354_read_owed.sql) — both: read_owed, what the business owes its suppliers (and how much is late) and what customers owe it, for the Dashboard

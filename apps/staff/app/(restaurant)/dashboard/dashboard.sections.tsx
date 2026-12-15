@@ -1,12 +1,12 @@
 // apps/staff/app/(restaurant)/dashboard/dashboard.sections.tsx — the Dashboard's cards, as designed in
-// parked/apple-design/studio.html (owner, 2026-11-27): sales today, the Floor, the Kitchen, and online orders, each a
+// parked/apple-design/studio.html (owner, 2026-11-27): sales today, what you owe suppliers, what customers owe you, the Floor, the Kitchen, and online orders, each a
 // small white card with its icon and title, one big number and two lines under it; and the latest changes across the
 // width. Each card shows its own loading or its own reason, and opens its page. Reads only. Props in, callbacks out.
 import { businessZone } from "@fasolya/services/zone";
 import type { ReactNode } from "react";
 import { m } from "motion/react";
 import type { LucideIcon } from "lucide-react";
-import { ChefHat, ChevronRight, History, LayoutGrid, ShoppingBag, TrendingUp } from "lucide-react";
+import { ChefHat, ChevronRight, History, LayoutGrid, ShoppingBag, TrendingUp, Truck, Users } from "lucide-react";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { changeAbout, sentence } from "@fasolya/ui/log-words";
@@ -52,14 +52,23 @@ export function Cards({ t, language, s }: Omit<P, "touch">) {
     const x = changeAbout(t, action, d, (name) => pickText(name as Parameters<typeof pickText>[0], language));
     return x ? `: ${isolate(x)}` : "";
   };
-  // the four cards in one grid, and the latest changes under them taking the rest of the height (owner, 2026-12-06)
+  // the six cards in one grid, and the latest changes under them taking the rest of the height (owner, 2026-12-06)
   return (
     <>
     <div className={styles.grid}>
       <Card {...c} index={0} part={s.sales} icon={TrendingUp} title={t("sales")} href="/reports/">
         {(d) => <Big value={money(d.sales.total, d.base, language)} lines={[[t("bills"), n(d.sales.bills)], [t("discounts"), money(d.sales.discounts, d.base, language)]]} />}
       </Card>
-      <Card {...c} index={1} part={s.floor} icon={LayoutGrid} title={t("floor")} href="/floor/">
+      {/* what must be paid, and what is late of it in red (owner, 2026-12-15: "we need to make payments and we forgot") */}
+      <Card {...c} index={1} part={s.suppliers} icon={Truck} title={t("owe_suppliers")} href="/suppliers/">
+        {({ base, x }) => <Big value={money(x.due, base, language)}
+          lines={[[t("overdue"), x.overdueDue > 0 ? <b className={styles.late}>{money(x.overdueDue, base, language)}</b> : money(0, base, language)],
+            [t("overdue_invoices"), n(x.overdue)]]} />}
+      </Card>
+      <Card {...c} index={2} part={s.customers} icon={Users} title={t("customers_owe")} href="/customers/">
+        {({ base, x }) => <Big value={money(x.owed, base, language)} lines={[[t("unpaid_bills"), n(x.bills)], [t("customers"), n(x.customers)]]} />}
+      </Card>
+      <Card {...c} index={3} part={s.floor} icon={LayoutGrid} title={t("floor")} href="/floor/">
         {(d) => {
           const open = d.bills.filter((b) => b.idPlace !== null).length;
           return <Big value={t("of", { n: n(open), all: n(d.places.length) })}
@@ -68,14 +77,14 @@ export function Cards({ t, language, s }: Omit<P, "touch">) {
           // "8 tables want the bill" while 1 table was open
         }}
       </Card>
-      <Card {...c} index={2} part={s.kitchen} icon={ChefHat} title={t("kitchen")} href="/kitchen/">
+      <Card {...c} index={4} part={s.kitchen} icon={ChefHat} title={t("kitchen")} href="/kitchen/">
         {(d) => {
           const oldest = d.reduce((o, l) => Math.min(o, l.createdAt.getTime()), Infinity);
           return <Big value={t("dishes", { n: n(d.reduce((x, l) => x + l.quantity, 0)) })}
             lines={[[t("tickets"), n(new Set(d.map((l) => l.idBill)).size)], [t("oldest"), Number.isFinite(oldest) ? elapsed(minutes(oldest, s.now), t, language) : "—"]]} />;
         }}
       </Card>
-      <Card {...c} index={3} part={s.orders} icon={ShoppingBag} title={t("online")} href="/online-orders/">
+      <Card {...c} index={5} part={s.orders} icon={ShoppingBag} title={t("online")} href="/online-orders/">
         {(d) => {
           const oldest = d.orders.reduce((o, x) => Math.min(o, x.createdAt.getTime()), Infinity);
           return <Big value={t("waiting", { n: n(d.orders.length) })}
@@ -83,7 +92,7 @@ export function Cards({ t, language, s }: Omit<P, "touch">) {
         }}
       </Card>
     </div>
-      <Card {...c} index={4} part={s.latest} icon={History} title={t("latest")} href="/logs/" wide>
+      <Card {...c} index={6} part={s.latest} icon={History} title={t("latest")} href="/logs/" wide>
         {/* nothing changed today: the same centred icon and line as every page's empty list (STRICT SCREEN RULES 23, 28);
             a grey line in the card's top corner left the rest of the card an empty box */}
         {(d) => d.length === 0 ? <span className={styles.empty}><Icon icon={History} /><span>{t("latest_none")}</span></span> : (

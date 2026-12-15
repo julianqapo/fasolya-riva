@@ -156,6 +156,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('list_products_on_sale', '', NULL),   -- the Bill's menu: what can be sold now (0305)
   ('list_customers', 'p_filter:choice p_search:text p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0131)
   ('list_suppliers', 'p_search:text p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0132)
+  ('read_owed', '', NULL),   -- the Dashboard's two money cards (0354)
   ('list_expenses', 'p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0133)
   ('list_logs', 'p_period:choice p_id_staff:row p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0134)
   ('list_month_ends', 'p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0135)

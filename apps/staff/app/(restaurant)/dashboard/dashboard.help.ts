@@ -21,5 +21,5 @@ export const dashboardHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("open", 2), q("fresh", 3)],
+  questions: [q("open", 2), q("pay", 2), q("fresh", 3)],
 };
