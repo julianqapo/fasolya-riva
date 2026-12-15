@@ -77,7 +77,8 @@ export interface MenuDb {
   addProduct(requestKey: string, product: ProductInput): Promise<number>;
   /** Errors: PRODUCT_LOCKED (unit or kind changed after stock, a cost or a sale), NOT_FOUND, INVALID_VALUE. */
   updateProduct(id: number, product: ProductInput & { isActive: boolean }): Promise<void>;
-  /** Removes a product (soft delete: old bills keep it). Errors: PRODUCT_HAS_STOCK (some is left in stock: take it out first). */
+  /** Removes a product (soft delete: old bills keep it). Errors: PRODUCT_HAS_STOCK (some is left in stock: take it out first),
+   *  PRODUCT_ON_OPEN_BILL (sold from stock and on an open bill). */
   removeProduct(product: MenuProduct): Promise<void>;
   /** Errors: NEGATIVE_VALUE, NOT_FOUND. Lines already on bills keep their price. */
   setPrice(id: number, price: number): Promise<void>;

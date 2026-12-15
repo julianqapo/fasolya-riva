@@ -686,7 +686,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_booking_guard](triggers/fn_booking_guard.sql) — only a pending booking changes; no cancel while its deposit bill is open (DATABASE IS THE GATE RULE)
 - [fn_menu_guard](triggers/fn_menu_guard.sql) — a section has a name and is removed only when it holds no active product (NAME FILLED RULE, SECTION EMPTY RULE)
 - [fn_product_menu_guard](triggers/fn_product_menu_guard.sql) — a product has a name and is never put in a removed section (NAME FILLED RULE, SECTION EMPTY RULE)
-- [fn_product_removed_has_no_stock](triggers/fn_product_removed_has_no_stock.sql) — guard: a product is removed only with nothing left in stock (PRODUCT_HAS_STOCK; REMOVED PRODUCT RULE, 0346)
+- [fn_product_removed_has_no_stock](triggers/fn_product_removed_has_no_stock.sql) — guard: a product is removed only with nothing left in stock (PRODUCT_HAS_STOCK; REMOVED PRODUCT RULE, 0346); nor while it is on an open bill (PRODUCT_ON_OPEN_BILL, 0352)
 - [fn_reservation_place_available](triggers/fn_reservation_place_available.sql) — an open bill only on an available place (DATABASE IS THE GATE RULE)
 - [fn_reservation_clear_bill_request](triggers/fn_reservation_clear_bill_request.sql) — "Wants bill" ends by itself once the bill is paid in full or closed
 - [fn_reservation_print_wait](triggers/fn_reservation_print_wait.sql) — the bill waits for the bills printer when asked for, the receipt when it closes; not on the cloud copy of a hybrid business (BILL PRINT RULE)
@@ -1085,3 +1085,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0349_unit_cost_six_decimals](migrations/0349_unit_cost_six_decimals.sql) — both: UNIT COST RULE: the cost of one unit (product_finish.cost, cost_base, reservation_order.price_buy) keeps 6 decimals, every total still 3 (inventory audit #5)
 - [0350_expired_stock_shown](migrations/0350_expired_stock_shown.sql) — both: list_stock says how many of a product's units left are expired (EXPIRED STOCK RULE, inventory audit #4)
 - [0351_removed_supplier_row_frozen](migrations/0351_removed_supplier_row_frozen.sql) — both: a removed supplier's own row (name, email) never changes again (SUPPLIER_REMOVED, REMOVED SUPPLIER RULE)
+- [0352_product_on_open_bill_stays](migrations/0352_product_on_open_bill_stays.sql) — both: a product sold from stock is not removed while it is on an open bill (PRODUCT_ON_OPEN_BILL, REMOVED PRODUCT RULE)

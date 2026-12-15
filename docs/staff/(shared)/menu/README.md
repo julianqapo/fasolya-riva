@@ -100,6 +100,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 ## Answers
 NAME_REQUIRED (checked before sending, and by the database), SECTION_REQUIRED, PRICE_INVALID, COST_INVALID, PRICE_KEEP
 (checked before sending), SECTION_NOT_EMPTY, SECTION_REMOVED (a section removed on another device), PRODUCT_LOCKED,
+PRODUCT_ON_OPEN_BILL (a product sold from stock stays while it is on an open bill, since it could not be taken off afterwards: 0352),
 PRODUCT_HAS_STOCK (a product is removed only with nothing left in stock: "take it out first" in Inventory; REMOVED PRODUCT RULE,
 0346. Why: its units vanished from Inventory while the supplier's invoice still counted them),
 NOT_FOUND (removed on another device: the menu refreshes), NEGATIVE_VALUE, INVALID_VALUE, NO_PERMISSION,

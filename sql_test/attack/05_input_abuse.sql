@@ -109,6 +109,9 @@ SELECT ok(atk.run(atk.owner(901), format('SELECT public.add_currency(%L, ''X'')'
   FROM unnest(ARRAY['usd', 'US', 'USDD', 'IQD', '12$']) v;
 
 -- G05: rows that were removed
+SELECT atk.allowed(atk.owner(901), format('SELECT public.cancel_order_line(%s, true)', o.id), 'setup: the cola taken off open bill ' || o.id_reservation || ' (PRODUCT_ON_OPEN_BILL)')
+  FROM public.reservation_order o JOIN public.reservation r ON r.id_business = o.id_business AND r.id = o.id_reservation
+ WHERE o.id_business = 901 AND o.id_product = 5000 AND o.parent_order_id IS NULL AND NOT o.is_deleted AND NOT r.is_discharged;
 SELECT atk.allowed(atk.owner(901), format($$SELECT public.record_write_off(gen_random_uuid(), %s, %s)$$, id, item_left), 'G05 setup: the cola left is written off (PRODUCT_HAS_STOCK)')
   FROM public.product_finish WHERE id_business = 901 AND id_product = 5000 AND item_left > 0;
 SELECT atk.allowed(atk.owner(901), $$SELECT public.update_product(5000, 5000, '{"en":"Cola","ar":"-","syr":"-","ku":"-"}', 'piece', false, true, true)$$, 'G05 setup: remove the cola');

@@ -3724,7 +3724,7 @@ ERROR LAYERS RULE (closed decision):
   batch), BATCH_BUSY (correct_batch: a sale used the batch at the same second; try again),
   BATCH_LOCKED and INVOICE_LOCKED (a saved batch's or invoice's fixed fields), CURRENCY_LOCKED
   and PRODUCT_LOCKED (a used currency's code, a used product's unit or
-  prepared flag), PRODUCT_HAS_STOCK and PRODUCT_REMOVED (removing a product with stock left; stock going back on a
+  prepared flag), PRODUCT_HAS_STOCK, PRODUCT_ON_OPEN_BILL and PRODUCT_REMOVED (removing a product with stock left or on an open bill; stock going back on a
   removed one: REMOVED PRODUCT RULE), LINE_LOCKED (a saved order line's bill, product, quantity, prices or batch),
   ORDER_NOT_READY (close_bill on a takeaway or delivery order still 'preparing'),
   LINE_ALREADY_CANCELLED (cancel_order_line on a line that is already
@@ -5599,6 +5599,8 @@ it is left in stock, and nothing puts stock back on a removed product.
   - The product table refuses a removal with PRODUCT_HAS_STOCK while product.item_left or any of its
     batches is above 0 (trg_product_removed_has_no_stock, BEFORE UPDATE when is_deleted becomes true):
     staff sell it, write it off, use it or send it back first. Expired units count too (EXPIRED STOCK RULE).
+  - Nor while a product sold from stock is on an open bill (PRODUCT_ON_OPEN_BILL, 0352): the line could never be
+    cancelled afterwards. Example: the last cola is on table 4 and Cola is removed.
   - Anything that would raise a removed product's stock is refused with PRODUCT_REMOVED and saves nothing,
     in the one function every change of stock passes through (fn_product_apply_item_left): a batch
     received, made or corrected up, a loss cancelled, an order line cancelled (put back or wasted), an

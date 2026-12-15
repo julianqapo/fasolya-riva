@@ -49,7 +49,14 @@ SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_damage(ge
 SELECT (SELECT max(id) FROM public.product_finish_movement WHERE id_business = 901 AND type = 'damaged') AS loss,
        (SELECT id FROM public.reservation_order WHERE id_business = 901 AND id_reservation = 5000 AND NOT is_deleted) AS open_line,
        (SELECT id FROM public.reservation_order WHERE id_business = 901 AND id_reservation = 5001 AND NOT is_deleted) AS sold_line \gset
-SELECT atk.allowed(atk.staff(901, 5003), pg_temp.remove(5000), 'RP05 allowed: removed with nothing left');
+-- RP04 refused since 0352: none left, but one is on open bill 5000 (the owner too, and straight in the table)
+SELECT atk.refused(atk.staff(901, 5003), pg_temp.remove(5000), 'PRODUCT_ON_OPEN_BILL', 'RP04 Cola removed while its last can is on an open bill');
+SELECT is(pg_temp.direct('UPDATE public.product SET is_deleted = true, deleted_at = now() WHERE id_business = 901 AND id = 5000'),
+  'PRODUCT_ON_OPEN_BILL', 'RP04 the same written straight into the product table');
+-- RP05-RP08 run on a product removed before 0352, still on an open bill
+ALTER TABLE public.product DISABLE TRIGGER trg_product_removed_has_no_stock;
+SELECT atk.allowed(atk.staff(901, 5003), pg_temp.remove(5000), 'RP05 setup: removed as before 0352');
+ALTER TABLE public.product ENABLE TRIGGER trg_product_removed_has_no_stock;
 SELECT is((SELECT is_deleted AND item_left = 0 FROM public.product WHERE id_business = 901 AND id = 5000), true, 'RP05 Cola is removed at 0');
 
 -- RP05 refused, nothing saved: a loss cancelled, with and without a key
@@ -86,5 +93,15 @@ SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.cancel_order_line
 -- RP11 another business's cola with the same id is untouched (BUSINESS ISOLATION)
 SELECT atk.allowed(atk.staff(902, 5003), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 1, 750, 'production')$$, 'RP11 allowed: 902''s cola still takes stock');
 SELECT is((SELECT is_deleted FROM public.product WHERE id_business = 902 AND id = 5000), false, 'RP11 902''s cola is still on its menu');
+
+-- RP12 (0352) in 903: refused while on two open bills; allowed once it is off one and the other is closed
+SELECT atk.allowed(atk.staff(903, 5003), format($$SELECT public.record_damage(gen_random_uuid(), %s, %s)$$, id, item_left), 'RP12 setup: none left')
+  FROM public.product_finish WHERE id_business = 903 AND id_product = 5000 AND item_left > 0;
+SELECT atk.allowed(atk.staff(903, 5003), format('SELECT public.cancel_order_line(%s, true)', id), 'RP12 setup: off bill 5000, wasted')
+  FROM public.reservation_order WHERE id_business = 903 AND id_reservation = 5000;
+SELECT atk.refused(atk.staff(903, 5003), pg_temp.remove(5000), 'PRODUCT_ON_OPEN_BILL', 'RP12 still on open bill 5001');
+SELECT atk.allowed(atk.staff(903, 5003), $$SELECT public.record_payment(gen_random_uuid(), 5001, 1500, 5000, 'cash')$$, 'RP12 setup: bill 5001 paid');
+SELECT atk.allowed(atk.staff(903, 5003), $$SELECT public.close_bill(gen_random_uuid(), 5001)$$, 'RP12 setup: bill 5001 closed');
+SELECT atk.allowed(atk.staff(903, 5003), pg_temp.remove(5000), 'RP12 allowed: on no open bill and none left');
 SELECT * FROM finish();
 ROLLBACK;

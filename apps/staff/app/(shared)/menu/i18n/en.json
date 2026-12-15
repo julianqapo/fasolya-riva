@@ -62,6 +62,7 @@
   "error.PRICE_KEEP": "A price can be changed but not emptied. To stop selling, turn off Sold now.",
   "error.PRODUCT_LOCKED": "It has been sold or stocked, so its kind and unit stay. Change the other fields only.",
   "error.PRODUCT_HAS_STOCK": "There is still some in stock. In Inventory, take it out first (used, expired, damaged or sent back), then remove it.",
+  "error.PRODUCT_ON_OPEN_BILL": "It is on an open bill. Close that bill or take it off first, then remove it.",
   "error.NOT_FOUND": "Someone removed it on another device. The menu has been refreshed.",
   "error.NEGATIVE_VALUE": "A price or cost is 0 or more.",
   "error.INVALID_VALUE": "Something in the form is not allowed. Check it and try again.",

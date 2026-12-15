@@ -22,6 +22,9 @@ SELECT atk.refused(atk.staff(901, 5001), $$SELECT public.set_product_description
 SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.set_product_description(5001, '{"en":"x"}')$$, 'NO_PERMISSION', 'D22 a customer');
 SELECT atk.refused(atk.anon(), $$SELECT public.set_product_description(5001, '{"en":"x"}')$$, '42501', 'D22 not signed in (not granted to anon)');
 SELECT atk.refused(atk.staff(902, 5003), $$SELECT public.set_product_description(999999, '{"en":"x"}')$$, 'NOT_FOUND', 'D22 a product that does not exist');
+SELECT atk.allowed(atk.owner(902), format('SELECT public.cancel_order_line(%s, true)', o.id), 'setup: the cola taken off open bill ' || o.id_reservation || ' (PRODUCT_ON_OPEN_BILL)')
+  FROM public.reservation_order o JOIN public.reservation r ON r.id_business = o.id_business AND r.id = o.id_reservation
+ WHERE o.id_business = 902 AND o.id_product = 5000 AND o.parent_order_id IS NULL AND NOT o.is_deleted AND NOT r.is_discharged;
 SELECT atk.allowed(atk.owner(902), format($$SELECT public.record_write_off(gen_random_uuid(), %s, %s)$$, id, item_left), 'D22 setup: the cola left is written off (PRODUCT_HAS_STOCK)')
   FROM public.product_finish WHERE id_business = 902 AND id_product = 5000 AND item_left > 0;
 UPDATE public.product SET is_deleted = true, deleted_at = now() WHERE id_business = 902 AND id = 5000;
