@@ -222,6 +222,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('insight_waste', 'p_from:choice p_sort:choice p_descending:choice p_language:choice p_offset:count', NULL),
   ('insight_profit', 'p_from:choice p_sort:choice p_descending:choice p_language:choice p_offset:count', NULL),
   ('insight_busy_hours', 'p_from:choice', NULL),
+  ('insight_shopping_list', 'p_days:choice', NULL),   -- 7 or 30 (0347)
   ('insight_suppliers', 'p_filter:choice p_sort:choice p_descending:choice p_language:choice p_offset:count', NULL),
   ('get_sync_checksum', 'p_table:server p_columns:server', NULL),
   ('request_owner_pos_password', 'p_password:text', NULL),   -- the owner's new shop PC password, from the cloud (0174)

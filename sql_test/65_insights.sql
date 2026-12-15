@@ -206,6 +206,21 @@ SELECT test.eq((SELECT count(*) FROM jsonb_array_elements(public.insight_supplie
                  WHERE (r ->> 'id')::bigint = :p4), 1::bigint, 'suppliers: and under "price raised"');
 SELECT test.eq((SELECT count(*) FROM jsonb_array_elements(public.insight_suppliers('all', 'name', false, 'en', 0) -> 'rows') r
                  WHERE (r ->> 'id')::bigint IN (:p1, :p3)), 0::bigint, 'suppliers: a product last bought over a year ago is not compared');
+-- the shopping list: P1 bought again, 10 from Baghdad Drinks at 420; for 30 days it needs 300 − (160 − 70 expiring) = 210
+SELECT public.receive_stock(gen_random_uuid(), :p1, 10, 10 * 420, 'purchase', :inv_b);
+SELECT public.insight_shopping_list(30) AS shop \gset
+SELECT test.eq((SELECT (x ->> 'quantity')::numeric FROM jsonb_array_elements(:'shop'::jsonb -> 'suppliers') s, jsonb_array_elements(s -> 'lines') x
+                 WHERE (s ->> 'id_supplier')::bigint = :sup_b AND (x ->> 'id')::bigint = :p1), 210::numeric,
+  'shopping list: 210 of P1 from Baghdad Drinks, its cheapest supplier');
+SELECT test.eq((SELECT (x ->> 'total')::numeric FROM jsonb_array_elements(:'shop'::jsonb -> 'suppliers') s, jsonb_array_elements(s -> 'lines') x
+                 WHERE (x ->> 'id')::bigint = :p1), 88200::numeric, 'shopping list: 210 × 420');
+SELECT test.eq((:'shop'::jsonb ->> 'total')::numeric, (SELECT sum((s ->> 'total')::numeric) FROM jsonb_array_elements(:'shop'::jsonb -> 'suppliers') s),
+  'shopping list: the total is the suppliers'' totals');
+SELECT test.eq((SELECT count(*) FROM jsonb_array_elements(:'shop'::jsonb -> 'unassigned') x WHERE (x ->> 'id')::bigint IN (:p4, :p5)), 0::bigint,
+  'shopping list: nothing without a forecast');
+SELECT test.eq((SELECT count(*) FROM jsonb_array_elements(public.insight_shopping_list(7) -> 'suppliers') s, jsonb_array_elements(s -> 'lines') x
+                 WHERE (x ->> 'id')::bigint = :p1), 0::bigint, 'shopping list: for 7 days P1 has enough');
+SELECT test.expect_error($$SELECT public.insight_shopping_list(14)$$, 'INVALID_VALUE');
 -- a supplier no longer used is never the one to buy from
 SELECT public.update_supplier(:sup_b, 'Baghdad Drinks', NULL, false, false);
 SELECT r AS s4b FROM jsonb_array_elements(public.insight_suppliers('all', 'name', false, 'en', 0) -> 'rows') r WHERE (r ->> 'id')::bigint = :p4 \gset

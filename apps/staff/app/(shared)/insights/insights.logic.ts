@@ -1,5 +1,5 @@
 // apps/staff/app/(shared)/insights/insights.logic.ts — the Insights page's state (0346, ADVANCED REPORTS RULE): the tab
-// picked (Forecast, Suppliers, Waste, Profit, Busy hours), the period of the three tabs that have one, the suppliers'
+// picked (Forecast, Shopping list, Suppliers, Waste, Profit, Busy hours), the period of the three tabs that have one, the suppliers'
 // filter, and each tab's table loaded 50 at a time and sorted by the column tapped (the database sorts, counts and pages:
 // TABLE READ RULE). Reads only, through useServices(). No JSX.
 "use client";
@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import { periodStart, type Period } from "@fasolya/services/period";
-import type { BusyHours, ForecastPage, Language, ProfitPage, SupplierFilter, SupplierPage, WastePage } from "@fasolya/services/insights";
+import type { BusyHours, ForecastPage, Language, ProfitPage, ShoppingList, SupplierFilter, SupplierPage, WastePage } from "@fasolya/services/insights";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { joinPage, readKeeping } from "@fasolya/ui/table-pages";
 import { insightsHelp } from "./insights.help.ts";
@@ -20,12 +20,14 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 const KNOWN = ["NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
-export type Tab = "forecast" | "suppliers" | "waste" | "profit" | "busy";
-export const TABS: Tab[] = ["forecast", "suppliers", "waste", "profit", "busy"];
+export type Tab = "forecast" | "shopping" | "suppliers" | "waste" | "profit" | "busy";
+export const TABS: Tab[] = ["forecast", "shopping", "suppliers", "waste", "profit", "busy"];
+/** The tabs that are not a table: the shopping list (grouped by supplier) and the busy-hours grid. */
+export const isTable = (t: Tab): t is TableTab => t !== "busy" && t !== "shopping";
 /** The tabs that count a period; the forecast and the suppliers look at what the database holds now. */
 export const hasPeriod = (t: Tab) => t === "waste" || t === "profit" || t === "busy";
 /** Each table's first order, its arrow shown from the first load: what needs the owner's eye first. */
-const FIRST: Record<Exclude<Tab, "busy">, Sort> = {
+const FIRST: Record<TableTab, Sort> = {
   forecast: { by: "buy_week", descending: true }, suppliers: { by: "saving_month", descending: true },
   waste: { by: "cost", descending: true }, profit: { by: "profit", descending: true },
 };
@@ -50,6 +52,8 @@ export function useInsights(t: T, language: Language) {
   const [held, setPage] = useState<{ tab: Tab; p: Pages[TableTab] } | null>(null);
   const page = held && held.tab === tab ? held.p : null;
   const [busy, setBusy] = useState<BusyHours | null>(null);
+  const [days, setDays] = useState<7 | 30>(7);
+  const [shopping, setShopping] = useState<ShoppingList | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [moreError, setMoreError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -57,7 +61,7 @@ export function useInsights(t: T, language: Language) {
 
   useEffect(() => { void db.insights.baseCurrency().then(setCurrency, () => setCurrency(null)); }, [db]);
 
-  const sort = tab === "busy" ? null : sorts[tab];
+  const sort = isTable(tab) ? sorts[tab] : null;
   const ask = useCallback((offset: number): Promise<Pages[TableTab]> => {
     const from = periodStart(period);
     const q = { descending: sort?.descending ?? true, language, offset };
@@ -71,20 +75,25 @@ export function useInsights(t: T, language: Language) {
   // quiet: read again with the rows kept on screen until the new ones come (on-return.ts); a failed quiet read keeps them
   const load = useCallback(async (quiet = false) => {
     const n = ++asked.current;
-    if (!quiet) { setLoadError(null); setMoreError(null); setPage(null); setBusy(null); }
+    if (!quiet) { setLoadError(null); setMoreError(null); setPage(null); setBusy(null); setShopping(null); }
     try {
       if (tab === "busy") {
         const b = await withTimeout(db.insights.busyHours(periodStart(period)));
         if (n === asked.current) { setBusy(b); setLoadError(null); }
         return;
       }
+      if (tab === "shopping") {
+        const l = await withTimeout(db.insights.shoppingList(days));
+        if (n === asked.current) { setShopping(l); setLoadError(null); }
+        return;
+      }
       // as many rows as the screen held, read again in place, each row once (readKeeping); the first read starts at 0
       const p = quiet ? await readKeeping(ask, page?.rows.length ?? 0) : await ask(0);
       if (n === asked.current) { setPage({ tab, p }); setLoadError(null); }
     } catch (e) { if (n === asked.current && !quiet) setLoadError(errorKey(errorCode(e))); }
-  }, [db, tab, period, ask, page?.rows.length]);
+  }, [db, tab, period, days, ask, page?.rows.length]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a new tab, period, filter or sort starts again from the top
-  useEffect(() => { void load(); }, [ask, tab]);
+  useEffect(() => { void load(); }, [ask, tab, days]);
 
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
@@ -100,16 +109,16 @@ export function useInsights(t: T, language: Language) {
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
   useOnReturn(() => { void load(true); });
-  const setSort = useCallback((s: Sort) => { if (tab !== "busy") setSorts((x) => ({ ...x, [tab]: s })); }, [tab]);
+  const setSort = useCallback((s: Sort) => { if (isTable(tab)) setSorts((x) => ({ ...x, [tab]: s })); }, [tab]);
   return {
-    tab, setTab, period, setPeriod, filter, setFilter, currency, sort, setSort,
+    tab, setTab, period, setPeriod, filter, setFilter, days, setDays, currency, sort, setSort,
     // each tab reads only its own page: the one loaded belongs to the tab on screen (a new tab clears it first)
     forecast: tab === "forecast" ? (page as ForecastPage | null) : null,
     suppliers: tab === "suppliers" ? (page as SupplierPage | null) : null,
     waste: tab === "waste" ? (page as WastePage | null) : null,
     profit: tab === "profit" ? (page as ProfitPage | null) : null,
-    busy,
-    loading: loadError === null && (tab === "busy" ? busy === null : page === null), loadError, retry: () => void load(),
+    busy, shopping: tab === "shopping" ? shopping : null,
+    loading: loadError === null && (tab === "busy" ? busy === null : tab === "shopping" ? shopping === null : page === null), loadError, retry: () => void load(),
     paging: { loaded: page?.rows.length ?? 0, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
   };
 }

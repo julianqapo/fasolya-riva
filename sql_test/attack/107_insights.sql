@@ -13,7 +13,8 @@ INSERT INTO reads VALUES
   ('insight_waste',      $$SELECT public.insight_waste(now() - interval '30 days', 'cost', true, 'en', 0)$$),
   ('insight_profit',     $$SELECT public.insight_profit(now() - interval '30 days', 'profit', true, 'en', 0)$$),
   ('insight_busy_hours', $$SELECT public.insight_busy_hours(now() - interval '30 days')$$),
-  ('insight_suppliers',  $$SELECT public.insight_suppliers('all', 'name', false, 'en', 0)$$);
+  ('insight_suppliers',  $$SELECT public.insight_suppliers('all', 'name', false, 'en', 0)$$),
+  ('insight_shopping_list', $$SELECT public.insight_shopping_list(30)$$);
 
 -- IN01 who may read: the waiter, a staff member with no permission, view_reports alone, a suspended login, a customer and a
 -- visitor are refused; the owner and advanced_reports read
@@ -78,7 +79,10 @@ SELECT atk.refused(atk.owner(901), x.q, 'INVALID_VALUE', 'IN04 ' || x.why)
     ($$SELECT public.insight_suppliers(NULL, 'name', false, 'en', 0)$$, 'suppliers: no filter'),
     ($$SELECT public.insight_suppliers('cheapest', 'name', false, 'en', 0)$$, 'suppliers: a filter it does not have'),
     ($$SELECT public.insight_suppliers('all', 'profit', false, 'en', 0)$$, 'suppliers: another page''s sort'),
-    ($$SELECT public.insight_suppliers('all', 'name', false, 'en', 100001)$$, 'suppliers: a huge offset')) x(q, why);
+    ($$SELECT public.insight_suppliers('all', 'name', false, 'en', 100001)$$, 'suppliers: a huge offset'),
+    ($$SELECT public.insight_shopping_list(NULL)$$, 'shopping list: no days'),
+    ($$SELECT public.insight_shopping_list(14)$$, 'shopping list: days it does not offer'),
+    ($$SELECT public.insight_shopping_list(-30)$$, 'shopping list: negative days')) x(q, why);
 -- a period that has not begun yet is a valid question with an empty answer, never an error
 SELECT is((atk.val(atk.owner(901), $$SELECT public.insight_waste('infinity', 'cost', true, 'en', 0)$$) ->> 'total')::bigint, 0::bigint,
   'IN04 waste since a time ahead: nothing');

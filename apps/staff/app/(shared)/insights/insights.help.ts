@@ -8,6 +8,7 @@ const marks: HelpMark[] = [
   { id: "tab" },
   { id: "period" },
   { id: "supplier-filter" },
+  { id: "days" },
   { id: "retry" },
   { id: "table-sort" },
   { id: "install-app" },
@@ -26,5 +27,5 @@ export const insightsHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("buy", 3), q("forecast", 4, true), q("expiry", 2), q("suppliers", 3), q("rise", 2), q("waste", 2), q("profit", 3), q("busy", 2)],
+  questions: [q("buy", 3), q("shopping", 3), q("forecast", 4, true), q("expiry", 2), q("suppliers", 5), q("waste", 2), q("profit", 3), q("busy", 2)],
 };

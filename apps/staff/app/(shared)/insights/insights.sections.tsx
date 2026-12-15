@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { m } from "motion/react";
 import type { LucideIcon } from "lucide-react";
-import { CalendarClock, Clock, Coins, PackageX, Sparkles, TrendingUp, TriangleAlert, Truck, Wallet } from "lucide-react";
+import { CalendarClock, Clock, Coins, PackageX, ShoppingCart, Sparkles, TrendingUp, TriangleAlert, Truck, Wallet } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
@@ -16,8 +16,8 @@ import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/c
 import { formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import { retryHelps } from "@fasolya/services/errors";
-import type { ForecastRow, ProfitRow, SupplierRow, WasteRow } from "@fasolya/services/insights";
-import { hasPeriod, TABS, type InsightsState, type Tab } from "./insights.logic.ts";
+import type { ForecastRow, ProfitRow, ShoppingList, SupplierRow, WasteRow } from "@fasolya/services/insights";
+import { hasPeriod, isTable, TABS, type InsightsState, type Tab } from "./insights.logic.ts";
 import styles from "./insights.module.css";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -41,6 +41,8 @@ export function Band({ t, s }: Pick<P, "t" | "s">) {
       {hasPeriod(s.tab) && <TileStrip label={t("period.label")} data-help="period" tiles={periods} selected={s.period} onPick={(id) => s.setPeriod(id as typeof s.period)} />}
       {s.tab === "suppliers" && <TileStrip label={t("filter.label")} data-help="supplier-filter"
         tiles={(["all", "cheaper", "raised"] as const).map((f) => ({ id: f, label: t(`filter.${f}`) }))} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />}
+      {s.tab === "shopping" && <TileStrip label={t("days.label")} data-help="days"
+        tiles={(["7", "30"] as const).map((d) => ({ id: d, label: t(`days.for.${d}`) }))} selected={String(s.days)} onPick={(id) => s.setDays(id === "30" ? 30 : 7)} />}
     </div>
   );
 }
@@ -102,6 +104,14 @@ export function Cards({ t, language, s }: P) {
       <Card index={1} icon={Wallet} title={t("col.sales")} value={money(p.sales, s, language)} lines={[[t("col.cost"), money(p.cost, s, language)]]} />
     </div>;
   }
+  if (s.shopping) {
+    const x = s.shopping;
+    return <div className={styles.cards}>
+      <Card index={0} icon={ShoppingCart} title={t("card.order_total")} value={money(x.total, s, language)} lines={[[t("card.suppliers"), n(x.suppliers.length)]]} />
+      <Card index={1} icon={Truck} title={t("card.products")} value={n(x.suppliers.reduce((k, g) => k + g.lines.length, 0) + x.unassigned.length)}
+        lines={[[t("card.no_supplier"), n(x.unassigned.length)]]} />
+    </div>;
+  }
   if (s.busy) {
     const b = s.busy;
     const best = [...b.cells].sort((a, c) => c.bills / (b.weekdays[c.weekday] || 1) - a.bills / (b.weekdays[a.weekday] || 1))[0];
@@ -117,7 +127,7 @@ export function Cards({ t, language, s }: P) {
 const name = (x: { name: Parameters<typeof pickText>[0] }, language: Language) => pickText(x.name, language);
 
 // ---------------------------------------------------------------- the columns of each table
-const cols = (t: T): Record<Exclude<Tab, "busy">, Column[]> => ({
+const cols = (t: T): Record<"forecast" | "suppliers" | "waste" | "profit", Column[]> => ({
   forecast: [{ id: "name", label: t("col.product"), sortable: true }, { id: "left", label: t("col.left"), end: true, sortable: true },
     { id: "week", label: t("col.week"), end: true, sortable: true }, { id: "month", label: t("col.month"), end: true, sortable: true },
     { id: "buy_week", label: t("col.buy_week"), end: true, sortable: true }, { id: "buy_month", label: t("col.buy_month"), end: true, sortable: true },
@@ -142,7 +152,7 @@ const riseCell = (r: SupplierRow["rise"], s: InsightsState, language: Language, 
   (r ? <><b className={styles.rise}>+{pct(r.percent, language)}</b>
     <div className={styles.sub}>{t("rise.line", { supplier: r.supplier, before: money(r.before, s, language), now: money(r.price, s, language) })}</div></> : <span className={styles.subMuted}>{t("rise.none")}</span>);
 
-function Cells({ t, language, s, tab, r }: { t: T; language: Language; s: InsightsState; tab: Exclude<Tab, "busy">; r: ForecastRow | SupplierRow | WasteRow | ProfitRow }): ReactNode {
+function Cells({ t, language, s, tab, r }: { t: T; language: Language; s: InsightsState; tab: "forecast" | "suppliers" | "waste" | "profit"; r: ForecastRow | SupplierRow | WasteRow | ProfitRow }): ReactNode {
   const R = styles.r;
   if (tab === "forecast") { const x = r as ForecastRow; return <>
     <td><b className={styles.cellName}>{name(x, language)}</b><Confidence t={t} r={x} /></td>
@@ -184,7 +194,9 @@ const rowsOf = (s: InsightsState) => (s.forecast ?? s.suppliers ?? s.waste ?? s.
 /** The large screen and the tablet: the tab's table, or the busy-hours grid. */
 export function TableArea({ t, language, s }: Omit<P, "touch">) {
   if (s.tab === "busy") return <BusyGrid t={t} language={language} s={s} />;
+  if (s.tab === "shopping") return <Shopping t={t} language={language} s={s} touch={false} />;
   const tab = s.tab;
+  if (!isTable(tab)) return null;
   const rows = rowsOf(s);
   if (s.loadError || (!s.loading && rows.length === 0)) return <Message t={t} s={s} touch={false} />;
   const columns = cols(t)[tab];
@@ -199,7 +211,9 @@ export function TableArea({ t, language, s }: Omit<P, "touch">) {
 /** The phone: the same rows as one rounded list, its sort and "12 of 40" above it; the main number at the reading end. */
 export function ListArea({ t, language, s }: Omit<P, "touch">) {
   if (s.tab === "busy") return <BusyGrid t={t} language={language} s={s} />;
+  if (s.tab === "shopping") return <Shopping t={t} language={language} s={s} touch />;
   const tab = s.tab;
+  if (!isTable(tab)) return null;
   const rows = rowsOf(s);
   if (s.loadError || (!s.loading && rows.length === 0)) return <Message t={t} s={s} touch />;
   const line = (r: (typeof rows)[number]): [string, string] => {
@@ -256,6 +270,43 @@ export function BusyGrid({ t, language, s }: Omit<P, "touch">) {
           <span key={h} role="cell" className={styles.cell} style={{ opacity: v ? 0.18 + 0.82 * (v / top) : 1 }} data-empty={v ? undefined : ""}
             title={t("busy.cell", { day: t(`weekday.${w}`), hour: hourLabel(h, language), n: formatNumber(Math.round(v * 10) / 10, language) })} />); })}
       </div>)}
+    </div>
+  );
+}
+
+/** The shopping list: one group per supplier (its name and the order's total on its title line), each line the product,
+ *  how many and at what price, at the end its total; products with no supplier price last, to buy wherever the owner
+ *  chooses. The same on every device: the groups scroll inside their part. */
+export function Shopping({ t, language, s, touch }: P) {
+  if (s.loadError) return <Message t={t} s={s} touch={touch} />;
+  if (!s.shopping) return <Skeleton height={180} radius={12} />;
+  const x: ShoppingList = s.shopping;
+  if (x.suppliers.length === 0 && x.unassigned.length === 0) return <Message t={t} s={s} touch={touch} />;
+  return (
+    <div className={styles.groups}>
+      {x.suppliers.map((g) => (
+        <section key={g.idSupplier} className={styles.group}>
+          <div className={styles.groupHead}><b>{g.supplier}</b><b className="numeric">{money(g.total, s, language)}</b></div>
+          <div className={styles.inset}>
+            {g.lines.map((l) => (
+              <div key={l.id} className={styles.insetRow}>
+                <span className={styles.rowText}><b className={styles.cellName}>{name(l, language)}</b>
+                  <span className={styles.sub}>{t("shop.line", { n: qty(l.quantity, l.unit, t, language), price: money(l.price, s, language) })}</span></span>
+                <b className={`numeric ${styles.amount}`}>{money(l.total, s, language)}</b>
+              </div>))}
+          </div>
+        </section>))}
+      {x.unassigned.length > 0 && (
+        <section className={styles.group}>
+          <div className={styles.groupHead}><b>{t("shop.no_supplier")}</b></div>
+          <div className={styles.inset}>
+            {x.unassigned.map((u) => (
+              <div key={u.id} className={styles.insetRow}>
+                <span className={styles.rowText}><b className={styles.cellName}>{name(u, language)}</b></span>
+                <b className={`numeric ${styles.amount}`}>{qty(u.quantity, u.unit, t, language)}</b>
+              </div>))}
+          </div>
+        </section>)}
     </div>
   );
 }

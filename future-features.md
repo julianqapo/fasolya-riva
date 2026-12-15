@@ -92,3 +92,30 @@ Sonnet. Set a monthly number of reports per business, or keep it for a higher pl
 **Points to settle before building:** which model (Haiku first, Sonnet if its choices are often wrong); the monthly limit
 and what the owner sees when it is used up; which report functions to build first; whether staff with view_reports may
 use it too; how the request and Claude's answer are logged (never the business's rows, only the choices made).
+
+---
+
+## Insights: margin watch on dishes, a stock variance check, and expiry alerts
+
+The owner agreed to these on 2026-12-15, with the Insights page (0346, 0347). They are not built yet, because the first two
+need something the database does not have.
+
+**Margin watch:** when an ingredient's price goes up, list the dishes that now earn less, so the owner knows what to
+reprice. Example: chicken goes from 6,000 to 7,500 a kg; the grill plate's profit falls from 6,000 to 4,800.
+
+**Stock variance check:** compare what the dishes sold should have used with what really left the shelf; a gap is
+waste, over-portioning or theft. Example: 120 grills sold should use 30 kg of chicken; 36 kg left the shelf.
+
+**Expiry alerts:** a bell card (and push) a few days before a batch expires while stock is still there, so the kitchen
+uses it first or runs it as a special. The numbers already exist: Insights → Forecast shows "Will expire" for each
+product (insight_forecast); only the alert itself is missing.
+
+**Why not built:** a dish made to order has no recipe in the database: product_prep holds one cost typed by hand, and
+ingredients leave stock only as the end-of-day estimate (record_consumption). Without a recipe (which ingredients, how
+much of each per dish) neither the dish's cost from today's prices nor the use a sale should have caused can be counted.
+
+**Points to settle before building:**
+- A recipe table (dish → ingredient, quantity per dish, in the ingredient's unit), who may edit it (manage_menu?), and
+  whether a sale then takes the ingredients out of stock by itself (replacing the end-of-day estimate) or only compares.
+- For expiry alerts: how many days ahead, who gets the card (the owner, stock_loss, receive_stock?), and once a day or
+  once per batch.

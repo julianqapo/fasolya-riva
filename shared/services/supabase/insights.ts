@@ -1,6 +1,6 @@
 // shared/services/supabase/insights.ts — the Insights service on the cloud (and on the shop PC, which answers the same
 // paths): each tab is one database function that counts, sorts and pages (insight_forecast, insight_waste, insight_profit,
-// insight_busy_hours, insight_suppliers; 0346). The functions check the login (the owner or advanced_reports) and read
+// insight_busy_hours, insight_suppliers, insight_shopping_list; 0346, 0347). The functions check the login (the owner or advanced_reports) and read
 // only its business; this file only turns their numbers (sent as text for exact decimals) into numbers.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Unit } from "../menu.ts";
@@ -49,6 +49,14 @@ export function supabaseInsights(client: SupabaseClient, onLoginGone: (code: str
         "insight_busy_hours", { p_from: from.toISOString() });
       return { bills: num(r.bills), sales: num(r.sales), weekdays: Object.fromEntries(Object.entries(r.weekdays).map(([k, v]) => [Number(k), Number(v)])),
         cells: r.cells.map((c) => ({ weekday: c.weekday, hour: c.hour, bills: num(c.bills), sales: num(c.sales) })) };
+    },
+    async shoppingList(days) {
+      const r = await call<{ days: 7 | 30; total: N; suppliers: { id_supplier: number; supplier: string; total: N; lines: (Base & { quantity: N; price: N; total: N })[] }[];
+        unassigned: (Base & { quantity: N })[] }>("insight_shopping_list", { p_days: days });
+      return { days: r.days, total: num(r.total),
+        suppliers: r.suppliers.map((x) => ({ idSupplier: x.id_supplier, supplier: x.supplier, total: num(x.total),
+          lines: x.lines.map((l) => ({ id: l.id, name: l.name, unit: l.unit, quantity: num(l.quantity), price: num(l.price), total: num(l.total) })) })),
+        unassigned: r.unassigned.map((u) => ({ id: u.id, name: u.name, unit: u.unit, quantity: num(u.quantity) })) };
     },
     async suppliers(filter, q) {
       const r = await call<{ rows: (Base & { last: Price | null; cheapest: Price | null; saving: N; saving_month: N;

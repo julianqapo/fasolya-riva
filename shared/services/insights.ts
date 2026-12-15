@@ -1,5 +1,5 @@
 // shared/services/insights.ts — what the Insights page needs from the database (0346, ADVANCED REPORTS RULE): the stock
-// forecast (insight_forecast), the waste of a period (insight_waste), the profit of each item (insight_profit), the busy
+// forecast (insight_forecast), the shopping list (insight_shopping_list), the waste of a period (insight_waste), the profit of each item (insight_profit), the busy
 // hours (insight_busy_hours) and where to buy each product (insight_suppliers). Every number is counted, sorted and paged by
 // the database (TABLE READ RULE); the page only shows it. Reads only. The page knows only this interface.
 import type { Unit } from "./menu.ts";
@@ -38,6 +38,11 @@ export type SupplierFilter = "all" | "cheaper" | "raised";
 export type SupplierSort = "name" | "last" | "cheapest" | "saving" | "saving_month" | "rise";
 export type SupplierPage = { rows: SupplierRow[]; total: number; counts: Record<SupplierFilter, number>; savingMonth: number };
 
+/** One supplier's order: what to buy from them, at their price, and its total. */
+export type ShoppingLine = { id: number; name: LocalText; unit: Unit; quantity: number; price: number; total: number };
+export type ShoppingList = { days: 7 | 30; total: number; suppliers: { idSupplier: number; supplier: string; total: number; lines: ShoppingLine[] }[];
+  unassigned: { id: number; name: LocalText; unit: Unit; quantity: number }[] };
+
 export type Language = "en" | "ar" | "syr" | "ku";
 export type PageQuery<S> = { sort: S; descending: boolean; language: Language; offset: number };
 
@@ -50,4 +55,6 @@ export interface InsightsDb {
   profit(from: Date, q: PageQuery<ProfitSort>): Promise<ProfitPage>;
   busyHours(from: Date): Promise<BusyHours>;
   suppliers(filter: SupplierFilter, q: PageQuery<SupplierSort>): Promise<SupplierPage>;
+  /** What to buy for the next 7 or 30 days, grouped by each product's cheapest supplier (insight_shopping_list, 0347). */
+  shoppingList(days: 7 | 30): Promise<ShoppingList>;
 }

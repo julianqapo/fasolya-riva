@@ -34,6 +34,11 @@
 .insetRow:last-child { border-bottom: 0; }
 .rowText { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .amount { flex: none; font-weight: 600; white-space: nowrap; }
+/* the shopping list: one titled group per supplier, scrolling inside its part */
+.groups { display: grid; gap: 24px; align-content: start; padding: 16px; overflow: auto; min-height: 0; }
+.group { display: grid; gap: 8px; }
+.groupHead { display: flex; justify-content: space-between; gap: 12px; padding: 0 4px; font-size: 15px; }
+.tableArea .inset { box-shadow: none; border: 1px solid var(--border-hairline); }
 /* busy hours: the week's days down, the hours across; the part scrolls inside itself when the hours do not fit */
 .grid { display: grid; gap: 4px; padding: 16px; overflow: auto; align-content: start; }
 .gridRow { display: contents; }

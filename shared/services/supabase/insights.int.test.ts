@@ -37,6 +37,8 @@ test("the owner reads every tab, counted and paged by the database", { skip }, a
   for (let i = 1; i < p.rows.length; i++) assert.ok(p.rows[i - 1].profit >= p.rows[i].profit, "sorted by profit, largest first");
   const b = await owner.busyHours(year());
   assert.equal(b.cells.reduce((n, c) => n + c.bills, 0), b.bills, "the cells add up to the bills");
+  const list = await owner.shoppingList(30);
+  assert.equal(Math.round(list.suppliers.reduce((n, x) => n + x.total, 0)), Math.round(list.total), "the list's total is its suppliers'");
   const s = await owner.suppliers("all", { sort: "saving_month", descending: true, language: "en", offset: 0 });
   assert.ok(s.counts.cheaper <= s.counts.all && s.counts.raised <= s.counts.all);
   for (const r of s.rows) if (r.cheapest && r.last) assert.ok(r.saving >= 0 && r.cheapest.price <= Math.max(...r.offers.map((o) => o.price)));
@@ -49,4 +51,5 @@ test("a login without advanced_reports reads none of them", { skip }, async () =
   assert.equal(await code(waiter.profit(year(), { ...q, sort: "profit" })), "NO_PERMISSION");
   assert.equal(await code(waiter.busyHours(year())), "NO_PERMISSION");
   assert.equal(await code(waiter.suppliers("all", { ...q, sort: "name" })), "NO_PERMISSION");
+  assert.equal(await code(waiter.shoppingList(7)), "NO_PERMISSION");
 });

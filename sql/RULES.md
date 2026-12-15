@@ -2485,8 +2485,9 @@ person receiving stock must see the invoice the stock goes onto.
 
 ADVANCED REPORTS RULE (owner's decision, 2026-12-15, 0346): the Insights page (the stock forecast, where to buy each
 product, the waste, each item's profit, the busy hours) is read by the owner and by staff with the advanced_reports
-permission (access_list id 23), and by nobody else. view_reports alone does not open it. Each of its five functions
-(insight_forecast, insight_suppliers, insight_waste, insight_profit, insight_busy_hours) starts with
+permission (access_list id 23), and by nobody else. view_reports alone does not open it. Each of its functions
+(insight_forecast, insight_suppliers, insight_waste, insight_profit, insight_busy_hours, and the shopping list
+insight_shopping_list, 0347) starts with
 fn_staff_login('advanced_reports'), reads only the login's own business, and writes nothing.
   Why its own permission: the page puts every item's profit and every supplier's price on one screen. Example: a
   manager who counts the day's cash (view_reports) should not see which supplier sells Riva cola at 420 a can.
