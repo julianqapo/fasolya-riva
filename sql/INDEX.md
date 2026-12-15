@@ -357,6 +357,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [update_product](rpc/update_product.sql) — changes a product: its section, name, whether it is sold now, or removes it (soft delete)
 - [set_product_description](rpc/set_product_description.sql) — the owner writes a dish's short line for the customer app's menu, per language ('manage_menu')
 - [set_product_barcode](rpc/set_product_barcode.sql) — gives, changes or clears a product's barcode from the Menu page ('manage_menu'; one product per code, 0323)
+- [set_low_stock_limit](rpc/set_low_stock_limit.sql) — sets or clears the number at which a product sold from stock is Low (product.low_stock_limit, LOW STOCK RULE, 0353)
 - [set_my_photo](rpc/set_my_photo.sql) — the customer's picture: Fasolya's illustration, their own photo, or none (0148)
 - [set_enable_chat](rpc/set_enable_chat.sql) — the customer turns chat on or off; off also declines the requests waiting for them (0153)
 - [set_my_customer_language](rpc/set_my_customer_language.sql) — (cloud) the customer chooses their app language (en, ar, syr, ku); it follows them to any phone (0199)
@@ -1086,3 +1087,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0350_expired_stock_shown](migrations/0350_expired_stock_shown.sql) — both: list_stock says how many of a product's units left are expired (EXPIRED STOCK RULE, inventory audit #4)
 - [0351_removed_supplier_row_frozen](migrations/0351_removed_supplier_row_frozen.sql) — both: a removed supplier's own row (name, email) never changes again (SUPPLIER_REMOVED, REMOVED SUPPLIER RULE)
 - [0352_product_on_open_bill_stays](migrations/0352_product_on_open_bill_stays.sql) — both: a product sold from stock is not removed while it is on an open bill (PRODUCT_ON_OPEN_BILL, REMOVED PRODUCT RULE)
+- [0353_low_stock_limit](migrations/0353_low_stock_limit.sql) — both: LOW STOCK RULE: product.low_stock_limit, set per product by set_low_stock_limit, marks it Low at that many left

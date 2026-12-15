@@ -12,7 +12,7 @@ than by sale. Every business type uses it.
 
 ## What staff see and do
 As designed in `parked/apple-design/` (owner, 2026-11-27).
-- **Top bar:** All, In stock and Out as a segmented switch with their counts, the search (large screen), and **Made batch** (records a batch the kitchen made; named Made here until 2026-12-07, which read
+- **Top bar:** All, In stock, Low and Out as a segmented switch with their counts, the search (large screen), and **Made batch** (records a batch the kitchen made; named Made here until 2026-12-07, which read
   like a filter, not a button).
 - **Products:** on a large screen one dense table: Product, Section (its menu section), Left with a bar of what is left,
   Cost each (up to 6 decimals when it is below 0.01, so a gram of flour shows $0.00036, never $0: UNIT COST RULE, 0349), Value, Soonest expiry, and Low, Out or Off; the chosen row in the light orange tint (2026-12-07); under it "50 of 64 products · N
@@ -28,8 +28,12 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   - The bar, cost each, value and expiry come from the batches that still hold some: the bar is what is left of what
     they held; value is each batch's units left at its own cost (base currency), cost each that value per unit; a login
     that may not see costs sees "—" and no stock value (COST READ RULE).
-  - **Low** is a display rule only: under a quarter of what the live batches held. Why: the database keeps no minimum
-    per product, and a bar under a quarter already tells the cook to reorder. Example: 3 kg left of a 20 kg batch.
+  - **Low** (owner, 2026-12-15; sql/RULES.md: LOW STOCK RULE, 0353): at or below the number set for that product, in its own
+    unit. Its whole row is tinted with an edge, "warns at 5" stands under what is left, and **Low** in the top bar lists
+    every such product, the ones with none left too (their badge says Out): what to buy. No number set, no warning. It is
+    set or changed in the product's heading (**Set limit**, a window of its own; `receive_stock`); saved empty, the warning
+    is off. Why: before, Low was whatever was under a quarter of its batches, which nobody could change. Example: 24 kg of a
+    100 kg delivery said Low, and 2 kg of a 5 kg one did not; now 5 set for rice says Low at 5 kg.
 - **The chosen product (on the right):** its section and what it is kept in, its name, what is left and its value; then
   **Stock out**, **Correct** and **Delete** as three grey buttons for the chosen batch (Delete only for an untouched one);
   its batches, newest first: invoice N and its supplier (the same number Suppliers shows; "Bought" for a login that may not read invoices, never "Invoice 0", owner, 2026-12-06) or made here, the date, a bar,
@@ -107,7 +111,7 @@ window measured at 390×844 with no scroll.
 ## Answers
 NOT_FOUND, NEGATIVE_VALUE, INSUFFICIENT_STOCK, INVALID_VALUE, ALREADY_CANCELLED, ALREADY_A_REVERSAL, MOVEMENT_LINKED,
 BATCH_TOO_SMALL, BATCH_BUSY, OVERPAY, SUPPLIER_REMOVED, BATCH_HAS_MOVEMENTS, PRODUCT_IS_PREPARED, and the page's own QUANTITY_REQUIRED,
-AMOUNT_REQUIRED, plus the shared ones (NUMBER_TOO_BIG, QUANTITY_DECIMALS and SERVER_REPLACED among them, 2026-12-11: they
+AMOUNT_REQUIRED and LIMIT_INVALID, plus the shared ones (NUMBER_TOO_BIG, QUANTITY_DECIMALS and SERVER_REPLACED among them, 2026-12-11: they
 showed "Something went wrong"); anything else UNKNOWN. inventory.saves.test.ts follows every stock function and its helpers
 in sql/rpc and fails when one can answer a code the page has no words for.
 OVERPAY also answers a return to the supplier, a batch deleted or corrected on an invoice that is paid: staff record

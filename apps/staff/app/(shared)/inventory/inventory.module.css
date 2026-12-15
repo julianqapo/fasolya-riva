@@ -18,12 +18,19 @@
 .off { opacity: 0.6; }
 .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--bg-canvas); color: var(--text-secondary); white-space: nowrap; }
 .badgeOut, .kind_damaged { background: var(--danger-tint); color: var(--danger-text); }
+/* the number at which it is Low, under what is left */
+.limit { display: block; font-size: 12px; font-weight: 400; color: var(--text-secondary); white-space: nowrap; }
 /* past its date: said in words, red beside what is left */
 .expired { display: block; font-size: 12px; font-weight: 500; color: var(--danger-text); white-space: nowrap; }
 .badgeLow { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .kind_write_off, .kind_returned_to_supplier { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
 .kind_consumed { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
 .legend { flex: none; display: flex; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface); font-size: 12px; color: var(--text-secondary); }
+/* at or below its limit: the whole row tinted with an edge, so it is seen at a glance (LOW STOCK RULE; owner, 2026-12-15),
+   beside its Low or Out badge, never colour alone. The chosen row keeps the orange tint. .low twice: over the shared
+   Table's shaded rows */
+tr.low.low:not([aria-selected="true"]) > td { background: var(--accent-highlight-tint); }
+tr.low > td:first-child { border-inline-start: 3px solid var(--accent-highlight); }
 /* the tablet's and the phone's rounded list on the page's grey */
 .listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 20px 20px; background: var(--bg-canvas); }
 .touchPage .main { background: var(--bg-canvas); }
@@ -32,6 +39,7 @@
   background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; text-align: start; cursor: pointer; }
 .insetRow:last-child { border-bottom: 0; }
 .insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.insetRow.low { background: var(--accent-highlight-tint); border-inline-start: 3px solid var(--accent-highlight); }
 .insetRow.sel { background: var(--accent-primary-tint); }
 .rowText { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
 .rowLeft { min-width: 74px; text-align: end; white-space: nowrap; }
@@ -45,6 +53,10 @@
 .headSub { font-size: 12px; color: var(--text-secondary); }
 .headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .headLine { margin-top: 4px; font-size: 13px; font-weight: 500; }
+/* its warning number and the button that sets it */
+.limitLine { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.limitLine > .tool { flex: none; min-height: 30px; padding: 0 12px; font-size: 12px; }
+.touchPage .limitLine > .tool, .level .limitLine > .tool { min-height: 36px; font-size: 15px; }
 .back { justify-self: start; margin-bottom: 8px; }   /* where the shared BackLink sits in the heading */
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }

@@ -1,8 +1,8 @@
 // apps/staff/app/(shared)/inventory/inventory.windows.tsx — the Inventory page's windows (ADD AND CHANGE IN A WINDOW),
 // each made for what it records: stock out of one batch (why, how many, a note), correcting a batch (the right
 // quantity and the paper's total on the number pad), deleting an unused batch, cancelling a loss, and a batch made
-// in-house (how many, expiry, its cost on the pad). Props in, callbacks out; no data access.
-import { Ban, CalendarX2, ChefHat, Flame, PackageMinus, Pencil, Trash2, TriangleAlert, Truck, Utensils } from "lucide-react";
+// in-house (how many, expiry, its cost on the pad), and the number at which a product is Low. Props in, callbacks out; no data access.
+import { Ban, BellRing, CalendarX2, ChefHat, Flame, PackageMinus, Pencil, Trash2, TriangleAlert, Truck, Utensils } from "lucide-react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
 import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
@@ -96,6 +96,18 @@ export function InventoryWindows({ t, language, s, touch }: P) {
             <Problem t={t} code={s.problem} />
           </div>
         )}
+      </Modal>
+
+      {/* the number at which the product is Low (LOW STOCK RULE) */}
+      <Modal help={null} open={w?.kind === "limit"} onClose={s.close} title={t("low_limit_title")} icon={BellRing} context={where} closeLabel={t("close")} origin={s.origin}
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="low-limit-save" onClick={() => void s.saveLimit()}>
+          {t("save")}</Button>}>
+        <div className={styles.form}>
+          {c && <div className={styles.fact}><span>{t("col.left")}</span><strong className="numeric">{qty(c.left, language)} {unit}</strong></div>}
+          <Input label={t("low_limit_field", { unit })} touch={touch} inputMode="decimal" dir="ltr" value={s.form.quantity} onChange={(e) => s.setForm("quantity", e.target.value)} />
+          <p className={styles.hint}>{t("low_limit_hint")}</p>
+          <Problem t={t} code={s.problem} />
+        </div>
       </Modal>
 
       {/* a batch made in-house */}

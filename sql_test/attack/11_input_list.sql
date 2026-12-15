@@ -166,6 +166,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('list_app_orders', 'p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0141)
   ('receive_stock', 'p_request_key:key p_id_product:row p_quantity:count p_total_cost:supplier_cost p_source:choice p_id_invoice:row p_expiry_date:choice', NULL),
   ('receive_stock_lines', 'p_request_key:key p_id_invoice:row p_lines:json', ARRAY['id_product', 'name', 'id_menu', 'unit', 'quantity', 'total', 'expiry', 'barcode']),   -- 0323, as create_invoice_with_stock
+  ('set_low_stock_limit', 'p_id_product:row p_limit:count', NULL),   -- the number at which it is Low, only the owner knows it (0353)
   ('set_product_barcode', 'p_id_product:row p_barcode:text', NULL),   -- the code on the box, typed or scanned (0323)
   ('record_add_take_money', 'p_request_key:key p_amount:money p_id_currency:currency p_is_tip_payout:choice p_note:text', NULL),
   ('record_consumption', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),

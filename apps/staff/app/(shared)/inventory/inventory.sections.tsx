@@ -31,9 +31,9 @@ const unitCost = (n: number, c: Currency | null, language: Language) => (c ? for
 /** A quantity with only the decimals it has (2, 2.5, 0.125): the shared formatQuantity. */
 export const qty = formatQuantity;
 
-/** All, In stock and Out in the top bar, each with its count. */
+/** All, In stock, Low (at or below the number set for it) and Out in the top bar, each with its count. */
 export function FilterStrip({ t, language, s }: Omit<P, "touch">) {
-  const tiles = (["all", "in", "out"] as const).map((f) => ({ id: f, label: t(`filter.${f}`), count: formatNumber(s.counts[f], language) }));
+  const tiles = (["all", "in", "low", "out"] as const).map((f) => ({ id: f, label: t(`filter.${f}`), count: formatNumber(s.counts[f], language) }));
   return <TileStrip label={t("filter.label")} data-help="inventory-filter" tiles={tiles} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />;
 }
 
@@ -58,6 +58,9 @@ function Bar({ share, out, low }: { share: number; out?: boolean; low?: boolean 
 
 /** How many of the units left are expired ("5 expired"), beside what is left (EXPIRED STOCK RULE; owner, 2026-12-15). */
 const expiredOf = (t: T, x: StockItem, language: Language) => (x.expired > 0 ? t("state.expired", { n: qty(x.expired, language) }) : null);
+
+/** The number at which it is Low ("warns at 5"), beside what is left (LOW STOCK RULE; owner, 2026-12-15). */
+const limitOf = (t: T, x: StockItem, language: Language) => (x.lowLimit === null ? null : t("low_limit", { n: qty(x.lowLimit, language) }));
 
 /** Out, Low or Off beside a product, never colour alone. */
 function State({ t, x }: { t: T; x: StockItem }) {
@@ -99,12 +102,13 @@ export function StockTable({ t, language, s }: Omit<P, "touch">) {
       empty={!s.loading && s.shown.length === 0 && <div className={styles.empty}><Icon icon={Boxes} /><p>{t(s.search ? "empty.search" : `empty.${s.filter}`)}</p></div>}>
           {s.loading && [0, 1, 2, 3].map((i) => <tr key={i}><td colSpan={8}><Skeleton height={20} radius={6} /></td></tr>)}
           {s.shown.map((x) => (
-            <tr key={x.id} className={`${s.picked === x.id ? styles.sel : ""} ${x.isActive ? "" : styles.off}`} data-help="stock-item"
+            <tr key={x.id} className={`${s.picked === x.id ? styles.sel : ""} ${x.isActive ? "" : styles.off} ${isLow(x) ? styles.low : ""}`} data-help="stock-item"
               aria-selected={s.picked === x.id} tabIndex={0} onClick={() => s.pick(x.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(x.id); } }}>
               <td><b className={styles.cellName}>{pickText(x.name, language)}</b></td>
               <td className={styles.subCell}>{x.section ? pickText(x.section, language) : "—"}</td>
               <td className={`numeric ${styles.r}`}>{t("qty_unit", { n: qty(x.left, language), unit: unit(x) })}
+                {x.lowLimit !== null && <span className={styles.limit}>{limitOf(t, x, language)}</span>}
                 {x.expired > 0 && <span className={styles.expired}>{expiredOf(t, x, language)}</span>}</td>
               <td><Bar share={x.share} out={x.left <= 0} low={isLow(x)} /></td>
               <td className={`numeric ${styles.r}`}>{x.costEach === null ? "—" : unitCost(x.costEach, s.base, language)}</td>
@@ -145,10 +149,11 @@ export function StockList({ t, language, s, touch, rtl, chosen = true }: P & { r
       <AnimatePresence mode="popLayout" initial={false}>
         {s.shown.map((x, i) => (
           <ListRow key={x.id} index={i}>
-            <button type="button" className={`${styles.insetRow} ${chosen && s.picked === x.id ? styles.sel : ""} ${x.isActive ? "" : styles.off}`}
+            <button type="button" className={`${styles.insetRow} ${chosen && s.picked === x.id ? styles.sel : ""} ${x.isActive ? "" : styles.off} ${isLow(x) ? styles.low : ""}`}
               data-help="stock-item" aria-pressed={chosen ? s.picked === x.id : undefined} onClick={() => s.pick(x.id)}>
               <span className={styles.rowText}><span>{pickText(x.name, language)}</span>
                 {x.section && <span className={styles.subCell}>{pickText(x.section, language)}</span>}
+                {x.lowLimit !== null && <span className={styles.limit}>{limitOf(t, x, language)}</span>}
                 {x.expired > 0 && <span className={styles.expired}>{expiredOf(t, x, language)}</span>}</span>
               <State t={t} x={x} />
               <Bar share={x.share} out={x.left <= 0} low={isLow(x)} />
@@ -181,6 +186,12 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
         <b className={styles.headTitle}>{pickText(c.name, language)}</b>
         <span className={`numeric ${styles.headLine}`}>{c.value === null ? left : `${left} · ${money(c.value, s.base, language)}`}</span>
         {c.expired > 0 && <span className={styles.expired}>{expiredOf(t, c, language)}</span>}
+        {/* the product's own warning number, set or changed here (LOW STOCK RULE) */}
+        <div className={styles.limitLine}>
+          <span className={styles.subCell}>{c.lowLimit === null ? t("low_limit_none") : t("low_limit_at", { n: qty(c.lowLimit, language), unit })}</span>
+          <Button touch={touch} className={styles.tool} data-help="low-limit" disabled={!s.can.receive}
+            onClick={(e) => s.open({ kind: "limit" }, e.currentTarget.getBoundingClientRect())}>{t(c.lowLimit === null ? "low_limit_set" : "low_limit_change")}</Button>
+        </div>
       </div>
       <div className={styles.tools}>
         <Button touch={touch} className={styles.tool} data-help="batch-loss" disabled={!s.can.loss || !b0 || b0.left <= 0}

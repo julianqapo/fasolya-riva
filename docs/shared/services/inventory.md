@@ -4,7 +4,7 @@ What it is for: what the Inventory page needs from the database, as one interfac
 
 - Reads: `list` (the Inventory table) asks list_stock for one page of 50, sorted, filtered, searched and counted by the
   database (TABLE READ RULE).
-  `isLow`: under a quarter of what its live batches held (a display rule only). A product's batches (newest first, with their
+  `isLow`: at or below `lowLimit`, the number set for it (LOW STOCK RULE, 0353), the same test as the `low` filter. A product's batches (newest first, with their
   invoice's currency, also one turned off later, and supplier's name) and its stock outs other than sales, as many of each as the screen asks
   (`product(id, want)`, 50 of each at first, `DETAIL_PAGE`) with how many there are: the batches from their table, 100 a
   read, and their count; the stock outs from `list_stock_outs`, 50 a page, each saying whether it was cancelled (the rows
@@ -14,6 +14,7 @@ What it is for: what the Inventory page needs from the database, as one interfac
 - `pickedGone`: the product open on the page is no longer in the list it holds (its last unit taken out under "In
   stock", a new filter or search), so the page closes it (owner, 2026-12-08; same test file). Why: a phone showed "Pick a
   product" with no Back.
+- `setLowLimit` (set_low_stock_limit): that number, or null for no warning.
 - Writes, only through the database functions: `produce` (receive_stock, source production, no invoice), `loss` (one of
   record_damage, record_write_off, record_consumption, record_return_to_supplier: the batch staff chose, how many, a
   note), `cancelMovement` (cancel_movement), `correct` (correct_batch: the right quantity and the paper's total),

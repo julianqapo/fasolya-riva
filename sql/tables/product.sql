@@ -78,6 +78,10 @@
 --     5 fresh yogurts, but the sales are booked on A: A shows 5, the shelf has 10; B shows 24,
 --     the shelf has 19. record_write_off(batch A, 10) is then refused (INSUFFICIENT_STOCK).
 --     Writing off the expired goods at the first warning keeps it from happening.
+--   -low_stock_limit (NUMERIC(14,3), in unit, NULL = no warning. LOW STOCK RULE, owner 2026-12-15, 0353: at this many left or
+--     fewer the product is Low on Inventory. Set by staff per product (set_low_stock_limit), never worked out: only they
+--     know how much they need. Example: 5 for rice in kg; at 5 kg left it is Low. (Replaced: the app called Low whatever was
+--     under a quarter of what its live batches held, so 24 kg of a 100 kg delivery was Low and 2 kg of a 5 kg one was not.))
 --   -is_prepared (whether it was something made or finished product)
 --     Type: boolean.
 --   -barcode (text, NULL = none. The code printed on the product's box (EAN, UPC or the supplier's own), 3 to 64 letters,
@@ -101,7 +105,7 @@
 --   trg_product_menu_guard  BEFORE INSERT / UPDATE OF id_menu, name, skips sync pushes → triggers/fn_product_menu_guard.sql
 --                 (NAME FILLED RULE: NAME_REQUIRED; SECTION EMPTY RULE: an active product never in a removed section,
 --                 SECTION_REMOVED; 0123)
--- FUNCTIONS:     rpc/create_product.sql, rpc/update_product.sql, rpc/set_product_description.sql, rpc/set_product_barcode.sql and
+-- FUNCTIONS:     rpc/create_product.sql, rpc/update_product.sql, rpc/set_product_description.sql, rpc/set_product_barcode.sql, rpc/set_low_stock_limit.sql and
 --                rpc/fn_receive_lines.sql (a new product, a barcode; 0323), rpc/fn_description_ok.sql (its table rule), rpc/fn_name_filled.sql (the name test), rpc/fn_name_valid.sql (its table rule), rpc/fn_place_order_line.sql (reads),
 --                triggers/fn_product_apply_item_left.sql (keeps item_left), rpc/fn_reconcile_fix.sql (nightly recount, run_daily_jobs)
 -- RULES:
@@ -119,6 +123,7 @@
 --   unit and is_prepared never change once it has stock, a cost or a sale (PRODUCT_LOCKED).
 --   Removed only with nothing left in stock (PRODUCT_HAS_STOCK) and on no open bill (PRODUCT_ON_OPEN_BILL), and nothing puts stock back on it afterwards (PRODUCT_REMOVED,
 --     fn_product_apply_item_left): sql/RULES.md REMOVED PRODUCT RULE, 0346.
+--   CHECK low_stock_limit empty or a real number above 0 (product_low_stock_limit_check, 0353; NOT VALID: the column is new).
 --   CHECK barcode empty or 3 to 64 letters, digits, dot, hyphen or underscore (product_barcode_format, 0323, NOT VALID: the
 --     column is new). Why: a code with spaces or a line break never matches the scanner's next read.
 --   UNIQUE (id_business, barcode) among the products in use (product_barcode_key, 0323). Why: one scan must name one
@@ -163,6 +168,7 @@ CREATE TABLE public.product (
   item_left   numeric(14,3) NOT NULL DEFAULT 0,
   is_prepared boolean       NOT NULL,
   barcode     text          NULL,
+  low_stock_limit numeric(14,3) NULL,
   CONSTRAINT product_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT product_menu_fkey FOREIGN KEY (id_business, id_menu)
     REFERENCES public.menu (id_business, id) ON DELETE RESTRICT,
@@ -174,6 +180,7 @@ CREATE TABLE public.product (
   CONSTRAINT product_prepared_no_stock_check CHECK (NOT is_prepared OR item_left = 0),
   -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
   CONSTRAINT product_item_left_finite CHECK (item_left <> 'NaN'::numeric AND item_left <> 'Infinity'::numeric AND item_left <> '-Infinity'::numeric),
-  CONSTRAINT product_barcode_format CHECK (barcode IS NULL OR barcode ~ '^[0-9A-Za-z._-]{3,64}$')
+  CONSTRAINT product_barcode_format CHECK (barcode IS NULL OR barcode ~ '^[0-9A-Za-z._-]{3,64}$'),
+  CONSTRAINT product_low_stock_limit_check CHECK (low_stock_limit > 0 AND low_stock_limit < 'Infinity')
 );
 CREATE UNIQUE INDEX product_barcode_key ON public.product (id_business, barcode) WHERE barcode IS NOT NULL AND NOT is_deleted;

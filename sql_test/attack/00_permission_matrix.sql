@@ -62,7 +62,7 @@ INSERT INTO gate (fn, g) VALUES
   ('list_online_payments','server'), ('mark_online_payments_taken','server'),   -- 0300: a hybrid shop PC takes the online payments
   ('list_late_online_payments','corrections'), ('give_back_online_payment','corrections'),   -- 0303: online payments on no bill
   ('list_late_online_payments_server','server'), ('give_back_online_payment_server','server'),
-  ('create_invoice_with_stock','receive_stock'), ('receive_stock_lines','receive_stock'), ('set_product_barcode','manage_menu'),   -- 0323; a new product on a paper needs manage_menu too (104 IL05)
+  ('create_invoice_with_stock','receive_stock'), ('receive_stock_lines','receive_stock'), ('set_product_barcode','manage_menu'), ('set_low_stock_limit','receive_stock'),   -- 0323; a new product on a paper needs manage_menu too (104 IL05)
   ('set_invoice_due_date','receive_stock'), ('list_supplier_invoices','receive_stock'),   -- 0322; the list: or view_reports, pay_suppliers, cancel_supplier_payment (FINANCE READ RULE)
   ('list_bill_history','view_reports'), ('list_bill_guests','view_reports'), ('list_bill_guests_server','server'),   -- 0308, 0309: Reservation history
   ('list_my_debt_requests','customer'), ('answer_debt_request','customer'), ('add_favourite_business','customer'), ('remove_favourite_business','customer'),

@@ -12,11 +12,14 @@ import type { LocalText } from "./text.ts";
  *  `share` what is left of what they held (0–1, the stock bar), `batches` how many, `expiry` the soonest date, and
  *  `costEach` / `value` in the base currency (null when this login may not see costs, COST READ RULE). */
 export type StockItem = { id: number; name: LocalText; section: LocalText | null; unit: Unit; isActive: boolean; left: number;
+  /** The number at which it is Low, in its own unit (product.low_stock_limit); null: no warning. */
+  lowLimit: number | null;
   share: number; batches: number; expiry: string | null;
   /** How many of the units left are past their expiry date ("20 left, 5 expired": EXPIRED STOCK RULE); that day itself is still good. */
   expired: number; costEach: number | null; value: number | null };
-/** Under a quarter of what its live batches held: shown as Low (a display rule only; the database keeps no minimum). */
-export const isLow = (x: Pick<StockItem, "left" | "share">) => x.left > 0 && x.share < 0.25;
+/** At or below the number staff set for it, also when none is left; none set, never (LOW STOCK RULE, 0353: the same test as
+ *  list_stock's 'low' filter). */
+export const isLow = (x: Pick<StockItem, "left" | "lowLimit">) => x.lowLimit !== null && x.left <= x.lowLimit;
 /** The product open on the right has left the list the screen holds (its last unit taken out under "In stock", or a new
  *  filter or search), so the page closes it; `rows` null: the list is still loading, nothing is decided yet. Why: the
  *  page kept it open with no row to show, so a phone showed "Pick a product" with no Back and a large screen an empty
@@ -50,7 +53,7 @@ export type ProductDetail = { batches: Batch[]; batchTotal: number; movements: M
 /** The Inventory table's columns the database sorts by (list_stock, TABLE READ RULE); cost and value only for a login that
  *  sees costs. */
 export type StockSort = "name" | "section" | "left" | "cost" | "value" | "expiry";
-export type StockFilter = "all" | "in" | "out";
+export type StockFilter = "all" | "in" | "low" | "out";
 /** What the person chose for the table, and how many rows the screen already has. */
 export type StockQuery = { filter: StockFilter; search: string; sort: StockSort; descending: boolean; language: "en" | "ar" | "syr" | "ku";
   offset: number };
@@ -67,6 +70,9 @@ export interface InventoryDb {
   product(idProduct: number, want?: DetailWant): Promise<ProductDetail>;
   /** A batch made in-house, its total in the base currency. Errors: PRODUCT_IS_PREPARED, NEGATIVE_VALUE, NOT_FOUND. */
   produce(requestKey: string, idProduct: number, quantity: number, totalCost: number, expiry: string | null): Promise<void>;
+  /** The number at which it is Low, or null for no warning (set_low_stock_limit, 0353). Sent again it changes nothing, so it
+   *  needs no request key. Errors: NEGATIVE_VALUE, QUANTITY_DECIMALS, NUMBER_TOO_BIG, NOT_FOUND, NO_PERMISSION. */
+  setLowLimit(idProduct: number, limit: number | null): Promise<void>;
   /** Units out of the batch staff found. Errors: NEGATIVE_VALUE, INSUFFICIENT_STOCK, INVALID_VALUE (a return from a batch
    *  made in-house), OVERPAY (a return on a paid invoice before the supplier's refund), NOT_FOUND. */
   loss(requestKey: string, kind: LossKind, idBatch: number, quantity: number, note: string | null): Promise<void>;

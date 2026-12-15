@@ -9,8 +9,8 @@ import { join } from "node:path";
 
 const read = (f: string) => readFileSync(join(import.meta.dirname, f), "utf8");
 // each button that changes stock, and the permission its database function checks (sql/rpc: fn_record_movement and
-// cancel_movement: stock_loss; correct_batch, delete_unused_batch and receive_stock: receive_stock)
-const NEEDS: Record<string, "loss" | "receive"> = { "batch-loss": "loss", loss: "loss", "batch-correct": "receive", "batch-remove": "receive", produce: "receive" };
+// cancel_movement: stock_loss; correct_batch, delete_unused_batch, receive_stock and set_low_stock_limit: receive_stock)
+const NEEDS: Record<string, "loss" | "receive"> = { "batch-loss": "loss", loss: "loss", "batch-correct": "receive", "batch-remove": "receive", produce: "receive", "low-limit": "receive" };
 const CODE = { loss: "stock_loss", receive: "receive_stock" } as const;
 
 // the read itself (once with the page, the owner holding all, faded until known) is the one every staff page uses:

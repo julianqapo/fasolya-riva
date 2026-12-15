@@ -13,6 +13,8 @@ const marks: HelpMark[] = [
   { id: "batch-remove", needs: ["receive_stock"] },
   { id: "loss", needs: ["stock_loss"] },   // cancelling a loss row: cancel_movement checks stock_loss
   { id: "produce", needs: ["receive_stock"] },
+  { id: "low-limit", needs: ["receive_stock"] },
+  { id: "low-limit-save", needs: ["receive_stock"] },
   { id: "install-app" },
   { id: "sidebar-toggle" },
   { id: "sign-out" },
@@ -34,5 +36,5 @@ export const inventoryHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("out", 3), q("correct", 3), q("delete", 2, true), q("made", 2), q("undo", 2, true), q("bought", 2)],
+  questions: [q("low", 3), q("out", 3), q("correct", 3), q("delete", 2, true), q("made", 2), q("undo", 2, true), q("bought", 2)],
 };

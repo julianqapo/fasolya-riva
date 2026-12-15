@@ -4,8 +4,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isLow } from "./inventory.ts";
 
-test("Low is under a quarter of what the live batches held, and never for a product that is out", () => {
-  assert.equal(isLow({ left: 20, share: 0.2 }), true);
-  assert.equal(isLow({ left: 30, share: 0.3 }), false);
-  assert.equal(isLow({ left: 0, share: 0 }), false);
+test("Low is at or below the number set for it, also when none is left; none set is never Low (LOW STOCK RULE)", () => {
+  assert.equal(isLow({ left: 5, lowLimit: 5 }), true);
+  assert.equal(isLow({ left: 0, lowLimit: 5 }), true);
+  assert.equal(isLow({ left: 5.1, lowLimit: 5 }), false);
+  assert.equal(isLow({ left: 1, lowLimit: null }), false);
 });

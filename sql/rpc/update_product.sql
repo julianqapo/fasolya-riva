@@ -46,6 +46,8 @@ BEGIN
      AND (NOT is_deleted OR id = (v_old ->> 'id_menu')::bigint) FOR SHARE;
   IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('menu %s not found', p_id_menu), 'menu', p_id_menu); END IF;
   UPDATE public.product SET id_menu = p_id_menu, name = p_name, unit = COALESCE(p_unit, unit), is_prepared = COALESCE(p_is_prepared, is_prepared),
+         -- a dish made in the kitchen has no stock, so no low stock limit either (0353)
+         low_stock_limit = CASE WHEN COALESCE(p_is_prepared, is_prepared) THEN NULL ELSE low_stock_limit END,
          is_active = COALESCE(p_is_active, is_active), is_deleted = COALESCE(p_is_deleted, is_deleted),
          deleted_at = CASE WHEN COALESCE(p_is_deleted, is_deleted) THEN COALESCE(deleted_at, pg_catalog.now()) END
    WHERE id_business = l.o_id_business AND id = p_id_product;

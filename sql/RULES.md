@@ -5594,6 +5594,13 @@ money is open with them, in any currency, and a removed supplier's invoices neve
   second half, a tablet that still had a paid invoice of theirs open could record a refund of 50,000,
   so the business owes them again, out of sight.
 
+LOW STOCK RULE (owner, 2026-12-15; 0353): a product sold from stock is Low once product.item_left is at or
+below product.low_stock_limit, a number staff set for it on Inventory, in its own unit (set_low_stock_limit,
+'receive_stock'). Empty means no warning. Inventory colours its row and its Low filter lists it, also when
+none is left (its badge says Out). It only warns, never stops a sale. Expired units count as left (EXPIRED STOCK RULE). Example: 5 is set for rice in kg; at 5 kg
+Inventory says Low, so the owner orders before it runs out. Why a number and not a share of the last
+delivery: 24 kg of a 100 kg delivery is plenty, and 2 kg of a 5 kg one is not.
+
 REMOVED PRODUCT RULE (closed decision, owner 2026-12-15; 0346): a product is removed only once nothing of
 it is left in stock, and nothing puts stock back on a removed product.
   - The product table refuses a removal with PRODUCT_HAS_STOCK while product.item_left or any of its

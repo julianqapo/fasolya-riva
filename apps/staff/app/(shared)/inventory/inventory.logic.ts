@@ -1,6 +1,6 @@
 // apps/staff/app/(shared)/inventory/inventory.logic.ts — the Inventory page's state and actions: the products kept in
 // stock with what is left, 50 at a time as the person scrolls, sorted by the column they tapped (the database sorts,
-// pages and counts: list_stock, TABLE READ RULE), a search and a filter (all, in stock, out), the picked product's batches and the losses on
+// pages and counts: list_stock, TABLE READ RULE), a search and a filter (all, in stock, low, out), the picked product's batches and the losses on
 // them, and the windows (ADD AND CHANGE IN A WINDOW): stock out of a batch (damaged, expired, used, returned), correct a
 // batch, delete an unused one, cancel a loss, and a batch made in-house. Data only through useServices(); every stock
 // out, cancel and batch made carries its own request key (one per batch, loss and product), so "Try again" never saves it
@@ -25,13 +25,13 @@ import { useOnReturn } from "../../on-return.ts";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["PRODUCT_REMOVED", "AMOUNT_DECIMALS", "QUANTITY_DECIMALS", "NUMBER_TOO_BIG", "REQUEST_KEY_REUSED", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_STOCK", "INVALID_VALUE", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL",
+const KNOWN = ["LIMIT_INVALID", "PRODUCT_REMOVED", "AMOUNT_DECIMALS", "QUANTITY_DECIMALS", "NUMBER_TOO_BIG", "REQUEST_KEY_REUSED", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_STOCK", "INVALID_VALUE", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL",
   "MOVEMENT_LINKED", "BATCH_TOO_SMALL", "BATCH_BUSY", "OVERPAY", "SUPPLIER_REMOVED", "BATCH_HAS_MOVEMENTS", "PRODUCT_IS_PREPARED", "QUANTITY_REQUIRED",
   "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED", "SERVER_REPLACED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
-export type Filter = "all" | "in" | "out";
-type Asked = { kind: "loss" | "correct" | "remove"; batch: Batch } | { kind: "movement"; movement: Movement } | { kind: "produce" };
+export type Filter = "all" | "in" | "low" | "out";
+type Asked = { kind: "loss" | "correct" | "remove"; batch: Batch } | { kind: "movement"; movement: Movement } | { kind: "produce" } | { kind: "limit" };
 /** A window with the product it was opened for (ONE RECORD, ITS OWN ANSWER): its name, unit and save are that product's, whatever
  *  is picked behind it. Why (2026-12-15): under In stock the cook opened Made batch on Rice; the last rice was sold on another
  *  tablet, the list was read again, the page picked Flour, and Save put the new rice into Flour's product_finish. */
@@ -130,7 +130,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
 
   const shown = useMemo(() => data?.rows ?? [], [data]);
   // the counts are the whole business's, the same under every filter: kept while another filter loads, never "All 0"
-  const seenCounts = useRef({ all: 0, in: 0, out: 0 });
+  const seenCounts = useRef({ all: 0, in: 0, low: 0, out: 0 });
   if (data) seenCounts.current = data.counts;
   const counts = seenCounts.current;
   const current = shown.find((i) => i.id === picked) ?? null;
@@ -173,6 +173,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     setProblem(null); setOrigin(from); setWin({ ...w, product: current });
     if (w.kind === "correct") setForm({ kind: "damaged", quantity: String(w.batch.quantity), note: "", expiry: "",
       total: w.batch.totalCost === null ? "" : amountText(w.batch.totalCost) });
+    else if (w.kind === "limit") setForm({ kind: "damaged", quantity: current.lowLimit === null ? "" : amountText(current.lowLimit), total: "", expiry: "", note: "" });
     else setForm({ kind: "damaged", quantity: "", total: "", expiry: "", note: "" });
   }, [current]);
   // 4: a window stays open while it saves (its Save shows it working; withTimeout ends it in 10 s). Why: closed at once, a
@@ -242,6 +243,17 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     await run(() => db.inventory.produce(keyFor(what), p.id, q, total, form.expiry || null), t("toast.produced"), what);
   }, [win, form, run, db, t]);
 
+  // the number at which the product is Low (LOW STOCK RULE); left empty, no warning. No request key: the same number sent
+  // again changes nothing
+  const saveLimit = useCallback(async () => {
+    if (win?.kind !== "limit") return;
+    const p = win.product;
+    const typed = form.quantity.trim();
+    const n = typed ? parseQuantity(typed) : null;
+    if (typed && n === null) return setProblem("LIMIT_INVALID");
+    await run(() => db.inventory.setLowLimit(p.id, n), t(n === null ? "toast.limit_off" : "toast.limit"));
+  }, [win, form, run, db, t]);
+
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
   useOnReturn(() => { void load(true); void reloadDetail(); });
   return {
@@ -251,7 +263,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     detail, detailError, detailPaging, retryDetail: () => void record.retry(),
     can, win, winBatch, origin, open, close, busy, problem,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
-    saveLoss, saveCorrect, removeBatch, cancelMovement, saveProduce,
+    saveLoss, saveCorrect, removeBatch, cancelMovement, saveProduce, saveLimit,
   };
 }
 export type InventoryState = ReturnType<typeof useInventory>;
