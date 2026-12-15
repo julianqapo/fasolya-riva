@@ -16,7 +16,7 @@
 --           INSERT ON product_finish_movement WHEN returned_to_supplier
 -- TABLES:   invoice (update), product_finish, product_finish_movement (read)
 -- LOCKS:    the invoice row FOR UPDATE
--- ERRORS:   none of its own.
+-- ERRORS:   NUMBER_TOO_BIG (the invoice above 10^15, NUMBER LIMIT RULE, 0348).
 
 CREATE FUNCTION public.fn_invoice_apply_stock()
 RETURNS trigger
@@ -27,6 +27,7 @@ AS $$
 DECLARE
   v_biz bigint; v_inv bigint; d_total numeric := 0; d_base numeric := 0;
   b public.product_finish%ROWTYPE; v_net numeric; v_old_base numeric; v_new_base numeric;
+  v_total numeric; v_base numeric;
 BEGIN
   IF TG_TABLE_NAME = 'product_finish_movement' THEN                      -- B: a return
     SELECT * INTO b FROM public.product_finish WHERE id_business = NEW.id_business AND id = NEW.id_product_finish;
@@ -60,7 +61,10 @@ BEGIN
             + v_old_base - v_new_base;
     v_biz := NEW.id_business; v_inv := NEW.id_invoice;
   END IF;
-  PERFORM 1 FROM public.invoice WHERE id_business = v_biz AND id = v_inv FOR UPDATE;
+  SELECT total, total_base INTO v_total, v_base FROM public.invoice WHERE id_business = v_biz AND id = v_inv FOR UPDATE;
+  -- NUMBER LIMIT RULE (0348): each batch is within the limit, their sum, or its worth in the base currency, may not be
+  IF d_total > 0 THEN PERFORM public.fn_check_amount(v_total + d_total, 'invoice', v_inv); END IF;
+  IF d_base > 0 THEN PERFORM public.fn_check_amount(v_base + d_base, 'invoice', v_inv); END IF;
   UPDATE public.invoice SET total = total + d_total, total_base = total_base + d_base
    WHERE id_business = v_biz AND id = v_inv;
   RETURN NULL;

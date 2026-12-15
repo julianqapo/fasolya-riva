@@ -93,6 +93,8 @@
 --                                       cost_base → triggers/fn_product_finish_set_cost_base.sql (BATCH TOTAL RULE)
 --   trg_product_finish_lock_fields      BEFORE UPDATE → triggers/fn_product_finish_lock_fields.sql
 --   trg_product_finish_block_delete     BEFORE DELETE → triggers/fn_product_finish_block_delete.sql
+--   trg_product_finish_supplier_removed_insert / _update / _delete  BEFORE … for a batch with an invoice, skip sync pushes
+--                                       → triggers/fn_removed_supplier_stock_frozen.sql (SUPPLIER_REMOVED, 0348)
 --   trg_product_finish_item_left_insert / _delete / _update  AFTER … → triggers/fn_product_apply_item_left.sql
 --   trg_product_finish_invoice_insert / _delete / _update     AFTER … → triggers/fn_invoice_apply_stock.sql (A, C)
 --   trg_product_finish_not_prepared  BEFORE INSERT → triggers/fn_product_finish_not_prepared.sql: no stock for a dish cooked

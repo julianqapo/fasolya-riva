@@ -14,8 +14,8 @@
 -- ATTACHED: trg_product_finish_item_left_insert AFTER INSERT, trg_product_finish_item_left_delete AFTER
 --           DELETE, trg_product_finish_item_left_update AFTER UPDATE WHEN item_left changes, ON product_finish
 -- TABLES:   product (update)
--- LOCKS:    the product row, by the one-statement UPDATE. Callers lock that product before any batch.
--- ERRORS:   PRODUCT_REMOVED (the CHECK item_left >= 0 is the backstop against going below 0).
+-- LOCKS:    the product row FOR UPDATE, before its total is read (LOCK BEFORE READ). Callers lock that product before any batch.
+-- ERRORS:   PRODUCT_REMOVED, NUMBER_TOO_BIG (NUMBER LIMIT RULE) (the CHECK item_left >= 0 is the backstop against going below 0).
 
 CREATE FUNCTION public.fn_product_apply_item_left()
 RETURNS trigger
@@ -26,19 +26,23 @@ AS $$
 DECLARE
   d numeric;
   r public.product_finish%ROWTYPE;
-  v_removed boolean;
+  v_removed boolean; v_left numeric;
 BEGIN
   IF COALESCE(pg_catalog.current_setting('app.reconcile', true), '') = 'on' THEN RETURN NULL; END IF;
   IF TG_OP = 'INSERT' THEN d := NEW.item_left; r := NEW;
   ELSIF TG_OP = 'DELETE' THEN d := -OLD.item_left; r := OLD;
   ELSE d := NEW.item_left - OLD.item_left; r := NEW;
   END IF;
-  UPDATE public.product SET item_left = item_left + d WHERE id_business = r.id_business AND id = r.id_product
-  RETURNING is_deleted INTO v_removed;
+  SELECT is_deleted, item_left INTO v_removed, v_left FROM public.product WHERE id_business = r.id_business AND id = r.id_product FOR UPDATE;
   IF v_removed AND d > 0 THEN
     PERFORM public.fn_raise('PRODUCT_REMOVED', pg_catalog.format('product %s was removed; nothing goes back into its stock', r.id_product),
       'product', r.id_product);
   END IF;
+  -- NUMBER LIMIT RULE (0348): two batches each within the limit can add up past it
+  IF d > 0 AND v_left + d >= 100000000000 THEN
+    PERFORM public.fn_raise('NUMBER_TOO_BIG', 'a product holds at most 99,999,999,999.999 units', 'product', r.id_product);
+  END IF;
+  UPDATE public.product SET item_left = v_left + d WHERE id_business = r.id_business AND id = r.id_product;
   RETURN NULL;
 END
 $$;

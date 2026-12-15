@@ -546,7 +546,8 @@ WRITE-FLOW RULE:
   line's price times its quantity, a batch's total or its cost of one), is at most 1,000,000,000,000,000 and has at most 3
   decimals (MONEY IS A NUMBER RULE). Otherwise QUANTITY_DECIMALS, AMOUNT_DECIMALS or NUMBER_TOO_BIG, and nothing is saved. Held by fn_check_quantity and
   fn_check_amount, called by every function that takes such a number, and for money rows and batches by the tables' own
-  triggers (the four ledgers' fill_base triggers, fn_product_finish_set_cost_base).
+  triggers (the four ledgers' fill_base triggers, fn_product_finish_set_cost_base; a product's whole stock in
+  fn_product_apply_item_left and an invoice's whole total in fn_invoice_apply_stock, 0348).
     Why: such numbers got a bare database error or were rounded quietly. Example: 0.0004 of a dish became 0.000 and was
     refused with "Something went wrong"; 1.0006 was sold as 1.001; a slip of the finger with 19 digits failed deep in a
     total with "bigint out of range". The limit is far above any real bill, and keeps every total far inside numeric(19,3).
@@ -5570,7 +5571,11 @@ money is open with them, in any currency, and a removed supplier's invoices neve
     write-off or its cancel, a discount), is refused with SUPPLIER_REMOVED by the invoice table itself:
     trg_invoice_supplier_removed_insert and trg_invoice_supplier_removed (BEFORE UPDATE when
     final_total or amount_paid changes), which read the supplier FOR SHARE.
-  - Both skip sync pushes (the shop PC already checked it) and the invoice guard lets only the nightly
+  - Also when no money moves (0348): a batch received, corrected or deleted on their invoice, a return to them or its
+    cancel, and a discount are refused by the rows themselves (fn_removed_supplier_stock_frozen), since the invoice guard
+    sees only money. Example: 5 free crates added, or 10 crates corrected to 20 at the same total. Selling, using or writing
+    off what their batches still hold goes on.
+  - All skip sync pushes (the shop PC already checked it) and the invoice guard lets only the nightly
     recount through (app.reconcile). A supplier removed before 0259 stays as it was.
   Why: a removed supplier leaves the Suppliers list and its "You owe" total, and their invoices can no
   longer be opened, so the money was hidden. Example: the owner removes Fresh Farms while 400,000 IQD

@@ -26,6 +26,8 @@
 --   trg_invoice_discount_mirror_guard  BEFORE INSERT/UPDATE/DELETE → triggers/fn_mirror_guard.sql (the cloud
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_invoice_discount_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
+--   trg_invoice_discount_supplier_removed  BEFORE INSERT/UPDATE/DELETE, skips sync pushes
+--                               → triggers/fn_removed_supplier_stock_frozen.sql (SUPPLIER_REMOVED, 0348)
 --   trg_invoice_discount_recompute  AFTER INSERT OR UPDATE OR DELETE → triggers/fn_invoice_recompute_final_total.sql (B)
 -- FUNCTIONS:     rpc/set_discount.sql, rpc/remove_discount.sql
 -- RULES:

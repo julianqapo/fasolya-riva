@@ -69,6 +69,8 @@
 --   trg_product_finish_movement_reverse  BEFORE INSERT WHEN reversing → triggers/fn_product_finish_movement_reverse.sql
 --   trg_product_finish_movement_apply    AFTER INSERT → triggers/fn_product_finish_apply_movement.sql
 --   trg_product_finish_movement_invoice  AFTER INSERT WHEN returned_to_supplier → triggers/fn_invoice_apply_stock.sql (B)
+--   trg_product_finish_movement_supplier_removed BEFORE INSERT WHEN returned_to_supplier, skips sync pushes
+--                               → triggers/fn_removed_supplier_stock_frozen.sql (SUPPLIER_REMOVED, 0348)
 --   trg_product_finish_movement_immutable BEFORE UPDATE OR DELETE → triggers/fn_raise_immutable.sql
 -- FUNCTIONS:     rpc/fn_place_order_line.sql, rpc/record_damage.sql, rpc/record_write_off.sql,
 --                rpc/record_consumption.sql, rpc/record_return_to_supplier.sql, rpc/cancel_movement.sql,
