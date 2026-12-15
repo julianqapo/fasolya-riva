@@ -178,13 +178,18 @@ SELECT atk.refused(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-0000000009
 SELECT atk.refused(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), 'SELECT public.give_back_online_payment_server(gen_random_uuid(), NULL)',
   'INVALID_VALUE', 'LP08 refused: no payment');
 SELECT gen_random_uuid() AS k8 \gset
+-- 0340: the answer carries what the shop PC records after it (it marks the cloud first): the payment's amount, currency, provider
+SELECT jsonb_build_object('id', p.id, 'amount', p.amount, 'id_currency', p.id_currency, 'provider', g.provider)::text AS want8
+  FROM public.customer_online_payment p JOIN public.business_payment_gateway g ON g.id_business = p.id_business AND g.id = p.id_business_payment_gateway
+ WHERE p.id_business = 901 AND p.id = :t8 \gset
 SELECT is(atk.val(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'),
-  format('SELECT public.give_back_online_payment_server(%L, %s)', :'k8', :t8)), jsonb_build_object('id', :t8), 'LP08 the shop PC marks it given back');
+  format('SELECT public.give_back_online_payment_server(%L, %s)', :'k8', :t8)), :'want8'::jsonb, 'LP08 the shop PC marks it given back');
 SELECT is((SELECT status FROM public.customer_online_payment WHERE id = :t8), 'refunded', 'LP08 given back');
 SELECT is((SELECT count(*) FROM public.log WHERE id_business = 901 AND table_name = 'customer_online_payment' AND record_id = :t8), 0::bigint,
   'LP08 no Log row on the cloud''s read-only copy: the shop PC wrote it');
 SELECT is(atk.val(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'),
-  format('SELECT public.give_back_online_payment_server(%L, %s)', :'k8', :t8)), jsonb_build_object('id', :t8), 'LP08 (R) its reply was lost: the first answer');
+  format('SELECT public.give_back_online_payment_server(%L, %s)', :'k8', :t8)), :'want8'::jsonb,
+  'LP08 (R) its reply was lost: the first answer, with what the shop PC records');
 SELECT atk.refused(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'),
   format('SELECT public.give_back_online_payment_server(gen_random_uuid(), %s)', :t8), 'PAYMENT_ALREADY_GIVEN_BACK', 'LP08 another tablet''s tap');
 UPDATE public.business SET sync_type = 'cloud' WHERE id = 901;

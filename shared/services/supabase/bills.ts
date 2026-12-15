@@ -10,15 +10,14 @@ import type { LocalText } from "../text.ts";
 import { watchTables } from "./live.ts";
 import { allPages, PAGE } from "./pages.ts";
 import { caller } from "./rpc.ts";
+import { readCurrencies } from "./currencies.ts";
 
 type StaffName = { username: string | null; is_admin: boolean };
 type PlaceRow = { id: number; number: number; characters: string | null; status: string };
-type CurrencyRow = { id: number; code: string; symbol: string; is_base: boolean };
 type BillRow = { id: number; id_place: number | null; order_type: OrderType; total: number | string; final_total: number | string;
   paid: number | string; is_discharged: boolean; created_at: string };
 
 const place = (p: PlaceRow): Place => ({ id: p.id, number: p.number, label: p.characters, available: p.status === "available" });
-const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, isBase: c.is_base });
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
 /** SPLIT-PRINTING RULE: a sale taken from two batches is a parent row (the first batch's part) and a child row per other
  *  batch. Staff see one line with the full quantity: each child's quantity is added to its parent and the child is dropped.
@@ -41,13 +40,12 @@ export function fullLines<T extends { id: number; parent_order_id: number | null
 
 export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string) => void): BillsDb {
   const { call, rows } = caller(client, onLoginGone);
-  const currencies = async () => (await allPages((from) => rows<CurrencyRow[]>(client.from("currency")
-    .select("id, code, symbol, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1)))).map(currency);
+  const currencies = () => readCurrencies(client, rows);   // all: to show any row; on: to offer for new money
 
   return {
     async floor() {
       const end = startOfDay(new Date(), businessZone(), 1);   // the end of today on the business's own clock (zone.ts)
-      const [places, bills, cur, bookings] = await Promise.all([
+      const [places, bills, { all: cur }, bookings] = await Promise.all([
         allPages((from) => rows<PlaceRow[]>(client.from("place").select("id, number, characters, status").eq("is_deleted", false).order("number").order("id").range(from, from + PAGE - 1))),
         allPages((from) => rows<(BillRow & { bill_requested_at: string | null })[]>(client.from("reservation")
           .select("id, id_place, order_type, total, final_total, paid, is_discharged, created_at, bill_requested_at")
@@ -80,7 +78,7 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
       return (await call<{ id_reservation: number }>("open_bill", { p_request_key: requestKey, p_id_place: idPlace, p_order_type: type })).id_reservation;
     },
     async bill(id) {
-      const [bill, lines, money, discount, cur, rates] = await Promise.all([
+      const [bill, lines, money, discount, { all: cur, on }, rates] = await Promise.all([
         rows<(BillRow & { bill_requested_at: string | null; join_token: string; place: PlaceRow | PlaceRow[] | null })>(client.from("reservation")
           .select("id, id_place, order_type, total, final_total, paid, is_discharged, created_at, bill_requested_at, join_token, place:place!reservation_place_fkey(id, number, characters, status)")
           .eq("id", id).single()),
@@ -115,7 +113,7 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
           currency: cur.find((c) => c.id === m.id_currency) ?? base, isChange: m.is_change, isReversal: m.id_reversed_transaction !== null,
           cancelled: reversed.has(m.id), createdAt: new Date(m.created_at), base: Number(m.amount_in_base_currency),
           customer: m.id_business_customer !== null ? { id: m.id_business_customer, name: one(m.customer)?.name ?? "" } : null })),
-        currencies: cur, base,
+        currencies: on, base,
         // only rates into the base count: a base switched later leaves old rows into the old base (fn_current_rate)
         rates: Object.fromEntries(rates.filter((r) => r.id_currency_from !== base.id).map((r) => [r.id_currency_from, String(r.rate)])),
       };

@@ -9,15 +9,19 @@ import { startDevServer, devSkip as skip, type DevServer } from "./dev-server.in
 import { supabaseSuppliers } from "./suppliers.ts";
 import { supabaseInventory } from "./inventory.ts";
 import { supabaseMenu } from "./menu.ts";
+import { supabaseSettings } from "./settings.ts";
+import { supabaseExpenses } from "./expenses.ts";
 import { newRequestKey } from "../request-key.ts";
 import { errorCode } from "../errors.ts";
 import { invoiceLeft, type SuppliersDb } from "../suppliers.ts";
 import type { InventoryDb } from "../inventory.ts";
 import type { MenuDb } from "../menu.ts";
+import type { SettingsDb } from "../settings.ts";
+import type { ExpensesDb } from "../expenses.ts";
 
 const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
 const stamp = Date.now(), supplierName = `Olive House ${stamp}`;
-let dev: DevServer, owner: SuppliersDb, waiter: SuppliersDb, adam: SuppliersDb, stock: InventoryDb, menu: MenuDb;
+let dev: DevServer, owner: SuppliersDb, waiter: SuppliersDb, adam: SuppliersDb, stock: InventoryDb, menu: MenuDb, settings: SettingsDb, cash: ExpensesDb;
 let base = 0, section = 0, oil = 0, supplier = 0, invoice = 0;
 
 /** What the owner does with a test supplier at the end: cancels the money still counted, takes the discount off, removes
@@ -45,6 +49,8 @@ before(async () => {
   owner = supabaseSuppliers(o, () => {});
   stock = supabaseInventory(o, () => {});
   menu = supabaseMenu(o, () => {});
+  settings = supabaseSettings(o, () => {});
+  cash = supabaseExpenses(o, () => {});
   waiter = supabaseSuppliers(await dev.waiter("riva"), () => {});
   adam = supabaseSuppliers(await dev.owner(2), () => {});
   // a run that stopped halfway left its supplier and its section
@@ -172,4 +178,42 @@ test("the table: searched, sorted and counted by the database; what is owed only
   assert.ok(all.rows.every((r, i, a) => i === 0 || a[i - 1].due >= r.due));
   assert.equal(all.rows.length, Math.min(50, all.total));
   assert.equal(await code(waiter.page({ search: "", sort: "due", descending: true, offset: 0 })), "NO_PERMISSION");
+});
+
+// a currency turned off later (0250 lets it go only once nothing is left in it): its old rows still show in it, never in the
+// base. Example: Riva paid Abu Ali $1,000, then stopped taking dollars; his invoice showed 1,000 IQD. XTS is the ISO code for
+// tests, so Riva's own dollars are never turned off; it is left off at the end, as a real owner leaves it.
+test("money in a currency turned off later still shows in that currency; only the ones still on are offered", { skip }, async () => {
+  const turn = async (isActive: boolean) => {
+    const c = (await settings.currencies()).find((x) => x.code === "XTS")!;
+    if (c.isActive !== isActive) await settings.updateCurrency(c, { code: c.code, symbol: c.symbol, isActive });
+    return c.id;
+  };
+  if (!(await settings.currencies()).some((x) => x.code === "XTS")) await settings.addCurrency("XTS", "¤");
+  const xts = await turn(true);
+  await settings.setRate(xts, 1000, "base_per_unit");
+  const other = await owner.addSupplier(newRequestKey(), `Olive House ${stamp + 1}`, null);
+  try {
+    const inv = await owner.addInvoice(newRequestKey(), other, xts);
+    await owner.receive(newRequestKey(), inv, oil, 1, 10, null);
+    await owner.pay(newRequestKey(), inv, "payment", 10, xts, "transfer", null);
+    await cash.moveCash(newRequestKey(), 5, xts, false, `xts float ${stamp}`);
+    await cash.moveCash(newRequestKey(), -5, xts, false, `xts float back ${stamp}`);
+    await turn(false);
+
+    const d = await owner.invoice(inv);
+    assert.equal(d.invoice.currency.code, "XTS", "the invoice in its own currency, not the base");
+    assert.deepEqual(d.money.map((m) => m.currency.code), ["XTS"]);
+    assert.equal((await owner.invoices(other))[0].currency.code, "XTS");
+    assert.equal((await stock.product(oil)).batches.find((b) => b.idInvoice === inv)!.currency.code, "XTS", "the batch's cost too");
+    const e = await cash.load();
+    assert.deepEqual(e.moves.filter((m) => m.note?.endsWith(String(stamp))).map((m) => m.currency.code), ["XTS", "XTS"]);
+    assert.equal(e.drawer.some((x) => x.currency.id === xts), false, "no drawer card for a currency turned off (it holds nothing)");
+    assert.equal(e.drawer.filter((x) => x.currency.isBase).length, 1, "and no second base card in its place");
+    for (const offered of [(await owner.currencies()).currencies, e.currencies]) assert.equal(offered.some((c) => c.id === xts), false);
+  } finally {
+    await turn(true);   // cancelling its money takes an offered currency
+    await clearSupplier(other);
+    await turn(false);
+  }
 });

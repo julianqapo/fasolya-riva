@@ -18,8 +18,9 @@ export type CustomerQuery = { filter: CustomerFilter; search: string; sort: Cust
 export type CustomerPage = { rows: Customer[]; total: number; counts: Record<CustomerFilter, number>; owed: number };
 
 export interface CustomersDb {
-  /** The business's currencies in use, the base one marked: a debt can be paid in any of them (CURRENCY RULE). */
-  currencies(): Promise<Currency[]>;
+  /** The business's currencies in use, the base one marked: a debt can be paid in any of them (CURRENCY RULE). With
+   *  alsoTurnedOff, every one, also those the owner turned off later: for a page that shows old rows in their own currency. */
+  currencies(alsoTurnedOff?: boolean): Promise<Currency[]>;
   /** The owner's rate of each other currency into the base, as text (fn_current_rate reads the same rows): the pay window
    *  works out the change from it (toBase). A currency without a rate is missing. */
   rates(): Promise<Record<number, string>>;

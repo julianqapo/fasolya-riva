@@ -4,15 +4,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CustomersDb } from "../customers.ts";
 import { caller } from "./rpc.ts";
+import { readCurrencies } from "./currencies.ts";
 import { allPages, PAGE } from "./pages.ts";
 
 export function supabaseCustomers(client: SupabaseClient, onLoginGone: (code: string) => void): CustomersDb {
   const { call, rows } = caller(client, onLoginGone);
   return {
-    async currencies() {
-      const data = await allPages((from) => rows<{ id: number; code: string; symbol: string; is_base: boolean }[]>(
-        client.from("currency").select("id, code, symbol, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1)));
-      return data.map((c) => ({ id: c.id, code: c.code, symbol: c.symbol, isBase: c.is_base }));
+    async currencies(alsoTurnedOff = false) {
+      const { all, on } = await readCurrencies(client, rows);
+      return alsoTurnedOff ? all : on;
     },
     async rates() {
       // only rates into the base count: a base switched later leaves old rows into the old base (fn_current_rate)

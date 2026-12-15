@@ -64,7 +64,7 @@ export function useLogs(t: T) {
   // the names for the person chip and the currencies for amounts; a login that may not read them still sees the history
   useEffect(() => {
     void withTimeout(db.logs.people()).then(setPeople).catch(() => setPeople([]));
-    void withTimeout(db.customers.currencies()).then(setCurrencies).catch(() => setCurrencies([]));
+    void withTimeout(db.customers.currencies(true)).then(setCurrencies).catch(() => setCurrencies([]));
   }, [db]);
 
   const rows = useMemo(() => page?.rows ?? [], [page]);

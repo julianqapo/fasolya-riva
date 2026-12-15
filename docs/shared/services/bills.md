@@ -20,8 +20,8 @@ What it is for: what the Floor, Bill and Kitchen pages need from the database, a
   `cancelMoney` (cancel_transaction), `close` (close_bill: nothing left, a payment, a debt on a customer, or a write-off
   with a note; or 'split': `debts`, one `DebtPart` per person on the debt (a customer `idCustomer`, or a guest with the app
   through the request they confirmed, `debtRequest`, with `name` when theirs is taken), sent as p_debts, and a write-off;
-  SEVERAL ON THE TAB RULE, 0253), `bill` (each money row also carries its base-currency amount, `base`, and whose debt it
-  is, `customer`, so the Corrections windows list the people on a bill's debt), `debts` (list_bill_debts: the guests by nickname and the requests, name and phone only once confirmed),
+  SEVERAL ON THE TAB RULE, 0253), `bill` (each money row shows in its own currency, also one the owner turned off later, while `currencies` offers only those
+  in use; each also carries its base-currency amount, `base`, and whose debt it is, `customer`, so the Corrections windows list the people on a bill's debt), `debts` (list_bill_debts: the guests by nickname and the requests, name and phone only once confirmed),
   `askDebt` (ask_debt), `removeDebt` (remove_debt_request) (DEBT CONFIRMED FIRST RULE), `setDone` (set_line_done), `printBill`
   (print_bill_again: the bill again while open, the receipt once closed, on the bills printer; NO_BILL_PRINTER when none prints
   bills, BILL PRINT RULE). The adds, payments, `cancelLine` and `removeDiscount` take a request key (REQUEST KEY RULE; the last two since 0251).

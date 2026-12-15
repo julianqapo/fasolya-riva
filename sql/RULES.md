@@ -2195,11 +2195,16 @@ which never holds the money.
        tablet's tap gets PAYMENT_ALREADY_GIVEN_BACK, and "Try again" with the same request key changes nothing. A Log row
        names who gave it back and how. The table holds it: a payment on a bill is never 'refunded' (CHECK, 0303); one on a
        bill is given back from the bill (Money back).
-     - A hybrid business: the tablet asks its shop PC, which checks the login and its corrections permission, records the
-       drawer's take-out and the Log row on its own database first (record_online_payment_given_back, local, once per
-       payment), then marks it on the cloud (give_back_online_payment_server; the list through
-       list_late_online_payments_server). A cloud that cannot be reached leaves the drawer lowered and the payment listed;
-       "Try again" marks it without lowering the drawer again (shop-pc/server/src/cloud/online-payments.ts).
+     - A hybrid business: the tablet asks its shop PC, which checks the login and its corrections permission, marks the
+       payment on the cloud first (give_back_online_payment_server; the list through list_late_online_payments_server), and
+       only once the cloud said yes records the drawer's take-out and the Log row on its own database
+       (record_online_payment_given_back, local, once per payment), with the amount the cloud answered (0340). A drawer
+       without the cash is refused before the cloud is asked (the recording is tried and undone first). A cloud that cannot
+       be reached changes nothing anywhere, so the next tap may choose the other way; an answer that was lost is recorded on
+       the next tap with the same key (shop-pc/server/src/cloud/online-payments.ts). Why the cloud first (owner, 2026-12-15:
+       "online payments are online records, local is not the source of truth"): recorded on the shop PC first, a tap the
+       cloud failed kept its choice. Example: the cashier tapped "through the app" by mistake for Sara's 18,000, the
+       internet dropped, she picked "in cash" and tapped again; the drawer kept showing the 18,000 she had handed over.
      Why: the money was in the business's account and nobody saw it, so the customer was never given it back. Example: Sara
      pays 18,000 IQD with ZainCash as the cashier closes table 4 with cash; Corrections shows "18,000 IQD · ZainCash · Table
      4 · Sara"; the cashier hands her 18,000 from the drawer and taps Given back.

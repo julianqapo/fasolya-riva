@@ -9,9 +9,8 @@ import type { LocalText } from "../text.ts";
 import { errorCode } from "../errors.ts";
 import { allPages, PAGE } from "./pages.ts";
 import { caller } from "./rpc.ts";
+import { readCurrencies } from "./currencies.ts";
 
-type CurrencyRow = { id: number; code: string; symbol: string; is_base: boolean };
-const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, isBase: c.is_base });
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
 type StockRow = { id: number; name: LocalText; section: LocalText | null; unit: Unit; is_active: boolean; left: number | string;
   share: number | string; batches: number; expiry: string | null; cost_each: number | string | null; value: number | string | null };
@@ -30,8 +29,8 @@ const FN: Record<LossKind, string> = { damaged: "record_damage", write_off: "rec
 
 export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: string) => void): InventoryDb {
   const { call, rows } = caller(client, onLoginGone);
-  const currencies = async () => (await allPages((from) => rows<CurrencyRow[]>(client.from("currency")
-    .select("id, code, symbol, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1)))).map(currency);
+  // every currency, also one turned off later: a batch's cost shows in its own invoice's currency
+  const currencies = async () => (await readCurrencies(client, rows)).all;
   return {
     async load() {
       const [items, live, cur] = await Promise.all([

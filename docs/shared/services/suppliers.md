@@ -5,7 +5,7 @@ What it is for: what the Suppliers page needs from the database, as one interfac
 - Reads: `supplier` (one supplier with what is due to them, for their own page), `invoicePage` (a supplier's invoices:
   list_supplier_invoices, filtered by overdue, not paid or paid, sorted, counted and paged by the database, with the totals bought,
   paid, owed and overdue), `page` (the Suppliers table: list_suppliers, 50 a page, sorted, searched and counted by the database, TABLE
-  READ RULE; Invoices and You owe only for the money permissions) and `currencies` (the base currency and the ones in use, for the windows). Batch totals only through read_costs('batch', ids) (COST READ RULE: the cost columns are not readable from the
+  READ RULE; Invoices and You owe only for the money permissions) and `currencies` (the base currency and the ones in use, for the windows). Every invoice and payment shows in its own currency, also one the owner turned off later (`readCurrencies`, supabase/currencies.ts). Why: reading only the ones in use showed a $1,000 payment as 1,000 IQD once USD was turned off. Batch totals only through read_costs('batch', ids) (COST READ RULE: the cost columns are not readable from the
   table; a login without the right sees none, and the invoice still shows). The suppliers with what is due to each (business_supplier_summary, summed in the base currency), a supplier's
   invoices, one invoice with its discount, batches (product_finish on the invoice) and money rows (reversals marked),
   and the products kept in stock.

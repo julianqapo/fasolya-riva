@@ -190,11 +190,14 @@ granted to staff logins.
 **Online payments on no bill** (online-payments.ts, 0303, 0304; hybrid; ONLINE PAYMENT GATEWAY RULE point 10): a tablet's
    list_late_online_payments and give_back_online_payment are checked here first (an active staff member of this business
    with `corrections`; the key a request key, the payment a whole number, the cash choice true or false, nothing else) and
-   passed on as the `_server` functions with this PC's login. Given back in cash: the PC first lowers its own drawer and
-   writes the Log row (record_online_payment_given_back, once per payment; INSUFFICIENT_FUNDS refuses before the cloud
-   changes), then marks the payment on the cloud. A cloud that cannot be reached leaves the drawer lowered and the payment
-   listed; "Try again" marks it without lowering the drawer again. Example: the cashier hands Sara 18,000 from Riva's
-   drawer for a ZainCash payment that came after table 4 closed; the night's count expects 18,000 less.
+   passed on as the `_server` functions with this PC's login. Given back marks the payment on the cloud first, and only then
+   does the PC lower its own drawer (in cash) and write the Log row (record_online_payment_given_back, once per payment),
+   with the amount the cloud answered (0340). Before asking, the PC tries that recording and undoes it, so a drawer without
+   the cash (INSUFFICIENT_FUNDS) is refused before the cloud changes. A cloud that cannot be reached changes nothing, so the
+   next tap may choose the other way; a lost answer is recorded here on the next tap (same key). Why the cloud first (owner,
+   2026-12-15): the payment is the cloud's; recorded here first, a failed tap kept its choice and the cashier's correction
+   was ignored. Example: the cashier hands Sara 18,000 from Riva's drawer for a ZainCash payment that came after table 4
+   closed; the night's count expects 18,000 less.
 
 **Reservation history's app guests** (cloud/history.ts, 0309; hybrid): who joined a bill with the app is the cloud's
    (join_table), so a tablet's list_bill_guests is checked here first (an active staff member of this business with

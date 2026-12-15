@@ -109,7 +109,7 @@ export function useCorrections(t: T, language: Language) {
     try { const p = await readKeeping(ask, page.rows.length); if (n === asked.current) setPage(p); }
     catch { /* what is shown stays; the next look or tap reads again */ }
   }, [page, loadError, load, ask]);
-  useEffect(() => { void withTimeout(db.customers.currencies()).then(setCurrencies, () => setCurrencies([])); }, [db]);
+  useEffect(() => { void withTimeout(db.customers.currencies(true)).then(setCurrencies, () => setCurrencies([])); }, [db]);
   const lateAsked = useRef(0);
   const readLate = useCallback(async () => {
     const n = ++lateAsked.current;   // only the newest read answers

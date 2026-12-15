@@ -7,7 +7,7 @@ What it is for: what the Inventory page needs from the database, as one interfac
   Dashboard's counts only) reads the products kept in stock with item_left and their menu section, and every batch that
   still holds some; from those `summary` works out each product's line (the bar, how many live batches, the soonest expiry, cost each and value
   in the base currency; `isLow` under a quarter: a display rule only). A product's batches (newest first, with their
-  invoice's currency and supplier's name) and its stock outs other than sales, as many of each as the screen asks
+  invoice's currency, also one turned off later, and supplier's name) and its stock outs other than sales, as many of each as the screen asks
   (`product(id, want)`, 50 of each at first, `DETAIL_PAGE`) with how many there are: the batches from their table, 100 a
   read, and their count; the stock outs from `list_stock_outs`, 50 a page, each saying whether it was cancelled (the rows
   that cancel one are not listed; 2026-12-11, before: every one at once). The batches' costs only through

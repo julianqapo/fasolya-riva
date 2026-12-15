@@ -9,13 +9,12 @@ import type { Invoice, InvoiceLine, InvoiceMoney, InvoiceStatus, SuppliersDb } f
 import { fullName } from "../menu.ts";
 import type { LocalText } from "../text.ts";
 import { caller } from "./rpc.ts";
+import { readCurrencies } from "./currencies.ts";
 import { allPages, PAGE } from "./pages.ts";
 import { DbError, errorCode } from "../errors.ts";
 
-type CurrencyRow = { id: number; code: string; symbol: string; is_base: boolean };
 type InvoiceRow = { id: number; inv_num: number; id_supplier: number; id_currency: number; total: number | string; final_total: number | string;
   amount_paid: number | string; is_paid: boolean; created_at: string; due_date: string | null };
-const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, isBase: c.is_base });
 // a paper's line as fn_receive_lines reads it: a known product by its id, a new one by its name in the four languages
 const lineJson = (l: InvoiceLine) => ({
   ...("id" in l.product ? { id_product: l.product.id } : { name: fullName(l.product.name), id_menu: l.product.idMenu, unit: l.product.unit }),
@@ -35,8 +34,7 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
     } catch (e) { if (errorCode(e) !== "NO_PERMISSION") throw e; }
     return out;
   };
-  const currencies = async () => (await allPages((from) => rows<CurrencyRow[]>(client.from("currency")
-    .select("id, code, symbol, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1)))).map(currency);
+  const currencies = () => readCurrencies(client, rows);   // all: to show any row; on: to offer for new money
   const invoice = (r: InvoiceRow, cur: Currency[]): Invoice => ({ id: r.id, number: r.inv_num, idSupplier: r.id_supplier,
     currency: cur.find((c) => c.id === r.id_currency) ?? cur[0], total: Number(r.total), finalTotal: Number(r.final_total),
     paid: Number(r.amount_paid), isPaid: r.is_paid, createdAt: new Date(r.created_at), dueDate: r.due_date });
@@ -44,7 +42,7 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
 
   return {
     async load() {
-      const [list, due, cur] = await Promise.all([
+      const [list, due, { all: cur, on }] = await Promise.all([
         allPages((from) => rows<{ id: number; name: string; email: string | null; is_active: boolean }[]>(client.from("supplier")
           .select("id, name, email, is_active").eq("is_deleted", false).order("name").order("id").range(from, from + PAGE - 1))),
         allPages((from) => rows<{ id_supplier: number; total_due_base: number | string }[]>(client.from("business_supplier_summary")
@@ -53,14 +51,14 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
       ]);
       const dueOf = (id: number) => due.filter((d) => d.id_supplier === id).reduce((s, d) => s + Number(d.total_due_base), 0);
       return {
-        base: cur.find((c) => c.isBase) ?? cur[0], currencies: cur,
+        base: cur.find((c) => c.isBase) ?? cur[0], currencies: on,
         suppliers: list.map((s) => ({ id: s.id, name: s.name, email: s.email, isActive: s.is_active, due: dueOf(s.id) }))
           .sort((a, b) => Number(b.due > 0) - Number(a.due > 0)),
       };
     },
     async currencies() {
-      const cur = await currencies();
-      return { base: cur.find((c) => c.isBase) ?? cur[0], currencies: cur };
+      const { on } = await currencies();
+      return { base: on.find((c) => c.isBase) ?? on[0], currencies: on };
     },
     // the Suppliers table: one page sorted, searched and counted by the database (list_suppliers, TABLE READ RULE)
     async page(q) {
@@ -86,7 +84,7 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
     async invoicePage(q) {
       type Row = { id: number; inv_num: number; created_at: string; due_date: string | null; id_currency: number; total: number | string;
         final_total: number | string; amount_paid: number | string; left: number | string; is_paid: boolean; status: InvoiceStatus; days_late: number | null };
-      const [r, cur] = await Promise.all([
+      const [r, { all: cur }] = await Promise.all([
         call<{ rows: Row[]; total: number; today: string; counts: { all: number; overdue: number; open: number; paid: number };
           bought: number | string; paid: number | string; due: number | string; overdue_due: number | string }>("list_supplier_invoices",
           { p_id_supplier: q.idSupplier, p_status: q.filter, p_sort: q.sort, p_descending: q.descending, p_offset: q.offset }),
@@ -106,7 +104,7 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
       await call("update_supplier", { p_id_supplier: s.id, p_name: n.name, p_email: n.email, p_is_active: n.isActive, p_is_deleted: n.removed });
     },
     async invoices(idSupplier) {
-      const [list, cur] = await Promise.all([
+      const [list, { all: cur }] = await Promise.all([
         allPages((from) => rows<InvoiceRow[]>(client.from("invoice").select(INVOICE)
           .eq("id_supplier", idSupplier).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, from + PAGE - 1))),
         currencies(),
@@ -114,7 +112,7 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
       return list.map((r) => invoice(r, cur));
     },
     async invoice(id) {
-      const [inv, discount, batches, money, cur] = await Promise.all([
+      const [inv, discount, batches, money, { all: cur }] = await Promise.all([
         rows<InvoiceRow>(client.from("invoice").select(INVOICE).eq("id", id).single()),
         rows<{ type: "amount" | "percent"; value: number | string } | null>(client.from("invoice_discount").select("type, value").eq("id_invoice", id).maybeSingle()),
         // the cost columns are not readable from the table (COST READ RULE): read_costs gives them below

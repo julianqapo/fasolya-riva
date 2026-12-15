@@ -5,12 +5,13 @@
 -- PURPOSE:   ONLINE PAYMENT GATEWAY RULE point 10, hybrid (0304): the shop PC's half of Given back on a hybrid business. A
 --            tablet's give_back_online_payment reaches the shop PC, which records here, on the business's own database, what
 --            happened at the counter: the drawer's take-out when the money was given in cash, and the Log row naming who gave it
---            back; then it marks the payment on the cloud (give_back_online_payment_server). Here first, so a drawer without
---            the cash refuses it (INSUFFICIENT_FUNDS) before the cloud marks anything.
+--            back, once the cloud marked the payment (give_back_online_payment_server answered its amount, currency and
+--            provider; the cloud first since 0340, as the payment is the cloud's). The program tries this call and undoes it
+--            before asking the cloud, so a drawer without the cash refuses it (INSUFFICIENT_FUNDS) before the cloud marks anything.
 --            Once only: a key made from the cloud's payment id goes through the REQUEST KEY RULE, so a tap tried again (the
---            internet dropped before the cloud was told) takes nothing from the drawer a second time, and keeps the first
---            choice (in cash, or through the app). Example: the cashier gives Sara 18,000 from the drawer; the cloud cannot be
---            reached; the next tap only marks it on the cloud, and the drawer still shows one 18,000 out.
+--            answer to the tablet was lost after this was saved) takes nothing from the drawer a second time. Example: the
+--            cashier gives Sara 18,000 from the drawer; the cloud marked it and this recorded it; the tablet's answer was lost;
+--            the next tap changes nothing, and the drawer still shows one 18,000 out.
 -- INPUTS:    the business (the shop PC's own); the staff member the shop PC checked; the cloud's payment, its amount, currency
 --            and provider (all read from the cloud by the program, never sent by a tablet); whether from the drawer (the tap's)
 -- OUTPUT:    {"from_drawer", "id_add_take_money"} (the drawer's row, or null)

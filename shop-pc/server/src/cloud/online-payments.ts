@@ -11,12 +11,16 @@
 // instead (apply_online_debt_payment), or on none when less is still owed than it paid; Corrections then lists it.
 // A payment the PC could not put on the bill (moving back to the cloud, a database error) is not marked taken, so the next look
 // tries it again; a bill that is closed or not here is marked taken with no row, and Corrections lists it for staff to give back.
-// Given back on a hybrid tablet (createLatePaymentRelay, 0303, 0304): the list is the cloud's, so this PC checks the tablet's login
-// and asks the cloud with its own; Given back records the drawer's take-out and the Log row here first
-// (record_online_payment_given_back), so a drawer without the cash refuses it before the cloud marks the payment
-// (give_back_online_payment_server). Example: the cashier gives Sara 18,000 from Riva's drawer; the internet is down, so the tap
-// fails after the drawer went down; the next tap marks it on the cloud and takes nothing from the drawer again.
-import type { Database } from "../database/db.ts";
+// Given back on a hybrid tablet (createLatePaymentRelay, 0303, 0304, 0340): the list is the cloud's, so this PC checks the tablet's
+// login and asks the cloud with its own. Given back marks the payment on the cloud first (give_back_online_payment_server), and
+// only then records the drawer's take-out and the Log row here (record_online_payment_given_back), with the amount, currency and
+// provider the cloud answered. Why the cloud first (owner, 2026-12-15: "online payments are online records, local is not the source
+// of truth"): recorded here first, a tap the cloud failed kept its choice, so the cashier's next tap with the other way was ignored.
+// Example: she taps "through the app" by mistake for Sara's 18,000, the internet drops, she picks "in cash" and taps again; now
+// nothing was kept, so the drawer goes down 18,000. Before the cloud is asked, the same recording is tried and undone here, so a
+// drawer without the cash (INSUFFICIENT_FUNDS) is refused before the cloud marks anything. An answer that was lost: the tablet's
+// next tap (same key) gets the cloud's first answer, and this PC records its half then, once (one key per payment).
+import type { Database, Query } from "../database/db.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
 import { OrderError, UUID } from "./orders.ts";
 import type { Claims } from "../tablets/jwt.ts";
@@ -79,6 +83,9 @@ const LATE_INPUTS = {
 export type LatePaymentCall = keyof typeof LATE_INPUTS;
 export const LATE_PAYMENT_CALLS = Object.keys(LATE_INPUTS) as LatePaymentCall[];
 
+/** Thrown to undo a recording that was only tried (the drawer checked before the cloud is asked). */
+const TRIED = Symbol("tried");
+
 export function createLatePaymentRelay(deps: { db: Database; cloud: Cloud }) {
   /** The tablet's login on this PC's database: an active staff member of this PC's business who may make corrections. */
   async function checked(claims: Claims): Promise<number> {
@@ -104,13 +111,18 @@ export function createLatePaymentRelay(deps: { db: Database; cloud: Cloud }) {
         throw new OrderError(400, "INVALID_VALUE", "the tap's key, the payment's id and whether from the drawer");
       const biz = await checked(claims);
       // what the cloud says about it, never what the tablet says: its amount, currency and provider
+      const record = (p: Pick<Paid, "amount" | "id_currency" | "provider">) => (q: Query) => q(
+        "SELECT public.record_online_payment_given_back($1, $2, $3, $4::numeric, $5, $6, $7) AS r",
+        [biz, claims.id_staff, id, String(p.amount), p.id_currency, p.provider, cash]);
       const late = await deps.cloud.rpc<Paid[]>("list_late_online_payments_server", {});
       const p = Array.isArray(late) ? late.find((x) => x.id === id) : undefined;
-      // not listed any more (this tap's earlier reply was lost, or another tablet gave it back): the cloud answers which
-      if (p) await deps.db.asLogin("fasolya_local_server", {}, async (q) => q(
-        "SELECT public.record_online_payment_given_back($1, $2, $3, $4::numeric, $5, $6, $7) AS r",
-        [biz, claims.id_staff, id, String(p.amount), p.id_currency, p.provider, cash]));
-      return deps.cloud.rpc("give_back_online_payment_server", { p_request_key: key, p_id_online_payment: id });
+      // tried here and undone: a drawer without the cash or a staff member switched off is refused before the cloud marks it.
+      // Not listed (this tap's earlier answer was lost, or another tablet gave it back): the cloud answers which
+      if (p) await deps.db.asLogin("fasolya_local_server", {}, async (q) => { await record(p)(q); throw TRIED; })
+        .catch((e) => { if (e !== TRIED) throw e; });
+      const done = await deps.cloud.rpc<Paid>("give_back_online_payment_server", { p_request_key: key, p_id_online_payment: id });
+      await deps.db.asLogin("fasolya_local_server", {}, record(done));
+      return { id: done.id };
     },
   };
 }

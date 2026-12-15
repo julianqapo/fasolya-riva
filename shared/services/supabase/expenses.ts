@@ -6,6 +6,7 @@ import type { Currency, PaymentMethod } from "../bills.ts";
 import type { ExpensesDb } from "../expenses.ts";
 import { allPages, PAGE } from "./pages.ts";
 import { caller } from "./rpc.ts";
+import { readCurrencies } from "./currencies.ts";
 
 type CurrencyRow = { id: number; code: string; symbol: string; is_base: boolean };
 const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, isBase: c.is_base });
@@ -14,23 +15,25 @@ export function supabaseExpenses(client: SupabaseClient, onLoginGone: (code: str
   const { call, rows } = caller(client, onLoginGone);
   return {
     async load() {
-      const [cur, types, summary, moves] = await Promise.all([
-        allPages((from) => rows<CurrencyRow[]>(client.from("currency").select("id, code, symbol, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1))),
+      const [{ all, on }, types, summary, moves] = await Promise.all([
+        readCurrencies(client, rows),
         allPages((from) => rows<{ id: number; name: string }[]>(client.from("expenditure_type").select("id, name").eq("is_deleted", false).order("name").order("id").range(from, from + PAGE - 1))),
         allPages((from) => rows<{ id_currency: number; balance: number | string; tips: number | string }[]>(client.from("business_summary").select("id_currency, balance, tips").order("id_currency").range(from, from + PAGE - 1))),
         allPages((from) => rows<{ id: number; id_currency: number; amount: number | string; is_tip_payout: boolean; note: string | null; id_reversed_transaction: number | null;
           created_at: string }[]>(client.from("add_take_money").select("id, id_currency, amount, is_tip_payout, note, id_reversed_transaction, created_at")
           .order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, from + PAGE - 1)), 400),
       ]);
-      const currencies = cur.map(currency);
-      const base = currencies.find((c) => c.isBase) ?? currencies[0];
-      const of = (id: number) => currencies.find((c) => c.id === id) ?? base;
+      // a cash move shows in its own currency, also one turned off later; only the ones still on are offered for new money
+      const currencies = on;
+      const base = all.find((c) => c.isBase) ?? all[0];
+      const of = (id: number) => all.find((c) => c.id === id) ?? base;
       // a reversal row undoes its original (REVERSAL RULE): the original shows cancelled, the reversal is left out
       const gone = (list: { id_reversed_transaction: number | null }[]) => new Set(list.map((r) => r.id_reversed_transaction).filter((x): x is number => x !== null));
       const movesGone = gone(moves);
       return {
         base, currencies, types,
-        drawer: summary.map((d) => ({ currency: of(d.id_currency), balance: Number(d.balance), tips: Number(d.tips) }))
+        // a currency turned off holds nothing (CURRENCY_HAS_MONEY), so it has no drawer card
+        drawer: summary.filter((d) => on.some((c) => c.id === d.id_currency)).map((d) => ({ currency: of(d.id_currency), balance: Number(d.balance), tips: Number(d.tips) }))
           .sort((a, b) => Number(b.currency.isBase) - Number(a.currency.isBase)),
         moves: moves.filter((m) => m.id_reversed_transaction === null).slice(0, 200).map((m) => ({ id: m.id, amount: Number(m.amount),
           currency: of(m.id_currency), isTipPayout: m.is_tip_payout, note: m.note, cancelled: movesGone.has(m.id), createdAt: new Date(m.created_at) })),

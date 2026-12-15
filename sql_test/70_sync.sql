@@ -838,8 +838,8 @@ SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.apply_onli
 
 -- GIVEN BACK ON THE SHOP PC (0304, ONLINE PAYMENT GATEWAY RULE point 10): Qi Card's 500 (814) came after the bill closed, so
 -- it is on no bill; the cashier gives it back. Here the drawer goes down (in cash) and the Log names who did it, once per cloud
--- payment (tried again after the cloud could not be reached: the first answer, the drawer not lowered twice, the first choice
--- kept); a drawer without the cash refuses it before the cloud is told; only the shop PC program's role calls it
+-- payment (tried again after its answer was lost: the first answer, the drawer not lowered twice); a drawer without the cash
+-- refuses it (the program tries it before the cloud is told, 0340); only the shop PC program's role calls it
 SELECT test.login(1, 1);
 SET ROLE authenticated;
 SELECT public.record_add_take_money(gen_random_uuid(), 1000, :op_cur);
