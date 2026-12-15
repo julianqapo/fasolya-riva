@@ -63,6 +63,10 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   how many; a note), correct (the right quantity and the paper's total on the number pad, with the warning that the
   cost of what was sold changes too: BATCH CORRECTION RULE), delete (a warning), cancel a stock out (the units go
   back), made here (how many, expiry, what it cost on the pad).
+  - Every window keeps the product it was opened for: its heading, its unit and what Save writes to are that product's, whatever
+    the list behind it picks meanwhile (2026-12-15, inventory.saves.test.ts). Why: Made batch read the product picked at Save.
+    Example: under In stock the cook opens it on Rice; another tablet sells the last rice, the list read again drops Rice and
+    opens Flour, and Save put the new rice into Flour's product_finish.
   - A window stays open while it saves; its Save shows it working, and the 10-second limit ends it (2026-12-11,
     inventory.saves.test.ts). Why: closed at once, a refused save showed its error nowhere, or in the next window. Example:
     product_finish.item_left 2, the waiter saves 3 and closes; "not enough stock" is never shown, and they think 3 went out.

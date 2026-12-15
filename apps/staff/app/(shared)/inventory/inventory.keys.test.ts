@@ -24,7 +24,7 @@ test("no key is shared by the whole page", () => {
 
 test("each action asks for the key of its own batch, loss or product", () => {
   for (const [fn, what, call] of [["saveLoss", "`loss:${b.id}`", "loss"], ["cancelMovement", "`cancel:${m.id}`", "cancelMovement"],
-    ["saveProduce", "`produce:${current.id}`", "produce"]]) {
+    ["saveProduce", "`produce:${p.id}`", "produce"]]) {
     const f = body(`const ${fn} = useCallback(`);
     assert.ok(f.includes(`const what = ${what};`), `${fn} names its key ${what}`);
     assert.match(f, new RegExp(`db\\.inventory\\.${call}\\(keyFor\\(what\\)[\\s\\S]*, what\\);`), `${fn} sends keyFor(what) and passes what to run`);

@@ -29,7 +29,7 @@ const KINDS: { id: LossKind; icon: typeof Flame }[] = [
 
 export function InventoryWindows({ t, language, s, touch }: P) {
   const w = s.win;
-  const c = s.current;
+  const c = w?.product ?? null;   // the product the window was opened for, never the one picked behind it now
   const unit = c ? t(`unit.${c.unit}`) : "";
   const where = c ? pickText(c.name, language) : t("title");
   const batch = s.winBatch;   // as the page shows it now: "left" follows every save and refusal

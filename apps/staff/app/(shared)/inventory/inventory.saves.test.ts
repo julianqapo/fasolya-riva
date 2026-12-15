@@ -69,3 +69,16 @@ test("a product's batches and stock outs come 50 at a time: 50 more at the end o
   assert.doesNotMatch(read("shared/services/supabase/inventory.ts").slice(read("shared/services/supabase/inventory.ts").indexOf("async product(")),
     /^[\s\S]*?allPages[\s\S]*?async produce\(/, "product() reads 50 at a time, never every row (allPages)");
 });
+
+// 2026-12-15: every window keeps the product it was opened for. Why: Made batch alone read the product picked at Save. Example:
+// under In stock the cook opens it on Rice; another tablet sells the last rice, the list read again drops Rice and the page
+// picks Flour, so Save put the new rice into Flour.
+test("a window keeps the product it was opened for: its name, its unit and Made batch's save", () => {
+  assert.match(logic, /setWin\(\{ \.\.\.w, product: current \}\);/, "the product is kept as the window opens");
+  const save = logic.slice(logic.indexOf("const saveProduce"), logic.indexOf("}, [", logic.indexOf("const saveProduce")));
+  assert.match(save, /const p = win\.product;/);
+  assert.match(save, /db\.inventory\.produce\(keyFor\(what\), p\.id,/);
+  assert.doesNotMatch(save, /\bcurrent\./, "never whoever is picked at Save");
+  const windows = read("apps/staff/app/(shared)/inventory/inventory.windows.tsx");
+  assert.doesNotMatch(windows, /s\.current\b/, "the heading and the unit are the window's own product too");
+});

@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import { DETAIL_PAGE, pickedGone, type Batch, type DetailWant, type LossKind, type Movement, type StockPage, type StockSort } from "@fasolya/services/inventory";
+import { DETAIL_PAGE, pickedGone, type Batch, type DetailWant, type LossKind, type Movement, type StockItem, type StockPage, type StockSort } from "@fasolya/services/inventory";
 import type { Sort } from "@fasolya/ui/components/Table";
 import type { Language } from "@fasolya/ui/i18n";
 import { amountText, parseAmount, parseQuantity } from "@fasolya/ui/i18n";
@@ -31,7 +31,11 @@ const KNOWN = ["AMOUNT_DECIMALS", "QUANTITY_DECIMALS", "NUMBER_TOO_BIG", "REQUES
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 export type Filter = "all" | "in" | "out";
-type Win = { kind: "loss" | "correct" | "remove"; batch: Batch } | { kind: "movement"; movement: Movement } | { kind: "produce" };
+type Asked = { kind: "loss" | "correct" | "remove"; batch: Batch } | { kind: "movement"; movement: Movement } | { kind: "produce" };
+/** A window with the product it was opened for (ONE RECORD, ITS OWN ANSWER): its name, unit and save are that product's, whatever
+ *  is picked behind it. Why (2026-12-15): under In stock the cook opened Made batch on Rice; the last rice was sold on another
+ *  tablet, the list was read again, the page picked Flour, and Save put the new rice into Flour's product_finish. */
+type Win = Asked & { product: StockItem };
 
 // autoPick: a large screen and a tablet show the first product's batches at once, as in parked/apple-design/; a phone
 // opens a product only when it is tapped (its batches are a second screen)
@@ -164,12 +168,13 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   useEffect(() => { if (pickedGone(picked, rowsNow)) back(); }, [picked, rowsNow, back]);
   useEffect(() => { if (autoPick && picked === null && shown.length) pick(shown[0].id); }, [autoPick, picked, shown, pick]);
 
-  const open = useCallback((w: Win, from: DOMRect | null) => {
-    setProblem(null); setOrigin(from); setWin(w);
+  const open = useCallback((w: Asked, from: DOMRect | null) => {
+    if (!current) return;
+    setProblem(null); setOrigin(from); setWin({ ...w, product: current });
     if (w.kind === "correct") setForm({ kind: "damaged", quantity: String(w.batch.quantity), note: "", expiry: "",
       total: w.batch.totalCost === null ? "" : amountText(w.batch.totalCost) });
     else setForm({ kind: "damaged", quantity: "", total: "", expiry: "", note: "" });
-  }, []);
+  }, [current]);
   // 4: a window stays open while it saves (its Save shows it working; withTimeout ends it in 10 s). Why: closed at once, a
   // refused stock out showed no error, or its error landed in the next window opened. Example: product_finish.item_left 2,
   // the waiter saves 3 and closes; INSUFFICIENT_STOCK is shown nowhere, and they think 3 went out
@@ -227,14 +232,15 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     await run(() => db.inventory.cancelMovement(keyFor(what), m.id, form.note.trim()), t("toast.cancelled"), what);
   }, [win, form.note, run, db, t]);
   const saveProduce = useCallback(async () => {
-    if (!current || !data) return;
+    if (win?.kind !== "produce") return;
+    const p = win.product;   // the one the window was opened for, never whoever is picked at Save
     const q = parseQuantity(form.quantity);
     if (q === null) return setProblem("QUANTITY_REQUIRED");
     const total = parseAmount(form.total);
     if (total === null) return setProblem("AMOUNT_REQUIRED");
-    const what = `produce:${current.id}`;
-    await run(() => db.inventory.produce(keyFor(what), current.id, q, total, form.expiry || null), t("toast.produced"), what);
-  }, [current, data, form, run, db, t]);
+    const what = `produce:${p.id}`;
+    await run(() => db.inventory.produce(keyFor(what), p.id, q, total, form.expiry || null), t("toast.produced"), what);
+  }, [win, form, run, db, t]);
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
   useOnReturn(() => { void load(true); void reloadDetail(); });
