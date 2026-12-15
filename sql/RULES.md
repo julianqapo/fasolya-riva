@@ -2125,7 +2125,10 @@ which never holds the money.
      after that minute gets none (set_online_payment_ref and the table's trg_online_payment_ref_in_time: PAYMENT_TRY_FAILED;
      the customer taps again). Only the provider's answer ends a try, paid or failed (owner, 2026-12-15): a failure of the
      payment-gateway function's own (the provider unreachable, no account, the page too late) leaves the try as it is, and
-     with no page it stops holding the bill after its minute. Why: a "Try again" runs beside the first tap on the same try;
+     with no page it stops holding the bill after its minute. Once that minute is over, such a try can never get its page,
+     so no provider answer can come for it: every minute wake_payment_sweep marks it failed ("no payment page within a
+     minute", 0345). Why: it stayed pending for ever, so the customer's bill showed "Waiting" all night, and each Try again
+     on it asked the provider for a new payment nobody could pay. Why the first rule: a "Try again" runs beside the first tap on the same try;
      its failed call marked failed the try the first tap had just given a page. Example: Sara pays 1,000 on Qi Card's page
      from her first tap; her Try again cannot reach Qi Card and marked the try failed; Qi Card's "paid" was then ignored,
      and the 1,000 never reached table 7's bill. Why a minute: a start takes about 20
@@ -2172,7 +2175,7 @@ which never holds the money.
      18,000 IQD with ZainCash at table 4; within 20 seconds the cashier's tablet shows it paid.
   9. The payment sweep (owner, 2026-12-13: fix "a customer who pays but doesn't come back pays twice"; 0302): a try was asked
      about only when the customer's phone came back from the provider's page. Now every minute (pg_cron) wake_payment_sweep
-     wakes the payment-sweep cloud function when a try waits without an answer; it asks the provider about the tries
+     first ends each try with no page over a minute old (point 7, 0345), then wakes the payment-sweep cloud function when a try waits without an answer; it asks the provider about the tries
      list_waiting_online_payments gives (pending, started by the provider, newest first, at most 100) and records the answer
      with finish_online_payment: "paid" at once, so the bill gets it as if the customer had come back (a hybrid business's
      shop PC then takes it, point 8); "failed" only once the try is over an hour old. A try is asked for 24 hours: every

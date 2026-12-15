@@ -95,7 +95,8 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
           if (!row || row.provider_ref || row.status !== "pending") return reply(409, { code: "PAYMENT_STARTED" });
           const provider = row.provider as ProviderName;
           // only the provider's answer ends a try (owner, 2026-12-15): a failure of ours below changes nothing on it. A try
-          // with no page stops holding its bill after a minute by itself (fn_online_payment_holds), so it needs no mark. Why:
+          // with no page stops holding its bill after a minute by itself (fn_online_payment_holds), and the next minute
+          // wake_payment_sweep marks it failed, since it can never get a page (0345), so its Try again stops above. Why:
           // a "Try again" runs beside the first tap on the same try; its failed call to the provider marked failed the try
           // the first tap had just given a page, and the customer's real payment never reached the bill
           const acc = await account(ask.idBusiness, provider);

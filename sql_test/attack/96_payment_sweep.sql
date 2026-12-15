@@ -118,5 +118,30 @@ SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_l
             WHERE has_function_privilege(r, 'public.wake_payment_sweep()', 'EXECUTE')), 0::bigint, 'PS04 no role but the database owner wakes the sweep');
 SELECT lives_ok('CALL public.wake_payment_sweep()', 'PS04 waking the sweep without its setup (no pg_net, no Vault secrets) changes nothing');
 
+-- ---------------------------------------------------------------- PS05 (R, 0345): a try that never got its page is ended after its minute
+-- c1 taps Pay and ZainCash cannot be reached: the try has no reference. After its minute it can never get one
+-- (fn_online_payment_ref_in_time), so the sweep's wake-up ends it; before 0345 it stayed 'pending' for ever and c1's bill
+-- showed "Waiting" all night. A try still in its minute, and one with its page, are left alone.
+SELECT (atk.val(atk.cust(atk.c(1)), $$SELECT public.start_online_payment(gen_random_uuid(), 901, 'custom', 100)$$) ->> 'id')::bigint AS t4 \gset
+SELECT (atk.val(atk.cust(atk.c(1)), $$SELECT public.start_online_payment(gen_random_uuid(), 901, 'custom', 100)$$) ->> 'id')::bigint AS t5 \gset
+SELECT (atk.val(atk.cust(atk.c(1)), $$SELECT public.start_online_payment(gen_random_uuid(), 901, 'custom', 100)$$) ->> 'id')::bigint AS t6 \gset
+SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :t6, 'zc-ps-6')), 'ok', 'PS setup: ZainCash started c1''s other 100');
+SELECT pg_temp.age(:t4, 2);
+SELECT pg_temp.age(:t6, 30);
+CALL public.wake_payment_sweep();
+SELECT is((SELECT (status, failure_reason, provider_ref) FROM public.customer_online_payment WHERE id = :t4)::text,
+  '(failed,"no payment page within a minute",)', 'PS05 no page after its minute: ended, with its reason');
+SELECT is((SELECT status FROM public.customer_online_payment WHERE id = :t5), 'pending', 'PS05 no page yet, still in its minute: left waiting');
+SELECT is((SELECT status FROM public.customer_online_payment WHERE id = :t6), 'pending', 'PS05 its page given in time: left for the provider''s answer');
+SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :t4, 'zc-ps-4')), 'INVALID_VALUE',
+  'PS05 a late page for the ended try is refused: it is finished (the payment-gateway function answers PAYMENT_TRY_FAILED before asking the provider)');
+SELECT is((SELECT status FROM public.customer_online_payment WHERE id = :t4), 'failed', 'PS05 and it stays failed');
+SELECT is((SELECT e ->> 'status' FROM jsonb_array_elements(atk.val(atk.cust(atk.c(1)), $$SELECT public.get_my_bill(901)$$) -> 'online') e
+            WHERE (e ->> 'id')::bigint = :t4), 'failed',
+  'PS05 c1''s bill shows it failed, not waiting');
+CALL public.wake_payment_sweep();
+SELECT is((SELECT count(*) FROM public.customer_online_payment WHERE id IN (:t4, :t5, :t6) AND status = 'pending'), 2::bigint,
+  'PS05 the next minute changes nothing more');
+
 SELECT * FROM finish();
 ROLLBACK;

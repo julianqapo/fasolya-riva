@@ -9,11 +9,20 @@
 --            is recorded only when the customer's phone comes back, as before.
 --            Why the scheduler (as wake_push_sender): the database cannot ask a provider itself, and a run that failed is
 --            simply tried again the next minute.
+--            First, every minute, it ends each try that never got the provider's page (owner, 2026-12-15, 0345): status
+--            'pending', no provider_ref, created over a minute ago becomes 'failed' ("no payment page within a minute"). Such a
+--            try can never get a page any more (fn_online_payment_ref_in_time refuses the id after its minute), so the customer
+--            cannot pay it and no provider answer can ever come for it. Why: since only the provider's answer ends a try (audit
+--            #1), a try whose start failed (the provider down, the page too late) stayed 'pending' for ever: Sara's bill
+--            showed "Waiting · 21:04" all night, and each "Try again" on it asked ZainCash for a new payment nobody could pay.
+--            It ends nothing that may still get a page: a try given its page in its minute has its provider_ref, and the
+--            UPDATE checks the row again after waiting for its lock (set_online_payment_ref holds it).
 -- INPUTS:    none
 -- OUTPUT:    none
--- TABLES:    customer_online_payment, business_payment_gateway (read, through list_waiting_online_payments),
+-- TABLES:    customer_online_payment (update: a try with no page over a minute old becomes 'failed'; read, through
+--            list_waiting_online_payments), business_payment_gateway (read, through list_waiting_online_payments),
 --            vault.decrypted_secrets (read)
--- LOCKS:     none
+-- LOCKS:     each try it ends, by compare-and-set (… AND status = 'pending' AND provider_ref IS NULL)
 -- CHECKS:    a payment waits; pg_net and both secrets are there
 -- CALLED BY: pg_cron every minute, as the database owner (next to wake_push_sender)
 -- ACCESS:    a PROCEDURE, not SECURITY DEFINER, owned by the database owner like wake_push_sender (the Vault is readable
@@ -26,6 +35,9 @@ SET search_path = ''
 AS $$
 DECLARE v_url text; v_key text;
 BEGIN
+  -- a try with no page after its minute never gets one: it ends here, since no provider answer can come for it (0345)
+  UPDATE public.customer_online_payment SET status = 'failed', failure_reason = 'no payment page within a minute', updated_at = pg_catalog.now()
+   WHERE status = 'pending' AND provider_ref IS NULL AND NOT public.fn_online_payment_holds(NULL, created_at);
   IF public.list_waiting_online_payments() = '[]'::jsonb THEN RETURN; END IF;
   IF pg_catalog.to_regproc('net.http_post') IS NULL OR pg_catalog.to_regclass('vault.decrypted_secrets') IS NULL THEN RETURN; END IF;
   EXECUTE 'SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = $1' INTO v_url USING 'payment_sweep_url';
