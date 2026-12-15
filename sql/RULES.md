@@ -3972,7 +3972,8 @@ ERROR LAYERS RULE (closed decision):
       system_error_log row. Why first: the product total below adds up the batches' own
       numbers, so a wrong batch would otherwise pass as true. Example: 24 cans came in and
       21 were sold, but the batch shows 5 left; the system would sell 2 cans that do not
-      exist, and the product check alone would never notice.
+      exist, and the product check alone would never notice. The batch's product is counted again in the same transaction
+      (0347), never moved by the batch's change. Why: a product already right went below 0 and the fix failed for an hour.
     - Calculates true stock as COALESCE(SUM(`item_left`), 0) across all batches in `product_finish` (0 for a product with no batch, the same as fn_product_apply_item_left keeps it), expired ones too (EXPIRED STOCK RULE), for each product of this business (every query WHERE id_business = p_id_business, BUSINESS ISOLATION RULE).
     - Overwrites `product.item_left` with the calculated true sum.
     - If a discrepancy is detected between `product.item_left` and the ledger sum, writes a `Log` row and a `system_error_log` row detailing the correction.

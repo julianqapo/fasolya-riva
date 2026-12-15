@@ -5,10 +5,11 @@
 --            recounts it again, and writes only if the stored value still differs, with a Log row (the system) and a
 --            system_error_log row. A closed bill whose true numbers would not balance is never changed: a critical alert
 --            names it instead; its total and paid amount are compared as numbers (0247). Sets app.reconcile for its own
---            transaction, so the true drawer may be below 0.
+--            transaction, so the true drawer may be below 0. A batch fixed counts its product's total again in the same
+--            transaction (0347), so a sale never sees one without the other.
 -- INPUTS:    the business, the kind, the row (or currency) id
 -- OUTPUT:    true if it corrected the row
--- TABLES:    the cached table of that kind (update), log, system_error_log
+-- TABLES:    the cached table of that kind (update; a batch: its product too), log, system_error_log
 -- LOCKS:     the business lock, then the row FOR UPDATE (a batch: its product first, then the batch)
 -- CHECKS:    the row still differs after the recount under the lock
 -- CALLED BY: run_daily_jobs
@@ -21,17 +22,25 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE v_old jsonb; v_true jsonb; v_table text;
+DECLARE v_old jsonb; v_true jsonb; v_table text; v_prod bigint; v_had numeric; v_sum numeric;
 BEGIN
   PERFORM pg_catalog.pg_advisory_xact_lock(p_id_business);
   PERFORM pg_catalog.set_config('app.reconcile', 'on', true);
   IF p_kind = 'batch' THEN
-    PERFORM 1 FROM public.product WHERE id_business = p_id_business
+    SELECT id, item_left INTO v_prod, v_had FROM public.product WHERE id_business = p_id_business
       AND id = (SELECT id_product FROM public.product_finish WHERE id_business = p_id_business AND id = p_id) FOR UPDATE;
     SELECT pg_catalog.jsonb_build_object('item_left', x.item_left) INTO v_old FROM public.product_finish x WHERE x.id_business = p_id_business AND x.id = p_id FOR UPDATE;
     v_true := public.fn_reconcile_truth(p_id_business, p_kind, p_id);
     IF v_old IS NULL OR v_old = v_true THEN RETURN false; END IF;
     UPDATE public.product_finish SET item_left = (v_true ->> 'item_left')::numeric WHERE id_business = p_id_business AND id = p_id;
+    -- its product's total is counted again in the same step, never moved by the batch's change (0347): a product already right
+    -- went below 0 (10 stored, 2 true, the product at 2: 2 - 8) and the whole fix failed until the next hour
+    SELECT COALESCE(SUM(item_left), 0) INTO v_sum FROM public.product_finish WHERE id_business = p_id_business AND id_product = v_prod;
+    IF v_sum <> v_had THEN
+      UPDATE public.product SET item_left = v_sum WHERE id_business = p_id_business AND id = v_prod;
+      PERFORM public.fn_log(p_id_business, 'product', v_prod, 'update', pg_catalog.jsonb_build_object(
+        'old_value', pg_catalog.jsonb_build_object('item_left', v_had), 'new_value', pg_catalog.jsonb_build_object('item_left', v_sum)), NULL, NULL);
+    END IF;
     v_table := 'product_finish';
   ELSIF p_kind = 'product' THEN
     SELECT pg_catalog.jsonb_build_object('item_left', x.item_left) INTO v_old FROM public.product x WHERE x.id_business = p_id_business AND x.id = p_id FOR UPDATE;
