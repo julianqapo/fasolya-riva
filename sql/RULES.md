@@ -470,6 +470,9 @@ WRITE-FLOW RULE:
       forgets it; the next tap gets a new key. Closing the window is not forgetting it: the key stays until the
       action is saved (2026-12-11). Example: reservation_transaction.amount 20,000 is saved, its reply lost; the cashier
       closes Pay, opens it and saves 20,000 again: the same key, so reservation.paid stays 20,000, not 40,000.
+      Each action on each record has its own key, and a save forgets only its own (2026-12-15; before, most pages kept one key
+      that any save cleared). Example: 50 boxes (product_finish.quantity) are saved on invoice 12, the reply lost; staff change
+      the invoice's due_date, then save the 50 again: the same key, so the stock stays 50, not 100.
       If the app is closed before the reply, the key is
       gone and a new tap is a new action (owner's decision: staff then check the bill and cancel a
       duplicate, cancel_transaction, cancel_order_line, cancel_movement).

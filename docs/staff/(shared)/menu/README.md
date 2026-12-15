@@ -87,7 +87,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   them, in Arabic or Persian digits too (`parseAmount`, tested): "١٥٬٠٠٠" is 15,000.
 - **Save** adds or saves, then the form shows what was saved. A new product is added once per tap even when "Try
   again" sends it again, also after the window was closed and opened (REQUEST KEY RULE, 2026-12-11: opening it made a new
-  key, so a product whose reply was lost was added twice). **Remove** asks first, in red: a removed product never comes back, but old
+  key, so a product whose reply was lost was added twice); changing another product
+  or section meanwhile keeps that key (2026-12-15). **Remove** asks first, in red: a removed product never comes back, but old
   bills and reports keep it; to stop selling for a while, turn off Sold now.
 
 ## Each device (THREE APPS, ONE PER SCREEN; measured, page never scrolls)

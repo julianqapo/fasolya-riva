@@ -74,7 +74,9 @@ export function useMenu(t: T, language: Language) {
   const [removing, setRemoving] = useState<{ kind: "product" | "section"; id: number; from: DOMRect | null } | null>(null);
   const [removeProblem, setRemoveProblem] = useState<string | null>(null);
   // REQUEST KEY RULE: one key per "add" tap, kept in memory until it is saved, also when its window is reopened; "Try
-  // again" sends the same one, so nothing is added twice
+  // again" sends the same one, so nothing is added twice.
+  // A product or section changed sends no key and forgets none (2026-12-15). Why: "Saffron" is added, its reply lost; Rice's price
+  // is changed, which cleared the key, and Saffron added again was on the menu twice
   const productKey = useRef<string | null>(null);
   const sectionKey = useRef<string | null>(null);
 
@@ -237,7 +239,7 @@ export function useMenu(t: T, language: Language) {
       // the code on its box (bought products only): sent only when it changed, so a wrong one saved from a paper is corrected
       const code = f.isPrepared ? "" : f.barcode.trim();
       if (code !== (editing === "new" ? "" : (current?.barcode ?? ""))) await withTimeout(db.menu.setBarcode(id, code || null));
-      productKey.current = null;
+      if (editing === "new") productKey.current = null;
       toast(t(editing === "new" ? "toast.added" : "toast.saved", { name: name(f.name) }));
       // the form now shows what was saved, as the database holds it ("٦٠٠٠" typed reads back as 6000)
       const saved = (await loadPage(true))?.rows.find((p) => p.id === id);
@@ -290,7 +292,7 @@ export function useMenu(t: T, language: Language) {
       } else {
         await withTimeout(db.menu.renameSection(id, f.name));
       }
-      sectionKey.current = null;
+      if (f.id === null) sectionKey.current = null;
       toast(t(f.id === null ? "toast.section_added" : "toast.saved", { name: name(f.name) }));
       setSectionForm(null);
       await load(true);

@@ -35,6 +35,11 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   reads again what it shows (2026-12-11, guarded by apps/staff/app/request-key.test.ts). Why: opening a window made a
   new key, so the same thing typed again after a lost reply was saved twice. Example: Sara's booking for 4 at 20:00 is saved, its reply
   lost; the window closed and opened again, saved again: Sara was booked twice.
+  Each action has its own key (one for a new booking, one per booking for its deposit); a save forgets only its own
+  (2026-12-15, request-key.test.ts). Why: one key for the whole page was cleared by any other save. Example: Sara's 20,000
+  deposit is saved, its reply lost; Ali is marked arrived, and the 20,000 saved again made reservation.paid 40,000.
+  What stays (the rule's own cost): the same action on the same thing with the same values, right after a lost reply, is taken as
+  its Try again.
 
 ## Each device
 Large screen: the table beside the booking picked (340px column). Tablet: the bookings as one list with its sort picker.

@@ -64,10 +64,13 @@ export function useCustomers(t: T) {
   const [pay, setPay] = useState<{ idCurrency: number; method: PaymentMethod; amount: string; note: string }>({ idCurrency: 0, method: "cash", amount: "", note: "" });
   // the currency change goes back in, any with a rate; null: the base currency (CHANGE CURRENCY RULE, 0278)
   const [changeCurrency, setChangeCurrency] = useState<number | null>(null);
-  // REQUEST KEY RULE: one key per action, kept in memory until it is saved, also when its window is closed and opened again;
-  // "Try again" reuses it. Why: a new key on opening saved a payment twice after a lost reply (2026-12-11)
-  const key = useRef<string | null>(null);
-  const keyNow = () => (key.current ??= newRequestKey());
+  // REQUEST KEY RULE: one key per action on one thing (the debt of one customer on one bill), kept in memory until that
+  // action is saved, also when its window is closed and opened again; "Try again" reuses it. Why one per thing (2026-12-15): one
+  // key for the whole page was cleared by any other save. Example: Omar's 20,000
+  // debt payment is saved, its reply lost; another customer's phone is changed, which cleared the key, and the 20,000 saved again
+  // took 40,000 off business_customer.debt for 20,000 handed over
+  const keys = useRef(new Map<string, string>());
+  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
 
   const base = currencies.find((c) => c.isBase) ?? null;
   // the currencies and rates a debt payment needs; a failure is said in the debt window with Try again, never swallowed.
@@ -144,8 +147,9 @@ export function useCustomers(t: T) {
   }, [base, moneyError, loadMoney]);
   const close = useCallback(() => setWin(null), []);
   // after a save: the list, then the debts of the customer on screen (a removed one's next customer reads its own)
-  const after = async (message: string) => {
-    toast(message); setWin(null); key.current = null;
+  // `what`: the saved action's key name (keyFor); a save with no key leaves every debt's key alone
+  const after = async (message: string, what?: string) => {
+    toast(message); setWin(null); if (what) keys.current.delete(what);
     await load(true);
     void reloadDebts();
   };
@@ -210,14 +214,16 @@ export function useCustomers(t: T) {
     const amount = parseAmount(pay.amount);
     if (!amount) return setProblem("AMOUNT_REQUIRED");
     if (win.kind === "write_off" && !pay.note.trim()) return setProblem("NOTE_REQUIRED");
+    // one key per debt, paid or written off: a retry the other way is refused, never saved a second time
+    const what = `debt:${win.customer.id}:${win.debt.idBill}`;
     setBusy(true); setProblem(null);
     try {
-      if (win.kind === "pay") await withTimeout(db.customers.payDebt(keyNow(), win.customer.id, win.debt.idBill, amount, payCurrency.id, pay.method,
+      if (win.kind === "pay") await withTimeout(db.customers.payDebt(keyFor(what), win.customer.id, win.debt.idBill, amount, payCurrency.id, pay.method,
         change > 0 && changeCur ? { amount: change, idCurrency: changeCur.id } : undefined));
-      else await withTimeout(db.customers.writeOff(keyNow(), win.customer.id, win.debt.idBill, amount, pay.note.trim()));
-      await after(t(win.kind === "pay" ? "toast.paid" : "toast.written_off"));
+      else await withTimeout(db.customers.writeOff(keyFor(what), win.customer.id, win.debt.idBill, amount, pay.note.trim()));
+      await after(t(win.kind === "pay" ? "toast.paid" : "toast.written_off"), what);
     } catch (e) {   // REQUEST KEY RULE: a lost reply may have been saved, so show the debts as they are now; REUSED: the next tap a new key
-      const c = errorCode(e); setProblem(c); void load(true); void reloadDebts(); if (c === "REQUEST_KEY_REUSED") key.current = null;
+      const c = errorCode(e); setProblem(c); void load(true); void reloadDebts(); if (c === "REQUEST_KEY_REUSED") keys.current.delete(what);
     } finally { setBusy(false); }
   }, [win, pay, payCurrency, change, changeCur, db, t]);   // after() reads the latest load and reloadDebts
 

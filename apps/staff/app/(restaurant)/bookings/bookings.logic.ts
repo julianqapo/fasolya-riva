@@ -58,10 +58,13 @@ export function useBookings(t: T) {
   const [problem, setProblem] = useState<string | null>(null);
   const [form, setForm] = useState({ date: "", time: "", people: 2, morePeople: "", idPlace: null as number | null, name: "", phone: "", note: "",
     amount: "", method: "cash" as PaymentMethod, status: "cancelled" as "cancelled" | "no_show" });
-  // REQUEST KEY RULE: one key per action, kept in memory until it is saved, also when its window is closed and opened again;
-  // "Try again" reuses it. Why: a new key on opening saved a payment twice after a lost reply (2026-12-11)
-  const key = useRef<string | null>(null);
-  const keyNow = () => (key.current ??= newRequestKey());
+  // REQUEST KEY RULE: one key per action on one thing (a new booking, a booking's deposit), kept in memory until that
+  // action is saved, also when its window is closed and opened again; "Try again" reuses it. Why one per thing (2026-12-15): one
+  // key for the whole page was cleared by any other save. Example: Sara's 20,000
+  // deposit (reservation_transaction.amount) is saved, its reply lost; Ali is marked arrived, which cleared the key, and the
+  // 20,000 saved again made reservation.paid 40,000
+  const keys = useRef(new Map<string, string>());
+  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
 
   const ask = useCallback((offset: number) => withTimeout(db.bookings.page({ day, sort: sort.by as BookingSort, descending: sort.descending, offset })),
     [db, day, sort]);
@@ -105,12 +108,14 @@ export function useBookings(t: T) {
       amount: "", method: "cash", status: "cancelled" });
   }, [day]);
   const close = useCallback(() => setWin(null), []);
-  const run = useCallback(async (work: () => Promise<unknown>, message: string) => {
+  // `what`: the action's key name (keyFor), forgotten only when that action is saved or refused as REUSED; a save with no key
+  // (a booking changed, arrived or cancelled) leaves every other action's key alone
+  const run = useCallback(async (work: () => Promise<unknown>, message: string, what?: string) => {
     setBusy(true); setProblem(null);
-    try { await withTimeout(work()); toast(message); setWin(null); key.current = null; await load(true); }
+    try { await withTimeout(work()); toast(message); setWin(null); if (what) keys.current.delete(what); await load(true); }
     catch (e) {
       const c = errorCode(e); setProblem(c);
-      if (c === "REQUEST_KEY_REUSED") key.current = null;   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key
+      if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what);   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key
       await load(true);   // a lost reply may have been saved, or the booking changed elsewhere: show the day as it is now
     }
     finally { setBusy(false); }
@@ -126,17 +131,17 @@ export function useBookings(t: T) {
     const input = { idPlace: form.idPlace, at, people, name: form.name, phone: form.phone, note: form.note };
     const b = win.booking;
     if (b) return run(() => db.bookings.update(b.id, input), t("toast.saved", { name: form.name || form.phone }));
-    return run(async () => setPicked(await db.bookings.create(keyNow(), input)), t("toast.added", { name: form.name || form.phone }));
+    return run(async () => setPicked(await db.bookings.create(keyFor("booking"), input)), t("toast.added", { name: form.name || form.phone }), "booking");
   }, [win, form, run, db, t]);
   const saveDeposit = useCallback(async () => {
     if (win?.kind !== "deposit" || !setup) return;
     const amount = parseAmount(form.amount);
     if (!amount) return setProblem("AMOUNT_REQUIRED");
-    const b = win.booking;
+    const b = win.booking, what = `deposit:${b.id}`;
     await run(async () => {
       const idBill = await db.bookings.depositBill(b.id);
-      await db.bills.pay(keyNow(), idBill, { amount, idCurrency: setup.base.id, method: form.method, change: 0 });
-    }, t("toast.deposit", { name: b.name || b.phone || "" }));
+      await db.bills.pay(keyFor(what), idBill, { amount, idCurrency: setup.base.id, method: form.method, change: 0 });
+    }, t("toast.deposit", { name: b.name || b.phone || "" }), what);
   }, [win, form, setup, run, db, t]);
   const saveArrived = useCallback(async () => {
     if (win?.kind !== "arrived") return;

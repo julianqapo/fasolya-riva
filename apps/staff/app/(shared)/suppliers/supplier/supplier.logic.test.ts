@@ -45,7 +45,7 @@ test("a switched filter or sort starts from its own first invoice", () => {
 test("a removed supplier leaves the page only once the database saved it", () => {
   const save = src.slice(src.indexOf("const saveSupplier"), src.indexOf("const saveInvoice"));
   assert.match(save, /removed: true \}\)\);\s*toast\(t\("toast\.removed", \{ name \}\)\); setWin\(null\); router\.push\("\/suppliers\/"\);/);
-  assert.match(src, /after\?\.\(\); await refresh\(\); return true;/, "after() runs only on success");
+  assert.match(src, /if \(what\) keys\.current\.delete\(what\); await refresh\(\); return true;/, "a save forgets only its own key, on success");
 });
 
 test("a due day outside 2000 to 2199 is said before it is sent (invoice_due_date_range)", () => {

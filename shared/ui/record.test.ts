@@ -107,8 +107,8 @@ test("the pages that show one record's part beside a list read it with useRecord
 
 test("a debt window pays the customer it was opened for, never whoever is on screen at Save", () => {
   const src = readFileSync(join(root, "apps/staff/app/(shared)/customers/customers.logic.ts"), "utf8");
-  assert.match(src, /db\.customers\.payDebt\(keyNow\(\), win\.customer\.id, win\.debt\.idBill,/);
-  assert.match(src, /db\.customers\.writeOff\(keyNow\(\), win\.customer\.id, win\.debt\.idBill,/);
+  assert.match(src, /db\.customers\.payDebt\(keyFor\(what\), win\.customer\.id, win\.debt\.idBill,/);
+  assert.match(src, /db\.customers\.writeOff\(keyFor\(what\), win\.customer\.id, win\.debt\.idBill,/);
   assert.doesNotMatch(src, /current\.id, win\.debt/);
 });
 

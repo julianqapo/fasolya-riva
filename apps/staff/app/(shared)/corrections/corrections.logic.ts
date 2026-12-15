@@ -79,10 +79,13 @@ export function useCorrections(t: T, language: Language) {
   // idCurrency: the currency money goes back in (REFUND CURRENCY RULE, 0276); null until staff choose one: the base currency
   const [form, setForm] = useState({ amount: "", method: "cash" as PaymentMethod, note: "", back: {} as Record<number, number>, toStock: true,
     tab: {} as Record<number, { off?: boolean; amount?: string }>, todaysRate: false, idCurrency: null as number | null, fromDrawer: true });
-  // REQUEST KEY RULE: one key per action, kept in memory until it is saved, also when its window is closed and opened again;
-  // "Try again" reuses it. Why: a new key on opening saved a payment twice after a lost reply (2026-12-11)
-  const key = useRef<string | null>(null);
-  const keyNow = () => (key.current ??= newRequestKey());
+  // REQUEST KEY RULE: one key per action on one thing (a bill's money back, its items back, a payment's fix),
+  // kept in memory until that action is saved, also when its window is closed and opened again; "Try again" reuses it. Why one
+  // per thing (2026-12-15): one key for the whole page was cleared by any other save. Example: 5,000 back on bill 12
+  // (reservation_transaction.type 'refund') is saved, its reply lost; a payment on bill 15 is fixed, which cleared the key, and
+  // the 5,000 saved again took 10,000 out of the drawer
+  const keys = useRef(new Map<string, string>());
+  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
   // a give-back's key belongs to its payment, kept apart from the bills' corrections: a "Try again" on the same payment sends
   // the same key, another payment its own (REQUEST KEY RULE)
   const lateKeys = useRef(new Map<number, string>());
@@ -144,18 +147,19 @@ export function useCorrections(t: T, language: Language) {
   const close = useCallback(() => setWin(null), []);
   // the message after saving also says exactly what to hand over, in the currency chosen (REFUND CURRENCY RULE): the database
   // works out the amount. Example: 5,000 back in dollars says "Hand over $3.82."
-  const run = useCallback(async (work: () => Promise<Handed | null>, message: string) => {
+  // `what`: the action's key name (keyFor), forgotten only when that action is saved or refused as REUSED
+  const run = useCallback(async (work: () => Promise<Handed | null>, message: string, what: string) => {
     setBusy(true); setProblem(null);
     try {
       const handed = await withTimeout(work());
       const code = handed && detail?.currencies.find((c) => c.id === handed.idCurrency)?.code;
       toast(handed && code ? `${message}. ${t("toast.hand_over", { n: formatMoney(handed.amount, code, language) })}` : message);
-      setWin(null); key.current = null; await reloadDetail(); await reloadRow();
+      setWin(null); keys.current.delete(what); await reloadDetail(); await reloadRow();
     }
     catch (e) {
       // a lost reply may have been saved, or someone paid part of their tab (BILL_CHANGED): show the bill as it is now
       const c = errorCode(e); setProblem(c); void reloadDetail(); void reloadRow();
-      if (c === "REQUEST_KEY_REUSED") key.current = null;   // REQUEST KEY RULE: the first try was saved; the next tap a new key
+      if (c === "REQUEST_KEY_REUSED") keys.current.delete(what);   // REQUEST KEY RULE: the first try was saved; the next tap a new key
     }
     finally { setBusy(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -196,8 +200,8 @@ export function useCorrections(t: T, language: Language) {
     const parts = tabParts();
     if (typeof parts === "string") return setProblem(parts);
     if ((parts ?? []).reduce((sum, p) => sum + (p.amount ?? 0), 0) > amount) return setProblem("TAB_MORE_THAN_BACK");
-    const id = detail.id, cur = form.idCurrency ?? detail.base.id;
-    await run(() => db.corrections.refund(keyNow(), id, amount, form.method, cur, form.note, parts), t("toast.money_back", { n: id }));
+    const id = detail.id, cur = form.idCurrency ?? detail.base.id, what = `money-back:${id}`;
+    await run(() => db.corrections.refund(keyFor(what), id, amount, form.method, cur, form.note, parts), t("toast.money_back", { n: id }), what);
   }, [detail, form, run, db, t]);   // eslint-disable-line react-hooks/exhaustive-deps
   const saveItemsBack = useCallback(async () => {
     if (!detail) return;
@@ -206,9 +210,9 @@ export function useCorrections(t: T, language: Language) {
     if (!form.note.trim()) return setProblem("NOTE_REQUIRED");
     const parts = tabParts();
     if (typeof parts === "string") return setProblem(parts);
-    const id = detail.id, cur = form.idCurrency ?? detail.base.id;
-    await run(() => db.corrections.returnItems(keyNow(), id, items, form.toStock, form.method, cur, form.note, parts),
-      t("toast.items_back", { n: id }));
+    const id = detail.id, cur = form.idCurrency ?? detail.base.id, what = `items-back:${id}`;
+    await run(() => db.corrections.returnItems(keyFor(what), id, items, form.toStock, form.method, cur, form.note, parts),
+      t("toast.items_back", { n: id }), what);
   }, [detail, form, run, db, t]);   // eslint-disable-line react-hooks/exhaustive-deps
   const saveFix = useCallback(async () => {
     if (win?.kind !== "fix") return;
@@ -221,7 +225,8 @@ export function useCorrections(t: T, language: Language) {
     // today's rate only for money in another currency (WRONG RATE CORRECTION RULE): the base currency has no rate
     const todaysRate = form.todaysRate && !m.currency.isBase;
     // what goes back goes back in the payment's own currency, the way it was paid
-    await run(() => db.corrections.fixPayment(keyNow(), m.id, form.method, amount, m.amount, m.currency.id, form.note, parts, todaysRate), t("toast.fixed"));
+    const what = `fix:${m.id}`;
+    await run(() => db.corrections.fixPayment(keyFor(what), m.id, form.method, amount, m.amount, m.currency.id, form.note, parts, todaysRate), t("toast.fixed"), what);
   }, [win, form, run, db, t]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // an online payment on no bill, given back once (0303): in cash the drawer goes down by it; through the provider's app nothing

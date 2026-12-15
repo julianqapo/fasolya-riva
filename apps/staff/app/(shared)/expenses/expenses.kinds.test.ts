@@ -19,6 +19,7 @@ test("going to Kinds and back keeps the typed expense and its own request key", 
   const there = l.slice(l.indexOf("const kindsFromExpense"), l.indexOf("const backToExpense"));
   const back = l.slice(l.indexOf("const backToExpense"), l.indexOf("const run = useCallback"));
   assert.doesNotMatch(there, /setForm\(/, "the typed expense is not reset");
-  assert.match(there, /expenseKey\.current = key\.current; key\.current = null/, "Kinds gets its own key");
-  assert.match(back, /key\.current = expenseKey\.current/, "the expense's key comes back, so Try again saves it once");
+  assert.doesNotMatch(there + back, /keys\.current/, "the way there and back touches no key, so Try again saves the expense once");
+  assert.match(l, /addExpense\(keyFor\("expense"\)/, "the expense has its own key");
+  assert.match(l, /addType\(keyFor\("kind"\)/, "a kind added has another");
 });

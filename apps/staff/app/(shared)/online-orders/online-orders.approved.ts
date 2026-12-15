@@ -32,10 +32,13 @@ export function useApproved(t: T, active: boolean) {
   const [wasted, setWasted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  // REQUEST KEY RULE: one key per cancel, kept in memory until it is saved, also when its window is reopened; "Try again"
+  // REQUEST KEY RULE: one key per order cancelled, kept in memory until it is saved, also when its window is reopened; "Try again"
   // after a lost reply reuses it and gets the first result, never "already cancelled" (0251). A refusal for a changed
   // choice (REQUEST_KEY_REUSED) means the first try was saved: the list reloads to show it, and the next tap gets a new key.
-  const key = useRef<string | null>(null);
+  // One per order (2026-12-15): with one for the page, order 41 cancelled with its reply lost made the cancel of order 42
+  // answer "already saved" while 42 was still on its way.
+  const keys = useRef(new Map<number, string>());
+  const keyFor = (id: number) => { let k = keys.current.get(id); if (!k) { k = newRequestKey(); keys.current.set(id, k); } return k; };
 
   const ask = useCallback((offset: number) => withTimeout(db.onlineOrders.approved({ sort: sort.by as ApprovedSort, descending: sort.descending, offset })),
     [db, sort]);
@@ -85,11 +88,12 @@ export function useApproved(t: T, active: boolean) {
   const cancel = useCallback(async () => {
     if (!cancelling) return;
     if (!reason.trim()) return setProblem("NOTE_REQUIRED");
+    const id = cancelling.order.id;
     setBusy(true); setProblem(null);
     try {
-      await withTimeout(db.onlineOrders.cancelOrder(key.current ??= newRequestKey(), cancelling.order.id, reason, wasted));
-      key.current = null; toast(t("approved.toast.cancelled", { n: cancelling.order.idBill })); setCancelling(null); setPicked(null);
-    } catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") key.current = null; }
+      await withTimeout(db.onlineOrders.cancelOrder(keyFor(id), id, reason, wasted));
+      keys.current.delete(id); toast(t("approved.toast.cancelled", { n: cancelling.order.idBill })); setCancelling(null); setPicked(null);
+    } catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") keys.current.delete(id); }
     finally { setBusy(false); await load(true); }
   }, [cancelling, reason, wasted, db, toast, t, load]);
 

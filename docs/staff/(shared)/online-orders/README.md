@@ -67,7 +67,8 @@ even when the shop is offline; nothing touches money or stock until someone insi
   paid (REFUND_FIRST): the money goes back on the bill first. It cannot be undone; the window and the help warn.
   It carries a request key (0251): "Try again" after a lost reply shows it cancelled, once, also after the window was
   closed and opened again (2026-12-11). Why: before, it said "on its
-  way or handed over", so staff could not tell whether the customer was told.
+  way or handed over", so staff could not tell whether the customer was told. One key per order (2026-12-15): with one for the
+  page, order 41 cancelled with its reply lost made the cancel of order 42 answer "already saved" while 42 was still on its way.
 - **Failures:** another tablet moved it first (STATUS_ALREADY_CHANGED), cancelled it first (ALREADY_CANCELLED) or it is
   gone (NOT_FOUND): a message and the
   list refreshes; a step the order cannot take (STATUS_NOT_ALLOWED); no reason (NOTE_REQUIRED); TIMEOUT keeps the

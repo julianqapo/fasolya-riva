@@ -64,3 +64,69 @@ test("every page that sends a request key acts on REQUEST_KEY_REUSED, not only s
     assert.match(readFileSync(f, "utf8"), /[!=]==\s*"REQUEST_KEY_REUSED"/,
       `${f}: after REQUEST_KEY_REUSED, reload what the page shows and clear its key (as bill.logic.ts does)`);
 });
+
+// Guard (2026-12-15): each action on each record has its own key, and a save forgets only its own. Why: one key for the whole
+// page was cleared by any other save. Example: 50 boxes (product_finish.quantity) are saved on invoice 12, the reply lost; its
+// due day is changed, and the same 50 saved again was a new action: 100 in stock and the invoice twice as high.
+// The database side (the same key and inputs save nothing again) is tested in sql_test.
+const staffKeyed = keyed.filter((f) => f.startsWith("apps/staff/"));
+test("one key is never shared by several actions of a page", () => {
+  for (const f of staffKeyed) {
+    const src = readFileSync(f, "utf8");
+    const sent = [...src.matchAll(/\bkeyNow\(\)/g)].length;
+    assert.ok(sent <= 1, `${f}: ${sent} actions send the page's one key: keep one per action and record (keyFor, as inventory.logic.ts does)`);
+    assert.doesNotMatch(src, /[kK]eys\.current\.clear\(/, `${f}: clearing every key forgets a save whose reply was lost`);
+  }
+});
+
+test("every action names the key of its own record, and forgets that one only", () => {
+  const actions: [string, string, string][] = [   // the page, the call that sends the key, the key's name
+    ["(shared)/suppliers/supplier/supplier.logic.ts", "addInvoiceWithStock", "`invoice:${current.id}`"],
+    ["(shared)/suppliers/supplier/supplier.logic.ts", "receiveLines", "`receive:${inv.id}`"],
+    ["(shared)/suppliers/supplier/supplier.logic.ts", "pay", "`pay:${inv.id}`"],
+    ["(shared)/suppliers/supplier/supplier.logic.ts", "cancelMoney", "`cancel:${m}`"],
+    ["(shared)/suppliers/supplier/supplier.logic.ts", "removeDiscount", "`discount-off:${inv.id}`"],
+    ["(shared)/corrections/corrections.logic.ts", "refund", "`money-back:${id}`"],
+    ["(shared)/corrections/corrections.logic.ts", "returnItems", "`items-back:${id}`"],
+    ["(shared)/corrections/corrections.logic.ts", "fixPayment", "`fix:${m.id}`"],
+    ["(shared)/customers/customers.logic.ts", "payDebt", "`debt:${win.customer.id}:${win.debt.idBill}`"],
+    ["(shared)/customers/customers.logic.ts", "writeOff", "`debt:${win.customer.id}:${win.debt.idBill}`"],
+    ["(shared)/expenses/expenses.logic.ts", "addExpense", "\"expense\""],
+    ["(shared)/expenses/expenses.logic.ts", "moveCash", "\"cash\""],
+    ["(shared)/expenses/expenses.logic.ts", "addType", "\"kind\""],
+    ["(shared)/expenses/expenses.logic.ts", "cancelExpense", "`cancel-expense:${id}`"],
+    ["(shared)/expenses/expenses.logic.ts", "cancelCash", "`cancel-cash:${id}`"],
+    ["(restaurant)/bookings/bookings.logic.ts", "create", "\"booking\""],
+    ["(restaurant)/bookings/bookings.logic.ts", "pay", "`deposit:${b.id}`"],
+  ];
+  for (const [page, call, name] of actions) {
+    const src = readFileSync(`apps/staff/app/${page}`, "utf8");
+    const at = src.search(new RegExp(`db\\.\\w+\\.${call}\\(\\s*keyFor\\(`));
+    assert.ok(at > 0, `${page}: ${call} sends keyFor(…), its own key`);
+    const fn = src.slice(src.lastIndexOf("= useCallback(", at), src.indexOf("}, [", at));   // the save it is in
+    if (name.startsWith("\"")) assert.ok(fn.includes(`keyFor(${name})`) && new RegExp(`, ${name}(, true)?\\)`).test(fn), `${page}: ${call} sends ${name} and forgets it once saved`);
+    else {
+      assert.ok(fn.includes(`what = ${name}`), `${page}: ${call} names its key ${name}`);
+      assert.match(fn, /keyFor\(what\)[\s\S]*(, what\)|keys\.current\.delete\(what\))/, `${page}: ${call} forgets its own key once saved`);
+    }
+  }
+});
+
+test("a save that sends no key forgets no other action's key", () => {
+  const read = (f: string) => readFileSync(`apps/staff/app/${f}`, "utf8");
+  for (const f of ["(shared)/suppliers/supplier/supplier.logic.ts", "(shared)/customers/customers.logic.ts", "(shared)/expenses/expenses.logic.ts",
+    "(restaurant)/bookings/bookings.logic.ts"])
+    assert.match(read(f), /setWin\(null\); if \(what\) keys\.current\.delete\(what\);/, `${f}: only the saved action's key is forgotten`);
+  // the due day, a customer's phone, a kind renamed, a booking changed or arrived: no key name passed
+  assert.match(read("(shared)/suppliers/supplier/supplier.logic.ts"), /setDueDate\(inv\.id, day\), t\(day \? "toast\.due" : "toast\.due_cleared"\)\);/);
+  assert.match(read("(shared)/customers/customers.logic.ts"), /await after\(t\("toast\.saved", \{ name: form\.name\.trim\(\) \}\)\);/);
+  assert.match(read("(shared)/expenses/expenses.logic.ts"), /"toast\.kind_saved", \{ name \}\), undefined, true\);/);
+  assert.match(read("(restaurant)/bookings/bookings.logic.ts"), /arrived\(b\.id, form\.idPlace\), t\("toast\.arrived", \{[^}]*\}\)\);/);
+  // a discount set now is a new one to remove, so it forgets the key of an earlier Remove
+  assert.match(read("(shared)/suppliers/supplier/supplier.logic.ts"), /setDiscount\([^;]*`discount-off:\$\{inv\.id\}`\);/);
+  // Menu: only the add itself forgets the add's key, never a price or a name changed on another product or section
+  assert.match(read("(shared)/menu/menu.logic.ts"), /if \(editing === "new"\) productKey\.current = null;/);
+  assert.match(read("(shared)/menu/menu.logic.ts"), /if \(f\.id === null\) sectionKey\.current = null;/);
+  // Online orders: one key per order cancelled
+  assert.match(read("(shared)/online-orders/online-orders.approved.ts"), /cancelOrder\(keyFor\(id\), id, reason, wasted\)\);\n\s*keys\.current\.delete\(id\);/);
+});

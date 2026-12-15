@@ -47,6 +47,13 @@ type uses it.
 - A due day outside 2000 to 2199 is said before it is sent (DUE_DATE_INVALID); the table refuses it too
   (invoice_due_date_range).
 - Every add, payment, cancel and discount removal carries a request key; "Try again" saves it once (REQUEST KEY RULE).
+  Each action has its own key (one per supplier for a new invoice; one per invoice for its stock, its money and its discount's removal; one per payment for its
+  cancel); a save forgets only its own
+  (2026-12-15, request-key.test.ts). Why: one key for the whole page was cleared by any other save. Example: 50 boxes
+  (product_finish.quantity) are saved on invoice 12, the reply lost; its due day is changed, and the 50 saved again made 100 in
+  stock and the invoice twice as high.
+  What stays (the rule's own cost): the same action on the same thing with the same values, right after a lost reply, is taken as
+  its Try again.
 - **What is shown is what was read for it** (`useRecord`): the supplier with its id, the invoice beside them with its own id;
   a switched filter or sort shows its placeholders until its own rows come, and starts from its own first invoice.
 - **After a save** the supplier, the invoices (as many as were on screen) and the open invoice are read again.

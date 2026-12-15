@@ -49,6 +49,11 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   reads again what it shows (2026-12-11, guarded by apps/staff/app/request-key.test.ts). Why: opening a window made a
   new key, so the same thing typed again after a lost reply was saved twice. Example: Omar pays 25,000 (reservation_transaction.amount,
   type 'debt_payment'), its reply lost; Pay debt closed and opened again, 25,000 again: business_customer.debt went down 50,000.
+  Each action has its own key (one per customer and bill, for a payment or a write-off); a save forgets only its own
+  (2026-12-15, request-key.test.ts). Why: one key for the whole page was cleared by any other save. Example: Omar's
+  25,000 is saved, its reply lost; another customer's phone is changed, and the 25,000 saved again took 50,000 off his debt.
+  What stays (the rule's own cost): the same action on the same thing with the same values, right after a lost reply, is taken as
+  its Try again.
 
 ## Each device
 Large screen: the table beside a 340px detail column, each scrolling inside itself. Tablet: the same, touch-sized, the

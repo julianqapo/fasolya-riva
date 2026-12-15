@@ -53,10 +53,13 @@ export function useExpenses(t: T) {
     { idType: 0, method: "cash", idCurrency: 0, amount: "", recipient: "", note: "", way: "in" });
   const [typeNames, setTypeNames] = useState<Record<number, string>>({});
   const [newType, setNewType] = useState("");
-  // REQUEST KEY RULE: one key per action, kept in memory until it is saved, also when its window is closed and opened again;
-  // "Try again" reuses it. Why: a new key on opening saved a payment twice after a lost reply (2026-12-11)
-  const key = useRef<string | null>(null);
-  const keyNow = () => (key.current ??= newRequestKey());
+  // REQUEST KEY RULE: one key per action on one thing (an expense, cash moved, a kind added, a row's cancel),
+  // kept in memory until that action is saved, also when its window is closed and opened again; "Try again" reuses it. Why one
+  // per thing (2026-12-15): one key for the whole page was cleared by any other save. Example: a 15,000
+  // expense (expenditure.amount) is saved, its reply lost; a kind is renamed, which cleared the key, and the 15,000 saved again
+  // took 30,000 off business_summary.balance
+  const keys = useRef(new Map<string, string>());
+  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
 
   // the kinds, currencies and the drawer
   const loadData = useCallback(async (quiet = false) => {
@@ -106,22 +109,22 @@ export function useExpenses(t: T) {
     if (w.kind === "types") { setTypeNames(Object.fromEntries((data?.types ?? []).map((x) => [x.id, x.name]))); setNewType(""); }
   }, [data]);
   const close = useCallback(() => setWin(null), []);
-  // Add expense with no kind yet: the Kinds window over it, keeping what was typed and the expense's own request key
-  const expenseKey = useRef<string | null>(null);
+  // Add expense with no kind yet: the Kinds window over it, keeping what was typed (the expense has its own request key)
   const kindsFromExpense = useCallback(() => {
-    expenseKey.current = key.current; key.current = null;
     setProblem(null); setNewType(""); setTypeNames(Object.fromEntries((data?.types ?? []).map((x) => [x.id, x.name])));
     setWin({ kind: "types", back: true });
   }, [data]);
   const backToExpense = useCallback(() => {
-    key.current = expenseKey.current; setProblem(null);
+    setProblem(null);
     setForm((f) => (data?.types.some((x) => x.id === f.idType) ? f : { ...f, idType: data?.types[0]?.id ?? 0 }));
     setWin({ kind: "expense" });
   }, [data]);
-  const run = useCallback(async (work: () => Promise<unknown>, message: string, keepOpen = false) => {
+  // `what`: the action's key name (keyFor), forgotten only when that action is saved or refused as REUSED; a save with no key
+  // (a kind renamed or removed) leaves every other action's key alone
+  const run = useCallback(async (work: () => Promise<unknown>, message: string, what?: string, keepOpen = false) => {
     setBusy(true); setProblem(null);
-    try { await withTimeout(work()); toast(message); if (!keepOpen) setWin(null); key.current = null; await load(true); return true; }
-    catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED") key.current = null; return false; }   // REQUEST KEY RULE: show what may have been saved; REUSED: next tap a new key
+    try { await withTimeout(work()); toast(message); if (!keepOpen) setWin(null); if (what) keys.current.delete(what); await load(true); return true; }
+    catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what); return false; }   // REQUEST KEY RULE: show what may have been saved; REUSED: next tap a new key
     finally { setBusy(false); }
   }, [toast, load]);
 
@@ -133,28 +136,34 @@ export function useExpenses(t: T) {
     const a = amount();
     if (!a) return setProblem("AMOUNT_REQUIRED");
     if (!form.recipient.trim()) return setProblem("RECEIVER_REQUIRED");
-    await run(() => db.expenses.addExpense(keyNow(), { idType: form.idType, amount: a, idCurrency: form.idCurrency, method: form.method,
-      recipient: form.recipient, note: form.note || null }), t("toast.expense"));
+    await run(() => db.expenses.addExpense(keyFor("expense"), { idType: form.idType, amount: a, idCurrency: form.idCurrency, method: form.method,
+      recipient: form.recipient, note: form.note || null }), t("toast.expense"), "expense");
   }, [form, run, db, t]);   // amount() reads the same form and currency
   const saveCash = useCallback(async () => {
     const a = amount();
     if (!a) return setProblem("AMOUNT_REQUIRED");
-    await run(() => db.expenses.moveCash(keyNow(), form.way === "in" ? a : -a, form.idCurrency, form.way === "tips", form.note || null), t(`toast.cash_${form.way}`));
+    await run(() => db.expenses.moveCash(keyFor("cash"), form.way === "in" ? a : -a, form.idCurrency, form.way === "tips", form.note || null), t(`toast.cash_${form.way}`), "cash");
   }, [form, run, db, t]);
   const cancel = useCallback(async () => {
-    if (win?.kind === "cancel_expense") { const id = win.expense.id; await run(() => db.expenses.cancelExpense(keyNow(), id, form.note), t("toast.cancelled")); }
-    if (win?.kind === "cancel_cash") { const id = win.move.id; await run(() => db.expenses.cancelCash(keyNow(), id, form.note), t("toast.cancelled")); }
+    if (win?.kind === "cancel_expense") {
+      const id = win.expense.id, what = `cancel-expense:${id}`;
+      await run(() => db.expenses.cancelExpense(keyFor(what), id, form.note), t("toast.cancelled"), what);
+    }
+    if (win?.kind === "cancel_cash") {
+      const id = win.move.id, what = `cancel-cash:${id}`;
+      await run(() => db.expenses.cancelCash(keyFor(what), id, form.note), t("toast.cancelled"), what);
+    }
   }, [win, form.note, run, db, t]);
 
   // ── the kinds of expense, in their own window: add, rename, remove ──
   const addType = useCallback(async () => {
     if (!newType.trim()) return setProblem("NAME_REQUIRED");
-    if (await run(() => db.expenses.addType(keyNow(), newType.trim()), t("toast.kind_added", { name: newType.trim() }), true)) setNewType("");
+    if (await run(() => db.expenses.addType(keyFor("kind"), newType.trim()), t("toast.kind_added", { name: newType.trim() }), "kind", true)) setNewType("");
   }, [newType, run, db, t]);
   const saveType = useCallback(async (x: ExpenseType, removed: boolean) => {
     const name = (typeNames[x.id] ?? x.name).trim();
     if (!name) return setProblem("NAME_REQUIRED");
-    await run(() => db.expenses.updateType(x, name, removed), t(removed ? "toast.kind_removed" : "toast.kind_saved", { name }), true);
+    await run(() => db.expenses.updateType(x, name, removed), t(removed ? "toast.kind_removed" : "toast.kind_saved", { name }), undefined, true);
   }, [typeNames, run, db, t]);
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)

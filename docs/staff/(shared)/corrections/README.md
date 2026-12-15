@@ -87,6 +87,11 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   new key, so the same thing typed again after a lost reply was saved twice. Example: 5,000 back in cash
   (reservation_transaction.type 'refund') is saved, its reply lost; the window closed and opened again, saved again: 10,000 left
   the drawer (business_summary.balance).
+  Each action has its own key (one per bill for its money back, one per bill for its items back, one per payment for its fix); a save forgets only its own
+  (2026-12-15, request-key.test.ts). Why: one key for the whole page was cleared by any other save. Example: the
+  5,000 back on bill 12 is saved, its reply lost; a payment on bill 15 is fixed, and the 5,000 saved again: 10,000 left the drawer.
+  What stays (the rule's own cost): the same action on the same thing with the same values, right after a lost reply, is taken as
+  its Try again.
 
 ## Each device
 Large screen: the table beside the bill picked (340px column). Tablet: the bills as one list with its sort picker. Phone:
