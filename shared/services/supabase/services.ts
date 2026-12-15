@@ -15,6 +15,7 @@ import { supabaseExpenses } from "./expenses.ts";
 import { supabaseStaff } from "./staff.ts";
 import { supabaseSettings } from "./settings.ts";
 import { supabaseReports } from "./reports.ts";
+import { supabaseInsights } from "./insights.ts";
 import { supabaseLogs } from "./logs.ts";
 import { supabasePrinters } from "./printers.ts";
 import { supabaseBookings } from "./bookings.ts";
@@ -46,6 +47,7 @@ export function supabaseServices(url: string, publishableKey: string, pushKey?: 
     suppliers: supabaseSuppliers(dataClient, loginGone), inventory: supabaseInventory(dataClient, loginGone),
     expenses: supabaseExpenses(dataClient, loginGone), staff: supabaseStaff(dataClient, loginGone),
     settings: supabaseSettings(dataClient, loginGone, shopPc ? undefined : { url: `${url}/functions/v1`, key: publishableKey, token }), reports: supabaseReports(dataClient, loginGone),
+    insights: supabaseInsights(dataClient, loginGone),
     logs: supabaseLogs(dataClient, loginGone),
     // the printers this PC reaches, and the app orders cancelled after they went on a bill here
     printers: supabasePrinters(dataClient, loginGone, shopPc),

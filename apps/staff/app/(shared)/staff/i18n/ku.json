@@ -71,6 +71,7 @@
   "perm.manage_customers": "کڕیاران",
   "perm.manage_printers": "چاپکەرەکان",
   "perm.view_reports": "ڕاپۆرت و تێچوو",
+  "perm.advanced_reports": "ڕاپۆرتی پێشکەوتوو",
   "perm.hybrid": "دۆخی کۆمپیوتەری دوکان",
   "no_pos_login": "هێشتا چوونەژوورەوە بە ناو و وشەی نهێنی نییە",
   "add_short": "کەس",

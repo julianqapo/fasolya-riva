@@ -56,6 +56,9 @@
 --     manage_customers   the business's own customer list (business_customer)
 --     manage_printers    which printer prints which menu section
 --     view_reports       reports and dashboards
+--     advanced_reports   Insights: the stock forecast, waste, profit by item, busy hours and supplier prices (ADVANCED
+--                        REPORTS RULE, 0346; owner, 2026-12-15). Its own permission, not view_reports: the owner
+--                        chooses who sees what the business earns on each item and what each supplier charges.
 --   Owner only, never a permission: add, suspend or remove staff; currencies and exchange rates;
 --     closing the business; approving a local server; switching modes.
 --   The syr and ku names below are first drafts and must be checked by a native speaker.
@@ -96,4 +99,5 @@ INSERT INTO public.access_list (id, code, name) VALUES
   (19, 'manage_places',           '{"en":"Manage tables and rooms","ar":"إدارة الطاولات والغرف","syr":"ܡܕܒܪܢܘܬܐ ܕܦ̈ܬܘܪܐ ܘܐܬܪ̈ܘܬܐ","ku":"بەڕێوەبردنی مێز و ژوور"}'),
   (20, 'manage_customers',        '{"en":"Manage customers","ar":"إدارة الزبائن","syr":"ܡܕܒܪܢܘܬܐ ܕܙܒ̈ܘܢܐ","ku":"بەڕێوەبردنی کڕیاران"}'),
   (21, 'manage_printers',         '{"en":"Manage printers","ar":"إدارة الطابعات","syr":"ܡܕܒܪܢܘܬܐ ܕܛܒ̈ܥܐ","ku":"بەڕێوەبردنی چاپکەر"}'),
-  (22, 'view_reports',            '{"en":"View reports","ar":"عرض التقارير","syr":"ܚܙܝܬܐ ܕܡܘܕܥ̈ܢܘܬܐ","ku":"بینینی ڕاپۆرت"}');
+  (22, 'view_reports',            '{"en":"View reports","ar":"عرض التقارير","syr":"ܚܙܝܬܐ ܕܡܘܕܥ̈ܢܘܬܐ","ku":"بینینی ڕاپۆرت"}'),
+  (23, 'advanced_reports',        '{"en":"Advanced reports","ar":"التقارير المتقدمة","syr":"ܡܘܕܥ̈ܢܘܬܐ ܡܬܩܕܡ̈ܬܐ","ku":"ڕاپۆرتی پێشکەوتوو"}');   -- 0346

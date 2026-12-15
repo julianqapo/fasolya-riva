@@ -19,6 +19,8 @@
     "./staff": "./staff.ts",
     "./settings": "./settings.ts",
     "./reports": "./reports.ts",
+    "./insights": "./insights.ts",
+    "./period": "./period.ts",
     "./logs": "./logs.ts",
     "./printers": "./printers.ts",
     "./bookings": "./bookings.ts",

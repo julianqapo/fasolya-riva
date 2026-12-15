@@ -2479,6 +2479,37 @@ person receiving stock must see the invoice the stock goes onto.
   Why: hiding the invoices alone did not hide the supplier's prices: they were in every batch and every sold line.
   Example: Ali, a dishwasher with no permission, saw no invoice, but read that cola costs Riva 750 a can, the 7,650
   total of two deliveries, and the profit of every bill and every day.
+  The Insights reads (0346) count the same costs on the database's side and answer only the owner and advanced_reports
+  (ADVANCED REPORTS RULE): insight_waste (the cost of what was thrown away), insight_profit (each item's cost and profit),
+  insight_suppliers (each supplier's price for one unit).
+
+ADVANCED REPORTS RULE (owner's decision, 2026-12-15, 0346): the Insights page (the stock forecast, where to buy each
+product, the waste, each item's profit, the busy hours) is read by the owner and by staff with the advanced_reports
+permission (access_list id 23), and by nobody else. view_reports alone does not open it. Each of its five functions
+(insight_forecast, insight_suppliers, insight_waste, insight_profit, insight_busy_hours) starts with
+fn_staff_login('advanced_reports'), reads only the login's own business, and writes nothing.
+  Why its own permission: the page puts every item's profit and every supplier's price on one screen. Example: a
+  manager who counts the day's cash (view_reports) should not see which supplier sells Riva cola at 420 a can.
+
+INSIGHT OCCASION RULE (owner's decision, 2026-12-15, 0346): a forecast compares a coming day with the same day of last
+year, and a day of an occasion with the same occasion last year, never with the month before. The occasions are kept
+in one calendar function, fn_occasions: Ramadan (the whole month), Eid al-Fitr (3 days), Eid al-Adha (4 days),
+Christmas (24-26 December), New Year (31 December - 1 January), Nowruz (20-22 March) and Easter (Good Friday - Easter
+Monday). The Islamic dates come from the tabular Hijri calendar (a day from the moon seen in a country at most).
+  Why: Ramadan and the Eids move about 11 days earlier every year. Example: a café's December next to its November
+  would forecast 40 colas a day for Christmas week, when last Christmas week it sold 70.
+
+INSIGHT FORECAST RULE (owner's decision, 2026-12-15, 0346): how insight_forecast counts a product's next 7 and 30
+days (the full steps are in sql/rpc/insight_forecast.sql):
+  1. Use is what was sold or used while cooking (movements 'sold' and 'consumed', their reversals taken off), per day of
+     the business's own time zone. Damage, write-offs and returns are waste, never use.
+  2. The usual day is the average of the last 28 days without their occasion days. Under 7 days of history: no forecast.
+  3. Each coming day is the usual day times a factor from last year (INSIGHT OCCASION RULE), between 0.2 and 5, or 1
+     where last year has no history. A year and 28 days of history makes the forecast 'good', less 'rough'.
+  4. Batches are used soonest expiry first; what a batch still holds on its expiry day after the forecast use is
+     expected to be thrown away, and is not counted as stock when it says what to buy.
+  Why: an owner orders from what will be used, not from what is on the shelf. Example: 150 cans on the shelf, 100 of
+  them expiring in 3 days at 10 a day; 70 of those will be thrown away, so the month needs 220 more, not 150.
 
 LOG READ RULE (closed decision, owner, 2026-11-24): the change history (log) is read in full by the owner and by staff
 with view_reports; any other active staff member reads only the rows of their own actions (log.id_staff = their login's

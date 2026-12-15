@@ -31,6 +31,7 @@ Built:
 - [Change history](staff/(shared)/logs/README.md) — who changed what and when, as a sorted table 50 at a time; by period and person; each change field by field
 - [Printers](staff/(shared)/printers/README.md) — which printer prints which section, as a sorted table beside the printer picked; the sections no printer prints; the one that prints bills and receipts; the one "Print cancelled dishes" switch
 - [Reports](staff/(shared)/reports/README.md) — four cards (sales of a period, cash, what you owe and are owed) over the month-end table (reads only)
+- [Insights](staff/(shared)/insights/README.md) — the stock forecast (with holidays and expiry), the cheapest supplier and price rises, waste, profit by item and busy hours; the owner and advanced_reports (reads only)
 - [Expenses](staff/(shared)/expenses/README.md) — the expenses as a sorted table, 50 at a time, beside the cash drawer and tips; every change in a window
 - [Inventory](staff/(shared)/inventory/README.md) — stock per product with section, bar, cost, value and expiry, sorted by any column and loaded 50 at a time; batches with supplier and the stock outs, each 50 at a time; stock out, correct, delete, made here (windows)
 - [Suppliers](staff/(shared)/suppliers/README.md) — suppliers searched by name or email, in a table sorted by any column and loaded 50 at a time; a tap opens the supplier's own page
@@ -96,6 +97,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Corrections](shared/services/corrections.md) — closed bills and their corrections, online payments on no bill; Supabase version, tested on real rows
 - [History](shared/services/history.md) — every closed bill for Reservation history, and who joined with the app; Supabase version, tested on real rows
 - [Reports](shared/services/reports.md) — sales, totals, month-ends; Supabase version, tested on real rows
+- [Insights](shared/services/insights.md) — forecast, suppliers, waste, profit, busy hours; Supabase version, tested on real rows
 - [Expenses](shared/services/expenses.md) — expenses, kinds, the drawer and cash moves; Supabase version, tested on real rows
 - [Inventory](shared/services/inventory.md) — stock, batches, losses, corrections; Supabase version, tested on real rows
 - [Suppliers](shared/services/suppliers.md) — suppliers, invoices, stock received, invoice money; Supabase version, tested on real rows
