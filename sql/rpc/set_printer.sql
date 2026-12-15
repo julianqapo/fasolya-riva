@@ -10,6 +10,8 @@
 -- INPUTS:    the printer picked, by the number it keeps from the factory (as the shop PC lists it); its name; its paper, 58 or
 --            80 mm; whether it prints bills (empty: as it is; a new printer: no). Why empty is allowed: a shop PC or tablet
 --            one version back sends no such input, and must not switch the bills printer off.
+--            A printer named for the first time prints cancellations as the business's other printers do (0337, CANCEL TICKET
+--            RULE: one switch for the whole business; none yet: on).
 -- OUTPUT:    {"id": the printer}
 -- TABLES:    printer (insert or update), reservation (update: the print waits, when the last bills printer stops), log
 -- LOCKS:     business lock and staff row; the printer's row and the bills printer's row FOR UPDATE, in id order; the UNIQUE
@@ -57,7 +59,9 @@ BEGIN
      WHERE id_business = l.o_id_business AND (bill_print_at IS NOT NULL OR receipt_print_at IS NOT NULL);
   END IF;
   IF v_old.id IS NULL THEN
-    INSERT INTO public.printer (id_business, hardware_id, name, paper_mm, prints_bills) VALUES (l.o_id_business, p_hardware_id, v_name, p_paper_mm, v_bills) RETURNING id INTO v_id;
+    INSERT INTO public.printer (id_business, hardware_id, name, paper_mm, prints_bills, print_cancelled)
+      VALUES (l.o_id_business, p_hardware_id, v_name, p_paper_mm, v_bills,
+              COALESCE((SELECT pg_catalog.bool_and(print_cancelled) FROM public.printer WHERE id_business = l.o_id_business), true)) RETURNING id INTO v_id;
     PERFORM public.fn_log(l.o_id_business, 'printer', v_id, 'insert', pg_catalog.jsonb_build_object('name', v_name, 'paper_mm', p_paper_mm, 'prints_bills', v_bills), l.o_id_staff, NULL);
   ELSE
     v_id := v_old.id;

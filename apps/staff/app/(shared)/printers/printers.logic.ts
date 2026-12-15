@@ -162,6 +162,17 @@ export function usePrinters(t: T) {
     finally { await load(true); setSaving(false); }
   }, [saving, db, toast, t, load]);
 
+  // the business's one "Print cancelled dishes" switch (CANCEL TICKET RULE, 0337): every printer at once, saved at once
+  const togglePrintCancelled = useCallback(async (on: boolean) => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await withTimeout(db.printers.setPrintCancelled(on));
+      toast(t(on ? "toast.cancelled_on" : "toast.cancelled_off"));
+    } catch (e) { toast(t(errorKey(errorCode(e)))); }
+    finally { await load(true); setSaving(false); }
+  }, [saving, db, toast, t, load]);
+
   // forgetting a printer takes its name and every section it prints, in one step
   const forget = useCallback(async () => {
     const p = forgetting?.row;
@@ -183,7 +194,8 @@ export function usePrinters(t: T) {
     sections, unprinted: page?.unprinted ?? [],
     cloud: found === null && !looking && !lookFailed, looking, lookFailed, look: () => void look(),
     sort, setSort, paging: { loaded: rows.length, total: (page?.total ?? 0) + unnamed, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
-    saving, toggle, toggleBills, testing, test: (p: PrinterRow) => void test(p),
+    saving, toggle, toggleBills, printCancelled: page?.printCancelled ?? true, togglePrintCancelled: (on: boolean) => void togglePrintCancelled(on),
+    testing, test: (p: PrinterRow) => void test(p),
     naming, askName: (row: PrinterRow, from: DOMRect | null) => { setProblem(null); setNaming({ row, name: row.id === null ? "" : row.name, paperMm: row.paperMm, from }); },
     setName: (change: Partial<Pick<Naming, "name" | "paperMm">>) => setNaming((x) => x && { ...x, ...change }),
     closeName: () => setNaming(null), saveName,

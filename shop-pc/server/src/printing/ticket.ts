@@ -14,10 +14,15 @@ import { dirname, join } from "node:path";
 import { ticketWords, type TicketWords } from "../business-types/index.ts";
 
 export type TicketLine = { id: number; product: Record<string, string> | null; quantity: number | string; note: string | null;
-  customer_number: number | null; gift_place: number | null; waiter: string | null; cancelled: boolean; created_at: string };
+  customer_number: number | null; gift_place: number | null; waiter: string | null; cancelled: boolean; created_at: string;
+  /** cancelled after its ticket printed: it waits for a "cancelled" ticket (CANCEL TICKET RULE, 0337) */
+  cancel_ticket?: boolean };
 /** Dots across a printer's paper (PRINTER RULE: printer.paper_mm): 80 mm or 58 mm. */
 export const dotsOf = (paperMm: number) => (paperMm === 58 ? 384 : 576);
-export type Ticket = { place: number | null; order_type: string; lines: TicketLine[] };
+/** cancelled: a "cancelled" ticket (CANCEL TICKET RULE, 0337): its title says so, above the place, and its lines are the dishes
+ *  cancelled after their ticket printed. Why its own ticket: a cook reading "1 × Grill" on a ticket like any other would cook it
+ *  again. */
+export type Ticket = { place: number | null; order_type: string; lines: TicketLine[]; cancelled?: boolean };
 
 let fontsReady = false;
 /** Noto Sans, Noto Sans Arabic and Noto Sans Syriac as one family, so every script on a ticket has its letters. */
@@ -86,6 +91,7 @@ export function drawTicket(t: Ticket, opts: { width?: number; zone?: string; wor
     measure.font = font;
     for (const part of wrap(measure, text, inner)) { y += size * 1.25; marks.push({ text: part, font, y }); }
   };
+  if (t.cancelled) { put(`✕ ${WORDS.cancelled} ✕`, 56); y += 6; marks.push({ rule: true, y }); y += 6; }
   put(t.place !== null ? `${WORDS.place} ${t.place}` : t.order_type === "delivery" ? WORDS.delivery : WORDS.takeaway, 48);
   const first = lines[0];
   if (first) put(`${hhmm(first.created_at, zone)}${first.waiter ? ` · ${WORDS.by} ${first.waiter}` : ""}`, 24, false);

@@ -33,8 +33,9 @@ export function supabasePrinters(client: SupabaseClient, onLoginGone: (code: str
   return {
     async page(q) {
       const r = await call<{ rows: { id: number; hardware_id: string; name: string; paper_mm: PaperMm; prints_bills: boolean; sections: { id: number; id_menu: number; name: LocalText }[] }[];
-        total: number; unprinted: { id: number; name: LocalText }[] }>("list_printers", { p_sort: q.sort, p_descending: q.descending, p_offset: q.offset });
-      return { total: r.total, unprinted: r.unprinted,
+        total: number; unprinted: { id: number; name: LocalText }[]; print_cancelled?: boolean }>("list_printers", { p_sort: q.sort, p_descending: q.descending, p_offset: q.offset });
+      // a database one version back says nothing of the switch: on, its default (0337)
+      return { total: r.total, unprinted: r.unprinted, printCancelled: r.print_cancelled !== false,
         rows: r.rows.map((p) => ({ id: p.id, hardwareId: p.hardware_id, connection: p.hardware_id.startsWith("usb:") ? "usb" : "network", name: p.name,
           paperMm: p.paper_mm, printsBills: p.prints_bills === true, sections: p.sections.map((x) => ({ id: x.id, idMenu: x.id_menu, name: x.name })) })) };
     },
@@ -52,6 +53,7 @@ export function supabasePrinters(client: SupabaseClient, onLoginGone: (code: str
     async save(hardwareId, name, paperMm, printsBills) {
       await call("set_printer", { p_hardware_id: hardwareId, p_name: name, p_paper_mm: paperMm, ...(printsBills === undefined ? {} : { p_prints_bills: printsBills }) });
     },
+    async setPrintCancelled(on) { await call("set_print_cancelled", { p_on: on }); },
     async forget(id) { await call("remove_printer", { p_id_printer: id }); },
     async addSection(idPrinter, idMenu) { await call("set_menu_printer", { p_id_menu: idMenu, p_id_printer: idPrinter }); },
     async removeSection(section) { await call("remove_menu_printer", { p_id_menu_printer: section.id }); },

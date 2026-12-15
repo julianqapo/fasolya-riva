@@ -364,6 +364,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [set_printer](rpc/set_printer.sql) — names a printer the shop PC found, or changes its name and paper (PRINTER RULE), or whether it prints bills and receipts, one per business (BILL PRINT RULE)
 - [remove_printer](rpc/remove_printer.sql) — forgets a printer and every section it prints (a hard delete on the SOFT-DELETE RULE's list); the bills printer forgotten, no bill or receipt waits any more
 - [set_menu_printer](rpc/set_menu_printer.sql) — makes a printer print a menu section's tickets
+- [set_print_cancelled](rpc/set_print_cancelled.sql) — the business's one "Print cancelled dishes" switch, on every printer (CANCEL TICKET RULE)
 - [remove_menu_printer](rpc/remove_menu_printer.sql) — stops a printer printing a section (a hard delete on the SOFT-DELETE RULE's list)
 - [add_shortcut_order](rpc/add_shortcut_order.sql) — saves a quick note for order lines ("no onion")
 - [remove_shortcut_order](rpc/remove_shortcut_order.sql) — deletes a saved quick note (hard delete on the SOFT-DELETE RULE's list)
@@ -672,6 +673,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_debt_confirmation_push](triggers/fn_debt_confirmation_push.sql) — (cloud) a debt question queues the customer's notification; a denial queues the owner's and debt staff's (PUSH RULE)
 - [fn_debt_request_guard](triggers/fn_debt_request_guard.sql) — (cloud) a debt request starts waiting on a seat at an open bill, only moves forward, and what was asked never changes (DEBT CONFIRMED FIRST RULE)
 - [fn_debt_request_push](triggers/fn_debt_request_push.sql) — (cloud) a new debt request queues the customer's "confirm or deny" notification (PUSH RULE)
+- [fn_reservation_order_cancel_ticket](triggers/fn_reservation_order_cancel_ticket.sql) — a dish cancelled after its ticket printed waits for a "cancelled" ticket, when its printers have the switch on (CANCEL TICKET RULE)
 - [fn_reservation_order_guard](triggers/fn_reservation_order_guard.sql) — no new line on a closed bill (except the kept part of a return), a ready line stays ready there, a new line needs an active product (DATABASE IS THE GATE RULE)
 - [fn_reservation_transaction_debt_customer_active](triggers/fn_reservation_transaction_debt_customer_active.sql) — a new debt only on an active customer (DATABASE IS THE GATE RULE)
 - [fn_product_finish_not_prepared](triggers/fn_product_finish_not_prepared.sql) — no stock for a dish cooked to order (DATABASE IS THE GATE RULE)
@@ -1059,3 +1061,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0334_move_repair_survives_restart](migrations/0334_move_repair_survives_restart.sql) — local: the move back to the cloud repairs once per lock, even across a restart (sync_barrier_requeue p_last, compare's repaired, every unlock clears it)
 - [0335_push_on_the_pcs_clock](migrations/0335_push_on_the_pcs_clock.sql) — cloud: apply_sync_batch reads the shop PC's clock (sent_at), and a synced step is judged late for its push on that clock
 - [0336_daily_check_while_log_copies](migrations/0336_daily_check_while_log_copies.sql) — local: the daily check runs without the Log while it is copied again (replaces 0331's none); a copy ending during it is a quiet retry
+- [0337_cancel_ticket](migrations/0337_cancel_ticket.sql) — both: printer.print_cancelled and reservation_order.is_cancel_printed; a dish cancelled after it printed prints a "cancelled" ticket; set_print_cancelled (CANCEL TICKET RULE)

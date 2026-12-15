@@ -46,6 +46,25 @@ test("one ticket a printer; marked once every printer took it; a failed printer 
   assert.ok(!marked.flat().includes(4), "a line with no printer is never marked");
 });
 
+// CANCEL TICKET RULE (0337): a dish cancelled after its ticket printed prints on a ticket of its own headed "Cancelled", never on
+// the new dishes' ticket, then is marked; one with no printer left (the switch turned off while it waited) is only marked
+test("a dish cancelled after it printed: its own \"Cancelled\" ticket, then marked; no printer left: only marked", async () => {
+  let waiting = [{ id_reservation: 412, place: 5, order_type: "on_site",
+    lines: [line(1, ["kitchen"]), line(2, ["kitchen"], { cancel_ticket: true }), line(3, [], { cancel_ticket: true })] }];
+  const marked: number[] = [], sent: { printer: string; bytes: number }[] = [];
+  const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 20, log: () => undefined,
+    source: { ...noBills, jobs: async () => waiting, mark: async (ids) => { marked.push(...ids); waiting = waiting.map((j) => ({ ...j, lines: j.lines.filter((l) => !ids.includes(l.id)) })); } },
+    send: async (printer, bytes) => { sent.push({ printer, bytes: bytes.length }); } });
+  await new Promise((r) => setTimeout(r, 80));
+  await p.stop();
+  assert.equal(sent.filter((s) => s.printer === "kitchen").length, 2, "two kitchen tickets: the new dish, and the cancelled one apart");
+  assert.deepEqual(marked.sort(), [1, 2, 3], "all three marked: the cancelled one once printed, the one with no printer at once");
+  const plain = escpos(drawTicket({ place: 5, order_type: "on_site", lines: [line(2, ["kitchen"])] }, { words: ticketWords("restaurant") }));
+  const headed = escpos(drawTicket({ place: 5, order_type: "on_site", lines: [line(2, ["kitchen"])], cancelled: true }, { words: ticketWords("restaurant") }));
+  assert.ok(headed.length > plain.length, "the cancelled ticket is taller: its \"Cancelled\" title above the place");
+  assert.equal(ticketWords("restaurant").cancelled, "ملغى", "in Arabic, the ticket's language");
+});
+
 // a PC that asks the cloud pauses a minute (lifecycle.ts); time is moved by the test, and `looks` counts the requests
 test("a long pause: no request while all is well; a failed ticket, a lost answer or a long list goes on after 5 seconds; a wake is never missed", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });

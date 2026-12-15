@@ -5,6 +5,7 @@
 -- -name
 -- -paper_mm
 -- -prints_bills
+-- -print_cancelled
 --
 -- EXISTS ON:     both, synced
 -- PURPOSE:       The business's receipt printers (PRINTER RULE): each with the name staff gave it, its paper width and the
@@ -29,13 +30,19 @@
 --   paper_mm      (smallint) its paper's width: 80 (most receipt printers) or 58 (the small ones)
 --   prints_bills  (boolean, default false, 0241) the bills printer (BILL PRINT RULE): it prints the bill when someone asks
 --                 for it, and the receipt when the bill closes. At most one per business (printer_bills_key).
+--   print_cancelled (boolean, default true, 0337) prints a "cancelled" ticket for a dish cancelled after its ticket printed
+--                 (CANCEL TICKET RULE). One switch on the Printers page for the whole business sets it on every printer at
+--                 once (set_print_cancelled), and a printer named later takes the business's choice (set_printer). Why on the
+--                 printer and not the business: the printer is synced, so a hybrid PC's choice reaches the cloud's printing
+--                 too; the business row is not.
 -- TRIGGERS:
 --   a_sync_enqueue              AFTER INSERT/UPDATE/DELETE, local server only → triggers/fn_sync_enqueue.sql
 --   trg_printer_mirror_guard    BEFORE INSERT/UPDATE/DELETE → triggers/fn_mirror_guard.sql (the cloud copy of a hybrid
 --                               business is read-only, SYNC LOCK GUARD)
 --   trg_printer_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 -- FUNCTIONS:     rpc/set_printer.sql, rpc/remove_printer.sql, rpc/set_menu_printer.sql, rpc/list_printers.sql,
---                rpc/fn_print_jobs.sql, rpc/fn_bill_prints.sql, rpc/print_bill_again.sql, rpc/list_print_problems.sql (read);
+--                rpc/set_print_cancelled.sql (print_cancelled), rpc/fn_print_jobs.sql, rpc/fn_bill_prints.sql, rpc/print_bill_again.sql,
+--                rpc/list_print_problems.sql (read); triggers/fn_reservation_order_cancel_ticket.sql (reads print_cancelled);
 --                triggers/fn_reservation_print_wait.sql (reads prints_bills)
 -- RULES:
 --   UNIQUE (id_business, hardware_id): one printer is one row, however often two tablets save it.
@@ -57,6 +64,7 @@ CREATE TABLE public.printer (
   name         varchar(60)  NOT NULL,
   paper_mm     smallint     NOT NULL DEFAULT 80,
   prints_bills boolean      NOT NULL DEFAULT false,   -- 0241: the bills printer (BILL PRINT RULE)
+  print_cancelled boolean  NOT NULL DEFAULT true,    -- 0337: CANCEL TICKET RULE
   CONSTRAINT printer_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT printer_business_fkey FOREIGN KEY (id_business) REFERENCES public.business (id) ON DELETE RESTRICT,
   CONSTRAINT printer_hardware_key UNIQUE (id_business, hardware_id),

@@ -10,7 +10,8 @@
 --            p_descending  true = the last letter or the most sections first
 --            p_offset      how many rows the screen already has (0 for the first page)
 -- OUTPUT:    {"rows": [{id, hardware_id, name, paper_mm, prints_bills (0241, BILL PRINT RULE), sections: [{id, id_menu, name}]}], "total": every printer,
---             "unprinted": [{id, name}] the sections still in use that no printer prints}
+--             "unprinted": [{id, name}] the sections still in use that no printer prints, "print_cancelled": the business's
+--             "Print cancelled dishes" switch (0337, CANCEL TICKET RULE: on unless a printer has it off; no printer: on)}
 --            sections[].id is the menu_printer row (what remove_menu_printer takes); names are the section's jsonb
 -- TABLES:    printer, menu_printer, menu (read)
 -- LOCKS:     none of its own (a read); fn_staff_login takes the business lock and the caller's staff row FOR SHARE
@@ -56,6 +57,8 @@ BEGIN
                 'paper_mm', paper_mm, 'prints_bills', prints_bills, 'sections', sections) ORDER BY n)
               FROM ranked WHERE n > p_offset AND n <= p_offset + 50), '[]'::jsonb),
     'total', (SELECT pg_catalog.count(*) FROM shown),
+    -- the business's one "Print cancelled dishes" switch (CANCEL TICKET RULE, 0337): on unless a printer has it off; no printer yet: on
+    'print_cancelled', COALESCE((SELECT pg_catalog.bool_and(p.print_cancelled) FROM public.printer p WHERE p.id_business = l.o_id_business), true),
     'unprinted', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', m.id, 'name', m.name) ORDER BY m.id)
               FROM public.menu m WHERE m.id_business = l.o_id_business AND NOT m.is_deleted
                AND NOT EXISTS (SELECT 1 FROM public.menu_printer p WHERE p.id_business = m.id_business AND p.id_menu = m.id)), '[]'::jsonb))

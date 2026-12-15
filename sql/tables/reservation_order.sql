@@ -14,6 +14,7 @@
 -- -id_product_finish
 -- -parent_order_id
 -- -is_printed
+-- -is_cancel_printed
 -- -id_menu
 -- -is_done
 -- -is_deleted
@@ -91,6 +92,13 @@
 --               Split children are true from the start
 --               (SPLIT-PRINTING RULE), and so is the kept part of a returned line (return_items):
 --               it is already in the customer's hands.)
+--   -is_cancel_printed (boolean, NOT NULL, default true, 0337: CANCEL TICKET RULE). false only while a "cancelled" ticket
+--               waits to print: set false by trg_reservation_order_cancel_ticket when a line whose ticket already printed
+--               is cancelled on an open bill and its section's printers print cancellations (printer.print_cancelled);
+--               set true again by mark_lines_printed once the printers took it. Default true, so every older line and every
+--               line cancelled before it printed waits for nothing. Why: the kitchen cooks what its ticket says; a dish
+--               cancelled after the ticket printed was cooked and wasted. Example: table 5 cancels the grill a minute after
+--               Send; the kitchen printer prints "Cancelled: 1 × Grill" and the cook stops.
 --   -id_menu (FOREIGN KEY → Menu(id_business, id). The section that prints this line (kitchen,
 --             shisha, bar, ...): Menu is the table of sections, and menu_printer maps each Menu
 --             row to its printer. Copied from the product's Product.id_menu when the line is
@@ -147,6 +155,8 @@
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_reservation_order_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 --   trg_reservation_order_soft_delete     BEFORE UPDATE (cancel) → triggers/fn_reservation_order_soft_delete.sql
+--   trg_reservation_order_cancel_ticket   BEFORE UPDATE (cancel) → triggers/fn_reservation_order_cancel_ticket.sql: a
+--                                         printed line cancelled on an open bill waits for its "cancelled" ticket (0337)
 --                                         (a closed bill's line only through return_items, CLOSED BILL RULE)
 --   trg_reservation_order_block_undelete  BEFORE UPDATE → triggers/fn_reservation_order_block_undelete.sql
 --   trg_reservation_order_lock_fields     BEFORE UPDATE → triggers/fn_reservation_order_lock_fields.sql
@@ -170,6 +180,8 @@
 --   CHECK quantity a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
 --     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   CHECK quantity > 0; prices >= 0.
+--   CHECK (is_cancel_printed OR is_deleted) NOT VALID (reservation_order_cancel_ticket_check, 0337): only a cancelled line
+--     waits for a "cancelled" ticket. Why: a line still on the bill printing "Cancelled" would send the cook the wrong way.
 --   CHECK wasted only when cancelled; deleted_at set exactly when is_deleted.
 --   Bill, product, quantity, prices and batch never change after saving (LINE_LOCKED).
 --   #activate realtime table
@@ -349,6 +361,7 @@ CREATE TABLE public.reservation_order (
   id_product_finish            bigint        NULL,
   parent_order_id              bigint        NULL,
   is_printed                   boolean       NOT NULL DEFAULT false,
+  is_cancel_printed            boolean       NOT NULL DEFAULT true,
   id_menu                      bigint        NOT NULL,
   is_done                      boolean       NOT NULL DEFAULT false,
   is_deleted                   boolean       NOT NULL DEFAULT false,
@@ -387,7 +400,9 @@ CREATE TABLE public.reservation_order (
   -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
   CONSTRAINT reservation_order_quantity_finite CHECK (quantity <> 'NaN'::numeric AND quantity <> 'Infinity'::numeric AND quantity <> '-Infinity'::numeric),
   -- INPUT SIZE RULE (0100, NOT VALID: SAFE CONSTRAINT RULE): staff type it; it prints on the kitchen ticket
-  CONSTRAINT reservation_order_note_check CHECK (pg_catalog.char_length(note) <= 500)
+  CONSTRAINT reservation_order_note_check CHECK (pg_catalog.char_length(note) <= 500),
+  -- CANCEL TICKET RULE (0337, NOT VALID: SAFE CONSTRAINT RULE): only a cancelled line waits for a "cancelled" ticket
+  CONSTRAINT reservation_order_cancel_ticket_check CHECK (is_cancel_printed OR is_deleted)
 );
 
 CREATE INDEX reservation_order_bill_idx ON public.reservation_order (id_business, id_reservation);

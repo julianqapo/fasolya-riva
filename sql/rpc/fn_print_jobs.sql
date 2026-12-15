@@ -9,6 +9,9 @@
 --            name and its paper, PRINTER RULE) and whether it was cancelled before it printed (then it
 --            prints nothing and is only marked). The worker prints one ticket per bill and per printer, then marks the
 --            lines (mark_lines_printed).
+--            CANCEL TICKET RULE (0337): also every line cancelled after it printed that waits for its "cancelled" ticket
+--            (is_cancel_printed = false): "cancel_ticket": true, its printers only those that print cancellations. The
+--            worker prints it as its own ticket headed "Cancelled", then marks it like any line.
 --            A line whose section has no printer is never listed (0201). Why: it is never printed, so it stayed "not
 --            printed" for good, and while the list stopped at 20 bills, 20 such bills kept everything new out of it. Example:
 --            Riva's cold drinks have no printer; after 20 tables with a Pepsi, table 21's grill never reached the kitchen.
@@ -22,9 +25,10 @@
 --            the bar brought 3 while the bill charged 9.
 -- INPUTS:    the business (from the caller: the shop PC's own, or the server login's on the cloud)
 -- OUTPUT:    [{"id_reservation", "place", "order_type", "lines": [{"id", "product", "quantity", "note", "customer_number",
---            "gift_place", "waiter", "printers": [{"hardware_id", "name", "paper_mm"}], "cancelled", "created_at"}]}]
+--            "gift_place", "waiter", "printers": [{"hardware_id", "name", "paper_mm"}], "cancelled", "cancel_ticket",
+--            "created_at"}]}]
 -- TABLES:    reservation_order, reservation, place, product, staff, menu_printer, printer (read)
--- LOCKS:     none: a read; marking is compare-and-set (mark_lines_printed: … AND NOT is_printed)
+-- LOCKS:     none: a read; marking is compare-and-set (mark_lines_printed: … AND (NOT is_printed OR NOT is_cancel_printed))
 -- CHECKS:    none (internal)
 -- CALLED BY: list_print_jobs (the shop PC's own role), list_print_jobs_cloud (cloud mode with a shop PC)
 -- ACCESS:    internal, never granted. SET search_path = ''.
@@ -39,24 +43,27 @@ AS $$
   WITH bills AS (
     SELECT o.id_reservation, pg_catalog.min(o.created_at) AS first_at
       FROM public.reservation_order o
-     WHERE o.id_business = p_id_business AND NOT o.is_printed AND o.parent_order_id IS NULL
+     WHERE o.id_business = p_id_business AND (NOT o.is_printed OR NOT o.is_cancel_printed) AND o.parent_order_id IS NULL
        AND EXISTS (SELECT 1 FROM public.menu_printer mp WHERE mp.id_business = o.id_business AND mp.id_menu = o.id_menu)
      GROUP BY o.id_reservation
   )
   SELECT COALESCE(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_reservation', r.id, 'place', pl.number, 'order_type', r.order_type,
     'lines', (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', o.id, 'product', p.name, 'quantity', o.quantity + COALESCE((SELECT pg_catalog.sum(c.quantity) FROM public.reservation_order c
                                                                                    WHERE c.id_business = o.id_business AND c.parent_order_id = o.id), 0), 'note', o.note,
-                'customer_number', o.customer_number, 'waiter', st.username, 'cancelled', o.is_deleted, 'created_at', o.created_at,
+                'customer_number', o.customer_number, 'waiter', st.username, 'cancelled', o.is_deleted AND o.is_cancel_printed,
+                'cancel_ticket', NOT o.is_cancel_printed, 'created_at', o.created_at,
                 'gift_place', (SELECT gp.number FROM public.reservation gr JOIN public.place gp ON gp.id_business = gr.id_business AND gp.id = gr.id_place
                                 WHERE gr.id_business = o.id_business AND gr.id = o.id_reservation_gift_receiver),
                 'printers', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('hardware_id', pr.hardware_id, 'name', pr.name,
                                               'paper_mm', pr.paper_mm) ORDER BY pr.id)
                                         FROM public.menu_printer mp JOIN public.printer pr ON pr.id_business = mp.id_business AND pr.id = mp.id_printer
-                                       WHERE mp.id_business = o.id_business AND mp.id_menu = o.id_menu), '[]'::jsonb)) ORDER BY o.id)
+                                       WHERE mp.id_business = o.id_business AND mp.id_menu = o.id_menu
+                                         AND (o.is_cancel_printed OR pr.print_cancelled)), '[]'::jsonb)) ORDER BY o.id)
                 FROM public.reservation_order o
                 JOIN public.product p ON p.id_business = o.id_business AND p.id = o.id_product
                 LEFT JOIN public.staff st ON st.id_business = o.id_business AND st.id = o.id_staff
-               WHERE o.id_business = p_id_business AND o.id_reservation = r.id AND NOT o.is_printed AND o.parent_order_id IS NULL
+               WHERE o.id_business = p_id_business AND o.id_reservation = r.id AND (NOT o.is_printed OR NOT o.is_cancel_printed)
+                 AND o.parent_order_id IS NULL
                  AND EXISTS (SELECT 1 FROM public.menu_printer mp WHERE mp.id_business = o.id_business AND mp.id_menu = o.id_menu)))
     ORDER BY b.first_at, r.id), '[]'::jsonb)
     FROM bills b

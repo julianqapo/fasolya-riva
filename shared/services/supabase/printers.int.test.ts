@@ -58,6 +58,17 @@ test("the bills printer: one per business; a save that does not say keeps it; fa
   if (before) await owner.save(before.hardwareId, before.name, before.paperMm, true);
 });
 
+test("Print cancelled dishes: one switch for every printer; the waiter may not; put back as it was", { skip }, async () => {
+  const was = (await owner.page(byName)).printCancelled;
+  assert.equal(await code(waiter.setPrintCancelled(!was)), "NO_PERMISSION");
+  await owner.setPrintCancelled(false);
+  assert.equal((await owner.page(byName)).printCancelled, false);
+  assert.equal((await adam.page(byName)).printCancelled, true, "Adam's printers keep their own");
+  await owner.setPrintCancelled(true);
+  assert.equal((await owner.page(byName)).printCancelled, true);
+  await owner.setPrintCancelled(was);
+});
+
 test("a section sent to a printer: once even when sent twice, then no section is left unprinted; stopping twice is NOT_FOUND", { skip }, async () => {
   const { id } = (await mine())!;
   assert.ok((await owner.page(byName)).unprinted.some((s) => s.id === kitchen), "the kitchen prints nowhere yet");

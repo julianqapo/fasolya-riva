@@ -203,7 +203,8 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('move_bill', 'p_id_reservation:row p_id_place:row', NULL),   -- 0125
   ('ask_for_bill', 'p_id_business:row', NULL),   -- the customer's "Wants bill" (0126)
   ('set_menu_printer', 'p_id_menu:row p_id_printer:row', NULL),   -- 0208 (before: p_printer_name)
-  ('set_printer', 'p_hardware_id:row p_name:text p_paper_mm:choice p_prints_bills:choice', NULL),   -- 0208: the printer picked, by its factory number; 0241: whether it prints bills
+  ('set_printer', 'p_hardware_id:row p_name:text p_paper_mm:choice p_prints_bills:choice', NULL),
+  ('set_print_cancelled', 'p_on:choice', NULL),   -- 0337: the business's one "Print cancelled dishes" switch   -- 0208: the printer picked, by its factory number; 0241: whether it prints bills
   ('set_my_language', 'p_language:choice', NULL),   -- 0198
   ('set_my_theme', 'p_theme_id:choice p_color_mode:choice', NULL),   -- p_theme_id: not saved since 0196
   ('set_order_status', 'p_id_customer_order_tracking:row p_status:choice', NULL),

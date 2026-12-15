@@ -6232,6 +6232,29 @@ The print worker (the local server, CLAUDE.md section 2, Printing) prints ONE ti
 
 
 #############################################################################
+        CANCEL TICKET RULE (owner, 2026-12-15; 0337)
+#############################################################################
+A dish cancelled after its ticket printed prints again, on a ticket of its own headed "Cancelled" (ملغى), on the printers of its
+section, so the cook stops making it. One switch for the whole business, "Print cancelled dishes" on the Printers page
+(set_print_cancelled, permission manage_printers), saved on every printer (printer.print_cancelled); on from the start, and a new
+printer takes the business's choice (set_printer).
+  - The moment of cancelling decides (fn_reservation_order_cancel_ticket, BEFORE UPDATE of reservation_order): a parent line, already
+    printed, on a bill not discharged, whose section prints on a printer with the switch on, gets is_cancel_printed = false. A line
+    cancelled before it printed is only marked, as before (PRINT TICKET RULE). A CHECK keeps is_cancel_printed true on every line
+    not cancelled.
+  - The worker lists it with fn_print_jobs ('cancel_ticket' true), prints it apart from the bill's new dishes, then marks it with
+    mark_lines_printed (is_cancel_printed = true). PRINTED BY 7 AM marks a closed bill's waiting cancel tickets too.
+  - Turned off while one waits: its printers are no longer listed, and the worker only marks it. Why: off means nothing more prints.
+  - Synced: both columns travel with their rows; the trigger skips the sync push, so the cloud copies the shop PC's answer.
+  Why: a cancel only on the screen never reaches a cook who works from paper. Example: table 5's grill is cancelled a minute after it
+  printed; without a ticket the kitchen grills it and it is thrown away.
+  Known limit: a dish cancelled in the second between its ticket printing and being marked printed gets no cancel ticket (it was not
+  printed yet when cancelled); the staff screen still shows it cancelled.
+#############################################################################
+
+
+
+#############################################################################
         BILL PRINT RULE (closed decision, owner, 2026-12-06; 0241)
 #############################################################################
 One printer of the business prints bills and receipts (printer.prints_bills, switched on the Printers page with set_printer):

@@ -68,20 +68,27 @@ export function startPrinting(opts: { source: PrintSource; log?: (m: string) => 
    *  takes 10 seconds to fail each ticket; one after another, the kitchen's tickets would wait behind the bar's. */
   async function round(): Promise<number> {
     const jobs = await opts.source.jobs();
-    const queue = new Map<string, { printer: JobPrinter; tickets: { job: Job; lines: JobLine[] }[] }>();   // printer → its tickets, oldest bill first
+    // printer → its tickets, oldest bill first; a bill's dishes cancelled after they printed go on a ticket of their own, headed
+    // "Cancelled" (CANCEL TICKET RULE, 0337), after its new dishes
+    const queue = new Map<string, { printer: JobPrinter; tickets: { job: Job; lines: JobLine[]; cancelled: boolean }[] }>();
     for (const job of jobs) {
       for (const [id, printer] of new Map(job.lines.filter((l) => !l.cancelled).flatMap((l) => l.printers.map((p) => [p.hardware_id, p])))) {
-        const lines = job.lines.filter((l) => !l.cancelled && l.printers.some((p) => p.hardware_id === id) && !tookIt.get(l.id)?.has(id));
-        if (lines.length) queue.set(id, { printer, tickets: [...(queue.get(id)?.tickets ?? []), { job, lines }] });
+        for (const cancelled of [false, true]) {
+          const lines = job.lines.filter((l) => !l.cancelled && Boolean(l.cancel_ticket) === cancelled && l.printers.some((p) => p.hardware_id === id)
+            && !tookIt.get(l.id)?.has(id));
+          if (lines.length) queue.set(id, { printer, tickets: [...(queue.get(id)?.tickets ?? []), { job, lines, cancelled }] });
+        }
       }
     }
     const zone = queue.size ? await opts.zone().catch(() => null) ?? undefined : undefined;
     // A line is marked once every printer of its section took it; a cancelled line only marked; a line with no printer never
-    // comes (fn_print_jobs lists only lines a printer prints, 0201), but if it did it would stay.
+    // comes (fn_print_jobs lists only lines a printer prints, 0201), but if it did it would stay. A "cancelled" ticket with no
+    // printer left (the switch turned off while it waited, 0337) is only marked: nobody prints it any more.
     const marking = new Set<number>();
     const mark = async (job: Job) => {
       const ids = job.lines.filter((l) => !marking.has(l.id)
-        && (l.cancelled || (l.printers.length > 0 && l.printers.every((p) => tookIt.get(l.id)?.has(p.hardware_id))))).map((l) => l.id);
+        && (l.cancelled || (l.cancel_ticket && l.printers.length === 0)
+            || (l.printers.length > 0 && l.printers.every((p) => tookIt.get(l.id)?.has(p.hardware_id))))).map((l) => l.id);
       if (!ids.length) return;
       for (const id of ids) marking.add(id);
       try { await opts.source.mark(ids); } catch (e) { for (const id of ids) marking.delete(id); throw e; }
@@ -89,10 +96,10 @@ export function startPrinting(opts: { source: PrintSource; log?: (m: string) => 
     };
     const marks: Promise<void>[] = [];   // beside the printing: a slow cloud never holds up the next ticket
     await Promise.all([...queue].map(async ([id, { printer, tickets }]) => {
-      for (const [i, { job, lines }] of tickets.slice(0, PER_ROUND).entries()) {
+      for (const [i, { job, lines, cancelled }] of tickets.slice(0, PER_ROUND).entries()) {
         if (stopped) return;             // the program ends: what is left prints after the restart
         try {
-          await opts.send(id, escpos(drawTicket({ place: job.place, order_type: job.order_type, lines }, { width: dotsOf(printer.paper_mm), zone, words: ticketWords(opts.type()) })));
+          await opts.send(id, escpos(drawTicket({ place: job.place, order_type: job.order_type, lines, cancelled }, { width: dotsOf(printer.paper_mm), zone, words: ticketWords(opts.type()) })));
           for (const l of lines) tookIt.set(l.id, (tookIt.get(l.id) ?? new Set()).add(id));
         } catch (e) {
           say(`${printer.name} did not take the ticket of bill ${job.id_reservation}: ${(e as Error).message}; its other ${tickets.length - i - 1} wait for the next round`);

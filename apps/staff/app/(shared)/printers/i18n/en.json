@@ -82,5 +82,11 @@
   "bills_section": "Bills and receipts",
   "bills_switch": "Prints bills and receipts",
   "toast.bills_on": "{printer} prints the bills and receipts",
-  "toast.bills_off": "{printer} no longer prints bills"
+  "toast.bills_off": "{printer} no longer prints bills",
+  "cancelled_switch": "Print cancelled dishes",
+  "toast.cancelled_on": "A dish cancelled after it printed now prints a \"Cancelled\" ticket",
+  "toast.cancelled_off": "Cancelled dishes no longer print",
+  "help.q.cancelled": "How do I tell the kitchen a dish was cancelled?",
+  "help.q.cancelled.1": "Leave Print cancelled dishes on, under the printers. It is for every printer.",
+  "help.q.cancelled.2": "A dish cancelled after its ticket printed then prints again, headed \"Cancelled\", on the same printer."
 }

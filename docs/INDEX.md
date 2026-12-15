@@ -29,7 +29,7 @@ Built:
 - [Staff](staff/(shared)/staff/README.md) — the team beside the chosen person; Can log in and each permission a switch saved at once
 - [Settings](staff/(shared)/settings/README.md) — Currencies (a sorted table beside the one picked, rates), Business (where it is, the owner's POS login, online payments with the business's own ZainCash account, the shop PC: approve it, switch to it; closing it), Notes (saved order notes)
 - [Change history](staff/(shared)/logs/README.md) — who changed what and when, as a sorted table 50 at a time; by period and person; each change field by field
-- [Printers](staff/(shared)/printers/README.md) — which printer prints which section, as a sorted table beside the printer picked; the sections no printer prints; the one that prints bills and receipts
+- [Printers](staff/(shared)/printers/README.md) — which printer prints which section, as a sorted table beside the printer picked; the sections no printer prints; the one that prints bills and receipts; the one "Print cancelled dishes" switch
 - [Reports](staff/(shared)/reports/README.md) — four cards (sales of a period, cash, what you owe and are owed) over the month-end table (reads only)
 - [Expenses](staff/(shared)/expenses/README.md) — the expenses as a sorted table, 50 at a time, beside the cash drawer and tips; every change in a window
 - [Inventory](staff/(shared)/inventory/README.md) — stock per product with section, bar, cost, value and expiry, sorted by any column and loaded 50 at a time; batches with supplier and the stock outs, each 50 at a time; stock out, correct, delete, made here (windows)

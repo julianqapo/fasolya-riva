@@ -43,9 +43,10 @@ AS $$
              AT TIME ZONE b.timezone AS at
       FROM public.business b WHERE b.id = p_id_business
   ), done AS (
-    UPDATE public.reservation_order o SET is_printed = true, updated_at = pg_catalog.now()
+    -- a "cancelled" ticket still waiting is dropped with them (CANCEL TICKET RULE, 0337): the bill was paid long ago
+    UPDATE public.reservation_order o SET is_printed = true, is_cancel_printed = true, updated_at = pg_catalog.now()
       FROM public.reservation r, cut
-     WHERE o.id_business = p_id_business AND NOT o.is_printed
+     WHERE o.id_business = p_id_business AND (NOT o.is_printed OR NOT o.is_cancel_printed)
        AND r.id_business = o.id_business AND r.id = o.id_reservation AND r.is_discharged AND r.discharged_at < cut.at
     RETURNING o.id
   )

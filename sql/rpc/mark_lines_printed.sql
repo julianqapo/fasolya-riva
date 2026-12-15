@@ -24,8 +24,9 @@ AS $$
 DECLARE v_n integer;
 BEGIN
   PERFORM public.fn_block_on_lockdown(p_id_business);
-  UPDATE public.reservation_order SET is_printed = true, updated_at = pg_catalog.now()
-   WHERE id_business = p_id_business AND id = ANY (COALESCE(p_ids, '{}')) AND NOT is_printed;
+  -- a line's ticket, or the "cancelled" ticket of a line cancelled after it printed (CANCEL TICKET RULE, 0337)
+  UPDATE public.reservation_order SET is_printed = true, is_cancel_printed = true, updated_at = pg_catalog.now()
+   WHERE id_business = p_id_business AND id = ANY (COALESCE(p_ids, '{}')) AND (NOT is_printed OR NOT is_cancel_printed);
   GET DIAGNOSTICS v_n = ROW_COUNT;
   RETURN pg_catalog.jsonb_build_object('marked', v_n);
 END

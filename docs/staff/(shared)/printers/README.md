@@ -27,6 +27,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27; names, pape
   the customer's app asks for it, and the receipt when the bill closes (the dishes, the total, the discount, the payments,
   change, debt with the customer's name, write-off, tips). One printer per business: turning it on here turns it off on the
   other one. Why one: the counter must know where the paper comes out.
+- **Print cancelled dishes** (one switch in the row under the table, for every printer at once; on from the start): a dish cancelled
+  after its ticket printed prints again on its section's printers, on a ticket of its own headed "Cancelled" (set_print_cancelled,
+  CANCEL TICKET RULE). Why one switch: the owner wants it the same for the kitchen and the bar. Example: table 5's grill is cancelled
+  a minute after it printed; the cook gets a "Cancelled" ticket and stops grilling it.
 - **Print test** (only where the shop computer finds it): the printer prints its name in big letters. Why: it is the only way
   to see which of two identical printers is "Printer 2", and whether its paper's width is right.
 - **Name it**, later **Name and paper**, in a window: the name (up to 60 letters, two printers never share one) and 80 or

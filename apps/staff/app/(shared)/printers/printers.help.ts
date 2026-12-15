@@ -8,6 +8,7 @@ const marks: HelpMark[] = [
   { id: "printer" },
   { id: "section", needs: ["manage_printers"] },
   { id: "bills", needs: ["manage_printers"] },
+  { id: "print-cancelled", needs: ["manage_printers"] },
   { id: "test" },
   { id: "name", needs: ["manage_printers"] },
   { id: "look" },
@@ -31,5 +32,5 @@ export const printersHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("setup", 4), q("bills", 2), q("missing", 2), q("forget", 2, true)],
+  questions: [q("setup", 4), q("bills", 2), q("cancelled", 2), q("missing", 2), q("forget", 2, true)],
 };

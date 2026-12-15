@@ -20,8 +20,9 @@ export type FoundPrinter = { id: string; connection: PrinterConnection; model: s
 
 export type PrinterSort = "name" | "sections";
 export type PrinterQuery = { sort: PrinterSort; descending: boolean; offset: number };
-/** One page: up to 50 printers, how many there are, and the sections no printer prints. */
-export type PrinterPage = { rows: Printer[]; total: number; unprinted: { id: number; name: LocalText }[] };
+/** One page: up to 50 printers, how many there are, the sections no printer prints, and the business's one "Print cancelled
+ *  dishes" switch (CANCEL TICKET RULE, 0337: on unless a printer has it off). */
+export type PrinterPage = { rows: Printer[]; total: number; unprinted: { id: number; name: LocalText }[]; printCancelled: boolean };
 
 export interface PrintersDb {
   /** One page of the Printers table, sorted and counted by the database (list_printers, TABLE READ RULE). Errors: INVALID_VALUE. */
@@ -38,6 +39,10 @@ export interface PrintersDb {
    *  printer (the one before stops), false stops it, left out keeps what it was. Errors: NO_PERMISSION, INVALID_VALUE,
    *  PRINTER_NAME_TAKEN. */
   save(hardwareId: string, name: string, paperMm: PaperMm, printsBills?: boolean): Promise<void>;
+  /** The business's one "Print cancelled dishes" switch (set_print_cancelled, CANCEL TICKET RULE): on, a dish cancelled after its
+   *  ticket printed prints a "cancelled" ticket on its section's printers; it sets every printer at once. Errors: NO_PERMISSION,
+   *  INVALID_VALUE. */
+  setPrintCancelled(on: boolean): Promise<void>;
   /** Forgets a printer: its name and every section it prints, in one step. Errors: NO_PERMISSION, NOT_FOUND. */
   forget(id: number): Promise<void>;
   /** The printer prints this section from now on. Errors: NO_PERMISSION, NOT_FOUND (a section or printer removed). */

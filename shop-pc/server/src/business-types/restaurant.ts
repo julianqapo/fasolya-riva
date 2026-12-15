@@ -21,6 +21,8 @@ export type TicketWords = {
   gift: string;
   /** before who sent the order */
   by: string;
+  /** the title of a "cancelled" ticket: a dish cancelled after its ticket printed (CANCEL TICKET RULE, 0337) */
+  cancelled: string;
 };
 
 /** The words a bill and a receipt print (BILL PRINT RULE), besides the ticket's place words. */
@@ -42,7 +44,7 @@ export type BillWords = {
 };
 
 export const restaurant = {
-  ticket: { place: "طاولة", takeaway: "سفري", delivery: "توصيل", note: "ملاحظة", customer: "زبون", gift: "هدية لطاولة", by: "من" },
+  ticket: { place: "طاولة", takeaway: "سفري", delivery: "توصيل", note: "ملاحظة", customer: "زبون", gift: "هدية لطاولة", by: "من", cancelled: "ملغى" },
   bill: { bill: "الفاتورة", receipt: "إيصال الدفع", number: "رقم", total: "المجموع", discount: "الخصم", due: "المطلوب",
     paid: "المدفوع", left: "المتبقي", cash: "نقداً", card: "بطاقة", transfer: "تحويل", change: "الباقي المُعاد", refund: "مبلغ مُعاد",
     write_off: "مبلغ مُسامَح به", debt: "دين على", debt_payment: "سداد دين", debt_write_off: "دين مُسامَح به", tip: "إكرامية",
