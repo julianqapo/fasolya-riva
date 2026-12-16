@@ -226,6 +226,35 @@ test("Try again beside the first tap: the second request's failure never ends th
   assert.equal((await bills.bill(bill)).paid - paidBefore, 1000, "table 7's bill shows Sara's 1,000");
 });
 
+// Before: a "Try again" that reached the provider while the first tap was still waiting on it got a second payment page, then
+// set_online_payment_ref refused it (the first had saved its page): the customer read an unclear error, and the developer's
+// log got a "critical" entry for a normal retry. Example: Sara's Pay is slow, she taps Try again; both reach Qi Card.
+test("Try again beside the first tap, both at the provider: the slower one says the payment was already started", { skip }, async () => {
+  for (const t of await tries()) if (t.status === "pending") await finishTry(cloud.functionsDb, ADAM, Number(t.id), false, "test over", "api");
+  const body = { action: "start", idBusiness: ADAM, choice: "custom", amount: 1000, requestKey: newRequestKey(), language: "en", provider: "qicard" };
+  const gateway = (db: Db) => paymentGateway({ db, url: cloud.url, anon: cloud.publishableKey, live: {}, testPayments: true });
+  const startFailures = async () => (await logged("api")).filter((l) => l.details?.action === "start");
+  const logBefore = (await startFailures()).length;
+  let first: Awaited<ReturnType<typeof ask>> | undefined;
+  // the second request reads the try while it has no page yet; the first one (the same tap, the same try) then runs to the
+  // end and saves Qi Card's page; the second one then gets its own page from Qi Card, and cannot save it
+  const second = gateway({
+    query: async (text, params) => {
+      const r = await cloud.functionsDb.query(text, params);
+      if (!first && text.includes("SELECT p.provider_ref, p.status, g.provider")) first = await ask(gateway(cloud.functionsDb), saraToken, body);
+      return r;
+    },
+    begin: (run) => cloud.functionsDb.begin(run),
+  });
+  assert.deepEqual(await ask(second, saraToken, body), { status: 409, body: { code: "PAYMENT_STARTED" } });
+  assert.equal(first?.status, 200);
+  assert.ok(PAGE.qicard.test(String(first?.body.redirect_url)), "the first request gave Sara Qi Card's page");
+  const [t] = await tries();
+  assert.deepEqual([t.status, !!t.provider_ref], ["pending", true], "the try keeps the first request's page");
+  assert.equal((await startFailures()).length, logBefore, "nothing new in the developer's log: a retry is not a failure");
+  await finishTry(cloud.functionsDb, ADAM, Number(t.id), false, "test over", "api");
+});
+
 test("the sweep asks the provider about a try left waiting, and writes what fails to the developer's log", { skip }, async () => {
   await sara.table.payOnline(ADAM, "custom", 1000, newRequestKey(), "en", "zaincash");
   const [w] = await tries();

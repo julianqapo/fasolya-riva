@@ -86,13 +86,17 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
           const { id, slug } = started.body, amount = Number(started.body.amount);
           // the try as saved, with its own provider: a "Try again" gives back the first tap's try, and it is started (and later
           // asked about) with the provider it was saved with, never the one this request names (0314 also refuses another one)
-          const [row] = await db.query(`SELECT p.provider_ref, p.status, g.provider FROM public.customer_online_payment p
+          const tryNow = async () => (await db.query(`SELECT p.provider_ref, p.status, g.provider FROM public.customer_online_payment p
               JOIN public.business_payment_gateway g ON g.id_business = p.id_business AND g.id = p.id_business_payment_gateway
-             WHERE p.id_business = $1 AND p.id = $2`, [ask.idBusiness, id]);
+             WHERE p.id_business = $1 AND p.id = $2`, [ask.idBusiness, id]))[0];
           // the customer's own earlier tap, not someone else at the table: it ended (a new tap starts a new try), or it already
           // reached the provider's page, which cannot be given twice (the customer waits for it)
-          if (row?.status === "failed" || row?.status === "cancelled") return reply(409, { code: "PAYMENT_TRY_FAILED" });
-          if (!row || row.provider_ref || row.status !== "pending") return reply(409, { code: "PAYMENT_STARTED" });
+          const taken = (r: Record<string, unknown> | undefined) =>
+            r?.status === "failed" || r?.status === "cancelled" ? "PAYMENT_TRY_FAILED"
+              : !r || r.provider_ref || r.status !== "pending" ? "PAYMENT_STARTED" : null;
+          const row = await tryNow();
+          const before = taken(row);
+          if (before) return reply(409, { code: before });
           const provider = row.provider as ProviderName;
           // only the provider's answer ends a try (owner, 2026-12-15): a failure of ours below changes nothing on it. A try
           // with no page stops holding its bill after a minute by itself (fn_online_payment_holds), and the next minute
@@ -110,9 +114,18 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
           if (typeof z === "string") return reply(502, { code: "GATEWAY_UNREACHABLE" });
           // a try over a minute old without its page no longer holds the bill (0317): someone else at the table may be paying
           // the same money, so it gets no page, and the customer's next tap is a new try
-          const late = await asPayments((q) => q("SELECT public.set_online_payment_ref($1, $2, $3)", [ask.idBusiness, id, z.ref]))
-            .then(() => false, (e) => { if (dbCode(e) === "PAYMENT_TRY_FAILED") return true; throw e; });
-          if (late) return reply(409, { code: "PAYMENT_TRY_FAILED" });
+          try {
+            await asPayments((q) => q("SELECT public.set_online_payment_ref($1, $2, $3)", [ask.idBusiness, id, z.ref]));
+          } catch (e) {
+            if (dbCode(e) === "PAYMENT_TRY_FAILED") return reply(409, { code: "PAYMENT_TRY_FAILED" });
+            // the same tap's other request ("Try again" while this one waited on the provider) saved its page first, or the
+            // try ended meanwhile: answered from the try as it is now, as above, never as a failure of ours. Why: it was logged
+            // as critical and the customer read an unclear error, while their payment page was already open. The page the
+            // provider made for this request is never shown, so nobody can pay on it
+            const after = dbCode(e) === "INVALID_VALUE" ? taken(await tryNow()) : null;
+            if (after) return reply(409, { code: after });
+            throw e;
+          }
           return reply(200, { id, amount, redirect_url: z.redirectUrl });
         }
         const mine = await asCaller<{ status: string; provider_ref: string | null; provider: ProviderName | null }>("my_online_payment",

@@ -2166,6 +2166,10 @@ which never holds the money.
      already reached the provider's page (PAYMENT_STARTED) or it ended (PAYMENT_TRY_FAILED), and the app's next tap is a new
      try. Example: Sara taps Pay with ZainCash, gets no answer, picks Qi Card and taps again; before 0314 the first tap's try
      came back and was started at Qi Card while it named ZainCash, so the sweep asked ZainCash about it for an hour.
+     The same holds when both requests of one tap reach the provider (owner, 2026-12-15): the one whose page is saved second
+     answers from the try as it is then (PAYMENT_STARTED, or PAYMENT_TRY_FAILED once it ended), and its own page is never
+     shown. Why: it answered INVALID_VALUE, the customer read an unclear error while their page was open, and the developer's
+     log got a "critical" entry for a normal retry. Example: Sara's Pay is slow, she taps Try again, both reach Qi Card.
      The payment-gateway cloud function starts the payment with that provider (set_online_payment_ref keeps
      its reference: ZainCash's transaction id, FastPay's order id, Qi Card's payment id), sends the customer to the provider's
      own page (its own address and nothing else: payzaincash.iq is not ZainCash), and on the way back asks the provider itself (never trusting the return) and
