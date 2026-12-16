@@ -51,7 +51,9 @@
 --   id_staff      (bigint) who changed it last: the owner
 --   created_at    (timestamptz) first saved
 --   updated_at    (timestamptz) last changed
--- TRIGGERS:      none
+-- TRIGGERS:      trg_payment_gateway_not_while_paying BEFORE UPDATE OF settings, is_test_mode →
+--                triggers/fn_payment_gateway_not_while_paying.sql: another account (settings, or test and live) is refused
+--                while a try of this one is pending and under an hour old (PAYMENTS_IN_PROGRESS, 0359)
 -- FUNCTIONS:     rpc/save_payment_gateway.sql (insert or update), rpc/record_payment_gateway_test.sql,
 --                rpc/set_payment_gateway_enabled.sql (update), rpc/get_payment_gateways.sql, rpc/payment_gateway_owner.sql
 --                (read), rpc/fn_payment_gateway_settings_ok.sql (the settings check)
@@ -71,6 +73,12 @@
 --   No Log row: in hybrid mode the cloud's Log is read-only (SYNC LOCK GUARD), so id_staff and updated_at are the record
 --     of who changed it (P10 list, 04_direct_writes_and_functions.sql), as for business_search_listing.
 --   Never deleted: switched off with is_enabled false. A closed business keeps its row.
+--   Another account only once no customer may still be paying into this one (trg_payment_gateway_not_while_paying, 0359):
+--     a try pending and under an hour old (customer_online_payment.status, created_at) refuses a change of settings or
+--     is_test_mode; a new secret alone is the same account and always saved.
+--     Why: a try is always asked about with the account as it is now, so a try paid into the old one was never found.
+--     Example: Sara is paying 40,000 on FastPay order fasolya7x812 of store "riva-old" when Riva saves "riva-new"; the
+--     payment reached no bill and no Corrections, and table 4 paid again.
 --   No login reads or writes the table: RLS on, no policy, no grant. The owner reads it through get_payment_gateways.
 
 CREATE TABLE public.business_payment_gateway (

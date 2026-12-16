@@ -2066,7 +2066,7 @@ and "near me", pin their favourites, and may look at a business before they sign
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
   search by name.
 
-ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307, 0314, 0315, 0318, 0319, 0320, 0321, 0342): each business takes online payments into its own ZainCash,
+ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307, 0314, 0315, 0318, 0319, 0320, 0321, 0342, 0359): each business takes online payments into its own ZainCash,
 FastPay or Qi Card account (one, two or all three; the customer chooses among those switched on), never through Fasolya,
 which never holds the money.
   1. The account: business_payment_gateway, cloud only, one row per business and provider. What is not secret is in
@@ -2086,6 +2086,13 @@ which never holds the money.
      saved secret, when only the settings change); only if the provider gives one does it write the secret to the Vault
      and call save_payment_gateway, as the role fasolya_payments, in one transaction. A refused check saves nothing.
      Example: a waiter who saw the owner's POS password cannot put his own ZainCash account on Riva's bills.
+     Another account (other settings, or test to live) only once no customer may still be paying into the old one (owner,
+     2026-12-15, 0359): while a try of it is pending and under an hour old (customer_online_payment.status, created_at; the
+     time a provider's page can be used, point 9), the save is refused with PAYMENTS_IN_PROGRESS, and the table refuses the
+     change too (trg_payment_gateway_not_while_paying). A new secret alone is the same account and always saved. Why: a try
+     is asked about with the account as it is now, never as it was when the try began. Example: Sara pays 40,000 on FastPay
+     order fasolya7x812 of store "riva-old" while Riva saves "riva-new"; riva-new never knew the order, so the try stayed
+     pending for ever, on no bill and not in Corrections, and table 4 paid the 40,000 again.
   3. Switching on: set_payment_gateway_enabled, any owner login (it changes where no money goes). Only an account whose
      last check passed (test_passed) may be switched on; the table holds it (CHECK NOT is_enabled OR test_passed).
      "Test connection" checks the saved logins again (record_payment_gateway_test, fasolya_payments); a failed check

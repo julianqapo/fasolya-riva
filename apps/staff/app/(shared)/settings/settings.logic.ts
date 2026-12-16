@@ -31,7 +31,9 @@ const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "LOCATION_TOO_FAR", "BUSINESS_CLOSE
   "SERVER_NOT_PENDING", "SERVER_ELSEWHERE", "SWITCH_FINISHED", "SWITCH_BUSY", "CLOUD_ONLY", "OWNER_ONLY", "NO_UPDATE", "CLOUD_UNREACHABLE", "UPDATE_BAD_SIGNATURE", "UPDATE_BAD_PACKAGE", "UPDATE_POSTGRES_FAILED",
   "UPDATE_NOT_FOUND", "UPDATE_DISK_FULL", "UPDATE_NOT_SAVED",
   // the business's own payment account (ONLINE PAYMENT GATEWAY RULE)
-  "GATEWAY_REFUSED", "GATEWAY_UNREACHABLE", "GATEWAY_LIVE_UNAVAILABLE", "TEST_PAYMENTS_OFF", "GATEWAY_NOT_TESTED", "SECRET_REQUIRED", "PAY_FIELDS_REQUIRED", "PAYMENTS_UNAVAILABLE"];
+  "GATEWAY_REFUSED", "GATEWAY_UNREACHABLE", "GATEWAY_LIVE_UNAVAILABLE", "TEST_PAYMENTS_OFF", "GATEWAY_NOT_TESTED", "SECRET_REQUIRED", "PAY_FIELDS_REQUIRED", "PAYMENTS_UNAVAILABLE",
+  // another account while a customer still pays into this one (0359): refused until that payment is answered
+  "PAYMENTS_IN_PROGRESS"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 type Win = { kind: "currency"; currency: SettingsCurrency | null } | { kind: "remove"; currency: SettingsCurrency }
