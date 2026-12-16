@@ -36,5 +36,21 @@ SELECT atk.refused(atk.staff(901, 5004), 'SELECT public.read_owed()', 'STAFF_INA
 SELECT atk.refused(atk.cust(atk.c(1)), 'SELECT public.read_owed()', 'NO_PERMISSION', 'OW04 a customer');
 SELECT atk.refused(atk.anon(), 'SELECT public.read_owed()', '42501', 'OW04 not signed in');
 SELECT is(pg_temp.owed(902, 'suppliers', 'due'), :other0::numeric, 'OW04 another business''s total never moved');
+-- OW05 (0358) a supplier who owes the business counts 0, never taken off what is owed to the others; within one supplier the
+-- money still nets. Fails before 0358: Baghdad Drinks paid 3,000 in advance on an invoice with no goods took 3,000 off the
+-- total (Fresh Farms owing 100,000 and Baghdad Drinks owing back 30,000 showed 70,000, less than the 100,000 overdue beside it)
+SELECT pg_temp.owed(901, 'suppliers', 'due') AS due5, pg_temp.owed(901, 'suppliers', 'overdue_due') AS late5 \gset
+SELECT (atk.val(atk.owner(901), $$SELECT public.create_supplier(gen_random_uuid(), 'Baghdad Drinks', NULL)$$) ->> 'id')::bigint AS drinks \gset
+SELECT (atk.val(atk.owner(901), format($$SELECT public.create_invoice(gen_random_uuid(), %s, 5000)$$, :drinks)) ->> 'id_invoice')::bigint AS adv \gset
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.record_invoice_payment(gen_random_uuid(), %s, 'payment', 3000, 5000, 'card')$$, :adv),
+  'OW05 setup: 3,000 paid to Baghdad Drinks before any goods: they owe it back');
+SELECT is(pg_temp.owed(901, 'suppliers', 'due'), :due5::numeric, 'OW05 a supplier who owes the business takes nothing off what is owed to the others');
+SELECT is(pg_temp.same(901), true, 'OW05 the same total as under the Suppliers table');
+SELECT is(pg_temp.owed(901, 'suppliers', 'overdue_due'), :late5::numeric, 'OW05 overdue unchanged');
+SELECT (atk.val(atk.owner(901), format($$SELECT public.create_invoice(gen_random_uuid(), %s, 5000)$$, :drinks)) ->> 'id_invoice')::bigint AS crates \gset
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 10, 8000, 'purchase', %s)$$, :crates),
+  'OW05 setup: 8,000 of cola from Baghdad Drinks, not paid');
+SELECT is(pg_temp.owed(901, 'suppliers', 'due') - :due5, 5000.000, 'OW05 one supplier nets: 8,000 owed less the 3,000 they owe back');
+SELECT is(pg_temp.same(901), true, 'OW05 still the same total as under the Suppliers table');
 SELECT * FROM finish();
 ROLLBACK;

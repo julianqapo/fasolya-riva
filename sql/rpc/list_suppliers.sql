@@ -12,6 +12,9 @@
 --            p_offset      how many rows the screen already has (0 for the first page)
 -- OUTPUT:    {"rows": [{id, name, email, is_active, invoices, due}], "total": rows matching the search,
 --             "due": what the business owes every matching supplier together, "money_seen": bool}
+--            the total adds each supplier's due, one who owes the business counting 0 (as its row shows "—"), never taken off
+--            what is owed to the others (0358). Why: Fresh Farms owed 100,000 and Baghdad Drinks owing back 30,000 said "You owe
+--            70,000 in all", and the Dashboard showed it as the same total
 --            due in the base currency (business_supplier_summary.total_due_base, every currency added up); invoices and
 --            due null without the permission
 -- TABLES:    supplier, business_supplier_summary, invoice (read)
@@ -70,7 +73,7 @@ BEGIN
     'rows', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', id, 'name', name, 'email', email, 'is_active', is_active,
               'invoices', invoices, 'due', due) ORDER BY n) FROM ranked WHERE n > p_offset AND n <= p_offset + 50), '[]'::jsonb),
     'total', (SELECT pg_catalog.count(*) FROM shown),
-    'due', CASE WHEN v_money THEN (SELECT COALESCE(pg_catalog.sum(due), 0) FROM shown) END,
+    'due', CASE WHEN v_money THEN (SELECT COALESCE(pg_catalog.sum(GREATEST(due, 0)), 0) FROM shown) END,
     'money_seen', v_money)
   INTO v_out;
   RETURN v_out;

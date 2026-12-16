@@ -20,7 +20,9 @@ it opens its page. Why the ›: nothing showed the cards could be tapped (owner,
 - You owe suppliers (owner, 2026-12-15): what is owed over all their invoices, the same total as under the Suppliers table;
   Overdue in red (what the invoices past their due day still owe) and Late invoices → Suppliers. Why: payments were
   forgotten. Example: an invoice of 400,000 IQD due yesterday (invoice.due_date) shows as Overdue today; one with no due
-  day is owed, never late.
+  day is owed, never late. A supplier who owes the business counts 0, never taken off what is owed to the others (0358).
+  Why: the total could be less than Overdue. Example: Fresh Farms business_supplier_summary.total_due_base 100,000 and
+  Baghdad Drinks -30,000 (paid twice) showed 70,000 owed and 100,000 overdue, and the owner paid Fresh Farms only 70,000.
 - Customers owe you (owner, 2026-12-15): what every customer still owes, Unpaid bills (closed on debt, something still owed)
   and how many customers → Customers.
   Each of the two is refused alone for a login that may not see it (read_owed, 0354), as its own page would be.

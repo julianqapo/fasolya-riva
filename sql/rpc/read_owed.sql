@@ -6,7 +6,9 @@
 --            unpaid bills. Counted here, so the Dashboard never downloads invoices or debts to add them up.
 -- INPUTS:    none
 -- OUTPUT:    {"suppliers": {due, overdue_due, overdue} or null, "customers": {owed, customers, bills} or null}
---            due: the same total as under the Suppliers table; overdue: how many invoices are not paid with their due day before
+--            due: the same total as under the Suppliers table: what is owed to each supplier, a supplier who owes the business
+--            counting 0, never taken off what is owed to the others (0358; why: Fresh Farms owed 100,000 and Baghdad Drinks owing
+--            back 30,000 showed 70,000 owed, less than the 100,000 overdue beside it); overdue: how many invoices are not paid with their due day before
 --            the business's today, overdue_due: what they still owe; owed: the same total as the Customers table; customers: how
 --            many owe; bills: how many closed bills a debt is still owed on. Money in the base currency. A part is null for a
 --            login that may not see it, so the other still shows
@@ -35,9 +37,10 @@ BEGIN
      OR public.fn_has_permission(l.o_id_business, l.o_id_staff, 'cancel_supplier_payment') THEN
     v_today := public.fn_business_today(l.o_id_business);   -- the business's own day (TIME RULE)
     SELECT pg_catalog.jsonb_build_object(
-      'due', (SELECT COALESCE(pg_catalog.sum(b.total_due_base), 0) FROM public.business_supplier_summary b
-                JOIN public.supplier s ON s.id_business = b.id_business AND s.id = b.id_supplier AND NOT s.is_deleted
-               WHERE b.id_business = l.o_id_business),
+      'due', (SELECT COALESCE(pg_catalog.sum(GREATEST(o.due, 0)), 0) FROM (   -- each supplier's own total, never below 0 (0358)
+                SELECT pg_catalog.sum(b.total_due_base) AS due FROM public.business_supplier_summary b
+                  JOIN public.supplier s ON s.id_business = b.id_business AND s.id = b.id_supplier AND NOT s.is_deleted
+                 WHERE b.id_business = l.o_id_business GROUP BY b.id_supplier) o),
       'overdue_due', COALESCE(pg_catalog.sum(GREATEST(i.final_total_base - i.amount_paid_base, 0)), 0), 'overdue', pg_catalog.count(*))
       INTO v_suppliers
       FROM public.invoice i
