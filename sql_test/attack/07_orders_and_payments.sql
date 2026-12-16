@@ -1252,5 +1252,47 @@ SELECT is(atk.drift(), '', 'K25 every cache still matches its rows');
 SELECT is((SELECT string_agg(p.proname, ', ') FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
             WHERE n.nspname = 'public' AND p.prosrc LIKE '%give_discount%'), NULL, 'K25 no function checks give_discount');
 
+-- K26 (0364): the same line twice in one return is one return of the two together. Staff type the phone
+-- once per unit; before 0364 the second entry found the line already cancelled by the first and the whole
+-- return was refused NOT_FOUND, nothing back. More than was sold, added together, still refuses.
+CREATE FUNCTION pg_temp.k26_bill(p_qty int) RETURNS bigint LANGUAGE plpgsql AS $$
+DECLARE v bigint;
+BEGIN
+  v := (atk.val(atk.staff(901, 5003), $q$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$q$) ->> 'id_reservation')::bigint;
+  PERFORM atk.val(atk.staff(901, 5003), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":5001,"quantity":%s}]'')', v, p_qty));
+  PERFORM atk.val(atk.staff(901, 5003), format($q$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', %s, 5000, 'cash')$q$,
+    v, pg_temp.bill(v, 'final_total')));
+  RETURN v;
+END $$;
+-- 2 phones on one line, paid 30,000; both back, typed once per phone
+SELECT pg_temp.k26_bill(2) AS k26 \gset
+SELECT pg_temp.line(:k26, 1) AS k26l \gset
+SELECT is(atk.val(atk.staff(901, 5003), format($$SELECT public.return_items(gen_random_uuid(), %s,
+  '[{"id_reservation_order": %s, "quantity": 1}, {"id_reservation_order": %s, "quantity": 1}]', true, 'cash', 'both phones back')$$,
+  :k26, :k26l, :k26l)) -> 'money_back' ->> 'refund', '30000.000',
+  'K26 allowed: the same line twice returns both phones, 30,000 back (fails before 0364: NOT_FOUND, nothing back)');
+SELECT is(pg_temp.bill(:k26, 'final_total') || ' / ' || pg_temp.bill(:k26, 'paid'), '0.000 / 0.000',
+  'K26 the bill is 0 and balanced');
+-- 3 phones, 1 + 1 back typed twice: one stays
+SELECT pg_temp.k26_bill(3) AS k26b \gset
+SELECT pg_temp.line(:k26b, 1) AS k26bl \gset
+SELECT is(atk.val(atk.staff(901, 5003), format($$SELECT public.return_items(gen_random_uuid(), %s,
+  '[{"id_reservation_order": %s, "quantity": 1}, {"id_reservation_order": %s, "quantity": 1}]', true, 'cash', 'two of three back')$$,
+  :k26b, :k26bl, :k26bl)) -> 'money_back' ->> 'refund', '30000.000',
+  'K26 allowed: 1 + 1 of 3 phones back gives back 30,000');
+SELECT is(pg_temp.bill(:k26b, 'final_total') || ' / ' || pg_temp.bill(:k26b, 'paid'), '15000.000 / 15000.000',
+  'K26 one phone stays on the bill, balanced');
+-- more than was sold, added together: 1 + 2 back of 2 phones refuses and saves nothing
+SELECT pg_temp.k26_bill(2) AS k26c \gset
+SELECT pg_temp.line(:k26c, 1) AS k26cl \gset
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.return_items(gen_random_uuid(), %s,
+  '[{"id_reservation_order": %s, "quantity": 1}, {"id_reservation_order": %s, "quantity": 2}]', true, 'cash', 'three back')$$,
+  :k26c, :k26cl, :k26cl), 'INVALID_VALUE', 'K26 1 + 2 back of 2 phones is refused: more than was sold');
+-- a negative quantity cannot hide inside a sum
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.return_items(gen_random_uuid(), %s,
+  '[{"id_reservation_order": %s, "quantity": -1}, {"id_reservation_order": %s, "quantity": 2}]', true, 'cash', 'back')$$,
+  :k26c, :k26cl, :k26cl), 'INVALID_VALUE', 'K26 a negative quantity typed beside a real one is refused');
+SELECT is(atk.drift(), '', 'K26 every cache still matches its rows after the returns');
+
 SELECT * FROM finish();
 ROLLBACK;

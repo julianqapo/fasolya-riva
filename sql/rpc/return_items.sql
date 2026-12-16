@@ -5,7 +5,8 @@
 -- PURPOSE:   A customer brings items back (above all a shop's return the next day). Each returned line is cancelled
 --            whole (its stock goes back to its batches); the units kept are put back on the bill from the same batches
 --            in the same order, one row per batch with that batch's own cost, printed already. Units that came back
---            used or broken (p_back_to_stock false) are recorded as damaged on the batches they came back to. A fixed
+--            used or broken (p_back_to_stock false) are recorded as damaged on the batches they came back to. The same
+--            line twice in one return is one return of the two together: the quantities are added first (0364). A fixed
 --            ('amount') discount shrinks by the same share as the bill (RETURN DISCOUNT RULE). On a closed bill, what
 --            was paid above the new total goes back as MONEY BACK says. On an open bill nothing is given back:
 --            reservation.paid stays, and close_bill settles it (OPEN BILL RULE).
@@ -22,7 +23,8 @@
 --            of the returned lines FOR UPDATE in id order, then each line's rows FOR UPDATE; the batches by the movement
 --            triggers (bill → product → batch); the bill's discount row by its UPDATE
 -- CHECKS:    permission 'corrections'; a note (NOTE_REQUIRED); bill in this business (NOT_FOUND); each item {id_reservation_order, quantity}
---            with a whole number and a number (INVALID_VALUE, 0193), an active parent line of this bill (NOT_FOUND) with 0 < quantity <= what it holds (INVALID_VALUE)
+--            with a whole number and a number above 0 (INVALID_VALUE, 0193, 0364); the same line twice is added into one
+--            quantity first (0364), then an active parent line of this bill (NOT_FOUND) with 0 < quantity <= what it holds (INVALID_VALUE)
 -- CALLED BY: bill history screen, shop returns
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
@@ -62,6 +64,22 @@ BEGIN
                  OR pg_catalog.jsonb_typeof(e -> 'quantity') IS DISTINCT FROM 'number') THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'choose the items that come back, each with how many', 'reservation', p_id_reservation);
   END IF;
+  -- the same line twice in one return is one return of the two together (0364): staff type the phone once
+  -- per unit, and before 0364 the second entry found the line already cancelled, so the whole return was
+  -- refused NOT_FOUND and nothing came back. Each quantity is checked on its own first, so a negative or
+  -- wrongly written one cannot hide inside a sum; the added quantity is then checked in the loop below
+  -- against what the line holds, so more than was sold still refuses and saves nothing.
+  FOR it IN SELECT * FROM pg_catalog.jsonb_array_elements(p_items) LOOP
+    PERFORM public.fn_check_quantity((it ->> 'quantity')::numeric, 'reservation_order', (it ->> 'id_reservation_order')::bigint);
+    IF (it ->> 'quantity')::numeric <= 0 THEN
+      PERFORM public.fn_raise('INVALID_VALUE', 'choose the items that come back, each with how many', 'reservation', p_id_reservation);
+    END IF;
+  END LOOP;
+  SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_reservation_order', line, 'quantity', qty) ORDER BY first_at)
+    INTO p_items
+    FROM (SELECT (e ->> 'id_reservation_order')::bigint AS line, SUM((e ->> 'quantity')::numeric) AS qty, MIN(ord) AS first_at
+            FROM pg_catalog.jsonb_array_elements(p_items) WITH ORDINALITY AS t(e, ord)
+           GROUP BY 1) m;
   PERFORM 1 FROM public.product p
    WHERE p.id_business = l.o_id_business AND p.id IN (
      SELECT ro.id_product FROM public.reservation_order ro
