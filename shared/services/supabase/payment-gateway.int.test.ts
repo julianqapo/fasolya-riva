@@ -234,7 +234,9 @@ test("the sweep asks the provider about a try left waiting, and writes what fail
   await cloud.admin.query("UPDATE public.customer_online_payment SET created_at = now() - interval '5 minutes' WHERE id_business = $1 AND id = $2", [ADAM, w.id]);
   assert.equal((await sweep(cloud.functionsDb, {}, true, Date.now() + 20_000)).failed, false);
   assert.equal((await tries())[0].status, "pending", "ZainCash says not paid yet: nothing recorded");
-  // one try whose account cannot be read: logged with the try, and the run goes on
+  // one try whose account cannot be read: logged with the try, and the run goes on (the next minute: the run before marked it
+  // asked, 0360, and time cannot pass in a test)
+  await cloud.admin.query("UPDATE public.customer_online_payment SET asked_at = now() - interval '1 minute' WHERE id_business = $1 AND id = $2", [ADAM, w.id]);
   assert.equal((await sweep(brokenVault(), {}, true, Date.now() + 20_000)).failed, false);
   const mine = (await logged("cron_job")).filter((l) => String(l.record_id) === w.id);
   assert.deepEqual(mine.map((l) => [l.code, l.table_name, l.details?.function]), [["PROGRAM_ERROR", "customer_online_payment", "payment-sweep"]]);
@@ -253,31 +255,31 @@ const qicardSays = (answers: Record<string, [number, unknown]>): typeof fetch =>
 // 0316. Before: a payment Qi Card did not know (403, code 12) stopped every other payment of the account, every run, and a
 // payment was asked about for 60 minutes only. Example: Sara's 1,000 paid at 19:30 is never recorded, because the newest try,
 // one Qi Card does not know, is asked first.
-test("the sweep: one payment Qi Card does not know never stops the others; a failure is recorded only once it is final", { skip }, async () => {
+test("the sweep: one payment Qi Card does not know never stops the others; a failure is recorded at once", { skip }, async () => {
   const paidBefore = (await bills.bill(bill)).paid;
-  // Sara's four Qi Card tries, each started on Qi Card's real page; then each made as old as the story needs (+5 s, so the
-  // try's age in whole minutes does not change while the run asks)
+  // Sara's four Qi Card tries, each started on Qi Card's real page; then each made as old as the story needs (never asked yet,
+  // so each is due whatever its age, 0360)
   const ages = [100, 90, 30, 2], ids: string[] = [];
   for (const _ of ages) { await sara.table.payOnline(ADAM, "custom", 1000, newRequestKey(), "en", "qicard"); ids.push((await tries())[0].id); }
   for (const [i, m] of ages.entries()) {
     await cloud.admin.query("UPDATE public.customer_online_payment SET created_at = now() - make_interval(secs => $3) WHERE id_business = $1 AND id = $2",
-      [ADAM, ids[i], m * 60 + 5]);
+      [ADAM, ids[i], m * 60]);
   }
   const ref = async (id: string) => (await tries()).find((t) => t.id === id)!.provider_ref!;
   const [d100, a90, b30, c2] = await Promise.all(ids.map(ref));
   const r = await sweep(cloud.functionsDb, {}, true, Date.now() + 20_000, qicardSays({
     [c2]: [403, { error: { code: 12, description: "Payment with provided paymentId not found." } }],   // asked first: newest
-    [b30]: [200, { status: "FAILED" }],          // a wrong PIN 30 minutes ago: she may still pay on the page
+    [b30]: [200, { status: "FAILED" }],          // a wrong PIN 30 minutes ago: failed is final (owner, 2026-12-15)
     [a90]: [200, { status: "SUCCESS" }],         // paid 90 minutes ago, while Qi Card could not answer
-    [d100]: [200, { status: "FAILED" }],         // failed, and the page can no longer be used
+    [d100]: [200, { status: "FAILED" }],         // failed 100 minutes ago
   }));
   assert.equal(r.failed, false);
   const status = async (id: string) => (await cloud.admin.query("SELECT status, failure_reason FROM public.customer_online_payment WHERE id_business = $1 AND id = $2",
     [ADAM, id])).rows[0];
   assert.deepEqual(await status(ids[3]), { status: "pending", failure_reason: null }, "not known to Qi Card: left waiting, and the run went on");
-  assert.deepEqual(await status(ids[2]), { status: "pending", failure_reason: null }, "failed under an hour ago: not final yet");
+  assert.deepEqual(await status(ids[2]), { status: "failed", failure_reason: "FAILED" }, "failed 30 minutes ago: recorded at once, off the list (before 0360, left pending for an hour)");
   assert.deepEqual(await status(ids[1]), { status: "paid", failure_reason: null }, "paid 90 minutes ago: recorded (before 0316, never asked)");
-  assert.deepEqual(await status(ids[0]), { status: "failed", failure_reason: "FAILED" }, "failed over an hour ago: final, off the list");
+  assert.deepEqual(await status(ids[0]), { status: "failed", failure_reason: "FAILED" }, "failed over an hour ago: recorded, off the list");
   assert.equal((await bills.bill(bill)).paid - paidBefore, 1000, "table 7's bill shows the 1,000 paid, once");
 });
 

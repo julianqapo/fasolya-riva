@@ -16,6 +16,7 @@
 -- -request_key
 -- -taken_at
 -- -id_business_customer
+-- -asked_at
 --
 -- EXISTS ON:     cloud only
 -- PURPOSE:       One row each time a customer tries to pay a bill, or their own debt (id_business_customer set, 0319), online, with the business's own provider account
@@ -40,7 +41,7 @@
 --                took cash for it meanwhile), on no row, and Corrections lists it the same way.
 -- USED BY:       start_online_payment, start_debt_payment (insert), set_online_payment_ref, finish_online_payment, mark_online_payments_taken
 --                fn_give_back_online_payment (update), my_online_payment, get_my_bill, list_online_payments,
---                list_waiting_online_payments, fn_late_online_payments (read).
+--                list_waiting_online_payments (read; update: asked_at, 0360), fn_late_online_payments (read).
 -- RELATIONSHIPS: business.id → customer_online_payment.id_business   (one-to-many)
 --                reservation (id_business, id) → customer_online_payment (id_business, id_reservation)   (one-to-many: a bill
 --                  may be paid in parts, and a failed try is followed by another)
@@ -80,6 +81,10 @@
 --                                 the bill (the debt the customer confirmed, start_debt_payment), and paid it becomes a debt
 --                                 payment on it, never a payment on the bill. Why its own column: a debt is a business
 --                                 customer's on one bill (fn_bill_open_debt), and the shop PC needs both to find it.
+--   asked_at                      (timestamptz) when the payment sweep last asked the provider about it (0360): set by
+--                                 list_waiting_online_payments as it lists the try, empty while never asked. The sweep asks
+--                                 the ones never asked first, then the ones asked longest ago (fn_online_payment_due). Why:
+--                                 with the 100 newest asked each time, an older paid try was never asked on a busy night.
 -- TRIGGERS:      trg_online_payment_not_during_move BEFORE INSERT → triggers/fn_online_payment_not_during_move.sql: no new try
 --                while the business moves between the cloud and its shop PC (PAYMENTS_PAUSED; ONLINE PAYMENT GATEWAY RULE point 11, 0307)
 --                trg_online_payment_ref_in_time BEFORE INSERT OR UPDATE OF provider_ref → triggers/fn_online_payment_ref_in_time.sql:
@@ -87,7 +92,8 @@
 --                point 7, 0317)
 -- FUNCTIONS:     rpc/start_online_payment.sql, rpc/start_debt_payment.sql, rpc/fn_take_online_debt_payment.sql (a debt's, 0318, 0319), rpc/set_online_payment_ref.sql, rpc/finish_online_payment.sql,
 --                rpc/my_online_payment.sql, rpc/get_my_bill.sql, rpc/list_online_payments.sql, rpc/mark_online_payments_taken.sql,
---                rpc/list_waiting_online_payments.sql and rpc/wake_payment_sweep.sql (the payment sweep, 0302),
+--                rpc/list_waiting_online_payments.sql, rpc/wake_payment_sweep.sql and rpc/fn_online_payment_due.sql (the payment
+--                sweep, 0302, 0360),
 --                rpc/fn_late_online_payments.sql, rpc/list_late_online_payments.sql, rpc/list_late_online_payments_server.sql,
 --                rpc/fn_give_back_online_payment.sql, rpc/give_back_online_payment.sql and
 --                rpc/give_back_online_payment_server.sql (Given back, 0303),
@@ -134,6 +140,7 @@ CREATE TABLE public.customer_online_payment (
   request_key                  uuid           NULL,
   taken_at                     timestamptz    NULL,   -- 0300: the hybrid shop PC took it
   id_business_customer         bigint         NULL,   -- 0319: the debt it pays (empty: it pays the bill)
+  asked_at                     timestamptz    NULL,   -- 0360: when the payment sweep last asked the provider
   CONSTRAINT customer_online_payment_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT customer_online_payment_id_key UNIQUE (id),
   CONSTRAINT customer_online_payment_ref_key UNIQUE (id_business_payment_gateway, provider_ref),

@@ -2066,7 +2066,7 @@ and "near me", pin their favourites, and may look at a business before they sign
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
   search by name.
 
-ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307, 0314, 0315, 0318, 0319, 0320, 0321, 0342, 0359): each business takes online payments into its own ZainCash,
+ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307, 0314, 0315, 0318, 0319, 0320, 0321, 0342, 0359, 0360): each business takes online payments into its own ZainCash,
 FastPay or Qi Card account (one, two or all three; the customer chooses among those switched on), never through Fasolya,
 which never holds the money.
   1. The account: business_payment_gateway, cloud only, one row per business and provider. What is not secret is in
@@ -2195,10 +2195,16 @@ which never holds the money.
   9. The payment sweep (owner, 2026-12-13: fix "a customer who pays but doesn't come back pays twice"; 0302): a try was asked
      about only when the customer's phone came back from the provider's page. Now every minute (pg_cron) wake_payment_sweep
      first ends each try with no page over a minute old (point 7, 0345), then wakes the payment-sweep cloud function when a try waits without an answer; it asks the provider about the tries
-     list_waiting_online_payments gives (pending, started by the provider, newest first, at most 100) and records the answer
-     with finish_online_payment: "paid" at once, so the bill gets it as if the customer had come back (a hybrid business's
-     shop PC then takes it, point 8); "failed" only once the try is over an hour old. A try is asked for 24 hours: every
-     minute in its first hour, then every 10 minutes of its own age (0316; replaced: 1 to 60 minutes, only "paid").
+     list_waiting_online_payments gives (pending, started by the provider, at most 100) and records the answer with
+     finish_online_payment as soon as the provider gives it: "paid", so the bill gets it as if the customer had come back (a
+     hybrid business's shop PC then takes it, point 8), or "failed" (0360; replaced: "failed" only once the try was over an
+     hour old). A try is asked for 24 hours: every minute in its first hour, then every 10 minutes from its last ask (0316;
+     replaced: 1 to 60 minutes, only "paid"; 0360 replaced: when its age in whole minutes ended in 0). Each run takes the tries
+     never asked first, then the ones asked longest ago (customer_online_payment.asked_at, marked as it lists them; 0360,
+     replaced: the 100 newest every run). Why: abandoned pages stay pending at the provider all day, so on a busy night the
+     100 newest filled every run and an older paid try was never asked. Example: Sara pays 40,000 at 21:00 (try 812) and
+     loses signal; with more than 100 newer tries always waiting, 812 left the list at 21:00 the next day, still pending,
+     and table 4 paid again in cash.
      Why 24 hours: a provider that cannot answer for an hour left a paid try pending for ever. Example: Sara pays 40,000 at
      21:00, Qi Card's status service is down until 22:10, and the money sat in Riva's account on no bill and no screen. Why
      every 10 minutes after the first hour: an abandoned try asked every minute for a day is 1,440 calls. A failed try is

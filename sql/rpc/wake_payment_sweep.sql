@@ -2,7 +2,7 @@
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   ONLINE PAYMENT GATEWAY RULE point 9 (0302): every minute (pg_cron), when a customer's online payment waits
---            without an answer (list_waiting_online_payments), asks the payment sweep (cloud/functions/payment-sweep) to ask
+--            without an answer and is due to be asked (fn_online_payment_due, 0360), asks the payment sweep (cloud/functions/payment-sweep) to ask
 --            the providers, through Supabase's pg_net. The sweep's address and its key are read from the project's Vault
 --            ('payment_sweep_url', 'payment_sweep_key'), set once per Supabase project in its dashboard, never in the repo.
 --            Without pg_net or those two secrets (a test database, a project not set up yet) it does nothing, and a payment
@@ -20,7 +20,7 @@
 -- INPUTS:    none
 -- OUTPUT:    none
 -- TABLES:    customer_online_payment (update: a try with no page over a minute old becomes 'failed'; read, through
---            list_waiting_online_payments), business_payment_gateway (read, through list_waiting_online_payments),
+--            fn_online_payment_due, 0360: never through list_waiting_online_payments, which marks what it lists as asked),
 --            vault.decrypted_secrets (read)
 -- LOCKS:     each try it ends, by compare-and-set (… AND status = 'pending' AND provider_ref IS NULL)
 -- CHECKS:    a payment waits; pg_net and both secrets are there
@@ -38,7 +38,11 @@ BEGIN
   -- a try with no page after its minute never gets one: it ends here, since no provider answer can come for it (0345)
   UPDATE public.customer_online_payment SET status = 'failed', failure_reason = 'no payment page within a minute', updated_at = pg_catalog.now()
    WHERE status = 'pending' AND provider_ref IS NULL AND NOT public.fn_online_payment_holds(NULL, created_at);
-  IF public.list_waiting_online_payments() = '[]'::jsonb THEN RETURN; END IF;
+  -- the same tries the sweep's list takes, without marking them asked (0360)
+  IF NOT EXISTS (SELECT 1 FROM public.customer_online_payment
+                  WHERE status = 'pending' AND provider_ref IS NOT NULL AND public.fn_online_payment_due(created_at, asked_at)) THEN
+    RETURN;
+  END IF;
   IF pg_catalog.to_regproc('net.http_post') IS NULL OR pg_catalog.to_regclass('vault.decrypted_secrets') IS NULL THEN RETURN; END IF;
   EXECUTE 'SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = $1' INTO v_url USING 'payment_sweep_url';
   EXECUTE 'SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = $1' INTO v_key USING 'payment_sweep_key';

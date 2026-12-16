@@ -1,8 +1,8 @@
 -- sql_test/attack/96_payment_sweep.sql — ONLINE PAYMENT GATEWAY RULE point 9 (0302, cloud): the payment sweep. Every minute
 -- wake_payment_sweep wakes the payment-sweep cloud function when a try waits without an answer; it asks the provider about the
 -- tries list_waiting_online_payments gives (pending, started by the provider, 1 minute to 24 hours old: every minute the first
--- hour, then every 10 minutes of the try's age, 0316; newest first) and records "paid", and "failed" once the list says it is
--- final (over an hour old), with finish_online_payment. c1 sits at 901's bill 5000 and pays with ZainCash and Qi Card; c1 never comes back
+-- hour, then every 10 minutes, 0316; at most 100, the ones never asked first, then the ones asked longest ago, each marked asked,
+-- 0360) and records "paid" or "failed" as soon as the provider says it (a failed try is final), with finish_online_payment. c1 sits at 901's bill 5000 and pays with ZainCash and Qi Card; c1 never comes back
 -- from the provider's page, so only the sweep can tell the bill. Categories C (permission), D (anonymous), M (modes), R (retry).
 BEGIN;
 \ir _setup.sql
@@ -22,10 +22,11 @@ BEGIN
     RETURN CASE WHEN v_detail LIKE '{%code%' THEN COALESCE(v_detail::jsonb ->> 'code', v_state) ELSE v_state END;
   END;
 END $f$;
--- what the sweep reads, as its role, for the four test businesses only (901-904), in its own order. Why: the list is every
--- business's, and the development database holds real ones; a try waiting there (2026-12-14: one from a person trying Pay
--- online) made every PS01 and PS02 count fail on the development database, though the function was right
-CREATE FUNCTION pg_temp.waiting() RETURNS jsonb LANGUAGE plpgsql AS $f$
+-- what the sweep reads in one run, as its role, for the four test businesses only (901-904), in its own order. Why: the list is
+-- every business's, and the development database holds real ones; a try waiting there (2026-12-14: one from a person trying Pay
+-- online) made every PS01 and PS02 count fail on the development database, though the function was right. The run marks what it
+-- lists as asked (0360).
+CREATE FUNCTION pg_temp.run() RETURNS jsonb LANGUAGE plpgsql AS $f$
 DECLARE v jsonb;
 BEGIN
   SET LOCAL ROLE fasolya_payments;
@@ -33,6 +34,15 @@ BEGIN
   RESET ROLE;
   RETURN COALESCE((SELECT jsonb_agg(e ORDER BY n) FROM jsonb_array_elements(v) WITH ORDINALITY x(e, n)
                     WHERE (e ->> 'id_business')::bigint BETWEEN 901 AND 904), '[]'::jsonb);
+END $f$;
+-- when the sweep last asked about a try (time cannot pass in a test: the ask is moved back, a test setup step); NULL: never
+CREATE FUNCTION pg_temp.asked(p_id bigint, p_minutes int) RETURNS void LANGUAGE sql AS
+  $f$ UPDATE public.customer_online_payment SET asked_at = now() - make_interval(mins => p_minutes) WHERE id = p_id $f$;
+-- a run in which none of the test tries was asked before (the questions about what is listed, not about when)
+CREATE FUNCTION pg_temp.waiting() RETURNS jsonb LANGUAGE plpgsql AS $f$
+BEGIN
+  UPDATE public.customer_online_payment SET asked_at = NULL WHERE id_business BETWEEN 901 AND 904 AND status = 'pending';
+  RETURN pg_temp.run();
 END $f$;
 -- a try the customer started n minutes ago (time cannot pass in a test: the start is moved back, a test setup step)
 CREATE FUNCTION pg_temp.age(p_id bigint, p_minutes int) RETURNS void LANGUAGE sql AS
@@ -56,32 +66,78 @@ SELECT pg_temp.age(:t1, 0);
 SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :t1, 'zc-ps-1')), 'ok', 'PS setup: ZainCash started c1''s 1,000');
 SELECT is(pg_temp.waiting(), '[]'::jsonb, 'PS01 under a minute old: the customer''s own way back asks first');
 SELECT pg_temp.age(:t1, 2);
-SELECT is(pg_temp.waiting(), jsonb_build_array(jsonb_build_object('id_business', 901, 'id', :t1, 'provider', 'zaincash', 'provider_ref', 'zc-ps-1',
-  'final', false)), 'PS01 two minutes with no answer: listed with its business, provider and reference; a "failed" is not final yet');
+SELECT is(pg_temp.waiting(), jsonb_build_array(jsonb_build_object('id_business', 901, 'id', :t1, 'provider', 'zaincash', 'provider_ref', 'zc-ps-1')),
+  'PS01 two minutes with no answer: listed with its business, provider and reference (no "final": a failed try is final, 0360)');
+SELECT isnt((SELECT asked_at FROM public.customer_online_payment WHERE id = :t1), NULL, 'PS01 the run marks it asked (0360)');
+SELECT is(pg_temp.run(), '[]'::jsonb, 'PS01 asked in this run: not listed again by a second run in the same minute');
+SELECT pg_temp.asked(:t1, 1);
+SELECT is(pg_temp.run() -> 0 ->> 'id', :t1::text, 'PS01 in its first hour: asked again the next minute');
 SELECT (atk.val(atk.cust(atk.c(1)), $$SELECT public.start_online_payment(gen_random_uuid(), 901, 'custom', 500, 'qicard')$$) ->> 'id')::bigint AS t2 \gset
 SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :t2, 'qi-ps-2')), 'ok', 'PS setup: Qi Card started c1''s 500');
 SELECT pg_temp.age(:t2, 30);
 SELECT is((SELECT jsonb_agg((e ->> 'id')::bigint) FROM jsonb_array_elements(pg_temp.waiting()) e), jsonb_build_array(:t1, :t2),
-  'PS01 both, newest first (a try under 15 minutes still holds the bill, so it is asked first)');
+  'PS01 both never asked: newest first (a try under 15 minutes still holds the bill, so it is asked first)');
 SELECT is(pg_temp.waiting() -> 1 ->> 'provider', 'qicard', 'PS01 each with its own provider');
+SELECT pg_temp.asked(:t1, 2);
+SELECT pg_temp.asked(:t2, 5);
+SELECT is((SELECT jsonb_agg((e ->> 'id')::bigint) FROM jsonb_array_elements(pg_temp.run()) e), jsonb_build_array(:t2, :t1),
+  'PS01 0360: the one asked longest ago first, newer or not');
 -- 0316: asked for 24 hours (before, never after the first hour: a provider down that long left a paid try pending for ever);
--- after the first hour only when its age in whole minutes ends in 0, and then a "failed" is final
--- the ids listed once a try is n minutes old, in that order (aged first, then read)
-CREATE FUNCTION pg_temp.ids_at(p_id bigint, p_minutes int) RETURNS jsonb LANGUAGE plpgsql AS $f$
+-- 0360: after the first hour every 10 minutes from its last ask (replaced: when its age in whole minutes ended in 0, so a try
+-- left out of a full run waited for its next tenth minute)
+CREATE FUNCTION pg_temp.listed_at(p_id bigint, p_minutes int, p_asked int) RETURNS boolean LANGUAGE plpgsql AS $f$
 BEGIN
   PERFORM pg_temp.age(p_id, p_minutes);
-  RETURN (SELECT COALESCE(jsonb_agg((e ->> 'id')::bigint), '[]') FROM jsonb_array_elements(pg_temp.waiting()) e);
+  UPDATE public.customer_online_payment SET asked_at = CASE WHEN p_asked IS NOT NULL THEN now() - make_interval(mins => p_asked) END
+   WHERE id = p_id;
+  RETURN EXISTS (SELECT 1 FROM jsonb_array_elements(pg_temp.run()) e WHERE (e ->> 'id')::bigint = p_id);
 END $f$;
-SELECT is(pg_temp.ids_at(:t2, v.m), CASE WHEN v.asked THEN jsonb_build_array(:t1, :t2) ELSE jsonb_build_array(:t1) END, 'PS01 ' || v.why)
-  FROM (VALUES (59, true, '59 minutes old: still every minute'), (61, false, '61 minutes: after the first hour, not every minute'),
-               (70, true, '70 minutes: asked every 10 minutes'), (125, false, '2 hours 5 minutes: not this minute'),
-               (1430, true, '23 hours 50 minutes: still asked'), (1450, false, 'over 24 hours: no longer asked'),
-               (1440, false, 'exactly 24 hours: no longer asked')) v(m, asked, why);
-SELECT pg_temp.age(:t2, 59);
-SELECT is(pg_temp.waiting() -> 1 -> 'final', 'false'::jsonb, 'PS01 under an hour: a "failed" is not final (the customer may still pay on the page)');
-SELECT pg_temp.age(:t2, 90);
-SELECT is(pg_temp.waiting() -> 1 -> 'final', 'true'::jsonb, 'PS01 over an hour: a "failed" is final (the page can no longer be used)');
+SELECT is(pg_temp.listed_at(:t2, v.m, v.a), v.asked, 'PS01 ' || v.why)
+  FROM (VALUES (59, 1, true, '59 minutes old, asked a minute ago: still every minute'),
+               (61, 1, false, '61 minutes, asked a minute ago: after the first hour, not every minute'),
+               (70, 9, false, '70 minutes, asked 9 minutes ago: not yet'),
+               (70, 10, true, '70 minutes, asked 10 minutes ago: asked'),
+               (125, 10, true, '2 hours 5 minutes, asked 10 minutes ago: asked (before 0360 only at a tenth minute, so never once left out)'),
+               (125, NULL, true, '2 hours 5 minutes, never asked: asked'),
+               (1430, 10, true, '23 hours 50 minutes: still asked'),
+               (1450, NULL, false, 'over 24 hours: no longer asked'),
+               (1440, NULL, false, 'exactly 24 hours: no longer asked')) v(m, a, asked, why);
 SELECT pg_temp.age(:t2, 30);
+
+-- PS01 (0360): more than 100 due at once: the ones a full run left out are the first of the next run. Before, the 100 newest
+-- were listed every run, and an older paid try was never asked on a busy night. 101 of c1's tries, each given its page and
+-- made 20 minutes old (so it no longer holds the bill and the next can start)
+CREATE TEMP TABLE many (id bigint);
+DO $d$
+DECLARE v bigint;
+BEGIN
+  FOR i IN 1..101 LOOP
+    v := (atk.val(atk.cust(atk.c(1)), $$SELECT public.start_online_payment(gen_random_uuid(), 901, 'custom', 100)$$) ->> 'id')::bigint;
+    IF pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', v, 'zc-many-' || i)) <> 'ok' THEN RAISE 'no page for %', i; END IF;
+    UPDATE public.customer_online_payment SET created_at = now() - make_interval(mins => 20, secs => i) WHERE id = v;
+    INSERT INTO many VALUES (v);
+  END LOOP;
+END $d$;
+SELECT pg_temp.asked(:t1, 5);
+SELECT pg_temp.asked(:t2, 6);
+CREATE TEMP TABLE first_run AS SELECT (e ->> 'id')::bigint AS id FROM jsonb_array_elements(pg_temp.run()) e;
+SELECT ok((SELECT count(*) FROM first_run) <= 100 AND (SELECT count(*) FROM many WHERE id NOT IN (SELECT id FROM first_run)) >= 1,
+  'PS01 setup: a full run of at most 100 leaves some of the 101 out');
+SELECT ok(:t1 NOT IN (SELECT id FROM first_run) AND :t2 NOT IN (SELECT id FROM first_run),
+  'PS01 never asked first: the two asked 5 and 6 minutes ago wait');
+-- the next minute
+UPDATE public.customer_online_payment SET asked_at = asked_at - interval '1 minute' WHERE id_business BETWEEN 901 AND 904 AND asked_at IS NOT NULL;
+CREATE TEMP TABLE second_run AS SELECT (e ->> 'id')::bigint AS id, n FROM jsonb_array_elements(pg_temp.run()) WITH ORDINALITY x(e, n);
+SELECT is((SELECT count(*) FROM many WHERE id NOT IN (SELECT id FROM first_run) AND id NOT IN (SELECT id FROM second_run)), 0::bigint,
+  'PS01 every try the full run left out is asked the next run');
+SELECT ok((SELECT max(n) FROM second_run WHERE id NOT IN (SELECT id FROM first_run))
+          < (SELECT min(n) FROM second_run WHERE id IN (SELECT id FROM first_run)),
+  'PS01 and before any try the run before asked');
+SELECT ok((SELECT n FROM second_run WHERE id = :t2) < (SELECT n FROM second_run WHERE id = :t1),
+  'PS01 then the one asked longest ago');
+-- the 101 end (as if each provider said failed), so the rest of the file sees only its own tries
+SELECT is((SELECT count(*) FROM many WHERE pg_temp.pay(format('SELECT public.finish_online_payment(901, %s, false, %L)', id, 'FAILED')) <> 'ok'),
+  0::bigint, 'PS setup: the 101 ended');
 
 -- ---------------------------------------------------------------- PS02 (R): the sweep hears "paid"; the bill gets it once
 SELECT pg_temp.age(:t2, 20);
@@ -133,6 +189,8 @@ SELECT is((SELECT (status, failure_reason, provider_ref) FROM public.customer_on
   '(failed,"no payment page within a minute",)', 'PS05 no page after its minute: ended, with its reason');
 SELECT is((SELECT status FROM public.customer_online_payment WHERE id = :t5), 'pending', 'PS05 no page yet, still in its minute: left waiting');
 SELECT is((SELECT status FROM public.customer_online_payment WHERE id = :t6), 'pending', 'PS05 its page given in time: left for the provider''s answer');
+SELECT is((SELECT asked_at FROM public.customer_online_payment WHERE id = :t6), NULL,
+  'PS05 0360: the wake-up only looks whether a try is due; it marks nothing asked, so the sweep still asks it');
 SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :t4, 'zc-ps-4')), 'INVALID_VALUE',
   'PS05 a late page for the ended try is refused: it is finished (the payment-gateway function answers PAYMENT_TRY_FAILED before asking the provider)');
 SELECT is((SELECT status FROM public.customer_online_payment WHERE id = :t4), 'failed', 'PS05 and it stays failed');
