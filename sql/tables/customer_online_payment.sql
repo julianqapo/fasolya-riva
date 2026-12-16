@@ -88,8 +88,9 @@
 -- TRIGGERS:      trg_online_payment_not_during_move BEFORE INSERT → triggers/fn_online_payment_not_during_move.sql: no new try
 --                while the business moves between the cloud and its shop PC (PAYMENTS_PAUSED; ONLINE PAYMENT GATEWAY RULE point 11, 0307)
 --                trg_online_payment_ref_in_time BEFORE INSERT OR UPDATE OF provider_ref → triggers/fn_online_payment_ref_in_time.sql:
---                the provider's id (its page) only while the try holds its bill, a minute without an id (PAYMENT_TRY_FAILED;
---                point 7, 0317)
+--                the provider's id (its page) only while the try holds its bill, a minute without an id, and for a bill's try
+--                only while the bill's money still covers it, counted under the bill's lock (PAYMENT_TRY_FAILED; point 7, 0317,
+--                0361)
 -- FUNCTIONS:     rpc/start_online_payment.sql, rpc/start_debt_payment.sql, rpc/fn_take_online_debt_payment.sql (a debt's, 0318, 0319), rpc/set_online_payment_ref.sql, rpc/finish_online_payment.sql,
 --                rpc/my_online_payment.sql, rpc/get_my_bill.sql, rpc/list_online_payments.sql, rpc/mark_online_payments_taken.sql,
 --                rpc/list_waiting_online_payments.sql, rpc/wake_payment_sweep.sql and rpc/fn_online_payment_due.sql (the payment

@@ -2066,7 +2066,7 @@ and "near me", pin their favourites, and may look at a business before they sign
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
   search by name.
 
-ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307, 0314, 0315, 0318, 0319, 0320, 0321, 0342, 0359, 0360): each business takes online payments into its own ZainCash,
+ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307, 0314, 0315, 0318, 0319, 0320, 0321, 0342, 0359, 0360, 0361): each business takes online payments into its own ZainCash,
 FastPay or Qi Card account (one, two or all three; the customer chooses among those switched on), never through Fasolya,
 which never holds the money.
   1. The account: business_payment_gateway, cloud only, one row per business and provider. What is not secret is in
@@ -2153,7 +2153,14 @@ which never holds the money.
      and the 1,000 never reached table 7's bill. Why a minute: a start takes about 20
      seconds, and a try whose start broke (a database error) held the table 15 minutes with nobody paying. Example: Sara's
      Pay full of 48,000 never reached Qi Card's page, and for 15 minutes Ali read "Someone at your table is paying right
-     now". Why no page after it: Ali may then be paying the same 48,000, and both would pay. A tap's request key gives back only its own try (0314, REQUEST KEY RULE): the same key with another
+     now". Why no page after it: Ali may then be paying the same 48,000, and both would pay.
+     The page is saved under the bill's lock, the one start_online_payment holds while it counts the tries on their way, and
+     a bill's try gets it only while the bill's money still covers it: final_total less paid less every try on its way, this
+     one included, not below 0 (0361; set_online_payment_ref locks the try, then the bill; trg_online_payment_ref_in_time
+     counts it: PAYMENT_TRY_FAILED). Why: the minute was counted from when the save began. Example: Sara's save began at 59.9
+     seconds and Ali's Pay full of 48,000 started at 60.1; both got a page and both paid 48,000. It also refuses a page once
+     the cashier took the money meanwhile. A debt's try is not counted so: only its customer pays it, and a debt paid at the
+     cashier meanwhile goes to Corrections (point 12). A tap's request key gives back only its own try (0314, REQUEST KEY RULE): the same key with another
      place, choice, amount or provider is refused (REQUEST_KEY_REUSED), and the try is started and asked about with the
      provider it was saved with. The customer's own earlier tap answers for itself, never as "someone at your table": it
      already reached the provider's page (PAYMENT_STARTED) or it ended (PAYMENT_TRY_FAILED), and the app's next tap is a new
