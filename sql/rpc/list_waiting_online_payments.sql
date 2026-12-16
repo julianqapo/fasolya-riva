@@ -15,8 +15,7 @@
 --            for ever. Example: Sara pays at 21:00, Qi Card's status service is down until 22:10, and the money sat in Riva's
 --            account on no bill and no screen. Why every 10 minutes after the first hour: an abandoned try asked every minute
 --            for a day is 1,440 calls; why by the try's own age: the tries are spread over the minutes, never all at once.
---            Why "failed" only after an hour: on the provider's page a failure is not final (a wrong PIN, typed again, then
---            pays); after an hour the page cannot be used, so "failed" or "expired" is final, and recording it takes the
+--            A failed try is final (owner, 2026-12-15): the customer's next tap is a new try; recording "failed" takes the
 --            abandoned tries off this list.
 --            Why newest first: a try under 15 minutes old still holds the bill (start_online_payment), so its answer matters
 --            most when a run cannot ask them all.

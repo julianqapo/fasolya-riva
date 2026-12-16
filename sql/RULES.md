@@ -2201,10 +2201,9 @@ which never holds the money.
      minute in its first hour, then every 10 minutes of its own age (0316; replaced: 1 to 60 minutes, only "paid").
      Why 24 hours: a provider that cannot answer for an hour left a paid try pending for ever. Example: Sara pays 40,000 at
      21:00, Qi Card's status service is down until 22:10, and the money sat in Riva's account on no bill and no screen. Why
-     every 10 minutes after the first hour: an abandoned try asked every minute for a day is 1,440 calls. Why "failed" only
-     after an hour: the customer may still be on the provider's page, where a failure can still become a payment (a wrong
-     PIN typed again); after an hour the page cannot be used, so "failed" is final, and recording it takes the abandoned
-     tries off the list. A try still waiting stops holding the bill after 15 minutes anyway (point 7). Every payment keeps
+     every 10 minutes after the first hour: an abandoned try asked every minute for a day is 1,440 calls. A failed try is
+     final (owner, 2026-12-15: "if a payment failed, then it failed"): the customer's next tap is a new try, a new
+     customer_online_payment row. Recording "failed" takes the abandoned tries off the list. A try still waiting stops holding the bill after 15 minutes anyway (point 7). Every payment keeps
      the provider's own id (customer_online_payment.provider_ref), so it can be asked about at any time.
      An account is asked nothing more in a run only when its provider gives no answer (down, too many questions, logins
      refused); an answer about one payment (Qi Card's "payment not found", an id the provider cannot read) leaves only that

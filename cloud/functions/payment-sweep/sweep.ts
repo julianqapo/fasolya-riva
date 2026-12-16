@@ -6,9 +6,8 @@
 // bill gets it as if the customer had come back; "failed" only once the list says it is final (over an hour old).
 // Example: Sara pays 40,000 IQD with Qi Card and loses signal on Qi Card's page; a minute or two later table 4's bill shows it
 // paid, before the cashier takes the money from her friend; had Qi Card been down until 22:10, it shows then.
-// Why "failed" only after an hour: the customer may still be on the provider's page, where a failure can still become a payment
-// (a wrong PIN typed again); after an hour the page cannot be used. A try still waiting stops holding the bill after 15 minutes
-// anyway (start_online_payment).
+// A failed try is final (owner, 2026-12-15): the customer's next tap is a new try. A try still waiting stops holding the bill
+// after 15 minutes anyway (start_online_payment).
 // An account whose provider gives no answer is asked nothing more this run; an answer about one payment (not found) leaves only
 // that payment waiting (aboutTheAccount, 0316).
 // A failure nobody foresaw is written to the developer's log (system_error_log, logFailure), never only to the console.
