@@ -5,9 +5,9 @@
 --            invoice go back by trigger. A batch with any movement is history and is refused.
 -- INPUTS:    the batch
 -- OUTPUT:    {"deleted": true}
--- TABLES:    product_finish (delete), log
+-- TABLES:    product_finish (delete), product_finish_movement (read), log
 -- LOCKS:     business lock and staff row; the product FOR UPDATE, then the batch FOR UPDATE
--- CHECKS:    permission 'receive_stock'; batch in this business (NOT_FOUND); no movement (BATCH_HAS_MOVEMENTS, by trigger)
+-- CHECKS:    permission 'receive_stock'; batch in this business (NOT_FOUND); no movement (BATCH_HAS_MOVEMENTS, checked before the delete, 0363; the table trigger stays as the backstop)
 -- CALLED BY: stock page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
@@ -31,6 +31,11 @@ BEGIN
   SELECT * INTO b FROM public.product_finish WHERE id_business = l.o_id_business AND id = p_id_product_finish FOR UPDATE;
   IF NOT FOUND THEN
     PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('batch %s not found', p_id_product_finish), 'product_finish', p_id_product_finish);
+  END IF;
+  -- a used batch is history: refuse here, with its code, before the delete (0363)
+  IF EXISTS (SELECT 1 FROM public.product_finish_movement WHERE id_business = l.o_id_business AND id_product_finish = p_id_product_finish) THEN
+    PERFORM public.fn_raise('BATCH_HAS_MOVEMENTS',
+      pg_catalog.format('cannot delete batch %s.%s: stock already moved from it', l.o_id_business, p_id_product_finish), 'product_finish', p_id_product_finish);
   END IF;
   DELETE FROM public.product_finish WHERE id_business = l.o_id_business AND id = p_id_product_finish;
   PERFORM public.fn_log(l.o_id_business, 'product_finish', p_id_product_finish, 'delete', pg_catalog.jsonb_build_object(

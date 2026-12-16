@@ -159,6 +159,29 @@ SELECT ok(atk.run(atk.owner(902), format('SELECT public.cancel_movement(%s, %L)'
   (SELECT min(id) FROM public.product_finish_movement WHERE id_business = 902 AND id_reservation_order = :h13line AND type = 'sold' AND quantity > 0),
   'put the sale back')) <> 'ok', 'H13 a sale is still not undone from the stock screen');
 
+-- H14 (0363): delete checks first. A used batch is refused with BATCH_HAS_MOVEMENTS and stays, with its
+-- stock and invoice unchanged; a batch nothing was taken from deletes, and its stock and invoice go back.
+SELECT (atk.val(atk.owner(902), $$SELECT public.create_invoice(gen_random_uuid(), 5000, 5000)$$) ->> 'id_invoice')::bigint AS h14inv \gset
+SELECT (atk.val(atk.owner(902), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 2, 1000, 'purchase', %s)$$, :h14inv))
+        ->> 'id_product_finish')::bigint AS h14used \gset
+SELECT atk.allowed(atk.owner(902), format($$SELECT public.record_damage(gen_random_uuid(), %s, 1)$$, :h14used),
+  'H14 allowed: damage 1 from the new batch, so it is used');
+SELECT atk.refused(atk.owner(902), format($$SELECT public.delete_unused_batch(%s)$$, :h14used), 'BATCH_HAS_MOVEMENTS',
+  'H14 delete a used batch is refused with its code');
+SELECT is(pg_temp.left_of(:h14used), 1.000, 'H14 the used batch stays, with 1 left');
+SELECT is((SELECT total FROM public.invoice WHERE id_business = 902 AND id = :h14inv), 1000::numeric,
+  'H14 its invoice is unchanged');
+SELECT (atk.val(atk.owner(902), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 3, 1500, 'purchase', %s)$$, :h14inv))
+        ->> 'id_product_finish')::bigint AS h14free \gset
+SELECT is((SELECT total FROM public.invoice WHERE id_business = 902 AND id = :h14inv), 2500::numeric,
+  'H14 the second batch took the invoice to 2,500');
+SELECT atk.allowed(atk.owner(902), format($$SELECT public.delete_unused_batch(%s)$$, :h14free),
+  'H14 allowed: delete a batch nothing was taken from');
+SELECT is((SELECT count(*) FROM public.product_finish WHERE id_business = 902 AND id = :h14free), 0::bigint,
+  'H14 that batch is gone');
+SELECT is((SELECT total FROM public.invoice WHERE id_business = 902 AND id = :h14inv), 1000::numeric,
+  'H14 its 1,500 came off the invoice');
+
 -- M03: after everything above, every stored total still equals its true count (the nightly check finds nothing)
 SELECT is(atk.drift(), '', 'M03 no cache differs from its rows after this file''s actions');
 
