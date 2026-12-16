@@ -6,7 +6,7 @@ than by sale. Every business type uses it.
 - Who sees it: staff; stock out and cancelling it need `stock_loss`, correcting, deleting and making a batch
   `receive_stock`; costs show only to the owner, `view_reports` or `receive_stock` (read_costs). The database checks each.
 - Data: `shared/services/inventory.ts` (`list`, `product`, `produce`, `loss`, `cancelMovement`, `correct`, `removeBatch`):
-  reads `product` (item_left), `product_finish`, `product_finish_movement` (sales left out), `currency`; costs only through
+  reads `product`, `product_finish` (what is left and Low from the batches, never the product.item_left cache, 0362), `product_finish_movement` (sales left out), `currency`; costs only through
   read_costs (COST READ RULE); writes only through receive_stock (source production), record_damage, record_write_off,
   record_consumption, record_return_to_supplier, cancel_movement, correct_batch, delete_unused_batch.
 
@@ -25,7 +25,7 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
     footer's batches and value are over every matching product. Why: sorting only the 50 loaded would show the dearest of
     those 50 as the dearest stock. Cost and Value sort only for a login that sees costs: the order alone would tell the
     others which product costs most.
-  - The bar, cost each, value and expiry come from the batches that still hold some: the bar is what is left of what
+  - What is left, Low, the bar, cost each, value and expiry come from the batches that still hold some (0362): the bar is what is left of what
     they held; value is each batch's units left at its own cost (base currency), cost each that value per unit; a login
     that may not see costs sees "—" and no stock value (COST READ RULE).
   - **Low** (owner, 2026-12-15; sql/RULES.md: LOW STOCK RULE, 0353): at or below the number set for that product, in its own

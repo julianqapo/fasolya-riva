@@ -1,5 +1,5 @@
 -- sql_test/attack/111_low_stock_limit.sql — LOW STOCK RULE (0353): the owner's number for a product, set, changed and cleared only by
--- receive_stock, only for a product sold from stock, only a real number above 0; list_stock answers, filters and counts it.
+-- receive_stock, only for a product sold from stock, only a real number above 0; list_stock answers, filters and counts it, from the batches, never the item_left cache (0362).
 BEGIN;
 \ir _setup.sql
 SELECT * FROM no_plan();
@@ -47,5 +47,16 @@ SELECT atk.allowed(atk.owner(901), format($$SELECT public.update_product(%s, 500
 SELECT is((SELECT low_stock_limit FROM public.product WHERE id_business = 901 AND id = :tea), 3.000, 'LS10 kept');
 SELECT atk.allowed(atk.owner(901), format($$SELECT public.update_product(%s, 5000, '{"en":"Black tea","ar":"-","syr":"-","ku":"-"}', 'portion', true, true, false)$$, :tea), 'LS10 made in the kitchen now');
 SELECT is((SELECT low_stock_limit FROM public.product WHERE id_business = 901 AND id = :tea), NULL, 'LS10 gone');
+-- LS11 what is left and Low come from the batches, never the product.item_left cache (0362): a cache that drifted
+-- (here written straight into the table, as a missed trigger would leave it) changes nothing Inventory answers
+SELECT COALESCE(sum(item_left), 0) AS true_left FROM public.product_finish WHERE id_business = 901 AND id_product = 5000 \gset
+SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.set_low_stock_limit(5000, %s)', :true_left), 'LS11 setup: limit at what the batches hold');
+UPDATE public.product SET item_left = :true_left + 100 WHERE id_business = 901 AND id = 5000;
+SELECT is(pg_temp.low(901), '1/1', 'LS11 cache says 100 more: still Low, listed and counted');
+SELECT is(trim_scale((atk.val(atk.owner(901), $$SELECT public.list_stock('all', 'Cola', 'name', false, 'en', 0)$$) -> 'rows' -> 0 ->> 'left')::numeric)::text,
+          trim_scale(:true_left::numeric)::text, 'LS11 left is what the batches hold, not the cache');
+SELECT is(atk.val(atk.owner(901), $$SELECT public.list_stock('out', 'Cola', 'name', false, 'en', 0)$$) ->> 'total', '0', 'LS11 not Out');
+UPDATE public.product SET item_left = :true_left WHERE id_business = 901 AND id = 5000;
+SELECT atk.allowed(atk.staff(901, 5003), 'SELECT public.set_low_stock_limit(5000, NULL)', 'LS11 cleared again');
 SELECT * FROM finish();
 ROLLBACK;
