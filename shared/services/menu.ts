@@ -7,7 +7,9 @@
 import type { LocalText } from "./text.ts";
 
 /** What ONE unit of a product is (sql enum product_unit); every quantity of it is in this unit. */
-export const UNITS = ["portion", "piece", "kg", "g", "l", "ml", "tray"] as const;
+// UNIT RULE (owner, 2026-12-16): piece, kilo, litre only; portion, tray, gram and millilitre are gone
+// (existing rows became piece, kilo or litre, 0366). Piece is whole numbers only, refused in the database.
+export const UNITS = ["piece", "kg", "l"] as const;
 export type Unit = (typeof UNITS)[number];
 
 /** A menu section: it prints its own tickets (kitchen, bar). */

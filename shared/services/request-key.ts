@@ -19,15 +19,30 @@ export function newRequestKey(): string {
  * Example: expenditure.amount 5,000 to Ali is saved at 14:00, its reply lost; at 16:00 a second 5,000 to Ali was answered
  * "Expense saved" and no row was added, so the drawer held 5,000 less than business_summary.balance said.
  */
+/**
+ * FREEZE RULE (owner, 2026-12-16): after a save fails, its fields freeze. "Try again" sends the exact same
+ * request with the same key; to change anything, staff cancel (close the window / clear the Bill) and start
+ * fresh with a new key. Why: the key does not carry the typed values, so changing a value (example: the note
+ * on a stock movement) and retrying with the same key made the database answer with the first try's result:
+ * the screen said "saved" and the change was never saved. This class owns the rule in one place: a page marks
+ * the failed action `freeze`, asks `frozen`, and `cancel` forgets the frozen keys so the next try is new.
+ * Changing the decision later (freeze or not) is an edit here and in Modal's `frozen` prop, nowhere else.
+ */
 export class RequestKeys<K = string> {
-  private readonly kept = new Map<K, { key: string; left: boolean }>();
+  private readonly kept = new Map<K, { key: string; left: boolean; frozen: boolean }>();
   /** The action's key: the one kept since its last try, else a new one. */
   key(what: K): string {
     let k = this.kept.get(what);
-    if (!k) { k = { key: newRequestKey(), left: false }; this.kept.set(what, k); }
+    if (!k) { k = { key: newRequestKey(), left: false, frozen: false }; this.kept.set(what, k); }
     return k.key;
   }
   has(what: K): boolean { return this.kept.has(what); }
+  /** The save failed: its fields freeze until it is saved or cancelled (FREEZE RULE). */
+  freeze(what: K): void { const k = this.kept.get(what); if (k) k.frozen = true; }
+  /** True while any kept action is frozen: the open window's fields stay as they were sent. */
+  frozen(): boolean { for (const k of this.kept.values()) if (k.frozen) return true; return false; }
+  /** Cancel: forget the frozen actions `which` picks, so starting again gets a new key (FREEZE RULE). Keys never sent stay. */
+  cancel(which: (what: K) => boolean = () => true): void { for (const [w, k] of this.kept) if (k.frozen && which(w)) this.kept.delete(w); }
   /** The action was saved, or refused as REQUEST_KEY_REUSED: its next tap is a new action with a new key. */
   delete(what: K): void { this.kept.delete(what); }
   /** Its window was closed (the Bill: its dishes cleared): the keys kept now (or only those `which` picks) belong to a try left behind. */

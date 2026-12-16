@@ -66,6 +66,7 @@ export function useBookings(t: T) {
   // A key kept through a closed window may meet a new action with the same values: the save then says so (RequestKeys, 2026-12-15)
   const keys = useRef(new RequestKeys());
   const keyFor = (what: string) => keys.current.key(what);
+  const [frozen, setFrozen] = useState(false);   // FREEZE RULE (owner, 2026-12-16): a failed save froze the fields; Try again sends the same request, Close cancels with a fresh key
 
   const ask = useCallback((offset: number) => withTimeout(db.bookings.page({ day, sort: sort.by as BookingSort, descending: sort.descending, offset })),
     [db, day, sort]);
@@ -108,7 +109,7 @@ export function useBookings(t: T) {
       idPlace: b?.idPlace ?? null, name: b?.name ?? "", phone: b?.phone ?? "", note: w.kind === "cancel" ? "" : b?.note ?? "",
       amount: "", method: "cash", status: "cancelled" });
   }, [day]);
-  const close = useCallback(() => setWin(null), []);
+  const close = useCallback(() => { keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
   useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // `what`: the action's key name (keyFor), forgotten only when that action is saved or refused as REUSED; a save with no key
   // (a booking changed, arrived or cancelled) leaves every other action's key alone
@@ -124,7 +125,7 @@ export function useBookings(t: T) {
     }
     catch (e) {
       const c = errorCode(e); setProblem(c);
-      if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what);   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key
+      if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what); else if (what) keys.current.freeze(what); setFrozen(keys.current.frozen());   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key
       await load(true);   // a lost reply may have been saved, or the booking changed elsewhere: show the day as it is now
     }
     finally { setBusy(false); }
@@ -171,7 +172,7 @@ export function useBookings(t: T) {
     day, setDay, loading: page === null && loadError === null, loadError, retry: () => void load(), rows, current, picked, pick: setPicked,
     toCome: page?.toCome ?? 0, places: setup?.places ?? [], base: setup?.base ?? null,
     sort, setSort, paging: { loaded: rows.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
-    win, origin, open, close, busy, problem,
+    win, origin, open, close, busy, problem, frozen,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
     saveBooking, saveDeposit, saveArrived, saveCancel,
   };

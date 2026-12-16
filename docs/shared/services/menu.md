@@ -21,6 +21,9 @@ What it is for: what the [Menu page](../../staff/(shared)/menu/README.md) needs 
   warning.
 - `addSection`, `renameSection`, `removeSection`; `addProduct`, `updateProduct`, `removeProduct`; `setPrice`, `setCost`; `setDescription` (the line under the name in the customer app: set_product_description); `setBarcode` (the code on a bought product's box: set_product_barcode, to correct or clear one saved from a supplier's paper; `list()` rows carry `barcode`, and its search finds a product by it, 0324).
   The adds take a request key (REQUEST KEY RULE). No input is a business, a staff member or a total (MINIMUM INPUT RULE).
+- `UNITS` and `Unit`: piece, kg and l only (UNIT RULE, owner, 2026-12-16, 0366); the Menu page's
+  unit picker offers exactly these, Piece first, and the database refuses the dead units and a
+  fractional piece quantity (QUANTITY_WHOLE).
 - The database holds the NAME FILLED RULE (NAME_REQUIRED) and the SECTION EMPTY RULE (SECTION_NOT_EMPTY; a product
   into a removed section: NOT_FOUND) and the REMOVED PRODUCT RULE (removing one with stock left: PRODUCT_HAS_STOCK).
 - `photos(id)`, `addPhoto(id, webp)`, `removePhoto(id)` — a product's photos (product_img, read by its staff policy;

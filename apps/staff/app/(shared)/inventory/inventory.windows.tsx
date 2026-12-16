@@ -36,7 +36,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
   return (
     <>
       {/* stock out of one batch */}
-      <Modal help={null} open={w?.kind === "loss"} onClose={s.close} title={t("stock_out")} icon={PackageMinus} context={where} closeLabel={t("close")} origin={s.origin}
+      <Modal frozen={s.frozen} help={null} open={w?.kind === "loss"} onClose={s.close} title={t("stock_out")} icon={PackageMinus} context={where} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="loss-save" onClick={() => void s.saveLoss()}>
           <Icon icon={PackageMinus} />{t("loss_save")}</Button>}>
         {batch && (
@@ -56,7 +56,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
       </Modal>
 
       {/* correct a batch */}
-      <Modal help={null} open={w?.kind === "correct"} onClose={s.close} title={t("correct_title")} icon={Pencil} context={where} closeLabel={t("close")} origin={s.origin} wide
+      <Modal frozen={s.frozen} help={null} open={w?.kind === "correct"} onClose={s.close} title={t("correct_title")} icon={Pencil} context={where} closeLabel={t("close")} origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveCorrect()}>
           {t("save")}</Button>}>
         {batch && (
@@ -75,7 +75,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
       </Modal>
 
       {/* delete an unused batch */}
-      <Modal help={null} open={w?.kind === "remove"} onClose={s.close} title={t("delete_title")} icon={Trash2} tone="danger" context={where} closeLabel={t("close")} origin={s.origin}
+      <Modal frozen={s.frozen} help={null} open={w?.kind === "remove"} onClose={s.close} title={t("delete_title")} icon={Trash2} tone="danger" context={where} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="remove-confirm" onClick={() => void s.removeBatch()}>
           <Icon icon={Trash2} />{t("delete")}</Button>}>
         {batch && <div className={styles.form}>
@@ -84,7 +84,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
       </Modal>
 
       {/* cancel a loss */}
-      <Modal help={null} open={w?.kind === "movement"} onClose={s.close} title={w?.kind === "movement" ? t(`kind.${w.movement.type}`) : ""} icon={Ban} tone="danger"
+      <Modal frozen={s.frozen} help={null} open={w?.kind === "movement"} onClose={s.close} title={w?.kind === "movement" ? t(`kind.${w.movement.type}`) : ""} icon={Ban} tone="danger"
         context={where} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="loss-cancel" onClick={() => void s.cancelMovement()}>
           <Icon icon={Ban} />{t("cancel_loss")}</Button>}>
@@ -99,7 +99,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
       </Modal>
 
       {/* the number at which the product is Low (LOW STOCK RULE) */}
-      <Modal help={null} open={w?.kind === "limit"} onClose={s.close} title={t("low_limit_title")} icon={BellRing} context={where} closeLabel={t("close")} origin={s.origin}
+      <Modal frozen={s.frozen} help={null} open={w?.kind === "limit"} onClose={s.close} title={t("low_limit_title")} icon={BellRing} context={where} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="low-limit-save" onClick={() => void s.saveLimit()}>
           {t("save")}</Button>}>
         <div className={styles.form}>
@@ -111,7 +111,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
       </Modal>
 
       {/* a batch made in-house */}
-      <Modal help={null} open={w?.kind === "produce"} onClose={s.close} title={t("produce")} icon={ChefHat} context={where} closeLabel={t("close")} origin={s.origin} wide
+      <Modal frozen={s.frozen} help={null} open={w?.kind === "produce"} onClose={s.close} title={t("produce")} icon={ChefHat} context={where} closeLabel={t("close")} origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="produce-save" onClick={() => void s.saveProduce()}>
           <Icon icon={ChefHat} />{t("produce_save")}</Button>}>
         {s.base && (

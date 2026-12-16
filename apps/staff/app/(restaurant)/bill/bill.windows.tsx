@@ -44,7 +44,7 @@ export function PhotoWindow({ t, language, s, touch }: P) {
   const cur = s.menu ? { id: 0, code: s.menu.currency.code, symbol: "", isBase: true } : s.base;
   const name = p ? pickText(p.name, language) : "";
   return (
-    <Modal help={null} open={s.win?.kind === "photos"} onClose={s.close} title={name} icon={Images} context={billTitle(t, language, s)}
+    <Modal frozen={s.frozen} help={null} open={s.win?.kind === "photos"} onClose={s.close} title={name} icon={Images} context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin}
       footer={p && <div className={styles.photoFoot}>
         <span className="numeric">{money(p.price ?? 0, cur, language)}</span>
@@ -63,7 +63,7 @@ export function CartWindow({ t, language, s, touch }: P) {
   const p = id === null ? null : s.menu?.products.find((x) => x.id === id) ?? null;
   const cur = s.menu ? { id: 0, code: s.menu.currency.code, symbol: "", isBase: true } : s.base;
   return (
-    <Modal help={null} open={id !== null} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={p ? pickText(p.name, language) : ""} icon={Receipt} context={t("not_sent")}
+    <Modal frozen={s.frozen} help={null} open={id !== null} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={p ? pickText(p.name, language) : ""} icon={Receipt} context={t("not_sent")}
       closeLabel={t("close")} origin={s.origin}
       footer={<div className={styles.actions}>
         <Button variant="quietDanger" touch={touch} data-help="cart-remove" onClick={() => { if (l) s.addToCart(l.idProduct, -l.quantity); s.done(); }}>
@@ -96,7 +96,7 @@ export function CartWindow({ t, language, s, touch }: P) {
 // ── the phone: the bill itself as a sheet ────────────────────────────────────────────────────────────────────────────
 export function SheetWindow({ t, language, s, touch }: P) {
   return (
-    <Modal help={null} open={s.win?.kind === "sheet"} onClose={s.close} title={t("bill_of", { name: billTitle(t, language, s) })} icon={Receipt}
+    <Modal frozen={s.frozen} help={null} open={s.win?.kind === "sheet"} onClose={s.close} title={t("bill_of", { name: billTitle(t, language, s) })} icon={Receipt}
       context={t("subtitle")} closeLabel={t("close")} origin={s.origin}>
       <div className={styles.sheet}>
         {/* the phone's "Wants bill" and Move (the Floor's details column has them on a tablet and a large screen) */}
@@ -120,7 +120,7 @@ export function SheetWindow({ t, language, s, touch }: P) {
  *  working once it is closed (JOIN CODE RULE). */
 export function JoinWindow({ t, language, s }: P) {
   return (
-    <Modal help={null} open={s.win?.kind === "join"} onClose={s.close} title={t("join_qr")} icon={QrIcon} context={billTitle(t, language, s)}
+    <Modal frozen={s.frozen} help={null} open={s.win?.kind === "join"} onClose={s.close} title={t("join_qr")} icon={QrIcon} context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin}>
       <div className={styles.form}>
         <div className={styles.qrBox}>{s.joinLink && <QrCode text={s.joinLink} label={t("join_qr")} size={240} />}</div>
@@ -133,7 +133,7 @@ export function JoinWindow({ t, language, s }: P) {
 export function MoveWindow({ t, language, s, touch }: P) {
   const viewOnly = useViewOnly();   // a hybrid business on its cloud address changes nothing (shared/ui/view-only.ts)
   return (
-    <Modal help={null} open={s.win?.kind === "move"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined}
+    <Modal frozen={s.frozen} help={null} open={s.win?.kind === "move"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined}
       title={t("move_title", { n: s.bill?.place ? formatNumber(s.bill.place.number, language) : "" })} icon={ArrowRightLeft}
       context={billTitle(t, language, s)} closeLabel={t("close")} origin={s.origin}>
       <div className={styles.form}>
@@ -158,7 +158,7 @@ export function MoveWindow({ t, language, s, touch }: P) {
 export function LineWindow({ t, language, s, touch }: P) {
   const l = s.win?.kind === "line" ? s.win.line : null;
   return (
-    <Modal help={null} open={!!l} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={l ? pickText(l.name, language) : ""} icon={Receipt} context={billTitle(t, language, s)}
+    <Modal frozen={s.frozen} help={null} open={!!l} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={l ? pickText(l.name, language) : ""} icon={Receipt} context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin}
       footer={<div className={styles.actions}>
         <Button variant="quietDanger" touch={touch} data-help="line-wasted" disabled={s.busy} onClick={() => s.cancelLine(true)}>
@@ -190,7 +190,7 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
 export function DiscountWindow({ t, language, s, touch }: P) {
   const b = s.bill;
   return (
-    <Modal help={null} open={s.win?.kind === "discount"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={t("discount")} icon={BadgePercent} context={billTitle(t, language, s)}
+    <Modal frozen={s.frozen} help={null} open={s.win?.kind === "discount"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={t("discount")} icon={BadgePercent} context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin}
       footer={<div className={styles.actions}>
         {b?.discount && <Button variant="quietDanger" touch={touch} data-help="discount-remove" disabled={s.busy} onClick={() => s.removeDiscount()}>
@@ -269,7 +269,7 @@ function PayFields({ t, language, s, touch, phone, top }: P & { top?: ReactNode 
 export function PayWindow(p: P) {
   const { t, language, s, touch } = p;
   return (
-    <Modal help={null} open={s.win?.kind === "pay"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={t("pay")} icon={Banknote} context={billTitle(t, language, s)}
+    <Modal frozen={s.frozen} help={null} open={s.win?.kind === "pay"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={t("pay")} icon={Banknote} context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin} wide
       footer={<Button variant="primary" touch={touch} data-help="pay-save" loading={s.busy} onClick={() => void s.savePayment()}>
         <Icon icon={Banknote} />{t("pay.save")}</Button>}>
@@ -282,7 +282,7 @@ export function PayWindow(p: P) {
 export function MoneyWindow({ t, language, s, touch }: P) {
   const m = s.win?.kind === "money" ? s.win.money : null;
   return (
-    <Modal help={null} open={!!m} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={m ? moneyType(t, m) : ""} icon={Ban} tone="danger" context={billTitle(t, language, s)}
+    <Modal frozen={s.frozen} help={null} open={!!m} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={m ? moneyType(t, m) : ""} icon={Ban} tone="danger" context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin}
       footer={<Button variant="danger" touch={touch} data-help="money-cancel" loading={s.busy} onClick={() => void s.cancelMoney()}>
         <Icon icon={Ban} />{t("money.cancel")}</Button>}>
@@ -311,7 +311,7 @@ export function CloseWindow(p: P) {
   const open = !!b && s.left > 0;
   const rest = (own: number) => Math.max(0, s.still + own);   // what this part can still take: what is left after the others
   return (
-    <Modal help={null} open={s.win?.kind === "close"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={t("close_bill")} icon={Lock} context={billTitle(t, language, s)}
+    <Modal frozen={s.frozen} help={null} open={s.win?.kind === "close"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={t("close_bill")} icon={Lock} context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin} wide={open}
       footer={<div className={styles.actions}>
         {open && s.way === "pay" && <Button touch={touch} data-help="close-pay" loading={s.busy} onClick={() => void s.savePayment()}>

@@ -164,6 +164,7 @@ export function useSupplier(t: T, language: Language) {
   // A key kept through a closed window may meet a new action with the same values: the save then says so (RequestKeys, 2026-12-15)
   const keys = useRef(new RequestKeys());
   const keyFor = (what: string) => keys.current.key(what);
+  const [frozen, setFrozen] = useState(false);   // FREEZE RULE (owner, 2026-12-16): a failed save froze the fields; Try again sends the same request, Close cancels with a fresh key
 
   // read again at every opening of a paper window (New invoice, Receive stock), the list held meanwhile; `quiet` (a list is already held): a failure keeps
   // it without a word. Why: it was read once, so "Saffron" added in Inventory meanwhile could not be received (owner, 2026-12-09)
@@ -186,7 +187,7 @@ export function useSupplier(t: T, language: Language) {
       ? { type: detail.discount.type, value: detail.discount.type === "percent" ? String(detail.discount.value) : amountText(detail.discount.value) }
       : { type: "percent", value: "" });
   }, [current, data, products, loadProducts, inv, left, detail, paper]);
-  const close = useCallback(() => setWin(null), []);
+  const close = useCallback(() => { keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
   useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // true once saved; false when refused (the window shows why and stays open). `what`: the action's key name (keyFor), forgotten
   // only when that action is saved or refused as REUSED; a save with no key leaves every other action's key alone. `again`: the
@@ -203,7 +204,7 @@ export function useSupplier(t: T, language: Language) {
     catch (e) {
       // a lost reply may have been saved, and the money or the supplier may have changed elsewhere: show it as it is now
       const c = errorCode(e); setProblem(c); void refresh();
-      if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what);   // REQUEST KEY RULE: the first try was saved; the next tap a new key
+      if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what); else if (what) keys.current.freeze(what); setFrozen(keys.current.frozen());   // REQUEST KEY RULE: the first try was saved; the next tap a new key
       return false;
     }
     finally { setBusy(false); }
@@ -251,7 +252,7 @@ export function useSupplier(t: T, language: Language) {
       if (again) setProblem("SAVED_WITH_EARLIER"); else { toast(t("toast.invoice")); setWin(null); }
       keys.current.delete(what);
       await Promise.all([load(true), reloadSupplier()]); pickInvoice(k);
-    } catch (e) { const c = paperCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED") keys.current.delete(what); } finally { setBusy(false); }
+    } catch (e) { const c = paperCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED") keys.current.delete(what); else keys.current.freeze(what); setFrozen(keys.current.frozen()); } finally { setBusy(false); }
   }, [current, newDue, idCurrency, db, t, toast, load, reloadSupplier, pickInvoice, paperLines]);
 
   // ── the open invoice's due day: set, moved or cleared (the same day again saves nothing: set_invoice_due_date) ──
@@ -319,8 +320,8 @@ export function useSupplier(t: T, language: Language) {
     // the invoice beside them
     pickedInvoice, shownInvoice, pickInvoice, backToInvoices, detail, detailError, retryDetail: () => void detailRecord.retry(), inv, left, invStatus,
     // the windows
-    win, origin, open, close, busy, problem,
-    supplierWin: { open: win?.kind === "supplier", supplier: current, origin, close, busy, problem, form: supplierForm,
+    win, origin, open, close, busy, problem, frozen,
+    supplierWin: { open: win?.kind === "supplier", supplier: current, origin, close, busy, problem, frozen, form: supplierForm,
       setForm: <K extends keyof typeof supplierForm>(k: K, v: (typeof supplierForm)[K]) => { setSupplierForm((f) => ({ ...f, [k]: v })); setProblem(null); },
       save: (removed?: boolean) => void saveSupplier(removed),
       // a Remove refused for money owed says how much, only when this login sees money and the total points that way:

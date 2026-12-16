@@ -49,5 +49,5 @@ export const menuHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("add", 4), q("price", 3), q("out", 2, true), q("photo", 6), q("sections", 4, true), q("notsold", 2), q("extras", 2)],
+  questions: [q("add", 4), q("price", 3), q("out", 2, true), q("photo", 6), q("sections", 4, true), q("notsold", 2), q("extras", 2), q("unit", 2)],
 };

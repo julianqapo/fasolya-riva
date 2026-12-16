@@ -64,5 +64,5 @@ export const billHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("send", 3), q("pay", 4), q("close", 4, true), q("debt", 4), q("cancel", 2, true), q("discount", 3), q("table", 3), q("photos", 3)],
+  questions: [q("send", 4), q("pay", 4), q("close", 4, true), q("debt", 4), q("cancel", 2, true), q("discount", 3), q("table", 3), q("photos", 3)],
 };

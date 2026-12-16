@@ -276,6 +276,7 @@ export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
       <div className={styles.acts}>
         <Button touch={touch} data-help="pay" disabled={!b || b.isClosed || s.left === 0}
           onClick={(e) => s.open({ kind: "pay" }, e.currentTarget.getBoundingClientRect())}>{t("pay_short")}</Button>
+        {s.frozen && waiting > 0 && <Button touch={touch} data-help="obvious" onClick={() => s.clearCart()}>{t("clear_cart")}</Button>}
         {waiting > 0
           ? <Button variant="primary" touch={touch} data-help="send" loading={s.busy} onClick={() => void s.send()}>
               <Icon icon={Send} />{t("send_count", { n: formatNumber(waiting, language) })}</Button>

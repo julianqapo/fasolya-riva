@@ -61,6 +61,7 @@ export function useExpenses(t: T) {
   // A key kept through a closed window may meet a new action with the same values: the save then says so (RequestKeys, 2026-12-15)
   const keys = useRef(new RequestKeys());
   const keyFor = (what: string) => keys.current.key(what);
+  const [frozen, setFrozen] = useState(false);   // FREEZE RULE (owner, 2026-12-16): a failed save froze the fields; Try again sends the same request, Close cancels with a fresh key
 
   // the kinds, currencies and the drawer
   const loadData = useCallback(async (quiet = false) => {
@@ -109,7 +110,7 @@ export function useExpenses(t: T) {
     setForm({ idType: data?.types[0]?.id ?? 0, method: "cash", idCurrency: data?.base.id ?? 0, amount: "", recipient: "", note: "", way: "in" });
     if (w.kind === "types") { setTypeNames(Object.fromEntries((data?.types ?? []).map((x) => [x.id, x.name]))); setNewType(""); }
   }, [data]);
-  const close = useCallback(() => setWin(null), []);
+  const close = useCallback(() => { keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
   useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // Add expense with no kind yet: the Kinds window over it, keeping what was typed (the expense has its own request key)
   const kindsFromExpense = useCallback(() => {
@@ -133,7 +134,7 @@ export function useExpenses(t: T) {
       if (again) setProblem("SAVED_WITH_EARLIER"); else { toast(message); if (!keepOpen) setWin(null); }
       if (what) keys.current.delete(what); await load(true); return true;
     }
-    catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what); return false; }   // REQUEST KEY RULE: show what may have been saved; REUSED: next tap a new key
+    catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what); else if (what) keys.current.freeze(what); setFrozen(keys.current.frozen()); return false; }   // REQUEST KEY RULE: show what may have been saved; REUSED: next tap a new key
     finally { setBusy(false); }
   }, [toast, load]);
 
@@ -183,7 +184,7 @@ export function useExpenses(t: T) {
     tableLoading: page === null && pageError === null, pageError, retryPage: () => void loadPage(), shown, month: page?.month ?? null,
     sort, setSort, paging: { loaded: shown.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     part, setPart,
-    win, origin, open, close, kindsFromExpense, backToExpense, busy, problem,
+    win, origin, open, close, kindsFromExpense, backToExpense, busy, problem, frozen,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => {
       setForm((f) => ({ ...f, [k]: v, ...(k === "idCurrency" ? { amount: "" } : {}) })); setProblem(null);
     },

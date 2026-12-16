@@ -83,7 +83,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   added only on a supplier's paper and counted by supplier bills: MENU MAKES PREPARED RULE, 0357; the window says which
   it is), its **barcode** (bought products only: the code on its box, saved from a supplier's paper or typed here; changed or cleared
   only here, since a paper never replaces one: set_product_barcode, BARCODE_INVALID, BARCODE_TAKEN; INVOICE LINES RULE),
-  the price in the base currency, and Sold now. The unit locks once the product has stock, a cost or a sale
+  the price in the base currency, and Sold now. The unit is Piece, Kilogram or Litre only, chosen when the
+  product is made (Piece unless staff choose another; UNIT RULE, owner, 2026-12-16, 0366: portion, tray,
+  gram and millilitre are gone, and a piece quantity is whole numbers only, refused in the database).
+  The unit locks once the product has stock, a cost or a sale
   (PRODUCT_LOCKED), and say so. A price can be changed but not emptied (PRICE_KEEP). Amounts are read as people type
   them, in Arabic or Persian digits too (`parseAmount`, tested): "١٥٬٠٠٠" is 15,000.
 - **Save** adds or saves, then the form shows what was saved. A new product is added once per tap even when "Try

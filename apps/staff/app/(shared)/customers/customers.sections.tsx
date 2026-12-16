@@ -193,7 +193,7 @@ export function Windows({ t, language, s, touch }: P) {
   const c = s.payCurrency;
   return (
     <>
-      <Modal help={null} open={!!cw} onClose={s.close} title={t(cw?.customer ? "edit_title" : "add")} icon={cw?.customer ? Pencil : UserPlus} context={t("title")}
+      <Modal frozen={s.frozen} help={null} open={!!cw} onClose={s.close} title={t(cw?.customer ? "edit_title" : "add")} icon={cw?.customer ? Pencil : UserPlus} context={t("title")}
         closeLabel={t("close")} origin={s.origin}
         footer={<div className={styles.actions}>
           {cw?.customer && <Button variant="quietDanger" touch={touch} data-help="customer-remove" disabled={s.busy} onClick={() => s.askRemove()}>
@@ -211,7 +211,7 @@ export function Windows({ t, language, s, touch }: P) {
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
-      <Modal help={null} open={!!rm} onClose={s.close} tone="danger" icon={Trash2}
+      <Modal frozen={s.frozen} help={null} open={!!rm} onClose={s.close} tone="danger" icon={Trash2}
         title={rm ? t("remove_title", { name: rm.customer.name }) : ""} context={t("edit_title")} closeLabel={t("close")} origin={s.origin}
         back={{ label: t("edit_title"), onBack: s.backToEdit }}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="customer-remove-confirm" onClick={() => void s.removeCustomer()}>
@@ -221,7 +221,7 @@ export function Windows({ t, language, s, touch }: P) {
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
-      <Modal help={null} open={!!dw} onClose={s.close} title={t(dw?.kind === "write_off" ? "write_off_title" : "pay_title")} icon={dw?.kind === "write_off" ? Trash2 : HandCoins}
+      <Modal frozen={s.frozen} help={null} open={!!dw} onClose={s.close} title={t(dw?.kind === "write_off" ? "write_off_title" : "pay_title")} icon={dw?.kind === "write_off" ? Trash2 : HandCoins}
         tone={dw?.kind === "write_off" ? "danger" : "accent"} closeLabel={t("close")} origin={s.origin} wide
         context={dw ? `${dw.customer.name} · ${t("bill", { n: String(dw.debt.idBill) })}` : t("title")}
         footer={dw?.kind === "write_off"

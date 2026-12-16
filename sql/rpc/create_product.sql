@@ -7,7 +7,7 @@
 --            Why: the Menu page only makes what the business prepares; asking "made in the kitchen?" there was a choice
 --            with one right answer. Example: a burger added with the switch left on "bought" has no stock, so the Bill
 --            would refuse every burger. (Replaced 0357: p_is_prepared chose the kind; removed by the owner's name, so the input is gone.)
--- INPUTS:    p_request_key; its menu section; its name in en, ar, syr, ku; its unit
+-- INPUTS:    p_request_key; its menu section; its name in en, ar, syr, ku; its unit (not chosen: piece; UNIT RULE, 2026-12-16)
 -- OUTPUT:    {"id": the row}
 -- TABLES:    menu (read), product (insert), log
 -- LOCKS:     business lock and staff row, request_key; the section FOR SHARE (a section removed at the same second waits,
@@ -37,8 +37,12 @@ BEGIN
   IF NOT public.fn_name_filled(p_name) THEN
     PERFORM public.fn_raise('NAME_REQUIRED', 'write the name in at least one language', NULL, NULL);
   END IF;
-  IF p_unit IS NULL THEN
-    PERFORM public.fn_raise('INVALID_VALUE', 'choose a unit', NULL, NULL);
+  -- UNIT RULE (owner, 2026-12-16): no unit chosen means piece; portion, tray, gram and millilitre
+  -- are gone (a portion is a piece, a tray is counted as a piece, weight is kilo, liquid is litre),
+  -- so they are refused here too
+  p_unit := COALESCE(p_unit, 'piece');
+  IF p_unit IN ('portion', 'tray', 'g', 'ml') THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'the unit is piece, kilo or litre', NULL, NULL);
   END IF;
   PERFORM 1 FROM public.menu WHERE id_business = l.o_id_business AND id = p_id_menu AND NOT is_deleted FOR SHARE;
   IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('menu %s not found', p_id_menu), 'menu', p_id_menu); END IF;

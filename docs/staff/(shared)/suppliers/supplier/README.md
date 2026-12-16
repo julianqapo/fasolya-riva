@@ -37,7 +37,7 @@ type uses it.
 - **Windows** (ADD AND CHANGE IN A WINDOW): the supplier (name, email, active, remove: the same window as Suppliers');
   a new invoice: the whole paper in one window (owner, 2026-12-14: "it should show the entire thing all in one modal"):
   its currency and due day, then one field that finds a product by its name or its barcode (a scanner gun types the code
-  and Enter there), **Scan** (the camera), **New product** (a name, a menu section and a unit; needs manage_menu), and one
+  and Enter there), **Scan** (the camera), **New product** (a name, a menu section and a unit, Piece, Kilogram or Litre only, UNIT RULE, 0366; needs manage_menu), and one
   card per line: how many, the total on the paper, the expiry and the barcode (its own scan inside the field). A scanned
   code that a product has adds that product; an unknown one waits for the product it belongs to ("No product has code …"),
   then is saved on it. **Save invoice** saves the invoice and every line in one go, or nothing (create_invoice_with_stock):
@@ -60,6 +60,11 @@ type uses it.
   "Saved as one with your earlier try, whose answer was lost. Is this another one? Tap the button again." (SAVED_WITH_EARLIER),
   and the next tap is a new action with a new key. Why: the second of two equal actions was lost while the screen said it
   was saved. Example: 100,000 paid on invoice 12 (invoice.amount_paid) at noon, its reply lost and the window closed; 100,000 more paid in the evening was answered "Paid" and saved nothing, and the same weekly delivery typed again a week later was lost the same way.
+- After a save fails, its fields freeze (FREEZE RULE, owner, 2026-12-16; sql/RULES.md): "Try again"
+  sends the exact same request with the same key, and the fields cannot be changed. To change
+  anything, staff close the window (cancel) and start fresh with a new key. Why: the key does not
+  carry the typed values, so a value changed after a lost reply and retried was answered with the
+  first try's result: the screen said "saved" and the change was never saved.
 - **What is shown is what was read for it** (`useRecord`): the supplier with its id, the invoice beside them with its own id;
   a switched filter or sort shows its placeholders until its own rows come, and starts from its own first invoice.
 - **After a save** the supplier, the invoices (as many as were on screen) and the open invoice are read again.

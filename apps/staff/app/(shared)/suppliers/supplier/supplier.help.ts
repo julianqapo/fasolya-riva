@@ -47,6 +47,6 @@ export const supplierHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("receive", 6, true), q("pay", 4), q("due", 3), q("overdue", 3), q("refund", 3), q("discount", 3), q("cancel", 2, true),
+  questions: [q("receive", 6, true), q("pay", 5), q("due", 3), q("overdue", 3), q("refund", 3), q("discount", 3), q("cancel", 2, true),
     q("supplier", 3, true)],
 };

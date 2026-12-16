@@ -122,13 +122,9 @@
   "help.back.step.1": "Your place in the list is kept.",
   "help.retry.summary": "Loads it again after a problem.",
   "help.retry.step.1": "Check the internet, then tap it.",
-  "unit.portion": "portion",
   "unit.piece": "piece",
   "unit.kg": "kg",
-  "unit.g": "g",
   "unit.l": "litre",
-  "unit.ml": "ml",
-  "unit.tray": "tray",
   "col.product": "Product",
   "col.left": "Left",
   "state.out": "Out",
@@ -156,5 +152,9 @@
   "legend.totals.one": "{n} product · {b}",
   "legend.value": "Stock value: {amount}",
   "batches_n.one": "1 batch",
-  "batches_n": "{n} batches"
+  "batches_n": "{n} batches",
+  "help.q.failed": "What if saving fails?",
+  "help.q.failed.1": "The fields stay as you sent them; they cannot be changed.",
+  "help.q.failed.2": "Tap Try again: the same thing is sent again, and saved once.",
+  "help.q.failed.3": "To change something, tap Close and start again."
 }

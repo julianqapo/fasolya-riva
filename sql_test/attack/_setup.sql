@@ -209,7 +209,7 @@ BEGIN
     INSERT INTO public.menu (id, id_business, name) VALUES (5000, b, '{"en":"Kitchen","ar":"-","syr":"-","ku":"-"}');
     INSERT INTO public.product (id, id_business, id_menu, name, unit, is_prepared) VALUES
       (5000, b, 5000, '{"en":"Cola","ar":"-","syr":"-","ku":"-"}', 'piece', false),
-      (5001, b, 5000, '{"en":"Dish","ar":"-","syr":"-","ku":"-"}', 'portion', true);
+      (5001, b, 5000, '{"en":"Dish","ar":"-","syr":"-","ku":"-"}', 'piece', true);
     INSERT INTO public.product_price (id_business, id_product, price) VALUES (b, 5000, 1500), (b, 5001, 15000);
     INSERT INTO public.product_prep (id_business, id_product, cost) VALUES (b, 5001, 5000);
     INSERT INTO public.supplier (id, id_business, name) VALUES (5000, b, 'Al-Noor');

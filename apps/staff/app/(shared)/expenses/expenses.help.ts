@@ -34,5 +34,5 @@ export const expensesHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("expense", 5), q("cash", 4), q("tips", 3), q("cancel", 3, true), q("kinds", 4, true), q("supplier", 1)],
+  questions: [q("expense", 5), q("cash", 4), q("tips", 3), q("cancel", 3, true), q("kinds", 4, true), q("supplier", 1), q("failed", 3)],
 };

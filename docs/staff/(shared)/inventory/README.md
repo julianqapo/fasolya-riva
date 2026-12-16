@@ -15,7 +15,7 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
 - **Top bar:** All, In stock, Low and Out as a segmented switch with their counts, the search (large screen), and **Made batch** (records a batch the kitchen made; named Made here until 2026-12-07, which read
   like a filter, not a button).
 - **Products:** on a large screen one dense table: Product, Section (its menu section), Left with a bar of what is left,
-  Cost each (up to 6 decimals when it is below 0.01, so a gram of flour shows $0.00036, never $0: UNIT COST RULE, 0349), Value, Soonest expiry, and Low, Out or Off; the chosen row in the light orange tint (2026-12-07); under it "50 of 64 products · N
+  Cost each (up to 6 decimals when it is below 0.01, so a napkin shows $0.0005, never $0: UNIT COST RULE, 0349), Value, Soonest expiry, and Low, Out or Off; the chosen row in the light orange tint (2026-12-07); under it "50 of 64 products · N
   batches" and the stock's value. On a tablet and a phone a rounded list under the search: name and section, the state,
   the bar and what is left, with the sort (the column and its arrow) and "50 of 64" above it. A large screen and a tablet
   show the first product's batches at once; on a phone a tap opens them.
@@ -109,6 +109,11 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   and the next tap is a new action with a new key. Why: the second of two equal actions was lost while the screen said it
   was saved. Example: 2 kg of rice damaged (product_finish_movement.quantity) is saved at noon, its reply lost and the window closed; 2 kg more damaged in the evening was answered "saved" and product_finish.item_left went down only once.
 
+- After a save fails, its fields freeze (FREEZE RULE, owner, 2026-12-16; sql/RULES.md): "Try again"
+  sends the exact same request with the same key, and the fields cannot be changed. To change
+  anything, staff close the window (cancel) and start fresh with a new key. Why: the key does not
+  carry the typed values, so a value changed after a lost reply and retried was answered with the
+  first try's result: the screen said "saved" and the change was never saved.
 ## Each device
 Large screen: products beside the batches (2 : 3); tablet: 1 : 1; each part scrolls inside itself and folds to a strip.
 Phone: the products, then the product with Back (the shared `BackLink`, naming the page: "← Inventory"), each level sliding in; Made batch beside the `?` at the touch size, with its 48px touch that does not show (owner, 2026-12-09: drawn as a desktop button, 30px with no touch area, a cook aiming at it opened help). Stock out, Correct and Delete look 36px on a tablet and a phone, as every touch button does (drawn 40px, they looked bigger than every other page's buttons). Every

@@ -468,7 +468,7 @@ WRITE-FLOW RULE:
       crypto.randomUUID, which the emergency page's plain http does not allow) and keeps it IN MEMORY only, never in the
       browser's storage. "Try again" sends the same key. Once the reply says "saved", the app
       forgets it; the next tap gets a new key. Closing the window is not forgetting it: the key stays until the
-      action is saved (2026-12-11). Example: reservation_transaction.amount 20,000 is saved, its reply lost; the cashier
+      action is saved (2026-12-11; but closing after a failed save is cancelling, FREEZE RULE below). Example: reservation_transaction.amount 20,000 is saved, its reply lost; the cashier
       closes Pay, opens it and saves 20,000 again: the same key, so reservation.paid stays 20,000, not 40,000.
       Each action on each record has its own key, and a save forgets only its own (2026-12-15; before, most pages kept one key
       that any save cleared). Example: 50 boxes (product_finish.quantity) are saved on invoice 12, the reply lost; staff change
@@ -481,6 +481,19 @@ WRITE-FLOW RULE:
       it was saved. Example: expenditure.amount 5,000 to Ali is saved at 14:00, its reply lost and the window closed; at 16:00
       a second 5,000 to Ali was answered "Expense saved" with no row added, so the drawer held 5,000 less than
       business_summary.balance. Guarded by apps/staff/app/request-key.test.ts.
+      FREEZE RULE (owner, 2026-12-16): after a save fails, its fields freeze. "Try again" sends the
+      exact same request with the same key; to change anything, staff cancel (close the window; on
+      the Bill, Clear) and start fresh with a new key. The rule is owned in one place
+      (RequestKeys.freeze / frozen / cancel, shared/services/request-key.ts, and Modal's `frozen`
+      prop, which disables the window's body); the seven pages that save (Bill, Bookings,
+      Expenses, Customers, Suppliers and Supplier, Inventory, Corrections) only wire it. Why: the
+      key does not carry the typed values, so changing a value after a lost reply and retrying
+      with the same key made the database answer with the first try's result: the screen said
+      "saved" and the change was never saved. Example: a stock movement's note is corrected after
+      a lost reply and retried; the movement kept its old note and the screen said saved. The cost
+      the owner accepted: cancelling after a reply was lost on a save that did land, then typing
+      the same thing again, saves it twice; the duplicate is visible and cancellable, and
+      blocking cancel would trap staff with frozen fields.
       If the app is closed before the reply, the key is
       gone and a new tap is a new action (owner's decision: staff then check the bill and cancel a
       duplicate, cancel_transaction, cancel_order_line, cancel_movement).
@@ -559,6 +572,21 @@ WRITE-FLOW RULE:
     Why: such numbers got a bare database error or were rounded quietly. Example: 0.0004 of a dish became 0.000 and was
     refused with "Something went wrong"; 1.0006 was sold as 1.001; a slip of the finger with 19 digits failed deep in a
     total with "bigint out of range". The limit is far above any real bill, and keeps every total far inside numeric(19,3).
+
+  UNIT RULE (owner, 2026-12-16; 0365-0367): a product's unit is piece, kilo or litre, chosen when
+  the product is made; none chosen means piece. Portion, tray, gram and millilitre are gone:
+  create_product, update_product and fn_receive_lines refuse them (INVALID_VALUE), existing
+  portion/tray products became piece, and gram/millilitre products became kilo/litre with every
+  quantity divided by 1000 and every price and cost of one unit multiplied by 1000 (the same
+  amount, the same money). Piece is whole numbers only, refused in the database itself
+  (fn_quantity_whole_piece, QUANTITY_WHOLE) on a batch, a movement, a bill line and, on the
+  cloud, a pending online line; kilo and litre keep fractions. Sync pushes skip the guard, so a
+  row saved on the local server never stops the queue on the cloud. The enum keeps the dead
+  values; nothing can write them.
+    Why: seven units made staff choose between gram and kilo for the same flour, and a counted
+    thing sold in fractions breaks the money. Example: 0.001 of a 150,000 phone billed as 0 and
+    left 9.999 in stock; 1.5 kg of rice is normal and stays allowed.
+    (Replaced owner 2026-11-24: a fraction was allowed for every unit.)
 
   MINIMUM INPUT RULE (closed decision, STRICT — no exceptions): a function takes only the
   minimum: what the user alone can know. Everything the database already knows is read from
@@ -2670,10 +2698,10 @@ Three rules to write at the top of the schema
     decimals (product_finish.cost and cost_base, and reservation_order.price_buy, copied from it), because
     it is never paid, typed or owed: it is only multiplied by a quantity, and that result is rounded to 3
     like every amount. Nobody types it (BATCH TOTAL RULE) and no total is kept in it.
-      Why: a product kept in grams, ml or pieces costs less than 0.001 in a strong currency. Example: 50 kg
-      of flour for $18 is $0.00036 a gram; at 3 decimals it was $0.000, so the stock was worth $0 and every
-      sale looked like pure profit, and 10,000 napkins for $5 counted as $10. A batch saved before 0349
-      keeps its old cost of one until its quantity or total is corrected.
+      Why: a product kept in pieces, or a cheap kilo or litre, costs less than 0.001 in a strong currency.
+      Example: 10,000 napkins for $5 is $0.0005 a piece; at 3 decimals it was $0.001, so the stock counted
+      as $10, and 2,000 tea bags for $1 counted as $2. A batch saved before 0349 keeps its old cost of one
+      until its quantity or total is corrected.
 
     exchange_rate = base units per 1 unit of the other currency.
     Example: USD→IQD at 1310 → exchange_rate = 1310.
@@ -3763,7 +3791,8 @@ ERROR LAYERS RULE (closed decision):
   (approve_local_server for a PC that is already another business's server, SHOP PC SECRET RULE), SWITCH_BUSY
   (switch_step('finish_to_cloud') or go_back_to_cloud while another business held a synced table: try again, 0142),
   TOO_MANY_ITEMS (checkout_order: more than 1,000 different items in one checkout, INPUT SIZE RULE, 0143),
-  QUANTITY_DECIMALS, AMOUNT_DECIMALS and NUMBER_TOO_BIG (a quantity with more than 3 decimals or too big, an amount with
+  QUANTITY_WHOLE (a fractional quantity of a piece product: UNIT RULE, 0366), QUANTITY_DECIMALS,
+  AMOUNT_DECIMALS and NUMBER_TOO_BIG (a quantity with more than 3 decimals or too big, an amount with
   more than 3 decimals (0244) or above 10^15: NUMBER LIMIT RULE, MONEY IS A NUMBER RULE, 0144, 0145), EMAIL_LOGIN_NEEDED (closing the business, pairing a
   server, switching modes, a new shop PC password, changing the email or a payment account from a login without an email
   code, such as the owner's POS login, OWNER REAUTH RULE; replaced: REAUTH_NEEDED, a login older than 10 minutes, 0313), WEAK_PASSWORD (a new staff or owner POS password that is too weak,

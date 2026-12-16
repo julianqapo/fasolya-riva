@@ -133,6 +133,7 @@ export function useBill(t: T, language: string) {
   // said "Payment saved" and reservation.paid stayed 20,000 for 40,000 handed over
   const keys = useRef(new RequestKeys());
   const keyFor = (what: string) => keys.current.key(what);
+  const [frozen, setFrozen] = useState(false);   // FREEZE RULE (owner, 2026-12-16): a failed save froze the fields; Try again sends the same request, Close cancels with a fresh key
 
   // the bill's id is in the address (/bill/?id=12); read in the browser, since the staff app is plain files
   useEffect(() => {
@@ -192,7 +193,7 @@ export function useBill(t: T, language: string) {
     }
     if (w.kind === "money") setNote("");
   }, [win, menu, loadMenu, bill, base, left]);
-  const close = useCallback(() => { fromSheet.current = false; setWin(null); }, []);
+  const close = useCallback(() => { keys.current.cancel((w) => w !== "send"); setFrozen(keys.current.frozen()); fromSheet.current = false; setWin(null); }, []);   // FREEZE RULE: Close cancels the window's frozen try; the cart's Send is cancelled by clearing the cart
   // a key still kept as its window closes belongs to a try left behind; Send has no window: its dishes cleared leave it
   useEffect(() => { if (!win) keys.current.leave((w) => w !== "send"); }, [win]);
   useEffect(() => { if (cart.length === 0) keys.current.leave((w) => w === "send"); }, [cart]);
@@ -205,12 +206,13 @@ export function useBill(t: T, language: string) {
     // any failure: the bill is read again, since a lost reply may have been saved. Why: the window kept "50,000 left" after
     // reservation_transaction.amount 20,000 was saved, so the cashier typed it again
     void load(true).catch(() => undefined);
-    if (c !== "REQUEST_KEY_REUSED") return;
+    if (c !== "REQUEST_KEY_REUSED") { if (what) keys.current.freeze(what); setFrozen(keys.current.frozen()); return; }   // FREEZE RULE: the fields/cart stay as sent; Try again same request, cancel fresh key
     // the first try was saved: what was typed since is not sent again by the next tap (it would be saved twice); the
     // dishes waiting are cleared and the payment's amount goes back to what is due now, shown on the reloaded bill
     if (what) keys.current.delete(what);
     if (what === "send") setCart([]);
     if (what === "pay") { setPayAuto(true); setExtraWay(null); setBack(""); }
+    setFrozen(keys.current.frozen());
   };
 
   // ── "Wants bill" and Move (the phone has them here; the Floor's details column on a tablet and a large screen) ──
@@ -267,14 +269,18 @@ export function useBill(t: T, language: string) {
     return menu.products.filter((p) => p.onSale && (section === null || p.idMenu === section)
       && (!q || pickText(p.name, language).toLowerCase().includes(q)));
   }, [menu, section, search, language]);
-  const addToCart = useCallback((idProduct: number, step = 1) => setCart((c) => {
+  // FREEZE RULE: a failed Send froze the cart; it changes only by clearing it (cancel, fresh key) or Send again as it is
+  const clearCart = useCallback(() => { keys.current.cancel((w) => w === "send"); setFrozen(keys.current.frozen()); setCart([]); setProblem(null); }, []);
+  const addToCart = useCallback((idProduct: number, step = 1) => { if (keys.current.frozen()) return; setCart((c) => {
     const i = c.findIndex((l) => l.idProduct === idProduct);
     if (i < 0) return step > 0 ? [...c, { idProduct, quantity: step, note: "" }] : c;
     const q = c[i].quantity + step;
     return q <= 0 ? c.filter((_, j) => j !== i) : c.map((l, j) => (j === i ? { ...l, quantity: q } : l));
-  }), []);
-  const setCartNote = useCallback((idProduct: number, text: string) =>
-    setCart((c) => c.map((l) => (l.idProduct === idProduct ? { ...l, note: text } : l))), []);
+  }); }, []);
+  const setCartNote = useCallback((idProduct: number, text: string) => {
+    if (keys.current.frozen()) return;   // FREEZE RULE: the note sent is the note kept
+    setCart((c) => c.map((l) => (l.idProduct === idProduct ? { ...l, note: text } : l)));
+  }, []);
   const cartTotal = useMemo(() => roundMoney(cart.reduce((s, l) => s + (menu?.products.find((p) => p.id === l.idProduct)?.price ?? 0) * l.quantity, 0)), [cart, menu]);
   const send = useCallback(async () => {
     if (!bill) return;
@@ -283,7 +289,7 @@ export function useBill(t: T, language: string) {
     const again = keys.current.left("send");
     try {
       await withTimeout(db.bills.send(keyFor("send"), bill.id, cart.map((l) => ({ idProduct: l.idProduct, quantity: l.quantity, note: l.note }))));
-      keys.current.delete("send");
+      keys.current.delete("send"); setFrozen(keys.current.frozen());
       // counted as the earlier Send: the dishes stay under "Not sent yet", so Send sends them as new ones if they are
       if (again) { if (win?.kind === "sheet") setProblem("SAVED_WITH_EARLIER"); else toast(t(errorKey("SAVED_WITH_EARLIER")), "danger"); await load(true); return; }
       toast(t("toast.sent", { n: cart.reduce((s, l) => s + l.quantity, 0) }));
@@ -616,7 +622,7 @@ export function useBill(t: T, language: string) {
   return {
     problemText: (code: string) => words(code, noCost),
     id, bill, joinLink, loading: bill === null && loadError === null, loadError, retry: () => void load(), base, left, currencyOf,
-    win, origin, open, close, done, fromSheet: fromSheet.current, busy, problem,
+    win, origin, open, close, done, fromSheet: fromSheet.current, busy, problem, frozen, clearCart,
     view, setView, viewed, viewedUrls,
     menu, menuError, retryMenu: loadMenu, section, setSection, search, setSearch, products, cart, addToCart, setCartNote, savedNotes, cartTotal, send,
     cancelLine,

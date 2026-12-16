@@ -19,7 +19,8 @@ export type PaperLine = {
 };
 /** Where the next scan goes: "add" (find or add its product) or a line's key (that line's barcode). */
 export type ScanTarget = "add" | number;
-export const UNITS: Unit[] = ["piece", "kg", "g", "l", "ml", "portion", "tray"];
+// UNIT RULE (owner, 2026-12-16): piece, kilo, litre only; the database refuses the rest (0366)
+export const UNITS: Unit[] = ["piece", "kg", "l"];
 
 // the codes the database takes (product_barcode_format), so a wrong one is said before it is sent
 export const goodCode = (c: string) => /^[0-9A-Za-z._-]{3,64}$/.test(c);

@@ -27,13 +27,9 @@
   "kind.kitchen_hint": "A dish or drink you make. Its stock is not counted.",
   "kind.stock_hint": "Bought ready, like cans or water. Counted when supplier bills come in.",
   "kind.locked": "These cannot change any more: it already has stock, a cost or a sale.",
-  "unit.portion": "Portion",
   "unit.piece": "Piece",
   "unit.kg": "Kilogram",
-  "unit.g": "Gram",
   "unit.l": "Litre",
-  "unit.ml": "Millilitre",
-  "unit.tray": "Tray",
   "price.hint": "A new price counts for new orders. Bills already sent keep their price.",
   "price.none": "With no price, it is not sold yet.",
   "no_price": "No price",
@@ -180,5 +176,8 @@
   "sections.empty": "No sections yet. Tap Add section.",
   "field.barcode": "Barcode (optional)",
   "error.BARCODE_INVALID": "The barcode can't be used: 3 to 64 letters, digits, dots or dashes.",
-  "error.BARCODE_TAKEN": "Another product already has this barcode. Check the code."
+  "error.BARCODE_TAKEN": "Another product already has this barcode. Check the code.",
+  "help.q.unit": "Which unit do I choose?",
+  "help.q.unit.1": "Piece: things counted one by one, whole numbers only.",
+  "help.q.unit.2": "Kilogram or Litre: weight or liquid; halves are allowed, like 1.5."
 }

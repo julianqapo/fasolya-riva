@@ -122,13 +122,9 @@
   "help.back.step.1": "ܕܘܟܬܟ ܒܩܘܝܡܐ ܦܝܫܐ.",
   "help.retry.summary": "ܛܥܢ ܬܘܒ ܒܬܪ ܩܛܪܐ.",
   "help.retry.step.1": "ܒܨܝ ܐܝܢܛܪܢܛ، ܘܕܘܫ ܠܗ.",
-  "unit.portion": "ܡܢܬܐ",
   "unit.piece": "ܦܣܬܐ",
   "unit.kg": "ܟܓ",
-  "unit.g": "ܓ",
   "unit.l": "ܠܝܬܪܐ",
-  "unit.ml": "ܡܠ",
-  "unit.tray": "ܛܒܠܝܬܐ",
   "col.product": "ܡܥܒܕܢܘܬܐ",
   "col.left": "ܦܫܝܫܐ",
   "state.out": "ܫܠܡ",
@@ -154,5 +150,9 @@
   "section_kept": "{section} · ܢܛܝܪ ܒ{unit}",
   "legend.totals": "{n} ܡܢܝܢ̈ܐ · {b}",
   "legend.value": "ܛܝܡܐ ܕܐܘܨܪܐ: {amount}",
-  "batches_n": "{n} ܡܢܘ̈ܬܐ"
+  "batches_n": "{n} ܡܢܘ̈ܬܐ",
+  "help.q.failed": "ܡܐ ܐܢ ܢܛܘܪܐ ܠܐ ܐܬܥܒܕ؟",
+  "help.q.failed.1": "ܚܩܠ̈ܐ ܦܝܫܝܢ ܐܝܟܢܐ ܕܫܕܪܬ؛ ܠܐ ܡܬܫܚܠܦܝܢ.",
+  "help.q.failed.2": "ܩܘܫ ܢܣܝ ܬܘܒ: ܗܘ ܡܕܡ ܡܬܫܕܪ ܬܘܒ، ܘܡܬܢܛܪ ܚܕܐ ܙܒܢ.",
+  "help.q.failed.3": "ܠܫܚܠܦ ܡܕܡ، ܩܘܫ ܐܚܘܕ ܘܫܪܝ ܡܢ ܕܪܝܫ."
 }

@@ -99,6 +99,11 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   and the next tap is a new action with a new key. Why: the second of two equal actions was lost while the screen said it
   was saved. Example: 5,000 back on bill 12 (reservation_transaction.type 'refund') is saved, its reply lost and the window closed; a second 5,000 back on the same bill was answered with the hand-over line, and the cashier handed it over while nothing was saved.
 
+- After a save fails, its fields freeze (FREEZE RULE, owner, 2026-12-16; sql/RULES.md): "Try again"
+  sends the exact same request with the same key, and the fields cannot be changed. To change
+  anything, staff close the window (cancel) and start fresh with a new key. Why: the key does not
+  carry the typed values, so a value changed after a lost reply and retried was answered with the
+  first try's result: the screen said "saved" and the change was never saved.
 ## Each device
 Large screen: the table beside the bill picked (340px column). Tablet: the bills as one list with its sort picker. Phone:
 the period under the large title, the search and the list, then the bill with Back. Measured with no page scroll at

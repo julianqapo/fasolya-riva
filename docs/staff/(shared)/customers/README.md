@@ -61,6 +61,11 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   and the next tap is a new action with a new key. Why: the second of two equal actions was lost while the screen said it
   was saved. Example: Omar pays 10,000 of his debt (business_customer.debt) at 14:00, its reply lost and the window closed; at 18:00 he pays 10,000 more: before, "Paid" was shown and his debt went down only once.
 
+- After a save fails, its fields freeze (FREEZE RULE, owner, 2026-12-16; sql/RULES.md): "Try again"
+  sends the exact same request with the same key, and the fields cannot be changed. To change
+  anything, staff close the window (cancel) and start fresh with a new key. Why: the key does not
+  carry the typed values, so a value changed after a lost reply and retried was answered with the
+  first try's result: the screen said "saved" and the change was never saved.
 ## Each device
 Large screen: the table beside a 340px detail column, each scrolling inside itself. Tablet: the same, touch-sized, the
 customers as one rounded list with its sort and "50 of 120" above it. Phone: All, Owe, Off under the large title and + Customer in the action bar at the bottom (owner, 2026-12-06); why the action bar: the page's main action sits under the thumb on every phone page, as on the Bill; in the band it sat at the top, out of reach, and pushed the list down. Then, under the large

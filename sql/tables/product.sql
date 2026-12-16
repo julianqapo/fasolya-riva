@@ -37,7 +37,12 @@
 --   -is_deleted (boolean, default false. soft-delete: preserves order history and references;
 --               fn_place_order_line refuses a removed product with PRODUCT_UNAVAILABLE)
 --   -deleted_at (timestamp, nullable. filled when is_deleted → true)
---   -unit (ENUM: 'kg', 'g', 'l', 'ml', 'piece', 'portion', 'tray', NOT NULL. What ONE unit of
+--   -unit (ENUM: 'kg', 'l', 'piece', NOT NULL; 'portion', 'tray', 'g' and 'ml' removed
+--          2026-12-16 (0366): existing portion/tray rows became 'piece', gram rows 'kg' and
+--          millilitre rows 'l' with every quantity and price scaled by 1000, so the same
+--          amount of the same thing. The enum keeps the dead values (removing one means
+--          recreating the type and every function that takes it); create_product,
+--          update_product and fn_receive_lines refuse them. What ONE unit of
 --          this product is. Every quantity of this product (stock, batches, movements,
 --          order lines) is in this unit. The app translates the label; the database stores
 --          only the code.)
@@ -45,9 +50,11 @@
 --     its unit: "2" chickpeas could be 2 kg one evening and "2000" the next if someone
 --     thinks in grams. A fixed list (not free text) stops "kg", "Kg" and "kilo" from
 --     becoming three different units.
---     A fraction is allowed for every unit, including piece, portion and tray (owner,
---     2026-11-24). Example: 0.001 of a 150,000 phone bills as 0 and leaves 9.999 in stock.
---     Checking that a counted item is a whole number is the business's job, not a database rule.
+--     UNIT RULE (owner, 2026-12-16): the units are piece, kilo and litre only. Piece is whole
+--     numbers only, refused in the database (fn_quantity_whole_piece, QUANTITY_WHOLE); kilo and
+--     litre keep fractions (1.5 kg of rice).
+--     (Replaced owner 2026-11-24: a fraction was allowed for every unit, so 0.001 of a 150,000
+--     phone billed as 0 and left 9.999 in stock.) Not chosen at creation means piece.
 --   -item_left (NUMERIC(14,3) cache, in unit, NOT NULL, default 0. NEVER written by the app.
 --               truth = SUM(product_finish.item_left) WHERE id_product = this (every batch,
 --                       expired or not: EXPIRED STOCK RULE), 0 with no batch.

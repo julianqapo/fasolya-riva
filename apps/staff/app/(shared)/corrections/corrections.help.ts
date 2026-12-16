@@ -40,5 +40,5 @@ export const correctionsHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("money", 4, true), q("items", 4, true), q("payment", 3, true), q("late", 3, true), q("debt", 2)],
+  questions: [q("money", 4, true), q("items", 4, true), q("payment", 3, true), q("late", 3, true), q("debt", 2), q("failed", 3)],
 };

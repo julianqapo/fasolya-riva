@@ -154,3 +154,18 @@ test("a key kept through a closed window is said: every window page marks it lef
     assert.match(src, /"SAVED_WITH_EARLIER"/, `${f}: SAVED_WITH_EARLIER on the page's KNOWN list`);
   }
 });
+
+// Guard (FREEZE RULE, owner 2026-12-16): after a save fails, its fields freeze; Try again sends the same request
+// with the same key, and cancelling (Close, or clearing the Bill's cart) forgets the frozen key so starting again
+// is a new action. Why: changing a value (the note on a stock movement) and retrying with the same key made the
+// database answer with the first try, so the screen said "saved" and the change was never saved.
+test("every keyed staff page freezes after a failed save and cancels with a fresh key", () => {
+  for (const page of ["bill", "bookings", "expenses", "customers", "supplier", "inventory", "corrections"]) {
+    const f = staffKeyed.find((x) => x.endsWith(`/${page}.logic.ts`));
+    assert.ok(f, `${page}.logic.ts`);
+    const src = readFileSync(f, "utf8");
+    assert.match(src, /\.freeze\(|setFrozen\(true\)/, `${f}: a failed save freezes its fields (FREEZE RULE)`);
+    assert.match(src, /\.cancel\(|key\.current = null; setFrozen\(false\)/, `${f}: cancelling forgets the frozen key (FREEZE RULE)`);
+    assert.match(src, /frozen/, `${f}: the window is told it is frozen (Modal frozen prop)`);
+  }
+});

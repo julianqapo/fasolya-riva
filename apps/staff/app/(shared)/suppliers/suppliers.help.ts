@@ -26,5 +26,5 @@ export const suppliersHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("add", 3), q("find", 2), q("open", 2)],
+  questions: [q("add", 3), q("find", 2), q("open", 2), q("failed", 3)],
 };

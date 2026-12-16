@@ -36,5 +36,5 @@ export const bookingsHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("add", 4), q("deposit", 3), q("arrived", 3), q("change", 2), q("cancel", 3, true)],
+  questions: [q("add", 4), q("deposit", 3), q("arrived", 3), q("change", 2), q("cancel", 3, true), q("failed", 3)],
 };

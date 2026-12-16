@@ -37,5 +37,5 @@ export const customersHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("add", 3), q("pay", 3, true), q("writeoff", 2, true), q("edit", 3, true), q("owe", 2)],
+  questions: [q("add", 3), q("pay", 3, true), q("writeoff", 2, true), q("edit", 3, true), q("owe", 2), q("failed", 3)],
 };

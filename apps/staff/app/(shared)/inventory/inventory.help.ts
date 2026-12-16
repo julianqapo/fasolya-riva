@@ -36,5 +36,5 @@ export const inventoryHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("low", 3), q("out", 3), q("correct", 3), q("delete", 2, true), q("made", 2), q("undo", 2, true), q("bought", 2)],
+  questions: [q("low", 3), q("out", 3), q("correct", 3), q("delete", 2, true), q("made", 2), q("undo", 2, true), q("bought", 2), q("failed", 3)],
 };

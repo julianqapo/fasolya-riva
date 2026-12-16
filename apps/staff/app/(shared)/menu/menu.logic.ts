@@ -36,7 +36,7 @@ export type ProductForm = { idMenu: number | null; name: LocalText; description:
   barcode: string };
 
 const blank = (idMenu: number | null): ProductForm =>
-  ({ idMenu, name: {}, description: {}, unit: "portion", isPrepared: true, isActive: true, price: "", cost: "", barcode: "" });
+  ({ idMenu, name: {}, description: {}, unit: "piece", isPrepared: true, isActive: true, price: "", cost: "", barcode: "" });
 /** A text in every language, trimmed, empty ones left out, in one fixed order: two of them compare as plain JSON. */
 export const cleanText = (d: LocalText): LocalText =>
   Object.fromEntries(Object.entries(d).map(([l, v]) => [l, v?.trim() ?? ""] as const).filter(([, v]) => v).sort(([a], [b]) => a.localeCompare(b)));

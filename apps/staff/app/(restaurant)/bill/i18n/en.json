@@ -80,6 +80,7 @@
   "save": "Save",
   "remove": "Remove",
   "close": "Close",
+  "clear_cart": "Clear",
   "retry": "Try again",
   "toast.sent": "{n} sent to the kitchen",
   "toast.cancelled": "Item cancelled",
@@ -260,5 +261,6 @@
   "help.q.photos.1": "Tap the list or cards switch at the end of the sections: Cards shows each dish with a big photo.",
   "help.q.photos.2": "Tap a dish (its photo, name or price) to open its photos big; swipe, or use the arrows, to see the others.",
   "help.q.photos.3": "Tap Add to bill there, or + on the dish in the menu.",
-  "add_one": "Add {name}"
+  "add_one": "Add {name}",
+  "help.q.send.4": "Send failed? The dishes stay as sent. Tap Try again, or Clear to start again."
 }

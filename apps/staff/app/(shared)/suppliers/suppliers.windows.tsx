@@ -17,7 +17,7 @@ type Form = { name: string; email: string; isActive: boolean };
  *  open with them, when this login sees money and the total points the way of the refusal; a Remove refused for money owed
  *  then says how much (REMOVED SUPPLIER RULE), else the same words without it, never a blank. */
 export type SupplierWin = { open: boolean; supplier: { name: string } | null; origin: DOMRect | null; close: () => void; busy: boolean;
-  problem: string | null; form: Form; setForm: <K extends keyof Form>(k: K, v: Form[K]) => void; save: (removed?: boolean) => void;
+  problem: string | null; frozen: boolean; form: Form; setForm: <K extends keyof Form>(k: K, v: Form[K]) => void; save: (removed?: boolean) => void;
   owedText: string | undefined; errorKey: (code: string) => string };
 
 /** The refusal's words (with the amount owed, when known). */
@@ -33,7 +33,7 @@ export function Problem({ t, code, amount, errorKey }: { t: T; code: string | nu
 export function SupplierWindow({ t, w, touch, context }: { t: T; w: SupplierWin; touch: boolean; context: string }) {
   const edit = !!w.supplier;
   return (
-    <Modal help={null} open={w.open} onClose={w.close} title={t(edit ? "edit_supplier" : "add_supplier")} icon={edit ? Pencil : Truck}
+    <Modal frozen={w.frozen} help={null} open={w.open} onClose={w.close} title={t(edit ? "edit_supplier" : "add_supplier")} icon={edit ? Pencil : Truck}
       context={context} closeLabel={t("close")} origin={w.origin}
       footer={<div className={styles.actions}>
         {edit && <Button variant="quietDanger" touch={touch} data-help="supplier-remove" disabled={w.busy} onClick={() => w.save(true)}>

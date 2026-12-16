@@ -21,7 +21,8 @@
 -- CHECKS:    the shape of every line before anything is read: an object of only the keys above, a known product or a new
 --            one (never both), numbers as numbers, an expiry that is a day (INVALID_VALUE); quantity above 0 and total 0 or
 --            more (NEGATIVE_VALUE); NUMBER LIMIT RULE (fn_check_quantity, fn_check_amount); a new product needs
---            'manage_menu' (NO_PERMISSION), a name of the four languages filled in one (INVALID_VALUE, NAME_REQUIRED) and a
+--            'manage_menu' (NO_PERMISSION), a name of the four languages filled in one (INVALID_VALUE, NAME_REQUIRED), the
+--            unit piece, kilo or litre (INVALID_VALUE, UNIT RULE, 0366) and a
 --            section in use (NOT_FOUND); a known product of this business, not removed (NOT_FOUND), not made in the kitchen
 --            (PRODUCT_IS_PREPARED); a barcode of 3 to 64 letters, digits, dot, hyphen or underscore (BARCODE_INVALID), on no
 --            other product in use (BARCODE_TAKEN, also when two lines give one code to two products), and never replacing
@@ -70,6 +71,11 @@ BEGIN
       END IF;
       IF v_bad THEN
         PERFORM public.fn_raise('INVALID_VALUE', pg_catalog.format('line %s: a new product needs its section and unit', i), 'invoice', p_id_invoice);
+      END IF;
+      -- UNIT RULE (owner, 2026-12-16, 0366): the unit is piece, kilo or litre; portion, tray, gram
+      -- and millilitre cannot be made here either
+      IF v_u IN ('portion', 'tray', 'g', 'ml') THEN
+        PERFORM public.fn_raise('INVALID_VALUE', pg_catalog.format('line %s: the unit is piece, kilo or litre', i), 'invoice', p_id_invoice);
       END IF;
       IF NOT public.fn_name_valid(e -> 'name') THEN   -- the four languages, each text of at most 120 characters (0193)
         PERFORM public.fn_raise('INVALID_VALUE', pg_catalog.format('line %s: the name is en, ar, syr and ku', i), 'invoice', p_id_invoice);

@@ -79,6 +79,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   // A key kept through a closed window may meet a new action with the same values: the save then says so (RequestKeys, 2026-12-15)
   const keys = useRef(new RequestKeys());
   const keyFor = (what: string) => keys.current.key(what);
+  const [frozen, setFrozen] = useState(false);   // FREEZE RULE (owner, 2026-12-16): a failed save froze the fields; Try again sends the same request, Close cancels with a fresh key
 
   const ask = useCallback((offset: number) => withTimeout(db.inventory.list({ filter, search: query, sort: sort.by as StockSort,
     descending: sort.descending, language, offset })), [db, filter, query, sort, language]);
@@ -180,7 +181,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   // 4: a window stays open while it saves (its Save shows it working; withTimeout ends it in 10 s). Why: closed at once, a
   // refused stock out showed no error, or its error landed in the next window opened. Example: product_finish.item_left 2,
   // the waiter saves 3 and closes; INSUFFICIENT_STOCK is shown nowhere, and they think 3 went out
-  const close = useCallback(() => { if (!busy) setWin(null); }, [busy]);
+  const close = useCallback(() => { if (!busy) { keys.current.cancel(); setFrozen(false); setWin(null); } }, [busy]);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
   useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // 3: the window's batch as the page shows it now, read again after every try, never the copy taken when it opened. Why:
   // after "already saved" the window still said 10 left, so the cook saved again on top. Example: product_finish.item_left
@@ -204,7 +205,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
       const c = errorCode(e); setProblem(c); void reloadDetail(); void load(true);
       // 3: the first try was saved: the number typed since is not sent again by the next tap (it would be saved on top),
       // so it is cleared and the window shows what is left now (winBatch), as the Bill clears its amount
-      if (c === "REQUEST_KEY_REUSED" && what) { keys.current.delete(what); setForm((f) => ({ ...f, quantity: "" })); }
+      if (c === "REQUEST_KEY_REUSED" && what) { keys.current.delete(what); setForm((f) => ({ ...f, quantity: "" })); } else if (what) keys.current.freeze(what); setFrozen(keys.current.frozen());
     } finally { setBusy(false); }
   }, [toast, load, reloadDetail]);
 
@@ -269,7 +270,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     shown, counts, totals, paging, costsSeen: data?.costsSeen ?? false,
     sort, setSort, filter, setFilter, search, setSearch, picked, pick, back, current, batch, chooseBatch: setChosen,
     detail, detailError, detailPaging, retryDetail: () => void record.retry(),
-    can, win, winBatch, origin, open, close, busy, problem,
+    can, win, winBatch, origin, open, close, busy, problem, frozen,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
     saveLoss, saveCorrect, removeBatch, cancelMovement, saveProduce, saveLimit,
   };

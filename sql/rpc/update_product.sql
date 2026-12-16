@@ -10,7 +10,8 @@
 -- LOCKS:     business lock and staff row; the product FOR UPDATE, then its new section FOR SHARE
 -- CHECKS:    permission 'manage_menu'; product and section in this business, the section still in use unless it is the
 --            product's own (NOT_FOUND, 0123); a name of exactly the four languages, each text of at most 120 characters (INVALID_VALUE, fn_name_valid, 0193) filled in at least one language (NAME_REQUIRED); a removed
---            product is never brought back (INVALID_VALUE); PRODUCT_LOCKED (by trigger); removed only with nothing left in
+--            product is never brought back (INVALID_VALUE); the unit piece, kilo or litre (UNIT RULE, 0366: a dead
+--            unit cannot be set, keeping the row's own unit is allowed); PRODUCT_LOCKED (by trigger); removed only with nothing left in
 --            stock (PRODUCT_HAS_STOCK) and on no open bill (PRODUCT_ON_OPEN_BILL; both by trigger: REMOVED PRODUCT RULE, 0346)
 -- CALLED BY: menu page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
@@ -36,6 +37,12 @@ BEGIN
   -- only a changed name is checked, so a row saved before 0123 with an empty name can still be removed
   IF p_name IS DISTINCT FROM v_old -> 'name' AND NOT public.fn_name_filled(p_name) THEN
     PERFORM public.fn_raise('NAME_REQUIRED', 'write the name in at least one language', NULL, NULL);
+  END IF;
+  -- UNIT RULE (owner, 2026-12-16, 0366): the unit is piece, kilo or litre; portion, tray, gram and
+  -- millilitre cannot be set. Keeping the unit a row already has is not setting it, so an old row
+  -- can still be renamed or removed.
+  IF p_unit IN ('portion', 'tray', 'g', 'ml') AND p_unit::text IS DISTINCT FROM v_old ->> 'unit' THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'the unit is piece, kilo or litre', 'product', p_id_product);
   END IF;
   IF (v_old ->> 'is_deleted')::boolean AND NOT COALESCE(p_is_deleted, true) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a removed product is not brought back; add a new one', 'product', p_id_product);

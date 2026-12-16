@@ -27,6 +27,7 @@
   "error.COST_MISSING": "A dish has no kitchen cost yet. Set it in Menu first.",
   "error.REQUEST_KEY_REUSED": "Your first try was already saved. Check what the screen shows now before trying again.",
   "error.SAVED_WITH_EARLIER": "Saved as one with your earlier try, whose answer was lost. Is this another one? Tap the button again.",
+  "error.QUANTITY_WHOLE": "This is counted in whole pieces. Write a whole number, like 2.",
   "error.UNKNOWN": "Something went wrong. Try again.",
   "error.NO_PERMISSION": "You do not have permission for this. Ask the owner.",
   "error.SUBSCRIPTION_EXPIRED": "The business's paid time has ended. The owner can pay in Settings.",

@@ -87,6 +87,7 @@ export function useCorrections(t: T, language: Language) {
   // A key kept through a closed window may meet a new action with the same values: the save then says so (RequestKeys, 2026-12-15)
   const keys = useRef(new RequestKeys());
   const keyFor = (what: string) => keys.current.key(what);
+  const [frozen, setFrozen] = useState(false);   // FREEZE RULE (owner, 2026-12-16): a failed save froze the fields; Try again sends the same request, Close cancels with a fresh key
   // a give-back's key belongs to its payment, kept apart from the bills' corrections: a "Try again" on the same payment sends
   // the same key, another payment its own (REQUEST KEY RULE)
   const lateKeys = useRef(new Map<number, string>());
@@ -145,7 +146,7 @@ export function useCorrections(t: T, language: Language) {
     setForm({ amount: w.kind === "fix" ? amountText(w.money.amount) : "", method: w.kind === "fix" ? w.money.method ?? "cash" : "cash",
       note: "", back: {}, toStock: true, tab: {}, todaysRate: false, idCurrency: null, fromDrawer: true });
   }, []);
-  const close = useCallback(() => setWin(null), []);
+  const close = useCallback(() => { keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
   useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // the message after saving also says exactly what to hand over, in the currency chosen (REFUND CURRENCY RULE): the database
   // works out the amount. Example: 5,000 back in dollars says "Hand over $3.82."
@@ -165,7 +166,7 @@ export function useCorrections(t: T, language: Language) {
     catch (e) {
       // a lost reply may have been saved, or someone paid part of their tab (BILL_CHANGED): show the bill as it is now
       const c = errorCode(e); setProblem(c); void reloadDetail(); void reloadRow();
-      if (c === "REQUEST_KEY_REUSED") keys.current.delete(what);   // REQUEST KEY RULE: the first try was saved; the next tap a new key
+      if (c === "REQUEST_KEY_REUSED") keys.current.delete(what); else keys.current.freeze(what); setFrozen(keys.current.frozen());   // REQUEST KEY RULE: the first try was saved; the next tap a new key
     }
     finally { setBusy(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -263,7 +264,7 @@ export function useCorrections(t: T, language: Language) {
     base, period, setPeriod, search, setSearch, loading: page === null && loadError === null, loadError, retry: () => void load(), rows, current, picked, pick: setPicked,
     detail, detailError, retryDetail: () => void detailRecord.retry(),
     sort, setSort, paging: { loaded: rows.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
-    win, origin, open, close, busy, problem,
+    win, origin, open, close, busy, problem, frozen,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
     setBack: (idLine: number, n: number) => { setForm((f) => ({ ...f, back: { ...f.back, [idLine]: n } })); setProblem(null); },
     saveMoneyBack, saveItemsBack, saveFix,
