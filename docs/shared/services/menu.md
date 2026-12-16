@@ -14,6 +14,11 @@ What it is for: what the [Menu page](../../staff/(shared)/menu/README.md) needs 
   database says it, since a waiter may not read costs; owner, 2026-12-13: the Bill shows only these), and `photo`: its
   main photo's address where the file is (IMAGE SYNC RULE, as `photos()`), else none (owner, 2026-12-13: the Bill's dish
   squares). The main photos are read as their own list, since the shop PC answers at most 2 joined lists.
+  `expired`: units past their expiry date (product_finish.item_left of batches whose expiry_date is before the business's
+  today), for the Bill's warning. When that one read fails, the menu still opens and `expiredError` holds its code, never
+  "nothing expired" (2026-12-15): the Bill then says the dates could not be read, with Try again. Why: a failed read looked
+  like none expired. Example: product_finish.item_left 4, expiry_date yesterday, the read timed out, and the chicken showed no
+  warning.
 - `addSection`, `renameSection`, `removeSection`; `addProduct`, `updateProduct`, `removeProduct`; `setPrice`, `setCost`; `setDescription` (the line under the name in the customer app: set_product_description); `setBarcode` (the code on a bought product's box: set_product_barcode, to correct or clear one saved from a supplier's paper; `list()` rows carry `barcode`, and its search finds a product by it, 0324).
   The adds take a request key (REQUEST KEY RULE). No input is a business, a staff member or a total (MINIMUM INPUT RULE).
 - The database holds the NAME FILLED RULE (NAME_REQUIRED) and the SECTION EMPTY RULE (SECTION_NOT_EMPTY; a product

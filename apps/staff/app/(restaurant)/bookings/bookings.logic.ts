@@ -13,7 +13,7 @@ import type { Booking, BookingDay, BookingPage, BookingSort } from "@fasolya/ser
 import type { Sort } from "@fasolya/ui/components/Table";
 import { parseAmount } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
-import { newRequestKey } from "@fasolya/services/request-key";
+import { RequestKeys } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
 import { bookingsHelp } from "./bookings.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
@@ -22,7 +22,7 @@ import { useOnReturn } from "../../on-return.ts";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "BOOKING_OVERLAP", "BOOKING_NOT_PENDING", "BOOKING_BILL_OPEN", "PLACE_UNAVAILABLE", "PLACE_TAKEN",
+const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NOT_FOUND", "BOOKING_OVERLAP", "BOOKING_NOT_PENDING", "BOOKING_BILL_OPEN", "PLACE_UNAVAILABLE", "PLACE_TAKEN",
   "NEGATIVE_VALUE", "BILL_CLOSED", "TIME_REQUIRED", "WHO_REQUIRED", "PEOPLE_REQUIRED", "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE",
   "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
@@ -63,8 +63,9 @@ export function useBookings(t: T) {
   // key for the whole page was cleared by any other save. Example: Sara's 20,000
   // deposit (reservation_transaction.amount) is saved, its reply lost; Ali is marked arrived, which cleared the key, and the
   // 20,000 saved again made reservation.paid 40,000
-  const keys = useRef(new Map<string, string>());
-  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
+  // A key kept through a closed window may meet a new action with the same values: the save then says so (RequestKeys, 2026-12-15)
+  const keys = useRef(new RequestKeys());
+  const keyFor = (what: string) => keys.current.key(what);
 
   const ask = useCallback((offset: number) => withTimeout(db.bookings.page({ day, sort: sort.by as BookingSort, descending: sort.descending, offset })),
     [db, day, sort]);
@@ -108,11 +109,19 @@ export function useBookings(t: T) {
       amount: "", method: "cash", status: "cancelled" });
   }, [day]);
   const close = useCallback(() => setWin(null), []);
+  useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // `what`: the action's key name (keyFor), forgotten only when that action is saved or refused as REUSED; a save with no key
   // (a booking changed, arrived or cancelled) leaves every other action's key alone
+  // `again`: the key was kept through a closed window, so the database counted this save as that earlier try: the window
+  // stays open saying so (SAVED_WITH_EARLIER) and the next tap is a new action. Example: a second 20,000 deposit for Sara
   const run = useCallback(async (work: () => Promise<unknown>, message: string, what?: string) => {
     setBusy(true); setProblem(null);
-    try { await withTimeout(work()); toast(message); setWin(null); if (what) keys.current.delete(what); await load(true); }
+    const again = !!what && keys.current.left(what);
+    try {
+      await withTimeout(work());
+      if (again) setProblem("SAVED_WITH_EARLIER"); else { toast(message); setWin(null); }
+      if (what) keys.current.delete(what); await load(true);
+    }
     catch (e) {
       const c = errorCode(e); setProblem(c);
       if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what);   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key

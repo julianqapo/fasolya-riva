@@ -46,7 +46,13 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   (2026-12-15, request-key.test.ts). Why: one key for the whole page was cleared by any other save. Example: the 15,000
   is saved, its reply lost; a kind is renamed, and the 15,000 saved again took 30,000 out of the drawer.
   What stays (the rule's own cost): the same action on the same thing with the same values, right after a lost reply, is taken as
-  its Try again.
+  its Try again while its window stays open; once that window was closed, the page says so (below).
+- A key kept through a closed window is said, never answered "saved" in silence (owner, 2026-12-15; RequestKeys in
+  shared/services/request-key.ts, guarded by apps/staff/app/request-key.test.ts): the database answers such a key with the
+  first try's result, whether this tap is that retry or a new action with the same values. So the window stays open with
+  "Saved as one with your earlier try, whose answer was lost. Is this another one? Tap the button again." (SAVED_WITH_EARLIER),
+  and the next tap is a new action with a new key. Why: the second of two equal actions was lost while the screen said it
+  was saved. Example: 5,000 to Ali for a delivery (expenditure.amount) is saved at 14:00, its reply lost and the window closed; at 16:00 a second 5,000 to Ali was answered "Expense saved" with no row added, so the drawer held 5,000 less than business_summary.balance.
 
 ## Each device
 Large screen: the table beside the drawer (340px). Tablet: the expenses as one list with its sort picker beside the

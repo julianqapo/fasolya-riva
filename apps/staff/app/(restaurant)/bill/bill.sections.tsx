@@ -134,8 +134,16 @@ export function DishGrid({ t, language, s, touch = false }: Omit<P, "touch" | "r
   if (s.menuError) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.menuError)}</p></div>;
   if (!m) return <div className={styles.grid}>{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} height={64} radius={10} />)}</div>;
   if (s.products.length === 0) return <div className={styles.empty}><Icon icon={ChefHat} /><p>{t("empty.dishes")}</p></div>;
-  // switching list / cards slides the new arrangement in (nothing pops in)
+  // switching list / cards slides the new arrangement in (nothing pops in). Above it: the batches past their date could not
+  // be read, so no dish can warn and the Bill says so, never "nothing expired" (CLEAR ERRORS; 2026-12-15)
   return (
+    <>
+    <Reveal show={!!m.expiredError}>
+      <div className={styles.expiredUnread} role="alert">
+        <Icon icon={TriangleAlert} size={16} /><p>{t("expired_unread")}</p>
+        <Button touch={touch} data-help="obvious" onClick={s.retryMenu}>{t("retry")}</Button>
+      </div>
+    </Reveal>
     <AnimatePresence initial={false} mode="wait">
     <motion.div key={s.view} className={`${styles.grid} ${cards ? styles.cardGrid : ""}`}
       transition={{ duration: (reduce ? 120 : duration.base) / 1000, ease: easing.out }}
@@ -183,6 +191,7 @@ export function DishGrid({ t, language, s, touch = false }: Omit<P, "touch" | "r
       })}
     </motion.div>
     </AnimatePresence>
+    </>
   );
 }
 

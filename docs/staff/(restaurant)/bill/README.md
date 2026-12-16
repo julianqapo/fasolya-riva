@@ -131,6 +131,10 @@ kitchen, what was paid, what is left, and closing it.
 - **Expired stock** (owner, 2026-12-15): a product with units past their date says "5 in stock are expired. Check the date before
   serving." under it as it is added, and under its line until it is sent. It never stops the sale, which takes the soonest expiry
   first (EXPIRED STOCK RULE). The count is read with the menu, as the page opens.
+  When that count cannot be read, a red line above the dishes says "Expiry dates could not be read, so no dish shows one now.
+  Check the date before serving." with Try again, which reads the menu again (2026-12-15, CLEAR ERRORS). Why: the failed read
+  looked like "nothing expired". Example: product_finish.item_left 4, expiry_date yesterday, the read timed out on a slow
+  tablet, and the chicken showed no warning.
 - Every send, payment, close, dish cancel and discount removal carries a request key: a double tap or "Try again" saves
   it once. Why the cancel and the discount too (0251): their Try again after a lost reply said "cancelled on another
   device" or "no discount", so the waiter could not tell whether it worked; now it shows it done. Changed and tapped
@@ -140,6 +144,15 @@ kitchen, what was paid, what is left, and closing it.
   dishes waiting are cleared and the payment's amount goes back to what is due. Why: a new key would save it twice.
   Example: 20,000 is saved but its reply is lost; changed to 25,000 and tapped again, the bill shows the 20,000 instead
   of taking 45,000.
+- A key kept through a closed window is said, never answered "saved" in silence (owner, 2026-12-15; RequestKeys in
+  shared/services/request-key.ts, guarded by apps/staff/app/request-key.test.ts): the database answers such a key with the
+  first try's result, whether this tap is that retry or a new action with the same values. So the window stays open with
+  "Saved as one with your earlier try, whose answer was lost. Is this another one? Tap the button again." (SAVED_WITH_EARLIER),
+  and the next tap is a new action with a new key. Why: the second of two equal actions was lost while the screen said it
+  was saved. Example: Ali pays 20,000 in cash (reservation_transaction.amount), the reply is lost and Pay is closed; Sara then pays 20,000 in cash too: before, the screen said "Payment saved" and reservation.paid stayed 20,000 for 40,000 handed over. Send the same: dishes cleared after a lost reply and the same ones added again stay under "Not sent yet" with a red line, and Send sends them as new.
+  A discount set again forgets the key of an earlier Remove whose reply was lost (as the Supplier page does). Why: removing the
+  new discount answered that first result and left it on the bill. Example: 10% removed (reply lost), set again, then Remove
+  said "Discount removed" while its reservation_discount row (value 10) stayed on the bill.
 - A key is kept until its action is saved, also when its window is closed and opened again, and after any failed try the
   bill is read again (2026-12-11, `bill.pay-again.test.ts`). Why: opening Pay made a new key, and the window still showed
   what was left before. Example: reservation.final_total 50,000; reservation_transaction.amount 20,000 is saved but its

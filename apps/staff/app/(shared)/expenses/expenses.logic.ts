@@ -12,7 +12,7 @@ import type { CashMove, ExpenseRow, ExpensePage, ExpenseSort, ExpenseType, Expen
 import type { Sort } from "@fasolya/ui/components/Table";
 import { parseAmount } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
-import { newRequestKey } from "@fasolya/services/request-key";
+import { RequestKeys } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
 import { expensesHelp } from "./expenses.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
@@ -21,7 +21,7 @@ import { useOnReturn } from "../../on-return.ts";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["CURRENCY_INACTIVE", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_FUNDS", "TIPS_EXCEEDED", "RATE_MISSING", "ALREADY_CANCELLED",
+const KNOWN = ["CURRENCY_INACTIVE", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_FUNDS", "TIPS_EXCEEDED", "RATE_MISSING", "ALREADY_CANCELLED",
   "ALREADY_A_REVERSAL", "AMOUNT_REQUIRED", "NAME_REQUIRED", "KIND_REQUIRED", "RECEIVER_REQUIRED",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
@@ -58,8 +58,9 @@ export function useExpenses(t: T) {
   // per thing (2026-12-15): one key for the whole page was cleared by any other save. Example: a 15,000
   // expense (expenditure.amount) is saved, its reply lost; a kind is renamed, which cleared the key, and the 15,000 saved again
   // took 30,000 off business_summary.balance
-  const keys = useRef(new Map<string, string>());
-  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
+  // A key kept through a closed window may meet a new action with the same values: the save then says so (RequestKeys, 2026-12-15)
+  const keys = useRef(new RequestKeys());
+  const keyFor = (what: string) => keys.current.key(what);
 
   // the kinds, currencies and the drawer
   const loadData = useCallback(async (quiet = false) => {
@@ -109,6 +110,7 @@ export function useExpenses(t: T) {
     if (w.kind === "types") { setTypeNames(Object.fromEntries((data?.types ?? []).map((x) => [x.id, x.name]))); setNewType(""); }
   }, [data]);
   const close = useCallback(() => setWin(null), []);
+  useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // Add expense with no kind yet: the Kinds window over it, keeping what was typed (the expense has its own request key)
   const kindsFromExpense = useCallback(() => {
     setProblem(null); setNewType(""); setTypeNames(Object.fromEntries((data?.types ?? []).map((x) => [x.id, x.name])));
@@ -121,9 +123,16 @@ export function useExpenses(t: T) {
   }, [data]);
   // `what`: the action's key name (keyFor), forgotten only when that action is saved or refused as REUSED; a save with no key
   // (a kind renamed or removed) leaves every other action's key alone
+  // A key kept through a closed window (`again`): the database counted this save as that earlier try, so the window stays
+  // open saying so (SAVED_WITH_EARLIER) and the next tap is a new action. Example: a second 5,000 to Ali at 16:00
   const run = useCallback(async (work: () => Promise<unknown>, message: string, what?: string, keepOpen = false) => {
     setBusy(true); setProblem(null);
-    try { await withTimeout(work()); toast(message); if (!keepOpen) setWin(null); if (what) keys.current.delete(what); await load(true); return true; }
+    const again = !!what && keys.current.left(what);
+    try {
+      await withTimeout(work());
+      if (again) setProblem("SAVED_WITH_EARLIER"); else { toast(message); if (!keepOpen) setWin(null); }
+      if (what) keys.current.delete(what); await load(true); return true;
+    }
     catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what); return false; }   // REQUEST KEY RULE: show what may have been saved; REUSED: next tap a new key
     finally { setBusy(false); }
   }, [toast, load]);

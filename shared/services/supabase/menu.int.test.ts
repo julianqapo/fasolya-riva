@@ -129,3 +129,10 @@ test("removing: a section only when empty, a removed product is never brought ba
   assert.equal((await owner.load()).sections.some((x) => x.id === section), false);
   assert.equal(await code(owner.addProduct(newRequestKey(), { idMenu: section, name: { en: "x" }, unit: "piece" })), "NOT_FOUND");
 });
+
+// The Bill's menu reads the batches past their expiry date beside the dishes; read as it should, it brings no expiredError, so
+// the Bill shows no "could not be read" line (2026-12-15: a failed read no longer answers "nothing expired"; the failure itself
+// is guarded in apps/staff/app/(restaurant)/bill/bill.expired.test.ts)
+test("the menu read with its expired batches: no expiredError, for the owner and a waiter", { skip }, async () => {
+  for (const db of [owner, waiter]) assert.equal((await db.load()).expiredError, undefined);
+});

@@ -473,6 +473,14 @@ WRITE-FLOW RULE:
       Each action on each record has its own key, and a save forgets only its own (2026-12-15; before, most pages kept one key
       that any save cleared). Example: 50 boxes (product_finish.quantity) are saved on invoice 12, the reply lost; staff change
       the invoice's due_date, then save the 50 again: the same key, so the stock stays 50, not 100.
+      A key kept through a closed window is said, never answered "saved" in silence (owner, 2026-12-15; RequestKeys,
+      shared/services/request-key.ts): its save may be that retry or a new action with the same values, and the database
+      answers both with the first try's result. So the window stays open with SAVED_WITH_EARLIER ("Saved as one with your
+      earlier try, whose answer was lost. Is this another one? Tap the button again.") and the next tap gets a new key; the
+      Bill's Send the same once its dishes were cleared. Why: the second of two equal actions was lost while the screen said
+      it was saved. Example: expenditure.amount 5,000 to Ali is saved at 14:00, its reply lost and the window closed; at 16:00
+      a second 5,000 to Ali was answered "Expense saved" with no row added, so the drawer held 5,000 less than
+      business_summary.balance. Guarded by apps/staff/app/request-key.test.ts.
       If the app is closed before the reply, the key is
       gone and a new tap is a new action (owner's decision: staff then check the bill and cancel a
       duplicate, cancel_transaction, cancel_order_line, cancel_movement).

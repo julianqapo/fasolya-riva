@@ -15,7 +15,7 @@ import type { ClosedPage, ClosedPeriod, ClosedSort, LatePayment, TabPart } from 
 import type { Sort } from "@fasolya/ui/components/Table";
 import { amountText, formatMoney, formatNumber, parseAmount, roundMoney, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
-import { newRequestKey } from "@fasolya/services/request-key";
+import { RequestKeys, newRequestKey } from "@fasolya/services/request-key";
 import { joinPage, readKeeping } from "@fasolya/ui/table-pages";
 import { useRecord } from "@fasolya/ui/record";
 import { correctionsHelp } from "./corrections.help.ts";
@@ -26,7 +26,7 @@ import { countsChanged } from "../../nav-counts.logic.ts";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["PRODUCT_REMOVED", "NUMBER_TOO_BIG", "PAYMENT_ALREADY_GIVEN_BACK", "PAYMENT_NOT_LATE", "HYBRID_READ_ONLY", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "CURRENCY_INACTIVE", "NOTE_REQUIRED", "INSUFFICIENT_FUNDS", "TIPS_EXCEEDED", "CHANGE_NEEDS_CASH", "CUSTOMER_INACTIVE", "DEBT_ALREADY_PAID", "ALREADY_CANCELLED", "RATE_MISSING", "AMOUNT_REQUIRED",
+const KNOWN = ["PRODUCT_REMOVED", "NUMBER_TOO_BIG", "PAYMENT_ALREADY_GIVEN_BACK", "PAYMENT_NOT_LATE", "HYBRID_READ_ONLY", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NOT_FOUND", "CURRENCY_INACTIVE", "NOTE_REQUIRED", "INSUFFICIENT_FUNDS", "TIPS_EXCEEDED", "CHANGE_NEEDS_CASH", "CUSTOMER_INACTIVE", "DEBT_ALREADY_PAID", "ALREADY_CANCELLED", "RATE_MISSING", "AMOUNT_REQUIRED",
   "ITEMS_REQUIRED", "CUSTOMER_REMOVED", "REFUND_MORE_THAN_PAID", "BILL_CHANGED", "MORE_THAN_OWED", "TAB_MORE_THAN_BACK", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -84,8 +84,9 @@ export function useCorrections(t: T, language: Language) {
   // per thing (2026-12-15): one key for the whole page was cleared by any other save. Example: 5,000 back on bill 12
   // (reservation_transaction.type 'refund') is saved, its reply lost; a payment on bill 15 is fixed, which cleared the key, and
   // the 5,000 saved again took 10,000 out of the drawer
-  const keys = useRef(new Map<string, string>());
-  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
+  // A key kept through a closed window may meet a new action with the same values: the save then says so (RequestKeys, 2026-12-15)
+  const keys = useRef(new RequestKeys());
+  const keyFor = (what: string) => keys.current.key(what);
   // a give-back's key belongs to its payment, kept apart from the bills' corrections: a "Try again" on the same payment sends
   // the same key, another payment its own (REQUEST KEY RULE)
   const lateKeys = useRef(new Map<number, string>());
@@ -145,16 +146,21 @@ export function useCorrections(t: T, language: Language) {
       note: "", back: {}, toStock: true, tab: {}, todaysRate: false, idCurrency: null, fromDrawer: true });
   }, []);
   const close = useCallback(() => setWin(null), []);
+  useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // the message after saving also says exactly what to hand over, in the currency chosen (REFUND CURRENCY RULE): the database
   // works out the amount. Example: 5,000 back in dollars says "Hand over $3.82."
-  // `what`: the action's key name (keyFor), forgotten only when that action is saved or refused as REUSED
+  // `what`: the action's key name (keyFor), forgotten only when that action is saved or refused as REUSED. `again`: the key was
+  // kept through a closed window, so the database counted this save as that earlier try: the window stays open saying so
+  // (SAVED_WITH_EARLIER), nothing to hand over is said, and the next tap is a new action. Example: a second 5,000 back on bill 12
   const run = useCallback(async (work: () => Promise<Handed | null>, message: string, what: string) => {
     setBusy(true); setProblem(null);
+    const again = keys.current.left(what);
     try {
       const handed = await withTimeout(work());
       const code = handed && detail?.currencies.find((c) => c.id === handed.idCurrency)?.code;
-      toast(handed && code ? `${message}. ${t("toast.hand_over", { n: formatMoney(handed.amount, code, language) })}` : message);
-      setWin(null); keys.current.delete(what); await reloadDetail(); await reloadRow();
+      if (again) setProblem("SAVED_WITH_EARLIER");
+      else { toast(handed && code ? `${message}. ${t("toast.hand_over", { n: formatMoney(handed.amount, code, language) })}` : message); setWin(null); }
+      keys.current.delete(what); await reloadDetail(); await reloadRow();
     }
     catch (e) {
       // a lost reply may have been saved, or someone paid part of their tab (BILL_CHANGED): show the bill as it is now

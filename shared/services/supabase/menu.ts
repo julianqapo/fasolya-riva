@@ -5,7 +5,7 @@ import { businessZone, dateField } from "../zone.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fullName, type MenuDb, type SaleReason, type Unit } from "../menu.ts";
 import type { LocalText } from "../text.ts";
-import { DbError, withTimeout } from "../errors.ts";
+import { DbError, errorCode, withTimeout } from "../errors.ts";
 import { toDbError } from "./errors.ts";
 import { allPages, PAGE } from "./pages.ts";
 
@@ -49,6 +49,7 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
         if (r.error) throw fail(r.error);
         return r.data ?? [];
       };
+      let expiredError: string | undefined;   // the expired batches' read failed: its code, so the Bill can say so
       const [sections, products, currency, onSale, mains, old] = await Promise.all([
         allPages((from) => read(client.from("menu").select("id, name").eq("is_deleted", false).order("id").range(from, from + PAGE - 1))),
         allPages((from) => read(client.from("product").select("id, id_menu, name, description, unit, is_prepared, is_active, item_left," +
@@ -61,9 +62,11 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
         // the shop PC answers at most 2 joined lists and no filter inside one
         allPages((from) => read(client.from("product_img").select("id_product, cloud_path, is_uploaded, local_path")
           .eq("is_main", true).order("id").range(from, from + PAGE - 1))),
-        // the batches past their expiry date that still hold some, for the Bill's warning; unreadable, the menu still opens
+        // the batches past their expiry date that still hold some, for the Bill's warning; unreadable, the menu still opens and
+        // says why (expiredError), never "nothing expired"
         allPages((from) => read(client.from("product_finish").select("id_product, item_left").gt("item_left", 0)
-          .lt("expiry_date", dateField(new Date(), businessZone())).order("id").range(from, from + PAGE - 1))).catch(() => []),
+          .lt("expiry_date", dateField(new Date(), businessZone())).order("id").range(from, from + PAGE - 1)))
+          .catch((e: unknown) => { expiredError = errorCode(e); return []; }),
       ]);
       const expired = new Map<number, number>();
       for (const b of old as { id_product: number; item_left: number | string }[]) expired.set(b.id_product, (expired.get(b.id_product) ?? 0) + Number(b.item_left));
@@ -72,6 +75,7 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
       if (onSale.error) throw fail(onSale.error);
       const sellable = new Set((onSale.data as number[] | null ?? []).map(Number));
       return {
+        ...(expiredError ? { expiredError } : {}),
         currency: { code: currency.data?.code ?? "IQD" },
         sections: sections.map((s) => ({ id: s.id, name: s.name as LocalText })),
         products: (products as unknown as ProductRow[]).map((p) => {

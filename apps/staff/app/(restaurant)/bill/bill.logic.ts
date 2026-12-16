@@ -19,7 +19,7 @@ import { pickText } from "@fasolya/services/text";
 import { amountText, formatMoney, parseAmount, roundMoney, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "../../session.tsx";
-import { newRequestKey } from "@fasolya/services/request-key";
+import { RequestKeys } from "@fasolya/services/request-key";
 import { billHelp } from "./bill.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 import { useOnReturn } from "../../on-return.ts";
@@ -30,7 +30,7 @@ import type { MenuView } from "@fasolya/ui/components/ViewSwitch";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["PRODUCT_REMOVED", "CURRENCY_INACTIVE", "COST_MISSING", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
+const KNOWN = ["PRODUCT_REMOVED", "CURRENCY_INACTIVE", "COST_MISSING", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
   "LINE_ALREADY_CANCELLED", "CHANGE_NEEDS_CASH", "INSUFFICIENT_FUNDS", "TIPS_EXCEEDED", "RATE_MISSING", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "CHANGE_LINKED",
   "BILL_UNPAID", "PAID_TOO_MUCH", "BILL_ALREADY_PAID", "BILL_CHANGED", "NOTHING_DUE", "SAVE_PAYMENT_FIRST", "TOO_MUCH_SETTLED", "EXTRA_REQUIRED", "BACK_TOO_BIG", "ORDER_NOT_READY", "NOTE_REQUIRED", "CUSTOMER_INACTIVE", "DEBT_NEEDS_CONFIRMATION", "DEBT_NOT_CONFIRMED", "DEBT_DENIED", "DEBT_AMOUNT_CHANGED", "DEBT_ALREADY_ASKED", "DEBT_NOT_ASKED",
   "CUSTOMER_LEFT", "DEBT_ALREADY_USED", "DEBT_REQUEST_ENDED", "NUMBER_TOO_BIG", "DEBT_NEEDS_INTERNET", "DEBT_ALREADY_PAID", "CUSTOMER_REMOVED", "CASH_BACK_TOO_BIG", "NOT_FOUND", "BILL_MISSING",
@@ -127,8 +127,12 @@ export function useBill(t: T, language: string) {
   // A key is forgotten only once its action is saved (or refused as REUSED), never when its window closes (2026-12-11).
   // Why: opening Pay again made a new key. Example: reservation_transaction.amount 20,000 is saved, its reply lost; the
   // cashier closes Pay, opens it and saves 20,000 again: reservation.paid became 40,000 for 20,000 handed over.
-  const keys = useRef(new Map<string, string>());
-  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
+  // A key kept through a closed window (Send: through its dishes cleared) may meet a new action with the same values: the
+  // database counts it as the first try, so the save says so (SAVED_WITH_EARLIER) and the next tap is new (2026-12-15).
+  // Example: Ali pays 20,000 in cash, the reply is lost and Pay is closed; Sara then pays 20,000 in cash too: before, the screen
+  // said "Payment saved" and reservation.paid stayed 20,000 for 40,000 handed over
+  const keys = useRef(new RequestKeys());
+  const keyFor = (what: string) => keys.current.key(what);
 
   // the bill's id is in the address (/bill/?id=12); read in the browser, since the staff app is plain files
   useEffect(() => {
@@ -189,6 +193,9 @@ export function useBill(t: T, language: string) {
     if (w.kind === "money") setNote("");
   }, [win, menu, loadMenu, bill, base, left]);
   const close = useCallback(() => { fromSheet.current = false; setWin(null); }, []);
+  // a key still kept as its window closes belongs to a try left behind; Send has no window: its dishes cleared leave it
+  useEffect(() => { if (!win) keys.current.leave((w) => w !== "send"); }, [win]);
+  useEffect(() => { if (cart.length === 0) keys.current.leave((w) => w === "send"); }, [cart]);
   const done = useCallback(() => { setWin(fromSheet.current ? { kind: "sheet" } : null); fromSheet.current = false; }, []);
   /** A code's words; COST_MISSING names the dishes when the menu shows which ones have no kitchen cost. */
   const words = (code: string, names: string | null) =>
@@ -273,9 +280,12 @@ export function useBill(t: T, language: string) {
     if (!bill) return;
     if (cart.length === 0) return setProblem("CART_EMPTY");
     setBusy(true); setProblem(null);
+    const again = keys.current.left("send");
     try {
       await withTimeout(db.bills.send(keyFor("send"), bill.id, cart.map((l) => ({ idProduct: l.idProduct, quantity: l.quantity, note: l.note }))));
       keys.current.delete("send");
+      // counted as the earlier Send: the dishes stay under "Not sent yet", so Send sends them as new ones if they are
+      if (again) { if (win?.kind === "sheet") setProblem("SAVED_WITH_EARLIER"); else toast(t(errorKey("SAVED_WITH_EARLIER")), "danger"); await load(true); return; }
       toast(t("toast.sent", { n: cart.reduce((s, l) => s + l.quantity, 0) }));
       setCart([]); setWin((w) => (w?.kind === "sheet" ? w : null)); await load(true);
     } catch (e) {
@@ -316,7 +326,9 @@ export function useBill(t: T, language: string) {
     if (value === null || value <= 0) return setProblem("AMOUNT_REQUIRED");
     if (discount.type === "percent" && value > 100) return setProblem("PERCENT_INVALID");
     setBusy(true); setProblem(null);
-    try { await withTimeout(db.bills.setDiscount(bill.id, { type: discount.type, value })); toast(t("toast.discount")); done(); await load(true); }
+    // a discount set now is a new one to remove: the key of an earlier Remove whose reply was lost is forgotten, else removing
+    // this one would answer that first result and leave it on the bill (as the Supplier page does)
+    try { await withTimeout(db.bills.setDiscount(bill.id, { type: discount.type, value })); keys.current.delete(`discount-off:${bill.id}`); toast(t("toast.discount")); done(); await load(true); }
     catch (e) { fail(e); } finally { setBusy(false); }
   }, [bill, discount, db, toast, t, load]);
   const removeDiscount = useCallback(async () => {
@@ -417,9 +429,12 @@ export function useBill(t: T, language: string) {
     const p = payment();
     if (typeof p === "string") return setProblem(p);
     setBusy(true); setProblem(null);
+    const again = keys.current.left("pay");
     try {
       await withTimeout(db.bills.pay(keyFor("pay"), bill.id, p));
       keys.current.delete("pay");
+      // counted as the earlier payment: the window stays with what was typed, so Pay saves it as a new one if it is
+      if (again) { setProblem("SAVED_WITH_EARLIER"); await load(true); return; }
       toast(t("toast.paid"));
       if (win?.kind === "close") await payFormAgain(bill.id);
       else { done(); await load(true); }
@@ -540,8 +555,11 @@ export function useBill(t: T, language: string) {
       if (typedPayment && !payInClose) {
         // with a debt or write-off, close_bill takes only those ('split'): the payment is saved first, with the key Save
         // payment uses, so Try again after a lost reply never pays twice
+        const again = keys.current.left("pay");
         await withTimeout(db.bills.pay(keyFor("pay"), bill.id, typedPayment));
         keys.current.delete("pay");
+        // counted as the earlier payment: the bill is not closed on it; the window says so and keeps what was typed
+        if (again) { setProblem("SAVED_WITH_EARLIER"); await load(true); return; }
         // saved: the typed amount must never be sent again with a new key, even if the bill cannot be read back now
         await payFormAgain(bill.id).catch(() => { setPayAuto(false); setPay((f) => ({ ...f, amount: "" })); });
       }
@@ -600,7 +618,7 @@ export function useBill(t: T, language: string) {
     id, bill, joinLink, loading: bill === null && loadError === null, loadError, retry: () => void load(), base, left, currencyOf,
     win, origin, open, close, done, fromSheet: fromSheet.current, busy, problem,
     view, setView, viewed, viewedUrls,
-    menu, menuError, section, setSection, search, setSearch, products, cart, addToCart, setCartNote, savedNotes, cartTotal, send,
+    menu, menuError, retryMenu: loadMenu, section, setSection, search, setSearch, products, cart, addToCart, setCartNote, savedNotes, cartTotal, send,
     cancelLine,
     discount, setDiscountForm: (k: "type" | "value", v: string) => { setDiscountForm((d) => ({ ...d, [k]: v })); setProblem(null); },
     discountPreview, saveDiscount, removeDiscount,

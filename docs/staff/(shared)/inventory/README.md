@@ -101,7 +101,13 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   lost; a flour batch is corrected, which cleared the key, and the 2 kg saved again took 4 kg out of
   product_finish.item_left; or the next stock out on the flour got the rice's key and was refused.
   What stays (the rule's own cost): the same action on the same batch with the same quantity, right after a lost reply, is
-  taken as its Try again. Example: a second, real 2 kg of damaged rice from that batch answers "Saved" and saves nothing.
+  taken as its Try again while its window stays open; once that window was closed, the page says so (below).
+- A key kept through a closed window is said, never answered "saved" in silence (owner, 2026-12-15; RequestKeys in
+  shared/services/request-key.ts, guarded by apps/staff/app/request-key.test.ts): the database answers such a key with the
+  first try's result, whether this tap is that retry or a new action with the same values. So the window stays open with
+  "Saved as one with your earlier try, whose answer was lost. Is this another one? Tap the button again." (SAVED_WITH_EARLIER),
+  and the next tap is a new action with a new key. Why: the second of two equal actions was lost while the screen said it
+  was saved. Example: 2 kg of rice damaged (product_finish_movement.quantity) is saved at noon, its reply lost and the window closed; 2 kg more damaged in the evening was answered "saved" and product_finish.item_left went down only once.
 
 ## Each device
 Large screen: products beside the batches (2 : 3); tablet: 1 : 1; each part scrolls inside itself and folds to a strip.

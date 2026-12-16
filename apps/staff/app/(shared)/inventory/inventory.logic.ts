@@ -17,7 +17,7 @@ import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "../../session.tsx";
 import { usePageAllowed } from "../../allowed.tsx";
 import { inventoryHelp } from "./inventory.help.ts";
-import { newRequestKey } from "@fasolya/services/request-key";
+import { RequestKeys } from "@fasolya/services/request-key";
 import { joinPage, keepJoined } from "@fasolya/ui/table-pages";
 import { useRecord } from "@fasolya/ui/record";
 import { useOnReturn } from "../../on-return.ts";
@@ -25,7 +25,7 @@ import { useOnReturn } from "../../on-return.ts";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["LIMIT_INVALID", "PRODUCT_REMOVED", "AMOUNT_DECIMALS", "QUANTITY_DECIMALS", "NUMBER_TOO_BIG", "REQUEST_KEY_REUSED", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_STOCK", "INVALID_VALUE", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL",
+const KNOWN = ["LIMIT_INVALID", "PRODUCT_REMOVED", "AMOUNT_DECIMALS", "QUANTITY_DECIMALS", "NUMBER_TOO_BIG", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_STOCK", "INVALID_VALUE", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL",
   "MOVEMENT_LINKED", "BATCH_TOO_SMALL", "BATCH_BUSY", "OVERPAY", "SUPPLIER_REMOVED", "BATCH_HAS_MOVEMENTS", "PRODUCT_IS_PREPARED", "QUANTITY_REQUIRED",
   "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED", "SERVER_REPLACED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
@@ -76,8 +76,9 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   // thing (2026-12-11): one key for the whole page carried over to the next action, and any save cleared it. Example: damaged
   // 2 kg of rice (product_finish_movement.quantity) is saved, its reply lost; a flour batch is corrected, which cleared the
   // key, and the 2 kg saved again on the rice took 4 kg out of product_finish.item_left
-  const keys = useRef(new Map<string, string>());
-  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
+  // A key kept through a closed window may meet a new action with the same values: the save then says so (RequestKeys, 2026-12-15)
+  const keys = useRef(new RequestKeys());
+  const keyFor = (what: string) => keys.current.key(what);
 
   const ask = useCallback((offset: number) => withTimeout(db.inventory.list({ filter, search: query, sort: sort.by as StockSort,
     descending: sort.descending, language, offset })), [db, filter, query, sort, language]);
@@ -180,16 +181,23 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   // refused stock out showed no error, or its error landed in the next window opened. Example: product_finish.item_left 2,
   // the waiter saves 3 and closes; INSUFFICIENT_STOCK is shown nowhere, and they think 3 went out
   const close = useCallback(() => { if (!busy) setWin(null); }, [busy]);
+  useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // 3: the window's batch as the page shows it now, read again after every try, never the copy taken when it opened. Why:
   // after "already saved" the window still said 10 left, so the cook saved again on top. Example: product_finish.item_left
   // 10, 2 saved and the reply lost, the window kept "10 left" and 3 more went out
   const winBatch = win && "batch" in win ? detail?.batches.find((b) => b.id === win.batch.id) ?? win.batch : null;
   // `what`: the action's key name (keyFor), forgotten only when that action is saved or refused as REUSED; Correct and
   // Delete send no key, so their save leaves every other action's key alone
+  // `again`: the key was kept through a closed window, so the database counted this save as that earlier try: the window stays
+  // open saying so (SAVED_WITH_EARLIER) and the next tap is a new action. Example: 2 kg of rice damaged at noon (reply lost)
+  // and 2 kg more in the evening
   const run = useCallback(async (work: () => Promise<unknown>, message: string, what?: string) => {
     setBusy(true); setProblem(null);
+    const again = !!what && keys.current.left(what);
     try {
-      await withTimeout(work()); toast(message); setWin(null); if (what) keys.current.delete(what);
+      await withTimeout(work());
+      if (again) setProblem("SAVED_WITH_EARLIER"); else { toast(message); setWin(null); }
+      if (what) keys.current.delete(what);
       // the batches first, then the list: if the list then closes the product (pickedGone), its answer is dropped
       await reloadDetail(); await load(true);
     } catch (e) {   // REQUEST KEY RULE: a lost reply may have been saved, so show the stock as it is now; REUSED: this action's next tap a new key

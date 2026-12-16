@@ -14,7 +14,7 @@ import type { Customer, CustomerDebt, CustomerFilter, CustomerPage, CustomerSort
 import type { Sort } from "@fasolya/ui/components/Table";
 import { amountText, parseAmount, roundMoney } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
-import { newRequestKey } from "@fasolya/services/request-key";
+import { RequestKeys } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
 import { useRecord } from "@fasolya/ui/record";
 import { customersHelp } from "./customers.help.ts";
@@ -24,7 +24,7 @@ import { useOnReturn } from "../../on-return.ts";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["AMOUNT_DECIMALS", "CHANGE_NEEDS_CASH", "INSUFFICIENT_FUNDS", "REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "CUSTOMER_HAS_DEBT", "DEBT_OVERPAY", "NEGATIVE_VALUE", "RATE_MISSING", "NOTE_REQUIRED",
+const KNOWN = ["AMOUNT_DECIMALS", "CHANGE_NEEDS_CASH", "INSUFFICIENT_FUNDS", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NOT_FOUND", "CUSTOMER_HAS_DEBT", "DEBT_OVERPAY", "NEGATIVE_VALUE", "RATE_MISSING", "NOTE_REQUIRED",
   "NAME_REQUIRED", "CUSTOMER_NAME_TAKEN", "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -69,8 +69,9 @@ export function useCustomers(t: T) {
   // key for the whole page was cleared by any other save. Example: Omar's 20,000
   // debt payment is saved, its reply lost; another customer's phone is changed, which cleared the key, and the 20,000 saved again
   // took 40,000 off business_customer.debt for 20,000 handed over
-  const keys = useRef(new Map<string, string>());
-  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
+  // A key kept through a closed window may meet a new action with the same values: the save then says so (RequestKeys, 2026-12-15)
+  const keys = useRef(new RequestKeys());
+  const keyFor = (what: string) => keys.current.key(what);
 
   const base = currencies.find((c) => c.isBase) ?? null;
   // the currencies and rates a debt payment needs; a failure is said in the debt window with Try again, never swallowed.
@@ -146,10 +147,13 @@ export function useCustomers(t: T) {
     }
   }, [base, moneyError, loadMoney]);
   const close = useCallback(() => setWin(null), []);
+  useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // after a save: the list, then the debts of the customer on screen (a removed one's next customer reads its own)
-  // `what`: the saved action's key name (keyFor); a save with no key leaves every debt's key alone
-  const after = async (message: string, what?: string) => {
-    toast(message); setWin(null); if (what) keys.current.delete(what);
+  // `what`: the saved action's key name (keyFor); a save with no key leaves every debt's key alone. `again`: its key was kept
+  // through a closed window, so the database counted this save as that earlier try: the window stays open saying so
+  // (SAVED_WITH_EARLIER) and the next tap is a new payment. Example: Omar pays 10,000 at 14:00 (reply lost) and 10,000 more at 18:00
+  const after = async (message: string, what?: string, again = false) => {
+    if (again) setProblem("SAVED_WITH_EARLIER"); else { toast(message); setWin(null); } if (what) keys.current.delete(what);
     await load(true);
     void reloadDebts();
   };
@@ -215,13 +219,13 @@ export function useCustomers(t: T) {
     if (!amount) return setProblem("AMOUNT_REQUIRED");
     if (win.kind === "write_off" && !pay.note.trim()) return setProblem("NOTE_REQUIRED");
     // one key per debt, paid or written off: a retry the other way is refused, never saved a second time
-    const what = `debt:${win.customer.id}:${win.debt.idBill}`;
+    const what = `debt:${win.customer.id}:${win.debt.idBill}`, again = keys.current.left(what);
     setBusy(true); setProblem(null);
     try {
       if (win.kind === "pay") await withTimeout(db.customers.payDebt(keyFor(what), win.customer.id, win.debt.idBill, amount, payCurrency.id, pay.method,
         change > 0 && changeCur ? { amount: change, idCurrency: changeCur.id } : undefined));
       else await withTimeout(db.customers.writeOff(keyFor(what), win.customer.id, win.debt.idBill, amount, pay.note.trim()));
-      await after(t(win.kind === "pay" ? "toast.paid" : "toast.written_off"), what);
+      await after(t(win.kind === "pay" ? "toast.paid" : "toast.written_off"), what, again);
     } catch (e) {   // REQUEST KEY RULE: a lost reply may have been saved, so show the debts as they are now; REUSED: the next tap a new key
       const c = errorCode(e); setProblem(c); void load(true); void reloadDebts(); if (c === "REQUEST_KEY_REUSED") keys.current.delete(what);
     } finally { setBusy(false); }

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
-import { newRequestKey } from "./request-key.ts";
+import { RequestKeys, newRequestKey } from "./request-key.ts";
 
 test("a version-4 UUID, a new one each time", () => {
   const a = newRequestKey(), b = newRequestKey();
@@ -15,4 +15,24 @@ test("GUARD: no app or service code uses crypto.randomUUID (missing on the plain
   const files = [...globSync("apps/*/app/**/*.{ts,tsx}"), ...globSync("shared/**/*.{ts,tsx}")].filter((f) => !f.endsWith(".test.ts") && !f.includes("node_modules"));
   const users = files.filter((f) => /crypto\.randomUUID\(/.test(readFileSync(f, "utf8")));
   assert.deepEqual(users, []);
+});
+
+// RequestKeys (owner, 2026-12-15): a key lives until its action is saved, also through a closed window, and says when it did
+test("an action keeps its key until saved, also through a closed window, and says it was left", () => {
+  const keys = new RequestKeys();
+  const first = keys.key("expense");
+  assert.equal(keys.key("expense"), first, "Try again in the same window: the same key");
+  assert.equal(keys.left("expense"), false, "the same window: not left");
+  assert.notEqual(keys.key("cash"), first, "another action: its own key");
+  keys.leave();   // the window closed with the reply lost
+  assert.equal(keys.key("expense"), first, "the window opened again: still the same key, so a retry saves nothing twice");
+  assert.equal(keys.left("expense"), true, "kept through a closed window: the page says the save counted as the first");
+  keys.delete("expense");   // saved
+  assert.notEqual(keys.key("expense"), first, "the next tap is a new action");
+  assert.equal(keys.left("expense"), false);
+  const bill = new RequestKeys();
+  bill.key("send"); bill.key("pay");
+  bill.leave((w) => w === "send");   // the Bill's dishes cleared
+  assert.equal(bill.left("send"), true);
+  assert.equal(bill.left("pay"), false, "leave(which) marks only those it picks");
 });

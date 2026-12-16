@@ -178,6 +178,7 @@
   "menu_subtitle": "Tap + on a dish to add it to the bill",
   "not_sent": "Not sent yet",
   "expired_warn": "{n} in stock are expired. Check the date before serving.",
+  "expired_unread": "Expiry dates could not be read, so no dish shows one now. Check the date before serving.",
   "in_kitchen": "In the kitchen",
   "subtotal": "Subtotal",
   "discount.add": "Add",

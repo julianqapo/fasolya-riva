@@ -33,7 +33,12 @@ export type MenuProduct = {
   barcode?: string | null;
 };
 
-export type MenuData = { currency: { code: string }; sections: MenuSection[]; products: MenuProduct[] };
+export type MenuData = { currency: { code: string }; sections: MenuSection[]; products: MenuProduct[];
+  /** Only from `load()`, and only when the batches past their expiry date could not be read: that read's error code. The menu
+   *  still opens, but no dish can show its `expired` warning, so the Bill says so (CLEAR ERRORS; 2026-12-15). Why: a failed read
+   *  looked like "nothing expired". Example: product_finish.item_left 4, expiry_date yesterday, the read timed out, and the
+   *  chicken showed no warning. */
+  expiredError?: string };
 
 /** What the person chooses for a product (MINIMUM INPUT RULE: never a total, a business or a staff member). */
 export type ProductInput = { idMenu: number; name: LocalText; unit: Unit; isPrepared: boolean };

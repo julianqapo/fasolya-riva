@@ -53,7 +53,13 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   (2026-12-15, request-key.test.ts). Why: one key for the whole page was cleared by any other save. Example: Omar's
   25,000 is saved, its reply lost; another customer's phone is changed, and the 25,000 saved again took 50,000 off his debt.
   What stays (the rule's own cost): the same action on the same thing with the same values, right after a lost reply, is taken as
-  its Try again.
+  its Try again while its window stays open; once that window was closed, the page says so (below).
+- A key kept through a closed window is said, never answered "saved" in silence (owner, 2026-12-15; RequestKeys in
+  shared/services/request-key.ts, guarded by apps/staff/app/request-key.test.ts): the database answers such a key with the
+  first try's result, whether this tap is that retry or a new action with the same values. So the window stays open with
+  "Saved as one with your earlier try, whose answer was lost. Is this another one? Tap the button again." (SAVED_WITH_EARLIER),
+  and the next tap is a new action with a new key. Why: the second of two equal actions was lost while the screen said it
+  was saved. Example: Omar pays 10,000 of his debt (business_customer.debt) at 14:00, its reply lost and the window closed; at 18:00 he pays 10,000 more: before, "Paid" was shown and his debt went down only once.
 
 ## Each device
 Large screen: the table beside a 340px detail column, each scrolling inside itself. Tablet: the same, touch-sized, the

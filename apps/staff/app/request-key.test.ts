@@ -11,7 +11,7 @@ const keyed = ["apps/staff/app", "apps/customer/app"].flatMap((dir) =>
   readdirSync(dir, { recursive: true, encoding: "utf8" })
     .filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".test.ts"))
     .map((f) => `${dir}/${f}`)
-    .filter((f) => readFileSync(f, "utf8").includes("newRequestKey(")));
+    .filter((f) => /newRequestKey\(|new RequestKeys\(/.test(readFileSync(f, "utf8"))));
 
 test("the guard finds the pages that send a request key", () => {
   for (const page of ["bill", "customers", "expenses", "inventory", "suppliers", "supplier", "corrections", "bookings", "floor", "menu"])
@@ -116,7 +116,7 @@ test("a save that sends no key forgets no other action's key", () => {
   const read = (f: string) => readFileSync(`apps/staff/app/${f}`, "utf8");
   for (const f of ["(shared)/suppliers/supplier/supplier.logic.ts", "(shared)/customers/customers.logic.ts", "(shared)/expenses/expenses.logic.ts",
     "(restaurant)/bookings/bookings.logic.ts"])
-    assert.match(read(f), /setWin\(null\); if \(what\) keys\.current\.delete\(what\);/, `${f}: only the saved action's key is forgotten`);
+    assert.match(read(f), /setWin\(null\); \}\s*if \(what\) keys\.current\.delete\(what\);/, `${f}: only the saved action's key is forgotten`);
   // the due day, a customer's phone, a kind renamed, a booking changed or arrived: no key name passed
   assert.match(read("(shared)/suppliers/supplier/supplier.logic.ts"), /setDueDate\(inv\.id, day\), t\(day \? "toast\.due" : "toast\.due_cleared"\)\);/);
   assert.match(read("(shared)/customers/customers.logic.ts"), /await after\(t\("toast\.saved", \{ name: form\.name\.trim\(\) \}\)\);/);
@@ -129,4 +129,28 @@ test("a save that sends no key forgets no other action's key", () => {
   assert.match(read("(shared)/menu/menu.logic.ts"), /if \(f\.id === null\) sectionKey\.current = null;/);
   // Online orders: one key per order cancelled
   assert.match(read("(shared)/online-orders/online-orders.approved.ts"), /cancelOrder\(keyFor\(id\), id, reason, wasted\)\);\n\s*keys\.current\.delete\(id\);/);
+});
+
+// Guard (owner, 2026-12-15): a key kept through a closed window is said, never answered "saved" in silence. Why: the database
+// answers a kept key with the first try's result, so a new action with the same values saved nothing while the screen said
+// it did. Example: expenditure.amount 5,000 to Ali is saved at 14:00, its reply lost and the window closed; at 16:00 a second
+// 5,000 to Ali was answered "Expense saved", no row was added, and the drawer held 5,000 less than business_summary.balance.
+// Every page that keeps keys for its windows keeps them in RequestKeys (shared/services/request-key.ts), marks them left when
+// its window closes, and says SAVED_WITH_EARLIER when a save went out with a left key. Not listed: pages whose kept key can
+// only ever meet its own retry (Floor opens a table's bill, Menu adds one product or section, Online orders cancels one order,
+// Suppliers adds one supplier: the same one again is never a new one).
+test("a key kept through a closed window is said: every window page marks it left and says SAVED_WITH_EARLIER", () => {
+  const notWindows = ["(restaurant)/floor/floor.logic.ts", "(shared)/menu/menu.logic.ts", "(shared)/online-orders/online-orders.approved.ts",
+    "(shared)/suppliers/suppliers.logic.ts"];
+  const pages = staffKeyed.filter((f) => !notWindows.some((n) => f.endsWith(n)));
+  assert.ok(pages.length >= 7, "the guard sees the window pages");
+  for (const f of pages) {
+    const src = readFileSync(f, "utf8");
+    assert.match(src, /useRef\(new RequestKeys\(\)\)/, `${f}: keep the keys in RequestKeys, so a key kept through a closed window is known`);
+    assert.doesNotMatch(src, /new Map<string, string>\(\)/, `${f}: a bare Map of keys cannot tell a key kept through a closed window`);
+    assert.match(src, /useEffect\(\(\) => \{ if \(!win\) keys\.current\.leave\(/, `${f}: mark the kept keys left when the window closes`);
+    assert.match(src, /keys\.current\.left\(/, `${f}: look whether the key was left before the save`);
+    assert.match(src, /setProblem\("SAVED_WITH_EARLIER"\)/, `${f}: say the save counted as the earlier try`);
+    assert.match(src, /"SAVED_WITH_EARLIER"/, `${f}: SAVED_WITH_EARLIER on the page's KNOWN list`);
+  }
 });

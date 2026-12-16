@@ -18,7 +18,7 @@ import type { MenuSection } from "@fasolya/services/menu";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { amountText, formatMoney, parseAmount, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
-import { newRequestKey } from "@fasolya/services/request-key";
+import { RequestKeys } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
 import { useRecord } from "@fasolya/ui/record";
 import { supplierHelp } from "./supplier.help.ts";
@@ -29,7 +29,7 @@ import { linesToSend, usePaper } from "./supplier.paper.ts";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["SUPPLIER_MISSING", "CURRENCY_INACTIVE", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "RATE_MISSING",
+const KNOWN = ["SUPPLIER_MISSING", "CURRENCY_INACTIVE", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NOT_FOUND", "RATE_MISSING",
   "PRODUCT_IS_PREPARED", "NEGATIVE_VALUE", "OVERPAY", "REFUND_TOO_BIG", "INSUFFICIENT_FUNDS", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "NAME_REQUIRED",
   "EMAIL_TAKEN", "SUPPLIER_OWED", "SUPPLIER_OWES_US", "SUPPLIER_REMOVED", "AMOUNT_REQUIRED", "QUANTITY_REQUIRED", "PERCENT_INVALID",
   "DUE_DATE_INVALID", "LINES_REQUIRED", "PRODUCT_NAME_REQUIRED", "SECTION_REQUIRED", "EXPIRY_INVALID", "BARCODE_INVALID",
@@ -161,8 +161,9 @@ export function useSupplier(t: T, language: Language) {
   // per thing (2026-12-15): one key for the whole page was cleared by any other save. Example: 50 boxes
   // (product_finish.quantity) are saved on invoice 12, the reply lost; its due day is changed, which cleared the key, and the same
   // 50 saved again made 100 in stock and the invoice twice as high
-  const keys = useRef(new Map<string, string>());
-  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
+  // A key kept through a closed window may meet a new action with the same values: the save then says so (RequestKeys, 2026-12-15)
+  const keys = useRef(new RequestKeys());
+  const keyFor = (what: string) => keys.current.key(what);
 
   // read again at every opening of a paper window (New invoice, Receive stock), the list held meanwhile; `quiet` (a list is already held): a failure keeps
   // it without a word. Why: it was read once, so "Saffron" added in Inventory meanwhile could not be received (owner, 2026-12-09)
@@ -186,11 +187,19 @@ export function useSupplier(t: T, language: Language) {
       : { type: "percent", value: "" });
   }, [current, data, products, loadProducts, inv, left, detail, paper]);
   const close = useCallback(() => setWin(null), []);
+  useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // true once saved; false when refused (the window shows why and stays open). `what`: the action's key name (keyFor), forgotten
-  // only when that action is saved or refused as REUSED; a save with no key leaves every other action's key alone
+  // only when that action is saved or refused as REUSED; a save with no key leaves every other action's key alone. `again`: the
+  // key was kept through a closed window, so the database counted this save as that earlier try: the window stays open saying so
+  // (SAVED_WITH_EARLIER) and the next tap is a new action. Example: a second 100,000 paid on invoice 12 the same evening
   const run = useCallback(async (work: () => Promise<unknown>, message: string, what?: string) => {
     setBusy(true); setProblem(null);
-    try { await withTimeout(work()); toast(message); setWin(null); if (what) keys.current.delete(what); await refresh(); return true; }
+    const again = !!what && keys.current.left(what);
+    try {
+      await withTimeout(work());
+      if (again) setProblem("SAVED_WITH_EARLIER"); else { toast(message); setWin(null); }
+      if (what) keys.current.delete(what); await refresh(); return true;
+    }
     catch (e) {
       // a lost reply may have been saved, and the money or the supplier may have changed elsewhere: show it as it is now
       const c = errorCode(e); setProblem(c); void refresh();
@@ -234,11 +243,13 @@ export function useSupplier(t: T, language: Language) {
     if (newDue && !goodDay(newDue)) return setProblem("DUE_DATE_INVALID");
     const lines = paperLines();
     if (!lines) return;
-    const what = `invoice:${current.id}`;
+    // `again`: as in run. Example: the same weekly delivery of 50 boxes typed again a week after a lost reply
+    const what = `invoice:${current.id}`, again = keys.current.left(what);
     setBusy(true); setProblem(null);
     try {
       const k = await withTimeout(db.suppliers.addInvoiceWithStock(keyFor(what), current.id, idCurrency, newDue || null, lines));
-      toast(t("toast.invoice")); setWin(null); keys.current.delete(what);
+      if (again) setProblem("SAVED_WITH_EARLIER"); else { toast(t("toast.invoice")); setWin(null); }
+      keys.current.delete(what);
       await Promise.all([load(true), reloadSupplier()]); pickInvoice(k);
     } catch (e) { const c = paperCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED") keys.current.delete(what); } finally { setBusy(false); }
   }, [current, newDue, idCurrency, db, t, toast, load, reloadSupplier, pickInvoice, paperLines]);
@@ -287,7 +298,7 @@ export function useSupplier(t: T, language: Language) {
     if (discount.type === "percent" && value > 100) return setProblem("PERCENT_INVALID");
     // a discount set now is a new one to remove: the key of an earlier Remove whose reply was lost is forgotten, else removing
     // this one would answer that first result and leave it on the invoice
-    await run(() => db.suppliers.setDiscount(inv.id, { type: discount.type, value }), t("toast.discount"), `discount-off:${inv.id}`);
+    if (await run(() => db.suppliers.setDiscount(inv.id, { type: discount.type, value }), t("toast.discount"))) keys.current.delete(`discount-off:${inv.id}`);
   }, [inv, discount, run, db, t]);
   const removeDiscount = useCallback(async () => {
     if (!inv) return;
