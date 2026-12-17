@@ -47,11 +47,12 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   and the next tap is a new action with a new key. Why: the second of two equal actions was lost while the screen said it
   was saved. Example: Sara's 20,000 deposit (reservation_transaction.amount) is saved at 18:00, its reply lost and the window closed; at 19:00 she pays 20,000 more: the window says so, and Save again records it.
 
-- After a save fails, its fields freeze (FREEZE RULE, owner, 2026-12-16; sql/RULES.md): "Try again"
-  sends the exact same request with the same key, and the fields cannot be changed. To change
-  anything, staff close the window (cancel) and start fresh with a new key. Why: the key does not
-  carry the typed values, so a value changed after a lost reply and retried was answered with the
-  first try's result: the screen said "saved" and the change was never saved.
+- After a save whose answer is not known (no connection, no answer in time), its window's fields lock (FREEZE RULE, owner,
+  2026-12-16; sql/RULES.md): saving again sends the exact same request with the same key; to change anything, staff close the
+  window (cancel) and start fresh with a new key. A save the database refused saved nothing, so its fields stay open: staff
+  correct what the message names and save again (owner, 2026-12-17). Why: the key does not carry the typed values, so a value
+  changed after a lost reply and retried was answered with the first try's result: the screen said "saved" and the change was
+  never saved; and locked after a plain refusal, a 14-line invoice with one wrong quantity had to be typed again.
 ## Each device
 Large screen: the table beside the booking picked (340px column). Tablet: the bookings as one list with its sort picker.
 Phone: the day switch under the large title, + Booking in the action bar at the bottom (owner, 2026-12-06), the list and its legend, then the booking with Back. Measured with no page scroll at 390×844, 820×1180 and 1180×820.

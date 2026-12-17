@@ -7,7 +7,7 @@
 import { businessZone, dateField, fromFields, timeField, zonedParts, zonedTime } from "@fasolya/services/zone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { beforeTheSave, errorCode, withTimeout } from "@fasolya/services/errors";
 import type { Currency, PaymentMethod, Place } from "@fasolya/services/bills";
 import type { Booking, BookingDay, BookingPage, BookingSort } from "@fasolya/services/bookings";
 import type { Sort } from "@fasolya/ui/components/Table";
@@ -64,9 +64,10 @@ export function useBookings(t: T) {
   // deposit (reservation_transaction.amount) is saved, its reply lost; Ali is marked arrived, which cleared the key, and the
   // 20,000 saved again made reservation.paid 40,000
   // A key kept through a closed window may meet a new action with the same values: the save then says so (RequestKeys, 2026-12-15)
-  const keys = useRef(new RequestKeys());
+  // FREEZE RULE: the saves whose answer is not known, whose fields stay as sent; Try again sends the same, Close starts fresh
+  const [frozen, setFrozen] = useState<readonly string[]>([]);
+  const keys = useRef(new RequestKeys(setFrozen));
   const keyFor = (what: string) => keys.current.key(what);
-  const [frozen, setFrozen] = useState(false);   // FREEZE RULE (owner, 2026-12-16): a failed save froze the fields; Try again sends the same request, Close cancels with a fresh key
 
   const ask = useCallback((offset: number) => withTimeout(db.bookings.page({ day, sort: sort.by as BookingSort, descending: sort.descending, offset })),
     [db, day, sort]);
@@ -109,7 +110,7 @@ export function useBookings(t: T) {
       idPlace: b?.idPlace ?? null, name: b?.name ?? "", phone: b?.phone ?? "", note: w.kind === "cancel" ? "" : b?.note ?? "",
       amount: "", method: "cash", status: "cancelled" });
   }, [day]);
-  const close = useCallback(() => { keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
+  const close = useCallback(() => { keys.current.cancel(); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
   useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // `what`: the action's key name (keyFor), forgotten only when that action is saved or refused as REUSED; a save with no key
   // (a booking changed, arrived or cancelled) leaves every other action's key alone
@@ -125,7 +126,7 @@ export function useBookings(t: T) {
     }
     catch (e) {
       const c = errorCode(e); setProblem(c);
-      if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what); else if (what) keys.current.freeze(what); setFrozen(keys.current.frozen());   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key
+      if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what); else if (what) keys.current.failed(what, e);   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key
       await load(true);   // a lost reply may have been saved, or the booking changed elsewhere: show the day as it is now
     }
     finally { setBusy(false); }
@@ -149,7 +150,7 @@ export function useBookings(t: T) {
     if (!amount) return setProblem("AMOUNT_REQUIRED");
     const b = win.booking, what = `deposit:${b.id}`;
     await run(async () => {
-      const idBill = await db.bookings.depositBill(b.id);
+      const idBill = await db.bookings.depositBill(b.id).catch((e: unknown) => { throw beforeTheSave(e); });
       await db.bills.pay(keyFor(what), idBill, { amount, idCurrency: setup.base.id, method: form.method, change: 0 });
     }, t("toast.deposit", { name: b.name || b.phone || "" }), what);
   }, [win, form, setup, run, db, t]);
@@ -172,7 +173,7 @@ export function useBookings(t: T) {
     day, setDay, loading: page === null && loadError === null, loadError, retry: () => void load(), rows, current, picked, pick: setPicked,
     toCome: page?.toCome ?? 0, places: setup?.places ?? [], base: setup?.base ?? null,
     sort, setSort, paging: { loaded: rows.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
-    win, origin, open, close, busy, problem, frozen,
+    win, origin, open, close, busy, problem, frozen: frozen.length > 0,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
     saveBooking, saveDeposit, saveArrived, saveCancel,
   };

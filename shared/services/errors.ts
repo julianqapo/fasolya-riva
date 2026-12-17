@@ -7,6 +7,9 @@ export class DbError extends Error {
   readonly code: string;
   /** When a refusal says how long to wait (LOGIN_BLOCKED): the time it may be tried again. */
   retryAt?: Date;
+  /** True only when the database itself refused the call (fn_raise): its transaction was undone, so nothing was saved. Set in one
+   *  place (supabase/errors.ts: toDbError). False for every other failure, where the call may have been saved (FREEZE RULE). */
+  refused = false;
   constructor(code: string, message = code) { super(message); this.name = "DbError"; this.code = code; }
 }
 
@@ -18,6 +21,12 @@ export function errorCode(e: unknown): string {
   console.error("[CLEAR ERRORS] a failure with no code of its own:", e);
   return "UNKNOWN";
 }
+
+/** Whether this failure proves that nothing was saved (DbError.refused): the page may let the person correct what they typed. */
+export const wasRefused = (e: unknown): boolean => e instanceof DbError && e.refused;
+/** A failure of a step before the save itself (the deposit's bill, the new customer of a debt): it says nothing about whether an
+ *  earlier try of the save was saved, so it never counts as its refusal. */
+export function beforeTheSave(e: unknown): unknown { if (e instanceof DbError) e.refused = false; return e; }
 
 const noAnswerListeners = new Set<() => void>();
 /** Hears every request that got no answer (OFFLINE, TIMEOUT); returns the way to stop. Why: on a shop PC, a tap that got no

@@ -11,7 +11,7 @@ import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { SupplierPage, SupplierSort, SuppliersData } from "@fasolya/services/suppliers";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { useToast } from "@fasolya/ui/components/Toast";
-import { newRequestKey } from "@fasolya/services/request-key";
+import { RequestKeys } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
 import { suppliersHelp } from "./suppliers.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
@@ -50,9 +50,9 @@ export function useSuppliers(t: T) {
   const [supplierForm, setSupplierForm] = useState({ name: "", email: "", isActive: true });
   // REQUEST KEY RULE: one key per add, kept in memory until it is saved, also when its window is closed and opened again;
   // "Try again" reuses it. Why: a new key on opening saved a supplier twice after a lost reply (2026-12-11)
-  const key = useRef<string | null>(null);
-  const keyNow = () => (key.current ??= newRequestKey());
-  const [frozen, setFrozen] = useState(false);   // FREEZE RULE (owner, 2026-12-16): a failed add froze the fields; Try again same request, Close cancels with a fresh key
+  // FREEZE RULE: the add whose answer is not known keeps its fields as sent; Try again sends the same, Close starts fresh
+  const [frozen, setFrozen] = useState<readonly string[]>([]);
+  const keys = useRef(new RequestKeys(setFrozen));
 
   useEffect(() => { void withTimeout(db.suppliers.currencies()).then(setData, () => undefined); }, [db]);
   useEffect(() => { const id = setTimeout(() => setQuery(search.trim()), 300); return () => clearTimeout(id); }, [search]);
@@ -95,7 +95,8 @@ export function useSuppliers(t: T) {
   const openAdd = useCallback((from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setSupplierForm({ name: "", email: "", isActive: true }); setOpen(true);
   }, []);
-  const close = useCallback(() => { if (frozen) { key.current = null; setFrozen(false); } setOpen(false); }, [frozen]);   // FREEZE RULE: Close cancels a frozen try
+  const close = useCallback(() => { keys.current.cancel(); setOpen(false); }, []);   // FREEZE RULE: Close cancels a frozen try
+  useEffect(() => { if (!open_) keys.current.leave(); }, [open_]);   // an answer lost after its window closed locks nothing
   // a supplier just added opens on their own page, ready for its first invoice
   const saveSupplier = useCallback(async () => {
     const name = supplierForm.name.trim();
@@ -103,9 +104,9 @@ export function useSuppliers(t: T) {
     const email = supplierForm.email.trim() || null;
     setBusy(true); setProblem(null);
     try {
-      const id = await withTimeout(db.suppliers.addSupplier(keyNow(), name, email));
-      toast(t("toast.added", { name })); setOpen(false); key.current = null; pick(id);
-    } catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED") key.current = null; else setFrozen(true); } finally { setBusy(false); }
+      const id = await withTimeout(db.suppliers.addSupplier(keys.current.key("supplier"), name, email));
+      toast(t("toast.added", { name })); setOpen(false); keys.current.delete("supplier"); pick(id);
+    } catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED") keys.current.delete("supplier"); else keys.current.failed("supplier", e); } finally { setBusy(false); }
   }, [supplierForm, db, t, toast, load, pick]);
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
@@ -115,7 +116,7 @@ export function useSuppliers(t: T) {
     shown, pick, sort, setSort, search, setSearch, searching: query !== "", due: page?.due ?? null, moneySeen: page?.moneySeen ?? false,
     paging: { loaded: shown.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     // the Add supplier window (suppliers.windows.tsx), the same window a supplier's page opens for Edit
-    supplierWin: { open: open_, supplier: null, origin, close, busy, problem, frozen, form: supplierForm,
+    supplierWin: { open: open_, supplier: null, origin, close, busy, problem, frozen: frozen.length > 0, form: supplierForm,
       setForm: <K extends keyof typeof supplierForm>(k: K, v: (typeof supplierForm)[K]) => { setSupplierForm((f) => ({ ...f, [k]: v })); setProblem(null); },
       save: (removed?: boolean) => { if (!removed) void saveSupplier(); }, owedText: undefined, errorKey },
     openAdd,

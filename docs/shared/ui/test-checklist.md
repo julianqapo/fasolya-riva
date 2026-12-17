@@ -103,6 +103,15 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-17, the Bill after a Send whose answer never came (FREEZE RULE): a real shop PC server on a test database, signed in as
+its waiter, table 5, the connection cut in the middle of a Send. `ui-sweep.js` at 360×600, 375×667, 390×844, 430×932, 768×1024,
+1024×768, 1280×800 and 1440×900 in English, Arabic, Kurdish and Syriac: no fault, after the phone's bar was fixed (Clear beside
+Send crushed the total to one letter a line at 360×600; the buttons now take a row of their own). Tried: Clear frees the
+dishes; a Send saved with its reply lost, sent again, is on the bill once; a refusal (not enough stock) leaves the dishes open;
+a lost payment locks only the Pay window. Found, not changed: on a 360px phone the second dish of a row passes the screen's
+edge by a few pixels, and a red message covers the phone's bar for its 4 seconds. Not checked: dark theme, the same lock on
+the other seven pages on screen (their logic tests pass).
+
 2026-12-13, the big photo window as big as its square photo (owner): `ui-sweep.js` on the staff Bill 12128 (rows and cards,
 the photo window open from each) at 360×600, 390×844, 768×1024, 1024×768, 1180×820, 1366×600 and 1920×1080 in Arabic and
 390×844, 1024×768 in English, and on the customer menu (riva-test) at 360×600, 375×667, 390×844, 768×1024, 1024×768,

@@ -3,96 +3,60 @@
 -- RUNS ON: both
 -- WHAT:    UNIT RULE (owner, 2026-12-16): the units are piece, kilo and litre only. Portion and
 --          tray are removed: every product saved with one becomes piece (a portion is a piece; a
---          tray is counted as a piece). Gram and millilitre are removed: every gram product
---          becomes kilo and every millilitre product litre, with every quantity divided by 1000
---          and every price and cost of one unit multiplied by 1000, so 500 g in stock at 10 a
---          gram is 0.5 kg at 10,000 a kilo: the same amount of the same thing, the same money.
+--          tray is counted as a piece). Gram and millilitre are removed too, but nothing is
+--          converted: no database holds a product in them, and the migration stops with a clear
+--          message if one is ever found (owner, 2026-12-17).
 --          create_product, update_product and fn_receive_lines refuse the four dead units, and
 --          create_product takes piece when no unit is chosen. Piece is whole numbers only,
 --          refused in the database itself (fn_quantity_whole_piece, QUANTITY_WHOLE) on a batch, a
 --          movement and a bill line, whoever sends it. Kilo and litre keep fractions (1.5 kg of
---          rice). The pending online line gets the same guard on the cloud (0367); its waiting lines were scaled first (0365).
+--          rice). The pending online line gets the same guard on the cloud (0367).
 -- WHY:     0.001 of a 150,000 phone billed as 0 and left 9.999 in stock. A counted thing cannot
 --          be sold in fractions; weight and liquid can, in kilo and litre. Seven units made
 --          staff choose between gram and kilo for the same flour.
--- SAFE:    a fractional piece quantity already saved stays until it moves; new fractional writes
---          are refused. Sync pushes skip the new guard, so a row saved on the local server never
---          stops the queue on the cloud. The enum keeps the dead 'portion', 'tray', 'g' and 'ml'
---          values: removing a value means recreating the type and every function that takes it;
---          nothing can write them after this migration, and existing rows are converted below.
---          The gram/millilitre scaling runs with app.correct_batch and app.reconcile on, so the
---          batch triggers recompute what is left and the cost of one unit from the scaled rows
---          and the product total is set once, scaled, never by adding a change. The movement
---          and bill-line lock triggers are dropped for the scaling and put back exactly; a
---          quantity in grams had 3 decimals, so in kilo it keeps gram precision (0.001 kg).
+-- EDITED:  by the owner's exception (2026-12-17), before it ran on the development database or any
+--          shop: it also divided every gram quantity by 1000. That failed on a batch of a removed
+--          supplier (SUPPLIER_REMOVED) and on amounts under 1 gram (rounded to 0 or below zero), and
+--          a shop PC sending its converted stock movements would have stopped its own sync: the cloud
+--          never takes a changed movement ("id collision", apply_sync_batch). 0365, which did the same
+--          for waiting online lines, is gone. Why not repaired: there was nothing to convert.
+-- SAFE:    a product is changed only where its business writes: on the cloud for a cloud business, on
+--          its shop PC for a hybrid one, whose sync then sends the row up. Why: the cloud copy of a
+--          hybrid business is read-only (HYBRID_READ_ONLY), so one hybrid restaurant with one dish in
+--          portions stopped the whole release. Portion and tray become piece with every number as it
+--          is, so stock, bills and money do not change. Two triggers are switched off for that one
+--          UPDATE and on again: trg_product_lock_fields (a used product's unit is locked) and
+--          trg_product_block_on_lockdown (a closed business, or one being moved, refuses every write).
+--          Off and on, never dropped and made again: made again by hand, the lock lost its "skip sync
+--          pushes" condition, and the cloud would have refused the shop PC's converted products.
+--          Sync pushes skip the new guard, so a row saved on the local server never stops the queue on
+--          the cloud. The enum keeps the dead 'portion', 'tray', 'g' and 'ml' values: removing a value
+--          means recreating the type and every function that takes it.
 -- MATCHES: sql/tables/product.sql, sql/rpc/create_product.sql, sql/rpc/update_product.sql,
 --          sql/rpc/fn_receive_lines.sql, sql/triggers/fn_quantity_whole_piece.sql
--- TESTS:   sql_test/attack/112_unit_whole_piece.sql
+-- TESTS:   sql_test/attack/112_unit_whole_piece.sql, sql_test/unit_conversion.sh
 
--- portion/tray become piece; gram/millilitre become kilo/litre with quantities and prices scaled.
--- The lock triggers would refuse these changes on a product or line with stock, a cost or a sale,
--- so they are dropped for this one conversion and put back exactly as they were.
-SET LOCAL app.correct_batch = 'on';
-SET LOCAL app.reconcile = 'on';
+-- a product still counted in gram or millilitre: stop here, change nothing. A removed one is only history and stays.
+DO $$
+DECLARE v_n bigint; v_first text;
+BEGIN
+  SELECT count(*), min(pg_catalog.format('business %s, product %s (%s)', id_business, id, unit)) INTO v_n, v_first
+    FROM public.product WHERE unit IN ('g', 'ml') AND NOT is_deleted;
+  IF v_n > 0 THEN
+    RAISE EXCEPTION '% product(s) are still counted in gram or millilitre, e.g. %. Nothing was changed.', v_n, v_first
+      USING HINT = 'Add each one again in kilo or litre, remove the old one, then update again (UNIT RULE).';
+  END IF;
+END $$;
 
-DROP TRIGGER IF EXISTS trg_product_lock_fields ON public.product;
-DROP TRIGGER IF EXISTS trg_product_finish_movement_immutable ON public.product_finish_movement;
-DROP TRIGGER IF EXISTS trg_reservation_order_lock_fields ON public.reservation_order;
-DROP TRIGGER IF EXISTS trg_product_price_history ON public.product_price;
-
--- movements first, so a batch's item_left is recomputed from scaled movements
-UPDATE public.product_finish_movement m SET quantity = m.quantity / 1000
-  FROM public.product_finish b, public.product p
- WHERE b.id_business = m.id_business AND b.id = m.id_product_finish
-   AND p.id_business = b.id_business AND p.id = b.id_product
-   AND p.unit IN ('g', 'ml');
-
--- bill lines: quantity down, prices up, the line total the same
-UPDATE public.reservation_order o
-   SET quantity = o.quantity / 1000, price_buy = o.price_buy * 1000, price_sell = o.price_sell * 1000
-  FROM public.product p
- WHERE p.id_business = o.id_business AND p.id = o.id_product
-   AND p.unit IN ('g', 'ml');
-
--- batches: item_left and the cost of one unit are recomputed by their triggers from the scaled
--- quantity and movements; total_cost is the paper's total and does not change
-UPDATE public.product_finish b SET quantity = b.quantity / 1000
-  FROM public.product p
- WHERE p.id_business = b.id_business AND p.id = b.id_product
-   AND p.unit IN ('g', 'ml');
-
--- the price of one unit and the kitchen cost of one unit
-UPDATE public.product_price pp SET price = pp.price * 1000
-  FROM public.product p
- WHERE p.id_business = pp.id_business AND p.id = pp.id_product
-   AND p.unit IN ('g', 'ml');
-UPDATE public.product_prep pp SET cost = pp.cost * 1000
-  FROM public.product p
- WHERE p.id_business = pp.id_business AND p.id = pp.id_product
-   AND p.unit IN ('g', 'ml');
-
--- the products themselves, last, so the updates above can still find them by their old unit
-UPDATE public.product SET unit = 'piece' WHERE unit IN ('portion', 'tray');
-UPDATE public.product
-   SET unit = CASE unit WHEN 'g' THEN 'kg'::public.product_unit ELSE 'l'::public.product_unit END,
-       item_left = item_left / 1000,
-       low_stock_limit = low_stock_limit / 1000
- WHERE unit IN ('g', 'ml');
-
-CREATE TRIGGER trg_product_lock_fields BEFORE UPDATE OF unit, is_prepared ON public.product
-  FOR EACH ROW WHEN (OLD.unit IS DISTINCT FROM NEW.unit OR OLD.is_prepared IS DISTINCT FROM NEW.is_prepared)
-  EXECUTE FUNCTION public.fn_product_lock_fields();
-CREATE TRIGGER trg_product_finish_movement_immutable BEFORE UPDATE OR DELETE ON public.product_finish_movement
-  FOR EACH ROW EXECUTE FUNCTION public.fn_raise_immutable();
-CREATE TRIGGER trg_reservation_order_lock_fields BEFORE UPDATE ON public.reservation_order
-  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (OLD.id_reservation IS DISTINCT FROM NEW.id_reservation OR OLD.id_product IS DISTINCT FROM NEW.id_product
-                     OR OLD.quantity IS DISTINCT FROM NEW.quantity OR OLD.price_sell IS DISTINCT FROM NEW.price_sell
-                     OR OLD.price_buy IS DISTINCT FROM NEW.price_buy OR OLD.id_product_finish IS DISTINCT FROM NEW.id_product_finish
-                     OR OLD.id_product_prep IS DISTINCT FROM NEW.id_product_prep OR OLD.parent_order_id IS DISTINCT FROM NEW.parent_order_id)
- ) EXECUTE FUNCTION public.fn_reservation_order_lock_fields();
-CREATE TRIGGER trg_product_price_history AFTER INSERT OR UPDATE ON public.product_price
-  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
-  EXECUTE FUNCTION public.fn_product_price_history();
+-- portion and tray become piece, each where its business writes
+ALTER TABLE public.product DISABLE TRIGGER trg_product_lock_fields;
+ALTER TABLE public.product DISABLE TRIGGER trg_product_block_on_lockdown;
+UPDATE public.product p SET unit = 'piece'
+  FROM public.business b
+ WHERE b.id = p.id_business AND p.unit IN ('portion', 'tray')
+   AND (b.sync_type = 'hybrid') = (COALESCE(pg_catalog.current_setting('app.origin', true), '') = 'local');
+ALTER TABLE public.product ENABLE TRIGGER trg_product_block_on_lockdown;
+ALTER TABLE public.product ENABLE TRIGGER trg_product_lock_fields;
 
 -- sql/rpc/create_product.sql
 CREATE OR REPLACE FUNCTION public.create_product(p_request_key uuid, p_id_menu bigint, p_name jsonb, p_unit public.product_unit)
@@ -153,7 +117,7 @@ BEGIN
   IF p_name IS DISTINCT FROM v_old -> 'name' AND NOT public.fn_name_filled(p_name) THEN
     PERFORM public.fn_raise('NAME_REQUIRED', 'write the name in at least one language', NULL, NULL);
   END IF;
-  -- UNIT RULE (owner, 2026-12-16, 0365): the unit is piece, kilo or litre; portion, tray, gram and
+  -- UNIT RULE (owner, 2026-12-16, 0366): the unit is piece, kilo or litre; portion, tray, gram and
   -- millilitre cannot be set. Keeping the unit a row already has is not setting it, so an old row
   -- can still be renamed or removed.
   IF p_unit IN ('portion', 'tray', 'g', 'ml') AND p_unit::text IS DISTINCT FROM v_old ->> 'unit' THEN
@@ -220,7 +184,7 @@ BEGIN
       IF v_bad THEN
         PERFORM public.fn_raise('INVALID_VALUE', pg_catalog.format('line %s: a new product needs its section and unit', i), 'invoice', p_id_invoice);
       END IF;
-      -- UNIT RULE (owner, 2026-12-16, 0365): the unit is piece, kilo or litre; portion, tray, gram
+      -- UNIT RULE (owner, 2026-12-16, 0366): the unit is piece, kilo or litre; portion, tray, gram
       -- and millilitre cannot be made here either
       IF v_u IN ('portion', 'tray', 'g', 'ml') THEN
         PERFORM public.fn_raise('INVALID_VALUE', pg_catalog.format('line %s: the unit is piece, kilo or litre', i), 'invoice', p_id_invoice);

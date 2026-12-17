@@ -153,12 +153,15 @@ kitchen, what was paid, what is left, and closing it.
   A discount set again forgets the key of an earlier Remove whose reply was lost (as the Supplier page does). Why: removing the
   new discount answered that first result and left it on the bill. Example: 10% removed (reply lost), set again, then Remove
   said "Discount removed" while its reservation_discount row (value 10) stayed on the bill.
-- After a save fails, its fields freeze (FREEZE RULE, owner, 2026-12-16; sql/RULES.md): "Try again"
-  sends the exact same request with the same key, and the fields cannot be changed. A failed Send
-  freezes the dishes under "Not sent yet" the same way; Clear cancels and starts fresh with a new
-  key. Why: the key does not carry the typed values, so a value changed after a lost reply and
-  retried was answered with the first try's result: the screen said "saved" and the change was
-  never saved.
+- After a save whose answer is not known (no connection, no answer in time), that save's own fields lock (FREEZE RULE, owner,
+  2026-12-16; sql/RULES.md): saving again sends the exact same request with the same key. A Send locks the dishes under "Not
+  sent yet" the same way; **Clear**, beside Send (on the phone also in the bar at the bottom), takes them off and starts fresh
+  with a new key. Why: the key does not carry the typed values, so a value changed after a lost reply and retried was answered
+  with the first try's result: the screen said "saved" and the change was never saved.
+  Nothing else locks (owner, 2026-12-17): a payment depends only on what is on the bill. Before, two coffees whose Send failed
+  locked Pay, Discount, Move and Close bill too, so table 4 could not pay for the dinner it had eaten; and on a phone Clear sat
+  inside the locked sheet, so the waiter had to reload the app. A save the database refused ("not enough stock", the bill closed
+  meanwhile) saved nothing, so nothing locks and the waiter corrects it.
 - A key is kept until its action is saved, also when its window is closed and opened again, and after any failed try the
   bill is read again (2026-12-11, `bill.pay-again.test.ts`). Why: opening Pay made a new key, and the window still showed
   what was left before. Example: reservation.final_total 50,000; reservation_transaction.amount 20,000 is saved but its

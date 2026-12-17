@@ -66,7 +66,7 @@ export function CartWindow({ t, language, s, touch }: P) {
     <Modal frozen={s.frozen} help={null} open={id !== null} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={p ? pickText(p.name, language) : ""} icon={Receipt} context={t("not_sent")}
       closeLabel={t("close")} origin={s.origin}
       footer={<div className={styles.actions}>
-        <Button variant="quietDanger" touch={touch} data-help="cart-remove" onClick={() => { if (l) s.addToCart(l.idProduct, -l.quantity); s.done(); }}>
+        <Button variant="quietDanger" touch={touch} data-help="cart-remove" disabled={s.sendFrozen} onClick={() => { if (l) s.addToCart(l.idProduct, -l.quantity); s.done(); }}>
           <Icon icon={Trash2} />{t("remove")}</Button>
         <Button variant="primary" touch={touch} data-help="obvious" onClick={s.done}>{t("done")}</Button>
       </div>}>

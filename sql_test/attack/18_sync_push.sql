@@ -170,5 +170,38 @@ SELECT is(coalesce(current_setting('app.sync_clock_skew', true), ''), '', 'Q12 t
 SELECT ok(prosrc LIKE '%app.sync_clock_skew%', 'Q12 fn_order_status_push judges a synced step late on the PC''s clock')
   FROM pg_proc WHERE proname = 'fn_order_status_push';
 
+-- Q13 (0368): a product and a menu section are saved as the shop PC sends them. Why: their CHECKs call functions the sync role
+-- could not run, so every such row was refused, and product.item_left changes with every stock sale: the shop's sync stopped at
+-- its first one. Fails before 0368
+SELECT is((atk.val(atk.server(901, 'sync', atk.pc('new')), format('SELECT public.apply_sync_batch(%L)', jsonb_build_array(
+    jsonb_build_object('queue_id', 4, 'table_name', 'product', 'op', 'upsert', 'payload',
+      (SELECT to_jsonb(p) || '{"unit": "kg", "description": {"en": "cold"}}' FROM public.product p WHERE p.id_business = 901 AND p.id = 5000)),
+    jsonb_build_object('queue_id', 5, 'table_name', 'menu', 'op', 'upsert', 'payload',
+      (SELECT to_jsonb(m) FROM public.menu m WHERE m.id_business = 901 AND m.id = 5000)))::text))
+           ->> 'applied')::int, 2, 'Q13 the shop PC''s product and menu section are saved');
+SELECT is((SELECT unit || ' ' || (description ->> 'en') FROM public.product WHERE id_business = 901 AND id = 5000), 'kg cold',
+  'Q13 also the unit of a product with stock and sales: the unit lock is for people, never for the sync');
+
+-- Q14 guard: the sync role may run every function a synced table's CHECK calls, so a new CHECK cannot stop every shop's sync
+SELECT is((SELECT coalesce(string_agg(DISTINCT c.relname || ': ' || p.proname, ', '), 'none')
+             FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid
+             JOIN pg_depend d ON d.classid = 'pg_constraint'::regclass AND d.objid = k.oid AND d.refclassid = 'pg_proc'::regclass
+             JOIN pg_proc p ON p.oid = d.refobjid
+            WHERE k.contype = 'c' AND EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'trg_' || c.relname || '_mirror_guard')
+              AND NOT has_function_privilege('fasolya_sync_apply', p.oid, 'EXECUTE')),
+  'none', 'Q14 guard: the sync role may run every CHECK''s function on a synced table');
+
+-- Q15 guard: every trigger of a synced table skips a sync push, but the ones listed with their reason. Why: 0366 made
+-- trg_product_lock_fields again without that condition, so the cloud would have refused a product the shop PC had changed
+SELECT is((SELECT coalesce(string_agg(t.tgname, ', ' ORDER BY t.tgname), 'none')
+             FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
+            WHERE NOT t.tgisinternal AND pg_get_triggerdef(t.oid) NOT LIKE '%app.sync_push%'
+              AND EXISTS (SELECT 1 FROM pg_trigger g WHERE g.tgrelid = c.oid AND g.tgname = 'trg_' || c.relname || '_mirror_guard')
+              AND NOT (t.tgname = 'trg_' || c.relname || '_immutable')   -- append-only: a push never updates these rows (ON CONFLICT DO NOTHING)
+              AND t.tgname <> ALL (ARRAY[
+                'trg_order_status_push', 'trg_reservation_transaction_debt_confirmation',       -- the cloud itself tells or asks the customer (PUSH RULE, DEBT CONFIRMATION RULE)
+                'trg_reservation_discharge_joins', 'trg_reservation_clear_bill_request'])),
+  'none', 'Q15 guard: no other trigger of a synced table runs for a sync push');
+
 SELECT * FROM finish();
 ROLLBACK;

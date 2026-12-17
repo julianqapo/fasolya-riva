@@ -36,3 +36,14 @@ test("a request with no answer is told to onNoAnswer's listeners (OFFLINE and TI
   toDbError({ message: "network error" });
   assert.equal(heard, 2, "stopped listening");
 });
+
+test("only the database's own refusal proves that nothing was saved (FREEZE RULE)", () => {
+  const detail = (code: string) => JSON.stringify({ code, table: null, id: null });
+  assert.equal(toDbError({ code: "23514", message: "x", details: detail("INSUFFICIENT_STOCK") }).refused, true, "fn_raise");
+  // the shop PC's own answers carry their code in the same detail (shop-pc/server/src/tablets/server.ts: appError)
+  for (const code of ["DATABASE_BUSY", "DATABASE_AWAY", "CLOUD_UNREACHABLE", "UNKNOWN"])
+    assert.equal(toDbError({ code, message: "x", details: detail(code) }).refused, false, code);
+  assert.equal(toDbError({ code: "57014", message: "canceling statement due to statement timeout" }).refused, false);
+  assert.equal(toDbError({ code: "23514", message: "violates check constraint", details: "Failing row contains (1)" }).refused, false, "a failure nobody foresaw");
+  assert.equal(toDbError({ message: "TypeError: Failed to fetch" }).refused, false);
+});

@@ -190,7 +190,7 @@ race "remove a section while a product is added to it: never a product in a remo
 "${P[@]}" -c "CREATE FUNCTION atk.exec(p_sql text) RETURNS text LANGUAGE plpgsql AS \$f\$ BEGIN EXECUTE p_sql; RETURN 'saved'; END \$f\$" >/dev/null
 S19=$("${P[@]}" -c "SELECT atk.val($OWN901, \$\$SELECT public.create_menu(gen_random_uuid(), '{\"en\":\"Race grill\",\"ar\":\"\",\"syr\":\"\",\"ku\":\"\"}')\$\$) ->> 'id'")
 race "a product inserted while its section is removed, both straight in the tables: one refused" \
-  "atk.exec('INSERT INTO public.product (id_business, id_menu, name, unit, is_prepared) VALUES (901, $S19, ''{\"en\":\"Race steak\",\"ar\":\"\",\"syr\":\"\",\"ku\":\"\"}'', ''portion'', true)')" \
+  "atk.exec('INSERT INTO public.product (id_business, id_menu, name, unit, is_prepared) VALUES (901, $S19, ''{\"en\":\"Race steak\",\"ar\":\"\",\"syr\":\"\",\"ku\":\"\"}'', ''piece'', true)')" \
   "atk.exec('UPDATE public.menu SET is_deleted = true, deleted_at = now() WHERE id_business = 901 AND id = $S19')" \
   "SELECT NOT EXISTS (SELECT 1 FROM public.menu m JOIN public.product p ON p.id_business = m.id_business AND p.id_menu = m.id
       WHERE m.id_business = 901 AND m.id = $S19 AND m.is_deleted AND NOT p.is_deleted)"

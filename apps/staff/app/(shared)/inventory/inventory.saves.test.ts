@@ -40,7 +40,7 @@ test("every code the stock functions answer has its own words, never 'Something 
 });
 
 test("a window cannot close while it saves", () => {
-  assert.match(logic, /const close = useCallback\(\(\) => \{ if \(!busy\) setWin\(null\); \}, \[busy\]\);/);
+  assert.match(logic, /const close = useCallback\(\(\) => \{ if \(!busy\) \{ keys\.current\.cancel\(\); setWin\(null\); \} \}, \[busy\]\);/);
 });
 
 test("the window shows the batch as the page has it now, and 'already saved' forgets the number typed", () => {

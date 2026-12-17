@@ -9,7 +9,13 @@ export function toDbError(e: SupabaseFailure): DbError {
   if (!e) return new DbError("UNKNOWN");
   try {
     const detail = e.details ? JSON.parse(e.details) as { code?: unknown } : null;
-    if (detail && typeof detail.code === "string") return new DbError(detail.code, e.message);
+    if (detail && typeof detail.code === "string") {
+      const err = new DbError(detail.code, e.message);
+      // fn_raise's own SQLSTATE (check_violation): the database refused and undid the call. The shop PC's own answers come in the
+      // same shape with their code here too ("its database is busy", "the cloud cannot be reached"), and those prove nothing
+      err.refused = e.code === "23514";
+      return err;
+    }
   } catch { /* a detail that is not ours */ }
   // our own code without a detail: the shop PC's answer when it has no internet, or at its closed emergency door
   if (/^[A-Z]+(_[A-Z]+)+$/.test(e.code ?? "")) return new DbError(e.code!, e.message);

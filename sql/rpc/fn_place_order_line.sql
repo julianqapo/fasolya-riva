@@ -18,8 +18,8 @@
 -- CHECKS:    an app line already made is returned as it is, even one staff cancelled (repeated approval, the shop PC's
 --            APPROVAL CHECK: 0265; replaced 0218, where a cancelled one did not count); bill in this business
 --            (NOT_FOUND) and open (BILL_CLOSED); gift receiver's bill open (BILL_CLOSED); quantity > 0
---            (NEGATIVE_VALUE; a fraction is allowed for every unit, including piece, portion and
---            tray — checking a counted item is the business's job, owner 2026-11-24, product.unit);
+--            (NEGATIVE_VALUE; a piece in a fraction is refused by the table: QUANTITY_WHOLE, UNIT RULE,
+--            owner 2026-12-16, product.unit; kilo and litre keep fractions);
 --            product active (PRODUCT_UNAVAILABLE); a price (PRICE_MISSING); a prepared
 --            product has a cost (COST_MISSING); enough stock (INSUFFICIENT_STOCK); a quantity with at most 3 decimals
 --            (QUANTITY_DECIMALS) and a line worth at most 10^15 (NUMBER_TOO_BIG): NUMBER LIMIT RULE, 0144

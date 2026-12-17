@@ -109,11 +109,12 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   and the next tap is a new action with a new key. Why: the second of two equal actions was lost while the screen said it
   was saved. Example: 2 kg of rice damaged (product_finish_movement.quantity) is saved at noon, its reply lost and the window closed; 2 kg more damaged in the evening was answered "saved" and product_finish.item_left went down only once.
 
-- After a save fails, its fields freeze (FREEZE RULE, owner, 2026-12-16; sql/RULES.md): "Try again"
-  sends the exact same request with the same key, and the fields cannot be changed. To change
-  anything, staff close the window (cancel) and start fresh with a new key. Why: the key does not
-  carry the typed values, so a value changed after a lost reply and retried was answered with the
-  first try's result: the screen said "saved" and the change was never saved.
+- After a save whose answer is not known (no connection, no answer in time), its window's fields lock (FREEZE RULE, owner,
+  2026-12-16; sql/RULES.md): saving again sends the exact same request with the same key; to change anything, staff close the
+  window (cancel) and start fresh with a new key. A save the database refused saved nothing, so its fields stay open: staff
+  correct what the message names and save again (owner, 2026-12-17). Why: the key does not carry the typed values, so a value
+  changed after a lost reply and retried was answered with the first try's result: the screen said "saved" and the change was
+  never saved; and locked after a plain refusal, a 14-line invoice with one wrong quantity had to be typed again.
 ## Each device
 Large screen: products beside the batches (2 : 3); tablet: 1 : 1; each part scrolls inside itself and folds to a strip.
 Phone: the products, then the product with Back (the shared `BackLink`, naming the page: "← Inventory"), each level sliding in; Made batch beside the `?` at the touch size, with its 48px touch that does not show (owner, 2026-12-09: drawn as a desktop button, 30px with no touch area, a cook aiming at it opened help). Stock out, Correct and Delete look 36px on a tablet and a phone, as every touch button does (drawn 40px, they looked bigger than every other page's buttons). Every

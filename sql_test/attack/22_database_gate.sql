@@ -313,15 +313,15 @@ SELECT is(pg_temp.direct(format($$INSERT INTO public.product (id_business, id_me
 SELECT is(pg_temp.direct($$UPDATE public.menu SET is_deleted = true, deleted_at = now() WHERE id_business = 902 AND id = 5000$$),
   'SECTION_NOT_EMPTY', 'T30 the clinic''s section too (its own products, same ids as 903''s)');
 SELECT (atk.val(atk.owner(903), $$SELECT public.create_menu(gen_random_uuid(), '{"en":"Grill","ar":"","syr":"","ku":""}')$$) ->> 'id')::bigint AS t30grill \gset
-SELECT (atk.val(atk.owner(903), format($$SELECT public.create_product(gen_random_uuid(), %s, '{"en":"Steak","ar":"","syr":"","ku":""}', 'portion')$$, :t30grill)) ->> 'id')::bigint AS t30steak \gset
-SELECT atk.allowed(atk.owner(903), format($$SELECT public.update_product(%s, %s, '{"en":"Steak","ar":"","syr":"","ku":""}', 'portion', true, true, true)$$, :t30steak, :t30grill),
+SELECT (atk.val(atk.owner(903), format($$SELECT public.create_product(gen_random_uuid(), %s, '{"en":"Steak","ar":"","syr":"","ku":""}', 'piece')$$, :t30grill)) ->> 'id')::bigint AS t30steak \gset
+SELECT atk.allowed(atk.owner(903), format($$SELECT public.update_product(%s, %s, '{"en":"Steak","ar":"","syr":"","ku":""}', 'piece', true, true, true)$$, :t30steak, :t30grill),
   'T30 allowed: its last product removed first');
 SELECT atk.allowed(atk.owner(903), format($$SELECT public.update_menu(%s, '{"en":"Grill","ar":"","syr":"","ku":""}', true)$$, :t30grill),
   'T30 allowed: then the section');
 -- 901's section was removed before 0123 with its products still in it (T23): they can still be changed and removed there
-SELECT atk.allowed(atk.owner(901), $$SELECT public.update_product(5001, 5000, '{"en":"Dish","ar":"-","syr":"-","ku":"-"}', 'portion', true, false, false)$$,
+SELECT atk.allowed(atk.owner(901), $$SELECT public.update_product(5001, 5000, '{"en":"Dish","ar":"-","syr":"-","ku":"-"}', 'piece', true, false, false)$$,
   'T30 allowed: a product left in a section removed before 0123 is still changed (taken off sale)');
-SELECT atk.allowed(atk.owner(901), $$SELECT public.update_product(5001, 5000, '{"en":"Dish","ar":"-","syr":"-","ku":"-"}', 'portion', true, false, true)$$,
+SELECT atk.allowed(atk.owner(901), $$SELECT public.update_product(5001, 5000, '{"en":"Dish","ar":"-","syr":"-","ku":"-"}', 'piece', true, false, true)$$,
   'T30 allowed: and removed');
 SELECT is(pg_temp.direct($$INSERT INTO public.menu (id_business, name) VALUES (901, '{"en":"Gone","ar":"","syr":"","ku":""}')$$), 'saved',
   'T30 allowed: a new section in the same business');
@@ -335,7 +335,7 @@ SELECT atk.refused(atk.owner(903), $$SELECT public.update_menu(5000, '{"en":"","
   'NAME_REQUIRED', 'T31 a section renamed to nothing');
 SELECT atk.refused(atk.owner(903), $$SELECT public.create_product(gen_random_uuid(), 5000, '{"en":"","ar":"","syr":"","ku":""}', 'piece')$$,
   'NAME_REQUIRED', 'T31 a product with four empty names');
-SELECT atk.refused(atk.owner(903), $$SELECT public.update_product(5001, 5000, '{"en":" ","ar":"","syr":"","ku":""}', 'portion', true, true, false)$$,
+SELECT atk.refused(atk.owner(903), $$SELECT public.update_product(5001, 5000, '{"en":" ","ar":"","syr":"","ku":""}', 'piece', true, true, false)$$,
   'NAME_REQUIRED', 'T31 a product renamed to a space');
 SELECT atk.refused(atk.staff(903, 5003), $$SELECT public.create_product(gen_random_uuid(), 5000, '{"en":"","ar":"","syr":"","ku":""}', 'piece')$$,
   'NAME_REQUIRED', 'T31 the same by staff with every permission');

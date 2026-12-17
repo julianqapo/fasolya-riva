@@ -19,7 +19,9 @@ test("going to Kinds and back keeps the typed expense and its own request key", 
   const there = l.slice(l.indexOf("const kindsFromExpense"), l.indexOf("const backToExpense"));
   const back = l.slice(l.indexOf("const backToExpense"), l.indexOf("const run = useCallback"));
   assert.doesNotMatch(there, /setForm\(/, "the typed expense is not reset");
-  assert.doesNotMatch(there + back, /keys\.current/, "the way there and back touches no key, so Try again saves the expense once");
+  assert.doesNotMatch(there, /keys\.current/, "the way there touches no key, so Try again saves the expense once");
+  // the way back only cancels a kind whose answer was lost, as closing Kinds does, so it never locks the expense (FREEZE RULE)
+  assert.deepEqual([...back.matchAll(/keys\.current\.[^;]*;/g)].map((m) => m[0]), ['keys.current.cancel((w) => w === "kind");']);
   assert.match(l, /addExpense\(keyFor\("expense"\)/, "the expense has its own key");
   assert.match(l, /addType\(keyFor\("kind"\)/, "a kind added has another");
 });

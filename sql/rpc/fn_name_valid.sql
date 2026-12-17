@@ -17,7 +17,7 @@
 -- CHECKS:    none
 -- CALLED BY: create_menu, update_menu, create_product, update_product; the CHECKs menu_name_valid_check and
 --            product_name_valid_check.
--- ACCESS:    internal. SET search_path = ''.
+-- ACCESS:    internal, and fasolya_sync_apply (the CHECKs, as a shop PC's rows are saved; 0368). SET search_path = ''.
 -- ERRORS:    none.
 
 CREATE FUNCTION public.fn_name_valid(p_name jsonb)
@@ -33,3 +33,5 @@ AS $$
 $$;
 ALTER FUNCTION public.fn_name_valid(jsonb) OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_name_valid(jsonb) FROM PUBLIC;
+-- a CHECK runs its function as whoever saves the row, so the shop PCs' rows (apply_sync_batch) need it too (0368)
+GRANT EXECUTE ON FUNCTION public.fn_name_valid(jsonb) TO fasolya_sync_apply;

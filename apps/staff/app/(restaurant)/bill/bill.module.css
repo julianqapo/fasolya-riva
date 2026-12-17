@@ -120,13 +120,17 @@ div.dishTap { cursor: default; }
 .chipsPhone .chip { min-height: 36px; padding: 8px 16px; font-size: 14px; }
 .chipsPhone .chip:not(.chipOn) { background: var(--bg-card); }   /* the row sits on the page colour, so a grey chip would vanish into it */
 /* the bill's bar shows the total, so it is a card of its own (the shared bar has none: AppShell.module.css) */
-.phoneBar { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 16px;
+.phoneBar { width: 100%; padding: 8px; border-radius: 16px;
   background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-3); }
-.phoneBarOpen { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: transparent; color: var(--text-primary);
+/* the total and the buttons share one row while the total keeps 112px; with Clear too, the buttons take a row of their own */
+.phoneBarRow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.phoneBarDo { flex: none; max-width: 100%; margin-inline-start: auto; display: flex; align-items: center; gap: 12px; }
+.phoneBarOpen { flex: 1 1 112px; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: transparent; color: var(--text-primary);
   font: inherit; text-align: start; cursor: pointer; }
 .phoneBarOpen b { display: block; font-size: 15px; font-weight: 600; }
 .count { flex: none; min-width: 26px; height: 22px; padding-inline: 4px; border-radius: 6px; display: grid; place-items: center; background: var(--accent-primary);
   color: var(--on-accent-primary); font-size: 12px; font-weight: 500; }
+.clear { flex: none; display: inline-flex; }   /* Clear beside Send, while a Send's answer is not known */
 .sheet { display: flex; flex-direction: column; margin: -20px -20px -20px; }
 .sheet .lines { overflow: visible; }
 
@@ -168,7 +172,8 @@ div.dishTap { cursor: default; }
 .stepper { flex: none; display: flex; align-items: center; gap: 8px; }
 .step { width: 36px; height: 36px; border-radius: 18px; border: 0; background: var(--bg-canvas); color: var(--accent-primary-text);
   display: grid; place-items: center; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }
-.step:active { transform: scale(0.92); }
+.step:active:not(:disabled) { transform: scale(0.92); }
+.step:disabled { opacity: 0.45; cursor: not-allowed; }
 .stepValue { min-width: 24px; text-align: center; font-weight: 600; }
 /* on a card and a bill line: 28px circles in a 44px row, each with an invisible 44px touch area (rule 21) */
 .stepperSmall { gap: 8px; font-size: 14px; }

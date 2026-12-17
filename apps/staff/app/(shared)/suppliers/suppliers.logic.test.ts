@@ -14,7 +14,7 @@ test("a tap opens the supplier's own page, its id in the query (the staff app is
 });
 
 test("a supplier just added opens its page only once the database saved it", () => {
-  assert.match(src, /toast\(t\("toast\.added", \{ name \}\)\); setOpen\(false\); key\.current = null; pick\(id\);/);
+  assert.match(src, /toast\(t\("toast\.added", \{ name \}\)\); setOpen\(false\); keys\.current\.delete\("supplier"\); pick\(id\);/);
 });
 
 test("the search is sent to the database, never filtered on the screen", () => {

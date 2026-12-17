@@ -34,13 +34,13 @@
 --   -id_invoice (nullable. required when source='purchase', NULL when source='production')
 --     Type: bigint.
 --     Never changes after saving (trg_product_finish_lock_fields).
---   -quantity      (NUMERIC(14,3), > 0, in Product.unit. A fraction is allowed for every unit,
---                  including piece, portion and tray (owner, 2026-11-24, product.unit).
+--   -quantity      (NUMERIC(14,3), > 0, in Product.unit. Kilo and litre keep fractions; a piece is
+--                  a whole number, else QUANTITY_WHOLE (UNIT RULE, owner 2026-12-16, product.unit).
 --                  batch size as received. Changed only by correct_batch
 --                   (trg_product_finish_lock_fields, BATCH CORRECTION RULE))
 --     Why decimal: stock such as chickpeas or oil is bought and used in fractions
 --     (12.5 kg, 0.75 l), and end-of-day consumption is an estimate like 2.5 kg.
---     The same decimal is allowed for a piece, portion or tray (owner, 2026-11-24).
+--     (Replaced owner 2026-11-24: a fraction was allowed for a piece too.)
 --   -item_left     (NUMERIC(14,3) cache, in Product.unit. NEVER written by the app.
 --                   truth = quantity − SUM(product_finish_movement.quantity)
 --                           WHERE id_product_finish = this.
@@ -97,6 +97,8 @@
 --                                       → triggers/fn_removed_supplier_stock_frozen.sql (SUPPLIER_REMOVED, 0348)
 --   trg_product_finish_item_left_insert / _delete / _update  AFTER … → triggers/fn_product_apply_item_left.sql
 --   trg_product_finish_invoice_insert / _delete / _update     AFTER … → triggers/fn_invoice_apply_stock.sql (A, C)
+--   trg_product_finish_quantity_whole  BEFORE INSERT / UPDATE OF quantity, skips sync pushes
+--                                       → triggers/fn_quantity_whole_piece.sql (a piece is a whole number: QUANTITY_WHOLE, UNIT RULE, 0366)
 --   trg_product_finish_not_prepared  BEFORE INSERT → triggers/fn_product_finish_not_prepared.sql: no stock for a dish cooked
 --                               to order (DATABASE IS THE GATE RULE, 0068)
 -- FUNCTIONS:     rpc/receive_stock.sql, rpc/correct_batch.sql, rpc/delete_unused_batch.sql,

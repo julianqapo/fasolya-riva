@@ -45,7 +45,7 @@ SELECT atk.bought(atk.owner(901), 5000, '{"en":"Tea","ar":"-","syr":"-","ku":"-"
 SELECT atk.allowed(atk.owner(901), format('SELECT public.set_low_stock_limit(%s, 3)', :tea), 'LS10 setup: 3 for the tea');
 SELECT atk.allowed(atk.owner(901), format($$SELECT public.update_product(%s, 5000, '{"en":"Black tea","ar":"-","syr":"-","ku":"-"}', 'piece', false, true, false)$$, :tea), 'LS10 renamed');
 SELECT is((SELECT low_stock_limit FROM public.product WHERE id_business = 901 AND id = :tea), 3.000, 'LS10 kept');
-SELECT atk.allowed(atk.owner(901), format($$SELECT public.update_product(%s, 5000, '{"en":"Black tea","ar":"-","syr":"-","ku":"-"}', 'portion', true, true, false)$$, :tea), 'LS10 made in the kitchen now');
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.update_product(%s, 5000, '{"en":"Black tea","ar":"-","syr":"-","ku":"-"}', 'piece', true, true, false)$$, :tea), 'LS10 made in the kitchen now');
 SELECT is((SELECT low_stock_limit FROM public.product WHERE id_business = 901 AND id = :tea), NULL, 'LS10 gone');
 -- LS11 what is left and Low come from the batches, never the product.item_left cache (0362): a cache that drifted
 -- (here written straight into the table, as a missed trigger would leave it) changes nothing Inventory answers

@@ -24,7 +24,10 @@ test("with a debt or write-off, the typed payment is saved first, then the bill 
 
 test("the payment Close saves carries Save payment's own key, so Try again never pays twice", () => {
   assert.match(close, /db\.bills\.pay\(keyFor\("pay"\)/);
-  assert.match(close, /fail\(e, keys\.current\.has\("pay"\) \? "pay" : "close"\)/, "a failed payment keeps its key for Try again");
+  // the save that failed, by name: the payment saved first, or the close. Before (2026-12-17) a close refused while an older payment's
+  // key was still kept was taken for that payment's refusal
+  assert.match(close, /let step = "close";[\s\S]*step = "pay";\s*await withTimeout\(db\.bills\.pay\([\s\S]*keys\.current\.delete\("pay"\); step = "close";[\s\S]*fail\(e, step\);/,
+    "a failed payment keeps its key for Try again");
 });
 
 test("only a payment that covers part of what is left is still refused with SAVE_PAYMENT_FIRST", () => {

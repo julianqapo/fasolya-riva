@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { beforeTheSave, errorCode, withTimeout } from "@fasolya/services/errors";
 import { coverIn, leftToPay, toBase, type BillDebts, type BillDetail, type BillLine, type BillMoney, type Currency, type DebtPart, type DebtRequest, type Payment, type PaymentMethod,
   type Place, type Settle } from "@fasolya/services/bills";
 import type { MenuData, MenuProduct } from "@fasolya/services/menu";
@@ -131,9 +131,10 @@ export function useBill(t: T, language: string) {
   // database counts it as the first try, so the save says so (SAVED_WITH_EARLIER) and the next tap is new (2026-12-15).
   // Example: Ali pays 20,000 in cash, the reply is lost and Pay is closed; Sara then pays 20,000 in cash too: before, the screen
   // said "Payment saved" and reservation.paid stayed 20,000 for 40,000 handed over
-  const keys = useRef(new RequestKeys());
+  // FREEZE RULE: the saves whose answer is not known, whose fields stay as sent; Try again sends the same, Close starts fresh
+  const [frozen, setFrozen] = useState<readonly string[]>([]);
+  const keys = useRef(new RequestKeys(setFrozen));
   const keyFor = (what: string) => keys.current.key(what);
-  const [frozen, setFrozen] = useState(false);   // FREEZE RULE (owner, 2026-12-16): a failed save froze the fields; Try again sends the same request, Close cancels with a fresh key
 
   // the bill's id is in the address (/bill/?id=12); read in the browser, since the staff app is plain files
   useEffect(() => {
@@ -193,11 +194,12 @@ export function useBill(t: T, language: string) {
     }
     if (w.kind === "money") setNote("");
   }, [win, menu, loadMenu, bill, base, left]);
-  const close = useCallback(() => { keys.current.cancel((w) => w !== "send"); setFrozen(keys.current.frozen()); fromSheet.current = false; setWin(null); }, []);   // FREEZE RULE: Close cancels the window's frozen try; the cart's Send is cancelled by clearing the cart
+  const close = useCallback(() => { keys.current.cancel((w) => w !== "send"); fromSheet.current = false; setWin(null); }, []);   // FREEZE RULE: Close cancels the window's frozen try; the cart's Send is cancelled by clearing the cart
   // a key still kept as its window closes belongs to a try left behind; Send has no window: its dishes cleared leave it
   useEffect(() => { if (!win) keys.current.leave((w) => w !== "send"); }, [win]);
   useEffect(() => { if (cart.length === 0) keys.current.leave((w) => w === "send"); }, [cart]);
-  const done = useCallback(() => { setWin(fromSheet.current ? { kind: "sheet" } : null); fromSheet.current = false; }, []);
+  // Back from a window, or its save done: as Close, it cancels that window's frozen try (a saved one is forgotten already)
+  const done = useCallback(() => { keys.current.cancel((w) => w !== "send"); setWin(fromSheet.current ? { kind: "sheet" } : null); fromSheet.current = false; }, []);
   /** A code's words; COST_MISSING names the dishes when the menu shows which ones have no kitchen cost. */
   const words = (code: string, names: string | null) =>
     code === "COST_MISSING" && names ? t("error.COST_MISSING_named", { name: names }) : t(errorKey(code));
@@ -206,13 +208,13 @@ export function useBill(t: T, language: string) {
     // any failure: the bill is read again, since a lost reply may have been saved. Why: the window kept "50,000 left" after
     // reservation_transaction.amount 20,000 was saved, so the cashier typed it again
     void load(true).catch(() => undefined);
-    if (c !== "REQUEST_KEY_REUSED") { if (what) keys.current.freeze(what); setFrozen(keys.current.frozen()); return; }   // FREEZE RULE: the fields/cart stay as sent; Try again same request, cancel fresh key
+    // FREEZE RULE: refused, what was typed can be corrected; no answer, that save's own fields stay as sent
+    if (c !== "REQUEST_KEY_REUSED") { if (what) keys.current.failed(what, e); return; }
     // the first try was saved: what was typed since is not sent again by the next tap (it would be saved twice); the
     // dishes waiting are cleared and the payment's amount goes back to what is due now, shown on the reloaded bill
     if (what) keys.current.delete(what);
     if (what === "send") setCart([]);
     if (what === "pay") { setPayAuto(true); setExtraWay(null); setBack(""); }
-    setFrozen(keys.current.frozen());
   };
 
   // ── "Wants bill" and Move (the phone has them here; the Floor's details column on a tablet and a large screen) ──
@@ -269,16 +271,16 @@ export function useBill(t: T, language: string) {
     return menu.products.filter((p) => p.onSale && (section === null || p.idMenu === section)
       && (!q || pickText(p.name, language).toLowerCase().includes(q)));
   }, [menu, section, search, language]);
-  // FREEZE RULE: a failed Send froze the cart; it changes only by clearing it (cancel, fresh key) or Send again as it is
-  const clearCart = useCallback(() => { keys.current.cancel((w) => w === "send"); setFrozen(keys.current.frozen()); setCart([]); setProblem(null); }, []);
-  const addToCart = useCallback((idProduct: number, step = 1) => { if (keys.current.frozen()) return; setCart((c) => {
+  // FREEZE RULE: a Send whose answer is not known froze the dishes; they change only by Clear (cancel, fresh key) or Send again as they are
+  const clearCart = useCallback(() => { keys.current.cancel((w) => w === "send"); setCart([]); setProblem(null); }, []);
+  const addToCart = useCallback((idProduct: number, step = 1) => { if (keys.current.frozen("send")) return; setCart((c) => {
     const i = c.findIndex((l) => l.idProduct === idProduct);
     if (i < 0) return step > 0 ? [...c, { idProduct, quantity: step, note: "" }] : c;
     const q = c[i].quantity + step;
     return q <= 0 ? c.filter((_, j) => j !== i) : c.map((l, j) => (j === i ? { ...l, quantity: q } : l));
   }); }, []);
   const setCartNote = useCallback((idProduct: number, text: string) => {
-    if (keys.current.frozen()) return;   // FREEZE RULE: the note sent is the note kept
+    if (keys.current.frozen("send")) return;   // FREEZE RULE: the note sent is the note kept
     setCart((c) => c.map((l) => (l.idProduct === idProduct ? { ...l, note: text } : l)));
   }, []);
   const cartTotal = useMemo(() => roundMoney(cart.reduce((s, l) => s + (menu?.products.find((p) => p.id === l.idProduct)?.price ?? 0) * l.quantity, 0)), [cart, menu]);
@@ -289,7 +291,7 @@ export function useBill(t: T, language: string) {
     const again = keys.current.left("send");
     try {
       await withTimeout(db.bills.send(keyFor("send"), bill.id, cart.map((l) => ({ idProduct: l.idProduct, quantity: l.quantity, note: l.note }))));
-      keys.current.delete("send"); setFrozen(keys.current.frozen());
+      keys.current.delete("send");
       // counted as the earlier Send: the dishes stay under "Not sent yet", so Send sends them as new ones if they are
       if (again) { if (win?.kind === "sheet") setProblem("SAVED_WITH_EARLIER"); else toast(t(errorKey("SAVED_WITH_EARLIER")), "danger"); await load(true); return; }
       toast(t("toast.sent", { n: cart.reduce((s, l) => s + l.quantity, 0) }));
@@ -555,6 +557,7 @@ export function useBill(t: T, language: string) {
     if (typedCounts > 0 && customer === "new" && (customers ?? []).some((c) => c.name.trim().toLowerCase() === typed)) return setProblem("CUSTOMER_NAME_TAKEN");
     if (writeOffAmount > 0 && !note.trim()) return setProblem("NOTE_REQUIRED");
     setBusy(true);
+    let step = "close";   // which of the two saves failed: the payment saved first, or the close
     try {
       // the payment alone settles it: close_bill takes it in the same transaction, so a refused close saves nothing
       const payInClose = !!typedPayment && debtAmount === 0 && writeOffAmount === 0;
@@ -562,8 +565,9 @@ export function useBill(t: T, language: string) {
         // with a debt or write-off, close_bill takes only those ('split'): the payment is saved first, with the key Save
         // payment uses, so Try again after a lost reply never pays twice
         const again = keys.current.left("pay");
+        step = "pay";
         await withTimeout(db.bills.pay(keyFor("pay"), bill.id, typedPayment));
-        keys.current.delete("pay");
+        keys.current.delete("pay"); step = "close";
         // counted as the earlier payment: the bill is not closed on it; the window says so and keeps what was typed
         if (again) { setProblem("SAVED_WITH_EARLIER"); await load(true); return; }
         // saved: the typed amount must never be sent again with a new key, even if the bill cannot be read back now
@@ -580,7 +584,8 @@ export function useBill(t: T, language: string) {
           if (idCustomer === "new") {
             // saved before the close, outside it: if the close is then refused, the new customer stays chosen, so Try again
             // closes on them instead of adding them a second time (the database would refuse: CUSTOMER_NAME_TAKEN)
-            idCustomer = await withTimeout(db.customers.findOrAdd(newCustomer.name.trim(), newCustomer.phone.trim() || null));
+            idCustomer = await withTimeout(db.customers.findOrAdd(newCustomer.name.trim(), newCustomer.phone.trim() || null))
+              .catch((e: unknown) => { throw beforeTheSave(e); });
             setCustomer(idCustomer); setCustomerSearch(newCustomer.name.trim());
             void withTimeout(db.customers.list()).then(setCustomers).catch(() => {});
           }
@@ -595,7 +600,7 @@ export function useBill(t: T, language: string) {
       toast(handed && code ? `${t("toast.closed")}. ${t("toast.hand_over", { n: formatMoney(handed.amount, code, language as Language) })}` : t("toast.closed"));
       close(); router.push("/floor/");
     } catch (e) {
-      fail(e, keys.current.has("pay") ? "pay" : "close");
+      fail(e, step);
       // another tablet paid meanwhile: show the bill as it is now, so the cashier sees what is left (or that it is paid,
       // BILL_ALREADY_PAID, 0257: the money typed was not taken, so it goes back to the customer)
       if (errorCode(e) === "BILL_CHANGED" || errorCode(e) === "BILL_ALREADY_PAID") await load(true).catch(() => undefined);
@@ -619,10 +624,16 @@ export function useBill(t: T, language: string) {
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
   useOnReturn(() => { void load(true); });
+  // each window locks only for its own save, never for another's. Why: two coffees whose Send got no answer locked Pay, so the
+  // guests of table 4 could not pay for the dinner already on their bill (owner, 2026-12-17: "payment should depend only on
+  // reservation_order"). The phone's bill sheet holds no save of its own: its dishes lock themselves (sendFrozen).
+  const ownSaves = !win ? [] : win.kind === "cart" ? ["send"] : win.kind === "line" ? [`line:${win.line.id}`]
+    : win.kind === "discount" ? [`discount-off:${bill?.id}`] : win.kind === "pay" ? ["pay"] : win.kind === "close" ? ["pay", "close"]
+    : win.kind === "money" ? [`cancel:${win.money.id}`] : [];
   return {
     problemText: (code: string) => words(code, noCost),
     id, bill, joinLink, loading: bill === null && loadError === null, loadError, retry: () => void load(), base, left, currencyOf,
-    win, origin, open, close, done, fromSheet: fromSheet.current, busy, problem, frozen, clearCart,
+    win, origin, open, close, done, fromSheet: fromSheet.current, busy, problem, frozen: ownSaves.some((w) => frozen.includes(w)), sendFrozen: frozen.includes("send"), clearCart,
     view, setView, viewed, viewedUrls,
     menu, menuError, retryMenu: loadMenu, section, setSection, search, setSearch, products, cart, addToCart, setCartNote, savedNotes, cartTotal, send,
     cancelLine,

@@ -249,8 +249,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   A modal opened from a modal sits on top; the one under it moves back; Escape closes the top one only; Tab stays
   inside; phones get a sheet from the bottom. Reduced motion: a plain fade. (`modal-stack.ts` keeps the order.)
   Its `frozen` prop (FREEZE RULE, owner, 2026-12-16; sql/RULES.md) disables the window's body after
-  a failed save, so the fields stay exactly as sent: only the footer's Try again (the same request,
-  the same key) or Close (cancel, a fresh key) can be tapped. The rule itself lives in
+  a save whose answer is not known, so the fields stay exactly as sent: only the footer's button (the same
+  request, the same key) or Close (cancel, a fresh key) can be tapped; never after a plain refusal. The rule itself lives in
   `RequestKeys` (shared/services/request-key.ts); Modal only draws it.
 - `Notifications` — the bell's notification cards, the one thing that is not a window (CLAUDE.md section 8, The bell):
   each notice its own solid card (icon, one bold line, when, one line more, its answer buttons, 31px), stacked from the

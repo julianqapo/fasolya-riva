@@ -1896,12 +1896,14 @@ know without watching the screen.
   Why: a double tap must never create two orders or two payments.
   "Try again" after a timeout sends the same random request key as the first try (kept in
   memory only), so an action whose reply was lost is never saved twice (sql/RULES.md:
-  REQUEST KEY RULE). After a save fails, its fields freeze: "Try again" sends the exact same
-  request, and changing anything means cancelling (closing the window; on the Bill, Clear) and
-  starting fresh with a new key (FREEZE RULE, owner, 2026-12-16, sql/RULES.md; owned in
-  `RequestKeys`, shared/services/request-key.ts, drawn by Modal's `frozen` prop). Why: the key
-  does not carry the typed values, so a changed retry was answered with the first try's result
-  and the screen said "saved" for a change never saved.
+  REQUEST KEY RULE). After a save whose answer is not known (no connection, no answer in time), that
+  save's own fields freeze, never another window's: "Try again" sends the exact same request, and
+  changing anything means cancelling (closing the window; on the Bill, Clear) and starting fresh
+  with a new key. A save the database refused saved nothing, so its fields stay open to correct
+  (FREEZE RULE, owner, 2026-12-16, narrowed 2026-12-17, sql/RULES.md; owned in `RequestKeys`,
+  shared/services/request-key.ts, drawn by Modal's `frozen` prop). Why: the key does not carry the
+  typed values, so a changed retry was answered with the first try's result and the screen said
+  "saved" for a change never saved.
 - Offline / server down: show a clear "server offline" state and recover by itself when the
   connection returns. No page reload needed.
 - Database functions raise specific error codes/messages (sql/RULES.md: ERROR LAYERS RULE); the

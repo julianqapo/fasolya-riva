@@ -21,7 +21,7 @@ business type uses it. Reads only: nothing here changes data, so it has no windo
   70 a day for this Christmas week, not 40.
 - **Shopping list** (insight_shopping_list, 0356): the forecast's "buy for 7 (or 30) days" at each product's cheapest
   supplier still in use, one group per supplier with its lines (product, how many at what price, the line's total) and the
-  order's total; products never bought from a supplier last, under "No supplier price yet". Pieces, portions and trays are
+  order's total; products never bought from a supplier last, under "No supplier price yet". Pieces are
   whole numbers. Cards: the order's total and how many suppliers; how many products, and how many have no supplier price.
 - **Suppliers:** a card with what the last 30 days' purchases would have cost less at the cheapest prices, and how many
   products are cheaper elsewhere or had a rise; the table: Product (per unit), Paid last (price and supplier), Cheapest

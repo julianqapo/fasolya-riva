@@ -10,7 +10,7 @@
 -- LOCKS:     none
 -- CHECKS:    none of its own
 -- CALLED BY: product_description_check (sql/tables/product.sql); set_product_description, to give its own error first
--- ACCESS:    internal (IMMUTABLE, no table read). SET search_path = ''.
+-- ACCESS:    internal, and fasolya_sync_apply (the CHECK, as a shop PC's rows are saved; 0368; IMMUTABLE, no table read). SET search_path = ''.
 -- ERRORS:    none
 
 CREATE FUNCTION public.fn_description_ok(p_description jsonb)
@@ -26,3 +26,5 @@ AS $$
 $$;
 ALTER FUNCTION public.fn_description_ok(jsonb) OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_description_ok(jsonb) FROM PUBLIC;
+-- a CHECK runs its function as whoever saves the row, so the shop PCs' rows (apply_sync_batch) need it too (0368)
+GRANT EXECUTE ON FUNCTION public.fn_description_ok(jsonb) TO fasolya_sync_apply;

@@ -1,8 +1,8 @@
--- sql_test/attack/112_unit_whole_piece.sql — UNIT RULE (0365-0367, owner 2026-12-16): the units
+-- sql_test/attack/112_unit_whole_piece.sql — UNIT RULE (0366, 0367; owner, 2026-12-16): the units
 -- are piece, kilo and litre only. Piece is whole numbers only, refused in the database
 -- (QUANTITY_WHOLE); kilo and litre keep fractions; portion, tray, gram and millilitre are gone
--- (refused at creation, on edit and on a supplier's paper; existing rows became piece, kilo or
--- litre scaled); no unit chosen means piece.
+-- (refused at creation, on edit and on a supplier's paper); no unit chosen means piece. What 0366
+-- does to products that already exist: sql_test/unit_conversion.sh.
 BEGIN;
 \ir _setup.sql
 SELECT * FROM no_plan();

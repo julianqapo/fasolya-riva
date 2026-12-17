@@ -262,5 +262,5 @@
   "help.q.photos.2": "Tap a dish (its photo, name or price) to open its photos big; swipe, or use the arrows, to see the others.",
   "help.q.photos.3": "Tap Add to bill there, or + on the dish in the menu.",
   "add_one": "Add {name}",
-  "help.q.send.4": "Send failed? The dishes stay as sent. Tap Try again, or Clear to start again."
+  "help.q.send.4": "No answer after Send? The dishes lock. Tap Send again, or Clear to start again."
 }

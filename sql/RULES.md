@@ -468,7 +468,7 @@ WRITE-FLOW RULE:
       crypto.randomUUID, which the emergency page's plain http does not allow) and keeps it IN MEMORY only, never in the
       browser's storage. "Try again" sends the same key. Once the reply says "saved", the app
       forgets it; the next tap gets a new key. Closing the window is not forgetting it: the key stays until the
-      action is saved (2026-12-11; but closing after a failed save is cancelling, FREEZE RULE below). Example: reservation_transaction.amount 20,000 is saved, its reply lost; the cashier
+      action is saved (2026-12-11; but closing after a save whose answer is not known is cancelling, FREEZE RULE below). Example: reservation_transaction.amount 20,000 is saved, its reply lost; the cashier
       closes Pay, opens it and saves 20,000 again: the same key, so reservation.paid stays 20,000, not 40,000.
       Each action on each record has its own key, and a save forgets only its own (2026-12-15; before, most pages kept one key
       that any save cleared). Example: 50 boxes (product_finish.quantity) are saved on invoice 12, the reply lost; staff change
@@ -481,19 +481,28 @@ WRITE-FLOW RULE:
       it was saved. Example: expenditure.amount 5,000 to Ali is saved at 14:00, its reply lost and the window closed; at 16:00
       a second 5,000 to Ali was answered "Expense saved" with no row added, so the drawer held 5,000 less than
       business_summary.balance. Guarded by apps/staff/app/request-key.test.ts.
-      FREEZE RULE (owner, 2026-12-16): after a save fails, its fields freeze. "Try again" sends the
-      exact same request with the same key; to change anything, staff cancel (close the window; on
-      the Bill, Clear) and start fresh with a new key. The rule is owned in one place
-      (RequestKeys.freeze / frozen / cancel, shared/services/request-key.ts, and Modal's `frozen`
-      prop, which disables the window's body); the seven pages that save (Bill, Bookings,
-      Expenses, Customers, Suppliers and Supplier, Inventory, Corrections) only wire it. Why: the
-      key does not carry the typed values, so changing a value after a lost reply and retrying
-      with the same key made the database answer with the first try's result: the screen said
-      "saved" and the change was never saved. Example: a stock movement's note is corrected after
-      a lost reply and retried; the movement kept its old note and the screen said saved. The cost
-      the owner accepted: cancelling after a reply was lost on a save that did land, then typing
-      the same thing again, saves it twice; the duplicate is visible and cancellable, and
-      blocking cancel would trap staff with frozen fields.
+      FREEZE RULE (owner, 2026-12-16; narrowed 2026-12-17): after a save whose answer is not known (no
+      connection, no answer in time, the shop PC's database busy or away, a failure nobody foresaw), that
+      save's own fields freeze. "Try again" sends the exact same request with the same key; to change
+      anything, staff cancel (close the window; on the Bill, Clear, which is always in reach beside Send)
+      and start fresh with a new key. Why: the key does not carry the typed values, so changing a value
+      after a lost reply and retrying with the same key made the database answer with the first try's
+      result: the screen said "saved" and the change was never saved. Example: a stock movement's note is
+      corrected after a lost reply and retried; the movement kept its old note and the screen said saved.
+        - A save the database refused (fn_raise) freezes nothing: its transaction was undone, so nothing was
+          saved. Its key is forgotten and staff correct what the message names. Why: staff typed a 14-line
+          invoice again because one quantity was wrong. Only the database's own refusal counts
+          (DbError.refused, set in shared/services/supabase/errors.ts): the shop PC's own answers look the
+          same but prove nothing. After an earlier try whose answer is not known, a refusal raised before the
+          key is looked at (fn_staff_login: NO_PERMISSION, LOGIN_AGAIN, …) keeps the fields frozen, since it
+          does not say whether that try was saved.
+        - Only that save's fields freeze, never another window or the rest of the page. Why: a failed Send of
+          two coffees locked Pay, so table 4 could not pay for the dinner already on its bill.
+      The rule is owned in one place (RequestKeys.failed / frozen / cancel, shared/services/request-key.ts, and
+      Modal's `frozen` prop, which disables the window's body); the pages that save (Bill, Bookings, Expenses,
+      Customers, Suppliers and Supplier, Inventory, Corrections) only wire it. The cost the owner accepted:
+      cancelling after a reply was lost on a save that did land, then typing the same thing again, saves it
+      twice; the duplicate is visible and cancellable, and blocking cancel would trap staff with frozen fields.
       If the app is closed before the reply, the key is
       gone and a new tap is a new action (owner's decision: staff then check the bill and cancel a
       duplicate, cancel_transaction, cancel_order_line, cancel_movement).
@@ -573,12 +582,12 @@ WRITE-FLOW RULE:
     refused with "Something went wrong"; 1.0006 was sold as 1.001; a slip of the finger with 19 digits failed deep in a
     total with "bigint out of range". The limit is far above any real bill, and keeps every total far inside numeric(19,3).
 
-  UNIT RULE (owner, 2026-12-16; 0365-0367): a product's unit is piece, kilo or litre, chosen when
+  UNIT RULE (owner, 2026-12-16; 0366, 0367): a product's unit is piece, kilo or litre, chosen when
   the product is made; none chosen means piece. Portion, tray, gram and millilitre are gone:
-  create_product, update_product and fn_receive_lines refuse them (INVALID_VALUE), existing
-  portion/tray products became piece, and gram/millilitre products became kilo/litre with every
-  quantity divided by 1000 and every price and cost of one unit multiplied by 1000 (the same
-  amount, the same money). Piece is whole numbers only, refused in the database itself
+  create_product, update_product and fn_receive_lines refuse them (INVALID_VALUE), and existing
+  portion/tray products became piece, each where its business writes (a hybrid business's on its
+  shop PC, whose sync sends them up). No gram or millilitre product existed, so none is converted:
+  0366 stops with a clear message if it ever finds one (owner, 2026-12-17). Piece is whole numbers only, refused in the database itself
   (fn_quantity_whole_piece, QUANTITY_WHOLE) on a batch, a movement, a bill line and, on the
   cloud, a pending online line; kilo and litre keep fractions. Sync pushes skip the guard, so a
   row saved on the local server never stops the queue on the cloud. The enum keeps the dead

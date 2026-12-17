@@ -21,7 +21,7 @@ import type { BillState } from "./bill.logic.ts";
 import styles from "./bill.module.css";
 import { retryHelps } from "@fasolya/services/errors";
 import { BackLink } from "@fasolya/ui/components/BackLink";
-import { Reveal } from "@fasolya/ui/components/Reveal";
+import { Reveal, SmoothHeight } from "@fasolya/ui/components/Reveal";
 import { SearchField as SharedSearch } from "@fasolya/ui/components/SearchField";
 import { ViewSwitch } from "@fasolya/ui/components/ViewSwitch";
 
@@ -105,10 +105,11 @@ export function CartStepper({ t, language, s, idProduct, quantity, small = false
   & { idProduct: number; quantity: number; small?: boolean }) {
   return (
     <span className={`${styles.stepper} ${small ? styles.stepperSmall : ""}`}>
-      <button type="button" className={styles.step} data-help="obvious" aria-label={t(quantity === 1 ? "remove" : "less")}
+      {/* locked while a Send's answer is not known: Clear is the way out (FREEZE RULE) */}
+      <button type="button" className={styles.step} data-help="obvious" aria-label={t(quantity === 1 ? "remove" : "less")} disabled={s.sendFrozen}
         onClick={() => s.addToCart(idProduct, -1)}><Icon icon={quantity === 1 ? Trash2 : Minus} size={small ? 14 : 16} /></button>
       <span className={`numeric ${styles.stepValue}`}>{formatNumber(quantity, language)}</span>
-      <button type="button" className={styles.step} data-help="obvious" aria-label={t("more_one")}
+      <button type="button" className={styles.step} data-help="obvious" aria-label={t("more_one")} disabled={s.sendFrozen}
         onClick={() => s.addToCart(idProduct, 1)}><Icon icon={Plus} size={small ? 14 : 16} /></button>
     </span>
   );
@@ -177,7 +178,7 @@ export function DishGrid({ t, language, s, touch = false }: Omit<P, "touch" | "r
                 : <div className={styles.dishTap}>{square}{text}</div>}
               {/* once the dish is under "Not sent yet", its stepper below takes over; + steps aside but keeps its place */}
               <span className={`${styles.stepper} ${styles.stepperSmall} ${styles.add}`} data-on={n > 0 ? "" : undefined}>
-                <button type="button" className={styles.step} data-help="picker-dish" aria-label={t("add_one", { name })}
+                <button type="button" className={styles.step} data-help="picker-dish" aria-label={t("add_one", { name })} disabled={s.sendFrozen}
                   tabIndex={n > 0 ? -1 : undefined} onClick={() => s.addToCart(p.id)}><Icon icon={Plus} size={14} /></button>
               </span>
             </div>
@@ -276,7 +277,7 @@ export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
       <div className={styles.acts}>
         <Button touch={touch} data-help="pay" disabled={!b || b.isClosed || s.left === 0}
           onClick={(e) => s.open({ kind: "pay" }, e.currentTarget.getBoundingClientRect())}>{t("pay_short")}</Button>
-        {s.frozen && waiting > 0 && <Button touch={touch} data-help="obvious" onClick={() => s.clearCart()}>{t("clear_cart")}</Button>}
+        <ClearCart t={t} s={s} touch={touch} />
         {waiting > 0
           ? <Button variant="primary" touch={touch} data-help="send" loading={s.busy} onClick={() => void s.send()}>
               <Icon icon={Send} />{t("send_count", { n: formatNumber(waiting, language) })}</Button>
@@ -284,6 +285,24 @@ export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
               onClick={(e) => s.open({ kind: "close" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Lock} />{t("close_bill")}</Button>}
       </div>
     </>
+  );
+}
+
+/** Clear, beside Send while a Send's answer is not known: its dishes are locked, and this is the way out (FREEZE RULE). On the
+ *  phone also in the floating bar. Why there: it was only inside the bill's sheet, which the failed Send locked, so the waiter
+ *  had to reload the app (owner, 2026-12-17). */
+function ClearCart({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
+  const reduce = useReduceMotion();
+  const away = reduce ? { opacity: 0 } : { opacity: 0, scale: 0.9 };
+  return (
+    <AnimatePresence initial={false}>
+      {s.sendFrozen && s.cart.length > 0 && (
+        <motion.span key="clear" className={styles.clear} initial={away} animate={reduce ? { opacity: 1 } : { opacity: 1, scale: 1 }} exit={away}
+          transition={{ duration: duration.fast / 1000, ease: easing.out }}>
+          <Button touch={touch} data-help="obvious" disabled={s.busy} onClick={() => s.clearCart()}>{t("clear_cart")}</Button>
+        </motion.span>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -307,17 +326,23 @@ export function PhoneBar({ t, language, s }: Omit<P, "touch" | "rtl">) {
   const items = (b?.lines.reduce((n, l) => n + l.quantity, 0) ?? 0) + waiting;
   return (
     <div className={styles.phoneBar}>
+      {/* Clear needs room: the buttons then glide to a row of their own, never crushing the total (2026-12-17, 360×600) */}
+      <SmoothHeight><div className={styles.phoneBarRow}>
       <button type="button" className={styles.phoneBarOpen} data-help="bill-sheet" onClick={(e) => s.open({ kind: "sheet" }, e.currentTarget.getBoundingClientRect())}>
         <span className={`numeric ${styles.count}`}>{formatNumber(items, language)}</span>
         <span className={styles.grow}><b className="numeric">{b ? money(b.finalTotal, s.base, language) : "…"}</b>
           <span className={styles.sub}>{waiting ? t("bar.not_sent", { n: formatNumber(waiting, language) }) : t("bar.see")}</span></span>
       </button>
+      <span className={styles.phoneBarDo}>
+      <ClearCart t={t} s={s} touch />
       {/* nothing waiting: the same Close bill as the large screen, never a dead Send (owner, 2026-12-07) */}
       {waiting > 0 || !b || b.isClosed
         ? <Button variant="primary" touch data-help="send" disabled={waiting === 0} loading={s.busy} onClick={() => void s.send()}>
             <Icon icon={Send} />{t("send")}</Button>
         : <Button variant="primary" touch data-help="close-bill"
             onClick={(e) => s.open({ kind: "close" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Lock} />{t("close_bill")}</Button>}
+      </span>
+      </div></SmoothHeight>
     </div>
   );
 }

@@ -49,8 +49,8 @@
 --     Type: bigint.
 --   id_product                    (bigint) the product; never changes
 --   -quantity (NUMERIC(14,3), > 0, in Product.unit. Decimal because a line can be
---              sold by weight or volume, e.g. 0.5 kg, and a fraction is also allowed for
---              piece, portion and tray (owner, 2026-11-24, product.unit). It must match
+--              sold by weight or volume, e.g. 0.5 kg; a piece is a whole number, else
+--              QUANTITY_WHOLE (UNIT RULE, owner 2026-12-16, product.unit). It must match
 --              the decimal movement quantities it takes from stock.)
 --   -price_buy  (numeric(22,6) (UNIT COST RULE, 0349), NOT NULL, BASE currency, per unit. What one unit cost us. Set ONLY by fn_place_order_line
 --               (LINE PRICE RULE): the batch's cost_base, or product_prep.cost for a prepared product.
@@ -165,6 +165,8 @@
 --   trg_reservation_order_guard  BEFORE INSERT OR UPDATE OF is_done → triggers/fn_reservation_order_guard.sql: no new line on a
 --                               closed bill (except the kept part of a returned line), a ready line stays ready there, a new
 --                               line needs an active product (DATABASE IS THE GATE RULE, 0068)
+--   trg_reservation_order_quantity_whole  BEFORE INSERT / UPDATE OF quantity, skips sync pushes
+--                               → triggers/fn_quantity_whole_piece.sql (a piece is a whole number: QUANTITY_WHOLE, UNIT RULE, 0366)
 -- FUNCTIONS:     rpc/send_order.sql (and fn_place_order_line), rpc/cancel_order_line.sql,
 --                rpc/approve_online_order.sql, rpc/return_items.sql, rpc/correct_batch.sql,
 --                rpc/mark_lines_printed.sql, rpc/set_line_done.sql, rpc/close_bill.sql, rpc/read_costs.sql (reads price_buy),

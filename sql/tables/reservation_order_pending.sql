@@ -67,9 +67,8 @@
 --     One item to go on an on-site bill (a family takes a cake home) is a note on that line,
 --     "to go", usually a saved shortcut_order note; it prints on the kitchen ticket.
 --   id_product             (bigint) the product
---   -quantity (NUMERIC(14,3), > 0, in Product.unit. A fraction is allowed for every unit,
---              including piece, portion and tray: checking a counted item is the business's
---              job, owner 2026-11-24, product.unit.)
+--   -quantity (NUMERIC(14,3), > 0, in Product.unit. Kilo and litre keep fractions; a piece is a
+--              whole number, else QUANTITY_WHOLE: UNIT RULE, owner 2026-12-16, product.unit.)
 --   -price_shown (numeric(19,3), base currency, per unit. The price the person who pays was shown: the product's
 --                 product_price.price when the order was placed, or for a gift wish when someone gifted it.
 --                 Filled only by trg_reservation_order_pending_price, never by a function or the app; it never
@@ -143,6 +142,8 @@
 --                trg_reservation_order_pending_price  BEFORE INSERT OR UPDATE → triggers/fn_reservation_order_pending_price.sql:
 --                fills price_shown with the current price when the row is made and when a wish is gifted; keeps it
 --                otherwise (SHOWN PRICE RULE, 0073)
+--                trg_reservation_order_pending_quantity_whole  BEFORE INSERT / UPDATE OF quantity → triggers/fn_quantity_whole_piece.sql:
+--                a piece is a whole number (QUANTITY_WHOLE, UNIT RULE, 0367)
 --                trg_reservation_order_pending_push  AFTER INSERT (a waiting order, not a gift wish) →
 --                triggers/fn_reservation_order_pending_push.sql: queues "new online order" for staff (PUSH RULE, 0150)
 -- FUNCTIONS:     rpc/checkout_order.sql, rpc/cancel_pending_order.sql, rpc/restore_cancelled_order.sql, rpc/create_gift_wish.sql,

@@ -42,10 +42,10 @@ test("a section and its products: saved once per tap, a name in one language is 
   assert.equal(await owner.addSection(key, name), section, "a Try again saves nothing twice");
   assert.equal(await code(owner.addSection(key, { en: "Other" })), "REQUEST_KEY_REUSED", "the same key for something else is refused");
   await owner.renameSection(section, { en: `Soups ${Date.now()}`, ku: "شۆربا" });
-  assert.equal(await code(owner.addProduct(newRequestKey(), { idMenu: section, name: {}, unit: "portion" })), "NAME_REQUIRED");
+  assert.equal(await code(owner.addProduct(newRequestKey(), { idMenu: section, name: {}, unit: "piece" })), "NAME_REQUIRED");
   const soupKey = newRequestKey();
-  soup = await owner.addProduct(soupKey, { idMenu: section, name: { en: "Lentil soup" }, unit: "portion" });
-  assert.equal(await owner.addProduct(soupKey, { idMenu: section, name: { en: "Lentil soup" }, unit: "portion" }), soup);
+  soup = await owner.addProduct(soupKey, { idMenu: section, name: { en: "Lentil soup" }, unit: "piece" });
+  assert.equal(await owner.addProduct(soupKey, { idMenu: section, name: { en: "Lentil soup" }, unit: "piece" }), soup);
   drink = (await boughtProduct(await dev.owner(1), section, { ar: "عصير" }, "piece")).id;   // bought: on a paper only (0357)
   assert.equal((await product(drink)).isPrepared, false);
   assert.equal((await product(soup)).isPrepared, true, "the Menu always adds a dish made here (MENU MAKES PREPARED RULE)");
@@ -68,15 +68,15 @@ test("prices and costs: 0 or more, a cost only for a kitchen dish, and a cost lo
     .rows.find((r) => r.id === id)?.reasons;
   assert.deepEqual([await why(soup), await why(drink)], [["no_cost"], ["no_stock"]], "Menu says why each is not on sale");
   const before = await product(soup);
-  await owner.updateProduct(soup, { idMenu: section, name: before.name, unit: "tray", isPrepared: true, isActive: true });   // no cost yet: free to change
+  await owner.updateProduct(soup, { idMenu: section, name: before.name, unit: "kg", isPrepared: true, isActive: true });   // no cost yet: free to change
   await owner.setCost(soup, 1500);
   const s = await product(soup);
-  assert.deepEqual([s.price, s.cost, s.unit, s.locked], [4000, 1500, "tray", true]);
+  assert.deepEqual([s.price, s.cost, s.unit, s.locked], [4000, 1500, "kg", true]);
   assert.equal((await product(soup, waiter)).onSale, true, "with its cost, the waiter's Bill shows it");
   const on = (onSale: boolean) => owner.list({ idMenu: section, search: "", sort: "name", descending: false, language: "en", offset: 0, onSale });
   assert.deepEqual([(await on(true)).rows.map((r) => r.id), (await on(false)).rows.map((r) => r.id)], [[soup], [drink]], "the filter, by the database");
-  assert.equal(await code(owner.updateProduct(soup, { idMenu: section, name: s.name, unit: "portion", isPrepared: true, isActive: true })), "PRODUCT_LOCKED");
-  await owner.updateProduct(soup, { idMenu: section, name: { en: "Red lentil soup" }, unit: "tray", isPrepared: true, isActive: false });
+  assert.equal(await code(owner.updateProduct(soup, { idMenu: section, name: s.name, unit: "piece", isPrepared: true, isActive: true })), "PRODUCT_LOCKED");
+  await owner.updateProduct(soup, { idMenu: section, name: { en: "Red lentil soup" }, unit: "kg", isPrepared: true, isActive: false });
   assert.equal((await product(soup)).isActive, false, "other changes still work");
 });
 

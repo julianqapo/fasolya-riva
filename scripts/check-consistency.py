@@ -64,9 +64,14 @@ def tracked_text_files():
 # 0001 got two grants on 2026-11-22 (hosted Supabase could not hand functions to fasolya_api without
 # them); no real database had run 0001 yet, only the dev project (rebuilt) and the throwaway test
 # database. Tied to the hash, so any further edit to 0001 is refused again.
+# 0366 and 0365 on 2026-12-17: no database but a developer's own had run them (the development one was still at 0334), and
+# they failed on real rows; the gram conversion was taken out of 0366, and 0365, which did only that, was deleted (None).
 APPROVED_MIGRATION_EDITS = {
     "sql/migrations/0001_roles_privileges_auth.sql":
         "10fca3809a11d972ed8f2020e493f40c9db077f4606f179f4df6b155229f98d8",
+    "sql/migrations/0365_unit_pending_cloud.sql": None,
+    "sql/migrations/0366_unit_piece_kilo_litre.sql":
+        "1b26d7d783a527bfc2a4c2abb1d8392101989dab8375b79601135bf04ef6b6b0",
 }
 
 
@@ -82,7 +87,9 @@ def check_migrations_untouched():
             status, path = parts[0], parts[1]
             if path.startswith("sql/migrations/") and not status.startswith("A"):
                 approved = APPROVED_MIGRATION_EDITS.get(path)
-                if approved and hashlib.sha256(read(path).encode("utf-8")).hexdigest() == approved:
+                if path in APPROVED_MIGRATION_EDITS and approved is None and status == "D":
+                    continue
+                if approved and status != "D" and hashlib.sha256(read(path).encode("utf-8")).hexdigest() == approved:
                     continue
                 changed.add(path)
     for path in sorted(changed):

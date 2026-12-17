@@ -38,9 +38,8 @@
 --               fn_place_order_line refuses a removed product with PRODUCT_UNAVAILABLE)
 --   -deleted_at (timestamp, nullable. filled when is_deleted → true)
 --   -unit (ENUM: 'kg', 'l', 'piece', NOT NULL; 'portion', 'tray', 'g' and 'ml' removed
---          2026-12-16 (0366): existing portion/tray rows became 'piece', gram rows 'kg' and
---          millilitre rows 'l' with every quantity and price scaled by 1000, so the same
---          amount of the same thing. The enum keeps the dead values (removing one means
+--          2026-12-16 (0366): existing portion/tray rows became 'piece'; no gram or millilitre
+--          row existed, and 0366 stops if it finds one. The enum keeps the dead values (removing one means
 --          recreating the type and every function that takes it); create_product,
 --          update_product and fn_receive_lines refuse them. What ONE unit of
 --          this product is. Every quantity of this product (stock, batches, movements,

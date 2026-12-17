@@ -70,9 +70,10 @@ export function useCustomers(t: T) {
   // debt payment is saved, its reply lost; another customer's phone is changed, which cleared the key, and the 20,000 saved again
   // took 40,000 off business_customer.debt for 20,000 handed over
   // A key kept through a closed window may meet a new action with the same values: the save then says so (RequestKeys, 2026-12-15)
-  const keys = useRef(new RequestKeys());
+  // FREEZE RULE: the saves whose answer is not known, whose fields stay as sent; Try again sends the same, Close starts fresh
+  const [frozen, setFrozen] = useState<readonly string[]>([]);
+  const keys = useRef(new RequestKeys(setFrozen));
   const keyFor = (what: string) => keys.current.key(what);
-  const [frozen, setFrozen] = useState(false);   // FREEZE RULE (owner, 2026-12-16): a failed save froze the fields; Try again sends the same request, Close cancels with a fresh key
 
   const base = currencies.find((c) => c.isBase) ?? null;
   // the currencies and rates a debt payment needs; a failure is said in the debt window with Try again, never swallowed.
@@ -147,7 +148,7 @@ export function useCustomers(t: T) {
       if (moneyError) void loadMoney();   // the currencies failed before: try again as the window opens
     }
   }, [base, moneyError, loadMoney]);
-  const close = useCallback(() => { keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
+  const close = useCallback(() => { keys.current.cancel(); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
   useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // after a save: the list, then the debts of the customer on screen (a removed one's next customer reads its own)
   // `what`: the saved action's key name (keyFor); a save with no key leaves every debt's key alone. `again`: its key was kept
@@ -228,7 +229,7 @@ export function useCustomers(t: T) {
       else await withTimeout(db.customers.writeOff(keyFor(what), win.customer.id, win.debt.idBill, amount, pay.note.trim()));
       await after(t(win.kind === "pay" ? "toast.paid" : "toast.written_off"), what, again);
     } catch (e) {   // REQUEST KEY RULE: a lost reply may have been saved, so show the debts as they are now; REUSED: the next tap a new key
-      const c = errorCode(e); setProblem(c); void load(true); void reloadDebts(); if (c === "REQUEST_KEY_REUSED") keys.current.delete(what); else keys.current.freeze(what); setFrozen(keys.current.frozen());
+      const c = errorCode(e); setProblem(c); void load(true); void reloadDebts(); if (c === "REQUEST_KEY_REUSED") keys.current.delete(what); else keys.current.failed(what, e);
     } finally { setBusy(false); }
   }, [win, pay, payCurrency, change, changeCur, db, t]);   // after() reads the latest load and reloadDebts
 
@@ -240,7 +241,7 @@ export function useCustomers(t: T) {
     retryDebts: () => void debtsRecord.retry(), debt,
     chooseDebt: (bill: number) => { if (current) setChosenDebt({ customer: current.id, bill }); }, sort, setSort, owed: page?.owed ?? 0,
     paging: { loaded: shown.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
-    win, origin, open, close, busy, problem, frozen,
+    win, origin, open, close, busy, problem, frozen: frozen.length > 0,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
     saveCustomer, askRemove, backToEdit, removeCustomer, moneyError, retryMoney: () => void loadMoney(),
     pay, setPay: <K extends keyof typeof pay>(k: K, v: (typeof pay)[K]) => {

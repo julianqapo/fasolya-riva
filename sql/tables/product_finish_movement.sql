@@ -37,8 +37,8 @@
 --                               order line that was already used (WASTED LINE RULE)
 --       returned_to_supplier  = given back to supplier; reduces what we owe on the invoice
 --       write_off             = expired / thrown away; no supplier credit
---   -quantity (NUMERIC(14,3), never 0, in Product.unit. A fraction is allowed for every unit,
---              including piece, portion and tray (owner, 2026-11-24, product.unit).
+--   -quantity (NUMERIC(14,3), never 0, in Product.unit. Kilo and litre keep fractions; a piece is a
+--              whole number, else QUANTITY_WHOLE (UNIT RULE, owner 2026-12-16, product.unit).
 --              Normal rows are positive; reversal rows are negative)
 --   -id_reservation_order (nullable. FK → reservation_order(id_business, id).
 --                          Set on 'sold' rows (the order line that consumed the
@@ -71,6 +71,8 @@
 --   trg_product_finish_movement_invoice  AFTER INSERT WHEN returned_to_supplier → triggers/fn_invoice_apply_stock.sql (B)
 --   trg_product_finish_movement_supplier_removed BEFORE INSERT WHEN returned_to_supplier, skips sync pushes
 --                               → triggers/fn_removed_supplier_stock_frozen.sql (SUPPLIER_REMOVED, 0348)
+--   trg_product_finish_movement_quantity_whole BEFORE INSERT / UPDATE OF quantity, skips sync pushes
+--                               → triggers/fn_quantity_whole_piece.sql (a piece is a whole number: QUANTITY_WHOLE, UNIT RULE, 0366)
 --   trg_product_finish_movement_immutable BEFORE UPDATE OR DELETE → triggers/fn_raise_immutable.sql
 -- FUNCTIONS:     rpc/fn_place_order_line.sql, rpc/record_damage.sql, rpc/record_write_off.sql,
 --                rpc/record_consumption.sql, rpc/record_return_to_supplier.sql, rpc/cancel_movement.sql,

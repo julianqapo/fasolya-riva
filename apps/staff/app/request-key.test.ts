@@ -146,7 +146,7 @@ test("a key kept through a closed window is said: every window page marks it lef
   assert.ok(pages.length >= 7, "the guard sees the window pages");
   for (const f of pages) {
     const src = readFileSync(f, "utf8");
-    assert.match(src, /useRef\(new RequestKeys\(\)\)/, `${f}: keep the keys in RequestKeys, so a key kept through a closed window is known`);
+    assert.match(src, /useRef\(new RequestKeys\(setFrozen\)\)/, `${f}: keep the keys in RequestKeys, so a key kept through a closed window is known`);
     assert.doesNotMatch(src, /new Map<string, string>\(\)/, `${f}: a bare Map of keys cannot tell a key kept through a closed window`);
     assert.match(src, /useEffect\(\(\) => \{ if \(!win\) keys\.current\.leave\(/, `${f}: mark the kept keys left when the window closes`);
     assert.match(src, /keys\.current\.left\(/, `${f}: look whether the key was left before the save`);
@@ -155,17 +155,33 @@ test("a key kept through a closed window is said: every window page marks it lef
   }
 });
 
-// Guard (FREEZE RULE, owner 2026-12-16): after a save fails, its fields freeze; Try again sends the same request
-// with the same key, and cancelling (Close, or clearing the Bill's cart) forgets the frozen key so starting again
-// is a new action. Why: changing a value (the note on a stock movement) and retrying with the same key made the
-// database answer with the first try, so the screen said "saved" and the change was never saved.
-test("every keyed staff page freezes after a failed save and cancels with a fresh key", () => {
-  for (const page of ["bill", "bookings", "expenses", "customers", "supplier", "inventory", "corrections"]) {
+// Guard (FREEZE RULE, owner 2026-12-16, narrowed 2026-12-17): the pages only wire RequestKeys, which owns the rule (its behaviour
+// is tested in shared/services/request-key.test.ts). Why: each page set its own lock on a failure only, so after a Try again that
+// worked the next window opened was still locked; and a plain refusal locked the whole page.
+test("every keyed staff page hands each failure to RequestKeys, and Close cancels with a fresh key", () => {
+  for (const page of ["bill", "bookings", "expenses", "customers", "suppliers", "supplier", "inventory", "corrections"]) {
     const f = staffKeyed.find((x) => x.endsWith(`/${page}.logic.ts`));
     assert.ok(f, `${page}.logic.ts`);
     const src = readFileSync(f, "utf8");
-    assert.match(src, /\.freeze\(|setFrozen\(true\)/, `${f}: a failed save freezes its fields (FREEZE RULE)`);
-    assert.match(src, /\.cancel\(|key\.current = null; setFrozen\(false\)/, `${f}: cancelling forgets the frozen key (FREEZE RULE)`);
-    assert.match(src, /frozen/, `${f}: the window is told it is frozen (Modal frozen prop)`);
+    assert.match(src, /useRef\(new RequestKeys\(setFrozen\)\)/, `${f}: RequestKeys tells the page what is locked`);
+    assert.equal([...src.matchAll(/setFrozen/g)].length, 2, `${f}: the page never sets the lock itself`);
+    assert.match(src, /keys\.current\.failed\([^,]+, e\)/, `${f}: a failure goes to RequestKeys with the error itself, which says whether the database refused it`);
+    assert.match(src, /keys\.current\.cancel\(/, `${f}: cancelling forgets the frozen key`);
+    assert.match(src, /keys\.current\.leave\(/, `${f}: an answer lost after its window closed locks nothing`);
+  }
+});
+
+// Guard (owner, 2026-12-17): on the Bill a failed Send never locks the payment, and Clear is in reach on every device. Why: two
+// coffees that were not sent locked Pay for the dinner on the bill, and on a phone Clear sat inside the sheet that was locked.
+test("the Bill: each window locks for its own save only, and Clear stands beside Send, also in the phone's bar", () => {
+  const dir = "apps/staff/app/(restaurant)/bill/", logic = readFileSync(`${dir}bill.logic.ts`, "utf8"), parts = readFileSync(`${dir}bill.sections.tsx`, "utf8");
+  const own = /const ownSaves = ([\s\S]*?);\n/.exec(logic)?.[1] ?? "";
+  assert.equal([...own.matchAll(/"send"/g)].length, 1, "the Send locks one window");
+  assert.match(own, /win\.kind === "cart" \? \["send"\]/, "the dish not sent yet");
+  assert.match(own, /win\.kind === "pay" \? \["pay"\]/);
+  assert.doesNotMatch(own, /"sheet"/, "the phone's bill sheet, which holds Pay and Close bill, is never locked");
+  for (const part of ["BillColumn", "PhoneBar"]) {
+    const at = parts.indexOf(`export function ${part}(`);
+    assert.match(parts.slice(at, parts.indexOf("\nexport function ", at + 10)), /<ClearCart /, `${part} shows Clear`);
   }
 });

@@ -46,4 +46,6 @@ for t in sql_test/[0-9][0-9]_*.sql; do
 done
 echo "== test concurrency.sh"
 sql_test/concurrency.sh
+echo "== test unit_conversion.sh"
+sql_test/unit_conversion.sh "$SERVER"
 echo "All migrations and tests passed on a fresh '$SERVER' database."

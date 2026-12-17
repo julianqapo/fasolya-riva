@@ -37,7 +37,7 @@ type Props = {
   closeLabel: string;              // the translated "Close" (views pass t("close"))
   origin?: DOMRect | null;         // the button that opened it: where the point of light appears
   footer?: ReactNode;
-  frozen?: boolean;               // FREEZE RULE (owner, 2026-12-16): a failed save froze the fields; the body cannot be changed, only Try again (footer) or Close (cancel, fresh key)
+  frozen?: boolean;               // FREEZE RULE (owner, 2026-12-16): this window's own save got no answer; the body cannot be changed, only saved again (footer) or Close (cancel, fresh key)
   wide?: boolean;                  // a window with a list beside its form or the number pad: up to 760px on a large screen
   children: ReactNode;
   help: ModalHelp | null;          // required: the window's own "?" (null for the help windows, and on a page whose help is questions; CLAUDE.md section 7)

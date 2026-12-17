@@ -226,8 +226,8 @@
   "help.q.receive.2": "Find each product by name, or tap Scan and show it the barcode.",
   "help.q.receive.3": "Not in the menu yet? Tap New product; write its name, section and unit. Piece, Kilogram or Litre.",
   "help.q.receive.4": "On each line write how many, the paper's total and the expiry.",
-  "help.q.receive.5": "Tap Save invoice. If one line is wrong, nothing is saved. Saving failed? The lines stay as sent: tap Try again, or Close to start again.",
+  "help.q.receive.5": "Tap Save invoice. A line is wrong? Nothing is saved: correct it and save again. No answer came? Save again, or Close.",
   "help.q.receive.6": "Forgot one? Open the invoice, tap Receive stock, add it the same way.",
   "help.q.receive.warning": "A product keeps the first barcode saved on it; change it in Menu.",
-  "help.q.pay.5": "Saving failed? The fields stay as sent. Tap Try again, or Close to start again."
+  "help.q.pay.5": "Refused? Correct it and save again. No answer came? The fields lock: save again, or Close to start again."
 }
