@@ -34,11 +34,12 @@ const rulesOn = (table: string) => readdirSync(join(root, "sql/triggers")).filte
     || (/CREATE TRIGGER/.test(src) && [...src.matchAll(/ARRAY\[([^\]]*)\]/g)].some((a) => a[1].includes(`'${table}'`)));
 }).map((f) => f.replace(/\.sql$/, ""));
 
+// the functions the Inventory service calls (shared/services/supabase/inventory.ts): every quoted name in it that is a
+// database function (sql/rpc), tables left out
+const fns = new Set([...read("shared/services/supabase/inventory.ts").matchAll(/"([a-z_]+)"/g)].map((m) => m[1])
+  .filter((f) => existsSync(join(root, `sql/rpc/${f}.sql`))));
+
 test("every code the stock functions answer has its own words, never 'Something went wrong'", () => {
-  // the functions the Inventory service calls (shared/services/supabase/inventory.ts)
-  const service = read("shared/services/supabase/inventory.ts");
-  // every quoted name in it that is a database function (sql/rpc), tables left out
-  const fns = new Set([...service.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]).filter((f) => existsSync(join(root, `sql/rpc/${f}.sql`))));
   for (const f of ["record_damage", "correct_batch", "delete_unused_batch", "cancel_movement", "receive_stock", "list_stock", "read_costs"])
     assert.ok(fns.has(f), `the guard finds ${f}`);
   // LOGIN_AGAIN sends the person to the login (onLoginGone); REQUEST_KEY_MISSING cannot happen, every save sends a key.
@@ -120,4 +121,29 @@ test("a window keeps the product it was opened for: its name, its unit and Made 
   assert.doesNotMatch(save, /\bcurrent\./, "never whoever is picked at Save");
   const windows = read("apps/staff/app/(shared)/inventory/inventory.windows.tsx");
   assert.doesNotMatch(windows, /s\.current\b/, "the heading and the unit are the window's own product too");
+});
+
+// FREEZE RULE only when no answer came (owner, 2026-12-18): a refusal leaves the fields open and the next tap gets a new key
+// (RequestKeys.failed). Example: product_finish.item_left 2, 3 typed: "Not enough left" while the number stayed locked
+// and Save sent 3 again; the only way out was Close.
+test("a refusal leaves the fields open; only no answer locks them", () => {
+  assert.match(logic, /else if \(what\) keys\.current\.failed\(what, c\); setFrozen\(keys\.current\.frozen\(\)\);/);
+});
+
+// That is safe only because every keyed function Inventory calls looks its key up before it refuses anything: a refusal
+// then means this key saved nothing, so a new key cannot save it twice. A function that checked first could refuse the
+// Try again of a save that landed (INSUFFICIENT_STOCK on the stock it took itself)
+test("every keyed stock function looks its key up before it refuses anything", () => {
+  const body = (fn: string) => { const src = read(`sql/rpc/${fn}.sql`).replace(/^--.*$/gm, ""); return src.slice(src.indexOf("AS $$")); };
+  const keyed = [...fns].filter((f) => body(f).includes("p_request_key"));
+  for (const f of ["record_damage", "receive_stock", "cancel_movement"]) assert.ok(keyed.includes(f), `the guard finds ${f}`);
+  for (const f of keyed) {
+    let src = body(f);
+    if (!src.includes("fn_request_key_begin(")) {   // a wrapper: its helper looks the key up
+      assert.doesNotMatch(src, /fn_raise\(/, `${f} refuses before its helper looks its key up`);
+      src = body(/public\.(fn_[a-z_]+)\(/.exec(src)![1]);
+    }
+    assert.ok(src.includes("fn_request_key_begin("), `${f} looks its key up`);
+    assert.doesNotMatch(src.slice(0, src.indexOf("fn_request_key_begin(")), /fn_raise\(/, `${f} refuses before it looks its key up`);
+  }
 });

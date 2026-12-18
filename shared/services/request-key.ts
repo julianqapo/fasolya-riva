@@ -2,6 +2,8 @@
 // action whose reply was lost is never saved twice). A version-4 UUID made with crypto.getRandomValues, never
 // crypto.randomUUID: browsers give randomUUID only on padlock (https) pages, and the shop PC's emergency page is plain http
 // (CLAUDE.md section 2, Local address and HTTPS, step 5).
+import { NO_ANSWER } from "./errors.ts";
+
 export function newRequestKey(): string {
   const b = crypto.getRandomValues(new Uint8Array(16));
   b[6] = (b[6] & 0x0f) | 0x40;   // version 4
@@ -27,6 +29,9 @@ export function newRequestKey(): string {
  * the screen said "saved" and the change was never saved. This class owns the rule in one place: a page marks
  * the failed action `freeze`, asks `frozen`, and `cancel` forgets the frozen keys so the next try is new.
  * Changing the decision later (freeze or not) is an edit here and in Modal's `frozen` prop, nowhere else.
+ * Only when no answer came (owner, 2026-12-18; `failed`): a refusal from the database saved nothing, so its fields stay
+ * open. Inventory uses `failed`; the other pages still `freeze` on every failure. A page moved to `failed` needs its keyed
+ * functions to look their key up before any check (9 of the online payment and bill functions check first).
  */
 export class RequestKeys<K = string> {
   private readonly kept = new Map<K, { key: string; left: boolean; frozen: boolean }>();
@@ -39,6 +44,12 @@ export class RequestKeys<K = string> {
   has(what: K): boolean { return this.kept.has(what); }
   /** The save failed: its fields freeze until it is saved or cancelled (FREEZE RULE). */
   freeze(what: K): void { const k = this.kept.get(what); if (k) k.frozen = true; }
+  /** The save failed with `code`. No answer came (NO_ANSWER): it may have been saved, so its fields freeze (FREEZE RULE).
+   *  Any other code is the database's refusal: a function that looks its key up before any check (Inventory's: guarded by
+   *  inventory.saves.test.ts) then saved nothing under this key; the key goes and nothing freezes, so the person fixes what was refused and the next tap is a
+   *  new action (owner, 2026-12-18). Example: product_finish.item_left 2, 3 typed: "Not enough left" with the number still
+   *  editable, where before it was locked and Save sent 3 again. */
+  failed(what: K, code: string): void { if (NO_ANSWER.includes(code)) this.freeze(what); else this.kept.delete(what); }
   /** True while any kept action (or any `which` picks) is frozen: its window's fields stay as they were sent. A page with
    *  several things saving at once asks per thing (the Bill: its dishes, `send`, apart from its windows), so one failed
    *  save never locks another. Example: a failed Send locked Take payment on Cash and the whole amount left. */

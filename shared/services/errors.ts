@@ -3,6 +3,12 @@
 // the code to a translated message. TIMEOUT and OFFLINE are the app's own codes, for a reply that never came; DATABASE_AWAY is the
 // shop PC's, from any call, while its database does not answer; DATABASE_BUSY, while it answers but every connection is at work.
 
+/** The codes that say no answer came: no internet, no answer in time, a server that failed, a shop PC whose database or
+ *  cloud does not answer, or whose emergency door closed. Whether the request was run is not known. Every other code is
+ *  an answer: the server read the request and refused it. Used where the two must be told apart (sign-in.ts; FREEZE RULE in
+ *  request-key.ts). */
+export const NO_ANSWER = ["OFFLINE", "TIMEOUT", "UNKNOWN", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
+
 export class DbError extends Error {
   readonly code: string;
   /** When a refusal says how long to wait (LOGIN_BLOCKED): the time it may be tried again. */

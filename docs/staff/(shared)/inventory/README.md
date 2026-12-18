@@ -103,6 +103,11 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   window: Close cancels the try, and the next one gets a new key. Why: the key does not carry the typed values, so a value
   changed after a lost reply and retried was answered with the first try's result: the screen said "saved" and the change
   was never saved.
+  Only when no answer came (owner, 2026-12-18; RequestKeys.failed, shared/services/request-key.ts): a refusal from the
+  database (not that many in the batch, a removed product) saved nothing, since every keyed stock function looks its key
+  up before any check (inventory.saves.test.ts). So its fields stay open and the next tap gets a new key. Why: the window
+  said "Lower the number" over a locked number. Example: product_finish.item_left 2, 3 typed: Save sent 3 again and again
+  until the window was closed.
   A save that works unlocks the fields again (2026-12-18, inventory.saves.test.ts). Why: a stock out timed out, saved on
   its second tap and closed its window still locked, so Made batch on bread then opened with every field greyed out.
   The cost the owner accepted: since Close cancels the key, a save whose reply was lost, closed and typed again is saved

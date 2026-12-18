@@ -53,3 +53,20 @@ test("frozen(which) answers only for the actions it picks, and cancel(which) for
   bill.cancel((w) => w === "send");   // Clear
   assert.equal(bill.frozen(), false);
 });
+
+// FREEZE RULE only when no answer came (owner, 2026-12-18): a refusal saved nothing, so its fields stay open with a new key
+test("failed freezes only when no answer came; a refusal forgets the key and freezes nothing", () => {
+  const keys = new RequestKeys();
+  const first = keys.key("out");
+  keys.failed("out", "TIMEOUT");
+  assert.equal(keys.frozen(), true, "no answer: it may have been saved, so the fields freeze");
+  assert.equal(keys.key("out"), first, "and Try again sends the same key");
+  keys.cancel();
+  const second = keys.key("out");
+  keys.failed("out", "INSUFFICIENT_STOCK");
+  assert.equal(keys.frozen(), false, "a refusal: the fields stay open");
+  assert.notEqual(keys.key("out"), second, "and the next tap is a new action");
+  for (const c of ["OFFLINE", "UNKNOWN", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"]) {
+    keys.key("out"); keys.failed("out", c); assert.equal(keys.frozen(), true, `${c} freezes`); keys.cancel();
+  }
+});

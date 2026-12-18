@@ -211,7 +211,8 @@ export function useInventory(t: T, language: Language, autoPick = false) {
       const c = errorCode(e); setProblem(c); void reloadDetail(); void load(true);
       // 3: the first try was saved: the number typed since is not sent again by the next tap (it would be saved on top),
       // so it is cleared and the window shows what is left now (winBatch), as the Bill clears its amount
-      if (c === "REQUEST_KEY_REUSED" && what) { keys.current.delete(what); setForm((f) => ({ ...f, quantity: "" })); } else if (what) keys.current.freeze(what); setFrozen(keys.current.frozen());
+      // FREEZE RULE, only when no answer came (failed): a refusal saved nothing, so its fields stay open (owner, 2026-12-18)
+      if (c === "REQUEST_KEY_REUSED" && what) { keys.current.delete(what); setForm((f) => ({ ...f, quantity: "" })); } else if (what) keys.current.failed(what, c); setFrozen(keys.current.frozen());
     } finally { setBusy(false); }
   }, [toast, load, reloadDetail]);
 

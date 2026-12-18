@@ -165,7 +165,7 @@ test("every keyed staff page freezes after a failed save and cancels with a fres
     const f = staffKeyed.find((x) => x.endsWith(`/${page}.logic.ts`));
     assert.ok(f, `${page}.logic.ts`);
     const src = readFileSync(f, "utf8");
-    assert.match(src, /\.freeze\(|setFrozen\(true\)/, `${f}: a failed save freezes its fields (FREEZE RULE)`);
+    assert.match(src, /\.freeze\(|\.failed\(|setFrozen\(true\)/, `${f}: a failed save freezes its fields (FREEZE RULE; failed: only when no answer came)`);
     assert.match(src, /\.cancel\(|key\.current = null; setFrozen\(false\)/, `${f}: cancelling forgets the frozen key (FREEZE RULE)`);
     assert.match(src, /frozen/, `${f}: the window is told it is frozen (Modal frozen prop)`);
   }
