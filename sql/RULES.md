@@ -496,13 +496,13 @@ WRITE-FLOW RULE:
       the owner accepted: cancelling after a reply was lost on a save that did land, then typing
       the same thing again, saves it twice; the duplicate is visible and cancellable, and
       blocking cancel would trap staff with frozen fields.
-      Only when no answer came, on Inventory (owner, 2026-12-18; RequestKeys.failed): the codes that say no answer came
-      (NO_ANSWER, shared/services/errors.ts: OFFLINE, TIMEOUT, UNKNOWN, DATABASE_AWAY, DATABASE_BUSY, CLOUD_UNREACHABLE,
-      EMERGENCY_CLOSED) freeze; any other code is the database's refusal, and since Inventory's keyed functions look their
-      key up before any check (guarded by inventory.saves.test.ts), it saved nothing: the key goes, the fields stay open.
+      Only when no answer came, on every staff page (owner, 2026-12-18; RequestKeys.failed): the codes that say no answer
+      came (NO_ANSWER, shared/services/errors.ts: OFFLINE, TIMEOUT, UNKNOWN, DATABASE_AWAY, DATABASE_BUSY, CLOUD_UNREACHABLE,
+      EMERGENCY_CLOSED) freeze; any other code is the database's refusal, and since every keyed function the staff app calls
+      looks its key up before it refuses anything (guarded by apps/staff/app/request-key.test.ts; remove_discount and
+      give_back_online_payment check only their inputs first), it saved nothing: the key goes, the fields stay open.
       Why: "Lower the number" over a locked number. Example: product_finish.item_left 2, 3 typed; Save sent 3 again until
-      the window was closed. The other pages still freeze on every failure; 9 of the online payment and bill functions check
-      before they look their key up, so a page using them needs that first.
+      the window was closed. A new keyed function checks after its key, or the guard refuses it.
       If the app is closed before the reply, the key is
       gone and a new tap is a new action (owner's decision: staff then check the bill and cancel a
       duplicate, cancel_transaction, cancel_order_line, cancel_movement).

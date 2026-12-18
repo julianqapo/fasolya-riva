@@ -65,6 +65,9 @@ type uses it.
   anything, staff close the window (cancel) and start fresh with a new key. Why: the key does not
   carry the typed values, so a value changed after a lost reply and retried was answered with the
   first try's result: the screen said "saved" and the change was never saved.
+  Only when no answer came (owner, 2026-12-18; RequestKeys.failed, apps/staff/app/request-key.test.ts): a refusal from the
+  database saved nothing, so its fields stay open and the next tap gets a new key. Why: the window asked to change what it
+  had locked. Example: a refused payment or invoice locked the fields its message said to change.
 - **What is shown is what was read for it** (`useRecord`): the supplier with its id, the invoice beside them with its own id;
   a switched filter or sort shows its placeholders until its own rows come, and starts from its own first invoice.
 - **After a save** the supplier, the invoices (as many as were on screen) and the open invoice are read again.

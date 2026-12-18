@@ -217,7 +217,9 @@ export function useBill(t: T, language: string) {
     // any failure: the bill is read again, since a lost reply may have been saved. Why: the window kept "50,000 left" after
     // reservation_transaction.amount 20,000 was saved, so the cashier typed it again
     void load(true).catch(() => undefined);
-    if (c !== "REQUEST_KEY_REUSED") { if (what) keys.current.freeze(what); refreeze(); return; }   // FREEZE RULE: the fields/cart stay as sent; Try again same request, cancel fresh key
+    // FREEZE RULE, only when no answer came (failed, owner 2026-12-18): the fields/cart stay as sent, Try again the same
+    // request, cancel a fresh key; a refusal saved nothing, so they stay open and the next tap is new
+    if (c !== "REQUEST_KEY_REUSED") { if (what) keys.current.failed(what, c); refreeze(); return; }
     // the first try was saved: what was typed since is not sent again by the next tap (it would be saved twice); the
     // dishes waiting are cleared and the payment's amount goes back to what is due now, shown on the reloaded bill
     if (what) keys.current.delete(what);
@@ -449,7 +451,7 @@ export function useBill(t: T, language: string) {
     const again = keys.current.left("pay");
     try {
       await withTimeout(db.bills.pay(keyFor("pay"), bill.id, p));
-      keys.current.delete("pay");
+      keys.current.delete("pay"); refreeze();   // saved: its fields unlock, also in the Close window
       // counted as the earlier payment: the window stays with what was typed, so Pay saves it as a new one if it is
       if (again) { setProblem("SAVED_WITH_EARLIER"); await load(true); return; }
       toast(t("toast.paid"));
@@ -574,7 +576,7 @@ export function useBill(t: T, language: string) {
         // payment uses, so Try again after a lost reply never pays twice
         const again = keys.current.left("pay");
         await withTimeout(db.bills.pay(keyFor("pay"), bill.id, typedPayment));
-        keys.current.delete("pay");
+        keys.current.delete("pay"); refreeze();
         // counted as the earlier payment: the bill is not closed on it; the window says so and keeps what was typed
         if (again) { setProblem("SAVED_WITH_EARLIER"); await load(true); return; }
         // saved: the typed amount must never be sent again with a new key, even if the bill cannot be read back now

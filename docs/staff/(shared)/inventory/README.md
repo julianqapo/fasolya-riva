@@ -105,7 +105,7 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   was never saved.
   Only when no answer came (owner, 2026-12-18; RequestKeys.failed, shared/services/request-key.ts): a refusal from the
   database (not that many in the batch, a removed product) saved nothing, since every keyed stock function looks its key
-  up before any check (inventory.saves.test.ts). So its fields stay open and the next tap gets a new key. Why: the window
+  up before any check (apps/staff/app/request-key.test.ts). So its fields stay open and the next tap gets a new key. Why: the window
   said "Lower the number" over a locked number. Example: product_finish.item_left 2, 3 typed: Save sent 3 again and again
   until the window was closed.
   A save that works unlocks the fields again (2026-12-18, inventory.saves.test.ts). Why: a stock out timed out, saved on

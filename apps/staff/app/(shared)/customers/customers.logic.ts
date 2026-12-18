@@ -155,6 +155,7 @@ export function useCustomers(t: T) {
   // (SAVED_WITH_EARLIER) and the next tap is a new payment. Example: Omar pays 10,000 at 14:00 (reply lost) and 10,000 more at 18:00
   const after = async (message: string, what?: string, again = false) => {
     if (again) setProblem("SAVED_WITH_EARLIER"); else { toast(message); setWin(null); } if (what) keys.current.delete(what);
+    setFrozen(keys.current.frozen());   // saved: the fields unlock
     await load(true);
     void reloadDebts();
   };
@@ -228,7 +229,7 @@ export function useCustomers(t: T) {
       else await withTimeout(db.customers.writeOff(keyFor(what), win.customer.id, win.debt.idBill, amount, pay.note.trim()));
       await after(t(win.kind === "pay" ? "toast.paid" : "toast.written_off"), what, again);
     } catch (e) {   // REQUEST KEY RULE: a lost reply may have been saved, so show the debts as they are now; REUSED: the next tap a new key
-      const c = errorCode(e); setProblem(c); void load(true); void reloadDebts(); if (c === "REQUEST_KEY_REUSED") keys.current.delete(what); else keys.current.freeze(what); setFrozen(keys.current.frozen());
+      const c = errorCode(e); setProblem(c); void load(true); void reloadDebts(); if (c === "REQUEST_KEY_REUSED") keys.current.delete(what); else keys.current.failed(what, c); setFrozen(keys.current.frozen());
     } finally { setBusy(false); }
   }, [win, pay, payCurrency, change, changeCur, db, t]);   // after() reads the latest load and reloadDebts
 

@@ -129,21 +129,3 @@ test("a window keeps the product it was opened for: its name, its unit and Made 
 test("a refusal leaves the fields open; only no answer locks them", () => {
   assert.match(logic, /else if \(what\) keys\.current\.failed\(what, c\); setFrozen\(keys\.current\.frozen\(\)\);/);
 });
-
-// That is safe only because every keyed function Inventory calls looks its key up before it refuses anything: a refusal
-// then means this key saved nothing, so a new key cannot save it twice. A function that checked first could refuse the
-// Try again of a save that landed (INSUFFICIENT_STOCK on the stock it took itself)
-test("every keyed stock function looks its key up before it refuses anything", () => {
-  const body = (fn: string) => { const src = read(`sql/rpc/${fn}.sql`).replace(/^--.*$/gm, ""); return src.slice(src.indexOf("AS $$")); };
-  const keyed = [...fns].filter((f) => body(f).includes("p_request_key"));
-  for (const f of ["record_damage", "receive_stock", "cancel_movement"]) assert.ok(keyed.includes(f), `the guard finds ${f}`);
-  for (const f of keyed) {
-    let src = body(f);
-    if (!src.includes("fn_request_key_begin(")) {   // a wrapper: its helper looks the key up
-      assert.doesNotMatch(src, /fn_raise\(/, `${f} refuses before its helper looks its key up`);
-      src = body(/public\.(fn_[a-z_]+)\(/.exec(src)![1]);
-    }
-    assert.ok(src.includes("fn_request_key_begin("), `${f} looks its key up`);
-    assert.doesNotMatch(src.slice(0, src.indexOf("fn_request_key_begin(")), /fn_raise\(/, `${f} refuses before it looks its key up`);
-  }
-});

@@ -105,7 +105,7 @@
   "people_n.one": "1 person still to come",
   "people_n": "{n} people still to come",
   "help.q.failed": "What if saving fails?",
-  "help.q.failed.1": "The fields stay as you sent them; they cannot be changed.",
-  "help.q.failed.2": "Tap Try again: the same thing is sent again, and saved once.",
-  "help.q.failed.3": "To change something, tap Close and start again."
+  "help.q.failed.1": "Refused: the message says why. Change it, then save again.",
+  "help.q.failed.2": "No answer came: the fields lock. Tap the same button again; it is saved once.",
+  "help.q.failed.3": "To change a locked field, tap Close and start again."
 }

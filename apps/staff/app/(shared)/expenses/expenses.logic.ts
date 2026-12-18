@@ -132,9 +132,9 @@ export function useExpenses(t: T) {
     try {
       await withTimeout(work());
       if (again) setProblem("SAVED_WITH_EARLIER"); else { toast(message); if (!keepOpen) setWin(null); }
-      if (what) keys.current.delete(what); await load(true); return true;
+      if (what) keys.current.delete(what); setFrozen(keys.current.frozen()); await load(true); return true;   // saved: the fields unlock
     }
-    catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what); else if (what) keys.current.freeze(what); setFrozen(keys.current.frozen()); return false; }   // REQUEST KEY RULE: show what may have been saved; REUSED: next tap a new key
+    catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what); else if (what) keys.current.failed(what, c); setFrozen(keys.current.frozen()); return false; }   // REQUEST KEY RULE: show what may have been saved; REUSED: next tap a new key
     finally { setBusy(false); }
   }, [toast, load]);
 

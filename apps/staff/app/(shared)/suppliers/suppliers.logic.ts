@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { errorCode, NO_ANSWER, withTimeout } from "@fasolya/services/errors";
 import type { SupplierPage, SupplierSort, SuppliersData } from "@fasolya/services/suppliers";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { useToast } from "@fasolya/ui/components/Toast";
@@ -104,8 +104,9 @@ export function useSuppliers(t: T) {
     setBusy(true); setProblem(null);
     try {
       const id = await withTimeout(db.suppliers.addSupplier(keyNow(), name, email));
-      toast(t("toast.added", { name })); setOpen(false); key.current = null; pick(id);
-    } catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED") key.current = null; else setFrozen(true); } finally { setBusy(false); }
+      toast(t("toast.added", { name })); setOpen(false); key.current = null; setFrozen(false); pick(id);   // saved: the fields unlock
+      // FREEZE RULE only when no answer came (owner 2026-12-18): a refusal saved nothing, so the fields stay open with a new key
+    } catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c !== "REQUEST_KEY_REUSED" && NO_ANSWER.includes(c)) setFrozen(true); else { key.current = null; setFrozen(false); } } finally { setBusy(false); }
   }, [supplierForm, db, t, toast, load, pick]);
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)

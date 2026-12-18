@@ -161,12 +161,12 @@ export function useCorrections(t: T, language: Language) {
       const code = handed && detail?.currencies.find((c) => c.id === handed.idCurrency)?.code;
       if (again) setProblem("SAVED_WITH_EARLIER");
       else { toast(handed && code ? `${message}. ${t("toast.hand_over", { n: formatMoney(handed.amount, code, language) })}` : message); setWin(null); }
-      keys.current.delete(what); await reloadDetail(); await reloadRow();
+      keys.current.delete(what); setFrozen(keys.current.frozen()); await reloadDetail(); await reloadRow();   // saved: the fields unlock
     }
     catch (e) {
       // a lost reply may have been saved, or someone paid part of their tab (BILL_CHANGED): show the bill as it is now
       const c = errorCode(e); setProblem(c); void reloadDetail(); void reloadRow();
-      if (c === "REQUEST_KEY_REUSED") keys.current.delete(what); else keys.current.freeze(what); setFrozen(keys.current.frozen());   // REQUEST KEY RULE: the first try was saved; the next tap a new key
+      if (c === "REQUEST_KEY_REUSED") keys.current.delete(what); else keys.current.failed(what, c); setFrozen(keys.current.frozen());   // REQUEST KEY RULE: the first try was saved; the next tap a new key
     }
     finally { setBusy(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -161,12 +161,52 @@ test("a key kept through a closed window is said: every window page marks it lef
 // is a new action. Why: changing a value (the note on a stock movement) and retrying with the same key made the
 // database answer with the first try, so the screen said "saved" and the change was never saved.
 test("every keyed staff page freezes after a failed save and cancels with a fresh key", () => {
-  for (const page of ["bill", "bookings", "expenses", "customers", "supplier", "inventory", "corrections"]) {
+  for (const page of ["bill", "bookings", "expenses", "customers", "supplier", "suppliers", "inventory", "corrections"]) {
     const f = staffKeyed.find((x) => x.endsWith(`/${page}.logic.ts`));
     assert.ok(f, `${page}.logic.ts`);
     const src = readFileSync(f, "utf8");
-    assert.match(src, /\.freeze\(|\.failed\(|setFrozen\(true\)/, `${f}: a failed save freezes its fields (FREEZE RULE; failed: only when no answer came)`);
+    // only when no answer came (owner, 2026-12-18): a refusal saved nothing, so its fields stay open with a new key
+    assert.match(src, /\.failed\(what, c\)|NO_ANSWER\.includes\(c\)\) setFrozen\(true\)/, `${f}: a failed save freezes only when no answer came (RequestKeys.failed)`);
+    assert.doesNotMatch(src, /keys\.current\.freeze\(/, `${f}: freeze on every failure locks a refused save (use failed)`);
+    // a save that works unlocks the fields: every key forgotten is followed by the frozen state read again
+    const lines = src.split("\n");
+    lines.forEach((l, i) => {
+      if (!/keys\.current\.delete\(|key\.current = null/.test(l)) return;
+      assert.match(lines.slice(i, i + 6).join("\n"), /setFrozen\(|refreeze\(|\bclose\(\)|\bdone\(\)/, `${f}:${i + 1}: a forgotten key leaves the fields locked`);
+    });
     assert.match(src, /\.cancel\(|key\.current = null; setFrozen\(false\)/, `${f}: cancelling forgets the frozen key (FREEZE RULE)`);
     assert.match(src, /frozen/, `${f}: the window is told it is frozen (Modal frozen prop)`);
   }
+});
+
+// Guard (owner, 2026-12-18): a refusal unlocks the fields with a new key (RequestKeys.failed). That is safe only when every
+// keyed function looks its key up before it refuses anything: then a refusal means this key saved nothing. A function that
+// checked first could refuse the Try again of a save that landed (INSUFFICIENT_STOCK on the stock it took itself); the
+// fields would open, staff lower the number, and it is saved twice. Covers every function the staff services call.
+test("every keyed function the staff app calls looks its key up before it refuses anything", () => {
+  const body = (fn: string) => { const src = readFileSync(`sql/rpc/${fn}.sql`, "utf8").replace(/--.*$/gm, ""); return src.slice(src.indexOf("AS $$")); };
+  // refuse only on what the same request always has, so the Try again of a save that landed cannot be refused by it
+  const inputsOnly: Record<string, string> = {
+    remove_discount: "only 'give exactly one bill or invoice', from the inputs",
+    give_back_online_payment: "the inputs, and a business on its shop PC, which refuses every key alike",
+  };
+  const services = readdirSync("shared/services/supabase").filter((f) => f.endsWith(".ts") && !f.includes(".int") && !f.includes("test") && f !== "customer.ts");
+  const fns = new Set(services.flatMap((f) => [...readFileSync(`shared/services/supabase/${f}`, "utf8").matchAll(/"([a-z_]+)"/g)].map((m) => m[1]))
+    .filter((f) => { try { return body(f).includes("p_request_key"); } catch { return false; } }));
+  for (const f of ["record_damage", "receive_stock", "pay", "close_bill", "add_expenditure"].filter((f) => { try { body(f); return true; } catch { return false; } }))
+    assert.ok(fns.has(f), `the guard finds ${f}`);
+  for (const f of fns) {
+    let src = body(f);
+    if (!src.includes("fn_request_key_begin(")) {   // a wrapper: its helper looks the key up
+      assert.doesNotMatch(src, /fn_raise\(/, `${f} refuses before its helper looks its key up`);
+      const helper = /public\.(fn_[a-z_]+)\(/.exec(src);
+      assert.ok(helper, `${f} takes p_request_key but looks no key up`);
+      src = body(helper[1]);
+    }
+    assert.ok(src.includes("fn_request_key_begin("), `${f} looks its key up`);
+    const first = src.slice(0, src.indexOf("fn_request_key_begin("));
+    if (f in inputsOnly) continue;
+    assert.doesNotMatch(first, /fn_raise\(/, `${f} refuses before it looks its key up: a refusal would unlock a save that may have landed`);
+  }
+  for (const f of Object.keys(inputsOnly)) assert.ok(fns.has(f), `${f} is still called, or its line goes`);
 });

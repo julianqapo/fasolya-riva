@@ -121,11 +121,12 @@ export function useBookings(t: T) {
     try {
       await withTimeout(work());
       if (again) setProblem("SAVED_WITH_EARLIER"); else { toast(message); setWin(null); }
-      if (what) keys.current.delete(what); await load(true);
+      if (what) keys.current.delete(what); setFrozen(keys.current.frozen()); await load(true);   // saved: the fields unlock
     }
     catch (e) {
       const c = errorCode(e); setProblem(c);
-      if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what); else if (what) keys.current.freeze(what); setFrozen(keys.current.frozen());   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key
+      // FREEZE RULE only when no answer came (failed, owner 2026-12-18): a refusal saved nothing, so the fields stay open
+      if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what); else if (what) keys.current.failed(what, c); setFrozen(keys.current.frozen());   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key
       await load(true);   // a lost reply may have been saved, or the booking changed elsewhere: show the day as it is now
     }
     finally { setBusy(false); }

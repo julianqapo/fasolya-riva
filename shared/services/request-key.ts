@@ -30,8 +30,8 @@ export function newRequestKey(): string {
  * the failed action `freeze`, asks `frozen`, and `cancel` forgets the frozen keys so the next try is new.
  * Changing the decision later (freeze or not) is an edit here and in Modal's `frozen` prop, nowhere else.
  * Only when no answer came (owner, 2026-12-18; `failed`): a refusal from the database saved nothing, so its fields stay
- * open. Inventory uses `failed`; the other pages still `freeze` on every failure. A page moved to `failed` needs its keyed
- * functions to look their key up before any check (9 of the online payment and bill functions check first).
+ * open. Every staff page uses `failed`; that needs its keyed functions to look their key up before any check
+ * (apps/staff/app/request-key.test.ts).
  */
 export class RequestKeys<K = string> {
   private readonly kept = new Map<K, { key: string; left: boolean; frozen: boolean }>();
@@ -45,8 +45,8 @@ export class RequestKeys<K = string> {
   /** The save failed: its fields freeze until it is saved or cancelled (FREEZE RULE). */
   freeze(what: K): void { const k = this.kept.get(what); if (k) k.frozen = true; }
   /** The save failed with `code`. No answer came (NO_ANSWER): it may have been saved, so its fields freeze (FREEZE RULE).
-   *  Any other code is the database's refusal: a function that looks its key up before any check (Inventory's: guarded by
-   *  inventory.saves.test.ts) then saved nothing under this key; the key goes and nothing freezes, so the person fixes what was refused and the next tap is a
+   *  Any other code is the database's refusal: every keyed function the staff app calls looks its key up before any check
+   *  (guarded by apps/staff/app/request-key.test.ts), so it saved nothing under this key; the key goes and nothing freezes, so the person fixes what was refused and the next tap is a
    *  new action (owner, 2026-12-18). Example: product_finish.item_left 2, 3 typed: "Not enough left" with the number still
    *  editable, where before it was locked and Save sent 3 again. */
   failed(what: K, code: string): void { if (NO_ANSWER.includes(code)) this.freeze(what); else this.kept.delete(what); }

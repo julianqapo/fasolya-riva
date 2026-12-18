@@ -1901,8 +1901,8 @@ know without watching the screen.
   starting fresh with a new key (FREEZE RULE, owner, 2026-12-16, sql/RULES.md; owned in
   `RequestKeys`, shared/services/request-key.ts, drawn by Modal's `frozen` prop). Why: the key
   does not carry the typed values, so a changed retry was answered with the first try's result
-  and the screen said "saved" for a change never saved. On Inventory only when no answer came: a refusal saved nothing, so
-  its fields stay open with a new key (owner, 2026-12-18; `RequestKeys.failed`).
+  and the screen said "saved" for a change never saved. Only when no answer came: a refusal saved nothing, so its fields
+  stay open with a new key (owner, 2026-12-18; `RequestKeys.failed`).
 - Offline / server down: show a clear "server offline" state and recover by itself when the
   connection returns. No page reload needed.
 - Database functions raise specific error codes/messages (sql/RULES.md: ERROR LAYERS RULE); the

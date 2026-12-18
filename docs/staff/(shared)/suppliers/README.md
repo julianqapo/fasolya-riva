@@ -30,6 +30,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   anything, staff close the window (cancel) and start fresh with a new key. Why: the key does not
   carry the typed values, so a value changed after a lost reply and retried was answered with the
   first try's result: the screen said "saved" and the change was never saved.
+  Only when no answer came (owner, 2026-12-18; RequestKeys.failed, apps/staff/app/request-key.test.ts): a refusal from the
+  database saved nothing, so its fields stay open and the next tap gets a new key. Why: the window asked to change what it
+  had locked. Example: a new supplier refused with EMAIL_TAKEN locked the email it said to change.
 - Nothing found: "No supplier matches." in the middle of the list; no supplier at all: "No suppliers yet. Tap Add supplier."
   (only for a login that may press it).
 

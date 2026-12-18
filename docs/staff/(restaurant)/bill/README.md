@@ -165,6 +165,9 @@ kitchen, what was paid, what is left, and closing it.
   failed Send froze every window. Example: Send failed on table 5 with 40,000 left; Take payment
   opened locked on Cash and 40,000, so the guest's 25,000 card payment could not be taken, and on a
   phone Clear was locked too.
+  Only when no answer came (owner, 2026-12-18; RequestKeys.failed, apps/staff/app/request-key.test.ts): a refusal from the
+  database saved nothing, so its fields stay open and the next tap gets a new key. Why: the window asked to change what it
+  had locked. Example: a refused Send locked the dishes its message asked to change.
 - A key is kept until its action is saved, also when its window is closed and opened again, and after any failed try the
   bill is read again (2026-12-11, `bill.pay-again.test.ts`). Why: opening Pay made a new key, and the window still showed
   what was left before. Example: reservation.final_total 50,000; reservation_transaction.amount 20,000 is saved but its

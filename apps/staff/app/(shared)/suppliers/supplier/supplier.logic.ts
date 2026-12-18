@@ -199,12 +199,12 @@ export function useSupplier(t: T, language: Language) {
     try {
       await withTimeout(work());
       if (again) setProblem("SAVED_WITH_EARLIER"); else { toast(message); setWin(null); }
-      if (what) keys.current.delete(what); await refresh(); return true;
+      if (what) keys.current.delete(what); setFrozen(keys.current.frozen()); await refresh(); return true;   // saved: the fields unlock
     }
     catch (e) {
       // a lost reply may have been saved, and the money or the supplier may have changed elsewhere: show it as it is now
       const c = errorCode(e); setProblem(c); void refresh();
-      if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what); else if (what) keys.current.freeze(what); setFrozen(keys.current.frozen());   // REQUEST KEY RULE: the first try was saved; the next tap a new key
+      if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what); else if (what) keys.current.failed(what, c); setFrozen(keys.current.frozen());   // REQUEST KEY RULE: the first try was saved; the next tap a new key
       return false;
     }
     finally { setBusy(false); }
@@ -250,9 +250,9 @@ export function useSupplier(t: T, language: Language) {
     try {
       const k = await withTimeout(db.suppliers.addInvoiceWithStock(keyFor(what), current.id, idCurrency, newDue || null, lines));
       if (again) setProblem("SAVED_WITH_EARLIER"); else { toast(t("toast.invoice")); setWin(null); }
-      keys.current.delete(what);
+      keys.current.delete(what); setFrozen(keys.current.frozen());   // saved: the fields unlock
       await Promise.all([load(true), reloadSupplier()]); pickInvoice(k);
-    } catch (e) { const c = paperCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED") keys.current.delete(what); else keys.current.freeze(what); setFrozen(keys.current.frozen()); } finally { setBusy(false); }
+    } catch (e) { const c = paperCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED") keys.current.delete(what); else keys.current.failed(what, c); setFrozen(keys.current.frozen()); } finally { setBusy(false); }
   }, [current, newDue, idCurrency, db, t, toast, load, reloadSupplier, pickInvoice, paperLines]);
 
   // ── the open invoice's due day: set, moved or cleared (the same day again saves nothing: set_invoice_due_date) ──
@@ -299,7 +299,7 @@ export function useSupplier(t: T, language: Language) {
     if (discount.type === "percent" && value > 100) return setProblem("PERCENT_INVALID");
     // a discount set now is a new one to remove: the key of an earlier Remove whose reply was lost is forgotten, else removing
     // this one would answer that first result and leave it on the invoice
-    if (await run(() => db.suppliers.setDiscount(inv.id, { type: discount.type, value }), t("toast.discount"))) keys.current.delete(`discount-off:${inv.id}`);
+    if (await run(() => db.suppliers.setDiscount(inv.id, { type: discount.type, value }), t("toast.discount"))) { keys.current.delete(`discount-off:${inv.id}`); setFrozen(keys.current.frozen()); }
   }, [inv, discount, run, db, t]);
   const removeDiscount = useCallback(async () => {
     if (!inv) return;

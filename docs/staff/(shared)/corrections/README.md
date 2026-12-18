@@ -104,6 +104,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   anything, staff close the window (cancel) and start fresh with a new key. Why: the key does not
   carry the typed values, so a value changed after a lost reply and retried was answered with the
   first try's result: the screen said "saved" and the change was never saved.
+  Only when no answer came (owner, 2026-12-18; RequestKeys.failed, apps/staff/app/request-key.test.ts): a refusal from the
+  database saved nothing, so its fields stay open and the next tap gets a new key. Why: the window asked to change what it
+  had locked. Example: money back refused with INSUFFICIENT_FUNDS locked the amount it said to lower.
 ## Each device
 Large screen: the table beside the bill picked (340px column). Tablet: the bills as one list with its sort picker. Phone:
 the period under the large title, the search and the list, then the bill with Back. Measured with no page scroll at
