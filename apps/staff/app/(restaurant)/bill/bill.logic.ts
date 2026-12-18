@@ -124,7 +124,8 @@ export function useBill(t: T, language: string) {
   // it is never sent again: the bill reloads to show what was saved, and the next tap gets a new key. Why: a new key for an
   // edited retry would save the payment twice. Example: 20,000 is saved but its reply is lost; the cashier changes it to
   // 25,000 and taps again: refused, and the bill shows the 20,000 instead of taking 45,000.
-  // A key is forgotten only once its action is saved (or refused as REUSED), never when its window closes (2026-12-11).
+  // A key is forgotten only once its action is saved (or refused as REUSED), never when its window closes (2026-12-11),
+  // except a frozen one: leaving its window after a failed save cancels it (FREEZE RULE, 2026-12-16).
   // Why: opening Pay again made a new key. Example: reservation_transaction.amount 20,000 is saved, its reply lost; the
   // cashier closes Pay, opens it and saves 20,000 again: reservation.paid became 40,000 for 20,000 handed over.
   // A key kept through a closed window (Send: through its dishes cleared) may meet a new action with the same values: the
@@ -133,7 +134,15 @@ export function useBill(t: T, language: string) {
   // said "Payment saved" and reservation.paid stayed 20,000 for 40,000 handed over
   const keys = useRef(new RequestKeys());
   const keyFor = (what: string) => keys.current.key(what);
-  const [frozen, setFrozen] = useState(false);   // FREEZE RULE (owner, 2026-12-16): a failed save froze the fields; Try again sends the same request, Close cancels with a fresh key
+  // FREEZE RULE (owner, 2026-12-16): a failed save froze the fields; Try again sends the same request, Close cancels with a
+  // fresh key. A window freezes only for its own save (frozen), the dishes under "Not sent yet" only for a failed Send
+  // (cartFrozen): one never locks the other. Why: a failed Send locked Take payment on Cash and the whole amount left, so a
+  // 25,000 card payment could not be taken, and Save payment would have saved 40,000 in cash.
+  const [frozen, setFrozen] = useState(false);
+  const [cartFrozen, setCartFrozen] = useState(false);
+  const refreeze = useCallback(() => {
+    setFrozen(keys.current.frozen((w) => w !== "send")); setCartFrozen(keys.current.frozen((w) => w === "send"));
+  }, []);
 
   // the bill's id is in the address (/bill/?id=12); read in the browser, since the staff app is plain files
   useEffect(() => {
@@ -193,11 +202,13 @@ export function useBill(t: T, language: string) {
     }
     if (w.kind === "money") setNote("");
   }, [win, menu, loadMenu, bill, base, left]);
-  const close = useCallback(() => { keys.current.cancel((w) => w !== "send"); setFrozen(keys.current.frozen()); fromSheet.current = false; setWin(null); }, []);   // FREEZE RULE: Close cancels the window's frozen try; the cart's Send is cancelled by clearing the cart
+  const close = useCallback(() => { keys.current.cancel((w) => w !== "send"); refreeze(); fromSheet.current = false; setWin(null); }, [refreeze]);   // FREEZE RULE: Close cancels the window's frozen try; the cart's Send is cancelled by clearing the cart
   // a key still kept as its window closes belongs to a try left behind; Send has no window: its dishes cleared leave it
   useEffect(() => { if (!win) keys.current.leave((w) => w !== "send"); }, [win]);
   useEffect(() => { if (cart.length === 0) keys.current.leave((w) => w === "send"); }, [cart]);
-  const done = useCallback(() => { setWin(fromSheet.current ? { kind: "sheet" } : null); fromSheet.current = false; }, []);
+  // Back to the bill (the phone's sheet) leaves the window as Close does: its frozen try is cancelled, so the sheet is not locked
+  // and the window opened again (its fields set afresh) never sends them with the old key (FREEZE RULE)
+  const done = useCallback(() => { keys.current.cancel((w) => w !== "send"); refreeze(); setWin(fromSheet.current ? { kind: "sheet" } : null); fromSheet.current = false; }, [refreeze]);
   /** A code's words; COST_MISSING names the dishes when the menu shows which ones have no kitchen cost. */
   const words = (code: string, names: string | null) =>
     code === "COST_MISSING" && names ? t("error.COST_MISSING_named", { name: names }) : t(errorKey(code));
@@ -206,13 +217,13 @@ export function useBill(t: T, language: string) {
     // any failure: the bill is read again, since a lost reply may have been saved. Why: the window kept "50,000 left" after
     // reservation_transaction.amount 20,000 was saved, so the cashier typed it again
     void load(true).catch(() => undefined);
-    if (c !== "REQUEST_KEY_REUSED") { if (what) keys.current.freeze(what); setFrozen(keys.current.frozen()); return; }   // FREEZE RULE: the fields/cart stay as sent; Try again same request, cancel fresh key
+    if (c !== "REQUEST_KEY_REUSED") { if (what) keys.current.freeze(what); refreeze(); return; }   // FREEZE RULE: the fields/cart stay as sent; Try again same request, cancel fresh key
     // the first try was saved: what was typed since is not sent again by the next tap (it would be saved twice); the
     // dishes waiting are cleared and the payment's amount goes back to what is due now, shown on the reloaded bill
     if (what) keys.current.delete(what);
     if (what === "send") setCart([]);
     if (what === "pay") { setPayAuto(true); setExtraWay(null); setBack(""); }
-    setFrozen(keys.current.frozen());
+    refreeze();
   };
 
   // ── "Wants bill" and Move (the phone has them here; the Floor's details column on a tablet and a large screen) ──
@@ -270,15 +281,15 @@ export function useBill(t: T, language: string) {
       && (!q || pickText(p.name, language).toLowerCase().includes(q)));
   }, [menu, section, search, language]);
   // FREEZE RULE: a failed Send froze the cart; it changes only by clearing it (cancel, fresh key) or Send again as it is
-  const clearCart = useCallback(() => { keys.current.cancel((w) => w === "send"); setFrozen(keys.current.frozen()); setCart([]); setProblem(null); }, []);
-  const addToCart = useCallback((idProduct: number, step = 1) => { if (keys.current.frozen()) return; setCart((c) => {
+  const clearCart = useCallback(() => { keys.current.cancel((w) => w === "send"); refreeze(); setCart([]); setProblem(null); }, [refreeze]);
+  const addToCart = useCallback((idProduct: number, step = 1) => { if (keys.current.frozen((w) => w === "send")) return; setCart((c) => {
     const i = c.findIndex((l) => l.idProduct === idProduct);
     if (i < 0) return step > 0 ? [...c, { idProduct, quantity: step, note: "" }] : c;
     const q = c[i].quantity + step;
     return q <= 0 ? c.filter((_, j) => j !== i) : c.map((l, j) => (j === i ? { ...l, quantity: q } : l));
   }); }, []);
   const setCartNote = useCallback((idProduct: number, text: string) => {
-    if (keys.current.frozen()) return;   // FREEZE RULE: the note sent is the note kept
+    if (keys.current.frozen((w) => w === "send")) return;   // FREEZE RULE: the note sent is the note kept
     setCart((c) => c.map((l) => (l.idProduct === idProduct ? { ...l, note: text } : l)));
   }, []);
   const cartTotal = useMemo(() => roundMoney(cart.reduce((s, l) => s + (menu?.products.find((p) => p.id === l.idProduct)?.price ?? 0) * l.quantity, 0)), [cart, menu]);
@@ -289,7 +300,7 @@ export function useBill(t: T, language: string) {
     const again = keys.current.left("send");
     try {
       await withTimeout(db.bills.send(keyFor("send"), bill.id, cart.map((l) => ({ idProduct: l.idProduct, quantity: l.quantity, note: l.note }))));
-      keys.current.delete("send"); setFrozen(keys.current.frozen());
+      keys.current.delete("send"); refreeze();
       // counted as the earlier Send: the dishes stay under "Not sent yet", so Send sends them as new ones if they are
       if (again) { if (win?.kind === "sheet") setProblem("SAVED_WITH_EARLIER"); else toast(t(errorKey("SAVED_WITH_EARLIER")), "danger"); await load(true); return; }
       toast(t("toast.sent", { n: cart.reduce((s, l) => s + l.quantity, 0) }));
@@ -303,7 +314,7 @@ export function useBill(t: T, language: string) {
       // as the Floor's do. Before: the database refused (COST_MISSING) and the button did nothing at all (2026-12-07)
       if (win?.kind !== "sheet") toast(words(errorCode(e), names || null), "danger");
     } finally { setBusy(false); }
-  }, [bill, cart, db, toast, t, load, win, menu, language]);
+  }, [bill, cart, db, toast, t, load, win, menu, language, refreeze]);
 
   // ── one item: cancel it, put back in stock or wasted ──
   const cancelLine = useCallback(async (wasted: boolean) => {
@@ -622,7 +633,7 @@ export function useBill(t: T, language: string) {
   return {
     problemText: (code: string) => words(code, noCost),
     id, bill, joinLink, loading: bill === null && loadError === null, loadError, retry: () => void load(), base, left, currencyOf,
-    win, origin, open, close, done, fromSheet: fromSheet.current, busy, problem, frozen, clearCart,
+    win, origin, open, close, done, fromSheet: fromSheet.current, busy, problem, frozen, cartFrozen, clearCart,
     view, setView, viewed, viewedUrls,
     menu, menuError, retryMenu: loadMenu, section, setSection, search, setSearch, products, cart, addToCart, setCartNote, savedNotes, cartTotal, send,
     cancelLine,

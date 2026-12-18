@@ -167,8 +167,10 @@ div.dishTap { cursor: default; }
 .photoFoot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; font-size: 17px; font-weight: 600; }
 .stepper { flex: none; display: flex; align-items: center; gap: 8px; }
 .step { width: 36px; height: 36px; border-radius: 18px; border: 0; background: var(--bg-canvas); color: var(--accent-primary-text);
-  display: grid; place-items: center; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }
+  display: grid; place-items: center; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
 .step:active { transform: scale(0.92); }
+/* a failed Send froze the dishes (FREEZE RULE): − and + fade until it is sent or cleared */
+.step:disabled { opacity: 0.4; cursor: default; transform: none; }
 .stepValue { min-width: 24px; text-align: center; font-weight: 600; }
 /* on a card and a bill line: 28px circles in a 44px row, each with an invisible 44px touch area (rule 21) */
 .stepperSmall { gap: 8px; font-size: 14px; }

@@ -26,10 +26,11 @@ test("the payment's key is forgotten only once it is saved, or refused as REQUES
   const deletes = [...src.matchAll(/keys\.current\.delete\("(pay|close)"\)/g)].map((m) => src.slice(m.index - 200, m.index));
   assert.equal(deletes.length, 3, "after Save payment, after the payment Close saves first, after the close");
   for (const before of deletes) assert.match(before, /await withTimeout\(db\.bills\.(pay|close)\(keyFor\("(pay|close)"\)/);
-  assert.match(fail, /if \(c !== "REQUEST_KEY_REUSED"\) return;[\s\S]*if \(what\) keys\.current\.delete\(what\)/);
+  // any other failure freezes the key (FREEZE RULE) and returns; only REUSED forgets it
+  assert.match(fail, /if \(c !== "REQUEST_KEY_REUSED"\) \{ if \(what\) keys\.current\.freeze\(what\); refreeze\(\); return; \}[\s\S]*if \(what\) keys\.current\.delete\(what\)/);
 });
 
 test("after any failed try the bill is read again, so a payment already saved shows before it is typed again", () => {
   const reload = fail.indexOf("void load(true)");
-  assert.ok(reload > 0 && reload < fail.indexOf('if (c !== "REQUEST_KEY_REUSED") return;'), "the reload comes before the REUSED-only part");
+  assert.ok(reload > 0 && reload < fail.indexOf('if (c !== "REQUEST_KEY_REUSED")'), "the reload comes before the REUSED-only part");
 });

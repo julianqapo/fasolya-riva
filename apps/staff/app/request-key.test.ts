@@ -51,7 +51,8 @@ test("no page forgets a request key when a window opens: only after a save, or a
       const ok = /\bawait\s/.test(fn)                      // after the save it waited for
         || /\btoast\(/.test(line)                         // on the line that says it was saved
         || /REQUEST_KEY_REUSED/.test(line + fn)           // the first try was saved: the next tap a new key
-        || /= key\.current;/.test(line);                  // put aside, not forgotten (Add expense → its Kinds window)
+        || /= key\.current;/.test(line)                  // put aside, not forgotten (Add expense → its Kinds window)
+        || /\bif \(frozen\) \{/.test(line);              // Close after a failed save cancels it (FREEZE RULE, owner 2026-12-16)
       assert.ok(ok, `${f}:${src.slice(0, m.index).split("\n").length}: ${line.trim()}\n` +
         "forgets a request key outside a save: keep it until the action is saved (REQUEST KEY RULE)");
     }

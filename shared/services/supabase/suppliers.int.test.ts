@@ -102,7 +102,7 @@ test("an invoice grows with each batch received from the paper; kitchen dishes a
 test("a whole paper in one go: a known product with its expiry and barcode, and a new one; all or nothing (0323)", { skip }, async () => {
   const lines = [
     { product: { id: oil }, quantity: 4, total: 6000, expiry: "2027-01-31", barcode: `OLV${stamp}` },
-    { product: { name: { en: `Saffron ${stamp}` }, idMenu: section, unit: "g" as const }, quantity: 5, total: 25000, expiry: null, barcode: null },
+    { product: { name: { en: `Saffron ${stamp}` }, idMenu: section, unit: "kg" as const }, quantity: 5, total: 25000, expiry: null, barcode: null },
   ];
   // a refused last line saves nothing: no invoice, no new product, no barcode
   // its own supplier, so the later tests' totals stay as they expect; removed at the end (or by the next run's start)

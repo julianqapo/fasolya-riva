@@ -105,10 +105,10 @@ export function CartStepper({ t, language, s, idProduct, quantity, small = false
   & { idProduct: number; quantity: number; small?: boolean }) {
   return (
     <span className={`${styles.stepper} ${small ? styles.stepperSmall : ""}`}>
-      <button type="button" className={styles.step} data-help="obvious" aria-label={t(quantity === 1 ? "remove" : "less")}
+      <button type="button" className={styles.step} data-help="obvious" aria-label={t(quantity === 1 ? "remove" : "less")} disabled={s.cartFrozen}
         onClick={() => s.addToCart(idProduct, -1)}><Icon icon={quantity === 1 ? Trash2 : Minus} size={small ? 14 : 16} /></button>
       <span className={`numeric ${styles.stepValue}`}>{formatNumber(quantity, language)}</span>
-      <button type="button" className={styles.step} data-help="obvious" aria-label={t("more_one")}
+      <button type="button" className={styles.step} data-help="obvious" aria-label={t("more_one")} disabled={s.cartFrozen}
         onClick={() => s.addToCart(idProduct, 1)}><Icon icon={Plus} size={small ? 14 : 16} /></button>
     </span>
   );
@@ -178,7 +178,7 @@ export function DishGrid({ t, language, s, touch = false }: Omit<P, "touch" | "r
               {/* once the dish is under "Not sent yet", its stepper below takes over; + steps aside but keeps its place */}
               <span className={`${styles.stepper} ${styles.stepperSmall} ${styles.add}`} data-on={n > 0 ? "" : undefined}>
                 <button type="button" className={styles.step} data-help="picker-dish" aria-label={t("add_one", { name })}
-                  tabIndex={n > 0 ? -1 : undefined} onClick={() => s.addToCart(p.id)}><Icon icon={Plus} size={14} /></button>
+                  tabIndex={n > 0 ? -1 : undefined} disabled={s.cartFrozen} onClick={() => s.addToCart(p.id)}><Icon icon={Plus} size={14} /></button>
               </span>
             </div>
             <Reveal show={n > 0} gap={0}>
@@ -276,7 +276,8 @@ export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
       <div className={styles.acts}>
         <Button touch={touch} data-help="pay" disabled={!b || b.isClosed || s.left === 0}
           onClick={(e) => s.open({ kind: "pay" }, e.currentTarget.getBoundingClientRect())}>{t("pay_short")}</Button>
-        {s.frozen && waiting > 0 && <Button touch={touch} data-help="obvious" onClick={() => s.clearCart()}>{t("clear_cart")}</Button>}
+        {/* only a failed Send freezes the dishes; Clear drops them for a fresh start (FREEZE RULE). A window's own failed save never shows it */}
+        {s.cartFrozen && waiting > 0 && <Button touch={touch} data-help="obvious" onClick={() => s.clearCart()}>{t("clear_cart")}</Button>}
         {waiting > 0
           ? <Button variant="primary" touch={touch} data-help="send" loading={s.busy} onClick={() => void s.send()}>
               <Icon icon={Send} />{t("send_count", { n: formatNumber(waiting, language) })}</Button>

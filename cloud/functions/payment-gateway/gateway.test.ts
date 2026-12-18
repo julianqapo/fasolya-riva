@@ -126,9 +126,14 @@ test("what ZainCash's answer means", async () => {
   assert.equal(await zaincashCheck(ZAINCASH_TEST_URL, "a".repeat(8), "b".repeat(8), down), "unreachable", "no answer is never \"refused\"");
 });
 
+// Since 2026-12-18 ZainCash's test server refuses the test merchant its documentation publishes, so its tests wait until it
+// accepts them again (owner, 2026-12-18). Why: a server we cannot change failed every commit's check (CLAUDE.md section 0,
+// point 12). The answers we read from ZainCash are still tested above, against its documentation.
+const ZAINCASH_TEST_LOGINS_REFUSED = "ZainCash's test server refuses its published test logins since 2026-12-18: skipped until it accepts them again";
+
 // ZainCash's own test server, with the test merchant its documentation publishes (docs.zaincash.iq): the real door accepts
 // them and refuses a wrong secret. Skipped where this machine cannot reach it.
-test("ZainCash's real test server accepts its published test logins and refuses a wrong secret", async (t) => {
+test("ZainCash's real test server accepts its published test logins and refuses a wrong secret", { skip: ZAINCASH_TEST_LOGINS_REFUSED }, async (t) => {
   const reach = await fetch(`${ZAINCASH_TEST_URL}/oauth2/token`, { method: "POST", signal: AbortSignal.timeout(8000) }).then(() => true, () => false);
   if (!reach) { t.skip("ZainCash's test server cannot be reached from here"); return; }
   assert.equal(await zaincashCheck(ZAINCASH_TEST_URL, "758055f4a8044779a35f6ceb69f858b3", "bibLCGTxVAig5To3OLLKPJQMlRR7Pefp"), "ok");
@@ -137,7 +142,7 @@ test("ZainCash's real test server accepts its published test logins and refuses 
 
 // What ZainCash's test server answers when a payment starts and when it is asked about one (its documentation shows no
 // sample): printed so the shapes the customer's "Pay online" reads are the real ones. Skipped where it cannot be reached.
-test("ZainCash's test server: a payment started and asked about (its answers printed)", async (t) => {
+test("ZainCash's test server: a payment started and asked about (its answers printed)", { skip: ZAINCASH_TEST_LOGINS_REFUSED }, async (t) => {
   const base = ZAINCASH_TEST_URL;
   const reach = await fetch(`${base}/oauth2/token`, { method: "POST", signal: AbortSignal.timeout(8000) }).then(() => true, () => false);
   if (!reach) { t.skip("ZainCash's test server cannot be reached from here"); return; }
@@ -310,6 +315,7 @@ test("the real test servers: a payment they do not know is 'still waiting', neve
   assert.deepEqual(await qicardStatus(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4", crypto.randomUUID()),
     { state: "pending", status: "NOT_FOUND" });
   assert.equal(await qicardStatus(QICARD_TEST_URL, "237984", "paymentgatewaytest", "not-the-password", crypto.randomUUID()), null, "wrong logins");
+  if (ZAINCASH_TEST_LOGINS_REFUSED) return t.skip(ZAINCASH_TEST_LOGINS_REFUSED);   // Qi Card's half above still runs
   const token = await zaincashToken(ZAINCASH_TEST_URL, "758055f4a8044779a35f6ceb69f858b3", "bibLCGTxVAig5To3OLLKPJQMlRR7Pefp");
   assert.ok(typeof token !== "string", "ZainCash's published test logins work");
   assert.equal((await zaincashStatus(ZAINCASH_TEST_URL, token.token, crypto.randomUUID()))?.state, "pending");

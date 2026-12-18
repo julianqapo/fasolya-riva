@@ -36,3 +36,20 @@ test("an action keeps its key until saved, also through a closed window, and say
   assert.equal(bill.left("send"), true);
   assert.equal(bill.left("pay"), false, "leave(which) marks only those it picks");
 });
+
+// FREEZE RULE per thing (2026-12-18): the Bill asks its dishes (send) apart from its windows, so a failed Send never locks Pay.
+// Example: Send failed on table 5; Take payment opened locked on Cash and 40,000, and a 25,000 card payment could not be taken.
+test("frozen(which) answers only for the actions it picks, and cancel(which) forgets only those", () => {
+  const bill = new RequestKeys();
+  bill.key("send"); bill.key("pay");
+  bill.freeze("send");   // the Send failed
+  assert.equal(bill.frozen((w) => w === "send"), true, "the dishes are frozen");
+  assert.equal(bill.frozen((w) => w !== "send"), false, "the windows are not: Take payment opens as usual");
+  assert.equal(bill.frozen(), true, "asked about all, it still says one is frozen");
+  bill.freeze("pay");    // then a payment failed in its own window
+  bill.cancel((w) => w !== "send");   // its window closed: cancelled
+  assert.equal(bill.has("pay"), false, "the payment's frozen key is forgotten: the next Save is a new action");
+  assert.equal(bill.frozen((w) => w === "send"), true, "closing a window never unfreezes the dishes");
+  bill.cancel((w) => w === "send");   // Clear
+  assert.equal(bill.frozen(), false);
+});

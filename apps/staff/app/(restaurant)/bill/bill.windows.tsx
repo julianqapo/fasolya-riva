@@ -49,7 +49,7 @@ export function PhotoWindow({ t, language, s, touch }: P) {
       footer={p && <div className={styles.photoFoot}>
         <span className="numeric">{money(p.price ?? 0, cur, language)}</span>
         {n > 0 ? <CartStepper t={t} language={language} s={s} idProduct={p.id} quantity={n} />
-          : <Button variant="primary" touch={touch} data-help="photo-add" onClick={() => s.addToCart(p.id)}><Icon icon={Plus} />{t("photo_add")}</Button>}
+          : <Button variant="primary" touch={touch} data-help="photo-add" disabled={s.cartFrozen} onClick={() => s.addToCart(p.id)}><Icon icon={Plus} />{t("photo_add")}</Button>}
       </div>}>
       {p && <PhotoSlides key={`${p.id}:${s.viewedUrls.length}`} urls={s.viewedUrls} name={name} touch={touch} big />}
     </Modal>
@@ -63,10 +63,10 @@ export function CartWindow({ t, language, s, touch }: P) {
   const p = id === null ? null : s.menu?.products.find((x) => x.id === id) ?? null;
   const cur = s.menu ? { id: 0, code: s.menu.currency.code, symbol: "", isBase: true } : s.base;
   return (
-    <Modal frozen={s.frozen} help={null} open={id !== null} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={p ? pickText(p.name, language) : ""} icon={Receipt} context={t("not_sent")}
+    <Modal frozen={s.cartFrozen} help={null} open={id !== null} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={p ? pickText(p.name, language) : ""} icon={Receipt} context={t("not_sent")}
       closeLabel={t("close")} origin={s.origin}
       footer={<div className={styles.actions}>
-        <Button variant="quietDanger" touch={touch} data-help="cart-remove" onClick={() => { if (l) s.addToCart(l.idProduct, -l.quantity); s.done(); }}>
+        <Button variant="quietDanger" touch={touch} data-help="cart-remove" disabled={s.cartFrozen} onClick={() => { if (l) s.addToCart(l.idProduct, -l.quantity); s.done(); }}>
           <Icon icon={Trash2} />{t("remove")}</Button>
         <Button variant="primary" touch={touch} data-help="obvious" onClick={s.done}>{t("done")}</Button>
       </div>}>

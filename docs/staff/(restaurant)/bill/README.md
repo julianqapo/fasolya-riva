@@ -159,6 +159,12 @@ kitchen, what was paid, what is left, and closing it.
   key. Why: the key does not carry the typed values, so a value changed after a lost reply and
   retried was answered with the first try's result: the screen said "saved" and the change was
   never saved.
+  Each thing freezes only for its own failed save (2026-12-18, `bill.freeze.test.ts`): a failed Send
+  freezes the dishes (their − and + fade, Clear shows) and never a window; a window's failed save
+  freezes that window only, and leaving it (Close, or Back to the phone's bill) cancels it. Why: a
+  failed Send froze every window. Example: Send failed on table 5 with 40,000 left; Take payment
+  opened locked on Cash and 40,000, so the guest's 25,000 card payment could not be taken, and on a
+  phone Clear was locked too.
 - A key is kept until its action is saved, also when its window is closed and opened again, and after any failed try the
   bill is read again (2026-12-11, `bill.pay-again.test.ts`). Why: opening Pay made a new key, and the window still showed
   what was left before. Example: reservation.final_total 50,000; reservation_transaction.amount 20,000 is saved but its

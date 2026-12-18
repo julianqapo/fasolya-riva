@@ -485,7 +485,9 @@ WRITE-FLOW RULE:
       exact same request with the same key; to change anything, staff cancel (close the window; on
       the Bill, Clear) and start fresh with a new key. The rule is owned in one place
       (RequestKeys.freeze / frozen / cancel, shared/services/request-key.ts, and Modal's `frozen`
-      prop, which disables the window's body); the seven pages that save (Bill, Bookings,
+      prop, which disables the window's body; a page asks per thing, frozen(which): the Bill's dishes
+      freeze only for a failed Send, its windows only for their own save, so a failed Send never locks
+      Take payment, 2026-12-18); the seven pages that save (Bill, Bookings,
       Expenses, Customers, Suppliers and Supplier, Inventory, Corrections) only wire it. Why: the
       key does not carry the typed values, so changing a value after a lost reply and retrying
       with the same key made the database answer with the first try's result: the screen said

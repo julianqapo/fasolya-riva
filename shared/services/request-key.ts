@@ -39,8 +39,10 @@ export class RequestKeys<K = string> {
   has(what: K): boolean { return this.kept.has(what); }
   /** The save failed: its fields freeze until it is saved or cancelled (FREEZE RULE). */
   freeze(what: K): void { const k = this.kept.get(what); if (k) k.frozen = true; }
-  /** True while any kept action is frozen: the open window's fields stay as they were sent. */
-  frozen(): boolean { for (const k of this.kept.values()) if (k.frozen) return true; return false; }
+  /** True while any kept action (or any `which` picks) is frozen: its window's fields stay as they were sent. A page with
+   *  several things saving at once asks per thing (the Bill: its dishes, `send`, apart from its windows), so one failed
+   *  save never locks another. Example: a failed Send locked Take payment on Cash and the whole amount left. */
+  frozen(which: (what: K) => boolean = () => true): boolean { for (const [w, k] of this.kept) if (k.frozen && which(w)) return true; return false; }
   /** Cancel: forget the frozen actions `which` picks, so starting again gets a new key (FREEZE RULE). Keys never sent stay. */
   cancel(which: (what: K) => boolean = () => true): void { for (const [w, k] of this.kept) if (k.frozen && which(w)) this.kept.delete(w); }
   /** The action was saved, or refused as REQUEST_KEY_REUSED: its next tap is a new action with a new key. */
