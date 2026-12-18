@@ -5696,8 +5696,8 @@ money is open with them, in any currency, and a removed supplier's invoices neve
   second half, a tablet that still had a paid invoice of theirs open could record a refund of 50,000,
   so the business owes them again, out of sight.
 
-LOW STOCK RULE (owner, 2026-12-15; 0353): a product sold from stock is Low once what its batches hold is at or
-below product.low_stock_limit (list_stock reads the batches, never the product.item_left cache, 0362), a number staff set for it on Inventory, in its own unit (set_low_stock_limit,
+LOW STOCK RULE (owner, 2026-12-15; 0353): a product sold from stock is Low once product.item_left is at or
+below product.low_stock_limit (0368; replaced 0362, which added the batches up again for the same number), a number staff set for it on Inventory, in its own unit (set_low_stock_limit,
 'receive_stock'). Empty means no warning. Inventory colours its row and its Low filter lists it, also when
 none is left (its badge says Out). It only warns, never stops a sale. Expired units count as left (EXPIRED STOCK RULE). Example: 5 is set for rice in kg; at 5 kg
 Inventory says Low, so the owner orders before it runs out. Why a number and not a share of the last

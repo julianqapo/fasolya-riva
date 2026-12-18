@@ -26,7 +26,12 @@ SELECT atk.refused(atk.owner(901), $$SELECT public.send_order(gen_random_uuid(),
   'QUANTITY_DECIMALS', 'F08 a sale of 1.0006 (sold as 1.001 before 0144): refused');
 SELECT atk.refused(atk.owner(901), $$SELECT public.send_order(gen_random_uuid(), 5000, '[{"id_product":5001,"quantity":100000000000}]')$$,
   'NUMBER_TOO_BIG', 'F08 a quantity past the column: refused');
-SELECT atk.allowed(atk.owner(901), $$SELECT public.send_order(gen_random_uuid(), 5000, '[{"id_product":5001,"quantity":1.255}]')$$,
+-- a piece is whole (UNIT RULE, 0366), so the fractions below are tried on salad and rice, sold and bought by the kilo
+SELECT (atk.val(atk.owner(901), $$SELECT public.create_product(gen_random_uuid(), 5000, '{"en":"Salad","ar":"-","syr":"-","ku":"-"}', 'kg')$$) ->> 'id')::bigint AS salad \gset
+SELECT atk.val(atk.owner(901), format('SELECT public.set_product_price(%s, 15000)', :salad));
+SELECT atk.val(atk.owner(901), format('SELECT public.set_product_prep_cost(%s, 5000)', :salad));
+SELECT atk.bought(atk.owner(901), 5000, '{"en":"Rice","ar":"-","syr":"-","ku":"-"}', 'kg') AS rice \gset
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.send_order(gen_random_uuid(), 5000, '[{"id_product":%s,"quantity":1.255}]')$$, :salad),
   'F08 allowed: a quantity with 3 decimals');
 SELECT atk.refused(atk.owner(901), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 0.0004, 10, 'purchase', 5000, NULL)$$,
   'QUANTITY_DECIMALS', 'F08 stock received with 4 decimals: refused');
@@ -60,7 +65,7 @@ SELECT atk.refused(atk.owner(901), format('SELECT public.record_expenditure(gen_
   'NUMBER_TOO_BIG', 'F08 an expense above 10^15: refused');
 
 -- money amounts, worked out
-SELECT atk.refused(atk.owner(901), 'SELECT public.receive_stock(gen_random_uuid(), 5000, 0.001, 1000000000000000, ''purchase'', 5000, NULL)',
+SELECT atk.refused(atk.owner(901), format('SELECT public.receive_stock(gen_random_uuid(), %s, 0.001, 1000000000000000, ''purchase'', 5000, NULL)', :rice),
   'NUMBER_TOO_BIG', 'F08 a batch whose cost of one is above 10^15 (a huge total over a tiny quantity): refused');
 SELECT atk.allowed(atk.owner(901), 'SELECT public.set_product_price(5001, 1000000000000000)', 'F08 setup: a price of exactly 10^15');
 SELECT atk.refused(atk.owner(901), $$SELECT public.send_order(gen_random_uuid(), 5000, '[{"id_product":5001,"quantity":2}]')$$,
@@ -85,7 +90,7 @@ SELECT is(atk.drift(), '', 'F08 every cache still matches its rows');
 
 -- NL20 (0348): batches each within the limit whose sum is not: the product's stock, and the invoice's total in either currency.
 -- Fails before 0348: SQLSTATE 22003, "numeric field overflow", which the screens showed as "Something went wrong".
-SELECT atk.bought(atk.owner(903), 5000, '{"en":"Sand","ar":"-","syr":"-","ku":"-"}', 'g') AS nl20 \gset
+SELECT atk.bought(atk.owner(903), 5000, '{"en":"Sand","ar":"-","syr":"-","ku":"-"}', 'kg') AS nl20 \gset
 SELECT atk.allowed(atk.owner(903), format($$SELECT public.receive_stock(gen_random_uuid(), %s, 99999999999, 0, 'production')$$, :nl20), 'NL20 allowed: the largest batch');
 SELECT atk.refused(atk.owner(903), format($$SELECT public.receive_stock(gen_random_uuid(), %s, 99999999999, 0, 'production')$$, :nl20), 'NUMBER_TOO_BIG', 'NL20 a second one: the stock would pass the limit');
 SELECT (atk.val(atk.owner(903), 'SELECT public.create_invoice(gen_random_uuid(), 5000, 5001)') ->> 'id_invoice')::bigint AS nl20i \gset

@@ -26,7 +26,7 @@ END $f$;
 CREATE FUNCTION pg_temp.paper(p_lines text) RETURNS text LANGUAGE sql AS
   $f$ SELECT format('SELECT public.create_invoice_with_stock(gen_random_uuid(), 5000, 5000, NULL, %L)', p_lines) $f$;
 CREATE FUNCTION pg_temp.saffron(p_extra text DEFAULT '') RETURNS text LANGUAGE sql AS
-  $f$ SELECT '{"name": {"en": "Saffron", "ar": "", "syr": "", "ku": ""}, "id_menu": 5000, "unit": "g", "quantity": 50, "total": 30000' || p_extra || '}' $f$;
+  $f$ SELECT '{"name": {"en": "Saffron", "ar": "", "syr": "", "ku": ""}, "id_menu": 5000, "unit": "kg", "quantity": 50, "total": 30000' || p_extra || '}' $f$;
 
 SELECT item_left AS cola0 FROM public.product WHERE id_business = 901 AND id = 5000 \gset
 SELECT count(*) AS invoices0 FROM public.invoice WHERE id_business = 901 \gset
@@ -45,7 +45,7 @@ SELECT is((SELECT expiry_date FROM public.product_finish WHERE id_business = 901
 SELECT is((SELECT item_left FROM public.product WHERE id_business = 901 AND id = 5000), :cola0 + 10, 'IL01 the cola stock grew by 10');
 SELECT is((SELECT barcode FROM public.product WHERE id_business = 901 AND id = 5000), '6281234567890', 'IL01 the barcode is saved on the cola');
 SELECT is((SELECT name ->> 'en' || ' ' || unit || ' ' || is_prepared || ' ' || item_left FROM public.product WHERE id_business = 901 AND id = :saffron),
-  'Saffron g false 50.000', 'IL01 the new product: its name, unit, kept in stock, 50 g in stock');
+  'Saffron kg false 50.000', 'IL01 the new product: its name, unit, kept in stock, 50 kg in stock');
 SELECT is((SELECT count(*) FROM public.log WHERE id_business = 901 AND table_name = 'product' AND record_id = :saffron AND action = 'insert'),
   1::bigint, 'IL01 the new product has its Log row');
 SELECT is((SELECT count(*) FROM public.log WHERE id_business = 901 AND table_name = 'product' AND record_id = 5000 AND details ->> 'barcode' = '6281234567890'),
@@ -72,16 +72,16 @@ SELECT atk.refused(atk.staff(901, 5003), pg_temp.paper(x), 'INVALID_VALUE', 'IL0
     '[{"id_product": 5000, "quantity": "1", "total": 1}]',                                        -- a number as text
     '[{"id_product": 5000, "quantity": 1}]',                                                      -- no total
     '[{"id_product": 5000.5, "quantity": 1, "total": 1}]',                                        -- half a product
-    '[{"id_product": 5000, "name": {"en": "x", "ar": "", "syr": "", "ku": ""}, "id_menu": 5000, "unit": "g", "quantity": 1, "total": 1}]',   -- both
+    '[{"id_product": 5000, "name": {"en": "x", "ar": "", "syr": "", "ku": ""}, "id_menu": 5000, "unit": "kg", "quantity": 1, "total": 1}]',   -- both
     '[{"name": {"en": "x", "ar": "", "syr": "", "ku": ""}, "id_menu": 5000, "unit": "box", "quantity": 1, "total": 1}]',   -- a unit not on the list
-    '[{"name": {"en": "x", "ar": "", "syr": "", "ku": ""}, "unit": "g", "quantity": 1, "total": 1}]',                      -- no section
-    '[{"name": {"en": "x"}, "id_menu": 5000, "unit": "g", "quantity": 1, "total": 1}]',                                   -- one language
+    '[{"name": {"en": "x", "ar": "", "syr": "", "ku": ""}, "unit": "kg", "quantity": 1, "total": 1}]',                      -- no section
+    '[{"name": {"en": "x"}, "id_menu": 5000, "unit": "kg", "quantity": 1, "total": 1}]',                                   -- one language
     '[{"id_product": 5000, "quantity": 1, "total": 1, "expiry": "2027-02-30"}]',                 -- no such day
     '[{"id_product": 5000, "quantity": 1, "total": 1, "expiry": "tomorrow"}]',
     '[{"id_product": 5000, "quantity": 1, "total": 1, "barcode": 6281234567890}]']) x;           -- a code as a number
 SELECT atk.refused(atk.staff(901, 5003), pg_temp.paper('[' || string_agg('{"id_product": 5000, "quantity": 1, "total": 1}', ',') || ']'),
   'INVALID_VALUE', 'IL03 101 lines') FROM generate_series(1, 101);
-SELECT atk.refused(atk.staff(901, 5003), pg_temp.paper('[{"name": {"en": "", "ar": "", "syr": "", "ku": ""}, "id_menu": 5000, "unit": "g", "quantity": 1, "total": 1}]'),
+SELECT atk.refused(atk.staff(901, 5003), pg_temp.paper('[{"name": {"en": "", "ar": "", "syr": "", "ku": ""}, "id_menu": 5000, "unit": "kg", "quantity": 1, "total": 1}]'),
   'NAME_REQUIRED', 'IL03 a new product with no name');
 SELECT atk.refused(atk.staff(901, 5003), pg_temp.paper('[{"id_product": 5000, "quantity": -1, "total": 1}]'), 'NEGATIVE_VALUE', 'IL03 a quantity below 0');
 SELECT atk.refused(atk.staff(901, 5003), pg_temp.paper('[{"id_product": 5000, "quantity": 1, "total": -1}]'), 'NEGATIVE_VALUE', 'IL03 a total below 0');
@@ -93,7 +93,7 @@ SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.create_invoice_w
 
 -- ── IL04 refused: products and rows that are not there, or not this business's ──
 SELECT atk.refused(atk.staff(901, 5003), pg_temp.paper('[{"id_product": 987654321, "quantity": 1, "total": 1}]'), 'NOT_FOUND', 'IL04 no such product');
-SELECT atk.refused(atk.staff(901, 5003), pg_temp.paper('[{"name": {"en": "x", "ar": "", "syr": "", "ku": ""}, "id_menu": 987654321, "unit": "g", "quantity": 1, "total": 1}]'),
+SELECT atk.refused(atk.staff(901, 5003), pg_temp.paper('[{"name": {"en": "x", "ar": "", "syr": "", "ku": ""}, "id_menu": 987654321, "unit": "kg", "quantity": 1, "total": 1}]'),
   'NOT_FOUND', 'IL04 a new product in no such section');
 SELECT atk.refused(atk.staff(902, 5003), pg_temp.paper('[{"id_product": ' || :saffron || ', "quantity": 1, "total": 1}]'), 'NOT_FOUND', 'IL04 902 receives 901''s saffron');
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.create_invoice_with_stock(gen_random_uuid(), 987654321, 5000, NULL, %L)$$,
@@ -147,7 +147,7 @@ SELECT is((SELECT count(*) FROM public.log WHERE id_business = 901 AND table_nam
 -- a removed product frees its code
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_write_off(gen_random_uuid(), %s, %s)$$, id, item_left), 'IL06 setup: the saffron left is written off (PRODUCT_HAS_STOCK)')
   FROM public.product_finish WHERE id_business = 901 AND id_product = :saffron AND item_left > 0;
-SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.update_product(%s, 5000, '{"en":"Saffron","ar":"","syr":"","ku":""}', 'g', false, true, true)$$, :saffron),
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.update_product(%s, 5000, '{"en":"Saffron","ar":"","syr":"","ku":""}', 'kg', false, true, true)$$, :saffron),
   'IL06 setup: the saffron removed');
 SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.set_product_barcode(5000, '6281234567890')$$, 'IL06 allowed: the code of a removed product given to the cola');
 SELECT atk.refused(atk.staff(901, 5003), pg_temp.paper('[{"id_product": ' || :saffron || ', "quantity": 1, "total": 1}]'), 'NOT_FOUND', 'IL06 a removed product received');

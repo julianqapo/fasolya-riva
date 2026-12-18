@@ -25,7 +25,7 @@ import { useOnReturn } from "../../on-return.ts";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["LIMIT_INVALID", "PRODUCT_REMOVED", "AMOUNT_DECIMALS", "QUANTITY_DECIMALS", "NUMBER_TOO_BIG", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_STOCK", "INVALID_VALUE", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL",
+const KNOWN = ["LIMIT_INVALID", "PRODUCT_REMOVED", "AMOUNT_DECIMALS", "QUANTITY_DECIMALS", "QUANTITY_WHOLE", "NUMBER_TOO_BIG", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_STOCK", "INVALID_VALUE", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL",
   "MOVEMENT_LINKED", "BATCH_TOO_SMALL", "BATCH_BUSY", "OVERPAY", "SUPPLIER_REMOVED", "BATCH_HAS_MOVEMENTS", "PRODUCT_IS_PREPARED", "QUANTITY_REQUIRED",
   "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED", "SERVER_REPLACED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
@@ -72,11 +72,13 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const [form, setForm] = useState<{ kind: LossKind; quantity: string; total: string; expiry: string; note: string }>(
     { kind: "damaged", quantity: "", total: "", expiry: "", note: "" });
   // REQUEST KEY RULE: one key per action on one thing (a batch's stock out, a loss's cancel, a product's made batch), kept in
-  // memory until that action is saved, also when its window is closed and opened again; "Try again" reuses it. Why one per
-  // thing (2026-12-11): one key for the whole page carried over to the next action, and any save cleared it. Example: damaged
-  // 2 kg of rice (product_finish_movement.quantity) is saved, its reply lost; a flour batch is corrected, which cleared the
-  // key, and the 2 kg saved again on the rice took 4 kg out of product_finish.item_left
-  // A key kept through a closed window may meet a new action with the same values: the save then says so (RequestKeys, 2026-12-15)
+  // memory until that action is saved; "Try again" in the same window reuses it. Why one per thing (2026-12-11): one key for
+  // the whole page carried over to the next action, and any save cleared it. Example: damaged 2 kg of rice
+  // (product_finish_movement.quantity) is saved, its reply lost; a flour batch is corrected, which cleared the key, and the
+  // 2 kg saved again on the rice took 4 kg out of product_finish.item_left.
+  // FREEZE RULE (owner, 2026-12-16): a failed try freezes its key and its fields, and Close cancels it (keys.current.cancel),
+  // so no key outlives a closed window here. The cost the owner accepted: a save whose reply was lost, closed, and typed again
+  // is saved twice (product_finish.item_left 10, 2 kg out twice, 6 left); the second row shows under Stock out and is cancelled there
   const keys = useRef(new RequestKeys());
   const keyFor = (what: string) => keys.current.key(what);
   const [frozen, setFrozen] = useState(false);   // FREEZE RULE (owner, 2026-12-16): a failed save froze the fields; Try again sends the same request, Close cancels with a fresh key
@@ -182,7 +184,9 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   // refused stock out showed no error, or its error landed in the next window opened. Example: product_finish.item_left 2,
   // the waiter saves 3 and closes; INSUFFICIENT_STOCK is shown nowhere, and they think 3 went out
   const close = useCallback(() => { if (!busy) { keys.current.cancel(); setFrozen(false); setWin(null); } }, [busy]);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
-  useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
+  // a key still kept now belongs to a try whose window was closed; since the FREEZE RULE, Close cancels every such key first,
+  // so here this marks nothing. Kept because every window page does it (apps/staff/app/request-key.test.ts)
+  useEffect(() => { if (!win) keys.current.leave(); }, [win]);
   // 3: the window's batch as the page shows it now, read again after every try, never the copy taken when it opened. Why:
   // after "already saved" the window still said 10 left, so the cook saved again on top. Example: product_finish.item_left
   // 10, 2 saved and the reply lost, the window kept "10 left" and 3 more went out
@@ -190,15 +194,17 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   // `what`: the action's key name (keyFor), forgotten only when that action is saved or refused as REUSED; Correct and
   // Delete send no key, so their save leaves every other action's key alone
   // `again`: the key was kept through a closed window, so the database counted this save as that earlier try: the window stays
-  // open saying so (SAVED_WITH_EARLIER) and the next tap is a new action. Example: 2 kg of rice damaged at noon (reply lost)
-  // and 2 kg more in the evening
+  // open saying so (SAVED_WITH_EARLIER) and the next tap is a new action. Since the FREEZE RULE no key outlives a closed window
+  // here (Close cancels it), so `again` is never true on this page; kept as every window page has it (request-key.test.ts)
   const run = useCallback(async (work: () => Promise<unknown>, message: string, what?: string) => {
     setBusy(true); setProblem(null);
     const again = !!what && keys.current.left(what);
     try {
       await withTimeout(work());
       if (again) setProblem("SAVED_WITH_EARLIER"); else { toast(message); setWin(null); }
-      if (what) keys.current.delete(what);
+      // saved: its key goes, and the fields unlock. Why: a stock out that timed out and then saved on Try again closed its
+      // window still locked, so the next window (Made batch on bread) opened with every field greyed out
+      if (what) keys.current.delete(what); setFrozen(keys.current.frozen());
       // the batches first, then the list: if the list then closes the product (pickedGone), its answer is dropped
       await reloadDetail(); await load(true);
     } catch (e) {   // REQUEST KEY RULE: a lost reply may have been saved, so show the stock as it is now; REUSED: this action's next tap a new key

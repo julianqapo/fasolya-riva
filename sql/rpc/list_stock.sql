@@ -4,9 +4,8 @@
 -- RUNS ON:   both
 -- PURPOSE:   The Inventory table (TABLE READ RULE): the business's stock products (not the dishes made to order), sorted,
 --            filtered, counted and paged here, 50 a page, so the screen never sorts or counts only the rows it loaded.
---            What is left, and Low, are read from the batches themselves, never from the product.item_left cache
---            (0362): the bar, the batches, the value and the expired units already come from the batches, so a cache
---            that drifted made the row disagree with itself until the nightly recount.
+--            What is left, and Low, are product.item_left: its trigger keeps it equal to the sum of the batches'
+--            item_left, so it is never added up again here (0368).
 --            Each row carries what the table shows: what is left, how much of what its live batches held is still
 --            there (the bar), how many batches still hold some, the soonest expiry, and, for a login allowed to see
 --            costs, the cost of one unit and the stock's value in the base currency (COST READ RULE).
@@ -74,8 +73,8 @@ BEGIN
      WHERE f.id_business = l.o_id_business AND f.item_left > 0
      GROUP BY f.id_product
   ), found AS (
-    SELECT p.id, p.name, m.name AS section, p.unit, p.is_active, COALESCE(lv.left_live, 0) AS left_now, p.low_stock_limit,
-           COALESCE(COALESCE(lv.left_live, 0) <= p.low_stock_limit, false) AS is_low,
+    SELECT p.id, p.name, m.name AS section, p.unit, p.is_active, p.item_left AS left_now, p.low_stock_limit,
+           COALESCE(p.item_left <= p.low_stock_limit, false) AS is_low,
            COALESCE(LEAST(1, lv.left_live / NULLIF(lv.held, 0)), 0) AS share, COALESCE(lv.batches, 0) AS batches,
            lv.expiry, COALESCE(lv.expired_left, 0) AS expired_left, CASE WHEN v_costs THEN COALESCE(lv.value, 0) END AS value,
            CASE WHEN v_costs AND lv.left_live > 0 THEN pg_catalog.round(lv.worth / lv.left_live, 6) END AS cost_each,

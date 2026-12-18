@@ -30,7 +30,7 @@ SELECT is(atk.val(atk.anon(), $$SELECT pg_catalog.to_jsonb(public.fn_menu_photo(
 SELECT is(atk.val(atk.anon(), $$SELECT pg_catalog.to_jsonb(public.fn_menu_photo(NULL))$$), 'false'::jsonb, 'O03 no path answers false');
 
 -- the dish taken off the menu (not sold now), then removed: its photo is hidden at each step
-SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.update_product(5001, 5000, '{"en":"Dish","ar":"-","syr":"-","ku":"-"}', 'portion', true, false, false)$$,
+SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.update_product(5001, 5000, '{"en":"Dish","ar":"-","syr":"-","ku":"-"}', 'piece', true, false, false)$$,
   'O03 setup: 901 stops selling the dish');
 SELECT is(atk.val(atk.anon(), $$SELECT pg_catalog.to_jsonb(public.fn_menu_photo('901/products/5001/990102.webp'))$$), 'false'::jsonb,
   'O03 the photo of a dish not sold now is not shown');

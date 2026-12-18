@@ -26,7 +26,7 @@ BEGIN
 END $f$;
 CREATE FUNCTION pg_temp.remove(p_id bigint, p_prepared boolean DEFAULT false) RETURNS text LANGUAGE sql AS $f$
   SELECT format($$SELECT public.update_product(%s, 5000, '{"en":"Gone","ar":"-","syr":"-","ku":"-"}', %L, %L, false, true)$$,
-    p_id, CASE WHEN p_prepared THEN 'portion' ELSE 'piece' END, p_prepared) $f$;
+    p_id, 'piece', p_prepared) $f$;
 
 -- RP01 refused, nothing saved: removed with cans left
 SELECT atk.refused(atk.staff(901, 5003), pg_temp.remove(5000), 'PRODUCT_HAS_STOCK', 'RP01 Cola removed with cans left');

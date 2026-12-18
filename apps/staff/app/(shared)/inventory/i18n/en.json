@@ -86,7 +86,7 @@
   "error.OVERPAY": "The invoice is already paid more than it would come to. Record the supplier's refund on the invoice first.",
   "error.BATCH_HAS_MOVEMENTS": "Something already left this batch, so it cannot be deleted. Correct it instead.",
   "error.PRODUCT_IS_PREPARED": "This product is made to order in the kitchen; it has no stock.",
-  "error.QUANTITY_REQUIRED": "Write how many, like 2 or 0.5.",
+  "error.QUANTITY_REQUIRED": "Write how many, like 2.",
   "error.LIMIT_INVALID": "Write a number above 0, like 5 or 2.5, or leave it empty.",
   "error.AMOUNT_REQUIRED": "Type the amount, like 15000.",
   "error.SUPPLIER_REMOVED": "This supplier was removed, so their invoices and stock from them can't change any more.",

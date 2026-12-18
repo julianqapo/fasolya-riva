@@ -6,7 +6,7 @@ than by sale. Every business type uses it.
 - Who sees it: staff; stock out and cancelling it need `stock_loss`, correcting, deleting and making a batch
   `receive_stock`; costs show only to the owner, `view_reports` or `receive_stock` (read_costs). The database checks each.
 - Data: `shared/services/inventory.ts` (`list`, `product`, `produce`, `loss`, `cancelMovement`, `correct`, `removeBatch`):
-  reads `product`, `product_finish` (what is left and Low from the batches, never the product.item_left cache, 0362), `product_finish_movement` (sales left out), `currency`; costs only through
+  reads `product` (what is left and Low: item_left, 0368), `product_finish`, `product_finish_movement` (sales left out), `currency`; costs only through
   read_costs (COST READ RULE); writes only through receive_stock (source production), record_damage, record_write_off,
   record_consumption, record_return_to_supplier, cancel_movement, correct_batch, delete_unused_batch.
 
@@ -25,7 +25,7 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
     footer's batches and value are over every matching product. Why: sorting only the 50 loaded would show the dearest of
     those 50 as the dearest stock. Cost and Value sort only for a login that sees costs: the order alone would tell the
     others which product costs most.
-  - What is left, Low, the bar, cost each, value and expiry come from the batches that still hold some (0362): the bar is what is left of what
+  - What is left and Low are product.item_left (0368). The bar, cost each, value and expiry come from the batches that still hold some: the bar is what is left of what
     they held; value is each batch's units left at its own cost (base currency), cost each that value per unit; a login
     that may not see costs sees "—" and no stock value (COST READ RULE).
   - **Low** (owner, 2026-12-15; sql/RULES.md: LOW STOCK RULE, 0353): at or below the number set for that product, in its own
@@ -91,29 +91,26 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:
   the page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: with the old list
   still showing, staff would type the same thing again by hand.
-  The key is kept until it is saved, also when its window is closed and opened again, and after any failed try the page
-  reads again what it shows (2026-12-11, guarded by apps/staff/app/request-key.test.ts). Why: opening a window made a
-  new key, so the same thing typed again after a lost reply was saved twice. Example: 2 kg of damaged rice
-  (product_finish_movement.quantity) is saved, its reply lost; the window closed and opened again, saved again: 4 kg left the stock.
+  The key is kept until its action is saved, and after any failed try the page reads again what it shows (2026-12-11,
+  guarded by apps/staff/app/request-key.test.ts), so the same button tapped again in the same window never saves twice.
   Each action has its own key: one per batch for its stock out, one per loss for its cancel, one per product for its made
   batch; a save forgets only its own, and Correct and Delete send none (2026-12-11, inventory.keys.test.ts). Why: one key
   for the whole page carried over to the next action, and any save cleared it. Example: the 2 kg of rice is saved, its reply
   lost; a flour batch is corrected, which cleared the key, and the 2 kg saved again took 4 kg out of
   product_finish.item_left; or the next stock out on the flour got the rice's key and was refused.
-  What stays (the rule's own cost): the same action on the same batch with the same quantity, right after a lost reply, is
-  taken as its Try again while its window stays open; once that window was closed, the page says so (below).
-- A key kept through a closed window is said, never answered "saved" in silence (owner, 2026-12-15; RequestKeys in
-  shared/services/request-key.ts, guarded by apps/staff/app/request-key.test.ts): the database answers such a key with the
-  first try's result, whether this tap is that retry or a new action with the same values. So the window stays open with
-  "Saved as one with your earlier try, whose answer was lost. Is this another one? Tap the button again." (SAVED_WITH_EARLIER),
-  and the next tap is a new action with a new key. Why: the second of two equal actions was lost while the screen said it
-  was saved. Example: 2 kg of rice damaged (product_finish_movement.quantity) is saved at noon, its reply lost and the window closed; 2 kg more damaged in the evening was answered "saved" and product_finish.item_left went down only once.
-
-- After a save fails, its fields freeze (FREEZE RULE, owner, 2026-12-16; sql/RULES.md): "Try again"
-  sends the exact same request with the same key, and the fields cannot be changed. To change
-  anything, staff close the window (cancel) and start fresh with a new key. Why: the key does not
-  carry the typed values, so a value changed after a lost reply and retried was answered with the
-  first try's result: the screen said "saved" and the change was never saved.
+- After a save fails, its fields freeze (FREEZE RULE, owner, 2026-12-16; sql/RULES.md): the same button tapped again
+  sends the exact same request with the same key, and the fields cannot be changed. To change anything, staff close the
+  window: Close cancels the try, and the next one gets a new key. Why: the key does not carry the typed values, so a value
+  changed after a lost reply and retried was answered with the first try's result: the screen said "saved" and the change
+  was never saved.
+  A save that works unlocks the fields again (2026-12-18, inventory.saves.test.ts). Why: a stock out timed out, saved on
+  its second tap and closed its window still locked, so Made batch on bread then opened with every field greyed out.
+  The cost the owner accepted: since Close cancels the key, a save whose reply was lost, closed and typed again is saved
+  twice. Example: product_finish.item_left 10, 2 kg damaged saved with its reply lost, the window closed and 2 kg saved
+  again: product_finish.item_left 6; the second row shows under Stock out and is cancelled there.
+  (Replaced 2026-12-16: the key was kept through a closed window and its save said SAVED_WITH_EARLIER, "Saved as one with
+  your earlier try"; since Close cancels every frozen key, no key outlives a closed window here and that message no longer
+  comes. Its code stays, as every window page has it: apps/staff/app/request-key.test.ts.)
 ## Each device
 Large screen: products beside the batches (2 : 3); tablet: 1 : 1; each part scrolls inside itself and folds to a strip.
 Phone: the products, then the product with Back (the shared `BackLink`, naming the page: "← Inventory"), each level sliding in; Made batch beside the `?` at the touch size, with its 48px touch that does not show (owner, 2026-12-09: drawn as a desktop button, 30px with no touch area, a cook aiming at it opened help). Stock out, Correct and Delete look 36px on a tablet and a phone, as every touch button does (drawn 40px, they looked bigger than every other page's buttons). Every
@@ -125,6 +122,11 @@ BATCH_TOO_SMALL, BATCH_BUSY, OVERPAY, SUPPLIER_REMOVED, BATCH_HAS_MOVEMENTS, PRO
 AMOUNT_REQUIRED and LIMIT_INVALID, plus the shared ones (NUMBER_TOO_BIG, QUANTITY_DECIMALS and SERVER_REPLACED among them, 2026-12-11: they
 showed "Something went wrong"); anything else UNKNOWN. inventory.saves.test.ts follows every stock function and its helpers
 in sql/rpc and fails when one can answer a code the page has no words for.
+QUANTITY_WHOLE answers a fraction of a product kept in pieces, on a stock out, a batch made or a correction: "This is counted
+in whole pieces. Write a whole number, like 2." (shared words; UNIT RULE, 0365). It comes from the batch tables' own rule
+(fn_quantity_whole_piece), not from a function, so inventory.saves.test.ts also follows every rule on product_finish and
+product_finish_movement (2026-12-18). Why: it was missed. Example: Pepsi cans (product.unit 'piece'), 1.5 taken out
+(product_finish_movement.quantity), and the window said "Something went wrong".
 OVERPAY also answers a return to the supplier, a batch deleted or corrected on an invoice that is paid: staff record
 the supplier's refund on the invoice first (sql/RULES.md: INVOICE PAID ABOVE TOTAL RULE). Why: the invoice must never say
 the supplier owes us money we never asked back.
