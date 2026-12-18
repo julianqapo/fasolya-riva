@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, NO_ANSWER, withTimeout } from "@fasolya/services/errors";
+import { errorCode, EVERY_PAGE, NO_ANSWER, withTimeout } from "@fasolya/services/errors";
 import type { SupplierPage, SupplierSort, SuppliersData } from "@fasolya/services/suppliers";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { useToast } from "@fasolya/ui/components/Toast";
@@ -22,7 +22,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
 const KNOWN = ["REQUEST_KEY_REUSED", "INVALID_VALUE", "NOT_FOUND", "NAME_REQUIRED", "EMAIL_TAKEN", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED",
   "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
-export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 /** A supplier's own page: its id in the query, since the staff app is plain files (no /suppliers/12). */
 export const supplierHref = (id: number) => `/suppliers/supplier/?id=${id}`;

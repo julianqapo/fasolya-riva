@@ -9,7 +9,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import type { BillDetail, BillMoney, Currency, Handed, PaymentMethod } from "@fasolya/services/bills";
 import type { ClosedPage, ClosedPeriod, ClosedSort, LatePayment, TabPart } from "@fasolya/services/corrections";
 import type { Sort } from "@fasolya/ui/components/Table";
@@ -28,7 +28,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
 const KNOWN = ["PRODUCT_REMOVED", "NUMBER_TOO_BIG", "PAYMENT_ALREADY_GIVEN_BACK", "PAYMENT_NOT_LATE", "HYBRID_READ_ONLY", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NOT_FOUND", "CURRENCY_INACTIVE", "NOTE_REQUIRED", "INSUFFICIENT_FUNDS", "TIPS_EXCEEDED", "CHANGE_NEEDS_CASH", "CUSTOMER_INACTIVE", "DEBT_ALREADY_PAID", "ALREADY_CANCELLED", "RATE_MISSING", "AMOUNT_REQUIRED",
   "ITEMS_REQUIRED", "CUSTOMER_REMOVED", "REFUND_MORE_THAN_PAID", "BILL_CHANGED", "MORE_THAN_OWED", "TAB_MORE_THAN_BACK", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
-export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 /** A money row staff may fix here: a payment not cancelled and not itself a cancellation (its change rows go with it). */
 export const fixable = (m: BillMoney) => m.type === "payment" && !m.isChange && !m.isReversal && !m.cancelled && m.method !== null;

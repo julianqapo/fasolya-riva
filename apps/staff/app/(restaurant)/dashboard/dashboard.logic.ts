@@ -6,7 +6,7 @@ import { businessZone, startOfDay } from "@fasolya/services/zone";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import type { FloorData, KitchenLine } from "@fasolya/services/bills";
 import type { WaitingOrders } from "@fasolya/services/online-orders";
 import type { Owed, ReportsData } from "@fasolya/services/reports";
@@ -18,7 +18,7 @@ export type Part<T> = { data?: T; error?: string };
 const KNOWN = ["NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED",
   // the online orders card on the shop PC, when it cannot reach the cloud (shop-pc/server/src/cloud/cloud.ts)
   "CLOUD_NOT_PAIRED", "CLOUD_LOGIN_REFUSED", "CLOUD_UNREACHABLE", "SERVER_REPLACED"];
-export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 /** How many latest changes: the twenty newest fill the rest of the screen and scroll inside. One number for the first load
  *  and the refresh every minute (2026-12-07: the refresh asked for 4, so the card shrank from 20 to 4 after a minute). */

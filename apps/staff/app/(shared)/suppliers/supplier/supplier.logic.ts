@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import type { PaymentMethod } from "@fasolya/services/bills";
 import { invoiceLeft, type Invoice, type InvoiceFilter, type InvoiceMoney, type InvoiceMoneyType, type InvoicePage, type InvoiceSort,
   type InvoiceStatus, type StockProduct, type SuppliersData } from "@fasolya/services/suppliers";
@@ -35,7 +35,7 @@ const KNOWN = ["SUPPLIER_MISSING", "CURRENCY_INACTIVE", "AMOUNT_DECIMALS", "REQU
   "DUE_DATE_INVALID", "LINES_REQUIRED", "PRODUCT_NAME_REQUIRED", "SECTION_REQUIRED", "EXPIRY_INVALID", "BARCODE_INVALID",
   "BARCODE_TAKEN", "PRODUCT_HAS_BARCODE", "CAMERA_BLOCKED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY",
   "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
-export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 /** An invoice's state, as list_supplier_invoices works it out: paid, else overdue once its day is before the business's
  *  today ("YYYY-MM-DD" strings compare in order), else open. */

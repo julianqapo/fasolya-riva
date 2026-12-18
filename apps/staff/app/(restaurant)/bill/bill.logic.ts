@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import { coverIn, leftToPay, toBase, type BillDebts, type BillDetail, type BillLine, type BillMoney, type Currency, type DebtPart, type DebtRequest, type Payment, type PaymentMethod,
   type Place, type Settle } from "@fasolya/services/bills";
 import type { MenuData, MenuProduct } from "@fasolya/services/menu";
@@ -37,7 +37,7 @@ const KNOWN = ["PRODUCT_REMOVED", "CURRENCY_INACTIVE", "COST_MISSING", "AMOUNT_D
   "AMOUNT_REQUIRED", "CUSTOMER_REQUIRED", "NAME_REQUIRED", "CUSTOMER_NAME_TAKEN", "CART_EMPTY", "PERCENT_INVALID", "PLACE_TAKEN", "PLACE_UNAVAILABLE",
   "ORDER_TYPE_NOT_ALLOWED", "HYBRID_READ_ONLY", "NO_BILL_PRINTER",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
-export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 export type CartLine = { idProduct: number; quantity: number; note: string };
 export type CloseWay = "pay" | "debt" | "write_off";   // the part of the Close window being filled in

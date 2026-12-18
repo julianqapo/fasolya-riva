@@ -7,7 +7,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import type { MenuData, MenuPage, MenuProduct, MenuSection, MenuSort, Unit } from "@fasolya/services/menu";
 import type { SavedNote } from "@fasolya/services/settings";
 import type { Sort } from "@fasolya/ui/components/Table";
@@ -29,7 +29,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 /** Codes this page has its own words for (its i18n or the shared ones); anything else shows error.UNKNOWN. */
 const KNOWN = ["PRODUCT_HAS_STOCK", "PRODUCT_ON_OPEN_BILL", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "MAX_IMAGES", "UPLOAD_FAILED", "PHOTO_REQUIRED", "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "NAME_REQUIRED", "SECTION_REQUIRED", "SECTION_NOT_EMPTY", "SECTION_REMOVED", "PRICE_INVALID", "COST_INVALID", "PRICE_KEEP", "PRODUCT_LOCKED", "DESCRIPTION_TOO_LONG", "BARCODE_INVALID", "BARCODE_TAKEN",
   "NOT_FOUND", "NEGATIVE_VALUE", "INVALID_VALUE", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
-export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 /** What the product form holds while the person types: amounts as typed text, so nothing typed is ever lost. */
 export type ProductForm = { idMenu: number | null; name: LocalText; description: LocalText; unit: Unit; isPrepared: boolean; isActive: boolean; price: string; cost: string;

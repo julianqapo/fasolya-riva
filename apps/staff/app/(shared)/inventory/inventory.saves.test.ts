@@ -8,11 +8,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { EVERY_PAGE } from "../../../../../shared/services/errors.ts";
 
 const root = join(import.meta.dirname, "../../../../..");
 const read = (f: string) => readFileSync(join(root, f), "utf8");
 const logic = read("apps/staff/app/(shared)/inventory/inventory.logic.ts");
-const known = JSON.parse(`[${/const KNOWN = \[([\s\S]*?)\];/.exec(logic)![1]}]`) as string[];
+// what this page's errorKey knows: its own list and the codes any staff save can answer (EVERY_PAGE)
+const known = [...JSON.parse(`[${/const KNOWN = \[([\s\S]*?)\];/.exec(logic)![1]}]`) as string[], ...EVERY_PAGE];
 
 // the codes a function (sql/rpc) or table rule (sql/triggers) and every fn_ helper it calls can raise, followed down the calls
 function raised(fn: string, seen = new Set<string>()): Set<string> {
@@ -42,10 +44,8 @@ const fns = new Set([...read("shared/services/supabase/inventory.ts").matchAll(/
 test("every code the stock functions answer has its own words, never 'Something went wrong'", () => {
   for (const f of ["record_damage", "correct_batch", "delete_unused_batch", "cancel_movement", "receive_stock", "list_stock", "read_costs"])
     assert.ok(fns.has(f), `the guard finds ${f}`);
-  // LOGIN_AGAIN sends the person to the login (onLoginGone); REQUEST_KEY_MISSING cannot happen, every save sends a key.
-  // BUSINESS_CLOSED and SYNC_LOCKDOWN come from every staff function (fn_block_on_lockdown) and no staff page has words for
-  // them yet: a fix for every page at once, in shared words, not this page's (found 2026-12-11)
-  const handledElsewhere = new Set(["LOGIN_AGAIN", "REQUEST_KEY_MISSING", "BUSINESS_CLOSED", "SYNC_LOCKDOWN"]);
+  // LOGIN_AGAIN sends the person to the login (onLoginGone); REQUEST_KEY_MISSING cannot happen, every save sends a key
+  const handledElsewhere = new Set(["LOGIN_AGAIN", "REQUEST_KEY_MISSING"]);
   for (const f of fns) for (const code of raised(f))
     if (!handledElsewhere.has(code)) assert.ok(known.includes(code), `${f} can answer ${code}: add it to KNOWN in inventory.logic.ts`);
 });
@@ -58,7 +58,7 @@ test("every code the batch tables' own rules answer has its words too", () => {
   const rules = new Set(["product_finish", "product_finish_movement"].flatMap(rulesOn));
   for (const r of ["fn_quantity_whole_piece", "fn_product_finish_apply_movement", "fn_removed_supplier_stock_frozen"])
     assert.ok(rules.has(r), `the guard finds the rule ${r}`);
-  const handledElsewhere = new Set(["LOGIN_AGAIN", "BUSINESS_CLOSED", "SYNC_LOCKDOWN"]);
+  const handledElsewhere = new Set(["LOGIN_AGAIN"]);
   // rules no Inventory save can meet, each with why
   const notHere = new Set([
     "HYBRID_READ_ONLY",   // a hybrid business's cloud address is view only: every save button here is the shared Button, disabled there (shared/ui/view-only.ts)

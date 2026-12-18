@@ -7,7 +7,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import type { BillDetail, Currency } from "@fasolya/services/bills";
 import type { HistoryPage, HistorySort, HistoryStatus } from "@fasolya/services/history";
 import type { MenuProduct } from "@fasolya/services/menu";
@@ -25,7 +25,7 @@ import { billFromQr } from "@fasolya/services/bill-qr";
  *  are the page's own: a range typed the wrong way round, caught before asking. */
 const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE",
   "EMERGENCY_CLOSED", "DAYS_ORDER", "AMOUNTS_ORDER"];
-export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 /** Who joined could not be read because the cloud could not be reached (a hybrid shop PC with no internet): its own line. */
 const NO_INTERNET = ["CLOUD_UNREACHABLE", "CLOUD_NOT_PAIRED", "OFFLINE", "TIMEOUT"];
 

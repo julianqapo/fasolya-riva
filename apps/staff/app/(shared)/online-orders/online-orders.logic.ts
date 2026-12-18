@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import type { OrderConflict, RejectedLine, WaitingOrder, WaitingOrders } from "@fasolya/services/online-orders";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useApproved } from "./online-orders.approved.ts";
@@ -26,7 +26,7 @@ const KNOWN = ["PRODUCT_REMOVED", "NUMBER_TOO_BIG", "COST_MISSING", "PRICE_MISSI
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED"];
 /** Answers after which the order is no longer waiting for this staff member (sql/RULES.md, Approval order). */
 const LEFT_THE_LIST = ["ORDER_NOT_PENDING", "CUSTOMER_CANCELLED", "ORDER_EXPIRED", "BILL_CLOSED"];
-export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 const MINUTE = 60_000;
 

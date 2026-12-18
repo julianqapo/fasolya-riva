@@ -5,7 +5,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import { periodStart, type Period } from "@fasolya/services/period";
 import type { BusyHours, ForecastPage, Language, ProfitPage, ShoppingList, SupplierFilter, SupplierPage, WastePage } from "@fasolya/services/insights";
 import type { Sort } from "@fasolya/ui/components/Table";
@@ -18,7 +18,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
 const KNOWN = ["NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
-export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 export type Tab = "forecast" | "shopping" | "suppliers" | "waste" | "profit" | "busy";
 export const TABS: Tab[] = ["forecast", "shopping", "suppliers", "waste", "profit", "busy"];

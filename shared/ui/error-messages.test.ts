@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { LANGUAGES } from "./i18n.ts";
+import { EVERY_PAGE } from "../services/errors.ts";
 
 const words = (dir: string, lang: string): Record<string, string> => {
   try { return JSON.parse(readFileSync(`${dir}/i18n/${lang}.json`, "utf8")); } catch { return {}; }
@@ -54,6 +55,19 @@ test("every staff page that explains a lost connection explains a shop PC that c
   assert.ok(files.filter(([, k]) => k.includes('"OFFLINE"')).length >= 15, "the pages are found");
   for (const code of ["DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"])
     assert.deepEqual(files.filter(([, k]) => k.includes('"OFFLINE"') && !k.includes(`"${code}"`)).map(([f]) => f), [], code);
+});
+
+// any staff save can be refused by fn_block_on_lockdown, the first step of every write: a closed business (BUSINESS_CLOSED)
+// or a shop PC locked for its move to the cloud (SYNC_LOCKDOWN). Every staff page's errorKey knows them (EVERY_PAGE), with
+// shared words. Example: business.closed_at set while a kitchen tablet was open; its Save said "Something went wrong"
+test("every staff page knows the codes any staff save can answer, with shared words", () => {
+  const raised = readFileSync("sql/rpc/fn_block_on_lockdown.sql", "utf8").replace(/--.*$/gm, "");
+  for (const code of EVERY_PAGE) assert.match(raised, new RegExp(`fn_raise\\('${code}'`), `fn_block_on_lockdown still answers ${code}`);
+  const maps = globSync("apps/staff/app/**/*.logic.ts").filter((f) => readFileSync(f, "utf8").includes("export const errorKey"));
+  assert.ok(maps.length >= 20, "the staff pages are found");
+  for (const f of maps) assert.match(readFileSync(f, "utf8"), /export const errorKey = \(code: string\) => \(KNOWN\.includes\(code\) \|\| EVERY_PAGE\.includes\(code\)/, `${f}: errorKey knows EVERY_PAGE`);
+  for (const lang of Object.keys(LANGUAGES)) for (const code of EVERY_PAGE)
+    assert.ok(`error.${code}` in SHARED[lang], `"error.${code}" has no shared ${lang} text`);
 });
 
 test("every code the services and cloud functions answer has a message somewhere", () => {

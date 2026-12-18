@@ -7,7 +7,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import { passwordChecks, passwordProblem } from "@fasolya/services/staff";
 import type { BusinessSettings, City, CurrencyPage, CurrencySort, PaymentProvider, RateDirection, SettingsCurrency } from "@fasolya/services/settings";
 import type { PcVersion, ShopPcStatus } from "@fasolya/services/shop-pc";
@@ -34,7 +34,7 @@ const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "LOCATION_TOO_FAR", "BUSINESS_CLOSE
   "GATEWAY_REFUSED", "GATEWAY_UNREACHABLE", "GATEWAY_LIVE_UNAVAILABLE", "TEST_PAYMENTS_OFF", "GATEWAY_NOT_TESTED", "SECRET_REQUIRED", "PAY_FIELDS_REQUIRED", "PAYMENTS_UNAVAILABLE",
   // another account while a customer still pays into this one (0359): refused until that payment is answered
   "PAYMENTS_IN_PROGRESS"];
-export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 type Win = { kind: "currency"; currency: SettingsCurrency | null } | { kind: "remove"; currency: SettingsCurrency }
   | { kind: "rate"; currency: SettingsCurrency } | { kind: "close" } | { kind: "location" } | { kind: "pos" }

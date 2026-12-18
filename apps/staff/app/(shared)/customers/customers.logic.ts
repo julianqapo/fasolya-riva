@@ -8,7 +8,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import { coverIn, toBase, type Currency, type PaymentMethod } from "@fasolya/services/bills";
 import type { Customer, CustomerDebt, CustomerFilter, CustomerPage, CustomerSort } from "@fasolya/services/customers";
 import type { Sort } from "@fasolya/ui/components/Table";
@@ -26,7 +26,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
 const KNOWN = ["AMOUNT_DECIMALS", "CHANGE_NEEDS_CASH", "INSUFFICIENT_FUNDS", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NOT_FOUND", "CUSTOMER_HAS_DEBT", "DEBT_OVERPAY", "NEGATIVE_VALUE", "RATE_MISSING", "NOTE_REQUIRED",
   "NAME_REQUIRED", "CUSTOMER_NAME_TAKEN", "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
-export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 export type Filter = CustomerFilter;
 type CustomerWin = { kind: "customer"; customer: Customer | null };

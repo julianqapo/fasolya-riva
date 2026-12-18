@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import type { BillDetail, FloorData, OpenBill, Place, PlaceBooking } from "@fasolya/services/bills";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
@@ -21,7 +21,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 const KNOWN = ["REQUEST_KEY_REUSED", "PLACE_NUMBER_TAKEN", "PLACE_TAKEN", "PLACE_UNAVAILABLE", "INVALID_VALUE", "NOT_FOUND", "NUMBER_REQUIRED", "BILL_CLOSED",
   "ORDER_TYPE_NOT_ALLOWED", "HYBRID_READ_ONLY",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
-export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 export type Filter = "all" | "busy" | "free" | "bill";
 // a table's next booking still waiting today ("Reserved 21:00"), shown only while the table has no bill

@@ -7,7 +7,7 @@
 import { businessZone, dateField, fromFields, timeField, zonedParts, zonedTime } from "@fasolya/services/zone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import type { Currency, PaymentMethod, Place } from "@fasolya/services/bills";
 import type { Booking, BookingDay, BookingPage, BookingSort } from "@fasolya/services/bookings";
 import type { Sort } from "@fasolya/ui/components/Table";
@@ -25,7 +25,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NOT_FOUND", "BOOKING_OVERLAP", "BOOKING_NOT_PENDING", "BOOKING_BILL_OPEN", "PLACE_UNAVAILABLE", "PLACE_TAKEN",
   "NEGATIVE_VALUE", "BILL_CLOSED", "TIME_REQUIRED", "WHO_REQUIRED", "PEOPLE_REQUIRED", "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE",
   "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
-export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 type Win = { kind: "booking"; booking: Booking | null } | { kind: "deposit"; booking: Booking } | { kind: "arrived"; booking: Booking }
   | { kind: "cancel"; booking: Booking };
