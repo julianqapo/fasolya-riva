@@ -99,6 +99,8 @@
 --   trg_product_finish_invoice_insert / _delete / _update     AFTER … → triggers/fn_invoice_apply_stock.sql (A, C)
 --   trg_product_finish_not_prepared  BEFORE INSERT → triggers/fn_product_finish_not_prepared.sql: no stock for a dish cooked
 --                               to order (DATABASE IS THE GATE RULE, 0068)
+--   trg_product_finish_quantity_whole  BEFORE INSERT OR UPDATE OF quantity → triggers/fn_quantity_whole_piece.sql: a piece
+--                               product's quantity is a whole number (QUANTITY_WHOLE, UNIT RULE, 0366)
 -- FUNCTIONS:     rpc/receive_stock.sql, rpc/correct_batch.sql, rpc/delete_unused_batch.sql,
 --                rpc/fn_place_order_line.sql, rpc/record_damage.sql (and the other stock functions),
 --                rpc/read_costs.sql (reads the cost columns)

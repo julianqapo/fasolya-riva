@@ -72,6 +72,8 @@
 --   trg_product_finish_movement_supplier_removed BEFORE INSERT WHEN returned_to_supplier, skips sync pushes
 --                               → triggers/fn_removed_supplier_stock_frozen.sql (SUPPLIER_REMOVED, 0348)
 --   trg_product_finish_movement_immutable BEFORE UPDATE OR DELETE → triggers/fn_raise_immutable.sql
+--   trg_product_finish_movement_quantity_whole  BEFORE INSERT OR UPDATE OF quantity → triggers/fn_quantity_whole_piece.sql: a piece
+--                               product's quantity is a whole number (QUANTITY_WHOLE, UNIT RULE, 0366)
 -- FUNCTIONS:     rpc/fn_place_order_line.sql, rpc/record_damage.sql, rpc/record_write_off.sql,
 --                rpc/record_consumption.sql, rpc/record_return_to_supplier.sql, rpc/cancel_movement.sql,
 --                rpc/return_items.sql

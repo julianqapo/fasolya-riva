@@ -145,6 +145,9 @@
 --                otherwise (SHOWN PRICE RULE, 0073)
 --                trg_reservation_order_pending_push  AFTER INSERT (a waiting order, not a gift wish) →
 --                triggers/fn_reservation_order_pending_push.sql: queues "new online order" for staff (PUSH RULE, 0150)
+--                trg_reservation_order_pending_quantity_whole  BEFORE INSERT OR UPDATE OF quantity →
+--                triggers/fn_quantity_whole_piece.sql: a piece product's quantity is a whole number (QUANTITY_WHOLE,
+--                UNIT RULE, 0367)
 -- FUNCTIONS:     rpc/checkout_order.sql, rpc/cancel_pending_order.sql, rpc/restore_cancelled_order.sql, rpc/create_gift_wish.sql,
 --                rpc/list_gift_wishes.sql, rpc/gift_wish.sql, rpc/approve_online_order_cloud.sql,
 --                rpc/set_pending_order_status.sql, rpc/switch_step.sql, rpc/fn_discharge_join_tables.sql,

@@ -165,6 +165,8 @@
 --   trg_reservation_order_guard  BEFORE INSERT OR UPDATE OF is_done → triggers/fn_reservation_order_guard.sql: no new line on a
 --                               closed bill (except the kept part of a returned line), a ready line stays ready there, a new
 --                               line needs an active product (DATABASE IS THE GATE RULE, 0068)
+--   trg_reservation_order_quantity_whole  BEFORE INSERT OR UPDATE OF quantity → triggers/fn_quantity_whole_piece.sql: a piece
+--                               product's quantity is a whole number (QUANTITY_WHOLE, UNIT RULE, 0366)
 -- FUNCTIONS:     rpc/send_order.sql (and fn_place_order_line), rpc/cancel_order_line.sql,
 --                rpc/approve_online_order.sql, rpc/return_items.sql, rpc/correct_batch.sql,
 --                rpc/mark_lines_printed.sql, rpc/set_line_done.sql, rpc/close_bill.sql, rpc/read_costs.sql (reads price_buy),
