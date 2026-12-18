@@ -22,7 +22,7 @@
 // Test payments (a provider's test server) only where testPaymentsAllowed says (the development project, this computer): on
 // production a test account is never saved, checked or used (TEST_PAYMENTS_OFF; a customer gets PAYMENTS_UNAVAILABLE).
 import { allowedOrigin } from "../customer-api/api.ts";
-import { readAccount } from "./account.ts";
+import { readAccount, readTryAccount, sameSettings } from "./account.ts";
 import type { Db, Query } from "./db.ts";
 import { finishTry, logFailure } from "./finish.ts";
 import { baseOf, checkAccount, dbCode, last4, paymentStatus, readAsk, startPayment, vaultName, type Account, type LiveUrls,
@@ -37,8 +37,10 @@ export type Project = { db: Db; url: string; anon: string; live: LiveUrls; testP
 type Owner = { id_business: number; id_staff: number; secret_id: string | null; is_test_mode: boolean | null };
 
 export function paymentGateway({ db, url, anon, live, testPayments }: Project): (req: Request) => Promise<Response> {
-  // a business's account with one provider, with its secret (account.ts; never sent anywhere but to that provider)
+  // a business's account with one provider now, with its secret (account.ts; never sent anywhere but to that provider): for
+  // the owner's Settings. A customer's try is started and asked about with the account it kept (readTryAccount, 0370)
   const account = (idBusiness: number, provider: ProviderName) => readAccount(db, idBusiness, provider);
+  const tryAccount = async (idBusiness: number, id: number) => (await readTryAccount(db, idBusiness, id))?.account;
   /** The provider's server for an account, or null: none saved, its live server not known yet, or a test account where test
    *  payments are off (production). */
   const serverOf = (a: Account | undefined) => (a && (!a.testMode || testPayments) ? baseOf(a, live) : null);
@@ -84,10 +86,10 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
               { p_request_key: ask.requestKey, p_id_business: ask.idBusiness, p_id_debt: ask.idDebt, p_amount: ask.amount, p_provider: ask.provider });
           if (!started.ok) return reply(started.status, { code: started.code });
           const { id, slug } = started.body, amount = Number(started.body.amount);
-          // the try as saved, with its own provider: a "Try again" gives back the first tap's try, and it is started (and later
-          // asked about) with the provider it was saved with, never the one this request names (0314 also refuses another one)
-          const tryNow = async () => (await db.query(`SELECT p.provider_ref, p.status, g.provider FROM public.customer_online_payment p
-              JOIN public.business_payment_gateway g ON g.id_business = p.id_business AND g.id = p.id_business_payment_gateway
+          // the try as saved: a "Try again" gives back the first tap's try, and it is started (and later asked about) with the
+          // account it was saved with, never the provider this request names (0314 also refuses another one), nor an account
+          // the owner saved since (0370)
+          const tryNow = async () => (await db.query(`SELECT p.provider_ref, p.status FROM public.customer_online_payment p
              WHERE p.id_business = $1 AND p.id = $2`, [ask.idBusiness, id]))[0];
           // the customer's own earlier tap, not someone else at the table: it ended (a new tap starts a new try), or it already
           // reached the provider's page, which cannot be given twice (the customer waits for it)
@@ -97,13 +99,12 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
           const row = await tryNow();
           const before = taken(row);
           if (before) return reply(409, { code: before });
-          const provider = row.provider as ProviderName;
           // only the provider's answer ends a try (owner, 2026-12-15): a failure of ours below changes nothing on it. A try
           // with no page stops holding its bill after a minute by itself (fn_online_payment_holds), and the next minute
           // wake_payment_sweep marks it failed, since it can never get a page (0345), so its Try again stops above. Why:
           // a "Try again" runs beside the first tap on the same try; its failed call to the provider marked failed the try
           // the first tap had just given a page, and the customer's real payment never reached the bill
-          const acc = await account(ask.idBusiness, provider);
+          const acc = await tryAccount(ask.idBusiness, id);
           const base = serverOf(acc);
           if (!acc || !base) return reply(503, { code: "PAYMENTS_UNAVAILABLE" });
           const back = ask.action === "start" ? `${origin ?? SITE}/${slug}/table/?paid=${id}`
@@ -132,7 +133,8 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
           { p_id_business: ask.idBusiness, p_id: ask.id });
         if (!mine.ok) return reply(mine.status, { code: mine.code });
         if (mine.body.status !== "pending" || !mine.body.provider_ref) return reply(200, { status: mine.body.status });
-        const acc = await account(ask.idBusiness, mine.body.provider ?? "zaincash");
+        // the account the try is paid into, never the one saved now (0370)
+        const acc = await tryAccount(ask.idBusiness, ask.id);
         const base = serverOf(acc);
         if (!acc || !base) return reply(503, { code: "PAYMENTS_UNAVAILABLE" });
         const z = await paymentStatus(acc, base, mine.body.provider_ref);
@@ -181,10 +183,23 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
       if (check === "refused") return reply(422, { code: "GATEWAY_REFUSED" });
       if (check === "unreachable") return reply(502, { code: "GATEWAY_UNREACHABLE" });
 
+      // another account (other settings, or test and live), not a new secret for the same one: it gets a Vault secret of its own
+      // (the table refuses otherwise, trg_payment_gateway_own_secret), and the old one is kept, renamed, for the customers' tries
+      // paid into the old account, which are asked about with it (0370). Why: a later new password for the new account would
+      // be written over a shared secret. Example: Sara's 30,000 paid at 20:25 into store "riva-old" is still asked at riva-old
+      // with riva-old's password after Riva saves "riva-new"
+      const another = !!owner.secret_id && (!saved || saved.testMode !== ask.testMode || !sameSettings(saved.settings, ask.settings));
       // the provider accepted them: the secret into the Vault and the account saved, in one transaction (both, or neither)
       const save = () => db.begin(async (q) => {
         let secretId = owner.secret_id;
-        if (ask.secret && secretId) {
+        if (another) {
+          // the secret named for this account now (the old one, or one a save at the same moment just made) is renamed, so
+          // the new one can take the name; its account's tries still find it by its id
+          const name = vaultName(owner.id_business, ask.provider);
+          const [held] = await q("SELECT id FROM vault.secrets WHERE name = $1", [name]);
+          if (held) await q("SELECT vault.update_secret($1::uuid, new_name => $2)", [held.id, `${name}/until/${new Date().toISOString()}`]);
+          secretId = (await q("SELECT vault.create_secret($1, $2, 'Fasolya: a business''s payment secret') AS id", [secret, name]))[0].id as string;
+        } else if (ask.secret && secretId) {
           await q("SELECT vault.update_secret($1::uuid, $2)", [secretId, ask.secret]);
         } else if (ask.secret) {
           const name = vaultName(owner.id_business, ask.provider);

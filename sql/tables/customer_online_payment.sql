@@ -17,6 +17,9 @@
 -- -taken_at
 -- -id_business_customer
 -- -asked_at
+-- -gateway_settings
+-- -gateway_secret_id
+-- -gateway_is_test_mode
 --
 -- EXISTS ON:     cloud only
 -- PURPOSE:       One row each time a customer tries to pay a bill, or their own debt (id_business_customer set, 0319), online, with the business's own provider account
@@ -88,7 +91,19 @@
 --                                 with the 100 newest asked each time, an older paid try was never asked on a busy night.
 --                                 Emptied again by release_waiting_online_payments for a try the run listed but never
 --                                 reached before its 25 seconds ran out (0369), so the next run asks it first.
--- TRIGGERS:      trg_online_payment_not_during_move BEFORE INSERT → triggers/fn_online_payment_not_during_move.sql: no new try
+--   gateway_settings              (jsonb) 0370: the account the try is paid into, as it was when the try was saved: a copy of
+--   gateway_secret_id             (uuid)  business_payment_gateway.settings, secret_id (its Vault secret) and is_test_mode,
+--   gateway_is_test_mode          (boolean) made by trg_online_payment_account and never changed. The payment is started,
+--                                 and asked about by the customer's way back and the payment sweep, with this account only
+--                                 (cloud/functions/payment-gateway/account.ts: readTryAccount), whatever the owner saves later.
+--                                 Why: saving another account replaced the business's one row, and a try paid into the old
+--                                 account was looked for in the new one. Example: Sara pays 30,000 at 20:25 into FastPay store
+--                                 "riva-old"; at 21:40 Riva saves "riva-new"; her try is still asked at riva-old. Tries saved
+--                                 before 0370 were given their account's row as it was then.
+-- TRIGGERS:      trg_online_payment_account BEFORE INSERT OR UPDATE OF gateway_settings, gateway_secret_id, gateway_is_test_mode →
+--                triggers/fn_online_payment_account.sql: copies the account the try is paid into on insert, and refuses any
+--                change of that copy (INVALID_VALUE; point 2, 0370)
+--                trg_online_payment_not_during_move BEFORE INSERT → triggers/fn_online_payment_not_during_move.sql: no new try
 --                while the business moves between the cloud and its shop PC (PAYMENTS_PAUSED; ONLINE PAYMENT GATEWAY RULE point 11, 0307)
 --                trg_online_payment_ref_in_time BEFORE INSERT OR UPDATE OF provider_ref → triggers/fn_online_payment_ref_in_time.sql:
 --                the provider's id (its page) only while the try holds its bill, a minute without an id, and for a bill's try
@@ -124,7 +139,10 @@
 --   Never deleted: a failed or abandoned try keeps its row, as the customer's and the business's record.
 --   INDEX customer_online_payment_waiting_idx (created_at) WHERE status = 'pending' (0302): the payment sweep's every-minute
 --     look at the tries still waiting stays quick however many payments the cloud keeps.
+--   CHECK the account it is paid into is copied (gateway_settings, gateway_secret_id, gateway_is_test_mode all set; 0370,
+--     NOT VALID: the rows before it were given theirs in the same migration).
 --   No login reads or writes the table: RLS on, no policy, no grant; the customer reads their own through get_my_bill.
+--     Why it matters here too: the account's settings (a store or terminal, never its secret) stay with the business.
 
 CREATE TABLE public.customer_online_payment (
   id                           bigserial      NOT NULL,
@@ -145,6 +163,9 @@ CREATE TABLE public.customer_online_payment (
   taken_at                     timestamptz    NULL,   -- 0300: the hybrid shop PC took it
   id_business_customer         bigint         NULL,   -- 0319: the debt it pays (empty: it pays the bill)
   asked_at                     timestamptz    NULL,   -- 0360: when the payment sweep last asked the provider
+  gateway_settings             jsonb          NULL,   -- 0370: the account it is paid into, copied when it was saved
+  gateway_secret_id            uuid           NULL,   -- 0370: that account's Vault secret
+  gateway_is_test_mode         boolean        NULL,   -- 0370: that account's test or live server
   CONSTRAINT customer_online_payment_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT customer_online_payment_id_key UNIQUE (id),
   CONSTRAINT customer_online_payment_ref_key UNIQUE (id_business_payment_gateway, provider_ref),
@@ -166,7 +187,9 @@ CREATE TABLE public.customer_online_payment (
   CONSTRAINT customer_online_payment_taken_check CHECK (taken_at IS NULL OR status IN ('paid', 'refunded')),
   CONSTRAINT customer_online_payment_given_back_check CHECK (status <> 'refunded' OR id_reservation_transaction IS NULL) NOT VALID,
   CONSTRAINT customer_online_payment_business_customer_fkey FOREIGN KEY (id_business, id_business_customer)
-    REFERENCES public.business_customer (id_business, id) ON DELETE RESTRICT NOT VALID
+    REFERENCES public.business_customer (id_business, id) ON DELETE RESTRICT NOT VALID,
+  CONSTRAINT customer_online_payment_account_check
+    CHECK (gateway_settings IS NOT NULL AND gateway_secret_id IS NOT NULL AND gateway_is_test_mode IS NOT NULL) NOT VALID
 );
 ALTER TABLE public.customer_online_payment ENABLE ROW LEVEL SECURITY;
 -- the payment sweep asks every minute about the tries still pending (list_waiting_online_payments, 0302): only those, by age

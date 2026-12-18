@@ -266,7 +266,6 @@
   "error.GATEWAY_NOT_TESTED": "The provider refused the logins at the last check. Fix them first.",
   "error.SECRET_REQUIRED": "Enter the secret or password your provider gave you.",
   "error.PAYMENTS_UNAVAILABLE": "Online payments can't be set up right now. Try again later.",
-  "error.PAYMENTS_IN_PROGRESS": "A customer is paying online with this account right now. Try again in a few minutes.",
   "pay.apply": "Apply",
   "pay.step3": "Enter them below, then tap Check and save.",
   "pay.f.client_id": "Client ID",

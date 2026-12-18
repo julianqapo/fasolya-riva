@@ -49,7 +49,7 @@ CREATE FUNCTION pg_temp.row901() RETURNS text LANGUAGE sql AS $f$
   SELECT row(settings ->> 'client_id', secret_last4, is_test_mode, is_enabled, test_passed, tested_at IS NOT NULL)::text
     FROM public.business_payment_gateway WHERE id_business = 901 AND provider = 'zaincash' $f$;
 
-SELECT gen_random_uuid() AS s1, gen_random_uuid() AS s2, gen_random_uuid() AS s3 \gset
+SELECT gen_random_uuid() AS s1, gen_random_uuid() AS s2, gen_random_uuid() AS s3, gen_random_uuid() AS s4 \gset
 SELECT id AS owner901 FROM public.staff WHERE id_business = 901 AND is_admin \gset
 
 -- ---------------------------------------------------------------- G01-G03 (C, D): who may start a save
@@ -118,7 +118,9 @@ SELECT is((SELECT count(*) FROM public.business_payment_gateway WHERE id_busines
 SELECT atk.allowed(atk.owner(901), $$SELECT public.set_payment_gateway_enabled('zaincash', true)$$,
   'G09 allowed: the owner switches it on (no fresh email login needed: the logins were checked)');
 SELECT is(pg_temp.row901(), '(758055f4a8044779,7Pef,t,t,t,t)', 'G09 customers may pay with it');
-SELECT is(pg_temp.pay(pg_temp.save(901, '{"client_id":"758055f4a8044779aa"}', false, :'s1', 'x9Q2')), 'ok', 'G09 saved again, now live');
+SELECT pg_temp.pay_refused(pg_temp.save(901, '{"client_id":"758055f4a8044779aa"}', false, :'s1', 'x9Q2'), 'INVALID_VALUE',
+  'G09 another account keeping the old secret is refused (0370: the old account''s tries keep it)');
+SELECT is(pg_temp.pay(pg_temp.save(901, '{"client_id":"758055f4a8044779aa"}', false, :'s4', 'x9Q2')), 'ok', 'G09 saved again, now live, with its own secret');
 SELECT is(pg_temp.row901(), '(758055f4a8044779aa,x9Q2,f,t,t,t)', 'G09 a new save keeps it switched on');
 
 -- ---------------------------------------------------------------- G10: a failed check switches it off
@@ -188,7 +190,7 @@ SELECT is(pg_temp.direct(x), c, 'G15 business_payment_gateway refuses: ' || x) F
   (format($$INSERT INTO public.business_payment_gateway (id_business, provider, settings, secret_id, secret_last4, id_staff)
     VALUES (901, 'zaincash', '{"client_id":"abcdefgh12"}', %L, 'abcd', %s)$$, :'s3', :owner901), '23505'),
   (format($$INSERT INTO public.business_payment_gateway (id_business, provider, settings, secret_id, secret_last4, id_staff)
-    VALUES (903, 'zaincash', '{"client_id":"abcdefgh12"}', %L, 'abcd', (SELECT id FROM public.staff WHERE id_business = 903 AND is_admin))$$, :'s1'), '23505'),
+    VALUES (903, 'zaincash', '{"client_id":"abcdefgh12"}', %L, 'abcd', (SELECT id FROM public.staff WHERE id_business = 903 AND is_admin))$$, :'s4'), '23505'),
   (format($$INSERT INTO public.business_payment_gateway (id_business, provider, settings, secret_id, secret_last4, id_staff)
     VALUES (903, 'qicard', '{"terminal_id":"T1","username":"riva"}', %L, 'abcd', (SELECT id FROM public.staff WHERE id_business = 903 AND is_admin))$$, :'s3'), 'saved')
   ) v(x, c);
@@ -210,8 +212,9 @@ SELECT is(pg_temp.direct(x), c, 'G15 customer_online_payment refuses: ' || x) FR
   (pg_temp.cop(', failure_reason', format('100, %s, %L', :cur, 'no money')), '23514'),
   (pg_temp.cop(', id_reservation_transaction', format('100, %s, 1', :cur)), '23514'),
   (pg_temp.cop('', '100, 424242'), '23503'),
+  -- another business's account: refused by the account check (0370: 902 has no such account to copy) before its foreign key
   (format('INSERT INTO public.customer_online_payment (id_business, id_reservation, id_customer, id_business_payment_gateway, amount, id_currency) VALUES (902, %s, %L, %s, 100, %s)',
-    :bill, atk.c(1), :gw, :cur), '23503'),
+    :bill, atk.c(1), :gw, :cur), '23514'),
   (pg_temp.cop('', format('100, %s', :cur)), 'saved'),
   (pg_temp.cop(', status, provider_ref, paid_at', format('100, %s, %L, %L, now()', :cur, 'paid', 'zc-1')), 'saved')
   ) v(x, c);

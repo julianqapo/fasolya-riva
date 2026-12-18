@@ -291,6 +291,64 @@ test("the sweep: a try its run never reached before its time ran out is first th
   await finishTry(cloud.functionsDb, ADAM, Number(w.id), false, "test over", "api");
 });
 
+// 0370. Before: a try was asked about with the business's account as it is now, so a try paid into an account the owner
+// replaced was looked for in the new one and never reached the bill; 0359 refused another account only for an hour after a try
+// began, while a try is asked about for 24 hours. Example: Sara pays 30,000 at 20:25 into Riva's Qi Card account on its test
+// server; at 21:40 Riva saves her live one; Sara's try must still be asked at the test server.
+test("the owner switches the account while Sara pays: her try is still started, asked and finished with the account she paid into", { skip }, async () => {
+  // on Qi Card's test server (ZainCash's refuses its published test logins since 2026-12-18); the account this test needs, saved
+  // here so the test stands alone
+  await owner.savePaymentGateway({ provider: "qicard", testMode: true, settings: QICARD, secret: QICARD_SECRET });
+  await owner.setPaymentGatewayEnabled("qicard", true);
+  const paidBefore = (await bills.bill(bill)).paid;
+  await sara.table.payOnline(ADAM, "custom", 1000, newRequestKey(), "en", "qicard");
+  const [w] = await tries();
+  assert.ok(w.provider_ref, "Qi Card gave Sara its page");
+  await cloud.admin.query("UPDATE public.customer_online_payment SET created_at = now() - interval '5 minutes', asked_at = NULL WHERE id_business = $1 AND id = $2",
+    [ADAM, w.id]);
+  const account = async () => (await cloud.admin.query(`SELECT g.is_test_mode, g.secret_id, s.name, s.decrypted_secret FROM public.business_payment_gateway g
+      JOIN vault.decrypted_secrets s ON s.id = g.secret_id WHERE g.id_business = $1 AND g.provider = 'qicard'`, [ADAM])).rows[0];
+  const kept = async () => (await cloud.admin.query(`SELECT p.gateway_is_test_mode, p.gateway_secret_id, s.name, s.decrypted_secret
+      FROM public.customer_online_payment p JOIN vault.decrypted_secrets s ON s.id = p.gateway_secret_id WHERE p.id_business = $1 AND p.id = $2`,
+    [ADAM, w.id])).rows[0];
+  const before_ = await account();
+  assert.deepEqual(await kept(), { gateway_is_test_mode: true, gateway_secret_id: before_.secret_id, name: before_.name, decrypted_secret: QICARD_SECRET },
+    "her try kept the account she pays into");
+
+  // Adam switches to his live account while Sara is on Qi Card's page (its live server, here, is the test one: the only one a
+  // test can reach), through the function as Settings calls it (before 0370: PAYMENTS_IN_PROGRESS for an hour)
+  const withLive = paymentGateway({ db: cloud.functionsDb, url: cloud.url, anon: cloud.publishableKey, live: { qicard: QICARD_TEST_URL }, testPayments: true });
+  assert.deepEqual(await ask(withLive, ownerToken, { action: "save", provider: "qicard", testMode: false, settings: QICARD, secret: QICARD_SECRET }),
+    { status: 200, body: { ok: true, is_enabled: true } });
+  const live = await account();
+  assert.equal(live.is_test_mode, false, "new payments go to the live account");
+  assert.notEqual(live.secret_id, before_.secret_id, "with a secret of its own");
+  assert.equal(live.name, before_.name, "which takes the account's name in the Vault");
+  assert.match((await kept()).name, /\/until\//, "the old secret is kept, renamed");
+  assert.deepEqual({ ...(await kept()), name: "" }, { gateway_is_test_mode: true, gateway_secret_id: before_.secret_id, name: "", decrypted_secret: QICARD_SECRET },
+    "her try still names the test account and its secret");
+
+  // Sara comes back to the app: asked at the test server, where she pays (not paid yet). With the live account it would have
+  // been asked at a server this function does not know (no live address), and answered PAYMENTS_UNAVAILABLE
+  const back = paymentGateway({ db: cloud.functionsDb, url: cloud.url, anon: cloud.publishableKey, live: {}, testPayments: true });
+  assert.deepEqual(await ask(back, saraToken, { action: "confirm", idBusiness: ADAM, id: Number(w.id) }), { status: 200, body: { status: "pending" } });
+
+  // Sara paid on Qi Card's page (no test can pay there: Qi Card's answer about her payment, at the test server only); the sweep
+  // asks her try with the account she paid into, and the bill gets it. Asked with the live account, it would stay waiting (no live
+  // address in this run).
+  assert.equal((await sweep(cloud.functionsDb, {}, true, Date.now() + 20_000, qicardSays({ [w.provider_ref!]: [200, { status: "SUCCESS" }] }))).failed, false);
+  assert.equal((await tries()).find((t) => t.id === w.id)!.status, "paid");
+  assert.equal((await bills.bill(bill)).paid - paidBefore, 1000, "table 7's bill shows the 1,000 paid, once");
+  // and back to the test account, without typing the secret again: another account, so another new secret
+  assert.deepEqual(await ask(withLive, ownerToken, { action: "save", provider: "qicard", testMode: true, settings: QICARD }),
+    { status: 200, body: { ok: true, is_enabled: true } });
+  const again = await account();
+  assert.deepEqual([again.is_test_mode, again.decrypted_secret, again.name], [true, QICARD_SECRET, before_.name]);
+  assert.ok(![before_.secret_id, live.secret_id].includes(again.secret_id), "a third secret");
+
+  assert.deepEqual((await kept()).gateway_secret_id, before_.secret_id, "and the try still names the account it was paid into");
+});
+
 /** Qi Card's answers about some of Sara's tries, where no test can make them happen (a customer paying or failing on Qi Card's
  *  page, or a payment Qi Card no longer knows); every other call reaches the real test servers. */
 const qicardSays = (answers: Record<string, [number, unknown]>): typeof fetch => async (input, init) => {

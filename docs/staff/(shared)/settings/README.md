@@ -76,10 +76,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     means for that provider, and **Check and save**: the payment-gateway cloud function asks the provider with them and saves
     only if it accepts (GATEWAY_REFUSED saves nothing; GATEWAY_UNREACHABLE; GATEWAY_LIVE_UNAVAILABLE until ZainCash's or Qi
     Card's live address is set; TEST_PAYMENTS_OFF for a test account on production; PAY_FIELDS_REQUIRED when a field is not
-    as the provider gives it; PAYMENTS_IN_PROGRESS, "A customer is paying online with this account right now. Try again in a
-    few minutes.", when another account or Test to Live is saved while a customer's payment of the old one is still waiting,
-    under an hour old: a new secret alone is always saved, 0359. Why: a payment is asked about with the account as it is now,
-    so Sara's 40,000 paid into Riva's old FastPay store was looked for in the new one and never reached table 4's bill).
+    as the provider gives it). Another account, or Test to Live, is saved at any time, even while a customer is paying:
+    each customer's payment keeps the account it is paid into and is checked with it (0370; replaced: refused for an hour
+    with PAYMENTS_IN_PROGRESS, 0359). Why: Sara's 30,000 paid at 20:25 into Riva's old FastPay store was looked for in the
+    new one after Riva saved it at 21:40, and never reached table 4's bill.
     What changes inside the
     window (Test or Live, an error) glides; nothing jumps (owner, 2026-12-13). Saving and Test connection take the owner's
     email login at any time (0310; replaced: one made in the last 10 minutes, REAUTH_NEEDED); the owner's POS login is refused

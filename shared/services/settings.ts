@@ -86,8 +86,8 @@ export interface SettingsDb {
    *  (`secret` null keeps the saved one). Errors: EMAIL_LOGIN_NEEDED (the owner's POS login: only the email login may, at any time; 0310), GATEWAY_REFUSED
    *  (the provider said no to these logins: nothing saved), GATEWAY_UNREACHABLE, GATEWAY_LIVE_UNAVAILABLE (the live server is not set up yet),
    *  TEST_PAYMENTS_OFF (a test account where only live ones are taken: production),
-   *  SECRET_REQUIRED, INVALID_VALUE, BUSINESS_CLOSED, PAYMENTS_UNAVAILABLE, PAYMENTS_IN_PROGRESS (another account, or test and
-   *  live, while a customer still pays into this one: 0359; a new secret alone is always saved). */
+   *  SECRET_REQUIRED, INVALID_VALUE, BUSINESS_CLOSED, PAYMENTS_UNAVAILABLE. Another account may be saved at any time: each
+   *  customer's payment keeps the account it is paid into (0370). */
   savePaymentGateway(input: PaymentGatewayInput): Promise<void>;
   /** Owner only, on the cloud: checks one provider's saved logins again; a refusal switches that way of paying off. Errors as
    *  savePaymentGateway, and NOT_FOUND (nothing saved). */

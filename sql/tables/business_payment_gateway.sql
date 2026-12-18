@@ -51,15 +51,16 @@
 --   id_staff      (bigint) who changed it last: the owner
 --   created_at    (timestamptz) first saved
 --   updated_at    (timestamptz) last changed
--- TRIGGERS:      trg_payment_gateway_not_while_paying BEFORE UPDATE OF settings, is_test_mode →
---                triggers/fn_payment_gateway_not_while_paying.sql: another account (settings, or test and live) is refused
---                while a try of this one is pending and under an hour old (PAYMENTS_IN_PROGRESS, 0359)
+-- TRIGGERS:      trg_payment_gateway_own_secret BEFORE UPDATE OF settings, is_test_mode, secret_id (when the settings or
+--                is_test_mode change) → triggers/fn_payment_gateway_own_secret.sql: another account gets its own Vault secret
+--                (INVALID_VALUE, 0370). (Replaced 0370: trg_payment_gateway_not_while_paying, 0359, refused another account for
+--                an hour after a customer's try began.)
 -- FUNCTIONS:     rpc/save_payment_gateway.sql (insert or update), rpc/record_payment_gateway_test.sql,
 --                rpc/set_payment_gateway_enabled.sql (update), rpc/get_payment_gateways.sql, rpc/payment_gateway_owner.sql
 --                (read), rpc/fn_payment_gateway_settings_ok.sql (the settings check)
 -- RULES:
 --   PRIMARY KEY (id_business, id), UNIQUE (id): the two-column key every link uses (BUSINESS ISOLATION RULE).
---   UNIQUE (id_business, provider): one account per provider; a new save replaces it.
+--   UNIQUE (id_business, provider): one account per provider; a new save replaces it (the tries keep their own copy, 0370).
 --   UNIQUE (secret_id): one Vault secret belongs to one row, so a business can never point at another's.
 --   CHECK provider IN ('zaincash', 'qicard', 'fastpay') (FastPay since 0299, NOT VALID: a wider list breaks no row).
 --   CHECK fn_payment_gateway_settings_ok(provider, settings): exactly that provider's keys, each a short string (Qi Card's
@@ -73,12 +74,15 @@
 --   No Log row: in hybrid mode the cloud's Log is read-only (SYNC LOCK GUARD), so id_staff and updated_at are the record
 --     of who changed it (P10 list, 04_direct_writes_and_functions.sql), as for business_search_listing.
 --   Never deleted: switched off with is_enabled false. A closed business keeps its row.
---   Another account only once no customer may still be paying into this one (trg_payment_gateway_not_while_paying, 0359):
---     a try pending and under an hour old (customer_online_payment.status, created_at) refuses a change of settings or
---     is_test_mode; a new secret alone is the same account and always saved.
---     Why: a try is always asked about with the account as it is now, so a try paid into the old one was never found.
---     Example: Sara is paying 40,000 on FastPay order fasolya7x812 of store "riva-old" when Riva saves "riva-new"; the
---     payment reached no bill and no Corrections, and table 4 paid again.
+--   Another account may be saved at any time (owner, 2026-12-18, 0370): each customer's try keeps a copy of the account it
+--     is paid into (customer_online_payment.gateway_settings, gateway_secret_id, gateway_is_test_mode) and is asked about
+--     with it, so this row says only where new payments go. Another account gets its own Vault secret
+--     (trg_payment_gateway_own_secret); the old secret is kept, renamed, for the old account's tries. A new secret alone is
+--     the same account, written over the same secret.
+--     Why: a try was asked about with this row as it is now, so a try paid into the old account was never found; 0359
+--     refused another account for an hour after a try began, while a try is asked about for 24 hours. Example: Sara pays
+--     30,000 at 20:25 into FastPay store "riva-old", FastPay's status service is down, and at 21:40 Riva saves "riva-new";
+--     her try is still asked at riva-old, and table 4's bill shows it paid.
 --   No login reads or writes the table: RLS on, no policy, no grant. The owner reads it through get_payment_gateways.
 
 CREATE TABLE public.business_payment_gateway (

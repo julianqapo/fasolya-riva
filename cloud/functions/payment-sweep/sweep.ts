@@ -9,16 +9,17 @@
 // paid, before the cashier takes the money from her friend; had Qi Card been down until 22:10, it shows then.
 // A failed try is final (owner, 2026-12-15): the customer's next tap is a new try. A try still waiting stops holding the bill
 // after 15 minutes anyway (start_online_payment).
-// An account whose provider gives no answer is asked nothing more this run; an answer about one payment (not found) leaves only
-// that payment waiting (aboutTheAccount, 0316).
+// Each try is asked about with the account it is paid into, the copy it kept when it was saved (readTryAccount, 0370), never
+// the account the owner saved since. An account whose provider gives no answer is asked nothing more this run; an answer about
+// one payment (not found) leaves only that payment waiting (aboutTheAccount, 0316).
 // The tries the run never reached before its time ran out are given back (release_waiting_online_payments, 0369): the list marks
 // what it lists, so without it they stayed marked asked and the oldest were never really asked. Example: Sara's 30,000 paid
 // with ZainCash at 20:50, her phone dead; her friend paid it again in cash, and the sweep heard "paid" only at 23:30.
 // A failure nobody foresaw is written to the developer's log (system_error_log, logFailure), never only to the console.
-import { readAccount } from "../payment-gateway/account.ts";
+import { readTryAccount } from "../payment-gateway/account.ts";
 import type { Db } from "../payment-gateway/db.ts";
 import { finishTry, logFailure } from "../payment-gateway/finish.ts";
-import { baseOf, paymentStatus, type Account, type LiveUrls, type ProviderName } from "../payment-gateway/gateway.ts";
+import { baseOf, paymentStatus, type LiveUrls, type ProviderName } from "../payment-gateway/gateway.ts";
 
 type Waiting = { id_business: number | string; id: number | string; provider: ProviderName; provider_ref: string };
 
@@ -33,9 +34,9 @@ export async function sweep(db: Db, live: LiveUrls, testPayments: boolean, until
       await q("SET LOCAL ROLE fasolya_payments");
       return await q("SELECT public.list_waiting_online_payments() AS w");
     });
-    // one read of each account per run; an account the provider did not answer is not asked again this run, so one provider
-    // that is down never takes the whole run from the others
-    const accounts = new Map<string, Account | null>();
+    // the accounts (by their Vault secret) whose provider did not answer: not asked again this run, so one provider that is
+    // down never takes the whole run from the others
+    const down = new Set<string>();
     const tries = w as Waiting[];
     for (const [i, t] of tries.entries()) {
       if (Date.now() > until) {
@@ -46,15 +47,16 @@ export async function sweep(db: Db, live: LiveUrls, testPayments: boolean, until
         });
         break;
       }
-      const idBusiness = Number(t.id_business), id = Number(t.id), k = `${idBusiness}/${t.provider}`;
+      const idBusiness = Number(t.id_business), id = Number(t.id);
       try {
-        if (!accounts.has(k)) accounts.set(k, (await readAccount(db, idBusiness, t.provider)) ?? null);
-        const acc = accounts.get(k);
+        const mine = await readTryAccount(db, idBusiness, id);
+        if (!mine || down.has(mine.key)) continue;
+        const acc = mine.account;
         // a test account only where test payments are taken (testPaymentsAllowed: never production)
-        const base = acc && (!acc.testMode || testPayments) ? baseOf(acc, live) : null;
-        if (!acc || !base) continue;   // the account is gone or has no live server: only the customer's own return can tell
+        const base = !acc.testMode || testPayments ? baseOf(acc, live) : null;
+        if (!base) continue;   // its secret is gone or its live server is not known: only the customer's own return can tell
         const s = await paymentStatus(acc, base, t.provider_ref, fetcher);
-        if (!s) { accounts.set(k, null); continue; }   // the provider gave no answer: none of this account's this run
+        if (!s) { down.add(mine.key); continue; }   // the provider gave no answer: none of this account's this run
         if (s.state === "pending") continue;
         // not recorded (a database error): logged for the developer by finishTry, asked again next run (0303)
         if (await finishTry(db, idBusiness, id, s.state === "paid", s.status, "cron_job")) { if (s.state === "paid") paid++; else ended++; }

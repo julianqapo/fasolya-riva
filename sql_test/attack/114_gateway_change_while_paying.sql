@@ -1,10 +1,11 @@
--- sql_test/attack/114_gateway_change_while_paying.sql — ONLINE PAYMENT GATEWAY RULE point 2 (0359, cloud): a business's payment
--- account (business_payment_gateway.settings, is_test_mode) changes only once no customer may still be paying into it: a try
--- of that account pending and under an hour old refuses the change (PAYMENTS_IN_PROGRESS), through save_payment_gateway and
--- straight into the table (trg_payment_gateway_not_while_paying); a new secret alone, switching it on or off, "Test
--- connection", another provider's account and another business's are never held. c1 sits at 901's bill 5000 (_setup) and
--- orders from the app; 901 accepts.
--- Categories A (another business), E (direct writes), F (bad values: the change itself), G (table rules), R (retry).
+-- sql_test/attack/114_gateway_change_while_paying.sql — ONLINE PAYMENT GATEWAY RULE point 2 (0370, cloud; replaced 0359): a
+-- business's payment account (business_payment_gateway.settings, is_test_mode) may change at any time, even while a customer
+-- pays: each try keeps a copy of the account it is paid into (customer_online_payment.gateway_settings, gateway_secret_id,
+-- gateway_is_test_mode), made when it is saved (trg_online_payment_account) and never changed, so it is still asked about at
+-- the old account. Another account gets its own Vault secret (trg_payment_gateway_own_secret); a new secret alone is the same
+-- account. Before 0370 a try was asked about with the account as it is now, and 0359 refused another account only for an hour.
+-- c1 sits at 901's bill 5000 (_setup) and orders from the app; 901 accepts.
+-- Categories A (another business), E (direct writes), F (bad values), G (table rules), R (retry).
 BEGIN;
 \ir _setup.sql
 SELECT * FROM no_plan();
@@ -51,7 +52,28 @@ CREATE FUNCTION pg_temp.zc901() RETURNS text LANGUAGE sql AS $f$
 CREATE FUNCTION pg_temp.age(p_id bigint, p_minutes int) RETURNS void LANGUAGE sql AS
   $f$ UPDATE public.customer_online_payment SET created_at = now() - make_interval(mins => p_minutes) WHERE id = p_id $f$;
 
-SELECT gen_random_uuid() AS s1, gen_random_uuid() AS s2, gen_random_uuid() AS s3, gen_random_uuid() AS s4 \gset
+-- what a try kept: the account's client id, its secret, and test or live
+CREATE FUNCTION pg_temp.kept(p_id bigint) RETURNS text LANGUAGE sql AS $f$
+  SELECT row(gateway_settings ->> 'client_id', gateway_secret_id, gateway_is_test_mode)::text FROM public.customer_online_payment WHERE id = p_id $f$;
+-- a try written straight into the table as the database owner, saying an account of its own: what it kept (then undone)
+CREATE FUNCTION pg_temp.inserted_kept(p_like bigint) RETURNS text LANGUAGE plpgsql AS $f$
+DECLARE v text;
+BEGIN
+  BEGIN
+    INSERT INTO public.customer_online_payment (id_business, id_reservation, id_customer, id_business_payment_gateway, amount, id_currency,
+        gateway_settings, gateway_secret_id, gateway_is_test_mode)
+      SELECT id_business, id_reservation, id_customer, id_business_payment_gateway, 1, id_currency, '{"client_id":"evil00000000"}', gen_random_uuid(), false
+        FROM public.customer_online_payment WHERE id = p_like
+      RETURNING row(gateway_settings ->> 'client_id', gateway_secret_id, gateway_is_test_mode)::text INTO v;
+    RAISE EXCEPTION USING ERRCODE = 'P0999';
+  EXCEPTION WHEN SQLSTATE 'P0999' THEN RETURN v;
+  END;
+END $f$;
+-- the account 901 has saved now, as a try keeps it
+CREATE FUNCTION pg_temp.now901() RETURNS text LANGUAGE sql AS $f$
+  SELECT row(settings ->> 'client_id', secret_id, is_test_mode)::text FROM public.business_payment_gateway WHERE id_business = 901 AND provider = 'zaincash' $f$;
+
+SELECT gen_random_uuid() AS s1, gen_random_uuid() AS s2, gen_random_uuid() AS s3, gen_random_uuid() AS s4, gen_random_uuid() AS s5, gen_random_uuid() AS s6 \gset
 
 -- c1 orders from the phone and 901 accepts; 901 saves ZainCash and switches it on
 SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5001,"quantity":2}]', 'on_site', NULL, NULL)$$,
@@ -61,74 +83,81 @@ SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.approve_online_or
 SELECT is(pg_temp.pay(pg_temp.save(901, 'zaincash', '{"client_id":"758055f4a8044779"}', true, :'s1')), 'ok', 'GC setup: 901 saves ZainCash');
 SELECT atk.allowed(atk.owner(901), $$SELECT public.set_payment_gateway_enabled('zaincash', true)$$, 'GC setup: 901 switches it on');
 
--- ---------------------------------------------------------------- GC01: nobody paying, the account may change
-SELECT is(pg_temp.pay(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000new1"}', true, :'s1')), 'ok',
-  'GC01 allowed: no customer is paying, so another ZainCash account is saved');
-SELECT is(pg_temp.zc901(), '(riva0000new1,t,t,t)', 'GC01 the new account, still switched on');
-
--- ---------------------------------------------------------------- GC02-GC03 (F): a customer is paying, the account holds
+-- ---------------------------------------------------------------- GC01: a try keeps the account it is paid into
 SELECT (atk.val(atk.cust(atk.c(1)), $$SELECT public.start_online_payment(gen_random_uuid(), 901, 'custom', 1000)$$) ->> 'id')::bigint AS t1 \gset
-SELECT pg_temp.pay_refused(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000other"}', true, :'s1'), 'PAYMENTS_IN_PROGRESS',
-  'GC02 a try with no page yet (the function is asking ZainCash for it): another account is refused');
+SELECT is(pg_temp.kept(:t1), format('(758055f4a8044779,%s,t)', :'s1'), 'GC01 c1''s try kept 901''s ZainCash account: its client id, secret and test server');
 SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :t1, 'zc-114-1')), 'ok', 'GC setup: ZainCash gave the page');
-SELECT pg_temp.pay_refused(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000other"}', true, :'s1'), 'PAYMENTS_IN_PROGRESS',
-  'GC02 c1 on ZainCash''s page: another client id is refused (she would pay into the old account, looked for in the new one)');
-SELECT pg_temp.pay_refused(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000new1"}', false, :'s1'), 'PAYMENTS_IN_PROGRESS',
-  'GC03 the same client id from test to live is refused too (her try lives on the test server)');
-SELECT pg_temp.pay_refused(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000other"}', true, :'s2'), 'PAYMENTS_IN_PROGRESS',
-  'GC03 another account with a new secret is refused');
-SELECT is(pg_temp.zc901(), '(riva0000new1,t,t,t)', 'GC03 the account is as it was');
-SELECT pg_temp.pay_refused(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000other"}', true, :'s1'), 'PAYMENTS_IN_PROGRESS',
-  'GC03 (R) a "Try again" of the save is refused the same way');
 
--- ---------------------------------------------------------------- GC04: what is never held
-SELECT is(pg_temp.pay(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000new1"}', true, :'s1')), 'ok',
-  'GC04 allowed: the same account saved again (only its secret may be new): her try is still asked at the same account');
-SELECT is(pg_temp.pay(pg_temp.save(901, 'zaincash', '{ "client_id" : "riva0000new1" }', true, :'s1')), 'ok',
-  'GC04 allowed: the same settings written with other spaces are the same account');
+-- ---------------------------------------------------------------- GC02 (R): another account while she pays is saved; her try keeps hers
+SELECT is(pg_temp.pay(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000new1"}', true, :'s2')), 'ok',
+  'GC02 allowed: another ZainCash account, with its own secret, while c1 is on ZainCash''s page (before 0370: refused for an hour)');
+SELECT is(pg_temp.now901(), format('(riva0000new1,%s,t)', :'s2'), 'GC02 new payments go to the new account');
+SELECT is(pg_temp.kept(:t1), format('(758055f4a8044779,%s,t)', :'s1'),
+  'GC02 c1''s try is still asked at the old account, with its old secret (before 0370: looked for in the new one, never found)');
+SELECT is(pg_temp.pay(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000new1"}', true, :'s2')), 'ok', 'GC02 (R) a "Try again" of the save changes nothing');
+SELECT is(pg_temp.pay(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000new1"}', false, :'s3')), 'ok', 'GC02 allowed: test to live, with its own secret');
+SELECT is(pg_temp.kept(:t1), format('(758055f4a8044779,%s,t)', :'s1'), 'GC02 c1''s try still on the test server it began on');
+-- a try started now keeps the new account
+SELECT (atk.val(atk.cust(atk.c(1)), $$SELECT public.start_online_payment(gen_random_uuid(), 901, 'custom', 1000)$$) ->> 'id')::bigint AS t2 \gset
+SELECT is(pg_temp.kept(:t2), format('(riva0000new1,%s,f)', :'s3'), 'GC02 a try started after the change keeps the new account');
+
+-- ---------------------------------------------------------------- GC03 (F, G): another account never keeps the old secret
+SELECT pg_temp.pay_refused(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000new2"}', false, :'s3'), 'INVALID_VALUE',
+  'GC03 another client id with the old secret is refused (a later new password would be written over the old account''s too)');
+SELECT pg_temp.pay_refused(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000new1"}', true, :'s3'), 'INVALID_VALUE',
+  'GC03 live to test with the old secret is refused');
+SELECT is(pg_temp.direct($$UPDATE public.business_payment_gateway SET settings = '{"client_id":"riva0000new2"}' WHERE id_business = 901 AND provider = 'zaincash'$$),
+  'INVALID_VALUE', 'GC03 (E) another account straight into the table, keeping the secret, is refused');
+SELECT is(pg_temp.direct($$UPDATE public.business_payment_gateway SET is_test_mode = true WHERE id_business = 901 AND provider = 'zaincash'$$),
+  'INVALID_VALUE', 'GC03 (E) live to test straight into the table, keeping the secret, is refused');
+SELECT is(pg_temp.now901(), format('(riva0000new1,%s,f)', :'s3'), 'GC03 the account is as it was');
+
+-- ---------------------------------------------------------------- GC04: a new secret alone is the same account
+SELECT is(pg_temp.pay(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000new1"}', false, :'s4')), 'ok', 'GC04 allowed: the same account with a new secret');
+SELECT is(pg_temp.pay(pg_temp.save(901, 'zaincash', '{ "client_id" : "riva0000new1" }', false, :'s4')), 'ok',
+  'GC04 allowed: the same settings written with other spaces are the same account (the same secret kept)');
+SELECT is(pg_temp.direct($$UPDATE public.business_payment_gateway SET secret_last4 = 'abcd', updated_at = now() WHERE id_business = 901 AND provider = 'zaincash'$$),
+  'saved', 'GC04 a new secret''s last 4 straight into the table is not this rule''s (saved)');
+SELECT is(pg_temp.kept(:t2), format('(riva0000new1,%s,f)', :'s3'),
+  'GC04 a try keeps the secret it began with (the payment-gateway function writes a new password over that same secret)');
 SELECT atk.allowed(atk.owner(901), $$SELECT public.set_payment_gateway_enabled('zaincash', false)$$, 'GC04 allowed: switching it off while she pays');
 SELECT atk.allowed(atk.owner(901), $$SELECT public.set_payment_gateway_enabled('zaincash', true)$$, 'GC04 allowed: and on again');
 SELECT is(pg_temp.pay($$SELECT public.record_payment_gateway_test(901, 'zaincash', true)$$), 'ok', 'GC04 allowed: "Test connection"');
-SELECT is(pg_temp.pay(pg_temp.save(901, 'fastpay', '{"store_id":"riva-old"}', true, :'s3')), 'ok', 'GC04 allowed: another provider saved');
-SELECT is(pg_temp.pay(pg_temp.save(901, 'fastpay', '{"store_id":"riva-new"}', true, :'s3')), 'ok',
-  'GC04 allowed: and changed: no one pays with FastPay, the ZainCash try does not hold it');
-SELECT is(pg_temp.pay(pg_temp.save(902, 'zaincash', '{"client_id":"adamgrill001"}', true, :'s4')), 'ok', 'GC04 (A) setup: 902 saves ZainCash');
-SELECT is(pg_temp.pay(pg_temp.save(902, 'zaincash', '{"client_id":"adamgrill002"}', true, :'s4')), 'ok',
-  'GC04 (A) allowed: 902 changes its account; 901''s customer paying never holds another business');
 
--- ---------------------------------------------------------------- GC05 (E, G): the table holds it, past every function
-SELECT is(pg_temp.direct($$UPDATE public.business_payment_gateway SET settings = '{"client_id":"riva0000other"}' WHERE id_business = 901 AND provider = 'zaincash'$$),
-  'PAYMENTS_IN_PROGRESS', 'GC05 a change of settings straight into the table is refused');
-SELECT is(pg_temp.direct($$UPDATE public.business_payment_gateway SET is_test_mode = false WHERE id_business = 901 AND provider = 'zaincash'$$),
-  'PAYMENTS_IN_PROGRESS', 'GC05 test to live straight into the table is refused');
-SELECT is(pg_temp.direct($$UPDATE public.business_payment_gateway SET secret_last4 = 'abcd', updated_at = now() WHERE id_business = 901 AND provider = 'zaincash'$$),
-  'saved', 'GC05 a new secret''s last 4 straight into the table is not this rule''s (saved)');
-SELECT is(pg_temp.zc901(), '(riva0000new1,t,t,t)', 'GC05 the account is as it was');
-SELECT is((SELECT count(*) FROM pg_trigger WHERE tgrelid = 'public.business_payment_gateway'::regclass
-            AND tgname = 'trg_payment_gateway_not_while_paying' AND tgenabled = 'O'), 1::bigint, 'GC05 guard: the trigger is on the table');
+-- ---------------------------------------------------------------- GC05 (E, G): what a try kept never changes, past every function
+SELECT is(pg_temp.direct(format($$UPDATE public.customer_online_payment SET gateway_secret_id = %L WHERE id = %s$$, :'s4', :t1)),
+  'INVALID_VALUE', 'GC05 (E) another secret for a saved try is refused');
+SELECT is(pg_temp.direct(format($$UPDATE public.customer_online_payment SET gateway_settings = '{"client_id":"riva0000new1"}' WHERE id = %s$$, :t1)),
+  'INVALID_VALUE', 'GC05 (E) another account for a saved try is refused');
+SELECT is(pg_temp.direct(format($$UPDATE public.customer_online_payment SET gateway_is_test_mode = false WHERE id = %s$$, :t1)),
+  'INVALID_VALUE', 'GC05 (E) another server for a saved try is refused');
+SELECT is(pg_temp.direct(format($$UPDATE public.customer_online_payment SET gateway_settings = NULL WHERE id = %s$$, :t1)),
+  'INVALID_VALUE', 'GC05 (E) emptying it is refused');
+SELECT is(pg_temp.kept(:t1), format('(758055f4a8044779,%s,t)', :'s1'), 'GC05 c1''s try kept its account');
+SELECT is(pg_temp.inserted_kept(:t1), pg_temp.now901(),
+  'GC05 (E) a try written straight into the table with an account of its own keeps the account 901 has saved, not that one');
+SELECT is((SELECT count(*) FROM pg_trigger WHERE tgenabled = 'O' AND (tgrelid, tgname) IN
+            (('public.customer_online_payment'::regclass, 'trg_online_payment_account'), ('public.business_payment_gateway'::regclass, 'trg_payment_gateway_own_secret'))),
+  2::bigint, 'GC05 guard: both triggers are on their tables');
+SELECT is((SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_payment_gateway_not_while_paying'), 0::bigint,
+  'GC05 guard: the hour''s block is gone (0370: another account is saved at any time)');
+SELECT is((SELECT count(*) FROM public.customer_online_payment WHERE gateway_settings IS NULL OR gateway_secret_id IS NULL OR gateway_is_test_mode IS NULL),
+  0::bigint, 'GC05 every try has its account (those saved before 0370 were given theirs)');
 
--- ---------------------------------------------------------------- GC06: once the try ends, the account may change
-SELECT is(pg_temp.pay(format('SELECT public.finish_online_payment(901, %s, true, %L)', :t1, 'SUCCESS')), 'ok', 'GC06 setup: ZainCash says c1 paid');
-SELECT is(pg_temp.pay(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000other"}', true, :'s1')), 'ok',
-  'GC06 allowed: her payment is on the bill, so another account is saved');
+-- ---------------------------------------------------------------- GC06 (R): her try finishes with the old account's answer
+SELECT is(pg_temp.pay(format('SELECT public.finish_online_payment(901, %s, true, %L)', :t1, 'SUCCESS')), 'ok',
+  'GC06 the old account says c1 paid: it reaches the bill, after the account changed three times');
+SELECT is((SELECT status FROM public.customer_online_payment WHERE id = :t1), 'paid', 'GC06 c1''s try is paid');
+SELECT is(pg_temp.kept(:t1), format('(758055f4a8044779,%s,t)', :'s1'), 'GC06 and still names the account it was paid into');
 
--- a try that failed ends it too
-SELECT (atk.val(atk.cust(atk.c(1)), $$SELECT public.start_online_payment(gen_random_uuid(), 901, 'custom', 1000)$$) ->> 'id')::bigint AS t2 \gset
-SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :t2, 'zc-114-2')), 'ok', 'GC setup: a second try on ZainCash''s page');
-SELECT pg_temp.pay_refused(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000new1"}', true, :'s1'), 'PAYMENTS_IN_PROGRESS', 'GC06 held while it waits');
-SELECT is(pg_temp.pay(format('SELECT public.finish_online_payment(901, %s, false, %L)', :t2, 'FAILED')), 'ok', 'GC06 setup: ZainCash says it failed');
-SELECT is(pg_temp.pay(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000new1"}', true, :'s1')), 'ok', 'GC06 allowed: a failed try holds nothing');
-
--- a try over an hour old holds nothing: its page can no longer be used (point 9)
-SELECT (atk.val(atk.cust(atk.c(1)), $$SELECT public.start_online_payment(gen_random_uuid(), 901, 'custom', 1000)$$) ->> 'id')::bigint AS t3 \gset
-SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :t3, 'zc-114-3')), 'ok', 'GC setup: a third try on ZainCash''s page');
-SELECT pg_temp.age(:t3, 59);
-SELECT pg_temp.pay_refused(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000other"}', true, :'s1'), 'PAYMENTS_IN_PROGRESS',
-  'GC06 a try 59 minutes old still holds it');
-SELECT pg_temp.age(:t3, 61);
-SELECT is(pg_temp.pay(pg_temp.save(901, 'zaincash', '{"client_id":"riva0000other"}', true, :'s1')), 'ok',
-  'GC06 allowed: 61 minutes old, still pending (an abandoned page) holds nothing');
-SELECT is(pg_temp.zc901(), '(riva0000other,t,t,t)', 'GC06 the new account is saved');
+-- ---------------------------------------------------------------- GC07 (A): another business is never touched
+SELECT is(pg_temp.pay(pg_temp.save(902, 'zaincash', '{"client_id":"adamgrill001"}', true, :'s5')), 'ok', 'GC07 (A) setup: 902 saves ZainCash');
+SELECT is(pg_temp.pay(pg_temp.save(902, 'zaincash', '{"client_id":"adamgrill002"}', true, :'s6')), 'ok', 'GC07 (A) allowed: 902 changes its account');
+SELECT is(pg_temp.kept(:t2), format('(riva0000new1,%s,f)', :'s3'), 'GC07 (A) 901''s try keeps 901''s account');
+SELECT pg_temp.pay_refused(pg_temp.save(902, 'zaincash', '{"client_id":"adamgrill003"}', true, :'s1'), 'INVALID_VALUE',
+  'GC07 (A) the secret c1''s try at 901 keeps is never 902''s (before 0370: no account row held it any more)');
+SELECT pg_temp.pay_refused(pg_temp.save(901, 'fastpay', '{"store_id":"riva-fp-1"}', true, :'s1'), 'INVALID_VALUE',
+  'GC07 nor 901''s FastPay account''s');
 
 SELECT * FROM finish();
 ROLLBACK;
