@@ -82,8 +82,8 @@ SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_l
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('fasolya_payments', p.oid, 'EXECUTE')
               AND NOT has_function_privilege('public', p.oid, 'EXECUTE')),
-  'finish_online_payment, list_waiting_online_payments, record_payment_gateway_test, save_payment_gateway, set_online_payment_ref',
-  'G05 guard: fasolya_payments calls only these five (0296: the two that finish a customer''s try; 0302: the payment sweep''s list)');
+  'finish_online_payment, list_waiting_online_payments, record_payment_gateway_test, release_waiting_online_payments, save_payment_gateway, set_online_payment_ref',
+  'G05 guard: fasolya_payments calls only these six (0296: the two that finish a customer''s try; 0302: the payment sweep''s list; 0369: what it gives back)');
 SELECT is((SELECT count(*) FROM information_schema.role_table_grants WHERE grantee = 'fasolya_payments'), 0::bigint,
   'G05 guard: fasolya_payments holds no right on any table');
 

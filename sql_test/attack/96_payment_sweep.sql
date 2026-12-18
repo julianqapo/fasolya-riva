@@ -2,7 +2,8 @@
 -- wake_payment_sweep wakes the payment-sweep cloud function when a try waits without an answer; it asks the provider about the
 -- tries list_waiting_online_payments gives (pending, started by the provider, 1 minute to 24 hours old: every minute the first
 -- hour, then every 10 minutes, 0316; at most 100, the ones never asked first, then the ones asked longest ago, each marked asked,
--- 0360) and records "paid" or "failed" as soon as the provider says it (a failed try is final), with finish_online_payment. c1 sits at 901's bill 5000 and pays with ZainCash and Qi Card; c1 never comes back
+-- 0360; the ones a run never reached before its time ran out are given back, release_waiting_online_payments, 0369) and records
+-- "paid" or "failed" as soon as the provider says it (a failed try is final), with finish_online_payment. c1 sits at 901's bill 5000 and pays with ZainCash and Qi Card; c1 never comes back
 -- from the provider's page, so only the sweep can tell the bill. Categories C (permission), D (anonymous), M (modes), R (retry).
 BEGIN;
 \ir _setup.sql
@@ -200,6 +201,50 @@ SELECT is((SELECT e ->> 'status' FROM jsonb_array_elements(atk.val(atk.cust(atk.
 CALL public.wake_payment_sweep();
 SELECT is((SELECT count(*) FROM public.customer_online_payment WHERE id IN (:t4, :t5, :t6) AND status = 'pending'), 2::bigint,
   'PS05 the next minute changes nothing more');
+
+-- ---------------------------------------------------------------- PS06 (R, F, C, 0369): a run that ran out of time gives back the rest
+-- One run works at most 25 seconds. The list marks every try it lists as asked; before 0369 the ones the run never reached stayed
+-- marked, and the oldest, at the end of the list again the next time, were never really asked: Sara's 30,000 paid at 20:50 was
+-- heard at 23:30, after her friend had paid it again in cash. Now the sweep gives them back (release_waiting_online_payments).
+SELECT (atk.val(atk.cust(atk.c(1)), $$SELECT public.start_online_payment(gen_random_uuid(), 901, 'custom', 100)$$) ->> 'id')::bigint AS t7 \gset
+SELECT is(pg_temp.pay(format('SELECT public.set_online_payment_ref(901, %s, %L)', :t7, 'zc-ps-7')), 'ok', 'PS setup: ZainCash started c1''s 100');
+SELECT pg_temp.age(:t7, 20);
+CREATE TEMP TABLE ran AS SELECT pg_temp.waiting() AS list;
+SELECT ok(jsonb_array_length((SELECT list FROM ran)) >= 2, 'PS06 setup: the run lists at least two of the test tries');
+-- the run asked the first, then its time ran out: it gives back the rest, as listed
+SELECT is(pg_temp.pay(format('SELECT public.release_waiting_online_payments(%L::jsonb)', (SELECT jsonb_path_query_array(list, '$[1 to last]') FROM ran))),
+  'ok', 'PS06 the sweep gives back the tries it never reached');
+SELECT isnt((SELECT asked_at FROM public.customer_online_payment WHERE id = ((SELECT list FROM ran) -> 0 ->> 'id')::bigint), NULL,
+  'PS06 the try it asked stays marked asked');
+SELECT is((SELECT count(*) FROM public.customer_online_payment p, jsonb_array_elements((SELECT jsonb_path_query_array(list, '$[1 to last]') FROM ran)) e
+            WHERE p.id_business = 901 AND p.id = (e ->> 'id')::bigint AND p.asked_at IS NOT NULL), 0::bigint,
+  'PS06 the ones it never asked are marked never asked again');
+SELECT is(pg_temp.run(), (SELECT jsonb_path_query_array(list, '$[1 to last]') FROM ran),
+  'PS06 the next run lists exactly them, first (before 0369 none of them: they stayed marked asked)');
+-- a try finished meanwhile (the customer came back) is left as it is
+SELECT pg_temp.asked(:t4, 5);
+SELECT is(pg_temp.pay(format('SELECT public.release_waiting_online_payments(%L::jsonb)', jsonb_build_array(jsonb_build_object('id_business', 901, 'id', :t4)))),
+  'ok', 'PS06 giving back a finished try is not an error');
+SELECT isnt((SELECT asked_at FROM public.customer_online_payment WHERE id = :t4), NULL, 'PS06 but it changes nothing on it: it is finished');
+SELECT is(pg_temp.pay($$SELECT public.release_waiting_online_payments('[]'::jsonb)$$), 'ok', 'PS06 nothing to give back: nothing changes');
+-- F: a list the sweep never sends is refused, and nothing changes
+SELECT pg_temp.asked(:t7, 1);
+SELECT is(pg_temp.pay(format('SELECT public.release_waiting_online_payments(%s)', v.list)), 'INVALID_VALUE', 'PS06 refused: ' || v.why)
+  FROM (VALUES ('NULL', 'no list'),
+               ($$'{"id_business": 901, "id": 1}'::jsonb$$, 'one try, not a list'),
+               ($$'[{"id_business": 901}]'::jsonb$$, 'a try without its id'),
+               ($$'[{"id_business": 901, "id": "abc"}]'::jsonb$$, 'an id that is not a number'),
+               ($$'[{"id_business": 901, "id": -1}]'::jsonb$$, 'a negative id'),
+               ($$'[{"id_business": 901, "id": 1.5}]'::jsonb$$, 'an id that is not whole'),
+               ($$'[{"id_business": 901, "id": 1234567890123456789}]'::jsonb$$, 'an id too long for a bigint'),
+               ($$'[[901, 1]]'::jsonb$$, 'a try as a list'),
+               ($$(SELECT jsonb_agg(jsonb_build_object('id_business', 901, 'id', g)) FROM generate_series(1, 101) g)$$, '101 tries (one run lists at most 100)'),
+               (format($$jsonb_build_array(jsonb_build_object('id_business', 901, 'id', %s), 'x'::text)$$, :t7), 'a good try beside a bad one')) v(list, why);
+SELECT isnt((SELECT asked_at FROM public.customer_online_payment WHERE id = :t7), NULL, 'PS06 and the good try in the refused list is still marked asked');
+-- C, D: only the payment sweep's role gives back
+SELECT is(atk.run(r, $$SELECT public.release_waiting_online_payments('[]'::jsonb)$$), '42501', 'PS06 refused: ' || d)
+  FROM (VALUES (atk.owner(901), 'the owner'), (atk.staff(901, 5003), 'staff'), (atk.cust(atk.c(1)), 'the customer who pays'),
+               (atk.anon(), 'anon'), (atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), 'the shop PC')) v(r, d);
 
 SELECT * FROM finish();
 ROLLBACK;

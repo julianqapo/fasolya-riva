@@ -2253,6 +2253,11 @@ which never holds the money.
      100 newest filled every run and an older paid try was never asked. Example: Sara pays 40,000 at 21:00 (try 812) and
      loses signal; with more than 100 newer tries always waiting, 812 left the list at 21:00 the next day, still pending,
      and table 4 paid again in cash.
+     A run works at most 25 seconds; the tries it listed but never reached are given back, marked never asked
+     (release_waiting_online_payments, 0369), so the next run asks them first. Why: they stayed marked asked, and the
+     oldest, at the end of the list again each time, were never really asked. Example: on a busy Friday Sara pays 30,000
+     for table 4 with ZainCash at 20:50 and her phone dies; her friend pays the 30,000 again in cash, and the sweep hears
+     "paid" only at 23:30.
      Why 24 hours: a provider that cannot answer for an hour left a paid try pending for ever. Example: Sara pays 40,000 at
      21:00, Qi Card's status service is down until 22:10, and the money sat in Riva's account on no bill and no screen. Why
      every 10 minutes after the first hour: an abandoned try asked every minute for a day is 1,440 calls. A failed try is

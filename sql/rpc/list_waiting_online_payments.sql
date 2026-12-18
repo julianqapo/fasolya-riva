@@ -19,7 +19,10 @@
 --            pages stay pending at the provider for the whole day, so with over 100 newer tries waiting the older ones were
 --            never asked. Example: on a busy Friday Sara's 40,000, paid at 21:00 with her signal lost, was left out of every run
 --            and stayed pending on no bill. Marked as they are listed, before the provider is asked, so a try whose account
---            gives no answer moves to the back too and never keeps the others out.
+--            gives no answer moves to the back too and never keeps the others out, and two runs never ask about one try at
+--            once. A try the run never reached (its 25 seconds ran out) is given back by the sweep, never asked
+--            (release_waiting_online_payments, 0369), so it is first the next run. Why: before, it stayed marked, and the oldest
+--            ones, at the end of the list again, were never really asked; Sara's 30,000 paid at 20:50 was heard at 23:30.
 --            A failed try is final (owner, 2026-12-15): the customer's next tap is a new try; recording "failed" takes the
 --            abandoned tries off this list.
 -- INPUTS:    none
@@ -29,7 +32,7 @@
 --            next run, and the list never waits
 -- CHECKS:    none (no input)
 -- CALLED BY: cloud/functions/payment-sweep, as the role fasolya_payments (wake_payment_sweep checks fn_online_payment_due itself:
---            this list marks what it lists)
+--            this list marks what it lists; the sweep gives back what it did not reach, release_waiting_online_payments)
 -- ACCESS:    granted only to fasolya_payments, never to logins (it lists every business's tries). SECURITY DEFINER,
 --            SET search_path = ''.
 -- ERRORS:    none

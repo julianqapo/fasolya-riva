@@ -271,6 +271,26 @@ test("the sweep asks the provider about a try left waiting, and writes what fail
   assert.deepEqual(mine.map((l) => [l.code, l.table_name, l.details?.function]), [["PROGRAM_ERROR", "customer_online_payment", "payment-sweep"]]);
 });
 
+// 0369. Before: a run listed up to 100 tries and marked them all asked, then stopped after 25 seconds; the ones it never reached
+// stayed marked, and the oldest were never really asked. Example: Sara's 30,000 paid with ZainCash at 20:50, her phone dead; her
+// friend paid it again in cash, and the sweep heard "paid" only at 23:30.
+test("the sweep: a try its run never reached before its time ran out is first the next run", { skip }, async () => {
+  // on Qi Card's test server: ZainCash's refuses its published test logins since 2026-12-18
+  await sara.table.payOnline(ADAM, "custom", 1000, newRequestKey(), "en", "qicard");
+  const [w] = await tries();
+  await cloud.admin.query("UPDATE public.customer_online_payment SET created_at = now() - interval '5 minutes', asked_at = NULL WHERE id_business = $1 AND id = $2",
+    [ADAM, w.id]);
+  // a run whose time is already up: it lists Sara's try (and marks it), but asks nothing
+  assert.equal((await sweep(cloud.functionsDb, {}, true, Date.now() - 1)).failed, false);
+  const asked = async () => (await cloud.admin.query("SELECT asked_at FROM public.customer_online_payment WHERE id_business = $1 AND id = $2",
+    [ADAM, w.id])).rows[0].asked_at;
+  assert.equal(await asked(), null, "given back, never asked: first the next run (before 0369, marked asked)");
+  // a run that reaches it marks it asked
+  assert.equal((await sweep(cloud.functionsDb, {}, true, Date.now() + 20_000)).failed, false);
+  assert.notEqual(await asked(), null, "asked: marked");
+  await finishTry(cloud.functionsDb, ADAM, Number(w.id), false, "test over", "api");
+});
+
 /** Qi Card's answers about some of Sara's tries, where no test can make them happen (a customer paying or failing on Qi Card's
  *  page, or a payment Qi Card no longer knows); every other call reaches the real test servers. */
 const qicardSays = (answers: Record<string, [number, unknown]>): typeof fetch => async (input, init) => {

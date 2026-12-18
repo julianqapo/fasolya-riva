@@ -221,12 +221,12 @@ SELECT is(public.fn_online_payments_waiting(901), 0, 'PO12 (M) after 15 minutes 
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('fasolya_payments', p.oid, 'EXECUTE')
               AND NOT has_function_privilege('public', p.oid, 'EXECUTE')),
-  'finish_online_payment, list_waiting_online_payments, record_payment_gateway_test, save_payment_gateway, set_online_payment_ref',
-  'PO10 guard: fasolya_payments calls only these five (0302: the payment sweep''s list)');
+  'finish_online_payment, list_waiting_online_payments, record_payment_gateway_test, release_waiting_online_payments, save_payment_gateway, set_online_payment_ref',
+  'PO10 guard: fasolya_payments calls only these six (0302: the payment sweep''s list; 0369: what it gives back)');
 SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login', 'fasolya_billing', 'fasolya_local_server']) r,
                 unnest(ARRAY['public.finish_online_payment(bigint,bigint,boolean,text)', 'public.set_online_payment_ref(bigint,bigint,text)',
-                             'public.list_waiting_online_payments()']) f
-            WHERE has_function_privilege(r, f::regprocedure, 'EXECUTE')), 0::bigint, 'PO10 guard: no login role can call the three');
+                             'public.list_waiting_online_payments()', 'public.release_waiting_online_payments(jsonb)']) f
+            WHERE has_function_privilege(r, f::regprocedure, 'EXECUTE')), 0::bigint, 'PO10 guard: no login role can call the four');
 -- how long a waiting try holds its bill is written once (fn_online_payment_holds, 0317), so a new count cannot keep 15 minutes
 -- for a try that never got its page
 SELECT is((SELECT string_agg(p.proname, ', ') FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace

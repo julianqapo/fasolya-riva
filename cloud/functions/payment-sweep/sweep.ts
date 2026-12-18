@@ -11,6 +11,9 @@
 // after 15 minutes anyway (start_online_payment).
 // An account whose provider gives no answer is asked nothing more this run; an answer about one payment (not found) leaves only
 // that payment waiting (aboutTheAccount, 0316).
+// The tries the run never reached before its time ran out are given back (release_waiting_online_payments, 0369): the list marks
+// what it lists, so without it they stayed marked asked and the oldest were never really asked. Example: Sara's 30,000 paid
+// with ZainCash at 20:50, her phone dead; her friend paid it again in cash, and the sweep heard "paid" only at 23:30.
 // A failure nobody foresaw is written to the developer's log (system_error_log, logFailure), never only to the console.
 import { readAccount } from "../payment-gateway/account.ts";
 import type { Db } from "../payment-gateway/db.ts";
@@ -33,8 +36,16 @@ export async function sweep(db: Db, live: LiveUrls, testPayments: boolean, until
     // one read of each account per run; an account the provider did not answer is not asked again this run, so one provider
     // that is down never takes the whole run from the others
     const accounts = new Map<string, Account | null>();
-    for (const t of w as Waiting[]) {
-      if (Date.now() > until) break;
+    const tries = w as Waiting[];
+    for (const [i, t] of tries.entries()) {
+      if (Date.now() > until) {
+        // time is up: the rest were never asked, so they go first the next run (0369)
+        await db.begin(async (q) => {
+          await q("SET LOCAL ROLE fasolya_payments");
+          await q("SELECT public.release_waiting_online_payments($1::jsonb)", [JSON.stringify(tries.slice(i))]);
+        });
+        break;
+      }
       const idBusiness = Number(t.id_business), id = Number(t.id), k = `${idBusiness}/${t.provider}`;
       try {
         if (!accounts.has(k)) accounts.set(k, (await readAccount(db, idBusiness, t.provider)) ?? null);
