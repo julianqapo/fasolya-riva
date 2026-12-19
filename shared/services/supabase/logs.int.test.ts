@@ -68,7 +68,10 @@ test("the table: the database counts and sorts today's rows; one person; the nex
   assert.ok(oldest.rows.every((r, i, a) => i === 0 || a[i - 1].at <= r.at), "turned around");
   const waiterOnly = await owner.page({ period: "today", who: waiterId, sort: "when", descending: true, offset: 0 });
   assert.ok(waiterOnly.total >= 2 && waiterOnly.rows.every((r) => r.who.id === waiterId));
-  assert.equal((await owner.page({ period: "today", who: null, sort: "when", descending: true, offset: today.total })).rows.length, 0);
+  // past the end: checked against the count of that same read (list_logs counts and pages in one statement), since the other files
+  // add Log rows meanwhile. Why: with the first count, one row another test added in between was "1 !== 0" (2026-12-19)
+  const end = await owner.page({ period: "today", who: null, sort: "when", descending: true, offset: today.total });
+  assert.equal(end.rows.length, Math.max(0, Math.min(50, end.total - today.total)), "only what was added since the first read");
 });
 
 test("a row's details read as the database wrote them: a changed field gives its old and new value", { skip }, async () => {
