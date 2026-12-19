@@ -34,9 +34,9 @@ BEGIN
     INSERT INTO public.product_prep (id_business, id_product, cost) VALUES (b, 1001, 5000);
     INSERT INTO public.supplier (id, id_business, name) VALUES (1000, b, 'Al-Noor');
     INSERT INTO public.invoice (id, id_business, id_supplier, id_currency, exchange_rate, inv_num) VALUES (1000, b, 1000, 1000, 1, 0);
-    INSERT INTO public.product_finish (id, id_business, id_product, source, id_invoice, quantity, item_left, cost, cost_base, expiry_date) VALUES
-      (1000, b, 1000, 'purchase', 1000, 7, 0, 750, 0, NULL),
-      (1001, b, 1000, 'purchase', 1000, 3, 0, 800, 0, current_date + 1);
+    INSERT INTO public.product_finish (id, id_business, id_product, id_invoice, quantity, item_left, cost, cost_base, expiry_date) VALUES
+      (1000, b, 1000, 1000, 7, 0, 750, 0, NULL),
+      (1001, b, 1000, 1000, 3, 0, 800, 0, current_date + 1);
     INSERT INTO public.place (id, id_business, number) VALUES (1000, b, 5);
   END LOOP;
 END $$;

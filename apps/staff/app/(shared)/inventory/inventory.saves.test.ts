@@ -93,7 +93,7 @@ test("the window shows the batch as the page has it now, and 'already saved' for
 
 // STOCK FROM AN INVOICE RULE (owner, 2026-12-19, 0371): every batch comes on a supplier's invoice, so Inventory makes none and
 // corrects or deletes none; that is done on the invoice, on the Supplier page. Why: Inventory's Made batch put 10 kg "made here"
-// on Basmati rice (product.is_prepared false, product_finish.source 'production'), stock no invoice ever bought
+// on Basmati rice (product.is_prepared false, product_finish.id_invoice NULL), stock no invoice ever bought
 test("Inventory makes no batch and corrects or deletes none: each is fixed on its invoice", () => {
   for (const call of ["produce", "correct", "removeBatch"]) assert.doesNotMatch(logic, new RegExp(`db\\.inventory\\.${call}\\(`), `no ${call} here`);
   assert.doesNotMatch(read("shared/services/supabase/inventory.ts"), /receive_stock|p_source/, "the service makes no batch here");

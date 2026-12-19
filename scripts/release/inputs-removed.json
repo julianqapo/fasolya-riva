@@ -1,6 +1,7 @@
 {
   "_comment": "Function inputs the owner removed by name (CLAUDE.md section 2, Database rules 1): the release check lets these go. Each with the owner's date and why; a shop PC that goes back one version sends them and is refused until it updates again.",
   "removed": {
-    "create_product.p_is_prepared": "owner, 2026-12-15 (0357): the Menu page only adds prepared products; a bought one comes in on a supplier's paper"
+    "create_product.p_is_prepared": "owner, 2026-12-15 (0357): the Menu page only adds prepared products; a bought one comes in on a supplier's paper",
+    "receive_stock.p_source": "owner, 2026-12-19 (0372): product_finish.source is gone; a batch is bought when it has its invoice, and since 0371 every new one does"
   }
 }

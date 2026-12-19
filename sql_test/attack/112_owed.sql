@@ -13,7 +13,7 @@ SELECT pg_temp.owed(901, 'suppliers', 'due') AS due0, pg_temp.owed(901, 'supplie
        pg_temp.owed(901, 'customers', 'owed') AS owed0, pg_temp.owed(901, 'customers', 'bills') AS bills0, pg_temp.owed(902, 'suppliers', 'due') AS other0 \gset
 -- OW01 an invoice of 8,000 with no due day: owed, never late; due today: not late yet; due yesterday: late
 SELECT (atk.val(atk.owner(901), 'SELECT public.create_invoice(gen_random_uuid(), 5000, 5000)') ->> 'id_invoice')::bigint AS inv \gset
-SELECT atk.allowed(atk.owner(901), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 10, 8000, 'purchase', %s)$$, :inv), 'OW01 setup: 8,000 of cola');
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 10, 8000, %s)$$, :inv), 'OW01 setup: 8,000 of cola');
 SELECT is(pg_temp.owed(901, 'suppliers', 'due') - :due0, 8000.000, 'OW01 owed: 8,000 more');
 SELECT is(pg_temp.owed(901, 'suppliers', 'overdue') - :n0, 0::numeric, 'OW01 no due day: never late');
 SELECT atk.allowed(atk.owner(901), format('SELECT public.set_invoice_due_date(%s, %L)', :inv, :'today'), 'OW02 setup: due today');
@@ -48,7 +48,7 @@ SELECT is(pg_temp.owed(901, 'suppliers', 'due'), :due5::numeric, 'OW05 a supplie
 SELECT is(pg_temp.same(901), true, 'OW05 the same total as under the Suppliers table');
 SELECT is(pg_temp.owed(901, 'suppliers', 'overdue_due'), :late5::numeric, 'OW05 overdue unchanged');
 SELECT (atk.val(atk.owner(901), format($$SELECT public.create_invoice(gen_random_uuid(), %s, 5000)$$, :drinks)) ->> 'id_invoice')::bigint AS crates \gset
-SELECT atk.allowed(atk.owner(901), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 10, 8000, 'purchase', %s)$$, :crates),
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 10, 8000, %s)$$, :crates),
   'OW05 setup: 8,000 of cola from Baghdad Drinks, not paid');
 SELECT is(pg_temp.owed(901, 'suppliers', 'due') - :due5, 5000.000, 'OW05 one supplier nets: 8,000 owed less the 3,000 they owe back');
 SELECT is(pg_temp.same(901), true, 'OW05 still the same total as under the Suppliers table');

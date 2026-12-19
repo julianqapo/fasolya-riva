@@ -56,7 +56,7 @@ BEGIN
            pg_catalog.row_number() OVER (PARTITION BY f.id_product ORDER BY f.created_at DESC, f.id DESC) AS k_all
       FROM public.product_finish f
       JOIN public.invoice i ON i.id_business = f.id_business AND i.id = f.id_invoice
-     WHERE f.id_business = l.o_id_business AND f.source = 'purchase' AND f.created_at >= pg_catalog.now() - interval '365 days'
+     WHERE f.id_business = l.o_id_business AND f.id_invoice IS NOT NULL AND f.created_at >= pg_catalog.now() - interval '365 days'
   ), offer AS (    -- each supplier's latest price, and the one before it from the same supplier
     SELECT b.id_product, b.id_supplier, s.name AS supplier, b.price, b.at, (s.is_active AND NOT s.is_deleted) AS in_use,
            (SELECT b2.price FROM buys b2 WHERE b2.id_product = b.id_product AND b2.id_supplier = b.id_supplier AND b2.k = 2) AS before

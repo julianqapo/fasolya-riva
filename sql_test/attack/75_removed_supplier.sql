@@ -29,7 +29,7 @@ CREATE FUNCTION pg_temp.remove(p_id bigint) RETURNS text LANGUAGE sql AS $f$
 -- ── Fresh Farms: 10 crates for 100,000, nothing paid yet ──
 SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.create_supplier(gen_random_uuid(), 'Fresh Farms', NULL)$$) ->> 'id')::bigint AS fresh \gset
 SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.create_invoice(gen_random_uuid(), %s, 5000)$$, :fresh)) ->> 'id_invoice')::bigint AS inv \gset
-SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 10, 100000, 'purchase', %s)$$, :inv))
+SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 10, 100000, %s)$$, :inv))
   ->> 'id_product_finish')::bigint AS batch \gset
 
 -- RS01 refused, nothing saved: removed while the business still owes them
@@ -62,7 +62,7 @@ SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_invoice_p
   'SUPPLIER_REMOVED', 'RS06 a refund of 50,000 on their paid invoice');
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.cancel_invoice_transaction(%s, 'wrong', gen_random_uuid())$$, :pay),
   'SUPPLIER_REMOVED', 'RS06 their payment cancelled');
-SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 2, 20000, 'purchase', %s)$$, :inv),
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 2, 20000, %s)$$, :inv),
   'SUPPLIER_REMOVED', 'RS06 more goods received on their invoice');
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.correct_batch(%s, 10, 120000, 'typed wrong')$$, :batch),
   'SUPPLIER_REMOVED', 'RS06 their batch corrected up');
@@ -82,24 +82,24 @@ SELECT is(pg_temp.direct(format('UPDATE public.invoice SET amount_paid = 50000 W
 SELECT set_config('app.reconcile', '', true);
 
 -- RS09 another business's supplier with the same id is untouched (BUSINESS ISOLATION): 902's Al-Noor still takes goods
-SELECT atk.allowed(atk.staff(902, 5003), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 1, 750, 'purchase', 5000)$$,
+SELECT atk.allowed(atk.staff(902, 5003), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 1, 750, 5000)$$,
   'RS09 allowed: another business''s invoice 5000');
 
 -- RS10 refused, nothing saved: changes that move no money (0348; saved before)
-SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 5, 0, 'purchase', %s)$$, :inv),
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 5, 0, %s)$$, :inv),
   'SUPPLIER_REMOVED', 'RS10 5 free crates added to their invoice');
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.receive_stock_lines(gen_random_uuid(), %s, '[{"id_product":5000,"quantity":5,"total":0}]')$$, :inv),
   'SUPPLIER_REMOVED', 'RS10 the same from the Receive stock window');
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.correct_batch(%s, 20, 100000)$$, :batch), 'SUPPLIER_REMOVED', 'RS10 10 crates corrected to 20 at the same total');
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.set_discount(NULL, %s, 'percent', 10)$$, :adv), 'SUPPLIER_REMOVED', 'RS10 a discount on their invoice of 0');
-SELECT is(pg_temp.direct(format($$INSERT INTO public.product_finish (id_business, id_product, source, id_invoice, quantity, item_left, total_cost, cost, cost_base)
-  VALUES (901, 5000, 'purchase', %s, 5, 0, 0, 0, 0)$$, :inv)), 'SUPPLIER_REMOVED', 'RS10 a free batch inserted straight into the table');
+SELECT is(pg_temp.direct(format($$INSERT INTO public.product_finish (id_business, id_product, id_invoice, quantity, item_left, total_cost, cost, cost_base)
+  VALUES (901, 5000, %s, 5, 0, 0, 0, 0)$$, :inv)), 'SUPPLIER_REMOVED', 'RS10 a free batch inserted straight into the table');
 
 -- RS11 a supplier whose batch cost nothing: after the removal it is neither sent back nor deleted
 SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.create_supplier(gen_random_uuid(), 'Samples', NULL)$$) ->> 'id')::bigint AS smp \gset
 SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.create_invoice(gen_random_uuid(), %s, 5000)$$, :smp)) ->> 'id_invoice')::bigint AS sinv \gset
-SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 4, 0, 'purchase', %s)$$, :sinv)) ->> 'id_product_finish')::bigint AS free \gset
-SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 4, 0, 'purchase', %s)$$, :sinv)) ->> 'id_product_finish')::bigint AS free2 \gset
+SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 4, 0, %s)$$, :sinv)) ->> 'id_product_finish')::bigint AS free \gset
+SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 4, 0, %s)$$, :sinv)) ->> 'id_product_finish')::bigint AS free2 \gset
 SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.record_return_to_supplier(gen_random_uuid(), %s, 1)', :free), 'RS11 allowed before the removal: 1 free crate back');
 SELECT (SELECT max(id) FROM public.product_finish_movement WHERE id_business = 901 AND type = 'returned_to_supplier') AS back \gset
 SELECT atk.allowed(atk.staff(901, 5003), pg_temp.remove(:smp), 'RS11 allowed: removed with nothing open');

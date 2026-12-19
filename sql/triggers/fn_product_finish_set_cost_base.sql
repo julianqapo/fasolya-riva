@@ -3,8 +3,8 @@
 -- RUNS ON:  both
 -- PURPOSE:  BATCH TOTAL RULE: a batch's total_cost (what the supplier charged for the whole batch, as on the paper) is
 --           the source; its cost of one unit is derived from it: cost = total_cost ÷ quantity in the batch's own
---           currency, and cost_base = the same in the base currency (a purchase at its invoice's saved rate, a
---           production batch already base), each rounded once, to 6 decimals (UNIT COST RULE, 0349: a gram of flour at $18
+--           currency, and cost_base = the same in the base currency (a batch at its invoice's saved rate; one with no
+--           invoice, made here before 0371, already base), each rounded once, to 6 decimals (UNIT COST RULE, 0349: a gram of flour at $18
 --           for 50 kg costs $0.00036; at 3 decimals it was $0, so the stock was worth nothing and every sale was all profit). A row saved without total_cost (an older test or a
 --           direct write) gets quantity × cost. Recomputed with the same saved rate whenever the total, the
 --           quantity or one of the derived costs changes (only correct_batch may change them).
@@ -34,7 +34,7 @@ BEGIN
   PERFORM public.fn_check_amount(NEW.total_cost, 'product_finish', NEW.id);
   PERFORM public.fn_check_amount(pg_catalog.round(NEW.total_cost / NEW.quantity, 3), 'product_finish', NEW.id);
   NEW.cost := pg_catalog.round(NEW.total_cost / NEW.quantity, 6);
-  IF NEW.source = 'purchase' THEN
+  IF NEW.id_invoice IS NOT NULL THEN
     SELECT i.exchange_rate INTO v_rate
       FROM public.invoice i
      WHERE i.id_business = NEW.id_business AND i.id = NEW.id_invoice;

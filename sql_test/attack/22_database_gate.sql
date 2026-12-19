@@ -92,10 +92,10 @@ SELECT is(pg_temp.direct($$INSERT INTO public.reservation_transaction (id_busine
             amount_in_base_currency, id_reversed_transaction) SELECT 902, 5000, 5000, 1, 'refund', 0, 0, id FROM public.reservation_transaction
             WHERE id_business = 902 AND id_reservation = 5000 AND is_change$$), 'CHANGE_LINKED', 'T07 the change cancelled alone');
 -- T08: no stock for a dish cooked to order
-SELECT is(pg_temp.direct($$INSERT INTO public.product_finish (id_business, id_product, source, quantity, cost) VALUES (902, 5001, 'production', 5, 100)$$),
+SELECT is(pg_temp.direct($$INSERT INTO public.product_finish (id_business, id_product, quantity, cost) VALUES (902, 5001, 5, 100)$$),
   'PRODUCT_IS_PREPARED', 'T08 stock for a prepared dish');
-SELECT is(pg_temp.direct($$INSERT INTO public.product_finish (id_business, id_product, source, quantity, cost) VALUES (902, 5000, 'production', 5, 100)$$),
-  'BATCH_NEEDS_INVOICE', 'T08 a batch made here, with no invoice (STOCK FROM AN INVOICE RULE, 0371)');
+SELECT is(pg_temp.direct($$INSERT INTO public.product_finish (id_business, id_product, quantity, cost) VALUES (902, 5000, 5, 100)$$),
+  'BATCH_NEEDS_INVOICE', 'T08 a batch with no invoice (STOCK FROM AN INVOICE RULE, 0371)');
 -- T09: bookings: final ones stay, and a booking with an open deposit bill is not cancelled
 SELECT atk.allowed(atk.staff(903, 5003), 'SELECT public.open_booking_bill(5000)', 'T09 setup: the shop''s booking gets a deposit bill');
 SELECT is(pg_temp.direct($$UPDATE public.booking SET status = 'cancelled', cancelled_at = now() WHERE id_business = 903 AND id = 5000$$), 'BOOKING_BILL_OPEN',

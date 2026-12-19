@@ -12,7 +12,7 @@ than by sale. Every business type uses it.
 - **Every batch comes on an invoice, and is fixed there (owner, 2026-12-19; STOCK FROM AN INVOICE RULE, 0371):** no batch is
   made here: what the kitchen makes is a prepared product with a kitchen cost and no stock, so Made batch, Correct and Delete
   were taken off this page. Why: Made batch could only add stock to a bought product. Example: 10 kg "made here" on Basmati
-  rice (product_finish.source 'production'), stock no invoice ever bought.
+  rice (product_finish.id_invoice NULL), stock no invoice ever bought.
 - **A bought batch is fixed on its invoice (owner, 2026-12-19):** returning it to the supplier, correcting it and deleting it
   are done on the supplier's page, on the invoice it came on (docs/staff/(shared)/suppliers/supplier/README.md, One line of
   the invoice). Here it only goes out as damaged, expired or used, with one line under Stock out saying where it is fixed

@@ -197,7 +197,7 @@ SELECT atk.allowed(atk.owner(901), format('SELECT public.set_staff_permission(50
 SELECT is(jsonb_array_length(atk.val(atk.staff(901, 5002), $$SELECT public.read_costs('batch', ARRAY[5000])$$)), 1, 'N14 allowed: receive_stock reads a batch''s cost');
 SELECT atk.refused(atk.staff(901, 5002), $$SELECT public.read_costs('bill', ARRAY[5000])$$, 'NO_PERMISSION', 'N14 ... but not a bill''s profit');
 -- another business's ids give nothing; bad inputs are refused
-SELECT (atk.val(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 4, 4000, 'purchase', 5000, NULL)$$) ->> 'id_product_finish') AS b902 \gset
+SELECT (atk.val(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 4, 4000, 5000, NULL)$$) ->> 'id_product_finish') AS b902 \gset
 SELECT is(atk.val(atk.owner(901), format('SELECT public.read_costs(%L, ARRAY[%s])', 'batch', :b902)), '[]'::jsonb, 'N14 the owner of 901 asks for a batch only 902 has: nothing');
 SELECT atk.refused(atk.owner(901), format('SELECT public.read_costs(%s, %s)', k, ids), 'INVALID_VALUE', 'N14 read_costs(' || k || ', ' || ids || ')')
   FROM (VALUES ($$'invoice'$$, 'ARRAY[5000]'), ('NULL', 'ARRAY[5000]'), ($$'batch'$$, 'NULL'), ($$'batch'$$, $$'{}'::bigint[]$$),

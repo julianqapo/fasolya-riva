@@ -26,7 +26,7 @@ END $f$;
 
 -- ── Abu Ali's invoice: 10 crates for 100,000, paid in full by card ──
 SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.create_invoice(gen_random_uuid(), 5000, 5000)$$) ->> 'id_invoice')::bigint AS inv \gset
-SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 10, 100000, 'purchase', %s)$$, :inv))
+SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 10, 100000, %s)$$, :inv))
   ->> 'id_product_finish')::bigint AS batch \gset
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_invoice_payment(gen_random_uuid(), %s, 'payment', 100000, 5000, 'card')$$, :inv),
   'IV00 setup: the invoice is paid in full');
@@ -71,7 +71,7 @@ SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.record_return_to
 SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.create_invoice(gen_random_uuid(), 5000, 5000)$$) ->> 'id_invoice')::bigint AS adv \gset
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_invoice_payment(gen_random_uuid(), %s, 'payment', 20000, 5000, 'card')$$, :adv),
   'IV08 20,000 paid before the goods');
-SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 4, 10000, 'purchase', %s)$$, :adv))
+SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 4, 10000, %s)$$, :adv))
   ->> 'id_product_finish')::bigint AS advbatch \gset
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.correct_batch(%s, 4, 8000, 'typed wrong')$$, :advbatch),
   'OVERPAY', 'IV08 with goods on it, its total still never goes further below what was paid');
@@ -86,7 +86,7 @@ SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.delete_unused_ba
 
 -- IV09 allowed: an unpaid invoice's batch is deleted as before
 SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.create_invoice(gen_random_uuid(), 5000, 5000)$$) ->> 'id_invoice')::bigint AS unpaid \gset
-SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 2, 3000, 'purchase', %s)$$, :unpaid))
+SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 2, 3000, %s)$$, :unpaid))
   ->> 'id_product_finish')::bigint AS ubatch \gset
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.delete_unused_batch(%s)$$, :ubatch), 'IV09 allowed: nothing was paid on it');
 
@@ -97,7 +97,7 @@ SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_invoice_p
   'IV10 500,000 paid to Abu Ali before the goods');
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.set_discount(NULL, %s, 'percent', 10)$$, :ahead),
   'IV10 a 10% discount agreed before the goods');
-SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 100, 400000, 'purchase', %s)$$, :ahead))
+SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 100, 400000, %s)$$, :ahead))
   ->> 'id_product_finish')::bigint AS aheadbatch \gset
 SELECT is((SELECT ARRAY[final_total, amount_paid] FROM public.invoice WHERE id_business = 901 AND id = :ahead), ARRAY[360000, 500000]::numeric[],
   'IV10 100 crates of 400,000 less 10%: 360,000 on 500,000 paid');

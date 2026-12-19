@@ -44,7 +44,7 @@ SELECT atk.allowed(atk.owner(901), 'SELECT public.record_add_take_money(gen_rand
 
 -- CO03 supplier debt: a dollar invoice for $10 of cola, not paid yet
 SELECT (atk.val(atk.owner(901), 'SELECT public.create_invoice(gen_random_uuid(), 5000, 5001)') ->> 'id_invoice')::bigint AS inv \gset
-SELECT atk.allowed(atk.owner(901), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 1, 10, 'purchase', %s)$$, :inv),
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 1, 10, %s)$$, :inv),
   'CO03 setup: one cola received for $10 on a dollar invoice');
 SELECT atk.refused(atk.owner(901), :'usd_off', 'CURRENCY_HAS_MONEY', 'CO03 dollars turned off while the supplier is owed $10');
 SELECT is(pg_temp.direct('UPDATE public.currency SET is_active = false WHERE id_business = 901 AND id = 5001'), 'CURRENCY_HAS_MONEY',

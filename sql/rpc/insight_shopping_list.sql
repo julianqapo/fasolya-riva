@@ -55,7 +55,7 @@ BEGIN
            pg_catalog.row_number() OVER (PARTITION BY f.id_product, i.id_supplier ORDER BY f.created_at DESC, f.id DESC) AS k
       FROM public.product_finish f
       JOIN public.invoice i ON i.id_business = f.id_business AND i.id = f.id_invoice
-     WHERE f.id_business = l.o_id_business AND f.source = 'purchase' AND f.created_at >= pg_catalog.now() - interval '365 days'
+     WHERE f.id_business = l.o_id_business AND f.id_invoice IS NOT NULL AND f.created_at >= pg_catalog.now() - interval '365 days'
        AND f.id_product IN (SELECT id FROM need)
   ), best AS (     -- the cheapest supplier still in use
     SELECT DISTINCT ON (b.id_product) b.id_product, b.id_supplier, s.name AS supplier, b.price

@@ -9,9 +9,9 @@ CREATE TEMP TABLE t (tag text, p bigint, b bigint);
 DO $$ DECLARE g text; p bigint; b bigint; BEGIN
   FOREACH g IN ARRAY ARRAY['one', 'two'] LOOP
     p := atk.bought(atk.owner(901), 5000, jsonb_build_object('en', g, 'ar', '-', 'syr', '-', 'ku', '-'), 'kg');
-    b := (atk.val(atk.owner(901), format($q$SELECT public.receive_stock(gen_random_uuid(), %s, 10, 1000, 'purchase', 5000)$q$, p)) ->> 'id_product_finish')::bigint;
+    b := (atk.val(atk.owner(901), format($q$SELECT public.receive_stock(gen_random_uuid(), %s, 10, 1000, 5000)$q$, p)) ->> 'id_product_finish')::bigint;
     PERFORM atk.val(atk.owner(901), format('SELECT public.record_damage(gen_random_uuid(), %s, 8)', b));
-    IF g = 'two' THEN PERFORM atk.val(atk.owner(901), format($q$SELECT public.receive_stock(gen_random_uuid(), %s, 10, 1000, 'purchase', 5000)$q$, p)); END IF;
+    IF g = 'two' THEN PERFORM atk.val(atk.owner(901), format($q$SELECT public.receive_stock(gen_random_uuid(), %s, 10, 1000, 5000)$q$, p)); END IF;
     INSERT INTO t VALUES (g, p, b);
   END LOOP;
 END $$;

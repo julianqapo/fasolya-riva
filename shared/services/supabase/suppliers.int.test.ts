@@ -102,7 +102,7 @@ test("an invoice grows with each batch received from the paper; kitchen dishes a
   assert.deepEqual(d.batches.map((b) => [b.idProduct, b.quantity, b.totalCost, b.expiry]), [[oil, 10, 15000, "2027-06-30"]]);
   // the Inventory page shows the batch with its invoice number and supplier
   const b = (await stock.product(oil)).batches[0];
-  assert.deepEqual([b.source, b.invoiceNumber, b.supplier, b.left, b.costBase], ["purchase", d.invoice.number, supplierName, 10, 1500]);
+  assert.deepEqual([b.idInvoice, b.invoiceNumber, b.supplier, b.left, b.costBase], [invoice, d.invoice.number, supplierName, 10, 1500]);
   assert.equal((await owner.load()).suppliers.find((x) => x.id === supplier)!.due, 15000);
 });
 

@@ -68,9 +68,9 @@ Reports show stock missing by counts as its own line (−quantity × batch cost_
 ### Changes needed elsewhere in `sql/` when it is used
 
 - Required functions list (WRITE-FLOW RULE): add `record_stock_count`.
-- `product_finish.source`: add `'stock_count'`; add `id_stock_count` (nullable);
-  the source CHECK becomes: purchase → invoice set, count empty; production → both empty;
-  stock_count → invoice empty, count set. `cost` / `cost_base`: base currency for stock_count.
+- `product_finish`: add `id_stock_count` (nullable); a new batch has its invoice or its count, never both
+  (`product_finish.source` was removed in 0372: a batch is bought when it has its invoice; the batch guard
+  trg_product_finish_not_prepared then lets a counted batch in). `cost` / `cost_base`: base currency for a counted batch.
 - `product_finish_movement.type`: add `'stock_count'` ("a count found less on the shelf than
   the system had; the reason is unknown"); add `id_stock_count` (FK → stock_count); add
   `record_stock_count` to "Who writes it".

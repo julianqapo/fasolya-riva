@@ -79,9 +79,9 @@ test("a batch bought on a paper shows in the table with its cost and its paper",
   const { batches } = await owner.product(rice);
   assert.equal(batches.length, 1);
   assert.equal(batches[0].id, batch);
-  assert.deepEqual([batches[0].source, batches[0].quantity, batches[0].left, batches[0].totalCost, batches[0].costBase, batches[0].supplier],
-    ["purchase", 20, 20, 30000, 1500, "Paper test supplier"]);
-  assert.ok(batches[0].invoiceNumber !== null, "the paper's number, for the line under Stock out");
+  assert.deepEqual([batches[0].quantity, batches[0].left, batches[0].totalCost, batches[0].costBase, batches[0].supplier],
+    [20, 20, 30000, 1500, "Paper test supplier"]);
+  assert.ok(batches[0].idInvoice !== null && batches[0].invoiceNumber !== null, "the paper and its number, for the line under Stock out");
   const page = await owner.list(q(name));
   assert.equal(page.total, 1);
   assert.deepEqual([page.rows[0].left, page.rows[0].batches, page.rows[0].expiry, page.rows[0].costEach, page.rows[0].value, page.rows[0].share],

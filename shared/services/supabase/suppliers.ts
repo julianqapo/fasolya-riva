@@ -177,7 +177,7 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
     },
     async receive(requestKey, idInvoice, idProduct, quantity, totalCost, expiry) {
       await call("receive_stock", { p_request_key: requestKey, p_id_product: idProduct, p_quantity: quantity, p_total_cost: totalCost,
-        p_source: "purchase", p_id_invoice: idInvoice, p_expiry_date: expiry });
+        p_id_invoice: idInvoice, p_expiry_date: expiry });
     },
     async pay(requestKey, idInvoice, type, amount, idCurrency, method, note) {
       await call("record_invoice_payment", { p_request_key: requestKey, p_id_invoice: idInvoice, p_type: type, p_amount: amount,

@@ -42,7 +42,7 @@ SELECT is(atk.fp(), :'fp0', 'IN02 the five reads change no row of any table');
 -- IN03 BUSINESS ISOLATION: 902 (same product, batch and supplier ids) buys cola far cheaper, throws some away and sells some;
 -- nothing of it reaches 901's answers
 CREATE TEMP TABLE before901 ON COMMIT DROP AS SELECT fn, atk.val(atk.owner(901), q) AS v FROM reads WHERE fn <> 'insight_busy_hours';
-SELECT (atk.val(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 100, 100, 'purchase', 5000)$$) ->> 'id_product_finish')::bigint AS b902 \gset
+SELECT (atk.val(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 100, 100, 5000)$$) ->> 'id_product_finish')::bigint AS b902 \gset
 SELECT ok(:b902 > 0, 'IN03 setup: 902 buys 100 colas at 1 each');
 SELECT atk.allowed(atk.owner(902), format('SELECT public.record_damage(gen_random_uuid(), %s, 10)', :b902), 'IN03 setup: 902 breaks 10');
 SELECT atk.allowed(atk.owner(902), $$SELECT public.send_order(gen_random_uuid(), 5000, '[{"id_product":5000,"quantity":20}]')$$,

@@ -33,7 +33,7 @@ SELECT atk.val(atk.owner(901), format('SELECT public.set_product_prep_cost(%s, 5
 SELECT atk.bought(atk.owner(901), 5000, '{"en":"Rice","ar":"-","syr":"-","ku":"-"}', 'kg') AS rice \gset
 SELECT atk.allowed(atk.owner(901), format($$SELECT public.send_order(gen_random_uuid(), 5000, '[{"id_product":%s,"quantity":1.255}]')$$, :salad),
   'F08 allowed: a quantity with 3 decimals');
-SELECT atk.refused(atk.owner(901), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 0.0004, 10, 'purchase', 5000, NULL)$$,
+SELECT atk.refused(atk.owner(901), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 0.0004, 10, 5000, NULL)$$,
   'QUANTITY_DECIMALS', 'F08 stock received with 4 decimals: refused');
 SELECT atk.refused(atk.owner(901), $$SELECT public.correct_batch(5000, 7.0005, 5250)$$, 'QUANTITY_DECIMALS', 'F08 a batch corrected with 4 decimals: refused');
 SELECT atk.refused(atk.owner(901), $$SELECT public.record_damage(gen_random_uuid(), 5000, 0.0004, 'x')$$, 'QUANTITY_DECIMALS',
@@ -56,7 +56,7 @@ SELECT atk.refused(atk.owner(901), 'SELECT public.record_add_take_money(gen_rand
 SELECT atk.refused(atk.owner(901), 'SELECT public.set_product_price(5001, 10000000000000000)', 'NUMBER_TOO_BIG', 'F08 a price above 10^15: refused');
 SELECT atk.refused(atk.owner(901), 'SELECT public.set_product_prep_cost(5001, 10000000000000000)', 'NUMBER_TOO_BIG', 'F08 a kitchen cost above 10^15: refused');
 SELECT atk.refused(atk.owner(901), $$SELECT public.set_discount(5000, NULL, 'amount', 10000000000000000)$$, 'NUMBER_TOO_BIG', 'F08 a discount above 10^15: refused');
-SELECT atk.refused(atk.owner(901), 'SELECT public.receive_stock(gen_random_uuid(), 5000, 1, 10000000000000000, ''purchase'', 5000, NULL)',
+SELECT atk.refused(atk.owner(901), 'SELECT public.receive_stock(gen_random_uuid(), 5000, 1, 10000000000000000, 5000, NULL)',
   'NUMBER_TOO_BIG', 'F08 a batch total above 10^15: refused');
 SELECT atk.refused(atk.owner(901), 'SELECT public.record_invoice_payment(gen_random_uuid(), 5000, ''payment'', 10000000000000000, 5000, ''card'')',
   'NUMBER_TOO_BIG', 'F08 a supplier payment above 10^15: refused');
@@ -65,7 +65,7 @@ SELECT atk.refused(atk.owner(901), format('SELECT public.record_expenditure(gen_
   'NUMBER_TOO_BIG', 'F08 an expense above 10^15: refused');
 
 -- money amounts, worked out
-SELECT atk.refused(atk.owner(901), format('SELECT public.receive_stock(gen_random_uuid(), %s, 0.001, 1000000000000000, ''purchase'', 5000, NULL)', :rice),
+SELECT atk.refused(atk.owner(901), format('SELECT public.receive_stock(gen_random_uuid(), %s, 0.001, 1000000000000000, 5000, NULL)', :rice),
   'NUMBER_TOO_BIG', 'F08 a batch whose cost of one is above 10^15 (a huge total over a tiny quantity): refused');
 SELECT atk.allowed(atk.owner(901), 'SELECT public.set_product_price(5001, 1000000000000000)', 'F08 setup: a price of exactly 10^15');
 SELECT atk.refused(atk.owner(901), $$SELECT public.send_order(gen_random_uuid(), 5000, '[{"id_product":5001,"quantity":2}]')$$,
@@ -91,14 +91,14 @@ SELECT is(atk.drift(), '', 'F08 every cache still matches its rows');
 -- NL20 (0348): batches each within the limit whose sum is not: the product's stock, and the invoice's total in either currency.
 -- Fails before 0348: SQLSTATE 22003, "numeric field overflow", which the screens showed as "Something went wrong".
 SELECT atk.bought(atk.owner(903), 5000, '{"en":"Sand","ar":"-","syr":"-","ku":"-"}', 'kg') AS nl20 \gset
-SELECT atk.allowed(atk.owner(903), format($$SELECT public.receive_stock(gen_random_uuid(), %s, 99999999999, 0, 'purchase', 5000)$$, :nl20), 'NL20 allowed: the largest batch');
-SELECT atk.refused(atk.owner(903), format($$SELECT public.receive_stock(gen_random_uuid(), %s, 99999999999, 0, 'purchase', 5000)$$, :nl20), 'NUMBER_TOO_BIG', 'NL20 a second one: the stock would pass the limit');
+SELECT atk.allowed(atk.owner(903), format($$SELECT public.receive_stock(gen_random_uuid(), %s, 99999999999, 0, 5000)$$, :nl20), 'NL20 allowed: the largest batch');
+SELECT atk.refused(atk.owner(903), format($$SELECT public.receive_stock(gen_random_uuid(), %s, 99999999999, 0, 5000)$$, :nl20), 'NUMBER_TOO_BIG', 'NL20 a second one: the stock would pass the limit');
 SELECT (atk.val(atk.owner(903), 'SELECT public.create_invoice(gen_random_uuid(), 5000, 5001)') ->> 'id_invoice')::bigint AS nl20i \gset
-SELECT atk.refused(atk.owner(903), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 100000, 1000000000000000, 'purchase', %s)$$, :nl20i), 'NUMBER_TOO_BIG',
+SELECT atk.refused(atk.owner(903), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 100000, 1000000000000000, %s)$$, :nl20i), 'NUMBER_TOO_BIG',
   'NL20 a dollar batch worth more than the limit in dinars');
 SELECT (atk.val(atk.owner(903), 'SELECT public.create_invoice(gen_random_uuid(), 5000, 5000)') ->> 'id_invoice')::bigint AS nl20j \gset
-SELECT atk.allowed(atk.owner(903), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 10, 900000000000000, 'purchase', %s)$$, :nl20j), 'NL20 allowed: a batch within the limit');
-SELECT atk.refused(atk.owner(903), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 10, 900000000000000, 'purchase', %s)$$, :nl20j), 'NUMBER_TOO_BIG', 'NL20 a second one: the invoice would pass the limit');
+SELECT atk.allowed(atk.owner(903), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 10, 900000000000000, %s)$$, :nl20j), 'NL20 allowed: a batch within the limit');
+SELECT atk.refused(atk.owner(903), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 10, 900000000000000, %s)$$, :nl20j), 'NUMBER_TOO_BIG', 'NL20 a second one: the invoice would pass the limit');
 
 SELECT * FROM finish();
 ROLLBACK;

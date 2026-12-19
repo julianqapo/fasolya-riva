@@ -53,7 +53,7 @@ SELECT atk.refused(atk.owner(901), 'SELECT public.set_product_price(5000, 1500.0
 SELECT atk.refused(atk.owner(901), 'SELECT public.set_product_prep_cost(5001, 5000.0001)', 'AMOUNT_DECIMALS', 'MN03 a kitchen cost of 5,000.0001');
 SELECT atk.refused(atk.owner(901), format($$SELECT public.set_discount(%s, NULL, 'amount', 0.0001)$$, :b2), 'AMOUNT_DECIMALS',
   'MN03 a discount of 0.0001');
-SELECT atk.refused(atk.owner(901), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 3, 10.0001, 'purchase', 5000)$$, 'AMOUNT_DECIMALS',
+SELECT atk.refused(atk.owner(901), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 3, 10.0001, 5000)$$, 'AMOUNT_DECIMALS',
   'MN03 stock received for a total of 10.0001');
 SELECT atk.refused(atk.owner(901), $$SELECT public.correct_batch(5000, 7, 5250.0001, 'x')$$, 'AMOUNT_DECIMALS', 'MN03 a batch corrected to 5,250.0001');
 SELECT atk.refused(atk.owner(901), format($$SELECT public.refund_bill(gen_random_uuid(), %s, 0.0001, 'cash', 'x')$$, :b1), 'AMOUNT_DECIMALS',

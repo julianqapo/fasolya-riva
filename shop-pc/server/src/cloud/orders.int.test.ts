@@ -89,7 +89,7 @@ before(async () => {
   adam = await signJwt(claimsFor(2, Number((await admin.query("SELECT id FROM public.staff WHERE id_business = 2 AND is_admin")).rows[0].id), now, randomUUID()), KEY);
   // the dev database keeps what earlier runs sold: the owner receives colas first, through the real function
   const stocked = await post("/rest/v1/rpc/receive_stock", { p_request_key: randomUUID(), p_id_product: 1000, p_quantity: 30, p_total_cost: 30 * 750,
-    p_source: "purchase", p_id_invoice: 1000 }, owner);
+    p_id_invoice: 1000 }, owner);
   assert.equal(stocked.status, 200, await stocked.text());
 });
 after(async () => { if (skip) return; server.close(); await db.close(); await admin.end(); });

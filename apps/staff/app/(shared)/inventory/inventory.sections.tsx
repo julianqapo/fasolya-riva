@@ -193,8 +193,8 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
           onClick={(e) => b0 && s.open({ kind: "loss", batch: b0 }, e.currentTarget.getBoundingClientRect())}>{t("stock_out")}</Button>
       </div>
       {/* where a batch is corrected, returned or deleted: on its invoice (owner, 2026-12-19). A batch made here before 0371
-          (product_finish.source 'production') has no invoice, so the line stays away */}
-      <Reveal show={b0?.source === "purchase"}>
+          has no invoice (product_finish.id_invoice NULL), so the line stays away */}
+      <Reveal show={b0 != null && b0.idInvoice !== null}>
         <p className={styles.hint}>{b0?.invoiceNumber && b0.supplier
           ? t("bought_fix_on_invoice", { n: formatNumber(b0.invoiceNumber, language), supplier: b0.supplier })
           : t("bought_fix_elsewhere")}</p>
@@ -211,7 +211,7 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
             <AnimatePresence mode="popLayout" initial={false}>
               {d?.batches.map((b, i) => {
                 const share = b.quantity > 0 ? Math.min(1, Math.max(0, b.left / b.quantity)) : 0;
-                const name = b.source === "purchase"
+                const name = b.idInvoice !== null
                   ? [b.invoiceNumber === null ? t("bought_plain") : t("bought", { n: formatNumber(b.invoiceNumber, language) }), b.supplier].filter(Boolean).join(" · ") : t("made_here");
                 return (
                   <ListRow key={b.id} index={i}>

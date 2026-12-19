@@ -43,9 +43,9 @@ SELECT public.set_product_price(:p1, 1000), public.set_product_price(:p3, 1000),
 
 -- stock: P1 4,250 at 450 each and P3 9,000 at 450 each from Al-Noor (supplier 1000), P5 50 just bought
 SELECT (public.create_invoice(gen_random_uuid(), 1000, 1000) ->> 'id_invoice')::bigint AS inv_a \gset
-SELECT (public.receive_stock(gen_random_uuid(), :p1, 4250, 4250 * 450, 'purchase', :inv_a) ->> 'id_product_finish')::bigint AS b1 \gset
-SELECT (public.receive_stock(gen_random_uuid(), :p3, 9000, 9000 * 450, 'purchase', :inv_a) ->> 'id_product_finish')::bigint AS b3 \gset
-SELECT (public.receive_stock(gen_random_uuid(), :p5, 50, 50 * 450, 'purchase', :inv_a) ->> 'id_product_finish')::bigint AS b5 \gset
+SELECT (public.receive_stock(gen_random_uuid(), :p1, 4250, 4250 * 450, :inv_a) ->> 'id_product_finish')::bigint AS b1 \gset
+SELECT (public.receive_stock(gen_random_uuid(), :p3, 9000, 9000 * 450, :inv_a) ->> 'id_product_finish')::bigint AS b3 \gset
+SELECT (public.receive_stock(gen_random_uuid(), :p5, 50, 50 * 450, :inv_a) ->> 'id_product_finish')::bigint AS b5 \gset
 
 -- 420 days of sales on table 5's bill: P1 10 a day; P3 10 a day and 30 on every occasion day (a feast triples it)
 SELECT (public.open_bill(gen_random_uuid(), 1000, 'on_site') ->> 'id_reservation')::bigint AS bill \gset
@@ -63,7 +63,7 @@ SELECT count(public.send_order(gen_random_uuid(), :bill, jsonb_build_array(jsonb
 
 -- P1: a batch of 100 expiring the day after tomorrow; the 4,250 have 50 left. Bought on the same old paper (STOCK FROM AN
 -- INVOICE RULE, 0371: no batch is made here), so P1 is still last bought over a year ago
-SELECT (public.receive_stock(gen_random_uuid(), :p1, 100, 100 * 450, 'purchase', :inv_a, :'today'::date + 2) ->> 'id_product_finish')::bigint AS b1x \gset
+SELECT (public.receive_stock(gen_random_uuid(), :p1, 100, 100 * 450, :inv_a, :'today'::date + 2) ->> 'id_product_finish')::bigint AS b1x \gset
 
 -- the clock: each line, its movements and the batches go back to their day (noon in the business's time zone)
 RESET ROLE;
@@ -180,9 +180,9 @@ SELECT test.expect_error($$SELECT public.insight_busy_hours(now() + interval '1 
 
 -- suppliers: P4 from Al-Noor at 450, then Baghdad Drinks at 420, then Al-Noor again at 500 (a silent rise)
 SELECT (public.create_invoice(gen_random_uuid(), :sup_b, 1000) ->> 'id_invoice')::bigint AS inv_b \gset
-SELECT (public.receive_stock(gen_random_uuid(), :p4, 200, 200 * 450, 'purchase', :inv_a) ->> 'id_product_finish')::bigint AS b4a \gset
-SELECT (public.receive_stock(gen_random_uuid(), :p4, 200, 200 * 420, 'purchase', :inv_b) ->> 'id_product_finish')::bigint AS b4b \gset
-SELECT (public.receive_stock(gen_random_uuid(), :p4, 400, 400 * 500, 'purchase', :inv_a) ->> 'id_product_finish')::bigint AS b4c \gset
+SELECT (public.receive_stock(gen_random_uuid(), :p4, 200, 200 * 450, :inv_a) ->> 'id_product_finish')::bigint AS b4a \gset
+SELECT (public.receive_stock(gen_random_uuid(), :p4, 200, 200 * 420, :inv_b) ->> 'id_product_finish')::bigint AS b4b \gset
+SELECT (public.receive_stock(gen_random_uuid(), :p4, 400, 400 * 500, :inv_a) ->> 'id_product_finish')::bigint AS b4c \gset
 RESET ROLE;
 ALTER TABLE public.product_finish DISABLE TRIGGER USER;
 UPDATE public.product_finish SET created_at = now() - interval '60 days' WHERE id_business = 1 AND id = :b4a;
@@ -209,7 +209,7 @@ SELECT test.eq((SELECT count(*) FROM jsonb_array_elements(public.insight_supplie
 SELECT test.eq((SELECT count(*) FROM jsonb_array_elements((public.insight_suppliers('all', 'name', false, 'en', 0) -> 'rows') || (public.insight_suppliers('all', 'name', false, 'en', 50) -> 'rows')) r
                  WHERE (r ->> 'id')::bigint IN (:p1, :p3)), 0::bigint, 'suppliers: a product last bought over a year ago is not compared');
 -- the shopping list: P1 bought again, 10 from Baghdad Drinks at 420; for 30 days it needs 300 − (160 − 70 expiring) = 210
-SELECT public.receive_stock(gen_random_uuid(), :p1, 10, 10 * 420, 'purchase', :inv_b);
+SELECT public.receive_stock(gen_random_uuid(), :p1, 10, 10 * 420, :inv_b);
 SELECT public.insight_shopping_list(30) AS shop \gset
 SELECT test.eq((SELECT (x ->> 'quantity')::numeric FROM jsonb_array_elements(:'shop'::jsonb -> 'suppliers') s, jsonb_array_elements(s -> 'lines') x
                  WHERE (s ->> 'id_supplier')::bigint = :sup_b AND (x ->> 'id')::bigint = :p1), 210::numeric,

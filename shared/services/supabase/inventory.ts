@@ -20,7 +20,7 @@ type StockRow = { id: number; name: LocalText; section: LocalText | null; unit: 
   share: number | string; batches: number; expiry: string | null; expired_left?: number | string; cost_each: number | string | null; value: number | string | null };
 const num = (v: number | string | null) => (v === null ? null : Number(v));
 type Inv = { id_currency: number; inv_num: number; supplier: { name: string } | { name: string }[] | null };
-type BatchRow = { id: number; source: "purchase" | "production"; id_invoice: number | null; quantity: number | string; item_left: number | string;
+type BatchRow = { id: number; id_invoice: number | null; quantity: number | string; item_left: number | string;
   expiry_date: string | null; created_at: string; invoice: Inv | Inv[] | null };
 type OutRow = { id: number; id_product_finish: number; type: Movement["type"]; quantity: number | string; note: string | null; cancelled: boolean;
   created_at: string };
@@ -57,7 +57,7 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
     async product(idProduct, want = { batches: DETAIL_PAGE, outs: DETAIL_PAGE }) {
       const [batchPages, batchTotal, outPages, cur] = await Promise.all([
         Promise.all(reads(want.batches, PAGE).map((from) => rows<BatchRow[]>(client.from("product_finish")
-          .select("id, source, id_invoice, quantity, item_left, expiry_date, created_at, invoice:invoice!product_finish_invoice_fkey(id_currency, inv_num, supplier:supplier!invoice_supplier_fkey(name))")
+          .select("id, id_invoice, quantity, item_left, expiry_date, created_at, invoice:invoice!product_finish_invoice_fkey(id_currency, inv_num, supplier:supplier!invoice_supplier_fkey(name))")
           .eq("id_product", idProduct).order("created_at", { ascending: false }).order("id", { ascending: false })
           .range(from, Math.min(from + PAGE, want.batches) - 1)))),
         rows<number | null>(client.from("product_finish").select("id", { count: "exact", head: true }).eq("id_product", idProduct)
@@ -77,7 +77,7 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
         batches: once(batchPages.flat()).map((b) => {
           const c = cost.get(b.id);
           const q = Number(b.quantity);
-          return { id: b.id, source: b.source, idInvoice: b.id_invoice, invoiceNumber: one(b.invoice)?.inv_num ?? null,
+          return { id: b.id, idInvoice: b.id_invoice, invoiceNumber: one(b.invoice)?.inv_num ?? null,
             supplier: one(one(b.invoice)?.supplier ?? null)?.name ?? null, quantity: q, left: Number(b.item_left),
             currency: cur.find((x) => x.id === one(b.invoice)?.id_currency) ?? base,
             totalCost: c ? (c.total_cost === null ? Math.round(Number(c.cost) * q * 1000) / 1000 : Number(c.total_cost)) : null,   // 3 decimals, as the database keeps money

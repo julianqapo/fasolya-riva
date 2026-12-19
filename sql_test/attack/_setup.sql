@@ -214,9 +214,9 @@ BEGIN
     INSERT INTO public.product_prep (id_business, id_product, cost) VALUES (b, 5001, 5000);
     INSERT INTO public.supplier (id, id_business, name) VALUES (5000, b, 'Al-Noor');
     INSERT INTO public.invoice (id, id_business, id_supplier, id_currency, exchange_rate, inv_num) VALUES (5000, b, 5000, 5000, 1, 0);
-    INSERT INTO public.product_finish (id, id_business, id_product, source, id_invoice, quantity, item_left, cost, cost_base, expiry_date) VALUES
-      (5000, b, 5000, 'purchase', 5000, 7, 0, 750, 0, NULL),
-      (5001, b, 5000, 'purchase', 5000, 3, 0, 800, 0, current_date + 1);
+    INSERT INTO public.product_finish (id, id_business, id_product, id_invoice, quantity, item_left, cost, cost_base, expiry_date) VALUES
+      (5000, b, 5000, 5000, 7, 0, 750, 0, NULL),
+      (5001, b, 5000, 5000, 3, 0, 800, 0, current_date + 1);
     INSERT INTO public.place (id, id_business, number) VALUES (5000, b, 5), (5001, b, 6);
     INSERT INTO public.business_customer (id, id_business, name, phone_number) VALUES (5000, b, 'Ahmed', '07700000000');
     INSERT INTO public.booking (id, id_business, id_place, booked_for, people_count, booker_name)

@@ -19,7 +19,7 @@
 --   -cost (numeric(19,3), BASE currency. The cost of ONE unit of the product
 --          (Product.unit). 0 or more: CHECK (cost >= 0) below.)
 --     Why defined this way: "cost" alone did not say per what or in which currency.
---     In the base currency (as product_finish.cost was for source = 'production', made before 0371).
+--     In the base currency (as product_finish.cost is for a batch with no invoice, made here before 0371).
 -- TRIGGERS:
 --   a_sync_enqueue              AFTER INSERT/UPDATE/DELETE, local server only → triggers/fn_sync_enqueue.sql
 --   trg_product_prep_mirror_guard  BEFORE INSERT/UPDATE/DELETE → triggers/fn_mirror_guard.sql (the cloud

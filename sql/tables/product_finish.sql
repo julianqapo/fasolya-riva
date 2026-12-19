@@ -2,7 +2,6 @@
 -- -id
 -- -id_business
 -- -id_product
--- -source
 -- -id_invoice
 -- -quantity
 -- -item_left
@@ -13,8 +12,8 @@
 -- -created_at
 --
 -- EXISTS ON:     both, synced
--- PURPOSE:       One stock batch of a finished product: bought from a supplier on an invoice
---                ('purchase'; 'production', made in-house, only before 0371: STOCK FROM AN INVOICE RULE). Sales take from batches in FEFO /
+-- PURPOSE:       One stock batch of a finished product: bought from a supplier on an invoice (a batch with no invoice
+--                was made in-house, only before 0371: STOCK FROM AN INVOICE RULE). Sales take from batches in FEFO /
 --                FIFO order; every unit that leaves gets a movement row saying why.
 -- USED BY:       stock pages (receive_stock, correct_batch: 'receive_stock'; damage, write-off,
 --                consumption, return: 'stock_loss'); fn_place_order_line (FEFO, FOR UPDATE).
@@ -27,14 +26,12 @@
 --   id           (bigint) row number
 --   id_business  (bigint) the business
 --   id_product   (bigint) the product; never changes
---   -source (ENUM: 'purchase', 'production')
---     # 'purchase'   → came from a supplier invoice, id_invoice is required
---     # 'production' → made in-house, id_invoice is NULL. Only rows saved before 0371: a new one is refused with
---                      BATCH_NEEDS_INVOICE (receive_stock, trg_product_finish_not_prepared; STOCK FROM AN INVOICE RULE)
---     Never changes after saving (trg_product_finish_lock_fields).
---   -id_invoice (nullable. required when source='purchase', NULL when source='production')
---     Type: bigint.
---     Never changes after saving (trg_product_finish_lock_fields).
+--   -id_invoice (bigint, the supplier's invoice the batch came on. NULL only on a batch made in-house, saved before 0371:
+--                a new one is refused with BATCH_NEEDS_INVOICE (receive_stock, trg_product_finish_not_prepared; STOCK
+--                FROM AN INVOICE RULE). Never changes after saving (trg_product_finish_lock_fields).)
+--     Removed 0372 (owner, 2026-12-19): source ('purchase' or 'production'), which only repeated whether id_invoice is
+--     set. Example: product_finish.source 'purchase' with id_invoice 5, or 'production' with none; the table's CHECK
+--     tied the two, so one column said it all.
 --   -quantity      (NUMERIC(14,3), > 0, in Product.unit. A fraction is allowed for every unit,
 --                  including piece, portion and tray (owner, 2026-11-24, product.unit).
 --                  batch size as received. Changed only by correct_batch
@@ -55,8 +52,8 @@
 --                   Also constrained by CHECK (item_left >= 0).)
 --   -total_cost (numeric(19,3), NATIVE currency, 0 or more: CHECK (total_cost >= 0), 0087 NOT VALID.
 --               What the supplier charged for the WHOLE batch, typed from the paper (receive_stock, correct_batch):
---               source='purchase'   → INVOICE currency (matches Invoice.total unit)
---               source='production' → BASE currency (no invoice exists)
+--               with an invoice → INVOICE currency (matches Invoice.total unit)
+--               without one (before 0371) → BASE currency
 --               The source of the batch's value (BATCH TOTAL RULE): the invoice counts the batch at exactly this,
 --               and what has been returned at ROUND(net units returned × total_cost ÷ quantity), one rounding,
 --               so several returns add up to the same as one. Changed only by
@@ -72,10 +69,10 @@
 --               same currency as total_cost. Shown on the stock screen. 0 or more: CHECK (cost >= 0) below.)
 --     Type: numeric(22,6) (UNIT COST RULE, 0349).
 --   -cost_base (BASE currency, for ONE unit. Never written by the app (trg_product_finish_lock_fields).
---               source='purchase'   → ROUND(total_cost × invoice.exchange_rate ÷ quantity, 6),
---                                     one rounding from the exact total
---                                     (MONEY MATH RULE: exact decimals, rounded half away from zero)
---               source='production' → = cost (already in the base currency)
+--               with an invoice → ROUND(total_cost × invoice.exchange_rate ÷ quantity, 6),
+--                                 one rounding from the exact total
+--                                 (MONEY MATH RULE: exact decimals, rounded half away from zero)
+--               without one (before 0371) → = cost (already in the base currency)
 --               Written ONLY by fn_product_finish_set_cost_base (BEFORE INSERT, and BEFORE UPDATE
 --               when correct_batch changes the quantity or the total).
 --               Consumed by reservation_order.price_buy and Invoice.total_base.)
@@ -118,12 +115,6 @@
 --
 --   PRIMARY KEY (id_business, id)
 --
---   CHECK (
---     (source = 'purchase'   AND id_invoice IS NOT NULL)
---     OR
---     (source = 'production' AND id_invoice IS NULL)
---   )
---
 --   CHECK (total_cost >= 0) (0087, NOT VALID: SAFE CONSTRAINT RULE; every older row was filled at 0 or more)
 --     Why: the same as cost below; receive_stock and correct_batch refuse it first.
 --
@@ -160,19 +151,18 @@
 --
 --     trg_product_finish_lock_fields (BEFORE UPDATE ON product_finish)
 --       Fires: WHEN (OLD.id_product IS DISTINCT FROM NEW.id_product
---                    OR OLD.source     IS DISTINCT FROM NEW.source
 --                    OR OLD.id_invoice IS DISTINCT FROM NEW.id_invoice
 --                    OR OLD.quantity   IS DISTINCT FROM NEW.quantity
 --                    OR OLD.cost       IS DISTINCT FROM NEW.cost
 --                    OR OLD.cost_base  IS DISTINCT FROM NEW.cost_base
 --                    OR OLD.total_cost IS DISTINCT FROM NEW.total_cost)
 --       Exception: quantity and total_cost (and cost and cost_base, from their trigger) may change while
---       correct_batch runs: current_setting('app.correct_batch', true) = 'on'. product, source
---       and invoice never change.
+--       correct_batch runs: current_setting('app.correct_batch', true) = 'on'. product and invoice
+--       never change.
 --       Why a transaction-only flag is safe: only correct_batch sets it, and a login that sets
 --       it itself still cannot UPDATE any table (RPC ONLY RULE).
 --       RAISE EXCEPTION
---         'batch %.%: product, source and invoice cannot change; quantity and total only through correct_batch',
+--         'batch %.%: product and invoice cannot change; quantity and total only through correct_batch',
 --         NEW.id_business, NEW.id
 --         USING ERRCODE = 'check_violation',
 --               DETAIL  = json_build_object('code','BATCH_LOCKED','table','product_finish','id',NEW.id)::text,
@@ -228,13 +218,13 @@
 --       invoice.exchange_rate as at insert, so a corrected batch costs exactly what it would have
 --       cost if typed right the first time.
 --       PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
---       IF NEW.source = 'purchase' THEN
+--       IF NEW.id_invoice IS NOT NULL THEN
 --         Fetch invoice currency, base currency, and invoice's locked rate.
 --         SELECT i.exchange_rate INTO v_rate
 --           FROM Invoice i WHERE i.id_business = NEW.id_business AND i.id = NEW.id_invoice;
 --         Convert the INVOICE-currency total to the BASE currency, then one unit, rounded once to 6 decimals:
 --         NEW.cost_base := ROUND(NEW.total_cost × v_rate ÷ NEW.quantity, 6);   -- MONEY MATH RULE
---       ELSE  -- production
+--       ELSE  -- no invoice: made in-house before 0371
 --         NEW.cost_base := NEW.cost;   -- already in the base currency
 --       END IF;
 
@@ -242,7 +232,6 @@ CREATE TABLE public.product_finish (
   id          bigserial     NOT NULL,
   id_business bigint        NOT NULL,
   id_product  bigint        NOT NULL,
-  source      public.batch_source NOT NULL,
   id_invoice  bigint        NULL,
   quantity    numeric(14,3) NOT NULL,
   item_left   numeric(14,3) NOT NULL,
@@ -256,7 +245,6 @@ CREATE TABLE public.product_finish (
     REFERENCES public.product (id_business, id) ON DELETE RESTRICT,
   CONSTRAINT product_finish_invoice_fkey FOREIGN KEY (id_business, id_invoice)
     REFERENCES public.invoice (id_business, id) ON DELETE RESTRICT,
-  CONSTRAINT product_finish_source_check CHECK ((source = 'purchase') = (id_invoice IS NOT NULL)),
   CONSTRAINT product_finish_quantity_check CHECK (quantity > 0),
   CONSTRAINT product_finish_item_left_check CHECK (item_left >= 0),
   CONSTRAINT product_finish_cost_check CHECK (cost >= 0),

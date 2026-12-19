@@ -59,7 +59,7 @@ SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.correct_transact
 SELECT atk.refused(atk.staff(902, 5003), format('SELECT public.cancel_movement(%s)', :mov), 'NOT_FOUND', 'A02 undo another business''s stock movement');
 SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.record_invoice_payment(gen_random_uuid(), %s, 'payment', 100, 5000, 'cash')$$, :inv), 'NOT_FOUND', 'A02 pay another business''s supplier invoice');
 SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.set_discount(NULL, %s, 'amount', 1)$$, :inv), 'NOT_FOUND', 'A02 discount another business''s invoice');
-SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 1, 100, 'purchase', %s)$$, :inv), 'NOT_FOUND', 'A02 receive stock on another business''s invoice');
+SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 1, 100, %s)$$, :inv), 'NOT_FOUND', 'A02 receive stock on another business''s invoice');
 SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.record_expenditure(gen_random_uuid(), %s, 100, 5000, 'cash')$$, :etype), 'NOT_FOUND', 'A02 spend on another business''s expense type');
 SELECT atk.refused(atk.staff(902, 5003), format('SELECT public.set_product_price(%s, 1)', :prod), 'NOT_FOUND', 'A02 reprice another business''s product');
 SELECT atk.refused(atk.staff(902, 5003), format('SELECT public.send_order(gen_random_uuid(), 5000, ''[{"id_product":%s,"quantity":1}]'')', :prod), 'NOT_FOUND', 'A02 sell another business''s product on my bill');

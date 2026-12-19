@@ -41,7 +41,7 @@ BEGIN
     PERFORM public.fn_raise('NEGATIVE_VALUE', 'quantity must be more than 0', 'product_finish', p_id_product_finish);
   END IF;
   PERFORM public.fn_check_quantity(p_quantity, 'product_finish', p_id_product_finish);   -- NUMBER LIMIT RULE (0144)
-  IF p_type = 'returned_to_supplier' AND b.source <> 'purchase' THEN
+  IF p_type = 'returned_to_supplier' AND b.id_invoice IS NULL THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'only a purchased batch can go back to its supplier', 'product_finish', p_id_product_finish);
   END IF;
   INSERT INTO public.product_finish_movement (id_business, id_product_finish, type, quantity, id_staff, note)

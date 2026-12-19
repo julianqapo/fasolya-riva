@@ -74,8 +74,8 @@ SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.cancel_order_line
 SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.cancel_order_line(%s, true)', :open_line), 'PRODUCT_REMOVED', 'RP07 its line cancelled, wasted');
 -- RP08 refused: new stock for it
 SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.correct_batch(5000, 50, 5250)', 'PRODUCT_REMOVED', 'RP08 its batch corrected up');
-SELECT ok(atk.run(atk.staff(901, 5003), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 5, 5000, 'purchase', 5000)$$) IN ('NOT_FOUND', 'PRODUCT_REMOVED'), 'RP08 a batch made of it');
-SELECT is(pg_temp.direct($$INSERT INTO public.product_finish (id_business, id_product, source, id_invoice, quantity, item_left, cost, cost_base) VALUES (901, 5000, 'purchase', 5000, 5, 0, 100, 0)$$),
+SELECT ok(atk.run(atk.staff(901, 5003), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 5, 5000, 5000)$$) IN ('NOT_FOUND', 'PRODUCT_REMOVED'), 'RP08 a batch made of it');
+SELECT is(pg_temp.direct($$INSERT INTO public.product_finish (id_business, id_product, id_invoice, quantity, item_left, cost, cost_base) VALUES (901, 5000, 5000, 5, 0, 100, 0)$$),
   'PRODUCT_REMOVED', 'RP08 a batch of it inserted straight into the table');
 SELECT is((SELECT item_left FROM public.product WHERE id_business = 901 AND id = 5000), 0::numeric, 'RP05-RP08 still nothing in stock');
 
@@ -91,7 +91,7 @@ SELECT atk.allowed(atk.staff(901, 5003), pg_temp.remove(5001, true), 'RP10 allow
 SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.cancel_order_line(%s, true)', :dish), 'RP10 allowed: its line cancelled');
 
 -- RP11 another business's cola with the same id is untouched (BUSINESS ISOLATION)
-SELECT atk.allowed(atk.staff(902, 5003), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 1, 750, 'purchase', 5000)$$, 'RP11 allowed: 902''s cola still takes stock');
+SELECT atk.allowed(atk.staff(902, 5003), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 1, 750, 5000)$$, 'RP11 allowed: 902''s cola still takes stock');
 SELECT is((SELECT is_deleted FROM public.product WHERE id_business = 902 AND id = 5000), false, 'RP11 902''s cola is still on its menu');
 
 -- RP12 (0352) in 903: refused while on two open bills; allowed once it is off one and the other is closed

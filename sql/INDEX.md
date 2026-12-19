@@ -219,7 +219,7 @@ says which ones it uses.
 - [invoice](tables/invoice.sql) — supplier invoices; totals and paid are caches
 - [invoice_discount](tables/invoice_discount.sql) — the one discount on an invoice
 - [invoice_transaction](tables/invoice_transaction.sql) — payments, refunds and write-offs on supplier invoices (append-only)
-- [product_finish](tables/product_finish.sql) — stock batches (bought or made), with what is left; saved at the supplier's total for the batch (BATCH TOTAL RULE)
+- [product_finish](tables/product_finish.sql) — stock batches, each bought on its invoice (made here only before 0371, with none), with what is left; saved at the supplier's total for the batch (BATCH TOTAL RULE)
 - [reservation](tables/reservation.sql) — bills; totals, paid and closed are caches; a bill or receipt waiting for the bills printer (BILL PRINT RULE)
 - [reservation_discount](tables/reservation_discount.sql) — the one discount on a bill
 - [business_customer](tables/business_customer.sql) — people the business gives credit to, and what they owe
@@ -350,7 +350,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [create_invoice_with_stock](rpc/create_invoice_with_stock.sql) — [K] a supplier's whole paper in one go: the invoice and every line on it, known or new products, expiry, barcode; all or nothing (INVOICE LINES RULE, 0323)
 - [set_invoice_due_date](rpc/set_invoice_due_date.sql) — sets, moves or clears an invoice's due day; an unpaid invoice past it is overdue (0322)
 - [list_supplier_invoices](rpc/list_supplier_invoices.sql) — a supplier's invoices filtered (overdue, not paid, paid), sorted, counted and paged by the database, with what was bought, paid, owed and is overdue (TABLE READ RULE, 0322)
-- [receive_stock](rpc/receive_stock.sql) — [K] adds a stock batch bought on an invoice, at the total on the supplier's paper (BATCH TOTAL RULE); never made here (BATCH_NEEDS_INVOICE, STOCK FROM AN INVOICE RULE, 0371)
+- [receive_stock](rpc/receive_stock.sql) — [K] adds a stock batch bought on an invoice, at the total on the supplier's paper (BATCH TOTAL RULE); never without its invoice (BATCH_NEEDS_INVOICE, STOCK FROM AN INVOICE RULE, 0371; no source input since 0372)
 - [receive_stock_lines](rpc/receive_stock_lines.sql) — [K] more of a paper's lines on an invoice already open, all at once (INVOICE LINES RULE, 0323)
 - [correct_batch](rpc/correct_batch.sql) — fixes a batch's quantity or total and everything that came from it
 - [delete_unused_batch](rpc/delete_unused_batch.sql) — deletes a batch nothing was taken from
@@ -676,9 +676,9 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_product_finish_apply_movement](triggers/fn_product_finish_apply_movement.sql) — Keeps a batch's item_left = quantity − its movements after every movement, and refuses one that would leave the batch below zero, whichever function made it
 - [fn_product_finish_block_delete](triggers/fn_product_finish_block_delete.sql) — A batch may be deleted only while nothing has moved from it (a typing mistake)
 - [fn_product_finish_init_item_left](triggers/fn_product_finish_init_item_left.sql) — A new batch starts with all its units left; when correct_batch changes the quantity, what is left becomes the new quantity minus what already left the batch
-- [fn_product_finish_lock_fields](triggers/fn_product_finish_lock_fields.sql) — A saved batch's product, source and invoice never change; its quantity and cost change only inside correct_batch (app.correct_batch = 'on' for that transaction), whose triggers recompute what is left, the cost in base and the invoice
+- [fn_product_finish_lock_fields](triggers/fn_product_finish_lock_fields.sql) — A saved batch's product and invoice never change; its quantity and cost change only inside correct_batch (app.correct_batch = 'on' for that transaction), whose triggers recompute what is left, the cost in base and the invoice
 - [fn_product_finish_movement_reverse](triggers/fn_product_finish_movement_reverse.sql) — A reversal gets its batch, type and quantity (× −1) from the original; a sale is reversed only by cancelling its line
-- [fn_product_finish_set_cost_base](triggers/fn_product_finish_set_cost_base.sql) — derives a batch's cost of one unit, in its own and the base currency, from its total (BATCH TOTAL RULE): a purchase at its invoice's saved rate, a production batch already base
+- [fn_product_finish_set_cost_base](triggers/fn_product_finish_set_cost_base.sql) — derives a batch's cost of one unit, in its own and the base currency, from its total (BATCH TOTAL RULE): a batch at its invoice's saved rate, one with no invoice (made here before 0371) already base
 - [fn_product_img_cap](triggers/fn_product_img_cap.sql) — At most 3 photos per product
 - [fn_product_lock_fields](triggers/fn_product_lock_fields.sql) — A product's unit and prepared / finished flag never change once it has a batch, a prep cost or a sale: every quantity is in its unit, and the flag decides whether a sale takes stock
 - [fn_product_price_history](triggers/fn_product_price_history.sql) — Every price set is appended to product_price_history
@@ -1120,3 +1120,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0369_sweep_gives_back_unasked](migrations/0369_sweep_gives_back_unasked.sql) — cloud: release_waiting_online_payments; the payment sweep gives back the tries its run never reached, so the next run asks them first (ONLINE PAYMENT GATEWAY RULE point 9)
 - [0370_payment_keeps_its_account](migrations/0370_payment_keeps_its_account.sql) — cloud: customer_online_payment keeps the account each try is paid into (gateway_settings, gateway_secret_id, gateway_is_test_mode; fn_online_payment_account); another account gets its own Vault secret (fn_payment_gateway_own_secret); the hour's block on another account (fn_payment_gateway_not_while_paying, 0359) removed
 - [0371_stock_only_from_an_invoice](migrations/0371_stock_only_from_an_invoice.sql) — both: no new batch is made here ('production'); receive_stock and the batch guard (fn_product_finish_not_prepared) refuse it with BATCH_NEEDS_INVOICE; older 'production' batches stay (STOCK FROM AN INVOICE RULE)
+- [0372_batch_source_removed](migrations/0372_batch_source_removed.sql) — both: product_finish.source, its CHECK and its type, and receive_stock's p_source are removed (owner, 2026-12-19); whether a batch was bought is whether it has its invoice, and every function and trigger that read source reads id_invoice

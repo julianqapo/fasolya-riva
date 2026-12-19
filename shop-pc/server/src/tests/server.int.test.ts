@@ -47,7 +47,7 @@ before(async () => {
   const owner = await signJwt(claimsFor(1, Number((await admin.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id),
     Math.floor(Date.now() / 1000), randomUUID()), KEY);
   const stocked = await post("/rest/v1/rpc/receive_stock", { p_request_key: randomUUID(), p_id_product: 1000, p_quantity: 30, p_total_cost: 30 * 750,
-    p_source: "purchase", p_id_invoice: 1000 }, owner);
+    p_id_invoice: 1000 }, owner);
   if (stocked.status !== 200) throw new Error(`cannot stock the dev database: ${await stocked.text()}`);
 });
 after(async () => { if (skip) return; live.close(); await listener.close(); server.close(); await db.close(); await admin.end(); });

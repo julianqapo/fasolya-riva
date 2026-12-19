@@ -904,10 +904,10 @@ WRITE-FLOW RULE:
                                 and business summaries update through their triggers. The rate
                                 is never an input (EXCHANGE RATE RULE). What each row settles
                                 is counted in the invoice's currency (INVOICE SETTLEMENT RULE).
-    receive_stock(id_product, quantity, total_cost, source, id_invoice, expiry_date)
-                              → insert one product_finish batch: source 'purchase', on that
-                                invoice ('production' is refused with BATCH_NEEDS_INVOICE since
-                                0371: STOCK FROM AN INVOICE RULE), at the
+    receive_stock(id_product, quantity, total_cost, id_invoice, expiry_date)
+                              → insert one product_finish batch on that invoice (no invoice
+                                is refused with BATCH_NEEDS_INVOICE since 0371: STOCK FROM AN
+                                INVOICE RULE; its source input was removed in 0372), at the
                                 total typed from the supplier's paper. Stock and invoice totals
                                 update through the existing triggers. Refused with
                                 NEGATIVE_VALUE, nothing saved, if the total is below 0
@@ -1121,8 +1121,8 @@ WRITE-FLOW RULE:
                                 (Replaced: it took the quantity from the batches in FEFO order.)
     record_return_to_supplier(id_product_finish, quantity, note)
                               → insert product_finish_movement (type='returned_to_supplier') on
-                                the batch staff choose. Only a purchased batch
-                                (source = 'purchase'); otherwise refused.
+                                the batch staff choose. Only a batch with its invoice
+                                (id_invoice set); otherwise refused.
                                 Why a chosen batch: the money comes back on THAT batch's
                                 supplier invoice (fn_invoice_apply_stock).
     record_write_off(id_product_finish, quantity, note)
@@ -2575,15 +2575,18 @@ or a sale (PRODUCT_LOCKED).
   Why: the switch on the Menu had one right answer. Example: a burger added with the switch left on "bought" has no stock,
   so the Bill would refuse every burger.
 
-STOCK FROM AN INVOICE RULE (owner's decision, 2026-12-19, 0371): stock comes in only on a supplier's invoice. No new batch
-is 'production' (made here, no invoice): receive_stock refuses it, and the batch table's guard (trg_product_finish_not_prepared)
-refuses the same row written straight into the table, both with BATCH_NEEDS_INVOICE. A batch is corrected, returned or
-deleted on its invoice, on the Supplier page; Inventory only takes stock out (damaged, expired, used) and cancels that.
-Batches saved as 'production' before 0371 stay and keep working (sold, taken out, recounted); a sync push and the first
-copy of a business skip the guard, so a shop PC's older rows still reach the cloud.
+STOCK FROM AN INVOICE RULE (owner's decision, 2026-12-19, 0371, 0372): stock comes in only on a supplier's invoice. No new
+batch is made here (product_finish.id_invoice NULL): receive_stock refuses it, and the batch table's guard
+(trg_product_finish_not_prepared) refuses the same row written straight into the table, both with BATCH_NEEDS_INVOICE. A
+batch is corrected, returned or deleted on its invoice, on the Supplier page; Inventory only takes stock out (damaged,
+expired, used) and cancels that. Batches made here before 0371 (no invoice) stay and keep working (sold, taken out,
+recounted, costed in the base currency; never returned to a supplier); a sync push and the first copy of a business skip
+the guard, so a shop PC's older rows still reach the cloud. Since 0372 the batch has no source column: whether it was
+bought is whether it has its invoice (owner, 2026-12-19). Example: product_finish.source 'purchase' only ever came with
+id_invoice 5, and 'production' only with none, so the two said the same thing.
   Why: what the business makes is a prepared product, with a kitchen cost and no stock (MENU MAKES PREPARED RULE,
   PRODUCT_IS_PREPARED), so a batch made here could only add stock to a bought product. Example: Inventory's Made batch put
-  10 kg "made here" on Basmati rice (product.is_prepared false, product_finish.source 'production'), stock no invoice ever
+  10 kg "made here" on Basmati rice (product.is_prepared false, product_finish.id_invoice NULL), stock no invoice ever
   bought, at a cost no supplier was paid.
 
 ADVANCED REPORTS RULE (owner's decision, 2026-12-15, 0355): the Insights page (the stock forecast, where to buy each
@@ -5974,7 +5977,7 @@ Given `total` in the row's NATIVE currency (a plain number, MONEY IS A NUMBER RU
                             reservation_order.price_sell and product_price.price
                             are stored in base currency)
     invoice_discount      → INVOICE currency  (Invoice.total is in Invoice.id_currency;
-                            product_finish.cost for source='purchase' is in the
+                            product_finish.cost of a batch with an invoice is in the
                             invoice's currency)
 
   The formula is identical in both cases — it operates on whatever unit
@@ -6264,15 +6267,14 @@ All four can be shown together, e.g. on a table card:
 #############################################################################
         PRODUCT_FINISH — SOURCE (READ BEFORE CODING)
 #############################################################################
-Every batch is either:
-  'purchase'   → bought from a supplier, must have id_invoice
-  'production' → made in-house, id_invoice is NULL: only batches saved before 0371; no new one is made
-                 (STOCK FROM AN INVOICE RULE)
+Every batch is bought from a supplier, on its invoice (id_invoice). Only a batch made in-house before 0371 has none
+(STOCK FROM AN INVOICE RULE). The source column ('purchase' or 'production') was removed in 0372 (owner, 2026-12-19):
+it only repeated whether id_invoice is set.
 
-FEFO/FIFO ignores source — it only cares about expiry_date then created_at.
+FEFO/FIFO ignores the invoice — it only cares about expiry_date then created_at.
 
 Cost comparison:
-  - Suppliers: filter source='purchase', group by id_supplier via invoice.
+  - Suppliers: the batches with an invoice (id_invoice IS NOT NULL), grouped by id_supplier via invoice.
   (Replaced 2026-12-19: "Buy vs make", the cost of 'purchase' batches against 'production' ones; no batch is made any
   more, and what the kitchen makes has its cost in product_prep.)
 #############################################################################

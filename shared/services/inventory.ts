@@ -29,9 +29,9 @@ export const pickedGone = (picked: number | null, rows: { id: number }[] | null)
   picked !== null && rows !== null && !rows.some((r) => r.id === picked);
 
 /** One batch: bought on an invoice (`invoiceNumber`: the number staff see, inv_num, never the row id; `supplier` its
- *  supplier's name), or made in-house before 0371 ('production'). `totalCost` in its own currency (the invoice's, or the
+ *  supplier's name), or made in-house before 0371 (no invoice: `idInvoice` null). `totalCost` in its own currency (the invoice's, or the
  *  base for one made in-house) and `costBase` for one unit in the base currency: null when this login may not see costs. */
-export type Batch = { id: number; source: "purchase" | "production"; idInvoice: number | null; invoiceNumber: number | null; supplier: string | null; currency: Currency; quantity: number;
+export type Batch = { id: number; idInvoice: number | null; invoiceNumber: number | null; supplier: string | null; currency: Currency; quantity: number;
   left: number; totalCost: number | null; costBase: number | null; expiry: string | null;
   /** Past its expiry date, in the business's own day. */
   isExpired: boolean; createdAt: Date };

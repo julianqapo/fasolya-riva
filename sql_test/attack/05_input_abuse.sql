@@ -10,7 +10,7 @@ SELECT * FROM no_plan();
 CREATE TEMP TABLE qty_fn (label text, sql text) ON COMMIT DROP;
 INSERT INTO qty_fn VALUES
   ('send_order', $$SELECT public.send_order(gen_random_uuid(), 5000, jsonb_build_array(jsonb_build_object('id_product', 5000, 'quantity', %s::numeric)))$$),
-  ('receive_stock', $$SELECT public.receive_stock(gen_random_uuid(), 5000, %s, 100, 'purchase', 5000)$$),
+  ('receive_stock', $$SELECT public.receive_stock(gen_random_uuid(), 5000, %s, 100, 5000)$$),
   ('record_damage', 'SELECT public.record_damage(gen_random_uuid(), 5000, %s)'),
   ('record_write_off', 'SELECT public.record_write_off(gen_random_uuid(), 5000, %s)'),
   ('record_consumption', 'SELECT public.record_consumption(gen_random_uuid(), 5000, %s)'),

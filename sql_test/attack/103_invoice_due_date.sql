@@ -76,19 +76,19 @@ SELECT is((SELECT due_date FROM public.invoice WHERE id_business = 902 AND id = 
 
 -- ── DD05 the four invoices of Fresh Farms, one of each state ──
 -- A: 100,000 IQD, due 5 days ago, nothing paid → overdue 5 days
-SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 10, 100000, 'purchase', %s)$$, :a), 'DD05 setup: A');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 10, 100000, %s)$$, :a), 'DD05 setup: A');
 -- B: $50 (65,500 IQD), due in 3 days → open
 SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.create_invoice(gen_random_uuid(), %s, 5001, %L)$$, :fresh, (:'today'::date + 3)))
   ->> 'id_invoice')::bigint AS b \gset
-SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 10, 50, 'purchase', %s)$$, :b), 'DD05 setup: B');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 10, 50, %s)$$, :b), 'DD05 setup: B');
 -- C: 20,000, no day, paid → paid
 SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.create_invoice(gen_random_uuid(), %s, 5000)$$, :fresh)) ->> 'id_invoice')::bigint AS c \gset
-SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 2, 20000, 'purchase', %s)$$, :c), 'DD05 setup: C');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 2, 20000, %s)$$, :c), 'DD05 setup: C');
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_invoice_payment(gen_random_uuid(), %s, 'payment', 20000, 5000, 'card')$$, :c), 'DD05 setup: C paid');
 -- D: 30,000, due yesterday but paid in full → paid, never overdue
 SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.create_invoice(gen_random_uuid(), %s, 5000, %L)$$, :fresh, (:'today'::date - 1)))
   ->> 'id_invoice')::bigint AS d \gset
-SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 3, 30000, 'purchase', %s)$$, :d), 'DD05 setup: D');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 3, 30000, %s)$$, :d), 'DD05 setup: D');
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_invoice_payment(gen_random_uuid(), %s, 'payment', 30000, 5000, 'card')$$, :d), 'DD05 setup: D paid');
 -- the empty invoice of DD01 (no day, nothing on it) counts as paid: it owes nothing
 SELECT (SELECT inv_num FROM public.invoice WHERE id_business = 901 AND id = :a) AS na, (SELECT inv_num FROM public.invoice WHERE id_business = 901 AND id = :b) AS nb,

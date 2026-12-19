@@ -697,6 +697,9 @@ owner row, and her sign-up fails.
    one comes in on a supplier's paper, so the input is gone (sql/RULES.md: MENU MAKES PREPARED RULE); the release check
    lets it go because it is listed in `scripts/release/inputs-removed.json`, and a shop PC back one version cannot add a
    product from its Menu until it updates again.
+   And product_finish.source with receive_stock's p_source (owner, 2026-12-19; 0372): since 0371 every new batch comes on
+   a supplier's invoice, so whether it was bought is whether it has its invoice (id_invoice); p_source is listed in
+   `scripts/release/inputs-removed.json` the same way.
 2. Every schema change is applied to the **cloud first**, then each local server pulls and applies
    it (sql/RULES.md: SCHEMA DEPLOYMENT RULE). Why: a local server can then never push a column the
    cloud does not have.

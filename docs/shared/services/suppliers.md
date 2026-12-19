@@ -10,7 +10,7 @@ What it is for: what the Suppliers page needs from the database, as one interfac
   invoices, one invoice with its discount, batches (product_finish on the invoice) and money rows (reversals marked),
   and the products kept in stock.
 - Writes, only through the database functions: `addSupplier`/`updateSupplier` (create_supplier, update_supplier),
-  `addInvoice` (create_invoice, with its due day or none), `setDueDate` (set_invoice_due_date), `receive` (receive_stock with source purchase: the total from the supplier's paper,
+  `addInvoice` (create_invoice, with its due day or none), `setDueDate` (set_invoice_due_date), `receive` (receive_stock on that invoice: the total from the supplier's paper,
   never a unit cost: MINIMUM INPUT RULE), `addInvoiceWithStock` (create_invoice_with_stock) and `receiveLines`
   (receive_stock_lines): a supplier's whole paper in one go, each line a known product or a new one with its expiry and
   barcode, all or nothing (INVOICE LINES RULE, 0323; the New invoice and Receive stock windows use these two), `pay` (record_invoice_payment: payment, refund or write-off; a write-off sends
