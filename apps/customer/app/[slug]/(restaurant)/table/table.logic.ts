@@ -9,7 +9,7 @@
 //   cancel), the wishes of others here (gift one: it goes on this table's bill).
 //   Chat: "Open to chat" (set_enable_chat, the same switch as Account's: off = nobody here sees or asks them), the people
 //   here (list_people_here) and each one's state (list_my_chats), asking to chat, answering, the chat itself (messages
-//   live), Block.
+//   live, 50 at a time: the newest first, the 50 before each time the customer scrolls to the top), Block.
 // The open tab and chat are the page's address (table.address.ts); messages and half-written ones are kept per chat.
 // Changes at this place arrive live (chats) and every 20 seconds (bill, wishes). Data only through useCustomerServices().
 "use client";
@@ -17,7 +17,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { DbError, errorCode } from "@fasolya/services/errors";
-import type { Chat, Message, MyBill, MyOrders, PayChoice, PayMethod, Person, Seat, Wish } from "@fasolya/services/customer";
+import { joinChatPage, type Chat, type ChatPages, type MyBill, type MyOrders, type PayChoice, type PayMethod, type Person, type Seat,
+  type Wish } from "@fasolya/services/customer";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { useLanguage } from "@fasolya/ui/language";
 import { parseAmount } from "@fasolya/ui/i18n";
@@ -63,8 +64,14 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
   const [wishes, setWishes] = useState<Wish[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [chats, setChats] = useState<Chat[]>([]);
-  // per chat, so what was written to Lana never shows, or goes, to Sara; a chat not read yet has no entry
-  const [messages, setMessages] = useState<Record<number, Message[]>>({});
+  // per chat, so what was written to Lana never shows, or goes, to Sara; a chat not read yet has no entry. `held` is the same,
+  // for the reads: each one starts from what the read before it left (joinChatPage)
+  const [messages, setMessages] = useState<Record<number, ChatPages>>({});
+  const held = useRef<Record<number, ChatPages>>({});
+  // each chat's reads, one after another (a live change, a sent message and scrolling up can ask at once); and the chats whose
+  // older page is asked for now, so scrolling further up asks once
+  const reads = useRef(new Map<number, Promise<unknown>>());
+  const olderAsked = useRef(new Set<number>());
   const [codes, setCodes] = useState<Record<number, string[] | null>>({});   // each chat's six pictures (CHAT ENCRYPTION RULE)
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [chatError, setChatError] = useState<{ chat: number; key: string } | null>(null);
@@ -97,14 +104,32 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
   useEffect(() => { void load(); const h = setInterval(() => void load(), 20_000); return () => clearInterval(h); }, [load]);
   useWhenOnline(!!error, load);
 
+  /** Reads one page of a chat once its read before is done, so the page starts where what the phone holds ends: "newer" (what
+   *  came after the last message held; the newest 50 when nothing is held yet) or "older" (the 50 before the first). */
+  const readPage = useCallback((c: number, asked: "newer" | "older") => {
+    const next = (reads.current.get(c) ?? Promise.resolve()).then(async () => {
+      const had = held.current[c], first = had?.messages[0]?.id, last = had?.messages.at(-1)?.id;
+      if (id === null || (asked === "older" && (!had?.older || first === undefined))) return;
+      const kind = asked === "older" ? "older" : last === undefined ? "newest" : "newer";
+      const v = await table.messages(id, c, kind === "older" ? { before: first } : kind === "newer" ? { after: last } : {});
+      held.current = { ...held.current, [c]: joinChatPage(had, v, kind) };
+      setMessages(held.current); setCodes((all) => ({ ...all, [c]: v.code })); setChatError(null);
+    });
+    reads.current.set(c, next.catch(() => undefined));   // a failed read never stops the next one
+    return next;
+  }, [table, id]);
   const loadMessages = useCallback(async () => {
     if (!chatId || id === null) return;
-    try {
-      const v = await table.messages(id, chatId);
-      setMessages((all) => ({ ...all, [chatId]: v.messages })); setCodes((all) => ({ ...all, [chatId]: v.code })); setChatError(null);
-    }
+    try { await readPage(chatId, "newer"); }
     catch (e) { setChatError({ chat: chatId, key: tableErrorKey(errorCode(e)) }); }   // shown only while nothing was read yet
-  }, [table, chatId, id]);
+  }, [readPage, chatId, id]);
+  /** Scrolled to the top: the 50 messages before the first one shown. A failure says why; the next scroll up asks again. */
+  const showOlder = useCallback(() => {
+    if (!chatId || olderAsked.current.has(chatId) || !held.current[chatId]?.older) return;
+    const c = chatId;
+    olderAsked.current.add(c);
+    void readPage(c, "older").catch((e) => toast(t(tableErrorKey(errorCode(e))), "danger")).finally(() => olderAsked.current.delete(c));
+  }, [chatId, readPage, toast, t]);
   useEffect(() => { void loadMessages(); }, [loadMessages]);
   useEffect(() => {   // a chat just accepted in the bell is not in the list read before it: without this it opened up to 20 seconds later
     if (chatId && id !== null) void table.chats(id).then(setChats, () => {});
@@ -192,8 +217,9 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     giftReady: mine !== null, bill, inviteLink,
     /** "Only mine" on the Bill tab, and what it lists: the whole table, or the dishes ordered from this phone (billShown). */
     onlyMine, setOnlyMine, billShown: bill ? billShown(bill, onlyMine) : null, waiting, wishes, myWish, giftThisMonth, people, chats, chatOf, chat, draft, setDraft: (text: string) => { if (chat) write(chat.id, text); },
-    /** The open chat's messages; undefined until they are read (chatError: why they could not be). */
-    messages: chat ? messages[chat.id] : undefined, code: chat ? codes[chat.id] ?? null : null, chatError: chat && chatError?.chat === chat.id ? chatError.key : null, retryChat: loadMessages,
+    /** The open chat's messages held so far, oldest to newest; undefined until they are read (chatError: why they could not be).
+     *  older: messages come before the first one (showOlder reads the 50 before it). */
+    messages: chat ? messages[chat.id]?.messages : undefined, older: chat ? messages[chat.id]?.older ?? false : false, showOlder, code: chat ? codes[chat.id] ?? null : null, chatError: chat && chatError?.chat === chat.id ? chatError.key : null, retryChat: loadMessages,
     win, wishPick, setWishPick, error, winError, busy, orderOpen,
     retry: () => { if (o.loadError) void o.retry(); void load(); }, back: () => router.push("/"),
     openOrder: () => setOrderOpen(true), closeOrder: () => setOrderOpen(false),

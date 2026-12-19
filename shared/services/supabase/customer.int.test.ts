@@ -14,7 +14,7 @@ import { nextStep, type OnlineOrdersDb } from "../online-orders.ts";
 import { newRequestKey } from "../request-key.ts";
 import { errorCode } from "../errors.ts";
 import type { BillsDb } from "../bills.ts";
-import type { CustomerServices } from "../customer.ts";
+import { CHAT_PAGE, joinChatPage, type CustomerServices } from "../customer.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
@@ -204,6 +204,7 @@ test("chat: Lana asks Sara, Sara accepts, they write; a block ends it and Lana c
   const lanaView = await lana.table.messages(RIVA, asked.id), saraView = await sara.table.messages(RIVA, asked.id);
   assert.deepEqual(lanaView.messages.map((m) => [m.mine, m.body]), [[true, "Hi from table 77"], [false, "Hi!"]]);
   assert.deepEqual(saraView.messages.map((m) => [m.mine, m.body]), [[false, "Hi from table 77"], [true, "Hi!"]]);
+  assert.deepEqual([lanaView.more, saraView.more], [false, false], "two messages: nothing waits before them");
   assert.equal(lanaView.code?.length, 6, "six pictures");
   assert.deepEqual(lanaView.code, saraView.code, "both phones show the same pictures (CHAT ENCRYPTION RULE)");
   await sara.table.block(RIVA, null, asked.id);
@@ -216,6 +217,49 @@ test("chat: Lana asks Sara, Sara accepts, they write; a block ends it and Lana c
   assert.equal(await code(sara.table.askToChat(RIVA, (await sara.table.people(RIVA)).find((p) => p.nickname === "Lana")?.idJoin ?? 0)),
     "CHAT_OFF");
   await sara.account.setChat(true);
+});
+
+test("a long chat: 50 at a time, newest first; scrolling up reads the 50 before; what comes later joins at the end", { skip }, async () => {
+  // Lana asks Sara again (unblocked above) and writes 52 messages, one after another, as a long evening goes
+  const saraHere = (await lana.table.people(RIVA)).find((p) => p.nickname === "Sara")!;
+  await lana.table.askToChat(RIVA, saraHere.idJoin);
+  const chat = (await sara.table.chats(RIVA)).find((c) => c.nickname === "Lana" && c.status === "requested")!;
+  await sara.table.answerChat(RIVA, chat.id, true);
+  for (let i = 1; i <= CHAT_PAGE + 2; i++) await lana.table.send(RIVA, chat.id, `m${i}`);
+  const saved = async () => (await cloud.admin.query("SELECT id FROM public.customer_chat_message WHERE id_business = $1 AND id_customer_chat = $2 ORDER BY id",
+    [RIVA, chat.id])).rows.map((r) => Number(r.id));
+  const all = await saved();
+  assert.equal(all.length, 52, "every message is saved");
+  const ids = (v: { messages: { id: number }[] }) => v.messages.map((m) => m.id);
+  const bodies = (v: { messages: { body: string | null }[] }) => v.messages.map((m) => m.body);
+  // opened: the newest 50, oldest to newest, and older ones wait
+  const newest = await sara.table.messages(RIVA, chat.id);
+  assert.deepEqual(bodies(newest), Array.from({ length: CHAT_PAGE }, (_, i) => `m${i + 3}`));
+  assert.equal(newest.more, true);
+  assert.ok(newest.messages.every((m) => !m.mine), "Lana's, opened on Sara's phone");
+  // scrolled to the top: the 2 before, and nothing before them
+  let held = joinChatPage(undefined, newest, "newest");
+  const older = await sara.table.messages(RIVA, chat.id, { before: held.messages[0].id });
+  assert.deepEqual([bodies(older), older.more], [["m1", "m2"], false]);
+  held = joinChatPage(held, older, "older");
+  assert.deepEqual([ids(held), held.older], [all, false], "every message once, in order");
+  // Lana writes while Sara reads further up: only the new one is read, and it joins at the end
+  await lana.table.send(RIVA, chat.id, "I'm outside");
+  const newer = await sara.table.messages(RIVA, chat.id, { after: held.messages.at(-1)!.id });
+  assert.deepEqual([bodies(newer), newer.more], [["I'm outside"], false]);
+  held = joinChatPage(held, newer, "newer");
+  assert.deepEqual([ids(held), held.older], [await saved(), false], "her 52 stay, the new one at the end, none twice");
+  // a phone away while more than 50 came holds only m1: it starts again from the newest 50, and scrolling up fills the rest
+  let away = joinChatPage(undefined, await sara.table.messages(RIVA, chat.id, { before: all[1] }), "newest");
+  assert.deepEqual([bodies(away), away.older], [["m1"], false]);
+  const back = await sara.table.messages(RIVA, chat.id, { after: all[0] });
+  assert.equal(back.more, true, "52 came after m1: more than a page");
+  away = joinChatPage(away, back, "newer");
+  assert.deepEqual([away.messages[0].body, away.messages.length, away.older], ["m4", CHAT_PAGE, true], "no gap is kept inside");
+  away = joinChatPage(away, await sara.table.messages(RIVA, chat.id, { before: away.messages[0].id }), "older");
+  assert.deepEqual([ids(away), away.older], [ids(held), false]);
+  // a chat that is not hers is never read
+  assert.equal(await code(sara.table.messages(RIVA, chat.id + 1_000_000)), "NOT_FOUND");
 });
 
 test("a debt: staff ask Sara at table 5 by her nickname; she denies, is asked again and confirms with her phone; only then the bill closes on her", { skip }, async () => {

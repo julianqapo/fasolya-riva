@@ -256,8 +256,25 @@ export type Chat = { id: number; status: "requested" | "accepted" | "declined"; 
 /** A chat message, opened on this phone (CHAT ENCRYPTION RULE). body null: locked for another phone of this account (another
  *  device, a cleared browser), so it cannot be read here. */
 export type Message = { id: number; mine: boolean; body: string | null; at: string };
-/** A chat as this phone sees it: its messages, and the six pictures both people compare (null until both phones have a key). */
-export type ChatView = { messages: Message[]; code: string[] | null };
+/** A chat is read 50 messages at a time, newest first; scrolling up reads the 50 before (owner, 2026-12-19). Why: the whole
+ *  chat in one read stopped at the cloud's 1,000 rows, so a long chat never showed its newest messages. Example: Lana's
+ *  "I'm outside" (customer_chat_message.id 1001) was saved, and neither phone showed it. */
+export const CHAT_PAGE = 50;
+/** One read of a chat as this phone sees it: up to 50 of its messages, oldest to newest; `more` when there are messages before
+ *  the first one here (within what was asked); and the six pictures both people compare (null until both phones have a key). */
+export type ChatView = { messages: Message[]; more: boolean; code: string[] | null };
+/** What this phone holds of one chat: messages with none missing between the first and the last, and whether older ones wait. */
+export type ChatPages = { messages: Message[]; older: boolean };
+/** Puts one read into what the phone holds: the newest page (the first read), the page before the first message held
+ *  (scrolled up), or the messages after the last one held (one arrived, or one was sent). When more than a page came after the
+ *  last one (`more`: the phone was away a while), what it holds starts again from that page, so a gap never hides inside.
+ *  The page reads one chat's pages one after another, so each read starts where the one before it ended. */
+export function joinChatPage(had: ChatPages | undefined, page: ChatView, asked: "newest" | "older" | "newer"): ChatPages {
+  if (!had || asked === "newest") return { messages: page.messages, older: page.more };
+  if (asked === "older") return { messages: [...page.messages, ...had.messages], older: page.more };
+  if (page.more) return { messages: page.messages, older: true };
+  return { messages: [...had.messages, ...page.messages], older: had.older };
+}
 
 export interface TableService {
   /** Joins a bill by its QR code (go.fasolya.com/<slug>/join/<bill>/<code>). Errors: NOT_FOUND (closed or wrong code), BUSINESS_CLOSED. */
@@ -282,9 +299,10 @@ export interface TableService {
   askToChat(idBusiness: number, idJoin: number): Promise<void>;
   answerChat(idBusiness: number, idChat: number, accept: boolean): Promise<void>;
   block(idBusiness: number, idJoin: number | null, idChat: number | null): Promise<void>;
-  /** The chat's messages, opened on this phone, and its picture code. Puts this phone's key on the chat first when it is not
-   *  the one saved there (set_chat_key). Errors: NOT_FOUND, OFFLINE, TIMEOUT. */
-  messages(idBusiness: number, idChat: number): Promise<ChatView>;
+  /** 50 of the chat's messages, opened on this phone (CHAT_PAGE), and its picture code: the newest, those before `before`, or
+   *  the newest after `after` (a message id). Puts this phone's key on the chat first when it is not the one saved there
+   *  (set_chat_key). Errors: NOT_FOUND, OFFLINE, TIMEOUT. */
+  messages(idBusiness: number, idChat: number, from?: { before?: number; after?: number }): Promise<ChatView>;
   /** Locks the text on this phone, then sends it (send_chat_message). Errors: CHAT_KEY_MISSING (the other phone has no key
    *  yet), NOT_SEATED, NOT_FOUND, OFFLINE, TIMEOUT. */
   send(idBusiness: number, idChat: number, body: string): Promise<void>;

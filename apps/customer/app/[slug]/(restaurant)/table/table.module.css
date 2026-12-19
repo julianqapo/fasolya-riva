@@ -51,7 +51,11 @@
   border-bottom: 1px solid var(--border-hairline); color: var(--text-secondary); font-size: 13px; }
 .lockPics { font-size: 18px; letter-spacing: 2px; }
 .lockedText { font-style: italic; opacity: 0.75; }
-.msgs { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; }
+/* position: the messages' places are measured from the box; overflow-anchor: older messages put above are kept in place by
+   ChatPane itself, so the browser's own anchoring (Chrome's, not Safari's) would move it twice */
+.msgs { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px;
+  position: relative; overflow-anchor: none; }
+.chatStart { align-self: center; text-align: center; }
 .msgs > :first-child { margin-top: auto; }
 .msgs > * { flex: none; }
 .bub { max-width: 78%; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 18px; font-size: 15px; }

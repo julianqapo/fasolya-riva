@@ -95,6 +95,7 @@
   "deleted_when_leave": "ܡܬܥܛܐ ܟܕ ܚܕ ܡܢܟܘܢ ܫܒܩ",
   "block": "ܚܒܘܫ",
   "say_hello": "ܐܡܪ ܫܠܡܐ ܠ{name}.",
+  "chat_start": "ܫܘܪܝܐ ܕܡܡܠܠܟ ܥܡ {name}",
   "message_to": "ܐܓܪܬܐ ܠ{name}",
   "send": "ܫܕܪ",
   "order_sent_table": "ܦܘܩܕܢܐ ܐܫܬܕܪ؛ ܕܘܟܬܐ ܬܩܒܠܝܗ",

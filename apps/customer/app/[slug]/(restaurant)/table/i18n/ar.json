@@ -95,6 +95,7 @@
   "deleted_when_leave": "تُحذف عندما يغادر أحدكما",
   "block": "احظر",
   "say_hello": "قل مرحباً لـ {name}.",
+  "chat_start": "بداية دردشتك مع {name}",
   "message_to": "رسالة إلى {name}",
   "send": "أرسل",
   "order_sent_table": "أُرسل الطلب؛ سيوافق عليه المكان",

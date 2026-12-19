@@ -95,6 +95,7 @@
   "deleted_when_leave": "deleted when one of you leaves",
   "block": "Block",
   "say_hello": "Say hello to {name}.",
+  "chat_start": "Start of your chat with {name}",
   "message_to": "Message to {name}",
   "send": "Send",
   "order_sent_table": "Order sent; the place will approve it",

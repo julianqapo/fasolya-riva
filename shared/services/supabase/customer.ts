@@ -5,6 +5,7 @@
 import { createClient, type SupabaseClient, type Session } from "@supabase/supabase-js";
 import type { AccountService, Chat, Currency, OnlinePayment, PayMethod, CustomerAuth, CustomerServices, CustomerSession, Dish, Line, MyOrders, OrdersService, Place, PlaceInfo, PlacePageService, PlaceRef,
   PlacesService, Profile, ProfileService, SearchListing, SignInService, TableService, Visit } from "../customer.ts";
+import { CHAT_PAGE } from "../customer.ts";
 import { DbError, errorCode, withTimeout } from "../errors.ts";
 
 /** A table's join code as the database makes it (join_token, a uuid), in any letter case. */
@@ -369,15 +370,20 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       if (accept) await chatKeys(idBusiness, idChat);
     },
     async block(idBusiness, idJoin, idChat) { await api("block_customer", { p_id_business: idBusiness, p_id_join_table: idJoin, p_id_customer_chat: idChat }); },
-    async messages(idBusiness, idChat) {
+    async messages(idBusiness, idChat, from = {}) {
       const c = await chatKeys(idBusiness, idChat);
-      const r = await rows<Record<string, unknown>[]>(client.from("customer_chat_message")
+      let q = client.from("customer_chat_message")
         .select("id, id_customer_sender, ciphertext, iv, sender_key, receiver_key, created_at").eq("id_business", idBusiness)
-        .eq("id_customer_chat", idChat).order("id"));
+        .eq("id_customer_chat", idChat);
+      if (from.before !== undefined) q = q.lt("id", from.before);
+      if (from.after !== undefined) q = q.gt("id", from.after);
+      // newest first, one more than a page: the extra one only says whether more come before (CHAT_PAGE)
+      const got = await rows<Record<string, unknown>[]>(q.order("id", { ascending: false }).limit(CHAT_PAGE + 1));
+      const r = got.slice(0, CHAT_PAGE).reverse();
       const messages = await Promise.all(r.map(async (m) => ({ id: Number(m.id), mine: m.id_customer_sender === c.me, at: String(m.created_at),
         body: m.ciphertext == null ? null : await openMessage(c.pair, c.mine, idChat, { ciphertext: String(m.ciphertext), iv: String(m.iv),
           senderKey: String(m.sender_key), receiverKey: String(m.receiver_key) }) })));
-      return { messages, code: c.theirs ? await safetyCode(c.mine, c.theirs) : null };
+      return { messages, more: got.length > CHAT_PAGE, code: c.theirs ? await safetyCode(c.mine, c.theirs) : null };
     },
     async send(idBusiness, idChat, body) {
       const c = await chatKeys(idBusiness, idChat);

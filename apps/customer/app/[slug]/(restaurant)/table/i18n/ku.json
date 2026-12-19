@@ -95,6 +95,7 @@
   "deleted_when_leave": "دەسڕێتەوە کاتێک یەکێکتان بڕوات",
   "block": "بلۆک",
   "say_hello": "سڵاو لە {name} بکە.",
+  "chat_start": "سەرەتای چاتەکەت لەگەڵ {name}",
   "message_to": "نامە بۆ {name}",
   "send": "بنێرە",
   "order_sent_table": "داواکاری نێردرا؛ شوێنەکە ڕەزامەندی دەدات",

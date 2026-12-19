@@ -30,9 +30,26 @@ test("guard: the tab and the chat have no second copy that the bell's link would
   const logic = read("./table.logic.ts");
   assert.match(logic, /readAddress\(params\)/);
   assert.doesNotMatch(logic, /set(ChatId|TabValue)\(/);
-  assert.match(logic, /useState<Record<number, Message\[\]>>/, "messages are kept per chat");
+  assert.match(logic, /useState<Record<number, ChatPages>>/, "messages are kept per chat");
   assert.match(logic, /useState<Record<number, string>>/, "and so is a half-written one");
   assert.match(logic, /if \(chatId && id !== null\) void table\.chats\(id\)/, "a chat accepted in the bell is read at once, not 20 seconds later");
+});
+
+test("guard: a chat is read 50 at a time, newest first, one read after another, and older ones keep the screen still", () => {
+  const logic = read("./table.logic.ts"), parts = read("./table.sections.tsx"), css = read("./table.module.css");
+  // each read starts where the one before it ended (joinChatPage): asked by message id, never by position, so a message that
+  // arrives while Sara scrolls up is never shown twice
+  assert.match(logic, /reads\.current\.get\(c\) \?\? Promise\.resolve\(\)\)\.then\(/, "a chat's reads wait for each other");
+  assert.match(logic, /kind === "older" \? \{ before: first \} : kind === "newer" \? \{ after: last \} : \{\}/);
+  assert.match(logic, /joinChatPage\(had, v, kind\)/);
+  assert.match(logic, /await readPage\(chatId, "newer"\)/, "a live change reads only what came after the last message held");
+  // scrolling up asks; the older ones put above move the box by as much as the old first message moved
+  assert.match(parts, /onScroll=\{\(e\) => scrolled\(e\.currentTarget\)\}/);
+  assert.match(parts, /if \(up && el\.scrollTop < 200\) s\.showOlder\(\)/);
+  assert.match(parts, /el\.scrollTop \+= now - was\.at/);
+  assert.match(parts, /data-message=\{m\.id\}/);
+  assert.match(css, /\.msgs \{[^}]*overflow-anchor: none/, "the browser's anchoring would move it a second time");
+  assert.match(parts, /s\.older \? <Loading t=\{t\} count=\{1\} \/> : <p className=\{`\$\{ui\.sub\} \$\{styles\.chatStart\}`\}>\{t\("chat_start"/);
 });
 
 test("guard: a place, a menu or a bill that could not be read is never shown as empty", () => {

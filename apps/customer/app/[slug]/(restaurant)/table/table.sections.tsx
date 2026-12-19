@@ -4,7 +4,7 @@
 // here, "Open to chat" (the same row as Account's), the people here with each one's state and answer buttons, the chat, and the windows (leave, make a wish, gift a
 // wish). Props in, callbacks out; no data access.
 import { Reveal } from "@fasolya/ui/components/Reveal";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { Armchair, Ban, Check, ChevronRight, Clock, Gift, Lock, LogOut, QrCode as QrIcon, Receipt, UserPlus, Wallet, X } from "lucide-react";
 import { Input } from "@fasolya/ui/components/Input";
 import { Button } from "../../../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
@@ -286,17 +286,41 @@ export function People({ t, s, large }: { t: T; s: TableState; large: boolean })
   );
 }
 
-/** The open chat: who it is with, Block, the messages, the box to write. */
+/** The open chat: who it is with, Block, the messages (50 at a time, the 50 before at the top), the box to write. */
 export function ChatPane({ t, lang, s }: P) {
   const c = s.chat;
   // the newest message is always in view: on opening the chat, on a message that arrives, and on one the customer sends
   // (owner, 2026-11-29); a smooth glide unless the person asked for less motion
   const box = useRef<HTMLDivElement>(null);
-  const last = s.messages?.at(-1)?.id;
+  const last = s.messages?.at(-1)?.id, first = s.messages?.[0]?.id;
   const calm = useReduceMotion();
   useEffect(() => {
     box.current?.scrollTo({ top: box.current.scrollHeight, behavior: calm ? "auto" : "smooth" });
   }, [last, c?.id, calm]);
+  // older messages put above leave the ones on screen where they are (owner, 2026-12-19): the box moves down by as much as the
+  // message that was first moved down. Why: without it the chat jumped 50 messages each time the customer reached the top.
+  // The browser's own anchoring is off (table.module.css .msgs), so the move is never made twice.
+  const seen = useRef<{ chat?: number; first?: number; at?: number }>({});
+  useLayoutEffect(() => {
+    const el = box.current, was = seen.current;
+    const at = (m: number | undefined) => m === undefined ? undefined : el?.querySelector<HTMLElement>(`[data-message="${m}"]`)?.offsetTop;
+    const now = first !== undefined && was.first !== undefined && first < was.first && was.chat === c?.id ? at(was.first) : undefined;
+    if (el && now !== undefined && was.at !== undefined) el.scrollTop += now - was.at;
+    seen.current = { chat: c?.id, first, at: at(first) };
+  });
+  // scrolling up near the top asks for the 50 before; the glide down on opening never does (it scrolls down). 50 that do not
+  // fill the box ask at once, since there is nothing to scroll.
+  const top = useRef(0);
+  const scrolled = (el: HTMLDivElement) => {
+    const up = el.scrollTop < top.current;
+    top.current = el.scrollTop;
+    if (up && el.scrollTop < 200) s.showOlder();
+  };
+  const { older, showOlder } = s;
+  useEffect(() => {
+    const el = box.current;
+    if (el && older && el.scrollHeight <= el.clientHeight) showOlder();
+  }, [first, older, showOlder]);
   if (!c || c.status !== "accepted")
     return <><div className={ui.head}><div className={ui.sub}>{s.o.place?.name}</div><b>{t("chat")}</b></div>
       <div className={ui.lines}><Empty icon={Ban} title={t("no_chat.title")} line={t("no_chat.line")} /></div></>;
@@ -314,11 +338,15 @@ export function ChatPane({ t, lang, s }: P) {
           <span className={ui.sub}>{t("lock.line", { name: c.nickname })}</span></>
           : <span className={ui.sub}>{t("lock.waiting", { name: c.nickname })}</span>}
       </div>
-      <div className={styles.msgs} ref={box}>
+      <div className={styles.msgs} ref={box} onScroll={(e) => scrolled(e.currentTarget)}>
         {!s.messages ? (s.chatError ? <Failure text={t(s.chatError)} onRetry={() => void s.retryChat()} t={t} /> : <Loading t={t} count={2} />)
-          : s.messages.length ? s.messages.map((m) => (
-          <div key={m.id} className={`${styles.bub} ${m.mine ? styles.me : styles.them}`}>{m.body === null ? <span className={styles.lockedText}>{t("lock.elsewhere")}</span> : <span>{m.body}</span>}<em>{clock(m.at, lang)}</em></div>
-        )) : <p className={ui.sub}>{t("say_hello", { name: c.nickname })}</p>}
+          : s.messages.length ? <>
+            {/* above the first message: placeholders while older ones wait, then the chat's start, so nothing more is looked for */}
+            {s.older ? <Loading t={t} count={1} /> : <p className={`${ui.sub} ${styles.chatStart}`}>{t("chat_start", { name: c.nickname })}</p>}
+            {s.messages.map((m) => (
+              <div key={m.id} data-message={m.id} className={`${styles.bub} ${m.mine ? styles.me : styles.them}`}>{m.body === null ? <span className={styles.lockedText}>{t("lock.elsewhere")}</span> : <span>{m.body}</span>}<em>{clock(m.at, lang)}</em></div>
+            ))}
+          </> : <p className={ui.sub}>{t("say_hello", { name: c.nickname })}</p>}
       </div>
       <form className={styles.compose} onSubmit={(e) => { e.preventDefault(); void s.send(); }}>
         <input value={s.draft} maxLength={1000} placeholder={t("message_to", { name: c.nickname })} onChange={(e) => s.setDraft(e.target.value)} />

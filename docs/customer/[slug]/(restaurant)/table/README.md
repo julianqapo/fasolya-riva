@@ -32,6 +32,16 @@ one simply vanished, so they did not know what happened. An approved order leave
 scroll the messages to the last one (a glide; a jump with reduced motion). Why: a new message landed below the fold and
 the customer did not see it.
 
+**A chat is read 50 messages at a time** (owner, 2026-12-19; `messages`, `CHAT_PAGE`, `joinChatPage` in
+`shared/services/customer.ts`): it opens on the newest 50; scrolling up near the top reads the 50 before them, with
+placeholders above while they come, and "Start of your chat with Lana" once the first message is reached. A message that
+arrives or is sent reads only what came after the last one shown, so the older ones already read stay, and none shows twice;
+a phone away while more than 50 came starts again from the newest 50. The older ones put above leave the screen where it was
+(the box moves down by as much as the old first message did; the browser's own anchoring is off). Each chat's reads wait for
+each other, so each one starts where the one before it ended. Why: the whole chat in one read stopped at the cloud's 1,000
+rows, so a long chat never showed its newest messages. Example: Lana's "I'm outside" (`customer_chat_message.id` 1001) was
+saved, and neither phone showed it. Tests: `customer.int.test.ts` ("a long chat"), `table.test.ts`.
+
 | Button | What it does |
 |---|---|
 | Invite a friend | Shows the bill's join QR (`get_my_bill`'s join code) with Copy link; a friend scans it or opens the link and joins this table while the bill is open (JOIN CODE RULE: sharing the code is how guests invite). |
