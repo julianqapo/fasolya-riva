@@ -17,7 +17,11 @@
 -- CHECKS:    none
 -- CALLED BY: create_menu, update_menu, create_product, update_product; the CHECKs menu_name_valid_check and
 --            product_name_valid_check.
--- ACCESS:    internal. SET search_path = ''.
+-- ACCESS:    internal. SET search_path = ''. Run also by fasolya_sync_apply (0373): a CHECK runs its function with the
+--            rights of whoever saves the row, and on the cloud a hybrid shop PC's rows are saved by apply_sync_batch as
+--            that account. Why: without it every pushed menu or product row failed (permission denied, SYNC_ROW_FAILED),
+--            and the shop PC's whole queue stopped behind it. Example: Riva renames "Cola" on her shop PC; the cloud never
+--            gets it, nor any bill after it.
 -- ERRORS:    none.
 
 CREATE FUNCTION public.fn_name_valid(p_name jsonb)
@@ -33,3 +37,4 @@ AS $$
 $$;
 ALTER FUNCTION public.fn_name_valid(jsonb) OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_name_valid(jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.fn_name_valid(jsonb) TO fasolya_sync_apply;

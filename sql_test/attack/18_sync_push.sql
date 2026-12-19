@@ -170,5 +170,36 @@ SELECT is(coalesce(current_setting('app.sync_clock_skew', true), ''), '', 'Q12 t
 SELECT ok(prosrc LIKE '%app.sync_clock_skew%', 'Q12 fn_order_status_push judges a synced step late on the PC''s clock')
   FROM pg_proc WHERE proname = 'fn_order_status_push';
 
+-- Q14: a section's and a product's names and description reach the cloud. Their table rules call fn_name_valid and
+-- fn_description_ok, which run with the rights of whoever saves the row: here the sync account. Before 0373 it could not
+-- run them, so every pushed product or menu row failed (permission denied, SYNC_ROW_FAILED) and the queue stopped there.
+SELECT id AS q14_menu FROM public.menu WHERE id_business = 901 ORDER BY id LIMIT 1 \gset
+SELECT is((atk.val(atk.server(901, 'sync', atk.pc('new')), format('SELECT public.apply_sync_batch(%L)',
+  jsonb_build_array(
+    jsonb_build_object('queue_id', 4, 'table_name', 'menu', 'op', 'upsert', 'payload',
+      (SELECT to_jsonb(m) || jsonb_build_object('name', '{"en": "Grill", "ar": "مشاوي", "syr": "", "ku": ""}'::jsonb)
+         FROM public.menu m WHERE m.id_business = 901 AND m.id = :q14_menu)),
+    jsonb_build_object('queue_id', 5, 'table_name', 'product', 'op', 'upsert', 'payload',
+      (SELECT to_jsonb(p) || jsonb_build_object('name', '{"en": "Cola can", "ar": "كولا", "syr": "", "ku": ""}'::jsonb,
+                                                'description', '{"en": "330 ml"}'::jsonb)
+         FROM public.product p WHERE p.id_business = 901 AND p.id = 5000)))::text))
+           ->> 'applied')::int, 2, 'Q14 a pushed section and product are saved: their name and description rules run for the sync');
+SELECT is((SELECT name ->> 'en' FROM public.menu WHERE id_business = 901 AND id = :q14_menu), 'Grill', 'Q14 the section''s new name is on the cloud');
+SELECT is((SELECT name ->> 'en' || ' / ' || (description ->> 'en') FROM public.product WHERE id_business = 901 AND id = 5000),
+  'Cola can / 330 ml', 'Q14 the product''s new name and description are on the cloud');
+-- Q14 guard: on every table the sync writes (the ones with a mirror guard, as apply_sync_batch checks), every function a
+-- table rule, a column default or an index calls can be run by the sync account, so a new rule cannot stop the sync again
+SELECT is((SELECT string_agg(DISTINCT t.relname || ': ' || p.oid::regprocedure::text, ', ')
+             FROM pg_depend d JOIN pg_proc p ON d.refclassid = 'pg_proc'::regclass AND p.oid = d.refobjid
+             LEFT JOIN pg_constraint con ON d.classid = 'pg_constraint'::regclass AND con.oid = d.objid
+             LEFT JOIN pg_attrdef ad ON d.classid = 'pg_attrdef'::regclass AND ad.oid = d.objid
+             LEFT JOIN pg_index ix ON d.classid = 'pg_class'::regclass AND ix.indexrelid = d.objid
+             JOIN pg_class t ON t.oid = COALESCE(con.conrelid, ad.adrelid, ix.indrelid)
+            WHERE t.relnamespace = 'public'::regnamespace
+              AND EXISTS (SELECT 1 FROM pg_trigger tg WHERE tg.tgrelid = t.oid AND tg.tgname = 'trg_' || t.relname || '_mirror_guard')
+              AND NOT has_function_privilege('fasolya_sync_apply', p.oid, 'EXECUTE')), NULL,
+  'Q14 no rule, default or index of a synced table calls a function the sync account cannot run');
+SELECT ok((SELECT count(*) FROM pg_trigger WHERE tgname LIKE 'trg\_%\_mirror\_guard') > 30, 'Q14 the guard sees the synced tables');
+
 SELECT * FROM finish();
 ROLLBACK;
