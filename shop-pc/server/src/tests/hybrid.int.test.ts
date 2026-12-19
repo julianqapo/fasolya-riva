@@ -154,7 +154,9 @@ test("Online payments: a debt paid online goes on that debt here once; one bigge
     return await r.json();
   };
   const bill = Number((await call("open_bill", { p_request_key: randomUUID(), p_id_place: null, p_order_type: "takeaway" })).id_reservation);
-  const product = Number((await admin.query("SELECT id FROM public.product WHERE id_business = 1 AND NOT is_deleted AND is_active ORDER BY id LIMIT 1")).rows[0].id);
+  // the seeded Burger (sql_test/01_two_businesses.sql), which has its price. Why not the first product: the dev database also
+  // keeps the products other work made, numbered from 1 and with no price (Basmati rice, PRICE_MISSING)
+  const product = 1001;
   await call("send_order", { p_request_key: randomUUID(), p_id_reservation: bill, p_lines: [{ id_product: product, quantity: 1 }] });
   // the kitchen says it is ready, as a real day runs, so the takeaway may close
   for (const t of (await admin.query("SELECT id FROM public.customer_order_tracking WHERE id_business = 1 AND id_reservation = $1", [bill])).rows)
@@ -196,7 +198,9 @@ test("Online payments: a payment confirmed on the cloud goes on the bill here on
   const owner = await signJwt(claimsFor(1, Number((await admin.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id),
     Math.floor(Date.now() / 1000), randomUUID()), KEY);
   const bill = Number((await (await rpc("open_bill", { p_request_key: randomUUID(), p_id_place: null, p_order_type: "takeaway" }, owner)).json()).id_reservation);
-  const product = Number((await admin.query("SELECT id FROM public.product WHERE id_business = 1 AND NOT is_deleted AND is_active ORDER BY id LIMIT 1")).rows[0].id);
+  // the seeded Burger (sql_test/01_two_businesses.sql), which has its price. Why not the first product: the dev database also
+  // keeps the products other work made, numbered from 1 and with no price (Basmati rice, PRICE_MISSING)
+  const product = 1001;
   const sent = await rpc("send_order", { p_request_key: randomUUID(), p_id_reservation: bill, p_lines: [{ id_product: product, quantity: 1 }] }, owner);
   assert.equal(sent.status, 200, await sent.clone().text());
   const cur = Number((await admin.query("SELECT id FROM public.currency WHERE id_business = 1 AND is_base")).rows[0].id);

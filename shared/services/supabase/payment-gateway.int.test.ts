@@ -6,7 +6,8 @@
 // What a real evening does: Adam saves ZainCash and Qi Card in Settings; Sara sits at table 7, pays with ZainCash, comes back
 // unpaid, then pays with Qi Card; every "Try again" gets only its own try back. What production refuses: a test account, saved,
 // checked or used (TEST_PAYMENTS_OFF, owner 2026-12-13). What fails unforeseen is written to the developer's log.
-// Skipped without the development cloud database, or where this machine cannot reach the providers (TESTS RUN ON ANY MACHINE).
+// Skipped without the development cloud database, or where this machine cannot reach the providers or they block it (TESTS RUN
+// ON ANY MACHINE).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { startDevCloud, cloudSkip, type DevCloud } from "./dev-cloud.int.ts";
@@ -32,9 +33,12 @@ const ADAM = 2, BURGER = 1001, TABLE = 7;   // sql_test/01_two_businesses.sql
 // the providers' published test logins (ZainCash's developer documentation, Qi Card's developers-gate sandbox)
 const ZAINCASH = { client_id: "758055f4a8044779a35f6ceb69f858b3" }, ZAINCASH_SECRET = "bibLCGTxVAig5To3OLLKPJQMlRR7Pefp";
 const QICARD = { terminal_id: "237984", username: "paymentgatewaytest" }, QICARD_SECRET = "WHaNFE5C3qlChqNbAzH4";
-const reaches = (url: string) => fetch(url, { method: "POST", signal: AbortSignal.timeout(8000) }).then(() => true, () => false);
+// reached: it answered, and not with its firewall's "Sorry, you have been blocked" page (403, a web page), which a machine's
+// address can get (ZainCash's, 2026-12-19); then every call from here is refused and none of these tests can be tried
+const reaches = (url: string) => fetch(url, { method: "POST", signal: AbortSignal.timeout(8000) })
+  .then((r) => !(r.status === 403 && (r.headers.get("content-type") ?? "").includes("text/html")), () => false);
 const reach = cloudSkip ? false : (await reaches(`${ZAINCASH_TEST_URL}/oauth2/token`)) && (await reaches(`${QICARD_TEST_URL}/payment`));
-const skip = cloudSkip || (reach ? false : "ZainCash's or Qi Card's test server cannot be reached from this machine");
+const skip = cloudSkip || (reach ? false : "ZainCash's or Qi Card's test server cannot be reached from this machine, or blocks it");
 const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
 
 let cloud: DevCloud, owner: SettingsDb, bills: BillsDb, sara: CustomerServices, ownerToken: string, saraToken: string;

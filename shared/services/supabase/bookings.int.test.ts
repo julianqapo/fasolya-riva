@@ -71,14 +71,14 @@ test("a booking: saved once for one request key, a name or a phone needed, chang
   await closeOpenBillAt(idPlace);   // they leave without ordering
 });
 
-test("a deposit bill opened by mistake stops the cancel until it is closed; a no-show leaves the people to come", { skip }, async () => {
+test("a deposit bill opened by mistake stops the cancel; closing it ends the booking; a no-show leaves the people to come", { skip }, async () => {
   const id = await bookings.create(newRequestKey(), input("Aram", 4));
   const bill = await bookings.depositBill(id);
   assert.equal(await bookings.depositBill(id), bill, "the same bill the second time");
   assert.equal(await code(bookings.cancel(id, "cancelled", "")), "BOOKING_BILL_OPEN");
   await bills.close(newRequestKey(), bill, { way: "none", refundIdCurrency: (await bills.floor()).base.id });
-  await bookings.cancel(id, "cancelled", "changed their plans");
-  assert.equal((await find(id))!.status, "cancelled");
+  // BOOKING ENDS WITH ITS BILL RULE (2026-12-10): its bill closed before its time, so the booking is cancelled with it
+  assert.equal((await find(id))!.status, "cancelled", "closing the deposit bill ended the booking");
   assert.equal(await code(bookings.cancel(id, "cancelled", "")), "BOOKING_NOT_PENDING");
 
   const dara = await bookings.create(newRequestKey(), input("Dara", 5));

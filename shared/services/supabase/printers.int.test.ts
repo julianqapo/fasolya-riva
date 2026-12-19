@@ -25,7 +25,9 @@ before(async () => {
   owner = supabasePrinters(await dev.owner(1), () => {});
   waiter = supabasePrinters(await dev.waiter("riva"), () => {});
   adam = supabasePrinters(await dev.owner(2), () => {});
-  kitchen = Number((await dev.admin.query("SELECT id FROM public.menu WHERE id_business = 1 AND NOT is_deleted ORDER BY id LIMIT 1")).rows[0].id);
+  // the seeded Kitchen (sql_test/01_two_businesses.sql). Why not the first section: the dev database also keeps the sections
+  // other work made, numbered from 1 (Pantry, made by an older inventory test, came first)
+  kitchen = Number((await dev.admin.query("SELECT id FROM public.menu WHERE id_business = 1 AND id = 1000 AND NOT is_deleted")).rows[0].id);
   const left = await mine();   // a run that stopped halfway left the printer: the owner forgets it first
   if (left) await owner.forget(left.id);
 });
