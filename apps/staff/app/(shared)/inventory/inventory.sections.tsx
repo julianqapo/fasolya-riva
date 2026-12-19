@@ -1,13 +1,13 @@
 // apps/staff/app/(shared)/inventory/inventory.sections.tsx — the Inventory page's parts, as designed in parked/apple-design/
-// (owner, 2026-11-27); each view arranges them: the filter, the search and Made batch in the top bar; the products as one
+// (owner, 2026-11-27); each view arranges them: the filter and the search in the top bar; the products as one
 // dense table (large screen: section, what is left with its bar, cost each, value, soonest expiry, Low or Out) or a
 // rounded list (tablet, phone), the count and the stock's value under them; and the chosen product on the right: Stock
-// out, Correct and Delete for the chosen batch (Correct and Delete only for a batch made here: a bought one is fixed on its
-// invoice, owner 2026-12-19), its batches (supplier, a bar of what is left) and the stock taken out. Every change opens a
-// window (inventory.windows.tsx). Props in, callbacks out; no data access.
+// out for the chosen batch and where it is corrected, returned or deleted (on its invoice, owner 2026-12-19), its batches
+// (supplier, a bar of what is left) and the stock taken out. Every change opens a window (inventory.windows.tsx). Props in,
+// callbacks out; no data access.
 import { businessZone, dateField } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { Boxes, ChevronLeft, ChevronRight, Plus, TriangleAlert } from "lucide-react";
+import { Boxes, ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
@@ -44,13 +44,6 @@ export function SearchField({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?
   return (
     <SharedSearch label={t("search")} value={s.search} onChange={s.setSearch} width={180} wide={wide} />
   );
-}
-
-/** Made batch: a batch made in-house (bought stock comes in on a supplier's invoice). Small in the top bar, or under the thumb. */
-export function ProduceButton({ t, s, touch, small = false }: Pick<P, "t" | "s" | "touch"> & { small?: boolean }) {
-  // small only under a pointer: on a touch screen it is the shared touch button (36px, its 48px touch that does not show)
-  return <Button touch={touch} className={small && !touch ? styles.small : undefined} data-help="produce" disabled={!s.current || !s.can.receive}
-    onClick={(e) => s.open({ kind: "produce" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("produce")}</Button>;
 }
 
 /** What is left as a short bar: green, orange when Low, empty when Out (always beside the number, never colour alone). */
@@ -198,12 +191,9 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
       <div className={styles.tools}>
         <Button touch={touch} className={styles.tool} data-help="batch-loss" disabled={!s.can.loss || !b0 || b0.left <= 0}
           onClick={(e) => b0 && s.open({ kind: "loss", batch: b0 }, e.currentTarget.getBoundingClientRect())}>{t("stock_out")}</Button>
-        <Button touch={touch} className={styles.tool} data-help="batch-correct" disabled={!s.can.receive || !b0 || b0.source === "purchase"}
-          onClick={(e) => b0 && s.open({ kind: "correct", batch: b0 }, e.currentTarget.getBoundingClientRect())}>{t("correct")}</Button>
-        <Button touch={touch} variant="quietDanger" className={styles.tool} data-help="batch-remove" disabled={!s.can.receive || !b0 || b0.source === "purchase" || b0.left < b0.quantity}
-          onClick={(e) => b0 && s.open({ kind: "remove", batch: b0 }, e.currentTarget.getBoundingClientRect())}>{t("delete")}</Button>
       </div>
-      {/* why Correct and Delete are faded for a bought batch, and where to go instead (owner, 2026-12-19) */}
+      {/* where a batch is corrected, returned or deleted: on its invoice (owner, 2026-12-19). A batch made here before 0371
+          (product_finish.source 'production') has no invoice, so the line stays away */}
       <Reveal show={b0?.source === "purchase"}>
         <p className={styles.hint}>{b0?.invoiceNumber && b0.supplier
           ? t("bought_fix_on_invoice", { n: formatNumber(b0.invoiceNumber, language), supplier: b0.supplier })

@@ -350,7 +350,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [create_invoice_with_stock](rpc/create_invoice_with_stock.sql) — [K] a supplier's whole paper in one go: the invoice and every line on it, known or new products, expiry, barcode; all or nothing (INVOICE LINES RULE, 0323)
 - [set_invoice_due_date](rpc/set_invoice_due_date.sql) — sets, moves or clears an invoice's due day; an unpaid invoice past it is overdue (0322)
 - [list_supplier_invoices](rpc/list_supplier_invoices.sql) — a supplier's invoices filtered (overdue, not paid, paid), sorted, counted and paged by the database, with what was bought, paid, owed and is overdue (TABLE READ RULE, 0322)
-- [receive_stock](rpc/receive_stock.sql) — [K] adds a stock batch, bought on an invoice or made in-house, at the total on the supplier's paper (BATCH TOTAL RULE)
+- [receive_stock](rpc/receive_stock.sql) — [K] adds a stock batch bought on an invoice, at the total on the supplier's paper (BATCH TOTAL RULE); never made here (BATCH_NEEDS_INVOICE, STOCK FROM AN INVOICE RULE, 0371)
 - [receive_stock_lines](rpc/receive_stock_lines.sql) — [K] more of a paper's lines on an invoice already open, all at once (INVOICE LINES RULE, 0323)
 - [correct_batch](rpc/correct_batch.sql) — fixes a batch's quantity or total and everything that came from it
 - [delete_unused_batch](rpc/delete_unused_batch.sql) — deletes a batch nothing was taken from
@@ -696,7 +696,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_reservation_order_cancel_ticket](triggers/fn_reservation_order_cancel_ticket.sql) — a dish cancelled after its ticket printed waits for a "cancelled" ticket, when its printers have the switch on (CANCEL TICKET RULE)
 - [fn_reservation_order_guard](triggers/fn_reservation_order_guard.sql) — no new line on a closed bill (except the kept part of a return), a ready line stays ready there, a new line needs an active product (DATABASE IS THE GATE RULE)
 - [fn_reservation_transaction_debt_customer_active](triggers/fn_reservation_transaction_debt_customer_active.sql) — a new debt only on an active customer (DATABASE IS THE GATE RULE)
-- [fn_product_finish_not_prepared](triggers/fn_product_finish_not_prepared.sql) — no stock for a dish cooked to order (DATABASE IS THE GATE RULE)
+- [fn_product_finish_not_prepared](triggers/fn_product_finish_not_prepared.sql) — no stock for a dish cooked to order (DATABASE IS THE GATE RULE), and no new batch without an invoice (BATCH_NEEDS_INVOICE, STOCK FROM AN INVOICE RULE, 0371)
 - [fn_booking_guard](triggers/fn_booking_guard.sql) — only a pending booking changes; no cancel while its deposit bill is open (DATABASE IS THE GATE RULE)
 - [fn_menu_guard](triggers/fn_menu_guard.sql) — a section has a name and is removed only when it holds no active product (NAME FILLED RULE, SECTION EMPTY RULE)
 - [fn_product_menu_guard](triggers/fn_product_menu_guard.sql) — a product has a name and is never put in a removed section (NAME FILLED RULE, SECTION EMPTY RULE)
@@ -1119,3 +1119,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0368_stock_left_from_product](migrations/0368_stock_left_from_product.sql) — both: list_stock reads what is left and Low from product.item_left again; its trigger keeps it equal to the batches' sum, so adding them up again (0362) was for nothing
 - [0369_sweep_gives_back_unasked](migrations/0369_sweep_gives_back_unasked.sql) — cloud: release_waiting_online_payments; the payment sweep gives back the tries its run never reached, so the next run asks them first (ONLINE PAYMENT GATEWAY RULE point 9)
 - [0370_payment_keeps_its_account](migrations/0370_payment_keeps_its_account.sql) — cloud: customer_online_payment keeps the account each try is paid into (gateway_settings, gateway_secret_id, gateway_is_test_mode; fn_online_payment_account); another account gets its own Vault secret (fn_payment_gateway_own_secret); the hour's block on another account (fn_payment_gateway_not_while_paying, 0359) removed
+- [0371_stock_only_from_an_invoice](migrations/0371_stock_only_from_an_invoice.sql) — both: no new batch is made here ('production'); receive_stock and the batch guard (fn_product_finish_not_prepared) refuse it with BATCH_NEEDS_INVOICE; older 'production' batches stay (STOCK FROM AN INVOICE RULE)

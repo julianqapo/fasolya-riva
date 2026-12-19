@@ -1,8 +1,9 @@
 // shared/services/inventory.ts — what the Inventory page needs from the database: the products kept in stock with what is
 // left (product.item_left), each one's batches (product_finish) and what left them other than by sale
 // (product_finish_movement), the batches' costs (read_costs, COST READ RULE), and the functions that change them
-// (receive_stock for a batch made in-house, record_damage, record_write_off, record_consumption,
-// record_return_to_supplier, cancel_movement, correct_batch, delete_unused_batch). The page knows only this interface;
+// (record_damage, record_write_off, record_consumption, record_return_to_supplier, cancel_movement, and the Supplier
+// page's correct_batch and delete_unused_batch). No batch is made here: stock comes in on a supplier's paper (STOCK FROM AN
+// INVOICE RULE, 0371). The page knows only this interface;
 // services.container.ts gives it the Supabase one.
 import type { Currency } from "./bills.ts";
 import type { Unit } from "./menu.ts";
@@ -28,8 +29,8 @@ export const pickedGone = (picked: number | null, rows: { id: number }[] | null)
   picked !== null && rows !== null && !rows.some((r) => r.id === picked);
 
 /** One batch: bought on an invoice (`invoiceNumber`: the number staff see, inv_num, never the row id; `supplier` its
- *  supplier's name) or made in-house. `totalCost` in its own currency (the invoice's, or the base for
- *  one made in-house) and `costBase` for one unit in the base currency: null when this login may not see costs. */
+ *  supplier's name), or made in-house before 0371 ('production'). `totalCost` in its own currency (the invoice's, or the
+ *  base for one made in-house) and `costBase` for one unit in the base currency: null when this login may not see costs. */
 export type Batch = { id: number; source: "purchase" | "production"; idInvoice: number | null; invoiceNumber: number | null; supplier: string | null; currency: Currency; quantity: number;
   left: number; totalCost: number | null; costBase: number | null; expiry: string | null;
   /** Past its expiry date, in the business's own day. */
@@ -68,8 +69,6 @@ export interface InventoryDb {
   /** The product's newest batches and stock outs, as many as `want` asks (50 of each when left out), and how many of each
    *  there are (list_stock_outs). Errors: NOT_FOUND (a product not in this business). */
   product(idProduct: number, want?: DetailWant): Promise<ProductDetail>;
-  /** A batch made in-house, its total in the base currency. Errors: PRODUCT_IS_PREPARED, NEGATIVE_VALUE, NOT_FOUND. */
-  produce(requestKey: string, idProduct: number, quantity: number, totalCost: number, expiry: string | null): Promise<void>;
   /** The number at which it is Low, or null for no warning (set_low_stock_limit, 0353). Sent again it changes nothing, so it
    *  needs no request key. Errors: NEGATIVE_VALUE, QUANTITY_DECIMALS, NUMBER_TOO_BIG, NOT_FOUND, NO_PERMISSION. */
   setLowLimit(idProduct: number, limit: number | null): Promise<void>;

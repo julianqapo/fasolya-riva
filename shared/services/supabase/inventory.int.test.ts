@@ -1,26 +1,36 @@
 // shared/services/supabase/inventory.int.test.ts — the Inventory service on real rows (NO DUMMY DATA RULE): Riva's owner adds
-// a product kept in stock on the development copy of the cloud database, makes a batch of it in-house, records a loss and
-// cancels it, the waiter sells some on a takeaway, and the owner corrects the batch, as a real day goes; the database's
-// stock answers. Each run makes its own section and product, and at the end the owner writes off what is left and removes
-// them. The last test records a loss on the development shop PC too, where every call reaches the database as the staff
+// a product kept in stock on the development copy of the cloud database, buys a batch of it on a supplier's paper (the only
+// way stock comes in: STOCK FROM AN INVOICE RULE, 0371), records a loss and cancels it, the waiter sells some on a takeaway,
+// and the owner corrects the batch, as a real day goes; the database's stock answers. Each run makes its own section and
+// product, and at the end the owner writes off what is left, removes them and writes off what the papers still owe. The last test records a loss on the development shop PC too, where every call reaches the database as the staff
 // login (shop-pc/server/README.md). Skipped without the development databases.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { startDevCloud, cloudSkip as skip, type DevCloud } from "./dev-cloud.int.ts";
-import { boughtProduct } from "./bought-product.int.ts";
+import { boughtMore, boughtProduct } from "./bought-product.int.ts";
 import { startDevServer, devSkip } from "./dev-server.int.ts";
 import { supabaseInventory } from "./inventory.ts";
 import { supabaseMenu } from "./menu.ts";
 import { supabaseBills } from "./bills.ts";
+import { supabaseSuppliers } from "./suppliers.ts";
+import { invoiceLeft } from "../suppliers.ts";
 import { newRequestKey } from "../request-key.ts";
 import { errorCode } from "../errors.ts";
 import type { InventoryDb, StockQuery } from "../inventory.ts";
 import type { MenuDb } from "../menu.ts";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
 const stamp = Date.now(), name = `Rice ${stamp}`;
-let dev: DevCloud, owner: InventoryDb, waiter: InventoryDb, adam: InventoryDb, menu: MenuDb;
+let dev: DevCloud, client: SupabaseClient, owner: InventoryDb, waiter: InventoryDb, adam: InventoryDb, menu: MenuDb;
 let section = 0, rice = 0, batch = 0;
+const papers: number[] = [];   // the papers this run bought on, settled at the end
+/** More rice bought on a new paper, as the Supplier page does. Returns the batch. */
+const buy = async (quantity: number, total: number, expiry: string | null = null) => {
+  const got = await boughtMore(client, rice, quantity, total, expiry);
+  papers.push(got.invoice);
+  return got.batch;
+};
 const q = (search: string, more: Partial<StockQuery> = {}): StockQuery =>
   ({ filter: "all", search, sort: "name", descending: false, language: "en", offset: 0, ...more });
 const left = async () => (await owner.product(rice)).batches.find((b) => b.id === batch)!.left;
@@ -40,7 +50,7 @@ async function clear(idMenu: number) {
 before(async () => {
   if (skip) return;
   dev = await startDevCloud();
-  const o = await dev.owner(1);
+  const o = client = await dev.owner(1);
   owner = supabaseInventory(o, () => {});
   menu = supabaseMenu(o, () => {});
   waiter = supabaseInventory(await dev.waiter("riva"), () => {});
@@ -53,21 +63,25 @@ before(async () => {
 });
 after(async () => {
   if (skip) return;
-  try { if (section) await clear(section); } finally { await dev.close(); }
+  try {
+    if (section) await clear(section);
+    // what a paper still owes is written off, so the test supplier owes nothing after the run
+    const suppliers = supabaseSuppliers(client, () => {});
+    for (const id of papers) {
+      const d = (await suppliers.invoice(id)).invoice;
+      if (invoiceLeft(d) > 0) await suppliers.pay(newRequestKey(), id, "write_off", invoiceLeft(d), d.currency.id, null, "test day ends");
+    }
+  } finally { await dev.close(); }
 });
 
-test("a batch made in-house: once per key, never for a kitchen dish, never 0; it shows in the table with its cost", { skip }, async () => {
-  const key = newRequestKey();
-  await owner.produce(key, rice, 20, 30000, "2027-01-31");
-  await owner.produce(key, rice, 20, 30000, "2027-01-31");   // a Try again
+test("a batch bought on a paper shows in the table with its cost and its paper", { skip }, async () => {
+  batch = await buy(20, 30000, "2027-01-31");
   const { batches } = await owner.product(rice);
   assert.equal(batches.length, 1);
-  batch = batches[0].id;
-  assert.deepEqual([batches[0].source, batches[0].quantity, batches[0].left, batches[0].totalCost, batches[0].costBase, batches[0].invoiceNumber],
-    ["production", 20, 20, 30000, 1500, null]);
-  assert.equal(await code(owner.produce(newRequestKey(), rice, 0, 100, null)), "NEGATIVE_VALUE");
-  const dish = (await menu.load()).products.find((p) => p.isPrepared)!;
-  assert.equal(await code(owner.produce(newRequestKey(), dish.id, 1, 100, null)), "PRODUCT_IS_PREPARED");
+  assert.equal(batches[0].id, batch);
+  assert.deepEqual([batches[0].source, batches[0].quantity, batches[0].left, batches[0].totalCost, batches[0].costBase, batches[0].supplier],
+    ["purchase", 20, 20, 30000, 1500, "Paper test supplier"]);
+  assert.ok(batches[0].invoiceNumber !== null, "the paper's number, for the line under Stock out");
   const page = await owner.list(q(name));
   assert.equal(page.total, 1);
   assert.deepEqual([page.rows[0].left, page.rows[0].batches, page.rows[0].expiry, page.rows[0].costEach, page.rows[0].value, page.rows[0].share],
@@ -82,7 +96,6 @@ test("a loss takes units from the batch staff chose, never more than it holds, o
   assert.equal(await left(), 18.5);
   assert.equal(await code(owner.loss(newRequestKey(), "write_off", batch, 100, null)), "INSUFFICIENT_STOCK");
   assert.equal(await code(owner.loss(newRequestKey(), "consumed", batch, 0, null)), "NEGATIVE_VALUE");
-  assert.equal(await code(owner.loss(newRequestKey(), "returned_to_supplier", batch, 1, null)), "INVALID_VALUE", "made in-house: no supplier to return to");
   const m = (await owner.product(rice)).movements.find((x) => x.type === "damaged")!;
   assert.deepEqual([m.quantity, m.note, m.cancelled], [1.5, "Bag torn", false]);
   const cancelKey = newRequestKey();
@@ -116,11 +129,10 @@ test("a sale takes stock and is cancelled only on its bill; a correction never g
   await owner.correct(batch, 25, 37500, "five more on the paper");
   assert.equal(await left(), 23);
   assert.equal(await code(owner.removeBatch(batch)), "BATCH_HAS_MOVEMENTS");
-  await owner.produce(newRequestKey(), rice, 5, 7500, null);
-  const fresh = (await owner.product(rice)).batches.find((b) => b.id !== batch)!;
-  await owner.removeBatch(fresh.id);
+  const fresh = await buy(5, 7500);
+  await owner.removeBatch(fresh);
   assert.deepEqual((await owner.product(rice)).batches.map((b) => b.id), [batch]);
-  assert.equal(await code(owner.removeBatch(fresh.id)), "NOT_FOUND", "a second tap on Remove");
+  assert.equal(await code(owner.removeBatch(fresh)), "NOT_FOUND", "a second tap on Delete");
 });
 
 test("the table: sorted, filtered and counted by the database; costs only for a login that may see them", { skip }, async () => {
@@ -142,7 +154,7 @@ test("the table: sorted, filtered and counted by the database; costs only for a 
 test("a product's batches and stock outs come 50 at a time, newest first, each once, with how many there are", { skip }, async () => {
   // a cook records 55 small bags used, one at a time, as a real kitchen does over weeks (2026-12-11: all at once, 3,000 never came)
   for (let i = 0; i < 55; i++) await owner.loss(newRequestKey(), "consumed", batch, 0.1, null);
-  await owner.produce(newRequestKey(), rice, 2, 3000, null);
+  await buy(2, 3000);
   const first = await owner.product(rice);
   assert.equal(first.movements.length, 50, "50 at first");
   assert.equal(first.movementTotal, 56, "the 55 bags and the damaged bag, counted by the database");

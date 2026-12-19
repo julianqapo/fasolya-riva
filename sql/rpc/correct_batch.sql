@@ -15,7 +15,7 @@
 --            its invoice's total not lowered below what is paid on it (OVERPAY, by the table: INVOICE PAID ABOVE TOTAL
 --            RULE, 0254). A total that goes up is saved even on an invoice paid above it (0341). Why: paid in advance,
 --            500,000 on 100 crates of 400,000, the fix to 110 crates (440,000) was refused as "paid too much".
--- CALLED BY: a supplier's page, on an invoice's line (a bought batch), and Inventory (a batch made here) (owner, 2026-12-19)
+-- CALLED BY: a supplier's page, on an invoice's line (owner, 2026-12-19); since 0371 every new batch is bought (STOCK FROM AN INVOICE RULE)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Not keyed: running it twice with the same values changes nothing more.
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, NEGATIVE_VALUE, BATCH_TOO_SMALL, BATCH_BUSY, OVERPAY, QUANTITY_DECIMALS,

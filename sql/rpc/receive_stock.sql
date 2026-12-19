@@ -2,9 +2,10 @@
 --   p_id_invoice bigint DEFAULT NULL, p_expiry_date date DEFAULT NULL) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
--- PURPOSE:   Adds one stock batch: bought on a supplier invoice ('purchase', total in the invoice's currency) or
---            made in-house ('production', total in base). The batch is saved at the total typed from the supplier's
---            paper; its cost of one unit is derived (BATCH TOTAL RULE). Stock and the invoice's totals follow by trigger.
+-- PURPOSE:   Adds one stock batch bought on a supplier invoice ('purchase', total in the invoice's currency). 'production'
+--            (made in-house) is refused since 0371 (STOCK FROM AN INVOICE RULE, owner 2026-12-19): what the shop makes is a
+--            prepared product with no stock. The batch is saved at the total typed from the supplier's paper; its cost of
+--            one unit is derived (BATCH TOTAL RULE). Stock and the invoice's totals follow by trigger.
 -- INPUTS:    p_request_key; the product; how many (in its unit); p_total_cost, what the supplier charged for the whole batch,
 --            as on the paper (only the user knows it, MINIMUM INPUT RULE); purchase or production; the invoice (purchase
 --            only); the expiry date
@@ -13,11 +14,12 @@
 -- LOCKS:     business lock and staff row, request_key; the product FOR UPDATE, then the invoice FOR UPDATE (by trigger)
 -- CHECKS:    permission 'receive_stock'; product in this business, not removed (NOT_FOUND), not made in the kitchen
 --            (PRODUCT_IS_PREPARED); quantity > 0 and total >= 0 (NEGATIVE_VALUE); an invoice of this business for a
---            purchase and none for production (INVALID_VALUE, NOT_FOUND)
--- CALLED BY: stock page
+--            purchase and none for production (INVALID_VALUE, NOT_FOUND); never 'production' (BATCH_NEEDS_INVOICE, 0371)
+-- CALLED BY: no screen since 0371: Inventory's Made batch is gone, and a supplier's paper uses receive_stock_lines and
+--            create_invoice_with_stock (fn_receive_lines)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, PRODUCT_IS_PREPARED, NEGATIVE_VALUE, INVALID_VALUE,
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, PRODUCT_IS_PREPARED, BATCH_NEEDS_INVOICE, NEGATIVE_VALUE, INVALID_VALUE,
 --            QUANTITY_DECIMALS, NUMBER_TOO_BIG (the quantity, the total or the cost of one: NUMBER LIMIT RULE, 0144), SUPPLIER_REMOVED (an invoice of a removed supplier, by the table: 0259), AMOUNT_DECIMALS (fn_check_amount)
 
 CREATE FUNCTION public.receive_stock(p_request_key uuid, p_id_product bigint, p_quantity numeric, p_total_cost numeric, p_source public.batch_source,
@@ -46,6 +48,9 @@ BEGIN
   END IF;
   PERFORM public.fn_check_quantity(p_quantity, 'product', p_id_product);   -- NUMBER LIMIT RULE (0144)
   PERFORM public.fn_check_amount(p_total_cost, 'product', p_id_product);
+  IF p_source = 'production' THEN   -- STOCK FROM AN INVOICE RULE (0371); trg_product_finish_not_prepared is the backstop
+    PERFORM public.fn_raise('BATCH_NEEDS_INVOICE', 'stock comes in only on a supplier''s invoice', 'product', p_id_product);
+  END IF;
   IF p_source IS NULL OR (p_source = 'purchase') <> (p_id_invoice IS NOT NULL) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a purchase needs its invoice; in-house production has none', 'product', p_id_product);
   END IF;

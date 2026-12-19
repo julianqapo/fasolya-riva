@@ -905,8 +905,9 @@ WRITE-FLOW RULE:
                                 is never an input (EXCHANGE RATE RULE). What each row settles
                                 is counted in the invoice's currency (INVOICE SETTLEMENT RULE).
     receive_stock(id_product, quantity, total_cost, source, id_invoice, expiry_date)
-                              → insert one product_finish batch: source 'purchase' (on that
-                                invoice) or 'production' (made in-house, no invoice), at the
+                              → insert one product_finish batch: source 'purchase', on that
+                                invoice ('production' is refused with BATCH_NEEDS_INVOICE since
+                                0371: STOCK FROM AN INVOICE RULE), at the
                                 total typed from the supplier's paper. Stock and invoice totals
                                 update through the existing triggers. Refused with
                                 NEGATIVE_VALUE, nothing saved, if the total is below 0
@@ -2573,6 +2574,17 @@ stock. update_product keeps its p_is_prepared input, and a kind still changes on
 or a sale (PRODUCT_LOCKED).
   Why: the switch on the Menu had one right answer. Example: a burger added with the switch left on "bought" has no stock,
   so the Bill would refuse every burger.
+
+STOCK FROM AN INVOICE RULE (owner's decision, 2026-12-19, 0371): stock comes in only on a supplier's invoice. No new batch
+is 'production' (made here, no invoice): receive_stock refuses it, and the batch table's guard (trg_product_finish_not_prepared)
+refuses the same row written straight into the table, both with BATCH_NEEDS_INVOICE. A batch is corrected, returned or
+deleted on its invoice, on the Supplier page; Inventory only takes stock out (damaged, expired, used) and cancels that.
+Batches saved as 'production' before 0371 stay and keep working (sold, taken out, recounted); a sync push and the first
+copy of a business skip the guard, so a shop PC's older rows still reach the cloud.
+  Why: what the business makes is a prepared product, with a kitchen cost and no stock (MENU MAKES PREPARED RULE,
+  PRODUCT_IS_PREPARED), so a batch made here could only add stock to a bought product. Example: Inventory's Made batch put
+  10 kg "made here" on Basmati rice (product.is_prepared false, product_finish.source 'production'), stock no invoice ever
+  bought, at a cost no supplier was paid.
 
 ADVANCED REPORTS RULE (owner's decision, 2026-12-15, 0355): the Insights page (the stock forecast, where to buy each
 product, the waste, each item's profit, the busy hours) is read by the owner and by staff with the advanced_reports
@@ -6254,14 +6266,15 @@ All four can be shown together, e.g. on a table card:
 #############################################################################
 Every batch is either:
   'purchase'   → bought from a supplier, must have id_invoice
-  'production' → made in-house via product_prep, id_invoice is NULL
+  'production' → made in-house, id_invoice is NULL: only batches saved before 0371; no new one is made
+                 (STOCK FROM AN INVOICE RULE)
 
 FEFO/FIFO ignores source — it only cares about expiry_date then created_at.
 
 Cost comparison:
   - Suppliers: filter source='purchase', group by id_supplier via invoice.
-  - Buy vs make: compare avg(cost) WHERE source='purchase'
-                 vs avg(cost) WHERE source='production' for the same product.
+  (Replaced 2026-12-19: "Buy vs make", the cost of 'purchase' batches against 'production' ones; no batch is made any
+  more, and what the kitchen makes has its cost in product_prep.)
 #############################################################################
 
 

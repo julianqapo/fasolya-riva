@@ -10,11 +10,11 @@ CREATE FUNCTION pg_temp.row(n text) RETURNS jsonb LANGUAGE sql AS $f$
 SELECT pg_temp.prod('Flour') AS flour, pg_temp.prod('Napkin') AS napkin, pg_temp.prod('Sugar') AS sugar \gset
 
 -- UC01 50,000 g for 18: 0.00036 a gram, worth 18
-SELECT (atk.val(atk.owner(901), format($$SELECT public.receive_stock(gen_random_uuid(), %s, 50000, 18, 'production')$$, :flour)) ->> 'id_product_finish')::bigint AS b1 \gset
+SELECT (atk.val(atk.owner(901), format($$SELECT public.receive_stock(gen_random_uuid(), %s, 50000, 18, 'purchase', 5000)$$, :flour)) ->> 'id_product_finish')::bigint AS b1 \gset
 SELECT is((SELECT trim_scale(cost) || '/' || trim_scale(cost_base) FROM public.product_finish WHERE id_business = 901 AND id = :b1), '0.00036/0.00036', 'UC01 one gram costs 0.00036');
 SELECT is((pg_temp.row('Flour') ->> 'value')::numeric || '/' || trim_scale((pg_temp.row('Flour') ->> 'cost_each')::numeric), '18.000/0.00036', 'UC01 Inventory: worth 18, 0.00036 a gram');
 -- UC02 10,000 napkins for 5: worth 5, never 10
-SELECT atk.allowed(atk.owner(901), format($$SELECT public.receive_stock(gen_random_uuid(), %s, 10000, 5, 'production')$$, :napkin), 'UC02 setup: 10,000 napkins for 5');
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.receive_stock(gen_random_uuid(), %s, 10000, 5, 'purchase', 5000)$$, :napkin), 'UC02 setup: 10,000 napkins for 5');
 SELECT is((pg_temp.row('Napkin') ->> 'value')::numeric, 5.000, 'UC02 worth 5');
 -- UC03 a sale of 10,000 g at 0.001 each costs 3.6, so its profit is 6.4
 SELECT atk.allowed(atk.owner(901), format('SELECT public.set_product_price(%s, 0.001)', :flour), 'UC03 setup: sold at 0.001 a gram');
@@ -33,7 +33,7 @@ SELECT is((SELECT trim_scale(total) || '/' || trim_scale(total_base) FROM public
 SELECT atk.allowed(atk.owner(901), format('SELECT public.record_return_to_supplier(gen_random_uuid(), %s, 10000)', :b2), 'UC05 allowed: 10,000 g back');
 SELECT is((SELECT trim_scale(total) || '/' || trim_scale(total_base) FROM public.invoice WHERE id_business = 901 AND id = :inv), '14.4/18864', 'UC05 the invoice went down by a fifth');
 -- UC06 a typed amount still has at most 3 decimals, and a total is kept with 3
-SELECT atk.refused(atk.owner(901), format($$SELECT public.receive_stock(gen_random_uuid(), %s, 10, 0.0005, 'production')$$, :sugar), 'AMOUNT_DECIMALS', 'UC06 a total of 0.0005 typed');
+SELECT atk.refused(atk.owner(901), format($$SELECT public.receive_stock(gen_random_uuid(), %s, 10, 0.0005, 'purchase', 5000)$$, :sugar), 'AMOUNT_DECIMALS', 'UC06 a total of 0.0005 typed');
 SELECT atk.refused(atk.owner(901), format('SELECT public.set_product_price(%s, 0.0005)', :sugar), 'AMOUNT_DECIMALS', 'UC06 a price of 0.0005 typed');
 -- UC07 catalog guard: only the cost of one unit has 6 decimals; every other money column stays numeric(19,3)
 SELECT is((SELECT string_agg(c.relname || '.' || a.attname, ', ' ORDER BY c.relname, a.attname) FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid

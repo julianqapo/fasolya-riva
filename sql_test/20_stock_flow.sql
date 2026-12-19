@@ -29,8 +29,9 @@ SELECT public.cancel_movement(:mv);
 SELECT test.expect_error($$SELECT public.cancel_movement($$ || :mv || $$)$$, 'ALREADY_CANCELLED');
 SELECT test.eq((SELECT item_left FROM public.product_finish WHERE id_business = 1 AND id = :batch), 20.000, '24 − 4 returned = 20');
 -- other attacks
-SELECT test.expect_error($$SELECT public.receive_stock(gen_random_uuid(), 1001, 5, 100, 'production')$$, 'PRODUCT_IS_PREPARED');
-SELECT test.expect_error($$SELECT public.receive_stock(gen_random_uuid(), 1000, 5, -100, 'production')$$, 'NEGATIVE_VALUE');
+SELECT test.expect_error($$SELECT public.receive_stock(gen_random_uuid(), 1001, 5, 100, 'purchase', 1000)$$, 'PRODUCT_IS_PREPARED');
+SELECT test.expect_error($$SELECT public.receive_stock(gen_random_uuid(), 1000, 5, -100, 'purchase', 1000)$$, 'NEGATIVE_VALUE');
+SELECT test.expect_error($$SELECT public.receive_stock(gen_random_uuid(), 1000, 5, 100, 'production')$$, 'BATCH_NEEDS_INVOICE');
 SELECT test.expect_error($$SELECT public.correct_batch($$ || :batch || $$, 3, 2250)$$, 'BATCH_TOO_SMALL');
 SELECT test.expect_error($$SELECT public.delete_unused_batch($$ || :batch || $$)$$, 'BATCH_HAS_MOVEMENTS');
 -- "3 cartons for 10,000" on the paper: the invoice is 10,000 and paying exactly that goes through (before 0087: 9,999, OVERPAY)
@@ -40,10 +41,12 @@ SELECT test.eq((SELECT final_total FROM public.invoice WHERE id_business = 1 AND
 SELECT public.record_invoice_payment(gen_random_uuid(), :inv3, 'payment', 10000, 1000, 'card');
 SELECT test.eq((SELECT is_paid FROM public.invoice WHERE id_business = 1 AND id = :inv3), true, 'paid exactly, nothing left owed');
 -- list_stock: the Inventory table, sorted, counted and paged by the database (TABLE READ RULE, 0124)
--- 55 more stock products, each with its own amount and cost, so a sort and a second page really have rows to order
+-- 55 more stock products, each with its own amount and cost, so a sort and a second page really have rows to order,
+-- bought on one paper of their own (STOCK FROM AN INVOICE RULE, 0371)
+SELECT (public.create_invoice(gen_random_uuid(), 1000, 1000) ->> 'id_invoice')::bigint AS inv_ls \gset
 SELECT count(public.receive_stock(gen_random_uuid(),
          test.bought(1000, jsonb_build_object('en', 'Item ' || lpad(i::text, 2, '0'), 'ar', 'صنف ' || i, 'syr', '-', 'ku', '-'), 'kg'),
-         (i % 7) + 1, ((i * 37) % 50 + 1) * 1000, 'production'))
+         (i % 7) + 1, ((i * 37) % 50 + 1) * 1000, 'purchase', :inv_ls))
   FROM generate_series(1, 55) i;
 SELECT public.list_stock('all', '', 'name', false, 'en', 0) AS ls \gset
 SELECT test.eq((:'ls'::jsonb ->> 'total')::numeric, (SELECT count(*) FROM public.product WHERE id_business = 1 AND NOT is_prepared AND NOT is_deleted),
@@ -143,7 +146,7 @@ SELECT test.eq((SELECT count(*) FROM jsonb_array_elements(:'so'::jsonb -> 'rows'
   'no sale and no row that cancels one is listed');
 -- 55 bags of flour used one at a time: two pages, newest first, each bag once
 SELECT test.bought(1000, '{"en": "Flour", "ar": "طحين", "syr": "-", "ku": "-"}'::jsonb, 'kg') AS flour \gset
-SELECT (public.receive_stock(gen_random_uuid(), :flour, 100, 50000, 'production') ->> 'id_product_finish')::bigint AS fb \gset
+SELECT (public.receive_stock(gen_random_uuid(), :flour, 100, 50000, 'purchase', :inv_ls) ->> 'id_product_finish')::bigint AS fb \gset
 SELECT count(public.record_consumption(gen_random_uuid(), :fb, 1)) FROM generate_series(1, 55);
 SELECT public.list_stock_outs(:flour, 0) AS so2 \gset
 SELECT test.eq((:'so2'::jsonb ->> 'total')::numeric, 55::numeric, 'every bag used is counted');

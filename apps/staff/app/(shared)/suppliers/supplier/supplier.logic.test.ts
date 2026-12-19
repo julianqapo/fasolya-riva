@@ -64,13 +64,15 @@ const shared = JSON.parse(readFileSync(join(root, "shared/ui/i18n/en.json"), "ut
 const own = JSON.parse(readFileSync(join(import.meta.dirname, "i18n", "en.json"), "utf8"));
 
 // CLEAR ERRORS: every code a database function of this page raises has words, the page's own or the shared ones.
-// BILL_CLOSED is raised by set_discount and remove_discount only for a bill, never an invoice.
+// BILL_CLOSED is raised by set_discount and remove_discount only for a bill, never an invoice. BATCH_NEEDS_INVOICE only for a
+// batch made here (STOCK FROM AN INVOICE RULE, 0371): every receive_stock this page sends is 'purchase', on its invoice.
+const NOT_HERE = new Set(["BILL_CLOSED", "BATCH_NEEDS_INVOICE"]);
 test("every code the Suppliers functions raise has its own words", () => {
   const service = readFileSync(join(root, "shared/services/supabase/suppliers.ts"), "utf8");
   const fns = [...service.matchAll(/call(?:<[^(]*?>)?\(\s*"([a-z_0-9]+)"/gs)].map((m) => m[1]);
   assert.ok(fns.includes("set_invoice_due_date") && fns.includes("list_supplier_invoices"), "the functions are found");
   const missing = fns.flatMap((fn) => [...readFileSync(join(root, `sql/rpc/${fn}.sql`), "utf8").matchAll(/fn_raise\('([A-Z_]+)'/g)]
-    .map((m) => m[1]).filter((c) => c !== "BILL_CLOSED" && !known.has(c) && !(`error.${c}` in shared)).map((c) => `${fn}: ${c}`));
+    .map((m) => m[1]).filter((c) => !NOT_HERE.has(c) && !known.has(c) && !(`error.${c}` in shared)).map((c) => `${fn}: ${c}`));
   assert.deepEqual([...new Set(missing)], []);
   for (const c of known) assert.ok(`error.${c}` in own || `error.${c}` in shared, `${c} has words`);
 });
@@ -121,7 +123,8 @@ test("every code an invoice line's stock functions and the batch tables answer h
     "HYBRID_READ_ONLY",                     // a hybrid business's cloud address is view only: the save buttons are the shared Button, disabled there
     "BATCH_LOCKED",                         // only correct_batch changes a line's quantity or total, and it opens that lock for itself
     "APPEND_ONLY",                          // nothing here changes or deletes a return: a cancel adds a reversal row
-    "BILL_CLOSED"]);                        // a line here is never on a bill
+    "BILL_CLOSED",                          // a line here is never on a bill
+    "BATCH_NEEDS_INVOICE"]);                // only a new batch with no invoice meets it; a line here is on its invoice (0371)
   const codes = new Set([...["correct_batch", "record_return_to_supplier", "delete_unused_batch", "cancel_movement"].flatMap((f) => raised(f)),
     ...rules.flatMap((r) => raised(r))]);
   assert.deepEqual([...codes].filter((c) => !notHere.has(c) && !known.has(c) && !(`error.${c}` in shared)), []);

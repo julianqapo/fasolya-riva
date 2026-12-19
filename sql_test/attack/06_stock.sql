@@ -26,12 +26,14 @@ SELECT atk.refused(atk.owner(902), f, 'INSUFFICIENT_STOCK', 'H03 ' || split_part
   'SELECT public.record_consumption(gen_random_uuid(), 5000, 7)', 'SELECT public.record_return_to_supplier(gen_random_uuid(), 5000, 7)']) f;
 SELECT atk.refused(atk.owner(902), 'SELECT public.record_damage(gen_random_uuid(), 5001, 1)', 'INSUFFICIENT_STOCK', 'H03 damage 1 from an empty batch');
 
--- H04: a batch made in house goes back to no supplier
-SELECT (atk.val(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 4, 600, 'production', NULL)$$) ->> 'id_product_finish') AS prod_batch \gset
-SELECT ok(atk.run(atk.owner(902), format('SELECT public.record_return_to_supplier(gen_random_uuid(), %s, 1)', :prod_batch)) <> 'ok',
-  'H04 return a production batch to a supplier');
+-- H04: stock comes in only on a supplier's invoice (STOCK FROM AN INVOICE RULE, 0371): never "made here"
+SELECT atk.refused(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 4, 600, 'production', NULL)$$, 'BATCH_NEEDS_INVOICE',
+  'H04 a batch made here, by the owner');
+SELECT atk.refused(atk.staff(902, 5003), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 4, 600, 'production', NULL)$$, 'BATCH_NEEDS_INVOICE',
+  'H04 a batch made here, by staff who receive stock');
 SELECT ok(atk.run(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 1, 600, 'purchase', NULL)$$) <> 'ok',
   'H04 a purchase without its invoice');
+SELECT (atk.val(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 4, 600, 'purchase', 5000)$$) ->> 'id_product_finish') AS new_batch \gset
 
 -- H05: undo a movement once; never undo a sale through the stock screen
 SELECT (atk.val(atk.owner(902), 'SELECT public.record_damage(gen_random_uuid(), 5000, 1)') ->> 'id') AS dmg \gset
@@ -55,10 +57,10 @@ SELECT is((SELECT count(*) FROM public.reservation_order o WHERE o.id_business =
 
 -- H07: a batch something left cannot be deleted
 SELECT atk.refused(atk.owner(902), 'SELECT public.delete_unused_batch(5000)', 'BATCH_HAS_MOVEMENTS', 'H07 delete a batch with movements');
-SELECT atk.allowed(atk.owner(902), format('SELECT public.delete_unused_batch(%s)', :prod_batch), 'H07 allowed: delete the untouched production batch');
+SELECT atk.allowed(atk.owner(902), format('SELECT public.delete_unused_batch(%s)', :new_batch), 'H07 allowed: delete the untouched batch');
 
 -- H08: receiving stock on a dish, or at a negative cost
-SELECT atk.refused(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5001, 1, 100, 'production', NULL)$$, 'PRODUCT_IS_PREPARED', 'H08 stock for a dish');
+SELECT atk.refused(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5001, 1, 100, 'purchase', 5000)$$, 'PRODUCT_IS_PREPARED', 'H08 stock for a dish');
 SELECT ok(atk.run(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 1, -1, 'purchase', 5000)$$) <> 'ok', 'H08 a negative cost');
 
 -- H09: a line cancelled once; its stock comes back once
@@ -86,8 +88,8 @@ SELECT is((SELECT trim_scale(total_cost) || '/' || trim_scale(cost) || '/' || tr
 SELECT atk.allowed(atk.owner(902), format($$SELECT public.record_invoice_payment(gen_random_uuid(), %s, 'payment', 10000, 5000, 'cash')$$, :h11inv),
   'H11 allowed: paying the supplier the 10,000 on the paper');
 SELECT is((SELECT is_paid FROM public.invoice WHERE id_business = 902 AND id = :h11inv), true, 'H11 the invoice is paid, nothing left owed');
-SELECT atk.refused(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 3, -1, 'production', NULL)$$, 'NEGATIVE_VALUE', 'H11 a negative total');
-SELECT atk.refused(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 3, NULL, 'production', NULL)$$, 'NEGATIVE_VALUE', 'H11 no total');
+SELECT atk.refused(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 3, -1, 'purchase', 5000)$$, 'NEGATIVE_VALUE', 'H11 a negative total');
+SELECT atk.refused(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 3, NULL, 'purchase', 5000)$$, 'NEGATIVE_VALUE', 'H11 no total');
 SELECT atk.refused(atk.owner(902), format('SELECT public.correct_batch(%s, 3, -1, %L)', :h11b, 'x'), 'NEGATIVE_VALUE', 'H11 a correction to a negative total');
 SELECT atk.refused(atk.owner(901), format('SELECT public.correct_batch(%s, 3, 9000, %L)', :h11b, 'x'), 'NOT_FOUND', 'H11 another business corrects the batch');
 -- a return takes its share of the total off: 1 of 3 → 3,333.333; the last 2 → 6,666.667, so all 3 come off as exactly 10,000.
@@ -117,8 +119,8 @@ UPDATE public.product_finish SET cost = 1, cost_base = 1 WHERE id_business = 902
 SELECT is((SELECT trim_scale(cost) || '/' || trim_scale(cost_base) FROM public.product_finish WHERE id_business = 902 AND id = :h11ub), '3/3930',
   'H11 a cost of one written straight into the table is put back from the total');
 SET LOCAL app.correct_batch = 'off';
-SELECT throws_ok($$INSERT INTO public.product_finish (id_business, id_product, source, quantity, total_cost, cost, cost_base, item_left)
-                   VALUES (902, 5000, 'production', 2, -5, 0, 0, 0)$$, '23514', NULL, 'H11 a negative total written straight into the table');
+SELECT throws_ok($$INSERT INTO public.product_finish (id_business, id_product, source, id_invoice, quantity, total_cost, cost, cost_base, item_left)
+                   VALUES (902, 5000, 'purchase', 5000, 2, -5, 0, 0, 0)$$, '23514', NULL, 'H11 a negative total written straight into the table');
 SELECT is(atk.run(atk.owner(902), format('UPDATE public.product_finish SET total_cost = 1 WHERE id_business = 902 AND id = %s', :h11ub)), '42501',
   'H11 a login cannot change a batch''s total itself');
 

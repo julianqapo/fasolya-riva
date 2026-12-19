@@ -8,7 +8,7 @@
 -- TABLES:    product_finish (delete), product_finish_movement (read), log
 -- LOCKS:     business lock and staff row; the product FOR UPDATE, then the batch FOR UPDATE
 -- CHECKS:    permission 'receive_stock'; batch in this business (NOT_FOUND); no movement (BATCH_HAS_MOVEMENTS, checked before the delete, 0363; the table trigger stays as the backstop)
--- CALLED BY: a supplier's page, on an invoice's line (a bought batch), and Inventory (a batch made here) (owner, 2026-12-19)
+-- CALLED BY: a supplier's page, on an invoice's line (owner, 2026-12-19); since 0371 every new batch is bought (STOCK FROM AN INVOICE RULE)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, BATCH_HAS_MOVEMENTS, OVERPAY (its invoice is paid more than it

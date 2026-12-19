@@ -89,10 +89,6 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
         movementTotal: outPages[0]?.total ?? 0,
       };
     },
-    async produce(requestKey, idProduct, quantity, totalCost, expiry) {
-      await call("receive_stock", { p_request_key: requestKey, p_id_product: idProduct, p_quantity: quantity, p_total_cost: totalCost,
-        p_source: "production", p_id_invoice: null, p_expiry_date: expiry });
-    },
     async setLowLimit(idProduct, limit) { await call("set_low_stock_limit", { p_id_product: idProduct, p_limit: limit }); },
     async loss(requestKey, kind, idBatch, quantity, note) {
       await call(FN[kind], { p_request_key: requestKey, p_id_product_finish: idBatch, p_quantity: quantity, p_note: note?.trim() || null });

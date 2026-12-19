@@ -15,12 +15,13 @@ What it is for: what the Inventory page needs from the database, as one interfac
   stock", a new filter or search), so the page closes it (owner, 2026-12-08; same test file). Why: a phone showed "Pick a
   product" with no Back.
 - `setLowLimit` (set_low_stock_limit): that number, or null for no warning.
-- Writes, only through the database functions: `produce` (receive_stock, source production, no invoice), `loss` (one of
+- Writes, only through the database functions (no batch is made here: stock comes in on a supplier's paper, STOCK FROM AN
+  INVOICE RULE, 0371; `produce` and its receive_stock call were removed 2026-12-19): `loss` (one of
   record_damage, record_write_off, record_consumption, record_return_to_supplier: the batch staff chose, how many, a
   note), `cancelMovement` (cancel_movement), `correct` (correct_batch: the right quantity and the paper's total),
-  `removeBatch` (delete_unused_batch).
+  `removeBatch` (delete_unused_batch); the Supplier page uses these two on an invoice's line.
 - `supabase/inventory.ts`, tested on real rows in `supabase/inventory.int.test.ts` on the development copy of the cloud
-  database (NO DUMMY DATA RULE): Riva's owner makes a batch in-house, records each kind of loss and cancels one, the waiter
-  sells some, and the owner corrects the batch; the database answers INSUFFICIENT_STOCK, a return only from a bought batch,
-  MOVEMENT_LINKED for a sale, BATCH_TOO_SMALL, BATCH_HAS_MOVEMENTS, and a request key counted once. Its last test records
+  database (NO DUMMY DATA RULE): Riva's owner buys a batch on a paper (bought-product.int.ts: boughtMore), records each
+  kind of loss and cancels one, the waiter sells some, and the owner corrects the batch, then writes off what the papers
+  still owe; the database answers INSUFFICIENT_STOCK, MOVEMENT_LINKED for a sale, BATCH_TOO_SMALL, BATCH_HAS_MOVEMENTS, and a request key counted once. Its last test records
   a loss on the development shop PC too. `isLow` is in `inventory.test.ts`.

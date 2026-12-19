@@ -19,8 +19,8 @@ OWNER=$("${PSQL[@]}" -c "SELECT id FROM public.staff WHERE id_business = 1 AND i
 "${PSQL[@]}" -c "INSERT INTO public.product (id, id_business, id_menu, name, unit, is_prepared)
                  VALUES (2000, 1, 1000, '{\"en\":\"Perfume\",\"ar\":\"-\",\"syr\":\"-\",\"ku\":\"-\"}', 'piece', false);
                  INSERT INTO public.product_price (id_business, id_product, price) VALUES (1, 2000, 90000);
-                 INSERT INTO public.product_finish (id_business, id_product, source, quantity, item_left, cost, cost_base)
-                 VALUES (1, 2000, 'production', 1, 0, 50000, 0);" >/dev/null
+                 INSERT INTO public.product_finish (id_business, id_product, source, id_invoice, quantity, item_left, cost, cost_base)
+                 VALUES (1, 2000, 'purchase', 1000, 1, 0, 50000, 0);" >/dev/null
 LOGIN="SELECT test.login(1, $OWNER); SET ROLE authenticated;"
 B1=$("${PSQL[@]}" -c "$LOGIN SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation'" | tail -1)
 B2=$("${PSQL[@]}" -c "$LOGIN SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation'" | tail -1)

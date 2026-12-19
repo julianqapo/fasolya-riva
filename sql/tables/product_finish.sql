@@ -14,7 +14,7 @@
 --
 -- EXISTS ON:     both, synced
 -- PURPOSE:       One stock batch of a finished product: bought from a supplier on an invoice
---                ('purchase') or made in-house ('production'). Sales take from batches in FEFO /
+--                ('purchase'; 'production', made in-house, only before 0371: STOCK FROM AN INVOICE RULE). Sales take from batches in FEFO /
 --                FIFO order; every unit that leaves gets a movement row saying why.
 -- USED BY:       stock pages (receive_stock, correct_batch: 'receive_stock'; damage, write-off,
 --                consumption, return: 'stock_loss'); fn_place_order_line (FEFO, FOR UPDATE).
@@ -29,7 +29,8 @@
 --   id_product   (bigint) the product; never changes
 --   -source (ENUM: 'purchase', 'production')
 --     # 'purchase'   → came from a supplier invoice, id_invoice is required
---     # 'production' → made internally via product_prep, id_invoice is NULL
+--     # 'production' → made in-house, id_invoice is NULL. Only rows saved before 0371: a new one is refused with
+--                      BATCH_NEEDS_INVOICE (receive_stock, trg_product_finish_not_prepared; STOCK FROM AN INVOICE RULE)
 --     Never changes after saving (trg_product_finish_lock_fields).
 --   -id_invoice (nullable. required when source='purchase', NULL when source='production')
 --     Type: bigint.
@@ -98,7 +99,8 @@
 --   trg_product_finish_item_left_insert / _delete / _update  AFTER … → triggers/fn_product_apply_item_left.sql
 --   trg_product_finish_invoice_insert / _delete / _update     AFTER … → triggers/fn_invoice_apply_stock.sql (A, C)
 --   trg_product_finish_not_prepared  BEFORE INSERT → triggers/fn_product_finish_not_prepared.sql: no stock for a dish cooked
---                               to order (DATABASE IS THE GATE RULE, 0068)
+--                               to order (DATABASE IS THE GATE RULE, 0068), and no new batch without an invoice
+--                               (BATCH_NEEDS_INVOICE, STOCK FROM AN INVOICE RULE, 0371)
 --   trg_product_finish_quantity_whole  BEFORE INSERT OR UPDATE OF quantity → triggers/fn_quantity_whole_piece.sql: a piece
 --                               product's quantity is a whole number (QUANTITY_WHOLE, UNIT RULE, 0366)
 -- FUNCTIONS:     rpc/receive_stock.sql, rpc/correct_batch.sql, rpc/delete_unused_batch.sql,

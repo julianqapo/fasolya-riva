@@ -1,8 +1,8 @@
 // apps/staff/app/(shared)/inventory/inventory.saves.test.ts — what the Inventory page does around a save (2026-12-11, the
 // review of its logic): every error the stock functions and the batch tables' rules can answer has its own words (CLEAR
 // ERRORS), a window stays open while it saves, Close cancels a frozen try and a save that works unlocks the fields (FREEZE
-// RULE), after "already saved" the window shows what is left now and forgets the number typed, Delete's lost
-// reply is a delete, and a read again never drops the rows a scroll joined meanwhile. Reads the source, as
+// RULE), after "already saved" the window shows what is left now and forgets the number typed, no batch is made, corrected
+// or deleted here (STOCK FROM AN INVOICE RULE), and a read again never drops the rows a scroll joined meanwhile. Reads the source, as
 // inventory.keys.test.ts does: the hook needs React and the database; keepJoined itself is tried in table-pages.test.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -42,7 +42,7 @@ const fns = new Set([...read("shared/services/supabase/inventory.ts").matchAll(/
   .filter((f) => existsSync(join(root, `sql/rpc/${f}.sql`))));
 
 test("every code the stock functions answer has its own words, never 'Something went wrong'", () => {
-  for (const f of ["record_damage", "correct_batch", "delete_unused_batch", "cancel_movement", "receive_stock", "list_stock", "read_costs"])
+  for (const f of ["record_damage", "correct_batch", "delete_unused_batch", "cancel_movement", "list_stock", "read_costs"])
     assert.ok(fns.has(f), `the guard finds ${f}`);
   // LOGIN_AGAIN sends the person to the login (onLoginGone); REQUEST_KEY_MISSING cannot happen, every save sends a key
   const handledElsewhere = new Set(["LOGIN_AGAIN", "REQUEST_KEY_MISSING"]);
@@ -50,8 +50,9 @@ test("every code the stock functions answer has its own words, never 'Something 
     if (!handledElsewhere.has(code)) assert.ok(known.includes(code), `${f} can answer ${code}: add it to KNOWN in inventory.logic.ts`);
 });
 
-// 2026-12-18: the functions' own codes were not enough. Every save here writes a batch (product_finish: Made batch, Correct,
-// Delete) or a stock out (product_finish_movement: Stock out, Cancel), and those tables refuse rows by their own rules.
+// 2026-12-18: the functions' own codes were not enough. Every save of the Inventory service writes a batch (product_finish:
+// Correct and Delete, used by the Supplier page) or a stock out (product_finish_movement: Stock out, Cancel), and those tables
+// refuse rows by their own rules.
 // Example: Pepsi cans (product.unit 'piece'), 1.5 taken out (product_finish_movement.quantity); the table's rule answered
 // QUANTITY_WHOLE (fn_quantity_whole_piece, 0365) and the window said "Something went wrong"
 test("every code the batch tables' own rules answer has its words too", () => {
@@ -64,6 +65,7 @@ test("every code the batch tables' own rules answer has its words too", () => {
     "HYBRID_READ_ONLY",   // a hybrid business's cloud address is view only: every save button here is the shared Button, disabled there (shared/ui/view-only.ts)
     "BATCH_LOCKED",       // only correct_batch changes a batch's quantity or total from here, and it opens that lock for itself (app.correct_batch)
     "APPEND_ONLY",        // nothing here changes or deletes a stock out row: a cancel adds a reversal row (cancel_movement)
+    "BATCH_NEEDS_INVOICE", // only a new batch meets it, and nothing here makes one (STOCK FROM AN INVOICE RULE, 0371)
   ]);
   for (const r of rules) for (const code of raised(r))
     if (!handledElsewhere.has(code) && !notHere.has(code))
@@ -77,7 +79,7 @@ test("a window cannot close while it saves, and Close cancels a frozen try", () 
 });
 
 // 2026-12-18: a save that works unlocks the fields. Why: a stock out timed out (frozen), Try again saved it and closed the
-// window, but the page stayed frozen, so Made batch on bread opened with every field greyed out
+// window, but the page stayed frozen, so the next stock out on bread opened with every field greyed out
 test("a save that works unlocks the fields", () => {
   const run = logic.slice(logic.indexOf("const run = useCallback("), logic.indexOf("} catch (e) {", logic.indexOf("const run = useCallback(")));
   assert.match(run, /if \(what\) keys\.current\.delete\(what\); setFrozen\(keys\.current\.frozen\(\)\);/);
@@ -89,8 +91,14 @@ test("the window shows the batch as the page has it now, and 'already saved' for
   assert.match(logic, /if \(c === "REQUEST_KEY_REUSED" && what\) \{ keys\.current\.delete\(what\); setForm\(\(f\) => \(\{ \.\.\.f, quantity: "" \}\)\); \}/);
 });
 
-test("Delete whose batch is already gone says it is deleted", () => {
-  assert.match(logic, /db\.inventory\.removeBatch\(b\.id\)\.catch\(\(e: unknown\) => \{ if \(errorCode\(e\) !== "NOT_FOUND"\) throw e; \}\), t\("toast\.removed"\)\)/);
+// STOCK FROM AN INVOICE RULE (owner, 2026-12-19, 0371): every batch comes on a supplier's invoice, so Inventory makes none and
+// corrects or deletes none; that is done on the invoice, on the Supplier page. Why: Inventory's Made batch put 10 kg "made here"
+// on Basmati rice (product.is_prepared false, product_finish.source 'production'), stock no invoice ever bought
+test("Inventory makes no batch and corrects or deletes none: each is fixed on its invoice", () => {
+  for (const call of ["produce", "correct", "removeBatch"]) assert.doesNotMatch(logic, new RegExp(`db\\.inventory\\.${call}\\(`), `no ${call} here`);
+  assert.doesNotMatch(read("shared/services/supabase/inventory.ts"), /receive_stock|p_source/, "the service makes no batch here");
+  const shown = ["sections", "windows"].map((f) => read(`apps/staff/app/(shared)/inventory/inventory.${f}.tsx`)).join("\n");
+  for (const id of ["produce", "batch-correct", "batch-remove", "remove-confirm", "produce-save"]) assert.ok(!shown.includes(`data-help="${id}"`), id);
 });
 
 test("a quiet read again keeps the rows a scroll joined while it ran", () => {
@@ -107,17 +115,17 @@ test("a product's batches and stock outs come 50 at a time: 50 more at the end o
   assert.match(view, /d\.movementTotal > DETAIL_PAGE && <PageEnd t=\{t\} language=\{language\} paging=\{s\.detailPaging\.outs\} \/>/);
   // the service never reads them all at once again
   assert.doesNotMatch(read("shared/services/supabase/inventory.ts").slice(read("shared/services/supabase/inventory.ts").indexOf("async product(")),
-    /^[\s\S]*?allPages[\s\S]*?async produce\(/, "product() reads 50 at a time, never every row (allPages)");
+    /^[\s\S]*?allPages[\s\S]*?async setLowLimit\(/, "product() reads 50 at a time, never every row (allPages)");
 });
 
-// 2026-12-15: every window keeps the product it was opened for. Why: Made batch alone read the product picked at Save. Example:
+// 2026-12-15: every window keeps the product it was opened for. Why: Made batch (gone since 0371) read the product picked at Save. Example:
 // under In stock the cook opens it on Rice; another tablet sells the last rice, the list read again drops Rice and the page
-// picks Flour, so Save put the new rice into Flour.
-test("a window keeps the product it was opened for: its name, its unit and Made batch's save", () => {
+// picks Flour, so Save put the new rice into Flour. The Low limit's save is held to the same.
+test("a window keeps the product it was opened for: its name, its unit and the Low limit's save", () => {
   assert.match(logic, /setWin\(\{ \.\.\.w, product: current \}\);/, "the product is kept as the window opens");
-  const save = logic.slice(logic.indexOf("const saveProduce"), logic.indexOf("}, [", logic.indexOf("const saveProduce")));
+  const save = logic.slice(logic.indexOf("const saveLimit"), logic.indexOf("}, [", logic.indexOf("const saveLimit")));
   assert.match(save, /const p = win\.product;/);
-  assert.match(save, /db\.inventory\.produce\(keyFor\(what\), p\.id,/);
+  assert.match(save, /db\.inventory\.setLowLimit\(p\.id, n\)/);
   assert.doesNotMatch(save, /\bcurrent\./, "never whoever is picked at Save");
   const windows = read("apps/staff/app/(shared)/inventory/inventory.windows.tsx");
   assert.doesNotMatch(windows, /s\.current\b/, "the heading and the unit are the window's own product too");

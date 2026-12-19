@@ -9,10 +9,7 @@ const marks: HelpMark[] = [
   { id: "stock-item" },
   { id: "batch" },
   { id: "batch-loss", needs: ["stock_loss"] },
-  { id: "batch-correct", needs: ["receive_stock"] },
-  { id: "batch-remove", needs: ["receive_stock"] },
   { id: "loss", needs: ["stock_loss"] },   // cancelling a loss row: cancel_movement checks stock_loss
-  { id: "produce", needs: ["receive_stock"] },
   { id: "low-limit", needs: ["receive_stock"] },
   { id: "low-limit-save", needs: ["receive_stock"] },
   { id: "install-app" },
@@ -21,9 +18,7 @@ const marks: HelpMark[] = [
   { id: "table-sort" },
   { id: "loss-save", needs: ["stock_loss"] },
   { id: "loss-kind" },
-  { id: "remove-confirm", needs: ["receive_stock"] },
   { id: "loss-cancel", needs: ["stock_loss"] },
-  { id: "produce-save", needs: ["receive_stock"] },
 ];
 
 const q = (name: string, steps: number, warning = false) => ({ q: `help.q.${name}`,
@@ -36,5 +31,6 @@ export const inventoryHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("low", 3), q("out", 3), q("correct", 3), q("delete", 2, true), q("made", 2), q("undo", 2, true), q("bought", 2), q("failed", 3)],
+  // every batch comes on an invoice and is fixed there (STOCK FROM AN INVOICE RULE, 0371): one question says where
+  questions: [q("low", 3), q("out", 3), q("correct", 3, true), q("undo", 2, true), q("bought", 2), q("failed", 3)],
 };

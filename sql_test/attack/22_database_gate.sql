@@ -94,6 +94,8 @@ SELECT is(pg_temp.direct($$INSERT INTO public.reservation_transaction (id_busine
 -- T08: no stock for a dish cooked to order
 SELECT is(pg_temp.direct($$INSERT INTO public.product_finish (id_business, id_product, source, quantity, cost) VALUES (902, 5001, 'production', 5, 100)$$),
   'PRODUCT_IS_PREPARED', 'T08 stock for a prepared dish');
+SELECT is(pg_temp.direct($$INSERT INTO public.product_finish (id_business, id_product, source, quantity, cost) VALUES (902, 5000, 'production', 5, 100)$$),
+  'BATCH_NEEDS_INVOICE', 'T08 a batch made here, with no invoice (STOCK FROM AN INVOICE RULE, 0371)');
 -- T09: bookings: final ones stay, and a booking with an open deposit bill is not cancelled
 SELECT atk.allowed(atk.staff(903, 5003), 'SELECT public.open_booking_bill(5000)', 'T09 setup: the shop''s booking gets a deposit bill');
 SELECT is(pg_temp.direct($$UPDATE public.booking SET status = 'cancelled', cancelled_at = now() WHERE id_business = 903 AND id = 5000$$), 'BOOKING_BILL_OPEN',

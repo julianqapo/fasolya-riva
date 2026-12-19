@@ -61,6 +61,10 @@ SELECT count(public.send_order(gen_random_uuid(), :bill, jsonb_build_array(
 SELECT count(public.send_order(gen_random_uuid(), :bill, jsonb_build_array(jsonb_build_object('id_product', :p5, 'quantity', 5, 'note', 'd' || i))))
   FROM generate_series(1, 3) i;
 
+-- P1: a batch of 100 expiring the day after tomorrow; the 4,250 have 50 left. Bought on the same old paper (STOCK FROM AN
+-- INVOICE RULE, 0371: no batch is made here), so P1 is still last bought over a year ago
+SELECT (public.receive_stock(gen_random_uuid(), :p1, 100, 100 * 450, 'purchase', :inv_a, :'today'::date + 2) ->> 'id_product_finish')::bigint AS b1x \gset
+
 -- the clock: each line, its movements and the batches go back to their day (noon in the business's time zone)
 RESET ROLE;
 ALTER TABLE public.reservation_order DISABLE TRIGGER USER;
@@ -71,15 +75,13 @@ UPDATE public.reservation_order o SET created_at = ((:'today'::date - substr(o.n
 UPDATE public.product_finish_movement m SET created_at = o.created_at
   FROM public.reservation_order o
  WHERE m.id_business = 1 AND o.id_business = 1 AND o.id = m.id_reservation_order AND o.id_reservation = :bill AND o.note ~ '^d[0-9]+$';
-UPDATE public.product_finish SET created_at = now() - interval '425 days' WHERE id_business = 1 AND id IN (:b1, :b3);
+UPDATE public.product_finish SET created_at = now() - interval '425 days' WHERE id_business = 1 AND id IN (:b1, :b3, :b1x);
 UPDATE public.product_finish SET created_at = now() - interval '4 days' WHERE id_business = 1 AND id = :b5;
 ALTER TABLE public.reservation_order ENABLE TRIGGER USER;
 ALTER TABLE public.product_finish_movement ENABLE TRIGGER USER;
 ALTER TABLE public.product_finish ENABLE TRIGGER USER;
 SET ROLE authenticated;
 
--- P1: a batch of 100 expiring the day after tomorrow; the 4,250 have 50 left
-SELECT public.receive_stock(gen_random_uuid(), :p1, 100, 100 * 450, 'production', NULL, :'today'::date + 2);
 
 -- the forecast rows of these products
 CREATE TEMP TABLE fc AS SELECT r FROM jsonb_array_elements(
@@ -188,7 +190,7 @@ UPDATE public.product_finish SET created_at = now() - interval '50 days' WHERE i
 UPDATE public.product_finish SET created_at = now() - interval '10 days' WHERE id_business = 1 AND id = :b4c;
 ALTER TABLE public.product_finish ENABLE TRIGGER USER;
 SET ROLE authenticated;
-SELECT r AS s4 FROM jsonb_array_elements(public.insight_suppliers('all', 'name', false, 'en', 0) -> 'rows') r WHERE (r ->> 'id')::bigint = :p4 \gset
+SELECT r AS s4 FROM jsonb_array_elements((public.insight_suppliers('all', 'name', false, 'en', 0) -> 'rows') || (public.insight_suppliers('all', 'name', false, 'en', 50) -> 'rows')) r WHERE (r ->> 'id')::bigint = :p4 \gset
 SELECT test.eq((:'s4'::jsonb -> 'last' ->> 'id_supplier')::bigint, 1000::bigint, 'suppliers: bought last from Al-Noor');
 SELECT test.eq((:'s4'::jsonb -> 'last' ->> 'price')::numeric, 500::numeric, '... at 500 a unit');
 SELECT test.eq((:'s4'::jsonb -> 'cheapest' ->> 'id_supplier')::bigint, :sup_b::bigint, 'suppliers: Baghdad Drinks is the cheapest');
@@ -204,7 +206,7 @@ SELECT test.eq((SELECT count(*) FROM jsonb_array_elements(public.insight_supplie
                  WHERE (r ->> 'id')::bigint = :p4), 1::bigint, 'suppliers: P4 is under "cheaper elsewhere"');
 SELECT test.eq((SELECT count(*) FROM jsonb_array_elements(public.insight_suppliers('raised', 'rise', true, 'en', 0) -> 'rows') r
                  WHERE (r ->> 'id')::bigint = :p4), 1::bigint, 'suppliers: and under "price raised"');
-SELECT test.eq((SELECT count(*) FROM jsonb_array_elements(public.insight_suppliers('all', 'name', false, 'en', 0) -> 'rows') r
+SELECT test.eq((SELECT count(*) FROM jsonb_array_elements((public.insight_suppliers('all', 'name', false, 'en', 0) -> 'rows') || (public.insight_suppliers('all', 'name', false, 'en', 50) -> 'rows')) r
                  WHERE (r ->> 'id')::bigint IN (:p1, :p3)), 0::bigint, 'suppliers: a product last bought over a year ago is not compared');
 -- the shopping list: P1 bought again, 10 from Baghdad Drinks at 420; for 30 days it needs 300 − (160 − 70 expiring) = 210
 SELECT public.receive_stock(gen_random_uuid(), :p1, 10, 10 * 420, 'purchase', :inv_b);
@@ -223,7 +225,7 @@ SELECT test.eq((SELECT count(*) FROM jsonb_array_elements(public.insight_shoppin
 SELECT test.expect_error($$SELECT public.insight_shopping_list(14)$$, 'INVALID_VALUE');
 -- a supplier no longer used is never the one to buy from
 SELECT public.update_supplier(:sup_b, 'Baghdad Drinks', NULL, false, false);
-SELECT r AS s4b FROM jsonb_array_elements(public.insight_suppliers('all', 'name', false, 'en', 0) -> 'rows') r WHERE (r ->> 'id')::bigint = :p4 \gset
+SELECT r AS s4b FROM jsonb_array_elements((public.insight_suppliers('all', 'name', false, 'en', 0) -> 'rows') || (public.insight_suppliers('all', 'name', false, 'en', 50) -> 'rows')) r WHERE (r ->> 'id')::bigint = :p4 \gset
 SELECT test.eq((:'s4b'::jsonb -> 'cheapest' ->> 'id_supplier')::bigint, 1000::bigint, 'suppliers: an inactive supplier is never the cheapest to buy from');
 SELECT test.eq((:'s4b'::jsonb ->> 'saving')::numeric, 0::numeric, '... so nothing is saved');
 SELECT test.expect_error($$SELECT public.insight_suppliers('best', 'name', false, 'en', 0)$$, 'INVALID_VALUE');

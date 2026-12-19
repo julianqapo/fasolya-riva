@@ -52,7 +52,8 @@ type uses it.
     more), and Delete answered "not found" is a delete: its first try's reply was lost, or another tablet deleted it.
   - OVERPAY on a line means the invoice is already paid more than it would come to: "Record the supplier's refund on the
     invoice first" (INVOICE PAID ABOVE TOTAL RULE), never the payment's "more than the invoice needs".
-  - A batch made in-house has no invoice: it is corrected or deleted on Inventory.
+  - Every batch comes on an invoice (STOCK FROM AN INVOICE RULE, 0371), so this is the one place a batch is corrected or
+    deleted.
 - **Windows** (ADD AND CHANGE IN A WINDOW): the supplier (name, email, active, remove: the same window as Suppliers');
   a new invoice: the whole paper in one window (owner, 2026-12-14: "it should show the entire thing all in one modal"):
   its currency and due day, then one field that finds a product by its name or its barcode (a scanner gun types the code

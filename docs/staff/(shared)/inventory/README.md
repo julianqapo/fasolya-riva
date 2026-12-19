@@ -3,24 +3,29 @@
 What it is for: how much of each product kept in stock is left, batch by batch, and recording what leaves stock other
 than by sale. Every business type uses it.
 
-- Who sees it: staff; stock out and cancelling it need `stock_loss`, correcting, deleting and making a batch
-  `receive_stock` (correcting and deleting only a batch made here); costs show only to the owner, `view_reports` or `receive_stock` (read_costs). The database checks each.
-- Data: `shared/services/inventory.ts` (`list`, `product`, `produce`, `loss`, `cancelMovement`, `correct`, `removeBatch`):
-  reads `product` (what is left and Low: item_left, 0368), `product_finish`, `product_finish_movement` (sales left out), `currency`; costs only through
-  read_costs (COST READ RULE); writes only through receive_stock (source production), record_damage, record_write_off,
-  record_consumption, cancel_movement, correct_batch, delete_unused_batch.
+- Who sees it: staff; stock out and cancelling it need `stock_loss`, the Low limit `receive_stock`; costs show only to the
+  owner, `view_reports` or `receive_stock` (read_costs). The database checks each.
+- Data: `shared/services/inventory.ts` (`list`, `product`, `setLowLimit`, `loss`, `cancelMovement`; `correct` and
+  `removeBatch` are the Supplier page's): reads `product` (what is left and Low: item_left, 0368), `product_finish`,
+  `product_finish_movement` (sales left out), `currency`; costs only through read_costs (COST READ RULE); writes only through
+  set_low_stock_limit, record_damage, record_write_off, record_consumption, cancel_movement.
+- **Every batch comes on an invoice, and is fixed there (owner, 2026-12-19; STOCK FROM AN INVOICE RULE, 0371):** no batch is
+  made here: what the kitchen makes is a prepared product with a kitchen cost and no stock, so Made batch, Correct and Delete
+  were taken off this page. Why: Made batch could only add stock to a bought product. Example: 10 kg "made here" on Basmati
+  rice (product_finish.source 'production'), stock no invoice ever bought.
 - **A bought batch is fixed on its invoice (owner, 2026-12-19):** returning it to the supplier, correcting it and deleting it
   are done on the supplier's page, on the invoice it came on (docs/staff/(shared)/suppliers/supplier/README.md, One line of
-  the invoice). Here it only goes out as damaged, expired or used; Correct and Delete are faded for it, with one line under
-  them saying where ("Bought on invoice 5: correct, return or delete it on Baghdad Wholesale's page"), and its returns show
-  under Stock out as history (a tap does nothing). Why: the invoice was entered on the supplier's page, so staff look for
-  its fixes there. Example: 10 kg of rice on invoice 12 should have been 8; the fix was here, under Rice's batch, where
-  nobody looked. A batch made here has no invoice, so it keeps Correct and Delete here.
+  the invoice). Here it only goes out as damaged, expired or used, with one line under Stock out saying where it is fixed
+  ("Bought on invoice 5: correct, return or delete it on Baghdad Wholesale's page"), and its returns show under Stock out
+  as history (a tap does nothing). Why: the invoice was entered on the supplier's page, so staff look for its fixes there.
+  Example: 10 kg of rice on invoice 12 should have been 8; the fix was here, under Rice's batch, where nobody looked.
+  A batch made here before 0371 has no invoice: it shows "Made here", is sold and taken out as before, and is no longer
+  corrected or deleted anywhere.
 
 ## What staff see and do
 As designed in `parked/apple-design/` (owner, 2026-11-27).
-- **Top bar:** All, In stock, Low and Out as a segmented switch with their counts, the search (large screen), and **Made batch** (records a batch the kitchen made; named Made here until 2026-12-07, which read
-  like a filter, not a button).
+- **Top bar:** All, In stock, Low and Out as a segmented switch with their counts, and the search (large screen).
+  (Replaced 2026-12-19: **Made batch**, which recorded a batch the kitchen made: STOCK FROM AN INVOICE RULE.)
 - **Products:** on a large screen one dense table: Product, Section (its menu section), Left with a bar of what is left,
   Cost each (up to 6 decimals when it is below 0.01, so a napkin shows $0.0005, never $0: UNIT COST RULE, 0349), Value, Soonest expiry, and Low, Out or Off; the chosen row in the light orange tint (2026-12-07); under it "50 of 64 products · N
   batches" and the stock's value. On a tablet and a phone a rounded list under the search: name and section, the state,
@@ -42,8 +47,7 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
     is off. Why: before, Low was whatever was under a quarter of its batches, which nobody could change. Example: 24 kg of a
     100 kg delivery said Low, and 2 kg of a 5 kg one did not; now 5 set for rice says Low at 5 kg.
 - **The chosen product (on the right):** its section and what it is kept in, its name, what is left and its value; then
-  **Stock out**, **Correct** and **Delete** as three grey buttons for the chosen batch (Correct and Delete only for a batch
-  made here, Delete only for an untouched one);
+  **Stock out**, a grey button for the chosen batch, and under it where a bought batch is corrected, returned or deleted;
   its batches, newest first: invoice N and its supplier (the same number Suppliers shows; "Bought" for a login that may not read invoices, never "Invoice 0", owner, 2026-12-06) or made here, the date, a bar,
   how many of how many, the cost of one unit and the expiry. A tap chooses a batch (an orange edge); the newest that
   still holds some is chosen first. Under them the stock outs, each with its kind, how many and the note (a cancelled
@@ -56,32 +60,30 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
     every day (product_finish_movement.type 'consumed'); after a few years 3,000 rows did not come in one 10-second read,
     and Flour never opened.
   - The batches shown are always the ones read for the product in the heading; until that product's own answer comes,
-    the part shows its placeholders and Stock out, Correct and Delete wait (`useRecord`, shared/ui/record.ts; owner, 2026-12-08). Why: the
+    the part shows its placeholders and Stock out waits (`useRecord`, shared/ui/record.ts; owner, 2026-12-08). Why: the
     heading changes on the tap, the batches when the database answers. Example: Rice tapped, then Flour, on slow Wi-Fi;
     Rice's late answer showed Rice's batches under "Flour", and Stock out took 2 kg from a Rice batch while it said Flour.
   - A product that leaves the list closes (`pickedGone`, owner, 2026-12-08): the phone goes back to the list, a large
     screen and a tablet open the first product again. Why: it stayed open with no row to show. Example: on a phone with
     "In stock" chosen, Lana took Rice's last 3 kg out; Rice left the list and her screen showed only "Pick a product",
     with no Back. After a save the batches are read before the list, so a product the list then closes never answers late.
-- **Who may press what (owner, 2026-12-09):** Stock out and cancelling one need Stock out (`stock_loss`); Correct, Delete
-  and Made batch need Receive stock (`receive_stock`). The page reads them once when it opens, as every staff page does, and
+- **Who may press what (owner, 2026-12-09):** Stock out and cancelling one need Stock out (`stock_loss`); the Low limit needs
+  Receive stock (`receive_stock`). The page reads them once when it opens, as every staff page does, and
   the line under the top bar names what is missing (docs/staff/not-allowed.md; the owner holds all); a
   button without its permission stays faded, and its help names the permission and that the owner gives it on the Staff
   page. They start faded and light up once known; if that read fails they light up, since the database checks every
-  action anyway. Why: every button showed for everyone. Example: Sara, allowed only stock outs, opened Correct, guessed a
-  total on an empty pad (she may not see costs) and got "no permission". A permission changed while the page is open
+  action anyway. Why: every button showed for everyone. Example: Sara, allowed only stock outs, opened Correct (here until
+  0371), guessed a total on an empty pad (she may not see costs) and got "no permission". A permission changed while the page is open
   shows the next time it opens; until then a removed one is still refused by the database (NO_PERMISSION).
 - **Expired units** (owner, 2026-12-15; list_stock's expired_left, 0350): "5 expired" in red under what is left, in the table, the
   list and the product's heading, and "expired 28 Nov" on the batch itself (with its year when it is not this year's); the expiry day
   itself is still good, in the business's own day. Why: sales take the soonest expiry first, so an expired batch left on the shelf
   makes the counts drift. Example: 10 expired yogurts and 24 fresh, 5 fresh sold; writing off the 10 was refused, since 5 were
   counted as sold from them (sql/tables/product.sql: EXPIRED STOCK RULE, STAFF DUTY).
-- **Windows** (ADD AND CHANGE IN A WINDOW): stock out (why: damaged, expired or used; how many; a note), correct a batch
-  made here (the right quantity and what it cost to make on the number pad, with the warning that the
-  cost of what was sold changes too: BATCH CORRECTION RULE), delete (a warning), cancel a stock out (the units go
-  back), made here (how many, expiry, what it cost on the pad).
+- **Windows** (ADD AND CHANGE IN A WINDOW): stock out (why: damaged, expired or used; how many; a note), cancel a stock out
+  (the units go back), and the Low limit.
   - Every window keeps the product it was opened for: its heading, its unit and what Save writes to are that product's, whatever
-    the list behind it picks meanwhile (2026-12-15, inventory.saves.test.ts). Why: Made batch read the product picked at Save.
+    the list behind it picks meanwhile (2026-12-15, inventory.saves.test.ts). Why: Made batch (gone since 0371) read the product picked at Save.
     Example: under In stock the cook opens it on Rice; another tablet sells the last rice, the list read again drops Rice and
     opens Flour, and Save put the new rice into Flour's product_finish.
   - A window stays open while it saves; its Save shows it working, and the 10-second limit ends it (2026-12-11,
@@ -91,20 +93,18 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
     "already saved" (REQUEST_KEY_REUSED) empties the number typed (2026-12-11). Why: the window kept the old "left", so the
     cook saved on top. Example: product_finish.item_left 10, 2 saved and the reply lost; the window still said 10, the cook
     typed 3 and saved, and product_finish.item_left became 5 for 2 kg really damaged.
-  - Delete answered "not found" means the batch is already gone (its first try's reply was lost, or another tablet deleted
-    it): the page says "Batch deleted", never "changed on another device" (2026-12-11). Why: it was this device's own delete.
 - Staff choose the batch they found the units in (never the oldest by itself: only they know). Every stock out, its
-  cancel and every batch made carries a request key. Why the cancels too (0248): a cancel whose reply was lost answered Try again with
+  cancel carries a request key. Why the cancels too (0248): a cancel whose reply was lost answered Try again with
   "Already cancelled", so staff could not tell whether it worked; now Try again shows it cancelled.
   Changed and tapped again after a lost reply, it is refused (REQUEST_KEY_REUSED) only when the first try was saved:
   the page reloads to show what was saved, and the next tap gets a new key (REQUEST KEY RULE). Why: with the old list
   still showing, staff would type the same thing again by hand.
   The key is kept until its action is saved, and after any failed try the page reads again what it shows (2026-12-11,
   guarded by apps/staff/app/request-key.test.ts), so the same button tapped again in the same window never saves twice.
-  Each action has its own key: one per batch for its stock out, one per loss for its cancel, one per product for its made
-  batch; a save forgets only its own, and Correct and Delete send none (2026-12-11, inventory.keys.test.ts). Why: one key
+  Each action has its own key: one per batch for its stock out, one per loss for its cancel; a save forgets only its own,
+  and the Low limit sends none (2026-12-11, inventory.keys.test.ts). Why: one key
   for the whole page carried over to the next action, and any save cleared it. Example: the 2 kg of rice is saved, its reply
-  lost; a flour batch is corrected, which cleared the key, and the 2 kg saved again took 4 kg out of
+  lost; a flour batch was corrected (here until 0371), which cleared the key, and the 2 kg saved again took 4 kg out of
   product_finish.item_left; or the next stock out on the flour got the rice's key and was refused.
 - After a save fails, its fields freeze (FREEZE RULE, owner, 2026-12-16; sql/RULES.md): the same button tapped again
   sends the exact same request with the same key, and the fields cannot be changed. To change anything, staff close the
@@ -117,7 +117,7 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   said "Lower the number" over a locked number. Example: product_finish.item_left 2, 3 typed: Save sent 3 again and again
   until the window was closed.
   A save that works unlocks the fields again (2026-12-18, inventory.saves.test.ts). Why: a stock out timed out, saved on
-  its second tap and closed its window still locked, so Made batch on bread then opened with every field greyed out.
+  its second tap and closed its window still locked, so the next window, on bread, opened with every field greyed out.
   The cost the owner accepted: since Close cancels the key, a save whose reply was lost, closed and typed again is saved
   twice. Example: product_finish.item_left 10, 2 kg damaged saved with its reply lost, the window closed and 2 kg saved
   again: product_finish.item_left 6; the second row shows under Stock out and is cancelled there.
@@ -126,7 +126,7 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   comes. Its code stays, as every window page has it: apps/staff/app/request-key.test.ts.)
 ## Each device
 Large screen: products beside the batches (2 : 3); tablet: 1 : 1; each part scrolls inside itself and folds to a strip.
-Phone: the products, then the product with Back (the shared `BackLink`, naming the page: "← Inventory"), each level sliding in; Made batch beside the `?` at the touch size, with its 48px touch that does not show (owner, 2026-12-09: drawn as a desktop button, 30px with no touch area, a cook aiming at it opened help). Stock out, Correct and Delete look 36px on a tablet and a phone, as every touch button does (drawn 40px, they looked bigger than every other page's buttons). Every
+Phone: the products, then the product with Back (the shared `BackLink`, naming the page: "← Inventory"), each level sliding in. Stock out looks 36px on a tablet and a phone, as every touch button does (drawn 40px, it looked bigger than every other page's buttons). Every
 window measured at 390×844 with no scroll.
 
 ## Answers

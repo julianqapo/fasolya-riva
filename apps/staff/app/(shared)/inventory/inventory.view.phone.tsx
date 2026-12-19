@@ -7,7 +7,7 @@ import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { staffNav } from "../../../business-types/nav.ts";
 import { inventoryHelp } from "./inventory.help.ts";
-import { FilterStrip, ProduceButton, SearchField, StockDetail, StockList } from "./inventory.sections.tsx";
+import { FilterStrip, SearchField, StockDetail, StockList } from "./inventory.sections.tsx";
 import { InventoryWindows } from "./inventory.windows.tsx";
 import type { ViewProps } from "./inventory.view.shared.ts";
 import styles from "./inventory.module.css";
@@ -18,8 +18,7 @@ export function InventoryPhone({ t, language, rtl, s }: ViewProps) {
   const level = s.picked !== null ? 1 : 0;
   return (
     <StaffShell nav={staffNav(t, "/inventory/")} title={t("title")} subtitle={t("subtitle")} t={t}
-      // Made batch beside the ?, as in the playground (no big button under the thumb), at the touch size with its 48px touch
-      headerActions={<>{level === 1 && <ProduceButton t={t} s={s} touch small />}<HelpButton help={inventoryHelp} t={t} rtl={rtl} /></>}
+      headerActions={<HelpButton help={inventoryHelp} t={t} rtl={rtl} />}
       band={level === 0 ? <FilterStrip t={t} language={language} s={s} /> : undefined}>
       {/* a new key slides the next level in from the reading end: the list, or the chosen product's batches */}
       <m.div key={level} className={styles.level} initial={{ opacity: 0, x: reduce ? 0 : (rtl ? -28 : 28) }} animate={{ opacity: 1, x: 0 }}

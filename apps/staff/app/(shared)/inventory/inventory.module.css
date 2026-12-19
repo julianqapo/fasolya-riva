@@ -5,7 +5,6 @@
 .main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); }
 .level { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* the search: Apple's grey field */
-.small { min-height: 30px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
 /* the table: Product, Unit, Left and its state; alternate rows lightly shaded; the chosen row in the light orange tint */
 /* the table itself is the shared Table (shared/ui/components/Table.module.css); here only what its cells hold */
 .cellName { font-weight: 600; }

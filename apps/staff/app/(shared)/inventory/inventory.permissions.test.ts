@@ -1,6 +1,6 @@
 // apps/staff/app/(shared)/inventory/inventory.permissions.test.ts — every Inventory button that changes stock is faded for a
-// login without its permission, and its help names that permission (owner, 2026-12-09). Why: the page showed all five to
-// everyone; a waiter allowed only stock outs opened Correct, guessed a total on an empty pad, and got "no permission".
+// login without its permission, and its help names that permission (owner, 2026-12-09). Why: the page showed them all to
+// everyone; a waiter allowed only stock outs opened Correct (on Inventory until 0371), guessed a total, and got "no permission".
 // Reads the source: which permission each button needs is in the code, not in a database answer.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -9,8 +9,8 @@ import { join } from "node:path";
 
 const read = (f: string) => readFileSync(join(import.meta.dirname, f), "utf8");
 // each button that changes stock, and the permission its database function checks (sql/rpc: fn_record_movement and
-// cancel_movement: stock_loss; correct_batch, delete_unused_batch, receive_stock and set_low_stock_limit: receive_stock)
-const NEEDS: Record<string, "loss" | "receive"> = { "batch-loss": "loss", loss: "loss", "batch-correct": "receive", "batch-remove": "receive", produce: "receive", "low-limit": "receive" };
+// cancel_movement: stock_loss; set_low_stock_limit: receive_stock)
+const NEEDS: Record<string, "loss" | "receive"> = { "batch-loss": "loss", loss: "loss", "low-limit": "receive" };
 const CODE = { loss: "stock_loss", receive: "receive_stock" } as const;
 
 // the read itself (once with the page, the owner holding all, faded until known) is the one every staff page uses:

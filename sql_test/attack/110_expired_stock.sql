@@ -7,7 +7,7 @@ SELECT * FROM no_plan();
 CREATE FUNCTION pg_temp.row(b bigint) RETURNS jsonb LANGUAGE sql AS $f$
   SELECT atk.val(atk.owner(b), $$SELECT public.list_stock('all', 'Yogurt', 'name', false, 'en', 0)$$) -> 'rows' -> 0 $f$;
 CREATE FUNCTION pg_temp.batch(p bigint, n numeric, d date) RETURNS bigint LANGUAGE sql AS $f$
-  SELECT (atk.val(atk.owner(901), format($$SELECT public.receive_stock(gen_random_uuid(), %s, %s, 100, 'production', NULL, %L)$$, p, n, d)) ->> 'id_product_finish')::bigint $f$;
+  SELECT (atk.val(atk.owner(901), format($$SELECT public.receive_stock(gen_random_uuid(), %s, %s, 100, 'purchase', 5000, %L)$$, p, n, d)) ->> 'id_product_finish')::bigint $f$;
 SELECT atk.bought(atk.owner(901), 5000, '{"en":"Yogurt","ar":"-","syr":"-","ku":"-"}', 'piece') AS yog \gset
 SELECT public.fn_business_today(901) AS today \gset
 SELECT pg_temp.batch(:yog, 24, (:'today'::date + 30)) AS fresh, pg_temp.batch(:yog, 3, :'today'::date) AS last_day, pg_temp.batch(:yog, 2, NULL) AS nodate \gset

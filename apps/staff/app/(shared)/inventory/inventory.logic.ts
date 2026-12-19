@@ -1,11 +1,10 @@
 // apps/staff/app/(shared)/inventory/inventory.logic.ts — the Inventory page's state and actions: the products kept in
 // stock with what is left, 50 at a time as the person scrolls, sorted by the column they tapped (the database sorts,
 // pages and counts: list_stock, TABLE READ RULE), a search and a filter (all, in stock, low, out), the picked product's batches and the losses on
-// them, and the windows (ADD AND CHANGE IN A WINDOW): stock out of a batch (damaged, expired, used), correct a batch made
-// here, delete an unused one, cancel a loss, and a batch made in-house. A bought batch is returned, corrected or deleted on its
-// invoice, on the supplier's page (owner, 2026-12-19). Data only through useServices(); every stock
-// out, cancel and batch made carries its own request key (one per batch, loss and product), so "Try again" never saves it
-// twice. No JSX.
+// them, and the windows (ADD AND CHANGE IN A WINDOW): stock out of a batch (damaged, expired, used), cancel a loss, and the
+// number at which a product is Low. Every batch comes on a supplier's invoice and is returned, corrected or deleted there, on
+// the supplier's page (owner, 2026-12-19: STOCK FROM AN INVOICE RULE, 0371). Data only through useServices(); every stock out
+// and cancel carries its own request key (one per batch and loss), so "Try again" never saves it twice. No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
@@ -13,7 +12,7 @@ import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import { DETAIL_PAGE, pickedGone, type Batch, type DetailWant, type LossKind, type Movement, type StockItem, type StockPage, type StockSort } from "@fasolya/services/inventory";
 import type { Sort } from "@fasolya/ui/components/Table";
 import type { Language } from "@fasolya/ui/i18n";
-import { amountText, parseAmount, parseQuantity } from "@fasolya/ui/i18n";
+import { amountText, parseQuantity } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "../../session.tsx";
 import { usePageAllowed } from "../../allowed.tsx";
@@ -28,13 +27,13 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
 const KNOWN = ["LIMIT_INVALID", "PRODUCT_REMOVED", "AMOUNT_DECIMALS", "QUANTITY_DECIMALS", "QUANTITY_WHOLE", "NUMBER_TOO_BIG", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_STOCK", "INVALID_VALUE", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL",
   "MOVEMENT_LINKED", "BATCH_TOO_SMALL", "BATCH_BUSY", "OVERPAY", "SUPPLIER_REMOVED", "BATCH_HAS_MOVEMENTS", "PRODUCT_IS_PREPARED", "QUANTITY_REQUIRED",
-  "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED", "SERVER_REPLACED"];
+  "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED", "SERVER_REPLACED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 export type Filter = "all" | "in" | "low" | "out";
-type Asked = { kind: "loss" | "correct" | "remove"; batch: Batch } | { kind: "movement"; movement: Movement } | { kind: "produce" } | { kind: "limit" };
+type Asked = { kind: "loss"; batch: Batch } | { kind: "movement"; movement: Movement } | { kind: "limit" };
 /** A window with the product it was opened for (ONE RECORD, ITS OWN ANSWER): its name, unit and save are that product's, whatever
- *  is picked behind it. Why (2026-12-15): under In stock the cook opened Made batch on Rice; the last rice was sold on another
+ *  is picked behind it. Why (2026-12-15): under In stock the cook opened Made batch (gone since 0371) on Rice; the last rice was sold on another
  *  tablet, the list was read again, the page picked Flour, and Save put the new rice into Flour's product_finish. */
 type Win = Asked & { product: StockItem };
 
@@ -45,7 +44,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const toast = useToast();
   const { session } = useSession();
   // what this login may change, read once with the page (the owner holds all), the same way as every staff page
-  // (allowed.tsx): Stock out and its cancel need stock_loss; Correct, Delete and Made batch need receive_stock. Faded until
+  // (allowed.tsx): Stock out and its cancel need stock_loss; the Low limit needs receive_stock. Faded until
   // known. Why: a waiter without them filled a whole window, then got "no permission" (owner, 2026-12-09). If the read
   // fails they light up: the database still checks every action. `can` is kept for the stock-out rows, which are not a
   // shared Button.
@@ -63,20 +62,18 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   // a newer request makes an older one's answer stale (a search typed fast, a sort tapped twice)
   const asked = useRef(0);
   const [picked, setPicked] = useState<number | null>(null);
-  // the batch Stock out, Correct and Delete act on (as designed: the three buttons sit under the product's heading);
-  // by default the newest that still holds some
+  // the batch Stock out acts on (as designed: it sits under the product's heading); by default the newest that still holds some
   const [chosen, setChosen] = useState<number | null>(null);
   const [win, setWin] = useState<Win | null>(null);
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [form, setForm] = useState<{ kind: LossKind; quantity: string; total: string; expiry: string; note: string }>(
-    { kind: "damaged", quantity: "", total: "", expiry: "", note: "" });
-  // REQUEST KEY RULE: one key per action on one thing (a batch's stock out, a loss's cancel, a product's made batch), kept in
+  const [form, setForm] = useState<{ kind: LossKind; quantity: string; note: string }>({ kind: "damaged", quantity: "", note: "" });
+  // REQUEST KEY RULE: one key per action on one thing (a batch's stock out, a loss's cancel), kept in
   // memory until that action is saved; "Try again" in the same window reuses it. Why one per thing (2026-12-11): one key for
   // the whole page carried over to the next action, and any save cleared it. Example: damaged 2 kg of rice
   // (product_finish_movement.quantity) is saved, its reply lost; a flour batch is corrected, which cleared the key, and the
-  // 2 kg saved again on the rice took 4 kg out of product_finish.item_left.
+  // 2 kg saved again on the rice took 4 kg out of product_finish.item_left (the flour was corrected on Inventory then).
   // FREEZE RULE (owner, 2026-12-16): a failed try freezes its key and its fields, and Close cancels it (keys.current.cancel),
   // so no key outlives a closed window here. The cost the owner accepted: a save whose reply was lost, closed, and typed again
   // is saved twice (product_finish.item_left 10, 2 kg out twice, 6 left); the second row shows under Stock out and is cancelled there
@@ -176,10 +173,8 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const open = useCallback((w: Asked, from: DOMRect | null) => {
     if (!current) return;
     setProblem(null); setOrigin(from); setWin({ ...w, product: current });
-    if (w.kind === "correct") setForm({ kind: "damaged", quantity: String(w.batch.quantity), note: "", expiry: "",
-      total: w.batch.totalCost === null ? "" : amountText(w.batch.totalCost) });
-    else if (w.kind === "limit") setForm({ kind: "damaged", quantity: current.lowLimit === null ? "" : amountText(current.lowLimit), total: "", expiry: "", note: "" });
-    else setForm({ kind: "damaged", quantity: "", total: "", expiry: "", note: "" });
+    if (w.kind === "limit") setForm({ kind: "damaged", quantity: current.lowLimit === null ? "" : amountText(current.lowLimit), note: "" });
+    else setForm({ kind: "damaged", quantity: "", note: "" });
   }, [current]);
   // 4: a window stays open while it saves (its Save shows it working; withTimeout ends it in 10 s). Why: closed at once, a
   // refused stock out showed no error, or its error landed in the next window opened. Example: product_finish.item_left 2,
@@ -192,8 +187,8 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   // after "already saved" the window still said 10 left, so the cook saved again on top. Example: product_finish.item_left
   // 10, 2 saved and the reply lost, the window kept "10 left" and 3 more went out
   const winBatch = win && "batch" in win ? detail?.batches.find((b) => b.id === win.batch.id) ?? win.batch : null;
-  // `what`: the action's key name (keyFor), forgotten only when that action is saved or refused as REUSED; Correct and
-  // Delete send no key, so their save leaves every other action's key alone
+  // `what`: the action's key name (keyFor), forgotten only when that action is saved or refused as REUSED; the Low limit
+  // sends no key, so its save leaves every other action's key alone
   // `again`: the key was kept through a closed window, so the database counted this save as that earlier try: the window stays
   // open saying so (SAVED_WITH_EARLIER) and the next tap is a new action. Since the FREEZE RULE no key outlives a closed window
   // here (Close cancels it), so `again` is never true on this page; kept as every window page has it (request-key.test.ts)
@@ -204,7 +199,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
       await withTimeout(work());
       if (again) setProblem("SAVED_WITH_EARLIER"); else { toast(message); setWin(null); }
       // saved: its key goes, and the fields unlock. Why: a stock out that timed out and then saved on Try again closed its
-      // window still locked, so the next window (Made batch on bread) opened with every field greyed out
+      // window still locked, so the next window (a stock out of bread) opened with every field greyed out
       if (what) keys.current.delete(what); setFrozen(keys.current.frozen());
       // the batches first, then the list: if the list then closes the product (pickedGone), its answer is dropped
       await reloadDetail(); await load(true);
@@ -226,45 +221,18 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     const what = `loss:${b.id}`;
     await run(() => db.inventory.loss(keyFor(what), form.kind, b.id, q, form.note.trim() || null), t(`toast.${form.kind}`), what);
   }, [win, form, run, db, t]);
-  const saveCorrect = useCallback(async () => {
-    if (win?.kind !== "correct") return;
-    const q = parseQuantity(form.quantity);
-    if (q === null) return setProblem("QUANTITY_REQUIRED");
-    const total = parseAmount(form.total);
-    if (total === null) return setProblem("AMOUNT_REQUIRED");
-    const b = win.batch;
-    await run(() => db.inventory.correct(b.id, q, total, form.note.trim() || null), t("toast.corrected"));
-  }, [win, form, run, db, t]);
-  const removeBatch = useCallback(async () => {
-    if (win?.kind !== "remove") return;
-    const b = win.batch;
-    // 9: NOT_FOUND means the batch is already gone (this tap's first try whose reply was lost, or another tablet), so it
-    // is deleted as asked; it never says "changed on another device" for this device's own delete. delete_unused_batch
-    // raises NOT_FOUND only for a batch not in this business, and the page only offers its own
-    await run(() => db.inventory.removeBatch(b.id).catch((e: unknown) => { if (errorCode(e) !== "NOT_FOUND") throw e; }), t("toast.removed"));
-  }, [win, run, db, t]);
   const cancelMovement = useCallback(async () => {
     if (win?.kind !== "movement") return;
     const m = win.movement;
     const what = `cancel:${m.id}`;
     await run(() => db.inventory.cancelMovement(keyFor(what), m.id, form.note.trim()), t("toast.cancelled"), what);
   }, [win, form.note, run, db, t]);
-  const saveProduce = useCallback(async () => {
-    if (win?.kind !== "produce") return;
-    const p = win.product;   // the one the window was opened for, never whoever is picked at Save
-    const q = parseQuantity(form.quantity);
-    if (q === null) return setProblem("QUANTITY_REQUIRED");
-    const total = parseAmount(form.total);
-    if (total === null) return setProblem("AMOUNT_REQUIRED");
-    const what = `produce:${p.id}`;
-    await run(() => db.inventory.produce(keyFor(what), p.id, q, total, form.expiry || null), t("toast.produced"), what);
-  }, [win, form, run, db, t]);
 
   // the number at which the product is Low (LOW STOCK RULE); left empty, no warning. No request key: the same number sent
   // again changes nothing
   const saveLimit = useCallback(async () => {
     if (win?.kind !== "limit") return;
-    const p = win.product;
+    const p = win.product;   // the one the window was opened for, never whoever is picked at Save
     const typed = form.quantity.trim();
     const n = typed ? parseQuantity(typed) : null;
     if (typed && n === null) return setProblem("LIMIT_INVALID");
@@ -280,7 +248,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     detail, detailError, detailPaging, retryDetail: () => void record.retry(),
     can, win, winBatch, origin, open, close, busy, problem, frozen,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
-    saveLoss, saveCorrect, removeBatch, cancelMovement, saveProduce, saveLimit,
+    saveLoss, cancelMovement, saveLimit,
   };
 }
 export type InventoryState = ReturnType<typeof useInventory>;
