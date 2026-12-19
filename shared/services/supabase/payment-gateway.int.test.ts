@@ -391,6 +391,36 @@ test("the owner switches the account while Sara pays: her try is still started, 
   assert.deepEqual((await kept()).gateway_secret_id, before_.secret_id, "and the try still names the account it was paid into");
 });
 
+// 0370. Before: another account renamed only the secret the account's row named; after two saves that crossed, the row named a
+// secret already renamed while an unused one held the account's name in the Vault, so every later change of account failed
+// (PAYMENTS_UNAVAILABLE) for good. Example: Adam saves his live Qi Card account on his laptop and, two seconds later, taps
+// Check and save on his phone, which still shows the test one; next month he cannot change his Terminal ID.
+test("two saves of one account cross: the next change of account is still saved", { skip }, async () => {
+  await qicardOn();
+  const project = { url: cloud.url, anon: cloud.publishableKey, live: { qicard: QICARD_TEST_URL }, testPayments: true };
+  const laptop = paymentGateway({ db: cloud.functionsDb, ...project });
+  const save = (fn: (req: Request) => Promise<Response>, testMode: boolean) =>
+    ask(fn, ownerToken, { action: "save", provider: "qicard", testMode, settings: QICARD, secret: QICARD_SECRET });
+  // the phone read the account, and the laptop's save lands before the phone's own
+  let crossed = false;
+  const phone = paymentGateway({ ...project, db: { query: (text, params) => cloud.functionsDb.query(text, params),
+    begin: async (run) => {
+      if (!crossed) { crossed = true; assert.equal((await save(laptop, false)).status, 200); }
+      return cloud.functionsDb.begin(run);
+    } } });
+  assert.equal((await save(phone, true)).status, 200);
+  const account = async () => (await cloud.admin.query(`SELECT g.is_test_mode, s.name FROM public.business_payment_gateway g
+      JOIN vault.secrets s ON s.id = g.secret_id WHERE g.id_business = $1 AND g.provider = 'qicard'`, [ADAM])).rows[0];
+  const crossedNow = await account();
+  assert.equal(crossedNow.is_test_mode, true, "the latest save is the account");
+  assert.match(crossedNow.name, /\/until\//, "on a secret already renamed, while the laptop's holds the name");
+
+  assert.deepEqual(await save(laptop, false), { status: 200, body: { ok: true, is_enabled: true } });
+  const after_ = await account();
+  assert.equal(after_.is_test_mode, false);
+  assert.doesNotMatch(after_.name, /\/until\//, "the new account's secret took the name");
+});
+
 /** Qi Card's answers about some of Sara's tries, where no test can make them happen (a customer paying or failing on Qi Card's
  *  page, or a payment Qi Card no longer knows); every other call reaches the real test servers. */
 const qicardSays = (answers: Record<string, [number, unknown]>): typeof fetch => async (input, init) => {
