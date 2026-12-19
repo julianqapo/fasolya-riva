@@ -4,7 +4,7 @@
 // FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADMIN_URL are set (this computer's development databases only).
 // It checks the LOCAL START RULE (every row of Riva and nothing of Adam, the id counters past them, the waiters' logins
 // working without the cloud), the sync worker (SYNC BATCH RULE, FAILING ROW, RETRY RULE, ONE ACTIVE SERVER RULE), the log
-// worker and the daily comparison (SYNC HEALTH RULE), the hourly jobs (hourly.ts), and the move back to the cloud, after which
+// worker, that no table is counted on the cloud (2026-12-19), the hourly jobs (hourly.ts), and the move back to the cloud, after which
 // the PC prints from it. Last, the whole program (main.ts) as it runs on a shop's PC: its emergency page against its normal address.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -70,7 +70,7 @@ const reports: { p_copied: number | null; p_to_copy: number | null; p_unsent: nu
 const pushedErrors: { id: number; error_code: string }[] = [];
 const checksumAsked: string[] = [];
 const cloudState = { failOn: null as number | null, replaced: false, position: 0, steps: [] as string[],
-  syncType: "hybrid", switchTo: null as string | null, switchAt: null as string | null, checksumsFrom: "cloud" as "cloud" | "shop",
+  syncType: "hybrid", switchTo: null as string | null, switchAt: null as string | null,
   posReset: null as { hash: string; requested_at: string } | null, confirmed: [] as string[],
   // during a move: the customers' online payments still on their way to a bill, as get_sync_position counts them (0307)
   paymentsWaiting: 0,
@@ -126,12 +126,8 @@ const fakeCloud: Cloud = {
       if (cloudState.posReset?.requested_at === body.p_requested_at) cloudState.posReset = null;
       return { cleared: true } as T;
     }
-    if (name === "get_sync_checksum") {
-      checksumAsked.push(String(body.p_table));
-      // the pretend cloud's copy is the dev database, which never receives what this PC sends; "shop" plays a cloud that did
-      const from = cloudState.checksumsFrom === "shop" ? shop : source;
-      return { checksum: (await from.query("SELECT public.fn_sync_checksum($1, 1, $2::text[]) AS c", [body.p_table, body.p_columns])).rows[0].c } as T;
-    }
+    // the count is gone (owner, 2026-12-19): a call is only noted, so a test can say none was made
+    if (name === "get_sync_checksum") { checksumAsked.push(String(body.p_table)); return { checksum: "" } as T; }
     if (name === "apply_sync_batch") {
       const rows = body.p_rows as { queue_id: number; table_name: string }[];
       if (cloudState.failOn !== null && rows.some((r) => r.queue_id === cloudState.failOn)) {
@@ -392,33 +388,20 @@ test("the log worker sends this PC's error rows to the cloud, oldest first, and 
   assert.deepEqual(pushedErrors.slice(-9).map((r) => r.error_code), ["SYNC_STUCK_ROWS", "UNKNOWN", "CERTIFICATE_NOT_RENEWED", "CERTIFICATE_NOT_RENEWED", "SYNC_CLOCK_DRIFT", "PORT_BUSY", "PROGRAM_ERROR", "DATABASE_AWAY", "DATABASE_RESTARTED"], "in the order they were written");
 });
 
-test("the daily comparison: once the queue is empty, each synced table against the cloud; a table that differs is logged once", { skip }, async () => {
+test("no count: with the queue empty, day after day, the worker never asks the cloud to count a table", { skip }, async () => {
   cloudState.replaced = false; cloudState.failOn = null;
   await shop.query("UPDATE public.business_sync SET is_replaced = false, last_compared_day = NULL WHERE id_business = 1");
-  await shop.query("DELETE FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH'");
-  const said: string[] = [];
-  const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: (m) => said.push(m),
-    sleepMs: 100, reportMs: 0, compareMs: 0 });
-  const day = async () => (await shop.query("SELECT last_compared_day AS d FROM public.business_sync WHERE id_business = 1")).rows[0].d;
-  for (let i = 0; i < 200 && !(await day()); i++) await new Promise((r) => setTimeout(r, 50));
-  await sync.stop();
-  assert.ok(await day(), "compared, and the day marked done");
-  assert.equal((await shop.query("SELECT count(*) AS n FROM public.sync_queue WHERE status <> 'completed'")).rows[0].n, "0",
-    "only once nothing waited: the row refused before went first");
-  assert.ok(checksumAsked.includes("menu") && checksumAsked.includes("reservation") && !checksumAsked.includes("sync_queue"),
-    "the cloud was asked for each synced table, never for one that does not sync");
-  const bad = (await shop.query("SELECT table_name AS t, severity AS s FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH'")).rows;
-  // the bills this PC opened above reached only the pretend cloud's memory, never its database: they differ; the menu does not
-  assert.ok(bad.some((r) => r.t === "reservation" && r.s === "critical"), "the bills differ: a critical row for the developer");
-  assert.ok(!bad.some((r) => r.t === "menu"), "the menu, untouched since the copy, matches");
-  assert.ok(said.some((m) => m.startsWith("differs from the cloud")), "and the PC says so in its own log");
-  // the same day again: nothing asked
   checksumAsked.length = 0;
-  const again = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: () => undefined,
-    sleepMs: 100, reportMs: 0, compareMs: 0 });
-  await new Promise((r) => setTimeout(r, 500));
-  await again.stop();
-  assert.deepEqual(checksumAsked, [], "not compared twice in one day, even after a restart");
+  const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: () => undefined,
+    sleepMs: 100, reportMs: 0 });
+  const waiting = async () => (await shop.query("SELECT count(*) AS n FROM public.sync_queue WHERE status <> 'completed'")).rows[0].n;
+  for (let i = 0; i < 200 && (await waiting()) !== "0"; i++) await new Promise((r) => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 500));   // a few quiet rounds after it, where the daily comparison used to run
+  await sync.stop();
+  assert.equal(await waiting(), "0", "everything was sent: the row refused before went first");
+  assert.deepEqual(checksumAsked, [], "no table counted on the cloud: an empty queue already says the cloud has everything");
+  assert.equal((await shop.query("SELECT last_compared_day AS d FROM public.business_sync WHERE id_business = 1")).rows[0].d, null,
+    "and no daily comparison marked done here");
 });
 
 test("stopping the PC while a slow batch is under way: it stops at once, no row counts as failed, and the rows go at the next start", { skip }, async () => {
@@ -555,8 +538,8 @@ test("a batch the cloud runs out of time for is halved until it goes, then batch
   assert.equal(await waiting(), 0, "sent once the cloud was quick again");
 });
 
-// before, a change queued while the worker was busy (its report, the daily comparison) lost its wake-up and waited the full
-// sleep. Example: a bill closed during the 2-minute comparison reached the owner's screen at home 2.5 minutes late
+// before, a change queued while the worker was busy (its report) lost its wake-up and waited the full sleep. Example: a bill
+// closed while the round reported to the cloud reached the owner's screen at home 30 seconds late
 test("a change queued while the worker is busy is sent right after that round, not after its sleep", { skip }, async () => {
   cloudState.replaced = false; cloudState.failOn = null;
   await shop.query("UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1");
@@ -572,7 +555,7 @@ test("a change queued while the worker is busy is sent right after that round, n
     return fakeCloud.rpc<T>(name, body, bulk);
   } };
   const sync = startSync({ db, dbUrl: shopUrl, cloud: busy, idBusiness: 1, onReplaced: () => undefined, log: () => undefined,
-    sleepMs: 60_000, reportMs: 0, compareMs: 3_600_000 });
+    sleepMs: 60_000, reportMs: 0 });
   for (let i = 0; i < 100 && !reporting; i++) await new Promise((r) => setTimeout(r, 50));
   assert.ok(reporting, "the round found nothing to send and is busy reporting");
   await open();   // a waiter's change, queued in the middle of that round
@@ -806,8 +789,7 @@ test("the owner's new password set on the cloud: on the owner's row here, once, 
   const hash = (await shop.query("SELECT extensions.crypt('New#Pass2026', extensions.gen_salt('bf', 4)) AS h")).rows[0].h as string;
   cloudState.posReset = { hash, requested_at: new Date().toISOString() };
   const asked = cloudState.posReset.requested_at;
-  const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: () => undefined, sleepMs: 100, reportMs: 0,
-    compareMs: 3_600_000 });
+  const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: () => undefined, sleepMs: 100, reportMs: 0 });
   for (let i = 0; i < 100 && cloudState.posReset; i++) await new Promise((r) => setTimeout(r, 50));
   await sync.stop();
   assert.equal(cloudState.posReset, null, "the cloud was told");
@@ -851,37 +833,35 @@ test("a PC switched on again after a newer one was approved: told so at its logi
   } finally { await again.stop(); }
 });
 
-test("moving back to the cloud: sent, locked, compared; refused while the copies differ, moved once they match", { skip }, async () => {
+test("moving back to the cloud: sent, locked, then the cloud takes over; no table is counted, nothing is sent twice", { skip }, async () => {
   cloudState.replaced = false; cloudState.failOn = null;
   await shop.query("UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false, consecutive_failed_lockdowns = 0 WHERE id_business = 1");
   await shop.query("DELETE FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH'");
   const claims = { sub: randomUUID(), role: "authenticated", id_business: 1, id_staff: 1000, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 };
   const open = () => db.asLogin("authenticated", claims, async (q) => (await q("SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') AS r")).rows[0].r);
   await open();   // a change waiting when the owner asks
-  // the owner asks; the pretend cloud never saved this PC's bills, so the copies differ even after the repair: refused
-  Object.assign(cloudState, { switchTo: "cloud", switchAt: new Date().toISOString(), checksumsFrom: "cloud" });
-  reports.length = 0;
+  // a move refused before 2026-12-19, when the copies were still counted (sync_barrier_end refusing, as that PC did): it stays
+  // refused for its own request, so this PC never locks for it again
+  Object.assign(cloudState, { switchTo: "cloud", switchAt: new Date().toISOString() });
+  assert.equal((await shop.query("SELECT public.sync_barrier_lock(1, $1::timestamptz) ->> 'state' AS s", [cloudState.switchAt])).rows[0].s, "locked");
+  await shop.query("SELECT public.sync_barrier_end(1, false, ARRAY['reservation'], $1::timestamptz)", [cloudState.switchAt]);
+  reports.length = 0; checksumAsked.length = 0; sent.length = 0;
   const said: string[] = [];
   let moved = false, ordersWaiting = false, asked = 0;
   const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, onMoved: () => { moved = true; },
     appOrdersWaiting: async () => { asked++; return ordersWaiting; },
-    // barrierMs a minute: a round that sent changes goes on at once, so the whole move, its repair included, never waits it
-    // (the audit's 13; before, every batch while locked waited the full pause and this test ran out of time)
-    log: (m) => said.push(m), sleepMs: 100, reportMs: 0, compareMs: 3_600_000, barrierMs: 60_000 });
+    // barrierMs a minute: a round that sent changes goes on at once, so the whole move never waits it (the audit's 13; before,
+    // every batch while locked waited the full pause and this test ran out of time)
+    log: (m) => said.push(m), sleepMs: 100, reportMs: 0, barrierMs: 60_000 });
   const until = async (ok: () => boolean | Promise<boolean>) => { for (let i = 0; i < 400 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 50)); };
   await until(() => sync.move()?.stage === "refused");
-  assert.equal(sync.move()?.stage, "refused", "refused: the copies still differ after one repair");
-  assert.ok(said.some((m) => m.includes("sent again once")), "repaired once first");
-  const row = (await shop.query("SELECT severity, error_details FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH'")).rows[0];
-  assert.equal(row?.severity, "critical");
-  assert.equal(row?.error_details.switch, true, "a refused move, for the developer");
-  assert.equal((await shop.query("SELECT is_lockdown_mode AS l FROM public.business_sync WHERE id_business = 1")).rows[0].l, false, "back to normal work");
+  assert.equal(sync.move()?.stage, "refused", "the earlier refusal of this request");
+  assert.equal((await shop.query("SELECT is_lockdown_mode AS l FROM public.business_sync WHERE id_business = 1")).rows[0].l, false, "not locked for it");
   assert.ok(await open(), "the restaurant keeps taking orders");
-  assert.ok(reports.some((r) => r.p_to_copy !== null && r.p_copied !== null), "the owner's card was told how far the move was");
-  // someone looked, the owner asks again; this time the cloud holds what the PC holds. An app order the cloud approved is still
-  // on its way to a bill here (orders.ts): never locked meanwhile, so the bill can still take it; then moved
+  // the owner asks again. An app order the cloud approved is still on its way to a bill here (orders.ts): never locked
+  // meanwhile, so the bill can still take it; then moved
   ordersWaiting = true; asked = 0;
-  Object.assign(cloudState, { switchAt: new Date(Date.now() + 1000).toISOString(), checksumsFrom: "shop" });
+  Object.assign(cloudState, { switchAt: new Date(Date.now() + 1000).toISOString() });
   sync.wake();
   await until(() => asked >= 3);
   assert.equal((await shop.query("SELECT is_lockdown_mode AS l FROM public.business_sync WHERE id_business = 1")).rows[0].l, false,
@@ -905,6 +885,11 @@ test("moving back to the cloud: sent, locked, compared; refused while the copies
   assert.equal(moved, true, "moved");
   assert.equal(sync.move()?.stage, "moved");
   assert.deepEqual(cloudState.steps.slice(-1), ["finish_to_cloud"], "the cloud took over first");
+  assert.deepEqual(checksumAsked, [], "no table was counted on the cloud");
+  const ids = sent.flat().map((r) => r.queue_id);
+  assert.ok(ids.length > 0 && new Set(ids).size === ids.length, "every change sent once, none sent again for a repair");
+  assert.ok(reports.some((r) => r.p_to_copy !== null && r.p_copied !== null), "the owner's card was told how far the move was");
+  assert.ok(said.some((m) => m.startsWith("moved to the cloud")));
   const local = (await shop.query("SELECT b.sync_type, s.is_lockdown_mode, s.switch_requested_to FROM public.business b JOIN public.business_sync s ON s.id_business = b.id WHERE b.id = 1")).rows[0];
   assert.deepEqual(local, { sync_type: "cloud", is_lockdown_mode: true, switch_requested_to: null }, "this PC is locked for good");
   assert.equal((await shop.query("SELECT count(*) AS n FROM public.sync_queue WHERE id_business = 1 AND status <> 'completed'")).rows[0].n, "0",
@@ -925,7 +910,7 @@ test("the internet drops in the middle of the move: orders go on after 5 minutes
     await shop.query("UPDATE public.business SET sync_type = 'hybrid' WHERE id = 1");
     await shop.query(`UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false, consecutive_failed_lockdowns = 0,
       last_lockdown_failure_at = NULL, last_lockdown_failure_pending = NULL WHERE id_business = 1`);
-    Object.assign(cloudState, { replaced: false, failOn: null, syncType: "hybrid", switchTo: "cloud", switchAt: new Date().toISOString(), checksumsFrom: "shop" });
+    Object.assign(cloudState, { replaced: false, failOn: null, syncType: "hybrid", switchTo: "cloud", switchAt: new Date().toISOString() });
   };
   const claims = { sub: randomUUID(), role: "authenticated", id_business: 1, id_staff: 1000, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 };
   const open = () => db.asLogin("authenticated", claims, async (q) => (await q("SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') AS r")).rows[0].r);
@@ -941,7 +926,7 @@ test("the internet drops in the middle of the move: orders go on after 5 minutes
     return fakeCloud.rpc<T>(name, body);
   } };
   const start = (onMoved: () => void, log: (m: string) => void) => startSync({ db, dbUrl: shopUrl, cloud, idBusiness: 1, onReplaced: () => undefined, onMoved, log,
-    sleepMs: 50, reportMs: 3_600_000, compareMs: 3_600_000, barrierMs: 20 });
+    sleepMs: 50, reportMs: 3_600_000, barrierMs: 20 });
 
   // 1. changes still wait when it drops: the business is locked, then works again although the cloud stays unreachable
   await ready();
@@ -985,30 +970,7 @@ test("the internet drops in the middle of the move: orders go on after 5 minutes
   assert.deepEqual((await shop.query("SELECT b.sync_type, s.is_lockdown_mode FROM public.business b JOIN public.business_sync s ON s.id_business = b.id WHERE b.id = 1")).rows[0],
     { sync_type: "cloud", is_lockdown_mode: true }, "locked for good, also after more than 5 minutes");
 
-  // 3. everything was sent, but one table's comparison never gets an answer (too big for the cloud's time, or the internet gone
-  // then): each try once started the 5 minutes again, and the shop stayed locked for good
-  for (const internet of [true, false]) {
-    await ready();
-    let asked = 0;
-    const slow: Cloud = { ...fakeCloud, async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
-      if (name === "get_sync_checksum" && body.p_table === "reservation") { asked++; if (!internet) online = false; throw new CloudError("UNKNOWN", 500, "canceling statement due to statement timeout"); }
-      if (!online) { asked++; throw lost(); }
-      return fakeCloud.rpc<T>(name, body);
-    } };
-    online = true; moved = false;
-    sync = startSync({ db, dbUrl: shopUrl, cloud: slow, idBusiness: 1, onReplaced: () => undefined, onMoved: () => { moved = true; }, log: () => undefined,
-      sleepMs: 50, reportMs: 3_600_000, compareMs: 3_600_000, barrierMs: 20 });
-    await until(() => asked > 1);
-    assert.equal(await locked(), true, "under 5 minutes: still locked");
-    await sixMinutes();
-    await until(async () => !(await locked()));
-    assert.equal(await locked(), false, "5 minutes without getting further: unlocked");
-    assert.ok(await open(), "the restaurant takes orders again");
-    await sync.stop();
-    assert.equal(moved, false);
-  }
-
-  // 4. nobody asks for the move any more while it is locked: unlocked too
+  // 3. nobody asks for the move any more while it is locked: unlocked too
   await ready();
   assert.equal((await shop.query("SELECT public.sync_barrier_lock(1, now()) ->> 'state' AS s")).rows[0].s, "locked");
   Object.assign(cloudState, { switchTo: null, switchAt: null });
@@ -1019,7 +981,7 @@ test("the internet drops in the middle of the move: orders go on after 5 minutes
   await sync.stop();
   assert.equal(await locked(), false);
 
-  // 5. a customer's online payment confirmed paid after the lock (the cloud counts it again: paid, not on its bill here yet):
+  // 4. a customer's online payment confirmed paid after the lock (the cloud counts it again: paid, not on its bill here yet):
   // the lock's own 5 minutes still run, so the bill can take it; then the move goes on. Before, the wait for it came first and
   // the restaurant stayed locked for good
   await ready();
@@ -1031,10 +993,10 @@ test("the internet drops in the middle of the move: orders go on after 5 minutes
     return fakeCloud.rpc<T>(name, body);
   } };
   sync = startSync({ db, dbUrl: shopUrl, cloud: counting, idBusiness: 1, onReplaced: () => undefined, onMoved: () => { moved = true; },
-    log: () => undefined, sleepMs: 50, reportMs: 3_600_000, compareMs: 3_600_000, barrierMs: 20 });
+    log: () => undefined, sleepMs: 50, reportMs: 3_600_000, barrierMs: 20 });
   await until(() => looked > 4);
   assert.equal(await locked(), true, "under 5 minutes: still locked");
-  assert.equal(moved, false, "never compared or moved while the payment waits");
+  assert.equal(moved, false, "never moved while the payment waits");
   await until(async () => { await sixMinutes(); return !(await locked()); });
   assert.equal(await locked(), false, "5 minutes: unlocked although the payment still waits");
   assert.ok(await open(), "the restaurant takes orders again, and the bill can take the payment");
@@ -1046,7 +1008,7 @@ test("the internet drops in the middle of the move: orders go on after 5 minutes
 });
 
 test("after the move back to the cloud the kitchen still gets its tickets, from the cloud, also after a restart; the old copy is never used again", { skip }, async () => {
-  Object.assign(cloudState, { replaced: false, failOn: null, syncType: "hybrid", switchTo: "cloud", switchAt: new Date(Date.now() + 2000).toISOString(), checksumsFrom: "shop" });
+  Object.assign(cloudState, { replaced: false, failOn: null, syncType: "hybrid", switchTo: "cloud", switchAt: new Date(Date.now() + 2000).toISOString() });
   await shop.query("UPDATE public.business SET sync_type = 'hybrid' WHERE id = 1");
   await shop.query("UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false, consecutive_failed_lockdowns = 0 WHERE id_business = 1");
   const tickets: Buffer[] = [];

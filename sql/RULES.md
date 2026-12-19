@@ -4541,7 +4541,8 @@ new table can never be forgotten by the sync queue:
   The test is in sql_test/70_sync.sql and runs on both servers (sql_test/run.sh hands it the list).
   Why: a table the queue forgets keeps its rows on the shop PC only. The queue looks empty, every sync
   looks done, and the rows are missing on the cloud, found only on the day the business moves back to
-  the cloud or a new shop PC is set up. Example: the printer table (0208) without its trigger; Riva's new
+  the cloud or a new shop PC is set up. Since 2026-12-19 nothing counts the tables against the cloud (SYNC HEALTH
+  RULE, SYNC BARRIER step 4), so this guard is what notices it. Example: the printer table (0208) without its trigger; Riva's new
   shop PC copies the business from the cloud and knows no printer, so the kitchen gets no tickets.
   Why the reason on the line: putting a new table in "not synced" only to make the test pass would leave
   it on one server for good; a written reason makes that a choice someone made.
@@ -4665,9 +4666,9 @@ RULE 4 — THE CLOUD SCHEMA IS ALWAYS THE SAME AS OR NEWER THAN ANY LOCAL SERVER
   Consequence: there is never a "the local DB has a column the cloud DB
   doesn't have" situation, so a push payload is always valid on the
   cloud. The opposite DOES happen: the cloud can have a column the
-  local server does not have yet. The push, the retry comparison and
-  the comparison are written for that case (only the payload's columns /
-  only the rows, counted, since 0240).
+  local server does not have yet. The push and the retry comparison are
+  written for that case (only the payload's columns). (The count of the
+  tables, until 2026-12-19, counted only the rows, since 0240.)
   Why reworded: an older version said both sides are "identical at all
   times" and updated "in the same release". That is not how updates
   ship, and a builder who believed it would skip the code that handles
@@ -4813,35 +4814,17 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
       and the owner's Shop PC card shows them with a red line when the PC has been silent for 30 minutes (OUT_OF_TOUCH)
       or its changes have waited 30 minutes with none arriving (STUCK), on the database's clock (get_local_server_status).
       Why: the alert above reaches only the developer; the owner is the one who can check the shop's internet.
-    - Daily check: once a day, per business, compare each synced table's number of this business's rows between the local server and the cloud (Log is skipped while business_sync.is_log_download_done = false, because it is still arriving on purpose; a copy that ends in the middle of a check makes the check answer busy and try again next hour, never a false error: 0336. Replaced 0331, which ran no check at all until the copy was done, so a copy stuck for days left the business with none). Any difference is written to system_error_log (error_code='SYNC_CHECKSUM_MISMATCH') with the table name and both counts.
-      WHAT IS COMPARED (owner, 2026-12-06, 0240; the same function on both servers, also used by SYNC BARRIER step 4):
-        fn_sync_checksum(p_table, p_id_business, p_columns text[]) RETURNS text: the business's row count of the table, as text.
-        p_columns (the columns both servers have, without product_img.local_path) is still sent and no longer read.
-        Why only the count: the queue already proves that everything sent arrived: it goes in order, stops at the first row
-        the cloud refuses (RETRY RULE), a row is marked done only once the cloud saved it, and a cloud restored from a backup
-        is sent the rows it lost (requeue_after_cloud_restore). The count adds what the queue cannot see: a row that never
-        entered it. Example: an update forgets a new table's queue trigger; months of rows stay on the shop PC only, and the
-        count says so before "Move back to the cloud" makes the cloud the only copy. A count has no size limit and takes well
-        under a second, whatever the shop's age.
-        Given up: a row on both sides with different values (a bug saves 50,000 on the PC and 5,000 on the cloud) is not seen;
-        that needs a bug in the sync itself.
-        (Replaced 0240: an md5 of every row as one text, in UTC, in primary key order, over the shared columns, numbers without
-        trailing zeros (fn_jsonb_trim_scale, 0170). It was at most 1 GB, about 1.7 million order lines, and up to 55 seconds
-        on the cloud: Riva, selling 1,500 dishes a day, could never move back to the cloud after about three years.)
-      When it runs: only when nothing is in flight. (1) Note the newest sync_queue id and check that no row is 'pending' or 'in_progress'. (2) Count the rows on both sides. (3) Check again: still nothing pending and the newest queue id unchanged. If anything changed in between, throw the result away and try again in an hour; otherwise compare. The check runs after the business's local midnight (hourly job), or in the first hourly run after the server is back if it was off then (MISSED NIGHT RULE), so it normally succeeds on the first try.
-      If it cannot run all day because the queue is never empty (e.g. internet down), that is not a mismatch; the stale queue alert above covers it.
-      Built (0167-0169): the shop PC's sync worker tries it at most once an hour, when it has just found nothing to send.
-      start_sync_comparison says whether it is due (business_sync.last_compared_day before the business's today, so a
-      restart never compares twice in a day nor skips one; never while the PC is switched off or locked for the switch to
-      cloud) and lists the tables and columns; the cloud answers one table a call (get_sync_checksum, the sync token, so a
-      big business never meets the cloud's time limit for one call); finish_sync_comparison counts this PC's rows,
-      checks that nothing moved since the start, and writes one SYNC_CHECKSUM_MISMATCH row per table that differs, severity
-      'critical' (a difference means one copy lost or changed data), which the log worker sends to the cloud.
-      TIME FOR IT (0220): get_sync_checksum may take 55 seconds for one table (the cloud stops a normal call after 8), and
-      the shop PC 4 minutes for all of them (its normal limit is 10 seconds); nobody waits for either. Why: 300,000 order
-      lines took 15 seconds on a fast computer, so a busy shop's second year was never compared, and could not move back.
-      Since 0240 it only counts (well under a second); the limits stay as a net.
-      Why: the cloud is normally a few seconds behind, and hours behind after an outage. Comparing then reports a mismatch every day although nothing is wrong; after a week nobody reads the alert, and a REAL mismatch, which this check exists for, is ignored too. Comparing only when both sides are still makes every alert a real one.
+    - No daily check (owner, 2026-12-19): the shop PC no longer counts its tables against the cloud's. Why: every change
+      enters sync_queue in its own transaction; the queue goes in order, stops at the first row the cloud refuses (RETRY
+      RULE), marks a row done only once the cloud saved it, and resends what a restored cloud lost
+      (requeue_after_cloud_restore); so an empty queue means the cloud has everything, and the alerts above cover a queue
+      that does not empty. The one gap a count covered, a table that saves rows without its queue trigger, is refused on
+      every commit (SYNC QUEUE GUARD). Example: an update forgets a new table's trigger; the commit check refuses it before
+      any shop PC runs it.
+      (Replaced 2026-12-19: once a day after the business's midnight, when nothing waited, each synced table's row count
+      here against the cloud's, a SYNC_CHECKSUM_MISMATCH row per table that differed (0167-0169, 0220, 0240, 0331, 0336).
+      Its functions stay in the database, no longer called: start_sync_comparison, get_sync_checksum, fn_sync_checksum,
+      finish_sync_comparison, fn_sync_compare_columns.)
     - Cleanup: 'completed' sync_queue rows older than 30 days are deleted every hour by the shop PC (shop-pc/server/src/database/hourly.ts). The queue's id keeps increasing and is never reused. The highest deleted id is kept in business_sync.last_cleaned_queue_id (SYNC POSITION RULE).
 
   SYNC POSITION RULE (closed decision, 2026-11-23): the cloud remembers how far it got, so a cloud that was restored to an
@@ -4851,7 +4834,7 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
        ids). Because it is saved with the data, a restore of the cloud moves it back together with the data, so it always
        says exactly what the cloud still has. approve_local_server and switch_step('freeze_for_hybrid') set it to NULL
        (nothing applied yet): a new server, or a fresh local database after a switch to hybrid, numbers its queue from 1.
-    2. Before every batch, and at the daily check (so a quiet shop is filled in by the next day at the latest), the sync
+    2. Before every batch, at every round of the sync worker (at least every 30 seconds, so a quiet shop is filled in too), the
        worker reads it with get_sync_position() and calls requeue_after_cloud_restore(the business, that number) on the
        local server. Every 'completed' queue row with a higher id is set back to 'pending', and the worker sends them again
        in queue order (SYNC BATCH RULE, ORDER). Normally the cloud is not behind and nothing changes: it only looks, with no
@@ -4949,19 +4932,23 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
 1. The owner requests the switch. The request is stored in business_sync.switch_requested_to = 'cloud'. Nothing is locked, sync_type does not change yet, and the business keeps operating while the worker drains sync_queue.
 2. When the number of 'pending' rows is 100 or fewer AND the oldest of them was never refused by the cloud (its sync_queue.attempts = 0, 0284) AND no image is waiting to upload (no product_img row with local_path IS NOT NULL AND is_uploaded = false) AND business_sync.is_log_download_done = true, the worker sets business_sync.is_lockdown_mode = true (and lockdown_started_at, lockdown_pending_at_start). It does NOT change sync_type yet, so a timeout at step 5 can fully unlock. Every write is rejected (fn_block_on_lockdown) and staff see a blocking screen. This stops new rows from entering the queue during the final drain.
    Why the refused condition: nothing behind a refused row can go (they are sent in order), so a lock would only stop the restaurant until step 5 unlocks it, and again every hour. Example: Riva's paid time ended on 1 December (business.subscribed_until) with 40 changes waiting; the cloud refused every batch (SUBSCRIPTION_EXPIRED), and every hour no waiter could send an order for 5 minutes. Now the move waits, the restaurant works, and it locks as soon as that row goes (she pays, or a fix reaches the row). A row refused during the lock still ends it by step 5, once; the next lock waits for that row.
-   Why the Log condition: while old Log rows are still downloading after a local start, Log differs from the cloud on purpose, so the comparison in step 4 would refuse the switch. Waiting BEFORE locking keeps the restaurant working meanwhile.
+   Why the Log condition: while old Log rows were still downloading after a local start, Log differed from the cloud on purpose, so the comparison in step 4 would refuse the switch. Since 2026-12-19 nothing is compared (step 4), so it only makes the lock wait for the Log copy; it stays in sync_barrier_lock until a migration takes it out.
    The image check and the lock are done in ONE transaction that first takes the business lock (pg_advisory_xact_lock(id_business)), the same lock every write takes first (fn_block_on_lockdown). So a photo added at that moment is either already counted (and the lock waits) or is blocked by the lock.
    Why wait for images: an image file is not a row; it is uploaded separately and the upload worker then sets is_uploaded = true. After the switch the local server is read-only forever, so that update could never happen again and a file still waiting on the local disk would never reach the cloud. The cloud would show a placeholder for that dish forever.
    The PC also locks only once no customer's online payment is on its way to a bill (get_sync_position's online_payments_waiting is 0: none still on the provider's page under 15 minutes (1 minute before it gave its page, 0317), none paid that it has not taken yet), and no new one starts after the request (ONLINE PAYMENT GATEWAY RULE point 11, 0307). Why: locked, it could no longer put a paid payment on its bill. Example: Sara pays 18,000 IQD for table 4 a second after the lock; it would reach no bill. One that appears after the lock (a try the provider confirms paid after its 15 minutes, which the payment sweep asks about for a day) or an app order still on its way to a bill never holds the lock itself: the worker compares nothing meanwhile and the lock's own 5 minutes (step 5) still run, so the restaurant works again, the bill takes it, and the move is tried again (owner, 2026-12-14; shop-pc/server/src/cloud/sync.ts). Why: the worker waited for it before it looked at the 5 minutes, so the restaurant stayed locked until the owner cancelled the move. Example: Sara's Qi Card payment is confirmed at 21:20, after the PC locked at 21:16; no waiter could order. The cloud checks it once more at the last step: switch_step('finish_to_cloud') refuses with PAYMENTS_IN_PROGRESS while one is on its way, its waiting tries locked first (FOR UPDATE NOWAIT), so the PC's lock ends, the PC takes the payment and asks again (0343, audit #21). Why: the sweep can confirm one between the PC's last look and that step; the cloud took over and the payment reached no bill. Example: Sara's 40,000 is confirmed while the PC compares the copies; table 4 was asked to pay again and Corrections listed her 40,000 to give back.
 3. While locked, the worker keeps draining. Each time the pending count goes down, it updates lockdown_last_progress_at and lockdown_last_progress_count.
-4. When no 'pending' or 'in_progress' rows are left, first CHECK THE CLOUD COPY:
-   a. For every synced table, compare this business's row count between the local server and the cloud (the same count as the daily check, fn_sync_checksum; owner, 2026-12-06, 0240: the queue being empty already proves everything sent arrived, and the count finds a row that never entered the queue). Everything is locked, so the two sides must be identical; a difference is a real problem, not lag.
-   b. Tables that differ are repaired once: every local row of that table is queued again (op 'upsert') and pushed. Once per lock, even across a restart of the shop PC: the last table's sync_barrier_requeue marks it in business_sync.lockdown_repaired_at, which counts only for the lock it was made under and is cleared by every unlock (owner, 2026-12-14, 0333, 0334; before, the mark lived in the worker's memory, so a restart repaired the same tables twice with the restaurant locked). Mutable tables are overwritten with the local data; for append-only tables missing rows are inserted and a row that really differs raises the id collision error. The tables are queued parents first (owner, 2026-12-14, 0325: sync_barrier_compare answers them in foreign key order, a table after every synced table it points to), so a child row never waits for a parent row queued behind it. Why: the cloud checks every foreign key at once and sends nothing past a refused row, so a child sent first would stop the sync for good. Example: if the cloud lacked both table 12 (place) and its booking, the booking, sent first in alphabetical order, was refused for its missing place, and table 12 waited behind it forever. Then compare again.
-   c. If a table still differs (e.g. the cloud has extra rows the local server does not have, or a ledger collision): do NOT switch. Unlock (is_lockdown_mode = false; sync_type was never changed, so the business is back to normal hybrid work), write SYNC_CHECKSUM_MISMATCH with severity 'critical', the table names and the request it refuses ("switch_requested_at": the cloud's own switch_requested_at, in seconds since 1970) to system_error_log, and leave switch_requested_to in place until someone has looked. The refusal is matched to the request by that value, on the shop PC (sync_barrier_lock: not again for this request) and on the owner's card (get_local_server_status: SWITCH_REFUSED), never by comparing the PC's clock with the cloud's (owner, 2026-12-14, 0326, 0327; a row from before names no request and is read by its time). Why: a PC clock a few minutes behind never saw its own refusal, so it locked, compared and refused again and again, and the card never said refused. Example: Riva's PC runs 4 minutes slow; refused at 21:02 by its clock, asked at 21:03 by the cloud's.
-   While comparing, the worker updates lockdown_last_progress_at for each table the comparison reaches for the first time, so the 5-minute "no progress" timeout (step 5) does not fire during a long comparison, and does fire when a comparison keeps failing at the same table. One table may take 55 seconds on the cloud and all of them 4 minutes here (SYNC HEALTH RULE).
-   Why only the first time: each try once moved the clock again. Example: after a busy year Riva's order lines took longer than the 8 seconds the cloud gave; every try compared the small tables, moved the clock and failed at the order lines, the 5 minutes never came, and no table could order until somebody called.
-   Why: from the moment of the switch the cloud copy is the real database and the local copy is never used again. If the cloud had drifted during the year (an old bug, a manual fix on one side, a row pushed wrongly once), e.g. a 50,000 IQD payment missing on the cloud, the switch would make that error permanent with no way to recover the correct row. Checking under the lock is the only moment both sides are guaranteed to be still.
-   Only when every table matches, move every cloud id sequence past this business's highest id. The cloud sequence is shared by all businesses, so it only ever moves forward.
+4. When no 'pending' or 'in_progress' rows are left, the cloud takes over at once: nothing is counted or sent again
+   first (owner, 2026-12-19). Why: every change entered sync_queue in its own transaction (fn_sync_enqueue, SYNC QUEUE
+   GUARD), and a row is marked sent only once the cloud saved it, so an empty queue means the cloud has everything. A count
+   that differed could only stop the move for a person to look: resending the same rows never fixed it, and the resend kept
+   the restaurant locked past its 5 minutes or blocked the whole queue behind one refused row. Example: Riva's shop PC holds
+   5,230 payments; with nothing waiting, the cloud holds the same 5,230.
+   (Replaced 2026-12-19: a. count every synced table on both sides (fn_sync_checksum, get_sync_checksum, sync_barrier_compare),
+   b. a table that differed was queued again once (sync_barrier_requeue, 0325, 0334), c. still different, the move was
+   refused (sync_barrier_end with SYNC_CHECKSUM_MISMATCH, "switch": true). The functions stay in the database, no longer
+   called; a request refused before this stays refused until the owner asks again (sync_barrier_lock, the owner's card:
+   SWITCH_REFUSED).)
+   Then move every cloud id sequence past this business's highest id. The cloud sequence is shared by all businesses, so it only ever moves forward.
    It is done by the cloud itself, in switch_step('finish_to_cloud') (fn_move_cloud_counters, 0142), in the same transaction that
    makes the cloud the writer, before it commits. For each synced table (the ones with a mirror guard), in name order:
        LOCK TABLE <table> IN EXCLUSIVE MODE;   -- other businesses' saves on this table wait a few milliseconds
@@ -4991,7 +4978,7 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
    {username}@{organization_slug}.invalid, with the bcrypt hash imported.)
    Then, in this order:
      a. On the cloud: Business.sync_type = 'cloud'. From this moment the cloud is the source of truth, cloud writes are allowed (SYNC LOCK GUARD) and apply_sync_batch() rejects any further push for this business.
-        In the same transaction, first, the APPROVAL CHECK runs one last time on the cloud (switch_step('finish_to_cloud'), 0078; since 2026-12-07 it finds nothing, as the cloud answers before the bill, and the shop PC finishes the orders on their way to a bill before it locks, Approval order step 4): every waiting app order whose line is already on a bill is set 'approved', with id_staff_approved = the line's id_staff and approved_at = the line's created_at. Why: from this moment set_pending_order_status refuses the business (it is not hybrid), so a line approved on the local server while its step 2 never reached the cloud would stay "waiting" and expire after 30 minutes while the dish is on a bill. The lines were drained and compared in step 4, so the cloud reads them itself.
+        In the same transaction, first, the APPROVAL CHECK runs one last time on the cloud (switch_step('finish_to_cloud'), 0078; since 2026-12-07 it finds nothing, as the cloud answers before the bill, and the shop PC finishes the orders on their way to a bill before it locks, Approval order step 4): every waiting app order whose line is already on a bill is set 'approved', with id_staff_approved = the line's id_staff and approved_at = the line's created_at. Why: from this moment set_pending_order_status refuses the business (it is not hybrid), so a line approved on the local server while its step 2 never reached the cloud would stay "waiting" and expire after 30 minutes while the dish is on a bill. The lines were drained in step 4, so the cloud reads them itself.
      b. On the local server: Business.sync_type = 'cloud', switch_requested_to = NULL, consecutive_failed_lockdowns = 0. is_lockdown_mode stays true. The local database now rejects every write for good, and the same PC carries on as the cloud business's shop PC (AFTER THE MOVE, below).
    If the worker stops between a and b, it repeats b on its next run: the cloud already says 'cloud', so it only has to finish the local side.
 5. If there is no progress for 5 minutes, the barrier unlocks automatically (is_lockdown_mode = false; sync_type was never changed, so the business is back to normal hybrid work), consecutive_failed_lockdowns is increased, and SYNC_BARRIER_TIMEOUT is logged. After 2 failures in a row, the barrier does not engage again for 1 hour. The switch request stays in place and is retried later.
@@ -5000,26 +4987,24 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
    back. Example: it drops on a Friday at 21:00 with 40 changes left; no table could order for 3 hours.
    One case stays locked until the cloud answers, however long: nothing is left to send and the cloud may have taken over with
    only its answer lost (the worker asked for the last step, or it just started and has not heard from the cloud yet). Why:
-   unlocked, the shop would save orders in two places. An outage during the comparison, before the last step was asked for,
-   unlocks like any other.
+   unlocked, the shop would save orders in two places. An outage before the last step was asked for unlocks like any other.
    They also count when nobody asks for the move any more while the business is still locked: the lock comes off.
    For the same reason finishing b after the cloud took over never runs the 5-minute unlock.
 BUILT (0171-0172, 2026-12-01): the owner's "Move back to the cloud" (Settings → Shop PC, request_mode_switch('cloud'),
   the owner's email login; enabled on the view-only cloud address, it exists only there).
   CANCEL THE MOVE (0285, 2026-12-11): until the cloud took over, the owner may take the request back (Settings → Shop PC,
-  "Cancel the move", cancel_move_to_cloud: any owner login, since it switches nothing off; also after a refusal, step 4c).
+  "Cancel the move", cancel_move_to_cloud: any owner login, since it switches nothing off; also after a refusal made before
+  2026-12-19, step 4).
   The cloud clears switch_requested_to in one compare-and-set under the business lock; switch_step('finish_to_cloud') needs
   the request, so the two never both happen. The shop PC reads it with its position within 30 seconds, locks no more for
-  it, and a lock already on comes off by step 5 (5 minutes after the last change it was sending went; usually 5 minutes, longer
-  only while a repaired table, step 4b, is still being sent). Why: a move that could not finish stayed asked for good:
-  the card said "Moving back to the cloud" and the daily comparison never ran again (SYNC HEALTH RULE). Example: Riva asks
+  it, and a lock already on comes off by step 5 (5 minutes after the last change it was sending went). Why: a move that
+  could not finish stayed asked for good: the card said "Moving back to the cloud". Example: Riva asks
   to move back while unpaid, then decides to keep her shop PC; nothing could take the request away. The shop PC's sync worker
   learns of the request from get_sync_position (before every batch, so within 30 seconds) and runs the steps one a round:
   sync_barrier_lock (steps 1-2; not again after a refusal until the owner asks again, a later switch_requested_at),
-  sync_barrier_progress (steps 3 and 5), sync_barrier_compare and sync_barrier_requeue (step 4a-b, one table a cloud call,
-  get_sync_checksum), switch_step('finish_to_cloud') then sync_barrier_end (step 4, then a-b; again after a crash between
-  them), or sync_barrier_end refusing (step 4c: SYNC_CHECKSUM_MISMATCH with "switch": true, which the owner's card shows as
-  SWITCH_REFUSED once the log worker sent it to the cloud).
+  sync_barrier_progress (steps 3 and 5), switch_step('finish_to_cloud') then sync_barrier_end (step 4, then a-b; again after
+  a crash between them). (Until 2026-12-19 also sync_barrier_compare and sync_barrier_requeue, and sync_barrier_end refusing
+  with SYNC_CHECKSUM_MISMATCH, which the owner's card shows as SWITCH_REFUSED: step 4.)
   Both sides show how far it is, with a bar, the percentage and the time left (owner, 2026-12-01): the owner's card from
   what the PC reports (report_local_server: changes sent of those to send, in the copy fields while the request is in
   place), and the staff on the PC from its own status: a line under the top bar while the restaurant still works, a screen

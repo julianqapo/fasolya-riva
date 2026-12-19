@@ -88,8 +88,8 @@ granted to staff logins.
    2 seconds, on the owner's Shop PC card on the cloud.
 5. **Ready.** Logins and orders on the PC; the sync worker sends every change to the cloud in order, 200 at a time (halved
    only while the cloud, or this PC's 60-second wait on a weak line, runs out of time for a batch, then 200 again: SYNC BATCH RULE, TOO HEAVY FOR THE CLOUD'S TIME), woken by
-   the database's own wake-up (`sync.ts`, SYNC BATCH RULE, RETRY RULE), also one that comes while it is busy (its report, the
-   daily comparison): the next round starts right after, never after the 30 seconds' sleep; app orders as above. A call that carries many rows (a
+   the database's own wake-up (`sync.ts`, SYNC BATCH RULE, RETRY RULE), also one that comes while it is busy (its report):
+   the next round starts right after, never after the 30 seconds' sleep; app orders as above. A call that carries many rows (a
    batch, a page of the copy, the error rows) waits up to 60 seconds for the cloud, a call a tablet waits for 8 (`cloud.ts`:
    `bulk`; `cloud.test.ts` refuses one without it), so weak internet is slow, never stuck; stopping the PC drops a batch or
    error rows under way at once, and they go again at the next start. A batch the cloud saved but this PC could not mark sent
@@ -104,20 +104,20 @@ granted to staff logins.
    a cloud business's shop PC too (owner, 2026-12-02), which has no sync but the same certificate. A new or emptied PC's error
    numbers carry on after the old PC's (carry_on_system_errors, `errorlog.int.test.ts`), else the cloud would take its first
    errors for the old PC's.
-   Once a day, after the business's midnight and only when nothing waits to be sent, the sync worker compares each synced
-   table's row count with the cloud's (0240; start_sync_comparison, get_sync_checksum one table a call, finish_sync_comparison: SYNC
-   HEALTH RULE); a table that differs writes the developer's SYNC_CHECKSUM_MISMATCH row. A change saved meanwhile throws
-   the result away and it tries again in an hour.
+   Nothing is counted against the cloud, daily or before the move (owner, 2026-12-19; SYNC HEALTH RULE): every change
+   enters the queue in its own transaction (SYNC QUEUE GUARD, refused on every commit), so an empty queue means the cloud has
+   everything. Why: a count that differed could only stop the move for a person to look, and sending the rows again never
+   fixed it. (Replaced: once a day the row counts of every synced table, and before the move a count and a resend of a
+   table that differed.)
    **Moving back to the cloud** (SYNC BARRIER): when the cloud says the owner asked (get_sync_position, within 30 seconds),
    the worker sends what waits while the restaurant works, locks the business once at most 100 changes wait and the oldest
    was never refused by the cloud (sync_barrier_lock, 0284: unpaid or refused, the restaurant keeps working and the move
-   waits; the staff app shows "Orders pause…" once locked), sends the rest, compares every table with the cloud
-   (sync_barrier_compare, get_sync_checksum), sends a table that differs again once, parents first (sync_barrier_requeue, 0325), and only then
-   lets the cloud take over (switch_step 'finish_to_cloud'; refused with PAYMENTS_IN_PROGRESS while an online payment is
-   on its way to a bill, 0343: the next round waits for it) and locks this PC's own copy for good (sync_barrier_end); still different,
-   it unlocks and refuses (SYNC_CHECKSUM_MISMATCH); no progress for 5 minutes unlocks too (sync_barrier_progress), also without
-   internet and when the comparison keeps failing at the same table (only once the cloud may have taken over, its answer
-   lost, does it stay locked until the cloud answers). The owner's "Cancel the move" (cancel_move_to_cloud, 0285) reaches it
+   waits; the staff app shows "Orders pause…" once locked), sends the rest, and once nothing waits lets the cloud take over
+   (switch_step 'finish_to_cloud'; refused with PAYMENTS_IN_PROGRESS while an online payment is on its way to a bill, 0343:
+   the next round waits for it) and locks this PC's own copy for good (sync_barrier_end); no progress for 5 minutes unlocks
+   (sync_barrier_progress), also without internet (only once the cloud may have taken over, its answer lost, does it stay
+   locked until the cloud answers). A move refused before 2026-12-19, when the copies were still counted, stays refused
+   until the owner asks again (sync_barrier_lock). The owner's "Cancel the move" (cancel_move_to_cloud, 0285) reaches it
    with the position: it locks no more, and a lock already on comes off by its 5 minutes. Its
    progress goes to the owner's card (report_local_server) and to the staff screens here (the setup status's `move`).
    Moved, the PC carries on by itself in cloud mode (`lifecycle.ts`: carryOnForTheCloud; `pairing.ts`: `moved`): the work
@@ -522,8 +522,8 @@ brand-new PC database (`fasolya_shop_test`) and copies Riva into it from `fasoly
 nothing of Adam, the id counters, the waiter's own login offline; then the sync worker sends a new bill in order, a refused
 row waits while the rows before it go, and a switched-off PC takes no more writes; the sync lock is taken again after its
 connection is cut, and a lock still held or a database that does not answer yet is waited for; the log worker sends the error rows; the
-daily comparison flags only the tables that really differ, once a day; the move back to the cloud is refused while the
-copies differ and finishes once they match, also after a restart between the cloud's step and the PC's own; the hourly jobs
+worker never counts a table on the cloud; the move back to the cloud finishes once nothing waits, with nothing sent twice,
+also after a restart between the cloud's step and the PC's own, and a move refused before stays refused; the hourly jobs
 put a wrong stock number right, save the missed months and erase a deleted customer's address, also after an outage; the owner's
 new password from the cloud reaches the owner's row once and nobody else's; last, the whole program (main.ts) runs on that
 database with no internet, and its emergency page answers the owner as the normal address does. `database-watch.int.test.ts` ends a real PostgreSQL by force and sees it started again. `errorlog.int.test.ts` builds a cloud and a PC
@@ -540,7 +540,7 @@ database and checks that a new, an emptied and a print-only PC's errors reach th
    (Online orders: built 2026-11-30; product photos, push on the tablets, "Ask for the bill" and the cancelled-after-
    approval cards: built 2026-12-01, above.)
 2. (Printing is built, 2026-12-01: print.ts, ticket.ts, printers.ts. USB on Windows and macOS later.)
-3. (Sync is built, 2026-12-01: the stale-queue alert, the error log's own path to the cloud, the daily comparison, the move
+3. (Sync is built, 2026-12-01: the stale-queue alert, the error log's own path to the cloud, the move
    back to the cloud, the UNSENT CHANGES screen and TRYING HYBRID AGAIN, above.)
 4. (Cloud mode with a shop PC is built, 2026-12-01: proxy.ts, below.)
 5. (HTTPS for `<slug>.local.fasolya.com` is built, 2026-12-01: https.ts, below. Needs the Cloudflare secrets on the cloud.)

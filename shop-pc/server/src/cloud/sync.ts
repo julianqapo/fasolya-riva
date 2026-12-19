@@ -8,8 +8,8 @@
 //     up. Held by another connection for a minute, the developer is told.
 //   - Before each batch it asks the cloud how far it got and sends again what a restored cloud lost (requeue_after_cloud_restore).
 //   - Up to 200 rows a batch, the oldest first, batch after batch until nothing is due; then it sleeps until the database
-//     wakes it (a new queue row) or 30 seconds pass. A wake-up during a round (its report, the move, the daily comparison)
-//     is kept: the next round starts right after it.
+//     wakes it (a new queue row) or 30 seconds pass. A wake-up during a round (its report, the move) is kept: the next round
+//     starts right after it.
 //   - A refused batch: the row the cloud names waits for its retry (10 s, 30 s, 1 min, 2 min, then every 5 minutes, forever),
 //     the rows before it go at once on their own, the rows after it wait behind it. No internet: the oldest row waits the same way.
 //     Saved by the cloud but not marked sent here (this PC's database slow or restarting): no row counts as refused; the rows
@@ -24,17 +24,17 @@
 //     card shows them, and warns when this PC stops reaching the cloud or its changes stop arriving. At the same time it
 //     checks the oldest change (check_stale_sync_queue, SYNC HEALTH RULE): waiting 30 minutes writes the developer's
 //     SYNC_STUCK_ROWS warning, 1 hour a critical one, once each; the log worker (logs.ts) sends them to the cloud.
-//   - The daily comparison (SYNC HEALTH RULE): once a day, after the business's midnight, when nothing waits to be sent, it
-//     compares each synced table's row count here with the cloud's (get_sync_checksum, a count since 0240); a table that differs writes the
-//     developer's SYNC_CHECKSUM_MISMATCH row. A change saved meanwhile throws the result away; it tries again in an hour.
+//   - No count of the tables against the cloud, daily or before the move (owner, 2026-12-19): every change enters the queue in
+//     its own transaction (SYNC QUEUE GUARD, checked on every commit), so an empty queue means the cloud has everything. Why:
+//     a count that differed could only stop the move for a person to look; sending the rows again never fixed it, and the
+//     resend and the count's lock on the cloud each had their own bugs.
 //   - The move back to the cloud (SYNC BARRIER): when the cloud says the owner asked (get_sync_position), it sends what
 //     waits while the restaurant keeps working, locks the business once at most 100 changes wait, the oldest was never refused
 //     by the cloud (unpaid, a row it refuses: nothing could go, 0284), no app order the cloud approved is still on its way to a
 //     bill here (appOrdersWaiting, orders.ts) and no customer's online payment either (get_sync_position, 0307) (sync_barrier_lock), sends
-//     the rest, compares every table with the cloud, repairs a table that differs once, and only then lets the cloud take
-//     over (switch_step 'finish_to_cloud') and locks this PC's copy for good (sync_barrier_end). No progress for 5 minutes unlocks
-//     (sync_barrier_progress), also without internet, and also when the comparison never gets to its end; never once the cloud may
-//     have taken over. Still different after the repair refuses the move. Its progress (sent of to send) goes to
+//     the rest, and once nothing waits lets the cloud take over (switch_step 'finish_to_cloud') and locks this PC's copy for
+//     good (sync_barrier_end). No progress for 5 minutes unlocks (sync_barrier_progress), also without internet; never once
+//     the cloud may have taken over. Its progress (sent of to send) goes to
 //     the owner's card (report_local_server) and to the staff screens on this PC (move(), the setup status).
 //   - The owner's new shop PC password set on the cloud (OWNER PASSWORD FROM THE CLOUD RULE): read with the position, put on
 //     the owner's row here (apply_owner_pos_password), then the cloud is told (confirm_owner_pos_password). A failure
@@ -48,39 +48,35 @@ type QueueRow = { queue_id: number; table_name: string; op: string; payload: unk
 const BATCH = 200;
 const SLEEP_MS = 30_000;
 const REPORT_MS = 30_000;   // the card calls the PC out of touch after 30 minutes of silence, so every 30 seconds is plenty
-const COMPARE_MS = 3_600_000;   // the daily comparison is tried at most once an hour (SYNC HEALTH RULE)
-const COMPARE_LIMIT_MS = 240_000;   // comparing every table in this PC's database: below the 5 minutes that unlock a move
 const BARRIER_MS = 1_000;   // while the business is locked for the move and nothing was sent, the worker looks every second
 const RELOCK_MS = 2_000;   // the database is not answering (restarting), or the lock is still held: try again for it every 2 seconds
 const LOCK_HELD_MS = 60_000;   // held by another connection this long: no longer one that is just closing, so the developer is told
-type Comparison = { due: boolean; quiet?: boolean; queue_id?: number; tables?: Record<string, string[]> };
 type Position = { last_applied_queue_id: number; sync_type?: string; switch_requested_to?: string | null; switch_requested_at?: string | null;
   pos_reset?: { hash: string; requested_at: string } | null;
   /** during a move: the customers' online payments still on their way to a bill (0307) */
   online_payments_waiting?: number };
-type Barrier = { state: string; reason?: string; pending?: number; total?: number | null; tables?: Record<string, string[]> };
+type Barrier = { state: string; reason?: string; pending?: number; total?: number | null };
 /** The move back to the cloud as the staff screens on this PC show it: still working while the queue drains ("moving"),
- *  locked for the last changes and the comparison ("locked"), done ("moved"), or stopped because the copies differ. */
+ *  locked for the last changes ("locked"), done ("moved"), or refused for this request (a refusal made before 2026-12-19,
+ *  when the copies were still counted: sync_barrier_lock still answers it until the owner asks again). */
 export type MoveState = { stage: "moving" | "locked" | "moved" | "refused"; sent: number; total: number } | null;
 
 export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idBusiness: number; onReplaced: () => void;
   onMoved?: () => void;
   /** true while an app order the cloud approved is not on a bill here yet (orders.ts): the move waits before it locks */
-  appOrdersWaiting?: () => Promise<boolean>; log?: (message: string) => void; sleepMs?: number; reportMs?: number; compareMs?: number; barrierMs?: number; relockMs?: number; lockHeldMs?: number }) {
+  appOrdersWaiting?: () => Promise<boolean>; log?: (message: string) => void; sleepMs?: number; reportMs?: number; barrierMs?: number; relockMs?: number; lockHeldMs?: number }) {
   const say = opts.log ?? ((m: string) => console.log(`sync: ${m}`));
-  const asPc = <T>(sql: string, params: unknown[], limitMs?: number) =>
-    opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T, limitMs);
-  const cloudChecksum = async (table: string, columns: string[]) =>
-    (await opts.cloud.rpc<{ checksum: string }>("get_sync_checksum", { p_table: table, p_columns: columns }, { quit: quit.signal })).checksum;
+  const asPc = <T>(sql: string, params: unknown[]) =>
+    opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
   const quit = new AbortController();   // stopping drops a batch under way, so a slow line never holds up a restart
   // asked: a change was queued during the round under way (wake() with no sleep to end), so no sleep after it. Why: that
-  // wake-up was lost and the change waited the full 30 seconds, or longer after the daily comparison. Example: a bill closed
-  // during the 2 minutes of the comparison reached the owner's screen at home 2.5 minutes late
-  let stopped = false, asked = false, wakeUp: (() => void) | null = null, lockClient: pg.Client | null = null, reportedAt = 0, comparedAt = 0;
+  // wake-up was lost and the change waited the full 30 seconds. Example: a bill closed while the round reported to the cloud
+  // reached the owner's screen at home 30 seconds late
+  let stopped = false, asked = false, wakeUp: (() => void) | null = null, lockClient: pg.Client | null = null, reportedAt = 0;
   let position: Position | null = null, move: MoveState = null, moveTotal = 0, movedReportAt = 0;
-  // compared: the furthest a comparison under the lock got, in tables. mayHaveMoved: the cloud may have taken over without this PC
-  // having heard it: not known after a start, and while the last step's answer is out
-  let compared = 0, mayHaveMoved = true, mayBeLocked = true;
+  // mayHaveMoved: the cloud may have taken over without this PC having heard it: not known after a start, and while the last
+  // step's answer is out
+  let mayHaveMoved = true, mayBeLocked = true;
   // size: rows a batch, halved while the cloud runs out of time (SYNC BATCH RULE); heavyUntil: the last row of the batch that
   // was too heavy. Why back to 200 only after it: going back at once sent the same heavy rows again and timed out again
   let size = BATCH, heavyUntil: number | null = null;
@@ -169,7 +165,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     await opts.cloud.rpc("report_local_server", { p_copied: moveTotal - left, p_to_copy: moveTotal, p_unsent: left }).catch(() => undefined);
   }
 
-  const timedOut = () => { compared = 0; say("the move to the cloud made no progress for 5 minutes: unlocked, tried again later"); move = null; };
+  const timedOut = () => { say("the move to the cloud made no progress for 5 minutes: unlocked, tried again later"); move = null; };
 
   /** The 5 minutes also count while the cloud cannot be reached. Why: the steps below start by asking the cloud, so an
    *  outage in the middle of the move kept the restaurant locked until the internet was back. Example: it drops on a Friday
@@ -201,7 +197,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
       // nobody asks for the move any more (the owner cancelled it, cancel_move_to_cloud): a lock still on is taken off by its
       // own 5 minutes, never left for good
       if (mayBeLocked) mayBeLocked = !["unlocked", "timeout"].includes((await asPc<Barrier>("SELECT public.sync_barrier_progress($1, false) AS r", [id])).state);
-      move = null; moveTotal = 0; compared = 0;
+      move = null; moveTotal = 0;
       return "idle";
     }
     // an app order the cloud approved whose dishes are not on a bill here yet is finished first: locked, the bill could no
@@ -212,7 +208,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     if (await opts.appOrdersWaiting?.() || (pos.online_payments_waiting ?? 0) > 0) {
       // already locked (it came after the lock: a try the provider confirmed paid after its 15 minutes, which the payment sweep
       // asks about for a day): the lock's own 5 minutes still run, so the restaurant works again and the bill takes it, and the
-      // move is tried again after; nothing is compared meanwhile. Why: these waits came before the 5 minutes, so a payment paid
+      // move is tried again after; the cloud never takes over meanwhile. Why: these waits came before the 5 minutes, so a payment paid
       // after the lock kept the restaurant locked for good. Example: Sara's Qi Card payment is confirmed at 21:20, after the PC
       // locked at 21:16; it could not go on table 4's bill while locked, and the PC waited for it with no waiter able to order
       if (!mayBeLocked) return "idle";
@@ -232,60 +228,14 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     move = { stage: "locked", sent: 0, total: 0 };
     await reportMove(p.pending ?? 0);
     if (p.state !== "drained") return "busy";
-    // step 4: every table against the cloud's copy, the lock's clock kept moving meanwhile, but only by a table no try reached
-    // before. Why: a comparison that failed at the same table each time moved the clock each time, so the 5 minutes never came
-    // and no table could order until someone called. Example: one table took longer than the cloud allows.
-    const cloud: Record<string, string> = {};
-    for (const [i, [table, columns]] of Object.entries(p.tables ?? {}).entries()) {
-      cloud[table] = await cloudChecksum(table, columns);
-      if (i < compared) continue;
-      compared = i + 1;
-      await asPc("SELECT public.sync_barrier_progress($1, true) AS r", [id]);
-    }
-    // repaired: this lock's repair was already queued, read from the database (0334), so a restart never repairs twice.
-    // Why: it was kept in memory; a PC restarted during a failing move sent every differing table again, the restaurant
-    // locked meanwhile (the audit's 14). Each new lock starts with no mark, and every unlock clears it
-    const { mismatches, repaired } = await asPc<{ mismatches: string[]; repaired?: boolean }>("SELECT public.sync_barrier_compare($1, $2::jsonb) AS r", [id, JSON.stringify(cloud)], COMPARE_LIMIT_MS);
-    if (mismatches.length && !repaired) {
-      // in the database's order, parents first (0325): a booking sent before its missing place was refused, and the place
-      // waited behind it for good
-      // the last table marks the repair done: a PC that stops before it repairs again, whole
-      for (const [i, t] of mismatches.entries())
-        await asPc("SELECT public.sync_barrier_requeue($1, $2, $3) AS r", [id, t, i === mismatches.length - 1], COMPARE_LIMIT_MS);
-      compared = 0;
-      say(`moving to the cloud: ${mismatches.join(", ")} differed; sent again once`);
-      return "busy";
-    }
-    if (mismatches.length) {
-      // the refusal names the request it refuses (0326), so the next round knows it by that value, never by this PC's clock
-      await asPc("SELECT public.sync_barrier_end($1, false, $2::text[], $3::timestamptz) AS r", [id, mismatches, pos.switch_requested_at ?? null]);
-      compared = 0;
-      move = { stage: "refused", sent: 0, total: 0 };
-      say(`the move to the cloud was refused: ${mismatches.join(", ")} still differ`);
-      return "idle";
-    }
-    // the copies match: the cloud takes over (SWITCH_BUSY: another business holds a table a moment; the next round tries again)
+    // nothing waits: the cloud has every change, and takes over (SWITCH_BUSY: another business holds a table a moment; the
+    // next round tries again)
     mayHaveMoved = true;
     await opts.cloud.rpc("switch_step", { p_step: "finish_to_cloud" });
     await asPc("SELECT public.sync_barrier_end($1, true, NULL) AS r", [id]);
     move = { stage: "moved", sent: moveTotal, total: moveTotal };
     say("moved to the cloud: this PC's own copy takes no more orders");
     return "moved";
-  }
-
-  /** The daily comparison, tried at most once an hour: not due (done today, switched off), something waiting, or a
-   *  change saved meanwhile ('busy') all simply wait for the next hour. A failure (no internet) too. */
-  async function compare() {
-    if (Date.now() - comparedAt < (opts.compareMs ?? COMPARE_MS)) return;
-    comparedAt = Date.now();
-    const plan = await asPc<Comparison>("SELECT public.start_sync_comparison($1) AS r", [opts.idBusiness]);
-    if (!plan.due || !plan.quiet) return;
-    const cloud: Record<string, string> = {};
-    for (const [table, columns] of Object.entries(plan.tables ?? {}))
-      cloud[table] = await cloudChecksum(table, columns);
-    const out = await asPc<{ status: string; mismatches?: string[] }>("SELECT public.finish_sync_comparison($1, $2, $3::jsonb) AS r",
-      [opts.idBusiness, plan.queue_id, JSON.stringify(cloud)], COMPARE_LIMIT_MS);
-    if (out.status === "compared") say(out.mismatches?.length ? `differs from the cloud: ${out.mismatches.join(", ")}` : "the cloud copy matches");
   }
 
   /** Takes the business's sync lock on a connection of its own; false: another connection holds it. Why again and again: the
@@ -339,10 +289,9 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
         const b = await barrier();
         if (b === "moved") { opts.onMoved?.(); break; }
         // the move goes on: at once when this round sent changes, else a second's pause (nothing due yet, or a failure).
-        // Why: the restaurant is locked meanwhile; a pause after every batch kept it locked longer for nothing. Example: a
-        // repair resends a table of 20,000 rows, 100 batches, and the lock lasted 100 seconds more (the audit's 13, 2026-12-14)
+        // Why: the restaurant is locked meanwhile; a pause after every batch kept it locked longer for nothing. Example: 100
+        // batches left after a long outage, and the lock lasted 100 seconds more (the audit's 13, 2026-12-14)
         if (b === "busy") { if (!busy) await sleep(opts.barrierMs ?? BARRIER_MS); continue; }
-        if (!busy && !position?.switch_requested_to) await compare().catch((e) => jobFailed(say, "the daily comparison", e));
       } catch (e) {
         if (e instanceof CloudError && e.code === "SERVER_REPLACED") {
           await asPc("SELECT public.mark_server_replaced($1) AS r", [opts.idBusiness]).catch(() => undefined);

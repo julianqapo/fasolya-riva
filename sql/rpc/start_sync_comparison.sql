@@ -18,7 +18,10 @@
 -- TABLES:    business_sync, sync_queue (read)
 -- LOCKS:     none: a read; finish_sync_comparison checks again that nothing moved
 -- CHECKS:    none: it reads
--- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), its own role, at most once an hour
+-- CALLED BY: nothing since 2026-12-19 (owner; before, the shop PC's sync worker at most once an hour):
+--            nothing is counted against the cloud, daily or before the move: an empty sync queue already says the cloud has
+--            everything (sql/RULES.md: SYNC HEALTH RULE, SYNC BARRIER step 4). Kept because the schema only grows (CLAUDE.md
+--            section 2, Database rules 1).
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    none
 

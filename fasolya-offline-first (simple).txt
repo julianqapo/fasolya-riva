@@ -60,7 +60,7 @@ MODE A — HYBRID (local server is source of truth)
     (SYNC BATCH RULE, RETRY RULE). It is not a scheduled cron job.
     Why: a cron job every few minutes would leave the cloud dashboard and the
     customer app minutes behind; the worker keeps it seconds behind.
-    Before every batch, and at the daily check, it asks the cloud how far it
+    Before every batch, at every round, it asks the cloud how far it
     got (get_sync_position) and calls requeue_after_cloud_restore with that
     number, so rows a restored cloud lost are sent again (SYNC POSITION RULE).
   - The cloud never writes back to the local server. Direction: local → cloud only.

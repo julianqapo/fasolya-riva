@@ -535,15 +535,15 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [next_sync_batch](rpc/next_sync_batch.sql) — (local) the sync worker's next rows, oldest first, never skipping a row that waits for its retry (SYNC BATCH RULE)
 - [count_unsent_sync_rows](rpc/count_unsent_sync_rows.sql) — (local) how many of the business's changes have not reached the cloud yet, for the sync worker's report
 - [check_stale_sync_queue](rpc/check_stale_sync_queue.sql) — (local) the stale queue alert: the oldest change waiting 30 minutes writes SYNC_STUCK_ROWS once, 1 hour once more as critical
-- [get_sync_checksum](rpc/get_sync_checksum.sql) — (cloud) the daily comparison: the cloud's row count of one synced table (0240), for the business's active shop PC
-- [start_sync_comparison](rpc/start_sync_comparison.sql) — (local) the daily comparison: due today?, nothing in flight?, which tables and columns
-- [finish_sync_comparison](rpc/finish_sync_comparison.sql) — (local) the daily comparison: this PC's checksums against the cloud's; SYNC_CHECKSUM_MISMATCH per table that differs, the day marked done
-- [fn_sync_compare_columns](rpc/fn_sync_compare_columns.sql) — (local, internal) the tables and columns the daily comparison covers
+- [get_sync_checksum](rpc/get_sync_checksum.sql) — (cloud) the daily comparison: the cloud's row count of one synced table (0240), for the business's active shop PC. Not called since 2026-12-19 (owner: no count, no repair).
+- [start_sync_comparison](rpc/start_sync_comparison.sql) — (local) the daily comparison: due today?, nothing in flight?, which tables and columns. Not called since 2026-12-19 (owner: no count, no repair).
+- [finish_sync_comparison](rpc/finish_sync_comparison.sql) — (local) the daily comparison: this PC's checksums against the cloud's; SYNC_CHECKSUM_MISMATCH per table that differs, the day marked done. Not called since 2026-12-19 (owner: no count, no repair).
+- [fn_sync_compare_columns](rpc/fn_sync_compare_columns.sql) — (local, internal) the tables and columns the daily comparison covers. Not called since 2026-12-19 (owner: no count, no repair).
 - [sync_barrier_lock](rpc/sync_barrier_lock.sql) — (local) the move back to the cloud, steps 1-2: lock once at most 100 changes wait, the oldest is not refused (0284), no photo waits and the Log is here
 - [sync_barrier_progress](rpc/sync_barrier_progress.sql) — (local) the move back to the cloud, steps 3 and 5: changes left, progress, the 5-minute timeout
-- [sync_barrier_compare](rpc/sync_barrier_compare.sql) — (local) the move back to the cloud, step 4a: the tables that differ from the cloud, parents first (0325)
-- [sync_barrier_requeue](rpc/sync_barrier_requeue.sql) — (local) the move back to the cloud, step 4b: a table that differs is sent again once, whole
-- [sync_barrier_end](rpc/sync_barrier_end.sql) — (local) the move back to the cloud ends: moved for good, or refused with SYNC_CHECKSUM_MISMATCH
+- [sync_barrier_compare](rpc/sync_barrier_compare.sql) — (local) the move back to the cloud, once step 4a: the tables that differ from the cloud, parents first (0325). Not called since 2026-12-19 (owner: no count, no repair).
+- [sync_barrier_requeue](rpc/sync_barrier_requeue.sql) — (local) the move back to the cloud, once step 4b: a table that differs is sent again once, whole. Not called since 2026-12-19 (owner: no count, no repair).
+- [sync_barrier_end](rpc/sync_barrier_end.sql) — (local) the move back to the cloud ends: moved for good (the shop PC never refuses since 2026-12-19; refused with SYNC_CHECKSUM_MISMATCH before)
 - [request_owner_pos_password](rpc/request_owner_pos_password.sql) — (cloud) the owner of a hybrid business sets a new shop PC password from the cloud, with a fresh email login
 - [confirm_owner_pos_password](rpc/confirm_owner_pos_password.sql) — (cloud) the shop PC says it took the owner's new password; that request is removed
 - [apply_owner_pos_password](rpc/apply_owner_pos_password.sql) — (local) the shop PC puts the owner's new password on the owner's row, once, logging the owner's devices out
@@ -555,7 +555,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fail_sync_row](rpc/fail_sync_row.sql) — (local) a refused row waits 10 s, 30 s, 1 min, 2 min, then every 5 minutes; the rest of its batch waits as it was (RETRY RULE)
 - [mark_server_replaced](rpc/mark_server_replaced.sql) — (local) the cloud said SERVER_REPLACED: this PC takes no more writes (ONE ACTIVE SERVER RULE)
 - [push_system_errors](rpc/push_system_errors.sql) — (cloud) the local server pushes its own error rows; a number another row has is answered with the highest held, never skipped
-- [fn_sync_checksum](rpc/fn_sync_checksum.sql) — what the two servers compare: a business's row count of a synced table (0240; before, a hash of every row)
+- [fn_sync_checksum](rpc/fn_sync_checksum.sql) — what the two servers compared: a business's row count of a synced table (0240; before, a hash of every row). Not called since 2026-12-19 (owner: no count, no repair).
 - [fn_jsonb_trim_scale](rpc/fn_jsonb_trim_scale.sql) — (internal) a JSON value with every number written without trailing zeros; used by the checksum until 0240, now by nobody
 - [approve_local_server](rpc/approve_local_server.sql) — (cloud) the owner approves the PC waiting to become the business's one active local server (SERVER APPROVAL RULE)
 - [request_local_server](rpc/request_local_server.sql) — (cloud) any staff member asks from a new shop PC, with the PC's secret; it waits for the owner (SERVER APPROVAL RULE, SHOP PC SECRET RULE)

@@ -10,7 +10,8 @@
 -- TABLES:    the catalog only
 -- LOCKS:     none
 -- CHECKS:    none
--- CALLED BY: start_sync_comparison, finish_sync_comparison
+-- CALLED BY: start_sync_comparison, finish_sync_comparison, sync_barrier_progress ('drained'), none of whose lists is
+--            read since 2026-12-19 (owner: no count against the cloud, SYNC HEALTH RULE)
 -- ACCESS:    internal, never granted. SET search_path = ''.
 -- ERRORS:    none
 

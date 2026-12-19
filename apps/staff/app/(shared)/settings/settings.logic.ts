@@ -263,7 +263,7 @@ export function useSettings(t: T) {
     await runBiz(() => db.shopPc.switchToShopPc(), t("toast.pc_switch"));
     void loadPc();
   }, [runBiz, db, t, loadPc]);
-  // back to the cloud (SYNC BARRIER): the shop PC sends what waits, the copies are compared, then the cloud takes over
+  // back to the cloud (SYNC BARRIER): the shop PC sends what waits, then the cloud takes over
   const movePc = useCallback(async () => {
     await runBiz(() => db.shopPc.moveToCloud(), t("toast.pc_move"));
     void loadPc();

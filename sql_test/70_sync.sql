@@ -134,9 +134,9 @@ SELECT test.eq((SELECT prosrc ~ 'pg_notify\(''sync_queue'', pg_catalog\.jsonb_bu
 -- SYNC QUEUE GUARD (sql/RULES.md; owner, 2026-12-06): every table of this database is checked against WHERE EACH TABLE EXISTS
 -- (sql/INDEX.md, handed in by run.sh as :table_groups). A table in group 1 (both, synced) has the sync queue trigger on the
 -- shop PC and the read-only guard on both servers; a table in no group, or with the queue trigger outside group 1, fails.
--- Why: a new table that forgot its queue trigger keeps its rows on the shop PC only; the queue looks empty, the row counts
--- were the only thing left to notice it, and only on the day of a move back to the cloud. Example: printer (0208) without
--- the trigger, and a new shop PC would know no printer.
+-- Why: a new table that forgot its queue trigger keeps its rows on the shop PC only; the queue looks empty, and since
+-- 2026-12-19 nothing counts the tables against the cloud, so this test and the commit check are what notice it. Example:
+-- printer (0208) without the trigger, and a new shop PC would know no printer.
 -- queued_fully (owner, 2026-12-19): the trigger is there AND copies every change: on, after each row's insert, update and
 -- delete, on every column, with no condition, calling fn_sync_enqueue. Why: a trigger with the right name that skips some
 -- changes passed by its name. Example: one made AFTER INSERT only; every price change stayed on the shop PC.

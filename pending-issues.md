@@ -219,6 +219,8 @@ sent. A second repair after a restart (the audit's 14) also comes only after the
 Already done: 0332 (2026-12-14) makes the list show each Log row once anyway. It was pushed before the check above; it changes
 nothing that can be reached and cannot be taken back (migrations are never undone). To decide: keep it as a guard (nothing
 to do) or replace it by a new migration with the old query.
+Since 2026-12-19 (owner) the move no longer repairs (sync_barrier_requeue is never called), so nothing queues a Log row
+twice; 0332 is only a guard now.
 
 ## Push: a step dated by a wrong clock, sent after it was set right (owner, 2026-12-14: pending)
 

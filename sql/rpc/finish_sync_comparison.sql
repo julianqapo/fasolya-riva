@@ -21,7 +21,10 @@
 --            this check (the start left the Log out): 'busy', nothing saved, and the next hour compares it too. Why: it was
 --            INVALID_VALUE, a false error for the developer. Example: Riva's new PC finishes its Log copy at 03:00:05, in
 --            the middle of the 03:00 check.
--- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), its own role
+-- CALLED BY: nothing since 2026-12-19 (owner; before, the shop PC's sync worker after the cloud's counts):
+--            nothing is counted against the cloud, daily or before the move: an empty sync queue already says the cloud has
+--            everything (sql/RULES.md: SYNC HEALTH RULE, SYNC BARRIER step 4). Kept because the schema only grows (CLAUDE.md
+--            section 2, Database rules 1).
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    INVALID_VALUE
 

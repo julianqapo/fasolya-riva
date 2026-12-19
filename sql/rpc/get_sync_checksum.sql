@@ -16,7 +16,10 @@
 -- CHECKS:    the business's active local server (NO_PERMISSION, SERVER_REPLACED); the business is hybrid (SYNC_NOT_HYBRID:
 --            a cloud-mode business has no shop PC copy to compare); a synced table and at least one column, no empty
 --            name (INVALID_VALUE). The table name comes from the catalog list, never used before it is found there.
--- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), with its sync token, once a day per table
+-- CALLED BY: nothing since 2026-12-19 (owner; before, the shop PC's sync worker once a day per table and before the move):
+--            nothing is counted against the cloud, daily or before the move: an empty sync queue already says the cloud has
+--            everything (sql/RULES.md: SYNC HEALTH RULE, SYNC BARRIER step 4). Kept because the schema only grows (CLAUDE.md
+--            section 2, Database rules 1).
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business from the login, never from
 --            inputs (RPC ONLY RULE). Refuses every login that is not the business's active local server. Reads only.
 -- ERRORS:    NO_PERMISSION, SERVER_REPLACED, SYNC_NOT_HYBRID, INVALID_VALUE

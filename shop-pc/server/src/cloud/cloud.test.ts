@@ -153,7 +153,7 @@ test("GUARD: no cloud call reads an answer without whole()", () => {
 });
 
 test("GUARD: every cloud call that carries many rows has the long wait, and no other call does", () => {
-  const BULK = ["apply_sync_batch", "download_rows", "push_system_errors", "get_sync_checksum"];
+  const BULK = ["apply_sync_batch", "download_rows", "push_system_errors"];
   const seenCalls = new Set<string>();
   for (const f of readdirSync(new URL("../", import.meta.url), { recursive: true, encoding: "utf8" }).filter((x) => x.endsWith(".ts") && !x.endsWith(".test.ts"))) {
     for (const m of readFileSync(new URL(`../${f}`, import.meta.url), "utf8").matchAll(/\.rpc(?:<.*?>)?\("([a-z_]+)",\s*\{[^{}]*\}(, \{)?/g)) {

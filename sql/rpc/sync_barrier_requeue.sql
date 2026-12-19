@@ -17,8 +17,10 @@
 -- LOCKS:     none: the business is locked, so no write can add rows meanwhile, and only the one sync worker calls it
 -- CHECKS:    the business locked (SYNC_NOT_LOCKED); a table of the list (INVALID_VALUE; the name is then used only as found
 --            there)
--- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), its own role, once for each table that
---            differs, in the order sync_barrier_compare answers them (parents first, 0325)
+-- CALLED BY: nothing since 2026-12-19 (owner; before, the shop PC's sync worker once for each table that differed, in the
+--            order sync_barrier_compare answered them): sending the same rows again never fixed a table that differed, and
+--            an empty sync queue already says the cloud has everything (sql/RULES.md: SYNC BARRIER step 4). Kept because the
+--            schema only grows (CLAUDE.md section 2, Database rules 1).
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    SYNC_NOT_LOCKED, INVALID_VALUE
 

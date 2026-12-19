@@ -19,7 +19,10 @@
 -- LOCKS:     none: the business is locked (no write can start) and only the one sync worker calls it
 -- CHECKS:    the business locked and nothing waiting (SYNC_NOT_LOCKED: comparing then means nothing); a checksum from the cloud
 --            for every table of the list (INVALID_VALUE)
--- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), its own role
+-- CALLED BY: nothing since 2026-12-19 (owner; before, the shop PC's sync worker under the move's lock):
+--            nothing is counted against the cloud, daily or before the move: an empty sync queue already says the cloud has
+--            everything (sql/RULES.md: SYNC HEALTH RULE, SYNC BARRIER step 4). Kept because the schema only grows (CLAUDE.md
+--            section 2, Database rules 1).
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    SYNC_NOT_LOCKED, INVALID_VALUE
 

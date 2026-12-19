@@ -112,8 +112,7 @@ export interface ShopPcDb {
   /** Switches the business to the shop PC: the PC freezes the cloud and copies the business. Errors: EMAIL_LOGIN_NEEDED,
    *  INVALID_VALUE (the owner's POS login is not set, or no PC is approved), NO_PERMISSION. */
   switchToShopPc(): Promise<void>;
-  /** Moves the business back to the cloud (SYNC BARRIER): the shop PC sends what waits, the two copies are compared, then
-   *  the cloud takes over. Errors: EMAIL_LOGIN_NEEDED, INVALID_VALUE (already on the cloud), NO_PERMISSION. */
+  /** Moves the business back to the cloud (SYNC BARRIER): the shop PC sends what waits, then the cloud takes over. Errors: EMAIL_LOGIN_NEEDED, INVALID_VALUE (already on the cloud), NO_PERMISSION. */
   moveToCloud(): Promise<void>;
   /** Takes back the move back to the cloud before the shop PC finished it (`switchRequestedTo` 'cloud'): the business stays
    *  on its shop PC, which stops the move within 30 seconds; a lock already on comes off within 5 minutes. Errors:

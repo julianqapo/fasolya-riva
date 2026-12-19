@@ -1180,7 +1180,7 @@ only by running that migration.
 Why: a change made on one database only is gone the next time a database is built from the
 migrations, and the other servers never get it. Example: someone changes a CHECK on the cloud by hand
 to let one row in; every local server still has the old CHECK, so the cloud now accepts what the
-local servers refuse, the daily comparison reports a mismatch every night, and the next new local
+local servers refuse, a new shop PC that copies the business stops at that row, and the next new local
 server is built without the change at all.
 
 **DEVELOPMENT DATABASE RULE — strict, no exceptions.** Building and testing the app uses completely

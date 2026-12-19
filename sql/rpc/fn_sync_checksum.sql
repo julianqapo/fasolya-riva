@@ -16,7 +16,8 @@
 -- TABLES:    that table (read)
 -- LOCKS:     none (a read)
 -- CHECKS:    none
--- CALLED BY: the daily comparison (local: finish_sync_comparison; cloud: get_sync_checksum) and the switch to cloud (both servers)
+-- CALLED BY: finish_sync_comparison and sync_barrier_compare (local), get_sync_checksum (cloud), none of them called since
+--            2026-12-19 (owner: no count against the cloud, SYNC HEALTH RULE, SYNC BARRIER step 4)
 -- ACCESS:    SECURITY DEFINER (0128), granted only to fasolya_local_server, never to logins (it returns only a count).
 --            SET search_path = ''.
 --            Why its own rights: the shop PC's role may not write any table itself (WRITE-FLOW RULE); with the caller's

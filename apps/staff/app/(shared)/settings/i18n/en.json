@@ -70,7 +70,7 @@
   "help.q.pc.warning": "An older shop PC stops for good; what it has not sent is lost.",
   "help.q.cloud": "How do I move back from the shop PC to the cloud?",
   "help.q.cloud.1": "In General, under Shop PC, tap Move back to the cloud, then confirm.",
-  "help.q.cloud.2": "The shop PC sends what waits; the cloud takes over once both copies match.",
+  "help.q.cloud.2": "The shop PC sends what waits; the cloud takes over once everything is sent.",
   "help.q.cloud.3": "Changed your mind? Tap Cancel the move.",
   "help.q.close": "How do I close the business for good?",
   "help.q.close.1": "In General, tap Close the business.",
