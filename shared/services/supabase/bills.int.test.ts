@@ -12,6 +12,7 @@ import { supabaseMenu } from "./menu.ts";
 import { supabaseCustomers } from "./customers.ts";
 import { supabasePrinters } from "./printers.ts";
 import { supabaseSuppliers } from "./suppliers.ts";
+import { supabaseStaff } from "./staff.ts";
 import { newRequestKey } from "../request-key.ts";
 import { errorCode } from "../errors.ts";
 import { leftToPay, toBase, type BillsDb, type Place } from "../bills.ts";
@@ -20,7 +21,7 @@ import type { PrintersDb } from "../printers.ts";
 import type { SuppliersDb } from "../suppliers.ts";
 
 const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
-let dev: DevServer, waiter: BillsDb, owner: BillsDb, menu: MenuDb, adam: BillsDb, printers: PrintersDb, suppliers: SuppliersDb, idCustomer = 0;
+let dev: DevServer, waiter: BillsDb, cashier: BillsDb, owner: BillsDb, menu: MenuDb, adam: BillsDb, printers: PrintersDb, suppliers: SuppliersDb, idCustomer = 0;
 let base = 0, burger = 0, price = 0;
 const places: Record<number, Place> = {};
 const opened: number[] = [];   // every bill this run opens, closed in after()
@@ -43,6 +44,13 @@ before(async () => {
   printers = supabasePrinters(o, () => {});
   suppliers = supabaseSuppliers(o, () => {});
   adam = supabaseBills(await dev.owner(2), () => {});
+  // this run's new hire, who takes orders and payments but never "corrections". Why not the waiter: the test businesses
+  // give it "corrections" (0262), which since 0261 also writes off a bill (ONE WRITE-OFF PERMISSION RULE)
+  const staff = supabaseStaff(o, () => {}), hire = `cashier.${Date.now().toString(36)}`, HIRE_PASSWORD = "Cash#Desk2026";
+  const idHire = await staff.add(hire, HIRE_PASSWORD), { permissions } = await staff.load();
+  for (const c of ["take_orders", "take_payment"]) await staff.setPermission(idHire, permissions.find((p) => p.code === c)!.id, true);
+  assert.equal(await staff.holds(idHire, "corrections"), false, "the write-off refusals below are tried by someone without corrections");
+  cashier = supabaseBills(await dev.login("riva", hire, HIRE_PASSWORD), () => {});
   // one "Split test" customer for every run: a second with the same name is refused (CUSTOMER NAME RULE)
   const customers = supabaseCustomers(o, () => {});
   idCustomer = (await customers.list()).find((c) => c.name === "Split test")?.id ?? await customers.findOrAdd("Split test", null);
@@ -133,7 +141,7 @@ test("payments: change only in cash; closing only when settled exactly; a write-
   assert.equal(leftToPay(await waiter.bill(id)), 4000);
   assert.equal(await code(waiter.close(newRequestKey(), id, { way: "none", refundIdCurrency: base })), "INVALID_VALUE", "something is owed: choose how");
   assert.equal(await code(waiter.close(newRequestKey(), id, { way: "payment", amount: 3000, idCurrency: base, method: "cash", change: 0 })), "BILL_UNPAID");
-  assert.equal(await code(waiter.close(newRequestKey(), id, { way: "write_off", note: "on the house" })), "NO_PERMISSION", "writing off is the owner's");
+  assert.equal(await code(cashier.close(newRequestKey(), id, { way: "write_off", note: "on the house" })), "NO_PERMISSION", "writing off needs corrections");
   assert.equal(await code(owner.close(newRequestKey(), id, { way: "write_off", note: " " })), "NOTE_REQUIRED");
   await waiter.close(newRequestKey(), id, { way: "payment", amount: 5000, idCurrency: base, method: "cash", change: 1000 });
   assert.equal((await waiter.bill(id)).isClosed, true);
@@ -244,7 +252,7 @@ test("closing with a mix: a payment, then part on a customer's debt and part wri
   const split = (debt: number, writeOff: number, note = "waited too long") => ({ way: "split" as const, debts: [{ idCustomer, amount: debt }], writeOff, note });
   assert.equal(await code(owner.close(newRequestKey(), id, split(2500, 1000))), "BILL_UNPAID", "more than is left");
   assert.equal(await code(owner.close(newRequestKey(), id, split(1000, 1000))), "BILL_UNPAID", "less than is left");
-  assert.equal(await code(waiter.close(newRequestKey(), id, split(2000, 1000))), "NO_PERMISSION", "writing off is the owner's");
+  assert.equal(await code(cashier.close(newRequestKey(), id, split(2000, 1000))), "NO_PERMISSION", "writing off needs corrections");
   assert.equal(await code(owner.close(newRequestKey(), id, split(2000, 1000, " "))), "NOTE_REQUIRED");
   await owner.close(newRequestKey(), id, split(2000, 1000));
   const b = await owner.bill(id);

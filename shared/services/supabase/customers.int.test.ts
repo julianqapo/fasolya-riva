@@ -11,6 +11,7 @@ import { supabaseBills } from "./bills.ts";
 import { supabaseMenu } from "./menu.ts";
 import { supabaseSettings } from "./settings.ts";
 import { supabaseExpenses } from "./expenses.ts";
+import { supabaseStaff } from "./staff.ts";
 import { newRequestKey } from "../request-key.ts";
 import { errorCode } from "../errors.ts";
 import { leftToPay, toBase, type BillsDb } from "../bills.ts";
@@ -18,7 +19,7 @@ import type { Customer, CustomersDb, CustomerQuery } from "../customers.ts";
 
 const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
 const stamp = Date.now(), name = `Guest ${stamp}`, phone = `07${String(stamp).slice(-9)}`;
-let dev: DevServer, owner: CustomersDb, waiter: CustomersDb, adam: CustomersDb, bills: BillsDb, ownerBills: BillsDb;
+let dev: DevServer, owner: CustomersDb, waiter: CustomersDb, cashier: CustomersDb, adam: CustomersDb, bills: BillsDb, ownerBills: BillsDb;
 let base = 0, dish = 0, price = 0, guest = 0;
 const opened: number[] = [];
 const me = async (db = owner) => (await db.list()).find((c) => c.id === guest) as Customer;
@@ -45,6 +46,13 @@ before(async () => {
   owner = supabaseCustomers(o, () => {});
   waiter = supabaseCustomers(w, () => {});
   adam = supabaseCustomers(await dev.owner(2), () => {});
+  // this run's new hire, who takes orders and payments but never "corrections". Why not the waiter: the test businesses
+  // give it "corrections" (0262), which since 0261 also writes off a debt (ONE WRITE-OFF PERMISSION RULE)
+  const staff = supabaseStaff(o, () => {}), hire = `cashier.${Date.now().toString(36)}`, HIRE_PASSWORD = "Cash#Desk2026";
+  const idHire = await staff.add(hire, HIRE_PASSWORD), { permissions } = await staff.load();
+  for (const c of ["take_orders", "take_payment"]) await staff.setPermission(idHire, permissions.find((p) => p.code === c)!.id, true);
+  assert.equal(await staff.holds(idHire, "corrections"), false, "the write-off refusal below is tried by someone without corrections");
+  cashier = supabaseCustomers(await dev.login("riva", hire, HIRE_PASSWORD), () => {});
   bills = supabaseBills(w, () => {});
   ownerBills = supabaseBills(o, () => {});
   // a run that stopped halfway left its customer
@@ -108,7 +116,7 @@ test("paying back: per bill, never above what is owed, once per key; another cur
   assert.ok(Math.abs((await me()).debt - (2000 - worth)) < 0.001, `${other.code} at ${other.rate}`);
   const left = (await me()).debt;
   assert.equal(await code(owner.writeOff(newRequestKey(), guest, idBill, left, " ")), "NOTE_REQUIRED");
-  assert.equal(await code(waiter.writeOff(newRequestKey(), guest, idBill, left, "moved away")), "NO_PERMISSION");
+  assert.equal(await code(cashier.writeOff(newRequestKey(), guest, idBill, left, "moved away")), "NO_PERMISSION", "writing off needs corrections");
   await owner.writeOff(newRequestKey(), guest, idBill, 500, "moved away");
   const rest = (await me()).debt;
   assert.ok(Math.abs(rest - (left - 500)) < 0.001, "500 forgiven");
