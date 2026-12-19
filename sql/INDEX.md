@@ -25,7 +25,8 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
   group in the same change that creates it, and its sql/tables/ file says the same group on
   its EXISTS ON line (CLAUDE.md section 4). A test checks every table of both databases against this list
   (sql/RULES.md: SYNC QUEUE GUARD): a table in no group, a group 1 table without its sync queue trigger, or a
-  line in groups 2 to 4 without its reason in brackets fails.
+  line in groups 2 to 4 without its reason in brackets fails; the commit check also refuses, on every commit, a group 1
+  table whose trigger no shop PC migration creates.
   Why one list: two copies once disagreed. One left the customer chat tables out of the "not
   synced" side, so a builder would have put the SYNC LOCK GUARD on them, and in every hybrid
   restaurant the cloud would have refused every chat message.

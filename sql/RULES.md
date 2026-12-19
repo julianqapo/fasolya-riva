@@ -4525,10 +4525,19 @@ Every table of every database is checked by a test against WHERE EACH TABLE EXIS
 new table can never be forgotten by the sync queue:
   1. Every table in the database is in exactly one group of that list. A new table in no group fails.
   2. A table in group 1 (both, synced) has the sync queue trigger (a_sync_enqueue) on the shop PC and its
-     read-only guard (trg_<table>_mirror_guard) on both servers. One without them fails.
+     read-only guard (trg_<table>_mirror_guard) on both servers. One without them fails. The trigger must copy every
+     change: on, AFTER INSERT OR UPDATE OR DELETE, FOR EACH ROW, on every column, with no WHEN condition, calling
+     fn_sync_enqueue (owner, 2026-12-19). Why: a trigger with the right name that skips changes passed by its name.
+     Example: one made AFTER INSERT only; every price change stayed on the shop PC, and the queue still looked empty.
   3. A table outside group 1 has neither, and no table of the other server's group is created here.
   4. A table in groups 2 to 4 says on its line in the list why it is not synced, in brackets; the commit
      check (scripts/check-consistency.py) refuses a line without its reason.
+  5. Every new table that both servers hold and the shop PC writes goes in group 1, with its trigger, in the same change
+     that creates it (owner, 2026-12-19). The commit check (scripts/check-consistency.py) refuses, on every commit and
+     with no database, a group 1 table whose trigger no 'RUNS ON: local' migration creates, or a later one drops.
+     Why on every commit: the database test runs only with sql_test/run.sh, and GitHub's run of it can be out of minutes,
+     so a commit could add a synced table the queue never copies. Why it matters: the queue is the only thing that copies
+     the shop PC to the cloud; an empty queue must mean the cloud has everything.
   The test is in sql_test/70_sync.sql and runs on both servers (sql_test/run.sh hands it the list).
   Why: a table the queue forgets keeps its rows on the shop PC only. The queue looks empty, every sync
   looks done, and the rows are missing on the cloud, found only on the day the business moves back to

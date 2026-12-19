@@ -15,7 +15,7 @@ commit of its own finished files.
 
 It catches mechanical drift only: edited migrations, references to rules that do not exist,
 sql/ files missing their header lines, tables in the wrong place (sql/INDEX.md, WHERE EACH TABLE
-EXISTS), tables without id_business, new rules on existing tables that could fail on old rows
+EXISTS), a synced table without its sync queue trigger (SYNC QUEUE GUARD), tables without id_business, new rules on existing tables that could fail on old rows
 (SAFE CONSTRAINT RULE), a new migration without a new or changed attack test (ATTACK TEST RULE).
 It cannot tell when two
 files say different things in meaning; that stays the job of CLAUDE.md section 11.
@@ -156,6 +156,33 @@ def check_not_synced_reasons():
                             f"why. Write the reason in brackets on its line, or put it in group 1 (SYNC QUEUE GUARD).")
 
 
+def check_synced_tables_queued():
+    """SYNC QUEUE GUARD (sql/RULES.md), on every commit: every table in group 1 (both, synced) of WHERE EACH TABLE EXISTS
+    gets its sync queue trigger (a_sync_enqueue) from a migration that runs on the shop PC, and no later migration drops
+    it. Why here too (owner, 2026-12-19): the database test that checks it (sql_test/70_sync.sql) runs only with
+    sql_test/run.sh, so a commit made without running it could add a synced table the queue never copies, and its rows
+    would stay on the shop PC only. Example: the printer table (0208) without its trigger; a new shop PC knew no printer."""
+    tables = {Path(f).stem for f in in_folder("sql/tables") if not Path(f).name.startswith("_")}
+    synced = sorted(t for t, g in table_groups().items() if g == {"1"} and t in tables)
+    queued = set()
+    for rel in in_folder("sql/migrations", r"[0-9]{4}_.*\.sql"):
+        text = read(rel)
+        code = re.sub(r"--[^\n]*", "", text)   # comments may mention anything
+        if "a_sync_enqueue" not in code:
+            continue
+        if (header_value(text, "RUNS ON") or "").startswith("local"):
+            queued |= set(re.findall(r"CREATE TRIGGER a_sync_enqueue\s[^;]*?\bON\s+public\.(\w+)", code))
+            if re.search(r"CREATE TRIGGER a_sync_enqueue\s[^;]*%I", code):   # one statement for a list of tables (0009)
+                for names in re.findall(r"ARRAY\[([^\]]*)\]", code):
+                    queued |= set(re.findall(r"'(\w+)'", names))
+        queued -= set(re.findall(r"DROP TRIGGER\s+(?:IF EXISTS\s+)?a_sync_enqueue\s+ON\s+public\.(\w+)", code))
+    for t in synced:
+        if t not in queued:
+            problems.append(f"sql/INDEX.md: '{t}' is synced (group 1) but no 'RUNS ON: local' migration creates its sync "
+                            f"queue trigger: CREATE TRIGGER a_sync_enqueue AFTER INSERT OR UPDATE OR DELETE ON public.{t} "
+                            f"FOR EACH ROW EXECUTE FUNCTION public.fn_sync_enqueue() (SYNC QUEUE GUARD).")
+
+
 HEADINGS = {"### both, synced": "1", "### both, not synced": "2", "### cloud only": "3",
             "### local only": "4"}
 
@@ -294,6 +321,7 @@ def main():
     check_rule_references(files)
     check_sql_files()
     check_not_synced_reasons()
+    check_synced_tables_queued()
     check_safe_constraints()
     check_migration_has_attack_test()
     if problems:

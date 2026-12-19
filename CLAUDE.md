@@ -712,6 +712,11 @@ owner row, and her sign-up fails.
    or a not-synced table without its reason written on its line fails (sql/RULES.md: SYNC QUEUE GUARD).
    Why: a table the queue forgets keeps its rows on the shop PC only, and nobody sees it until the move
    back to the cloud. Example: printer without its trigger; a new shop PC would know no printer.
+   **Every new table that both servers hold and the shop PC writes goes in group 1, with its sync queue trigger, in the
+   same change that creates it (owner, 2026-12-19).** The commit check refuses, on every commit and with no database, a
+   group 1 table whose trigger no shop PC migration creates (`scripts/check-consistency.py`); the database test also
+   refuses a trigger that skips changes (off, or not after every insert, update and delete of each row). Why: the queue
+   is the only thing that copies the shop PC to the cloud; an empty queue must mean the cloud has everything.
 4. Each money or state operation is one stored function in one transaction. No login (staff,
    owner, customer, or a local server on the cloud) ever writes a table directly, on either
    server: logins only read and call the functions granted to them, and only the functions

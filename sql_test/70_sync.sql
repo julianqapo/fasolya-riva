@@ -137,9 +137,17 @@ SELECT test.eq((SELECT prosrc ~ 'pg_notify\(''sync_queue'', pg_catalog\.jsonb_bu
 -- Why: a new table that forgot its queue trigger keeps its rows on the shop PC only; the queue looks empty, the row counts
 -- were the only thing left to notice it, and only on the day of a move back to the cloud. Example: printer (0208) without
 -- the trigger, and a new shop PC would know no printer.
-CREATE TEMP TABLE guard_tables AS
+-- queued_fully (owner, 2026-12-19): the trigger is there AND copies every change: on, after each row's insert, update and
+-- delete, on every column, with no condition, calling fn_sync_enqueue. Why: a trigger with the right name that skips some
+-- changes passed by its name. Example: one made AFTER INSERT only; every price change stayed on the shop PC.
+-- a view, not a table: read again each time, so the checks below that break a trigger on purpose see it
+CREATE TEMP VIEW guard_tables AS
   SELECT c.oid, c.relname, :'table_groups'::jsonb -> c.relname AS groups,
          EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'a_sync_enqueue') AS queued,
+         EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+                  WHERE t.tgrelid = c.oid AND t.tgname = 'a_sync_enqueue' AND p.proname = 'fn_sync_enqueue'
+                    AND p.pronamespace = 'public'::regnamespace AND t.tgenabled = 'O' AND t.tgqual IS NULL
+                    AND (t.tgtype & 95) = 29 AND pg_catalog.cardinality(t.tgattr::int2[]) = 0) AS queued_fully,
          EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'trg_' || c.relname || '_mirror_guard') AS mirrored
     FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p');
 SELECT test.eq((SELECT string_agg(relname, ', ' ORDER BY relname) FROM guard_tables
@@ -155,11 +163,26 @@ SELECT test.eq((SELECT string_agg(relname, ', ' ORDER BY relname) FROM guard_tab
 \if :is_local
 SELECT test.eq((SELECT string_agg(relname, ', ' ORDER BY relname) FROM guard_tables WHERE groups = '["1"]' AND NOT queued), NULL::text,
   'GUARD: every synced table has its sync queue trigger on the shop PC');
+SELECT test.eq((SELECT string_agg(relname, ', ' ORDER BY relname) FROM guard_tables WHERE groups = '["1"]' AND NOT queued_fully), NULL::text,
+  'GUARD: each sync queue trigger copies every change: on, after every insert, update and delete of each row, no condition');
+-- the guard catches a trigger that skips changes: printer's made AFTER INSERT only, then turned off; each is undone
+BEGIN;
+DROP TRIGGER a_sync_enqueue ON public.printer;
+CREATE TRIGGER a_sync_enqueue AFTER INSERT ON public.printer FOR EACH ROW EXECUTE FUNCTION public.fn_sync_enqueue();
+SELECT test.eq((SELECT queued AND NOT queued_fully FROM guard_tables WHERE relname = 'printer'), true,
+  'GUARD: a queue trigger on insert only does not pass');
+ROLLBACK;
+BEGIN;
+ALTER TABLE public.printer DISABLE TRIGGER a_sync_enqueue;
+SELECT test.eq((SELECT queued AND NOT queued_fully FROM guard_tables WHERE relname = 'printer'), true,
+  'GUARD: a queue trigger that was turned off does not pass');
+ROLLBACK;
+SELECT test.eq((SELECT queued_fully FROM guard_tables WHERE relname = 'printer'), true, 'GUARD: and the real one is back');
 \else
 SELECT test.eq((SELECT string_agg(relname, ', ' ORDER BY relname) FROM guard_tables WHERE queued), NULL::text,
   'GUARD: the cloud queues nothing');
 \endif
-DROP TABLE guard_tables;
+DROP VIEW guard_tables;
 
 -- HYBRID ONLINE ORDERS (0158), local: the shop PC learns which app orders are already on one of its bills
 -- (Approval order: APPROVAL CHECK). remove_app_line_after_cancel and list_removed_app_order_lines below are not called since
