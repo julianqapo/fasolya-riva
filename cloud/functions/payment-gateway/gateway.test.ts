@@ -288,6 +288,17 @@ test("a payment page is the provider's own address, and nothing else", () => {
     assert.equal(PAGE[p].test(url), yes, `${p} ${url}`);
 });
 
+// What Qi Card's sandbox answers (measured 2026-12-19): a page that ran out says EXPIRED, which its documentation does not list.
+// Before, EXPIRED read as "still waiting": the sweep asked about a dead payment for 24 hours and it never showed failed. Example:
+// Sara opens Qi Card's page at 20:00 and puts her phone down; the page runs out, and her try still waited at 20:00 the next day.
+test("Qi Card: a page that ran out (EXPIRED) is failed, like a refused card (FAILED) or a wrong code (AUTHENTICATION_FAILED)", async () => {
+  const says = (status: string) => answering(() => [200, { paymentId: "p-9", status, canceled: false, amount: 1000, currency: "IQD" }]);
+  const state = (status: string) => qicardStatus(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4", "p-9", says(status));
+  for (const s of ["EXPIRED", "FAILED", "AUTHENTICATION_FAILED"]) assert.deepEqual(await state(s), { state: "failed", status: s }, s);
+  for (const s of ["CREATED", "FORM_SHOWED"]) assert.deepEqual(await state(s), { state: "pending", status: s }, `${s}: the customer is on its page`);
+  assert.deepEqual(await state("SUCCESS"), { state: "paid", status: "SUCCESS" });
+});
+
 // 0316: a refusal about one payment leaves only it waiting; only no answer, or logins refused, stops the account for a sweep run.
 // Before, Qi Card's "payment not found" (403, code 12) for one try stopped every other try of the account, every run.
 test("a provider's refusal about one payment is 'still waiting'; no answer or refused logins is null", async () => {

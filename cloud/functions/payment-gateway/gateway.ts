@@ -304,7 +304,11 @@ export async function qicardStart(base: string, terminalId: string, username: st
   } catch { return null; }
 }
 
-/** What Qi Card says of a payment now: SUCCESS paid; FAILED, AUTHENTICATION_FAILED or cancelled failed; CREATED pending; a
+/** What Qi Card says of a payment now: SUCCESS paid; FAILED, AUTHENTICATION_FAILED, EXPIRED or cancelled failed; CREATED and
+ *  FORM_SHOWED (the customer is on its page) pending. EXPIRED is its sandbox's answer once the page ran out, not in its
+ *  documentation (measured 2026-12-19); its page then says "Payment failed" and takes no card. Why: read as pending, the sweep
+ *  asked about a dead payment for 24 hours and it never showed failed. A failed payment is never paid later on Qi Card's page:
+ *  its Try Again sends the customer back to the app (measured 2026-12-19), whose next tap is a new try. A
  *  payment it does not know (its sandbox: 403 code 12; its documentation: 404 code 4) pending, as any other refusal about the
  *  one payment; null when it did not answer or refused the logins (aboutTheAccount). */
 export async function qicardStatus(base: string, terminalId: string, username: string, password: string, paymentId: string, fetcher: typeof fetch = fetch):
@@ -319,7 +323,7 @@ export async function qicardStatus(base: string, terminalId: string, username: s
     }
     const b = await res.json() as { status?: unknown; canceled?: unknown };
     const status = String(b.status ?? "");
-    return { state: status === "SUCCESS" ? "paid" : status === "FAILED" || status === "AUTHENTICATION_FAILED" || b.canceled === true ? "failed" : "pending", status };
+    return { state: status === "SUCCESS" ? "paid" : status === "FAILED" || status === "AUTHENTICATION_FAILED" || status === "EXPIRED" || b.canceled === true ? "failed" : "pending", status };
   } catch { return null; }
 }
 
