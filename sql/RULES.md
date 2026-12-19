@@ -467,9 +467,11 @@ WRITE-FLOW RULE:
       random key for that tap (newRequestKey, shared/services/request-key.ts: crypto.getRandomValues, never
       crypto.randomUUID, which the emergency page's plain http does not allow) and keeps it IN MEMORY only, never in the
       browser's storage. "Try again" sends the same key. Once the reply says "saved", the app
-      forgets it; the next tap gets a new key. Closing the window is not forgetting it: the key stays until the
-      action is saved (2026-12-11; but closing after a failed save is cancelling, FREEZE RULE below). Example: reservation_transaction.amount 20,000 is saved, its reply lost; the cashier
-      closes Pay, opens it and saves 20,000 again: the same key, so reservation.paid stays 20,000, not 40,000.
+      forgets it; the next tap gets a new key. Opening a window is not forgetting it: the key stays until the
+      action is saved (2026-12-11), or until its window is closed after a failed save, which cancels it (FREEZE RULE below).
+      Example: reservation_transaction.amount 20,000 is saved, its reply lost; the cashier taps Try again: the same key, so
+      reservation.paid stays 20,000, not 40,000. Closing Pay instead and saving 20,000 again saves it twice, the cost the
+      owner accepted (FREEZE RULE below); the Bill, read again after the failure, already shows the first 20,000.
       Each action on each record has its own key, and a save forgets only its own (2026-12-15; before, most pages kept one key
       that any save cleared). Example: 50 boxes (product_finish.quantity) are saved on invoice 12, the reply lost; staff change
       the invoice's due_date, then save the 50 again: the same key, so the stock stays 50, not 100.

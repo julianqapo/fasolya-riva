@@ -124,10 +124,11 @@ export function useBill(t: T, language: string) {
   // it is never sent again: the bill reloads to show what was saved, and the next tap gets a new key. Why: a new key for an
   // edited retry would save the payment twice. Example: 20,000 is saved but its reply is lost; the cashier changes it to
   // 25,000 and taps again: refused, and the bill shows the 20,000 instead of taking 45,000.
-  // A key is forgotten only once its action is saved (or refused as REUSED), never when its window closes (2026-12-11),
-  // except a frozen one: leaving its window after a failed save cancels it (FREEZE RULE, 2026-12-16).
-  // Why: opening Pay again made a new key. Example: reservation_transaction.amount 20,000 is saved, its reply lost; the
-  // cashier closes Pay, opens it and saves 20,000 again: reservation.paid became 40,000 for 20,000 handed over.
+  // A key is forgotten once its action is saved or refused, never when its window opens (2026-12-11); a failed one is
+  // cancelled when its window closes (FREEZE RULE, 2026-12-16). Why: opening Pay again made a new key. The cost the owner
+  // accepted: reservation_transaction.amount 20,000 is saved, its reply lost; the cashier closes Pay, opens it and saves
+  // 20,000 again: reservation.paid becomes 40,000. The bill, read again after the failure (fail), already showed the first
+  // 20,000, and either payment can be cancelled.
   // A key kept through a closed window (Send: through its dishes cleared) may meet a new action with the same values: the
   // database counts it as the first try, so the save says so (SAVED_WITH_EARLIER) and the next tap is new (2026-12-15).
   // Example: Ali pays 20,000 in cash, the reply is lost and Pay is closed; Sara then pays 20,000 in cash too: before, the screen

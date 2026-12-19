@@ -36,8 +36,9 @@ const enclosing = (src: string, at: number) => {
 
 // Guard (2026-12-11): a key is forgotten only once its action was saved or refused as REQUEST_KEY_REUSED, never when a
 // window opens. Why: every money page dropped its key on opening a window, so after a lost reply the same amount typed
-// again was a new action. Example: reservation_transaction.amount 20,000 (a debt payment) is saved, its reply lost; the
-// cashier closes Pay debt, opens it and pays 20,000 again: business_customer.debt goes down 40,000 for 20,000 handed over.
+// again was a new action. Example: reservation_transaction.amount 20,000 (a debt payment) is saved, its reply lost; Pay debt
+// opened again made a new key. Closing the window after the failure cancels the key instead (FREEZE RULE, 2026-12-16): the
+// same amount paid again then counts twice, the cost the owner accepted (sql/RULES.md: REQUEST KEY RULE).
 test("no page forgets a request key when a window opens: only after a save, or after REQUEST_KEY_REUSED", () => {
   const forget = /\b\w*[kK]eys?\.current(?:\s*=\s*(?:null|newRequestKey\(\))|\.delete\()/g;
   let found = 0;

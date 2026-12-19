@@ -1,8 +1,10 @@
-// apps/staff/app/(restaurant)/bill/bill.pay-again.test.ts — a payment whose reply was lost is never saved twice by closing
-// and opening its window again (REQUEST KEY RULE, 2026-12-11). Why: opening Pay or Close made a new key, and after a lost
-// reply the bill was not read again. Example: reservation.final_total 50,000; reservation_transaction.amount 20,000 is saved
-// but its reply is lost; the cashier closes Pay, opens it, still sees 50,000 left and saves 20,000 again: reservation.paid
-// 40,000 for 20,000 handed over. Reads the source, as bill.close-pay.test.ts does: the database side (the same key and inputs
+// apps/staff/app/(restaurant)/bill/bill.pay-again.test.ts — a payment whose reply was lost: opening Pay or Close keeps its key
+// (REQUEST KEY RULE, 2026-12-11), and after any failure the bill is read again. Why: opening Pay or Close made a new key, and
+// after a lost reply the bill was not read again. Example: reservation.final_total 50,000; reservation_transaction.amount
+// 20,000 is saved but its reply is lost; the cashier closes Pay, opens it, still sees 50,000 left and saves 20,000 again:
+// reservation.paid 40,000 for 20,000 handed over. Since the FREEZE RULE (2026-12-16) closing Pay after the failure cancels the
+// key, so the bill read again is what shows the 20,000 (30,000 left); saving it again anyway counts it twice, the cost the
+// owner accepted (sql/RULES.md). Reads the source, as bill.close-pay.test.ts does: the database side (the same key and inputs
 // save nothing again) is tested in sql_test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
