@@ -4,11 +4,18 @@ What it is for: how much of each product kept in stock is left, batch by batch, 
 than by sale. Every business type uses it.
 
 - Who sees it: staff; stock out and cancelling it need `stock_loss`, correcting, deleting and making a batch
-  `receive_stock`; costs show only to the owner, `view_reports` or `receive_stock` (read_costs). The database checks each.
+  `receive_stock` (correcting and deleting only a batch made here); costs show only to the owner, `view_reports` or `receive_stock` (read_costs). The database checks each.
 - Data: `shared/services/inventory.ts` (`list`, `product`, `produce`, `loss`, `cancelMovement`, `correct`, `removeBatch`):
   reads `product` (what is left and Low: item_left, 0368), `product_finish`, `product_finish_movement` (sales left out), `currency`; costs only through
   read_costs (COST READ RULE); writes only through receive_stock (source production), record_damage, record_write_off,
-  record_consumption, record_return_to_supplier, cancel_movement, correct_batch, delete_unused_batch.
+  record_consumption, cancel_movement, correct_batch, delete_unused_batch.
+- **A bought batch is fixed on its invoice (owner, 2026-12-19):** returning it to the supplier, correcting it and deleting it
+  are done on the supplier's page, on the invoice it came on (docs/staff/(shared)/suppliers/supplier/README.md, One line of
+  the invoice). Here it only goes out as damaged, expired or used; Correct and Delete are faded for it, with one line under
+  them saying where ("Bought on invoice 5: correct, return or delete it on Baghdad Wholesale's page"), and its returns show
+  under Stock out as history (a tap does nothing). Why: the invoice was entered on the supplier's page, so staff look for
+  its fixes there. Example: 10 kg of rice on invoice 12 should have been 8; the fix was here, under Rice's batch, where
+  nobody looked. A batch made here has no invoice, so it keeps Correct and Delete here.
 
 ## What staff see and do
 As designed in `parked/apple-design/` (owner, 2026-11-27).
@@ -35,7 +42,8 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
     is off. Why: before, Low was whatever was under a quarter of its batches, which nobody could change. Example: 24 kg of a
     100 kg delivery said Low, and 2 kg of a 5 kg one did not; now 5 set for rice says Low at 5 kg.
 - **The chosen product (on the right):** its section and what it is kept in, its name, what is left and its value; then
-  **Stock out**, **Correct** and **Delete** as three grey buttons for the chosen batch (Delete only for an untouched one);
+  **Stock out**, **Correct** and **Delete** as three grey buttons for the chosen batch (Correct and Delete only for a batch
+  made here, Delete only for an untouched one);
   its batches, newest first: invoice N and its supplier (the same number Suppliers shows; "Bought" for a login that may not read invoices, never "Invoice 0", owner, 2026-12-06) or made here, the date, a bar,
   how many of how many, the cost of one unit and the expiry. A tap chooses a batch (an orange edge); the newest that
   still holds some is chosen first. Under them the stock outs, each with its kind, how many and the note (a cancelled
@@ -68,8 +76,8 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   itself is still good, in the business's own day. Why: sales take the soonest expiry first, so an expired batch left on the shelf
   makes the counts drift. Example: 10 expired yogurts and 24 fresh, 5 fresh sold; writing off the 10 was refused, since 5 were
   counted as sold from them (sql/tables/product.sql: EXPIRED STOCK RULE, STAFF DUTY).
-- **Windows** (ADD AND CHANGE IN A WINDOW): stock out (why: damaged, expired, used, or returned for a bought batch;
-  how many; a note), correct (the right quantity and the paper's total on the number pad, with the warning that the
+- **Windows** (ADD AND CHANGE IN A WINDOW): stock out (why: damaged, expired or used; how many; a note), correct a batch
+  made here (the right quantity and what it cost to make on the number pad, with the warning that the
   cost of what was sold changes too: BATCH CORRECTION RULE), delete (a warning), cancel a stock out (the units go
   back), made here (how many, expiry, what it cost on the pad).
   - Every window keeps the product it was opened for: its heading, its unit and what Save writes to are that product's, whatever
@@ -132,6 +140,8 @@ in whole pieces. Write a whole number, like 2." (shared words; UNIT RULE, 0365).
 (fn_quantity_whole_piece), not from a function, so inventory.saves.test.ts also follows every rule on product_finish and
 product_finish_movement (2026-12-18). Why: it was missed. Example: Pepsi cans (product.unit 'piece'), 1.5 taken out
 (product_finish_movement.quantity), and the window said "Something went wrong".
+OVERPAY and SUPPLIER_REMOVED below come only from a bought batch, which is now fixed on its invoice (supplier's page, owner
+2026-12-19); the words stay here because the stock functions can still answer them.
 OVERPAY also answers a return to the supplier, a batch deleted or corrected on an invoice that is paid: staff record
 the supplier's refund on the invoice first (sql/RULES.md: INVOICE PAID ABOVE TOTAL RULE). Why: the invoice must never say
 the supplier owes us money we never asked back.

@@ -26,13 +26,20 @@ let dev: DevServer, owner: SuppliersDb, waiter: SuppliersDb, adam: SuppliersDb, 
 let base = 0, section = 0, oil = 0, supplier = 0, invoice = 0;
 
 /** What the owner does with a test supplier at the end: cancels the money still counted, takes the discount off, removes
- *  the batches nothing was taken from, then removes the supplier. */
+ *  the batches nothing was taken from, writes off what the others still cost, then removes the supplier. */
 async function clearSupplier(id: number) {
   for (const inv of await owner.invoices(id)) {
     const d = await owner.invoice(inv.id);
     for (const m of d.money.filter((x) => !x.isReversal && !x.cancelled)) await owner.cancelMoney(newRequestKey(), m.id, "test day ends");
     if (d.discount) await owner.removeDiscount(newRequestKey(), inv.id);
-    for (const b of d.batches) await stock.removeBatch(b.id);
+    // a line something ever left cannot be deleted (BATCH_HAS_MOVEMENTS): what is left of it goes out, so its product can be
+    // removed, and what it still costs is written off, so nothing is owed
+    for (const b of d.batches) {
+      if (!b.used) await stock.removeBatch(b.id);
+      else if (b.left > 0) await stock.loss(newRequestKey(), "write_off", b.id, b.left, "test day ends");
+    }
+    const left = invoiceLeft((await owner.invoice(inv.id)).invoice);
+    if (left > 0) await owner.pay(newRequestKey(), inv.id, "write_off", left, d.invoice.currency.id, null, "test day ends");
   }
   const s = (await owner.load()).suppliers.find((x) => x.id === id)!;
   await owner.updateSupplier(s, { name: s.name, email: s.email, isActive: s.isActive, removed: true });
@@ -131,6 +138,51 @@ test("a whole paper in one go: a known product with its expiry and barcode, and 
   await owner.receiveLines(newRequestKey(), paper, [{ product: { id: saffron }, quantity: 1, total: 5000, expiry: null, barcode: null }]);
   assert.equal((await owner.invoice(paper)).invoice.total, 36000, "one more line on the paper");
   await clearSupplier(paperSupplier);
+});
+
+test("an invoice's line: returned, its return cancelled, corrected; never deleted once anything left it (owner, 2026-12-19)", { skip }, async () => {
+  // its own supplier, so the other tests' totals and counts stay theirs
+  const lineSupplier = await owner.addSupplier(newRequestKey(), `Olive House ${stamp + 2}`, null);
+  try {
+    const inv = await owner.addInvoice(newRequestKey(), lineSupplier, base);
+    await owner.receive(newRequestKey(), inv, oil, 10, 15000, null);
+    await owner.receive(newRequestKey(), inv, oil, 2, 3000, null);
+    const line = async () => (await owner.invoice(inv)).batches;
+    let [bottles, spare] = await line();
+    assert.deepEqual([bottles.used, bottles.returns, spare.used], [false, [], false], "nothing left them yet: both may be deleted");
+
+    // 3 l leaked and went back: the invoice goes down by what they cost (3 × 1,500); a Try again saves nothing twice
+    const key = newRequestKey();
+    await stock.loss(key, "returned_to_supplier", bottles.id, 3, "leaking");
+    await stock.loss(key, "returned_to_supplier", bottles.id, 3, "leaking");
+    let d = await owner.invoice(inv);
+    [bottles, spare] = d.batches;
+    assert.equal(d.invoice.total, 13500);
+    assert.deepEqual([bottles.left, bottles.used, bottles.returns.map((r) => [r.quantity, r.note, r.cancelled])], [7, true, [[3, "leaking", false]]]);
+    assert.equal(spare.used, false, "another line's return does not mark it");
+    assert.equal(await code(stock.removeBatch(bottles.id)), "BATCH_HAS_MOVEMENTS");
+
+    // the return was a mistake: cancelled, the 3 l come back, the invoice too; the line is still used, so still not deleted
+    await stock.cancelMovement(newRequestKey(), bottles.returns[0].id, "it was the other bottle");
+    d = await owner.invoice(inv);
+    [bottles] = d.batches;
+    assert.equal(d.invoice.total, 18000);
+    assert.deepEqual([bottles.left, bottles.quantity, bottles.used, bottles.returns.map((r) => r.cancelled)], [10, 10, true, [true]],
+      "full again, but something left it once (read from its movements, not from left)");
+    assert.equal(await code(stock.removeBatch(bottles.id)), "BATCH_HAS_MOVEMENTS");
+
+    // the paper said 8 l for 12,000: corrected; the untouched line is deleted
+    await stock.correct(bottles.id, 8, 12000, "paper said 8");
+    await stock.removeBatch(spare.id);
+    d = await owner.invoice(inv);
+    assert.deepEqual([d.invoice.total, d.batches.map((b) => [b.quantity, b.left, b.totalCost])], [12000, [[8, 8, 12000]]]);
+
+    // paid in full: a return would leave it overpaid, so it is refused and nothing is saved (INVOICE PAID ABOVE TOTAL RULE)
+    await owner.pay(newRequestKey(), inv, "payment", 12000, base, "transfer", null);
+    assert.equal(await code(stock.loss(newRequestKey(), "returned_to_supplier", bottles.id, 1, null)), "OVERPAY");
+    d = await owner.invoice(inv);
+    assert.deepEqual([d.invoice.total, d.batches[0].left, d.batches[0].returns.length], [12000, 8, 1]);
+  } finally { await clearSupplier(lineSupplier); }
 });
 
 test("money: never above the invoice, never a refund above what was paid; a write-off settles it; a cancel counts once", { skip }, async () => {

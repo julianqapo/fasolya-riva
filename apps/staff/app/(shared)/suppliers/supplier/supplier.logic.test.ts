@@ -94,3 +94,35 @@ test("a Remove refused for money owed says how much, only when the total points 
     for (const k of ["SUPPLIER_OWED_amount", "SUPPLIER_OWES_US_amount"]) assert.match(words[`error.${k}`], /\{amount\}/, `${l} ${k}`);
   }
 });
+
+// an invoice's lines are corrected, returned or deleted here (owner, 2026-12-19: "everything related to the invoice from
+// there"), so every code those stock functions, their fn_ helpers and the batch tables' own rules answer has words on this
+// page too. Example: 3 cans returned from a line that holds 2 answered INSUFFICIENT_STOCK, which this page had no words for
+test("every code an invoice line's stock functions and the batch tables answer has its own words", () => {
+  const readSql = (f: string) => readFileSync(join(root, f), "utf8").replace(/^--.*$/gm, "");
+  const raised = (fn: string, seen = new Set<string>()): string[] => {
+    const file = [`sql/rpc/${fn}.sql`, `sql/triggers/${fn}.sql`].find((f) => { try { readFileSync(join(root, f)); return true; } catch { return false; } });
+    if (seen.has(fn) || !file) return [];
+    seen.add(fn);
+    const s = readSql(file);
+    return [...[...s.matchAll(/fn_raise\('([A-Z_]+)'/g)].map((m) => m[1]), ...[...s.matchAll(/public\.(fn_[a-z_]+)\(/g)].flatMap((m) => raised(m[1], seen))];
+  };
+  const dir = join(root, "sql/triggers");
+  const rules = readdirSync(dir).filter((f) => {
+    const s = readSql(`sql/triggers/${f}`);
+    return ["product_finish", "product_finish_movement"].some((t) => new RegExp(`CREATE TRIGGER\\s[^;]*?\\bON public\\.${t}\\b`).test(s)
+      || (/CREATE TRIGGER/.test(s) && [...s.matchAll(/ARRAY\[([^\]]*)\]/g)].some((a) => a[1].includes(`'${t}'`))));
+  }).map((f) => f.replace(/\.sql$/, ""));
+  assert.ok(rules.includes("fn_quantity_whole_piece"), "the batch tables' rules are found");
+  // what the page calls for a line: correct, return, delete, and cancel a return
+  for (const f of ["db.inventory.correct(", "db.inventory.loss(", "db.inventory.removeBatch(", "db.inventory.cancelMovement("]) assert.ok(src.includes(f), f);
+  const notHere = new Set(["LOGIN_AGAIN",   // sends the person to the login (onLoginGone)
+    "REQUEST_KEY_MISSING",                  // every return and cancel sends a key
+    "HYBRID_READ_ONLY",                     // a hybrid business's cloud address is view only: the save buttons are the shared Button, disabled there
+    "BATCH_LOCKED",                         // only correct_batch changes a line's quantity or total, and it opens that lock for itself
+    "APPEND_ONLY",                          // nothing here changes or deletes a return: a cancel adds a reversal row
+    "BILL_CLOSED"]);                        // a line here is never on a bill
+  const codes = new Set([...["correct_batch", "record_return_to_supplier", "delete_unused_batch", "cancel_movement"].flatMap((f) => raised(f)),
+    ...rules.flatMap((r) => raised(r))]);
+  assert.deepEqual([...codes].filter((c) => !notHere.has(c) && !known.has(c) && !(`error.${c}` in shared)), []);
+});

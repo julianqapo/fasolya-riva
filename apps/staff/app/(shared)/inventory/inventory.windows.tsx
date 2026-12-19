@@ -1,8 +1,9 @@
 // apps/staff/app/(shared)/inventory/inventory.windows.tsx — the Inventory page's windows (ADD AND CHANGE IN A WINDOW),
-// each made for what it records: stock out of one batch (why, how many, a note), correcting a batch (the right
-// quantity and the paper's total on the number pad), deleting an unused batch, cancelling a loss, and a batch made
-// in-house (how many, expiry, its cost on the pad), and the number at which a product is Low. Props in, callbacks out; no data access.
-import { Ban, BellRing, CalendarX2, ChefHat, Flame, PackageMinus, Pencil, Trash2, TriangleAlert, Truck, Utensils } from "lucide-react";
+// each made for what it records: stock out of one batch (damaged, expired or used; how many, a note), correcting a batch
+// made here (the right quantity and its cost on the number pad), deleting an unused one, cancelling a loss, a batch made
+// in-house (how many, expiry, its cost on the pad), and the number at which a product is Low. A bought batch is returned,
+// corrected or deleted on its invoice, on the supplier's page (owner, 2026-12-19). Props in, callbacks out; no data access.
+import { Ban, BellRing, CalendarX2, ChefHat, Flame, PackageMinus, Pencil, Trash2, TriangleAlert, Utensils } from "lucide-react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
 import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
@@ -24,8 +25,9 @@ function Problem({ t, code }: { t: T; code: string | null }) {
   );
 }
 
+// no Returned: what goes back to the supplier is returned on its invoice, where it was bought (owner, 2026-12-19)
 const KINDS: { id: LossKind; icon: typeof Flame }[] = [
-  { id: "damaged", icon: Flame }, { id: "write_off", icon: CalendarX2 }, { id: "consumed", icon: Utensils }, { id: "returned_to_supplier", icon: Truck }];
+  { id: "damaged", icon: Flame }, { id: "write_off", icon: CalendarX2 }, { id: "consumed", icon: Utensils }];
 
 export function InventoryWindows({ t, language, s, touch }: P) {
   const w = s.win;
@@ -43,8 +45,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
           <div className={styles.form}>
             <div className={styles.fact}><span>{t("batch_left")}</span><strong className="numeric">{qty(batch.left, language)} {unit}</strong></div>
             <Choice label={t("why")} value={s.form.kind} data-help="loss-kind" touch={touch} onPick={(v) => s.setForm("kind", v)}
-              options={KINDS.filter((k) => k.id !== "returned_to_supplier" || batch.source === "purchase")
-                .map((k) => ({ id: k.id, label: t(`kind.${k.id}`), icon: k.icon }))} />
+              options={KINDS.map((k) => ({ id: k.id, label: t(`kind.${k.id}`), icon: k.icon }))} />
             <p className={styles.hint}>{t(`kind_hint.${s.form.kind}`)}</p>
             <div className={styles.pair}>
               <Input label={t("how_many", { unit })} touch={touch} inputMode="decimal" dir="ltr" value={s.form.quantity} onChange={(e) => s.setForm("quantity", e.target.value)} />
@@ -55,7 +56,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
         )}
       </Modal>
 
-      {/* correct a batch */}
+      {/* correct a batch made here (a bought one is corrected on its invoice): the right quantity and what it cost to make */}
       <Modal frozen={s.frozen} help={null} open={w?.kind === "correct"} onClose={s.close} title={t("correct_title")} icon={Pencil} context={where} closeLabel={t("close")} origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveCorrect()}>
           {t("save")}</Button>}>
@@ -68,7 +69,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
               <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("correct_warning")}</p>
               <Problem t={t} code={s.problem} />
             </div>
-            <AmountPad value={s.form.total} onChange={(v) => s.setForm("total", v)} label={t("paper_total")} currency={batch.currency.code}
+            <AmountPad value={s.form.total} onChange={(v) => s.setForm("total", v)} label={t("produce_cost")} currency={batch.currency.code}
               eraseLabel={t("erase")} touch={touch} />
           </div></div>
         )}

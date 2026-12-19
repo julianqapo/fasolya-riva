@@ -11,10 +11,16 @@ const LANGS = ["en", "ar", "syr", "ku"];
 
 // Since 2026-12-14 the invoice sits on the supplier's own page, not in a window, so its windows open from the page and have
 // no Back (CLEAR HEADERS: Back is for a window opened from a window). Replaced: Back to the invoice's window.
-test("Supplier: the invoice's windows open from the page, so none has Back", () => {
+// Since 2026-12-19 a tapped line opens its own window, and its Correct, Return and Delete open from it: only they have Back.
+test("Supplier: the invoice's windows open from the page, so none has Back; a line's fixes have Back to the line", () => {
   const src = read("(shared)/suppliers/supplier/supplier.windows.tsx");
-  for (const kind of ["receive", "pay", "money", "discount", "due"]) assert.ok(src.indexOf(`w?.kind === "${kind}"`) > 0, kind);
-  assert.doesNotMatch(src, /back=\{/);
+  const backs = new Map(src.split("<Modal ").slice(1).map((m) => {
+    const kind = m.match(/open=\{w\?\.kind === "([a-z-]+)"\}/)?.[1] ?? "?";
+    return [kind, /back=\{/.test(m.slice(0, m.indexOf("footer=")))] as const;
+  }));
+  for (const kind of ["receive", "pay", "money", "discount", "due", "line", "return"]) assert.equal(backs.get(kind), false, kind);
+  for (const kind of ["line-correct", "line-return", "line-delete"]) assert.equal(backs.get(kind), true, kind);
+  assert.equal([...backs.values()].filter(Boolean).length, 3, "no other window has Back");
 });
 
 test("Supplier: one currency is said, not asked", () => {

@@ -1,7 +1,8 @@
 // shared/services/suppliers.ts — what the Suppliers page and a supplier's page need from the database: the business's
 // suppliers and what is still due to each (supplier, business_supplier_summary), their invoices (invoice, invoice_discount;
 // a supplier's page through list_supplier_invoices), the stock
-// received on an invoice (product_finish) and the money paid on it (invoice_transaction), and the functions that change
+// received on an invoice (product_finish) with what was returned from it (product_finish_movement) and the money paid on it
+// (invoice_transaction), and the functions that change
 // them (create_supplier, update_supplier, create_invoice, create_invoice_with_stock, set_invoice_due_date, receive_stock,
 // receive_stock_lines, record_invoice_payment,
 // cancel_invoice_transaction, set_discount, remove_discount). Money is a plain number in its currency (MONEY IS A NUMBER RULE). The page knows
@@ -36,7 +37,16 @@ export type InvoicePage = { rows: InvoiceRow[]; total: number; today: string; co
 export type InvoiceBatch = { id: number; idProduct: number; name: LocalText; unit: Unit | null; quantity: number; totalCost: number | null;
   expiry: string | null; createdAt: Date;
   /** How many of the batch are still in stock (product_finish.item_left), and the product's barcode (product.barcode). */
-  left: number; barcode: string | null };
+  left: number; barcode: string | null;
+  /** Anything ever left the batch (a product_finish_movement row, even one cancelled since): delete_unused_batch then refuses
+   *  it (BATCH_HAS_MOVEMENTS), so Delete is faded. Example: 2 of 10 kg rice damaged, then cancelled: 10 of 10 again, but used. */
+  used: boolean;
+  /** What was given back to the supplier from it (record_return_to_supplier), oldest first, each saying if it was cancelled. */
+  returns: LineReturn[] };
+
+/** One return of an invoice's line to the supplier (product_finish_movement.type 'returned_to_supplier'). `cancelled`: a
+ *  reversal row (cancel_movement) undid it, so the units are back in stock and back on the invoice. */
+export type LineReturn = { id: number; quantity: number; note: string | null; cancelled: boolean; createdAt: Date };
 
 export type InvoiceMoneyType = "payment" | "refund" | "write_off";
 /** A money row of an invoice. `cancelled`: a reversal row undid it. */
@@ -89,6 +99,9 @@ export interface SuppliersDb {
   setDueDate(idInvoice: number, dueDate: string | null): Promise<void>;
   /** The supplier's invoices, newest first. */
   invoices(idSupplier: number): Promise<Invoice[]>;
+  /** One invoice with its discount, its lines (each with its returns and whether anything ever left it) and its money. Its
+   *  lines are corrected, returned or deleted with the stock functions (InventoryDb: correct, loss "returned_to_supplier",
+   *  removeBatch, cancelMovement), from the invoice on the supplier's page (owner, 2026-12-19). */
   invoice(id: number): Promise<InvoiceDetail>;
   stockProducts(): Promise<StockProduct[]>;
   /** Opens an invoice in one currency, at today's rate, with its due day ("YYYY-MM-DD") or none. Errors: NOT_FOUND (an

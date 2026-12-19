@@ -2,7 +2,8 @@
 // (owner, 2026-11-27); each view arranges them: the filter, the search and Made batch in the top bar; the products as one
 // dense table (large screen: section, what is left with its bar, cost each, value, soonest expiry, Low or Out) or a
 // rounded list (tablet, phone), the count and the stock's value under them; and the chosen product on the right: Stock
-// out, Correct and Delete for the chosen batch, its batches (supplier, a bar of what is left) and the stock taken out. Every change opens a
+// out, Correct and Delete for the chosen batch (Correct and Delete only for a batch made here: a bought one is fixed on its
+// invoice, owner 2026-12-19), its batches (supplier, a bar of what is left) and the stock taken out. Every change opens a
 // window (inventory.windows.tsx). Props in, callbacks out; no data access.
 import { businessZone, dateField } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
@@ -10,6 +11,7 @@ import { Boxes, ChevronLeft, ChevronRight, Plus, TriangleAlert } from "lucide-re
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
+import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
@@ -196,11 +198,17 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
       <div className={styles.tools}>
         <Button touch={touch} className={styles.tool} data-help="batch-loss" disabled={!s.can.loss || !b0 || b0.left <= 0}
           onClick={(e) => b0 && s.open({ kind: "loss", batch: b0 }, e.currentTarget.getBoundingClientRect())}>{t("stock_out")}</Button>
-        <Button touch={touch} className={styles.tool} data-help="batch-correct" disabled={!s.can.receive || !b0}
+        <Button touch={touch} className={styles.tool} data-help="batch-correct" disabled={!s.can.receive || !b0 || b0.source === "purchase"}
           onClick={(e) => b0 && s.open({ kind: "correct", batch: b0 }, e.currentTarget.getBoundingClientRect())}>{t("correct")}</Button>
-        <Button touch={touch} variant="quietDanger" className={styles.tool} data-help="batch-remove" disabled={!s.can.receive || !b0 || b0.left < b0.quantity}
+        <Button touch={touch} variant="quietDanger" className={styles.tool} data-help="batch-remove" disabled={!s.can.receive || !b0 || b0.source === "purchase" || b0.left < b0.quantity}
           onClick={(e) => b0 && s.open({ kind: "remove", batch: b0 }, e.currentTarget.getBoundingClientRect())}>{t("delete")}</Button>
       </div>
+      {/* why Correct and Delete are faded for a bought batch, and where to go instead (owner, 2026-12-19) */}
+      <Reveal show={b0?.source === "purchase"}>
+        <p className={styles.hint}>{b0?.invoiceNumber && b0.supplier
+          ? t("bought_fix_on_invoice", { n: formatNumber(b0.invoiceNumber, language), supplier: b0.supplier })
+          : t("bought_fix_elsewhere")}</p>
+      </Reveal>
       <div className={styles.lines}>
         {s.detailError ? (
           <div className={styles.empty} role="alert"><p>{t(s.detailError)}</p>
@@ -239,7 +247,9 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
             <AnimatePresence mode="popLayout" initial={false}>
               {d?.movements.map((m, i) => (
                 <ListRow key={m.id} index={i}>
-                  <button type="button" className={`${styles.loss} ${m.cancelled ? styles.cancelled : ""}`} data-help="loss" disabled={m.cancelled || !s.can.loss}
+                  {/* a return is cancelled on its invoice, where it was made (owner, 2026-12-19): here it is only history */}
+                  <button type="button" className={`${styles.loss} ${m.cancelled ? styles.cancelled : ""}`} data-help="loss"
+                    disabled={m.cancelled || !s.can.loss || m.type === "returned_to_supplier"}
                     onClick={(e) => s.open({ kind: "movement", movement: m }, e.currentTarget.getBoundingClientRect())}>
                     <span className={`${styles.badge} ${styles[`kind_${m.type}`] ?? ""}`}>{t(`kind.${m.type}`)}</span>
                     <span className={`numeric ${styles.rowText}`}>{[t("qty_unit", { n: qty(m.quantity, language), unit }),

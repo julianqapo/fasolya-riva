@@ -3,8 +3,9 @@
 // what you bought, what you paid); the filter (All, Overdue, Not paid, Paid, each with its count) and the colour legend;
 // the invoices as the shared Table (large screen: Invoice, Date, Due, Total, Paid, Left, Status; 50 at a time, sorted by the
 // heading tapped) or a list (tablet, phone), each overdue one in raspberry and each paid one in green, the rest plain; and
-// the invoice beside them: its state, totals, discount, due day, the products received and the money, with Discount, Pay
-// and Receive stock. Every change opens a window (supplier.windows.tsx). Props in, callbacks out; no data access.
+// the invoice beside them: its state, totals, discount, due day, the products received (each line tapped to correct, return
+// or delete it, its returns under it) and the money, with Discount, Pay and Receive stock. Every change opens a window
+// (supplier.windows.tsx). Props in, callbacks out; no data access.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
 import { BadgePercent, Ban, Barcode, CalendarClock, ChevronLeft, ChevronRight, FilePlus2, FileText, HandCoins, PackagePlus, Pencil, Truck, TriangleAlert,
@@ -241,7 +242,8 @@ export function InvoicePanel({ t, language, s, touch, back }: P & { back?: { rtl
         <h3 className={styles.sub}>{t("stock_received")}</h3>
         {d.batches.length === 0 && <p className={styles.hint}>{t(noBatches)}</p>}
         {/* the batches as one compact list (owner, 2026-12-14: "as a list so it does not take time"): each line what was bought,
-            how many at what each, how many are still in stock, its expiry and the barcode on its box */}
+            how many at what each, how many are still in stock, its expiry and the barcode on its box; tapped, its window
+            (correct, return, delete: owner, 2026-12-19), and under it what was returned, each tapped to cancel it */}
         {d.batches.length > 0 && <div className={styles.batches}>
           <AnimatePresence mode="popLayout" initial={false}>
             {d.batches.map((b, i) => {
@@ -250,7 +252,8 @@ export function InvoicePanel({ t, language, s, touch, back }: P & { back?: { rtl
               const each = b.totalCost !== null && b.quantity > 0 ? ` × ${money(b.totalCost / b.quantity, c, language)}` : "";
               return (
                 <ListRow key={b.id} index={i}>
-                  <div className={styles.batch}>
+                  <button type="button" className={styles.batch} data-help="invoice-line"
+                    onClick={(e) => s.open({ kind: "line", batch: b }, e.currentTarget.getBoundingClientRect())}>
                     <span className={styles.name}>{pickText(b.name, language)}</span>
                     <span className={`numeric ${styles.amount}`}>{b.totalCost === null ? "—" : money(b.totalCost, c, language)}</span>
                     <span className={`numeric ${styles.batchLine}`}>
@@ -259,7 +262,18 @@ export function InvoicePanel({ t, language, s, touch, back }: P & { back?: { rtl
                       {b.expiry && <span>{t("expires", { date: dayOf(b.expiry, language) })}</span>}
                       {b.barcode && <span className={styles.batchCode}><Icon icon={Barcode} size={14} /><span dir="ltr">{b.barcode}</span></span>}
                     </span>
-                  </div>
+                  </button>
+                  {b.returns.map((r) => (
+                    <button key={r.id} type="button" className={`${styles.returnRow} ${r.cancelled ? styles.cancelled : ""}`} data-help="line-return-row"
+                      disabled={r.cancelled || !s.canReturn} onClick={(e) => s.open({ kind: "return", batch: b, ret: r }, e.currentTarget.getBoundingClientRect())}>
+                      <Icon icon={r.cancelled ? Ban : Undo2} size={16} />
+                      <span className={`numeric ${styles.amount}`} dir="auto">{t("returned", { n: `${n(r.quantity)}${unit}` })}</span>
+                      <span className={styles.meta}>
+                        {(r.cancelled || r.note) && <span>{`${r.cancelled ? t("cancelled") : r.note} ·`}</span>}
+                        {/* the day stays whole when the row is narrow: "Dec 19, 2026", never "Dec 19," over "2026" */}
+                        <span className={styles.day}>{day(r.createdAt, language)}</span></span>
+                    </button>
+                  ))}
                 </ListRow>
               );
             })}

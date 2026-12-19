@@ -34,6 +34,17 @@ const marks: HelpMark[] = [
   { id: "money-cancel", needs: ["cancel_supplier_payment"] },
   { id: "discount-remove", needs: ["receive_stock"] },
   { id: "discount-type", needs: ["receive_stock"] },
+  // one line of the invoice (owner, 2026-12-19): correct and delete need receive_stock (correct_batch, delete_unused_batch),
+  // a return and its cancel stock_loss (record_return_to_supplier, cancel_movement)
+  { id: "invoice-line" },
+  { id: "line-correct", needs: ["receive_stock"] },
+  { id: "line-correct-save", needs: ["receive_stock"] },
+  { id: "line-delete", needs: ["receive_stock"] },
+  { id: "line-delete-confirm", needs: ["receive_stock"] },
+  { id: "line-return", needs: ["stock_loss"] },
+  { id: "line-return-save", needs: ["stock_loss"] },
+  { id: "line-return-row", needs: ["stock_loss"] },
+  { id: "line-return-cancel", needs: ["stock_loss"] },
 ];
 
 const q = (name: string, steps: number, warning = false) => ({ q: `help.q.${name}`,
@@ -47,6 +58,7 @@ export const supplierHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("receive", 6, true), q("pay", 5), q("due", 3), q("overdue", 3), q("refund", 3), q("discount", 3), q("cancel", 2, true),
+  // at most 8 (help-check.test.ts): the due day and what is late are one question since a line's fixes got theirs (2026-12-19)
+  questions: [q("receive", 6, true), q("line", 5), q("pay", 5), q("due", 6), q("refund", 3), q("discount", 3), q("cancel", 2, true),
     q("supplier", 3, true)],
 };

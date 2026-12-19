@@ -4,19 +4,20 @@
 // list_supplier_invoices, TABLE READ RULE); the invoice tapped beside them (the first one until one is tapped) with its
 // products, discount, due day and money; and the windows (ADD AND CHANGE IN A WINDOW): change or remove the supplier, a new
 // invoice with every line of the supplier's paper (supplier.paper.ts), its due day, more of the paper's lines, pay / refund /
-// write off, cancel a money row, the discount. Data only through
-// useServices(); every add and payment carries a request key, so "Try again" never saves it twice. No JSX.
+// write off, cancel a money row, the discount, and one line of the invoice: correct it, return some to the supplier, delete it,
+// or cancel a return (owner, 2026-12-19: everything about an invoice is done from its invoice). Data only through
+// useServices(); every add, payment and return carries a request key, so "Try again" never saves it twice. No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import type { PaymentMethod } from "@fasolya/services/bills";
-import { invoiceLeft, type Invoice, type InvoiceFilter, type InvoiceMoney, type InvoiceMoneyType, type InvoicePage, type InvoiceSort,
-  type InvoiceStatus, type StockProduct, type SuppliersData } from "@fasolya/services/suppliers";
+import { invoiceLeft, type Invoice, type InvoiceBatch, type InvoiceFilter, type InvoiceMoney, type InvoiceMoneyType, type InvoicePage, type InvoiceSort,
+  type InvoiceStatus, type LineReturn, type StockProduct, type SuppliersData } from "@fasolya/services/suppliers";
 import type { MenuSection } from "@fasolya/services/menu";
 import type { Sort } from "@fasolya/ui/components/Table";
-import { amountText, formatMoney, parseAmount, type Language } from "@fasolya/ui/i18n";
+import { amountText, formatMoney, parseAmount, parseQuantity, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { RequestKeys } from "@fasolya/services/request-key";
 import { joinPage } from "@fasolya/ui/table-pages";
@@ -33,7 +34,8 @@ const KNOWN = ["SUPPLIER_MISSING", "CURRENCY_INACTIVE", "AMOUNT_DECIMALS", "REQU
   "PRODUCT_IS_PREPARED", "NEGATIVE_VALUE", "OVERPAY", "REFUND_TOO_BIG", "INSUFFICIENT_FUNDS", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "NAME_REQUIRED",
   "EMAIL_TAKEN", "SUPPLIER_OWED", "SUPPLIER_OWES_US", "SUPPLIER_REMOVED", "AMOUNT_REQUIRED", "QUANTITY_REQUIRED", "PERCENT_INVALID",
   "DUE_DATE_INVALID", "LINES_REQUIRED", "PRODUCT_NAME_REQUIRED", "SECTION_REQUIRED", "EXPIRY_INVALID", "BARCODE_INVALID",
-  "BARCODE_TAKEN", "PRODUCT_HAS_BARCODE", "CAMERA_BLOCKED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY",
+  "BARCODE_TAKEN", "PRODUCT_HAS_BARCODE", "CAMERA_BLOCKED", "INSUFFICIENT_STOCK", "QUANTITY_DECIMALS", "QUANTITY_WHOLE", "NUMBER_TOO_BIG",
+  "BATCH_TOO_SMALL", "BATCH_BUSY", "BATCH_HAS_MOVEMENTS", "MOVEMENT_LINKED", "PRODUCT_REMOVED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY",
   "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -48,11 +50,13 @@ const goodDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= "2000-01-01
 
 type Win =
   | { kind: "supplier" } | { kind: "invoice" } | { kind: "due" } | { kind: "receive" } | { kind: "pay" }
-  | { kind: "money"; money: InvoiceMoney } | { kind: "discount" };
+  | { kind: "money"; money: InvoiceMoney } | { kind: "discount" }
+  // one line of the invoice (the batch it was opened for, ONE RECORD, ITS OWN ANSWER), and what is done to it from there
+  | { kind: "line" | "line-correct" | "line-return" | "line-delete"; batch: InvoiceBatch } | { kind: "return"; batch: InvoiceBatch; ret: LineReturn };
 
 export function useSupplier(t: T, language: Language) {
   // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
-  usePageAllowed(supplierHelp);
+  const allowed = usePageAllowed(supplierHelp);
   const { db } = useServices();
   const toast = useToast();
   const router = useRouter();
@@ -155,6 +159,8 @@ export function useSupplier(t: T, language: Language) {
   const [pay, setPay] = useState<{ type: InvoiceMoneyType; method: PaymentMethod; idCurrency: number; amount: string; note: string }>(
     { type: "payment", method: "cash", idCurrency: 0, amount: "", note: "" });
   const [discount, setDiscountForm] = useState<{ type: "amount" | "percent"; value: string }>({ type: "percent", value: "" });
+  // one line's window: the right quantity and total (Correct), how many went back (Return), a note
+  const [lineForm, setLineForm] = useState({ quantity: "", total: "", note: "" });
   // REQUEST KEY RULE: one key per action on one thing (a new invoice, an invoice's stock, its money, its
   // discount's removal, a payment's cancel),
   // kept in memory until that action is saved, also when its window is closed and opened again; "Try again" reuses it. Why one
@@ -183,11 +189,22 @@ export function useSupplier(t: T, language: Language) {
     if (w.kind === "due") setDue(inv?.dueDate ?? "");
     if (w.kind === "pay" && inv) setPay({ type: "payment", method: "cash", idCurrency: inv.currency.id, amount: left ? amountText(left) : "", note: "" });
     if (w.kind === "money") setPay((p) => ({ ...p, note: "" }));
+    if (w.kind === "line-correct") setLineForm({ quantity: String(w.batch.quantity), total: w.batch.totalCost === null ? "" : amountText(w.batch.totalCost), note: "" });
+    if (w.kind === "line-return" || w.kind === "return") setLineForm({ quantity: "", total: "", note: "" });
     if (w.kind === "discount") setDiscountForm(detail?.discount
       ? { type: detail.discount.type, value: detail.discount.type === "percent" ? String(detail.discount.value) : amountText(detail.discount.value) }
       : { type: "percent", value: "" });
   }, [current, data, products, loadProducts, inv, left, detail, paper]);
   const close = useCallback(() => { keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
+  // Back from Correct, Return or Delete to the line's window: leaving the try cancels it as Close does (FREEZE RULE)
+  const backToLine = useCallback(() => {
+    if (busy) return;
+    keys.current.cancel(); setFrozen(false); setProblem(null);
+    setWin((w) => (w && "batch" in w ? { kind: "line", batch: w.batch } : null));
+  }, [busy]);
+  // the window's line as the invoice shows it now (read again after every save and refusal), never the copy taken when it
+  // opened. Example: product_finish.item_left 10, 2 returned; the window says 8 in stock at once
+  const winLine = win && "batch" in win ? detail?.batches.find((b) => b.id === win.batch.id) ?? win.batch : null;
   useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // true once saved; false when refused (the window shows why and stays open). `what`: the action's key name (keyFor), forgotten
   // only when that action is saved or refused as REUSED; a save with no key leaves every other action's key alone. `again`: the
@@ -307,6 +324,37 @@ export function useSupplier(t: T, language: Language) {
     await run(() => db.suppliers.removeDiscount(keyFor(what), inv.id), t("toast.discount_removed"), what);
   }, [inv, run, db, t]);
 
+  // ── one line of the invoice: correct it, return some, delete it, or cancel a return. Each saves on the line its window was
+  // opened for. Correct and Delete send no key (running them twice changes nothing more); a return and its cancel do ──
+  const saveLineCorrect = useCallback(async () => {
+    if (win?.kind !== "line-correct") return;
+    const q = parseQuantity(lineForm.quantity);
+    if (q === null) return setProblem("QUANTITY_REQUIRED");
+    const total = parseAmount(lineForm.total);
+    if (total === null) return setProblem("AMOUNT_REQUIRED");
+    const b = win.batch;
+    await run(() => db.inventory.correct(b.id, q, total, lineForm.note.trim() || null), t("toast.line_corrected"));
+  }, [win, lineForm, run, db, t]);
+  const saveLineReturn = useCallback(async () => {
+    if (win?.kind !== "line-return") return;
+    const q = parseQuantity(lineForm.quantity);
+    if (q === null) return setProblem("QUANTITY_REQUIRED");
+    const b = win.batch, what = `return:${b.id}`;
+    await run(() => db.inventory.loss(keyFor(what), "returned_to_supplier", b.id, q, lineForm.note.trim() || null), t("toast.line_returned"), what);
+  }, [win, lineForm, run, db, t]);
+  const removeLine = useCallback(async () => {
+    if (win?.kind !== "line-delete") return;
+    const b = win.batch;
+    // NOT_FOUND: the line is already gone (this tap's first try whose reply was lost, or another tablet), so it is deleted as
+    // asked; delete_unused_batch raises NOT_FOUND only for a batch not in this business, and the page only offers its own
+    await run(() => db.inventory.removeBatch(b.id).catch((e: unknown) => { if (errorCode(e) !== "NOT_FOUND") throw e; }), t("toast.line_removed"));
+  }, [win, run, db, t]);
+  const cancelReturn = useCallback(async () => {
+    if (win?.kind !== "return") return;
+    const r = win.ret.id, what = `return-cancel:${r}`;
+    await run(() => db.inventory.cancelMovement(keyFor(what), r, lineForm.note.trim()), t("toast.return_cancelled"), what);
+  }, [win, lineForm.note, run, db, t]);
+
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
   useOnReturn(() => { void refresh(); });
   const moneySeen = page !== null;
@@ -338,6 +386,9 @@ export function useSupplier(t: T, language: Language) {
     payCurrency, savePay, cancelMoney,
     discount, setDiscountForm: (k: "type" | "value", v: string) => { setDiscountForm((d) => ({ ...d, [k]: v })); setProblem(null); },
     saveDiscount, removeDiscount,
+    // one line of the invoice; a return's cancel needs stock_loss (its row is not a shared Button, so it is faded here)
+    winLine, backToLine, lineForm, setLineForm: (k: keyof typeof lineForm, v: string) => { setLineForm((f) => ({ ...f, [k]: v })); setProblem(null); },
+    saveLineCorrect, saveLineReturn, removeLine, cancelReturn, canReturn: allowed.can("stock_loss"),
   };
 }
 export type SupplierState = ReturnType<typeof useSupplier>;

@@ -1,8 +1,9 @@
 // apps/staff/app/(shared)/inventory/inventory.logic.ts — the Inventory page's state and actions: the products kept in
 // stock with what is left, 50 at a time as the person scrolls, sorted by the column they tapped (the database sorts,
 // pages and counts: list_stock, TABLE READ RULE), a search and a filter (all, in stock, low, out), the picked product's batches and the losses on
-// them, and the windows (ADD AND CHANGE IN A WINDOW): stock out of a batch (damaged, expired, used, returned), correct a
-// batch, delete an unused one, cancel a loss, and a batch made in-house. Data only through useServices(); every stock
+// them, and the windows (ADD AND CHANGE IN A WINDOW): stock out of a batch (damaged, expired, used), correct a batch made
+// here, delete an unused one, cancel a loss, and a batch made in-house. A bought batch is returned, corrected or deleted on its
+// invoice, on the supplier's page (owner, 2026-12-19). Data only through useServices(); every stock
 // out, cancel and batch made carries its own request key (one per batch, loss and product), so "Try again" never saves it
 // twice. No JSX.
 "use client";

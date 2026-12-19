@@ -149,8 +149,19 @@
 
 /* an invoice's batches: one compact list in one container, rows split by a hairline (owner, 2026-12-14: "as a list") */
 .batches { display: grid; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card); overflow: hidden; }
-.batch { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 12px; }
+/* a line is tapped for its window (correct, return, delete): a plain row of the list, tinted under the pointer; its ring
+   drawn inside, since the list clips (STRICT SCREEN RULES 26) */
+.batch { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 12px; border: 0; background: transparent;
+  color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; transition: background-color var(--dur-base) var(--ease-out); }
+@media (hover: hover) { .batch:hover, .returnRow:not(:disabled):hover { background: var(--bg-surface); } }
+.batch:focus-visible, .returnRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .batches > * + * .batch, .batches > .batch + .batch { border-top: 1px solid var(--border-hairline); }
+/* what was returned from the line, under it: a smaller row, tapped to cancel it */
+.returnRow { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 12px; padding-inline-start: 24px; border: 0; border-top: 1px solid var(--border-hairline); background: transparent; color: var(--text-secondary); font: inherit; font-size: 13px; text-align: start; cursor: pointer;
+  transition: background-color var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
+.returnRow:disabled { cursor: default; }
+.returnRow .meta { flex: 1; justify-content: flex-end; }
+.day { white-space: nowrap; }
 .batchLine { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--text-secondary); }
 .batchLeft { color: var(--accent-secondary-text); }
 .batchCode { display: inline-flex; align-items: center; gap: 4px; color: var(--text-muted); }

@@ -8,10 +8,12 @@ type uses it.
   RULE: list_supplier_invoices needs view_reports, receive_stock, pay_suppliers or cancel_supplier_payment).
 - Data: `shared/services/suppliers.ts` (`supplier`, `invoicePage`, `invoice`, `currencies`, `stockProducts`, `updateSupplier`,
   `addInvoiceWithStock`, `receiveLines`, `setDueDate`, `pay`, `cancelMoney`, `setDiscount`, `removeDiscount`; `menu.sections`
-  for a new product's section): reads `supplier`,
-  `business_supplier_summary`, list_supplier_invoices, `invoice`, `invoice_discount`, `product_finish`, `invoice_transaction`;
+  for a new product's section; `inventory.correct`, `loss`, `removeBatch`, `cancelMovement` for an invoice's lines): reads `supplier`,
+  `business_supplier_summary`, list_supplier_invoices, `invoice`, `invoice_discount`, `product_finish`, `product_finish_movement`
+  (a line's returns, and whether anything ever left a full line), `invoice_transaction`;
   writes only through update_supplier, create_invoice_with_stock, receive_stock_lines (INVOICE LINES RULE), set_invoice_due_date,
-  record_invoice_payment, cancel_invoice_transaction, set_discount, remove_discount.
+  record_invoice_payment, cancel_invoice_transaction, set_discount, remove_discount, and for a line correct_batch,
+  record_return_to_supplier, delete_unused_batch, cancel_movement.
 
 ## What staff see and do
 - **The top bar:** Back to Suppliers, the supplier's name with their email under it; **Edit** and **New invoice** at its end.
@@ -32,8 +34,25 @@ type uses it.
   Paid and Left to pay; its **due day** row ("Due 12 Jan · 3 days late", or "No due day"; a tap opens its window); the
   products bought as one compact list, a hairline between rows (owner, 2026-12-14: "as a list so it does not take time"):
   each with the paper's total, how many at what each ("10 kg × 2,000"), how many are still in stock, its expiry and the
-  barcode on its box; the discount and the total before it; the
+  barcode on its box, and under it what was returned from it ("Returned 2 kg", a tap cancels it); the discount and the total
+  before it; the
   money rows (a cancelled one struck through; a tap cancels it); **Discount**, **Pay** and **Receive stock** under it.
+- **One line of the invoice (owner, 2026-12-19: everything about an invoice is done from its invoice):** a tap on a line
+  opens its window: Bought, Total and In stock, and **Delete**, **Correct** and **Return**. Each opens its own window with
+  Back to the line: Correct (the right quantity and the paper's total on the pad: correct_batch, receive_stock); Return (how
+  many went back to the supplier: record_return_to_supplier, stock_loss; the invoice goes down by what they cost); Delete (a
+  line saved by mistake: delete_unused_batch, receive_stock). Why here: the invoice was entered on this page, so staff look
+  for its fixes here. Example: 10 kg of rice on invoice 12 should have been 8; staff open invoice 12, tap the rice line,
+  Correct. Before, the fix was on Inventory, under the product's batch, where nobody looked for it.
+  - Delete is faded once anything ever left the line, even a stock out cancelled since, and the window says why: the
+    database refuses it then (BATCH_HAS_MOVEMENTS). Example: 2 of 10 kg damaged, then cancelled: 10 of 10 again, but used.
+  - Return is faded when nothing of the line is in stock. A return's row and its cancel need stock_loss.
+  - Each window saves on the line it was opened for and shows the line as the invoice reads it now (after every save or
+    refusal). A return and its cancel carry a request key; Correct and Delete send none (running them twice changes nothing
+    more), and Delete answered "not found" is a delete: its first try's reply was lost, or another tablet deleted it.
+  - OVERPAY on a line means the invoice is already paid more than it would come to: "Record the supplier's refund on the
+    invoice first" (INVOICE PAID ABOVE TOTAL RULE), never the payment's "more than the invoice needs".
+  - A batch made in-house has no invoice: it is corrected or deleted on Inventory.
 - **Windows** (ADD AND CHANGE IN A WINDOW): the supplier (name, email, active, remove: the same window as Suppliers');
   a new invoice: the whole paper in one window (owner, 2026-12-14: "it should show the entire thing all in one modal"):
   its currency and due day, then one field that finds a product by its name or its barcode (a scanner gun types the code
@@ -43,7 +62,8 @@ type uses it.
   then is saved on it. **Save invoice** saves the invoice and every line in one go, or nothing (create_invoice_with_stock):
   the line with a problem is marked and named. **Receive stock** opens the same lines for an invoice already open
   (receive_stock_lines), for what was left off. The due day (Save; Clear takes it off); pay (payment, refund or write-off); cancel a money row; the discount. They open from
-  the page, so none has Back (CLEAR HEADERS: Back is for a window opened from a window).
+  the page, so none has Back (CLEAR HEADERS: Back is for a window opened from a window); a line's Correct, Return and Delete
+  open from its window, so they have Back to it.
 - A due day outside 2000 to 2199 is said before it is sent (DUE_DATE_INVALID); the table refuses it too
   (invoice_due_date_range).
 - Every add, payment, cancel and discount removal carries a request key; "Try again" saves it once (REQUEST KEY RULE).
@@ -85,7 +105,7 @@ type uses it.
 - Tablet: the same, the invoices as a touch-sized list with its sort, the invoice beside them.
 - Phone: Back and Edit on the title's row; the cards (two by two), the filter, the legend and the invoices in one list that
   scrolls inside itself, New invoice in the action bar; a tap slides the invoice in as its own screen with Back, and
-  Discount, Pay and Receive stock in the action bar.
+  Discount, Pay and Receive stock in the action bar. A line's windows are sheets, as every window on the phone.
 
 ## Answers
 SUPPLIER_MISSING, DUE_DATE_INVALID, INVALID_VALUE, NOT_FOUND, RATE_MISSING, PRODUCT_IS_PREPARED, NEGATIVE_VALUE, OVERPAY,
@@ -93,8 +113,12 @@ REFUND_TOO_BIG, INSUFFICIENT_FUNDS, ALREADY_CANCELLED, ALREADY_A_REVERSAL, SUPPL
 CURRENCY_INACTIVE, EMAIL_TAKEN, NAME_REQUIRED, AMOUNT_REQUIRED, QUANTITY_REQUIRED, PERCENT_INVALID, LINES_REQUIRED,
 PRODUCT_NAME_REQUIRED (a new product's name; the database's NAME_REQUIRED there is said this way), SECTION_REQUIRED,
 EXPIRY_INVALID, BARCODE_INVALID, BARCODE_TAKEN, PRODUCT_HAS_BARCODE, CAMERA_BLOCKED, NO_PERMISSION, plus the
-shared ones; anything else UNKNOWN.
+shared ones; anything else UNKNOWN. For a line (2026-12-19) also INSUFFICIENT_STOCK, BATCH_TOO_SMALL, BATCH_BUSY,
+BATCH_HAS_MOVEMENTS, MOVEMENT_LINKED (Inventory's words, saying "this line" for "this batch"), QUANTITY_DECIMALS, QUANTITY_WHOLE, NUMBER_TOO_BIG and
+PRODUCT_REMOVED (shared words), and OVERPAY with its own line words. supplier.logic.test.ts follows correct_batch,
+record_return_to_supplier, delete_unused_batch, cancel_movement, their helpers and the batch tables' rules, and fails
+when one can answer a code the page has no words for.
 
 ## Known limits
-Dates show in the business's own time zone; a due day is a day, shown as written. A return to the supplier is done from the
-stock page (record_return_to_supplier works on a batch).
+Dates show in the business's own time zone; a due day is a day, shown as written. A return to the supplier is done on its
+invoice's line (record_return_to_supplier works on that line's batch; owner, 2026-12-19, replaced: from the stock page).

@@ -126,14 +126,32 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
         currencies(),
       ]);
       const reversed = new Set(money.map((m) => m.id_reversed_transaction).filter((x): x is number => x !== null));
-      const costs = await batchCosts(batches.map((b) => b.id));
+      const ids = batches.map((b) => b.id);
+      // the lines' returns (and the rows that cancel one), and, for a line still full, whether anything ever left it: a
+      // stock out cancelled since leaves it full but used (BATCH_HAS_MOVEMENTS). A line not full was used for sure, so
+      // its sales are never read: a can sold 300 times is 300 rows
+      const full = batches.filter((b) => Number(b.item_left) === Number(b.quantity)).map((b) => b.id);
+      type MoveRow = { id: number; id_product_finish: number; quantity: number | string; id_reversed_movement: number | null; note: string | null; created_at: string };
+      const [costs, returned, fullMoves] = await Promise.all([
+        batchCosts(ids),
+        ids.length ? allPages((from) => rows<MoveRow[]>(client.from("product_finish_movement")
+          .select("id, id_product_finish, quantity, id_reversed_movement, note, created_at").in("id_product_finish", ids)
+          .eq("type", "returned_to_supplier").order("id").range(from, from + PAGE - 1))) : Promise.resolve([] as MoveRow[]),
+        full.length ? allPages((from) => rows<{ id_product_finish: number }[]>(client.from("product_finish_movement")
+          .select("id_product_finish").in("id_product_finish", full).order("id").range(from, from + PAGE - 1))) : Promise.resolve([]),
+      ]);
+      const undone = new Set(returned.map((m) => m.id_reversed_movement).filter((x): x is number => x !== null));
+      const usedFull = new Set(fullMoves.map((m) => m.id_product_finish));
       return {
         invoice: invoice(inv, cur),
         discount: discount ? { type: discount.type, value: Number(discount.value) } : null,
         batches: batches.map((b) => ({ id: b.id, idProduct: b.id_product, name: one(b.product)?.name ?? {}, unit: one(b.product)?.unit ?? null,
           quantity: Number(b.quantity), left: Number(b.item_left), barcode: one(b.product)?.barcode ?? null,
           // a missing total (a shop PC before 0087): 3 decimals, as the database fills it
-          totalCost: ((c) => (c ? c.total ?? Math.round(c.cost * Number(b.quantity) * 1000) / 1000 : null))(costs.get(b.id)), expiry: b.expiry_date, createdAt: new Date(b.created_at) })),
+          totalCost: ((c) => (c ? c.total ?? Math.round(c.cost * Number(b.quantity) * 1000) / 1000 : null))(costs.get(b.id)), expiry: b.expiry_date, createdAt: new Date(b.created_at),
+          used: Number(b.item_left) !== Number(b.quantity) || usedFull.has(b.id),
+          returns: returned.filter((m) => m.id_product_finish === b.id && m.id_reversed_movement === null).map((m) => ({ id: m.id,
+            quantity: Math.abs(Number(m.quantity)), note: m.note, cancelled: undone.has(m.id), createdAt: new Date(m.created_at) })) })),
         money: money.map((m) => ({ id: m.id, type: m.type, method: m.payment_method, amount: Math.abs(Number(m.amount)),
           currency: cur.find((c) => c.id === m.id_currency) ?? cur[0], note: m.note, isReversal: m.id_reversed_transaction !== null,
           cancelled: reversed.has(m.id), createdAt: new Date(m.created_at) })),

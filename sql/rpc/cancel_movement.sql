@@ -15,7 +15,7 @@
 --            the invoice FOR UPDATE, then its supplier FOR SHARE (by trigger)
 -- CHECKS:    permission 'stock_loss'; movement in this business (NOT_FOUND), not a reversal (ALREADY_A_REVERSAL), not
 --            already reversed (ALREADY_CANCELLED), not a sale (MOVEMENT_LINKED, by trigger)
--- CALLED BY: stock page
+-- CALLED BY: Inventory (a stock out), and a supplier's page (a return, under its invoice's line; owner, 2026-12-19)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Keyed (0248); without a key a second cancel finds the row cancelled.
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, ALREADY_A_REVERSAL, ALREADY_CANCELLED, MOVEMENT_LINKED, REQUEST_KEY_REUSED,

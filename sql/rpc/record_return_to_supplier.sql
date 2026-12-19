@@ -7,7 +7,7 @@
 -- TABLES:    see fn_record_movement
 -- LOCKS:     see fn_record_movement
 -- CHECKS:    see fn_record_movement
--- CALLED BY: stock page
+-- CALLED BY: a supplier's page, on an invoice's line (owner, 2026-12-19: no longer Inventory)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    those of fn_record_movement, and OVERPAY when its invoice is paid more than it would come to: the
