@@ -6,10 +6,12 @@
 // 29 tests of another file were refused SYNC_LOCKDOWN (2026-12-19). Two sessions running the tests at once take turns the same way.
 const url = process.env.FASOLYA_DEV_DB_URL ?? process.env.FASOLYA_DEV_CLOUD_URL;
 if (url && /\.int\.test\.[cm]?[jt]s$/.test(process.argv[1] ?? "")) {
-  const { default: pg } = await import("pg");
-  const turn = new pg.Client({ connectionString: url, connectionTimeoutMillis: 10_000 });
-  turn.on("error", () => undefined);   // the connection lost later: the file's own tests say what is wrong
+  let turn: import("pg").Client | undefined;
   try {
+    // pg is this package's own (shared/services/package.json), never the shop PC's copy that npm happened to put at the top
+    const { default: pg } = await import("pg");
+    turn = new pg.Client({ connectionString: url, connectionTimeoutMillis: 10_000 });
+    turn.on("error", () => undefined);   // the connection lost later: the file's own tests say what is wrong
     await turn.connect();
     await turn.query("SET statement_timeout = 0");   // waiting for the turn is no slow query
     // a key of its own: the app's locks are a business id, or the hash of another name
@@ -18,7 +20,7 @@ if (url && /\.int\.test\.[cm]?[jt]s$/.test(process.argv[1] ?? "")) {
     (turn as unknown as { connection: { stream: { unref(): void } } }).connection.stream.unref();
   } catch {
     // no database answering: the file runs anyway, and its own tests say so (or skip)
-    await turn.end().catch(() => undefined);
+    await turn?.end().catch(() => undefined);
   }
 }
 export {};

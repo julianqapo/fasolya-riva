@@ -39,5 +39,9 @@
   "peerDependencies": {
     "react": "^19.3.0",
     "@supabase/supabase-js": "2.119.2"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.15.0",
+    "pg": "^8.16.0"
   }
 }
