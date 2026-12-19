@@ -165,7 +165,9 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     await opts.cloud.rpc("report_local_server", { p_copied: moveTotal - left, p_to_copy: moveTotal, p_unsent: left }).catch(() => undefined);
   }
 
-  const timedOut = () => { say("the move to the cloud made no progress for 5 minutes: unlocked, tried again later"); move = null; };
+  // moveTotal back to 0: the next try counts its own changes. Why: the bar kept the old try's total. Example: 90 waited, 80
+  // went, then 5 minutes with no internet; the retry with 20 showed "70 of 90 sent" instead of "0 of 20"
+  const timedOut = () => { say("the move to the cloud made no progress for 5 minutes: unlocked, tried again later"); move = null; moveTotal = 0; };
 
   /** The 5 minutes also count while the cloud cannot be reached. Why: the steps below start by asking the cloud, so an
    *  outage in the middle of the move kept the restaurant locked until the internet was back. Example: it drops on a Friday

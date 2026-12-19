@@ -1009,6 +1009,29 @@ test("the internet drops in the middle of the move: orders go on after 5 minutes
   await until(() => moved);
   await sync.stop();
   assert.equal(moved, true, "the payment on its bill: the move goes on");
+
+  // 5. the move times out with a change still waiting: the next try's bar counts only its own changes. Before, it kept the
+  // old try's total. Example: 90 waited, 80 went, then 5 minutes with no progress; the retry with 20 showed "70 of 90 sent"
+  await ready();
+  await open(); await open();
+  const waiting = (await shop.query("SELECT id FROM public.sync_queue WHERE id_business = 1 AND status <> 'completed' ORDER BY id")).rows.map((r) => Number(r.id));
+  assert.ok(waiting.length >= 2, "two bills: changes to send");
+  assert.equal((await shop.query("SELECT public.sync_barrier_lock(1, now()) ->> 'state' AS s")).rows[0].s, "locked");
+  cloudState.failOn = waiting[waiting.length - 1];   // the cloud refuses the last change: the others go, it waits
+  moved = false;
+  sync = start(() => { moved = true; }, () => undefined);
+  await until(() => sync.move()?.sent === waiting.length - 1);
+  assert.deepEqual(sync.move(), { stage: "locked", sent: waiting.length - 1, total: waiting.length }, "the first try: all but one sent");
+  await until(async () => { await sixMinutes(); return !(await locked()); });
+  await until(() => sync.move() !== null);   // the next try, while the refused change still waits
+  assert.deepEqual(sync.move(), { stage: "moving", sent: 0, total: 1 }, "the next try: 0 of its own 1, not the old try's total");
+  // the cloud takes the change at its retry (its wait cut short, as the 5 minutes above): nothing is left for the next test
+  cloudState.failOn = null;
+  await shop.query("UPDATE public.sync_queue SET next_attempt_at = now() WHERE id = $1", [waiting[waiting.length - 1]]);
+  sync.wake();
+  await until(() => moved);
+  await sync.stop();
+  assert.equal(moved, true, "then the move finishes");
   await shop.query("DELETE FROM public.system_error_log WHERE error_code = 'SYNC_BARRIER_TIMEOUT'");
 });
 
