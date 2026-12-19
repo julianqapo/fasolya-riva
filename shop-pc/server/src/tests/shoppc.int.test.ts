@@ -116,6 +116,9 @@ const fakeCloud: Cloud = {
     // cloud mode: the dev database is the cloud's side, with its own orders to print
     if (name === "list_print_jobs_cloud") return (await source.query("SELECT public.fn_print_jobs(1) AS r")).rows[0].r as T;
     if (name === "mark_lines_printed_cloud") return (await source.query("SELECT public.mark_lines_printed(1, $1::bigint[]) AS r", [body.p_ids])).rows[0].r as T;
+    // and its bills (BILL PRINT RULE, 0241), the same way
+    if (name === "list_bill_prints_cloud") return (await source.query("SELECT public.fn_bill_prints(1) AS r")).rows[0].r as T;
+    if (name === "mark_bill_printed_cloud") return (await source.query("SELECT public.mark_bill_printed(1, $1, $2::timestamptz) AS r", [body.p_id_reservation, body.p_since])).rows[0].r as T;
     if (name === "list_deleted_customers") return cloudState.deleted as T;
     if (name === "report_local_server") { reports.push(body as (typeof reports)[number]); return { ok: true } as T; }
     if (name === "get_sync_position") return { last_applied_queue_id: cloudState.position, sync_type: cloudState.syncType,
@@ -649,7 +652,9 @@ test("printing: a waiter's send prints one ticket on a pretend network printer, 
   await new Promise<void>((r) => printer.listen(0, "127.0.0.1", r));
   const port = (printer.address() as { port: number }).port, HW = "net:00:11:62:aa:bb:01";
   const printers = createPrinters({ usb: () => [], model: async () => null, addresses: () => [{ host: "127.0.0.1", port }], numberAt: async () => HW.slice(4) });
-  const product = (await shop.query("SELECT id, id_menu FROM public.product WHERE id_business = 1 AND is_active AND NOT is_deleted ORDER BY id LIMIT 1")).rows[0];
+  // the seeded Burger (sql_test/01_two_businesses.sql), which has its price. Why not the first product: the dev database also
+  // holds products made by other work, some with no price yet, and send_order refuses those (PRICE_MISSING)
+  const product = (await shop.query("SELECT id, id_menu FROM public.product WHERE id_business = 1 AND id = 1001")).rows[0];
   await shop.query("SET app.origin = 'local'");
   await shop.query("WITH p AS (INSERT INTO public.printer (id_business, hardware_id, name, paper_mm, prints_bills) VALUES (1, $2, 'Kitchen', 58, true) RETURNING id) INSERT INTO public.menu_printer (id_business, id_menu, id_printer) SELECT 1, $1, id FROM p", [product.id_menu, HW]);
   await shop.query("UPDATE public.reservation_order SET is_printed = true WHERE id_business = 1 AND NOT is_printed");   // only this test's lines
@@ -1018,7 +1023,8 @@ test("after the move back to the cloud the kitchen still gets its tickets, from 
   const printers = createPrinters({ usb: () => [], model: async () => null, addresses: () => [{ host: "127.0.0.1", port }], numberAt: async () => HW.slice(4) });
   // the cloud's side: the kitchen's printer, and a waiter who sends one dish there
   const onCloud = openDatabase(DEV_URL!);
-  const product = (await source.query("SELECT id, id_menu FROM public.product WHERE id_business = 1 AND is_active AND NOT is_deleted ORDER BY id LIMIT 1")).rows[0];
+  // the seeded Burger, which has its price (as the printing test above: a product made by other work may have none)
+  const product = (await source.query("SELECT id, id_menu FROM public.product WHERE id_business = 1 AND id = 1001")).rows[0];
   await source.query("UPDATE public.reservation_order SET is_printed = true WHERE id_business = 1 AND NOT is_printed");
   await source.query("WITH p AS (INSERT INTO public.printer (id_business, hardware_id, name) VALUES (1, $2, 'Kitchen') RETURNING id) INSERT INTO public.menu_printer (id_business, id_menu, id_printer) SELECT 1, $1, id FROM p", [product.id_menu, HW]);
   const claims = { sub: randomUUID(), role: "authenticated", id_business: 1, id_staff: 1000, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 };
