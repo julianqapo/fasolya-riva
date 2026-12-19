@@ -141,9 +141,11 @@ test("reads: only Riva's rows, with joined rows, a count and a single row", { sk
   const t = await token();
   const places = await (await get("/rest/v1/place?select=id,id_business,number", t)).json();
   assert.ok(places.length >= 1 && places.every((p: { id_business: number }) => p.id_business === 1), "Adam's table 5 (same id) is not seen");
-  const products = await get("/rest/v1/product?select=id,menu:menu!product_menu_fkey(name)&order=id", t, { prefer: "count=exact" });
+  // a page of 50, as the app reads (TABLE READ RULE): with no limit, the PC refuses more than 100 rows, and every run adds products.
+  // Why: Riva reached 128 and this read was refused (PGRST100) on every run (2026-12-19)
+  const products = await get("/rest/v1/product?select=id,menu:menu!product_menu_fkey(name)&order=id&limit=50", t, { prefer: "count=exact" });
   const n = Number((await admin.query("SELECT count(*) FROM public.product WHERE id_business = 1")).rows[0].count);
-  assert.equal(products.headers.get("content-range"), `0-${n - 1}/${n}`, "every one of Riva's products, counted");
+  assert.equal(products.headers.get("content-range"), `0-${Math.min(50, n) - 1}/${n}`, "the first 50 of Riva's products, and all of them counted");
   const first = (await admin.query("SELECT m.name FROM public.product p JOIN public.menu m ON m.id_business = p.id_business AND m.id = p.id_menu WHERE p.id_business = 1 ORDER BY p.id LIMIT 1")).rows[0].name;
   assert.deepEqual((await products.json())[0].menu.name, first, "the joined menu row, as the database holds it");
   const one = await get("/rest/v1/product?select=id&id=eq.1000", t, { accept: "application/vnd.pgrst.object+json" });

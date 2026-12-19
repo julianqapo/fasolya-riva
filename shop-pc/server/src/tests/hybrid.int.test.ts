@@ -60,6 +60,10 @@ before(async () => {
   db = openDatabase(DB_URL!);
   admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
+  // a run stopped halfway may have left Riva's waiter switched off or her shop PC locked (the tests below put both back only in
+  // their finally, which a stopped run never reaches): put back, or every request of this run is refused
+  await admin.query("UPDATE public.staff SET is_active = true WHERE id_business = 1 AND id = 1000 AND NOT is_active");
+  await admin.query("UPDATE public.business_sync SET is_lockdown_mode = false WHERE id_business = 1 AND is_lockdown_mode");
   const catalog = await readCatalog(db.catalog);
   server = createServer(createHandler({ db, catalog, key: KEY, identity: () => ({ slug: "riva", type: "restaurant", ready: true }), appDir: "/nonexistent",
     push: createPushRelay({ db, cloud: fakeCloud }) }));

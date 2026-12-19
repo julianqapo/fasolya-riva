@@ -54,6 +54,8 @@ before(async () => {
   adam = supabaseOnlineOrders(await cloud.owner(2), () => {});
   // a run that stopped halfway left orders on their way: staff finish them
   for (const r of (await staff.approved({ sort: "bill", descending: false, offset: 0 })).rows) await finish(r.idBill);
+  // a run stopped while the price was raised (the PRICE_CHANGED test) left it there: the owner puts the 15,000 back
+  if ((await menu.load()).products.find((p) => p.id === BURGER)!.price !== 15000) await menu.setPrice(BURGER, 15000);
   price = (await menu.load()).products.find((p) => p.id === BURGER)!.price!;
   lana = await signUp("Lana Aziz", "Lana");
 });

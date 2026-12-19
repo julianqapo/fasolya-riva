@@ -20,6 +20,10 @@ PC (CLAUDE.md section 5).
   and logs in as Riva's or Adam's owner or waiter; a service test (`supabase/<area>.int.test.ts`) then makes its rows
   through the real functions, as the business would, and checks what the database answers. They run when
   `FASOLYA_DEV_DB_URL` and `FASOLYA_DEV_ADMIN_URL` are set (the lines dev-setup.sh prints) and are skipped otherwise.
+  They take turns: `npm test` loads `supabase/db-turn.int.ts` in every test file, and a `*.int.test.ts` file waits for a lock
+  on the development database until no other one runs (a run takes about 2 minutes). Why: they all work on Riva, and one file
+  changing her for a moment broke another file in that moment. Example: one locked her shop PC for a second and 29 tests of
+  another file were refused SYNC_LOCKDOWN. Two sessions running the tests at once take turns the same way.
   Why: a pretend service answered what its writer expected; moving Settings to real rows found answers it had wrong,
   e.g. the owner's login ends when they set a new POS password.
 - The cloud-only parts (online orders, the customer app, push, approving a shop PC, the owner's sign-up and the staff login) are tested the same way on the

@@ -24,6 +24,9 @@ before(async () => {
   // a run that stopped halfway left its pound behind: the owner deletes it, as they would on the page
   const left = (await owner.currencies()).find((c) => c.code === "GBP");
   if (left) await owner.deleteCurrency(left);
+  // a run stopped in the rate test left 1,320 or 1,300: the owner puts the day's 1,310 back (sql_test/01_two_businesses.sql)
+  const usd = (await owner.currencies()).find((c) => c.code === "USD");
+  if (usd && usd.rate !== 1310) await owner.setRate(usd.id, 1310, "base_per_unit");
 });
 after(async () => { if (!skip) await dev.close(); });
 
