@@ -26,7 +26,7 @@ const KEY = "test-local-key-".padEnd(48, "x");   // the server's local signing k
 export type DevServer = {
   /** The database owner's connection, for reading what was saved and for undoing what a test made. */
   admin: pg.Client;
-  /** A client logged in as Riva's (1) or Adam's (2) owner, with the claims the real login gives. */
+  /** A client logged in as Riva's (1) or Adam's (2) owner, with the claims the real login gives, signed anew for each request. */
   owner(idBusiness?: 1 | 2): Promise<SupabaseClient>;
   /** A client logged in as the business's waiter, through the real staff login (password from dev-setup.sh). */
   waiter(slug?: "riva" | "adam"): Promise<SupabaseClient>;
@@ -57,7 +57,10 @@ export async function startDevServer(): Promise<DevServer> {
     admin,
     async owner(idBusiness = 1) {
       const id = Number((await admin.query("SELECT id FROM public.staff WHERE id_business = $1 AND is_admin", [idBusiness])).rows[0].id);
-      return client(await signJwt(claimsFor(idBusiness, id, Math.floor(Date.now() / 1000), randomUUID()), KEY));
+      // a new login for every request, as the app logs in again. Why: the settings test sets the owner's shop PC password while
+      // the other files run, which ends every owner login made before it (STAFF TOKEN RULE); the reports test's clean-up, on
+      // its first login, was told LOGIN_AGAIN
+      return createClient(base, "shop-pc", { accessToken: () => signJwt(claimsFor(idBusiness, id, Math.floor(Date.now() / 1000), randomUUID()), KEY) });
     },
     login,
     waiter: (slug = "riva") => login(slug, "waiter", "Waiter#2026"),

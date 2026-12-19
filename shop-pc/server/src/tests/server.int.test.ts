@@ -439,7 +439,18 @@ test("the status on a busy database: never \"log in again\", and answered within
   assert.equal((await ask()).status, 200, "a quiet database: the status");
   // the staff table held by another transaction, as a long report or a migration can: the check waits until its time ends
   await busy.query("BEGIN");
-  await busy.query("LOCK TABLE public.staff IN ACCESS EXCLUSIVE MODE");
+  // the lock gives up after half a second and tries again: a lock still waiting for it holds every other login of the shared
+  // dev database behind it. Why: while another file's long transaction was open, every test's request waited behind this one
+  // and ran out of its 10 s (57014, 2026-12-19); once the whole run hung for 20 minutes
+  await busy.query("SET LOCAL lock_timeout = '500ms'");
+  for (let tries = 1; ; tries++) {
+    await busy.query("SAVEPOINT take");
+    try { await busy.query("LOCK TABLE public.staff IN ACCESS EXCLUSIVE MODE"); break; } catch (e) {
+      await busy.query("ROLLBACK TO SAVEPOINT take");
+      if (tries === 60) throw e;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
   const started = Date.now(), r = await ask(), body = await r.json() as { code?: string; asked_by?: unknown };
   assert.deepEqual([r.status, body.code, body.asked_by], [500, "DATABASE_BUSY", undefined], "nothing of the status, the tablet stays logged in, and it says busy, not down");
   assert.ok(Date.now() - started < 6000, `answered after ${Date.now() - started} ms, not the 10 s of a normal call`);

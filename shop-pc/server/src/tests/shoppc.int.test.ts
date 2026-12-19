@@ -273,11 +273,13 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
     assert.equal(await count(shop, "log"), 0, "a refused Log page saves nothing");
   }
   // the internet drops at the second page of a long history (Riva's own rows again and again, taken back afterwards): the next
-  // try goes on from that page, and every row is here once
+  // try goes on from that page, and every row is here once. The 1,500 are made from her first 50 rows, so this stays quick however
+  // long the dev Log grows (from all of them it took 28 s and more, and the other files' logins waited behind it)
   const realMax = await logMaxId(), logPages: number[] = [];
   await source.query("SET LOCAL session_replication_role = replica");
   await source.query(`INSERT INTO public.log SELECT (jsonb_populate_record(l, jsonb_build_object('id', $1 + row_number() OVER (ORDER BY g, l.id)))).*
-    FROM public.log l, generate_series(1, 1500) g WHERE l.id_business = 1 AND l.id <= $1 ORDER BY g, l.id LIMIT 1500`, [realMax]);
+    FROM public.log l, generate_series(1, 1500) g WHERE l.id_business = 1
+     AND l.id IN (SELECT id FROM public.log WHERE id_business = 1 AND id <= $1 ORDER BY id LIMIT 50) ORDER BY g, l.id LIMIT 1500`, [realMax]);
   let from = 0, drop = true;
   const dropping: Cloud = { ...fakeCloud, async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
     if (name === "download_rows" && body.p_table === "log") {

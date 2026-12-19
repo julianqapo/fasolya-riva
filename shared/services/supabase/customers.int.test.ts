@@ -107,7 +107,8 @@ test("paying back: per bill, never above what is owed, once per key; another cur
   assert.equal((await me()).debt, 2000);
   // another currency the owner set a rate for: what it is worth in the base comes off
   const s = await supabaseSettings(await dev.owner(1), () => {}).currencies();
-  const other = s.find((c) => !c.isBase && c.isActive && c.rate !== null);
+  // Riva's dollars by name: another test may have a currency of its own turned on at this moment (expenses' XEX)
+  const other = s.find((c) => c.code === "USD" && c.isActive && c.rate !== null);
   assert.ok(other, "Riva takes a second currency with a rate (USD)");
   const amount = 0.5;   // half of one, typed as people say it (MONEY IS A NUMBER RULE)
   const worth = Math.round(amount * other.rate! * 1000) / 1000;

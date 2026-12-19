@@ -2,19 +2,31 @@
 // cash in the drawer on the development shop PC database, pays an expense from it, pays one by transfer, hands out tips,
 // and cancels what they did, as the owner would at the end of the day; the drawer's real balance answers. Every check is
 // against the balance before the step, never a number assumed. Each run adds its own kind of expense and removes it.
+// All of it in XEX, a currency only this test uses (not an ISO code; 1 XEX = 1 IQD, so this month's total in the base moves by
+// the same amounts), turned on for the run and off again once it holds nothing. Why not the base: the other test files run
+// at the same time and take Riva's cash payments into her IQD drawer, so an exact check of it failed (876,800 expected,
+// 902,800 found).
 // Skipped without the development database.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { startDevServer, devSkip as skip, type DevServer } from "./dev-server.int.ts";
 import { supabaseExpenses } from "./expenses.ts";
+import { supabaseSettings } from "./settings.ts";
 import { newRequestKey } from "../request-key.ts";
 import { errorCode } from "../errors.ts";
 import type { ExpensesDb, ExpenseInput } from "../expenses.ts";
+import type { SettingsDb } from "../settings.ts";
 
 const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
-let dev: DevServer, owner: ExpensesDb, waiter: ExpensesDb, adam: ExpensesDb, base = 0, kind = 0;
+let dev: DevServer, owner: ExpensesDb, waiter: ExpensesDb, adam: ExpensesDb, settings: SettingsDb, xex = 0, kind = 0;
 const kindName = `Gas ${Date.now()}`;
-const drawer = async () => (await owner.load()).drawer.find((d) => d.currency.id === base)!;
+const drawer = async () => (await owner.load()).drawer.find((d) => d.currency.id === xex)!;
+/** XEX on or off, as the owner sets it in Settings (0250: off only once it holds nothing). */
+const turn = async (isActive: boolean) => {
+  const c = (await settings.currencies()).find((x) => x.code === "XEX")!;
+  if (c.isActive !== isActive) await settings.updateCurrency(c, { code: c.code, symbol: c.symbol, isActive });
+  return c.id;
+};
 
 before(async () => {
   if (skip) return;
@@ -22,7 +34,10 @@ before(async () => {
   owner = supabaseExpenses(await dev.owner(1), () => {});
   waiter = supabaseExpenses(await dev.waiter("riva"), () => {});
   adam = supabaseExpenses(await dev.owner(2), () => {});
-  base = (await owner.load()).base.id;
+  settings = supabaseSettings(await dev.owner(1), () => {});
+  if (!(await settings.currencies()).some((x) => x.code === "XEX")) await settings.addCurrency("XEX", "¤");
+  xex = await turn(true);
+  await settings.setRate(xex, 1, "base_per_unit");
   // a run that stopped halfway left its kind: the owner removes it
   for (const t of (await owner.load()).types.filter((x) => /^gas \d+$/i.test(x.name))) await owner.updateType(t, t.name, true);
 });
@@ -37,9 +52,9 @@ test("kinds of expense: a name 1–200 characters, never one another kind uses; 
 });
 
 test("a cash expense comes out of the drawer, never below 0, once per key; by transfer the drawer does not move; a cancel puts it back", { skip }, async () => {
-  await owner.moveCash(newRequestKey(), 50000, base, false, "float for the test");
+  await owner.moveCash(newRequestKey(), 50000, xex, false, "float for the test");
   const start = (await drawer()).balance;
-  const e: ExpenseInput = { idType: kind, amount: 30000, idCurrency: base, method: "cash", recipient: "Gas seller", note: null };
+  const e: ExpenseInput = { idType: kind, amount: 30000, idCurrency: xex, method: "cash", recipient: "Gas seller", note: null };
   const key = newRequestKey();
   await owner.addExpense(key, e);
   await owner.addExpense(key, e);   // a Try again
@@ -66,16 +81,16 @@ test("a cash expense comes out of the drawer, never below 0, once per key; by tr
 
 test("the drawer: money in and out, tips only handed out and never beyond them; a cancelled move is undone once", { skip }, async () => {
   const { balance, tips } = await drawer();
-  assert.equal(await code(owner.moveCash(newRequestKey(), 0, base, false, null)), "INVALID_VALUE");
-  assert.equal(await code(owner.moveCash(newRequestKey(), 5000, base, true, null)), "INVALID_VALUE", "tips are only handed out");
-  assert.equal(await code(owner.moveCash(newRequestKey(), -(tips + 1), base, true, null)), "TIPS_EXCEEDED");
-  assert.equal(await code(owner.moveCash(newRequestKey(), -(balance + 1), base, false, null)), "INSUFFICIENT_FUNDS");
-  assert.equal(await code(waiter.moveCash(newRequestKey(), 1000, base, false, null)), "NO_PERMISSION");
-  await owner.moveCash(newRequestKey(), -10000, base, false, "to the bank");
+  assert.equal(await code(owner.moveCash(newRequestKey(), 0, xex, false, null)), "INVALID_VALUE");
+  assert.equal(await code(owner.moveCash(newRequestKey(), 5000, xex, true, null)), "INVALID_VALUE", "tips are only handed out");
+  assert.equal(await code(owner.moveCash(newRequestKey(), -(tips + 1), xex, true, null)), "TIPS_EXCEEDED");
+  assert.equal(await code(owner.moveCash(newRequestKey(), -(balance + 1), xex, false, null)), "INSUFFICIENT_FUNDS");
+  assert.equal(await code(waiter.moveCash(newRequestKey(), 1000, xex, false, null)), "NO_PERMISSION");
+  await owner.moveCash(newRequestKey(), -10000, xex, false, "to the bank");
   assert.equal((await drawer()).balance, balance - 10000);
   // the owner undoes the day's moves: the bank one and the float put in above; each cancel takes its amount back out
   const now = (await drawer()).balance;
-  const undo = (await owner.load()).moves.filter((x) => !x.cancelled && ["to the bank", "float for the test"].includes(x.note ?? ""));
+  const undo = (await owner.load()).moves.filter((x) => !x.cancelled && x.currency.id === xex && ["to the bank", "float for the test"].includes(x.note ?? ""));
   for (const m of undo) {
     const cancelKey = newRequestKey();
     await owner.cancelCash(cancelKey, m.id, "test day ends");
@@ -83,6 +98,10 @@ test("the drawer: money in and out, tips only handed out and never beyond them; 
     assert.equal(await code(owner.cancelCash(newRequestKey(), m.id, "")), "ALREADY_CANCELLED");
   }
   assert.equal((await drawer()).balance, now - undo.reduce((n, m) => n + m.amount, 0));
+  // XEX off again once it holds nothing, as a real owner leaves a currency they stopped taking (a run that stopped halfway
+  // may have left some in it: then it stays on until a run clears it)
+  const left = await drawer();
+  if (left.balance === 0 && left.tips === 0) await turn(false);
 });
 
 test("the table: 50 a page, sorted and counted by the database; the kind is removed at the end", { skip }, async () => {
