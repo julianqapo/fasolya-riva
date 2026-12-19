@@ -112,7 +112,14 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
           // no address for the provider's own "paid" notice (owner, 2026-12-13): this function answers only logins, so Qi Card's
           // notice was refused every time; the customer's way back and the payment sweep ask the provider themselves
           const z = await startPayment(acc, base, { idBusiness: ask.idBusiness, id, amount, language: ask.language, backUrl: back });
-          if (typeof z === "string") return reply(502, { code: "GATEWAY_UNREACHABLE" });
+          // the provider gave no page: first the try as it is now, since the same tap's other request may have saved its page
+          // while this one waited (FastPay's and ZainCash's order number is the try's own, the same for both requests, so the
+          // second may be refused). Why: Sara read "FastPay didn't answer" while her payment page was already open, and her
+          // next tap said it was already started
+          if (typeof z === "string") {
+            const after = taken(await tryNow());
+            return after ? reply(409, { code: after }) : reply(502, { code: "GATEWAY_UNREACHABLE" });
+          }
           // a try over a minute old without its page no longer holds the bill (0317): someone else at the table may be paying
           // the same money, so it gets no page, and the customer's next tap is a new try
           try {
