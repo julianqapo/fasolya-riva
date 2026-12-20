@@ -45,6 +45,8 @@ export type SetupStatus = { stage: string; slug: string | null; asked_by: string
 export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: string; migrationsDir: string; pairing: Pairing; cloud: Cloud; syncCloud: Cloud;
   /** ready: the work on this PC's own copy began; moved: it ended, the business works on the cloud again */
   onReady: () => void; onMoved?: () => void; log?: (m: string) => void;
+  /** this program's version (config.version), told to the cloud by the log worker for the admin app; empty while developing */
+  version?: string;
   /** this PC's own work ended for good: switched off (replaced) or emptied for TRYING HYBRID AGAIN. What main.ts started at
    *  onReady stops too (the app orders, "Ask for the bill" and the online payments). Why: they went on asking the cloud every
    *  20 seconds to 5 minutes, refused every time, for as long as the program ran. Example: Riva's old laptop, replaced on
@@ -87,7 +89,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
         void photoWork?.stop(); photoWork = null; void hourly?.stop(); hourly = null; },
       onMoved: moveOn, appOrdersWaiting: opts.appOrdersWaiting });
     // the developer's error rows of this PC go to the cloud on their own loop (SYSTEM ERROR LOG SYNC RULE)
-    logs ??= startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
+    logs ??= startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business, version: opts.version });
     // the order tickets (a restaurant's kitchen and bar) and the bills printer's bills and receipts, from this PC's own database
     // (print.ts, PRINT TICKET RULE, BILL PRINT RULE)
     const asPc = <T>(sql: string, params: unknown[]) => opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
@@ -211,7 +213,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     // the owner asked to switch to this PC: heard live, and looked at again whenever the connection comes back
     stops.push(opts.cloud.watch("business_sync", () => void look(), () => void look()));
     // this PC's own error rows reach the developer here too (its certificate not renewed: errorlog.ts)
-    const errors = startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
+    const errors = startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business, version: opts.version });
     cloudWork = { async stop() { for (const s of stops) s(); await errors.stop(); await work.stop(); } };
     say("cloud mode: printing from the cloud, passing the tablets' requests on");
   }
@@ -264,7 +266,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     else if (!cloudMode() && cloudWork) { await cloudWork.stop(); cloudWork = null; }
     // the error rows go from the first copy on. Why: they went only once the PC was ready, so a copy that failed at every try told
     // nobody why, and the business waited with the cloud closed for orders
-    if (stage === "preparing" && now !== null) { logs ??= startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: now }); void prepare(); }
+    if (stage === "preparing" && now !== null) { logs ??= startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: now, version: opts.version }); void prepare(); }
     if (stage === "ready") startWork();
     // its own database must know too, at every look, so one that was not up yet is closed at the next. Why: told at the login's
     // renewal, only this PC's file knew. Example: the old laptop, switched on two days after the new PC was approved, still

@@ -34,6 +34,8 @@
 -- -pending_local_server
 -- -pending_requested_by
 -- -pending_requested_at
+-- -server_version
+-- -server_version_at
 -- -created_at
 -- -updated_at
 --
@@ -201,6 +203,13 @@
 --     Why (0173): in hybrid the shop PC accepts only the username and password, and the cloud copy is read only; an owner
 --     who forgot that password could not get in anywhere. Example: Riva forgets it at home on Friday night; she sets a new
 --     one on the cloud with her email code, and her shop PC takes it within 30 seconds.
+--   -server_version                   (varchar(20), nullable. Cloud copy: the version of our program the active shop PC
+--   -server_version_at                 runs, as x.y.z, and when it last said so (report_server_version, at every start of
+--                                      its error log worker, in both modes, 0377). Both set or both NULL. NULL until the PC
+--                                      reports, and on a PC run while developing (no version). Not used on the local copy.)
+--     Why (0376, owner 2026-12-20): the admin app shows which shops run which version, so a shop that never taps "Update
+--     now", or is still on a withdrawn version, is seen. Example: release 1.9 fixes a security hole; the admin sees three
+--     shops still on 1.8 and calls them.
 --   -created_at                       (timestamp)
 --   -updated_at                       (timestamp)
 -- TRIGGERS:      trg_business_sync_server_guard  BEFORE UPDATE OF id_local_server → triggers/fn_business_sync_server_guard.sql
@@ -209,7 +218,7 @@
 --                functions (write); request_local_server, reject_local_server (the waiting PC);
 --                apply_sync_batch, approve_local_server, switch_step, cleanup_sync_queue
 --                (write the queue ids; apply_sync_batch also last_synced_at); report_local_server (the copy,
---                unsent and photo fields); get_local_server_status (reads them for the owner's card); get_sync_position, requeue_after_cloud_restore (read them); start_sync_comparison
+--                unsent and photo fields); report_server_version (the version fields, 0377); get_local_server_status (reads them for the owner's card); get_sync_position, requeue_after_cloud_restore (read them); start_sync_comparison
 --                (reads last_compared_day), finish_sync_comparison (writes it), neither called since 2026-12-19; sync_barrier_lock, sync_barrier_progress,
 --                sync_barrier_end (local: the lockdown fields, SYNC BARRIER); request_owner_pos_password and
 --                confirm_owner_pos_password (cloud: the pos_reset fields), get_sync_position and get_local_server_status
@@ -228,6 +237,8 @@
 --   card reading "4,000 of 3,000 records" or "-2 waiting" would tell the owner nothing true.
 --   CHECK the photo fields all set or all NULL, photos done between 0 and the photos to do (0182, NOT VALID: SAFE
 --     CONSTRAINT RULE; every older row has them NULL). Why: "Photos: 310 of 300" would tell the owner nothing true.
+--   CHECK the version fields both set or both NULL, the version x.y.z (0376, NOT VALID: SAFE CONSTRAINT RULE; every older
+--     row has them NULL). Why: "version banana" would tell the admin nothing about which fixes the shop has.
 --   CHECK a waiting shop PC password is a bcrypt hash with the time it was asked (0173, NOT VALID: SAFE CONSTRAINT RULE).
 --     Why: anything else saved there would become the owner's password on the shop PC and lock them out.
 --   Not synced: each server's copy means something different (SYNC BARRIER).
@@ -277,6 +288,8 @@ CREATE TABLE public.business_sync (
   last_compared_day             date        NULL,
   pos_reset_hash                text        NULL,
   pos_reset_at                  timestamptz NULL,
+  server_version                varchar(20) NULL,
+  server_version_at             timestamptz NULL,
   lockdown_repaired_at          timestamptz NULL,
   created_at                    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   updated_at                    timestamptz NOT NULL DEFAULT pg_catalog.now(),
@@ -312,7 +325,9 @@ CREATE TABLE public.business_sync (
   CONSTRAINT business_sync_photo_report_check CHECK (
     (photos_reported_at IS NULL) = (photos_fetched IS NULL) AND (photos_reported_at IS NULL) = (photos_to_fetch IS NULL)
     AND (photos_reported_at IS NULL) = (photos_sent IS NULL) AND (photos_reported_at IS NULL) = (photos_to_send IS NULL)
-    AND (photos_reported_at IS NULL OR (photos_fetched BETWEEN 0 AND photos_to_fetch AND photos_sent BETWEEN 0 AND photos_to_send)))
+    AND (photos_reported_at IS NULL OR (photos_fetched BETWEEN 0 AND photos_to_fetch AND photos_sent BETWEEN 0 AND photos_to_send))),
+  CONSTRAINT business_sync_version_check CHECK ((server_version IS NULL) = (server_version_at IS NULL)
+    AND (server_version IS NULL OR server_version ~ '^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$'))
 );
 -- one shop PC is the active server of at most one business (0212)
 CREATE UNIQUE INDEX business_sync_id_local_server_key ON public.business_sync (id_local_server);

@@ -51,7 +51,7 @@ SELECT is(atk.run(atk.owner(901), 'SET LOCAL session_replication_role = replica'
 SELECT is(has_table_privilege('fasolya_api', c.oid, 'DELETE'),
           c.relname = ANY (ARRAY['currency', 'customer_block', 'customer_chat', 'customer_chat_message', 'customer_contact', 'customer_location',
             'customer_favourite_business', 'customer_push_subscription', 'invoice_discount', 'login_attempt', 'menu_printer', 'passkey_signup', 'printer', 'product_finish', 'product_img', 'request_key',
-            'reservation_discount', 'shortcut_order', 'staff_push_subscription', 'sync_queue']),
+            'reservation_discount', 'shortcut_order', 'staff_push_subscription', 'sync_queue', 'admin_push_subscription']),
           'E04 fasolya_api DELETE on ' || c.relname || ' only if it is on the may-be-hard-deleted list')
   FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' ORDER BY c.relname;
 SELECT is(has_table_privilege('fasolya_api', c.oid, 'TRUNCATE'), false, 'E04 fasolya_api cannot TRUNCATE ' || c.relname)
@@ -99,7 +99,8 @@ SELECT is(array_agg(conrelid::regclass::text || ' -> ' || confrelid::regclass::t
 --     list_deleted_customers, read_bill_joins, get_sync_position, read_costs, list_stock, list_stock_outs, list_menu_products, list_products_on_sale, list_customers, list_suppliers, read_owed, list_expenses, list_logs, list_month_ends, report_period_sales, list_currencies, list_printers, list_bookings, list_closed_bills, list_app_orders, get_local_server_status, download_rows, get_sync_checksum,
 --     list_print_jobs_cloud, list_print_problems, server_dns_name, list_orphan_product_images, list_bill_requests, list_bill_prints_cloud
 --   local server steps (the owner's request is recorded, 0048): apply_sync_batch (saves pushed rows as they are),
---     report_local_server (the shop PC's own progress and queue, not anyone's change), switch_step,
+--     report_local_server (the shop PC's own progress and queue, not anyone's change), report_server_version (the version
+--     it runs, 0377), switch_step,
 --     confirm_owner_pos_password and request_owner_pos_password (the shop PC writes the Log row when it applies the password,
 --     OWNER PASSWORD FROM THE CLOUD RULE; the cloud Log of a hybrid business is read only), set_pending_order_status, mark_lines_printed_cloud, push_system_errors,
 --     mark_bill_printed_cloud (a paper came out, no person's change: BILL PRINT RULE, 0241)
@@ -142,7 +143,7 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
                 'leave_table', 'ask_for_bill', 'register_customer', 'remove_contact', 'remove_location', 'request_chat', 'send_chat_message', 'set_chat_key',
                 'unblock_customer', 'update_my_profile', 'set_my_photo', 'set_enable_chat', 'set_my_customer_language', 'set_my_customer_email', 'add_favourite_business', 'remove_favourite_business', 'get_business', 'get_menu', 'get_my_bill', 'list_gift_wishes', 'list_my_blocks',
                 'list_my_debts', 'list_my_orders', 'get_my_seat', 'list_my_visits', 'list_my_chats', 'list_people_here', 'list_deleted_customers', 'read_bill_joins', 'get_sync_position', 'read_costs', 'list_stock', 'list_stock_outs', 'list_menu_products', 'list_products_on_sale', 'list_customers', 'list_suppliers', 'read_owed', 'list_expenses', 'list_logs', 'list_month_ends', 'report_period_sales', 'list_currencies', 'list_printers', 'list_bookings', 'list_closed_bills', 'list_app_orders', 'get_local_server_status', 'download_rows', 'get_sync_checksum', 'list_print_jobs_cloud', 'list_bill_prints_cloud', 'list_print_problems', 'server_dns_name', 'list_orphan_product_images', 'list_bill_requests', 'apply_sync_batch', 'switch_step',
-                'set_pending_order_status', 'mark_lines_printed_cloud', 'mark_bill_printed_cloud', 'push_system_errors', 'report_local_server', 'confirm_owner_pos_password', 'request_owner_pos_password', 'save_push_subscription',
+                'set_pending_order_status', 'mark_lines_printed_cloud', 'mark_bill_printed_cloud', 'push_system_errors', 'report_local_server', 'report_server_version', 'confirm_owner_pos_password', 'request_owner_pos_password', 'save_push_subscription',
                 'remove_push_subscription', 'save_push_subscription_server', 'remove_push_subscription_server', 'mark_bill_requests_sent', 'mark_product_image_uploaded', 'register_business', 'set_business_location', 'set_search_listing', 'cancel_move_to_cloud',
                 'set_payment_gateway_enabled', 'get_payment_gateways', 'payment_gateway_owner', 'start_online_payment', 'start_debt_payment', 'my_online_payment',
                 'list_online_payments', 'mark_online_payments_taken', 'list_late_online_payments', 'list_late_online_payments_server',

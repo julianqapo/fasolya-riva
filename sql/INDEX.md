@@ -115,6 +115,9 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
                               ZainCash, FastPay or Qi Card account, and its customers' online payments. The provider and
                               customers talk only to the cloud, its source of truth in both modes; a hybrid shop PC
                               fetches each confirmed payment, as it does reservation_order_pending)
+       - admin_user, admin_action, admin_backup_run, admin_alert, admin_alert_email, admin_push_subscription   (the
+                              admin app's own tables, ADMIN TABLE RULE: the admin app talks only to the cloud,
+                              and a shop PC has no admin)
 
   4. LOCAL ONLY — created only on the local server:
        - sync_queue          (the queue itself. In cloud mode nothing is queued: there is no
@@ -270,6 +273,12 @@ says which ones it uses.
 - [customer_online_payment](tables/customer_online_payment.sql) — one row per customer's try to pay a bill online, the cloud its source of truth in both modes; written by the customer's "Pay online" (next) (ONLINE PAYMENT GATEWAY RULE)
 - [customer_favourite_business](tables/customer_favourite_business.sql) — the businesses a customer pinned; first in their home list and search (BUSINESS DIRECTORY RULE)
 - [passkey_signup](tables/passkey_signup.sql) — one row per customer account made with Face ID or a fingerprint (address, time), to refuse the 31st from one address in an hour (PASSKEY SIGN-UP RULE)
+- [admin_user](tables/admin_user.sql) — who may open the admin app (Fasolya's team); switched off, never deleted (ADMIN TABLE RULE)
+- [admin_action](tables/admin_action.sql) — everything an admin did, to which business, and the reason typed; append-only (ADMIN TABLE RULE)
+- [admin_backup_run](tables/admin_backup_run.sql) — one row per night's backup copy that reached Cloudflare R2; a missing row is the alarm (ADMIN TABLE RULE)
+- [admin_alert](tables/admin_alert.sql) — each problem to tell the admins once (critical error, silent shop PC, stuck sync, missed night, push not sent, missing backup), with its email and push sent times (ADMIN TABLE RULE)
+- [admin_alert_email](tables/admin_alert_email.sql) — the addresses that get the alert emails, as many as wanted, not only admins (ADMIN TABLE RULE)
+- [admin_push_subscription](tables/admin_push_subscription.sql) — the admins' devices for alert push notifications (ADMIN TABLE RULE)
 
 ### Local only
 
@@ -564,6 +573,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [get_local_server_status](rpc/get_local_server_status.sql) — (cloud) the owner's Shop PC card: the business's PC, the one waiting with who asked and when, the mode, the copy's progress, the photos' progress (0183), the changes waiting and OUT_OF_TOUCH / STUCK
 - [download_rows](rpc/download_rows.sql) — (cloud) the active shop PC copies its business page by page while the cloud is frozen, the staff's password hashes too, and learns first how many rows will come (LOCAL START RULE)
 - [report_local_server](rpc/report_local_server.sql) — (cloud) the active shop PC reports its copy's progress, its changes waiting and its photos fetched and sent (0183), for the owner's Shop PC card
+- [report_server_version](rpc/report_server_version.sql) — (cloud) the active shop PC, in both modes, says which version of our program it runs, for the admin app (0377)
 - [reject_local_server](rpc/reject_local_server.sql) — (cloud) the owner says no to the waiting PC; nothing else changes (SERVER APPROVAL RULE)
 - [request_mode_switch](rpc/request_mode_switch.sql) — (cloud) the owner asks to switch to hybrid or to cloud
 - [go_back_to_cloud](rpc/go_back_to_cloud.sql) — (cloud) the owner cancels a switch to hybrid in progress; the cloud id counters move past its ids first (0142)
@@ -709,7 +719,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_reservation_order_pending_guard](triggers/fn_reservation_order_pending_guard.sql) — (cloud) an app order's final status never changes; an order sent again counts as sent now (0245); a gifter is never replaced (DATABASE IS THE GATE RULE)
 - [fn_reservation_order_pending_price](triggers/fn_reservation_order_pending_price.sql) — (cloud) keeps on each app order line the price its payer was shown: when ordered, or when a wish is gifted (SHOWN PRICE RULE)
 - [fn_answer_final](triggers/fn_answer_final.sql) — (cloud) a chat answer and a debt answer are final (DATABASE IS THE GATE RULE)
-- [fn_raise_immutable](triggers/fn_raise_immutable.sql) — Refuses every UPDATE and DELETE on the nine append-only tables
+- [fn_raise_immutable](triggers/fn_raise_immutable.sql) — Refuses every UPDATE and DELETE on the nine append-only tables, and on the cloud admin_action (0378)
 - [fn_quantity_whole_piece](triggers/fn_quantity_whole_piece.sql) — guard: a piece product's quantity is a whole number on a batch, a movement and a bill line (QUANTITY_WHOLE; UNIT RULE, 0366), and on a pending online line on the cloud (0367); kilo and litre keep fractions
 - [fn_business_subscription_reversal_only](triggers/fn_business_subscription_reversal_only.sql) — (cloud) the subscription receipts: no delete, and the only change is marking a paid month reversed once (SUBSCRIPTION RULE point 8)
 - [fn_require_subscription_row](triggers/fn_require_subscription_row.sql) — on the cloud, a new bill, booking, supplier, invoice, product, app order, join or chat request only for a business with paid time left (SUBSCRIPTION RULE)
@@ -1124,3 +1134,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0373_sync_runs_name_checks](migrations/0373_sync_runs_name_checks.sql) — both: the sync account may run fn_name_valid and fn_description_ok, so the cloud's table rules accept a hybrid shop PC's pushed menu and product rows (SYNC PUSH SESSION RULE)
 - [0374_same_new_product_one_product](migrations/0374_same_new_product_one_product.sql) — both: fn_receive_lines saves the same new product typed on two lines of one paper (the same name, section and unit) as one product with two batches (INVOICE LINES RULE)
 - [0375_new_shop_pc_takes_payments_again](migrations/0375_new_shop_pc_takes_payments_again.sql) — cloud: approve_local_server empties the taken mark of every paid online payment whose payment row never reached the cloud, so the PC approved now takes it again (ONLINE PAYMENT GATEWAY RULE point 8, NEW SHOP PC TAKES AGAIN)
+- [0376_shop_pc_version_fields](migrations/0376_shop_pc_version_fields.sql) — both: business_sync.server_version and server_version_at, the version the active shop PC runs (only the cloud copy uses them)
+- [0377_report_server_version](migrations/0377_report_server_version.sql) — cloud: report_server_version, the active shop PC reports its version in both modes
+- [0378_admin_tables](migrations/0378_admin_tables.sql) — cloud: the admin app's six tables (admin_user, admin_action, admin_backup_run, admin_alert, admin_alert_email, admin_push_subscription), RLS on and no right for any login (ADMIN TABLE RULE)

@@ -1,0 +1,52 @@
+-- admin_user:
+-- -id
+-- -id_auth_user
+-- -email
+-- -created_at
+-- -disabled_at
+--
+-- EXISTS ON:     cloud only
+-- PURPOSE:       The people who may open the admin app (Fasolya's own team, never a business's owner or staff). Every admin
+--                function checks this table first: the login's id_auth_user must be here with disabled_at NULL.
+--                Why a table and not a claim in the login: a claim lives until the login expires; a row switched off here
+--                stops the admin at their next call. Example: a developer leaves; disabled_at is set and the admin app
+--                refuses them at once, though their login is still valid for an hour.
+-- USED BY:       the admin app (to come): every admin function reads it; adding and switching off an admin writes it
+--                (each also writes an admin_action row). Until those functions are built, no function reads or writes it.
+-- RELATIONSHIPS: admin_user.id → admin_action.id_admin_user (one-to-many)
+--                admin_user.id → admin_alert_email.id_admin_user_added, id_admin_user_removed (one-to-many)
+--                admin_user.id → admin_push_subscription.id_admin_user (one-to-many)
+-- FIELDS:
+--   id            (bigint) row number
+--   id_auth_user  (uuid) the admin's Supabase login (email code, like an owner's). No foreign key to auth.users, as
+--                 customer has none (CUSTOMER ID RULE): the test databases have no auth schema.
+--   email         (text) the admin's email, lower case, shown as "who did it" on admin_action
+--   created_at    (timestamptz) when the admin was added
+--   disabled_at   (timestamptz, NULL while the admin may sign in) when the admin was switched off
+-- TRIGGERS:      none
+-- FUNCTIONS:     none yet (the admin app's functions, to come)
+-- RULES:
+--   ADMIN TABLE RULE (sql/RULES.md): an admin table's name starts with admin_, it is cloud only, and no login has any right
+--     on it (RLS on, no policy, no grant): only admin functions read or write it.
+--   No id_business: an admin belongs to Fasolya, not to a business (BUSINESS ISOLATION RULE, NO ID_BUSINESS list).
+--   UNIQUE (id_auth_user) and UNIQUE (email): one row per person. Why: two rows for one login would let one stay on after
+--     the other was switched off.
+--   CHECK email lower case, a real address shape, at most 254 characters. Why: the same address written "Ali@" and "ali@"
+--     would be two admins.
+--   CHECK disabled_at not before created_at.
+--   Never deleted: an admin is switched off (disabled_at), so admin_action keeps who did what.
+
+CREATE TABLE public.admin_user (
+  id            bigserial   NOT NULL,
+  id_auth_user  uuid        NOT NULL,
+  email         text        NOT NULL,
+  created_at    timestamptz NOT NULL DEFAULT pg_catalog.now(),
+  disabled_at   timestamptz NULL,
+  CONSTRAINT admin_user_pkey PRIMARY KEY (id),
+  CONSTRAINT admin_user_auth_key UNIQUE (id_auth_user),
+  CONSTRAINT admin_user_email_key UNIQUE (email),
+  CONSTRAINT admin_user_email_check CHECK (email = pg_catalog.lower(email) AND pg_catalog.char_length(email) <= 254
+    AND email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'),
+  CONSTRAINT admin_user_disabled_check CHECK (disabled_at IS NULL OR disabled_at >= created_at)
+);
+ALTER TABLE public.admin_user ENABLE ROW LEVEL SECURITY;   -- no policy, no grant: only admin functions (ADMIN TABLE RULE)

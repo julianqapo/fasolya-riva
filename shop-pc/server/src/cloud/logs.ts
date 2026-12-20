@@ -5,6 +5,9 @@
 // No internet: the rows wait here and go when it is back (a row sent twice is harmless: the cloud keeps one).
 // THE NUMBERS CARRY ON: a new or emptied PC numbers its errors from 1, where the cloud holds the PC before it; the cloud then
 // answers the highest it has ("last"), the unsent rows are numbered after it, and they go at the next round.
+// It also tells the cloud, once per start, which version of our program this PC runs (report_server_version, 0377), so the
+// admin app sees which shops are on an old version. Here because this worker runs on every active PC, hybrid or cloud. A
+// failed report is tried again at the next round; a PC run while developing has no version and reports none.
 import type { Database } from "../database/db.ts";
 import type { Cloud } from "./cloud.ts";
 import { jobFailed } from "../tablets/guard.ts";
@@ -13,12 +16,12 @@ type LogRow = { id: number };
 const BATCH = 200;
 const SLEEP_MS = 30_000;
 
-export function startLogPush(opts: { db: Database; cloud: Cloud; idBusiness: number; log?: (message: string) => void; sleepMs?: number }) {
+export function startLogPush(opts: { db: Database; cloud: Cloud; idBusiness: number; version?: string; log?: (message: string) => void; sleepMs?: number }) {
   const say = opts.log ?? ((m: string) => console.log(`error log: ${m}`));
   const asPc = <T>(sql: string, params: unknown[]) =>
     opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
   const quit = new AbortController();   // stopping drops a send under way: its rows go again at the next start
-  let stopped = false, wakeUp: (() => void) | null = null;
+  let stopped = false, wakeUp: (() => void) | null = null, versionSaid = !opts.version;
   const sleep = (ms: number) => new Promise<void>((resolve) => {
     const t = setTimeout(() => { wakeUp = null; resolve(); }, ms);
     wakeUp = () => { clearTimeout(t); wakeUp = null; resolve(); };
@@ -41,6 +44,10 @@ export function startLogPush(opts: { db: Database; cloud: Cloud; idBusiness: num
   const done = (async () => {
     while (!stopped) {
       let more = false;
+      if (!versionSaid) {
+        try { await opts.cloud.rpc("report_server_version", { p_version: opts.version }); versionSaid = true; }
+        catch (e) { jobFailed(say, "telling the cloud this PC's version", e); }
+      }
       try { more = await once(); } catch (e) { jobFailed(say, "sending the error log", e); }
       if (!more && !stopped) await sleep(opts.sleepMs ?? SLEEP_MS);
     }

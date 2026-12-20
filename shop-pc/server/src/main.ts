@@ -170,6 +170,7 @@ const printers = createPrinters();
 // pairing, the first copy and the sync worker, one after the other (lifecycle.ts); a PC set up by hand skips them
 if (pairing && cloud && syncCloud) {
   lifecycle = startLifecycle({ db, dbUrl: config.dbUrl, adminUrl: config.adminDbUrl, migrationsDir: config.migrationsDir, pairing, cloud, syncCloud,
+    version: config.version,
     send: printers.send, zone, photos: photoStore, onCloudChange: (c) => live.deliver(c),
     onOlder: () => void updates?.check(),
     onOtherBusiness: () => { console.log("this PC serves another business now: starting the program again for it"); void stop(SWAP); },

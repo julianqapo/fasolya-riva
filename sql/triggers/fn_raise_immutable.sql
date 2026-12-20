@@ -1,12 +1,13 @@
 -- fn_raise_immutable() RETURNS trigger
 --
 -- RUNS ON:  both
--- PURPOSE:  Refuses every UPDATE and DELETE on the nine append-only tables. A mistake is undone by a new
+-- PURPOSE:  Refuses every UPDATE and DELETE on the append-only tables. A mistake is undone by a new
 --           reversal row, never by editing history (Ledger immutability guards).
 -- KIND:     GUARD
 -- ATTACHED: trg_<table>_immutable BEFORE UPDATE OR DELETE FOR EACH ROW on reservation_transaction,
 --           invoice_transaction, product_finish_movement, add_take_money, expenditure, log,
---           product_price_history, exchange_rate_history, order_status. (business_subscription had it from 0114 until
+--           product_price_history, exchange_rate_history, order_status; and on the cloud only admin_action (its trigger
+--           is created with its table, 0378: the list below runs on both servers). (business_subscription had it from 0114 until
 --           0121, which gave it fn_business_subscription_reversal_only: a lost chargeback may mark a month reversed.)
 -- TABLES:   none
 -- LOCKS:    none

@@ -1117,6 +1117,9 @@ shows what the shared pages really need before the other types depend on them.
 - `sql/triggers/<trigger_function_name>.sql` — one file per trigger function.
 - `sql/migrations/<NNNN>_<what_changed>.sql` — numbered update steps (e.g. `0007_add_note_to_booking.sql`).
 - `sql/INDEX.md` lists every file with one line on what it does.
+- Every table of the admin app (Fasolya's team watching every business) is named `admin_<what>`, is cloud only, and no login
+  has any right on it (owner, 2026-12-20; sql/RULES.md: ADMIN TABLE RULE). Why: they are told apart from the businesses'
+  tables at a glance. The commit check refuses a table pointing to an admin that is not named so.
 
 **Two kinds of files, two jobs:**
 - `tables/`, `rpc/`, `triggers/` show what the database looks like **now**, fully documented.

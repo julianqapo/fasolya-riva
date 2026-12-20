@@ -119,3 +119,17 @@ test("an emptied PC that only prints for a cloud business (no first copy), with 
   await push();
   assert.deepEqual(await seen(), ["1 old a", "2 old b", "3 new a", "4 new b", ...[1, 2, 3, 4, 5, 6].map((i) => `${i + 4} third ${i}`)], "all of them, in order, no gap");
 });
+
+test("the PC tells the cloud its version once it starts (report_server_version), and none while developing", { skip }, async () => {
+  await approve();
+  const version = async () => (await cloudDb.query("SELECT server_version AS v FROM public.business_sync WHERE id_business = 1")).rows[0].v as string | null;
+  await cloudDb.query("UPDATE public.business_sync SET server_version = NULL, server_version_at = NULL WHERE id_business = 1");
+  let logs = startLogPush({ db, cloud: cloudFor(active), idBusiness: 1, log: () => undefined, sleepMs: 20 });   // developing: no version
+  await new Promise((r) => setTimeout(r, 100));
+  await logs.stop();
+  assert.equal(await version(), null, "a PC with no version reports none");
+  logs = startLogPush({ db, cloud: cloudFor(active), idBusiness: 1, version: "1.9.0", log: () => undefined, sleepMs: 20 });
+  for (let i = 0; i < 100 && (await version()) === null; i++) await new Promise((r) => setTimeout(r, 20));
+  await logs.stop();
+  assert.equal(await version(), "1.9.0", "the admin app sees 1.9.0");
+});

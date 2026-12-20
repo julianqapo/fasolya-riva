@@ -271,6 +271,14 @@ def check_sql_files():
                                     f"that belongs to a business needs one (sql/RULES.md, "
                                     f"BUSINESS ISOLATION RULE); only the tables on its "
                                     f"'NO ID_BUSINESS:' line may go without.")
+                # ADMIN TABLE RULE (sql/RULES.md): a table that points to an admin is an admin table, named admin_, and
+                # every admin table is cloud only. Why: the owner tells them apart from the businesses' tables by name.
+                if re.search(r"(?m)^\s*id_admin_user\w*\s", text) and not name.startswith("admin_"):
+                    problems.append(f"{rel}: table '{name}' points to an admin (id_admin_user) but its name does "
+                                    f"not start with admin_ (sql/RULES.md, ADMIN TABLE RULE).")
+                if name.startswith("admin_") and exists_on != "cloud only":
+                    problems.append(f"{rel}: admin table '{name}' must be 'EXISTS ON: cloud only' "
+                                    f"(sql/RULES.md, ADMIN TABLE RULE).")
 
 
 SAFE_FROM = 45   # SAFE CONSTRAINT RULE applies to migrations from 0045 on (older ones ran before it existed)

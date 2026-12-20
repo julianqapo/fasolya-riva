@@ -320,7 +320,7 @@ WRITE-FLOW RULE:
     1. Every table that belongs to a business has an id_business column. The ONE list of
        tables without one (scripts/check-consistency.py reads the next line and refuses any
        other sql/tables/ file that has no id_business column):
-         NO ID_BUSINESS: business_type, access_list, business, customer, customer_contact, customer_location, customer_block, schema_migration, customer_push_subscription, login_attempt, passkey_signup, subscription_plan, country, city
+         NO ID_BUSINESS: business_type, access_list, business, customer, customer_contact, customer_location, customer_block, schema_migration, customer_push_subscription, login_attempt, passkey_signup, subscription_plan, country, city, admin_user, admin_backup_run, admin_alert_email, admin_push_subscription
        business_type and access_list are fixed lists shared by every business; Business is
        the business itself; the four customer tables belong to the customer's own account,
        not to a business; schema_migration is the server's own list of migrations it ran;
@@ -329,6 +329,9 @@ WRITE-FLOW RULE:
        limit counts tries against every business together (LOGIN TRY LIMIT RULE); passkey_signup counts new customer
        accounts by address before any account exists (PASSKEY SIGN-UP RULE). country and city are
        fixed lists shared by every business and customer (CITY LIST RULE).
+       admin_user, admin_backup_run, admin_alert_email and admin_push_subscription are Fasolya's own, for the admin
+       app: an admin, a night's backup copy, an alert address and an admin's device belong to no business (ADMIN TABLE
+       RULE). admin_action and admin_alert have an id_business, empty when the action or the problem is about no business.
     2. Every link between two business tables is a two-column foreign key:
        (id_business, id_<table>) REFERENCES <table>(id_business, id). The database itself then
        refuses a row of business A that points to a row of business B, even when a function
@@ -372,6 +375,22 @@ WRITE-FLOW RULE:
     How it is checked: scripts/check-consistency.py (point 1), and the SQL is tested on a
     cloud database that holds two businesses using the same ids (CLAUDE.md, Build order
     step 1).
+
+  ADMIN TABLE RULE (owner's decision, 2026-12-20, STRICT): every table of the admin app (Fasolya's own team watching
+  every business: its subscription, its shop PC, the system's errors and alerts) is named admin_<what it holds>.
+    1. The name: admin_user, admin_action, admin_backup_run, admin_alert, admin_alert_email, admin_push_subscription. A
+       table with a column pointing to an admin (id_admin_user...) is an admin table and is named so.
+    2. Cloud only (WHERE EACH TABLE EXISTS, group 3): the admin app talks only to the cloud, and a shop PC has no admin.
+    3. No login has any right on them: RLS on, no policy, no grant, and none for the sync account either (0378 takes back
+       the rights it gets on every new table). Only admin functions read or write them, each
+       checking the login against admin_user first (not disabled), as staff functions check their login.
+    4. Every change an admin makes leaves an admin_action row in the same transaction, with the admin's reason.
+    Why the name: the owner tells the admin's tables apart from the businesses' at a glance, and none is mixed with them.
+    Example: admin_alert_email sits with the other admin_ tables in every list, never between business_location and
+    business_payment_gateway, where it would look like a business's own setting.
+    How it is checked: scripts/check-consistency.py refuses a table pointing to an admin whose name does not start
+    with admin_, and an admin_ table that is not cloud only; sql_test/attack/117_admin_tables.sql checks every admin_
+    table of the database for RLS, no policy and no right for any login.
 
   DATABASE IS THE GATE RULE (owner's decision, 2026-11-23, STRICT — non-negotiable): the database is the real boss and
   the gate for everything; the apps and the local server program are only a front line and a backup.
@@ -3990,7 +4009,7 @@ ERROR LAYERS RULE (closed decision):
                                cleanup). Why safe: they already reached the cloud.
         request_key            rows older than 2 days (REQUEST KEY RULE). Why safe: nobody
                                taps "Try again" two days later.
-        staff_push_subscription, customer_push_subscription
+        staff_push_subscription, customer_push_subscription, admin_push_subscription
                                when the person turns push off, or the push service says the
                                address no longer exists. Why safe: it only says where to send a
                                notification.
@@ -5622,6 +5641,13 @@ The 3 append-only history/audit tables get the same guard, explicitly:
 
   CREATE TRIGGER trg_exchange_rate_history_immutable
     BEFORE UPDATE OR DELETE ON exchange_rate_history
+    FOR EACH ROW EXECUTE FUNCTION fn_raise_immutable();
+
+On the cloud only, the admin app's record of what each admin did gets it too (ADMIN TABLE RULE, 0378): a record an admin
+could edit proves nothing.
+
+  CREATE TRIGGER trg_admin_action_immutable
+    BEFORE UPDATE OR DELETE ON admin_action
     FOR EACH ROW EXECUTE FUNCTION fn_raise_immutable();
 
 Reversal rows are filled by a BEFORE INSERT trigger that assigns fields on

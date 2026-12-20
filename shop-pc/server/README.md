@@ -101,7 +101,9 @@ granted to staff logins.
    each. A separate log worker (`logs.ts`) sends this PC's error rows to the cloud, oldest first, 200 at a time
    (next_system_errors, push_system_errors, mark_system_errors_synced: SYSTEM ERROR LOG SYNC RULE), so the developer sees
    them without logging into the PC; its own loop, so a stuck sync never holds back the rows that say why. It runs on
-   a cloud business's shop PC too (owner, 2026-12-02), which has no sync but the same certificate. A new or emptied PC's error
+   a cloud business's shop PC too (owner, 2026-12-02), which has no sync but the same certificate. Once per start it also
+   tells the cloud which version of our program it runs (report_server_version, 0377), so the admin app sees which shops are
+   on an old version (owner, 2026-12-20); a PC run while developing has no version and reports none. A new or emptied PC's error
    numbers carry on after the old PC's (carry_on_system_errors, `errorlog.int.test.ts`), else the cloud would take its first
    errors for the old PC's.
    Nothing is counted against the cloud, daily or before the move (owner, 2026-12-19; SYNC HEALTH RULE): every change
