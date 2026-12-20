@@ -1,0 +1,126 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "staff",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:staff"
+      ],
+      "port": 3100
+    },
+    {
+      "name": "design-studio",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "3110",
+        "-d",
+        "parked/apple-design"
+      ],
+      "port": 3110
+    },
+    {
+      "name": "customer",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:customer"
+      ],
+      "port": 3200
+    },
+    {
+      "name": "website",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:website"
+      ],
+      "port": 3300
+    },
+    {
+      "name": "shop-pc",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "PATH=/opt/homebrew/bin:$PATH LC_ALL=en_US.UTF-8 FASOLYA_HTTPS_PORT=0 FASOLYA_EMERGENCY_PORT=0 FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@127.0.0.1:54329/fasolya_dev' FASOLYA_SLUG=riva FASOLYA_TYPE=restaurant npm run start:shop-pc"
+      ],
+      "port": 3400,
+      "url": "http://riva.local.localhost:3400"
+    },
+    {
+      "name": "shop-pc-paired",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "FASOLYA_HTTPS_PORT=0 FASOLYA_EMERGENCY_PORT=0 FASOLYA_PORT='3401' FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@127.0.0.1:54329/fasolya_shop' FASOLYA_ADMIN_DB_URL='postgres://postgres@127.0.0.1:54329/fasolya_shop' FASOLYA_CLOUD_URL='https://ujnhhywkyiucczmmgtto.supabase.co' FASOLYA_CLOUD_KEY='sb_publishable_Mi6uCkHn8h_0nQ1EQrprOA_uiHbCLPG' FASOLYA_DATA_DIR='shop-pc/server/.data-shop' npm run start:shop-pc"
+      ],
+      "port": 3401,
+      "url": "http://localhost:3401"
+    },
+    {
+      "name": "shop-pc-qr",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "FASOLYA_EMERGENCY_PORT=0 FASOLYA_PORT=3410 FASOLYA_HTTPS_PORT=0 FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@127.0.0.1:54361/fasolya_dev' FASOLYA_SLUG=riva FASOLYA_TYPE=restaurant FASOLYA_DATA_DIR=/private/tmp/claude-501/s/357925988908/scratchpad/data npm run start:shop-pc"
+      ],
+      "port": 3410,
+      "url": "http://localhost:3410"
+    },
+    {
+      "name": "shop-pc-qr-down",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "FASOLYA_EMERGENCY_PORT=3480 FASOLYA_EMERGENCY_LOOK_MS=2000 FASOLYA_PORT=3411 FASOLYA_HTTPS_PORT=0 FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@127.0.0.1:54361/fasolya_dev' FASOLYA_SLUG=riva FASOLYA_TYPE=restaurant FASOLYA_DATA_DIR=/private/tmp/claude-501/s/357925988908/scratchpad/data npm run start:shop-pc"
+      ],
+      "port": 3411,
+      "url": "http://localhost:3411"
+    },
+    {
+      "name": "staff-local-cloud",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd apps/staff && NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54400 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=dev-cloud-publishable npx next dev --port 3102"
+      ],
+      "port": 3102,
+      "url": "http://restaurant.localhost:3102"
+    },
+    {
+      "name": "customer-local-cloud",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd apps/customer && NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54401 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=dev-cloud-publishable npx next dev --port 3201"
+      ],
+      "port": 3201
+    },
+    {
+      "name": "shop-pc-money",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "PATH=/opt/homebrew/bin:$PATH LC_ALL=en_US.UTF-8 FASOLYA_HTTPS_PORT=0 FASOLYA_EMERGENCY_PORT=0 FASOLYA_PORT=3420 FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@127.0.0.1:54329/fasolya_dev_money' FASOLYA_SLUG=riva FASOLYA_TYPE=restaurant FASOLYA_DATA_DIR=/private/tmp/claude-501/s/572758038956/scratchpad/shop-data npm run start:shop-pc"
+      ],
+      "port": 3420,
+      "url": "http://riva.local.localhost:3420"
+    },
+    {
+      "name": "shop-pc-dev",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "FASOLYA_DB_URL=postgres://fasolya_server:dev-only-server-login-password-2026@127.0.0.1:54329/fasolya_dev",
+        "FASOLYA_SLUG=riva",
+        "FASOLYA_TYPE=restaurant",
+        "npm",
+        "run",
+        "start:shop-pc"
+      ],
+      "port": 3400
+    }
+  ]
+}

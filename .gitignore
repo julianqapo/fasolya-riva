@@ -22,3 +22,6 @@ apps/customer/public/version.json
 # The shop PC installer's downloads (Node.js, PostgreSQL, WinSW: shop-pc/installer/build.ts) and the built files
 shop-pc/installer/.cache/
 dist/
+
+# a running session's lock, new on every computer
+.claude/scheduled_tasks.lock
