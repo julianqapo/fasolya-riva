@@ -9,7 +9,9 @@ WHO LOGS A FAILED ACTION). Why: a failed write must be logged for the developer,
 opened a tool for staff.
 - Phone: the large title and the page's buttons (the `?` last) on one row (owner, 2026-12-08: no empty row above the
   title); opened from another page, Back takes the title's place there and the title sits under it; then the page's tools, the page scrolling inside
-  itself, its floating bar, and a floating tab bar with Places, Orders, History, Account.
+  itself, its floating bar, and a floating tab bar with Places, Orders, History, Account, the open one on a solid orange
+  pill; Install app sits beside the `?` while the app is not installed (owner, 2026-12-20, as the tablet and the large
+  screen: an orange icon alone was hard to see, and installing hid in Account).
 - Large screen (desktop, 1200px+), as a Mac app (owner, 2026-11-29: "as if designed by Apple", the Mac sidebar
   chosen over the top tabs): the sidebar in the system grey (Fasolya, Places, Orders, History, Account, the customer's
   picture, name and email at its foot), its three groups split by lines, the open page a solid orange row, and "Install
@@ -109,6 +111,12 @@ out, Places (go.fasolya.com, the login's own address) goes to the login page; Or
 page with the tab's title, "Sign in to see …", and Sign in (back to the same page after). Why: a visitor on a place's page
 who tapped a tab was thrown onto the login with no word of why. Their words are in `app/i18n/`, their help `signedOutHelp`
 (`frame-help.ts`).
+
+**Is my face or fingerprint safe? (owner, 2026-12-20, `passkey-about.tsx`):** wherever a customer meets Face ID (the login's
+Face ID button, Account's Face ID and fingerprint window) one small link opens one shared window: the face and finger never
+leave the phone, Fasolya never gets them, and the phone makes a secret key for Fasolya that they only unlock; with Apple's
+and Google's own pages that say so. Its words are in `app/i18n/`, its own "?" in `passkey-help.ts`. Why: people worry an
+app keeps their face. Example: Lana stops before Face ID; the link shows Apple's page "Face ID data doesn't leave your device".
 
 **The sign-in could not be read (2026-12-03, `shared/services/sign-in.ts`, shared with the staff app, `gate.tsx`):** when the cloud does not answer (no internet, a
 timeout), the app does not know whether someone is signed in, and says so: "Your sign-in could not be checked", why, and Try

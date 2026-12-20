@@ -106,6 +106,15 @@ function Shell(p: ShellProps) {
   const on = tabOf(path);
   const { session, photoUrl } = useSession();
   const install = useInstall();
+  // Install app beside the "?" on the phone and the tablet, as the large screen's sidebar has it (owner, 2026-12-20), while
+  // the app is not installed; it fades in and out like the bell
+  const installButton = (
+    <AnimatePresence initial={false}>
+      {install?.available && <m.button key="install" type="button" className={frame.tool} data-help="install" aria-label={p.t("install")} title={p.t("install")}
+        initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}
+        onClick={(e) => install.open(e.currentTarget.getBoundingClientRect())}><Icon icon={Download} size={20} /></m.button>}
+    </AnimatePresence>
+  );
   const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: duration.base / 1000, ease: easing.out } };
   const key = `${path}|${p.contentKey ?? ""}|${p.phoneDetail ? "detail" : ""}`;
   const help = <HelpButton help={p.help} t={p.t} rtl={p.rtl} className={frame.help} />;   // the "?" as designed: orange, like scan and the bell
@@ -122,7 +131,7 @@ function Shell(p: ShellProps) {
           {/* no Back: the large title sits on the buttons' row, so no empty row is left above it (owner, 2026-12-08) */}
           <div className={styles.nb}>
             {back ? <button type="button" className={styles.bk} onClick={back.onBack} data-help="back"><Icon icon={BackIcon} size={22} />{back.label}</button> : heading}
-            <span className={styles.nbt}>{p.buttons}{help}</span>
+            <span className={styles.nbt}>{p.buttons}{installButton}{help}</span>
           </div>
           {back && heading}
           {!det && <p className={styles.psub}>{p.subtitle}</p>}
@@ -160,12 +169,7 @@ function Shell(p: ShellProps) {
         </nav>
         <div className={styles.ctools}>
           {p.tools}{p.buttons}
-          {/* Install app, as the large screen's sidebar has it (owner, 2026-12-20), while the app is not installed */}
-          <AnimatePresence initial={false}>
-            {install?.available && <m.button key="install" type="button" className={frame.tool} data-help="install" aria-label={p.t("install")} title={p.t("install")}
-              initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}
-              onClick={(e) => install.open(e.currentTarget.getBoundingClientRect())}><Icon icon={Download} size={20} /></m.button>}
-          </AnimatePresence>
+          {installButton}
           {session?.profile && <Link href="/account" className={styles.avMe} data-help="tabs" aria-label={p.t("tab.account")}><Avatar profile={session.profile} url={photoUrl} /></Link>}
           {help}
         </div>
