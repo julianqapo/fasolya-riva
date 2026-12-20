@@ -87,7 +87,18 @@
 .side { flex: none; width: 232px; display: flex; flex-direction: column; gap: 4px; padding: 16px 12px 12px; background: var(--bg-canvas);
   border-inline-end: 0.5px solid var(--border-hairline); overflow: hidden; }
 .side.rail { width: 68px; align-items: center; padding-inline: 12px; }
-.sbrand { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 8px; margin-bottom: 12px; color: var(--text-primary); text-decoration: none; }
+.sbrand { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 8px; margin-bottom: 4px; color: var(--text-primary);
+  width: 100%; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; border-radius: 10px;
+  transition: background-color var(--dur-fast) var(--ease-out); }
+/* the brand row is the toggle, as the staff app's (AppShell.module.css .brandButton): chevrons at its end; on the rail a
+   small round chevron on the logo's corner */
+@media (hover: hover) { .sbrand:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); } }
+.sbrand:active { transform: scale(0.97); }
+.sbrand b { flex: 1; }
+.stoggle { flex: none; display: grid; place-items: center; color: var(--text-secondary); }
+.rail .sbrand { position: relative; width: auto; justify-content: center; padding: 4px; height: auto; }
+.rail .stoggle { position: absolute; bottom: 0; inset-inline-end: 0; width: 18px; height: 18px; border-radius: 999px;
+  background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-1); color: var(--text-primary); }
 .sbrand i { width: 30px; height: 30px; border-radius: 8px; overflow: hidden; flex: none; box-shadow: var(--elev-1); }
 .sbrand b { font-size: 17px; font-weight: 700; white-space: nowrap; }
 .snav { display: flex; flex-direction: column; gap: 2px; }
@@ -95,10 +106,29 @@
   font-size: 14px; font-weight: 500; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .snav a svg { color: var(--accent-primary-text); flex: none; }
 .snav a:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
-.snav a.on { background: var(--accent-primary-tint); color: var(--accent-primary-text); font-weight: 600; }
+/* the open section: a solid orange row with its own text colour, icon included, as a Mac sidebar marks it (owner,
+   2026-12-20: the light tint was hard to tell apart from the others in dark) */
+.snav a.on { background: var(--accent-primary); color: var(--on-accent-primary); font-weight: 600; }
+.snav a.on svg { color: inherit; }
+.snav a.on:hover { background: var(--accent-primary-hover); }
 .rail .snav a { width: 44px; justify-content: center; padding: 0; }
+/* the three groups split by lines (owner, 2026-12-20: "lines to cut the sections"): Fasolya, the sections, the foot.
+   Mixed from the text colour, since the hairline token is almost the sidebar's own grey in dark (#2A2E37 on #252933) */
+.side { --side-line: color-mix(in srgb, var(--text-primary) 12%, transparent); }
+.side > .snav { border-top: 1px solid var(--side-line); padding-top: 12px; margin-top: 8px; }
+.sfoot { margin-top: auto; display: flex; flex-direction: column; border-top: 1px solid var(--side-line); padding-top: 8px; }
+.rail .sfoot { align-self: stretch; align-items: center; }
+/* Install app (while the app is not installed), a row like the sections; a line under them only when the customer's card follows (signed out, nothing does) */
+.sacts { display: flex; flex-direction: column; gap: 2px; }
+.rail .sacts { align-items: center; }
+.sfoot:has(.sme) .sacts { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--side-line); }
+.sinstall { display: flex; align-items: center; gap: 12px; width: 100%; height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: none; cursor: pointer;
+  color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease-out); }
+.sinstall svg { color: var(--accent-primary-text); flex: none; }
+.sinstall:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+.rail .sinstall { width: 44px; justify-content: center; padding: 0; }
 /* the customer at the foot of the sidebar: picture, name, email; tapped, Account */
-.sme { margin-top: auto; display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 10px; color: var(--text-primary); text-decoration: none;
+.sme { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 10px; color: var(--text-primary); text-decoration: none;
   transition: background-color var(--dur-fast) var(--ease-out); }
 .sme:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
 .smeText { display: flex; flex-direction: column; min-width: 0; }
@@ -107,10 +137,7 @@
 .smeText em { font-style: normal; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
 /* the content: a slim toolbar, then the page and its inspector, edge to edge */
 .mmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.mbar { flex: none; height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 20px 0 16px; }
-.mtool { width: 32px; height: 30px; border-radius: 7px; display: grid; place-items: center; color: var(--text-secondary); border: 0; background: none; cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-out); }
-.mtool:hover { background: var(--bg-canvas); }
+.mbar { flex: none; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 16px 20px 4px; padding-inline-start: 28px; }
 .mback { display: inline-flex; align-items: center; gap: 2px; height: 30px; padding: 0 8px; border-radius: 7px; border: 0; background: none; cursor: pointer;
   color: var(--accent-primary-text); font-size: 14px; font-weight: 600; transition: background-color var(--dur-fast) var(--ease-out); }
 .mback:hover { background: var(--bg-canvas); }
@@ -119,7 +146,7 @@
 .mtools > * { flex-shrink: 0; }
 .mbody { flex: 1; min-height: 0; display: flex; }
 .mpage { padding: 0 28px 20px; }
-.mhead { padding: 4px 0 8px; }
+.mhead { min-width: 0; }
 .mhead h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; display: flex; align-items: center; gap: 8px; }
 .mhead p { margin: 2px 0 0; font-size: 14px; color: var(--text-secondary); }
 /* the inspector: the chosen thing's detail at the end, full height, split off by a hairline (no floating card) */

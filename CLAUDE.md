@@ -1473,7 +1473,7 @@ error line pops in (rule 8), a window with two fields spaces them (rule 25), and
   gives up, and that tablet then never gets push for new orders.
   - Where it shows:
     - an "Install app" item that is always in the menu (staff: the side menu; customers: the
-      account menu), with its help entry (section 7);
+      account menu, and on a large screen the sidebar's foot too, owner 2026-12-20), with its help entry (section 7);
     - one small banner, after the user's first action in the app (staff: after login;
       customers: after opening a business), never on the first screen they land on.
       "Not now" hides the banner for 30 days on that device (`localStorage`); the menu item

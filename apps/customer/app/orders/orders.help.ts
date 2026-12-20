@@ -12,6 +12,7 @@ const marks: HelpMark[] = [
   { id: "retry" },
   { id: "tabs" },
   { id: "sidebar" },
+  { id: "install" },
   { id: "brand" },
   { id: "back" },
   { id: "scan" },

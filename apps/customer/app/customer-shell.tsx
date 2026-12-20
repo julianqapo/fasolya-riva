@@ -15,7 +15,7 @@ import { createContext, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { m } from "motion/react";
-import { ChevronLeft, ChevronRight, Clock, House, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, ShoppingBag, UserRound, type LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock, Download, House, ShoppingBag, UserRound, type LucideIcon } from "lucide-react";
 import { useStored } from "@fasolya/ui/stored";
 import { AppLogo } from "@fasolya/ui/components/AppLogo";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -25,6 +25,8 @@ import type { LayoutClass } from "@fasolya/ui/layout-class";
 import { duration, easing } from "@fasolya/ui/motion";
 import { NewVersionNotice, OfflineStrap } from "@fasolya/ui/components/AppStatus";
 import { InstallBanner } from "@fasolya/ui/components/InstallGuide";
+import { Reveal } from "@fasolya/ui/components/Reveal";
+import { useInstall } from "@fasolya/ui/install-state";
 import { useSession } from "./session.tsx";
 import { Avatar } from "./avatar.tsx";
 import styles from "./customer-shell.module.css";
@@ -178,45 +180,64 @@ function Shell(p: ShellProps) {
 }
 
 /** The large screen as a Mac app (owner, 2026-11-29: "as if it was designed by Apple", the Mac sidebar chosen): the
- *  sidebar with Fasolya, the four sections and the customer at its foot (it collapses to icons, remembered on this
- *  device); a slim toolbar over the content (collapse, Back, the page's tools, scan, the bell, the "?" last); the page
- *  under its large title, and the detail as an inspector at the end, split off by a hairline, as Mac apps do. */
+ *  sidebar with Fasolya, the four sections and the customer at its foot (Fasolya's row collapses it to icons, remembered
+ *  on this device); a toolbar over the content (Back, the page's title and its line, the page's tools, scan, the bell, the "?" last); the page
+ *  under it, and the detail as an inspector at the end, split off by a hairline, as Mac apps do.
+ *  Its three groups (Fasolya, the sections, the foot) are split by hairlines, the open section is a solid orange row
+ *  (owner, 2026-12-20: the light tint was hard to see in dark), and the foot holds "Install app" above the customer while
+ *  the app is not installed (CLAUDE.md section 6, Install guide: always in the menu). */
 function MacShell({ p, on, help, enter, contentKey }: { p: ShellProps; on: string; help: ReactNode; enter: object; contentKey: string }) {
   const { session, photoUrl } = useSession();
   const [side, storeSide] = useStored("fasolya:customer-sidebar", "open");
   const rail = side === "closed";
   const BackIcon = p.rtl ? ChevronRight : ChevronLeft;
-  const Toggle = rail ? (p.rtl ? PanelRightOpen : PanelLeftOpen) : (p.rtl ? PanelRightClose : PanelLeftClose);
+  // the double chevrons point where the sidebar goes: towards its edge to collapse, away from it to expand
+  const Toggle = rail === p.rtl ? ChevronsLeft : ChevronsRight;
+  const toggleWords = p.t(rail ? "expand_sidebar" : "collapse_sidebar");
   const move = { duration: duration.base / 1000, ease: easing.inOut };
   const me = session?.profile;
+  const install = useInstall();
   return (
     <div className={styles.mshell} data-layout="desktop">
       <m.aside layout transition={move} className={`${styles.side} ${rail ? styles.rail : ""}`}>
-        <Link href="/" className={styles.sbrand} data-help="brand" title="Fasolya"><i><AppLogo /></i>{!rail && <b>Fasolya</b>}</Link>
+        {/* Fasolya's row collapses and opens the sidebar, as the staff app's initials do (owner, 2026-12-20: a separate
+            icon or a written row confused people or took room); its chevrons say which way, on the rail a small round one */}
+        <button type="button" className={styles.sbrand} data-help="sidebar" aria-expanded={!rail} aria-label={toggleWords} title={toggleWords}
+          onClick={() => storeSide(rail ? "open" : "closed")}>
+          <i><AppLogo /></i>{!rail && <b>Fasolya</b>}<span className={styles.stoggle}><Icon icon={Toggle} size={rail ? 12 : 16} /></span>
+        </button>
         <nav className={styles.snav} aria-label={p.t("tabs")}>
           {TABS.map((tb) => (
             <Link key={tb.href} href={tb.href} className={on === tb.href ? styles.on : ""} data-help="tabs" title={rail ? p.t(tb.key) : undefined}
               aria-current={on === tb.href ? "page" : undefined}><Icon icon={tb.icon} size={18} />{!rail && <span>{p.t(tb.key)}</span>}</Link>
           ))}
         </nav>
+        <div className={styles.sfoot}>
+          <div className={styles.sacts}>
+            <Reveal show={!!install?.available}>
+              <button type="button" className={styles.sinstall} data-help="install" title={rail ? p.t("install") : undefined} aria-label={p.t("install")}
+                onClick={(e) => install?.open(e.currentTarget.getBoundingClientRect())}><Icon icon={Download} size={18} />{!rail && <span>{p.t("install")}</span>}</button>
+            </Reveal>
+          </div>
         {me && <Link href="/account" className={styles.sme} data-help="tabs" title={rail ? me.name || p.t("tab.account") : undefined} aria-label={p.t("tab.account")}>
           {/* a Face ID account may have no name yet (PASSKEY SIGN-UP RULE): its nickname, else "Account", never a blank */}
           <Avatar profile={me} url={photoUrl} />{!rail && <span className={styles.smeText}><b>{me.name || me.nickname || p.t("tab.account")}</b><em>{me.email}</em></span>}
         </Link>}
+        </div>
       </m.aside>
       <div className={styles.mmain}>
         <OfflineStrap />   {/* across the content, beside the sidebar */}
         <header className={styles.mbar}>
-          <button type="button" className={styles.mtool} data-help="sidebar" aria-expanded={!rail} onClick={() => storeSide(rail ? "open" : "closed")}
-            aria-label={p.t(rail ? "expand_sidebar" : "collapse_sidebar")} title={p.t(rail ? "expand_sidebar" : "collapse_sidebar")}><Icon icon={Toggle} size={18} /></button>
           {p.back && <button type="button" className={styles.mback} onClick={p.back.onBack} data-help="back"><Icon icon={BackIcon} size={18} />{p.back.label}</button>}
+          {/* the title on the same row as scan, the bell and the "?" (owner, 2026-12-20: a row of its own under them looked
+              misplaced), as the staff app's top bar holds its title */}
+          {!p.noHeading && <div className={styles.mhead}><h1>{p.title}{p.titleAfter}</h1><p>{p.subtitle}</p></div>}
           <span className={styles.mgap} />
           <div className={styles.mtools}>{p.tools}{p.buttons}{help}</div>
         </header>
         <Notices />
         <div className={styles.mbody}>
           <section className={`${styles.cpage} ${styles.mpage}`}>
-            {!p.noHeading && <div className={styles.mhead}><h1>{p.title}{p.titleAfter}</h1><p>{p.subtitle}</p></div>}
             {p.top}
             <m.main key={contentKey} className={styles.body} {...enter}>{p.children}</m.main>
           </section>

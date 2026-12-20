@@ -12,9 +12,13 @@ opened a tool for staff.
   itself, its floating bar, and a floating tab bar with Places, Orders, History, Account.
 - Large screen (desktop, 1200px+), as a Mac app (owner, 2026-11-29: "as if designed by Apple", the Mac sidebar
   chosen over the top tabs): the sidebar in the system grey (Fasolya, Places, Orders, History, Account, the customer's
-  picture, name and email at its foot), collapsing to its icons with the button at the start of the toolbar
-  (remembered on the device, `fasolya:customer-sidebar`); a slim toolbar (collapse, Back, the page's tools, scan, the
-  bell, the `?` last); the page under its large title; the detail as an inspector at the end, full height, split off by
+  picture, name and email at its foot), its three groups split by lines, the open page a solid orange row, and "Install
+  app" in its foot above the customer while the app is not installed (owner, 2026-12-20; why: with the light tint and
+  hairlines of the dark theme nobody could see which page was open or where the groups ended, and installing hid in
+  Account), collapsing to its icons when Fasolya's row is tapped, its chevrons saying which way, as the staff app's initials do
+  (owner, 2026-12-20; why: a lone panel icon at the start of the toolbar confused people) (remembered on the device, `fasolya:customer-sidebar`); a toolbar (Back, the page's large title and its line, the
+  page's tools, scan, the bell, the `?` last: owner, 2026-12-20, the title on its own row under them looked misplaced); the
+  page under it; the detail as an inspector at the end, full height, split off by
   a hairline (300–380px). Why: a Mac user finds sections in a sidebar, and an inspector uses the height a floating card
   left empty.
 - Tablet, as iPadOS draws it: a top bar (Fasolya, the four tabs floating in a pill, the page's tools, the customer's
