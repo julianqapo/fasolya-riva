@@ -24,6 +24,19 @@ export const UNITS: Unit[] = ["piece", "kg", "l"];
 
 // the codes the database takes (product_barcode_format), so a wrong one is said before it is sent
 export const goodCode = (c: string) => /^[0-9A-Za-z._-]{3,64}$/.test(c);
+/** The camera's reads, one picture at a time: a code is taken only once two pictures in a row read the same one (owner,
+ *  2026-12-20). Why: one blurry picture can misread a label with no check digit (Code 39, ITF, Codabar), and a wrong code
+ *  saved on a product makes every later scan of the real label find nothing. A picture with no code changes nothing; a
+ *  different code starts again. */
+export function twoReads() {
+  let last: string | null = null;
+  return (code: string | null | undefined): string | null => {
+    if (!code) return null;
+    if (code === last) return code;
+    last = code;
+    return null;
+  };
+}
 const goodDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`));
 /** What scanning or typing a code into the search means: only a code-looking text with no product name matching it.
  *  Why: a scanner gun types the code into the search, and "Rice" must still search rice. */

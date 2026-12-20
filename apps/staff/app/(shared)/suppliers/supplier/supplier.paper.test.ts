@@ -20,3 +20,16 @@ test("one barcode on two different products is refused before it is sent", () =>
   assert.equal(answer([line({}), line({ key: 2, idProduct: 5 })]), "BARCODE_TAKEN", "a product kept in stock");
   assert.equal(answer([line({ idProduct: 5 }), line({ key: 2, idProduct: 5 })]), "OK", "the same product kept in stock twice");
 });
+
+test("the camera takes a code only once two pictures in a row read the same one", async () => {
+  const { twoReads } = await import("./supplier.paper.ts");
+  const agreed = twoReads();
+  assert.equal(agreed("5449000000996"), null, "one picture is not enough");
+  assert.equal(agreed(undefined), null, "a picture with no code");
+  assert.equal(agreed("5449000000996"), "5449000000996", "the same code again is taken");
+  const fresh = twoReads();
+  assert.equal(fresh("A123"), null);
+  assert.equal(fresh("A128"), null, "a misread starts again");
+  assert.equal(fresh("A123"), null, "so the first code alone again is not enough");
+  assert.equal(fresh("A123"), "A123");
+});

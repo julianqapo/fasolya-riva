@@ -18,7 +18,7 @@ import { formatMoney, type Language } from "@fasolya/ui/i18n";
 import type { StockProduct } from "@fasolya/services/suppliers";
 import type { MenuSection } from "@fasolya/services/menu";
 import { pickText } from "@fasolya/services/text";
-import { UNITS, type Paper } from "./supplier.paper.ts";
+import { twoReads, UNITS, type Paper } from "./supplier.paper.ts";
 import type { T } from "./supplier.sections.tsx";
 import styles from "./supplier.module.css";
 
@@ -99,7 +99,8 @@ export function PaperLines({ t, language, touch, paper, products, productsFailed
 }
 
 let zxingReady = false;
-/** The barcode reader: the browser's own where it has one that knows these codes, else zxing from the app's own wasm file. */
+/** The barcode reader: always zxing (barcode-detector's ponyfill never uses the browser's own reader), from the app's own wasm
+ *  file. For a line barcode it takes a code only when two lines across it read the same (zxing's minLineCount, 2). */
 async function detector() {
   const formats = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "code_93", "itf", "codabar", "qr_code", "data_matrix"] as const;
   const mod = await import("barcode-detector/ponyfill");
@@ -111,7 +112,8 @@ async function detector() {
   return new mod.BarcodeDetector({ formats: [...formats] });
 }
 
-/** The camera window, opened over the paper: reads four times a second until a code is found, then closes (camera.ts). */
+/** The camera window, opened over the paper: reads four times a second until two pictures in a row read the same code
+ *  (twoReads), then closes (camera.ts). */
 export function ScanCode({ t, touch, paper, context }: { t: T; touch: boolean; paper: Paper; context: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const [blocked, setBlocked] = useState(false);
@@ -123,17 +125,23 @@ export function ScanCode({ t, touch, paper, context }: { t: T; touch: boolean; p
     let live = true, timer: ReturnType<typeof setTimeout> | undefined;
     setBlocked(false);
     const camera = navigator.mediaDevices as MediaDevices | undefined;   // none on a page without https (the emergency page)
-    const close = openCamera(camera && (() => camera.getUserMedia({ video: { facingMode: "environment" } })), async (stream) => {
+    // a sharp picture: HD where the camera has it (else its best), so a small code on a tin is still read up close
+    const wanted = { video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } } };
+    const close = openCamera(camera && (() => camera.getUserMedia(wanted)), async (stream) => {
       if (!video.current) return;
+      // keeps focusing as the box moves closer, where the camera can; one that cannot opens as it is
+      for (const track of stream.getVideoTracks()) void track.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] }).catch(() => {});
       video.current.srcObject = stream; await video.current.play().catch(() => {});
       const read = await detector().catch(() => null);
       if (!read) { if (live) setBlocked(true); return; }
+      const agreed = twoReads();
       const look = async () => {
         const v = video.current;
         if (!live || !v) return;
         if (v.videoWidth) {
           const codes = await read.detect(v).catch(() => []);
-          if (live && codes[0]?.rawValue) { found.current(codes[0].rawValue, target.current ?? "add"); return; }
+          const code = agreed(codes[0]?.rawValue);
+          if (live && code) { found.current(code, target.current ?? "add"); return; }
         }
         timer = setTimeout(() => void look(), 250);
       };

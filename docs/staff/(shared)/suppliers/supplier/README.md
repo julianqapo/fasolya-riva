@@ -107,6 +107,12 @@ type uses it.
   files, never from the internet, so a shop PC with no internet still reads codes. Why: the library fetches it from a
   public address by default, and a hybrid shop in an outage could not scan. On a plain http page (the emergency page) the
   browser gives no camera: the window says so, and the code is typed or scanned with a scanner gun.
+- A scan is taken only when it is read reliably (owner, 2026-12-20): the camera is asked for an HD picture (1920×1080 where
+  it has it, else its best) and to keep focusing where it can; zxing takes a line barcode only when two lines across it
+  agree; and the window takes a code only once two pictures in a row read the same one (`twoReads`, supplier.paper.ts,
+  tested). Why: a small code read on a 640×480 picture is often not read at all, and one blurry picture can misread a label
+  with no check digit (Code 39, ITF, Codabar). Example: a misread ITF code saved on a new product, and every later scan of
+  the real label finds no product.
 - Tablet: the same, the invoices as a touch-sized list with its sort, the invoice beside them.
 - Phone: Back and Edit on the title's row; the cards (two by two), the filter, the legend and the invoices in one list that
   scrolls inside itself, New invoice in the action bar; a tap slides the invoice in as its own screen with Back, and
