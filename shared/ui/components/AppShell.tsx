@@ -18,7 +18,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { m } from "motion/react";
 import { Download, Menu, LogOut, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, type LucideIcon, MoreHorizontal, UserRound,
-  ChevronsUpDown } from "lucide-react";
+  ChevronsUpDown, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { Icon } from "./Icon.tsx";
 import { fitsOneLine } from "../top-bar.ts";
 import { Modal } from "./Modal.tsx";
@@ -294,33 +294,40 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
   const hidden = focus && layout === "tablet" && !focusMenu;
   const forced = layout === "tablet" && portrait;
   const rail = forced || sidebar === "closed";
-  const Toggle = rail ? (rtl ? PanelRightOpen : PanelLeftOpen) : (rtl ? PanelRightClose : PanelLeftClose);
+  // the chevrons point the way the menu will move: toward the edge to collapse, away from it to open
+  const Toggle = (rail !== rtl) ? ChevronsRight : ChevronsLeft;
+  const brandInside = <>
+    <MonogramBadge name={businessName} />
+    {!rail && <span className={styles.brandText}><span className={styles.brandName}>{businessName}</span>
+      {businessDetail && <span className={styles.brandDetail}>{businessDetail}</span>}</span>}
+  </>;
   const move = { duration: duration.base / 1000, ease: easing.inOut };
   return (
     <div className={`${styles.shell} ${styles.fit}`}>
       {!hidden && <m.aside layout transition={move} className={[styles.sidebar, rail && styles.rail, rail && !forced && styles.iconsOnly].filter(Boolean).join(" ")}>
         <m.div layout="position" transition={move} className={styles.sideInner}>
-          <div className={styles.brand}>
-            <MonogramBadge name={businessName} />
-            {!rail && <span className={styles.brandText}><span className={styles.brandName}>{businessName}</span>
-              {businessDetail && <span className={styles.brandDetail}>{businessDetail}</span>}</span>}
-          </div>
+          {/* the business's initials collapse and open the menu (owner, 2026-12-20: a separate icon in the top bar was
+              not obvious); its chevrons say which way. An upright tablet's rail cannot open, so there it is not a button */}
+          {forced ? <div className={styles.brand}>{brandInside}</div> : (
+            <button type="button" className={`${styles.brand} ${styles.brandButton}`} data-help={sidebarHelp.id} aria-expanded={!rail}
+              aria-label={t(rail ? "expand_sidebar" : "collapse_sidebar")} title={t(rail ? "expand_sidebar" : "collapse_sidebar")}
+              onClick={() => storeSidebar(rail ? "open" : "closed")}>
+              {brandInside}<span className={styles.brandToggle}><Icon icon={Toggle} size={rail ? 12 : 16} /></span>
+            </button>
+          )}
           {links(rail)}
           <div className={styles.bottom}>{installRow(rail)}{youCard(rail)}</div>
         </m.div>
       </m.aside>}
       <main className={styles.main}>
-        {/* the slim top bar: collapse the menu, the title and what the page is for, the page's tools, the "?" last */}
+        {/* the slim top bar: the title and what the page is for, the page's tools, the "?" last (a tablet's focus page
+            also opens its hidden menu here, since no initials are on screen then) */}
         <header ref={barRef} className={styles.topBar}>
           {focus && layout === "tablet" ? (
             <button type="button" className={styles.iconButton} data-help={sidebarHelp.id} aria-expanded={!hidden}
               aria-label={t(hidden ? "expand_sidebar" : "collapse_sidebar")} title={t(hidden ? "expand_sidebar" : "collapse_sidebar")}
               onClick={() => setFocusMenu((v) => !v)}><Icon icon={hidden ? (rtl ? PanelRightOpen : PanelLeftOpen) : (rtl ? PanelRightClose : PanelLeftClose)} /></button>
-          ) : !forced && (
-            <button type="button" className={styles.iconButton} data-help={sidebarHelp.id} aria-expanded={!rail}
-              aria-label={t(rail ? "expand_sidebar" : "collapse_sidebar")} title={t(rail ? "expand_sidebar" : "collapse_sidebar")}
-              onClick={() => storeSidebar(rail ? "open" : "closed")}><Icon icon={Toggle} /></button>
-          )}
+          ) : null}
           {back}
           <div className={styles.heading}>
             <h1 className={styles.title}>{title}</h1>
