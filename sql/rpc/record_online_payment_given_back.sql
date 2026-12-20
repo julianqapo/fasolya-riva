@@ -5,9 +5,13 @@
 -- PURPOSE:   ONLINE PAYMENT GATEWAY RULE point 10, hybrid (0304): the shop PC's half of Given back on a hybrid business. A
 --            tablet's give_back_online_payment reaches the shop PC, which records here, on the business's own database, what
 --            happened at the counter: the drawer's take-out when the money was given in cash, and the Log row naming who gave it
---            back, once the cloud marked the payment (give_back_online_payment_server answered its amount, currency and
---            provider; the cloud first since 0340, as the payment is the cloud's). The program tries this call and undoes it
---            before asking the cloud, so a drawer without the cash refuses it (INSUFFICIENT_FUNDS) before the cloud marks anything.
+--            back, saved only once the cloud marked the payment (0340: the payment is the cloud's). The program runs this
+--            call and holds it, not saved, while it asks the cloud (give_back_online_payment_server): saved when the cloud
+--            said yes, undone when it refused or could not be reached; a drawer without the cash refuses it
+--            (INSUFFICIENT_FUNDS) before the cloud marks anything. Why held (owner, 2026-12-19; before: tried, undone, and
+--            run again after the cloud's yes): another tablet could take the drawer's cash while the cloud was asked, so
+--            the cloud said "given back" and this was refused, with nothing recorded. Held, this keeps the business lock,
+--            so that tablet's save waits. When the cloud's answer was lost, the next tap runs this after the cloud's answer.
 --            Once only: a key made from the cloud's payment id goes through the REQUEST KEY RULE, so a tap tried again (the
 --            answer to the tablet was lost after this was saved) takes nothing from the drawer a second time. Example: the
 --            cashier gives Sara 18,000 from the drawer; the cloud marked it and this recorded it; the tablet's answer was lost;

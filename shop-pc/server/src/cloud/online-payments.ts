@@ -12,13 +12,20 @@
 // A payment the PC could not put on the bill (moving back to the cloud, a database error) is not marked taken, so the next look
 // tries it again; a bill that is closed or not here is marked taken with no row, and Corrections lists it for staff to give back.
 // Given back on a hybrid tablet (createLatePaymentRelay, 0303, 0304, 0340): the list is the cloud's, so this PC checks the tablet's
-// login and asks the cloud with its own. Given back marks the payment on the cloud first (give_back_online_payment_server), and
-// only then records the drawer's take-out and the Log row here (record_online_payment_given_back), with the amount, currency and
-// provider the cloud answered. Why the cloud first (owner, 2026-12-15: "online payments are online records, local is not the source
-// of truth"): recorded here first, a tap the cloud failed kept its choice, so the cashier's next tap with the other way was ignored.
-// Example: she taps "through the app" by mistake for Sara's 18,000, the internet drops, she picks "in cash" and taps again; now
-// nothing was kept, so the drawer goes down 18,000. Before the cloud is asked, the same recording is tried and undone here, so a
-// drawer without the cash (INSUFFICIENT_FUNDS) is refused before the cloud marks anything. An answer that was lost: the tablet's
+// login and asks the cloud with its own. Given back records the drawer's take-out and the Log row here
+// (record_online_payment_given_back, with the amount, currency and provider the cloud listed) and HOLDS them, not saved, while
+// the cloud is asked to mark the payment (give_back_online_payment_server): saved only once the cloud said yes, undone when it
+// refused or could not be reached. Why nothing is kept unless the cloud said yes (owner, 2026-12-15: "online payments are online
+// records, local is not the source of truth"): saved here first, a tap the cloud failed kept its choice, so the cashier's next
+// tap with the other way was ignored. Example: she taps "through the app" by mistake for Sara's 18,000, the internet drops, she
+// picks "in cash" and taps again; nothing was kept, so the drawer goes down 18,000.
+// Why held and not tried, undone and recorded after the cloud (owner, 2026-12-19): between the try and the recording the cloud
+// was asked, and another tablet could take the drawer's cash in that moment; the cloud then said "given back" while this PC's
+// recording was refused, the next tap got PAYMENT_ALREADY_GIVEN_BACK, and the payment was in no list with nothing recorded.
+// Example: the drawer holds 20,000; the cashier gives Sara's 18,000 back in cash while another tablet saves a 5,000 expense.
+// Held, the expense waits for the give-back and is then answered by what the drawer really holds. The cost: every save of this
+// business waits while the cloud answers (the business lock), usually under a second, 8 seconds at most (cloud.ts).
+// A drawer without the cash (INSUFFICIENT_FUNDS) is refused before the cloud is asked. An answer that was lost: the tablet's
 // next tap (same key) gets the cloud's first answer, and this PC records its half then, once (one key per payment).
 import type { Database, Query } from "../database/db.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
@@ -83,9 +90,6 @@ const LATE_INPUTS = {
 export type LatePaymentCall = keyof typeof LATE_INPUTS;
 export const LATE_PAYMENT_CALLS = Object.keys(LATE_INPUTS) as LatePaymentCall[];
 
-/** Thrown to undo a recording that was only tried (the drawer checked before the cloud is asked). */
-const TRIED = Symbol("tried");
-
 export function createLatePaymentRelay(deps: { db: Database; cloud: Cloud }) {
   /** The tablet's login on this PC's database: an active staff member of this PC's business who may make corrections. */
   async function checked(claims: Claims): Promise<number> {
@@ -116,11 +120,13 @@ export function createLatePaymentRelay(deps: { db: Database; cloud: Cloud }) {
         [biz, claims.id_staff, id, String(p.amount), p.id_currency, p.provider, cash]);
       const late = await deps.cloud.rpc<Paid[]>("list_late_online_payments_server", {});
       const p = Array.isArray(late) ? late.find((x) => x.id === id) : undefined;
-      // tried here and undone: a drawer without the cash or a staff member switched off is refused before the cloud marks it.
-      // Not listed (this tap's earlier answer was lost, or another tablet gave it back): the cloud answers which
-      if (p) await deps.db.asLogin("fasolya_local_server", {}, async (q) => { await record(p)(q); throw TRIED; })
-        .catch((e) => { if (e !== TRIED) throw e; });
-      const done = await deps.cloud.rpc<Paid>("give_back_online_payment_server", { p_request_key: key, p_id_online_payment: id });
+      const mark = () => deps.cloud.rpc<Paid>("give_back_online_payment_server", { p_request_key: key, p_id_online_payment: id });
+      // listed: recorded here and held, not saved, while the cloud is asked. A drawer without the cash or a staff member
+      // switched off is refused before the cloud marks it; the cloud refusing or out of reach undoes the recording; and no
+      // other tablet can take the drawer's cash in between (the business lock is held until this is saved)
+      if (p) return deps.db.asLogin("fasolya_local_server", {}, async (q) => { await record(p)(q); return { id: (await mark()).id }; });
+      // not listed (this tap's earlier answer was lost, or another tablet gave it back): the cloud answers which
+      const done = await mark();
       await deps.db.asLogin("fasolya_local_server", {}, record(done));
       return { id: done.id };
     },

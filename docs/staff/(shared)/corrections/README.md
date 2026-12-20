@@ -39,7 +39,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     line ("Not enough cash in the drawer. Send it back in the provider's app instead", INSUFFICIENT_FUNDS); another tablet
     that gave it back first gets PAYMENT_ALREADY_GIVEN_BACK. Its request key belongs to the payment: "Try again" on the same
     one sends the same key, another payment its own. On a hybrid business the tablet asks its shop PC, which lowers its own
-    drawer first, once (shop-pc/server/src/cloud/online-payments.ts).
+    drawer, once, and saves it only when the cloud marked the payment; meanwhile no other tablet can take the drawer's cash
+    (owner, 2026-12-19; shop-pc/server/src/cloud/online-payments.ts).
   - Money back: how it is given back and the amount on the pad (base currency); the bill stays and its discount grows by
     it (refund_bill; MONEY BACK). Never more than the bill (INVALID_VALUE).
   - **Off their debt first** (SEVERAL ON THE TAB RULE, 0253): on a bill some of which went on people's debt, Money back,

@@ -2303,16 +2303,24 @@ which never holds the money.
        tablet's tap gets PAYMENT_ALREADY_GIVEN_BACK, and "Try again" with the same request key changes nothing. A Log row
        names who gave it back and how. The table holds it: a payment on a bill is never 'refunded' (CHECK, 0303); one on a
        bill is given back from the bill (Money back).
-     - A hybrid business: the tablet asks its shop PC, which checks the login and its corrections permission, marks the
-       payment on the cloud first (give_back_online_payment_server; the list through list_late_online_payments_server), and
-       only once the cloud said yes records the drawer's take-out and the Log row on its own database
-       (record_online_payment_given_back, local, once per payment), with the amount the cloud answered (0340). A drawer
-       without the cash is refused before the cloud is asked (the recording is tried and undone first). A cloud that cannot
-       be reached changes nothing anywhere, so the next tap may choose the other way; an answer that was lost is recorded on
-       the next tap with the same key (shop-pc/server/src/cloud/online-payments.ts). Why the cloud first (owner, 2026-12-15:
-       "online payments are online records, local is not the source of truth"): recorded on the shop PC first, a tap the
-       cloud failed kept its choice. Example: the cashier tapped "through the app" by mistake for Sara's 18,000, the
-       internet dropped, she picked "in cash" and tapped again; the drawer kept showing the 18,000 she had handed over.
+     - A hybrid business: the tablet asks its shop PC, which checks the login and its corrections permission, records the
+       drawer's take-out and the Log row on its own database (record_online_payment_given_back, local, once per payment,
+       with the amount the cloud listed: list_late_online_payments_server) and holds them, not saved, while it asks the
+       cloud to mark the payment (give_back_online_payment_server, 0340): they are saved only once the cloud said yes, and
+       undone when the cloud refused or could not be reached. A drawer without the cash is refused before the cloud is
+       asked. A cloud that cannot be reached changes nothing anywhere, so the next tap may choose the other way; an answer
+       that was lost is recorded on the next tap with the same key (shop-pc/server/src/cloud/online-payments.ts). Why
+       nothing is kept unless the cloud said yes (owner, 2026-12-15: "online payments are online records, local is not the
+       source of truth"): saved on the shop PC first, a tap the cloud failed kept its choice. Example: the cashier tapped
+       "through the app" by mistake for Sara's 18,000, the internet dropped, she picked "in cash" and tapped again; the
+       drawer kept showing the 18,000 she had handed over.
+       Why held while the cloud is asked (owner, 2026-12-19; before: tried, undone, and recorded after the cloud's yes):
+       in the moment the cloud was asked another tablet could take the drawer's cash; the cloud then said "given back",
+       the shop PC's recording was refused, the next tap got PAYMENT_ALREADY_GIVEN_BACK, and the payment was in no list
+       with nothing recorded. Example: the drawer holds 20,000; the cashier gives Sara's 18,000 back in cash in the same
+       second another tablet saves a 5,000 expense in cash. Held, the expense waits and is answered by what the drawer
+       really holds. The cost, accepted by the owner: every save of the business waits on the shop PC while the cloud
+       answers, usually under a second, 8 seconds at most.
      Why: the money was in the business's account and nobody saw it, so the customer was never given it back. Example: Sara
      pays 18,000 IQD with ZainCash as the cashier closes table 4 with cash; Corrections shows "18,000 IQD · ZainCash · Table
      4 · Sara"; the cashier hands her 18,000 from the drawer and taps Given back.

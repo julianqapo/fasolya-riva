@@ -2,10 +2,12 @@
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   ONLINE PAYMENT GATEWAY RULE point 10, hybrid (0303): give_back_online_payment for a tablet on a hybrid shop PC.
---            The shop PC checks the tablet's login and its corrections permission, marks the payment here with its own login,
---            and only then records the drawer's take-out and the Log row on its own database (record_online_payment_given_back,
---            once per payment), with the payment's amount, currency and provider this answers. The cloud first (0340): the
---            payment is the cloud's, so nothing is recorded at the counter until the cloud said yes. Why: the shop PC recorded
+--            The shop PC checks the tablet's login and its corrections permission, records the drawer's take-out and the Log
+--            row on its own database (record_online_payment_given_back, once per payment) and holds them, not saved, while it
+--            marks the payment here with its own login; they are saved only once this said yes (owner, 2026-12-19: held, so no
+--            other tablet takes the drawer's cash in between). This answers the payment's amount, currency and provider, for
+--            a PC that records after a lost answer. The cloud decides (0340): the
+--            payment is the cloud's, so nothing is kept at the counter until the cloud said yes. Why: the shop PC recorded
 --            first; when the cloud could not be reached the tap failed but the shop PC kept its choice, so a cashier who then
 --            picked the other way was ignored. Example: she tapped "through the app" by mistake, the internet dropped, she
 --            picked "in cash" and tapped again; the drawer kept showing 18,000 she had handed over.

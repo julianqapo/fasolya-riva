@@ -192,13 +192,16 @@ granted to staff logins.
 **Online payments on no bill** (online-payments.ts, 0303, 0304; hybrid; ONLINE PAYMENT GATEWAY RULE point 10): a tablet's
    list_late_online_payments and give_back_online_payment are checked here first (an active staff member of this business
    with `corrections`; the key a request key, the payment a whole number, the cash choice true or false, nothing else) and
-   passed on as the `_server` functions with this PC's login. Given back marks the payment on the cloud first, and only then
-   does the PC lower its own drawer (in cash) and write the Log row (record_online_payment_given_back, once per payment),
-   with the amount the cloud answered (0340). Before asking, the PC tries that recording and undoes it, so a drawer without
-   the cash (INSUFFICIENT_FUNDS) is refused before the cloud changes. A cloud that cannot be reached changes nothing, so the
-   next tap may choose the other way; a lost answer is recorded here on the next tap (same key). Why the cloud first (owner,
-   2026-12-15): the payment is the cloud's; recorded here first, a failed tap kept its choice and the cashier's correction
-   was ignored. Example: the cashier hands Sara 18,000 from Riva's drawer for a ZainCash payment that came after table 4
+   passed on as the `_server` functions with this PC's login. Given back lowers the PC's own drawer (in cash) and writes
+   the Log row (record_online_payment_given_back, once per payment, with the amount the cloud listed) and holds both, not
+   saved, while the cloud is asked to mark the payment (0340): saved only once the cloud said yes, undone when it refused or
+   could not be reached. A drawer without the cash (INSUFFICIENT_FUNDS) is refused before the cloud changes. A cloud that
+   cannot be reached changes nothing, so the next tap may choose the other way; a lost answer is recorded here on the next
+   tap (same key). Why nothing is kept unless the cloud said yes (owner, 2026-12-15): the payment is the cloud's; saved here
+   first, a failed tap kept its choice and the cashier's correction was ignored. Why held while the cloud is asked (owner,
+   2026-12-19; before: tried, undone, and recorded after the cloud's yes): another tablet could take the drawer's cash in
+   that moment, so the cloud said "given back" while the PC's recording was refused, and the payment was in no list with
+   nothing recorded. Held, that tablet's save waits (every save of the business does, usually under a second, 8 at most). Example: the cashier hands Sara 18,000 from Riva's drawer for a ZainCash payment that came after table 4
    closed; the night's count expects 18,000 less.
 
 **Reservation history's app guests** (cloud/history.ts, 0309; hybrid): who joined a bill with the app is the cloud's
