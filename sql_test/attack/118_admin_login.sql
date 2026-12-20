@@ -157,7 +157,8 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
               AND p.prosrc !~ 'fn_admin_login\(true\)'), NULL, 'P02 every change that is kept on admin_action needs a fresh code');
 -- P03 the internal helpers, and what only the backup workflow calls (0383), are granted to nobody
 SELECT ok(NOT has_function_privilege(r, f, 'EXECUTE'), format('P03 %s cannot run %s', r, f))
-  FROM unnest(ARRAY['public.fn_admin_login(boolean)', 'public.fn_admin_text_ok(text,text)', 'public.admin_record_backup(text,text,bigint)']) f,
+  FROM unnest(ARRAY['public.fn_admin_login(boolean)', 'public.fn_admin_text_ok(text,text)', 'public.admin_record_backup(text,text,bigint)',
+                    'public.admin_alert_batch(integer)', 'public.admin_alert_done(bigint,boolean,boolean,text[])']) f,
        unnest(ARRAY['anon', 'authenticated', 'fasolya_local_server']) r;
 
 SELECT * FROM finish();

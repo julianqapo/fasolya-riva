@@ -12,7 +12,7 @@
 --                2026-12-20: "notification on the app as well and email"). Like staff_push_subscription, for admins.
 --                Why its own table: an admin is no business's staff, and staff_push_subscription needs a business.
 -- USED BY:       the admin app: admin_save_push_subscription, admin_remove_push_subscription (0379); admin_disable_admin
---                deletes a switched-off admin's devices; the alert sender (to come) reads it.
+--                deletes a switched-off admin's devices; the alert sender reads it (admin_alert_batch) and forgets a gone device (admin_alert_done), 0385.
 -- RELATIONSHIPS: admin_user.id → admin_push_subscription.id_admin_user (one-to-many)
 -- FIELDS:
 --   id             (bigint) row number
@@ -24,7 +24,8 @@
 --   created_at     (timestamptz)
 -- TRIGGERS:      none
 -- FUNCTIONS:     rpc/admin_save_push_subscription.sql (insert, update), rpc/admin_remove_push_subscription.sql and
---                rpc/admin_disable_admin.sql (delete); the alert sender, to come
+--                rpc/admin_disable_admin.sql (delete); rpc/admin_alert_batch.sql (read),
+--                rpc/admin_alert_done.sql (delete a gone device) (0385)
 -- RULES:
 --   ADMIN TABLE RULE (sql/RULES.md): cloud only, no login has any right on it.
 --   No id_business: an admin belongs to no business (NO ID_BUSINESS list).

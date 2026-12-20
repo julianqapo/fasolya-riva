@@ -593,6 +593,10 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_shop_pc_health](rpc/fn_shop_pc_health.sql) — (cloud) internal: how a business's active shop PC is doing (last reached the cloud, changes waiting, OUT_OF_TOUCH / STUCK / SWITCH_REFUSED), shared by the owner's Shop PC card and the admin app (0382)
 - [admin_record_backup](rpc/admin_record_backup.sql) — (cloud) the nightly backup workflow reports a copy that reached R2; granted to no login (0383)
 - [admin_list_backups](rpc/admin_list_backups.sql) — (cloud) the admin app's backup card: the last 30 copies and whether a night is missing (no copy in 26 hours) (0383)
+- [fn_admin_find_alerts](rpc/fn_admin_find_alerts.sql) — (cloud) internal: the admin alert job's look: one admin_alert per problem (critical error, silent shop PC, stuck sync, missed nightly check, push not sent, no backup), moved on while it lasts (ADMIN ALERT RULE, 0385)
+- [check_admin_alerts](rpc/check_admin_alerts.sql) — (cloud) the alert job, pg_cron every 5 minutes: runs fn_admin_find_alerts and wakes admin-alert-sender through pg_net when an alert waits for its email or push (0385)
+- [admin_alert_batch](rpc/admin_alert_batch.sql) — (cloud) the alert sender's batch: alerts of the last day not yet emailed or pushed, with the addresses and devices; granted to nobody (0385)
+- [admin_alert_done](rpc/admin_alert_done.sql) — (cloud) the alert sender's report: email and push sent apart, gone devices forgotten; granted to nobody (0385)
 - [admin_business_detail](rpc/admin_business_detail.sql) — (cloud) the admin app's window for one business: its months (which can be taken back), the plans, what admins did to it (0384)
 - [admin_list_errors](rpc/admin_list_errors.sql) — (cloud) the admin app's error table: the developer's log grouped by code at a business, sorted, filtered, counted, paged (0384)
 - [admin_error_rows](rpc/admin_error_rows.sql) — (cloud) the newest 20 rows of one error code at one business (0384)
@@ -1169,3 +1173,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0382_admin_shop_pcs](migrations/0382_admin_shop_pcs.sql) — cloud: fn_shop_pc_health (moved out of get_local_server_status, unchanged) and admin_list_shop_pcs, the admin app's shop PC health table
 - [0383_admin_backup_report](migrations/0383_admin_backup_report.sql) — cloud: admin_record_backup (the backup workflow's report) and admin_list_backups, the admin app's backup card
 - [0384_admin_readouts](migrations/0384_admin_readouts.sql) — cloud: admin_business_detail, admin_list_errors, admin_error_rows, admin_list_actions, admin_list_alerts, admin_mark_alerts_seen: the admin app's other readouts
+- [0385_admin_alert_job](migrations/0385_admin_alert_job.sql) — cloud: the admin alert job (fn_admin_find_alerts, check_admin_alerts every 5 minutes), the sender's admin_alert_batch and admin_alert_done; admin_alert's business rule lets a critical error be of no business (ADMIN ALERT RULE)

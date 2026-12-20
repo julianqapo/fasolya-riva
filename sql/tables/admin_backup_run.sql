@@ -21,7 +21,8 @@
 --   size_bytes   (bigint) its size
 --   finished_at  (timestamptz) when it was sent
 -- TRIGGERS:      none
--- FUNCTIONS:     rpc/admin_record_backup.sql (insert), rpc/admin_list_backups.sql (read)
+-- FUNCTIONS:     rpc/admin_record_backup.sql (insert), rpc/admin_list_backups.sql (read), rpc/fn_admin_find_alerts.sql
+--                (read: backup_missing, 0385)
 -- RULES:
 --   ADMIN TABLE RULE (sql/RULES.md): cloud only, no login has any right on it.
 --   No id_business: a copy holds the whole database (NO ID_BUSINESS list).

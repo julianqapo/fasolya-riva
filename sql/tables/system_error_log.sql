@@ -113,6 +113,8 @@
 --                "switch_requested_at", 0326; the refusal not written since 2026-12-19), rpc/sync_barrier_lock.sql (local: reads that row, matched by that request),
 --                rpc/get_local_server_status.sql (cloud: reads it for SWITCH_REFUSED, the same way, 0327),
 --                rpc/mark_product_image_lost.sql (local: IMAGE_LOST, through log_system_error)
+--                rpc/admin_list_errors.sql and rpc/admin_error_rows.sql (cloud: the admin app reads it, 0384),
+--                rpc/fn_admin_find_alerts.sql (cloud: reads the critical rows for the admin alerts, 0385)
 -- RULES:
 --   PRIMARY KEY (origin, id_business, id). Why: every local server numbers from 1, so without
 --     origin and the business two servers' rows would look like the same row on the cloud.

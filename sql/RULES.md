@@ -426,6 +426,32 @@ WRITE-FLOW RULE:
     8. Opening an alert (admin_mark_alerts_seen, 0384) needs no fresh code and keeps no admin_action row, as an admin's
        device does not (admin_save_push_subscription): it changes nothing a business or an admin owns, only the bell's
        count, for every admin. Why: asking for a new code to clear the bell would only teach admins to leave it full.
+       The alert sender's own functions (admin_alert_batch, admin_alert_done, 0385) are like point 7: granted to nobody,
+       called with the database owner's connection by cloud/functions/admin-alert-sender.
+
+  ADMIN ALERT RULE (owner's decision, 2026-12-20: "notifications in the app and by email"): what Fasolya's team is told,
+  and how often (0385).
+    1. Every 5 minutes (check_admin_alerts, pg_cron) the job (fn_admin_find_alerts) looks for: a critical error (a
+       system_error_log row with severity critical in the last 24 hours, one alert per error code at one business, or at
+       no business for a customer's own account); a silent shop PC and a stuck sync (fn_shop_pc_health: OUT_OF_TOUCH; STUCK
+       or SWITCH_REFUSED), for open businesses; a missed nightly check (an open cloud business, made over two days ago,
+       whose run_daily_jobs has not done yesterday by 03:00 in its time zone; a hybrid business's check runs on its shop
+       PC); notifications waiting over 15 minutes in push_outbox; and no backup in 26 hours (ADMIN LOGIN RULE point 7).
+    2. One alert per problem, never one per look: the same problem found again while its alert's last_at is under an
+       hour old moves that alert on (an error counts up its times; a state moves last_at); seen again after an hour of
+       quiet, it is a new alert. Why: without it a shop PC silent all night would be emailed every 5 minutes; with it,
+       once, and again only if it comes back after it was fixed. Example: a bug fails 500 times in an hour at Riva; one
+       email says "Critical error · Riva · INVALID_VALUE · 500 times".
+    3. Each alert is emailed to every address of admin_alert_email and pushed to every device of an admin not switched off,
+       once each, tracked apart (email_sent_at, push_sent_at): a failed email is tried again on the next wake without the
+       push going twice. An alert not sent within a day is no longer sent (the bell still has it). The email holds the
+       problem, the business's name, the error code, how often, and the link to the admin app's Alerts page; never a
+       customer's or a business's data beyond its name. Why: emails are kept by other companies' servers.
+    4. Every admin sees the same bell: opening an alert marks it seen for all (admin_mark_alerts_seen, point 8 above).
+    5. The job runs alone: it takes the admin key space's lock pg_advisory_xact_lock(3, 1) first (LOCK BEFORE READ RULE,
+       the admin lock's line).
+    shortcut: a critical row synced from a shop PC more than 24 hours late is never alerted; it is still in the admin app's
+    error table.
 
   DATABASE IS THE GATE RULE (owner's decision, 2026-11-23, STRICT — non-negotiable): the database is the real boss and
   the gate for everything; the apps and the local server program are only a front line and a backup.
@@ -819,6 +845,9 @@ WRITE-FLOW RULE:
     Five locks outside that chain, which cannot form a circle with it:
       - the admin lock (cloud only, ADMIN LOGIN RULE): pg_advisory_xact_lock(3, 0), its own key space, taken first by
         every admin change (fn_admin_login(true)) and before any business lock it may take after it; nothing else takes it.
+        The alert job's lock (ADMIN ALERT RULE) is the same key space's pg_advisory_xact_lock(3, 1), taken first by
+        fn_admin_find_alerts and by nothing else; after it the job locks only admin_alert rows. (Two keys: the business lock
+        is pg_advisory_xact_lock(id_business), one key, a space of its own.)
       - the Business row (BASE CURRENCY LOCK): money inserts take it FOR KEY SHARE; only a
         base-currency change takes it FOR UPDATE, and that change takes no other lock.
       - the exchange_rate row (EXCHANGE RATE RULE): money inserts read it FOR SHARE through

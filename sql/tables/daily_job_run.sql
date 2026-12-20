@@ -8,7 +8,7 @@
 --                the monthly snapshots) finished for a business on this server. The hourly job
 --                runs a business whose last_day is before yesterday, so a night the server was
 --                off is made up as soon as it is back (MISSED NIGHT RULE).
--- USED BY:       the hourly job runner only.
+-- USED BY:       the hourly job runner; the admin alert job reads it (fn_admin_find_alerts: nightly_job_missed, 0385).
 -- RELATIONSHIPS: business.id → daily_job_run.id_business   (one-to-one)
 -- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   -id_business (bigint, PRIMARY KEY, FOREIGN KEY → Business(id). One row per business.)

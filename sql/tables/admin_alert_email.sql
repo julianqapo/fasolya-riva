@@ -11,7 +11,7 @@
 --                An address does not have to be an admin: a developer can get the emails without opening the admin app.
 --                Why a list and not the admins' own emails: the person who must fix a bug is not always an admin.
 -- USED BY:       the admin app's settings: admin_add_alert_email, admin_remove_alert_email, admin_list_alert_emails
---                (0379); the alert sender (to come) reads the addresses not removed.
+--                (0379); the alert sender reads the addresses not removed (admin_alert_batch, 0385).
 -- RELATIONSHIPS: admin_user.id → admin_alert_email.id_admin_user_added (one-to-many)
 --                admin_user.id → admin_alert_email.id_admin_user_removed (one-to-many)
 -- FIELDS:
@@ -23,7 +23,7 @@
 --   id_admin_user_removed  (bigint, set with removed_at) the admin who removed it
 -- TRIGGERS:      none
 -- FUNCTIONS:     rpc/admin_add_alert_email.sql (insert), rpc/admin_remove_alert_email.sql (update), rpc/admin_list_alert_emails.sql
---                (reads); the alert sender, to come
+--                (reads); rpc/admin_alert_batch.sql (reads, 0385)
 -- RULES:
 --   ADMIN TABLE RULE (sql/RULES.md): cloud only, no login has any right on it.
 --   No id_business: the list is Fasolya's (NO ID_BUSINESS list).

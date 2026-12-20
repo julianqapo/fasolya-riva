@@ -16,7 +16,8 @@
 --                the cloud only, because push is always sent from the cloud, in both modes.
 -- USED BY:       fn_reservation_order_pending_push, fn_order_status_push, fn_debt_confirmation_push (insert),
 --                fn_queue_paid_time_reminders (insert), push_batch (claims), push_done (marks sent), wake_push_sender
---                (reads whether rows wait), run_cloud_hourly_jobs (deletes old rows). No login reads or writes it.
+--                (reads whether rows wait), run_cloud_hourly_jobs (deletes old rows), fn_admin_find_alerts (reads: push_not_sent, 0385). No login reads or
+--                writes it.
 -- RELATIONSHIPS:
 --   business.id → push_outbox.id_business   (one-to-many)
 --   push_outbox.ref → the event's own row, by event (not a foreign key: the rows live in different tables):

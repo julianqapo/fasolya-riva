@@ -25,6 +25,7 @@ export const FUNCTIONS: Record<string, { verifyJwt: boolean }> = {
   "shop-pc-dns": { verifyJwt: true },
   "payment-gateway": { verifyJwt: true },   // the owner's own login, checked again by the database
   "payment-sweep": { verifyJwt: false },     // its own key guards it (pg_cron wakes it, with no login)
+  "admin-alert-sender": { verifyJwt: false },   // its own key guards it (pg_cron wakes it, with no login)
 };
 
 /** The function folders in cloud/functions/ (each has an index.ts). */

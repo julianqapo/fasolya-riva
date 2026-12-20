@@ -92,7 +92,8 @@ INSERT INTO list_checked VALUES
   ('mark_lines_printed_cloud', 'the shop PC''s login only: 49_printing'), ('get_sync_checksum', 'the shop PC''s login only: 46_sync_checksum'),
   ('list_bill_history', 'a read of this business only: another business''s bill never matches; at most 5,000: 100_bill_history BH05, BH06'),
   ('list_bill_guests', 'a read of this business only; at most 50: 100_bill_history BH05, BH06'),
-  ('list_bill_guests_server', 'the shop PC''s login only, at most 50: 100_bill_history BH07');
+  ('list_bill_guests_server', 'the shop PC''s login only, at most 50: 100_bill_history BH07'),
+  ('admin_mark_alerts_seen', 'an admin only; 1 to 500 alert ids, none empty, any id not an alert left alone: 123_admin_readouts F01, S07');
 SELECT is((SELECT COALESCE(string_agg(DISTINCT p.proname, ', ' ORDER BY p.proname), '')
              FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
             WHERE n.nspname = 'public'
