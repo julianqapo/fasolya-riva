@@ -123,7 +123,7 @@ folder of themes; the restaurant's (`apps/staff/themes/restaurant/`) are one loo
 **Dark** (`dark`, scheme dark, the default dark, "Midnight": Apple's dark greys with a hint of blue, a brighter orange; owner, 2026-12-08, chosen in `parked/apple-design/` over pure black and navy. Why: the grey cards on pure black read as two colour families; a hint of blue makes them one, while the surfaces stay neutral so the dishes and the orange carry the colour)
 | Token | Value |
 |---|---|
-| `--bg-canvas` / `--bg-surface` / `--bg-card` | `#0B0D12` / `#171A21` / `#171A21` |
+| `--bg-canvas` / `--bg-surface` / `--bg-card` | `#252933` / `#0B0D12` / `#171A21` (the customer app's, owner 2026-12-20: with the fill darkest, icon squares and grey buttons sank into the cards) |
 | `--border-hairline` / `--border-input` | `#2A2E37` / `#7D808A` |
 | `--text-primary` / `--text-secondary` / `--text-muted` | `#F5F5F7` / `#C8CAD2` / `#9A9DA6` |
 | `--accent-primary` / `-hover` / `-tint` / `-text` / `--on-accent-primary` | `#FF7A2E` / `#FF915A` / `#3A2214` / `#FF9A5C` / `#120F0C` |
