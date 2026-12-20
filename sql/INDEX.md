@@ -593,6 +593,12 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_shop_pc_health](rpc/fn_shop_pc_health.sql) — (cloud) internal: how a business's active shop PC is doing (last reached the cloud, changes waiting, OUT_OF_TOUCH / STUCK / SWITCH_REFUSED), shared by the owner's Shop PC card and the admin app (0382)
 - [admin_record_backup](rpc/admin_record_backup.sql) — (cloud) the nightly backup workflow reports a copy that reached R2; granted to no login (0383)
 - [admin_list_backups](rpc/admin_list_backups.sql) — (cloud) the admin app's backup card: the last 30 copies and whether a night is missing (no copy in 26 hours) (0383)
+- [admin_business_detail](rpc/admin_business_detail.sql) — (cloud) the admin app's window for one business: its months (which can be taken back), the plans, what admins did to it (0384)
+- [admin_list_errors](rpc/admin_list_errors.sql) — (cloud) the admin app's error table: the developer's log grouped by code at a business, sorted, filtered, counted, paged (0384)
+- [admin_error_rows](rpc/admin_error_rows.sql) — (cloud) the newest 20 rows of one error code at one business (0384)
+- [admin_list_actions](rpc/admin_list_actions.sql) — (cloud) the record of what every admin did, newest first, paged (0384)
+- [admin_list_alerts](rpc/admin_list_alerts.sql) — (cloud) the admin app's alerts and the bell's count (0384)
+- [admin_mark_alerts_seen](rpc/admin_mark_alerts_seen.sql) — (cloud) an admin opened these alerts: off the bell for every admin (0384)
 - [admin_list_shop_pcs](rpc/admin_list_shop_pcs.sql) — (cloud) the admin app's shop PC health table: version, last contact, changes waiting, problem, errors in 24 hours, PCs waiting for approval (TABLE READ RULE, 0382)
 - [reject_local_server](rpc/reject_local_server.sql) — (cloud) the owner says no to the waiting PC; nothing else changes (SERVER APPROVAL RULE)
 - [request_mode_switch](rpc/request_mode_switch.sql) — (cloud) the owner asks to switch to hybrid or to cloud
@@ -1162,3 +1168,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0381_admin_business_list](migrations/0381_admin_business_list.sql) — cloud: fn_admin_businesses, admin_list_businesses and admin_business_counts, the admin app's business list and overview
 - [0382_admin_shop_pcs](migrations/0382_admin_shop_pcs.sql) — cloud: fn_shop_pc_health (moved out of get_local_server_status, unchanged) and admin_list_shop_pcs, the admin app's shop PC health table
 - [0383_admin_backup_report](migrations/0383_admin_backup_report.sql) — cloud: admin_record_backup (the backup workflow's report) and admin_list_backups, the admin app's backup card
+- [0384_admin_readouts](migrations/0384_admin_readouts.sql) — cloud: admin_business_detail, admin_list_errors, admin_error_rows, admin_list_actions, admin_list_alerts, admin_mark_alerts_seen: the admin app's other readouts

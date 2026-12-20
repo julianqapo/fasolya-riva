@@ -27,7 +27,8 @@
 --   created_at     (timestamptz)
 -- TRIGGERS:      trg_admin_action_immutable  BEFORE UPDATE OR DELETE → triggers/fn_raise_immutable.sql (APPEND_ONLY)
 -- FUNCTIONS:     rpc/admin_add_admin.sql, rpc/admin_disable_admin.sql, rpc/admin_add_alert_email.sql,
---                rpc/admin_remove_alert_email.sql, rpc/admin_add_month.sql, rpc/admin_reverse_month.sql (insert)
+--                rpc/admin_remove_alert_email.sql, rpc/admin_add_month.sql, rpc/admin_reverse_month.sql (insert);
+--                rpc/admin_business_detail.sql, rpc/admin_list_actions.sql (read, 0384)
 -- RULES:
 --   ADMIN TABLE RULE (sql/RULES.md): cloud only, no login has any right on it.
 --   id_business is NULL only for the actions on no business, and set for the two on a business's paid time (CHECK). Why:

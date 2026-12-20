@@ -78,6 +78,8 @@ INSERT INTO gate (fn, g) VALUES
   ('admin_list_businesses','admin'), ('admin_business_counts','admin'),   -- 0381
   ('admin_list_shop_pcs','admin'),   -- 0382
   ('admin_list_backups','admin'),   -- 0383
+  ('admin_business_detail','admin'), ('admin_list_errors','admin'), ('admin_error_rows','admin'), ('admin_list_actions','admin'),   -- 0384
+  ('admin_list_alerts','admin'), ('admin_mark_alerts_seen','admin'),
   ('get_sync_checksum','server'), ('confirm_owner_pos_password','server'), ('list_print_jobs_cloud','server'), ('server_dns_name','server'), ('list_orphan_product_images','server'), ('save_push_subscription_server','server'), ('remove_push_subscription_server','server'), ('list_bill_requests','server'), ('mark_bill_requests_sent','server'), ('list_print_problems','any_staff'),
   ('list_bill_prints_cloud','server'), ('mark_bill_printed_cloud','server'), ('print_bill_again','any_staff'),   -- BILL PRINT RULE (0241)
   ('fn_rls_staff_business','rls'), ('fn_rls_staff_business_with','rls'), ('fn_rls_server_business','rls'),

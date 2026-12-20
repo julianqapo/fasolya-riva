@@ -423,6 +423,9 @@ WRITE-FLOW RULE:
        night would hide the missing copies of 16 to 19 December 2026.
        A backup is missing when no copy was reported in the last 26 hours (admin_list_backups), one night plus the
        workflow's own delay. Why 26 and not 24: GitHub may start the 00:17 run up to an hour late.
+    8. Opening an alert (admin_mark_alerts_seen, 0384) needs no fresh code and keeps no admin_action row, as an admin's
+       device does not (admin_save_push_subscription): it changes nothing a business or an admin owns, only the bell's
+       count, for every admin. Why: asking for a new code to clear the bell would only teach admins to leave it full.
 
   DATABASE IS THE GATE RULE (owner's decision, 2026-11-23, STRICT — non-negotiable): the database is the real boss and
   the gate for everything; the apps and the local server program are only a front line and a backup.

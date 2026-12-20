@@ -34,7 +34,8 @@
 --   push_sent_at   (timestamptz, NULL until the push went) the push to every admin device
 --   seen_at        (timestamptz, NULL until an admin opened it on the bell)
 -- TRIGGERS:      none
--- FUNCTIONS:     none yet (the alert job, the sender and the admin app, to come)
+-- FUNCTIONS:     rpc/admin_list_alerts.sql (read), rpc/admin_mark_alerts_seen.sql (update seen_at) (0384); the alert job and the
+--                sender (0385)
 -- RULES:
 --   ADMIN TABLE RULE (sql/RULES.md): cloud only, no login has any right on it.
 --   CHECK the kinds above. Why: a sender that meets an unknown kind has no words for it.
