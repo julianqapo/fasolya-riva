@@ -2086,7 +2086,8 @@ after one free month. The local version (a hybrid business's shop PC) is free an
   9. A MONTH ADDED BY AN ADMIN (owner, 2026-12-20; 0380): until the payment gateway is integrated, a business that paid by
      hand (cash, a bank transfer) is given its month from the admin app (admin_add_month, ADMIN LOGIN RULE). It is a paid
      month like Stripe's, at the plan's price, through the same table and triggers; its payment id is 'admin:' and the
-     tap's request key, so a "Try again" returns the month the first try saved, and two payments are two taps. The admin's
+     tap's request key, looked up before anything is refused (fn_request_key_begin, 0386), so a "Try again" returns the month
+     the first try saved even if the business closed or locked down meanwhile, and two payments are two taps. The admin's
      reason ("cash, receipt 41") and who did it are kept on admin_action. A month added by mistake is taken back with
      admin_reverse_month, marked reversed as in point 8, but only a month an admin added (MONTH_PAID_ONLINE: Stripe's are
      taken back only by a lost dispute) and only the business's latest month not reversed (ADMIN_NOT_LATEST_MONTH), so

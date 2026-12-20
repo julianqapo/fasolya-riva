@@ -125,5 +125,20 @@ SELECT atk.refused(:'sup', format($$SELECT public.admin_add_month(gen_random_uui
 
 SELECT is((SELECT string_agg(action, ',' ORDER BY id) FROM public.admin_action), 'add_month,add_month,add_month,reverse_month,reverse_month',
   'S08 every change has its one admin_action row');
+-- R02 the key is looked up before anything is refused (0386, REQUEST KEY RULE): a month lands, its answer is lost, the
+-- business is closed meanwhile; Try again answers that month instead of BUSINESS_CLOSED (before 0386 it was refused, and the
+-- admin app's next tap, with a new key, added a second month). The same key with another reason is not this tap.
+SELECT atk.allowed(:'sup', format($$SELECT public.admin_add_month('11111111-0000-4000-8000-000000000386', 902, %s, 'cash, receipt 386')$$, :plan),
+  'R02 a month for 902');
+UPDATE public.business SET closed_at = now() WHERE id = 902;   -- closed meanwhile (its own steps: 41_close_business.sql)
+SELECT is(atk.val(:'sup', format($$SELECT public.admin_add_month('11111111-0000-4000-8000-000000000386', 902, %s, 'cash, receipt 386')$$, :plan)) ->> 'id',
+          (SELECT id::text FROM public.business_subscription WHERE payment_ref = 'admin:11111111-0000-4000-8000-000000000386'),
+          'R02 Try again after the business closed: the month the first try saved, not BUSINESS_CLOSED');
+SELECT is((SELECT count(*)::int FROM public.business_subscription WHERE id_business = 902 AND payment_ref LIKE 'admin:%'), 2, 'R02 no month added: S03''s and this one');
+SELECT atk.refused(:'sup', format($$SELECT public.admin_add_month('11111111-0000-4000-8000-000000000386', 902, %s, 'another reason')$$, :plan),
+  'REQUEST_KEY_REUSED', 'R02 the same key with another reason: not this tap, nothing saved');
+SELECT atk.refused(:'sup', format($$SELECT public.admin_add_month(gen_random_uuid(), 902, %s, 'cash')$$, :plan),
+  'BUSINESS_CLOSED', 'R02 a new tap for the closed business: refused');
+
 SELECT * FROM finish();
 ROLLBACK;
