@@ -201,5 +201,18 @@
   "help.win_deliver.step.2": "أو املأ واحدًا جديدًا تحتها وأضفه.",
   "help.win_photos.title": "مساعدة: الصور",
   "help.win_photos.purpose": "صور الطبق بحجم كبير.",
-  "help.win_photos.step.1": "اسحب لرؤية صوره الأخرى؛ أضفه بـ + في الأسفل."
+  "help.win_photos.step.1": "اسحب لرؤية صوره الأخرى؛ أضفه بـ + في الأسفل.",
+  "passkey_about.open": "هل وجهي أو بصمتي بأمان؟",
+  "passkey_about.title": "وجهك يبقى على هاتفك",
+  "passkey_about.stays": "وجهك وبصمتك لا يغادران هاتفك أبداً.",
+  "passkey_about.never": "فاصوليا لا تحصل عليهما أبداً، لذلك لا يمكننا حفظهما.",
+  "passkey_about.key": "هاتفك يصنع مفتاحاً سرياً لفاصوليا، مثل كلمة سر لا تراها.",
+  "passkey_about.unlock": "وجهك أو إصبعك يفتح هذا المفتاح فقط، على هاتفك.",
+  "passkey_about.read": "اقرأ كيف يعمل، من Apple وGoogle:",
+  "passkey_about.apple_face": "Apple: بيانات Face ID تبقى على جهازك",
+  "passkey_about.apple_passkey": "Apple: كيف تحميك مفاتيح المرور",
+  "passkey_about.google": "Google: تسجيل الدخول بمفتاح مرور",
+  "help.win_passkey.title": "مساعدة: هل وجهي أو بصمتي بأمان؟",
+  "help.win_passkey.purpose": "يوضح ما تحفظه فاصوليا حين تدخل بـ Face ID أو البصمة: لا شيء من وجهك.",
+  "help.win_passkey.step.1": "اضغط رابطاً لقراءة صفحة Apple أو Google نفسها."
 }

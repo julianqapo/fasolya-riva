@@ -11,6 +11,7 @@ import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { Reveal, SmoothHeight } from "@fasolya/ui/components/Reveal";
 import { loginHelp } from "./login.help.ts";
+import { PasskeyAbout } from "../passkey-about.tsx";
 import type { LoginState } from "./login.logic.ts";
 import styles from "./login.module.css";
 
@@ -64,6 +65,8 @@ export function LoginForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: bo
             <div className={styles.passkey}>
               <Button type="button" variant="primary" touch className={styles.submit} loading={s.doing === "in"} disabled={s.busy && s.doing !== "in"}
                 onClick={s.passkeyIn} data-help="passkey-in"><Icon icon={ScanFace} />{t("passkey.sign_in")}</Button>
+              {/* "Is my face or fingerprint safe?": Fasolya never gets them (passkey-about.tsx) */}
+              <PasskeyAbout t={t} context={t("title")} />
               <p className={styles.or}><span>{t("or_email")}</span></p>
             </div>
           </Reveal>

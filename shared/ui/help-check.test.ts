@@ -22,7 +22,7 @@ const pages = globSync("apps/*/app/**/*.help.ts");
 const CUSTOMER_PARTS: Record<string, string[]> = {
   CustomerShell: ["tabs", "brand", "back", "sidebar", "install"], Frame: ["scan", "bell", "alert", "alert-phone"], SearchField: ["search"], PinStar: ["pin"], Failure: ["retry"], PageFailure: ["retry"],
   MenuList: ["qty", "dish-photo", "note"], SectionChips: ["section"], ChipRow: ["section", "menu-view"], SectionRail: ["section", "menu-view"], ViewSwitch: ["menu-view"], KindSwitch: ["kind"], Cover: ["kind"], OrderCard: ["qty", "note", "place-order", "pick-phone", "pick-address"],
-  OrderBar: ["view-order"], LiveCard: ["order"], LiveCards: ["order"], SeatCard: ["seat"], NowTop: ["seat", "order"], RightNow: ["order", "again"],
+  OrderBar: ["view-order"], PasskeyAbout: ["passkey-about"], LiveCard: ["order"], LiveCards: ["order"], SeatCard: ["seat"], NowTop: ["seat", "order"], RightNow: ["order", "again"],
 };
 
 /** The help ids a shared part draws inside the place it is used (outside a window: the page; inside one: that window). */

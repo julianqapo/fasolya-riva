@@ -201,5 +201,18 @@
   "help.win_deliver.step.2": "Or fill in a new one under them and add it.",
   "help.win_photos.title": "Help: Photos",
   "help.win_photos.purpose": "The dish's photos, large.",
-  "help.win_photos.step.1": "Slide to see its other photos; add it with + at the bottom."
+  "help.win_photos.step.1": "Slide to see its other photos; add it with + at the bottom.",
+  "passkey_about.open": "Is my face or fingerprint safe?",
+  "passkey_about.title": "Your face stays on your phone",
+  "passkey_about.stays": "Your face and fingerprint never leave your phone.",
+  "passkey_about.never": "Fasolya never gets them, so we can't keep them.",
+  "passkey_about.key": "Your phone makes a secret key for Fasolya, like a password you never see.",
+  "passkey_about.unlock": "Your face or finger only unlocks that key, on your phone.",
+  "passkey_about.read": "Read how it works, from Apple and Google:",
+  "passkey_about.apple_face": "Apple: Face ID data stays on your iPhone",
+  "passkey_about.apple_passkey": "Apple: how passkeys keep you safe",
+  "passkey_about.google": "Google: signing in with a passkey",
+  "help.win_passkey.title": "Help: Is my face or fingerprint safe?",
+  "help.win_passkey.purpose": "Says what Fasolya keeps when you sign in with Face ID or a fingerprint: nothing of your face.",
+  "help.win_passkey.step.1": "Tap a link to read Apple's or Google's own page."
 }

@@ -201,5 +201,18 @@
   "help.win_deliver.step.2": "ܐܘ ܡܠܝ ܚܕ ܚܕܬܐ ܬܚܝܬܗܘܢ ܘܐܘܣܦܝܘܗܝ.",
   "help.win_photos.title": "ܥܘܕܪܢܐ: ܨܘܪ̈ܬܐ",
   "help.win_photos.purpose": "ܨܘܪ̈ܬܐ ܕܡܐܟܠܐ، ܪܘܪ̈ܒܬܐ.",
-  "help.win_photos.step.1": "ܓܪܘܫ ܠܡܚܙܐ ܨܘܪ̈ܬܗ ܐܚܪ̈ܢܝܬܐ؛ ܐܘܣܦܝܘܗܝ ܒ + ܠܬܚܬ."
+  "help.win_photos.step.1": "ܓܪܘܫ ܠܡܚܙܐ ܨܘܪ̈ܬܗ ܐܚܪ̈ܢܝܬܐ؛ ܐܘܣܦܝܘܗܝ ܒ + ܠܬܚܬ.",
+  "passkey_about.open": "ܐܦܐ ܐܘ ܛܒܥܐ ܕܨܒܥܝ ܫܠܝܡܝܢ؟",
+  "passkey_about.title": "ܐܦܝܟ ܦܝܫܝܢ ܥܠ ܬܠܝܦܘܢܟ",
+  "passkey_about.stays": "ܐܦܝܟ ܘܛܒܥܐ ܕܨܒܥܟ ܠܐ ܢܦܩܝܢ ܡܢ ܬܠܝܦܘܢܟ ܠܥܠܡ.",
+  "passkey_about.never": "ܦܐܣܘܠܝܐ ܠܐ ܡܩܒܠܐ ܠܗܘܢ ܠܥܠܡ، ܘܠܐ ܡܨܝܐ ܠܡܛܪ ܠܗܘܢ.",
+  "passkey_about.key": "ܬܠܝܦܘܢܟ ܥܒܕ ܩܠܝܕܐ ܟܣܝܐ ܠܦܐܣܘܠܝܐ، ܐܝܟ ܡܠܬ ܐܪܙܐ ܕܠܐ ܚܙܐ ܐܢܬ.",
+  "passkey_about.unlock": "ܐܦܝܟ ܐܘ ܨܒܥܟ ܦܬܚ ܗܢܐ ܩܠܝܕܐ ܒܠܚܘܕ، ܥܠ ܬܠܝܦܘܢܟ.",
+  "passkey_about.read": "ܩܪܝ ܐܝܟܢ ܦܠܚ، ܡܢ Apple ܘ Google:",
+  "passkey_about.apple_face": "Apple: ܝܕ̈ܥܬܐ ܕ Face ID ܦܝܫܝܢ ܥܠ ܡܐܢܟ",
+  "passkey_about.apple_passkey": "Apple: ܐܝܟܢ ܩܠܝ̈ܕܐ ܢܛܪܝܢ ܠܟ",
+  "passkey_about.google": "Google: ܡܥܠܬܐ ܒܩܠܝܕܐ",
+  "help.win_passkey.title": "ܥܘܕܪܢܐ: ܐܦܐ ܐܘ ܛܒܥܐ ܕܨܒܥܝ ܫܠܝܡܝܢ؟",
+  "help.win_passkey.purpose": "ܡܚܘܐ ܡܢܐ ܢܛܪܐ ܦܐܣܘܠܝܐ ܟܕ ܥܐܠ ܐܢܬ ܒ Face ID ܐܘ ܒܛܒܥܐ: ܡܕܡ ܡܢ ܐܦܝܟ ܠܐ.",
+  "help.win_passkey.step.1": "ܕܘܫ ܐܣܘܪܐ ܠܡܩܪܐ ܦܐܬܐ ܕ Apple ܐܘ ܕ Google."
 }

@@ -22,6 +22,7 @@ import { day, money, word } from "../format.ts";
 import type { T } from "../customer-shell.tsx";
 import type { PayMethod } from "@fasolya/services/customer";
 import type { AccountState } from "./account.logic.ts";
+import { PasskeyAbout } from "../passkey-about.tsx";
 import ui from "../ui.module.css";
 import styles from "./account.module.css";
 
@@ -273,6 +274,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
               ))}
             </div> : <p className={`${ui.sub} ${ui.flush}`}>{t("no_passkeys")}</p>}
           {!s.canPasskey && <p className={`${ui.sub} ${ui.flush}`}>{t("passkey.cant_add")}</p>}
+          <PasskeyAbout t={t} context={t("passkeys")} inWindow />
           {err}
         </div>
       </Modal>

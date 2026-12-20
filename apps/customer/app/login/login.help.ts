@@ -5,6 +5,7 @@ import type { HelpMark, PageHelp } from "@fasolya/ui/help";
 
 const marks: HelpMark[] = [
   { id: "passkey-in" },
+  { id: "passkey-about" },
   { id: "send-code" },
   { id: "log-in" },
   { id: "resend" },

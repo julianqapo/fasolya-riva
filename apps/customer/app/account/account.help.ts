@@ -40,6 +40,7 @@ const marks: HelpMark[] = [
   { id: "chat-switch" },
   { id: "delete-sure" },
   { id: "add-passkey" },
+  { id: "passkey-about" },
   { id: "send-email-code" },
   { id: "confirm-email" },
 ];

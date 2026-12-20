@@ -9,12 +9,14 @@ import { useLogin } from "./login.logic.ts";
 import { LoginDesktop } from "./login.view.desktop.tsx";
 import { LoginTablet } from "./login.view.tablet.tsx";
 import { LoginPhone } from "./login.view.phone.tsx";
+import { withFrame } from "../frame.ts";
 import en from "./i18n/en.json";
 import ar from "./i18n/ar.json";
 import syr from "./i18n/syr.json";
 import ku from "./i18n/ku.json";
 
-const WORDS = { en, ar, syr, ku };
+// with the app dictionary: the Face ID link and its window (passkey-about.tsx) take their words from it
+const WORDS = withFrame({ en, ar, syr, ku });
 
 export default function LoginPage() {
   const layout = useLayoutClass();

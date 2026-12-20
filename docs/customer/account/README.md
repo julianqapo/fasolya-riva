@@ -52,7 +52,9 @@ heights and looked unplanned; a third card under one column left a hole beside i
 - **Sign-in** (PASSKEY SIGN-UP RULE): **Face ID and fingerprint** opens the phones that sign in to this account (Supabase
   Auth's passkeys, never a column of ours), each with when it was added and last used, **Remove** on each, and **Add this
   phone** (hidden where the browser cannot make passkeys, or while Face ID sign-in is off on the project). One account
-  may have several, e.g. Lana's iPhone (Face ID) and her Android phone (fingerprint). Remove never takes the last way in:
+  may have several, e.g. Lana's iPhone (Face ID) and her Android phone (fingerprint). Under the list, **Is my face or
+  fingerprint safe?** opens the same window as the login's (`passkey-about.tsx`, with Back to this one): Fasolya never gets
+  a face or a fingerprint, with Apple's and Google's own pages (owner, 2026-12-20). Remove never takes the last way in:
   one passkey and no email is refused (LAST_SIGN_IN). Under it the account's email, or for an account made with Face ID
   **Add email**, with its reminder line ("So a code can open your account too, on any phone"): the email, then the
   6-digit code sent to it (Supabase's email change, then `set_my_customer_email`). An email another account uses is
