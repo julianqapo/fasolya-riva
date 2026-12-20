@@ -20,16 +20,15 @@
 /* fill: one row across the whole width, every pill the same size, its words centred */
 .fill { flex: 1 1 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .fill .pill { justify-content: center; padding-inline: 8px; gap: 4px; text-align: center; }
-/* segmented: Apple's switch (the design's .mseg, measured): a grey strip (8px corners), the chosen one raised in white with a
-   soft shadow, 27px tall with 6px corners, the same weight as the others */
-.seg { gap: 0; padding: 2px; border-radius: 8px; background: var(--bg-canvas); flex-wrap: nowrap; }
-.seg .pill { position: relative; isolation: isolate; min-height: 27px; font-size: 13px; border-radius: 6px; background: transparent;
+/* segmented: a grey strip (10px corners) with 4px of room around and between its options; the chosen one solid orange
+   (owner, 2026-12-20: the raised white, a grey in dark, was hard to see, and the options were crowded), as the open tab
+   and the sidebar's open page are drawn */
+.seg { gap: 4px; padding: 4px; border-radius: 10px; background: var(--bg-canvas); flex-wrap: nowrap; }
+.seg .pill { position: relative; isolation: isolate; min-height: 28px; font-size: 13px; border-radius: 7px; background: transparent;
   padding-inline: 12px; font-weight: 500; white-space: nowrap; }
-.seg .on { background: transparent; color: var(--text-primary); font-weight: 500; }
-/* the raised part behind the chosen one's words; it slides to the next choice (Choice.tsx: layoutId) */
-.thumb { position: absolute; inset: 0; z-index: -1; border-radius: 6px; background: var(--bg-card); box-shadow: var(--elev-1); }
-/* dark: the design raises the chosen option in a lighter grey (#636366); bg-card is darker than the strip and hid it */
-:global(html[data-theme="dark"]) .thumb { background: color-mix(in srgb, var(--text-primary) 27%, var(--bg-canvas)); }
+.seg .on { background: transparent; color: var(--on-accent-primary); font-weight: 600; }
+/* the orange part behind the chosen one's words; it slides to the next choice (Choice.tsx: layoutId) */
+.thumb { position: absolute; inset: 0; z-index: -1; border-radius: 7px; background: var(--accent-primary); box-shadow: var(--elev-1); }
 .seg .touch { min-height: 36px; }
 /* a count after an option's words (Chat 1): a small accent pill */
 .count { font-style: normal; font-size: 12px; font-weight: 500; padding: 1px 8px; border-radius: 999px;

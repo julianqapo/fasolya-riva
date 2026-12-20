@@ -1,6 +1,6 @@
 "use client";
 // shared/ui/components/Choice.tsx — a row of pills to pick one from (cash / card / transfer, percent / amount, a
-// currency): the chosen one filled with the accent; or, segmented, Apple's grey strip with the chosen one raised in white. A window uses it instead of a dropdown when the choices are few, so
+// currency): the chosen one filled with the accent; or, segmented, a grey strip with the chosen one solid orange. A window uses it instead of a dropdown when the choices are few, so
 // every one is in view and one tap picks it. Pages give it a data-help id (help-check: BUTTON_TAGS).
 // Segmented, the raised white part slides from the old choice to the new one (owner, 2026-12-07: nothing switches at once),
 // one part per switch (its own layoutId), so two switches on one screen never trade theirs.
@@ -19,7 +19,7 @@ type Props<V extends string | number> = {
   onPick: (v: V) => void;
   touch?: boolean;
   fill?: boolean;                                        // the pills share the whole width equally (a segmented row)
-  segmented?: boolean;                                   // Apple's segmented switch: a grey strip, the chosen one raised in white
+  segmented?: boolean;                                   // a segmented switch: a grey strip, the chosen one solid orange
   hideLabel?: boolean;                                   // pills that name themselves (Payment / Refund / Write-off): label for screen readers only
   "data-help": string;
 };

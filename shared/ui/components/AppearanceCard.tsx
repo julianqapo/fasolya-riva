@@ -20,7 +20,7 @@ export function AppearanceCard({ t }: { t: (key: string) => string }) {
         <span className={styles.appearanceTitle}>{t("appearance")}</span>
         <span className={styles.chosenName}>{chosen ? chosen.name[language] : t("automatic")}</span>
       </div>
-      {/* each theme by its name, then Automatic (follows the device); the chosen one raised; one choice of three, so screen
+      {/* each theme by its name, then Automatic (follows the device); the chosen one solid orange; one choice of three, so screen
           readers hear it as one radio group */}
       <div className={styles.segment} role="radiogroup" aria-label={t("appearance")}>
         {list.themes.map((th) => (

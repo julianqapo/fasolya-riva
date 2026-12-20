@@ -19,7 +19,7 @@ export function PreferencesBar({ t }: { t: (key: string) => string }) {
     <section className={styles.card} aria-label={t("appearance")}>
       <div className={styles.row}>
         <div className={styles.label}><span>{t("theme")}</span><small>{chosen ? chosen.name[language] : t("automatic")}</small></div>
-        {/* each theme by its name, then Automatic; the chosen one raised (Apple's segmented switch); one choice
+        {/* each theme by its name, then Automatic; the chosen one solid orange (a segmented switch); one choice
             of three, so screen readers hear it as one radio group */}
         <div className={shell.segment} role="radiogroup" aria-label={t("theme")}>
           {list.themes.map((th) => (

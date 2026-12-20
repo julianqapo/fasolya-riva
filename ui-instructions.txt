@@ -241,8 +241,9 @@ its edge, the 272px rounded side menu with the Appearance card, and the white ta
   `--text-primary` at 10% (light in dark, dark in light), `--border-input` on hover (owner, 2026-12-08: in dark its see-through fill blended into the midnight
   cards, and a phone has no hover to show the edge; a hairline, never a glow).
 - **Delete / cancel button:** `background: var(--danger-solid)`, text `--on-danger`, same shape.
-- **Segmented switch** (a filter of 2 to 4 options): a strip of `--bg-canvas`, radius `9px`, `2px` inside; the chosen
-  option raised on `--bg-card` with `--elev-1`. It is one choice: the strip is `role="radiogroup"` with a label, each
+- **Segmented switch** (a filter of 2 to 4 options): a strip of `--bg-canvas`, radius `10px`, `4px` inside and
+  `4px` between the options; the chosen option solid `--accent-primary` with `--on-accent-primary` text and `--elev-1`
+  (owner, 2026-12-20: raised on `--bg-card` it was a grey hard to see in dark, and the options were crowded). It is one choice: the strip is `role="radiogroup"` with a label, each
   option `role="radio"` with `aria-checked` (owner, 2026-12-06; checked by design-rules.test.ts). Why: as separate
   toggle buttons a screen reader read Light, Dark and Automatic as three unrelated buttons.
 - **Chips** (menu sections): `28px` high, fully rounded, `--bg-canvas` with `--text-primary`; the chosen one

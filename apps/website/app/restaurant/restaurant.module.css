@@ -121,13 +121,13 @@
 /* ----- Features: the list beside the open feature ----- */
 .features { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 24px; }
 .featureColumn { min-height: 0; display: flex; flex-direction: column; gap: clamp(8px, 1.4dvh, 12px); }
-/* the four groups: Apple's segmented switch, the chosen one raised in white (DEPTH AND SHADOWS) */
+/* the four groups: a segmented switch, the chosen one solid orange (owner, 2026-12-20: one look for every segmented switch: 4px of room, the chosen one solid orange) */
 /* each group as wide as its words, sharing what is left, so a long word ("Customers") is never cut */
-.groups { flex: none; display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--bg-canvas); }
+.groups { flex: none; display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--bg-canvas); }
 .groups button { flex: 1 1 auto; min-height: 32px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; font: inherit; font-size: 13px;
   font-weight: 600; color: var(--text-secondary); cursor: pointer; line-height: 1.15; overflow-wrap: anywhere;   /* a word that does not fit wraps, never cut (STRICT SCREEN RULES 14) */
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
-.groups button.on { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--elev-1); }
+.groups button.on { background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-1); }
 .groups button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .shell[data-layout="tablet"] .groups button, .pshell .groups button { position: relative; isolation: isolate; min-height: 36px; }
 .featureList { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; gap: clamp(4px, 0.6dvh, 8px); padding: 2px; }

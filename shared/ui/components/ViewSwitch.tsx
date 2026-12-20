@@ -1,6 +1,6 @@
 "use client";
 // shared/ui/components/ViewSwitch.tsx — List or cards for a menu (owner, 2026-12-07; shared 2026-12-13): two icons in a
-// small grey strip, the chosen one raised in white (Apple's segmented switch). Used by the customer app's menu
+// small grey strip, the chosen one solid orange (a segmented switch). Used by the customer app's menu
 // (menu-parts.tsx) and the staff Bill's dishes. Its buttons carry `menu-view`: every page using it lists it. Words: the
 // shared `menu_view.*`.
 import { LayoutGrid, List } from "lucide-react";

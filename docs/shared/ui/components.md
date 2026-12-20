@@ -101,7 +101,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   app passes it through `apps/staff/app/staff-shell.tsx` (`StaffShell`), so no page forgets it; its help is
   `signOutHelp` (`help.ts`), required by the help check on every page that uses `StaffShell`.
 - `AppearanceCard` — in the user card's window (and the phone's More): the business's themes (Light, Dark) and
-  "Automatic" as one segmented switch (one radio group), the chosen one raised and named; the language.
+  "Automatic" as one segmented switch (one radio group), the chosen one solid orange and named; the language.
 - `PreferencesBar` — the theme and the language in their own card, two labelled rows split by a line, for pages outside
   the menu (the login);
   the same choices as the user card's window, saved in this browser (`fasolya:appearance`, `fasolya:language`). A
@@ -207,7 +207,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   until the amount is tapped; a phone window uses it when it needs the room (the Bill's extra question and debt). Why: the
   window then fits a 390x844 phone without scrolling (rule 15).
 - `Choice` — pills to pick one of a few (paid by, percent or amount, how a bill is closed): every choice in view, one
-  tap. `fill` makes one row across the width; `segmented` draws it as Apple's switch (a grey strip, the chosen one raised in white, which slides to the next one chosen: owner, 2026-12-07; the customer app's How you order, Theme and the table's tabs, as designed); an option's `count` adds a small pill after its words (Chat 1); `hideLabel` keeps the label for screen readers only, for pills that
+  tap. `fill` makes one row across the width; `segmented` draws it as a segmented switch (a grey strip with 4px of room, the chosen one solid orange, which slides to the next one chosen: owner, 2026-12-07, orange 2026-12-20; the customer app's How you order, Theme and the table's tabs, as designed); an option's `count` adds a small pill after its words (Chat 1); `hideLabel` keeps the label for screen readers only, for pills that
   name themselves. Pages give it a `data-help` (help check: like a button).
 - `view-only.ts` (`ViewOnlyProvider`, `useViewOnly`) — a view-only screen (CLAUDE.md section 2: a hybrid business on its
   cloud address, whose data is written on its shop computer and whose cloud copy refuses writes). The staff shell turns it

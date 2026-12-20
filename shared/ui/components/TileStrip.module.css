@@ -1,7 +1,8 @@
 /* shared/ui/components/TileStrip.module.css — a page's sections or filters in its top bar, as Apple's segmented switch
-   (owner, 2026-11-27): a grey strip, each option its name and count, the chosen one raised in white. Tokens only,
+   (owner, 2026-11-27): a grey strip, each option its name and count, the chosen one solid orange
+   (owner, 2026-12-20: one look for every segmented switch: 4px of room, the chosen one solid orange). Tokens only,
    logical properties only. */
-.strip { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; max-width: 100%; padding: 2px; border-radius: 9px; background: var(--bg-canvas); }
+.strip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; padding: 4px; border-radius: 10px; background: var(--bg-canvas); }
 /* more options than room: the strip wraps onto another line, never slides sideways with an option cut at its edge (owner,
    2026-11-30, STRICT SCREEN RULES 14; replaced: a strip that slid sideways inside itself) */
 .tile { position: relative; flex: 0 0 auto; min-height: 30px; padding: 0 12px; border: 0; border-radius: 7px;
@@ -9,13 +10,13 @@
   gap: 8px; cursor: pointer; transition: transform var(--dur-instant) var(--ease-out); }
 .tile:active { transform: scale(0.96); }
 .tile:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
-/* the chosen option: a white chip that glides to the option tapped */
-.chosen { position: absolute; inset: 0; border-radius: 7px; background: var(--bg-card); box-shadow: var(--elev-1); }
+/* the chosen option: an orange chip that glides to the option tapped */
+.chosen { position: absolute; inset: 0; border-radius: 7px; background: var(--accent-primary); box-shadow: var(--elev-1); }
 .label, .count { position: relative; white-space: nowrap; }
 .label { font-size: 13px; font-weight: 500; }
 .count { font-size: 12px; font-weight: 500; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.tile[aria-selected="true"] .label { font-weight: 600; }
-.tile[aria-selected="true"] .count { color: var(--accent-primary-text); }
+.tile[aria-selected="true"] .label { font-weight: 600; color: var(--on-accent-primary); }
+.tile[aria-selected="true"] .count { color: var(--on-accent-primary); }
 /* on the phone the strip takes the whole width, every option the same share */
 @media (max-width: 767px) { .strip { width: 100%; } .tile { flex: 1 0 auto; min-height: 34px; } }
 .add { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 7px; border: 0; background: transparent;

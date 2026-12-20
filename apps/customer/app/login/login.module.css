@@ -45,13 +45,13 @@
 .title { margin: 0; font-size: 17px; font-weight: 700; }
 .subtitle { margin: 0; color: var(--text-secondary); font-size: 14px; }
 
-/* Owner | Staff: Apple's segmented switch; the chosen one raised in white (DEPTH AND SHADOWS) */
-.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border-radius: 9px; background: var(--bg-canvas); }
+/* Owner | Staff: a segmented switch, the chosen one solid orange (owner, 2026-12-20: one look for every segmented switch: 4px of room, the chosen one solid orange) */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 10px; background: var(--bg-canvas); }
 .tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; border: 0;
   border-radius: 7px; background: transparent; color: var(--text-secondary); font-weight: 600; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .tab:hover { color: var(--text-primary); } }
-.tab[aria-selected="true"] { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--elev-1); }
+.tab[aria-selected="true"] { background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-1); }
 .tab:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .passwordRow { display: flex; gap: 8px; align-items: stretch; }
 .password { flex: 1; }

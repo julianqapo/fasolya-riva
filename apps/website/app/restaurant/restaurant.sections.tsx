@@ -41,7 +41,7 @@ export function Brand({ t }: { t: T }) {
   return <span className={styles.brand}><i><AppLogo /></i><span><b>{t("brand")}</b><small>{t("brand.line")}</small></span></span>;
 }
 
-/** The four parts as Apple's pill of tabs (large screens); the chosen one raised in white. */
+/** The four parts as Apple's pill of tabs (large screens); the chosen one solid orange. */
 export function SectionTabs({ t, s }: { t: T; s: PageState }) {
   return (
     <nav className={styles.tabs} aria-label={t("help.section.title")}>
@@ -238,7 +238,7 @@ function FeatureRow({ t, f, s, chosen }: { t: T; f: Feature; s: PageState; chose
   );
 }
 
-/** The four groups as Apple's segmented switch, the chosen one raised in white. */
+/** The four groups as Apple's segmented switch, the chosen one solid orange. */
 function GroupSwitch({ t, s }: { t: T; s: PageState }) {
   return (
     <div className={styles.groups} role="tablist" aria-label={t("help.feature-group.title")}>

@@ -1517,7 +1517,8 @@ error line pops in (rule 8), a window with two fields spaces them (rule 25), and
     search, and the `?` at its end), then its parts **edge to edge**: no outer margin, no gaps, no floating cards;
     parts side by side are split by a hairline (a list beside its detail column). Content inside a part (dishes,
     tables, tickets) sits as small white cards on the grey page colour.
-  - Apple's **controls**: segmented switches (a grey strip, the chosen option raised in white), small grey chips, the
+  - Apple's **controls**: segmented switches (a grey strip, 4px of room around and between the options, the chosen one solid orange: owner,
+    2026-12-20, replaced the chosen one raised in white), small grey chips, the
     chosen one orange; buttons with `10px` corners, the main one orange, the others grey with dark text and a 1px hairline edge (owner, 2026-12-07; the hairline 2026-12-08: in dark the grey
     blended into the cards; a hairline, never a glow).
   - **One accent, a premium orange** (`#CC4B0B` light, `#FF7A2E` dark): it only means "press here" or "open now".
