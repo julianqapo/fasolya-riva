@@ -16,8 +16,10 @@ says whether this device gets them and turns them on or off.
 - `refresh(language)` — while push is on, each sign-in and each language change saves the device again for that person.
   Why: a shared tablet changes hands at the shift change; the notifications follow whoever is signed in.
 - `forget()` — signing out makes the cloud forget this device (the browser keeps its permission). When the cloud
-  cannot be reached, a customer's phone gives up its notifications itself (a shared staff tablet keeps its own). Why: a signed-out
-  tablet must get nobody's notifications. A login the database refused signs out without it (the database would refuse
+  cannot be reached, a customer's phone and an admin's device give up their notifications themselves (a shared staff tablet
+  keeps its own; the admin since 2026-12-20, `supabase/push-forget.test.ts`). Why: a signed-out device must get nobody's
+  notifications, and an admin's alerts name every business's failures. Example: an admin signs out of a shared laptop on a
+  train; the alert sender finds no device there, and removes the cloud's row when the push service says it is gone. A login the database refused signs out without it (the database would refuse
   the removal too); the device then gets nothing either, because its next saved person is the next one to sign in.
 - Implementation: `supabase/push.ts` (the browser and the cloud). Tested on real rows in `supabase/push.int.test.ts`, on
   the development copy of the cloud database (NO DUMMY DATA RULE): the owner and a customer save their devices, an app

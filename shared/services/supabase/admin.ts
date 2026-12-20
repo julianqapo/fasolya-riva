@@ -66,7 +66,7 @@ export function supabaseAdmin(url: string, publishableKey: string, pushKey?: str
     async verifyFreshCode(code) {
       const s = await deviceLogin(client);
       if (!s?.user.email) throw new DbError("LOGIN_AGAIN");
-      await verifyEmailCode(client, s.user.email, code);
+      await verifyEmailCode(client, s.user.email, code, true);   // already signed in: the code is always checked
     },
     async signOut() { await leaveDevice(client); tell(null); },
   };

@@ -63,9 +63,12 @@ export function supabasePush(client: SupabaseClient, app: "staff" | "customer" |
     async forget() {
       if (!supported()) return;
       const sub = await current().catch(() => null);
-      // signing out never fails because of this. A customer logging out with no internet: the phone itself gives up its
-      // notifications, so whoever holds it next never gets the last person's (a shared staff tablet keeps its own)
-      if (sub) await remove(sub.endpoint).catch(() => (app === "customer" ? sub.unsubscribe().catch(() => false) : undefined));
+      // signing out never fails because of this. A customer or an admin logging out with no internet: the device itself
+      // gives up its notifications, so whoever holds it next never gets the last person's (a shared staff tablet keeps its
+      // own). Why the admin too: an admin's alerts name every business's failures. Example: an admin signs out of a shared
+      // laptop on a train; the cloud never heard, but the browser has no address left to send the next alert to. The cloud's
+      // row is removed the next time the alert sender is told the address is gone (admin_alert_done).
+      if (sub) await remove(sub.endpoint).catch(() => (app !== "staff" ? sub.unsubscribe().catch(() => false) : undefined));
     },
   };
 }

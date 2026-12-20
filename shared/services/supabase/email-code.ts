@@ -42,11 +42,16 @@ const sent = new WeakMap<SupabaseClient, string>();
 
 /** Checks the code and logs this device in. The same code again, once this device holds the login it gave (accepted, then the
  *  account could not be read; or accepted after the app had given up waiting), gives that login back. Example: Omar types the
- *  right code in a lift, gets "no answer", taps Log in again, and was told his code is wrong although he was logged in. */
-export async function verifyEmailCode(client: SupabaseClient, email: string, code: string): Promise<Session | null> {
+ *  right code in a lift, gets "no answer", taps Log in again, and was told his code is wrong although he was logged in.
+ *  `recheck`: the device was signed in as this email before the code was asked (the admin's "Confirm it's you"), so the login
+ *  it holds proves nothing and the code is always checked. Why: the held login is the old one, with its old code time.
+ *  Example: an admin's Confirm gets no answer; Confirm again closed the window on the old login, and the change was then
+ *  refused for a code older than 10 minutes. Now the code is checked again: used up by the lost try, the window says so and
+ *  the admin sends a new one. */
+export async function verifyEmailCode(client: SupabaseClient, email: string, code: string, recheck = false): Promise<Session | null> {
   const address = email.trim().toLowerCase(), token = code.trim(), now = `${address} ${token}`;
   const before = sent.get(client);
-  if (before === now) {
+  if (before === now && !recheck) {
     const held = await deviceLogin(client);
     if (held?.user.email === address) return held;
   }

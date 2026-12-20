@@ -33,6 +33,10 @@ Email code only, never a password (sql/RULES.md: EMAIL CODE LOGIN RULE): the ema
 - Every change (a month, an admin, an alert email) needs a code from the last 10 minutes (ADMIN_CODE_NEEDED). The app
   then opens "Confirm it's you" (`app/fresh-code.tsx`), sends a new code, and after it is checked sends the same change
   again, with the same request key. Why: a laptop left open in a café must not be able to switch off an admin or add months.
+  The code is always checked, also when Confirm is tapped again after no answer (`verifyEmailCode`'s `recheck`). Why: this
+  device is already signed in as that email, and its old login has its old code time. Example: Confirm got no answer;
+  Confirm again closed the window on the old login, and the change was then refused again. Now the window says the code is
+  wrong or used (the lost try used it) and the admin sends a new one.
 
 ## Pages
 
