@@ -7,7 +7,8 @@
 --            before switching to the shop PC, LOCAL LOGIN RULE). And what the shop PC last reported (report_local_server,
 --            0164): during its first copy, how far it is; afterwards, how many changes wait on it, when the cloud last
 --            received some (apply_sync_batch), when the PC last reached the cloud, and sync_problem when something is
---            wrong, worked out on the database's clock so every device says the same:
+--            wrong, worked out on the database's clock so every device says the same (fn_shop_pc_health, 0382, which the
+--            admin app reads too):
 --              OUT_OF_TOUCH  the shop PC has not reached the cloud for 30 minutes (no internet, switched off): the cloud
 --                            copy is old and nothing since then is backed up;
 --              STUCK         it reaches the cloud, but changes wait and none has arrived for 30 minutes, counted from
@@ -31,7 +32,7 @@
 --             "pos_reset_at": null | when the owner's new shop PC password was asked, while the PC has not taken it (0173),
 --             "photos": null | {"fetched", "to_fetch", "sent", "to_send"} (only while the active PC still moves photos: 0183),
 --             "unsent": null | n, "last_synced_at", "pc_seen_at" (the active PC's last report), "sync_problem": null | code}
--- TABLES:    business, business_sync, staff, system_error_log (read)
+-- TABLES:    business, business_sync, staff (read); system_error_log through fn_shop_pc_health
 -- LOCKS:     the business lock (fn_staff_login), so it never reads in the middle of an approval
 -- CHECKS:    the owner only (NO_PERMISSION)
 -- CALLED BY: settings (owner), on the cloud address; a hybrid business too, whose cloud copy is otherwise view only
@@ -51,32 +52,8 @@ BEGIN
   SELECT * INTO s FROM public.business_sync WHERE id_business = l.o_id_business;
   SELECT sync_type INTO v_type FROM public.business WHERE id = l.o_id_business;
   SELECT username, is_admin INTO w FROM public.staff WHERE id_business = l.o_id_business AND id = s.pending_requested_by;
-  -- only what the active PC reported since it was approved counts (an older PC's numbers mean nothing now); a PC with no
-  -- approval time (made active before 0047 kept it) counts from the beginning
-  IF s.id_local_server IS NOT NULL THEN
-    v_seen := NULLIF(GREATEST(COALESCE(s.copy_reported_at, '-infinity'), COALESCE(s.unsent_reported_at, '-infinity'),
-                              COALESCE(s.photos_reported_at, '-infinity')), '-infinity');
-    IF v_seen < COALESCE(s.server_approved_at, '-infinity') THEN v_seen := NULL; END IF;
-    v_unsent := CASE WHEN s.unsent_reported_at >= COALESCE(s.server_approved_at, '-infinity') THEN s.unsent_count END;
-    -- the move back to the cloud refused (SYNC BARRIER step 4c, 0171): the shop PC's SYNC_CHECKSUM_MISMATCH for this
-    -- request reached the cloud's log (SYSTEM ERROR LOG SYNC RULE)
-    IF v_type = 'hybrid' AND s.switch_requested_to = 'cloud' AND EXISTS (SELECT 1 FROM public.system_error_log e
-         WHERE e.id_business = l.o_id_business AND e.origin = 'local' AND e.error_code = 'SYNC_CHECKSUM_MISMATCH'
-           AND e.error_details ->> 'switch' = 'true'
-           -- the refusal names its request (0326), so the PC's clock is never compared with the cloud's; one from before 0326
-           -- names none and is still read by its time
-           AND CASE WHEN e.error_details ? 'switch_requested_at'
-                    THEN e.error_details -> 'switch_requested_at' = pg_catalog.to_jsonb(EXTRACT(EPOCH FROM s.switch_requested_at))
-                    ELSE e.created_at >= s.switch_requested_at END) THEN
-      v_problem := 'SWITCH_REFUSED';
-    ELSIF v_type = 'hybrid' AND s.switch_requested_to IS DISTINCT FROM 'hybrid' THEN
-      v_problem := CASE
-        WHEN COALESCE(v_seen, s.server_approved_at, '-infinity') < pg_catalog.now() - interval '30 minutes' THEN 'OUT_OF_TOUCH'
-        WHEN v_unsent > 0 AND GREATEST(COALESCE(s.last_synced_at, '-infinity'), COALESCE(s.server_approved_at, '-infinity'),
-                          COALESCE(s.switch_requested_at, '-infinity')) < pg_catalog.now() - interval '30 minutes' THEN 'STUCK'
-      END;
-    END IF;
-  END IF;
+  -- how the active shop PC is doing: one definition, shared with the admin app (fn_shop_pc_health, 0382)
+  SELECT h.pc_seen_at, h.unsent, h.sync_problem INTO v_seen, v_unsent, v_problem FROM public.fn_shop_pc_health(l.o_id_business) h;
   RETURN pg_catalog.jsonb_build_object('sync_type', v_type, 'switch_requested_to', s.switch_requested_to,
     'has_server', s.id_local_server IS NOT NULL,
     'approved_at', CASE WHEN s.id_local_server IS NOT NULL THEN s.server_approved_at END,

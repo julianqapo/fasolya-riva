@@ -45,7 +45,7 @@ test("a phone, email or address is left out under every name; what the developer
 const READABLE = new Set(`p_app p_base_code p_base_symbol p_booker_name p_choice p_code p_codes p_columns p_description p_direction
   p_kind p_language p_name p_nickname p_note p_organization_slug p_path p_period p_hardware_id p_reason p_recipient_name
   p_settle_way p_shortcut p_sort p_step p_symbol p_table p_text p_timezone p_type p_username p_characters p_day p_directions p_filter
-  p_barcode p_items p_lines p_rejected p_rows p_theme_id p_debts p_provider p_public_key p_status p_version`.split(/\s+/));
+  p_barcode p_items p_lines p_rejected p_rows p_theme_id p_debts p_provider p_public_key p_status p_version p_show`.split(/\s+/));
 
 test("every text input of every function a login may call is hidden, or on the list of what may be read", () => {
   const unknown = new Set<string>();

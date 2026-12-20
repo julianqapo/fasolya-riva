@@ -414,6 +414,9 @@ WRITE-FLOW RULE:
        always agree: closed; unpaid (subscribed_until empty or past, exactly what the cloud's write gate refuses); in its
        free month; else paid. Active means a change saved in the last 7 days (a Log row) and not closed. Why the Log and
        not logins: a login proves the app was opened, a Log row that work was saved.
+       How a shop PC is doing (when it last reached the cloud, changes waiting, OUT_OF_TOUCH / STUCK / SWITCH_REFUSED) is
+       likewise defined once, in fn_shop_pc_health (0382), read by the owner's Shop PC card (get_local_server_status) and
+       the admin app's table (admin_list_shop_pcs), so Fasolya's team and the owner never see two answers.
 
   DATABASE IS THE GATE RULE (owner's decision, 2026-11-23, STRICT — non-negotiable): the database is the real boss and
   the gate for everything; the apps and the local server program are only a front line and a backup.

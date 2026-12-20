@@ -570,7 +570,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [request_local_server](rpc/request_local_server.sql) — (cloud) any staff member asks from a new shop PC, with the PC's secret; it waits for the owner (SERVER APPROVAL RULE, SHOP PC SECRET RULE)
 - [check_local_server](rpc/check_local_server.sql) — (cloud) the signing function's check that a shop PC asking for its cloud logins is a business's active server, and which one, from its secret alone (TOKEN SIGNING RULE b, SHOP PC SECRET RULE)
 - [fn_shop_pc_id](rpc/fn_shop_pc_id.sql) — (cloud) a shop PC's id, the fingerprint of its secret (SHOP PC SECRET RULE)
-- [get_local_server_status](rpc/get_local_server_status.sql) — (cloud) the owner's Shop PC card: the business's PC, the one waiting with who asked and when, the mode, the copy's progress, the photos' progress (0183), the changes waiting and OUT_OF_TOUCH / STUCK
+- [get_local_server_status](rpc/get_local_server_status.sql) — (cloud) the owner's Shop PC card: the business's PC, the one waiting with who asked and when, the mode, the copy's progress, the photos' progress (0183), the changes waiting and OUT_OF_TOUCH / STUCK (worked out by fn_shop_pc_health, 0382)
 - [download_rows](rpc/download_rows.sql) — (cloud) the active shop PC copies its business page by page while the cloud is frozen, the staff's password hashes too, and learns first how many rows will come (LOCAL START RULE)
 - [report_local_server](rpc/report_local_server.sql) — (cloud) the active shop PC reports its copy's progress, its changes waiting and its photos fetched and sent (0183), for the owner's Shop PC card
 - [report_server_version](rpc/report_server_version.sql) — (cloud) the active shop PC, in both modes, says which version of our program it runs, for the admin app (0377)
@@ -590,6 +590,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_admin_businesses](rpc/fn_admin_businesses.sql) — (cloud) internal: the one definition of each business's status (paid, free, unpaid, closed) and activity (a Log row in 7 days) for the admin app (0381)
 - [admin_list_businesses](rpc/admin_list_businesses.sql) — (cloud) the admin app's table of businesses, by type and status, searched, sorted and paged (TABLE READ RULE, 0381)
 - [admin_business_counts](rpc/admin_business_counts.sql) — (cloud) the admin app's overview: businesses by status, active and signed up, in all and per type (0381)
+- [fn_shop_pc_health](rpc/fn_shop_pc_health.sql) — (cloud) internal: how a business's active shop PC is doing (last reached the cloud, changes waiting, OUT_OF_TOUCH / STUCK / SWITCH_REFUSED), shared by the owner's Shop PC card and the admin app (0382)
+- [admin_list_shop_pcs](rpc/admin_list_shop_pcs.sql) — (cloud) the admin app's shop PC health table: version, last contact, changes waiting, problem, errors in 24 hours, PCs waiting for approval (TABLE READ RULE, 0382)
 - [reject_local_server](rpc/reject_local_server.sql) — (cloud) the owner says no to the waiting PC; nothing else changes (SERVER APPROVAL RULE)
 - [request_mode_switch](rpc/request_mode_switch.sql) — (cloud) the owner asks to switch to hybrid or to cloud
 - [go_back_to_cloud](rpc/go_back_to_cloud.sql) — (cloud) the owner cancels a switch to hybrid in progress; the cloud id counters move past its ids first (0142)
@@ -1156,3 +1158,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0379_admin_login](migrations/0379_admin_login.sql) — cloud: the admin login (ADMIN LOGIN RULE): the first admin support@fasolya.com, fn_admin_login, and the admin functions for admins, alert addresses and devices
 - [0380_admin_months](migrations/0380_admin_months.sql) — cloud: admin_add_month and admin_reverse_month, a month paid by hand (SUBSCRIPTION RULE point 9)
 - [0381_admin_business_list](migrations/0381_admin_business_list.sql) — cloud: fn_admin_businesses, admin_list_businesses and admin_business_counts, the admin app's business list and overview
+- [0382_admin_shop_pcs](migrations/0382_admin_shop_pcs.sql) — cloud: fn_shop_pc_health (moved out of get_local_server_status, unchanged) and admin_list_shop_pcs, the admin app's shop PC health table
