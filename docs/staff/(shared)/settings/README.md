@@ -103,7 +103,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     waiting ("Ali asked 30 Nov, 09:10", or "You asked"), and what the business works on (the cloud, the shop PC, or
     switching). With no PC yet, a line says how to get one: install Fasolya on a computer at the business, and it then asks
     for approval here (owner, 2026-12-07: "None yet" alone left the owner stuck). **Reject** answers at once (reject_local_server: it switches nothing off). **Approve** opens its window: whose
-    PC becomes the server, and a red warning when an older PC is switched off for good (what it has not sent is lost); the
+    PC becomes the server, and a red warning when an older PC is switched off for good (what it has not sent is lost, except
+    a customer's online payment it took: the new PC is given it again and puts it on its bill, or Corrections lists it, 0375); the
     owner's email login approves it, never the POS login (approve_local_server, exactly the PC shown: SERVER_NOT_PENDING when another asked since, SERVER_ELSEWHERE
     when that PC is already another business's server).
     Both stay open on a hybrid business's cloud address, which is otherwise view only: a dead PC is replaced from there.

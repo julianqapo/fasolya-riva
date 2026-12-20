@@ -42,7 +42,8 @@
 --                try goes on that debt as a debt payment (fn_take_online_debt_payment: finish_online_payment on a cloud
 --                business, apply_online_debt_payment on the shop PC), or, when less is still owed than it paid (the cashier
 --                took cash for it meanwhile), on no row, and Corrections lists it the same way.
--- USED BY:       start_online_payment, start_debt_payment (insert), set_online_payment_ref, finish_online_payment, mark_online_payments_taken
+-- USED BY:       start_online_payment, start_debt_payment (insert), set_online_payment_ref, finish_online_payment, mark_online_payments_taken,
+--                approve_local_server (update: a taken mark whose row never arrived is emptied, 0375),
 --                fn_give_back_online_payment (update), my_online_payment, get_my_bill, list_online_payments,
 --                list_waiting_online_payments (read; update: asked_at, 0360), release_waiting_online_payments (update: asked_at,
 --                0369), fn_late_online_payments (read).
@@ -81,6 +82,10 @@
 --                                 closed or not there (id_reservation_transaction stays empty; Corrections lists it, 0303). Empty
 --                                 on a cloud business: the cloud puts the payment on the bill itself. Why: without it, a
 --                                 payment whose bill had closed would be listed to the shop PC every 20 seconds forever.
+--                                 Emptied again, with id_reservation_transaction, by approve_local_server when the owner
+--                                 approves another PC and the row the PC before named never reached the cloud (0375), so the
+--                                 new PC takes the payment again. Why: the row died with the old PC, and the payment was
+--                                 in no list.
 --   id_business_customer          (bigint) empty: the try pays the bill. Set (0319): it pays this business customer's debt on
 --                                 the bill (the debt the customer confirmed, start_debt_payment), and paid it becomes a debt
 --                                 payment on it, never a payment on the bill. Why its own column: a debt is a business
@@ -116,6 +121,7 @@
 --                rpc/fn_late_online_payments.sql, rpc/list_late_online_payments.sql, rpc/list_late_online_payments_server.sql,
 --                rpc/fn_give_back_online_payment.sql, rpc/give_back_online_payment.sql and
 --                rpc/give_back_online_payment_server.sql (Given back, 0303),
+--                rpc/approve_local_server.sql (a new shop PC takes again what the old one never sent, 0375),
 --                rpc/fn_online_payments_waiting.sql (what a move waits for, 0307), rpc/fn_online_payment_holds.sql (how long a
 --                waiting try holds its bill: 15 minutes with the provider's page, 1 minute without, 0317)
 -- RULES:

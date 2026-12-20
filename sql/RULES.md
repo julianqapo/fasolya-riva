@@ -2106,7 +2106,7 @@ and "near me", pin their favourites, and may look at a business before they sign
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
   search by name.
 
-ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307, 0314, 0315, 0318, 0319, 0320, 0321, 0342, 0359, 0360, 0361, 0370): each business takes online payments into its own ZainCash,
+ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307, 0314, 0315, 0318, 0319, 0320, 0321, 0342, 0359, 0360, 0361, 0370, 0375): each business takes online payments into its own ZainCash,
 FastPay or Qi Card account (one, two or all three; the customer chooses among those switched on), never through Fasolya,
 which never holds the money.
   1. The account: business_payment_gateway, cloud only, one row per business and provider. What is not secret is in
@@ -2247,6 +2247,16 @@ which never holds the money.
      while it cannot be put on the bill (moving back to the cloud, an error): the next look tries again.
      Why 20 seconds: the cashier must see it paid before taking the money a second time. Example: Riva (hybrid); Sara pays
      18,000 IQD with ZainCash at table 4; within 20 seconds the cashier's tablet shows it paid.
+     NEW SHOP PC TAKES AGAIN (owner, 2026-12-19, 0375): the PC tells the cloud it took a payment, and its sync sends the
+     payment row a moment later. When the owner approves another PC (approve_local_server), every paid payment marked
+     taken whose payment row is not on the cloud has its mark and its row number emptied, in the same transaction, so the
+     PC approved now is given it again and puts it on its own bill, or, its bill closed or not there, leaves it for
+     Corrections (point 10). A payment whose row arrived, and one taken with no row, stay as they are; the PC before can
+     send nothing more (ONE ACTIVE SERVER RULE).
+     Why: the cloud hands out only payments not taken, and Corrections lists only payments with no row, so a payment
+     whose row died with the old PC was in no list. Example: the old PC puts Sara's 18,000 on table 4 and tells the
+     cloud, then its disk dies before the row is sent; the new PC had table 4 unpaid, the cashier asked Sara for 18,000
+     again, and no screen showed the money she paid.
   9. The payment sweep (owner, 2026-12-13: fix "a customer who pays but doesn't come back pays twice"; 0302): a try was asked
      about only when the customer's phone came back from the provider's page. Now every minute (pg_cron) wake_payment_sweep
      first ends each try with no page over a minute old (point 7, 0345), then wakes the payment-sweep cloud function when a try waits without an answer; it asks the provider about the tries
@@ -4463,6 +4473,9 @@ business and refuses every other one.
   4. When another server is already active, the approve screen first warns: "This switches
      off the old server. Anything it has not sent yet will be lost. If you can, connect it
      to the internet first and let it finish."
+     One thing is not lost (0375): a customer's online payment the old server took but never
+     sent is given to the new server again (ONLINE PAYMENT GATEWAY RULE point 8, NEW SHOP PC
+     TAKES AGAIN). Why: the customer's money is already in the business's provider account.
   In cloud mode (a local server only for printers) the same rule keeps one printer server.
   SERVER APPROVAL RULE (closed decision, owner, 2026-11-24): any active staff member, or the owner, logged in on a
   new shop PC asks for it to become the server (request_local_server). The PC only waits, in the cloud's
