@@ -101,15 +101,18 @@ certificate logs; they get Cloudflare's "enter your email" page, and a code is n
    Edge secrets `ADMIN_ALERT_KEY`, `RESEND_API_KEY` (a send-only Resend key for fasolya.com) since 2026-12-20
    (cloud/functions/README.md). Emails reach only the addresses saved in Settings, and pushes only devices an admin turned
    on: with none, an alert is marked sent and stays on the bell. Production gets its own at launch.
-7. Only through Cloudflare (owner, 2026-12-20): Cloudflare adds a secret header, `x-fasolya-edge`, to every request for
-   `admin.fasolya.com` (Rules → Transform Rules → Request Header, "Admin app: proves to Vercel…"), and the Vercel project
-   refuses any request without that exact value (fasolya-admin → Firewall → custom rule "Only through Cloudflare Access",
-   deny). The value is kept only in those two places, never in this repo (it is public). Why: Vercel answers
-   `admin.fasolya.com` to whoever asks its own address, so Access could be skipped. Example: someone points the name at
-   Vercel's address on their laptop (`curl --resolve admin.fasolya.com:443:76.76.21.21`); before, they got every file of
-   the app; now Vercel answers 403. The certificate keeps renewing: its check comes through Cloudflare (the bypass app of
-   step 2), so it carries the header. To change the value: set the new one in Cloudflare, then in Vercel (the app refuses
-   for the seconds in between). To undo: switch the Vercel rule off; the header alone changes nothing.
+7. Only through Cloudflare (owner, 2026-12-20): the Vercel project refuses every request that does not come from one of
+   Cloudflare's own addresses, or that asks for any name but `admin.fasolya.com` (fasolya-admin → Firewall → custom rule
+   "Only through Cloudflare Access": IP Address is not any of the 22 ranges at cloudflare.com/ips, OR Hostname does not
+   equal `admin.fasolya.com` → Deny). Why: Vercel answers `admin.fasolya.com` to whoever asks its own address, so Access
+   could be skipped. Example: someone points the name at Vercel's address on their laptop
+   (`curl --resolve admin.fasolya.com:443:76.76.21.21`); before, they got every file of the app; now Vercel answers 403.
+   Why the name too: a Cloudflare Worker on anyone's account also comes from Cloudflare's addresses; it can reach
+   Vercel's own names (`fasolya-admin.vercel.app`, each deployment's), never `admin.fasolya.com` without passing Access.
+   The certificate keeps renewing: its check comes through Cloudflare (the bypass app of step 2). If Cloudflare ever adds
+   a range (cloudflare.com/ips), add it to the rule, or visitors who reach Cloudflare there get 403. To undo: switch the
+   Vercel rule off. (Replaced the same day: a secret header Cloudflare added and Vercel checked, whose value had to be
+   typed by hand into Vercel.)
 
 ## Tests
 
