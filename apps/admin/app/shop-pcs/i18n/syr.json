@@ -17,6 +17,7 @@
   "problem.WAITING": "ܣܟܝܐ ܠܡܩܒܠܢܘܬܐ",
   "problem.NO_PC": "ܠܝܬ ܡܚܫܒܢܐ ܕܚܢܘܬܐ",
   "problem.FINE": "ܫܦܝܪܐ",
+  "problem.CLOUD": "ܠܐ ܢܛܝܪܐ (ܥܢܢܐ)",
   "seen_short": "ܐܚܪܝܐ ܐܬܚܙܝ {when}",
   "errors_short": "ܦܘܕ̈ܐ: {n}",
   "empty": "ܠܝܬ ܡܚܫܒܢܐ ܕܡܛܐ",

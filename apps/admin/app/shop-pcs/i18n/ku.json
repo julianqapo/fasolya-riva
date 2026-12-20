@@ -17,6 +17,7 @@
   "problem.WAITING": "چاوەڕێی ڕەزامەندی",
   "problem.NO_PC": "کۆمپیوتەری دوکان نییە",
   "problem.FINE": "باشە",
+  "problem.CLOUD": "چاودێری ناکرێت (هەور)",
   "seen_short": "دوایین جار {when}",
   "errors_short": "هەڵەکان: {n}",
   "empty": "هیچ کۆمپیوتەرێک ناگونجێت",

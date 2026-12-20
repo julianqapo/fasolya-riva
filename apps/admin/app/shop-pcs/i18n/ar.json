@@ -17,6 +17,7 @@
   "problem.WAITING": "بانتظار الموافقة",
   "problem.NO_PC": "لا حاسوب محل",
   "problem.FINE": "بخير",
+  "problem.CLOUD": "غير مراقب (السحابة)",
   "seen_short": "آخر ظهور {when}",
   "errors_short": "أخطاء: {n}",
   "empty": "لا حاسوب محل يطابق",

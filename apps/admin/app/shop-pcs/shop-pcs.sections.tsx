@@ -30,11 +30,14 @@ export function Tools({ t, language, s, wide = false }: Pick<P, "t" | "language"
   );
 }
 
-/** How the PC is doing, in one word and its colour: a problem red, waiting for approval orange, else fine. */
+/** How the PC is doing, in one word and its colour: a problem red, waiting for approval orange, a cloud business's PC "Not
+ *  watched", else fine. Why not watched: only a hybrid business's PC reports to the cloud (fn_shop_pc_health), so a cloud
+ *  business's printing PC that is unplugged would still say "Fine". */
 function health(t: T, r: ShopPcRow): { tone: Tone; label: string } {
   if (r.sync_problem) return { tone: "danger", label: t(`problem.${r.sync_problem}`) };
   if (r.waiting_since) return { tone: "highlight", label: t("problem.WAITING") };
   if (!r.has_server) return { tone: "highlight", label: t("problem.NO_PC") };
+  if (r.sync_type === "cloud") return { tone: "secondary", label: t("problem.CLOUD") };
   return { tone: "secondary", label: t("problem.FINE") };
 }
 

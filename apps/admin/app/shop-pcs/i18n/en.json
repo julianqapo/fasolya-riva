@@ -17,6 +17,7 @@
   "problem.WAITING": "Waiting for approval",
   "problem.NO_PC": "No shop PC",
   "problem.FINE": "Fine",
+  "problem.CLOUD": "Not watched (cloud)",
   "seen_short": "Last seen {when}",
   "errors_short": "Errors: {n}",
   "empty": "No shop PC matches",
