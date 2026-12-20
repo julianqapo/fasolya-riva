@@ -5,6 +5,7 @@
 -- S (state).
 BEGIN;
 \ir _setup.sql
+SELECT FROM atk.admin_fresh();   -- the admin tables as a new database has them (_setup.sql)
 SELECT * FROM no_plan();
 SELECT jsonb_build_object('sub', 'aaaaaaaa-0000-4000-8000-000000000001', 'role', 'authenticated', 'email', 'support@fasolya.com',
        'amr', jsonb_build_array(jsonb_build_object('method', 'otp', 'timestamp', extract(epoch FROM now() - interval '3 hours')))) AS sup,

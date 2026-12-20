@@ -28,7 +28,10 @@ SHOWN PRICE RULE). `50` runs on the cloud only; `70` has a part for each server.
 Attack suite (`sql_test/attack/`, pgTAP): `attack/run.sh` runs every file on the throwaway `fasolya_test` (build it first
 with `run.sh cloud`); `attack/run.sh dev` runs it on the development Supabase project only (refuses any other). Each file
 loads `_setup.sql` (helpers + four businesses with the same ids) inside one transaction that ends with ROLLBACK, so no
-database keeps a test row. A known open bug is a pgTAP TODO test: it is reported, not counted as a failure, and shows as
+database keeps a test row. Every admin file (118 to 125) first calls `atk.admin_fresh()`: inside that transaction, the
+admin tables as a new database has them (support@fasolya.com not signed in, no other admin, address, device or alert).
+Why: the team really uses the admin app on the development database. Example: once the owner signed in there, every admin
+file got NO_PERMISSION at its first step (2026-12-20). A known open bug is a pgTAP TODO test: it is reported, not counted as a failure, and shows as
 "now passing" once it is fixed (then remove its TODO). Files, by attack category (letters as in `attack/REPORT.md`):
 `00_permission_matrix.sql` every granted function × every kind of login (C, D); `01_tenant_isolation.sql` another
 business's ids (A); `02_customer_ownership.sql` another customer's rows (B); `03_privilege_escalation.sql` granting, the

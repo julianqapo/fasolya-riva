@@ -50,7 +50,9 @@ for f in "${files[@]}"; do
   fx=$(grep -E '^ok .*# TODO' <<<"$out" || true)
   total=$((total + n)); todo=$((todo + t))
   echo "== $f: $n tests, $t known bugs (TODO)"
-  if [[ -n "$bad" ]]; then echo "$bad"; grep -E '^#' <<<"$out" | grep -vE '^# (TODO|Looks)' | head -20; fail=$((fail + $(wc -l <<<"$bad"))); fi
+  # sed, not head: head stops reading after 20 lines, grep then dies of a broken pipe, and pipefail + set -e ended the whole
+  # run there, so every file after one with many failures was never run (dev database, 2026-12-20)
+  if [[ -n "$bad" ]]; then echo "$bad"; grep -E '^#' <<<"$out" | grep -vE '^# (TODO|Looks)' | sed -n '1,20p'; fail=$((fail + $(wc -l <<<"$bad"))); fi
   if [[ -n "$fx" ]]; then echo "   now PASSING (bug fixed? remove its TODO):"; echo "$fx"; fixed=$((fixed + $(wc -l <<<"$fx"))); fi
 done
 echo "Attack suite on $TARGET: $total tests, $fail failed, $todo known bugs still open, $fixed known bugs now passing."

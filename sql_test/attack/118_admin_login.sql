@@ -6,6 +6,7 @@
 -- Categories C (who may), F (bad values), R (retry), S (state).
 BEGIN;
 \ir _setup.sql
+SELECT FROM atk.admin_fresh();   -- the admin tables as a new database has them (_setup.sql)
 SELECT * FROM no_plan();
 -- an admin's Supabase login: its id, its email, and the email code typed p_age ago (p_method 'password': Supabase's own sign-up)
 CREATE FUNCTION pg_temp.adm(p_uid uuid, p_email text, p_age interval DEFAULT '0', p_method text DEFAULT 'otp') RETURNS jsonb LANGUAGE sql AS

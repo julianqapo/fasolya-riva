@@ -4,6 +4,7 @@
 -- added, only the latest, and moves the paid time back exactly. Categories C (who may), F (bad values), R (retry), S (state).
 BEGIN;
 \ir _setup.sql
+SELECT FROM atk.admin_fresh();   -- the admin tables as a new database has them (_setup.sql)
 SELECT * FROM no_plan();
 CREATE FUNCTION pg_temp.adm(p_age interval DEFAULT '0') RETURNS jsonb LANGUAGE sql AS
   $$ SELECT jsonb_build_object('sub', 'aaaaaaaa-0000-4000-8000-000000000001', 'role', 'authenticated', 'email', 'support@fasolya.com',

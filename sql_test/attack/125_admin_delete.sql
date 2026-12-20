@@ -4,6 +4,7 @@
 -- the table refuses it too. Categories C (who may), F (bad values), R (retry), S (state), T (table rules).
 BEGIN;
 \ir _setup.sql
+SELECT FROM atk.admin_fresh();   -- the admin tables as a new database has them (_setup.sql)
 SELECT * FROM no_plan();
 CREATE FUNCTION pg_temp.adm(p_uid uuid, p_email text, p_age interval DEFAULT '0') RETURNS jsonb LANGUAGE sql AS
   $$ SELECT jsonb_build_object('sub', p_uid, 'role', 'authenticated', 'email', p_email,

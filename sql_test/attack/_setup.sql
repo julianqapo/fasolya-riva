@@ -15,6 +15,7 @@
 --   atk.refused(claims, sql, code, label)   pgTAP: refused with that code AND no row changed anywhere
 --   atk.allowed(claims, sql, label)         pgTAP: succeeds
 --   atk.ctx(key) / atk.put(key, val)        ids found while seeding
+--   atk.admin_fresh()              the admin tables as a new database has them; every admin file calls it first
 --   atk.drift()                    M03: every cache of the four businesses that differs from its true count (the nightly
 --                                  check's own finder, fn_reconcile_find); '' when everything adds up
 --
@@ -290,4 +291,18 @@ BEGIN
 END $$;
 CREATE FUNCTION atk.c(p_n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS
   $$ SELECT ('00000000-0000-4000-8000-0000000000c' || p_n)::uuid $$;
+-- the admin tables as a new database has them (0379): support@fasolya.com not signed in yet, no other admin, no alert
+-- address, no device, no open alert. Every admin file calls it first; its ROLLBACK puts the real rows back. Why: on the
+-- development database the team really signs in and adds addresses, and a file that expects a new database fails there.
+-- Example (2026-12-20): support@ was linked to the owner's own login, so every admin file got NO_PERMISSION at its first step.
+-- Written past the functions: no function unlinks a login or forgets a device (the history in admin_action stays as it is).
+CREATE FUNCTION atk.admin_fresh() RETURNS void LANGUAGE sql AS $$
+  UPDATE public.admin_user SET id_auth_user = NULL WHERE email = 'support@fasolya.com';
+  UPDATE public.admin_user SET disabled_at = COALESCE(disabled_at, now()), deleted_at = now()
+    WHERE email <> 'support@fasolya.com' AND deleted_at IS NULL;
+  UPDATE public.admin_alert_email SET removed_at = now(),
+    id_admin_user_removed = (SELECT id FROM public.admin_user WHERE email = 'support@fasolya.com') WHERE removed_at IS NULL;
+  DELETE FROM public.admin_push_subscription;
+  DELETE FROM public.admin_alert;
+$$;
 RESET client_min_messages;
