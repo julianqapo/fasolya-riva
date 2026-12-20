@@ -4,7 +4,7 @@
 // screen and a tablet (sorted by the heading tapped, 50 at a time, "50 of 312"), a list with its sort on the phone. Busy
 // hours is a grid of the week's days by hour, darker where the business is busier on an average day.
 // Reads only: nothing here changes data. Props in; no data access.
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { m } from "motion/react";
 import type { LucideIcon } from "lucide-react";
 import { CalendarClock, Clock, Coins, PackageX, ShoppingCart, Sparkles, TrendingUp, TriangleAlert, Truck, Wallet } from "lucide-react";
@@ -32,19 +32,19 @@ const day = (iso: string, language: Language) => new Intl.DateTimeFormat(languag
   { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
 
 /** The tabs, and the period for the tabs that count one: the end of the top bar. */
-export function Band({ t, s }: Pick<P, "t" | "s">) {
+export function Band({ t, s, end = false }: Pick<P, "t" | "s"> & { end?: boolean }) {
   const tabs = TABS.map((x) => ({ id: x, label: t(`tab.${x}`) }));
   const periods = (["today", "week", "month", "year"] as const).map((p) => ({ id: p, label: t(`period.${p}`) }));
-  return (
-    <div className={styles.band}>
-      <TileStrip label={t("tab.label")} data-help="tab" tiles={tabs} selected={s.tab} onPick={(id) => s.setTab(id as Tab)} />
-      {hasPeriod(s.tab) && <TileStrip label={t("period.label")} data-help="period" tiles={periods} selected={s.period} onPick={(id) => s.setPeriod(id as typeof s.period)} />}
-      {s.tab === "suppliers" && <TileStrip label={t("filter.label")} data-help="supplier-filter"
-        tiles={(["all", "cheaper", "raised"] as const).map((f) => ({ id: f, label: t(`filter.${f}`) }))} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />}
-      {s.tab === "shopping" && <TileStrip label={t("days.label")} data-help="days"
-        tiles={(["7", "30"] as const).map((d) => ({ id: d, label: t(`days.for.${d}`) }))} selected={String(s.days)} onPick={(id) => s.setDays(id === "30" ? 30 : 7)} />}
-    </div>
-  );
+  const main = <TileStrip key="tab" label={t("tab.label")} data-help="tab" tiles={tabs} selected={s.tab} onPick={(id) => s.setTab(id as Tab)} />;
+  const sub = <Fragment key="sub">
+    {hasPeriod(s.tab) && <TileStrip label={t("period.label")} data-help="period" tiles={periods} selected={s.period} onPick={(id) => s.setPeriod(id as typeof s.period)} />}
+    {s.tab === "suppliers" && <TileStrip label={t("filter.label")} data-help="supplier-filter"
+      tiles={(["all", "cheaper", "raised"] as const).map((f) => ({ id: f, label: t(`filter.${f}`) }))} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />}
+    {s.tab === "shopping" && <TileStrip label={t("days.label")} data-help="days"
+      tiles={(["7", "30"] as const).map((d) => ({ id: d, label: t(`days.for.${d}`) }))} selected={String(s.days)} onPick={(id) => s.setDays(id === "30" ? 30 : 7)} />}
+  </Fragment>;
+  // at the top bar's end (end), the tab's own strip sits before the tabs, so switching tabs never slides the tabs along
+  return <div className={`${styles.band} ${end ? styles.bandEnd : ""}`}>{end ? [sub, main] : [main, sub]}</div>;
 }
 
 /** One card: its icon and small title, the big number, and its lines (a label and its value at the reading end). */

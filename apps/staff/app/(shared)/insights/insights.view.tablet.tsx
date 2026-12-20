@@ -1,5 +1,5 @@
 // apps/staff/app/(shared)/insights/insights.view.tablet.tsx — Insights on a tablet: the tabs (and the period or the
-// suppliers' filter) at the end of the top bar; the tab's cards, then its table as the shared Table, 50 at a time, or the
+// suppliers' filter, before the tabs so they never move) at the end of the top bar; the tab's cards, then its table as the shared Table, 50 at a time, or the
 // busy-hours grid. Reads only. Props in; no data access.
 import { StaffShell } from "../../staff-shell.tsx";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
@@ -12,7 +12,7 @@ import styles from "./insights.module.css";
 export function InsightsTablet({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/insights/")} title={t("title")} subtitle={t("subtitle")} t={t}
-      headerActions={<HelpButton help={insightsHelp} t={t} rtl={rtl} />} bandEnd band={<Band t={t} s={s} />}>
+      headerActions={<HelpButton help={insightsHelp} t={t} rtl={rtl} />} bandEnd band={<Band t={t} s={s} end />}>
       <div className={styles.body}>
         {refused(s) ? <Message t={t} s={s} touch={true} /> : <>
           <Cards t={t} language={language} s={s} touch={true} />

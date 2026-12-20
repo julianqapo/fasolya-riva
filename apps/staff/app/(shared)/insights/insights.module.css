@@ -6,6 +6,8 @@
 /* the phone: the list keeps at least 180px under the cards; on a phone too short for both, the body scrolls inside itself */
 .phoneBody { padding: 8px 16px 12px; grid-template-rows: auto minmax(180px, 1fr); overflow-y: auto; overscroll-behavior: contain; }
 .band { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+/* at the top bar's end: when it wraps, the tabs keep the top line at the end and the tab's own strip goes under them */
+.bandEnd { flex: 1; flex-wrap: wrap-reverse; }
 .cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .phoneBody .cards { grid-template-columns: 1fr 1fr; }
 .card { display: grid; gap: 8px; align-content: start; padding: 16px; border-radius: 12px; background: var(--bg-surface); box-shadow: var(--elev-1); }
