@@ -65,8 +65,8 @@ like the staff app, and should be tried in the design studio when the owner want
 `admin.fasolya.com` sits behind Cloudflare Access (Zero Trust, Free plan; app "Fasolya admin", policy "Fasolya team only").
 Every address under it, page or file, first goes to Cloudflare's own sign-in (team address
 `hidden-union-b999.cloudflareaccess.com`), which emails a one-time code only to the addresses on the policy:
-support@fasolya.com for now. Anyone else never receives a single file of the app. Then the app's own email code
-(ADMIN LOGIN RULE) is the second lock.
+support@fasolya.com for now. Anyone else never receives a single file of the app, also not by asking Vercel directly
+around Cloudflare (Deploying, step 7). Then the app's own email code (ADMIN LOGIN RULE) is the second lock.
 Why: the owner wants no trace of the app for anyone who looks; the repo and every HTTPS certificate are public, so the
 name cannot be hidden, but nothing behind it can be loaded. Example: someone finds `admin.fasolya.com` in the
 certificate logs; they get Cloudflare's "enter your email" page, and a code is never sent to their address.
@@ -101,10 +101,21 @@ certificate logs; they get Cloudflare's "enter your email" page, and a code is n
    Edge secrets `ADMIN_ALERT_KEY`, `RESEND_API_KEY` (a send-only Resend key for fasolya.com) since 2026-12-20
    (cloud/functions/README.md). Emails reach only the addresses saved in Settings, and pushes only devices an admin turned
    on: with none, an alert is marked sent and stays on the bell. Production gets its own at launch.
+7. Only through Cloudflare (owner, 2026-12-20): Cloudflare adds a secret header, `x-fasolya-edge`, to every request for
+   `admin.fasolya.com` (Rules → Transform Rules → Request Header, "Admin app: proves to Vercel…"), and the Vercel project
+   refuses any request without that exact value (fasolya-admin → Firewall → custom rule "Only through Cloudflare Access",
+   deny). The value is kept only in those two places, never in this repo (it is public). Why: Vercel answers
+   `admin.fasolya.com` to whoever asks its own address, so Access could be skipped. Example: someone points the name at
+   Vercel's address on their laptop (`curl --resolve admin.fasolya.com:443:76.76.21.21`); before, they got every file of
+   the app; now Vercel answers 403. The certificate keeps renewing: its check comes through Cloudflare (the bypass app of
+   step 2), so it carries the header. To change the value: set the new one in Cloudflare, then in Vercel (the app refuses
+   for the seconds in between). To undo: switch the Vercel rule off; the header alone changes nothing.
 
 ## Tests
 
 - The shared checks walk this app like the others: help marks and questions, words in four languages, error words, design
   rules (`shared/ui/*.test.ts`).
-- `shared/services/supabase/admin.int.test.ts`: skipped until the admin functions are on the development database and an
-  admin's email code can be received in a test; the database side is tested in `sql_test/`.
+- `shared/services/supabase/admin.int.test.ts`: "Confirm it's you" after a lost answer runs on the development copy of the
+  cloud database (`dev-cloud.int.ts` keeps the email code for the test); the rest is skipped until the admin functions are on
+  the development database; the database side is tested in `sql_test/`.
+- `shared/services/supabase/push-forget.test.ts`: an admin signing out with no internet gives up the device's alerts.
