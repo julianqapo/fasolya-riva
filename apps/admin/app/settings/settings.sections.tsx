@@ -1,5 +1,5 @@
 // apps/admin/app/settings/settings.sections.tsx — the admin app's Settings parts; each view arranges them: the admins (+ Admin,
-// Switch off), the alert emails (+ Email, Remove), this device's notifications, what every admin did (newest first, 50 at a
+// Switch off), the alert emails (+ Email, Remove), this device's notifications, what every admin did (newest first, 20 at a
 // time), and the one change window with its reason. Props in, callbacks out; no data access.
 import { BellRing, History, Mail, MailMinus, MailPlus, UserMinus, UserPlus, Users } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";

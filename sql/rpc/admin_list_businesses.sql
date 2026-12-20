@@ -11,7 +11,7 @@
 --            p_sort        'name' | 'created_at' | 'subscribed_until' | 'last_activity_at'; then id
 --            p_descending  the direction; empty values always last
 --            p_offset      the rows the screen already has (0 to 100,000)
--- OUTPUT:    {"rows": [50 rows: id, name, organization_slug, email, business_type, sync_type, created_at, closed_at,
+-- OUTPUT:    {"rows": [20 rows: id, name, organization_slug, email, business_type, sync_type, created_at, closed_at,
 --            subscribed_until, status, is_active, last_activity_at, server_version, server_version_at, last_synced_at],
 --            "total": how many match}
 -- TABLES:    through fn_admin_businesses (read)
@@ -63,7 +63,7 @@ BEGIN
   )
   SELECT pg_catalog.jsonb_build_object(
     'rows', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.to_jsonb(r) - 'n' ORDER BY r.n) FROM ranked r
-                       WHERE r.n > p_offset AND r.n <= p_offset + 50), '[]'::jsonb),
+                       WHERE r.n > p_offset AND r.n <= p_offset + 20), '[]'::jsonb),
     'total', (SELECT pg_catalog.count(*) FROM shown))
   INTO v_out;
   RETURN v_out;

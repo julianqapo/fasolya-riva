@@ -11,7 +11,7 @@
 --            p_sort        'last_at' | 'times' | 'error_code' | 'business' (its name); then the code and the business
 --            p_descending  the direction; empty values always last
 --            p_offset      the rows the screen already has (0 to 100,000)
--- OUTPUT:    {"rows": [50 rows: error_code, id_business (NULL for an error of no business), business_name, organization_slug,
+-- OUTPUT:    {"rows": [20 rows: error_code, id_business (NULL for an error of no business), business_name, organization_slug,
 --            severity (the worst of the group), times, first_at, last_at, last_message (the newest row's)],
 --            "total": how many groups match, "critical": how many groups of the period have a critical row (search and
 --            severity aside)}
@@ -70,7 +70,7 @@ BEGIN
   )
   SELECT pg_catalog.jsonb_build_object(
     'rows', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.to_jsonb(r) - 'n' ORDER BY r.n) FROM ranked r
-                       WHERE r.n > p_offset AND r.n <= p_offset + 50), '[]'::jsonb),
+                       WHERE r.n > p_offset AND r.n <= p_offset + 20), '[]'::jsonb),
     'total', (SELECT pg_catalog.count(*) FROM shown),
     'critical', (SELECT pg_catalog.count(DISTINCT (e.error_code, e.id_business)) FROM public.system_error_log e
                   WHERE e.created_at >= v_since AND e.severity = 'critical'))

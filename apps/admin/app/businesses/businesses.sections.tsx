@@ -1,5 +1,5 @@
 // apps/admin/app/businesses/businesses.sections.tsx — the Businesses page's parts; each view arranges them: the type and status
-// chips and the search in the top bar; every business as the shared Table (large screen) or one list (tablet, phone), "50 of
+// chips and the search in the top bar; every business as the shared Table (large screen) or one list (tablet, phone), "20 of
 // 312" under it; the business picked in its window (its details, its months with Reverse, what admins did to it), the "Add a
 // month" window and the "Take back this month" window. Props in, callbacks out; no data access.
 import { CalendarPlus, CalendarX2, Store } from "lucide-react";
@@ -60,7 +60,7 @@ export function BizTable({ t, language, s }: Omit<P, "touch" | "rtl">) {
   );
 }
 
-/** The tablet and the phone: the same businesses as one list, its sort and "50 of 312" above it. */
+/** The tablet and the phone: the same businesses as one list, its sort and "20 of 312" above it. */
 export function BizList({ t, language, s, rtl }: Omit<P, "touch">) {
   if (s.loadError) return <Failed t={t} error={s.loadError} onRetry={s.retry} touch />;
   if (!s.loading && s.rows.length === 0) return <Empty icon={Store} text={t("empty")} />;

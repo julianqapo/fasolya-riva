@@ -1,8 +1,8 @@
 "use client";
-// apps/admin/app/paged.ts — one table read 50 at a time, the same way on every admin page (STRICT SCREEN RULES 18; ONE RECORD,
+// apps/admin/app/paged.ts — one table read 20 at a time, the same way on every admin page (STRICT SCREEN RULES 18; ONE RECORD,
 // ITS OWN ANSWER, CLAUDE.md section 9): a filter, search or sort switched empties the list to its placeholders until its own
-// rows come; only the newest request may answer; the next 50 join only the list they were asked for (joinPage, so a row that
-// slid between two pages shows once); "Try again" after a failed next 50 asks for them again, never by itself. No JSX.
+// rows come; only the newest request may answer; the next 20 join only the list they were asked for (joinPage, so a row that
+// slid between two pages shows once); "Try again" after a failed next 20 asks for them again, never by itself. No JSX.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { Paging } from "@fasolya/ui/components/Table";

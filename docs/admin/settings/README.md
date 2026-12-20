@@ -8,7 +8,7 @@
 - **Alert emails**: each address and who added it. **+ Email** (`add-email`) → `admin_add_alert_email`; **Remove**
   (`remove-email`, red) → `admin_remove_alert_email`.
 - **This device**: the shared notifications switch (`admin_save_push_subscription`, `admin_remove_push_subscription`).
-- **What admins did**: `admin_list_actions`, newest first, 50 at a time, who, when, on which business and the reason.
+- **What admins did**: `admin_list_actions`, newest first, 20 at a time, who, when, on which business and the reason.
 
 Every change takes a reason of 3 to 500 characters (kept on `admin_action`), may first open "Confirm it's you", and is safe
 to send twice: the database answers "already" and saves nothing, and the toast says so. Desktop and a wide tablet: the

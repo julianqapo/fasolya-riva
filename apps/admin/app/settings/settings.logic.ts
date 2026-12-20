@@ -2,7 +2,7 @@
 // apps/admin/app/settings/settings.logic.ts — the admin app's Settings: who may open it (admin_list_admins; add one with
 // admin_add_admin, switch one off with admin_disable_admin, never oneself), where the alert emails go (admin_list_alert_emails;
 // admin_add_alert_email, admin_remove_alert_email), this device's notifications (admin-push.ts), and what every admin did,
-// newest first, 50 at a time (admin_list_actions). Every change carries its reason, kept on admin_action, and asks for a new
+// newest first, 20 at a time (admin_list_actions). Every change carries its reason, kept on admin_action, and asks for a new
 // code when the last is older than 10 minutes (fresh-code.tsx). Each change is safe to try again: the database answers
 // "already" and saves nothing. Through useAdminServices(). No JSX.
 import { useCallback, useEffect, useRef, useState } from "react";

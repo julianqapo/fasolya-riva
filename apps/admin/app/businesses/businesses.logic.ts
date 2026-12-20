@@ -1,5 +1,5 @@
 "use client";
-// apps/admin/app/businesses/businesses.logic.ts — the Businesses page's state: every business as a table read 50 at a time,
+// apps/admin/app/businesses/businesses.logic.ts — the Businesses page's state: every business as a table read 20 at a time,
 // filtered by type, status and a search, sorted by the heading tapped (the database sorts and counts: admin_list_businesses);
 // the business picked, read on its own (admin_business_detail, with useRecord: a late answer never shows under another
 // business); adding a paid month by hand until the payment gateway exists (admin_add_month, with its request key: a "Try

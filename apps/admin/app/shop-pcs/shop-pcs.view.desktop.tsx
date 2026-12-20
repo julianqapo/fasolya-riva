@@ -1,5 +1,5 @@
 // apps/admin/app/shop-pcs/shop-pcs.view.desktop.tsx — Shop PCs on a large screen: All, Problem, Waiting and the search at the end
-// of the top bar; every shop PC in the shared Table, 50 at a time, the legend under it. Reads only. Props in; no data access.
+// of the top bar; every shop PC in the shared Table, 20 at a time, the legend under it. Reads only. Props in; no data access.
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { AdminShell } from "../admin-shell.tsx";
 import { shopPcsHelp } from "./shop-pcs.help.ts";

@@ -1,5 +1,5 @@
 // apps/admin/app/errors/errors.view.desktop.tsx — Errors on a large screen: the period, the severity and the search at the end of
-// the top bar; the groups in the shared Table, 50 at a time, the legend under it; a row opens its last rows. Props in; no data access.
+// the top bar; the groups in the shared Table, 20 at a time, the legend under it; a row opens its last rows. Props in; no data access.
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { AdminShell } from "../admin-shell.tsx";
 import { errorsHelp } from "./errors.help.ts";

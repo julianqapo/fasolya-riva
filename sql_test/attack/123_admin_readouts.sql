@@ -94,6 +94,28 @@ DELETE FROM public.admin_alert;   -- the development database's real alerts are 
 SELECT is(pg_temp.v($$SELECT public.admin_list_alerts('all', 0)$$), '{"rows": [], "total": 0, "unseen": 0}'::jsonb, 'S07 no alert: the bell is 0');
 SELECT is(pg_temp.v('SELECT public.admin_mark_alerts_seen(ARRAY[999999]::bigint[])'), '{"seen": 0}'::jsonb, 'S07 an id that is no alert: nothing marked');
 
+-- S08 the admin app's tables come 20 rows a page (owner, 2026-12-20, 0390): made by real steps, 22 alert addresses added by
+-- support (22 more admin_action rows) and 22 codes logged at 902; the next page goes on where the first stopped, each row once
+SELECT atk.allowed(:'sup', format($$SELECT public.admin_add_alert_email('page%s@fasolya.test', 'one more phone')$$, i), 'S08 setup: an alert address')
+  FROM generate_series(1, 22) i;
+SELECT public.log_system_error(902, 'api', 'ATK_PAGE_' || i, 'page row', '{}'::jsonb, 'warning') FROM generate_series(1, 22) i;
+SELECT is(jsonb_array_length(pg_temp.v('SELECT public.admin_list_actions(0)') -> 'rows'), 20, 'S08 what admins did: 20 rows on the first page');
+SELECT is((SELECT count(DISTINCT e ->> 'id')::int FROM (SELECT jsonb_array_elements(pg_temp.v('SELECT public.admin_list_actions(0)') -> 'rows')
+             UNION ALL SELECT jsonb_array_elements(pg_temp.v('SELECT public.admin_list_actions(20)') -> 'rows')) x(e)),
+          (SELECT least(count(*), 40)::int FROM public.admin_action), 'S08 what admins did: the second page goes on, each row once');
+SELECT is(jsonb_array_length(pg_temp.errs('24h', 'all', 'ATK_PAGE', 'error_code', false, 0) -> 'rows'), 20, 'S08 errors: 20 groups on the first page');
+SELECT is(pg_temp.codes(pg_temp.errs('24h', 'all', 'ATK_PAGE', 'error_code', false, 20)), 'ATK_PAGE_8@902,ATK_PAGE_9@902',
+          'S08 errors: the last 2 of 22 on the second page');
+-- P01 every admin table read by pages answers 20 rows a page, so a new list cannot come back with 50
+SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
+            WHERE p.pronamespace = 'public'::regnamespace AND p.proname LIKE 'admin\_list\_%' AND 'p_offset' = ANY (p.proargnames)
+              AND (p.prosrc !~ '(LIMIT|p_offset \+) 20\M' OR p.prosrc ~ '(LIMIT|p_offset \+) (?!20\M)[0-9]')), NULL,
+          'P01 every paged admin list reads 20 at a time');
+-- P02 the error log's reads by time have their indexes (0389), so the admin pages and the alert job do not read the whole log
+SELECT is((SELECT string_agg(indexname, ',' ORDER BY indexname) FROM pg_indexes WHERE tablename = 'system_error_log'
+            AND indexname IN ('system_error_log_time_idx', 'system_error_log_business_time_idx', 'system_error_log_critical_received_idx')),
+          'system_error_log_business_time_idx,system_error_log_critical_received_idx,system_error_log_time_idx', 'P02 the three time indexes');
+
 -- F01 bad values: refused, nothing saved
 SELECT atk.refused(:'sup', q, 'INVALID_VALUE', 'F01 ' || l) FROM (VALUES
   ($$SELECT public.admin_list_errors('1y', 'all', NULL, 'last_at', true, 0)$$, 'an unknown period'),

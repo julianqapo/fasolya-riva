@@ -1,5 +1,5 @@
 // apps/admin/app/alerts/alerts.view.desktop.tsx — Alerts on a large screen: All or Not seen at the end of the top bar; the alerts
-// in the shared Table, newest first, 50 at a time, the legend under it. Reads only. Props in; no data access.
+// in the shared Table, newest first, 20 at a time, the legend under it. Reads only. Props in; no data access.
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { AdminShell } from "../admin-shell.tsx";
 import { alertsHelp } from "./alerts.help.ts";

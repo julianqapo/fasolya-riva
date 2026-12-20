@@ -175,3 +175,10 @@ CREATE TABLE public.system_error_log (
 
 CREATE INDEX system_error_log_push_idx
   ON public.system_error_log (id_business, counter) WHERE origin = 'local' AND NOT is_synced;
+-- the reads by time (0389): the admin Errors page's period (created_at), a business's errors in the last 24 hours on Shop PCs
+-- and one error's last rows (id_business, created_at), and the alert job's critical rows that reached the cloud in the last
+-- 24 hours (received_at). Why: rows are never deleted, so without them each of those reads went through the whole log, and
+-- the admin pages and the 5-minute alert job got slower every month.
+CREATE INDEX system_error_log_time_idx ON public.system_error_log (created_at);
+CREATE INDEX system_error_log_business_time_idx ON public.system_error_log (id_business, created_at);
+CREATE INDEX system_error_log_critical_received_idx ON public.system_error_log (received_at) WHERE severity = 'critical';

@@ -4,7 +4,7 @@
 
 - **Type ▾** (`biz-type`), **Status ▾** (`biz-status`: all, paid, free month, unpaid, closed, working this week, quiet
   this week), **Search** (name or link name). The table is `admin_list_businesses`, sorted by any heading with its arrow
-  (newest first at the start), 50 at a time, "50 of 312" (STRICT SCREEN RULES 18).
+  (newest first at the start), 20 at a time, "20 of 312" (STRICT SCREEN RULES 18).
 - A row (`biz-row`) opens the business's window (`admin_business_detail`, read with `useRecord`, so a late answer never
   shows under another business): its status, link, owner's email, type and mode, dates; its months newest first with
   where each came from (free, online, admin) and when one was taken back; the last 50 admin actions on it.

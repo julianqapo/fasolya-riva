@@ -1355,6 +1355,8 @@ One line each; the full rule with its why is below in this section (and section 
     how many there are ("50 of 312"). The database sorts and counts (sql/RULES.md: TABLE READ RULE), never the screen.
     Why: a sorted, counted table is understood at a glance. Example: sorting only the 50 rows loaded would show the
     dearest of those 50 as the dearest product, while a dearer one waits in the next 50.
+    The admin app reads 20 at a time (owner, 2026-12-20: "load latest 20 at a time"); only Fasolya's team reads it, newest
+    first, and a smaller page answers sooner.
 19. **ROOM BETWEEN THINGS — strict (owner, 2026-11-30):** separate things never touch or crowd each other: at least 8px
     between two things side by side or stacked inside a part (12px between cards), more between groups than inside a
     group, and on touch their 48px touch areas never meet. The parts of a page still touch, split by their hairline

@@ -6651,7 +6651,7 @@ counts and pages in the database, never in the app:
   - Inputs: the filter and search the person chose, the column to sort by and its direction (choice), the
     language the names are sorted in (choice), and how many rows the screen already has (p_offset, count).
     Nothing else (MINIMUM INPUT RULE).
-  - It answers 50 rows a page, after the p_offset rows already shown, sorted by the chosen column and then by id,
+  - It answers 50 rows a page (the admin app's lists 20: owner, 2026-12-20, 0390), after the p_offset rows already shown, sorted by the chosen column and then by id,
     so a row never shows twice or goes missing between two pages. With the page come the total that match the
     filter and search, and the totals the table's footer shows, counted over every matching row, not only the 50.
   - A column the login may not read is never sorted on for it: a sort by cost or value without the cost

@@ -1,6 +1,6 @@
 "use client";
 // apps/admin/app/shop-pcs/shop-pcs.logic.ts — the Shop PCs page's state: every open business with a shop PC, or a PC waiting
-// for its owner's approval, as a table read 50 at a time (admin_list_shop_pcs: the database filters, sorts and counts): all,
+// for its owner's approval, as a table read 20 at a time (admin_list_shop_pcs: the database filters, sorts and counts): all,
 // only those with a problem (out of touch, stuck, a refused switch), or only those waiting; a search; the heading tapped.
 // Read again every minute, quietly. Reads only, through useAdminServices(). No JSX.
 import { useEffect, useState } from "react";

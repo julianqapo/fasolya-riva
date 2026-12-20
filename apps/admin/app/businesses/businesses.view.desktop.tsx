@@ -1,5 +1,5 @@
 // apps/admin/app/businesses/businesses.view.desktop.tsx — Businesses on a large screen: the type and status chips and the search
-// at the end of the top bar; every business in the shared Table, 50 at a time, the legend under it; a row opens its window.
+// at the end of the top bar; every business in the shared Table, 20 at a time, the legend under it; a row opens its window.
 // Props in, callbacks out; no data access.
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { AdminShell } from "../admin-shell.tsx";

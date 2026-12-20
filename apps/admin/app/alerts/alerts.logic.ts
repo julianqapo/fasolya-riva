@@ -1,6 +1,6 @@
 "use client";
 // apps/admin/app/alerts/alerts.logic.ts — the Alerts page's state: what the alert job raised (a critical error, a silent shop
-// PC, a stuck sync, a nightly job that did not run, a push not sent, a missing backup), newest first, 50 at a time
+// PC, a stuck sync, a nightly job that did not run, a push not sent, a missing backup), newest first, 20 at a time
 // (admin_list_alerts), all or only those not seen yet. The alerts shown are marked seen once they are on screen
 // (admin_mark_alerts_seen), and the menu's count is read again. Through useAdminServices(). No JSX.
 import { useEffect, useRef, useState } from "react";
