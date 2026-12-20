@@ -137,7 +137,10 @@
 .smeText em { font-style: normal; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
 /* the content: a slim toolbar, then the page and its inspector, edge to edge */
 .mmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.mbar { flex: none; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 16px 20px 4px; padding-inline-start: 28px; }
+/* everything sits on the title's own line (34px), never centred on the title and its line together, which put the title
+   higher than scan, the bell and the "?" (owner, 2026-12-20) */
+.mbar { flex: none; display: flex; align-items: flex-start; gap: 12px; padding: 16px 20px 4px; padding-inline-start: 28px; }
+.mbar > .mback, .mbar > .mtools { height: 34px; }
 .mback { display: inline-flex; align-items: center; gap: 2px; height: 30px; padding: 0 8px; border-radius: 7px; border: 0; background: none; cursor: pointer;
   color: var(--accent-primary-text); font-size: 14px; font-weight: 600; transition: background-color var(--dur-fast) var(--ease-out); }
 .mback:hover { background: var(--bg-canvas); }
@@ -147,7 +150,7 @@
 .mbody { flex: 1; min-height: 0; display: flex; }
 .mpage { padding: 0 28px 20px; }
 .mhead { min-width: 0; }
-.mhead h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; display: flex; align-items: center; gap: 8px; }
+.mhead h1 { margin: 0; line-height: 34px; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; display: flex; align-items: center; gap: 8px; }
 .mhead p { margin: 2px 0 0; font-size: 14px; color: var(--text-secondary); }
 /* the inspector: the chosen thing's detail at the end, full height, split off by a hairline (no floating card) */
 .insp { flex: none; width: clamp(300px, 26vw, 380px); display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-card);
