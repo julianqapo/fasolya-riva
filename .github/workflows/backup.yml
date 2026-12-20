@@ -58,3 +58,8 @@ jobs:
           aws s3 cp "$RUNNER_TEMP/$file" "s3://$R2_BUCKET/$BACKUP_NAME/$file" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --only-show-errors
           echo "Sent $file ($size bytes) to $R2_BUCKET/$BACKUP_NAME/"
           rm "$RUNNER_TEMP/$file"
+          # tell the admin app this night's copy is in R2 (admin_record_backup, 0383); only a copy that was sent reports, so a
+          # night with no row is the alarm (admin_list_backups, the alert job's backup_missing)
+          # the values go in as psql variables read from stdin (psql does not fill variables into -c), quoted by psql itself
+          /usr/lib/postgresql/17/bin/psql "$BACKUP_DB_URL" -X -q -v ON_ERROR_STOP=1 -v name="$BACKUP_NAME" -v file="$file" -v size="$size" \
+            <<< "SELECT public.admin_record_backup(:'name', :'file', :'size'::bigint);"

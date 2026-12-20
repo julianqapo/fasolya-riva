@@ -145,17 +145,19 @@ SELECT atk.refused(w, format('SELECT public.admin_disable_admin(%s, %L)', (SELEC
   FROM unnest(ARRAY[atk.owner_email(901), atk.owner(901), atk.staff(901, 5003), atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'),
                     atk.cust(atk.c(1)), :'other_sup'::jsonb]) w;
 
--- P01 every admin_ function starts with fn_admin_login, but admin_sign_in, which links the login (ADMIN LOGIN RULE point 3)
+-- P01 every admin_ function a login may call starts with fn_admin_login, but admin_sign_in, which links the login (ADMIN
+-- LOGIN RULE point 3); the ones no login may call (the backup workflow's report, the alert sender's: P03) have no login to check
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace AND p.proname LIKE 'admin\_%' AND p.proname <> 'admin_sign_in'
+              AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
               AND p.prosrc !~ 'public\.fn_admin_login\('), NULL, 'P01 every admin function checks the admin first');
 -- P02 every admin function that changes a table asks for a fresh code (fn_admin_login(true)), but the device ones
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace AND p.proname LIKE 'admin\_%' AND p.prosrc ~ 'INSERT INTO public\.admin_action'
               AND p.prosrc !~ 'fn_admin_login\(true\)'), NULL, 'P02 every change that is kept on admin_action needs a fresh code');
--- P03 the two internal helpers are granted to nobody
+-- P03 the internal helpers, and what only the backup workflow calls (0383), are granted to nobody
 SELECT ok(NOT has_function_privilege(r, f, 'EXECUTE'), format('P03 %s cannot run %s', r, f))
-  FROM unnest(ARRAY['public.fn_admin_login(boolean)', 'public.fn_admin_text_ok(text,text)']) f,
+  FROM unnest(ARRAY['public.fn_admin_login(boolean)', 'public.fn_admin_text_ok(text,text)', 'public.admin_record_backup(text,text,bigint)']) f,
        unnest(ARRAY['anon', 'authenticated', 'fasolya_local_server']) r;
 
 SELECT * FROM finish();

@@ -229,7 +229,8 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('admin_reverse_month', 'p_id_business_subscription:row p_reason:text', NULL),
   ('admin_list_businesses', 'p_type:choice p_status:choice p_search:text p_sort:choice p_descending:choice p_offset:count', NULL),   -- 0381, TABLE READ RULE
   ('admin_business_counts', '', NULL),
-  ('admin_list_shop_pcs', 'p_show:choice p_search:text p_sort:choice p_descending:choice p_offset:count', NULL),   -- 0382, TABLE READ RULE   -- the version of our program the shop PC runs (0377)
+  ('admin_list_shop_pcs', 'p_show:choice p_search:text p_sort:choice p_descending:choice p_offset:count', NULL),   -- 0382, TABLE READ RULE
+  ('admin_list_backups', '', NULL),   -- 0383   -- the version of our program the shop PC runs (0377)
   ('report_period_sales', 'p_from:choice', NULL),   -- the period the person picked (0205)
   ('insight_forecast', 'p_sort:choice p_descending:choice p_language:choice p_offset:count', NULL),   -- Insights (0355), TABLE READ RULE
   ('insight_waste', 'p_from:choice p_sort:choice p_descending:choice p_language:choice p_offset:count', NULL),

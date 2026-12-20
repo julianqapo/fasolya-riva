@@ -417,6 +417,12 @@ WRITE-FLOW RULE:
        How a shop PC is doing (when it last reached the cloud, changes waiting, OUT_OF_TOUCH / STUCK / SWITCH_REFUSED) is
        likewise defined once, in fn_shop_pc_health (0382), read by the owner's Shop PC card (get_local_server_status) and
        the admin app's table (admin_list_shop_pcs), so Fasolya's team and the owner never see two answers.
+    7. What no login calls has no login to check, and is granted to no login (REVOKE FROM PUBLIC): the nightly backup
+       workflow's report (admin_record_backup, 0383), run with the database owner's connection it copies through.
+       Why: an app or shop PC that could call it could say a backup was made when none was. Example: a fake report every
+       night would hide the missing copies of 16 to 19 December 2026.
+       A backup is missing when no copy was reported in the last 26 hours (admin_list_backups), one night plus the
+       workflow's own delay. Why 26 and not 24: GitHub may start the 00:17 run up to an hour late.
 
   DATABASE IS THE GATE RULE (owner's decision, 2026-11-23, STRICT — non-negotiable): the database is the real boss and
   the gate for everything; the apps and the local server program are only a front line and a backup.
