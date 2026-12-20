@@ -58,6 +58,9 @@
 .rail .linkIcon { width: 36px; height: 28px; border-radius: 9px; }
 .rail .indicator { background: transparent; }
 .railLabel { font-size: 12px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+/* collapsed by the person: icons only, as STRICT SCREEN RULES 3 says; the names under them made the rail look crowded
+   (owner, 2026-12-20). The name stays for screen readers */
+.iconsOnly .railLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .bottom { margin-top: auto; padding-top: 12px; display: grid; gap: 8px; }
 /* "Install app": a menu row like the pages', drawn as a button (it opens a window, not a page) */
 .installRow { inline-size: 100%; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; text-align: start; }

@@ -587,6 +587,9 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [admin_remove_push_subscription](rpc/admin_remove_push_subscription.sql) — (cloud) an admin turns them off on this device (0379)
 - [admin_add_month](rpc/admin_add_month.sql) — (cloud) an admin adds a paid month to a business that paid by hand, once per request key (SUBSCRIPTION RULE point 9, 0380)
 - [admin_reverse_month](rpc/admin_reverse_month.sql) — (cloud) an admin takes back the latest month an admin added (0380)
+- [fn_admin_businesses](rpc/fn_admin_businesses.sql) — (cloud) internal: the one definition of each business's status (paid, free, unpaid, closed) and activity (a Log row in 7 days) for the admin app (0381)
+- [admin_list_businesses](rpc/admin_list_businesses.sql) — (cloud) the admin app's table of businesses, by type and status, searched, sorted and paged (TABLE READ RULE, 0381)
+- [admin_business_counts](rpc/admin_business_counts.sql) — (cloud) the admin app's overview: businesses by status, active and signed up, in all and per type (0381)
 - [reject_local_server](rpc/reject_local_server.sql) — (cloud) the owner says no to the waiting PC; nothing else changes (SERVER APPROVAL RULE)
 - [request_mode_switch](rpc/request_mode_switch.sql) — (cloud) the owner asks to switch to hybrid or to cloud
 - [go_back_to_cloud](rpc/go_back_to_cloud.sql) — (cloud) the owner cancels a switch to hybrid in progress; the cloud id counters move past its ids first (0142)
@@ -1152,3 +1155,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0378_admin_tables](migrations/0378_admin_tables.sql) — cloud: the admin app's six tables (admin_user, admin_action, admin_backup_run, admin_alert, admin_alert_email, admin_push_subscription), RLS on and no right for any login (ADMIN TABLE RULE)
 - [0379_admin_login](migrations/0379_admin_login.sql) — cloud: the admin login (ADMIN LOGIN RULE): the first admin support@fasolya.com, fn_admin_login, and the admin functions for admins, alert addresses and devices
 - [0380_admin_months](migrations/0380_admin_months.sql) — cloud: admin_add_month and admin_reverse_month, a month paid by hand (SUBSCRIPTION RULE point 9)
+- [0381_admin_business_list](migrations/0381_admin_business_list.sql) — cloud: fn_admin_businesses, admin_list_businesses and admin_business_counts, the admin app's business list and overview

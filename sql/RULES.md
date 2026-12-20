@@ -409,6 +409,11 @@ WRITE-FLOW RULE:
        is always left. A switched-off admin's devices are forgotten. Added again, they sign in again with a new code.
     5. A change that is already so (the same admin or address added twice, switched off twice) answers "already" and
        saves nothing, so a "Try again" after a lost answer saves once without a request key (REQUEST KEY RULE).
+    6. What the admin app calls a business's status and activity is defined once, in fn_admin_businesses (0381), read by
+       both the list (admin_list_businesses, TABLE READ RULE) and the overview (admin_business_counts), so their numbers
+       always agree: closed; unpaid (subscribed_until empty or past, exactly what the cloud's write gate refuses); in its
+       free month; else paid. Active means a change saved in the last 7 days (a Log row) and not closed. Why the Log and
+       not logins: a login proves the app was opened, a Log row that work was saved.
 
   DATABASE IS THE GATE RULE (owner's decision, 2026-11-23, STRICT — non-negotiable): the database is the real boss and
   the gate for everything; the apps and the local server program are only a front line and a backup.

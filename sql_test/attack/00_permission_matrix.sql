@@ -75,6 +75,7 @@ INSERT INTO gate (fn, g) VALUES
   ('admin_sign_in','admin'), ('admin_list_admins','admin'), ('admin_add_admin','admin'), ('admin_disable_admin','admin'), ('admin_list_alert_emails','admin'),   -- 0379: no business login is an admin
   ('admin_add_alert_email','admin'), ('admin_remove_alert_email','admin'), ('admin_save_push_subscription','admin'), ('admin_remove_push_subscription','admin'),
   ('admin_add_month','admin'), ('admin_reverse_month','admin'),   -- 0380
+  ('admin_list_businesses','admin'), ('admin_business_counts','admin'),   -- 0381
   ('get_sync_checksum','server'), ('confirm_owner_pos_password','server'), ('list_print_jobs_cloud','server'), ('server_dns_name','server'), ('list_orphan_product_images','server'), ('save_push_subscription_server','server'), ('remove_push_subscription_server','server'), ('list_bill_requests','server'), ('mark_bill_requests_sent','server'), ('list_print_problems','any_staff'),
   ('list_bill_prints_cloud','server'), ('mark_bill_printed_cloud','server'), ('print_bill_again','any_staff'),   -- BILL PRINT RULE (0241)
   ('fn_rls_staff_business','rls'), ('fn_rls_staff_business_with','rls'), ('fn_rls_server_business','rls'),

@@ -181,7 +181,8 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
           aria-current={n.active ? "page" : undefined} title={compact ? n.label : undefined} onClick={(e) => go(e, n.href)}>
           {n.active && <m.span layoutId={`nav-active-${compact ? "rail" : "list"}`} className={styles.indicator}
             transition={{ duration: duration.base / 1000, ease: easing.inOut }} aria-hidden />}
-          {/* the narrow rail shows each page's name under its icon, so no icon has to be guessed */}
+          {/* the upright tablet's rail shows each page's name under its icon, so no icon has to be guessed; a menu the
+              person collapsed shows the icons only (the name stays for screen readers and as the hover title) */}
           <span className={styles.linkInside}>
             <span className={styles.linkIcon}><Icon icon={n.icon} /></span>
             {compact ? <span className={styles.railLabel}>{n.label}</span> : <span className={styles.linkLabel}>{n.label}</span>}
@@ -297,7 +298,7 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
   const move = { duration: duration.base / 1000, ease: easing.inOut };
   return (
     <div className={`${styles.shell} ${styles.fit}`}>
-      {!hidden && <m.aside layout transition={move} className={[styles.sidebar, rail && styles.rail].filter(Boolean).join(" ")}>
+      {!hidden && <m.aside layout transition={move} className={[styles.sidebar, rail && styles.rail, rail && !forced && styles.iconsOnly].filter(Boolean).join(" ")}>
         <m.div layout="position" transition={move} className={styles.sideInner}>
           <div className={styles.brand}>
             <MonogramBadge name={businessName} />
