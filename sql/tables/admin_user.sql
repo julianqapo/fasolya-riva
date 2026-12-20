@@ -11,25 +11,28 @@
 --                Why a table and not a claim in the login: a claim lives until the login expires; a row switched off here
 --                stops the admin at their next call. Example: a developer leaves; disabled_at is set and the admin app
 --                refuses them at once, though their login is still valid for an hour.
--- USED BY:       the admin app (to come): every admin function reads it; adding and switching off an admin writes it
---                (each also writes an admin_action row). Until those functions are built, no function reads or writes it.
+-- USED BY:       every admin function, through fn_admin_login (reads it); admin_sign_in (links the login the first
+--                time); admin_add_admin and admin_disable_admin (write it, each with an admin_action row); admin_list_admins.
+--                The first admin, support@fasolya.com, is written by migration 0379 (owner, 2026-12-20).
 -- RELATIONSHIPS: admin_user.id → admin_action.id_admin_user (one-to-many)
 --                admin_user.id → admin_alert_email.id_admin_user_added, id_admin_user_removed (one-to-many)
 --                admin_user.id → admin_push_subscription.id_admin_user (one-to-many)
 -- FIELDS:
 --   id            (bigint) row number
---   id_auth_user  (uuid) the admin's Supabase login (email code, like an owner's). No foreign key to auth.users, as
+--   id_auth_user  (uuid, NULL until the admin first signs in) the admin's Supabase login (email code, like an owner's),
+--                 linked by admin_sign_in when the email's code is entered (0379). No foreign key to auth.users, as
 --                 customer has none (CUSTOMER ID RULE): the test databases have no auth schema.
 --   email         (text) the admin's email, lower case, shown as "who did it" on admin_action
 --   created_at    (timestamptz) when the admin was added
 --   disabled_at   (timestamptz, NULL while the admin may sign in) when the admin was switched off
 -- TRIGGERS:      none
--- FUNCTIONS:     none yet (the admin app's functions, to come)
+-- FUNCTIONS:     rpc/fn_admin_login.sql (reads), rpc/admin_sign_in.sql (links id_auth_user), rpc/admin_add_admin.sql,
+--                rpc/admin_disable_admin.sql (write), rpc/admin_list_admins.sql (reads); admin_list_alert_emails (reads the email)
 -- RULES:
 --   ADMIN TABLE RULE (sql/RULES.md): an admin table's name starts with admin_, it is cloud only, and no login has any right
 --     on it (RLS on, no policy, no grant): only admin functions read or write it.
 --   No id_business: an admin belongs to Fasolya, not to a business (BUSINESS ISOLATION RULE, NO ID_BUSINESS list).
---   UNIQUE (id_auth_user) and UNIQUE (email): one row per person. Why: two rows for one login would let one stay on after
+--   UNIQUE (id_auth_user) and UNIQUE (email): one row per person (rows not signed in yet have no login: NULLs never clash). Why: two rows for one login would let one stay on after
 --     the other was switched off.
 --   CHECK email lower case, a real address shape, at most 254 characters. Why: the same address written "Ali@" and "ali@"
 --     would be two admins.
@@ -38,7 +41,7 @@
 
 CREATE TABLE public.admin_user (
   id            bigserial   NOT NULL,
-  id_auth_user  uuid        NOT NULL,
+  id_auth_user  uuid        NULL,
   email         text        NOT NULL,
   created_at    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   disabled_at   timestamptz NULL,

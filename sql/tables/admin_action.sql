@@ -12,8 +12,8 @@
 --                Why: a month added by hand writes the same business_subscription row a real payment writes; this is the
 --                only place that says it was an admin, and why. Example: Riva pays 15 USD in cash on 20 December; the
 --                admin adds her month with "paid 15 USD cash, receipt 41"; a year later the row still says who and why.
--- USED BY:       the admin app (to come): every admin function that changes something adds one row, in the same
---                transaction. Until those functions are built, no function writes it.
+-- USED BY:       every admin function that changes something adds one row, in the same transaction: admin_add_admin,
+--                admin_disable_admin, admin_add_alert_email, admin_remove_alert_email (0379); the months come next.
 -- RELATIONSHIPS: admin_user.id → admin_action.id_admin_user (one-to-many)
 --                business.id → admin_action.id_business (one-to-many; NULL for an action on no business)
 -- FIELDS:
@@ -26,7 +26,8 @@
 --   details        (jsonb object, at most 4,000 characters) what was changed, e.g. {"id_business_subscription": 88}
 --   created_at     (timestamptz)
 -- TRIGGERS:      trg_admin_action_immutable  BEFORE UPDATE OR DELETE → triggers/fn_raise_immutable.sql (APPEND_ONLY)
--- FUNCTIONS:     none yet (the admin app's functions, to come)
+-- FUNCTIONS:     rpc/admin_add_admin.sql, rpc/admin_disable_admin.sql, rpc/admin_add_alert_email.sql,
+--                rpc/admin_remove_alert_email.sql (insert)
 -- RULES:
 --   ADMIN TABLE RULE (sql/RULES.md): cloud only, no login has any right on it.
 --   id_business is NULL only for the actions on no business, and set for the two on a business's paid time (CHECK). Why:

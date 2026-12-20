@@ -219,7 +219,12 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('switch_step', 'p_step:server', NULL),
   ('download_rows', 'p_table:server p_offset:server p_after:server p_count:server', NULL),   -- the shop PC copies its business, table by table (0160)
   ('report_local_server', 'p_copied:server p_to_copy:server p_unsent:server p_photos_fetched:server p_photos_to_fetch:server p_photos_sent:server p_photos_to_send:server', NULL),   -- the shop PC's progress and queue (0164), its photos (0183)
-  ('report_server_version', 'p_version:server', NULL),   -- the version of our program the shop PC runs (0377)
+  ('report_server_version', 'p_version:server', NULL),
+  ('admin_sign_in', '', NULL), ('admin_list_admins', '', NULL), ('admin_list_alert_emails', '', NULL),   -- ADMIN LOGIN RULE (0379)
+  ('admin_add_admin', 'p_email:text p_reason:text', NULL), ('admin_disable_admin', 'p_id_admin_user:row p_reason:text', NULL),
+  ('admin_add_alert_email', 'p_email:text p_reason:text', NULL), ('admin_remove_alert_email', 'p_id_admin_alert_email:row p_reason:text', NULL),
+  ('admin_save_push_subscription', 'p_endpoint:device p_p256dh:device p_auth_secret:device p_language:choice', NULL),
+  ('admin_remove_push_subscription', 'p_endpoint:device', NULL),   -- the version of our program the shop PC runs (0377)
   ('report_period_sales', 'p_from:choice', NULL),   -- the period the person picked (0205)
   ('insight_forecast', 'p_sort:choice p_descending:choice p_language:choice p_offset:count', NULL),   -- Insights (0355), TABLE READ RULE
   ('insight_waste', 'p_from:choice p_sort:choice p_descending:choice p_language:choice p_offset:count', NULL),

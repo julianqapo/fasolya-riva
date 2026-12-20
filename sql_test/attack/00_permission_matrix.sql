@@ -71,7 +71,9 @@ INSERT INTO gate (fn, g) VALUES
   ('register_business','signup'),
   ('apply_sync_batch','sync'),
   ('push_system_errors','server'), ('set_pending_order_status','server'), ('read_bill_joins','server'), ('read_bill_debts','server'), ('list_bill_debts_server','server'), ('ask_debt_server','server'), ('remove_debt_request_server','server'), ('list_deleted_customers','server'),
-  ('switch_step','server'), ('mark_lines_printed_cloud','server'), ('get_sync_position','server'), ('download_rows','server'), ('report_local_server','server'), ('report_server_version','server'), ('get_sync_checksum','server'), ('confirm_owner_pos_password','server'), ('list_print_jobs_cloud','server'), ('server_dns_name','server'), ('list_orphan_product_images','server'), ('save_push_subscription_server','server'), ('remove_push_subscription_server','server'), ('list_bill_requests','server'), ('mark_bill_requests_sent','server'), ('list_print_problems','any_staff'),
+  ('switch_step','server'), ('mark_lines_printed_cloud','server'), ('get_sync_position','server'), ('download_rows','server'), ('report_local_server','server'), ('report_server_version','server'),
+  ('admin_sign_in','admin'), ('admin_list_admins','admin'), ('admin_add_admin','admin'), ('admin_disable_admin','admin'), ('admin_list_alert_emails','admin'),   -- 0379: no business login is an admin
+  ('admin_add_alert_email','admin'), ('admin_remove_alert_email','admin'), ('admin_save_push_subscription','admin'), ('admin_remove_push_subscription','admin'), ('get_sync_checksum','server'), ('confirm_owner_pos_password','server'), ('list_print_jobs_cloud','server'), ('server_dns_name','server'), ('list_orphan_product_images','server'), ('save_push_subscription_server','server'), ('remove_push_subscription_server','server'), ('list_bill_requests','server'), ('mark_bill_requests_sent','server'), ('list_print_problems','any_staff'),
   ('list_bill_prints_cloud','server'), ('mark_bill_printed_cloud','server'), ('print_bill_again','any_staff'),   -- BILL PRINT RULE (0241)
   ('fn_rls_staff_business','rls'), ('fn_rls_staff_business_with','rls'), ('fn_rls_server_business','rls'),
   ('fn_rls_customer_since','rls'), ('fn_rls_customer_order_current','rls');
@@ -122,6 +124,7 @@ SELECT w.w, g.fn, g.g,
          WHEN g.g = 'public' THEN CASE WHEN w.w IN ('anon', 'customer', 'owner_email') THEN 'pass' ELSE 'NO_PERMISSION' END
          WHEN w.w = 'anon' THEN '42501'
          WHEN g.g = 'rls' THEN 'pass'
+         WHEN g.g = 'admin' THEN 'NO_PERMISSION'   -- ADMIN LOGIN RULE (0379): an admin is an admin_user row, never a business's login
          WHEN g.g = 'email_proof' THEN 'NOT_FOUND'   -- none of these logins read the new inbox (OWNER EMAIL CHANGE RULE)
          WHEN w.w IN ('suspended', 'removed') AND g.g NOT IN ('customer', 'signup', 'sync', 'server') THEN 'STAFF_INACTIVE'
          -- ONE LOGIN TWO APPS RULE (0079): the owner's email login is also a customer; POS staff logins and the shop PC are not

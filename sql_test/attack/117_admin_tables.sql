@@ -45,7 +45,7 @@ SELECT atk.refused(r, format(q, t.name), '42501', 'AD04 refused: ' || k || ' on 
                ('change', 'UPDATE public.%I SET id = id'), ('delete', 'DELETE FROM public.%I')) w(k, q);
 
 -- rows for the table rules below, written as the migration login, past every function (none exists yet)
-INSERT INTO public.admin_user (id, id_auth_user, email) VALUES (1, 'aaaaaaaa-0000-4000-8000-000000000001', 'admin@fasolya.test');
+INSERT INTO public.admin_user (id, id_auth_user, email) VALUES (1000, 'aaaaaaaa-0000-4000-8000-000000000001', 'admin@fasolya.test');
 
 -- AD05 admin_user refuses a bad row
 SELECT throws_ok($$INSERT INTO public.admin_user (id_auth_user, email) VALUES (gen_random_uuid(), 'Admin@Fasolya.test')$$, '23514', NULL, 'AD05 upper-case email');
@@ -53,22 +53,23 @@ SELECT throws_ok($$INSERT INTO public.admin_user (id_auth_user, email) VALUES (g
 SELECT throws_ok($$INSERT INTO public.admin_user (id_auth_user, email) VALUES (gen_random_uuid(), repeat('a', 250) || '@x.io')$$, '23514', NULL, 'AD05 email too long');
 SELECT throws_ok($$INSERT INTO public.admin_user (id_auth_user, email) VALUES (gen_random_uuid(), 'admin@fasolya.test')$$, '23505', NULL, 'AD05 the same email twice');
 SELECT throws_ok($$INSERT INTO public.admin_user (id_auth_user, email) VALUES ('aaaaaaaa-0000-4000-8000-000000000001', 'two@fasolya.test')$$, '23505', NULL, 'AD05 the same login twice');
-SELECT throws_ok($$UPDATE public.admin_user SET disabled_at = created_at - interval '1 day' WHERE id = 1$$, '23514', NULL, 'AD05 switched off before it was added');
+SELECT lives_ok($$INSERT INTO public.admin_user (email) VALUES ('new@fasolya.test'), ('new2@fasolya.test')$$, 'AD05 admins not signed in yet have no login (0379), and do not clash');
+SELECT throws_ok($$UPDATE public.admin_user SET disabled_at = created_at - interval '1 day' WHERE id = 1000$$, '23514', NULL, 'AD05 switched off before it was added');
 
 -- AD06 admin_action: a month needs its business, other actions none; a reason; only added, never changed or deleted
 SELECT lives_ok($$INSERT INTO public.admin_action (id_admin_user, id_business, action, reason, details)
-                  VALUES (1, 901, 'add_month', 'paid 15 USD cash, receipt 41', '{"id_business_subscription": 1}')$$, 'AD06 a month added by hand, with its reason');
-SELECT throws_ok($$INSERT INTO public.admin_action (id_admin_user, action, reason) VALUES (1, 'add_month', 'paid in cash')$$, '23514', NULL, 'AD06 a month for no business');
-SELECT throws_ok($$INSERT INTO public.admin_action (id_admin_user, id_business, action, reason) VALUES (1, 901, 'add_alert_email', 'dev email')$$, '23514', NULL, 'AD06 an alert email "for a business"');
-SELECT throws_ok($$INSERT INTO public.admin_action (id_admin_user, id_business, action, reason) VALUES (1, 901, 'delete_business', 'why not')$$, '23514', NULL, 'AD06 an action that does not exist');
-SELECT throws_ok($$INSERT INTO public.admin_action (id_admin_user, id_business, action, reason) VALUES (1, 901, 'add_month', '  ')$$, '23514', NULL, 'AD06 no reason');
-SELECT throws_ok($$INSERT INTO public.admin_action (id_admin_user, id_business, action, reason) VALUES (1, 901, 'add_month', repeat('x', 501))$$, '23514', NULL, 'AD06 a reason too long');
-SELECT throws_ok($$INSERT INTO public.admin_action (id_admin_user, id_business, action, reason, details) VALUES (1, 901, 'add_month', 'cash', '[1]')$$, '23514', NULL, 'AD06 details not an object');
+                  VALUES (1000, 901, 'add_month', 'paid 15 USD cash, receipt 41', '{"id_business_subscription": 1}')$$, 'AD06 a month added by hand, with its reason');
+SELECT throws_ok($$INSERT INTO public.admin_action (id_admin_user, action, reason) VALUES (1000, 'add_month', 'paid in cash')$$, '23514', NULL, 'AD06 a month for no business');
+SELECT throws_ok($$INSERT INTO public.admin_action (id_admin_user, id_business, action, reason) VALUES (1000, 901, 'add_alert_email', 'dev email')$$, '23514', NULL, 'AD06 an alert email "for a business"');
+SELECT throws_ok($$INSERT INTO public.admin_action (id_admin_user, id_business, action, reason) VALUES (1000, 901, 'delete_business', 'why not')$$, '23514', NULL, 'AD06 an action that does not exist');
+SELECT throws_ok($$INSERT INTO public.admin_action (id_admin_user, id_business, action, reason) VALUES (1000, 901, 'add_month', '  ')$$, '23514', NULL, 'AD06 no reason');
+SELECT throws_ok($$INSERT INTO public.admin_action (id_admin_user, id_business, action, reason) VALUES (1000, 901, 'add_month', repeat('x', 501))$$, '23514', NULL, 'AD06 a reason too long');
+SELECT throws_ok($$INSERT INTO public.admin_action (id_admin_user, id_business, action, reason, details) VALUES (1000, 901, 'add_month', 'cash', '[1]')$$, '23514', NULL, 'AD06 details not an object');
 SELECT throws_ok($$INSERT INTO public.admin_action (id_admin_user, id_business, action, reason) VALUES (99, 901, 'add_month', 'cash')$$, '23503', NULL, 'AD06 an admin who does not exist');
-SELECT throws_ok($$INSERT INTO public.admin_action (id_admin_user, id_business, action, reason) VALUES (1, 999999, 'add_month', 'cash')$$, '23503', NULL, 'AD06 a business that does not exist');
-SELECT throws_ok($$UPDATE public.admin_action SET reason = 'it was a gift' WHERE id_admin_user = 1$$, '23514', NULL, 'AD06 the record cannot be changed (APPEND_ONLY)');
-SELECT throws_ok($$DELETE FROM public.admin_action WHERE id_admin_user = 1$$, '23514', NULL, 'AD06 the record cannot be deleted (APPEND_ONLY)');
-SELECT throws_ok($$DELETE FROM public.admin_user WHERE id = 1$$, '23503', NULL, 'AD06 an admin with a record cannot be deleted, only switched off');
+SELECT throws_ok($$INSERT INTO public.admin_action (id_admin_user, id_business, action, reason) VALUES (1000, 999999, 'add_month', 'cash')$$, '23503', NULL, 'AD06 a business that does not exist');
+SELECT throws_ok($$UPDATE public.admin_action SET reason = 'it was a gift' WHERE id_admin_user = 1000$$, '23514', NULL, 'AD06 the record cannot be changed (APPEND_ONLY)');
+SELECT throws_ok($$DELETE FROM public.admin_action WHERE id_admin_user = 1000$$, '23514', NULL, 'AD06 the record cannot be deleted (APPEND_ONLY)');
+SELECT throws_ok($$DELETE FROM public.admin_user WHERE id = 1000$$, '23503', NULL, 'AD06 an admin with a record cannot be deleted, only switched off');
 
 -- AD07 admin_backup_run
 SELECT lives_ok($$INSERT INTO public.admin_backup_run (name, file_name, size_bytes) VALUES ('dev', 'fasolya-dev-2026-12-20T0459Z.dump.gpg', 5371103)$$, 'AD07 a night''s copy');
@@ -93,22 +94,22 @@ SELECT throws_ok($$INSERT INTO public.admin_alert (kind, id_business, first_at, 
 SELECT throws_ok($$INSERT INTO public.admin_alert (kind, id_business) VALUES ('sync_stuck', 999999)$$, '23503', NULL, 'AD08 a business that does not exist');
 
 -- AD09 admin_alert_email: as many addresses as wanted, each once while it gets the emails, removed with who removed it
-SELECT lives_ok($$INSERT INTO public.admin_alert_email (email, id_admin_user_added) VALUES ('dev1@fasolya.test', 1), ('dev2@fasolya.test', 1), ('ops@example.test', 1)$$,
+SELECT lives_ok($$INSERT INTO public.admin_alert_email (email, id_admin_user_added) VALUES ('dev1@fasolya.test', 1000), ('dev2@fasolya.test', 1000), ('ops@example.test', 1000)$$,
   'AD09 three addresses, one of them not an admin');
-SELECT throws_ok($$INSERT INTO public.admin_alert_email (email, id_admin_user_added) VALUES ('dev1@fasolya.test', 1)$$, '23505', NULL, 'AD09 the same address twice');
-SELECT throws_ok($$INSERT INTO public.admin_alert_email (email, id_admin_user_added) VALUES ('Dev3@fasolya.test', 1)$$, '23514', NULL, 'AD09 upper case');
-SELECT throws_ok($$INSERT INTO public.admin_alert_email (email, id_admin_user_added) VALUES ('dev3 @fasolya', 1)$$, '23514', NULL, 'AD09 not an address');
+SELECT throws_ok($$INSERT INTO public.admin_alert_email (email, id_admin_user_added) VALUES ('dev1@fasolya.test', 1000)$$, '23505', NULL, 'AD09 the same address twice');
+SELECT throws_ok($$INSERT INTO public.admin_alert_email (email, id_admin_user_added) VALUES ('Dev3@fasolya.test', 1000)$$, '23514', NULL, 'AD09 upper case');
+SELECT throws_ok($$INSERT INTO public.admin_alert_email (email, id_admin_user_added) VALUES ('dev3 @fasolya', 1000)$$, '23514', NULL, 'AD09 not an address');
 SELECT throws_ok($$UPDATE public.admin_alert_email SET removed_at = now() WHERE email = 'dev1@fasolya.test'$$, '23514', NULL, 'AD09 removed by nobody');
-SELECT throws_ok($$UPDATE public.admin_alert_email SET removed_at = added_at - interval '1 day', id_admin_user_removed = 1 WHERE email = 'dev1@fasolya.test'$$, '23514', NULL, 'AD09 removed before it was added');
-SELECT lives_ok($$UPDATE public.admin_alert_email SET removed_at = now(), id_admin_user_removed = 1 WHERE email = 'dev1@fasolya.test'$$, 'AD09 removed');
-SELECT lives_ok($$INSERT INTO public.admin_alert_email (email, id_admin_user_added) VALUES ('dev1@fasolya.test', 1)$$, 'AD09 a removed address may be added again');
+SELECT throws_ok($$UPDATE public.admin_alert_email SET removed_at = added_at - interval '1 day', id_admin_user_removed = 1000 WHERE email = 'dev1@fasolya.test'$$, '23514', NULL, 'AD09 removed before it was added');
+SELECT lives_ok($$UPDATE public.admin_alert_email SET removed_at = now(), id_admin_user_removed = 1000 WHERE email = 'dev1@fasolya.test'$$, 'AD09 removed');
+SELECT lives_ok($$INSERT INTO public.admin_alert_email (email, id_admin_user_added) VALUES ('dev1@fasolya.test', 1000)$$, 'AD09 a removed address may be added again');
 SELECT throws_ok($$INSERT INTO public.admin_alert_email (email, id_admin_user_added) VALUES ('x@fasolya.test', 99)$$, '23503', NULL, 'AD09 added by an admin who does not exist');
 
 -- AD10 admin_push_subscription
-SELECT lives_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (1, 'https://push.test/a', 'k', 's', 'en')$$, 'AD10 a device');
-SELECT throws_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (1, 'https://push.test/a', 'k', 's', 'ar')$$, '23505', NULL, 'AD10 the same device twice');
-SELECT throws_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (1, 'https://push.test/b', 'k', 's', 'fr')$$, '23514', NULL, 'AD10 a language the app does not have');
-SELECT throws_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (1, repeat('x', 2001), 'k', 's', 'en')$$, '23514', NULL, 'AD10 an address too long');
+SELECT lives_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (1000, 'https://push.test/a', 'k', 's', 'en')$$, 'AD10 a device');
+SELECT throws_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (1000, 'https://push.test/a', 'k', 's', 'ar')$$, '23505', NULL, 'AD10 the same device twice');
+SELECT throws_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (1000, 'https://push.test/b', 'k', 's', 'fr')$$, '23514', NULL, 'AD10 a language the app does not have');
+SELECT throws_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (1000, repeat('x', 2001), 'k', 's', 'en')$$, '23514', NULL, 'AD10 an address too long');
 SELECT throws_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (99, 'https://push.test/c', 'k', 's', 'en')$$, '23503', NULL, 'AD10 an admin who does not exist');
 
 -- SV01 the active shop PC reports its version in cloud mode (a printer PC), and the cloud keeps it with the time

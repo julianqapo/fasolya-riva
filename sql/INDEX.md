@@ -574,6 +574,17 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [download_rows](rpc/download_rows.sql) — (cloud) the active shop PC copies its business page by page while the cloud is frozen, the staff's password hashes too, and learns first how many rows will come (LOCAL START RULE)
 - [report_local_server](rpc/report_local_server.sql) — (cloud) the active shop PC reports its copy's progress, its changes waiting and its photos fetched and sent (0183), for the owner's Shop PC card
 - [report_server_version](rpc/report_server_version.sql) — (cloud) the active shop PC, in both modes, says which version of our program it runs, for the admin app (0377)
+- [fn_admin_login](rpc/fn_admin_login.sql) — (cloud) internal: every admin function's first line: an admin not switched off, signed in with an email code; a change needs a code from the last 10 minutes and takes the admin lock (ADMIN LOGIN RULE, 0379)
+- [fn_admin_text_ok](rpc/fn_admin_text_ok.sql) — (cloud) internal: the one check of an admin's typed email and reason (0379)
+- [admin_sign_in](rpc/admin_sign_in.sql) — (cloud) the admin app after the email code: links the login to its admin the first time (0379)
+- [admin_list_admins](rpc/admin_list_admins.sql) — (cloud) the admins, switched off and not signed in yet included (0379)
+- [admin_add_admin](rpc/admin_add_admin.sql) — (cloud) an admin adds an admin by email, or switches one back on (0379)
+- [admin_disable_admin](rpc/admin_disable_admin.sql) — (cloud) an admin switches another off, never themself; their devices are forgotten (0379)
+- [admin_list_alert_emails](rpc/admin_list_alert_emails.sql) — (cloud) the addresses that get the alert emails (0379)
+- [admin_add_alert_email](rpc/admin_add_alert_email.sql) — (cloud) adds an address to the alert emails (0379)
+- [admin_remove_alert_email](rpc/admin_remove_alert_email.sql) — (cloud) stops the alert emails to an address, keeping who and when (0379)
+- [admin_save_push_subscription](rpc/admin_save_push_subscription.sql) — (cloud) an admin turns alert notifications on for this device (0379)
+- [admin_remove_push_subscription](rpc/admin_remove_push_subscription.sql) — (cloud) an admin turns them off on this device (0379)
 - [reject_local_server](rpc/reject_local_server.sql) — (cloud) the owner says no to the waiting PC; nothing else changes (SERVER APPROVAL RULE)
 - [request_mode_switch](rpc/request_mode_switch.sql) — (cloud) the owner asks to switch to hybrid or to cloud
 - [go_back_to_cloud](rpc/go_back_to_cloud.sql) — (cloud) the owner cancels a switch to hybrid in progress; the cloud id counters move past its ids first (0142)
@@ -1137,3 +1148,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0376_shop_pc_version_fields](migrations/0376_shop_pc_version_fields.sql) — both: business_sync.server_version and server_version_at, the version the active shop PC runs (only the cloud copy uses them)
 - [0377_report_server_version](migrations/0377_report_server_version.sql) — cloud: report_server_version, the active shop PC reports its version in both modes
 - [0378_admin_tables](migrations/0378_admin_tables.sql) — cloud: the admin app's six tables (admin_user, admin_action, admin_backup_run, admin_alert, admin_alert_email, admin_push_subscription), RLS on and no right for any login (ADMIN TABLE RULE)
+- [0379_admin_login](migrations/0379_admin_login.sql) — cloud: the admin login (ADMIN LOGIN RULE): the first admin support@fasolya.com, fn_admin_login, and the admin functions for admins, alert addresses and devices

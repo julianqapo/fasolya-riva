@@ -382,8 +382,8 @@ WRITE-FLOW RULE:
        table with a column pointing to an admin (id_admin_user...) is an admin table and is named so.
     2. Cloud only (WHERE EACH TABLE EXISTS, group 3): the admin app talks only to the cloud, and a shop PC has no admin.
     3. No login has any right on them: RLS on, no policy, no grant, and none for the sync account either (0378 takes back
-       the rights it gets on every new table). Only admin functions read or write them, each
-       checking the login against admin_user first (not disabled), as staff functions check their login.
+       the rights it gets on every new table). Only admin functions read or write them, each starting with fn_admin_login
+       (ADMIN LOGIN RULE, below), as staff functions start with fn_staff_login.
     4. Every change an admin makes leaves an admin_action row in the same transaction, with the admin's reason.
     Why the name: the owner tells the admin's tables apart from the businesses' at a glance, and none is mixed with them.
     Example: admin_alert_email sits with the other admin_ tables in every list, never between business_location and
@@ -391,6 +391,24 @@ WRITE-FLOW RULE:
     How it is checked: scripts/check-consistency.py refuses a table pointing to an admin whose name does not start
     with admin_, and an admin_ table that is not cloud only; sql_test/attack/117_admin_tables.sql checks every admin_
     table of the database for RLS, no policy and no right for any login.
+
+  ADMIN LOGIN RULE (owner's decision, 2026-12-20, STRICT): who may use the admin app, and how.
+    1. An admin is a row of admin_user not switched off (disabled_at NULL), linked to one Supabase login. The admin signs
+       in with a 6-digit code sent to the email, as an owner does (EMAIL CODE LOGIN RULE); a password login made through
+       Supabase's own sign-up counts for nothing (EMAIL_LOGIN_NEEDED). POS, shop PC and customer logins are never admins.
+    2. The first admin is support@fasolya.com, written by migration 0379 with no login yet; every other admin is added by
+       an admin (admin_add_admin). The first sign-in with that email's code links the login to the row (admin_sign_in).
+       Why: a row cannot be typed in by hand (SQL FIRST RULE), and only the code proves the person reads that mailbox.
+       Why the company mailbox: no personal email in the repo, and whoever runs Fasolya's mailbox can always get in.
+    3. Every admin function starts with fn_admin_login. Reading needs the email login. A change (a month, an admin, an
+       alert address) needs that code typed in the last 10 minutes (ADMIN_CODE_NEEDED), and takes the admin lock, so admin
+       changes run one after another. Why 10 minutes, where an owner has none (OWNER REAUTH RULE): an admin login reaches
+       every business. Example: an admin's laptop left open in a café; whoever sits down can read, but cannot add a month
+       without a new code from the admin's mailbox.
+    4. An admin is never deleted, only switched off (admin_disable_admin), and never by themself (ADMIN_SELF), so one admin
+       is always left. A switched-off admin's devices are forgotten. Added again, they sign in again with a new code.
+    5. A change that is already so (the same admin or address added twice, switched off twice) answers "already" and
+       saves nothing, so a "Try again" after a lost answer saves once without a request key (REQUEST KEY RULE).
 
   DATABASE IS THE GATE RULE (owner's decision, 2026-11-23, STRICT — non-negotiable): the database is the real boss and
   the gate for everything; the apps and the local server program are only a front line and a backup.
@@ -781,7 +799,9 @@ WRITE-FLOW RULE:
     This order is the order the existing triggers take them in: a debt payment locks the bill,
     then the customer; a sale locks the bill, then the product, then its batches, then reads the price; a return to supplier locks the product, then the batch, then the invoice; every total ends
     with the summary rows. A new function or trigger must fit into it.
-    Four locks outside that chain, which cannot form a circle with it:
+    Five locks outside that chain, which cannot form a circle with it:
+      - the admin lock (cloud only, ADMIN LOGIN RULE): pg_advisory_xact_lock(3, 0), its own key space, taken first by
+        every admin change (fn_admin_login(true)) and before any business lock it may take after it; nothing else takes it.
       - the Business row (BASE CURRENCY LOCK): money inserts take it FOR KEY SHARE; only a
         base-currency change takes it FOR UPDATE, and that change takes no other lock.
       - the exchange_rate row (EXCHANGE RATE RULE): money inserts read it FOR SHARE through
@@ -4011,8 +4031,9 @@ ERROR LAYERS RULE (closed decision):
                                taps "Try again" two days later.
         staff_push_subscription, customer_push_subscription, admin_push_subscription
                                when the person turns push off, or the push service says the
-                               address no longer exists. Why safe: it only says where to send a
-                               notification.
+                               address no longer exists; an admin's, also when the admin is
+                               switched off (admin_disable_admin). Why safe: it only says where to
+                               send a notification.
         push_outbox            rows sent (or never sendable) more than 7 days ago, by the hourly
                                job (PUSH RULE). Why safe: a sent notification is history nobody
                                reads, and the queue stays short.
