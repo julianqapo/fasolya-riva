@@ -17,10 +17,11 @@ import { TYPE } from "../../business-types/current.ts";
 import { nextPage } from "./login.next.ts";
 import { onShopPc } from "../local-address.ts";
 import { CURRENCIES, slugOk, suggestSlug } from "./login.business.ts";
+import { timeField } from "@fasolya/services/zone";
 
 const KNOWN = ["CODE_TOO_SOON", "EMAIL_LIMIT", "SIGNUPS_CLOSED", "INVALID_VALUE", "WRONG_CODE", "LOGIN_BLOCKED", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED", "CLOUD_ONLY", "TIMEOUT",
   "FIELDS_REQUIRED", "CODE_REQUIRED", "WRONG_LOGIN", "BUSINESS_CLOSED", "STAFF_INACTIVE", "LOGIN_UNAVAILABLE", "STAFF_FIELDS_REQUIRED",
-  "SLUG_TAKEN", "EMAIL_TAKEN", "EMAIL_NOT_VERIFIED", "NAME_REQUIRED", "SLUG_INVALID", "CURRENCY_REQUIRED"];
+  "SLUG_TAKEN", "EMAIL_TAKEN", "EMAIL_NOT_VERIFIED", "NAME_REQUIRED", "SLUG_INVALID", "CURRENCY_REQUIRED", "ZONE_NOT_CONFIRMED"];
 /** The message for a code. On a shop PC (`atPc`) the staff login has no link name, so its two messages do not name one. */
 export const loginErrorKey = (code: string, atPc = false) =>
   (KNOWN.includes(code) ? `error.${code}${atPc && (code === "WRONG_LOGIN" || code === "STAFF_FIELDS_REQUIRED") ? "_PC" : ""}` : "error.UNKNOWN");
@@ -48,7 +49,12 @@ export function useLogin() {
   const [bizSlug, setBizSlugValue] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [currency, setCurrency] = useState("");   // never chosen for the owner (BASE CURRENCY IS A REQUIRED SIGN-UP STEP)
-  const [timezone, setTimezone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Baghdad");
+  // the time zone is suggested (the device's own) and confirmed in a window on "Create my business", since it never changes
+  // after sign-up (owner, 2026-12-20: a window, since the warning on the page made the step taller than the screen)
+  const [timezone, setTimezoneValue] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Baghdad");
+  const [zoneConfirmed, setZoneConfirmed] = useState(false);
+  const [confirming, setConfirming] = useState(false);   // the time zone window is open
+  const [now, setNow] = useState(() => new Date());   // the clock shown with the zone, so the owner compares it with theirs
   const [email, setEmail] = useState("");
   const [code, setCodeValue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -63,6 +69,12 @@ export function useLogin() {
   useEffect(() => {
     void auth.pendingOwner().then((p) => { if (p) { setMode("owner"); setEmail(p.email); setStep("business"); } }, () => {});
   }, [auth]);   // once, when the page opens
+  // the zone's clock follows the minute while the business step is open
+  useEffect(() => {
+    if (step !== "business") return;
+    const h = setInterval(() => setNow(new Date()), 15_000);
+    return () => clearInterval(h);
+  }, [step]);
   // the minute before the code can be sent again counts down by itself
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -123,14 +135,31 @@ export function useLogin() {
     if (!slugOk(bizSlug)) { setError(loginErrorKey("SLUG_INVALID")); return; }
     const c = CURRENCIES.find((x) => x.code === currency);
     if (!c) { setError(loginErrorKey("CURRENCY_REQUIRED")); return; }
+    setError(null);
+    setZoneConfirmed(false);   // ticked again each time the window opens: it confirms the zone as it is now
+    setConfirming(true);
+  }, [bizName, bizSlug, currency]);
+
+  // the window's Create: only with the tick; a refusal closes the window, so its message shows on the page beside the
+  // field to correct (a link name taken, the email already used), and what was typed stays
+  const confirmCreate = useCallback(() => {
+    const c = CURRENCIES.find((x) => x.code === currency);
+    if (!c) return;
+    if (!zoneConfirmed) { setError(loginErrorKey("ZONE_NOT_CONFIRMED")); return; }
     void run(async () => {
-      await auth.registerBusiness({ name: bizName, slug: bizSlug, timezone, currency: { code: c.code, symbol: c.symbol } });
+      try { await auth.registerBusiness({ name: bizName, slug: bizSlug, timezone, currency: { code: c.code, symbol: c.symbol } }); }
+      catch (err) { setConfirming(false); throw err; }
       go();
     });
-  }, [auth, bizName, bizSlug, currency, timezone, run, go]);
+  }, [auth, bizName, bizSlug, currency, timezone, zoneConfirmed, run, go]);
 
   return {
-    bizName, bizSlug, currency, timezone, setCurrency, setTimezone, createBusiness, slugValid: slugOk(bizSlug),
+    bizName, bizSlug, currency, timezone, setCurrency, createBusiness, slugValid: slugOk(bizSlug),
+    setTimezone: setTimezoneValue,
+    zoneConfirmed, setZoneConfirmed: (v: boolean) => { setZoneConfirmed(v); setError(null); },
+    confirming, confirmCreate, closeConfirm: () => { if (!sending.current) { setConfirming(false); setError(null); } },
+    /** "10:36": the clock in a zone now, beside its city, so the owner compares it with their own */
+    zoneTime: (tz: string) => timeField(now, tz),
     setBizName: (v: string) => { setBizNameValue(v); if (!slugEdited) setBizSlugValue(suggestSlug(v)); },
     setBizSlug: (v: string) => { setSlugEdited(true); setBizSlugValue(v.toLowerCase().replace(/\s+/g, "-")); },
     // leave sign-up: log out of this email and start again with another

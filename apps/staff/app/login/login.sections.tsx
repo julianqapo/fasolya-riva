@@ -1,12 +1,14 @@
 // apps/staff/app/login/login.sections.tsx — the login page's parts, the same in every layout; each view arranges them.
 // Props in, callbacks out; no data access.
 import { m } from "motion/react";
-import { Eye, EyeOff, MailCheck, TriangleAlert, Coins, ArrowLeftRight, Lock, RotateCcw, CircleCheck, ChevronDown } from "lucide-react";
+import { Eye, EyeOff, MailCheck, TriangleAlert, Coins, ArrowLeftRight, Lock, RotateCcw, CircleCheck, ChevronDown, Clock } from "lucide-react";
 import { AppLogo } from "@fasolya/ui/components/AppLogo";
 import { Button } from "@fasolya/ui/components/Button";
+import { Checkbox } from "@fasolya/ui/components/Checkbox";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
+import { Modal } from "@fasolya/ui/components/Modal";
 import { Reveal, SmoothHeight } from "@fasolya/ui/components/Reveal";
 import { Select } from "@fasolya/ui/components/Select";
 import { useStored } from "@fasolya/ui/stored";
@@ -162,7 +164,9 @@ function OwnerForm({ t, s, touch, rtl, compact }: { t: T; s: LoginState; touch: 
 
 /** A new owner's last step (BUSINESS REGISTRATION RULE): the business's name, its link name (suggested from the name),
  *  the base currency (never chosen for them; "Create my business" stays off until they choose, with the reason shown:
- *  BASE CURRENCY IS A REQUIRED SIGN-UP STEP) and the time zone (the device's own). The business type is this address. */
+ *  BASE CURRENCY IS A REQUIRED SIGN-UP STEP) and the time zone (the device's own, suggested, each city with its clock
+ *  now): it never changes after sign-up, so "Create my business" first opens a window where the owner ticks that they
+ *  checked it (owner, 2026-12-20). The business type is this address. */
 function BusinessStep({ t, s, touch, rtl, compact }: { t: T; s: LoginState; touch: boolean; rtl: boolean; compact: boolean }) {
   const zones = [...new Set([s.timezone, ...TIME_ZONES])];
   return (
@@ -182,16 +186,41 @@ function BusinessStep({ t, s, touch, rtl, compact }: { t: T; s: LoginState; touc
             onChange={(e) => s.setCurrency(e.target.value)}
             options={CURRENCIES.map((c) => ({ value: c.code, label: `${c.code} · ${t(`currency.${c.code}`)}` }))} />
           <Select label={t("business.timezone")} touch={touch} value={s.timezone} onChange={(e) => s.setTimezone(e.target.value)}
-            options={zones.map((z) => ({ value: z, label: zoneCity(z) }))} />
+            options={zones.map((z) => ({ value: z, label: `${zoneCity(z)} · ${s.zoneTime(z)}` }))} />
         </div>
       </div>
       <CurrencyWhy t={t} collapsible={compact} />
       <div className={styles.finish}>
-        <Problem t={t} error={s.error} />
+        <Problem t={t} error={s.confirming ? null : s.error} />
         <Button type="submit" variant="primary" touch className={styles.submit} loading={s.busy} disabled={!s.currency}
           data-help="create-business">{t("business.create")}</Button>
       </div>
+      <ZoneConfirm t={t} s={s} touch={touch} />
     </m.form>
+  );
+}
+
+/** "Create my business" first opens this window: the time zone with its clock, that it can never be changed, and the
+ *  tick that must be ticked before Create (owner, 2026-12-20). Its steps are in the page's help (help={null}). */
+function ZoneConfirm({ t, s, touch }: { t: T; s: LoginState; touch: boolean }) {
+  const city = zoneCity(s.timezone);
+  return (
+    <Modal open={s.confirming} onClose={s.closeConfirm} help={null} icon={Clock} title={t("zone.title")} context={t("business.title")}
+      closeLabel={t("close")}
+      footer={<>
+        <Button type="button" data-help="obvious" onClick={s.closeConfirm} disabled={s.busy}>{t("zone.back")}</Button>
+        <Button type="button" variant="primary" data-help="zone-create" loading={s.busy} disabled={!s.zoneConfirmed}
+          onClick={s.confirmCreate}>{t("business.create")}</Button>
+      </>}>
+      <div className={styles.zone}>
+        <p className={styles.zoneNow}><span>{city}</span><span className="numeric">{s.zoneTime(s.timezone)}</span></p>
+        <p className={styles.zoneLock}><Icon icon={Lock} size={18} />{t("zone.never")}</p>
+        <p className={styles.zoneWhy}>{t("zone.why")}</p>
+        <Checkbox touch={touch} data-help="zone-confirm" checked={s.zoneConfirmed} onChange={s.setZoneConfirmed}
+          label={t("zone.confirm", { city, time: s.zoneTime(s.timezone) })} />
+        <Problem t={t} error={s.confirming ? s.error : null} />
+      </div>
+    </Modal>
   );
 }
 

@@ -11,6 +11,8 @@ const marks: HelpMark[] = [
   { id: "show-password" },
   { id: "create-business" },
   { id: "currency-why" },
+  { id: "zone-confirm" },
+  { id: "zone-create" },
   { id: "leave-sign-up" },
   { id: "send-code" },
   { id: "log-in" },
@@ -28,5 +30,5 @@ export const loginHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("owner", 3), q("staff", 3, true), q("create", 3, true)],
+  questions: [q("owner", 3), q("staff", 3, true), q("create", 4, true)],
 };

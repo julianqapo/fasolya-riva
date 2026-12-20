@@ -2470,6 +2470,12 @@ so a forged or local one can do nothing more.
      row.
   If any step fails, nothing is saved: no business, no staff, no counter, no business_sync,
   no currency, no business_summary.
+  THE TIME ZONE IS CONFIRMED (owner, 2026-12-20): p_timezone is saved in Business.timezone and no function changes it
+  later, so the sign-up step suggests the device's own zone, shows its city and its clock now, says it can never be
+  changed, and "Create my business" opens a window where the owner ticks that they checked it (docs/staff/login/README.md).
+  The tick is the screen's only: the database cannot know a person read a line; it still refuses a zone that does not
+  exist. Why: a wrong zone puts every time and every "today" hours off. Example: Riva Test was made on Baghdad while its
+  owner works in Toronto, and the Dashboard read 18:36 at 10:36.
   A duplicate email is refused by UNIQUE (email) above; the app shows "this email is already
   registered".
   BASE CURRENCY IS A REQUIRED SIGN-UP STEP (closed decision): the sign-up page has a step

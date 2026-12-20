@@ -98,6 +98,16 @@
 .whyChoose { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 12px 12px; border-radius: 12px;
   background: var(--accent-primary-tint); color: var(--accent-primary-text); font-size: 14px; font-weight: 600; line-height: 1.45; }
 .whyChoose > svg { flex: none; margin-top: 1px; }
+/* the time zone window (owner, 2026-12-20): the city and its clock, then that it never changes in the highlight colour
+   (never the accent, which means "press here"), its reason, and the tick box Create waits for; 12px apart (rule 25) */
+.zone { display: grid; gap: 12px; }
+.zoneNow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0; padding: 12px 16px;
+  border-radius: 12px; background: var(--bg-surface); border: 1px solid var(--border-hairline); font-size: 17px; font-weight: 700; }
+.zoneLock { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 12px; border-radius: 12px;
+  background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 14px;
+  font-weight: 600; line-height: 1.4; }
+.zoneLock > svg { flex: none; margin-top: 1px; }
+.zoneWhy { margin: 0; font-size: 13px; color: var(--text-secondary); line-height: 1.4; }
 @container (min-width: 640px) {
   .business { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "who why" "fields why" "finish why";
     grid-template-rows: auto auto 1fr; column-gap: 28px; align-items: start; }

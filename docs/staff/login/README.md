@@ -44,7 +44,14 @@ account at once; after the code, an email with no business sees "Create your bus
 - the business's name; its link name for customers (suggested from the name, shown as `go.fasolya.com/<link>`,
   checked as the database does: `login.business.ts`, tested); the base currency, never chosen for them, with the reason
   shown, and "Create my business" off until it is chosen (BASE CURRENCY IS A REQUIRED SIGN-UP STEP); the time zone (the
-  device's own first);
+  device's own picked, each city shown with its clock now, "Toronto · 10:36", and changed there if it is wrong). "Create
+  my business" first opens the window "Check your time zone": the city and its clock, a highlighted line that it can never
+  be changed, why, and the tick "I checked my time zone: Toronto, now 10:36…"; its Create stays off until it is ticked, and
+  the tick is cleared each time the window opens. A refusal (link name taken…) closes it and shows on the page (owner,
+  2026-12-20; a window because the warning on the page made the step taller than a phone, a tablet held sideways and a
+  1280×800 laptop). Why: `business.timezone` is set only by `register_business`
+  and nothing changes it later, and it sets the business's day. Example: Riva Test was made on Baghdad while its owner
+  works in Toronto, and every time on the Dashboard read 8 hours ahead of their clock;
 - "Use another email" logs out of that email and starts again;
 - the business type is the address (register_business); while developing, open `http://restaurant.localhost:3100`;
 - an owner who closed the browser after the code lands on this step again (`pendingOwner`).
