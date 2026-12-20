@@ -62,7 +62,7 @@ shows how people find the site in Google; Analytics shows what happens once they
 | Home | The promise (one app for the restaurant), the three facts (first month free, no card, no password), **Start free** and **See the features**; beside it "More than an app" (people at other tables can chat, only the two of them read it, and it is deleted for both as soon as one leaves the table; businesses reach each other, marked "Coming soon"), the two apps in one line each, and "Coming soon": hotels, shops, clinics and more. Why "More than an app": it is the purpose of Fasolya, what no other restaurant app does, so it is said on the first screen, not only deep in Features. On an upright tablet it runs across, the two smaller cards under it; on the phone the two apps card steps aside, since the Apps tab shows them (with it, the page ran 74px under the tab bar on a 390×844 phone). |
 | Features | Four groups (Daily work, Money, Customers, Safety) of at most five features; the chosen group's list beside the open feature (the phone opens a feature in a sheet). Why groups: 18 features in one list do not fit a phone without scrolling (STRICT SCREEN RULES 15). |
 | The apps | `restaurant.fasolya.com` (the owner and staff) and `go.fasolya.com` (customers): who each is for, what it does, and a link to open it; above them, how a restaurant starts in three steps (hidden on the phone, kept in the help). |
-| Price | Free (the shop computer, free forever) beside the subscription (15 USD a month, the first month free, no card), from SUBSCRIPTION RULE in `sql/RULES.md`. |
+| Price | Free (the shop computer, free forever, with **Download**) beside the subscription (15 USD a month, the first month free, no card), from SUBSCRIPTION RULE in `sql/RULES.md`. |
 
 **The features listed** and where each is held: kitchen and printers (PRINT TICKET RULE), working without internet (hybrid
 mode, section 2), table bookings (`booking`), unlimited staff, four languages; exact profit by batch, many currencies
@@ -96,13 +96,37 @@ from anywhere.
 | A feature | Opens it (beside the list; a sheet on the phone). |
 | **Open restaurant.fasolya.com** / **Open go.fasolya.com** | Opens that app. |
 | Globe | Theme (Light, Dark, Automatic) and language, in a window (the shared `PreferencesBar`), kept in this browser. |
+| **Download** | Under Free on Price: opens the Download window (Download, below). |
 | **Privacy** | Fine print on Home (under Start free; on the phone under the cards): opens the privacy window (Privacy, below). |
 | `?` | The page's help, at the end of the top bar. |
+
+## Download (a window, 2026-12-20)
+
+Where an owner gets the shop computer's program (CLAUDE.md section 2, Installation and pairing). Before it, no page linked to
+the installers: an owner had to be sent the Storage address by hand.
+- **What it shows:** the newest version not withdrawn, one row per system with its size and its own Download (Windows 10 or
+  11, `Fasolya-Setup-<v>.exe`; Linux on most computers, `_amd64.deb`; a Linux mini-PC, `_arm64.deb`), then what comes next
+  (4 GB of memory and a 64 GB SSD; sign in on the page that opens; the owner approves the computer). macOS is not listed:
+  its `.pkg` is not built yet.
+- **Where it reads it:** `releases.json` in the public `releases` bucket of the cloud's Storage (`download.ts`), the list
+  the release workflow writes (shop-pc/installer/README.md, Where a shop downloads the installer). The cloud is
+  `NEXT_PUBLIC_SUPABASE_URL`, set when the site is built: the repo's `.env` locally; **on Vercel the owner sets it once on
+  the `fasolya-website` project**, to the project that releases are published to (`FASOLYA_CLOUD_URL` of the release
+  workflow). Until launch that is the development project. Why read when it opens, not when the site is built: a release
+  does not rebuild the website, so a link written at build time would point to an old version, or to a withdrawn one.
+- **Only when opened:** a visitor who never taps Download reaches nobody but the website (the privacy window says so).
+- **Its states, each with its own words (CLEAR ERRORS):** loading (the rows' shapes); `none`, nothing released yet or no
+  cloud address in the build ("Not ready to download yet. Write to support@fasolya.com…"); `offline`, the list did not come
+  in 15 seconds ("Could not reach the download list. Check your internet…"). A list that is not what the workflow writes
+  (a version or file name that is not one) counts as `none`, never as a link.
+- **Not checked here:** the list's signature. The shop PC checks its own updates, and Setup.exe is code-signed; the page
+  only links to files in the bucket only the workflow writes.
 
 ## Privacy (a window, owner 2026-12-12)
 
 What fasolya.com keeps and counts, in three short groups, one fact per line: **This website** (it asks for nothing, the
-theme and language stay in the browser, its host Vercel sees the visitor's internet address to send the page); **Counting
+theme and language stay in the browser, its host Vercel sees the visitor's internet address to send the page, and Download
+opens a list on Supabase, which sees it too); **Counting
 visits** (Google Analytics: which page, which device, roughly where from; no ads; no cookie in the EU, the UK and
 Switzerland; a cookie elsewhere, Visitor counts above); **Your choice** (Google's opt-out add-on, and support@fasolya.com).
 - **Its own address:** `fasolya.com/#privacy` (and `/en/#privacy`, …) opens it at once, and the address follows the window
@@ -112,9 +136,10 @@ Switzerland; a cookie elsewhere, Visitor counts above); **Your choice** (Google'
 - **Only what is true of the website:** the staff and customer apps are not described here. When this changes (a form, a
   new tool from another company), the window changes in the same change.
 
-Logic: `useRestaurantPage()` (`restaurant.logic.ts`): the part, the group, the open feature and the windows; the features
-in their groups and the price are plain data in `restaurant.content.ts`, which the server reads too (`site.ts`); no services
-(the website reads and writes nothing). Words: `i18n/` in en, ar, syr, ku. Help: `restaurant.help.ts`.
+Logic: `useRestaurantPage()` (`restaurant.logic.ts`): the part, the group, the open feature and the windows, and the
+Download window's list (`download.ts`, tested in `download.test.ts`); the features in their groups and the price are plain
+data in `restaurant.content.ts`, which the server reads too (`site.ts`); no services (the website reads and writes nothing
+but the public release list). Words: `i18n/` in en, ar, syr, ku. Help: `restaurant.help.ts`.
 
 ## Three layouts
 

@@ -4,6 +4,12 @@
 // would send an empty page and draw it in the browser). The shared design package is TypeScript source, so Next.js
 // compiles it too.
 import type { NextConfig } from "next";
+import { existsSync } from "node:fs";
+
+// the repo's one settings file, for NEXT_PUBLIC_SUPABASE_URL: the cloud whose `releases` bucket holds the shop computer's
+// installers (the Download window, app/restaurant/download.ts). On Vercel there is none: the project sets the value.
+const env = new URL("../../.env", import.meta.url);
+if (existsSync(env)) process.loadEnvFile(env);
 
 const config: NextConfig = {
   output: "export",

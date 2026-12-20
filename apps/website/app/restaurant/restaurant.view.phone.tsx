@@ -17,11 +17,11 @@ export function RestaurantPhone({ t, rtl, lang, s }: ViewProps) {
       <main className={styles.pbody}>
         <SectionSwitch s={s} rtl={rtl}>
           {s.section === "home" ? <Home t={t} s={s} touch phone /> : s.section === "features" ? <FeatureList t={t} s={s} showChosen={false} />
-            : s.section === "apps" ? <Apps t={t} touch /> : <Price t={t} lang={lang} touch />}
+            : s.section === "apps" ? <Apps t={t} touch /> : <Price t={t} lang={lang} s={s} touch />}
         </SectionSwitch>
       </main>
       <PhoneTabs t={t} s={s} />
-      <Windows t={t} s={s} sheet />
+      <Windows t={t} lang={lang} s={s} sheet touch />
     </div>
   );
 }

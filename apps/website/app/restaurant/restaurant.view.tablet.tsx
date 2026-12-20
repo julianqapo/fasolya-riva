@@ -18,10 +18,10 @@ export function RestaurantTablet({ t, rtl, lang, s }: ViewProps) {
         <SectionSwitch s={s} rtl={rtl}>
           {s.section !== "home" && <div className={styles.head}><h1>{t(`section.${s.section}`)}</h1><p>{t(`section.${s.section}.sub`)}</p></div>}
           {s.section === "home" ? <Home t={t} s={s} touch /> : s.section === "features" ? <Features t={t} s={s} />
-            : s.section === "apps" ? <Apps t={t} touch /> : <Price t={t} lang={lang} touch />}
+            : s.section === "apps" ? <Apps t={t} touch /> : <Price t={t} lang={lang} s={s} touch />}
         </SectionSwitch>
       </main>
-      <Windows t={t} s={s} />
+      <Windows t={t} lang={lang} s={s} touch />
     </div>
   );
 }

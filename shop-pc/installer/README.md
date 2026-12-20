@@ -137,6 +137,8 @@ From the same bucket: `<project>/storage/v1/object/public/releases/Fasolya-Setup
 `fasolya-shop-pc_<version>_amd64.deb` and `_arm64.deb` (Linux). Each version's entry in `releases.json` lists its installers
 (`installers`, with size and SHA-256), so the newest one not withdrawn can be found without guessing; the shop PCs ignore
 them. Setup.exe is code-signed before it is uploaded, and its SHA-256 is taken after signing (`publish.ts`).
+**Owners find them on fasolya.com:** Price → Free → **Download** reads this list and links to the newest version's installers
+(docs/website/restaurant/README.md, Download). Why: before it, no page linked to them, so an owner had to be sent the address.
 Why Supabase and not a GitHub release: the repo is private, so a shop could not download from GitHub. Example: Riva's
 restaurant opens the link and gets GitHub's "page not found".
 **The owner sets once:** the project on Supabase Pro, and in the dashboard, Storage → Settings, the upload size limit

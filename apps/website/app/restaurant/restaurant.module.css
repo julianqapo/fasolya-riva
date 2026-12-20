@@ -59,12 +59,21 @@
 .shell[data-layout="tablet"] .fine::after, .pshell .fine::after { content: ""; position: absolute; inset: -7px 0; z-index: -1; }
 /* the privacy window: three short groups, each under its grey title (SECTIONS SPLIT THE SCREEN), 24px apart (16px on a
    phone), their lines 12px apart (WINDOWS BREATHE TOO) */
-.privacy { display: grid; gap: 24px; }
-.privacy section { display: grid; gap: 12px; }
-.privacy h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.privacy, .window { display: grid; gap: 24px; }
+.privacy section, .window section { display: grid; gap: 12px; }
+.privacy h3, .window h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
 .privacy a { color: var(--accent-primary-text); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 @media (hover: hover) { .privacy a:hover { text-decoration: underline; } }
-@media (max-width: 600px) { .privacy { gap: 16px; } }
+@media (max-width: 600px) { .privacy, .window { gap: 16px; } }
+/* the Download window (the same groups as privacy): one row per system, its icon and name beside its link, 12px apart */
+.downloads { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.downloads li { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline); }
+.downloadText { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.downloadText b { font-size: 15px; font-weight: 650; }
+.downloadText small { font-size: 13px; color: var(--text-secondary); }
+.problem { margin: 0; display: flex; align-items: flex-start; gap: 8px; font-size: 14px; color: var(--text-secondary); }
+.problem svg { flex: none; margin-top: 2px; color: var(--accent-highlight-text); }
 /* the arrow points out of the page in the reading direction */
 :global([dir="rtl"]) .link svg { transform: scaleX(-1); }
 

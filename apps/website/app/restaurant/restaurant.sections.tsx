@@ -1,12 +1,12 @@
 // apps/website/app/restaurant/restaurant.sections.tsx — the parts of fasolya.com's restaurant page, which the three views
 // arrange each for its own screen: the top bar (Fasolya, the four parts, theme and language, Start free, the "?"), Home,
-// Features (the list beside the open feature), the two apps, the price, and the windows (theme and language; privacy; a
-// feature on the phone). Props in, callbacks out; no data access.
+// Features (the list beside the open feature), the two apps, the price, and the windows (theme and language; privacy; the
+// shop computer's download; a feature on the phone). Props in, callbacks out; no data access.
 "use client";
 import type { ReactNode } from "react";
 import { AnimatePresence, m } from "motion/react";
 import {
-  ArrowUpRight, CalendarCheck, ChartColumn, Check, ChefHat, CloudUpload, Coins, EyeOff, Gift, Globe, HandCoins, Handshake, House,
+  ArrowUpRight, CalendarCheck, Download, HardDrive, Monitor, TriangleAlert, Cpu, ChartColumn, Check, ChefHat, CloudUpload, Coins, EyeOff, Gift, Globe, HandCoins, Handshake, House,
   KeyRound, Languages, Mail, MessageCircleHeart, MonitorSmartphone, Printer, QrCode, ShieldCheck, ShoppingBag, Smartphone,
   Sparkles, Store, Tag, TrendingUp, Truck, Users, WifiOff, type LucideIcon,
 } from "lucide-react";
@@ -16,6 +16,7 @@ import { Icon } from "@fasolya/ui/components/Icon";
 import { Modal } from "@fasolya/ui/components/Modal";
 import { PreferencesBar } from "@fasolya/ui/components/PreferencesBar";
 import { formatMoney, LANGUAGES, type Language } from "@fasolya/ui/i18n";
+import { Loading, Skeleton } from "@fasolya/ui/components/Skeleton";
 import { duration, easing } from "@fasolya/ui/motion";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { FEATURE_GROUPS, FREE_LINES, GROUPS, LINKS, MONTHLY_USD, PAID_LINES, SECTIONS, type Feature, type PageState, type Section } from "./restaurant.logic.ts";
@@ -176,7 +177,7 @@ function PrivacyDetail({ t }: { t: T }) {
   );
   return (
     <div className={styles.privacy}>
-      <section><h3>{t("privacy.site")}</h3>{lines("site", 3)}</section>
+      <section><h3>{t("privacy.site")}</h3>{lines("site", 4)}</section>
       <section><h3>{t("privacy.count")}</h3>{lines("count", 4)}</section>
       <section>
         <h3>{t("privacy.choice")}</h3>
@@ -184,6 +185,42 @@ function PrivacyDetail({ t }: { t: T }) {
           <li><Icon icon={EyeOff} size={16} />
             <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener noreferrer" data-help="obvious">{t("privacy.optout")}</a></li>
           <li><Icon icon={Mail} size={16} /><span>{t("privacy.mail")} <a href="mailto:support@fasolya.com" data-help="obvious">support@fasolya.com</a></span></li>
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+const PLATFORM_ICON = { "win32-x64": Monitor, "linux-x64": HardDrive, "linux-arm64": Cpu } as const;
+const megabytes = (bytes: number, lang: Language) => new Intl.NumberFormat(lang === "ku" ? "ckb" : lang, { maximumFractionDigits: 0 }).format(bytes / 1_000_000);
+
+/** The shop computer's installers: one row per system with its link, then what the computer needs and what comes after
+ *  installing. While the list loads, the rows' shapes; when it cannot be read, why, in its own words (CLEAR ERRORS). */
+function DownloadDetail({ t, lang, s, touch }: { t: T; lang: Language; s: PageState; touch: boolean }) {
+  const placeholder = <div className={styles.downloads}>{[0, 1, 2].map((i) => <Skeleton key={i} height={52} radius={12} />)}</div>;
+  return (
+    <div className={styles.window}>
+      <section>
+        <h3>{s.installers ? t("download.version", { version: s.installers.version }) : t("download")}</h3>
+        {s.downloadProblem
+          ? <p className={styles.problem}><Icon icon={TriangleAlert} size={16} />{t(`download.problem.${s.downloadProblem}`)}</p>
+          : <Loading loading={!s.installers} label={t("download.loading")} placeholder={placeholder}>
+              <ul className={styles.downloads}>
+                {s.installers?.files.map((f) => (
+                  <li key={f.platform}>
+                    <span className={styles.featureIcon}><Icon icon={PLATFORM_ICON[f.platform]} size={18} /></span>
+                    <span className={styles.downloadText}><b>{t(`download.${f.platform}`)}</b>
+                      <small>{t("download.size", { mb: megabytes(f.size, lang) })}</small></span>
+                    <a href={f.href} download data-help="obvious" className={linkClass(false, touch)}><Icon icon={Download} size={16} />{t("download.get")}</a>
+                  </li>
+                ))}
+              </ul>
+            </Loading>}
+      </section>
+      <section>
+        <h3>{t("download.needs")}</h3>
+        <ul className={styles.lines}>
+          {[1, 2, 3].map((n) => <li key={n}><Icon icon={Check} size={16} />{t(`download.needs.${n}`)}</li>)}
         </ul>
       </section>
     </div>
@@ -298,8 +335,8 @@ export function Apps({ t, touch = false }: { t: T; touch?: boolean }) {
   );
 }
 
-/** Free (on the shop computer) beside the subscription (everything, $15 a month, the first month free). */
-export function Price({ t, lang, touch = false }: { t: T; lang: Language; touch?: boolean }) {
+/** Free (on the shop computer, with its Download button) beside the subscription (everything, $15 a month, the first month free). */
+export function Price({ t, lang, s, touch = false }: { t: T; lang: Language; s: PageState; touch?: boolean }) {
   const plan = (kind: "free" | "paid", amount: number, lines: number) => (
     <section className={`${styles.plan} ${kind === "paid" ? styles.paid : ""}`}>
       <header className={styles.planHead}>
@@ -311,15 +348,23 @@ export function Price({ t, lang, touch = false }: { t: T; lang: Language; touch?
         {Array.from({ length: lines }, (_, i) => <li key={i}><Icon icon={Check} size={16} />{t(`price.${kind}.${i + 1}`)}</li>)}
       </ul>
       {kind === "free"
-        ? <p className={styles.missing}>{t("price.free.missing")}</p>
+        ? <>
+            <p className={styles.missing}>{t("price.free.missing")}</p>
+            <div className={styles.cardEnd}>
+              <button type="button" data-help="download" className={linkClass(false, touch)} onClick={s.openDownload}>
+                <Icon icon={Download} size={16} />{t("download")}
+              </button>
+            </div>
+          </>
         : <div className={styles.cardEnd}><StartLink t={t} touch={touch} /></div>}
     </section>
   );
   return <div className={styles.plans}>{plan("free", 0, FREE_LINES)}{plan("paid", MONTHLY_USD, PAID_LINES)}</div>;
 }
 
-/** The windows of the page: theme and language, privacy (every size), and one feature (the phone, a sheet). */
-export function Windows({ t, s, sheet = false }: { t: T; s: PageState; sheet?: boolean }) {
+/** The windows of the page: theme and language, privacy, the shop computer's download (every size), and one feature (the
+ *  phone, a sheet). */
+export function Windows({ t, lang, s, sheet = false, touch = false }: { t: T; lang: Language; s: PageState; sheet?: boolean; touch?: boolean }) {
   return (
     <>
       <Modal help={null} open={s.choicesOpen} onClose={s.closeChoices} title={t("choices")} icon={Globe} context={t("brand")} closeLabel={t("close")}>
@@ -327,6 +372,9 @@ export function Windows({ t, s, sheet = false }: { t: T; s: PageState; sheet?: b
       </Modal>
       <Modal help={null} open={s.privacyOpen} onClose={s.closePrivacy} title={t("privacy")} icon={ShieldCheck} context={t("brand")} closeLabel={t("close")}>
         <PrivacyDetail t={t} />
+      </Modal>
+      <Modal help={null} open={s.downloadOpen} onClose={s.closeDownload} title={t("download.title")} icon={Download} context={t("section.price")} closeLabel={t("close")}>
+        <DownloadDetail t={t} lang={lang} s={s} touch={touch} />
       </Modal>
       {sheet && (
         <Modal help={null} open={s.featureOpen} onClose={s.closeFeature} title={t(`feature.${s.feature}.title`)} icon={FEATURE_ICON[s.feature]}

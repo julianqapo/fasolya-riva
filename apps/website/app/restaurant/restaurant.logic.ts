@@ -1,12 +1,14 @@
 // apps/website/app/restaurant/restaurant.logic.ts — fasolya.com for restaurants: which part of the page is shown (Home,
 // Features, Apps, Price), which group of features and which feature is open, the theme-and-language window and the
-// privacy window (opened by fasolya.com/#privacy too). The
-// website reads and writes nothing (CLAUDE.md section 1: no login, no database); everything it says is in its i18n
-// files, and its two links go to the apps themselves. No JSX, no styles. The features and the price are in
+// privacy window (opened by fasolya.com/#privacy too), and the Download window (the shop computer's installers, read
+// from the public release list only when it opens: download.ts). Apart from that list the website reads and writes
+// nothing (CLAUDE.md section 1: no login, no database); everything it says is in its i18n files, and its two links go to
+// the apps themselves. No JSX, no styles. The features and the price are in
 // restaurant.content.ts, which the server reads too (site.ts: what Google is told about the site).
 "use client";
 import { useEffect, useState } from "react";
 import { FEATURE_GROUPS, GROUPS, type Feature, type Group } from "./restaurant.content.ts";
+import { bucketFile, newestInstallers, type DownloadProblem, type Installers } from "./download.ts";
 
 export { FEATURE_GROUPS, FEATURES, GROUPS, MONTHLY_USD, type Feature, type Group } from "./restaurant.content.ts";
 
@@ -41,8 +43,29 @@ export function useRestaurantPage() {
     addEventListener("hashchange", fromAddress);
     return () => removeEventListener("hashchange", fromAddress);
   }, []);
+  // the Download window: the list is asked for each time it opens, never on page load, so a visitor who does not open it
+  // reaches nobody but the website (the privacy window says so); a newer release is seen without reloading the page
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const [installers, setInstallers] = useState<Installers | null>(null);
+  const [downloadProblem, setDownloadProblem] = useState<DownloadProblem | null>(null);
+  useEffect(() => {
+    if (!downloadOpen) return;
+    const cloud = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    setInstallers(null); setDownloadProblem(null);
+    if (!cloud) { setDownloadProblem("none"); return; }   // a build with no cloud address has nothing to link to
+    let closed = false;   // an answer that comes after the window closed is dropped
+    const stop = new AbortController();
+    const late = setTimeout(() => stop.abort(), 15_000);   // no endless loading (CLAUDE.md section 9)
+    fetch(bucketFile(cloud, "releases.json"), { cache: "no-store", signal: stop.signal })
+      // 400/404: the bucket has no list yet (nothing released); anything else that is not the list counts the same
+      .then(async (r) => (r.ok ? newestInstallers(await r.json().catch(() => null), cloud) : null))
+      .then((found) => { if (!closed) { if (found) setInstallers(found); else setDownloadProblem("none"); } })
+      .catch(() => { if (!closed) setDownloadProblem("offline"); })
+      .finally(() => clearTimeout(late));
+    return () => { closed = true; clearTimeout(late); stop.abort(); };
+  }, [downloadOpen]);
   return {
-    section, group, feature, featureOpen, choicesOpen, privacyOpen,
+    section, group, feature, featureOpen, choicesOpen, privacyOpen, downloadOpen, installers, downloadProblem,
     show: (s: Section) => setSection(s),
     showGroup: (g: Group) => { setGroup(g); setFeature(FEATURE_GROUPS[g][0]); },   // a new group opens its first feature
     pick: (f: Feature) => { setFeature(f); setFeatureOpen(true); },
@@ -51,6 +74,8 @@ export function useRestaurantPage() {
     closeChoices: () => setChoicesOpen(false),
     // the address follows the window, so a copied link opens it and a reload after closing does not
     openPrivacy: () => { history.replaceState(null, "", "#privacy"); setPrivacyOpen(true); },
+    openDownload: () => setDownloadOpen(true),
+    closeDownload: () => setDownloadOpen(false),
     closePrivacy: () => { history.replaceState(null, "", location.pathname + location.search); setPrivacyOpen(false); },
   };
 }

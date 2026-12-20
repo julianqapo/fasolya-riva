@@ -1,7 +1,8 @@
 "use client";
 // apps/website/app/providers.tsx — what every fasolya.com page runs inside: Framer Motion loaded the light way
 // (LazyMotion), the theme and the language (remembered in this browser: there is no account here), and "Reduce
-// animations". No services: the website reads and writes nothing (CLAUDE.md section 1: no login, no database).
+// animations". No services: the website reads and writes nothing but the public release list (CLAUDE.md section 1: no login, no
+// database; the Download window, restaurant/download.ts).
 // The language is the one the address names (site.ts); choosing another remembers it and opens its address.
 import type { ReactNode } from "react";
 import { LazyMotion, domMax } from "motion/react";
