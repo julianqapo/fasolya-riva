@@ -549,7 +549,7 @@ owner row, and her sign-up fails.
   | `fasolya-staff` | `apps/staff` | `restaurant.fasolya.com`, `hotel.fasolya.com`, `clinic.fasolya.com`, `retailer.fasolya.com` |
   | `fasolya-customer` | `apps/customer` | `go.fasolya.com` |
   | `fasolya-website` | `apps/website` | `fasolya.com`, `www.fasolya.com` (replaces today's Firebase site at the DNS switch) |
-  | `fasolya-admin` | `apps/admin` | `admin.fasolya.com` (not made yet: the owner's steps are in docs/admin/README.md) |
+  | `fasolya-admin` | `apps/admin` | `admin.fasolya.com` (made 2026-12-20, behind Cloudflare Access: docs/admin/README.md, Deploying) |
 
   Why not several repos: the apps use the same database, `shared/` code and docs, and one change must
   update all of them in one commit (section 11). Example: a new error code added to a database

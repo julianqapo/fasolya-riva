@@ -94,7 +94,7 @@ certificate logs; they get Cloudflare's "enter your email" page, and a code is n
    `admin.fasolya.com/.well-known/acme-challenge` through (bypass), so Vercel can still renew the certificate.
 3. Supabase Auth return addresses: not needed, since the admin types the 6-digit code and never follows a link
    (shared/services/supabase/email-code.ts). Add `https://admin.fasolya.com` only if the email ever carries a link.
-4. Database: the admin migrations (0378 to 0386) are on the development database since the push of 2026-12-20; production
+4. Database: the admin migrations (0378 to 0391) are on the development database since the pushes of 2026-12-20; production
    gets them from the Release workflow.
 5. The first admin: added by a migration or by an existing admin in Settings (sql/RULES.md: ADMIN TABLE RULE).
 6. Alerts by email and push: the development project has the Vault secrets `admin_alert_url`, `admin_alert_key` and the
