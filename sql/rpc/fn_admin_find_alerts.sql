@@ -4,8 +4,13 @@
 -- PURPOSE:   The alert job's look (owner, 2026-12-20: "notifications in the app and by email"): every 5 minutes
 --            (check_admin_alerts, pg_cron) it finds what Fasolya's team must hear about and writes one admin_alert row per
 --            problem (ADMIN ALERT RULE, sql/RULES.md), never one per look:
---            - critical_error: rows of system_error_log with severity critical in the last 24 hours, one alert per error
---              code at one business (a customer's own account, business 0, and a business the cloud does not know: none);
+--            - critical_error: rows of system_error_log with severity critical that reached the cloud in the last 24 hours
+--              (received_at, never created_at), one alert per error code at one business (a customer's own account,
+--              business 0, and a business the cloud does not know: none). Why received_at: a shop PC sends its rows when
+--              its internet is back, with the moment they happened. Example: Riva's PC fails critically on Friday at 21:00
+--              and is offline until Sunday at 10:00; read by created_at, the row was already older than 24 hours when it
+--              arrived and was never alerted. The alert's first_at and last_at are when its rows reached the cloud;
+--              the admin app's error table shows when they happened;
 --            - shop_pc_silent: an open business's active shop PC has not reached the cloud for 30 minutes (OUT_OF_TOUCH);
 --            - sync_stuck: its changes wait and do not arrive, or its switch was refused (STUCK, SWITCH_REFUSED), both
 --              from fn_shop_pc_health, the same check as the owner's Shop PC card and the admin app's list;
@@ -20,8 +25,6 @@
 --            up (times: every row since the alert began), a state only moves last_at, so a shop PC silent for two days is one
 --            alert. Seen again after an hour of quiet, it is a new alert, so it is emailed again.
 --            Example: a bug fails 500 times in an hour at Riva; one alert says INVALID_VALUE at Riva, 500 times, emailed once.
---            shortcut: a critical row synced from a shop PC more than 24 hours after it happened is never alerted; it is
---            still in the admin app's error table.
 -- INPUTS:    none
 -- OUTPUT:    how many alerts were added
 -- TABLES:    admin_alert (insert, lock, update), system_error_log, business, business_sync (through fn_shop_pc_health),
@@ -44,12 +47,13 @@ BEGIN
   -- one look at a time, also a hand-run one beside pg_cron's: the admin key space (3), this job's own number (1)
   PERFORM pg_catalog.pg_advisory_xact_lock(3, 1);
 
-  -- critical errors: one group per code at one business
+  -- critical errors: one group per code at one business, by when they reached the cloud (received_at, the cloud's own
+  -- clock), so a shop PC's row sent a day late is still alerted
   FOR g IN
     SELECT b.id AS id_business, pg_catalog.left(pg_catalog.regexp_replace(e.error_code, '[^A-Za-z0-9_.:-]', '_', 'g'), 100) AS ref,
-           pg_catalog.array_agg(e.created_at) AS at
+           pg_catalog.array_agg(e.received_at) AS at
       FROM public.system_error_log e LEFT JOIN public.business b ON b.id = e.id_business
-     WHERE e.severity = 'critical' AND e.created_at > pg_catalog.now() - interval '24 hours' AND e.created_at <= pg_catalog.now()
+     WHERE e.severity = 'critical' AND e.received_at > pg_catalog.now() - interval '24 hours'
        AND COALESCE(e.error_code, '') <> ''
      GROUP BY 1, 2
   LOOP

@@ -4,6 +4,10 @@
 missing backup), newest first, with whether its email and notification went out.
 
 - **All / Not seen** (`alert-show`), with the count not seen.
+- A critical error's **Last** is when it reached the cloud, not when it happened (ADMIN ALERT RULE point 6); the Errors page
+  shows when it happened. Why: a shop PC offline for a day sends its errors when its internet is back, and they must still
+  be alerted. Example: Riva's PC fails on Friday at 21:00 and is offline until Sunday at 10:00; the alert says Sunday 10:00,
+  Errors says Friday 21:00.
 - The alerts shown are marked seen (`admin_mark_alerts_seen`) and the menu's count is read again; a failed mark is tried
   again the next time. Why: opening the page is reading them; a separate "mark read" button would be one more tap per alert.
 - `admin_list_alerts` takes no sort, so the table has one fixed order (newest first), shown by its arrow. Gap against

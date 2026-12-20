@@ -432,8 +432,8 @@ WRITE-FLOW RULE:
   ADMIN ALERT RULE (owner's decision, 2026-12-20: "notifications in the app and by email"): what Fasolya's team is told,
   and how often (0385).
     1. Every 5 minutes (check_admin_alerts, pg_cron) the job (fn_admin_find_alerts) looks for: a critical error (a
-       system_error_log row with severity critical in the last 24 hours, one alert per error code at one business, or at
-       no business for a customer's own account); a silent shop PC and a stuck sync (fn_shop_pc_health: OUT_OF_TOUCH; STUCK
+       system_error_log row with severity critical that reached the cloud in the last 24 hours, by its received_at, one
+       alert per error code at one business, or at no business for a customer's own account); a silent shop PC and a stuck sync (fn_shop_pc_health: OUT_OF_TOUCH; STUCK
        or SWITCH_REFUSED), for open businesses; a missed nightly check (an open cloud business, made over two days ago,
        whose run_daily_jobs has not done yesterday by 03:00 in its time zone; a hybrid business's check runs on its shop
        PC); notifications waiting over 15 minutes in push_outbox; and no backup in 26 hours (ADMIN LOGIN RULE point 7).
@@ -450,8 +450,11 @@ WRITE-FLOW RULE:
     4. Every admin sees the same bell: opening an alert marks it seen for all (admin_mark_alerts_seen, point 8 above).
     5. The job runs alone: it takes the admin key space's lock pg_advisory_xact_lock(3, 1) first (LOCK BEFORE READ RULE,
        the admin lock's line).
-    shortcut: a critical row synced from a shop PC more than 24 hours late is never alerted; it is still in the admin app's
-    error table.
+    6. A critical error is found by when it reached the cloud (system_error_log.received_at, the cloud's own clock, 0387,
+       0388), never by when it happened (created_at, the shop PC's moment); an alert's first_at and last_at are when its
+       rows arrived. Why: a shop PC offline for a day sends its rows when its internet is back, already older than the 24
+       hours read. Example: Riva's PC fails critically on Friday at 21:00 and is offline until Sunday at 10:00; the row
+       arrives at 10:00 and is alerted at 10:05. (Replaced, owner 2026-12-20: such a row was never alerted.)
 
   DATABASE IS THE GATE RULE (owner's decision, 2026-11-23, STRICT — non-negotiable): the database is the real boss and
   the gate for everything; the apps and the local server program are only a front line and a backup.
@@ -4510,6 +4513,7 @@ ERROR LAYERS RULE (closed decision):
 - No second queue table. The rows with is_synced = false and origin = 'local' ARE the queue.
 - A separate log worker (its own session, not the sync_queue worker) pushes them in counter order, 200 rows per call, so a stuck business sync never blocks the logs.
 - The cloud inserts them, inside a cloud function that only the business's active local server may call (RPC ONLY RULE, ONE ACTIVE SERVER RULE), with ON CONFLICT DO NOTHING, so a repeated push is harmless. After the cloud confirms, the local worker sets is_synced = true. This table has no enqueue trigger, so that UPDATE queues nothing.
+- A pushed row keeps its created_at (when it happened on the PC) and gets the cloud's own received_at (when it arrived, the column's default; 0387). The admin alert job reads received_at (ADMIN ALERT RULE point 6). Why: a PC offline for a day sends its rows late. Example: Riva's Friday 21:00 error arrives on Sunday at 10:00 and is still alerted.
 - Rows with origin = 'cloud' are never pushed anywhere (the cloud never writes back).
 - Gaps are checked per (id_business, origin) using counter.
 - Every failure on a shop PC goes into this table, never only into a file on the PC (owner, 2026-12-03; shop-pc/server/src/tablets/guard.ts). Why: nobody opens that file. Example: a screen of Riva's failed all Friday evening, and the only trace was a line on her computer.

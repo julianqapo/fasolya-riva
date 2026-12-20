@@ -11,7 +11,9 @@
 -- INPUTS:    [{id, counter, table_name, record_id, id_staff, id_customer, error_source, error_code, error_message, error_details, severity, created_at}]
 -- OUTPUT:    {"accepted": [ids]}; when a number is already another row's: {"accepted": [ids of the rows really here],
 --            "last": {"id", "counter"}}
--- TABLES:    system_error_log (read, insert)
+-- TABLES:    system_error_log (read, insert). received_at is never taken from the PC: the column's default gives the cloud's
+--            moment of arrival (0387), so a row sent a day late is still alerted (fn_admin_find_alerts), and a PC that sends a
+--            received_at of its own changes nothing.
 -- LOCKS:     the business lock (fn_server_login)
 -- CHECKS:    the active local server (NO_PERMISSION, SERVER_REPLACED); origin and business are forced from the login; the same
 --            row sent again = the same id, counter, code and moment

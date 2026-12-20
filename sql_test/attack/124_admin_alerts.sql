@@ -39,7 +39,8 @@ SELECT public.log_system_error(902, 'api', 'ATK_CRIT', 'one', '{}'::jsonb, 'crit
 SELECT public.log_system_error(902, 'api', 'ATK_WARN', 'only a warning', '{}'::jsonb, 'warning');
 SELECT public.log_system_error(0, 'api', 'ATK_CRIT', 'a customer''s own account', '{}'::jsonb, 'critical');
 SELECT public.log_system_error(902, 'api', 'ATK BAD/CODE', 'odd code', '{}'::jsonb, 'critical');
-UPDATE public.system_error_log SET created_at = created_at - interval '1 minute' WHERE error_code LIKE 'ATK%';   -- written a minute ago
+UPDATE public.system_error_log SET created_at = created_at - interval '1 minute', received_at = received_at - interval '1 minute'
+ WHERE error_code LIKE 'ATK%';   -- written a minute ago
 SELECT public.fn_admin_find_alerts();
 SELECT is((SELECT string_agg(x, ',' ORDER BY x) FROM (SELECT times || '@' || coalesce(id_business::text, '-') || ':' || ref AS x FROM public.admin_alert
             WHERE kind = 'critical_error' AND ref LIKE 'ATK%') s), '1@-:ATK_CRIT,1@902:ATK_BAD_CODE,3@902:ATK_CRIT',
@@ -52,7 +53,8 @@ SELECT is((SELECT count(*)::int || ':' || max(times) FROM public.admin_alert WHE
           'S02 a fourth within the hour: the same alert, 4 times');
 -- quiet for 2 hours, then it fails again: a new alert, so it is emailed again
 SELECT pg_temp.ago('2 hours');
-UPDATE public.system_error_log SET created_at = created_at - interval '2 hours' WHERE error_code LIKE 'ATK%';
+UPDATE public.system_error_log SET created_at = created_at - interval '2 hours', received_at = received_at - interval '2 hours'
+ WHERE error_code LIKE 'ATK%';
 SELECT public.log_system_error(902, 'api', 'ATK_CRIT', 'again', '{}'::jsonb, 'critical');
 SELECT public.fn_admin_find_alerts();
 SELECT is((SELECT string_agg(times::text, ',' ORDER BY id DESC) FROM public.admin_alert WHERE kind = 'critical_error' AND id_business = 902 AND ref = 'ATK_CRIT'), '1,4',
@@ -121,6 +123,36 @@ SELECT is(public.admin_alert_done(999999999, true, true, NULL), false, 'S07 an a
 CALL public.check_admin_alerts();
 SELECT pass('S08 check_admin_alerts runs without pg_net');
 
+-- S09 a shop PC's critical error that reaches the cloud a day late is still alerted (0387, 0388): found by received_at, the
+-- cloud's moment of arrival, never by created_at, the PC's moment. Fails before 0388: it was older than the 24 hours read.
+-- 901's PC (approved, reporting since S03) sends it as its log worker does; its numbers follow the ones already here
+SELECT coalesce(max(id), 0) + 1 AS late_id, coalesce(max(counter), 0) + 1 AS late_counter
+  FROM public.system_error_log WHERE origin = 'local' AND id_business = 901 \gset
+CREATE FUNCTION pg_temp.late(p_id bigint, p_counter bigint, p_received_at timestamptz) RETURNS jsonb LANGUAGE sql AS $$   -- with a received_at of its own
+  SELECT jsonb_build_array(jsonb_build_object('id', p_id, 'counter', p_counter, 'error_source', 'cron_job', 'error_code', 'ATK_LATE',
+    'error_message', 'offline since the day before', 'severity', 'critical', 'created_at', now() - interval '30 hours', 'received_at', p_received_at)) $$;
+SELECT is(atk.val(:'pc901', format('SELECT public.push_system_errors(%L)', pg_temp.late(:late_id, :late_counter, now() - interval '2 days'))),
+          jsonb_build_object('accepted', jsonb_build_array(:late_id)), 'S09 901''s PC sends a critical error that happened 30 hours ago');
+SELECT is((SELECT (created_at = now() - interval '30 hours') || ':' || (received_at = now()) FROM public.system_error_log
+            WHERE origin = 'local' AND id_business = 901 AND id = :late_id), 'true:true',
+          'S09 it keeps when it happened, and arrived now by the cloud''s clock: the received_at the PC sent changes nothing');
+SELECT public.fn_admin_find_alerts();
+SELECT is((SELECT count(*)::int || ':' || max(times) FROM public.admin_alert WHERE kind = 'critical_error' AND id_business = 901 AND ref = 'ATK_LATE'), '1:1',
+          'S09 a day late, it is alerted: one alert, once');
+-- its answer was lost and it is sent again 10 minutes later: the moment it first arrived stays, and nothing is counted twice
+UPDATE public.system_error_log SET received_at = received_at - interval '10 minutes' WHERE origin = 'local' AND id_business = 901 AND id = :late_id;
+SELECT pg_temp.ago('10 minutes');
+SELECT is(atk.val(:'pc901', format('SELECT public.push_system_errors(%L)', pg_temp.late(:late_id, :late_counter, NULL))),
+          jsonb_build_object('accepted', jsonb_build_array(:late_id)), 'S09 the same row sent again: confirmed');
+SELECT is((SELECT received_at = now() - interval '10 minutes' FROM public.system_error_log WHERE origin = 'local' AND id_business = 901 AND id = :late_id), true,
+          'S09 sent again: its first moment of arrival stays');
+SELECT public.fn_admin_find_alerts();
+SELECT is((SELECT count(*)::int || ':' || max(times) FROM public.admin_alert WHERE kind = 'critical_error' AND id_business = 901 AND ref = 'ATK_LATE'), '1:1',
+          'S09 sent again: still one alert, once');
+-- no login writes the moment of arrival itself
+SELECT atk.refused(:'pc901', $$UPDATE public.system_error_log SET received_at = now() - interval '2 days' WHERE id_business = 901$$, '42501',
+                   'S09 901''s PC cannot move received_at back');
+
 -- F01 bad values: refused, nothing saved
 SELECT throws_ok(q, '23514', NULL, 'F01 ' || l) FROM (VALUES
   ('SELECT public.admin_alert_batch(0)', 'an empty batch'), ('SELECT public.admin_alert_batch(51)', 'a batch too big'),
@@ -134,6 +166,9 @@ SELECT throws_ok(q, '23514', NULL, 'F01 ' || l) FROM (VALUES
 SELECT throws_ok($$INSERT INTO public.admin_alert (kind, id_business) VALUES ('shop_pc_silent', NULL)$$, '23514', NULL, 'T01 a silent PC of no business: refused');
 SELECT throws_ok($$INSERT INTO public.admin_alert (kind, id_business) VALUES ('backup_missing', 901)$$, '23514', NULL, 'T01 a backup of a business: refused');
 SELECT lives_ok($$INSERT INTO public.admin_alert (kind, id_business, ref) VALUES ('critical_error', NULL, 'ATK_T01')$$, 'T01 a critical error of no business');
+-- T02 an error row always has its moment of arrival (0387)
+SELECT throws_ok($$INSERT INTO public.system_error_log (origin, id_business, error_source, error_code, error_message, severity, counter, received_at)
+                   VALUES ('cloud', 901, 'api', 'ATK_T02', 'no arrival', 'info', 999999999, NULL)$$, '23502', NULL, 'T02 an error row without received_at: refused');
 
 -- C01 nothing of the job or the sender is granted to any login
 SELECT is(has_function_privilege(r, f, 'EXECUTE'), false, 'C01 ' || f || ' not for ' || r)

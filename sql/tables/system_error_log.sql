@@ -15,6 +15,7 @@
 -- -created_at
 -- -is_synced
 -- -counter
+-- -received_at
 --
 -- EXISTS ON:     both, not synced
 -- PURPOSE:       The developer's error log: failed actions (logged by the caller after the
@@ -101,6 +102,14 @@
 --   -counter (this counter will let is know the order of errors, each business starts from 1 separately for each origin (local and cloud), lock each time till row is inserted, then increment again on new insertion, this will let us know if there is somthing missing. for example if the cloud only
 --     Type: bigint.
 --     No gaps, so a missing pushed row shows as a gap.
+--   -received_at (timestamptz, NOT NULL, default now(), 0387. The moment the row reached this database, by its own clock:
+--                 on the shop PC, when it was written; on the cloud, for a shop PC's row, when its push arrived. No function
+--                 sets it, so a shop PC can never send its own: push_system_errors leaves it to the default. The rows saved
+--                 before 0387 got their created_at.)
+--     Why: created_at is when the error happened on the shop PC, which can be days before the cloud gets it. The admin
+--     alert job (fn_admin_find_alerts) reads received_at. Example: Riva's PC fails critically on Friday at 21:00 and is
+--     offline until Sunday at 10:00; its row arrives with created_at Fri 21:00 and received_at Sun 10:00, and is alerted
+--     at 10:05; read by created_at, it was already older than the job's 24 hours.
 -- TRIGGERS:      none
 -- FUNCTIONS:     rpc/log_system_error.sql (internal; the only writer besides the log push),
 --                rpc/push_system_errors.sql (cloud: the active local server pushes its rows),
@@ -114,7 +123,7 @@
 --                rpc/get_local_server_status.sql (cloud: reads it for SWITCH_REFUSED, the same way, 0327),
 --                rpc/mark_product_image_lost.sql (local: IMAGE_LOST, through log_system_error)
 --                rpc/admin_list_errors.sql and rpc/admin_error_rows.sql (cloud: the admin app reads it, 0384),
---                rpc/fn_admin_find_alerts.sql (cloud: reads the critical rows for the admin alerts, 0385)
+--                rpc/fn_admin_find_alerts.sql (cloud: reads the critical rows for the admin alerts by received_at, 0385, 0388)
 -- RULES:
 --   PRIMARY KEY (origin, id_business, id). Why: every local server numbers from 1, so without
 --     origin and the business two servers' rows would look like the same row on the cloud.
@@ -155,6 +164,7 @@ CREATE TABLE public.system_error_log (
   created_at    timestamptz  NOT NULL DEFAULT pg_catalog.now(),
   is_synced     boolean      NOT NULL DEFAULT false,
   counter       bigint       NOT NULL,
+  received_at   timestamptz  NOT NULL DEFAULT pg_catalog.now(),
   CONSTRAINT system_error_log_pkey PRIMARY KEY (origin, id_business, id),
   CONSTRAINT system_error_log_counter_key UNIQUE (origin, id_business, counter),
   CONSTRAINT system_error_log_origin_check CHECK (origin IN ('local', 'cloud')),
