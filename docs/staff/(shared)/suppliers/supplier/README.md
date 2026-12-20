@@ -60,7 +60,11 @@ type uses it.
   and Enter there), **Scan** (the camera), **New product** (a name, a menu section and a unit, Piece, Kilogram or Litre only, UNIT RULE, 0366; needs manage_menu), and one
   card per line: how many, the total on the paper, the expiry and the barcode (its own scan inside the field). A scanned
   code that a product has adds that product; an unknown one waits for the product it belongs to ("No product has code …"),
-  then is saved on it. **Save invoice** saves the invoice and every line in one go, or nothing (create_invoice_with_stock):
+  then is saved on it. The same new product on two lines (the same name, section and unit, capitals and outer spaces
+  aside) is saved as one product with two batches, and its code may be on both lines (fn_receive_lines, 0374;
+  supplier.paper.test.ts). Why: a line holds one expiry, so a new product that comes with two expiry dates needs two
+  lines. Example: new "Basmati rice", 10 kg for March and 10 kg for June, used to become two products of 10 kg each.
+  **Save invoice** saves the invoice and every line in one go, or nothing (create_invoice_with_stock):
   the line with a problem is marked and named. **Receive stock** opens the same lines for an invoice already open
   (receive_stock_lines), for what was left off. The due day (Save; Clear takes it off); pay (payment, refund or write-off); cancel a money row; the discount. They open from
   the page, so none has Back (CLEAR HEADERS: Back is for a window opened from a window); a line's Correct, Return and Delete

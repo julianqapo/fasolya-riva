@@ -33,7 +33,7 @@ const looksLikeCode = (text: string) => /^[0-9A-Za-z._-]{6,64}$/.test(text) && /
 export function linesToSend(lines: PaperLine[], language: Language): { lines: InvoiceLine[] } | { key: number | null; code: string } {
   if (!lines.length) return { key: null, code: "LINES_REQUIRED" };
   const out: InvoiceLine[] = [];
-  const codes = new Map<string, number | null>();   // a code given to two different products on one paper
+  const codes = new Map<string, string>();   // a code given to two different products on one paper
   for (const l of lines) {
     if (l.idProduct === null && !l.name.trim()) return { key: l.key, code: "PRODUCT_NAME_REQUIRED" };
     if (l.idProduct === null && l.idMenu === null) return { key: l.key, code: "SECTION_REQUIRED" };
@@ -45,8 +45,10 @@ export function linesToSend(lines: PaperLine[], language: Language): { lines: In
     const code = l.barcode.trim();
     if (code && !goodCode(code)) return { key: l.key, code: "BARCODE_INVALID" };
     if (code) {
-      if (codes.has(code) && (codes.get(code) === null || codes.get(code) !== l.idProduct)) return { key: l.key, code: "BARCODE_TAKEN" };
-      codes.set(code, l.idProduct);
+      // the same new product on two lines (its name, section and unit) is one product, as the database saves it (0374)
+      const product = l.idProduct !== null ? `id ${l.idProduct}` : `new ${l.idMenu} ${l.unit} ${l.name.trim().toLowerCase()}`;
+      if (codes.has(code) && codes.get(code) !== product) return { key: l.key, code: "BARCODE_TAKEN" };
+      codes.set(code, product);
     }
     out.push({
       product: l.idProduct !== null ? { id: l.idProduct } : { name: { [language]: l.name.trim() }, idMenu: l.idMenu!, unit: l.unit },

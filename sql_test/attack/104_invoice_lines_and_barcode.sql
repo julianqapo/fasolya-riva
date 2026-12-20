@@ -2,6 +2,8 @@
 -- create_invoice_with_stock opens the invoice with every line on it, receive_stock_lines adds lines to an open one (both
 -- through fn_receive_lines: known or new products, expiry, a barcode saved on the product), all or nothing;
 -- set_product_barcode gives, changes or clears a product's code; the product table refuses a bad or a second code.
+-- IL09 (0374): the same new product on two lines of one paper is one product with two batches. Fails before 0374: each
+-- line made its own product.
 -- Fails before 0323: every call below is unknown (the column and the functions did not exist).
 -- Restaurant 901: menu 5000, cola (product 5000, finished), dish (5001, prepared), IQD 5000, USD 5001; staff 5003 has every
 -- permission, 5001 'waiter' take_orders and take_payment, 5002 none. Al-Noor (supplier 5000) in 901 and in 902, the same ids.
@@ -184,6 +186,38 @@ SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.receive_stock_li
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.create_invoice_with_stock(gen_random_uuid(), %s, 5000, NULL, %L)$$, :old,
   '[{"id_product": 5000, "quantity": 1, "total": 1}]'), 'NOT_FOUND', 'IL07 a new paper for a removed supplier');
 
-SELECT is(atk.drift(), '', 'IL01-IL07 every cache still matches its rows');
+-- ── IL09 the same new product on two lines of one paper is ONE product with two batches (0374) ──
+-- Riva's first Basmati rice: 10 kg expiring in March, 10 kg in June (typed with other capitals and spaces), the box's code
+-- on both lines; the same name sold by the piece and a Jasmine rice are other products
+CREATE FUNCTION pg_temp.rice(p_name text, p_unit text, p_qty numeric, p_extra text DEFAULT '') RETURNS text LANGUAGE sql AS
+  $f$ SELECT format('{"name": {"en": %s, "ar": "", "syr": "", "ku": ""}, "id_menu": 5000, "unit": "%s", "quantity": %s, "total": 20000%s}',
+        to_jsonb(p_name), p_unit, p_qty, p_extra) $f$;
+SELECT atk.val(atk.staff(901, 5003), pg_temp.paper('[' || pg_temp.rice('Basmati rice', 'kg', 10, ', "expiry": "2027-03-01", "barcode": "RICE-10KG"') || ','
+  || pg_temp.rice(' basmati RICE ', 'kg', 10, ', "expiry": "2027-06-01", "barcode": "RICE-10KG"') || ','
+  || pg_temp.rice('Basmati rice', 'piece', 3) || ',' || pg_temp.rice('Jasmine rice', 'kg', 5) || ']')) AS r9 \gset
+SELECT (:'r9'::jsonb -> 'batches' -> 0 ->> 'id_product')::bigint AS rice \gset
+SELECT is(:'r9'::jsonb -> 'batches' -> 1 ->> 'id_product', :'rice', 'IL09 the second line is on the first line''s product');
+SELECT is((SELECT count(*) FROM public.product WHERE id_business = 901 AND lower(btrim(name ->> 'en')) = 'basmati rice' AND unit = 'kg'),
+  1::bigint, 'IL09 one Basmati rice by the kilo, not two');
+SELECT is((SELECT name ->> 'en' || ' ' || item_left || ' ' || barcode FROM public.product WHERE id_business = 901 AND id = :rice),
+  'Basmati rice 20.000 RICE-10KG', 'IL09 the first line''s name, 20 kg in stock, the box''s code');
+SELECT is((SELECT string_agg(quantity || ' ' || expiry_date, ', ' ORDER BY id) FROM public.product_finish WHERE id_business = 901 AND id_product = :rice),
+  '10.000 2027-03-01, 10.000 2027-06-01', 'IL09 its two batches, each with its own expiry');
+SELECT is((SELECT count(*) FROM public.log WHERE id_business = 901 AND table_name = 'product' AND record_id = :rice AND action = 'insert'),
+  1::bigint, 'IL09 the product has one Log row');
+SELECT isnt(:'r9'::jsonb -> 'batches' -> 2 ->> 'id_product', :'rice', 'IL09 the same name by the piece is another product');
+SELECT isnt(:'r9'::jsonb -> 'batches' -> 3 ->> 'id_product', :'rice', 'IL09 Jasmine rice is another product');
+SELECT is((SELECT final_total FROM public.invoice WHERE id_business = 901 AND id = (:'r9'::jsonb ->> 'id_invoice')::bigint), 80000::numeric,
+  'IL09 the invoice''s total is the four lines');
+-- a second line of the same new product with another code is refused like a product that has its code, and saves nothing
+SELECT atk.refused(atk.staff(901, 5003), pg_temp.paper('[' || pg_temp.rice('Brown rice', 'kg', 1, ', "barcode": "BROWN-1"') || ','
+  || pg_temp.rice('Brown rice', 'kg', 1, ', "barcode": "BROWN-2"') || ']'), 'PRODUCT_HAS_BARCODE', 'IL09 two codes for one new product');
+-- another section is another product: a second section in use, the same name and unit
+SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.create_menu(gen_random_uuid(), '{"en":"Dry store","ar":"","syr":"","ku":""}')$$) ->> 'id')::bigint AS dry \gset
+SELECT atk.val(atk.staff(901, 5003), pg_temp.paper('[' || pg_temp.rice('Red rice', 'kg', 1) || ','
+  || replace(pg_temp.rice('Red rice', 'kg', 1), '"id_menu": 5000', '"id_menu": ' || :dry) || ']')) AS r9b \gset
+SELECT isnt(:'r9b'::jsonb -> 'batches' -> 0 ->> 'id_product', :'r9b'::jsonb -> 'batches' -> 1 ->> 'id_product', 'IL09 the same name in another section is another product');
+
+SELECT is(atk.drift(), '', 'IL01-IL09 every cache still matches its rows');
 SELECT * FROM finish();
 ROLLBACK;

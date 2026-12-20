@@ -6533,6 +6533,15 @@ and receive_stock_lines adds more lines to an invoice already open, both through
   - A line is a known product (its id) or a new one (its name, menu section and unit; it needs 'manage_menu' as well as
     'receive_stock'), how many, the total the supplier charged for it (BATCH TOTAL RULE), its expiry, and the barcode
     on its box. Only those keys are read (MINIMUM INPUT RULE); 1 to 100 lines.
+  - The same new product on two lines of one paper (the same name, menu section and unit) is ONE product with two
+    batches (owner, 2026-12-19, 0374): the later line uses the product the earlier line made. Names are compared in the
+    four languages, without the spaces around them and without capitals. Another unit, section or name is another
+    product. Its barcode follows the rules of a product that has one: the same code on both lines is fine, another code
+    is PRODUCT_HAS_BARCODE.
+    Why: a line holds one expiry, so a new product delivered with two expiry dates is typed on two lines, and the second
+    line cannot pick a product that is not saved yet. Example: Riva's first "Basmati rice" comes as 10 kg expiring in
+    March and 10 kg in June; each line used to make its own "Basmati rice" with 10 kg, the Bill and Inventory showed the
+    name twice, and selling one never lowered the other.
   - The barcode is saved on the product (product.barcode), never on the batch: the same box carries the same code on
     every delivery, so the next paper's scan picks the product at once. One product per code among the products in use
     (BARCODE_TAKEN, product_barcode_key). A paper never replaces a product's own other code (PRODUCT_HAS_BARCODE); a

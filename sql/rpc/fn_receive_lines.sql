@@ -8,6 +8,12 @@
 --            saves no line, no product and no barcode. Why (owner, 2026-12-14): one window for the whole paper, products new
 --            or known, their expiry and their scanned barcode. Example: Al-Noor's paper has 10 water bottles at 20,000 and
 --            a new "Saffron 5 g" at 30,000; both are saved, or neither.
+--            The same new product on two lines of one paper (the same name, menu section and unit) is ONE product with
+--            two batches (owner, 2026-12-19, 0374): the later line uses the product the earlier line made. Names are
+--            compared in the four languages, without the spaces around them and without capitals. Why: a line holds one
+--            expiry, so a new product delivered with two expiry dates is typed on two lines, and the second line cannot
+--            pick a product that is not saved yet. Example: new "Basmati rice", 10 kg expiring in March and 10 kg in
+--            June; each line used to make its own "Basmati rice" with 10 kg, so selling one never lowered the other.
 -- INPUTS:    the business and staff (from the caller's login), the invoice (the caller checked it is this business's),
 --            the list: [{"id_product"} or {"name" (en, ar, syr, ku), "id_menu", "unit"}, "quantity", "total", "expiry"
 --            ("YYYY-MM-DD" or none), "barcode" (or none)], 1 to 100 lines. Only those keys (MINIMUM INPUT RULE: the total is
@@ -23,7 +29,8 @@
 --            more (NEGATIVE_VALUE); NUMBER LIMIT RULE (fn_check_quantity, fn_check_amount); a new product needs
 --            'manage_menu' (NO_PERMISSION), a name of the four languages filled in one (INVALID_VALUE, NAME_REQUIRED), the
 --            unit piece, kilo or litre (INVALID_VALUE, UNIT RULE, 0366) and a
---            section in use (NOT_FOUND); a known product of this business, not removed (NOT_FOUND), not made in the kitchen
+--            section in use (NOT_FOUND); a new product an earlier line of this paper already made is that product, never
+--            a second one (0374), and its barcode follows the rules of a product that has one; a known product of this business, not removed (NOT_FOUND), not made in the kitchen
 --            (PRODUCT_IS_PREPARED); a barcode of 3 to 64 letters, digits, dot, hyphen or underscore (BARCODE_INVALID), on no
 --            other product in use (BARCODE_TAKEN, also when two lines give one code to two products), and never replacing
 --            a product's own other barcode (PRODUCT_HAS_BARCODE: a wrong code is changed in the Menu page,
@@ -42,6 +49,7 @@ SET search_path = ''
 AS $$
 DECLARE e jsonb; i integer; v_known bigint[] := '{}'; v_new boolean := false; v_bad boolean; v_d date; v_u public.product_unit;
   v_id bigint; v_ids bigint[] := '{}'; v_code text; v_had text; v_batch bigint; v_out jsonb := '[]'::jsonb;
+  v_made jsonb := '{}'::jsonb; v_key text;
 BEGIN
   IF pg_catalog.jsonb_typeof(p_lines) IS DISTINCT FROM 'array' OR pg_catalog.jsonb_array_length(p_lines) NOT BETWEEN 1 AND 100 THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'one to 100 lines', 'invoice', p_id_invoice);
@@ -121,15 +129,24 @@ BEGIN
     IF e ? 'id_product' THEN
       v_id := (e ->> 'id_product')::bigint;
     ELSE
-      PERFORM 1 FROM public.menu WHERE id_business = p_id_business AND id = (e ->> 'id_menu')::bigint AND NOT is_deleted FOR SHARE;
-      IF NOT FOUND THEN
-        PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('menu %s not found', e ->> 'id_menu'), 'menu', (e ->> 'id_menu')::bigint);
+      -- the same new product on an earlier line of this paper (the same section, unit and name in the four languages,
+      -- spaces around and capitals aside) is that product: one product with two batches, never two products (0374)
+      v_key := pg_catalog.jsonb_build_array((e ->> 'id_menu')::bigint, e ->> 'unit',
+        pg_catalog.lower(pg_catalog.btrim(e -> 'name' ->> 'en')), pg_catalog.lower(pg_catalog.btrim(e -> 'name' ->> 'ar')),
+        pg_catalog.lower(pg_catalog.btrim(e -> 'name' ->> 'syr')), pg_catalog.lower(pg_catalog.btrim(e -> 'name' ->> 'ku')))::text;
+      v_id := (v_made ->> v_key)::bigint;
+      IF v_id IS NULL THEN
+        PERFORM 1 FROM public.menu WHERE id_business = p_id_business AND id = (e ->> 'id_menu')::bigint AND NOT is_deleted FOR SHARE;
+        IF NOT FOUND THEN
+          PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('menu %s not found', e ->> 'id_menu'), 'menu', (e ->> 'id_menu')::bigint);
+        END IF;
+        INSERT INTO public.product (id_business, id_menu, name, unit, is_prepared)
+        VALUES (p_id_business, (e ->> 'id_menu')::bigint, e -> 'name', (e ->> 'unit')::public.product_unit, false)
+        RETURNING id INTO v_id;
+        PERFORM public.fn_log(p_id_business, 'product', v_id, 'insert',
+          pg_catalog.jsonb_build_object('name', e -> 'name', 'unit', e ->> 'unit', 'is_prepared', false, 'id_invoice', p_id_invoice), p_id_staff, NULL);
+        v_made := v_made || pg_catalog.jsonb_build_object(v_key, v_id);
       END IF;
-      INSERT INTO public.product (id_business, id_menu, name, unit, is_prepared)
-      VALUES (p_id_business, (e ->> 'id_menu')::bigint, e -> 'name', (e ->> 'unit')::public.product_unit, false)
-      RETURNING id INTO v_id;
-      PERFORM public.fn_log(p_id_business, 'product', v_id, 'insert',
-        pg_catalog.jsonb_build_object('name', e -> 'name', 'unit', e ->> 'unit', 'is_prepared', false, 'id_invoice', p_id_invoice), p_id_staff, NULL);
     END IF;
     v_ids := v_ids || v_id;
     v_code := e ->> 'barcode';

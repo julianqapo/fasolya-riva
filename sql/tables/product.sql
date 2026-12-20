@@ -113,7 +113,7 @@
 --                 (NAME FILLED RULE: NAME_REQUIRED; SECTION EMPTY RULE: an active product never in a removed section,
 --                 SECTION_REMOVED; 0123)
 -- FUNCTIONS:     rpc/create_product.sql, rpc/update_product.sql, rpc/set_product_description.sql, rpc/set_product_barcode.sql, rpc/set_low_stock_limit.sql and
---                rpc/fn_receive_lines.sql (a new product, a barcode; 0323), rpc/fn_description_ok.sql (its table rule), rpc/fn_name_filled.sql (the name test), rpc/fn_name_valid.sql (its table rule), rpc/fn_place_order_line.sql (reads),
+--                rpc/fn_receive_lines.sql (a new product, once per paper however many lines name it, a barcode; 0323, 0374), rpc/fn_description_ok.sql (its table rule), rpc/fn_name_filled.sql (the name test), rpc/fn_name_valid.sql (its table rule), rpc/fn_place_order_line.sql (reads),
 --                triggers/fn_product_apply_item_left.sql (keeps item_left), rpc/fn_reconcile_fix.sql (nightly recount, run_daily_jobs)
 -- RULES:
 --   CHECK item_left a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
