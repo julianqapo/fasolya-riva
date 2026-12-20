@@ -579,7 +579,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [admin_sign_in](rpc/admin_sign_in.sql) — (cloud) the admin app after the email code: links the login to its admin the first time (0379)
 - [admin_list_admins](rpc/admin_list_admins.sql) — (cloud) the admins, switched off and not signed in yet included (0379)
 - [admin_add_admin](rpc/admin_add_admin.sql) — (cloud) an admin adds an admin by email, or switches one back on (0379)
-- [admin_disable_admin](rpc/admin_disable_admin.sql) — (cloud) an admin switches another off, never themself; their devices are forgotten (0379)
+- [admin_disable_admin](rpc/admin_disable_admin.sql) — (cloud) an admin switches another off, never themself; their devices are forgotten (0379); never support@fasolya.com (ADMIN_KEPT, 0391)
+- [admin_delete_admin](rpc/admin_delete_admin.sql) — (cloud) an admin deletes another, never themself or support@fasolya.com: gone from the list, refused at once, devices forgotten, the row kept for the record (0391)
 - [admin_list_alert_emails](rpc/admin_list_alert_emails.sql) — (cloud) the addresses that get the alert emails (0379)
 - [admin_add_alert_email](rpc/admin_add_alert_email.sql) — (cloud) adds an address to the alert emails (0379)
 - [admin_remove_alert_email](rpc/admin_remove_alert_email.sql) — (cloud) stops the alert emails to an address, keeping who and when (0379)
@@ -1179,3 +1180,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0388_admin_alerts_by_arrival](migrations/0388_admin_alerts_by_arrival.sql) — cloud: fn_admin_find_alerts finds critical errors by received_at, so a shop PC's error sent a day late is still alerted (ADMIN ALERT RULE point 6)
 - [0389_error_log_time_indexes](migrations/0389_error_log_time_indexes.sql) — both: system_error_log's indexes on created_at, (id_business, created_at) and the critical rows' received_at, so the admin pages and the alert job never read the whole log
 - [0390_admin_lists_twenty](migrations/0390_admin_lists_twenty.sql) — cloud: the admin app's five paged lists answer 20 rows a page (owner, 2026-12-20; TABLE READ RULE)
+- [0391_admin_delete_admin](migrations/0391_admin_delete_admin.sql) — cloud: admin_user.deleted_at and admin_delete_admin; support@fasolya.com never switched off or deleted (admin_user_kept_check, ADMIN_KEPT); admin_list_admins says which admin is kept

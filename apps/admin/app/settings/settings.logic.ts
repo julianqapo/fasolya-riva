@@ -1,6 +1,7 @@
 "use client";
 // apps/admin/app/settings/settings.logic.ts — the admin app's Settings: who may open it (admin_list_admins; add one with
-// admin_add_admin, switch one off with admin_disable_admin, never oneself), where the alert emails go (admin_list_alert_emails;
+// admin_add_admin, switch one off with admin_disable_admin or delete one with admin_delete_admin, never oneself and never
+// support@fasolya.com), where the alert emails go (admin_list_alert_emails;
 // admin_add_alert_email, admin_remove_alert_email), this device's notifications (admin-push.ts), and what every admin did,
 // newest first, 20 at a time (admin_list_actions). Every change carries its reason, kept on admin_action, and asks for a new
 // code when the last is older than 10 minutes (fresh-code.tsx). Each change is safe to try again: the database answers
@@ -16,11 +17,12 @@ import { CANCELLED, useFreshCode } from "../fresh-code.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
-const KNOWN = ["NO_PERMISSION", "EMAIL_LOGIN_NEEDED", "ADMIN_CODE_NEEDED", "INVALID_VALUE", "NOT_FOUND", "ADMIN_SELF",
+const KNOWN = ["NO_PERMISSION", "EMAIL_LOGIN_NEEDED", "ADMIN_CODE_NEEDED", "INVALID_VALUE", "NOT_FOUND", "ADMIN_SELF", "ADMIN_KEPT",
   "REASON_REQUIRED", "EMAIL_INVALID", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;   // the screen's first look; fn_admin_text_ok is the real check
-export type Win = { kind: "add_admin" } | { kind: "add_email" } | { kind: "disable_admin"; admin: Admin } | { kind: "remove_email"; email: AlertEmail };
+export type Win = { kind: "add_admin" } | { kind: "add_email" } | { kind: "disable_admin"; admin: Admin } | { kind: "delete_admin"; admin: Admin }
+  | { kind: "remove_email"; email: AlertEmail };
 
 /** One small list read whole (a few admins, a few addresses), with its own Try again. */
 function useList<R>(read: () => Promise<R[]>) {
@@ -68,10 +70,11 @@ export function useSettings(t: T) {
       const done = await withTimeout(w.kind === "add_admin" ? db.addAdmin(typed, why)
         : w.kind === "add_email" ? db.addAlertEmail(typed, why)
         : w.kind === "disable_admin" ? db.disableAdmin(w.admin.id, why)
+        : w.kind === "delete_admin" ? db.deleteAdmin(w.admin.id, why)
         : db.removeAlertEmail(w.email.id, why));
       toast(t(done.already ? `done.${w.kind}.already` : `done.${w.kind}`));
       setWin(null);
-      if (w.kind === "add_admin" || w.kind === "disable_admin") admins.reload(); else emails.reload();
+      if (w.kind === "add_admin" || w.kind === "disable_admin" || w.kind === "delete_admin") admins.reload(); else emails.reload();
       log.retry();
     }).catch((e) => { const c = errorCode(e); if (c !== CANCELLED) setProblem(errorKey(c)); })
       .finally(() => setBusy(false));

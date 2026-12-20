@@ -405,9 +405,16 @@ WRITE-FLOW RULE:
        changes run one after another. Why 10 minutes, where an owner has none (OWNER REAUTH RULE): an admin login reaches
        every business. Example: an admin's laptop left open in a café; whoever sits down can read, but cannot add a month
        without a new code from the admin's mailbox.
-    4. An admin is never deleted, only switched off (admin_disable_admin), and never by themself (ADMIN_SELF), so one admin
-       is always left. A switched-off admin's devices are forgotten. Added again, they sign in again with a new code.
-    5. A change that is already so (the same admin or address added twice, switched off twice) answers "already" and
+    4. An admin is switched off (admin_disable_admin) or deleted (admin_delete_admin, owner 2026-12-20, 0391), never by
+       themself (ADMIN_SELF). A deleted admin is gone from the app's list and refused like a switched-off one (disabled_at
+       is set with deleted_at); the row stays, so admin_action keeps who did what. support@fasolya.com is never switched
+       off or deleted (ADMIN_KEPT; the table refuses it too, admin_user_kept_check), so one admin is always left.
+       Why: it is Fasolya's own mailbox, the admin that can always get in. Example: a new admin deletes it by mistake; the
+       next admin to leave would leave nobody who can open the app. A switched-off or deleted admin's devices are
+       forgotten, and their open app signs out at its next call (any "not an admin" answer) or within a minute (it asks
+       again every minute). Added again, they are on the list again and sign in again with a new code.
+       (Replaced, owner 2026-12-20: "an admin is never deleted, only switched off".)
+    5. A change that is already so (the same admin or address added twice, switched off or deleted twice) answers "already" and
        saves nothing, so a "Try again" after a lost answer saves once without a request key (REQUEST KEY RULE).
     6. What the admin app calls a business's status and activity is defined once, in fn_admin_businesses (0381), read by
        both the list (admin_list_businesses, TABLE READ RULE) and the overview (admin_business_counts), so their numbers
@@ -4100,7 +4107,7 @@ ERROR LAYERS RULE (closed decision):
         staff_push_subscription, customer_push_subscription, admin_push_subscription
                                when the person turns push off, or the push service says the
                                address no longer exists; an admin's, also when the admin is
-                               switched off (admin_disable_admin). Why safe: it only says where to
+                               switched off or deleted (admin_disable_admin, admin_delete_admin). Why safe: it only says where to
                                send a notification.
         push_outbox            rows sent (or never sendable) more than 7 days ago, by the hourly
                                job (PUSH RULE). Why safe: a sent notification is history nobody

@@ -77,7 +77,9 @@ export type AlertPage = Paged<Alert> & { unseen: number };
 export type Backup = { id: number; name: string; file_name: string; size_bytes: number; finished_at: string };
 export type Backups = { rows: Backup[]; latest_at: string | null; missing: boolean };
 
-export type Admin = { id: number; email: string; created_at: string; disabled_at: string | null; signed_in: boolean; me: boolean };
+/** One admin on the Settings list (admin_list_admins; a deleted admin is not on it). kept: support@fasolya.com, never switched
+ *  off or deleted (ADMIN_KEPT, 0391). */
+export type Admin = { id: number; email: string; created_at: string; disabled_at: string | null; signed_in: boolean; me: boolean; kept: boolean };
 export type AlertEmail = { id: number; email: string; added_at: string; added_by: string };
 
 /** A change that answers "already": it was saved before (a "Try again" after a lost answer), so nothing new was saved. */
@@ -99,6 +101,8 @@ export interface AdminDb {
   admins(): Promise<Admin[]>;
   addAdmin(email: string, reason: string): Promise<Done>;
   disableAdmin(idAdmin: number, reason: string): Promise<Done>;
+  /** admin_delete_admin: gone from the list and refused at once; never support@fasolya.com (ADMIN_KEPT) or oneself. */
+  deleteAdmin(idAdmin: number, reason: string): Promise<Done>;
   alertEmails(): Promise<AlertEmail[]>;
   addAlertEmail(email: string, reason: string): Promise<Done>;
   removeAlertEmail(idEmail: number, reason: string): Promise<Done>;

@@ -1,7 +1,7 @@
 // apps/admin/app/settings/settings.sections.tsx — the admin app's Settings parts; each view arranges them: the admins (+ Admin,
-// Switch off), the alert emails (+ Email, Remove), this device's notifications, what every admin did (newest first, 20 at a
+// Switch off, Delete; never on oneself or on support@fasolya.com, the main admin), the alert emails (+ Email, Remove), this device's notifications, what every admin did (newest first, 20 at a
 // time), and the one change window with its reason. Props in, callbacks out; no data access.
-import { BellRing, History, Mail, MailMinus, MailPlus, UserMinus, UserPlus, Users } from "lucide-react";
+import { BellRing, History, Mail, MailMinus, MailPlus, UserMinus, UserPlus, Users, UserX } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
@@ -18,7 +18,8 @@ import styles from "./settings.module.css";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: SettingsState; touch: boolean; rtl: boolean };
 
-/** Who may open the admin app: each admin, whether they ever signed in, and Switch off (never on oneself). */
+/** Who may open the admin app: each admin, whether they ever signed in, Switch off and Delete (never on oneself, nor on
+ *  support@fasolya.com, shown as the main admin: ADMIN_KEPT). */
 export function AdminsPart({ t, language, s, touch, rtl }: P) {
   const a = s.admins;
   return (
@@ -29,8 +30,12 @@ export function AdminsPart({ t, language, s, touch, rtl }: P) {
           <Row key={x.id} index={i} rtl={rtl} title={<span dir="ltr">{x.email}</span>}
             sub={x.disabled_at ? t("admins.off_since", { when: day(x.disabled_at, language, t) })
               : `${t("admins.since", { when: day(x.created_at, language, t) })} · ${t(x.signed_in ? "admins.signed_in" : "admins.never_signed_in")}`}
-            end={x.me ? <Pill tone="primary" label={t("admins.you")} /> : x.disabled_at ? <Pill tone="highlight" label={t("admins.off")} />
-              : <Button touch={touch} data-help="disable-admin" onClick={() => s.open({ kind: "disable_admin", admin: x })}>{t("admins.disable")}</Button>} />
+            end={x.me ? <Pill tone="primary" label={t("admins.you")} /> : x.kept ? <Pill tone="secondary" label={t("admins.kept")} /> : (
+              <span className={styles.rowEnd}>
+                {x.disabled_at ? <Pill tone="highlight" label={t("admins.off")} />
+                  : <Button touch={touch} data-help="disable-admin" onClick={() => s.open({ kind: "disable_admin", admin: x })}>{t("admins.disable")}</Button>}
+                <Button touch={touch} data-help="delete-admin" onClick={() => s.open({ kind: "delete_admin", admin: x })}>{t("admins.delete")}</Button>
+              </span>)} />
         ))}</Rows>
       )}
     </Section>
@@ -87,14 +92,14 @@ export function LogPart({ t, language, s, touch, rtl }: P) {
 
 const WIN = {
   add_admin: { icon: UserPlus, danger: false }, add_email: { icon: MailPlus, danger: false },
-  disable_admin: { icon: UserMinus, danger: true }, remove_email: { icon: MailMinus, danger: true },
+  disable_admin: { icon: UserMinus, danger: true }, delete_admin: { icon: UserX, danger: true }, remove_email: { icon: MailMinus, danger: true },
 } as const;
 
 /** The one change window: an email for an add, whom it is about for a removal, and the reason, kept on the log. */
 export function ChangeWindow({ t, s, touch }: Omit<P, "language" | "rtl">) {
   const w = s.win;
   const kind = w?.kind ?? "add_admin";
-  const who = w?.kind === "disable_admin" ? w.admin.email : w?.kind === "remove_email" ? w.email.email : null;
+  const who = w?.kind === "disable_admin" || w?.kind === "delete_admin" ? w.admin.email : w?.kind === "remove_email" ? w.email.email : null;
   return (
     <Modal open={!!w} onClose={s.close} title={t(`win.${kind}.title`)} icon={WIN[kind].icon} tone={WIN[kind].danger ? "danger" : undefined}
       context={t("title")} closeLabel={t("close")} help={null}

@@ -16,11 +16,22 @@ export function supabaseAdmin(url: string, publishableKey: string, pushKey?: str
   const client = createClient(url, publishableKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "fasolya-admin" } });
   const listeners = new Set<(s: AdminSession | null) => void>();
   const tell = (s: AdminSession | null) => { for (const l of listeners) l(s); };
-  // a login the database no longer takes (expired, an admin switched off): this device signs out, and the app shows the login
-  const { call } = caller(client, () => { void auth.signOut(); });
+  // an expired login: this device signs out, and the app shows the login
+  const { call: callAs } = caller(client, () => { void auth.signOut(); });
+  /** Every admin function. "Not an admin" (NO_PERMISSION or EMAIL_LOGIN_NEEDED, which only fn_admin_login raises) means this
+   *  admin was switched off or deleted meanwhile: this device signs out at once, and the app shows the login. Why: the
+   *  database refused them already, but the open app stayed on its pages, with an error under every new read. Example:
+   *  support deletes Omar; Omar's laptop, open on Businesses, shows the login at its next read. */
+  const call = async <R = Record<string, unknown>>(fn: string, args: Record<string, unknown>): Promise<R> => {
+    try { return await callAs<R>(fn, args); }
+    catch (e) {
+      if (e instanceof DbError && (e.code === "NO_PERMISSION" || e.code === "EMAIL_LOGIN_NEEDED")) void auth.signOut();
+      throw e;
+    }
+  };
   /** admin_sign_in: the admin row of this login (linked the first time). Not an admin: signed out again, never kept here. */
   const signIn = async (): Promise<AdminSession> => {
-    try { return await call<AdminSession>("admin_sign_in", {}); }
+    try { return await callAs<AdminSession>("admin_sign_in", {}); }
     catch (e) {
       if (e instanceof DbError && (e.code === "NO_PERMISSION" || e.code === "EMAIL_LOGIN_NEEDED")) await leaveDevice(client);
       throw e;
@@ -79,6 +90,7 @@ export function supabaseAdmin(url: string, publishableKey: string, pushKey?: str
     admins: () => call("admin_list_admins", {}),
     addAdmin: (email, reason) => call("admin_add_admin", { p_email: email, p_reason: reason }),
     disableAdmin: (idAdmin, reason) => call("admin_disable_admin", { p_id_admin_user: idAdmin, p_reason: reason }),
+    deleteAdmin: (idAdmin, reason) => call("admin_delete_admin", { p_id_admin_user: idAdmin, p_reason: reason }),
     alertEmails: () => call("admin_list_alert_emails", {}),
     addAlertEmail: (email, reason) => call("admin_add_alert_email", { p_email: email, p_reason: reason }),
     removeAlertEmail: (idEmail, reason) => call("admin_remove_alert_email", { p_id_admin_alert_email: idEmail, p_reason: reason }),

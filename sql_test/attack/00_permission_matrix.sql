@@ -72,7 +72,7 @@ INSERT INTO gate (fn, g) VALUES
   ('apply_sync_batch','sync'),
   ('push_system_errors','server'), ('set_pending_order_status','server'), ('read_bill_joins','server'), ('read_bill_debts','server'), ('list_bill_debts_server','server'), ('ask_debt_server','server'), ('remove_debt_request_server','server'), ('list_deleted_customers','server'),
   ('switch_step','server'), ('mark_lines_printed_cloud','server'), ('get_sync_position','server'), ('download_rows','server'), ('report_local_server','server'), ('report_server_version','server'),
-  ('admin_sign_in','admin'), ('admin_list_admins','admin'), ('admin_add_admin','admin'), ('admin_disable_admin','admin'), ('admin_list_alert_emails','admin'),   -- 0379: no business login is an admin
+  ('admin_sign_in','admin'), ('admin_list_admins','admin'), ('admin_add_admin','admin'), ('admin_disable_admin','admin'), ('admin_delete_admin','admin'), ('admin_list_alert_emails','admin'),   -- 0379: no business login is an admin
   ('admin_add_alert_email','admin'), ('admin_remove_alert_email','admin'), ('admin_save_push_subscription','admin'), ('admin_remove_push_subscription','admin'),
   ('admin_add_month','admin'), ('admin_reverse_month','admin'),   -- 0380
   ('admin_list_businesses','admin'), ('admin_business_counts','admin'),   -- 0381

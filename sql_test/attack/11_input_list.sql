@@ -222,6 +222,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('report_server_version', 'p_version:server', NULL),
   ('admin_sign_in', '', NULL), ('admin_list_admins', '', NULL), ('admin_list_alert_emails', '', NULL),   -- ADMIN LOGIN RULE (0379)
   ('admin_add_admin', 'p_email:text p_reason:text', NULL), ('admin_disable_admin', 'p_id_admin_user:row p_reason:text', NULL),
+  ('admin_delete_admin', 'p_id_admin_user:row p_reason:text', NULL),   -- 0391
   ('admin_add_alert_email', 'p_email:text p_reason:text', NULL), ('admin_remove_alert_email', 'p_id_admin_alert_email:row p_reason:text', NULL),
   ('admin_save_push_subscription', 'p_endpoint:device p_p256dh:device p_auth_secret:device p_language:choice', NULL),
   ('admin_remove_push_subscription', 'p_endpoint:device', NULL),

@@ -26,6 +26,10 @@ email is not an admin of Fasolya" and is logged out on that device.
 Email code only, never a password (sql/RULES.md: EMAIL CODE LOGIN RULE): the email, the 6 digits, then `admin_sign_in`.
 - A login that is not an admin gets NO_PERMISSION and is logged out. Why: an owner's email code is a real login of the
   same project, so the screen must not keep it as if it were an admin's.
+- An admin switched off or deleted while their app is open is logged out at the app's next call that answers "not an
+  admin" (NO_PERMISSION, EMAIL_LOGIN_NEEDED: `shared/services/supabase/admin.ts`), and the app asks again every minute and
+  when it comes back to the front (`app/session.tsx`). Why: the database refused them at once, but the open app stayed on
+  its pages with an error under every read. Example: support deletes Omar; his laptop, open on Businesses, shows the login.
 - Every change (a month, an admin, an alert email) needs a code from the last 10 minutes (ADMIN_CODE_NEEDED). The app
   then opens "Confirm it's you" (`app/fresh-code.tsx`), sends a new code, and after it is checked sends the same change
   again, with the same request key. Why: a laptop left open in a café must not be able to switch off an admin or add months.

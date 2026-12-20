@@ -1,8 +1,9 @@
 "use client";
 // apps/admin/app/session.tsx — who is signed in on this device: an admin (admin_user, linked to this email login by
-// admin_sign_in), or nobody. Read once when the app opens; a login the database no longer takes (an admin switched off, an
-// expired login) signs this device out (supabase/admin.ts) and the guard shows the login. When it could not be read (no
-// internet), it says so with Try again (gate.tsx), never the login page. Data only through useAdminServices(). No JSX but the provider.
+// admin_sign_in), or nobody. Read when the app opens, then every minute; a login the database no longer takes (an admin
+// switched off or deleted, an expired login) signs this device out (supabase/admin.ts) and the guard shows the login. When it
+// could not be read (no internet), it says so with Try again (gate.tsx), never the login page. Data only through
+// useAdminServices(). No JSX but the provider.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAdminServices } from "@fasolya/services/admin-services";
 import type { AdminSession } from "@fasolya/services/admin";
@@ -23,6 +24,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [auth]);
   useEffect(() => { read(); }, [read]);
   useEffect(() => auth.onChange((s) => { setSessionState(s); setReady(true); }), [auth]);
+  // while signed in: asked again every minute and when the app comes back to the front, so an admin switched off or deleted
+  // is sent to the login within a minute even on a page that reads nothing by itself (Settings). No answer (no internet)
+  // changes nothing: only the database's "not an admin" signs out (supabase/admin.ts).
+  const signedIn = !!session;
+  useEffect(() => {
+    if (!signedIn) return;
+    const look = () => { if (document.visibilityState === "visible") auth.current().then((s) => { if (!s) setSessionState(null); }, () => undefined); };
+    const h = setInterval(look, 60_000);
+    window.addEventListener("focus", look); document.addEventListener("visibilitychange", look);
+    return () => { clearInterval(h); window.removeEventListener("focus", look); document.removeEventListener("visibilitychange", look); };
+  }, [signedIn, auth]);
   const value = useMemo<Value>(() => ({
     session, ready, failed, retry: read,
     setSession: (s) => { setSessionState(s); setReady(true); },

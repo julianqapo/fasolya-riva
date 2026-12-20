@@ -2,13 +2,14 @@
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   An admin adds another admin by email (ADMIN LOGIN RULE). The new admin signs in with a code sent to that email
---            (admin_sign_in links their login). An admin switched off before is switched on again, and must sign in again:
---            their old login link is emptied, so an account made again for the same email can be linked.
+--            (admin_sign_in links their login). An admin switched off or deleted before is on again (and on the list again,
+--            0391), and must sign in again: their old login link is emptied, so an account made again for the same email
+--            can be linked.
 -- INPUTS:    p_email   the new admin's email
 --            p_reason  why, kept on admin_action (3 to 500 characters)
 -- OUTPUT:    {"id": <admin_user.id>} or, when that email is already an admin, {"id", "already": true} and nothing is saved
 --            (a "Try again" after a lost answer, or two admins adding the same person: the same outcome, saved once)
--- TABLES:    admin_user (insert, or update: disabled_at, id_auth_user), admin_action (insert 'add_admin')
+-- TABLES:    admin_user (insert, or update: disabled_at, deleted_at, id_auth_user), admin_action (insert 'add_admin')
 -- LOCKS:     the admin lock (fn_admin_login(true)), then the email's admin_user row FOR UPDATE
 -- CHECKS:    an admin with a code from the last 10 minutes (fn_admin_login(true)); the email and the reason (INVALID_VALUE;
 --            the tables' CHECKs hold the same, DATABASE IS THE GATE)
@@ -32,7 +33,7 @@ BEGIN
   IF r.id IS NOT NULL AND r.disabled_at IS NULL THEN
     RETURN pg_catalog.jsonb_build_object('id', r.id, 'already', true);
   ELSIF r.id IS NOT NULL THEN
-    UPDATE public.admin_user SET disabled_at = NULL, id_auth_user = NULL WHERE id = r.id;
+    UPDATE public.admin_user SET disabled_at = NULL, deleted_at = NULL, id_auth_user = NULL WHERE id = r.id;
     v_id := r.id;
   ELSE
     INSERT INTO public.admin_user (email) VALUES (v_email) RETURNING id INTO v_id;

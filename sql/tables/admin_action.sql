@@ -21,12 +21,12 @@
 --   id_admin_user  (bigint) the admin who did it
 --   id_business    (bigint, NULL for an action on no business: an admin or an alert email added or removed) the business
 --   action         (varchar(40)) add_month | reverse_month (a business's paid time) | add_admin | disable_admin |
---                  add_alert_email | remove_alert_email
+--                  delete_admin (0391) | add_alert_email | remove_alert_email
 --   reason         (text) why, typed by the admin: 3 to 500 characters
 --   details        (jsonb object, at most 4,000 characters) what was changed, e.g. {"id_business_subscription": 88}
 --   created_at     (timestamptz)
 -- TRIGGERS:      trg_admin_action_immutable  BEFORE UPDATE OR DELETE → triggers/fn_raise_immutable.sql (APPEND_ONLY)
--- FUNCTIONS:     rpc/admin_add_admin.sql, rpc/admin_disable_admin.sql, rpc/admin_add_alert_email.sql,
+-- FUNCTIONS:     rpc/admin_add_admin.sql, rpc/admin_disable_admin.sql, rpc/admin_delete_admin.sql, rpc/admin_add_alert_email.sql,
 --                rpc/admin_remove_alert_email.sql, rpc/admin_add_month.sql, rpc/admin_reverse_month.sql (insert);
 --                rpc/admin_business_detail.sql, rpc/admin_list_actions.sql (read, 0384)
 -- RULES:
@@ -50,7 +50,7 @@ CREATE TABLE public.admin_action (
   CONSTRAINT admin_action_admin_fkey FOREIGN KEY (id_admin_user) REFERENCES public.admin_user (id) ON DELETE RESTRICT,
   CONSTRAINT admin_action_business_fkey FOREIGN KEY (id_business) REFERENCES public.business (id) ON DELETE RESTRICT,
   CONSTRAINT admin_action_action_check CHECK (action IN ('add_month', 'reverse_month', 'add_admin', 'disable_admin',
-    'add_alert_email', 'remove_alert_email')),
+    'delete_admin', 'add_alert_email', 'remove_alert_email')) NOT VALID,
   CONSTRAINT admin_action_business_check CHECK ((id_business IS NOT NULL) = (action IN ('add_month', 'reverse_month'))),
   CONSTRAINT admin_action_reason_check CHECK (pg_catalog.char_length(pg_catalog.btrim(reason)) BETWEEN 3 AND 500),
   CONSTRAINT admin_action_details_check CHECK (pg_catalog.jsonb_typeof(details) = 'object'
