@@ -207,7 +207,7 @@
   "passkey_about.stays": "ܐܦܝܟ ܘܛܒܥܐ ܕܨܒܥܟ ܠܐ ܢܦܩܝܢ ܡܢ ܬܠܝܦܘܢܟ ܠܥܠܡ.",
   "passkey_about.never": "ܦܐܣܘܠܝܐ ܠܐ ܡܩܒܠܐ ܠܗܘܢ ܠܥܠܡ، ܘܠܐ ܡܨܝܐ ܠܡܛܪ ܠܗܘܢ.",
   "passkey_about.key": "ܬܠܝܦܘܢܟ ܥܒܕ ܩܠܝܕܐ ܟܣܝܐ ܠܦܐܣܘܠܝܐ، ܐܝܟ ܡܠܬ ܐܪܙܐ ܕܠܐ ܚܙܐ ܐܢܬ.",
-  "passkey_about.unlock": "ܐܦܝܟ ܐܘ ܨܒܥܟ ܦܬܚ ܗܢܐ ܩܠܝܕܐ ܒܠܚܘܕ، ܥܠ ܬܠܝܦܘܢܟ.",
+  "passkey_about.unlock": "ܐܦܝܟ ܐܘ ܨܒܥܟ ܐܘ ܡܠܬ ܐܪܙܐ ܕܬܠܝܦܘܢܟ ܦܬܚ ܗܢܐ ܩܠܝܕܐ، ܥܠ ܬܠܝܦܘܢܟ.",
   "passkey_about.read": "ܩܪܝ ܐܝܟܢ ܦܠܚ، ܡܢ Apple ܘ Google:",
   "passkey_about.apple_face": "Apple: ܝܕ̈ܥܬܐ ܕ Face ID ܦܝܫܝܢ ܥܠ ܡܐܢܟ",
   "passkey_about.apple_passkey": "Apple: ܐܝܟܢ ܩܠܝ̈ܕܐ ܢܛܪܝܢ ܠܟ",

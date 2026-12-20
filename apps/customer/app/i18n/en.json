@@ -207,7 +207,7 @@
   "passkey_about.stays": "Your face and fingerprint never leave your phone.",
   "passkey_about.never": "Fasolya never gets them, so we can't keep them.",
   "passkey_about.key": "Your phone makes a secret key for Fasolya, like a password you never see.",
-  "passkey_about.unlock": "Your face or finger only unlocks that key, on your phone.",
+  "passkey_about.unlock": "Your face, finger or the phone's passcode unlocks that key, on your phone.",
   "passkey_about.read": "Read how it works, from Apple and Google:",
   "passkey_about.apple_face": "Apple: Face ID data stays on your iPhone",
   "passkey_about.apple_passkey": "Apple: how passkeys keep you safe",

@@ -207,7 +207,7 @@
   "passkey_about.stays": "وجهك وبصمتك لا يغادران هاتفك أبداً.",
   "passkey_about.never": "فاصوليا لا تحصل عليهما أبداً، لذلك لا يمكننا حفظهما.",
   "passkey_about.key": "هاتفك يصنع مفتاحاً سرياً لفاصوليا، مثل كلمة سر لا تراها.",
-  "passkey_about.unlock": "وجهك أو إصبعك يفتح هذا المفتاح فقط، على هاتفك.",
+  "passkey_about.unlock": "وجهك أو إصبعك أو رمز قفل هاتفك يفتح هذا المفتاح، على هاتفك.",
   "passkey_about.read": "اقرأ كيف يعمل، من Apple وGoogle:",
   "passkey_about.apple_face": "Apple: بيانات Face ID تبقى على جهازك",
   "passkey_about.apple_passkey": "Apple: كيف تحميك مفاتيح المرور",
