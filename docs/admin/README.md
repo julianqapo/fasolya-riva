@@ -68,22 +68,25 @@ certificate logs; they get Cloudflare's "enter your email" page, and a code is n
   (docs/staff/unknown-address/README.md), or it would redirect before Access runs.
 - Not in search: `noindex` in every page (`app/layout.tsx`) and in a header on every file (`vercel.json`).
 
-## Deploying (owner's steps, not done yet)
+## Deploying (done 2026-12-20, except the last two lines)
 
-1. Vercel: a new project `fasolya-admin` on this repo, Root Directory `apps/admin`, with "Skip deployments when there are
-   no changes to the root directory or its dependencies" on, and the same environment values as `fasolya-staff`
-   (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`). Turn on its
-   Deployment Protection, so the project's own `.vercel.app` addresses cannot be opened around Cloudflare Access.
-2. Domain: `admin.fasolya.com` on that project; in Cloudflare a `CNAME admin → <the address Vercel shows>`, **proxied**
-   (orange cloud), unlike the other apps' records. Why: Access only guards what passes through Cloudflare; a DNS-only
-   record would send people straight to Vercel. Until this record exists, the wildcard `*.fasolya.com` record answers,
-   so a signed-in admin reaches nothing yet.
-3. Supabase Auth: add `https://admin.fasolya.com` and `http://admin.localhost:3500` to the allowed return addresses.
+1. Vercel: project `fasolya-admin` on this repo, Root Directory `apps/admin`, install `cd ../.. && npm ci` (the workspace
+   root, as `fasolya-staff`; without it the build finds no TypeScript), "Skip deployments when there are no changes" on,
+   and the same three environment values as `fasolya-staff` (`NEXT_PUBLIC_SUPABASE_URL`,
+   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`). Deployment Protection is on for every
+   `.vercel.app` address but one: Vercel serves the project's own `fasolya-admin.vercel.app` as a domain, unprotected, so
+   `vercel.json` sends it to `admin.fasolya.com`. Why: otherwise anyone could open the app around Cloudflare Access.
+2. Domain: `admin.fasolya.com` on that project; in Cloudflare `CNAME admin → 275eba716fa8304f.vercel-dns-017.com`,
+   **proxied** (orange cloud), unlike the other apps' records. Why: Access only guards what passes through Cloudflare; a
+   DNS-only record would send people straight to Vercel. A second Access app lets only
+   `admin.fasolya.com/.well-known/acme-challenge` through (bypass), so Vercel can still renew the certificate.
+3. Supabase Auth return addresses: not needed, since the admin types the 6-digit code and never follows a link
+   (shared/services/supabase/email-code.ts). Add `https://admin.fasolya.com` only if the email ever carries a link.
 4. Database: the admin migrations (0378 to 0386) are on the development database since the push of 2026-12-20; production
    gets them from the Release workflow.
 5. The first admin: added by a migration or by an existing admin in Settings (sql/RULES.md: ADMIN TABLE RULE).
-6. Alerts by email and push: Vault secrets `admin_alert_url`, `admin_alert_key`; Edge secrets `ADMIN_ALERT_KEY`,
-   `RESEND_API_KEY` (cloud/functions/README.md).
+6. Not done yet, the owner's: alerts by email and push need the Vault secrets `admin_alert_url`, `admin_alert_key` and the
+   Edge secrets `ADMIN_ALERT_KEY`, `RESEND_API_KEY` (cloud/functions/README.md).
 
 ## Tests
 
