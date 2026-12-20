@@ -69,7 +69,7 @@ export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: str
     async deleteCurrency(c) { await call("delete_currency", { p_id_currency: c.id }); },
     async setRate(idCurrency, rate, direction) { await call("set_exchange_rate", { p_id_currency: idCurrency, p_rate: rate, p_direction: direction }); },
     async business() {
-      const [loc, owner, saved, listing, payments_] = await Promise.all([
+      const [loc, owner, saved, listing, payments_, email] = await Promise.all([
         rows<{ id_city: number; street: string; unit_number: string | null; directions: string | null; latitude: number | null;
           city: CityRow | CityRow[] | null } | null>(client.from("business_location")
           .select(`id_city, street, unit_number, directions, latitude, city:city!business_location_city_fkey(${CITY})`).maybeSingle()).catch(() => null),
@@ -80,11 +80,13 @@ export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: str
           .then((r) => r?.is_listed ?? true, () => null),
         // cloud only and the owner's only (get_payment_gateways): anywhere else it is not shown (null)
         functions ? call<GatewayRow[]>("get_payment_gateways", {}).then((g) => g.map(gateway), () => null) : Promise.resolve(null),
+        // the owner's login email: this login's own business row (business_staff_read); the page shows it to the owner only
+        rows<{ email: string } | null>(client.from("business").select("email").maybeSingle()).then((b) => b?.email ?? null, () => null),
       ]);
       const c = loc ? (Array.isArray(loc.city) ? loc.city[0] : loc.city) : null;
       return { location: loc && c ? { city: city(c), street: loc.street, unit: loc.unit_number, directions: loc.directions, point: loc.latitude !== null } : null,
         posUsername: owner[0]?.username || null, notes: saved, inSearch: listing, payments: payments_,
-        testPayments: !!functions && testPaymentsAllowed(functions.url) };
+        testPayments: !!functions && testPaymentsAllowed(functions.url), ownerEmail: email };
     },
     notes,
     async cities(text) {

@@ -9,7 +9,7 @@ import { AnimatePresence, m } from "motion/react";
 import { duration, easing } from "@fasolya/ui/motion";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { ArrowLeftRight, ChevronLeft, ChevronRight, Coins, DoorClosed, KeyRound, Link2, LocateFixed, MapPin, MessageSquareText, Plus, Server, Trash2,
-  TriangleAlert, Wallet, X } from "lucide-react";
+  TriangleAlert, Wallet, X, Mail } from "lucide-react";
 import { businessZone } from "@fasolya/services/zone";
 import { photoBar } from "@fasolya/services/shop-pc";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
@@ -251,13 +251,13 @@ const cityName = (c: City, language: Language) => (language === "en" ? c.name.en
 
 /** A small white card: its icon and title, its lines, and its button at the reading end. */
 function Card({ icon, title, lines, extra, children }: { icon: typeof MapPin; title: string; lines: [string, string][]; extra?: React.ReactNode;
-  children: React.ReactNode }) {
+  children?: React.ReactNode }) {
   return (
     <section className={styles.card}>
       <h2 className={styles.cardTitle}><Icon icon={icon} size={14} />{title}</h2>
       {lines.map(([k, v]) => <span key={k} className={styles.cardLine}><span>{k}</span><span>{v}</span></span>)}
       {extra}
-      <span className={styles.cardActs}>{children}</span>
+      {children && <span className={styles.cardActs}>{children}</span>}
     </section>
   );
 }
@@ -285,6 +285,9 @@ export function GeneralPart({ t, language, s, touch }: P) {
           : [[t("location.none"), ""]]}>
           <Button touch={touch} viewOnlyOk data-help="location-change" onClick={(e) => s.openBiz("location", e.currentTarget.getBoundingClientRect())}>{t(l ? "change" : "set_it")}</Button>
         </Card>
+        {/* the owner's login email, read only, to the owner only, with either login (owner, 2026-12-20: an owner who works with
+            the POS username forgets which email they signed up with) */}
+        {s.isOwner && s.biz.ownerEmail && <Card icon={Mail} title={t("email.title")} lines={[[t("email.address"), isolate(s.biz.ownerEmail)]]} />}
         <Card icon={KeyRound} title={t("pos.title")} lines={[[t("pos.username"), s.biz.posUsername ?? t("pos.none")],
           [t("pos.password"), s.pc?.posResetAt ? t("pos.reset_waiting") : t(s.biz.posUsername ? "set" : "not_set")]]}>
           {/* a business on its shop PC, here on the cloud address (view only): only a new password, which the PC takes

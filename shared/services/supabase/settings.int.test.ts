@@ -95,12 +95,15 @@ test("cloud only: the shop PC refuses the business's location and closing it", {
   assert.equal(await code(owner.closeBusiness()), "CLOUD_ONLY");
 });
 
-test("the owner's POS login and the saved notes: a first login needs a password; a note saved twice is kept once", { skip }, async () => {
+test("the owner's POS login and the saved notes: a first login needs a password, still shows the owner's email; a note saved twice is kept once", { skip }, async () => {
   if ((await owner.business()).posUsername === null) assert.equal(await code(owner.setPosLogin("riva", null)), "INVALID_VALUE");
   await owner.setPosLogin(" Riva ", "Riva#Owner2026");
   // a new password ends the owner's logins made before it (STAFF TOKEN RULE): they log in again with it, on the shop PC
   const again = supabaseSettings(await dev.login("riva", "riva", "Riva#Owner2026"), () => {});
   assert.equal((await again.business()).posUsername, "riva");
+  // logged in with the POS username, the owner still reads the email they log in with (owner, 2026-12-20)
+  const email = (await dev.admin.query("SELECT email FROM public.business WHERE id = 1")).rows[0].email as string;
+  assert.equal((await again.business()).ownerEmail, email);
   const text = `No onion ${Date.now()}`;
   await again.addNote(text);
   await again.addNote(text);

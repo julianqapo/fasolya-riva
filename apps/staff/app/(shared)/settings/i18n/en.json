@@ -120,6 +120,8 @@
   "location.use_mine": "Use my current location",
   "location.point_taken": "The map point is taken.",
   "location.point_hint": "Stand at the business when you tap it.",
+  "email.title": "Your email login",
+  "email.address": "Email",
   "pos.title": "Username and password login",
   "pos.username": "Username",
   "pos.password": "Password",

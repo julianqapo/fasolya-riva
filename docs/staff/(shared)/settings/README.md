@@ -36,6 +36,13 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   the last 10 minutes; the owner dropped that limit, "Drop it too". Example: Riva, signed in since 9 am, was sent to sign in
   again before she could approve her new shop PC at 6 pm.)
 
+- **Your email login** (owner, 2026-12-20): a card with the email the owner logs in with (`business.email`), read only,
+  shown to the owner only (`session.isOwner`), whichever login they used: the email code or their POS username. Read with
+  the rest of the business (`SettingsDb.business()`, `ownerEmail`). Why: an owner who works all day with the POS username
+  forgets which email they signed up with, and it is the only way to the things that need the email login (a new shop PC,
+  closing the business). Example: Riva signed up with an old Gmail, logs in on the shop PC with "riva" for months, and
+  cannot tell which inbox gets her code. A shop PC shows the email the business had when the PC copied it.
+
 - **Your link** (owner, 2026-12-06): a card with the business's link name, which staff type at sign-in on
   `<type>.fasolya.com`, and the link customers open (`go.fasolya.com/<link>`, on its own line under its label), with
   **Copy link**. Read from the login (`session.business.slug`), so it never needs loading. Why: once signed in, nothing

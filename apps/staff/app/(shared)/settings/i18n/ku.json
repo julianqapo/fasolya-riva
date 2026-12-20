@@ -119,6 +119,8 @@
   "location.use_mine": "شوێنی ئێستام بەکاربهێنە",
   "location.point_taken": "خاڵی نەخشە وەرگیرا.",
   "location.point_hint": "کاتی کرتەکردن لە کارەکەدا بوەستە.",
+  "email.title": "چوونەژوورەوەت بە ئیمەیڵ",
+  "email.address": "ئیمەیڵ",
   "pos.title": "چوونەژوورەوە بە ناو و وشەی نهێنی",
   "pos.username": "ناوی بەکارهێنەر",
   "pos.password": "وشەی نهێنی",

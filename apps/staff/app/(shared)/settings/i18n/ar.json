@@ -124,6 +124,8 @@
   "location.use_mine": "استخدم موقعي الحالي",
   "location.point_taken": "أُخذت نقطة الخريطة.",
   "location.point_hint": "قف في المحل عند الضغط.",
+  "email.title": "دخولك بالبريد",
+  "email.address": "البريد الإلكتروني",
   "pos.title": "الدخول باسم المستخدم وكلمة المرور",
   "pos.username": "اسم المستخدم",
   "pos.password": "كلمة المرور",

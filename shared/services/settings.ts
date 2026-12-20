@@ -26,7 +26,10 @@ export type BusinessSettings = { location: BusinessLocation | null; posUsername:
    *  whose database does not hold them; a login that is not the owner). */
   payments: PaymentGateway[] | null;
   /** Whether this cloud takes test payments (testPaymentsAllowed): the window shows Test or Live only then. */
-  testPayments: boolean };
+  testPayments: boolean;
+  /** The owner's login email (business.email), shown to the owner only, so one who logs in with the POS username forgets
+   *  it never (owner, 2026-12-20); null when it cannot be read. */
+  ownerEmail: string | null };
 /** A business's own payment account with a provider: what is not secret, and only the secret's last 4 characters.
  *  `testMode`: the provider's test server (no real money). `checkedAt` / `checkPassed`: the provider's last answer. */
 /** The three providers (0299): ZainCash, FastPay, Qi Card. */

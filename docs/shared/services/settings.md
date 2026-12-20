@@ -4,8 +4,9 @@ What it is for: the Settings page's currencies and closing (`SettingsDb`): `page
 the database, TABLE READ RULE), `currencies` (currency with
 its exchange_rate),
 `addCurrency`, `updateCurrency`, `deleteCurrency`, `setRate` (set_exchange_rate with the way it was typed:
-base_per_unit or units_per_base), `closeBusiness` (close_business); `business` (where the business is, the owner's POS
-username, the saved notes, and `inSearch` from business_search_listing: false when never chosen, null on the shop PC,
+base_per_unit or units_per_base), `closeBusiness` (close_business); `business` (where the business is, the owner's login
+email `ownerEmail` (business.email; the page shows it to the owner only; tested in `supabase/owner-email.int.test.ts`), the
+owner's POS username, the saved notes, and `inSearch` from business_search_listing: false when never chosen, null on the shop PC,
 whose database does not have it), `notes` (for the Bill), `cities` (up to 20 from the city list by a name in any language),
 `setLocation` (set_business_location), `setSearchListing` (set_search_listing, SEARCH LISTING RULE); the business's own online
 payment account (ONLINE PAYMENT GATEWAY RULE): `payments` in `business` (get_payment_gateways, without the secret, only its last

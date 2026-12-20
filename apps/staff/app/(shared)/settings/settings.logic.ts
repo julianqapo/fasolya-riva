@@ -348,7 +348,7 @@ export function useSettings(t: T) {
     if (biz) { void withTimeout(db.settings.business()).then(setBiz, () => undefined); void withTimeout(db.shopPc.status()).then(setPc, () => undefined); }
   });
   return {
-    slug, copyLink,
+    slug, copyLink, isOwner: !!session?.isOwner,
     loading: page === null && loadError === null, loadError, retry: () => void load(), list, base, current, picked, pick: setPicked,
     sort, setSort, paging: { loaded: list.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     saving, setOffered,
