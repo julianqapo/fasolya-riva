@@ -68,7 +68,7 @@ certificate logs; they get Cloudflare's "enter your email" page, and a code is n
   (docs/staff/unknown-address/README.md), or it would redirect before Access runs.
 - Not in search: `noindex` in every page (`app/layout.tsx`) and in a header on every file (`vercel.json`).
 
-## Deploying (done 2026-12-20, except the last two lines)
+## Deploying (done 2026-12-20)
 
 1. Vercel: project `fasolya-admin` on this repo, Root Directory `apps/admin`, install `cd ../.. && npm ci` (the workspace
    root, as `fasolya-staff`; without it the build finds no TypeScript), "Skip deployments when there are no changes" on,
@@ -85,8 +85,10 @@ certificate logs; they get Cloudflare's "enter your email" page, and a code is n
 4. Database: the admin migrations (0378 to 0386) are on the development database since the push of 2026-12-20; production
    gets them from the Release workflow.
 5. The first admin: added by a migration or by an existing admin in Settings (sql/RULES.md: ADMIN TABLE RULE).
-6. Not done yet, the owner's: alerts by email and push need the Vault secrets `admin_alert_url`, `admin_alert_key` and the
-   Edge secrets `ADMIN_ALERT_KEY`, `RESEND_API_KEY` (cloud/functions/README.md).
+6. Alerts by email and push: the development project has the Vault secrets `admin_alert_url`, `admin_alert_key` and the
+   Edge secrets `ADMIN_ALERT_KEY`, `RESEND_API_KEY` (a send-only Resend key for fasolya.com) since 2026-12-20
+   (cloud/functions/README.md). Emails reach only the addresses saved in Settings, and pushes only devices an admin turned
+   on: with none, an alert is marked sent and stays on the bell. Production gets its own at launch.
 
 ## Tests
 
