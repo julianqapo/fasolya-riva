@@ -42,7 +42,7 @@
    equal, so the tabs never move from page to page (owner, 2026-11-29: they slid as the end changed width: the search on
    Places, none elsewhere) */
 .ctop { flex: none; height: 64px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 20px;
-  padding: 0 28px; border-bottom: 0.5px solid var(--border-hairline); }
+  padding: 0 28px; border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent); }   /* the hairline token is lost in dark, as in the sidebar */
 .cbrand { justify-self: start; }
 .cshell[data-layout="tablet"] .ctop { height: 70px; }
 .cbrand { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); text-decoration: none; }
@@ -51,7 +51,9 @@
 .ctabs a { font-size: 14px; font-weight: 600; padding: 8px 20px; border-radius: 99px; color: var(--text-secondary); text-decoration: none;
   display: flex; gap: 8px; align-items: center; transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
 .cshell[data-layout="tablet"] .ctabs a { font-size: 15px; padding: 8px 24px; }
-.ctabs a.on { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--elev-1); }
+/* the open tab: solid orange, as the large screen's sidebar marks its open page (owner, 2026-12-20: the card-grey pill
+   was hard to tell apart in dark) */
+.ctabs a.on { background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-1); }
 .ctools { display: flex; align-items: center; gap: 12px; justify-self: end; min-width: 0; max-width: 100%; }
 .ctools > * { flex-shrink: 0; }
 /* an upright tablet: the detail card narrows to 280px so the page keeps the room; the tabs pill narrows and the brand keeps only its F, so the top bar's tools stay on the screen */

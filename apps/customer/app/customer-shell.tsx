@@ -14,7 +14,7 @@
 import { createContext, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { m } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock, Download, House, ShoppingBag, UserRound, type LucideIcon } from "lucide-react";
 import { useStored } from "@fasolya/ui/stored";
 import { AppLogo } from "@fasolya/ui/components/AppLogo";
@@ -105,6 +105,7 @@ function Shell(p: ShellProps) {
   const path = usePathname();
   const on = tabOf(path);
   const { session, photoUrl } = useSession();
+  const install = useInstall();
   const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: duration.base / 1000, ease: easing.out } };
   const key = `${path}|${p.contentKey ?? ""}|${p.phoneDetail ? "detail" : ""}`;
   const help = <HelpButton help={p.help} t={p.t} rtl={p.rtl} className={frame.help} />;   // the "?" as designed: orange, like scan and the bell
@@ -159,6 +160,12 @@ function Shell(p: ShellProps) {
         </nav>
         <div className={styles.ctools}>
           {p.tools}{p.buttons}
+          {/* Install app, as the large screen's sidebar has it (owner, 2026-12-20), while the app is not installed */}
+          <AnimatePresence initial={false}>
+            {install?.available && <m.button key="install" type="button" className={frame.tool} data-help="install" aria-label={p.t("install")} title={p.t("install")}
+              initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}
+              onClick={(e) => install.open(e.currentTarget.getBoundingClientRect())}><Icon icon={Download} size={20} /></m.button>}
+          </AnimatePresence>
           {session?.profile && <Link href="/account" className={styles.avMe} data-help="tabs" aria-label={p.t("tab.account")}><Avatar profile={session.profile} url={photoUrl} /></Link>}
           {help}
         </div>
