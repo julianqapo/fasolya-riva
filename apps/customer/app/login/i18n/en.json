@@ -18,7 +18,6 @@
   "error.EMAIL_LIMIT": "Too many code emails were sent in the last hour, so none can go out now. Try again later.",
   "error.SIGNUPS_CLOSED": "New accounts are switched off right now, so this email cannot get a code. Ask Fasolya's support.",
   "brand.title": "Fasolya",
-  "brand.line": "Order from any place, from your phone.",
   "help.title": "Help: Log in",
   "help.purpose": "Log in to order, follow your orders and sit at a table.",
   "help.q.face": "How do I log in with Face ID or a fingerprint?",
@@ -60,8 +59,5 @@
   "error.NICKNAME_REQUIRED": "Write a nickname.",
   "name.by_passkey": "Signed in with Face ID",
   "name.use_email": "Have an account? Use your email",
-  "name.email_later": "Email is optional: add one later in Account.",
-  "brand.feature.find": "Find places near you",
-  "brand.feature.order": "Order at the table, to take away or to your door",
-  "brand.feature.table": "Split the bill, send gifts and chat at the table"
+  "name.email_later": "Email is optional: add one later in Account."
 }

@@ -7,12 +7,9 @@ RULE), or their email and a code (EMAIL CODE LOGIN RULE).
 Not drawn in the customer studio: it uses the staff app's login look (Fasolya's mark and name above one centred card,
 the theme and language in a card under it), so both apps greet people the same way.
 
-**What Fasolya is, before signing in (owner, 2026-12-12):** on the first step, under "Order from any place, from your
-phone.", three short lines with their icons: find places near you; order at the table, to take away or to your door; split
-the bill, send gifts and chat at the table. Why: a first visitor of go.fasolya.com (sent here when not signed in) saw only a
-login and could not tell what the app is for. They slide away at the code and name steps, and step aside on a screen under
-760px high (FITS THE SCREEN). Checked 2026-12-12 at 390×844, 375×667, 820×1180 and 1440×900, English and Arabic: no page
-scroll, nothing cut. For search engines and shared links, go.fasolya.com's own description (Arabic, then English) is in
+**Only Fasolya's mark and name above the card (owner, 2026-12-20):** no tagline and no feature lines. Why: beside the mark
+on a wide screen they wrapped into a crowded column that looked ugly. (Replaced: "Order from any place, from your phone."
+and three lines on what the app does, owner 2026-12-12.) For search engines and shared links, go.fasolya.com's own description (Arabic, then English) is in
 `app/layout.tsx`'s metadata; a place's page has its own ([slug].preview.ts).
 
 | Step | What happens |

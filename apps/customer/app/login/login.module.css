@@ -37,14 +37,6 @@
 .mark { width: clamp(44px, 9dvh, 76px); height: clamp(44px, 9dvh, 76px); border-radius: clamp(14px, 2.6dvh, 22px); display: block;
   overflow: hidden; box-shadow: var(--elev-2); }
 .brandTitle { margin: 0; font-size: clamp(19px, 3.3dvh, 28px); }
-.brandLine { margin: 0; color: var(--text-secondary); max-width: 32ch; }
-/* what the app does, three short lines under it on the first step (owner, 2026-12-12): side by side where they fit, else
-   one under the other, each with its icon, wrapping instead of being cut (NOTHING CUT) */
-.featureList { margin: clamp(2px, 0.8dvh, 8px) 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center;
-  gap: 8px 16px; font-size: 14px; color: var(--text-secondary); }
-.featureList li { display: inline-flex; align-items: center; gap: 8px; }
-.featureList svg { flex: none; color: var(--accent-primary-text); }
-
 
 /* the login's header, as the studio draws it: "Log in" at the reading start, the "?" at its end (HELP AT THE END OF THE TOP
    BAR: the card's header is this page's top bar) */
@@ -144,8 +136,7 @@
 /* short screens: the less important lines step aside first, so the fields and the button always fit */
 /* the nickname's hint too: its field already says "optional", and Account explains it (an error left the name step 90px taller
    than a 1366×600 screen's card) */
-@media (max-height: 700px) { .brandLine, .nickHint { display: none; } }
-@media (max-height: 760px) { .features { display: none; } }   /* the welcome lines step aside first on a short phone */
+@media (max-height: 700px) { .nickHint { display: none; } }
 @media (max-height: 780px) {
   .subtitle, .modeHint { display: none; }
   .brand { grid-auto-flow: column; align-items: center; justify-content: center; }   /* the mark beside the name */

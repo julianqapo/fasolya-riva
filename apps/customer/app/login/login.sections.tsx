@@ -3,7 +3,7 @@
 // card), with the customer's three steps: Face ID or email, code, name (one Face ID button: it signs in, or starts a new
 // account when the phone has none of ours; a new account either way gives its name and nickname). Props in, callbacks out; no data access.
 import { m } from "motion/react";
-import { Info, MailCheck, MapPin, ScanFace, TriangleAlert, Users, UtensilsCrossed } from "lucide-react";
+import { Info, MailCheck, ScanFace, TriangleAlert } from "lucide-react";
 import { AppLogo } from "@fasolya/ui/components/AppLogo";
 import { Button } from "../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
@@ -17,22 +17,13 @@ import styles from "./login.module.css";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
-/** Fasolya and what the app is for: the first thing a person sees before logging in. On the first step (welcome), three
- *  short lines say what it does, so a first visitor of go.fasolya.com learns it before signing in (owner, 2026-12-12); they
- *  slide away at the next steps and step aside on a short screen (FITS THE SCREEN). */
-export function Brand({ t, welcome = false }: { t: T; welcome?: boolean }) {
+/** Fasolya's mark and name: the first thing a person sees before logging in. No tagline or feature lines beside it
+ *  (owner, 2026-12-20: they looked crowded and ugly beside the mark). */
+export function Brand({ t }: { t: T }) {
   return (
     <div className={styles.brand}>
       <span className={styles.mark}><AppLogo /></span>
       <h1 className={styles.brandTitle}>{t("brand.title")}</h1>
-      <p className={styles.brandLine}>{t("brand.line")}</p>
-      <Reveal show={welcome} gap={0} className={styles.features}>
-        <ul className={styles.featureList}>
-          <li><Icon icon={MapPin} size={16} />{t("brand.feature.find")}</li>
-          <li><Icon icon={UtensilsCrossed} size={16} />{t("brand.feature.order")}</li>
-          <li><Icon icon={Users} size={16} />{t("brand.feature.table")}</li>
-        </ul>
-      </Reveal>
     </div>
   );
 }

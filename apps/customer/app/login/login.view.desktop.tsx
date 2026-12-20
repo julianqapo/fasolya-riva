@@ -11,7 +11,7 @@ export function LoginDesktop({ t, rtl, s }: ViewProps) {
     <main className={`${styles.center}`}>
       <m.div className={`${styles.column} ${styles.desktopColumn}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}>
-        <Brand t={t} welcome={s.step === "email"} />
+        <Brand t={t} />
         <div className={styles.card}>
           <LoginHeader t={t} rtl={rtl} s={s} />
           <LoginForm t={t} s={s} touch={false} rtl={rtl} />
