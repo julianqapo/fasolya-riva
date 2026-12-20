@@ -1964,8 +1964,9 @@ CLOSED BUSINESS RULE (closed decision): a business is never deleted; it is CLOSE
 SUBSCRIPTION RULE (closed decision, owner, 2026-11-25; 0113, 0114): each business pays a monthly fee to use the cloud,
 after one free month. The local version (a hybrid business's shop PC) is free and always works fully.
   1. MONTHS. business_subscription has one row per month: the free month, made by register_business, then one row per
-     payment, made only by record_subscription_payment, which the billing Edge Function calls after the payment provider
-     confirms a payment (Stripe, on the owner's account in Canada, in US dollars: owner's decision, 2026-11-25). The
+     payment, made by record_subscription_payment, which the billing Edge Function calls after the payment provider
+     confirms a payment (Stripe, on the owner's account in Canada, in US dollars: owner's decision, 2026-11-25), or, for a
+     payment by hand, by admin_add_month (point 9). The
      table sets each month's dates itself
      (trg_business_subscription_period): paid before the paid time ends → the month starts where it ends; paid after
      → it starts now. A month is one calendar month: Postgres counts 31 Jan + 1 month = 28 Feb, and the next month counts
@@ -2036,6 +2037,17 @@ after one free month. The local version (a hybrid business's shop PC) is free an
      back would confuse the owner.
      Shortcut: a business that paid two months ahead and loses a chargeback on the first keeps the second (its paid
      time does not move back); it costs at most one month, and needs a payment ahead plus a chargeback.
+  9. A MONTH ADDED BY AN ADMIN (owner, 2026-12-20; 0380): until the payment gateway is integrated, a business that paid by
+     hand (cash, a bank transfer) is given its month from the admin app (admin_add_month, ADMIN LOGIN RULE). It is a paid
+     month like Stripe's, at the plan's price, through the same table and triggers; its payment id is 'admin:' and the
+     tap's request key, so a "Try again" returns the month the first try saved, and two payments are two taps. The admin's
+     reason ("cash, receipt 41") and who did it are kept on admin_action. A month added by mistake is taken back with
+     admin_reverse_month, marked reversed as in point 8, but only a month an admin added (MONTH_PAID_ONLINE: Stripe's are
+     taken back only by a lost dispute) and only the business's latest month not reversed (ADMIN_NOT_LATEST_MONTH), so
+     the paid time moves back by exactly that month. Why the latest only: reversing an earlier one would leave the later
+     months in place, and the business would keep time it never paid for. Example: a month meant for Riva is added to
+     Adam on 3 March; it is Adam's latest, so reversing it puts his paid time back where it was, and the admin adds it
+     to Riva.
 
 SLUG RULE (closed decision): the database itself checks every organization_slug, not only the
 sign-up screen.

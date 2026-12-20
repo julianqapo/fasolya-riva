@@ -585,6 +585,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [admin_remove_alert_email](rpc/admin_remove_alert_email.sql) — (cloud) stops the alert emails to an address, keeping who and when (0379)
 - [admin_save_push_subscription](rpc/admin_save_push_subscription.sql) — (cloud) an admin turns alert notifications on for this device (0379)
 - [admin_remove_push_subscription](rpc/admin_remove_push_subscription.sql) — (cloud) an admin turns them off on this device (0379)
+- [admin_add_month](rpc/admin_add_month.sql) — (cloud) an admin adds a paid month to a business that paid by hand, once per request key (SUBSCRIPTION RULE point 9, 0380)
+- [admin_reverse_month](rpc/admin_reverse_month.sql) — (cloud) an admin takes back the latest month an admin added (0380)
 - [reject_local_server](rpc/reject_local_server.sql) — (cloud) the owner says no to the waiting PC; nothing else changes (SERVER APPROVAL RULE)
 - [request_mode_switch](rpc/request_mode_switch.sql) — (cloud) the owner asks to switch to hybrid or to cloud
 - [go_back_to_cloud](rpc/go_back_to_cloud.sql) — (cloud) the owner cancels a switch to hybrid in progress; the cloud id counters move past its ids first (0142)
@@ -1149,3 +1151,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0377_report_server_version](migrations/0377_report_server_version.sql) — cloud: report_server_version, the active shop PC reports its version in both modes
 - [0378_admin_tables](migrations/0378_admin_tables.sql) — cloud: the admin app's six tables (admin_user, admin_action, admin_backup_run, admin_alert, admin_alert_email, admin_push_subscription), RLS on and no right for any login (ADMIN TABLE RULE)
 - [0379_admin_login](migrations/0379_admin_login.sql) — cloud: the admin login (ADMIN LOGIN RULE): the first admin support@fasolya.com, fn_admin_login, and the admin functions for admins, alert addresses and devices
+- [0380_admin_months](migrations/0380_admin_months.sql) — cloud: admin_add_month and admin_reverse_month, a month paid by hand (SUBSCRIPTION RULE point 9)

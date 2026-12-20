@@ -20,7 +20,8 @@
 --                Why a row per month and not one "paid until" field: the rows are the receipts (what was paid, at which
 --                price, for which month), and the price history of each business (owner's decision, 2026-11-25).
 -- USED BY:       record_subscription_payment (inserts a paid month), reverse_subscription_payment (marks one reversed
---                after a lost chargeback), register_business (inserts the free month),
+--                after a lost chargeback), admin_add_month and admin_reverse_month (a month paid by hand, added or taken
+--                back by an admin: SUBSCRIPTION RULE point 9, 0380), register_business (inserts the free month),
 --                migration 0114 (a free month for every business that existed before it); the owner's subscription screen
 --                (reads its own rows: when the paid time ends, past payments).
 -- RELATIONSHIPS: business.id → business_subscription.id_business   (one-to-many)
@@ -32,8 +33,8 @@
 --   fee                   (bigint) what was paid, in cents of currency_code (MONEY IS A NUMBER RULE: the one amount kept in cents), copied from the plan at payment;
 --                         0 for the free month
 --   currency_code         (char 3) the currency of fee, copied from the plan
---   payment_ref           (varchar 255) the payment provider's own id of the payment (e.g. a Stripe payment id); NULL
---                         only for the free month. Unique: the provider sends its "paid" message again after a timeout,
+--   payment_ref           (varchar 255) the payment provider's own id of the payment (e.g. a Stripe payment id), or
+--                         'admin:<request key>' for a month an admin added (0380); NULL only for the free month. Unique: the provider sends its "paid" message again after a timeout,
 --                         and a second message for the same payment must never add a second month.
 --   starts_at, expire_at  (timestamptz) the month, set by trg_business_subscription_period, never by the caller: when the
 --                         business still has paid time, it starts where that time ends; when the paid time is over (or
@@ -43,15 +44,18 @@
 --   created_at            (timestamptz) when it was saved (the payment confirmation, or the sign-up)
 --   reversed_at           (timestamptz, may be empty) when the card owner's bank took this payment back and Stripe closed
 --                         the dispute as lost (SUBSCRIPTION RULE point 8, 0121). A reversed month gives no paid time.
---                         Set once by reverse_subscription_payment; never cleared.
---   reversal_ref          (varchar 255, may be empty) Stripe's id of that dispute; unique, so its message arriving twice
+--                         Set once by reverse_subscription_payment, or by admin_reverse_month for a month an admin added
+--                         by mistake (0380); never cleared.
+--   reversal_ref          (varchar 255, may be empty) Stripe's id of that dispute ('admin:<the month's id>' when an admin
+--                         took it back); unique, so its message arriving twice
 --                         reverses once. Set together with reversed_at.
 -- TRIGGERS:      trg_business_subscription_period BEFORE INSERT → triggers/fn_business_subscription_period.sql
 --                trg_business_subscription_apply AFTER INSERT OR UPDATE OF reversed_at →
 --                  triggers/fn_business_subscription_apply.sql
 --                trg_business_subscription_immutable BEFORE UPDATE OR DELETE →
 --                  triggers/fn_business_subscription_reversal_only.sql (0121; before: fn_raise_immutable)
--- FUNCTIONS:     rpc/record_subscription_payment.sql, rpc/register_business.sql, rpc/reverse_subscription_payment.sql
+-- FUNCTIONS:     rpc/record_subscription_payment.sql, rpc/register_business.sql, rpc/reverse_subscription_payment.sql,
+--                rpc/admin_add_month.sql, rpc/admin_reverse_month.sql
 -- RULES:
 --   PRIMARY KEY (id_business, id); FOREIGN KEY (id_business) REFERENCES business (BUSINESS ISOLATION RULE).
 --   UNIQUE (payment_ref): one month per payment, also when the provider's message arrives twice.

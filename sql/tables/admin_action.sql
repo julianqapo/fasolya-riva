@@ -13,7 +13,7 @@
 --                only place that says it was an admin, and why. Example: Riva pays 15 USD in cash on 20 December; the
 --                admin adds her month with "paid 15 USD cash, receipt 41"; a year later the row still says who and why.
 -- USED BY:       every admin function that changes something adds one row, in the same transaction: admin_add_admin,
---                admin_disable_admin, admin_add_alert_email, admin_remove_alert_email (0379); the months come next.
+--                admin_disable_admin, admin_add_alert_email, admin_remove_alert_email (0379); admin_add_month, admin_reverse_month (0380).
 -- RELATIONSHIPS: admin_user.id → admin_action.id_admin_user (one-to-many)
 --                business.id → admin_action.id_business (one-to-many; NULL for an action on no business)
 -- FIELDS:
@@ -27,7 +27,7 @@
 --   created_at     (timestamptz)
 -- TRIGGERS:      trg_admin_action_immutable  BEFORE UPDATE OR DELETE → triggers/fn_raise_immutable.sql (APPEND_ONLY)
 -- FUNCTIONS:     rpc/admin_add_admin.sql, rpc/admin_disable_admin.sql, rpc/admin_add_alert_email.sql,
---                rpc/admin_remove_alert_email.sql (insert)
+--                rpc/admin_remove_alert_email.sql, rpc/admin_add_month.sql, rpc/admin_reverse_month.sql (insert)
 -- RULES:
 --   ADMIN TABLE RULE (sql/RULES.md): cloud only, no login has any right on it.
 --   id_business is NULL only for the actions on no business, and set for the two on a business's paid time (CHECK). Why:
