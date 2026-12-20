@@ -52,17 +52,38 @@ copied from the restaurant's). **Not designed in `parked/apple-design/` first**:
 (2026-12-20); the pages reuse the shared parts (Table, Modal, TileStrip, ChipSelect, SearchField, ListRow) so they look
 like the staff app, and should be tried in the design studio when the owner wants changes.
 
+## Who can even load it: Cloudflare Access (owner, 2026-12-20)
+
+`admin.fasolya.com` sits behind Cloudflare Access (Zero Trust, Free plan; app "Fasolya admin", policy "Fasolya team only").
+Every address under it, page or file, first goes to Cloudflare's own sign-in (team address
+`hidden-union-b999.cloudflareaccess.com`), which emails a one-time code only to the addresses on the policy:
+support@fasolya.com for now. Anyone else never receives a single file of the app. Then the app's own email code
+(ADMIN LOGIN RULE) is the second lock.
+Why: the owner wants no trace of the app for anyone who looks; the repo and every HTTPS certificate are public, so the
+name cannot be hidden, but nothing behind it can be loaded. Example: someone finds `admin.fasolya.com` in the
+certificate logs; they get Cloudflare's "enter your email" page, and a code is never sent to their address.
+- A new admin needs both: added in the app's Settings, and their email added to the Access policy (Cloudflare dashboard,
+  Zero Trust → Access → Applications → Fasolya admin → policy "Fasolya team only").
+- The redirect rule that sends unknown `*.fasolya.com` names to "Page not found" leaves `admin.fasolya.com` out
+  (docs/staff/unknown-address/README.md), or it would redirect before Access runs.
+- Not in search: `noindex` in every page (`app/layout.tsx`) and in a header on every file (`vercel.json`).
+
 ## Deploying (owner's steps, not done yet)
 
 1. Vercel: a new project `fasolya-admin` on this repo, Root Directory `apps/admin`, with "Skip deployments when there are
    no changes to the root directory or its dependencies" on, and the same environment values as `fasolya-staff`
-   (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`).
-2. Domain: `admin.fasolya.com` on that project; in Cloudflare a `CNAME admin → cname.vercel-dns.com` (DNS only). The
-   wildcard `*.fasolya.com` rule that sends unknown names to "Page not found" must leave `admin` alone, as it does `go`.
+   (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`). Turn on its
+   Deployment Protection, so the project's own `.vercel.app` addresses cannot be opened around Cloudflare Access.
+2. Domain: `admin.fasolya.com` on that project; in Cloudflare a `CNAME admin → <the address Vercel shows>`, **proxied**
+   (orange cloud), unlike the other apps' records. Why: Access only guards what passes through Cloudflare; a DNS-only
+   record would send people straight to Vercel. Until this record exists, the wildcard `*.fasolya.com` record answers,
+   so a signed-in admin reaches nothing yet.
 3. Supabase Auth: add `https://admin.fasolya.com` and `http://admin.localhost:3500` to the allowed return addresses.
-4. Database: the admin migrations (0378 onward) reach the development database by the push to `main`, and production by
-   the Release workflow; until then every page but the login answers "Something went wrong".
+4. Database: the admin migrations (0378 to 0386) are on the development database since the push of 2026-12-20; production
+   gets them from the Release workflow.
 5. The first admin: added by a migration or by an existing admin in Settings (sql/RULES.md: ADMIN TABLE RULE).
+6. Alerts by email and push: Vault secrets `admin_alert_url`, `admin_alert_key`; Edge secrets `ADMIN_ALERT_KEY`,
+   `RESEND_API_KEY` (cloud/functions/README.md).
 
 ## Tests
 
