@@ -1,0 +1,30 @@
+/* apps/admin/app/overview/overview.module.css — the Overview: its cards on the page's grey, in a grid that scrolls inside the
+   page (FITS THE SCREEN), 12px between cards (STRICT SCREEN RULES 24). Tokens only, logical sides only. */
+.area { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; background: var(--bg-canvas); }
+.grid { display: grid; gap: 12px; align-items: start; }
+.grid > * { min-width: 0; }
+.desk { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tab { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.phone { grid-template-columns: minmax(0, 1fr); }
+.wide { grid-column: 1 / -1; }
+.card { display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: var(--bg-surface);
+  border: 1px solid var(--border-hairline); box-shadow: var(--elev-1); }
+.cardHead { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 16px; border-bottom: 1px solid var(--border-hairline); }
+.cardIcon { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--bg-canvas); color: var(--text-secondary); }
+.cardTitle { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; }
+.cardBody { display: flex; flex-direction: column; min-height: 96px; }
+.more { flex: none; min-height: 34px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 10px;
+  color: var(--accent-primary-text); font-weight: 600; text-decoration: none; transition: background-color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .more:hover { background: var(--accent-primary-tint); } }
+.more:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+/* the counts: one tile per number, as many in a row as fit */
+.numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; padding: 16px; }
+.number { display: grid; gap: 4px; padding: 12px; border-radius: 10px; background: var(--bg-canvas); }
+.number b { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.number span { font-size: 13px; color: var(--text-secondary); }
+.warn b { color: var(--danger-text); }
+/* a card's first line: all is well (green) or needs a look (red) */
+.state { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--border-hairline); font-weight: 600; font-size: 14px; }
+.good { color: var(--accent-secondary-text); }
+.bad { color: var(--danger-text); background: var(--danger-tint); }
+.badText { color: var(--danger-text); }

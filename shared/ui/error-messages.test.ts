@@ -40,8 +40,9 @@ test("the codes are found", () => {
 for (const p of pages.filter((x) => x.codes.length)) {
   test(`${p.dir}: every error it handles has its words in every language`, () => {
     for (const lang of Object.keys(LANGUAGES)) {
-      // a customer page also speaks with the customer app's own words (apps/customer/app/i18n, added by withFrame)
-      const page = { ...(p.dir.startsWith("apps/customer/") ? words("apps/customer/app", lang) : {}), ...words(p.dir, lang) };
+      // a customer or admin page also speaks with its app's own words (apps/<app>/app/i18n, added by withFrame or withApp)
+      const own = p.dir.match(/^apps\/(customer|admin)\//)?.[1];
+      const page = { ...(own ? words(`apps/${own}/app`, lang) : {}), ...words(p.dir, lang) };
       for (const code of p.codes)
         assert.ok(`error.${code}` in page || `error.${code}` in SHARED[lang], `${p.file}: "error.${code}" has no ${lang} text`);
     }

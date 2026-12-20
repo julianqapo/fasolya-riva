@@ -10,6 +10,9 @@ says whether this device gets them and turns them on or off.
   worker with the push key (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`), and saves it with `save_push_subscription` (the person from
   the login, never sent). Errors: PUSH_BLOCKED, PUSH_UNSUPPORTED, NEEDS_INSTALL, and the login's own.
 - `turnOff()` — `remove_push_subscription`, then the browser's subscription goes.
+- The admin app (`apps/admin/`) saves and removes its devices with `admin_save_push_subscription` and
+  `admin_remove_push_subscription` instead (app `"admin"`). Why: an admin is no business's staff, and its devices live in
+  `admin_push_subscription` (sql/RULES.md: ADMIN TABLE RULE).
 - `refresh(language)` — while push is on, each sign-in and each language change saves the device again for that person.
   Why: a shared tablet changes hands at the shift change; the notifications follow whoever is signed in.
 - `forget()` — signing out makes the cloud forget this device (the browser keeps its permission). When the cloud

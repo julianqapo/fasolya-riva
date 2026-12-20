@@ -80,7 +80,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   (2026-12-07). Its container is named `topbar`, so a page can make its tools smaller on a narrow bar (the
   Floor's search becomes its magnifier).
 - `AppShell` — the shell, in the look "Apple-like + Blanc menu" (owner, 2026-11-27). Desktop: Blanc's white 220px side
-  menu (the business's initials in an orange square and its name; each page's icon in a small square, the chosen page
+  menu (the business's initials in an orange square and its name; `badge` puts another mark there instead, as the admin app
+  shows Fasolya's logo, since it serves no one business; each page's icon in a small square, the chosen page
   tinted orange; the user card at the bottom), and the page: a slim top bar (the title, what the
   page is for, the page's `band` of tools such as a `TileStrip`, the help button last), then the page's parts edge to
   edge. On the phone the band sits under the large title as one wrapping row, 8px between its parts, lined up on their

@@ -1,0 +1,12 @@
+/* apps/admin/app/fresh-code.module.css — the "Confirm it's you" window: its line, the six-digit code, its error and Send a new
+   code, 12px apart in one column (STRICT SCREEN RULES 25). Tokens only, logical sides only. */
+.form { display: grid; gap: 12px; }
+.line { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.code input { font-size: 24px; font-weight: 600; letter-spacing: 0.4em; text-align: center; font-variant-numeric: tabular-nums; }
+.error { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
+.error > svg { flex: none; margin-top: 2px; }
+.link { justify-self: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent;
+  color: var(--accent-primary-text); font: inherit; font-weight: 600; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .link:hover:not(:disabled) { background: var(--accent-primary-tint); } }
+.link:disabled { color: var(--text-muted); cursor: default; }
+.link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }

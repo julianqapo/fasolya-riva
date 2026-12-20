@@ -67,6 +67,17 @@ built, the menu and the order are on the place's own page, and the bill, gifts a
 The product website fasolya.com: plain files, no login, no database. Add one line per page.
 - [Restaurant page](website/restaurant/README.md) — fasolya.com (and /en/, /syr/, /ku/, /restaurant/): what Fasolya does for a restaurant, its features, its two apps with their links, and the price; what search engines read (Search engines); Google Analytics on fasolya.com only (Visitor counts); the Privacy window at fasolya.com/#privacy; the Download window under Free (the shop computer's installers)
 
+## Admin app pages (`apps/admin/`)
+
+The app of Fasolya's own team at admin.fasolya.com: [Admin app](admin/README.md) — what it is, its address, login and deploy steps.
+- [Login](admin/login/README.md) — email code, for the emails in `admin_user` only
+- [Overview](admin/overview/README.md) — businesses counted (all or one type), backups, alerts, shop PCs with a problem
+- [Businesses](admin/businesses/README.md) — every business, its status and months; add a month paid by hand, take one back
+- [Shop PCs](admin/shop-pcs/README.md) — every shop PC's version, last contact, unsent changes, errors and health
+- [Errors](admin/errors/README.md) — `system_error_log` grouped by code and business, each group's last rows
+- [Alerts](admin/alerts/README.md) — what the alert job raised; the ones shown are marked seen
+- [Settings](admin/settings/README.md) — admins, alert emails, this device's notifications, what every admin did
+
 ## Business types
 
 One line per type file in each app:
@@ -107,6 +118,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Menu](shared/services/menu.md) — sections, products, prices, kitchen costs, what is on sale and why not; Supabase version, tested on real rows
 - [Shop PC](shared/services/shop-pc.md) — the owner's Shop PC card (approve, reject, switch, go back to the cloud during a switch, move back to the cloud) and the shop PC's setup page; Supabase version, tested on real rows
 - [Push](shared/services/push.md) — notifications on this device: on, off, following whoever signs in; Supabase version, tested on real rows
+- [Admin](shared/services/admin.md) — the admin app's login (email code, a fresh code for a change) and one call per `admin_*` function; Supabase only, its tests skipped until the functions are on the development database
 
 ## Cloud functions (`cloud/functions/`)
 

@@ -8,6 +8,7 @@
     "apps/staff",
     "apps/customer",
     "apps/website",
+    "apps/admin",
     "shop-pc/server"
   ],
   "type": "module",
@@ -16,7 +17,7 @@
   },
   "scripts": {
     "test": "node --import ./shared/services/supabase/db-turn.int.ts --test \"shared/**/*.test.ts\" \"apps/*/app/**/*.test.ts\" \"apps/*/business-types/**/*.test.ts\" \"cloud/**/*.test.ts\" \"shop-pc/**/*.test.ts\" \"scripts/**/*.test.ts\"",
-    "typecheck": "tsc -p tsconfig.json && tsc -p shop-pc/server/tsconfig.json && tsc -p apps/staff/tsconfig.json --noEmit && tsc -p apps/customer/tsconfig.json --noEmit && tsc -p apps/website/tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json && tsc -p shop-pc/server/tsconfig.json && tsc -p apps/staff/tsconfig.json --noEmit && tsc -p apps/customer/tsconfig.json --noEmit && tsc -p apps/website/tsconfig.json --noEmit && tsc -p apps/admin/tsconfig.json --noEmit",
     "check": "npm run typecheck && npm test",
     "dev:staff": "npm run dev -w @fasolya/staff",
     "build:staff": "npm run build -w @fasolya/staff",
@@ -24,6 +25,8 @@
     "build:customer": "npm run build -w @fasolya/customer",
     "dev:website": "npm run dev -w @fasolya/website",
     "build:website": "npm run build -w @fasolya/website",
+    "dev:admin": "npm run dev -w @fasolya/admin",
+    "build:admin": "npm run build -w @fasolya/admin",
     "start:shop-pc": "npm run start -w @fasolya/shop-pc-server"
   },
   "devDependencies": {

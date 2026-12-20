@@ -1,0 +1,20 @@
+/* apps/admin/app/settings/settings.module.css — the admin app's Settings: two columns that each scroll inside themselves
+   (one under the other in a narrow part, by a container query), one column on the phone; 24px between groups
+   (STRICT SCREEN RULES 24). Tokens only, logical sides only. */
+.split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); container-type: inline-size;
+  background: var(--bg-canvas); }
+.column { min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 24px; padding: 16px; }
+.column > * { flex-shrink: 0; }
+.column + .column { border-inline-start: 1px solid var(--border-hairline); }
+@container (max-width: 760px) { .split { grid-template-columns: minmax(0, 1fr); overflow: auto; } .column { overflow: visible; } .column + .column { border-inline-start: 0; padding-top: 0; } }
+.one { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 16px; padding: 16px; background: var(--bg-canvas); }
+.one > * { flex-shrink: 0; }
+.count { font-size: 12px; color: var(--text-secondary); }
+.reason { display: block; color: var(--text-secondary); overflow-wrap: anywhere; }
+.device { display: grid; gap: 12px; padding: 12px 16px; }
+.deviceLine { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-secondary); }
+/* the change window: its parts 12px apart in one column (STRICT SCREEN RULES 25) */
+.form { display: grid; gap: 12px; }
+.note { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.who { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--bg-canvas); font-weight: 600; overflow-wrap: anywhere; }
+.error { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }

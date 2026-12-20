@@ -1,0 +1,25 @@
+{
+  "name": "@fasolya/admin",
+  "private": true,
+  "description": "The admin app (admin.fasolya.com): Fasolya's own team watches every business, shop PC, error and backup (CLAUDE.md section 1). Built as plain files (static export), like the staff app.",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3500",
+    "build": "next build",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fasolya/services": "*",
+    "@fasolya/ui": "*",
+    "@supabase/supabase-js": "2.119.2",
+    "lucide-react": "^1.80.0",
+    "motion": "^14.14.0",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0"
+  }
+}

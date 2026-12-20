@@ -1,0 +1,5 @@
+/* apps/admin/app/error.module.css — the message in place of a page that crashed (error.tsx): centred in the page's space, its
+   icon in a tinted square, one line and Try again. Tokens only. */
+.box { height: 100%; min-height: 100%; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; }
+.icon { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--accent-primary-tint); color: var(--accent-primary); }
+.line { margin: 0; max-width: 40ch; font-size: 14px; color: var(--text-secondary); }

@@ -1,0 +1,46 @@
+/* apps/admin/app/login/login.module.css — the admin login: the staff and customer logins' look (one centred column, Fasolya's
+   mark, the card, the theme and language under it). Tokens only, logical properties only.
+   FITS THE SCREEN on every size: the column is the screen's height at most, every size follows the screen's height (dvh), and
+   on short screens the less important lines step aside (media queries at the end). */
+.center { height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); place-items: center;
+  padding: clamp(12px, 3dvh, 40px) 20px; overflow: hidden; }
+.column { width: 100%; max-height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: clamp(8px, 1.8dvh, 28px); }
+.column > * { flex: none; }
+.column > .card { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.desktopColumn { max-width: 400px; }
+.tabletColumn { max-width: 440px; }
+.phone { padding-top: max(clamp(12px, 2.5dvh, 28px), env(safe-area-inset-top)); padding-bottom: max(clamp(12px, 2dvh, 24px), env(safe-area-inset-bottom));
+  padding-inline: 12px; }   /* 12px a side: the theme row's three choices need 336px, and a 360px phone kept 320 with 20 (ui-sweep: cut) */
+.phoneColumn { max-width: 420px; }
+.card { display: grid; gap: clamp(8px, 1.6dvh, 20px); padding: clamp(16px, 2.8dvh, 28px); border-radius: 14px; background: var(--bg-card);
+  border: 1px solid var(--border-hairline); box-shadow: var(--elev-2); }
+.brand { display: grid; justify-items: center; gap: clamp(4px, 1.2dvh, 12px); text-align: center; }
+.mark { width: clamp(44px, 9dvh, 76px); height: clamp(44px, 9dvh, 76px); border-radius: clamp(14px, 2.6dvh, 22px); display: block;
+  overflow: hidden; box-shadow: var(--elev-2); }
+.brandTitle { margin: 0; font-size: clamp(19px, 3.3dvh, 28px); }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.headerText { display: grid; gap: 2px; text-align: start; }
+.title { margin: 0; font-size: 17px; font-weight: 700; }
+.subtitle { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.form { display: grid; gap: clamp(8px, 1.6dvh, 16px); }
+.code input { font-size: 28px; font-weight: 600; letter-spacing: 0.45em; text-align: center; font-variant-numeric: tabular-nums;
+  padding-inline-start: calc(12px + 0.45em); }
+.sent { display: grid; justify-items: center; gap: 8px; text-align: center; color: var(--text-secondary); }
+.sent p { margin: 0; }
+.sent strong { color: var(--text-primary); overflow-wrap: anywhere; }
+.sentIcon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--accent-secondary-tint);
+  color: var(--accent-secondary-text); box-shadow: var(--elev-1); }
+.link { justify-self: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent;
+  color: var(--accent-primary-text); font: inherit; font-weight: 600; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .link:hover:not(:disabled) { background: var(--accent-primary-tint); } }
+.link:disabled { color: var(--text-muted); cursor: default; }
+.link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.error { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
+.error > svg { flex: none; margin-top: 2px; }
+/* a lone button under a centred form is centred (STRICT SCREEN RULES 17), as on the staff and customer logins */
+.submit { justify-self: center; }
+/* short screens: the less important lines step aside first, so the fields and the button always fit */
+@media (max-height: 620px) {
+  .subtitle { display: none; }
+  .brand { grid-auto-flow: column; align-items: center; justify-content: center; }
+}

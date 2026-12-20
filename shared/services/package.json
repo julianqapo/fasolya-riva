@@ -33,6 +33,8 @@
     "./services": "./services.tsx",
     "./customer": "./customer.ts",
     "./customer-services": "./customer-services.tsx",
+    "./admin": "./admin.ts",
+    "./admin-services": "./admin-services.tsx",
     "./shop-pc": "./shop-pc.ts",
     "./bill-qr": "./bill-qr.ts"
   },

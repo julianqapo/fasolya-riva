@@ -53,6 +53,8 @@ type Props = {
   notifications?: PushSwitchProps;   // "Notifications on this device", in the user card's window (the app's own push hook)
   businessName: string;
   businessDetail?: string;    // under the business's name in the side menu: its kind ("Restaurant")
+  badge?: ReactNode;          // in place of the business's initials: an app that serves no one business (the admin app)
+                              // shows Fasolya's own mark there
   nav: NavItem[];
   title: string;              // the page's title (the top bar; the phone's large title)
   subtitle: string;           // one line: what the page is for (CLEAR HEADERS), under the title
@@ -75,7 +77,7 @@ const portraitStore = {
   get: () => window.innerHeight > window.innerWidth,
 };
 
-export function AppShell({ businessName, businessDetail, nav, title, subtitle, t, headerActions, band, bandEnd = false, back, phoneActions, width = "full", focus = false, account, notifications, children }: Props) {
+export function AppShell({ businessName, businessDetail, badge, nav, title, subtitle, t, headerActions, band, bandEnd = false, back, phoneActions, width = "full", focus = false, account, notifications, children }: Props) {
   const layout = useLayoutClass();
   const portrait = useSyncExternalStore(portraitStore.subscribe, portraitStore.get, () => false);
   const [menuOpen, setMenuOpen] = useState(false);   // the phone's More, or the rail's menu
@@ -263,7 +265,7 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
           {/* the large title on the badge's row, so no empty row sits above it (owner, 2026-12-08); a page opened from
               another keeps its Back on that row and the title under it, as the customer app does (the Bill's "Table 15"
               broke onto two lines beside Floor, Print, QR and "?") */}
-          <div className={styles.phoneRow}><MonogramBadge name={businessName} />
+          <div className={styles.phoneRow}>{badge ?? <MonogramBadge name={businessName} />}
             {back ? <>{back}<span className={styles.spacer} /></> : <h1 className={styles.largeTitle}>{title}</h1>}{headerActions}</div>
           {back && <h1 className={styles.largeTitle}>{title}</h1>}
           <p className={styles.subtitle}>{subtitle}</p>
@@ -297,7 +299,7 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
   // the chevrons point the way the menu will move: toward the edge to collapse, away from it to open
   const Toggle = (rail !== rtl) ? ChevronsRight : ChevronsLeft;
   const brandInside = <>
-    <MonogramBadge name={businessName} />
+    {badge ?? <MonogramBadge name={businessName} />}
     {!rail && <span className={styles.brandText}><span className={styles.brandName}>{businessName}</span>
       {businessDetail && <span className={styles.brandDetail}>{businessDetail}</span>}</span>}
   </>;

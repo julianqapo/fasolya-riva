@@ -17,6 +17,9 @@ const SHARED_WORDS = Object.fromEntries(Object.keys(LANGUAGES).map((l) =>
   [l, JSON.parse(readFileSync(`shared/ui/i18n/${l}.json`, "utf8")) as Record<string, string>]));
 
 const pages = globSync("apps/*/app/**/*.help.ts");
+/** An app whose pages add its own app-wide words to theirs (the customer app's withFrame, the admin app's withApp): its
+ *  apps/<app>/app/i18n folder, or null. */
+const appWords = (dir: string) => { const m = dir.match(/^apps\/(customer|admin)\//); return m ? `apps/${m[1]}/app/i18n` : null; };
 
 /** The customer app's shared parts and the help ids of the buttons they draw themselves. */
 const CUSTOMER_PARTS: Record<string, string[]> = {
@@ -68,7 +71,7 @@ for (const helpFile of pages) {
       for (const id of partIds(f.found.tags.filter(onPage), f.view))
         used.add(id), assert.ok(ids.has(id), `${f.view} uses a shared part that draws "${id}": list it in ${helpFile}`);
       // a Next.js <Link> is a link too: its data-help counts the same as an <a href>'s
-      if (f.view.startsWith("apps/customer/"))
+      if (appWords(f.view))
         for (const m of f.source.matchAll(/<Link\b[^>]*?data-help="([^"]+)"/g)) assert.ok(ids.has(m[1]), `${f.view}: <Link data-help="${m[1]}"> is not in ${helpFile}`), used.add(m[1]);
     }
     for (const id of ids) assert.ok(used.has(id), `${helpFile}: "${id}" explains a button that no view of this page has`);
@@ -76,7 +79,8 @@ for (const helpFile of pages) {
     for (const lang of Object.keys(LANGUAGES)) {
       const page = JSON.parse(readFileSync(`${dir}/i18n/${lang}.json`, "utf8")) as Record<string, string>;
       // a customer page also speaks with its frame's words (apps/customer/app/frame.ts: withFrame)
-      if (dir.startsWith("apps/customer/")) Object.assign(page, { ...JSON.parse(readFileSync(`apps/customer/app/i18n/${lang}.json`, "utf8")), ...page });
+      const app = appWords(dir);
+      if (app) Object.assign(page, { ...JSON.parse(readFileSync(`${app}/${lang}.json`, "utf8")), ...page });
       for (const key of helpKeys(help))
         assert.ok(key in page || key in SHARED_WORDS[lang], `${helpFile}: "${key}" has no ${lang} text (${dir}/i18n/${lang}.json)`);
     }
@@ -106,7 +110,7 @@ for (const helpFile of pages) {
       assert.ok(w.notes.length <= 2, `${helpFile}: window "${name}" has ${w.notes.length} notes; at most 2`);
       for (const b of w.buttons) assert.ok((b.steps ?? []).length <= 2, `${helpFile}: "${name}" → "${b.id}" has ${b.steps?.length} steps; at most 2`);
     }
-    const frame = dir.startsWith("apps/customer/") ? JSON.parse(readFileSync("apps/customer/app/i18n/en.json", "utf8")) as Record<string, string> : {};
+    const frame = appWords(dir) ? JSON.parse(readFileSync(`${appWords(dir)}/en.json`, "utf8")) as Record<string, string> : {};
     const en = { ...SHARED_WORDS.en, ...frame, ...JSON.parse(readFileSync(`${dir}/i18n/en.json`, "utf8")) as Record<string, string> };
     for (const key of helpKeys(help))
       assert.ok((en[key] ?? "").length <= 120, `${helpFile}: "${key}" is ${en[key]?.length} characters; at most 120`);
@@ -237,7 +241,7 @@ test("every window has its own help, and its help explains every button in it", 
     const dir = dirname(w.file);
     for (const lang of Object.keys(LANGUAGES)) {
       const words: Record<string, string> = { ...SHARED_WORDS[lang] };
-      if (dir.startsWith("apps/customer/")) Object.assign(words, JSON.parse(readFileSync(`apps/customer/app/i18n/${lang}.json`, "utf8")));
+      if (appWords(dir)) Object.assign(words, JSON.parse(readFileSync(`${appWords(dir)}/${lang}.json`, "utf8")));
       if (existsSync(`${dir}/i18n/${lang}.json`)) Object.assign(words, JSON.parse(readFileSync(`${dir}/i18n/${lang}.json`, "utf8")));
       for (const key of helpKeys(w.help)) {
         assert.ok(key in words, `${k}: "${key}" has no ${lang} text`);

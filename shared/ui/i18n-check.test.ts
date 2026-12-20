@@ -36,8 +36,9 @@ test("every literal t(\"…\") key of a page exists", () => {
   const shared = new Set(Object.keys(JSON.parse(readFileSync("shared/ui/i18n/en.json", "utf8"))));
   for (const file of globSync("apps/*/app/**/i18n/en.json")) {
     const page = dirname(dirname(file));
-    // a customer page also speaks with the customer app's own words (apps/customer/app/i18n, added by withFrame)
-    const app = page.startsWith("apps/customer/") ? Object.keys(JSON.parse(readFileSync("apps/customer/app/i18n/en.json", "utf8"))) : [];
+    // a customer or admin page also speaks with its app's own words (apps/<app>/app/i18n, added by withFrame or withApp)
+    const own = page.match(/^apps\/(customer|admin)\//)?.[1];
+    const app = own ? Object.keys(JSON.parse(readFileSync(`apps/${own}/app/i18n/en.json`, "utf8"))) : [];
     const keys = new Set([...Object.keys(JSON.parse(readFileSync(file, "utf8"))), ...shared, ...app]);
     const typed = (k: string) => [...keys].some((x) => x.startsWith(`${k}.`) && ["restaurant", "hotel", "clinic", "retailer"].includes(x.slice(k.length + 1)));
     for (const src of globSync("*.{ts,tsx}", { cwd: page }).map((f) => `${page}/${f}`)) {

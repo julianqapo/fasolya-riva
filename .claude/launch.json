@@ -41,6 +41,16 @@
       "port": 3300
     },
     {
+      "name": "admin",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:admin"
+      ],
+      "port": 3500,
+      "url": "http://admin.localhost:3500"
+    },
+    {
       "name": "shop-pc",
       "runtimeExecutable": "bash",
       "runtimeArgs": [

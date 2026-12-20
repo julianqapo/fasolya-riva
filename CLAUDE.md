@@ -246,6 +246,7 @@ The repo is grouped by **where each part runs** (owner's decision, 2026-11-26):
 | 1. In the browser | `apps/staff/` | the staff + owner app (orders, tables, inventory, printers, reports, …), a Next.js PWA |
 | | `apps/customer/` | the customer app (browse, order, track their order), a Next.js PWA; talks only to the cloud |
 | | `apps/website/` | the product website `fasolya.com`: plain pages, no login, no database |
+| | `apps/admin/` | the admin app `admin.fasolya.com`, for Fasolya's own team: every business, shop PC, error, alert and backup, and a month added by hand (owner, 2026-12-20; docs/admin/README.md). Why its own app: no owner or waiter ever downloads screens that read every business |
 | 2. On the shop's computer | `shop-pc/server/` | the local server program (section 2, Local server jobs) |
 | | `shop-pc/installer/` | builds the one-file installer per system (section 2, Installation and pairing) |
 | 3. On the internet | `cloud/functions/` | the cloud functions on Supabase: login signing, Stripe, push, the customer API, DNS records |
@@ -269,6 +270,7 @@ see everything that runs in one place; a change for the shop PC never hides amon
 | any other `https://<name>.fasolya.com` | Not a Fasolya app: "Page not found" with the address typed and a link to `fasolya.com` (owner, 2026-11-29; staff app page `app/unknown-address/`). Cloudflare sends it there (a proxied `*.fasolya.com` record and one redirect rule, since Vercel serves a wildcard only when it runs the DNS), and the staff app does the same for any such address that reaches it. Why: a mistyped address must still lead to the app, not to the browser's error. |
 | `https://go.fasolya.com` | The customer app (`apps/customer/`), one app for every business: the customer's login page and the place to install it. Signed in: every business of every type, with search (name, type, city, near me) and pinned favourites first (sql/RULES.md: BUSINESS DIRECTORY RULE). |
 | `https://go.fasolya.com/<organization_slug>` | One business's own link, e.g. `go.fasolya.com/riva` (QR codes, shared links). Opens that business at once, even before signing in; an account is needed only to order. Extra details for the screen (e.g. which table) go in the query. |
+| `https://admin.fasolya.com` | The admin app (`apps/admin/`), only for the emails in `admin_user` (sql/RULES.md: ADMIN TABLE RULE), with an email code. Never in search engines (`noindex`). While developing: `http://admin.localhost:3500`. |
 
 - **One staff app on several addresses, not several apps.** The same `apps/staff/` code is served
   on every `<type>.fasolya.com`. The app reads the address it was opened on and shows that type's
@@ -345,6 +347,9 @@ apps/                        1. what people open in the browser
     services.container.ts
   website/                   the product website fasolya.com (plain pages: what Fasolya is, each type, price,
                              links to <type>.fasolya.com and go.fasolya.com, privacy policy and terms, contact);
+                             its own themes/ folder
+  admin/                     the admin app admin.fasolya.com, for Fasolya's team (login, overview, businesses,
+                             shop-pcs, errors, alerts, settings); plain files like the staff app, the cloud only;
                              its own themes/ folder
 shop-pc/                     2. what runs on the shop's computer
   server/                    the local server program (Node.js, TypeScript)
@@ -544,6 +549,7 @@ owner row, and her sign-up fails.
   | `fasolya-staff` | `apps/staff` | `restaurant.fasolya.com`, `hotel.fasolya.com`, `clinic.fasolya.com`, `retailer.fasolya.com` |
   | `fasolya-customer` | `apps/customer` | `go.fasolya.com` |
   | `fasolya-website` | `apps/website` | `fasolya.com`, `www.fasolya.com` (replaces today's Firebase site at the DNS switch) |
+  | `fasolya-admin` | `apps/admin` | `admin.fasolya.com` (not made yet: the owner's steps are in docs/admin/README.md) |
 
   Why not several repos: the apps use the same database, `shared/` code and docs, and one change must
   update all of them in one commit (section 11). Example: a new error code added to a database

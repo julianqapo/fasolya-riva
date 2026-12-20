@@ -1,13 +1,15 @@
 // shared/services/supabase/push.ts — push on this device, in the browser: the browser's own permission and Web Push
 // subscription (through the app's service worker), saved on the cloud with save_push_subscription and removed with
 // remove_push_subscription (both check the login; the person is taken from it, never sent). `app` says which app asks
-// (ONE LOGIN TWO APPS RULE): the staff app's notifications are the business's, the customer app's the customer's own.
+// (ONE LOGIN TWO APPS RULE): the staff app's notifications are the business's, the customer app's the customer's own. The
+// admin app saves its devices through its own functions (admin_save_push_subscription, admin_remove_push_subscription: an admin
+// is no business's staff, ADMIN TABLE RULE).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isAppleMobile, keyBytes, type PushService, type PushState } from "../push.ts";
 import { DbError, withTimeout } from "../errors.ts";
 import { toDbError } from "./errors.ts";
 
-export function supabasePush(client: SupabaseClient, app: "staff" | "customer", publicKey: string | undefined): PushService {
+export function supabasePush(client: SupabaseClient, app: "staff" | "customer" | "admin", publicKey: string | undefined): PushService {
   const supported = () => typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && !!publicKey;
   const standalone = () => window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
   // the app's service worker is registered when the app starts (providers.tsx); a page waits for it at most 10 seconds
@@ -15,12 +17,14 @@ export function supabasePush(client: SupabaseClient, app: "staff" | "customer", 
   const current = async () => (await registration()).pushManager.getSubscription();
   const save = async (s: PushSubscription, language: string) => {
     const k = s.toJSON().keys ?? {};
-    const { error } = await withTimeout(Promise.resolve(client.rpc("save_push_subscription", { p_endpoint: s.endpoint, p_p256dh: k.p256dh,
-      p_auth_secret: k.auth, p_language: language, p_app: app })));
+    const args = { p_endpoint: s.endpoint, p_p256dh: k.p256dh, p_auth_secret: k.auth, p_language: language };
+    const { error } = await withTimeout(Promise.resolve(app === "admin" ? client.rpc("admin_save_push_subscription", args)
+      : client.rpc("save_push_subscription", { ...args, p_app: app })));
     if (error) throw toDbError(error);
   };
   const remove = async (endpoint: string) => {
-    const { error } = await withTimeout(Promise.resolve(client.rpc("remove_push_subscription", { p_endpoint: endpoint, p_app: app })));
+    const { error } = await withTimeout(Promise.resolve(app === "admin" ? client.rpc("admin_remove_push_subscription", { p_endpoint: endpoint })
+      : client.rpc("remove_push_subscription", { p_endpoint: endpoint, p_app: app })));
     if (error) throw toDbError(error);
   };
 
