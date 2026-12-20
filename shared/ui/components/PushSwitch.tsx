@@ -2,13 +2,14 @@
 // shared/ui/components/PushSwitch.tsx — "Notifications on this device", in the user card's window (CLAUDE.md section 8):
 // the switch and one line saying what it does now. On an iPhone or iPad in the browser it opens the install guide first
 // (push works only in the app opened from the home screen); after a "no" in the browser's own question it says how to
-// allow it there. Props in, a callback out: the app's own hook talks to the push service.
+// allow it there, naming where this browser keeps the setting (a site can never ask again). Props in, a callback out: the app's own hook talks to the push service.
 import { BellRing } from "lucide-react";
 import { Icon } from "./Icon.tsx";
 import { Reveal } from "./Reveal.tsx";
 import { Switch } from "./Switch.tsx";
 import { useT } from "../language.tsx";
 import { useInstall } from "../install-state.tsx";
+import { blockedPlaceHere } from "../install.ts";
 import { useLayoutClass } from "../useLayoutClass.ts";
 import styles from "./PushSwitch.module.css";
 
@@ -32,8 +33,10 @@ export function PushSwitch({ state, busy, problem, onToggle }: PushSwitchProps) 
           onChange={(on) => (state === "needs_install" ? install?.open(null) : onToggle(on))} />
       </div>
       {/* off: what turning it on brings; a customer hears about their own order, staff about new orders */}
-      <p className={styles.hint}>{t(state === "off" || state === "loading" ? (install?.audience === "customer" ? "push.customer_line" : "push.hint.off") : `push.hint.${state}`)}</p>
-      <Reveal show={!!problem} gap={8}><p className={styles.problem} role="alert">{problem ? t(`error.${problem}`) : ""}</p></Reveal>
+      <p className={styles.hint}>{t(state === "off" || state === "loading" ? (install?.audience === "customer" ? "push.customer_line" : "push.hint.off")
+        : state === "blocked" ? `push.blocked.${blockedPlaceHere() ?? "bar"}` : `push.hint.${state}`)}</p>
+      {/* blocked: the line above already says it, so the browser's "no" is not said twice */}
+      <Reveal show={!!problem && state !== "blocked"} gap={8}><p className={styles.problem} role="alert">{problem ? t(`error.${problem}`) : ""}</p></Reveal>
     </div>
   );
 }

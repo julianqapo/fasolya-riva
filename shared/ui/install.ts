@@ -42,3 +42,18 @@ export function isStandalone(): boolean {
 export const BANNER_KEY = "install:not-now";
 export const SNOOZE_MS = 30 * 24 * 60 * 60 * 1000;
 export const snoozed = (savedAt: string | null, now = Date.now()) => savedAt !== null && now - Number(savedAt) < SNOOZE_MS;
+
+/** Where this device keeps the "Notifications" setting once the person said no (CLAUDE.md section 8): a site can never ask
+ *  again, so the push switch names the one place to change it (shared words push.blocked.<place>). On an iPhone or iPad
+ *  push works only in the installed app, so a block there is always in the phone's Settings. */
+export type BlockedPlace = "ios" | "mac-app" | "safari" | "android-app" | "bar";
+export function blockedPlace({ ua, touchPoints }: Omit<BrowserFacts, "hasPrompt">, standalone: boolean): BlockedPlace {
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)) return "ios";
+  const safari = /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua);
+  if (safari) return standalone ? "mac-app" : "safari";
+  if (/Android/.test(ua) && standalone) return "android-app";
+  return "bar";   // Chrome, Edge, Firefox, Samsung: the icon at the left end of the address bar
+}
+/** The same, for this browser now (null before the page runs in a browser). */
+export const blockedPlaceHere = (): BlockedPlace | null => typeof navigator === "undefined" ? null
+  : blockedPlace({ ua: navigator.userAgent, touchPoints: navigator.maxTouchPoints ?? 0 }, isStandalone());

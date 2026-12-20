@@ -44,6 +44,11 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   customer's own ("Know when your order is ready") under an `audience: "customer"` install state. The customer app draws
   the same states as a row of its Account list (`apps/customer/app/customer-push.ts`). Why: in the customer app it sits
   among Account's rows, as designed, not in a staff user card.
+  Blocked, the line names where this device keeps the setting (`blockedPlace`, shared/ui/install.ts: the phone's Settings
+  on an iPhone or iPad, Safari's Websites settings, the app's info on Android, else the icon at the start of the address
+  bar), and the browser's "no" (PUSH_BLOCKED) is not said again under it. The state is read again whenever the app comes
+  back to the front. Why: a site can never ask again after a "no"; two lines that both said "allow it in its settings"
+  never said where, and the switch stayed grey until a reload after the person allowed it (owner, 2026-12-20).
 - `AppStatus` — `OfflineStrap` (the customer app): one thin line at the top of the page while the device has no
   internet; the page moves down under it and it slides away when the internet returns (owner, 2026-12-01: a line, not a
   screen). `OfflineScreen` (the staff app): a card over the whole screen while the device has no network (the page stays under

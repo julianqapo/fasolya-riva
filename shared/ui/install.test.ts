@@ -34,3 +34,15 @@ test("Not now hides the banner for 30 days", () => {
   assert.equal(snoozed(String(now - 1000), now), true);
   assert.equal(snoozed(String(now - SNOOZE_MS - 1), now), false);
 });
+
+test("a blocked switch names where this device keeps the Notifications setting", async () => {
+  const { blockedPlace } = await import("./install.ts");
+  const at = (ua: string, standalone = false, touchPoints = 0) => blockedPlace({ ua, touchPoints }, standalone);
+  assert.equal(at(IPHONE_SAFARI, true), "ios");
+  assert.equal(at(IPAD_AS_MAC, true, 5), "ios");                 // an iPad that says Mac
+  assert.equal(at(IPAD_AS_MAC), "safari");                       // a real Mac in Safari
+  assert.equal(at(IPAD_AS_MAC, true), "mac-app");                // added to the Dock
+  assert.equal(at(CHROME_WIN), "bar");
+  assert.equal(at(CHROME_WIN.replace("Windows NT 10.0; Win64; x64", "Linux; Android 14"), true), "android-app");
+  assert.equal(at(CHROME_WIN.replace("Windows NT 10.0; Win64; x64", "Linux; Android 14")), "bar");   // a Chrome tab on Android
+});

@@ -23,7 +23,13 @@ export function useStaffPush(): PushSwitchProps {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const look = useCallback(() => push.state().then(setState, () => setState("unsupported")), [push]);
-  useEffect(() => { void look(); }, [look]);
+  useEffect(() => {
+    void look();
+    // back from the browser's or phone's settings (where a "no" is undone): the switch is usable again without a reload
+    const again = () => { if (document.visibilityState === "visible") void look(); };
+    window.addEventListener("focus", again); document.addEventListener("visibilitychange", again);
+    return () => { window.removeEventListener("focus", again); document.removeEventListener("visibilitychange", again); };
+  }, [look]);
   // the device follows whoever is signed in, in their language (a shared tablet changes hands at the shift change)
   const who = session ? `${session.idBusiness}/${session.idStaff}` : null;
   useEffect(() => { if (who && state === "on") void push.refresh(language).catch(() => undefined); }, [who, state, language, push]);

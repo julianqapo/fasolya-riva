@@ -14,6 +14,7 @@ import { Input } from "@fasolya/ui/components/Input";
 import { Modal } from "@fasolya/ui/components/Modal";
 import { PhotoEditor } from "@fasolya/ui/components/PhotoEditor";
 import { Switch } from "@fasolya/ui/components/Switch";
+import { blockedPlaceHere } from "@fasolya/ui/install";
 import { LANGUAGES, type Language } from "@fasolya/ui/i18n";
 import { Avatar } from "../avatar.tsx";
 import { AddressFields, PhoneFields } from "../contact-parts.tsx";
@@ -67,8 +68,9 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
             {/* notifications on this device: an order ready or cancelled, a debt to confirm (CLAUDE.md section 8); on an iPhone or
                 iPad in the browser the switch opens the install guide first (push works only in the app from the home screen) */}
             <div className={ui.row}><Icon icon={BellRing} size={18} />
-              <div className={ui.grow}>{t("push.label")}<div className={ui.sub}>{t(s.push.state === "off" || s.push.state === "loading" ? "push.customer_line" : `push.hint.${s.push.state}`)}</div>
-                <Reveal show={!!s.push.problem}><div className={ui.err} role="alert">{s.push.problem ? t(`error.${s.push.problem}`) : ""}</div></Reveal></div>
+              <div className={ui.grow}>{t("push.label")}<div className={ui.sub}>{t(s.push.state === "off" || s.push.state === "loading" ? "push.customer_line"
+                : s.push.state === "blocked" ? `push.blocked.${blockedPlaceHere() ?? "bar"}` : `push.hint.${s.push.state}`)}</div>
+                <Reveal show={!!s.push.problem && s.push.state !== "blocked"}><div className={ui.err} role="alert">{s.push.problem ? t(`error.${s.push.problem}`) : ""}</div></Reveal></div>
               <Switch data-help="push" on={s.push.state === "on"} label={t("push.label")} hideLabel touch
                 disabled={s.push.busy || s.push.state === "unsupported" || s.push.state === "blocked" || s.push.state === "loading"}
                 onChange={(on) => (s.push.state === "needs_install" ? s.install?.open(null) : s.push.onToggle(on))} />
