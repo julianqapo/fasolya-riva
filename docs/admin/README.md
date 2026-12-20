@@ -67,6 +67,10 @@ certificate logs; they get Cloudflare's "enter your email" page, and a code is n
 - The redirect rule that sends unknown `*.fasolya.com` names to "Page not found" leaves `admin.fasolya.com` out
   (docs/staff/unknown-address/README.md), or it would redirect before Access runs.
 - Not in search: `noindex` in every page (`app/layout.tsx`) and in a header on every file (`vercel.json`).
+- The install file (`manifest.webmanifest`) is linked with `crossOrigin="use-credentials"` (`app/layout.tsx`), so the browser
+  fetches it with the Access login, like every other file. Why: a browser fetches the install file with no login unless the
+  link says so; Access then sent it to its sign-in page and the app could not be installed. Example: on an iPhone, only the
+  installed app gets notifications, so no alert ever reached the admin's phone. Next.js adds it itself only on preview copies.
 
 ## Deploying (done 2026-12-20)
 
