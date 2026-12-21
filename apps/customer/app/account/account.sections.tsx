@@ -56,7 +56,8 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
             <Avatar profile={me} url={photoUrl} size="big" />
             <div className={`${ui.grow} ${styles.who}`}><b>{me.name || t("add_name")}</b>
               {/* the nickname in view, with who sees it (owner, 2026-12-20: "they must know this will appear on chat") */}
-              <div className={styles.nick}>{me.nickname ? t("nickname_seen", { n: me.nickname }) : t("no_nickname")}</div>
+              {/* same size as the email under it; "Nickname: Lana" in bold so the eye stops on it */}
+              <div className={ui.sub}>{me.nickname ? <><b className={styles.nick}>{t("nickname_is", { n: me.nickname })}</b> · {t("nickname_seen")}</> : t("no_nickname")}</div>
               <div className={ui.sub}>{me.email || t("signed_in_face_id")}</div></div>
           </div>
           <div className={styles.acts}>

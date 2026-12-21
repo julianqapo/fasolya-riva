@@ -94,7 +94,7 @@
   "help.q.delete.warning": "It cannot be undone.",
   "name_title": "Your name",
   "nickname_is": "Nickname: {n}",
-  "nickname_seen": "Your nickname “{n}” is what others see in chat and on gift wishes.",
+  "nickname_seen": "others see it in chat and on gift wishes",
   "no_nickname": "No nickname: you are not listed at tables",
   "chat_on": "Open to chat",
   "chat_on.hint_on": "People at the restaurant see you and can ask to chat.",

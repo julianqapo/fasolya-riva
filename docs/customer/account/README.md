@@ -42,7 +42,7 @@ heights and looked unplanned; a third card under one column left a hole beside i
   (Open to chat on or off, `set_enable_chat`, the same switch as the table page's Chat tab, CUSTOMER CHAT RULE point 0: off, nobody at a restaurant sees you or can
   ask you, and requests waiting for you are declined; then the people you blocked, with unblock). Why the switch: a
   customer who wants a quiet evening keeps their nickname for gift wishes and is still left alone. Rows as designed: icons as tall as the words, small grey values and arrows,
-  Theme with the sun icon, Delete my account and Log out in red, each with its icon (the door for Log out, as iOS's own Sign Out is red). The card at the top shows the name, one line with the nickname in it ("Your nickname “Lana” is what others see in chat and on gift wishes.") (owner, 2026-12-20: they must know it appears in chat before tapping anything), the email, and two buttons (owner,
+  Theme with the sun icon, Delete my account and Log out in red, each with its icon (the door for Log out, as iOS's own Sign Out is red). The card at the top shows the name, "**Nickname: Lana** · others see it in chat and on gift wishes", as small as the email, the nickname in bold (owner, 2026-12-20: they must know it appears in chat before tapping anything), the email, and two buttons (owner,
   2026-12-20: "just make it change photo, change name, two buttons"): **Change photo** opens Your photo (the photo, Remove
   photo, Choose photo) and **Change name** opens Your name (name and nickname, Save, back to the page). Why: the name was
   hidden in a row inside the photo window, so nobody found it. Example: Lana wanted a new nickname and opened every row.
