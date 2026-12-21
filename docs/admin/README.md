@@ -14,7 +14,8 @@ email is not an admin of Fasolya" and is logged out on that device.
 - `https://admin.fasolya.com`. While developing: `http://admin.localhost:3500` (`npm run dev:admin`; `npm run build:admin`
   builds it). Why port 3500: 3100 to 3400 are the staff app, the customer app, the website and the shop PC.
 - Never in search engines: `noindex` on every page and an `X-Robots-Tag` header (`apps/admin/vercel.json`), and no other
-  site may frame it (`X-Frame-Options: DENY`). Why: its address is not a secret, but nothing about it should be found.
+  site may frame it (`X-Frame-Options: DENY`, one of the security headers every app sends: CLAUDE.md section 2, SECURITY
+  HEADERS RULE; this app may use neither the camera nor the location). Why: its address is not a secret, but nothing about it should be found.
 - Plain files (static export), like the staff app (CLAUDE.md section 2, How each app is served): every read and change is a
   database function called from the browser with the admin's login. Why: nothing runs on a server, so nothing there can
   read every business by mistake; the database checks the admin on every call (`fn_admin_login`).

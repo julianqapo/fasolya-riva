@@ -15,7 +15,8 @@ page and its menu of pages. A page joins the menu here when it is built; the pla
   first part is the type's name, so a new type needs no change in `vercel.json`. That file holds only keys Vercel
   accepts, so it has no header note, and every address the app is served on finds its type's files: without the
   manifest the service worker cannot install, so notifications never turn on (`app/vercel-config.test.ts`). Why: JSON has no comments, and a `"$comment"` key
-  made Vercel refuse every build of the staff app. The login's title and line are the type words
+  made Vercel refuse every build of the staff app. The same file sends the security headers (CLAUDE.md section 2, SECURITY
+  HEADERS RULE). The login's title and line are the type words
   `brand.title.restaurant` and `brand.line.restaurant`.
 
 ## One name for each type

@@ -130,6 +130,19 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
+## Security headers: which scripts may run is not limited yet (2026-12-21)
+
+- **Where it stands:** every app sends the security headers (CLAUDE.md section 2, SECURITY HEADERS RULE), but the
+  Content-Security-Policy says nothing about scripts, styles or the addresses the app may talk to.
+- **Example of what goes wrong:** a library the app uses is taken over and its next version sends every login to
+  `evil.example`; a full policy would refuse that address, today the browser allows it.
+- **Fix:** a policy that names the allowed scripts and addresses (our own, the Supabase project, Google Analytics on the
+  website), first in report-only mode on the development copies, then enforced. Settle before building: every page has scripts
+  written into it (the theme's boot script and Next.js's own), so each needs its fingerprint at build time (the staff app, the
+  website and the admin app, plain files) or a one-time word per answer (the customer app's server); and both `global-error.tsx`
+  build their boot script with `new Function`, which such a policy refuses.
+- **What it changes:** the five places of the rule, the builds, both `global-error.tsx`, and `scripts/security-headers.test.ts`.
+
 ## The code emails in Syriac and Kurdish need a reader's check before launch (owner, 2026-12-13)
 
 - **Where it stands:** each code email (login, sign-up, add email) now comes in the person's own language only

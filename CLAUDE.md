@@ -578,6 +578,15 @@ owner row, and her sign-up fails.
 - **App name and icon per address:** the staff project's `vercel.json` serves each type's
   `/manifest.webmanifest` by the address it was opened on (host-based rewrites), since the staff app
   is plain files (How each app is served).
+- **SECURITY HEADERS RULE (owner, 2026-12-21):** every app sends the same security headers with every file: no other site may
+  show it inside its own page (`X-Frame-Options: DENY` and the CSP's `frame-ancestors 'none'`), a file is only what its type
+  says (`nosniff`), another site learns only our address, never the page (`Referrer-Policy`), and the camera and the location
+  work only in the staff and customer apps, for the app itself (`Permissions-Policy`). HTTPS-only (HSTS) is added by Vercel.
+  They are written in `apps/staff/vercel.json`, `apps/website/vercel.json`, `apps/admin/vercel.json`, `apps/customer/next.config.ts`,
+  and for the shop PC in `shop-pc/server/src/tablets/static.ts`; `scripts/security-headers.test.ts` holds the one list and refuses
+  a commit where one app misses one. Why five places: Vercel reads only plain JSON, and the shop PC serves the app itself.
+  Why the rule: another site could hide the staff app under a fake page. Example: a waiter taps "Win a prize"; the Bill lies
+  invisible under it, and the tap lands on Pay. Not covered yet: which scripts may run (pending-issues.md: Security headers).
 - **Keys per environment (since launch, 2026-12-21):** each project's Production environment holds the production Supabase
   address, publishable key and push key; Preview and Development keep the development ones (DEVELOPMENT DATABASE RULE,
   section 4). Why: a preview of `dev` or a computer running the app must never write a real restaurant's rows. The staff app's values are set when its files are built, so a build is never moved

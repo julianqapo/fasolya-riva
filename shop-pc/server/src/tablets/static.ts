@@ -17,6 +17,16 @@ const TYPES: Record<string, string> = {
   // the barcode reader of the New invoice window (zxing_reader.wasm): a browser compiles it only when served as wasm
   ".wasm": "application/wasm",
 };
+/** The security headers every file of the app carries, the same as on <type>.fasolya.com (apps/staff/vercel.json; CLAUDE.md
+ *  section 2, SECURITY HEADERS RULE), checked by scripts/security-headers.test.ts. None of them needs https, so the emergency
+ *  page (plain http) works the same. */
+export const SECURITY: Record<string, string> = {
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(self), geolocation=(self), microphone=(), payment=(), usb=()",
+  "Content-Security-Policy": "base-uri 'self'; object-src 'none'; frame-ancestors 'none'",
+};
 const TYPE_FILES = new Set(["/manifest.webmanifest", "/icon.svg", "/apple-touch-icon.png", "/badge.png", "/favicon.ico"]);
 
 /** The file a path asks for inside the app folder, or null; never a path outside it ("/../" is refused). The manifest and
@@ -44,13 +54,13 @@ export function serveApp(appDir: string, type: string | null, req: IncomingMessa
   const file = resolveAppFile(appDir, type, pathname);
   const notFound = file === null;
   const send = file ?? resolveAppFile(appDir, type, "/404.html");
-  if (!send) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Not found"); return; }
+  if (!send) { res.writeHead(404, { ...SECURITY, "Content-Type": "text/plain; charset=utf-8" }).end("Not found"); return; }
   const headers: Record<string, string> = {
     "Content-Type": TYPES[extname(send)] ?? "application/octet-stream",
     // the build's own files never change (their names carry a hash); pages and version.json must be fetched fresh,
     // so "New version ready" is seen (CLAUDE.md section 2, Releases and updates)
     "Cache-Control": pathname.startsWith("/_next/static/") ? "public, max-age=31536000, immutable" : "no-cache",
-    "X-Content-Type-Options": "nosniff",
+    ...SECURITY,
   };
   res.writeHead(notFound ? 404 : 200, headers);
   if (req.method === "HEAD") { res.end(); return; }
