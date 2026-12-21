@@ -31,12 +31,12 @@
 tr.low.low:not([aria-selected="true"]) > td { background: var(--accent-highlight-tint); }
 tr.low > td:first-child { border-inline-start: 3px solid var(--accent-highlight); }
 /* the tablet's and the phone's rounded list on the page's grey */
-.listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 20px 20px; background: var(--bg-canvas); }
-.touchPage .main { background: var(--bg-canvas); }
-.inset { border-radius: 12px; overflow: hidden; background: var(--bg-surface); }
+.listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 20px 20px; background: var(--bg-surface); }
+.touchPage .main { background: var(--bg-surface); }
+/* edge to edge in the part's own colour, rows split by hairlines (owner, 2026-12-20: "same colour, the app should be consistent") */
+.inset { margin-inline: -20px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface); }
 .insetRow { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; text-align: start; cursor: pointer; }
-.insetRow:last-child { border-bottom: 0; }
 .insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .insetRow.low { background: var(--accent-highlight-tint); border-inline-start: 3px solid var(--accent-highlight); }
 .insetRow.sel { background: var(--accent-primary-tint); }

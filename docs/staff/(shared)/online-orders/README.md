@@ -15,7 +15,7 @@ even when the shop is offline; nothing touches money or stock until someone insi
 ## What staff see and do
 - **The top bar:** at its end, beside the `?`, as designed: Waiting / Approved, then (Waiting only) All, Table,
   Takeaway and Delivery, each with how many wait.
-- **The list:** every waiting order, oldest first, in one rounded white list on the grey page: how it reaches the
+- **The list:** every waiting order, oldest first, in one list edge to edge in the part's own colour, rows split by hairlines (owner, 2026-12-20): how it reaches the
   customer (an icon), the customer's nickname ("App customer" when they have none: staff never read names, CUSTOMER
   NAME READ RULE), where it goes (the table, else the address) and how long ago, the minutes left of its 30
   (orange, raspberry in the last 10, so the one about to expire stands out), and the total. At 30 minutes the cloud

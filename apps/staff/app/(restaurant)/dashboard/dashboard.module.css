@@ -1,7 +1,7 @@
 /* apps/staff/app/(restaurant)/dashboard/dashboard.module.css — the Dashboard's cards, as designed in
    parked/apple-design/studio.html. Tokens only, logical sides only. */
 /* the cards on the page's grey, edge to edge; the page scrolls inside itself only if a short screen needs it */
-.page { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; background: var(--bg-canvas); container-type: inline-size;
+.page { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; background: var(--bg-surface); container-type: inline-size;
   display: flex; flex-direction: column; gap: 12px; }
 .phone { padding: 8px 16px 16px; }
 /* the six cards with no hole (owner, 2026-12-06): the money above (Sales today, what you owe suppliers, what customers owe

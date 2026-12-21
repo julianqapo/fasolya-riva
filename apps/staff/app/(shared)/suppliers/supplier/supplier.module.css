@@ -5,11 +5,11 @@
 /* ===== the page: the invoices beside a fixed detail column ===== */
 .page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 38%, 480px); grid-template-rows: 100%; }
 .touchPage { grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); }
-.main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-canvas); }
+.main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); }
 .top { flex: none; display: grid; gap: 12px; padding: 16px 16px 12px; }
 .tableArea { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); border-top: 1px solid var(--border-hairline); }
 .listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px;
-  padding: 16px; background: var(--bg-canvas); }
+  padding: 16px; background: var(--bg-surface); }
 .listArea > * { flex-shrink: 0; }   /* the list scrolls; its parts keep their height (STRICT SCREEN RULES 22) */
 .phoneArea { padding: 8px 16px 12px; }
 /* the phone: one level at a time, sliding in */
@@ -56,11 +56,11 @@
 
 /* ===== the list on the tablet and the phone ===== */
 .listHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 2px; }
-.inset { border-radius: 12px; overflow: hidden; background: var(--bg-surface); }
+/* edge to edge in the part's own colour, rows split by hairlines (owner, 2026-12-20: "same colour, the app should be consistent") */
+.inset { margin-inline: -16px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface); }
 .insetRow { width: 100%; min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
   border-inline-start: 3px solid transparent; background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; text-align: start; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
-.insetRow:last-child { border-bottom: 0; }
 .insetRow:active { transform: scale(0.99); }
 .insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .insetRow.row_overdue { border-inline-start-color: var(--accent-highlight); background: color-mix(in srgb, var(--accent-highlight-tint) 60%, transparent); }

@@ -1524,7 +1524,9 @@ error line pops in (rule 8), a window with two fields spaces them (rule 25), and
   - Each **page**: a slim top bar (title, one line on what the page is for, the page's own tools such as a filter or
     search, and the `?` at its end), then its parts **edge to edge**: no outer margin, no gaps, no floating cards;
     parts side by side are split by a hairline (a list beside its detail column). Content inside a part (dishes,
-    tables, tickets) sits as small white cards on the grey page colour.
+    tables, tickets) sits as small cards (`bg-card`) on the part's own colour (`bg-surface`), and lists run edge
+    to edge, rows split by hairlines: one colour under every page, never a grey frame around a rounded card (owner,
+    2026-12-20: "same colour, the app should be consistent"). (Replaced: small white cards on the grey page colour.)
   - Apple's **controls**: segmented switches (a grey strip, 4px of room around and between the options, the chosen one solid orange: owner,
     2026-12-20, replaced the chosen one raised in white), small grey chips, the
     chosen one orange; buttons with `10px` corners, the main one orange, the others grey with dark text and a 1px hairline edge (owner, 2026-12-07; the hairline 2026-12-08: in dark the grey

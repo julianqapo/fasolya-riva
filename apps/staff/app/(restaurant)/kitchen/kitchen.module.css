@@ -1,7 +1,7 @@
 /* apps/staff/app/(restaurant)/kitchen/kitchen.module.css — the Kitchen page, as designed in parked/apple-design/ (owner,
    2026-11-27): white tickets on the page's grey, a header row tinted when late, dish rows with a round tick, and the
    count under them. Tokens only, logical sides only. */
-.page { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg-canvas); }
+.page { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); }
 /* the menu sections this screen shows: a row of chips under the filter, scrolling sideways when they do not fit */
 /* the menu sections: always one line that slides sideways, on every size (owner, 2026-12-13: "we need that space"; a
    second row took the tickets' height); 4px around them keeps the keyboard ring whole inside the scrolling row */

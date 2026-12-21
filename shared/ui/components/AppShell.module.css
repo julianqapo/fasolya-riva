@@ -102,7 +102,7 @@
 .signOut:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 
 /* ---------- the page: the slim top bar, then its parts edge to edge ---------- */
-.main { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; }
+.main { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; background: var(--bg-surface); }   /* one colour under every page, whatever its parts fill (owner, 2026-12-20) */
 .topBar { container: topbar / inline-size; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 52px; padding: 8px 12px;
   background: var(--bg-surface); border-bottom: 1px solid var(--border-hairline); position: relative; z-index: 1; }
 .heading { min-width: 0; display: grid; }
