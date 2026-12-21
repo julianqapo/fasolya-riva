@@ -1303,6 +1303,8 @@ One line each; the full rule with its why is below in this section (and section 
 6. **HELP AT THE END OF THE TOP BAR:** the shared `HelpButton` (`?`) is the last thing in the page's top bar, at its
    reading end, on every page and size; it opens the page's "How do I …?" questions (owner, 2026-12-13); every button
    carries its help mark, or `data-help="obvious"` for a plain one; only the shared windows keep a `?` of their own.
+   One exception (owner, 2026-12-20): a visitor not signed in on a customer place page (`go.fasolya.com/<slug>`) gets only
+   Fasolya's bar (icon, name, Sign in, Install): no `?`, sidebar or tabs, which do nothing for them (docs/customer/[slug]/README.md).
 7. **DEPTH AND SHADOWS:** soft, thin shadows (`--elev-1..4` only, with the `1px` hairline); hover lifts a card a
    little, press sinks it; no 3D tilt, no gradients, no raw shadows.
 8. **NOTHING POPS IN:** every appear, disappear, grow, shrink or switch animates (`Reveal`, `SmoothHeight`, motion
@@ -1744,7 +1746,8 @@ Goal: anyone can understand any page in a few seconds, with no training.
   exactly the same place on every page and every size: the last thing in the page's top bar, at its reading end (right
   in English, left in Arabic, Syriac and Kurdish); on the phone, at the end of the large title's row. The shared
   `AppShell` puts it there, so no page can move it. Why: help that moves from page to page has to be searched for, and
-  a person who needs help is exactly the one who will not find it. (Replaced 2026-11-27: fixed in the screen's top
+  a person who needs help is exactly the one who will not find it. One exception: a visitor on a customer place page
+  (owner, 2026-12-20; STRICT SCREEN RULES 6). (Replaced 2026-11-27: fixed in the screen's top
   corner, floating over the page; the new look has a top bar for it.)
 - **ONLY WHAT MATTERS — replaced 2026-12-13 by HELP IS QUESTIONS, below; kept for its why (owner, 2026-11-27).** Clicking it makes the icon rotate, then opens a help modal that
   never overwhelms: what this page is for in one line, how to use it in at most 3 steps, at most 2 things good to know
