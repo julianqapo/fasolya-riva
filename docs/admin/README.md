@@ -100,7 +100,7 @@ certificate logs; they get Cloudflare's "enter your email" page, and a code is n
 6. Alerts by email and push: the development project has the Vault secrets `admin_alert_url`, `admin_alert_key` and the
    Edge secrets `ADMIN_ALERT_KEY`, `RESEND_API_KEY` (a send-only Resend key for fasolya.com) since 2026-12-20
    (cloud/functions/README.md). Emails reach only the addresses saved in Settings, and pushes only devices an admin turned
-   on: with none, an alert is marked sent and stays on the bell. Production gets its own at launch.
+   on: with none, an alert is marked sent and stays on the bell. Production has its own since launch (2026-12-21).
 7. Only through Cloudflare (owner, 2026-12-20): the Vercel project refuses every request that does not come from one of
    Cloudflare's own addresses, or that asks for any name but `admin.fasolya.com` (fasolya-admin → Firewall → custom rule
    "Only through Cloudflare Access": IP Address is not any of the 22 ranges at cloudflare.com/ips, OR Hostname does not

@@ -47,8 +47,9 @@ Face ID account's old address is a stand-in no inbox receives, so its email coul
 was on 8, so every typed code failed. On the development project: the login and sign-up templates pasted 2026-11-26; the
 Change Email Address template pasted and "Secure email change" turned off 2026-12-13; all three in four languages 2026-12-13. Why: until then Supabase sent its own
 email with only a link, which went to the project's Site URL (`restaurant.localhost:3100`), and asked the stand-in address
-too, so a Face ID customer could not add an email. Production needs all of these before launch.
+too, so a Face ID customer could not add an email. Both projects have all of these (production since launch, 2026-12-21).
 
 Email sender (Authentication > Emails > SMTP Settings) and its limit (Authentication > Rate Limits > Rate limit for
 sending emails, 100 an hour): Supabase's built-in sender is fixed at about 2 emails an hour and cannot be raised, so each
-project uses its own sender (pending-issues.md: The code emails need Fasolya's own email sender before launch).
+project uses its own sender: Resend (`smtp.resend.com`, port 465, user `resend`, sender Fasolya `support@fasolya.com`), on
+both projects since launch (2026-12-21).

@@ -159,7 +159,7 @@ PC must be installed again with a new public half (CLAUDE.md, Known risks). `bui
 public half.
 
 The workflow also needs, in GitHub: the environments `dev` (secret `FASOLYA_DEV_DB_URL`; also used by
-`.github/workflows/dev-database.yml`, which migrates the development database on every push to `main` that changes the
+`.github/workflows/dev-database.yml`, which migrates the development database on every push to `dev` that changes the
 database, and uploads the cloud functions to the development project when `dev` holds `SUPABASE_ACCESS_TOKEN` too) and `release` (the owner as its
 required reviewer; secrets `RELEASE_SIGNING_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN` (a Supabase personal access token,
 which uploads the cloud functions), later `FASOLYA_PROD_DB_URL` and the

@@ -90,25 +90,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **What it changes:** the billing Edge Function (or a second one), possibly a second database role allowed to call
   record_subscription_payment, its attack tests, and the SUBSCRIPTION RULE. Saudi and Canadian cards are not affected.
 
-## Before launch: the live apps run on the development database (owner, 2026-11-29)
-
-- **Where it stands:** `restaurant.fasolya.com`, `go.fasolya.com` and `fasolya.com` are live on Vercel and built from
-  every push to `main`, and all of them use the development Supabase project (CLAUDE.md section 2, Deploying on Vercel).
-- **Example of what goes wrong if forgotten:** a real restaurant signs up on `restaurant.fasolya.com` after launch;
-  its business, bills and payments land in the development database, which the tests drop and rebuild.
-- **Fix, at launch:** create the production Supabase project from the migrations (SCHEMA DEPLOYMENT RULE), put its
-  address and keys in each Vercel project's Production environment (the staff app also its push key, with the
-  push-sender's and the payment sweep's secrets on that project: cloud/functions/README.md), and turn the push-to-`main` builds into the release workflow (Releases and
-  updates), so a screen never goes live before the database it calls, and set the variable `FASOLYA_PROD_PROJECT_REF`
-  so the release uploads the cloud functions there too. The secret `SUPABASE_ACCESS_TOKEN` was made for the development
-  project only (Supabase cannot widen a token later), so make a new one with Edge Functions "Read and write" on both
-  projects and replace it. Point the nightly backup at production (`.github/workflows/backup.yml`: the "backup"
-  environment's `BACKUP_DB_URL` to production's database, `BACKUP_NAME` to `production`). Before connecting production,
-  move daily work to a `dev` branch (owner, 2026-12-12: until then everything goes to `main`): make the branch, point
-  `dev-database.yml` at pushes to `dev`, run `check.yml` on `dev` and on pull requests into `main`, and protect `main` so it
-  changes only through a pull request whose checks passed; Vercel then gives `dev` its own preview and `main` is production.
-  Why: once production is live, a push straight to `main` would go to real restaurants untested. Then remove this entry.
-
 ## The nightly backup needs its R2 bucket and keys (owner, 2026-12-12)
 
 - **Where it stands:** `.github/workflows/backup.yml` copies the database every night at 03:17 Iraq time with pg_dump,
@@ -118,9 +99,9 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   7 days of copies has no clean copy anywhere.
 - **Fix:** turn on R2 in the Cloudflare dashboard; make the bucket `fasolya-backups` with a lifecycle rule deleting objects
   after 30 days; make an R2 API token with "Object Read & Write" on that bucket only. In GitHub, make the environment
-  `backup` with the secrets `BACKUP_DB_URL` (the development database now), `BACKUP_PASSPHRASE` (a long random phrase,
+  `backup` with the secrets `BACKUP_DB_URL` (production's database, since launch on 2026-12-21), `BACKUP_PASSPHRASE` (a long random phrase,
   kept by the owner outside GitHub too: without it no copy can be opened), `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and
-  the variables `R2_ACCOUNT_ID`, `R2_BUCKET` (`fasolya-backups`), `BACKUP_NAME` (`dev`). Run the workflow by hand once and
+  the variables `R2_ACCOUNT_ID`, `R2_BUCKET` (`fasolya-backups`), `BACKUP_NAME` (`production`). Run the workflow by hand once and
   try a restore. Then remove this entry.
 
 ## Syriac singular counts
@@ -149,23 +130,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
-## Face ID sign-in needs three settings on each Supabase project (PASSKEY SIGN-UP RULE, 2026-12-12)
-
-- **Where it stands:** the customer app's Face ID button (one tap: signs in or makes the account), the `customer-signup`
-  function and the add-email window are built; the development project has Passkeys on since 2026-12-12 (go.fasolya.com,
-  tried by the owner on a phone); the email template and "Secure email change" there were set on 2026-12-13, and production
-  gets all three at launch.
-- **Example of what goes wrong if forgotten:** launch day on a new production project without them; Sara taps "Use Face ID
-  or fingerprint", the function makes her login, her iPhone cannot save the passkey, the login is removed again, and she
-  is told to use her email. Without the template, Lana's "Add email" sends Supabase's default link email instead of a 6-digit code.
-- **Fix, on each project (development now, production at launch), in the Supabase dashboard:** Authentication > Passkeys
-  on, display name `Fasolya`, Relying Party ID `go.fasolya.com`, origin `https://go.fasolya.com`; the "Change Email
-  Address" template from `cloud/email-templates/email-change-code.html`; "Secure email change" off
-  (cloud/email-templates/README.md says why). Then run `FASOLYA_PASSKEY_TEST=1 node --test
-  shared/services/supabase/passkey.int.test.ts` against that project (on development it passed on 2026-12-12, passkey half included).
-  Passkeys work only on go.fasolya.com, never on `localhost` (a passkey belongs to one address); the test uses a software
-  passkey for that address. Then remove this entry.
-
 ## The code emails in Syriac and Kurdish need a reader's check before launch (owner, 2026-12-13)
 
 - **Where it stands:** each code email (login, sign-up, add email) now comes in the person's own language only
@@ -174,28 +138,8 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Example of what goes wrong:** a Kurdish reader gets a sign-up email whose one line reads oddly, and doubts the email is
   really from Fasolya.
 - **Fix:** someone who reads Syriac and Kurdish reads the three files in `cloud/email-templates/` and their subjects in the
-  README; any change is made there and pasted again. At launch, the production project gets the three templates and their
-  subjects too. Then remove this entry.
-
-## The code emails need Fasolya's own email sender before launch
-
-- **Problem:** Supabase's built-in email sends only a few emails an hour and only to the project's own team members.
-  Fine for testing on the development project; on production, owners and customers would not get their login code.
-- **Example:** on opening day, 20 customers try to log in within an hour; after the first few, nobody gets a code.
-- **Done on development (2026-11-26):** the development project sends through Resend (`smtp.resend.com`, port 465, user
-  `resend`, a sending-only key) from Resend's test address `onboarding@resend.dev`, at up to 100 emails an hour. Why the
-  test address: it needs no domain set up, but it delivers only to the Resend account's own email
-  (julian.qapo@gmail.com), so only the owner can test with it.
-- **Done (2026-11-28):** fasolya.com is verified in the Resend team "fasolya" (login support@fasolya.com, owner's rule:
-  every account of the app uses that email), region North Virginia, no click or open tracking. Its records are in
-  Cloudflare, DNS only: TXT `resend._domainkey` (DKIM), CNAME `send` and `rsend` → `*.forge.rmta.net`, TXT `_dmarc`
-  `v=DMARC1; p=none;`, and the TXT `resend-domain-verification=…` that moved the domain from the old Resend team
-  (julian.qapo@gmail.com). Resend's optional "receive" MX was not added: it would take fasolya.com's mail away from
-  Microsoft 365.
-- **Done (2026-11-28):** the development project sends through the new team: Resend's Supabase connection set its SMTP
-  (key "Supabase Integration", sender Fasolya `support@fasolya.com`, owner's choice). Checked: a code sent to a yahoo
-  address was delivered.
-- **Still to do before launch:** the same Resend connection for the production project.
+  README; any change is made there and pasted again, on both projects (production has the same templates since launch,
+  2026-12-21). Then remove this entry.
 
 ## Sync: last_synced_at on a batch the cloud skipped whole (owner, 2026-12-14: pending, to be judged again)
 
@@ -250,3 +194,14 @@ corrected time on the PC (clock.ts loginNow) or record the PC's clock difference
   delete_unused_batch and remove_discount delete), so the total on the last day cannot be worked out later.
 - **Proposed fix if it is ever seen:** a trigger on `invoice` that saves the past months' snapshots before an old invoice's
   `final_total` changes (not during sync or the nightly fix-up). A migration (both), the trigger's file and a test.
+
+## After launch: two safeguards on the release are not set yet (2026-12-21)
+
+- **Where it stands:** production is published only by the Release workflow, run on `dev`, which moves `main` (CLAUDE.md
+  section 2, Deploying on Vercel). Two GitHub settings that guard it are not set: the `release` environment has no
+  required reviewer (CLAUDE.md, Releases and updates, says the release job waits for the owner's approval), and `main` is
+  not protected, so a person can still push to it by hand.
+- **Example of what goes wrong:** a push of `dev` straight to `main` puts a new screen in front of real restaurants before
+  production's database has the function it calls.
+- **Fix:** GitHub → Settings → Environments → `release` → Required reviewers: the owner. Then a ruleset on `main` that
+  blocks pushes for everyone except the release (GitHub Actions as its one bypass). Then remove this entry.

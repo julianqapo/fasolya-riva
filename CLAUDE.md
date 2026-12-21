@@ -68,7 +68,7 @@ and any business that sells products and manages inventory. The type is stored p
    Its `npm run check` runs the same way, on a copy of the staged files in a temporary folder (owner, 2026-12-01).
    Why: several sessions work in this folder at once, and each commits only its own files; one session's half-written
    migration blocked every other session's commit, and later its half-written error codes failed every commit's tests.
-   GitHub runs the same check on every push to `main` and every pull request (`.github/workflows/check.yml`, owner
+   GitHub runs the same check on every push to `main` or `dev` and every pull request (`.github/workflows/check.yml`, owner
    2026-12-12), so a commit made where the hook is off (another computer, the GitHub website, a Dependabot update) is
    checked too. Dependabot proposes library and action updates weekly as pull requests (`.github/dependabot.yml`); nothing
    changes until the owner merges one.
@@ -556,12 +556,12 @@ owner row, and her sign-up fails.
   function would reach the staff app's translations and be forgotten in a second repo's customer app.
 - **Shared code:** the repo uses workspaces (npm or pnpm), and each app imports `shared/` as a
   package. Vercel includes files outside the Root Directory by default; keep that on.
-- **Every push to `main` goes live (owner, 2026-11-29, until launch):** each project builds production from `main`
-  whenever its folder or `shared/` changes, and nothing is tested on a deployed copy: changes are tried locally first.
-  Why: before launch nobody depends on the live apps, and one way to publish is simpler than previews and dev
-  addresses. Before launch this turns into the release workflow (Releases and updates, below), so screens never go
-  live before the cloud database has what they call (pending-issues.md: Before launch).
-  The development database follows by itself (owner, 2026-12-12; `.github/workflows/dev-database.yml`): a push to `main`
+- **Daily work is on the branch `dev`; `main` is production (owner, 2026-12-21, at launch):** every commit goes to `dev`, and
+  each Vercel project builds a preview of it on the development database. Vercel builds production from `main`, and only
+  the Release workflow moves `main`, to the commit it released, after production's database and functions have it
+  (Releases and updates, step 3). Why: a screen must never go live before the database it calls, and a push must never reach
+  real restaurants untested. (Replaced: every push to `main` went live, on the development database, until launch.)
+  The development database follows by itself (owner, 2026-12-12; `.github/workflows/dev-database.yml`): a push to `dev`
   that changes a migration, `sql_test/` or a cloud function runs the database tests on a throwaway database, then the new
   migrations and the attack suite on the development database, then uploads the cloud functions to the development project
   (when the `dev` environment holds `SUPABASE_ACCESS_TOKEN`). Production never changes on a push: only the Release workflow,
@@ -575,11 +575,9 @@ owner row, and her sign-up fails.
 - **App name and icon per address:** the staff project's `vercel.json` serves each type's
   `/manifest.webmanifest` by the address it was opened on (host-based rewrites), since the staff app
   is plain files (How each app is served).
-- **Keys per environment:** until launch, every environment of every project, Production included, holds the
-  development Supabase address and keys (owner, 2026-11-29): the live addresses run on the development database, and
-  at launch only the connection changes to the production one (pending-issues.md: Before launch). After that,
-  Preview and Development keep the development values and only Production has the production ones (DEVELOPMENT
-  DATABASE RULE, section 4). The staff app's values are set when its files are built, so a build is never moved
+- **Keys per environment (since launch, 2026-12-21):** each project's Production environment holds the production Supabase
+  address, publishable key and push key; Preview and Development keep the development ones (DEVELOPMENT DATABASE RULE,
+  section 4). Why: a preview of `dev` or a computer running the app must never write a real restaurant's rows. The staff app's values are set when its files are built, so a build is never moved
   between environments.
 - **Not on Vercel:** `<organization_slug>.local.fasolya.com` points to each shop's own PC (Local
   address and HTTPS). The shop PC serves the staff app files from its own release, not from Vercel
@@ -876,9 +874,8 @@ owner row, and her sign-up fails.
      (`scripts/release/deploy-functions.ts`; owner, 2026-12-12). Why: the cloud runs its own uploaded copy of a function,
      and a push never changes it. Example: staff-login's fix was committed, but the cloud kept the old one, so the staff app
      on `restaurant.localhost` could not sign in;
-  3. only then publish the apps (staff, customer, website) to Vercel production; from launch on, production is published only
-     by this workflow, never by a plain push (until launch every push to `main` goes live, on the development database:
-     Deploying on Vercel, owner 2026-11-29);
+  3. only then publish the apps (staff, customer, website, admin) to Vercel production: the Release is run on `dev` and moves
+     `main` to the released commit, and Vercel builds production from `main` (owner, 2026-12-21; Deploying on Vercel);
   4. upload the shop PC package (the local server, the staff app's files and the migrations) to Supabase Storage under
      its version number, and add it to `releases.json` there: every version with its file name and checksum. Every
      version is kept. The installers (Setup.exe, the .debs) go into the same bucket, listed with their version, so a shop
@@ -890,7 +887,7 @@ owner row, and her sign-up fails.
   on the development database again (every push already does). Why: a screen change waited an hour for database tests that
   could not find anything new, and that shared database's "nothing changed" checks failed on writes that were not the test's.
   Built (2026-12-01): `.github/workflows/release.yml`, `scripts/release/`, `shop-pc/installer/`
-  (shop-pc/installer/README.md). Step 3 waits for launch: until then every push to `main` goes live by itself.
+  (shop-pc/installer/README.md). Step 3 since launch (2026-12-21).
   Why this order: new screens must never reach anyone before the database they call. Example: release 1.9 adds
   search; if Vercel published the customer app on the push while the cloud was still on 1.8, every customer who
   opened search would get an error until the migration ran.

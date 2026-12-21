@@ -13,9 +13,12 @@
 #      first: SCHEMA DEPLOYMENT RULE), and the cloud functions on production (scripts/release/deploy-functions.ts). Why the
 #      functions: a push never changes the copy the cloud runs, so a fixed function stayed old there until uploaded by hand;
 #      after the migrations, since a new function may call what they add;
-#   3. the apps on Vercel: until launch every push to main goes live on its own (Deploying on Vercel, owner 2026-11-29), so
-#      this workflow publishes nothing to Vercel yet; at launch the push stops and this step is added (pending-issues.md:
-#      Before launch);
+#   3. the apps on Vercel (owner, 2026-12-21, at launch): daily work is on the branch dev, and Vercel builds production only
+#      from main, so this workflow, run on dev, moves main to the released commit once production's database and functions
+#      have it. Why: a screen must never go live before the database it calls. Example: a new page calls a function a
+#      migration adds; pushed straight to main, it went live while production did not have the function yet. The push is a
+#      fast-forward only: main never holds what dev does not, so a commit put on main by hand stops the release instead
+#      of being lost;
 #   4. the shop PC: Setup.exe, the .debs and each platform's update package are built (shop-pc/installer/build.ts) and
 #      Setup.exe code-signed; the installers, the update packages and the runtime pieces go to the 'releases' bucket and
 #      the version into releases.json, signed with the release key (scripts/release/publish.ts); the commit is tagged
@@ -108,6 +111,7 @@ jobs:
     environment: release   # waits for the owner of Fasolya's approval
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }   # the whole history: main is moved to this commit (step 3)
       - uses: actions/setup-node@v4
         with: { node-version: "24", cache: npm }
       - run: npm ci
@@ -130,6 +134,10 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           FASOLYA_PROD_PROJECT_REF: ${{ vars.FASOLYA_PROD_PROJECT_REF }}
         run: node scripts/release/deploy-functions.ts production
+      # 3. the apps: Vercel builds production from main, so main moves to this release only now, after the database
+      - name: The apps on Vercel (main moves to this release)
+        if: github.ref == 'refs/heads/dev'
+        run: git push origin HEAD:refs/heads/main
       - name: The staff app's files (inside every shop PC package)
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.FASOLYA_CLOUD_URL }}

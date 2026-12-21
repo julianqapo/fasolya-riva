@@ -1,4 +1,4 @@
-# .github/workflows/dev-database.yml — every push to main that changes the database or a cloud function brings the
+# .github/workflows/dev-database.yml — every push to dev (the branch all daily work is on since launch, owner 2026-12-21) that changes the database or a cloud function brings the
 # development project up to date by itself (owner, 2026-12-12): the database tests on a throwaway database first, then the
 # new migrations on the development database and the attack suite there, then every cloud function uploaded to the
 # development project (CLAUDE.md section 2, Releases and updates). Production is never touched here: it changes only through
@@ -16,7 +16,7 @@ name: Development database
 
 on:
   push:
-    branches: [main]
+    branches: [dev]
     paths:
       - "sql/migrations/**"
       - "sql_test/**"

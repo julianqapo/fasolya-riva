@@ -1,5 +1,5 @@
 # .github/workflows/check.yml — the same check the commit hook runs on the owner's computer (npm run check: the type check
-# and every app test), on GitHub, for every push to main and every pull request (owner, 2026-12-12). Why: the hook runs only
+# and every app test), on GitHub, for every push to main or dev and every pull request (owner, 2026-12-12; dev since launch, 2026-12-21). Why: the hook runs only
 # where it was turned on; a commit made elsewhere (another computer, the GitHub website, a Dependabot update) was never
 # checked. Example: Dependabot raises a library whose new version breaks a type; this check fails on its pull request,
 # before it reaches main and goes live. The database tests run in dev-database.yml and release.yml.
@@ -7,7 +7,7 @@ name: Check
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request: {}
 
 concurrency:
