@@ -2,8 +2,12 @@
 # always in this order:
 #   1. sql_test/ and the attack suite on a throwaway database, the check that going back one version stays safe (no input
 #      of the last release removed or renamed: scripts/release/inputs-kept.ts), then the new migrations on the development
-#      database and the attack suite there (DEVELOPMENT DATABASE RULE; usually none are left: every push to main already
-#      runs them, dev-database.yml);
+#      database (DEVELOPMENT DATABASE RULE; usually none are left: every push to main already runs them and the attack suite
+#      there, dev-database.yml). Not the attack suite on the development database again (owner, 2026-12-20): it took 57
+#      minutes of a release, and that shared database is written by people and jobs while it runs, so its "nothing changed"
+#      checks failed for writes that were not the test's. Only screens changed since the last release (nothing in sql/,
+#      sql_test/, cloud/functions/ or scripts/release/): every database step and the functions are skipped (owner,
+#      2026-12-20). Why: a screen change waited an hour for database tests that could not find anything new;
 #   2. the owner of Fasolya approves (the "release" environment, with them as its required reviewer); then the cloud
 #      functions (cloud/functions/) on the development project, the migrations on the production cloud database (the cloud
 #      first: SCHEMA DEPLOYMENT RULE), and the cloud functions on production (scripts/release/deploy-functions.ts). Why the
@@ -46,6 +50,8 @@ jobs:
     if: inputs.action == 'release'
     runs-on: ubuntu-24.04
     environment: dev
+    outputs:
+      db: ${{ steps.changes.outputs.db }}
     env:
       PGHOST: 127.0.0.1
       PGPORT: "54329"
@@ -56,8 +62,19 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "24", cache: npm }
       - run: npm ci
+      # Did the database or the cloud functions change since the last release? The first release, with no tag before it, runs all.
+      - name: What changed since the last release
+        id: changes
+        run: |
+          prev=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          if [ -z "$prev" ] || ! git diff --quiet "$prev" HEAD -- sql sql_test cloud/functions scripts/release; then
+            echo "db=true" >> "$GITHUB_OUTPUT"; echo "The database or the cloud functions changed since ${prev:-the start}: every step runs."
+          else
+            echo "db=false" >> "$GITHUB_OUTPUT"; echo "Only screens changed since $prev: the database steps and the functions are skipped."
+          fi
       # PostgreSQL 17 with pgTAP on the runner itself, on the port sql_test/ uses (a throwaway database on this machine)
       - name: PostgreSQL 17 and pgTAP
+        if: steps.changes.outputs.db == 'true'
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
@@ -68,6 +85,7 @@ jobs:
       # Going back one version stays safe (Going back): no function input of the last release removed or renamed, and a new
       # one has a default; checked on each build, since a local-only function exists only on the local one
       - name: Database tests (local and cloud builds, the attack suite), and the inputs kept since the last release
+        if: steps.changes.outputs.db == 'true'
         run: |
           prev=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
           [ -n "$prev" ] && git show "$prev:sql_test/attack/11_input_list.sql" > "$RUNNER_TEMP/inputs-before.sql"
@@ -78,14 +96,11 @@ jobs:
           kept
           sql_test/attack/run.sh
       - run: npm run check
-      - name: The new migrations on the development database, then the attack suite there
+      - name: The new migrations on the development database
+        if: steps.changes.outputs.db == 'true'
         env:
           FASOLYA_DEV_DB_URL: ${{ secrets.FASOLYA_DEV_DB_URL }}
-        run: |
-          node scripts/release/migrate-cloud.ts dev
-          printf 'FASOLYA_DEV_DB_URL=%s\n' "$FASOLYA_DEV_DB_URL" > .env
-          sql_test/attack/run.sh dev
-          rm .env
+        run: node scripts/release/migrate-cloud.ts dev
 
   release:
     needs: test
@@ -98,16 +113,19 @@ jobs:
       - run: npm ci
       - run: sudo apt-get update -q && sudo apt-get install -y -q nsis dpkg unzip
       - name: The cloud functions on the development project (its migrations ran in the test job)
+        if: needs.test.outputs.db == 'true'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node scripts/release/deploy-functions.ts dev
       - name: The new migrations on the production cloud database (the cloud first)
+        if: needs.test.outputs.db == 'true'
         env:
           FASOLYA_PROD_DB_URL: ${{ secrets.FASOLYA_PROD_DB_URL }}
         run: |
           if [ -z "$FASOLYA_PROD_DB_URL" ]; then echo "No production database yet (before launch): skipped."; exit 0; fi
           node scripts/release/migrate-cloud.ts production
       - name: The cloud functions on production (after its migrations)
+        if: needs.test.outputs.db == 'true'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           FASOLYA_PROD_PROJECT_REF: ${{ vars.FASOLYA_PROD_PROJECT_REF }}

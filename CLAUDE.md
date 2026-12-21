@@ -885,6 +885,10 @@ owner row, and her sign-up fails.
      downloads them from Supabase Storage (owner, 2026-12-01). Why: the repo is private, so a GitHub release could not be
      downloaded by a shop; they are over 50 MB, so the project's Storage upload limit is raised on Supabase Pro.
      (Replaced: the installers on the version's GitHub release.)
+  A release where only screens changed since the last one (nothing in `sql/`, `sql_test/`, `cloud/functions/` or
+  `scripts/release/`) skips every database step and the functions (owner, 2026-12-20), and no release runs the attack suite
+  on the development database again (every push already does). Why: a screen change waited an hour for database tests that
+  could not find anything new, and that shared database's "nothing changed" checks failed on writes that were not the test's.
   Built (2026-12-01): `.github/workflows/release.yml`, `scripts/release/`, `shop-pc/installer/`
   (shop-pc/installer/README.md). Step 3 waits for launch: until then every push to `main` goes live by itself.
   Why this order: new screens must never reach anyone before the database they call. Example: release 1.9 adds
