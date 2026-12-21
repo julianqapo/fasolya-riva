@@ -8,26 +8,45 @@ that writes it into `sql/`, the docs and the code.
 
 ## Pay a bill by scanning a QR code (no app needed)
 
-**What it does:** anyone can pay a bill with their own payment app, without installing ours.
+**What it does:** anyone can pay a bill from their own phone, without installing our app and without waiting for staff.
 1. On the bill, staff tap "Pay by QR". A QR code appears on the screen (or is printed on the
-   receipt).
+   bill the table gets, sql/RULES.md: BILL PRINT RULE).
 2. The customer scans it with their phone camera. It opens a public web page for that bill: the
-   business name, what is left to pay and the payment choices (the business's active gateways).
-3. The customer confirms and pays through the gateway. The money goes straight into the
+   business name, what is left to pay and the payment choices (the business's accounts that are switched on:
+   ZainCash, FastPay, Qi Card).
+3. The customer pays on the provider's own page. The money goes straight into the
    business owner's own account; Fasolya never holds it.
-4. Once the gateway confirms the payment, a `reservation_transaction` row is added to that bill
-   with its `id_gateway_payment`, the same way as a bill paid from the customer app.
+4. Once the cloud has asked the provider and it answers "paid", the payment goes on that bill by itself as a card
+   payment noted with its provider and try ("Qi Card · online payment 812"), the same way as a bill paid from the
+   customer app (sql/RULES.md: ONLINE PAYMENT GATEWAY RULE, points 7 and 8). Staff type nothing and mark nothing.
 
 **Why:** a walk-in customer without our app can still pay by wallet or card, and the payment
 lands on the bill by itself. Example: a man at table 5 wants to pay 45,000 IQD with ZainCash;
 today the cashier must check his phone screen and type the payment by hand as `transfer`, and a
 typing mistake makes the drawer report wrong.
 
-**Builds on:** the payment gateway tables (`payment_provider`, `business_payment_gateway`,
-`gateway_payment`, `gateway_refund`), with `gateway_payment.id_reservation` set, as for a table
-customer paying the whole bill from the app.
+**Builds on:** Pay online as it is built (ONLINE PAYMENT GATEWAY RULE): `business_payment_gateway` (the business's
+accounts), `customer_online_payment` (one row per try), the `payment-gateway` cloud function (starts the payment and
+asks the provider), `payment-sweep` (a phone that never comes back), the shop PC taking paid tries in hybrid
+(`list_online_payments`, `apply_online_payment`, `mark_online_payments_taken`) and Corrections for a try paid after its
+bill closed. Only the way in is new: a public page, a link per bill, a start with no login, and the QR on the Bill
+page and the printed bill.
+(Replaced 2026-12-19: this entry named `payment_provider`, `gateway_payment`, `gateway_refund` and
+`id_gateway_payment`, an earlier design that was never built.)
+
+**Settled (owner, 2026-12-19):**
+- All three providers can be paid from a web page opened by a QR code: each one is started by our cloud and answers
+  with the address of its own page, which opens in any phone browser (`zaincashStart`, `fastpayStart`, `qicardStart` in
+  `cloud/functions/payment-gateway/gateway.ts`). (Replaced: "check which Iraqi providers allow it (not checked yet)".)
+- It is Fasolya's QR for one bill, not the provider's fixed QR that a shop prints once. Why: with the fixed QR the
+  customer types the amount in the provider's app and the provider knows nothing of the bill, so staff would have to
+  find the payment in a list and mark the bill paid by hand. Example: tables 4 and 7 each owe 25,000 and pay in the
+  same minute; the list shows two payments of 25,000 and the cashier marks the same one on both bills.
+  So no staff screen of "recent payments" with "mark as paid": the bill itself shows the payment.
 
 **Points to settle before building:**
+- Build it only after Pay online has taken one real payment end to end with each provider (pending-issues.md: Online
+  payments). Why: two unproven parts together; a payment that fails would not say which part is wrong.
 - The link must not be guessable (a random token, not the bill id). Why: with `/pay/412`
   anyone could change the number and see another table's bill.
 - The page shows only the business name and the amount left, never the lines, names or phones
@@ -36,7 +55,23 @@ customer paying the whole bill from the app.
   the page never sends it. The same cases as paying from the app apply: two people pay at once,
   the bill is closed while someone pays, a dish is added after paying.
 - The link stops working once the bill is closed, and after a time limit.
-- Check which Iraqi providers allow paying from a web page opened by a QR code (not checked yet).
+- A payer with no account: `start_online_payment` takes only a customer login seated at the bill (NO_PERMISSION,
+  NOT_SEATED), and `customer_online_payment.id_customer` is NOT NULL. Decide how a try with no customer is saved, and
+  which choices it gets: "Pay full" and "Custom" only, since "Pay mine" needs the payer's own dishes.
+- A page with no login can hold the bill: a started try holds it 15 minutes once the provider gave its page
+  (`fn_online_payment_holds`), and meanwhile the others read "someone is paying". Example: someone photographs table
+  5's QR, opens the page and leaves it; nobody at table 5 can pay online for 15 minutes, and they can do it again.
+  Proposed: a shorter hold for a try with no account, and a limit on how many tries one link may start.
+- Who paid: a payer with no account has no name; the bill would show only the provider and the try. Not checked:
+  whether a provider answers with the payer's name or phone, and whether we may show it to staff.
+- Hybrid: the link and its tries live on the cloud, as every online payment does, while the bill lives on the shop PC.
+  Decide who makes the link (the cloud, as it makes `join_table`) and what the Bill page shows with no internet
+  (no QR, since no online payment can be taken then).
+- What each provider charges the business per payment (not checked). Why it matters: with a high fee owners may not
+  switch online payments on at all.
+- Not checked: whether any of the three gives a "recent payments of this merchant" service. Only needed if the owner
+  ever wants the provider's fixed QR after all; today the code only asks about one payment it started itself
+  (`zaincashStatus`, `fastpayStatus`, `qicardStatus`).
 
 ---
 
