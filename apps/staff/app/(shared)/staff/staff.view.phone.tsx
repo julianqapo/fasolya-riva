@@ -22,7 +22,7 @@ export function StaffPhone({ t, language, rtl, s }: ViewProps) {
       <m.div key={level} className={styles.level} initial={{ opacity: 0, x: reduce ? 0 : (rtl ? -28 : 28) }} animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.22 }}>
         {level === 0
-          ? <div className={`${styles.listArea} ${styles.phoneArea}`}><TeamList t={t} language={language} s={s} rtl={rtl} chosen={false} /></div>
+          ? <div className={styles.listArea}><TeamList t={t} language={language} s={s} rtl={rtl} chosen={false} /></div>
           : <PersonDetail {...p} back={{ rtl }} />}
       </m.div>
       <StaffWindows {...p} />

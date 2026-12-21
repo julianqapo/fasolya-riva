@@ -11,7 +11,7 @@ What it is for: who works here, their POS logins, and what each person may do. E
 ## What staff see and do
 As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 - **Top bar:** **+ Person** at its end (the phone: in the action bar at the bottom, owner, 2026-12-06). Why the action bar: the page's main action sits under the thumb on every phone page, as on the Bill; in the band it sat at the top, out of reach, and pushed the list down.
-- **Team:** one rounded list, the owner first, each with a badge of the username's first two letters and how many
+- **Team:** one list edge to edge in the part's own colour, rows split by hairlines (owner, 2026-12-20: a rounded card on grey left an empty grey frame), the owner first, each with a badge of the username's first two letters and how many
   permissions they hold ("Owner · can do everything"); a login switched off is faded with "Off". Under it: "5 people · 4
   can log in". Few people work in one business, so the team is a list, not a 50-at-a-time table.
 - **The chosen person** (the detail column; the first until one is tapped): "Signs in with riva · sara", the business's link

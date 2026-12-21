@@ -20,7 +20,10 @@ export async function migrateCloud(url: string, dir: string): Promise<string[]> 
   try {
     const origin = (await c.query("SELECT pg_catalog.current_setting('app.origin', true) AS o")).rows[0].o;
     if (origin === "local") throw new Error("this is a shop PC's database (app.origin 'local'), not the cloud: refusing");
-    const done = new Set<number>((await c.query("SELECT version FROM public.schema_migration")).rows.map((r) => r.version));
+    // A new project has no schema_migration yet (0001 makes it), as the shop PC's first start (migrate.ts). Why: the
+    // first release on a new production project failed with "relation public.schema_migration does not exist".
+    const tracked = (await c.query("SELECT pg_catalog.to_regclass('public.schema_migration') IS NOT NULL AS t")).rows[0].t;
+    const done = new Set<number>(tracked ? (await c.query("SELECT version FROM public.schema_migration")).rows.map((r) => r.version) : []);
     const applied: string[] = [];
     for (const m of listMigrations(dir)) {
       if (done.has(m.version)) continue;
