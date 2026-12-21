@@ -49,6 +49,7 @@
 .meTop { display: flex; align-items: center; gap: 12px; }
 .acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .me b { display: block; font-size: 15px; font-weight: 600; }
+.nick { font-size: 14px; margin-top: 2px; }
 .page .danger { color: var(--danger-text); }   /* beats the shared button row's colour: inherit */
 .photo { display: grid; place-items: center; gap: 12px; padding: 8px 0; }
 .photoActs { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
