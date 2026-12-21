@@ -882,8 +882,8 @@ owner row, and her sign-up fails.
   4. upload the shop PC package (the local server, the staff app's files and the migrations) to Supabase Storage under
      its version number, and add it to `releases.json` there: every version with its file name and checksum. Every
      version is kept. The installers (Setup.exe, the .debs) go into the same bucket, listed with their version, so a shop
-     downloads them from Supabase Storage (owner, 2026-12-01). Why: the repo is private, so a GitHub release could not be
-     downloaded by a shop; they are over 50 MB, so the project's Storage upload limit is raised on Supabase Pro.
+     downloads them from Supabase Storage (owner, 2026-12-01). Why: the repo was private then, so a GitHub release could not
+     be downloaded by a shop (it is public now; the installers stayed in Storage); they are over 50 MB, so the project's Storage upload limit is raised on Supabase Pro.
      (Replaced: the installers on the version's GitHub release.)
   A release where only screens changed since the last one (nothing in `sql/`, `sql_test/`, `cloud/functions/` or
   `scripts/release/`) skips every database step and the functions (owner, 2026-12-20), and no release runs the attack suite

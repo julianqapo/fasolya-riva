@@ -139,7 +139,8 @@ From the same bucket: `<project>/storage/v1/object/public/releases/Fasolya-Setup
 them. Setup.exe is code-signed before it is uploaded, and its SHA-256 is taken after signing (`publish.ts`).
 **Owners find them on fasolya.com:** Price → Free → **Download** reads this list and links to the newest version's installers
 (docs/website/restaurant/README.md, Download). Why: before it, no page linked to them, so an owner had to be sent the address.
-Why Supabase and not a GitHub release: the repo is private, so a shop could not download from GitHub. Example: Riva's
+Why Supabase and not a GitHub release: the repo was private then, so a shop could not download from GitHub (it is public
+now; the installers stayed in Storage). Example: Riva's
 restaurant opens the link and gets GitHub's "page not found".
 **The owner sets once:** the project on Supabase Pro, and in the dashboard, Storage → Settings, the upload size limit
 raised above the installers' size (about 95 MB now; 200 MB leaves room). Without it the upload of Setup.exe is refused and

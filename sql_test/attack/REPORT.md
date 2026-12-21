@@ -172,7 +172,8 @@ currency with an exchange rate counts as "in use"; a raw cast error for impossib
 
 ## 4. Must be tested outside the database
 
-- Supabase Auth (customers and owners only): confirm email ON, secure email change ON, anonymous sign-ins OFF, the token
+- Supabase Auth (customers and owners only): confirm email ON, secure email change OFF (on purpose: cloud/email-templates/README.md),
+  anonymous sign-ins OFF, the token
   hook enabled, JWT expiry.
 - Edge Functions: the customer write API, deleting the Auth user on account deletion, device tokens, DNS TXT records only for the device's own name, push sending.
 - The service_role / secret key is in neither app bundle nor the local server.
