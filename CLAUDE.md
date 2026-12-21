@@ -889,6 +889,11 @@ owner row, and her sign-up fails.
   `scripts/release/`) skips every database step and the functions (owner, 2026-12-20), and no release runs the attack suite
   on the development database again (every push already does). Why: a screen change waited an hour for database tests that
   could not find anything new, and that shared database's "nothing changed" checks failed on writes that were not the test's.
+  A release where only the customer app, the website or the admin app changed (with their notes: `docs/`, the `*.md` files at
+  the top) also builds and publishes no shop PC package, and is still tagged (owner, 2026-12-21): shop PCs stay on their version.
+  Why: the package holds none of those apps, and building it took about 4 minutes of every release. Example: a new line on the
+  customer's Account page goes live in about 8 minutes instead of 12; a change in `shared/` still builds the package, since the
+  staff app inside it uses it.
   Built (2026-12-01): `.github/workflows/release.yml`, `scripts/release/`, `shop-pc/installer/`
   (shop-pc/installer/README.md). Step 3 since launch (2026-12-21).
   Why this order: new screens must never reach anyone before the database they call. Example: release 1.9 adds

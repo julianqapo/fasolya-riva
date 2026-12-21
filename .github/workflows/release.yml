@@ -23,7 +23,12 @@
 #   4. the shop PC: Setup.exe, the .debs and each platform's update package are built (shop-pc/installer/build.ts) and
 #      Setup.exe code-signed; the installers, the update packages and the runtime pieces go to the 'releases' bucket and
 #      the version into releases.json, signed with the release key (scripts/release/publish.ts); the commit is tagged
-#      v<version>, which the next release compares its function inputs with. Every version is kept.
+#      v<version>, which the next release compares its function inputs with. Every version is kept. A release where only the
+#      customer app, the website or the admin app changed since the last one (with their notes: docs/, the *.md files at the
+#      top) builds no package and publishes none, and is still tagged (owner, 2026-12-21): shop PCs stay on their version.
+#      Why: the package holds the shop PC's program, the staff app, the migrations and the libraries, none of those apps, and
+#      building it took about 4 minutes of every release. Anything else changed (shared/, the staff app, the lock file, this
+#      workflow) builds it, as the first release does.
 # Withdrawing a version (Going back) is the same workflow with action "withdraw": the version is marked in releases.json,
 # signed again, and every shop PC on it goes back by itself.
 # Secrets (in the "release" environment): RELEASE_SIGNING_KEY (release-key.ts), SUPABASE_SERVICE_ROLE_KEY (the project's
@@ -58,6 +63,7 @@ jobs:
     environment: dev
     outputs:
       db: ${{ steps.changes.outputs.db }}
+      pc: ${{ steps.changes.outputs.pc }}
     env:
       PGHOST: 127.0.0.1
       PGPORT: "54329"
@@ -77,6 +83,13 @@ jobs:
             echo "db=true" >> "$GITHUB_OUTPUT"; echo "The database or the cloud functions changed since ${prev:-the start}: every step runs."
           else
             echo "db=false" >> "$GITHUB_OUTPUT"; echo "Only screens changed since $prev: the database steps and the functions are skipped."
+          fi
+          # The shop PC package (step 4): skipped only when every file changed belongs to the customer app, the website, the
+          # admin app or the notes, which no package holds
+          if [ -n "$prev" ] && [ -z "$(git diff --name-only "$prev" HEAD | grep -vE '^(apps/(customer|website|admin)/|docs/|[^/]+\.md$)')" ]; then
+            echo "pc=false" >> "$GITHUB_OUTPUT"; echo "Only the customer app, the website or the admin app changed since $prev: no shop PC package, shop PCs stay on their version."
+          else
+            echo "pc=true" >> "$GITHUB_OUTPUT"; echo "The shop PC package is built."
           fi
       # PostgreSQL 17 with pgTAP on the runner itself, on the port sql_test/ uses (a throwaway database on this machine)
       - name: PostgreSQL 17 and pgTAP
@@ -119,6 +132,7 @@ jobs:
         with: { node-version: "24", cache: npm }
       - run: npm ci
       - run: sudo apt-get update -q && sudo apt-get install -y -q nsis dpkg unzip
+        if: needs.test.outputs.pc == 'true'
       - name: The cloud functions on the development project (its migrations ran in the test job)
         if: needs.test.outputs.db == 'true'
         env:
@@ -151,17 +165,20 @@ jobs:
             git push "git@github.com:${{ github.repository }}.git" HEAD:refs/heads/main
           rm -f "$key"
       - name: The staff app's files (inside every shop PC package)
+        if: needs.test.outputs.pc == 'true'
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.FASOLYA_CLOUD_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.FASOLYA_CLOUD_KEY }}
           NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ vars.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
         run: npm run build:staff
       - name: The shop PC's installers and update packages
+        if: needs.test.outputs.pc == 'true'
         env:
           FASOLYA_CLOUD_URL: ${{ vars.FASOLYA_CLOUD_URL }}
           FASOLYA_CLOUD_KEY: ${{ vars.FASOLYA_CLOUD_KEY }}
         run: node shop-pc/installer/build.ts "${{ inputs.version }}" dist/shop-pc
       - name: Sign Setup.exe (once the owner's code-signing certificate is set)
+        if: needs.test.outputs.pc == 'true'
         env:
           CERT: ${{ secrets.WINDOWS_SIGNING_CERT_P12_BASE64 }}
           CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
@@ -175,6 +192,7 @@ jobs:
           done
           rm cert.p12
       - name: Publish the installers, the update packages and the signed list
+        if: needs.test.outputs.pc == 'true'
         env:
           FASOLYA_CLOUD_URL: ${{ vars.FASOLYA_CLOUD_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
