@@ -4,9 +4,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { tmpdir } from "node:os";
-import { installPackages, neededPackages, type Platform } from "./build.ts";
+import { installPackages, makensisArgs, neededPackages, type Platform } from "./build.ts";
 
 const online = await fetch("https://registry.npmjs.org/ws", { method: "HEAD", signal: AbortSignal.timeout(5_000) }).then((r) => r.ok, () => false);
 const skip = online ? false : "npm's registry cannot be reached";
@@ -57,4 +57,15 @@ test("the list given to npm holds only what the program needs, found as Node.js 
   const real = neededPackages((JSON.parse(readFileSync(new URL("../server/package.json", import.meta.url), "utf8")) as { dependencies: Record<string, string> }).dependencies, lock().packages);
   for (const x of ["node_modules/pg", "node_modules/ws", "node_modules/@napi-rs/canvas"]) assert.ok(real[x], x);
   for (const x of ["node_modules/next", "node_modules/react", "node_modules/typescript"]) assert.ok(!real[x], x);
+});
+
+// makensis reads a relative path from fasolya.nsi's own folder, so the release's dist/shop-pc found no file to pack: the
+// staging folder and Setup.exe are always given as full paths.
+test("makensis gets the staging folder and Setup.exe as full paths", () => {
+  const args = makensisArgs("1.0.0", "dist/shop-pc/.work/win", "dist/shop-pc/Fasolya-Setup-1.0.0.exe");
+  for (const name of ["STAGE", "OUT"]) {
+    const arg = args.find((a) => a.startsWith(`-D${name}=`));
+    assert.ok(arg && isAbsolute(arg.slice(name.length + 3)), `${name} is a full path: ${arg}`);
+  }
+  assert.ok(args.includes(`-DSTAGE=${join(process.cwd(), "dist/shop-pc/.work/win")}`));
 });

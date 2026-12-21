@@ -21,7 +21,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 
@@ -206,6 +206,12 @@ function installFiles(to: string, cloudUrl: string, cloudKey: string) {
   writeFileSync(join(to, "install.env"), `# from the build: the cloud this shop PC belongs to (public values every app holds)\nFASOLYA_CLOUD_URL=${cloudUrl}\nFASOLYA_CLOUD_KEY=${cloudKey}\n`);
 }
 
+/** makensis's arguments. The staging folder and Setup.exe as full paths: makensis reads a relative path from the script's
+ *  own folder (shop-pc/installer/), not from where it was started. Why: the release passes dist/shop-pc, and the first
+ *  release found no file to pack ("vc_redist.x64.exe -> no files found"). */
+export const makensisArgs = (version: string, stage: string, out: string) =>
+  ["-INPUTCHARSET", "UTF8", "-V2", `-DVERSION=${version}`, `-DSTAGE=${resolve(stage)}`, `-DOUT=${resolve(out)}`, join(repo, "shop-pc/installer/fasolya.nsi")];
+
 /** Setup.exe: makensis with fasolya.nsi over a staging folder. */
 function windowsSetup(version: string, folder: string, work: string, out: string, cloudUrl: string, cloudKey: string) {
   const stage = join(work, "win");
@@ -222,7 +228,7 @@ function windowsSetup(version: string, folder: string, work: string, out: string
     join(stage, "vc_redist.x64.exe"));
   cpSync(folder, join(stage, "version"), { recursive: true });
   // makensis reads the script (Arabic words in it) as UTF-8 only under a UTF-8 locale
-  execFileSync("makensis", ["-INPUTCHARSET", "UTF8", "-V2", `-DVERSION=${version}`, `-DSTAGE=${stage}`, `-DOUT=${out}`, join(repo, "shop-pc/installer/fasolya.nsi")],
+  execFileSync("makensis", makensisArgs(version, stage, out),
     { stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, LANG: "C.UTF-8", LC_ALL: "C.UTF-8" } });
 }
 
