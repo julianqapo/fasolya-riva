@@ -807,7 +807,7 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0015_trigger_functions_security_definer_local](migrations/0015_trigger_functions_security_definer_local.sql) — local: the same for the sync queue trigger
 - [0016_stock_and_supplier_functions](migrations/0016_stock_and_supplier_functions.sql) — both: invoices, supplier payments, batches, stock out and its undo
 - [0017_settings_functions](migrations/0017_settings_functions.sql) — both: products, prices, menus, printers, places, suppliers, currencies, rates, customers, staff, permissions, photos
-- [0018_extensions_execute](migrations/0018_extensions_execute.sql) — both: the function owner may use pgcrypto (password hashes)
+- [0018_extensions_execute](migrations/0018_extensions_execute.sql) — both: the function owner may use pgcrypto (password hashes); only pgcrypto's functions since the owner's exception of 2026-12-20
 - [0019_money_booking_order_correction_functions](migrations/0019_money_booking_order_correction_functions.sql) — both: expenses, cash, bookings, order steps, kitchen, MONEY BACK and the corrections
 - [0020_mirror_guard_and_approval](migrations/0020_mirror_guard_and_approval.sql) — both: the SYNC LOCK GUARD on every synced table, approve_online_order, the local server program's role
 - [0021_cloud_functions](migrations/0021_cloud_functions.sql) — cloud: sign-up, token hook, customer account, joins, checkout, gift wishes, chat, account deletion, customer reads, cloud approval, local server steps, push

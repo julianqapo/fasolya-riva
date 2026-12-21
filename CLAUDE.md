@@ -1147,6 +1147,10 @@ shows what the shared pages really need before the other types depend on them.
   Why: a cloud-only table created on the local server is exactly the empty copy rule 3 forbids.
 - Never edit or delete a migration once it has run on any database. Fix mistakes with a new one.
   Why: a database that already ran it will never run it again, so an edit would make databases differ.
+  Only the owner makes an exception, by name (`APPROVED_MIGRATION_EDITS` in `scripts/check-consistency.py`, tied to the
+  file's exact content): 0018 (owner, 2026-12-20) granted every function in the `extensions` schema; a new Supabase project
+  keeps functions of its own there that the migration role may not grant, so the production project could not be built.
+  It now grants only pgcrypto's, all it was for; databases that ran it before keep the same grants on pgcrypto.
 - Migrations are additive only (section 2, Database rules).
 - **SAFE CONSTRAINT RULE — strict, no exceptions.** A new rule on a table that already exists
   (a CHECK, a foreign key, a NOT NULL) must never fail because of rows already saved:

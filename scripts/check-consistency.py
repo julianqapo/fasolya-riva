@@ -67,6 +67,10 @@ def tracked_text_files():
 APPROVED_MIGRATION_EDITS = {
     "sql/migrations/0001_roles_privileges_auth.sql":
         "10fca3809a11d972ed8f2020e493f40c9db077f4606f179f4df6b155229f98d8",
+    # 0018 (owner, 2026-12-20): granted every function in "extensions"; a new Supabase project keeps functions there the
+    # migration role may not grant, so the production project could not be built. Now only pgcrypto's, all it needed.
+    "sql/migrations/0018_extensions_execute.sql":
+        "f5a88111c034552e2d0abda6f99a2e625557c2751f43fb8a73e2ef126fe1722b",
 }
 
 
