@@ -25,5 +25,9 @@ export default function config(phase: string): NextConfig {
     transpilePackages: ["@fasolya/ui", "@fasolya/services"],
     images: { unoptimized: true },   // product photos are resized by Supabase Storage, as in the staff app
     env: { NEXT_PUBLIC_APP_VERSION: version },
+    // the development copy go.dev.fasolya.com (Vercel's Preview build of the branch dev) is never shown in search: Vercel
+    // marks only its own .vercel.app addresses so. Why: its test places would show in Google beside the real ones.
+    headers: async () => process.env.VERCEL_ENV === "preview"
+      ? [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }] : [],
   };
 }

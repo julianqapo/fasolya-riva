@@ -271,6 +271,7 @@ see everything that runs in one place; a change for the shop PC never hides amon
 | `https://go.fasolya.com` | The customer app (`apps/customer/`), one app for every business: the customer's login page and the place to install it. Signed in: every business of every type, with search (name, type, city, near me) and pinned favourites first (sql/RULES.md: BUSINESS DIRECTORY RULE). |
 | `https://go.fasolya.com/<organization_slug>` | One business's own link, e.g. `go.fasolya.com/riva` (QR codes, shared links). Opens that business at once, even before signing in; an account is needed only to order. Extra details for the screen (e.g. which table) go in the query. |
 | `https://admin.fasolya.com` | The admin app (`apps/admin/`), only for the emails in `admin_user` (sql/RULES.md: ADMIN TABLE RULE), with an email code. Behind Cloudflare Access (owner, 2026-12-20): nobody off its list receives a single file of it, since the repo and the certificate logs are public and the name cannot be hidden (docs/admin/README.md). Never in search engines (`noindex`). While developing: `http://admin.localhost:3500`. |
+| `https://restaurant.dev.fasolya.com`, `https://go.dev.fasolya.com`, `https://dev.fasolya.com`, `https://admin-dev.fasolya.com` | The development copies (owner, 2026-12-21): each app built from the branch `dev`, on the development database, links between them included (each Vercel project's Preview values) and Face ID and the email button set to them on the development project. Never in search engines; `admin-dev` is behind Cloudflare Access like `admin`. Why: a change is tried on the cloud exactly as it will run live before a Release puts it in front of real restaurants. Example: a new Bill button is tried on a phone at `restaurant.dev.fasolya.com` with a test restaurant, while Riva keeps working on `restaurant.fasolya.com`. Why `admin-dev` and not `admin.dev`: Cloudflare's certificate covers one level of name, and the admin app must pass through Cloudflare. |
 
 - **One staff app on several addresses, not several apps.** The same `apps/staff/` code is served
   on every `<type>.fasolya.com`. The app reads the address it was opened on and shows that type's
@@ -557,7 +558,8 @@ owner row, and her sign-up fails.
 - **Shared code:** the repo uses workspaces (npm or pnpm), and each app imports `shared/` as a
   package. Vercel includes files outside the Root Directory by default; keep that on.
 - **Daily work is on the branch `dev`; `main` is production (owner, 2026-12-21, at launch):** every commit goes to `dev`, and
-  each Vercel project builds a preview of it on the development database. Vercel builds production from `main`, and only
+  each Vercel project builds a preview of it on the development database, served at its development copy's address (section 1,
+  Web addresses). Vercel builds production from `main`, and only
   the Release workflow moves `main`, to the commit it released, after production's database and functions have it
   (Releases and updates, step 3). `main` is locked (a GitHub ruleset, owner 2026-12-21): only the Release's deploy key
   `MAIN_DEPLOY_KEY`, kept in the approved `release` environment, may move it; a person's push to `main` is refused. Why: a screen must never go live before the database it calls, and a push must never reach

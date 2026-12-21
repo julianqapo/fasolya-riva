@@ -113,6 +113,12 @@ certificate logs; they get Cloudflare's "enter your email" page, and a code is n
    a range (cloudflare.com/ips), add it to the rule, or visitors who reach Cloudflare there get 403. To undo: switch the
    Vercel rule off. (Replaced the same day: a secret header Cloudflare added and Vercel checked, whose value had to be
    typed by hand into Vercel.)
+8. The development copy `admin-dev.fasolya.com` (owner, 2026-12-21; CLAUDE.md section 1, Web addresses): the same project's
+   domain on the branch `dev` (Preview values: the development database), in Cloudflare `CNAME admin-dev →
+   275eba716fa8304f.vercel-dns-017.com`, proxied, and guarded the same way: both Access apps of step 2 list it, Cloudflare's
+   "Page not found" rule lists it as ours (docs/staff/unknown-address/README.md), and step 7's Vercel rule lets it through
+   by name. Its alert emails come from the development project (`ADMIN_APP_URL`, cloud/functions/README.md). Why
+   `admin-dev` and not `admin.dev`: Cloudflare's certificate covers one level of name, so a proxied `admin.dev` had none.
 
 ## Tests
 

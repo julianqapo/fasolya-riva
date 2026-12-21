@@ -12,10 +12,11 @@ import { bucketFile, newestInstallers, type DownloadProblem, type Installers } f
 
 export { FEATURE_GROUPS, FEATURES, GROUPS, MONTHLY_USD, type Feature, type Group } from "./restaurant.content.ts";
 
-/** The two apps a restaurant uses (CLAUDE.md section 1, Web addresses). */
+/** The two apps a restaurant uses (CLAUDE.md section 1, Web addresses). The development copy dev.fasolya.com is built
+ *  with the development copies' addresses (Vercel's Preview values), so its links never open the live apps. */
 export const LINKS = {
-  staff: "https://restaurant.fasolya.com",   // the owner and staff: sign up, menu, orders, kitchen, stock
-  customer: "https://go.fasolya.com",        // the restaurant's customers: order, follow the order, chat, gifts
+  staff: process.env.NEXT_PUBLIC_STAFF_URL || "https://restaurant.fasolya.com",   // the owner and staff: sign up, menu, orders, kitchen, stock
+  customer: process.env.NEXT_PUBLIC_CUSTOMER_URL || "https://go.fasolya.com",    // the restaurant's customers: order, follow the order, chat, gifts
 } as const;
 
 export const SECTIONS = ["home", "features", "apps", "price"] as const;

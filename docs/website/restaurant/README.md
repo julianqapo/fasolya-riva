@@ -94,7 +94,7 @@ from anywhere.
 | **See the features** | Shows Features. |
 | A feature group | Shows that group's features and opens its first one. |
 | A feature | Opens it (beside the list; a sheet on the phone). |
-| **Open restaurant.fasolya.com** / **Open go.fasolya.com** | Opens that app. |
+| **Open restaurant.fasolya.com** / **Open go.fasolya.com** | Opens that app. The development copy `dev.fasolya.com` opens the apps' development copies instead (`restaurant.dev.fasolya.com`, `go.dev.fasolya.com`: `LINKS` in `restaurant.logic.ts`, from Vercel's Preview values). Why: a link on the dev copy that opened the live app would sign a tester up as a real restaurant. |
 | Globe | Theme (Light, Dark, Automatic) and language, in a window (the shared `PreferencesBar`), kept in this browser. |
 | **Download** | Under Free on Price: opens the Download window (Download, below). |
 | **Privacy** | Fine print on Home (under Start free; on the phone under the cards): opens the privacy window (Privacy, below). |

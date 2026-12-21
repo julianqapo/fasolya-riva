@@ -15,8 +15,9 @@ page, the address they typed, and a way to the website. Why: a person who mistyp
      address that is not ours to `https://restaurant.fasolya.com/unknown-address/?from=<that address>`. Why
      Cloudflare: Vercel serves a wildcard domain only when Vercel runs the DNS, and ours is on Cloudflare (CLAUDE.md
      section 2, Local address and HTTPS). The rule lists the addresses that are ours (the website, `www`, `go`, every
-     type's address, and `admin`, which Cloudflare Access guards: docs/admin/README.md); a shop's `<shop>.local.fasolya.com` has its own record and never reaches
-     the rule.
+     type's address, and `admin` with its development copy `admin-dev`, which Cloudflare Access guards: docs/admin/README.md); a
+     shop's `<shop>.local.fasolya.com` and the other development copies (`restaurant.dev`, `go.dev`, `dev`: CLAUDE.md section 1,
+     Web addresses) have their own records and never reach the rule.
   2. **The app itself**: an address `<name>.fasolya.com` whose first part is not a type, and that is not a shop's
      `<shop>.local.fasolya.com`, opens this page before anything else (`auth-gate.tsx`, `isUnknownAddress`, tested in
      `auth-gate.test.ts`). Why both: an address that reaches the app some other way still never shows the login of a

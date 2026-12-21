@@ -36,7 +36,8 @@ A new owner's first code comes in the Confirm signup email (their account is mad
 Magic Link email. Each shows the 6-digit code (`{{ .Token }}`), to type on any device (the email opened on a phone, the login on the PC),
 and a button (`{{ .ConfirmationURL }}`) that logs in on the device where the email is opened. The button returns to
 the login page it was asked from, so every address the app runs on must be allowed in Authentication > URL
-Configuration > Redirect URLs: `https://*.fasolya.com/**` on production, `http://*.localhost:3100/**` on development.
+Configuration > Redirect URLs: `https://*.fasolya.com/**` on production; `http://*.localhost:3100/**` and `https://*.dev.fasolya.com/**` (the development
+copies, CLAUDE.md section 1, Web addresses) on development.
 
 The Change Email Address email has the code only: a customer who made their account with Face ID adds an email on Account
 and types the code there (sql/RULES.md: PASSKEY SIGN-UP RULE point 6).

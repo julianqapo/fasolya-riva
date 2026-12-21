@@ -26,9 +26,11 @@ const typeFor = (host: string) => new RegExp(`^${rule.has[0].value}$`).exec(host
 test("the type's manifest and icons are found on its address", () => {
   assert.equal(typeFor("restaurant.fasolya.com"), "restaurant");
   assert.equal(typeFor("hotel.fasolya.com"), "hotel");
+  // the development copy (branch dev, development database, owner 2026-12-21) opens as its type's app too
+  assert.equal(typeFor("restaurant.dev.fasolya.com"), "restaurant");
 });
 test("no other address is taken for a type", () => {
-  for (const host of ["fasolya-staff-abc.vercel.app", "fasolya.com", "riva.local.fasolya.com", "restaurant.dev.fasolya.com", "restaurant.fasolya.com.evil.com"])
+  for (const host of ["fasolya-staff-abc.vercel.app", "fasolya.com", "riva.local.fasolya.com", "restaurant.test.fasolya.com", "restaurant.fasolya.com.evil.com"])
     assert.equal(typeFor(host), null, host);
 });
 test("the rule serves exactly the files the page and the service worker ask for", () => {

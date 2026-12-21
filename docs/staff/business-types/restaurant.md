@@ -10,8 +10,8 @@ page and its menu of pages. A page joins the menu here when it is built; the pla
 - Installed app: named "Fasolya Restaurant" (`appName`), the same name as its manifest. Its manifest and icons are in
   `apps/staff/public/types/restaurant/`, made from the restaurant logo by `shared/ui/brand/make.py`
   (docs/shared/ui/brand.md); the page always asks for `/manifest.webmanifest`, `/apple-touch-icon.png` and
-  `/icon.svg` (and the service worker for `/badge.png`, browsers and icon services for `/favicon.ico`), and the address gives the type's own files (`apps/staff/vercel.json`: `<type>.fasolya.com` →
-  `public/types/<type>/`; `next.config.ts` does the same for `<type>.localhost:3100` while developing). The address's
+  `/icon.svg` (and the service worker for `/badge.png`, browsers and icon services for `/favicon.ico`), and the address gives the type's own files (`apps/staff/vercel.json`: `<type>.fasolya.com` and its development copy
+  `<type>.dev.fasolya.com` → `public/types/<type>/`; `next.config.ts` does the same for `<type>.localhost:3100` while developing). The address's
   first part is the type's name, so a new type needs no change in `vercel.json`. That file holds only keys Vercel
   accepts, so it has no header note, and every address the app is served on finds its type's files: without the
   manifest the service worker cannot install, so notifications never turn on (`app/vercel-config.test.ts`). Why: JSON has no comments, and a `"$comment"` key

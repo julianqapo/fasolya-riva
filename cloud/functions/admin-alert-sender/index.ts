@@ -32,7 +32,7 @@ async function log(id: number, message: string, details: Record<string, unknown>
 async function sendEmail(a: Alert, key: string | undefined): Promise<"sent" | "later" | "refused"> {
   if (!a.email || a.emails.length === 0) return "sent";   // nothing to send: done
   if (!key) return "later";
-  const m = emailFor(a);
+  const m = emailFor(a, Deno.env.get("ADMIN_APP_URL") || undefined);   // set only on the development project
   try {
     const r = await fetch("https://api.resend.com/emails/batch", {
       method: "POST",

@@ -21,7 +21,7 @@ const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", KEY = process.env.NEXT_
 const DEV_REF = "ujnhhywkyiucczmmgtto";   // the development project (sql_test/attack/run.sh): never production
 const skip = process.env.FASOLYA_PASSKEY_TEST !== "1" ? "opt-in: set FASOLYA_PASSKEY_TEST=1 (it makes real accounts on the development project)"
   : !URL_.includes(DEV_REF) || !KEY ? "set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY to the development project" : false;
-const ORIGIN = "https://go.fasolya.com";
+const ORIGIN = "https://go.dev.fasolya.com";   // the development project's Face ID address (its copy of the customer app, 2026-12-21)
 const code = (p: Promise<unknown>) => p.then(() => "OK", (e) => errorCode(passkeyError(e)));
 const signInCode = (p: Promise<unknown>) => p.then(() => "OK", (e) => errorCode(signInError(e)));   // as the app reads a sign-in
 const made: SupabaseClient[] = [];

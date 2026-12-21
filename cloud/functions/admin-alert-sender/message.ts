@@ -13,7 +13,7 @@ export type Alert = { id: number; kind: Kind; business: string | null; slug: str
 
 /** The admin app's Alerts page: the push opens it on the admin's own app, the email links to it. */
 export const ALERTS_PATH = "/alerts/";
-export const ADMIN_ADDRESS = "https://admin.fasolya.com";
+export const ADMIN_ADDRESS = "https://admin.fasolya.com";   // the live admin app; the development project names its copy (ADMIN_APP_URL)
 
 export const KIND: Record<Kind, Record<Language, string>> = {
   critical_error: { en: "Critical error", ar: "خطأ حرج", syr: "ܦܘܕܐ ܪܒܐ", ku: "هەڵەی گەورە" },
@@ -43,9 +43,10 @@ export function pushFor(a: Alert, l: Language): { title: string; body: string; u
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-/** The email: English then Arabic (Fasolya's team reads one of the two), plain text and the same as simple HTML. */
-export function emailFor(a: Alert): { subject: string; text: string; html: string } {
-  const link = ADMIN_ADDRESS + ALERTS_PATH;
+/** The email: English then Arabic (Fasolya's team reads one of the two), plain text and the same as simple HTML. `admin` is
+ *  the admin app it links to: the development project's alerts open admin-dev.fasolya.com, never the live one's data. */
+export function emailFor(a: Alert, admin = ADMIN_ADDRESS): { subject: string; text: string; html: string } {
+  const link = admin + ALERTS_PATH;
   const subject = `Fasolya: ${KIND[a.kind].en} · ${line(a, "en")}`;
   const text = `${KIND[a.kind].en}\n${line(a, "en")}\n\n${KIND[a.kind].ar}\n${line(a, "ar")}\n\n${link}\n`;
   const html = `<p><strong>${esc(KIND[a.kind].en)}</strong><br>${esc(line(a, "en"))}</p>`

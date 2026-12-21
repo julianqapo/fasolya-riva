@@ -33,6 +33,8 @@ test("the email: English and Arabic, the link, and nothing a business name could
   assert.equal(m.subject, "Fasolya: Critical error · <b>Riva</b> · INVALID_VALUE · 500 times");
   assert.ok(m.text.includes("خطأ حرج") && m.text.includes("https://admin.fasolya.com/alerts/"));
   assert.ok(m.html.includes("&lt;b&gt;Riva&lt;/b&gt;") && !m.html.includes("<b>Riva"));
+  // the development project's alerts link to its own admin copy
+  assert.ok(emailFor(base, "https://admin-dev.fasolya.com").text.includes("https://admin-dev.fasolya.com/alerts/"));
 });
 
 test("the email service's answers", () => {
