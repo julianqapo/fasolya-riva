@@ -45,7 +45,8 @@ export function usePlacePage(slug: string, t: (k: string, v?: Record<string, str
     return false;
   }, [o, ready, failed, retry, router, slug, toast, t]);
 
-  // a visitor's Add (owner, 2026-12-11): nothing goes in a basket; "Sign in to order" opens, and its Sign in goes to the
+  // a visitor's Add (owner, 2026-12-11), or the Sign in in the top bar (owner, 2026-12-20; `visitor`: shown only once the
+  // sign-in was read and nobody is signed in): nothing goes in a basket; "Sign in to order" opens, and its Sign in goes to the
   // login and back to this menu. Why: a visitor could fill a whole basket and only learn at Place order that ordering needs
   // an account. A sign-in not read yet sends nobody away and asks nothing (signedIn above: it says loading, or why not).
   const [askSignIn, setAskSignIn] = useState(false);
@@ -72,7 +73,7 @@ export function usePlacePage(slug: string, t: (k: string, v?: Record<string, str
     if (sent) { setOrderOpen(false); toast(t(sent === "already" ? "order_already_sent" : "order_sent", { name })); router.push("/orders"); }
   }, [o, signedIn, router, toast, t]);
 
-  return { o: { ...o, add }, askSignIn, closeSignIn: () => setAskSignIn(false), goSignIn, pinned, pin, orderOpen, openOrder: () => setOrderOpen(true), closeOrder: () => setOrderOpen(false), placeOrder,
+  return { o: { ...o, add }, visitor: ready && !o.signedIn, askSignIn, closeSignIn: () => setAskSignIn(false), goSignIn, pinned, pin, orderOpen, openOrder: () => setOrderOpen(true), closeOrder: () => setOrderOpen(false), placeOrder,
     supported: !!o.place && !!typeOf(o.place.type), back: () => router.push("/") };
 }
 export type PlacePageState = ReturnType<typeof usePlacePage>;

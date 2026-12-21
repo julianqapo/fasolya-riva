@@ -75,6 +75,9 @@ export type ShellProps = {
   phoneDetail?: { title: string; onBack: () => void } | null;
   /** Phone: the page's floating bar above the tab bar ("View order"). */
   phoneBar?: ReactNode;
+  /** No install banner on this page (a place's page, owner 2026-12-20: only the place and its menu); Install stays in
+   *  the top bar and the sidebar, and the banner shows on the next page. */
+  noInstallBanner?: boolean;
   /** The scan and bell buttons (frame.tsx), before the "?". */
   buttons?: ReactNode;
   /** The page's own key for the slide-in when its content changes (a tab of the table page). */
@@ -90,9 +93,9 @@ export const PageTitle = createContext("");
  *  never on the first screen they land on (CLAUDE.md section 6, Install guide; "Not now" hides it for 30 days on this
  *  device); and "New version ready" with Refresh when go.fasolya.com serves a newer build than the one running (CLAUDE.md
  *  section 2, Releases and updates: it never refreshes by itself, so an order being typed is never lost). */
-function Notices() {
+function Notices({ banner = true }: { banner?: boolean }) {
   const [opened] = useStored(OPENED_PLACE, "0");
-  return <><InstallBanner when={opened === "1"} /><NewVersionNotice /></>;
+  return <><InstallBanner when={banner && opened === "1"} /><NewVersionNotice /></>;
 }
 /** Remembered on this device after the customer first opens a place (the install banner waits for it). */
 export const OPENED_PLACE = "fasolya:opened-place";
@@ -137,7 +140,7 @@ function Shell(p: ShellProps) {
           {!det && <p className={styles.psub}>{p.subtitle}</p>}
           {!det && p.phoneTools && <div className={styles.ptools}>{p.phoneTools}</div>}
         </header>
-        <Notices />
+        <Notices banner={!p.noInstallBanner} />
         <m.main key={key} className={`${styles.body} ${det ? styles.detailIn : ""}`} {...enter}>{det ? p.detail : p.children}</m.main>
         {!det && p.phoneBar}
         <nav className={styles.tabs} aria-label={p.t("tabs")}>
@@ -174,7 +177,7 @@ function Shell(p: ShellProps) {
           {help}
         </div>
       </header>
-      <Notices />
+      <Notices banner={!p.noInstallBanner} />
       <div className={styles.cmain}>
         <section className={styles.cpage}>
           <div className={`${styles.chead} ${p.noHeading ? styles.chNo : ""}`}>
@@ -184,7 +187,8 @@ function Shell(p: ShellProps) {
           {p.top}
           <m.main key={key} className={styles.body} {...enter}>{p.children}</m.main>
         </section>
-        {p.detail && <m.aside key={`${key}|d`} className={styles.cdetail} {...enter}>{p.detail}</m.aside>}
+        {/* the detail comes and goes with the page's state (a place's order once a dish is in it): it slides, never pops */}
+        <AnimatePresence initial={false}>{p.detail && <m.aside key={`${key}|d`} className={styles.cdetail} {...enter} exit={{ opacity: 0, y: 8 }}>{p.detail}</m.aside>}</AnimatePresence>
       </div>
     </div>
   );
@@ -246,13 +250,13 @@ function MacShell({ p, on, help, enter, contentKey }: { p: ShellProps; on: strin
           <span className={styles.mgap} />
           <div className={styles.mtools}>{p.tools}{p.buttons}{help}</div>
         </header>
-        <Notices />
+        <Notices banner={!p.noInstallBanner} />
         <div className={styles.mbody}>
           <section className={`${styles.cpage} ${styles.mpage}`}>
             {p.top}
             <m.main key={contentKey} className={styles.body} {...enter}>{p.children}</m.main>
           </section>
-          {p.detail && <m.aside key={`${contentKey}|d`} className={styles.insp} {...enter}>{p.detail}</m.aside>}
+          <AnimatePresence initial={false}>{p.detail && <m.aside key={`${contentKey}|d`} className={styles.insp} {...enter} exit={{ opacity: 0, y: 8 }}>{p.detail}</m.aside>}</AnimatePresence>
         </div>
       </div>
     </div>

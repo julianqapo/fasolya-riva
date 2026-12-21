@@ -16,16 +16,18 @@ first, not a login page.
   to sign in; she taps Not now and keeps reading. The staff app shows this page's QR code on its Menu page (Menu QR).
 
 As drawn in the studio (Fresh):
-- **Phone:** the place's name as the large title with its pin star, what it is under it, how you order (At my table,
-  Takeaway, Delivery) and where it goes, the section chips, then the dishes; the floating bar shows the order, which opens
-  full screen with how you order again above the total, and Place order (2026-12-01, as the studio draws it). Why: a
-  customer who reviews the order and wants Delivery instead switches there, instead of going Back, switching and opening
-  the order again. The open order takes the card colour edge to edge, so in dark mode it is one piece (its title sat on
-  black and its lines on grey).
-- **Tablet / desktop:** the place's band over the menu (logo, name, star, kind, how you order), the sections on the side,
-  the dishes as cards, and the order as a card beside them. On an upright tablet, where the page beside the card is under
-  620px, the sections become a row of pills over the dishes and how you order goes under the name. Why: the side list and
-  the card left the dishes 170px, so a price broke into four lines.
+- **Only the place and its menu (owner, 2026-12-20).** Nothing about ordering shows until a dish is in the order: no order
+  column, no empty order, no How you order, no total and no Place order. A visitor who is not signed in sees **Sign in** in
+  the top bar (before scan, the bell and `?`), which opens the login and comes back to this place (`?next=/<slug>`); Install
+  stays in the top bar and the sidebar, and the install banner is not shown on this page (it shows on the next one). Why: the
+  owner found the page confusing: a visitor who cannot order saw an empty "Your order", a Total of 0 and a faded Place order.
+  Example: Sara opens riva's link from WhatsApp; she sees Riva and its dishes, and Sign in at the top.
+- **Phone:** the place's name as the large title with its pin star, what it is under it, the section chips, then the
+  dishes; once a dish is in the order the floating bar shows it, and opens it full screen with How you order (At my table,
+  Takeaway, Delivery) above the total, and Place order. The open order takes the card colour edge to edge.
+- **Tablet / desktop:** the place's band over the menu (logo, name, star, kind), the sections on the side and the dishes.
+  The first dish added slides the order in beside them (a card on a tablet, the inspector on a large screen), with How you
+  order above the total; the last one taken out slides it away.
 - **Phone:** while the customer sits at a table here, "You're at <place> · Table N" sits above the dishes and opens the
   table page. On a tablet and a large screen it is not shown here, as designed: the table is reached from Places.
 
@@ -34,21 +36,23 @@ As drawn in the studio (Fresh):
   to read), with no signed link; the menu lists only the photos it shows (uploaded, on a dish sold now: `get_menu`). Why:
   a person who scanned the table's QR code saw grey letter tiles instead of food before signing in, and a signed link
   ends after an hour. (Replaced: storage let a visitor read only the menu's photos, `fn_menu_photo`, `products_read_menu`.)
-- **A dish with no photo** shows its first letter on a small plain grey tile, 48px where a photo is 84px (2026-12-01; small:
-  owner, 2026-12-07). Why grey: the orange tile read as a photo that failed to load. Why small: an 84px tile of one letter
-  made each row 110px tall, so a phone showed four dishes and a large screen two columns of grey squares; now six fit. Its +
-  is smaller and closer, so it marks the tile without covering it.
+- **A dish with no photo** shows its first letter on a plain grey tile, the same 48px square as a row's photo (2026-12-01;
+  small: owner, 2026-12-07; same as a photo since the compact rows, 2026-12-20). Why grey: the orange tile read as a photo
+  that failed to load.
 - **List or cards (owner, 2026-12-07; designed in `parked/apple-design/customer.html`):** a small switch with two icons
-  shows the dishes as rows (as before) or as cards: the photo on top, then the name and price, the + on the photo's corner,
+  shows the dishes as compact rows or as cards: the photo on top, then the name and price, the + on the photo's corner,
   as many cards in a row as fit (each at least 160px: two on a phone, more as the space grows). It sits at the end of the
   phone's section chips, and at the top of the sections on the side on large screens; the table page's Menu tab has it too.
   The first view is cards when at least half the dishes have a photo, else rows; the customer's own choice wins and is kept
-  on the device for that place (`fasolya:menu-view:<slug>`, `order.logic.ts`: `view`). Why: photos sell dishes, and a row
-  shows them at 84px; but cards of letter tiles would be a wall of grey squares, so a menu without photos opens as rows.
+  on the device for that place (`fasolya:menu-view:<slug>`, `order.logic.ts`: `view`). Why: photos sell dishes; but cards of
+  letter tiles would be a wall of grey squares, so a menu without photos opens as rows.
+  A row is compact, as the staff Bill's list (owner, 2026-12-20: "show items smaller, scan the menu quickly"): a 48px photo
+  square, the name and price beside it, the note and the amount at its end; the dish's description line is left out. Why:
+  rows with an 84px photo and a description fitted four dishes on a phone. Example: a 40-dish menu is scanned in a few
+  screens instead of ten.
 - **A dish's amount and photos (owner, 2026-12-07):** each dish has its amount: + alone, which grows into − 2 + once
-  it is in the order. On a row it ends the price line, as quiet grey buttons like the order's own lines, and every row
-  keeps the same photo column, so the amounts line up under each other; in a narrow card the price stays on one line and
-  − and + go under it. Why: orange pills hung over the photos' corners looked stuck on and out of line (owner,
+  it is in the order. On a row it ends the row, as quiet grey buttons like the order's own lines, so the amounts line
+  up under each other. Why: orange pills hung over the photos' corners looked stuck on and out of line (owner,
   2026-12-07). On a card it sits on the photo's top corner, since the dots take its bottom centre. Only + adds a dish; a tap anywhere else on it (its photo, name or price) opens its photos big, and a dish without photos does nothing (owner, 2026-12-13: two ways to add, one hidden, was confusing; a customer tapping to look got a dish they did not want). A card shows every photo of the dish (at most
   3, as the staff Menu allows): a finger slides through them, snapping to each, with a dot per photo centred at the bottom.
   Tapping a photo (a row's or a card's) opens it big in the shared window: the dish's name and the place, the photos to
@@ -59,14 +63,13 @@ As drawn in the studio (Fresh):
   the chosen chip's orange (the rail's tint on large screens) and How you order's raised part glide to the new choice; the
   − and the count slide in as the pill grows, and a new count slides over the old one; the chosen dot grows; the big
   window opens with its light. With the device's reduce motion setting, a short fade.
-- **An empty order** shows a bag, "Your order is empty" and "Tap a dish to add it to your order." (the shared `Empty`).
-  Why: on a large screen the order column is a third of the screen, and one small grey line in it looked unfinished.
 
 | Button | What it does |
 |---|---|
-| How you order | At my table, Takeaway, Delivery (Apple's segmented switch, as designed). At my table is always offered at a restaurant; it sends only once you sit here (scanned its QR code), and until then says "Scan the QR code on your table first" (Why: the design shows it on every restaurant, and an order to a table nobody sits at would reach no one). |
+| Sign in (visitor only, top bar) | Opens the login; after signing in the customer comes back to this place. |
+| How you order (in the order) | At my table, Takeaway, Delivery (Apple's segmented switch, as designed). At my table is always offered at a restaurant; it sends only once you sit here (scanned its QR code), and until then says "Scan the QR code on your table first" (Why: the design shows it on every restaurant, and an order to a table nobody sits at would reach no one). |
 | A section | Jumps to its dishes. |
-| List / Cards | Shows the dishes as rows or as cards with big photos; kept on this device for this place. |
+| List / Cards | Shows the dishes as compact rows or as cards with big photos; kept on this device for this place. |
 | A dish's photo | Opens its photos big; slide, or Previous / Next, to see the others. |
 | A dish / − + | Tapping a dish (its photo, name or price) opens its photos big; only − and + change how many (in the order card too). − and + are 32px with a 48px touch under a finger (they were 26px with none: a thumb missed them). |
 | Note (an icon before a dish's − and + on the menu once it is in the order; "Add note" under it in the order) | Opens the note window for that dish: one line for the kitchen ("no onions"), at most 200 characters as on the staff Bill, with Save inside the field at its end (owner, 2026-12-07: no footer band for one field; Enter saves too); saved empty, the dish has no note. Once written, the note itself shows there in grey, and a tap opens it again. One note covers all of that dish ("2 burgers, one without onions" is written in the note). The note is kept on the device with the basket, and leaves when its dish leaves the order. Why: a customer allergic to onions had no way to say so (the database, the staff's Online orders, the Kitchen and the ticket already showed notes). On the menu it is a small note icon just before the dish's − and + (a card: on the photo, beside its amount), which pops in once the dish is in the order and out when it leaves; tinted orange once a note is written (owner, 2026-12-07: "why waste space?"; replaced: "Add note" on its own line under the price). Why: the customer writes "no onions" as they choose the dish, and View order is only a last look that everything is right. |

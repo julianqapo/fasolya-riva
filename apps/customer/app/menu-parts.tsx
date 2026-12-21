@@ -57,7 +57,8 @@ export function NotTaking({ t, o }: { t: T; o: OrderState }) {
   return o.place && !o.place.takesOrders ? <p className={styles.closed}>{t("not_taking", { name: o.place.name })}</p> : null;
 }
 
-/** Large screens: the place's band over the menu: its logo and name (the pin star after it), what it is, how you order. */
+/** Large screens: the place's band over the menu: its logo and name (the pin star after it), what it is. How you order sits
+ *  in the order itself, which shows only once a dish is in it (owner, 2026-12-20: a visitor who cannot order sees no order). */
 export function Cover({ t, lang, o, star }: P & { star?: React.ReactNode }) {
   const p = o.place!;
   return (
@@ -68,7 +69,6 @@ export function Cover({ t, lang, o, star }: P & { star?: React.ReactNode }) {
           <div className={styles.coverName}>{p.name}{star}</div>
           <span className={ui.sub}>{[t(`kind_of.${p.type}`), p.city ? word(p.city, lang) : null].filter(Boolean).join(" · ")}</span>
         </div>
-        <div className={styles.how}><KindSwitch t={t} o={o} /><span className={styles.where}>{whereLine({ t, lang, o })}</span></div>
       </div>
       <NotTaking t={t} o={o} />
     </>
@@ -206,7 +206,7 @@ export function MenuList({ t, lang, o }: P) {
                   const letter = <span>{name.slice(0, 1)}</span>;
                   if (o.view === "cards") return (
                     // a card: its photos on top (slide, dots, tap for the big view), the amount on the photo's top corner,
-                    // then the name and price; the line under the name stays in the list view
+                    // then the name and price
                     <div key={d.id} className={`${styles.dishCard} ${d.available ? "" : styles.off}`}>
                       <div className={`${styles.cph} ${urls.length ? "" : styles.noPhoto}`}>
                         {urls.length ? <PhotoSlides urls={urls} name={name} onOpen={(i) => o.openPhotos(d.id, i)} /> : letter}
@@ -218,26 +218,21 @@ export function MenuList({ t, lang, o }: P) {
                     </div>
                   );
                   return (
-                    // a row: the name and its line (tapped: its photos), under them the price with the amount at its end,
-                    // in the order card's quiet look (owner, 2026-12-07: a pill over the photo looked pasted on); the
-                    // photo stays clean, tapped for the big view
+                    // a compact row, as the staff Bill's list (owner, 2026-12-20: "show items smaller, scan the menu quickly"):
+                    // a small photo square (tapped: the big view), the name and price under it, the note and the amount at the
+                    // end; the dish's line under its name is left out, so many dishes fit on one screen
                     <div key={d.id} className={`${styles.dish} ${d.available ? "" : styles.off}`}>
-                      <div className={styles.rowText}>
-                        {(() => {
-                          const text = <><b>{name}</b>{d.description && <span className={styles.desc}>{word(d.description, lang)}</span>}</>;
-                          return urls.length ? <button {...tap} className={styles.dishTap}>{text}</button> : <div className={styles.dishTap}>{text}</div>;
-                        })()}
-                        <div className={styles.priceLine}>
-                          <span className={styles.price}>{money(d.price, p.currency, lang)}</span>
-                          <span className={styles.qtyGroup}><DishNote t={t} o={o} id={d.id} name={name} /><Amount t={t} o={o} id={d.id} name={name} quiet /></span>
-                        </div>
-                      </div>
                       <span className={`${styles.ph} ${urls.length ? "" : styles.noPhoto}`}>
                         {urls.length
                           // eslint-disable-next-line @next/next/no-img-element -- a photo already made small on upload
                           ? <button type="button" className={styles.phBtn} data-help="dish-photo" aria-label={t("photos.open", { name })} onClick={() => o.openPhotos(d.id, 0)}><img src={urls[0]} alt="" /></button>
                           : letter}
                       </span>
+                      {(() => {
+                        const text = <><b>{name}</b><span className={styles.price}>{money(d.price, p.currency, lang)}</span></>;
+                        return urls.length ? <button {...tap} className={styles.dishTap}>{text}</button> : <div className={styles.dishTap}>{text}</div>;
+                      })()}
+                      <span className={styles.qtyGroup}><DishNote t={t} o={o} id={d.id} name={name} /><Amount t={t} o={o} id={d.id} name={name} quiet /></span>
                     </div>
                   );
                 })}
@@ -253,9 +248,8 @@ export function MenuList({ t, lang, o }: P) {
 }
 
 /** The order: each dish with − and +, and under it its note for the kitchen (or "Add note"), which opens the note window;
- *  the total, where it goes and how it is paid, and Place order. `withKind` (the phone's
- *  order sheet) also shows how you order above the total, so the customer can switch to Delivery without going back; on
- *  larger screens the switch already sits beside the menu, in view. */
+ *  the total, where it goes and how it is paid, and Place order. `withKind` (the
+ *  order, on every screen of a place's page) also shows how you order above the total; the table page orders at its table. */
 export function OrderCard({ t, lang, o, onPlace, withKind }: P & { onPlace: () => void; withKind?: boolean }) {
   const p = o.place!;
   return (

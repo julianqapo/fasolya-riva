@@ -1,15 +1,10 @@
 /* apps/customer/app/menu.module.css — a place's menu and the order being built, as the Fresh layout draws them
    (parked/apple-design/customer.html): the place's band, how you order, sections (chips on the phone, a list on the side
-   on large screens), each dish as a line with its photo at the end and +, the order card, the phone's floating bar.
+   on large screens), each dish as a compact row or a card, the order card, the phone's floating bar.
    Tokens only, logical sides only. */
 .cover { display: flex; align-items: center; gap: 16px; padding: 16px 0 8px; }
 .cover .logo { width: 64px; height: 64px; font-size: 20px; border-radius: 18px; }
 .coverName { display: flex; align-items: center; gap: 8px; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; }
-.how { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
-/* large screens: the switch is as wide as its words, small, as designed (the phone's fills the width) */
-.how [role="radiogroup"] { display: flex; }
-.how [role="radio"] { min-height: 28px; font-size: 13px; padding-inline: 12px; }
-.where { font-size: 12px; color: var(--text-secondary); }
 .closed { margin: 8px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 500; }
 /* the sections beside the dishes: each scrolls inside itself, the place's band stays in view */
 .split { display: flex; gap: var(--space-group); flex: 0 1 auto; min-height: 0; }
@@ -30,37 +25,31 @@
 /* the dishes of one view and section: switching list / cards or the section slides the new ones in (MenuList) */
 .menuSlide { display: block; }
 .dishes { display: flex; flex-direction: column; }
-/* a row: the name, line and price (tapped: one more), then the photo (tapped: the big view); the amount ends the price line */
-.dish { display: flex; gap: 16px; align-items: center; padding: 12px 2px; border-bottom: 1px solid var(--border-hairline); }
+/* a compact row, as the staff Bill's list (owner, 2026-12-20): a small photo square, the name and price under it, the
+   note and amount at the end; many dishes fit on one screen */
+.dish { display: flex; gap: 12px; align-items: center; padding: 8px 2px; border-bottom: 1px solid var(--border-hairline); }
 .dish:last-child { border-bottom: 0; }
 .off { opacity: 0.55; }
-[data-layout="tablet"] .dishes, [data-layout="desktop"] .dishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: var(--space-item); }   /* min(): one column never wider than its space */
-[data-layout="tablet"] .dish, [data-layout="desktop"] .dish { border: 1px solid var(--border-hairline); padding: 12px 12px 12px 16px; border-radius: 18px;
+[data-layout="tablet"] .dishes, [data-layout="desktop"] .dishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px var(--space-item); }   /* min(): one column never wider than its space */
+[data-layout="tablet"] .dish, [data-layout="desktop"] .dish { border: 1px solid var(--border-hairline); padding: 8px; border-radius: 14px;
   background: var(--bg-card); box-shadow: var(--elev-1); transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
 @media (hover: hover) { [data-layout="desktop"] .dish:hover { transform: translateY(-2px); box-shadow: var(--elev-2); } }   /* a dish not sold now: shown, not ordered */
-.dishTap { display: flex; flex-direction: column; padding: 0; border: 0; border-radius: 12px;
+.dishTap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; border-radius: 10px;
   background: none; color: inherit; text-align: start; cursor: pointer; transition: transform var(--dur-base) var(--ease-out); }
 div.dishTap { cursor: default; }   /* a dish without photos: its name is plain text (only + adds) */
 button.dishTap:active, button.ctxt:active { transform: scale(0.97); }
-.dishTap b { display: block; font-size: 15px; font-weight: 600; }
-.desc { display: block; font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.dishTap b { display: block; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .price { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-/* the row's words: the name and its line (the tap that adds one), then the price with the amount at its end */
-.rowText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.priceLine { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 32px; }
-/* the price never breaks ("14,000 / IQD" in a narrow card on a large screen); with no room, − and + go under it */
-.priceLine .price { white-space: nowrap; }
-.ph { position: relative; width: 84px; height: 84px; border-radius: 16px; display: grid; place-items: center; font-size: 28px; font-weight: 700;
+.dishTap .price { font-size: 14px; color: var(--text-secondary); white-space: nowrap; }
+.ph { position: relative; width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; font-size: 17px; font-weight: 600;
   flex: none; background: var(--accent-primary-tint); color: var(--accent-primary-text); }
-.phBtn { width: 100%; height: 100%; padding: 0; border: 0; border-radius: 16px; background: none; cursor: zoom-in; overflow: hidden;
+.phBtn { width: 100%; height: 100%; padding: 0; border: 0; border-radius: 12px; background: none; cursor: zoom-in; overflow: hidden;
   transition: transform var(--dur-base) var(--ease-out); }
 .phBtn:active { transform: scale(0.97); }
 .ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
-/* no photo: the first letter on a small plain grey tile (a tinted tile read as a photo that failed to load). Small, since
-   an 84px tile of one letter made each row 110px tall: four dishes on a phone, two columns of grey squares on a large
-   screen (owner, 2026-12-07, as the staff Bill's dishes). A real photo keeps its 84px; the small tile keeps the same 84px
-   column (36px before it), so every row's − and + line up under each other. */
-.noPhoto { width: 48px; height: 48px; border-radius: 12px; background: var(--bg-canvas); color: var(--text-muted); font-size: 17px; font-weight: 600; margin-inline-start: 36px; }
+/* no photo: the first letter on a small plain grey tile (a tinted tile read as a photo that failed to load), the same
+   48px as a photo, so every row's name lines up */
+.noPhoto { background: var(--bg-canvas); color: var(--text-muted); }
 /* a dish's amount: an orange pill with − count + (only + until the dish is in the order), a button's resting shadow
    (DEPTH AND SHADOWS); 28px buttons with a 48px touch under a finger that does not show (STRICT SCREEN RULES 21) */
 .amount { display: inline-flex; align-items: center; height: 32px; padding: 2px; border-radius: 99px; background: var(--accent-primary);
@@ -97,7 +86,7 @@ button.dishTap:active, button.ctxt:active { transform: scale(0.97); }
   box-shadow: var(--elev-1); overflow: hidden; transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
 @media (hover: hover) { .dishCard:hover { transform: translateY(-2px); box-shadow: var(--elev-2); } }
 .cph { position: relative; aspect-ratio: 1; display: grid; place-items: center; background: var(--accent-primary-tint); color: var(--accent-primary-text); }
-.cph.noPhoto { margin-inline-start: 0; width: auto; height: auto; border-radius: 0; font-size: 40px; background: var(--bg-canvas); color: var(--text-secondary); }
+.cph.noPhoto { border-radius: 0; font-size: 40px; background: var(--bg-canvas); color: var(--text-secondary); }
 .ctxt { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 12px; border: 0; background: none; color: inherit; text-align: start;
   cursor: pointer; flex: 1; transition: transform var(--dur-base) var(--ease-out); }
 div.ctxt { cursor: default; }

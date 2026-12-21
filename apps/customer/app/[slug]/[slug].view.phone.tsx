@@ -1,13 +1,13 @@
 // apps/customer/app/[slug]/[slug].view.phone.tsx — a place's page on a phone (Fresh): the place's name as the large
-// title with its pin star, what it is under it, how you order and where it goes, the section chips, then the menu; the
-// floating bar shows the order, which opens full screen with how you order and Place order. Props in, callbacks out.
+// title with its pin star, what it is under it, the section chips, then the menu; the
+// floating bar shows the order, which shows only once a dish is in it and opens full screen with how you order and Place order. Props in, callbacks out.
 import { CustomerShell } from "../customer-shell.tsx";
 import { Frame } from "../frame.tsx";
 import { SeatCard } from "../live-parts.tsx";
-import { KindSwitch, MenuList, NotTaking, OrderBar, OrderCard, ChipRow, whereLine } from "../menu-parts.tsx";
+import { MenuList, NotTaking, OrderBar, OrderCard, ChipRow } from "../menu-parts.tsx";
 import { word } from "../format.ts";
 import { placeHelp } from "./[slug].help.ts";
-import { SignInWindow, Star, Status, type ViewProps } from "./[slug].sections.tsx";
+import { SignInButton, SignInWindow, Star, Status, type ViewProps } from "./[slug].sections.tsx";
 import ui from "../ui.module.css";
 import menu from "../menu.module.css";
 import styles from "./[slug].module.css";
@@ -16,12 +16,11 @@ export function PlacePhone({ t, rtl, lang, s, seat }: ViewProps) {
   const o = s.o, p = o.place, status = <Status t={t} s={s} />;
   const ready = !!p && !p.isClosed && s.supported;
   return (
-    <CustomerShell t={t} rtl={rtl} layout="phone" help={placeHelp} title={p?.name ?? ""} buttons={<Frame t={t} />}
+    <CustomerShell t={t} rtl={rtl} layout="phone" help={placeHelp} title={p?.name ?? ""} buttons={<><SignInButton t={t} s={s} /><Frame t={t} /></>} noInstallBanner
       subtitle={p ? [t(`kind_of.${p.type}`), p.city ? word(p.city, lang) : null].filter(Boolean).join(" · ") : ""}
       back={{ label: t("back_places"), onBack: s.back }} titleAfter={ready ? <span className={styles.star}><Star t={t} s={s} /></span> : undefined}
       phoneTools={ready ? <div className={styles.tools}>
         <NotTaking t={t} o={o} />
-        <KindSwitch t={t} o={o} /><span className={menu.where}>{whereLine({ t, lang, o })}</span>
         <ChipRow t={t} lang={lang} o={o} />
       </div> : undefined}
       detail={ready ? <OrderCard t={t} lang={lang} o={o} withKind onPlace={() => void s.placeOrder()} /> : undefined}

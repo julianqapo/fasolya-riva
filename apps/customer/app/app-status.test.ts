@@ -57,7 +57,7 @@ test("the build writes /version.json with the version it puts into the app; deve
 test("every page's frame shows New version ready", () => {
   const src = read("customer-shell.tsx");
   assert.match(src, /<NewVersionNotice \/>/);
-  assert.equal((src.match(/<Notices \/>/g) ?? []).length, 3, "phone, tablet and large screen each show the notices");
+  assert.equal((src.match(/<Notices banner={!p.noInstallBanner} \/>/g) ?? []).length, 3, "phone, tablet and large screen each show the notices");
 });
 
 test("the service worker always asks the network for /version.json", () => {

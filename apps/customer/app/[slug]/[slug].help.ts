@@ -39,5 +39,5 @@ export const placeHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("order", 4, true), q("signin", 2), q("pin", 2)],
+  questions: [q("order", 4, true), q("view", 2), q("signin", 2), q("pin", 2)],
 };

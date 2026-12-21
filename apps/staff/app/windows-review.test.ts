@@ -127,8 +127,9 @@ test("Touch buttons, chips and sort pickers look 36px with a hidden 48px touch; 
 });
 
 // ── the customer app review (owner, 2026-12-07) ──
-test("Customer menu: a dish with no photo gets a small 48px tile, a photo keeps 84px", () => {
+// compact rows since 2026-12-20 (owner): a photo and a letter tile are both a 48px square, so every name lines up
+test("Customer menu: a row's photo or letter tile is a small 48px square", () => {
   const css = readFileSync(join(import.meta.dirname, "../../customer/app/menu.module.css"), "utf8");
-  assert.match(css, /\.ph \{[^}]*width: 84px; height: 84px;/);
-  assert.match(css, /\.noPhoto \{ width: 48px; height: 48px;/);
+  assert.match(css, /\.ph \{[^}]*width: 48px; height: 48px;/);
+  assert.doesNotMatch(css, /\.noPhoto \{[^}]*width:/, "the letter tile keeps the photo's size");
 });

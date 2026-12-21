@@ -19,7 +19,7 @@ What it is for: what the [Menu page](../../staff/(shared)/menu/README.md) needs 
   "nothing expired" (2026-12-15): the Bill then says the dates could not be read, with Try again. Why: a failed read looked
   like none expired. Example: product_finish.item_left 4, expiry_date yesterday, the read timed out, and the chicken showed no
   warning.
-- `addSection`, `renameSection`, `removeSection`; `addProduct`, `updateProduct`, `removeProduct`; `setPrice`, `setCost`; `setDescription` (the line under the name in the customer app: set_product_description); `setBarcode` (the code on a bought product's box: set_product_barcode, to correct or clear one saved from a supplier's paper; `list()` rows carry `barcode`, and its search finds a product by it, 0324).
+- `addSection`, `renameSection`, `removeSection`; `addProduct`, `updateProduct`, `removeProduct`; `setPrice`, `setCost`; `setDescription` (set_product_description; not shown in the customer app since its rows became compact, owner 2026-12-20); `setBarcode` (the code on a bought product's box: set_product_barcode, to correct or clear one saved from a supplier's paper; `list()` rows carry `barcode`, and its search finds a product by it, 0324).
   The adds take a request key (REQUEST KEY RULE). No input is a business, a staff member or a total (MINIMUM INPUT RULE).
 - `UNITS` and `Unit`: piece, kg and l only (UNIT RULE, owner, 2026-12-16, 0366); the Menu page's
   unit picker offers exactly these, Piece first, and the database refuses the dead units and a

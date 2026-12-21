@@ -75,7 +75,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   would still hold one of the 3 places, and + Photo would say the product is full with only two photos in sight.
   Not yet: choosing another photo as the main one (remove the main one and add it again); the customer app shows them.
 - **The product form:** name (own language first, the other three folded; at least one filled, held by the database too:
-  NAME FILLED RULE), **description** (optional, one short line under the dish's name in the customer app's menu, at most
+  NAME FILLED RULE), **description** (optional; not shown in the customer app since its menu rows became compact, owner 2026-12-20; at most
   120 characters in each language, own language first and the other three folded: set_product_description; an empty one
   clears it. Why: a customer choosing a dish they do not know reads one line, e.g. "with garlic sauce and pickles";
   DESCRIPTION_TOO_LONG has its own message), section, the unit it is sold by (no choice of

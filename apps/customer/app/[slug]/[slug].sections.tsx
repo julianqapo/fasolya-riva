@@ -1,8 +1,9 @@
 // apps/customer/app/[slug]/[slug].sections.tsx — a place's page's own parts: what shows while it loads, for a link no
-// place has, a closed place or a type not open in the app yet, the pin star, and "Sign in to order" (a visitor's Add).
+// place has, a closed place or a type not open in the app yet, the pin star, a visitor's Sign in, and "Sign in to order" (a visitor's Add).
 // Props in, callbacks out.
 import { LogIn, Store } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
+import { AnimatePresence, m } from "motion/react";
 import { Modal } from "@fasolya/ui/components/Modal";
 import type { Language } from "@fasolya/ui/i18n";
 import { Empty, Loading, PageFailure, PinStar } from "../ui.tsx";
@@ -22,6 +23,17 @@ export function Status({ t, s }: { t: T; s: PlacePageState }) {
   if (p.isClosed) return <Empty icon={Store} title={t("closed.title")} line={t("closed.line")} />;
   if (!s.supported) return <Empty icon={Store} title={t("soon.title")} line={t("soon.line")} />;
   return null;
+}
+
+/** A visitor's Sign in, before scan, the bell and the "?" (owner, 2026-12-20: "sign in somewhere, out of the way"): it
+ *  opens the login, which comes back to this place. Gone for a customer who is signed in. */
+export function SignInButton({ t, s }: { t: T; s: PlacePageState }) {
+  return (
+    <AnimatePresence initial={false}>
+      {s.visitor && <m.span key="sign-in" style={{ display: "inline-flex" }} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}>
+        <Button variant="primary" data-help="sign-in" onClick={s.goSignIn}>{t("sign_in.go")}</Button></m.span>}
+    </AnimatePresence>
+  );
 }
 
 export function Star({ t, s }: { t: T; s: PlacePageState }) {
