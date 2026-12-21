@@ -19,3 +19,12 @@ test("no install banner and a visitor's Sign in on every screen", () => {
     assert.match(view(l), /<SignInButton /, l);
   }
 });
+
+test("a visitor gets Fasolya's bar only: no sidebar, tabs, Back or \"?\", and no pin star", () => {
+  for (const l of ["desktop", "tablet", "phone"]) assert.match(view(l), /<CustomerShell visitor=\{!o\.signedIn\}/, l);
+  for (const l of ["desktop", "tablet"]) assert.match(view(l), /star=\{o\.signedIn \? <Star/, l);
+  const shell = readFileSync("apps/customer/app/customer-shell.tsx", "utf8");
+  const visitor = shell.match(/function VisitorShell[\s\S]*?\n}\n/)![0];
+  assert.match(visitor, /<AppLogo \/><\/i><b>Fasolya<\/b>/);
+  assert.doesNotMatch(visitor, /HelpButton|\{help\}|TABS|p\.back|p\.detail|Sidebar|sidebar/);
+});

@@ -1,6 +1,7 @@
 // apps/customer/app/[slug]/[slug].help.ts — the help of this page (place): how-to questions, each with its steps in
 // order (CLAUDE.md section 7, HELP IS QUESTIONS; owner, 2026-12-13). Its panel stays open while the person works
-// (HelpPanel.tsx), so the page's own windows have no "?" of their own. Each button keeps only its mark: its id.
+// (HelpPanel.tsx), so the page's own windows have no "?" of their own. Only a signed-in customer has the "?" here: a
+// visitor's frame has none (customer-shell.tsx: VisitorShell; owner, 2026-12-20). Each button keeps only its mark: its id.
 import type { HelpMark, PageHelp } from "@fasolya/ui/help";
 
 const marks: HelpMark[] = [
@@ -39,5 +40,5 @@ export const placeHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("order", 4, true), q("view", 2), q("signin", 2), q("pin", 2)],
+  questions: [q("order", 4, true), q("view", 2), q("pin", 2)],
 };

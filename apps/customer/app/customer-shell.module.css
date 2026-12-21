@@ -175,3 +175,14 @@
 .cshell .ctools { gap: 16px; }
 /* the phone's tools under the title (the table's tabs over the section chips) leave room so their touch areas never meet */
 .ptools { row-gap: 20px; }
+
+/* ===== A visitor's frame (owner, 2026-12-20): Fasolya's bar and the page, on every screen; no tabs, sidebar or "?" ===== */
+.vtop { flex: none; height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 0 28px; border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent); }
+.vshell[data-layout="phone"] .vtop { height: auto; min-height: 56px; padding: max(env(safe-area-inset-top), 8px) 16px 8px; }
+.vshell[data-layout="phone"] .cbrand { font-size: 17px; }
+.vshell[data-layout="phone"] .cbrand i { width: 28px; height: 28px; border-radius: 8px; }
+.vshell[data-layout="phone"] .cmain { padding: 0 16px; }
+/* the menu scrolls to the screen's bottom edge, its last dish clear of the phone's home bar */
+.vshell[data-layout="phone"] .cpage .body { margin: 8px -16px 0; padding: 4px 16px max(env(safe-area-inset-bottom), 12px); }
+.vshell[data-layout="phone"] .ctools { gap: 12px; }

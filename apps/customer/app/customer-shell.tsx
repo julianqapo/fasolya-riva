@@ -78,6 +78,9 @@ export type ShellProps = {
   /** No install banner on this page (a place's page, owner 2026-12-20: only the place and its menu); Install stays in
    *  the top bar and the sidebar, and the banner shows on the next page. */
   noInstallBanner?: boolean;
+  /** A visitor not signed in (a place's page, owner 2026-12-20): only Fasolya's name and icon, the page's buttons (Sign in)
+   *  and Install over the page; no sidebar, tabs, Back or "?", which do nothing for someone who cannot sign in to them. */
+  visitor?: boolean;
   /** The scan and bell buttons (frame.tsx), before the "?". */
   buttons?: ReactNode;
   /** The page's own key for the slide-in when its content changes (a tab of the table page). */
@@ -105,6 +108,43 @@ export function CustomerShell(p: ShellProps) {
 }
 
 function Shell(p: ShellProps) {
+  if (p.visitor) return <VisitorShell p={p} />;
+  return <MemberShell p={p} />;
+}
+
+/** A visitor's frame on every screen (owner, 2026-12-20: "we don't need the sidebar, but Fasolya's name and icon should be
+ *  somewhere"): Fasolya's bar on top (its icon and name, then the page's buttons and Install), the page under it. Why:
+ *  Places, Orders, History, Account and the "?" are only for someone signed in; a visitor tapping them was sent to the
+ *  login or read help about ordering they cannot do. */
+function VisitorShell({ p }: { p: ShellProps }) {
+  const install = useInstall();
+  const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: duration.base / 1000, ease: easing.out } };
+  return (
+    <div className={`${styles.cshell} ${styles.vshell}`} data-layout={p.layout}>
+      <OfflineStrap />
+      <header className={styles.vtop}>
+        <span className={styles.cbrand}><i><AppLogo /></i><b>Fasolya</b></span>
+        <div className={styles.ctools}>
+          {p.buttons}
+          <AnimatePresence initial={false}>
+            {install?.available && <m.button key="install" type="button" className={frame.tool} data-help="install" aria-label={p.t("install")} title={p.t("install")}
+              initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}
+              onClick={(e) => install.open(e.currentTarget.getBoundingClientRect())}><Icon icon={Download} size={20} /></m.button>}
+          </AnimatePresence>
+        </div>
+      </header>
+      <Notices banner={!p.noInstallBanner} />
+      <div className={styles.cmain}>
+        <section className={styles.cpage}>
+          {p.top}
+          <m.main className={styles.body} {...enter}>{p.children}</m.main>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function MemberShell({ p }: { p: ShellProps }) {
   const path = usePathname();
   const on = tabOf(path);
   const { session, photoUrl } = useSession();

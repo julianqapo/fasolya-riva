@@ -17,11 +17,15 @@ first, not a login page.
 
 As drawn in the studio (Fresh):
 - **Only the place and its menu (owner, 2026-12-20).** Nothing about ordering shows until a dish is in the order: no order
-  column, no empty order, no How you order, no total and no Place order. A visitor who is not signed in sees **Sign in** in
-  the top bar (before scan, the bell and `?`), which opens the login and comes back to this place (`?next=/<slug>`); Install
-  stays in the top bar and the sidebar, and the install banner is not shown on this page (it shows on the next one). Why: the
-  owner found the page confusing: a visitor who cannot order saw an empty "Your order", a Total of 0 and a faded Place order.
-  Example: Sara opens riva's link from WhatsApp; she sees Riva and its dishes, and Sign in at the top.
+  column, no empty order, no How you order, no total and no Place order. The install banner is not shown on this page (it
+  shows on the next one). Why: the owner found the page confusing: a visitor who cannot order saw an empty "Your order", a
+  Total of 0 and a faded Place order.
+- **A visitor (not signed in) gets Fasolya's bar only (owner, 2026-12-20):** on every screen, a bar with Fasolya's icon and
+  name, **Sign in** and Install, then the place's band (logo, name, kind), the sections and the dishes. No sidebar, tabs,
+  Back, pin star or `?` (`customer-shell.tsx`: `VisitorShell`). Sign in opens the login and comes back to this place
+  (`?next=/<slug>`). Why: Places, Orders, History, Account, the star and the help about ordering are only for someone signed
+  in; a visitor tapping them was sent to the login or read steps they cannot follow. Example: Sara opens riva's link from
+  WhatsApp; she sees Fasolya's bar, Riva and its dishes. A signed-in customer gets the app's full frame.
 - **Phone:** the place's name as the large title with its pin star, what it is under it, the section chips, then the
   dishes; once a dish is in the order the floating bar shows it, and opens it full screen with How you order (At my table,
   Takeaway, Delivery) above the total, and Place order. The open order takes the card colour edge to edge.

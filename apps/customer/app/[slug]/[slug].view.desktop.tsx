@@ -13,9 +13,9 @@ export function PlaceDesktop({ t, rtl, lang, s }: ViewProps) {
   const o = s.o, p = o.place;
   const ready = !!p && !p.isClosed && s.supported;
   return (
-    <CustomerShell t={t} rtl={rtl} layout="desktop" help={placeHelp} title={p?.name ?? ""} subtitle="" noHeading={ready} buttons={<><SignInButton t={t} s={s} /><Frame t={t} /></>} noInstallBanner
+    <CustomerShell visitor={!o.signedIn} t={t} rtl={rtl} layout="desktop" help={placeHelp} title={p?.name ?? ""} subtitle="" noHeading={ready} buttons={<><SignInButton t={t} s={s} /><Frame t={t} /></>} noInstallBanner
       back={{ label: t("back_places"), onBack: s.back }}
-      top={ready ? <Cover t={t} lang={lang} o={o} star={<Star t={t} s={s} />} /> : undefined}
+      top={ready ? <Cover t={t} lang={lang} o={o} star={o.signedIn ? <Star t={t} s={s} /> : undefined} /> : undefined}
       detail={ready && o.count ? <OrderCard t={t} lang={lang} o={o} withKind onPlace={() => void s.placeOrder()} /> : undefined}>
       {ready ? <div className={menu.split}><SectionRail t={t} lang={lang} o={o} /><div className={menu.pane}><MenuList t={t} lang={lang} o={o} /></div></div>
         : <Status t={t} s={s} />}
