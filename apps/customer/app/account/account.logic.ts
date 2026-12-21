@@ -151,7 +151,7 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
       if (nickname.trim().length > 30) throw new DbError("NICKNAME_LONG");
       const next = { ...me, name: name.trim(), nickname: nickname.trim() };
       await profiles.update({ name: next.name, nickname: next.nickname, colorMode: next.colorMode });
-      setProfile(next); setWin("profile");   // back to the photo window it was opened from
+      setProfile(next); setWin(null);   // opened from the page's Change name, so back to the page
     }, "saved"),
     picked,
     /** A photo chosen on this device: read once to know it is a picture and its size, then the photo window opens on it. */

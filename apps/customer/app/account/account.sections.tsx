@@ -48,13 +48,19 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
     // Phone: the profile row, then each group's title over its rows. Larger: each group a card with its title inside,
     // placed by account.module.css for the room there is.
     <div className={`${styles.page} ${ui.list} ${ui.cards}`}>
+      {/* the profile card: picture, name, email, and its two jobs as two plain buttons (owner, 2026-12-20: "just make it
+          change photo, change name, two buttons"); before, the card opened Your photo and the name hid in a row inside it */}
       <div className={`${ui.inset} ${styles.profile}`}>
-        <button type="button" className={`${ui.row} ${styles.me}`} data-help="profile" onClick={() => s.open("profile")}>
-          <Avatar profile={me} url={photoUrl} size="big" />
-          <div className={`${ui.grow} ${styles.who}`}><b>{me.name || t("add_name")}</b><div className={ui.sub}>{me.email || t("signed_in_face_id")}</div></div>
-          <span className={`${ui.sub} ${styles.arrow}`}><Icon icon={rtl ? ChevronLeft : ChevronRight} size={16} /></span>
-          <span className={styles.edit}>{t("your_profile")}</span>
-        </button>
+        <div className={styles.me}>
+          <div className={styles.meTop}>
+            <Avatar profile={me} url={photoUrl} size="big" />
+            <div className={`${ui.grow} ${styles.who}`}><b>{me.name || t("add_name")}</b><div className={ui.sub}>{me.email || t("signed_in_face_id")}</div></div>
+          </div>
+          <div className={styles.acts}>
+            <Button touch data-help="profile" onClick={() => s.open("profile")}>{t("change_photo")}</Button>
+            <Button touch data-help="name" onClick={() => s.open("name")}>{t("change_name")}</Button>
+          </div>
+        </div>
       </div>
       <div className={styles.groups}>
         <section className={`${styles.group} ${styles.choices}`}>
@@ -136,12 +142,6 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
           <span className={ui.sub}>{t("photo_line")}</span>
           <input ref={file} type="file" accept="image/*" hidden data-help="obvious" onChange={(e) => { const f = e.target.files?.[0]; if (f) void s.pickPhoto(f); e.target.value = ""; }} />
         </div>
-        <div className={ui.inset}>
-          <button type="button" className={ui.row} data-help="obvious" onClick={() => s.open("name")}>
-            <div className={ui.grow}>{me.name || t("add_name")}<div className={ui.sub}>{me.nickname ? t("nickname_is", { n: me.nickname }) : t("no_nickname")}</div></div>
-            <span className={ui.sub}><Icon icon={rtl ? ChevronLeft : ChevronRight} size={16} /></span>
-          </button>
-        </div>
         {err}
         </div>
       </Modal>
@@ -156,8 +156,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         </div>
       </Modal>
 
-      <Modal open={s.win === "name"} onClose={s.close} title={t("name_title")} icon={UserRound} context={t("your_profile")} closeLabel={close} help={null}
-        back={{ label: t("your_profile"), onBack: () => s.open("profile") }}
+      <Modal open={s.win === "name"} onClose={s.close} title={t("name_title")} icon={UserRound} context={t("title")} closeLabel={close} help={null}
         footer={<Button touch variant="primary" data-help="obvious" loading={s.busy} onClick={() => void s.saveProfile()}>{t("save")}</Button>}>
         <div className={ui.form}>
           <Input label={t("name")} value={s.name} maxLength={80} onChange={(e) => s.setName(e.target.value)} />

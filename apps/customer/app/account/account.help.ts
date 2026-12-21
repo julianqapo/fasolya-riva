@@ -5,6 +5,7 @@ import type { HelpMark, PageHelp } from "@fasolya/ui/help";
 
 const marks: HelpMark[] = [
   { id: "profile" },
+  { id: "name" },
   { id: "photo-choose" },
   { id: "photo-turn" },
   { id: "photo-look" },
@@ -55,5 +56,5 @@ export const accountHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("profile", 5), q("delivery", 2), q("debts", 2, true), q("pay_debt", 5), q("signin", 3), q("choices", 3), q("delete", 3, true)],
+  questions: [q("profile", 4), q("name", 2), q("delivery", 2), q("debts", 2, true), q("pay_debt", 5), q("signin", 3), q("choices", 3), q("delete", 3, true)],
 };

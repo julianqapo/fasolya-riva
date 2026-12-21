@@ -9,7 +9,7 @@ Rows as in the studio, each opening its window (the shared `Modal`; a sheet on t
 - **Upright tablet (page 600–899px):** the profile across the top, Choices and For orders as cards side by side, Sign-in
   and Your data side by side under them.
 - **Sideways tablet and computer (page 900px+):** the profile as its own card at the start (large picture, name, email,
-  "Your photo"), Your data under it, Choices beside them, and For orders with Sign-in under it at the end, each with its
+  Change photo and Change name centred under them), Your data under it, Choices beside them, and For orders with Sign-in under it at the end, each with its
   title inside, lined up at the top. Why Sign-in at the end: under the profile it made the first column 106px taller than
   a 1366×600 screen; at the end the first and last columns are the same height.
 Why: two columns of rows stretched across a 1920 screen left 900px between a label and its arrow, started at different
@@ -42,8 +42,10 @@ heights and looked unplanned; a third card under one column left a hole beside i
   (Open to chat on or off, `set_enable_chat`, the same switch as the table page's Chat tab, CUSTOMER CHAT RULE point 0: off, nobody at a restaurant sees you or can
   ask you, and requests waiting for you are declined; then the people you blocked, with unblock). Why the switch: a
   customer who wants a quiet evening keeps their nickname for gift wishes and is still left alone. Rows as designed: icons as tall as the words, small grey values and arrows,
-  Theme with the sun icon, Delete my account and Log out in red, each with its icon (the door for Log out, as iOS's own Sign Out is red). The card at the top opens Your photo as
-  designed (the photo, Remove photo, Choose photo); its name row opens Your name (name and nickname, Back to the photo).
+  Theme with the sun icon, Delete my account and Log out in red, each with its icon (the door for Log out, as iOS's own Sign Out is red). The card at the top holds two buttons (owner,
+  2026-12-20: "just make it change photo, change name, two buttons"): **Change photo** opens Your photo (the photo, Remove
+  photo, Choose photo) and **Change name** opens Your name (name and nickname, Save, back to the page). Why: the name was
+  hidden in a row inside the photo window, so nobody found it. Example: Lana wanted a new nickname and opened every row.
   **Choose photo** picks one from the device, then opens **Place your photo** (owner, 2026-12-13; Back to Your photo): the
   shared photo editor (`PhotoEditor`, the same as the staff Menu's Add photo): drag it into the square, zoom, turn, mirror,
   a look or light, contrast and colour, then **Save photo**, which draws the edit, makes it a small WebP and saves it as

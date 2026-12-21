@@ -11,14 +11,12 @@
    heights and looked unplanned. Red rows for what cannot be undone. Tokens only, logical sides only. */
 .page { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
 .groups { display: flex; flex-direction: column; gap: 8px; }
-.edit { display: none; }
 .stack { display: contents; }   /* For orders and Sign-in: placed one by one, except on a wide page (below) */
 
 /* the phone */
 [data-layout="phone"] .page, [data-layout="phone"] .groups { gap: 2px; }
 [data-layout="phone"] .page h2 { font-size: 15px; padding: 12px 2px 8px; }
 [data-layout="phone"] .rows > * { min-height: 48px; }
-[data-layout="phone"] .page .me { min-height: 64px; }
 
 /* a tablet and up: each group is a card with its title inside, set off by a hairline. Upright: the profile across the
    top, Choices and For orders side by side, Your data across the bottom, so no card is left alone beside a hole */
@@ -37,15 +35,19 @@
 @container (min-width: 900px) {
   .page { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "profile choices orders" "data choices orders";
     grid-template-rows: auto 1fr; gap: var(--space-group); }
-  .profile .me { flex-direction: column; justify-content: center; text-align: center; gap: 8px; padding: 28px 20px 20px; }
-  .profile .me > :first-child { width: 96px; height: 96px; font-size: 32px; margin-bottom: 8px; box-shadow: var(--elev-2); }
+  .profile .me { justify-content: center; padding: 28px 20px 20px; }
+  .profile .meTop { flex-direction: column; text-align: center; gap: 8px; }
+  .profile .meTop > :first-child { width: 96px; height: 96px; font-size: 32px; margin-bottom: 8px; box-shadow: var(--elev-2); }
+  .profile .acts { justify-content: center; }
   .profile .who b { font-size: 20px; font-weight: 700; }
   .who { overflow-wrap: anywhere; }
-  .arrow { display: none; }
   .stack { grid-area: orders; display: flex; flex-direction: column; gap: var(--space-group); }
-  .edit { display: block; margin-top: 12px; font-size: 14px; font-weight: 600; color: var(--accent-primary-text); }
 }
-.me { min-height: 72px; }
+/* the profile card: picture and name, then Change photo and Change name at the reading end (centred under the big picture
+   on a wide page) */
+.me { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px; }
+.meTop { display: flex; align-items: center; gap: 12px; }
+.acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .me b { display: block; font-size: 15px; font-weight: 600; }
 .page .danger { color: var(--danger-text); }   /* beats the shared button row's colour: inherit */
 .photo { display: grid; place-items: center; gap: 12px; padding: 8px 0; }
