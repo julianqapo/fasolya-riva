@@ -102,9 +102,9 @@ certificate logs; they get Cloudflare's "enter your email" page, and a code is n
    (cloud/functions/README.md). Emails reach only the addresses saved in Settings, and pushes only devices an admin turned
    on: with none, an alert is marked sent and stays on the bell. Production has its own since launch (2026-12-21).
 7. Only through Cloudflare (owner, 2026-12-20): the Vercel project refuses every request that does not come from one of
-   Cloudflare's own addresses, or that asks for any name but `admin.fasolya.com` (fasolya-admin → Firewall → custom rule
-   "Only through Cloudflare Access": IP Address is not any of the 22 ranges at cloudflare.com/ips, OR Hostname does not
-   equal `admin.fasolya.com` → Deny). Why: Vercel answers `admin.fasolya.com` to whoever asks its own address, so Access
+   Cloudflare's own addresses, or that asks for any name but `admin.fasolya.com` or its development copy
+   `admin-dev.fasolya.com` (fasolya-admin → Firewall → custom rule "Only through Cloudflare Access": IP Address is not any
+   of the 22 ranges at cloudflare.com/ips, OR Hostname is not any of `admin.fasolya.com`, `admin-dev.fasolya.com` → Deny). Why: Vercel answers `admin.fasolya.com` to whoever asks its own address, so Access
    could be skipped. Example: someone points the name at Vercel's address on their laptop
    (`curl --resolve admin.fasolya.com:443:76.76.21.21`); before, they got every file of the app; now Vercel answers 403.
    Why the name too: a Cloudflare Worker on anyone's account also comes from Cloudflare's addresses; it can reach
