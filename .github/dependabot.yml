@@ -3,9 +3,12 @@
 # Small updates come together once a week in one pull request per kind, so they never pile up as dozens; a security fix
 # comes at once, on its own. Big versions (a new major: TypeScript 7, React 20) are left out, since they need code changes
 # and their checks fail until someone makes them; they are upgraded on purpose, as their own task.
+# Every pull request goes to dev, never main (owner, 2026-12-21): main is production, locked, and moved only by the Release.
+# GitHub reads this file from main, so it takes effect with the next release.
 version: 2
 updates:
   - package-ecosystem: npm
+    target-branch: dev
     directory: "/"            # the workspace: every app, shared/ and the shop PC share one package-lock.json
     schedule: { interval: weekly, day: monday, time: "06:00", timezone: "Asia/Baghdad" }
     open-pull-requests-limit: 5
@@ -16,6 +19,7 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
+    target-branch: dev
     directory: "/"
     schedule: { interval: weekly, day: monday, time: "06:00", timezone: "Asia/Baghdad" }
     groups:

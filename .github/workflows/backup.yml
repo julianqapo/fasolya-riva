@@ -7,7 +7,7 @@
 # Which database: the one in BACKUP_DB_URL. Until launch it is the development database, so the job is proven before real
 # data depends on it; at launch it becomes production's, and BACKUP_NAME its folder in the bucket.
 # Restore: download the file from R2, `gpg --decrypt` it with the passphrase, then `pg_restore` into an empty database.
-# Secrets, in the "backup" environment: BACKUP_DB_URL (the database to copy: the dev one now, production's at launch),
+# Secrets, in the "backup" environment: BACKUP_DB_URL (the database to copy: production's, since launch on 2026-12-21),
 # BACKUP_PASSPHRASE, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY; variables R2_ACCOUNT_ID, R2_BUCKET (fasolya-backups) and
 # BACKUP_NAME ("dev" now, "production" at launch: the folder in the bucket).
 name: Backup

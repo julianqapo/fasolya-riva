@@ -18,7 +18,8 @@
 #      have it. Why: a screen must never go live before the database it calls. Example: a new page calls a function a
 #      migration adds; pushed straight to main, it went live while production did not have the function yet. The push is a
 #      fast-forward only: main never holds what dev does not, so a commit put on main by hand stops the release instead
-#      of being lost;
+#      of being lost. main is locked (a GitHub ruleset, owner 2026-12-21): only the deploy key MAIN_DEPLOY_KEY may move it,
+#      and it lives only in this approved environment, so no person or other workflow can put a commit live by hand;
 #   4. the shop PC: Setup.exe, the .debs and each platform's update package are built (shop-pc/installer/build.ts) and
 #      Setup.exe code-signed; the installers, the update packages and the runtime pieces go to the 'releases' bucket and
 #      the version into releases.json, signed with the release key (scripts/release/publish.ts); the commit is tagged
@@ -26,9 +27,11 @@
 # Withdrawing a version (Going back) is the same workflow with action "withdraw": the version is marked in releases.json,
 # signed again, and every shop PC on it goes back by itself.
 # Secrets (in the "release" environment): RELEASE_SIGNING_KEY (release-key.ts), SUPABASE_SERVICE_ROLE_KEY (the project's
-# own key: the only one that writes the bucket), FASOLYA_PROD_DB_URL (empty until launch: step 2 then skips),
-# SUPABASE_ACCESS_TOKEN (a Supabase personal access token: the only key that uploads functions; behind the owner's approval)
-# and the variable FASOLYA_PROD_PROJECT_REF (empty until launch: production's functions then skip). In the "dev"
+# own key: the only one that writes the bucket), FASOLYA_PROD_DB_URL (production's database),
+# SUPABASE_ACCESS_TOKEN (a Supabase personal access token: the only key that uploads functions; behind the owner's approval),
+# MAIN_DEPLOY_KEY (the deploy key with write access that main's lock lets through; GitHub lets no workflow's own login
+# through a lock on a personal account's repository) and the variable FASOLYA_PROD_PROJECT_REF. The release job waits
+# for the owner's approval (the environment's required reviewer, 2026-12-21). In the "dev"
 # environment: FASOLYA_DEV_DB_URL. Variables: FASOLYA_CLOUD_URL and FASOLYA_CLOUD_KEY (the public address and publishable
 # key the shop PCs and the staff app use), NEXT_PUBLIC_VAPID_PUBLIC_KEY.
 name: Release
@@ -137,7 +140,16 @@ jobs:
       # 3. the apps: Vercel builds production from main, so main moves to this release only now, after the database
       - name: The apps on Vercel (main moves to this release)
         if: github.ref == 'refs/heads/dev'
-        run: git push origin HEAD:refs/heads/main
+        env:
+          MAIN_DEPLOY_KEY: ${{ secrets.MAIN_DEPLOY_KEY }}
+        run: |
+          # main's lock lets only this key through; GitHub's own host keys come from its API, over https
+          key="$RUNNER_TEMP/main-key"; hosts="$RUNNER_TEMP/known-hosts"
+          printf '%s\n' "$MAIN_DEPLOY_KEY" > "$key"; chmod 600 "$key"
+          curl -fsS https://api.github.com/meta | jq -r '.ssh_keys[] | "github.com " + .' > "$hosts"
+          GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o UserKnownHostsFile=$hosts -o StrictHostKeyChecking=yes" \
+            git push "git@github.com:${{ github.repository }}.git" HEAD:refs/heads/main
+          rm -f "$key"
       - name: The staff app's files (inside every shop PC package)
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.FASOLYA_CLOUD_URL }}

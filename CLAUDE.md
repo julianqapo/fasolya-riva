@@ -559,7 +559,8 @@ owner row, and her sign-up fails.
 - **Daily work is on the branch `dev`; `main` is production (owner, 2026-12-21, at launch):** every commit goes to `dev`, and
   each Vercel project builds a preview of it on the development database. Vercel builds production from `main`, and only
   the Release workflow moves `main`, to the commit it released, after production's database and functions have it
-  (Releases and updates, step 3). Why: a screen must never go live before the database it calls, and a push must never reach
+  (Releases and updates, step 3). `main` is locked (a GitHub ruleset, owner 2026-12-21): only the Release's deploy key
+  `MAIN_DEPLOY_KEY`, kept in the approved `release` environment, may move it; a person's push to `main` is refused. Why: a screen must never go live before the database it calls, and a push must never reach
   real restaurants untested. (Replaced: every push to `main` went live, on the development database, until launch.)
   The development database follows by itself (owner, 2026-12-12; `.github/workflows/dev-database.yml`): a push to `dev`
   that changes a migration, `sql_test/` or a cloud function runs the database tests on a throwaway database, then the new

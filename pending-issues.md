@@ -194,14 +194,3 @@ corrected time on the PC (clock.ts loginNow) or record the PC's clock difference
   delete_unused_batch and remove_discount delete), so the total on the last day cannot be worked out later.
 - **Proposed fix if it is ever seen:** a trigger on `invoice` that saves the past months' snapshots before an old invoice's
   `final_total` changes (not during sync or the nightly fix-up). A migration (both), the trigger's file and a test.
-
-## After launch: two safeguards on the release are not set yet (2026-12-21)
-
-- **Where it stands:** production is published only by the Release workflow, run on `dev`, which moves `main` (CLAUDE.md
-  section 2, Deploying on Vercel). Two GitHub settings that guard it are not set: the `release` environment has no
-  required reviewer (CLAUDE.md, Releases and updates, says the release job waits for the owner's approval), and `main` is
-  not protected, so a person can still push to it by hand.
-- **Example of what goes wrong:** a push of `dev` straight to `main` puts a new screen in front of real restaurants before
-  production's database has the function it calls.
-- **Fix:** GitHub → Settings → Environments → `release` → Required reviewers: the owner. Then a ruleset on `main` that
-  blocks pushes for everyone except the release (GitHub Actions as its one bypass). Then remove this entry.
