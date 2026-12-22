@@ -90,18 +90,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **What it changes:** the billing Edge Function (or a second one), possibly a second database role allowed to call
   record_subscription_payment, its attack tests, and the SUBSCRIPTION RULE. Saudi and Canadian cards are not affected.
 
-## The nightly backup was never restored (owner, 2026-12-12; checked 2026-12-22)
-
-- **Where it stands:** `.github/workflows/backup.yml` sends production's encrypted copy to Cloudflare R2 every night (the first
-  arrived 2026-12-22, run by hand). Nobody has opened a copy yet.
-- **Example of what goes wrong if forgotten:** the passphrase the owner kept has a typing mistake; it is found out on the day
-  Riva's bills must be brought back, and no copy can ever be opened.
-- **Fix:** the test is built (backup.yml, `restore_test`; `scripts/restore-test.sh`). The owner types the kept phrase, from where they
-  keep it, into `gh secret set RESTORE_PASSPHRASE --env backup`; then `gh workflow run backup.yml --ref dev -f restore_test=dev`
-  opens the newest development copy on GitHub's machine and loads every row into a throwaway database. The development copies are
-  deleted by 2027-01-20; after that, `production`. Never on a developer's computer with production's copy (DEVELOPMENT DATABASE
-  RULE). When it passed, delete the secret RESTORE_PASSPHRASE and remove this entry.
-
 ## Syriac singular counts
 
 - **What goes wrong:** most Syriac counted texts write the plural noun for every number (PLURAL RULE,
