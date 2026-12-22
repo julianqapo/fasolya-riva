@@ -26,12 +26,20 @@ echo "Opened with the phrase you typed."
 
 # the rows the tests and migrations left are removed, so everything counted below came out of the copy
 "${SQL[@]}" -c "DO \$\$ BEGIN EXECUTE (SELECT 'TRUNCATE ' || string_agg(format('%I.%I', schemaname, tablename), ', ') FROM pg_tables WHERE schemaname = 'public'); END \$\$"
-# triggers off while loading: the copy already holds what they wrote; every CHECK and UNIQUE still tests each row
+# The CHECKs added for new rows only (NOT VALID: SAFE CONSTRAINT RULE, CLAUDE.md section 4) are set aside while loading, then put
+# back as they were. Why: to a load every row is new, and old rows may break them. Example: six development customers made
+# before 0291 have no nickname, and the whole copy stopped at them (2026-12-22).
+new_only="FROM pg_constraint WHERE connamespace = 'public'::regnamespace AND contype = 'c' AND NOT convalidated"
+"${SQL[@]}" -c "SELECT format('ALTER TABLE %s ADD CONSTRAINT %I %s;', conrelid::regclass, conname, pg_get_constraintdef(oid)) $new_only" > "$work/put-back.sql"
+"${SQL[@]}" -c "SELECT format('ALTER TABLE %s DROP CONSTRAINT %I;', conrelid::regclass, conname) $new_only" > "$work/set-aside.sql"
+"${SQL[@]}" -1 -f "$work/set-aside.sql"
+# triggers off while loading: the copy already holds what they wrote; every other CHECK and UNIQUE still tests each row
 if ! "$RESTORE" --data-only --schema=public --disable-triggers --exit-on-error -d "$DB" "$work/copy.dump" 2>"$work/restore.log"; then
   echo "::error::The copy opened, but its rows did not load. The lines below name the table or rule (never a row):"
   grep -oE 'ERROR: +.*(violates|does not exist).*' "$work/restore.log" || echo "another cause: run it on a development copy on your own computer to read it"
   exit 1
 fi
+"${SQL[@]}" -1 -f "$work/put-back.sql"
 read -r tables rows newest < <("${SQL[@]}" -F ' ' -c "SELECT count(*), sum((xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %I.%I', schemaname, tablename), false, true, '')))[1]::text::bigint), (SELECT coalesce(max(version), 0) FROM public.schema_migration) FROM pg_tables WHERE schemaname = 'public'")
 [ "$newest" -gt 0 ] || { echo "::error::The copy holds no migration list: it is not a Fasolya database"; exit 1; }
 # the owners' and customers' logins are Supabase's own table (auth.users), which this database does not have: only counted

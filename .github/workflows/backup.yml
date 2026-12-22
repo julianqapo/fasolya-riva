@@ -8,7 +8,7 @@
 # reach the direct one, IPv6 only). Before that it was the development database, so the job was proven before real data
 # depended on it. BACKUP_NAME is its folder in the bucket.
 # Restore: download the file from R2, `gpg --decrypt` it with the passphrase, build the database from the migrations, then
-# `pg_restore --data-only` the rows. Never the whole copy: it holds no owners and no rights (scripts/restore-test.sh says why).
+# load the rows with the steps of scripts/restore-test.sh. Never the whole copy: it holds no owners and no rights.
 # Restore test: by hand, `gh workflow run backup.yml --ref dev -f restore_test=dev`: the newest copy of that folder is opened with
 # RESTORE_PASSPHRASE and its rows loaded into a throwaway database on GitHub's machine. Why a second secret, typed again from
 # where the owner keeps the phrase: testing with BACKUP_PASSPHRASE would pass while the kept one has a typing mistake.
