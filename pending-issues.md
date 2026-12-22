@@ -96,8 +96,10 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   arrived 2026-12-22, run by hand). Nobody has opened a copy yet.
 - **Example of what goes wrong if forgotten:** the passphrase the owner kept has a typing mistake; it is found out on the day
   Riva's bills must be brought back, and no copy can ever be opened.
-- **Fix:** download the newest copy from R2, `gpg --decrypt` it with the passphrase the owner kept outside GitHub, `pg_restore` it into
-  an empty database, compare a few counts, then delete the opened copy (it holds real businesses' data). Then remove this entry.
+- **Fix:** before 2027-01-20 (R2 deletes the last one then), download the copy `dev/fasolya-dev-2026-12-21T0539Z.dump.gpg`,
+  `gpg --decrypt` it with the passphrase the owner kept outside GitHub, `pg_restore` it into an empty local database and compare a few
+  counts. A development copy, never production's: it has the same passphrase and the same steps, and real businesses' data never
+  goes onto a developer's computer (DEVELOPMENT DATABASE RULE). Then remove this entry.
 
 ## Syriac singular counts
 
