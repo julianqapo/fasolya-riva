@@ -4,6 +4,8 @@ The customer app, built exactly as designed in `parked/apple-design/customer.htm
 It runs as a Next.js server on the cloud only (CLAUDE.md section 2, How each app is served) and talks only to the
 cloud: reads straight from Supabase, every write through the customer cloud API (`cloud/functions/customer-api`,
 WHO LOGS A FAILED ACTION). Why: a failed write must be logged for the developer, and the phone may not write that log.
+Every answer carries the security headers (`next.config.ts`; CLAUDE.md section 2, SECURITY HEADERS RULE): no other site may show
+the app inside its own page; the camera (a table's QR code) and the location (near me) work only for the app itself.
 
 **The frame** (`app/customer-shell.tsx`): a white page, never the staff side menu. Why: a customer must never feel they
 opened a tool for staff.

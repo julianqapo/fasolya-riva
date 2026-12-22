@@ -13,6 +13,17 @@ if (existsSync(env)) process.loadEnvFile(env);
 
 const commit = () => { try { return execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim(); } catch { return "local"; } };
 
+// the security headers every answer carries (CLAUDE.md section 2, Deploying on Vercel: SECURITY HEADERS RULE); the same as the
+// other apps', checked by scripts/security-headers.test.ts. The camera reads a table's QR code and the location finds
+// places near you, so both stay allowed for this app itself.
+const SECURITY = [
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=(), payment=(), usb=()" },
+  { key: "Content-Security-Policy", value: "base-uri 'self'; object-src 'none'; frame-ancestors 'none'" },
+];
+
 export default function config(phase: string): NextConfig {
   const dev = phase === PHASE_DEVELOPMENT_SERVER;
   // this build's version, as in the staff app (apps/staff/next.config.ts): given by the release workflow (APP_VERSION),
@@ -27,7 +38,7 @@ export default function config(phase: string): NextConfig {
     env: { NEXT_PUBLIC_APP_VERSION: version },
     // the development copy go.dev.fasolya.com (Vercel's Preview build of the branch dev) is never shown in search: Vercel
     // marks only its own .vercel.app addresses so. Why: its test places would show in Google beside the real ones.
-    headers: async () => process.env.VERCEL_ENV === "preview"
-      ? [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }] : [],
+    headers: async () => [{ source: "/:path*", headers: process.env.VERCEL_ENV === "preview"
+      ? [...SECURITY, { key: "X-Robots-Tag", value: "noindex, nofollow" }] : SECURITY }],
   };
 }
