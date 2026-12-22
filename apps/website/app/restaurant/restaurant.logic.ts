@@ -1,6 +1,6 @@
 // apps/website/app/restaurant/restaurant.logic.ts — fasolya.com for restaurants: which part of the page is shown (Home,
 // Features, Apps, Price), which group of features and which feature is open, the theme-and-language window and the
-// privacy window (opened by fasolya.com/#privacy too), and the Download window (the shop computer's installers, read
+// privacy window (opened by fasolya.com/#privacy too), and the Download window (fasolya.com/#download: the shop computer's installers, read
 // from the public release list only when it opens: download.ts). Apart from that list the website reads and writes
 // nothing (CLAUDE.md section 1: no login, no database); everything it says is in its i18n files, and its two links go to
 // the apps themselves. No JSX, no styles. The features and the price are in
@@ -36,17 +36,17 @@ export function useRestaurantPage() {
   const [featureOpen, setFeatureOpen] = useState(false);   // the phone opens a feature in a sheet
   const [choicesOpen, setChoicesOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
-  // the privacy window has an address of its own, fasolya.com/#privacy (and /en/#privacy, …), so it can be linked to:
-  // Google's Analytics terms ask the site to post what it counts (owner, 2026-12-12)
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  // two windows have an address of their own (and /en/#…), so they can be linked to: #privacy, since Google's Analytics
+  // terms ask the site to post what it counts (owner, 2026-12-12), and #download, which the staff app's Settings opens
   useEffect(() => {
-    const fromAddress = () => setPrivacyOpen(location.hash === "#privacy");
+    const fromAddress = () => { setPrivacyOpen(location.hash === "#privacy"); setDownloadOpen(location.hash === "#download"); };
     fromAddress();
     addEventListener("hashchange", fromAddress);
     return () => removeEventListener("hashchange", fromAddress);
   }, []);
   // the Download window: the list is asked for each time it opens, never on page load, so a visitor who does not open it
   // reaches nobody but the website (the privacy window says so); a newer release is seen without reloading the page
-  const [downloadOpen, setDownloadOpen] = useState(false);
   const [installers, setInstallers] = useState<Installers | null>(null);
   const [downloadProblem, setDownloadProblem] = useState<DownloadProblem | null>(null);
   useEffect(() => {
@@ -65,6 +65,8 @@ export function useRestaurantPage() {
       .finally(() => clearTimeout(late));
     return () => { closed = true; clearTimeout(late); stop.abort(); };
   }, [downloadOpen]);
+  // the address follows the window, so a copied link opens it and a reload after closing does not
+  const clearAddress = () => history.replaceState(null, "", location.pathname + location.search);
   return {
     section, group, feature, featureOpen, choicesOpen, privacyOpen, downloadOpen, installers, downloadProblem,
     show: (s: Section) => setSection(s),
@@ -73,11 +75,10 @@ export function useRestaurantPage() {
     closeFeature: () => setFeatureOpen(false),
     openChoices: () => setChoicesOpen(true),
     closeChoices: () => setChoicesOpen(false),
-    // the address follows the window, so a copied link opens it and a reload after closing does not
     openPrivacy: () => { history.replaceState(null, "", "#privacy"); setPrivacyOpen(true); },
-    openDownload: () => setDownloadOpen(true),
-    closeDownload: () => setDownloadOpen(false),
-    closePrivacy: () => { history.replaceState(null, "", location.pathname + location.search); setPrivacyOpen(false); },
+    openDownload: () => { history.replaceState(null, "", "#download"); setDownloadOpen(true); },
+    closeDownload: () => { clearAddress(); setDownloadOpen(false); },
+    closePrivacy: () => { clearAddress(); setPrivacyOpen(false); },
   };
 }
 export type PageState = ReturnType<typeof useRestaurantPage>;

@@ -103,6 +103,12 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-21, Download moved to fasolya.com's top bar, its window's bullets, and Settings' Download the app (owner): `ui-sweep.js`
+on the website's Home, Price and Download window (the published version 1.0.0's three rows) and on Settings, General, signed in
+as Riva's owner on the local development cloud, at all 13 sizes of section 3, in English and Arabic (dark). Found and fixed: the
+top bar was 67px too wide at 768×1024 in English (then, by eye, its tabs lay over the logo: the sweep does not see that), and the window scrolled on a 390×844 phone. Left as designed: on short phones
+the website's page scrolls under its fixed tab bar. Not checked: light theme, Syriac and Kurdish, a real phone.
+
 2026-12-20, the customer app's place page shows only the place and its menu, compact list rows (owner): `ui-sweep.js` on
 riva-test, signed out, list view, at 360×600, 375×667, 390×844, 430×932, 768×1024, 820×1180, 1024×768, 1180×820, 1280×800,
 1366×600 and 1920×1080 in Arabic dark, and 360×600, 390×844, 768×1024, 1024×768, 1280×800, 1366×600, 1440×900 and 1920×1080 in

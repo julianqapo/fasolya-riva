@@ -6,8 +6,9 @@ import { askedAddress } from "./unknown-address.address.ts";
 import { isUnknownAddress } from "../auth-gate.paths.ts";
 import { BUSINESS_TYPES } from "../../business-types/index.ts";
 
-/** Fasolya's website: it links to each business type's app and to the customer app. */
-export const WEBSITE = "https://fasolya.com";
+/** Fasolya's website: it links to each business type's app and to the customer app, and has the shop PC's installers
+ *  (/#download, from Settings). The development copy opens dev.fasolya.com (NEXT_PUBLIC_WEBSITE_URL, Vercel's Preview value). */
+export const WEBSITE = (process.env.NEXT_PUBLIC_WEBSITE_URL || "https://fasolya.com").replace(/\/+$/, "");
 
 export type UnknownAddressState = { address: string | null; openWebsite: () => void };
 

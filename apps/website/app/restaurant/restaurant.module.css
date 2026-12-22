@@ -31,7 +31,11 @@
 /* an upright tablet: the tabs narrow and Fasolya keeps only its logo, so every tool stays on the screen */
 @media (max-width: 900px) {
   .shell[data-layout="tablet"] .brand > span { display: none; }
-  .shell[data-layout="tablet"] .tabs button { padding: 0 12px; }
+  .shell[data-layout="tablet"] .brand { flex: none; }   /* the logo is never squeezed under the tabs */
+  .shell[data-layout="tablet"] .top { gap: 12px; }
+  .shell[data-layout="tablet"] .tools { gap: 8px; }
+  .shell[data-layout="tablet"] .tabs button { padding: 0 8px; }
+  .shell[data-layout="tablet"] .tabs svg { display: none; }   /* room for Download: the tabs keep their words */
 }
 
 /* the theme-and-language button and the links to the apps: as wide as their words, 34px (36px on touch, with its 48px touch area), never stretched */

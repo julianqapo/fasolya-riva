@@ -8,6 +8,7 @@
 import { STORAGE } from "@fasolya/ui/boot";
 import { DEVICE_LANGUAGES } from "@fasolya/ui/i18n";
 
+// The part after # goes along, so a link to a window (fasolya.com/#download) still opens it in the visitor's language.
 /** Crawlers and link previews, by their own names: never sent to another address. */
 export const BOTS = "bot|crawl|spider|slurp|facebookexternalhit|whatsapp|telegram|preview|lighthouse";
 
@@ -19,5 +20,5 @@ export function firstLanguageScript(site: readonly string[]): string {
     `if(s){l=s}else if(!new RegExp(${JSON.stringify(BOTS)},"i").test(navigator.userAgent||"")){` +
     `var m=${m},n=navigator.languages||[navigator.language||""];` +
     `for(var i=0;i<n.length;i++){var k=m[String(n[i]).toLowerCase().split(/[-_]/)[0]];if(k){l=k;break}}}` +
-    `if(l&&l!=="ar"&&${langs}.indexOf(l)>=0)location.replace("/"+l+"/")}catch(e){}})()`;
+    `if(l&&l!=="ar"&&${langs}.indexOf(l)>=0)location.replace("/"+l+"/"+location.hash)}catch(e){}})()`;
 }

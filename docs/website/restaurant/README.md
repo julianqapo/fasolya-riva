@@ -62,7 +62,7 @@ shows how people find the site in Google; Analytics shows what happens once they
 | Home | The promise (one app for the restaurant), the three facts (first month free, no card, no password), **Start free** and **See the features**; beside it "More than an app" (people at other tables can chat, only the two of them read it, and it is deleted for both as soon as one leaves the table; businesses reach each other, marked "Coming soon"), the two apps in one line each, and "Coming soon": hotels, shops, clinics and more. Why "More than an app": it is the purpose of Fasolya, what no other restaurant app does, so it is said on the first screen, not only deep in Features. On an upright tablet it runs across, the two smaller cards under it; on the phone the two apps card steps aside, since the Apps tab shows them (with it, the page ran 74px under the tab bar on a 390×844 phone). |
 | Features | Four groups (Daily work, Money, Customers, Safety) of at most five features; the chosen group's list beside the open feature (the phone opens a feature in a sheet). Why groups: 18 features in one list do not fit a phone without scrolling (STRICT SCREEN RULES 15). |
 | The apps | `restaurant.fasolya.com` (the owner and staff) and `go.fasolya.com` (customers): who each is for, what it does, and a link to open it; above them, how a restaurant starts in three steps (hidden on the phone, kept in the help). |
-| Price | Free (the shop computer, free forever, with **Download**) beside the subscription (15 USD a month, the first month free, no card), from SUBSCRIPTION RULE in `sql/RULES.md`. |
+| Price | Free (the shop computer, free forever) beside the subscription (15 USD a month, the first month free, no card), from SUBSCRIPTION RULE in `sql/RULES.md`. |
 
 **The features listed** and where each is held: kitchen and printers (PRINT TICKET RULE), working without internet (hybrid
 mode, section 2), table bookings (`booking`), unlimited staff, four languages; exact profit by batch, many currencies
@@ -96,7 +96,7 @@ from anywhere.
 | A feature | Opens it (beside the list; a sheet on the phone). |
 | **Open restaurant.fasolya.com** / **Open go.fasolya.com** | Opens that app. The development copy `dev.fasolya.com` opens the apps' development copies instead (`restaurant.dev.fasolya.com`, `go.dev.fasolya.com`: `LINKS` in `restaurant.logic.ts`, from Vercel's Preview values). Why: a link on the dev copy that opened the live app would sign a tester up as a real restaurant. |
 | Globe | Theme (Light, Dark, Automatic) and language, in a window (the shared `PreferencesBar`), kept in this browser. |
-| **Download** | Under Free on Price: opens the Download window (Download, below). |
+| **Download** | In the top bar, before Start free; on the phone, whose bar has no room, on Home after See the features. Opens the Download window (Download, below). Why there (owner, 2026-12-21): under Free on Price, nobody looking for the app found it. |
 | **Privacy** | Fine print on Home (under Start free; on the phone under the cards): opens the privacy window (Privacy, below). |
 | `?` | The page's help, at the end of the top bar. |
 
@@ -104,9 +104,16 @@ from anywhere.
 
 Where an owner gets the shop computer's program (CLAUDE.md section 2, Installation and pairing). Before it, no page linked to
 the installers: an owner had to be sent the Storage address by hand.
-- **What it shows:** the newest version not withdrawn, one row per system with its size and its own Download (Windows 10 or
+- **What it is for, first (owner, 2026-12-21):** three short bullets: print kitchen tickets, bills and receipts; keep working
+  when the internet is down; and a business that stays on the cloud uses this same app to connect its printers. Why: people
+  must know what they are about to download. Example: a cafe on the cloud thinks the app is only for offline work, and never
+  connects its kitchen printer.
+- **Its own address:** `fasolya.com/#download` (and `/en/#download`, …) opens it, as `#privacy` does; the staff app's
+  Settings, Shop PC, links to it. `fasolya.com/` keeps the `#` part when it sends a visitor to their language's address.
+- **What it shows then:** the newest version not withdrawn, one row per system with its size and its own Download (Windows 10 or
   11, `Fasolya-Setup-<v>.exe`; Linux on most computers, `_amd64.deb`; a Linux mini-PC, `_arm64.deb`), then what comes next
-  (4 GB of memory and a 64 GB SSD; sign in on the page that opens; the owner approves the computer). macOS is not listed:
+  (4 GB of memory and a 64 GB SSD; sign in on the page that opens; the owner approves the computer in Settings; to work
+  offline, Switch to the shop PC). macOS is not listed:
   its `.pkg` is not built yet.
 - **Where it reads it:** `releases.json` in the public `releases` bucket of the cloud's Storage (`download.ts`), the list
   the release workflow writes (shop-pc/installer/README.md, Where a shop downloads the installer). The cloud is
@@ -143,10 +150,10 @@ but the public release list). Words: `i18n/` in en, ar, syr, ku. Help: `restaura
 
 ## Three layouts
 
-- **Large screen:** the top bar (Fasolya and "For restaurants", the parts in a pill, globe, Start free, `?`); each part fits
+- **Large screen:** the top bar (Fasolya and "For restaurants", the parts in a pill, globe, Download, Start free, `?`); each part fits
   the screen: Home's promise beside its two cards, the feature list beside the open feature, the two apps and the two
   prices side by side.
-- **Tablet:** the same, with 48px targets; upright, Fasolya keeps only its logo, and a part too narrow for its two columns
+- **Tablet:** the same, with 48px targets; upright, Fasolya keeps only its logo and the parts only their words, and a part too narrow for its two columns
   (a container query) keeps the list beside a narrower feature, or stacks Home's cards under the promise.
 - **Phone:** a slim row (Fasolya, globe, `?`), the part's large title and its line (on Home the promise's line, "Orders,
   kitchen, stock and exact profit…", never a second copy of the three facts under it: 2026-12-11), the part in one column, and the floating

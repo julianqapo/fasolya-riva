@@ -20,12 +20,14 @@ test("the shared Button and Switch disable themselves on a view-only screen", ()
   assert.match(src("apps/staff/app/staff-shell.tsx"), /syncType === "hybrid"/);
 });
 
+// pc-download only opens the website's Download window, as link-copy only copies: neither changes data. A hybrid business whose
+// shop PC died needs it exactly there, on the view-only cloud address (owner, 2026-12-21).
 test("only the business location, the shop PC's approval, stopping a switch to it, the move back to the cloud and cancelling it, and the owner's new shop PC password stay enabled on a view-only screen", () => {
   const all = ["apps/staff/app/(shared)/settings/settings.sections.tsx"].map(src).join("\n");
   const ok = [...all.matchAll(/viewOnlyOk (?:loading=\{s\.busy\} )?data-help="([^"]+)"/g)].map((m) => m[1]).sort();
   // link-copy changes nothing: it copies the customers' link, which a hybrid owner on the cloud address needs too (owner, 2026-12-06)
   assert.deepEqual(ok, ["city-change", "link-copy", "link-search", "locate", "location-change", "location-save", "pay-change", "pay-online", "pay-save", "pay-setup", "pay-test", "pc-approve", "pc-approve-confirm", "pc-back", "pc-back-confirm",
-    "pc-cancel-move", "pc-move", "pc-move-confirm", "pc-reject", "pos-reset", "pos-reset-save"]);
+    "pc-cancel-move", "pc-download", "pc-move", "pc-move-confirm", "pc-reject", "pos-reset", "pos-reset-save"]);
 });
 
 test("a page's own plain buttons that write read the view-only screen", () => {

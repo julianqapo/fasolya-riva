@@ -87,6 +87,16 @@ export function StartLink({ t, touch }: { t: T; touch?: boolean }) {
   return <a href={LINKS.staff} data-help="start" className={linkClass(true, touch)}><LinkBody>{t("start")}</LinkBody></a>;
 }
 
+/** Opens the Download window: in the top bar, seen from every part (owner, 2026-12-21; it was hidden under Price); on the
+ *  phone, whose bar has no room for it, beside Start free on Home. */
+export function DownloadButton({ t, s, touch }: { t: T; s: PageState; touch?: boolean }) {
+  return (
+    <button type="button" data-help="download" className={linkClass(false, touch)} onClick={s.openDownload}>
+      <Icon icon={Download} size={16} />{t("download")}
+    </button>
+  );
+}
+
 export function Help({ t, rtl }: { t: T; rtl: boolean }) {
   return <HelpButton help={restaurantHelp} t={t} rtl={rtl} className={styles.help} />;
 }
@@ -128,6 +138,7 @@ export function Home({ t, s, touch = false, phone = false }: { t: T; s: PageStat
           <button type="button" className={`${styles.link} ${touch ? styles.touch : ""}`} data-help="see-features" onClick={() => s.show("features")}>
             {t("see_features")}
           </button>
+          {phone && <DownloadButton t={t} s={s} touch={touch} />}
         </div>
         {!phone && <PrivacyLink t={t} s={s} />}
       </section>
@@ -194,12 +205,21 @@ function PrivacyDetail({ t }: { t: T }) {
 const PLATFORM_ICON = { "win32-x64": Monitor, "linux-x64": HardDrive, "linux-arm64": Cpu } as const;
 const megabytes = (bytes: number, lang: Language) => new Intl.NumberFormat(lang === "ku" ? "ckb" : lang, { maximumFractionDigits: 0 }).format(bytes / 1_000_000);
 
-/** The shop computer's installers: one row per system with its link, then what the computer needs and what comes after
+const USE_ICON = [Printer, WifiOff, CloudUpload];
+
+/** What the shop computer app is for, in three short bullets (owner, 2026-12-21: people must know what they are about to
+ *  download; a business that stays on the cloud needs the same app to print), its installers: one row per system with its link, then what the computer needs and what comes after
  *  installing. While the list loads, the rows' shapes; when it cannot be read, why, in its own words (CLEAR ERRORS). */
 function DownloadDetail({ t, lang, s, touch }: { t: T; lang: Language; s: PageState; touch: boolean }) {
   const placeholder = <div className={styles.downloads}>{[0, 1, 2].map((i) => <Skeleton key={i} height={52} radius={12} />)}</div>;
   return (
     <div className={styles.window}>
+      <section>
+        <h3>{t("download.use")}</h3>
+        <ul className={styles.lines}>
+          {USE_ICON.map((icon, i) => <li key={i}><Icon icon={icon} size={16} />{t(`download.use.${i + 1}`)}</li>)}
+        </ul>
+      </section>
       <section>
         <h3>{s.installers ? t("download.version", { version: s.installers.version }) : t("download")}</h3>
         {s.downloadProblem
@@ -220,7 +240,7 @@ function DownloadDetail({ t, lang, s, touch }: { t: T; lang: Language; s: PageSt
       <section>
         <h3>{t("download.needs")}</h3>
         <ul className={styles.lines}>
-          {[1, 2, 3].map((n) => <li key={n}><Icon icon={Check} size={16} />{t(`download.needs.${n}`)}</li>)}
+          {[1, 2, 3, 4].map((n) => <li key={n}><Icon icon={Check} size={16} />{t(`download.needs.${n}`)}</li>)}
         </ul>
       </section>
     </div>
@@ -335,8 +355,8 @@ export function Apps({ t, touch = false }: { t: T; touch?: boolean }) {
   );
 }
 
-/** Free (on the shop computer, with its Download button) beside the subscription (everything, $15 a month, the first month free). */
-export function Price({ t, lang, s, touch = false }: { t: T; lang: Language; s: PageState; touch?: boolean }) {
+/** Free (on the shop computer) beside the subscription (everything, $15 a month, the first month free). */
+export function Price({ t, lang, touch = false }: { t: T; lang: Language; touch?: boolean }) {
   const plan = (kind: "free" | "paid", amount: number, lines: number) => (
     <section className={`${styles.plan} ${kind === "paid" ? styles.paid : ""}`}>
       <header className={styles.planHead}>
@@ -348,14 +368,7 @@ export function Price({ t, lang, s, touch = false }: { t: T; lang: Language; s: 
         {Array.from({ length: lines }, (_, i) => <li key={i}><Icon icon={Check} size={16} />{t(`price.${kind}.${i + 1}`)}</li>)}
       </ul>
       {kind === "free"
-        ? <>
-            <p className={styles.missing}>{t("price.free.missing")}</p>
-            <div className={styles.cardEnd}>
-              <button type="button" data-help="download" className={linkClass(false, touch)} onClick={s.openDownload}>
-                <Icon icon={Download} size={16} />{t("download")}
-              </button>
-            </div>
-          </>
+        ? <p className={styles.missing}>{t("price.free.missing")}</p>
         : <div className={styles.cardEnd}><StartLink t={t} touch={touch} /></div>}
     </section>
   );
@@ -373,7 +386,7 @@ export function Windows({ t, lang, s, sheet = false, touch = false }: { t: T; la
       <Modal help={null} open={s.privacyOpen} onClose={s.closePrivacy} title={t("privacy")} icon={ShieldCheck} context={t("brand")} closeLabel={t("close")}>
         <PrivacyDetail t={t} />
       </Modal>
-      <Modal help={null} open={s.downloadOpen} onClose={s.closeDownload} title={t("download.title")} icon={Download} context={t("section.price")} closeLabel={t("close")}>
+      <Modal help={null} open={s.downloadOpen} onClose={s.closeDownload} title={t("download.title")} icon={Download} context={t("brand")} closeLabel={t("close")}>
         <DownloadDetail t={t} lang={lang} s={s} touch={touch} />
       </Modal>
       {sheet && (
