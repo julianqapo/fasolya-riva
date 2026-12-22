@@ -90,6 +90,16 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **What it changes:** the billing Edge Function (or a second one), possibly a second database role allowed to call
   record_subscription_payment, its attack tests, and the SUBSCRIPTION RULE. Saudi and Canadian cards are not affected.
 
+## Photos are not in the nightly backup (owner, 2026-12-22: not now)
+
+- **Where it stands:** `.github/workflows/backup.yml` copies the database only. The photo files (Supabase Storage: `products`, the
+  dish photos, and `customer-photos`) have no second copy, except a hybrid business's dish photos, which its shop PC keeps too.
+- **Example of what goes wrong:** the `products` files are lost; a restaurant that works on the cloud gets its bills, menu and
+  prices back from the backup, but the owner uploads every dish photo again.
+- **Fix:** copy both buckets every night to the same R2 bucket, encrypted with the same passphrase, and add them to the restore
+  test. It needs a key that may read Storage, in the "backup" environment. Settle first: a deleted customer's photo would stay in
+  the copies until they are deleted after 30 days, as their row already does in the database copies.
+
 ## Syriac singular counts
 
 - **What goes wrong:** most Syriac counted texts write the plural noun for every number (PLURAL RULE,
