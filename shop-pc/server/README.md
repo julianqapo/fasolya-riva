@@ -151,7 +151,7 @@ granted to staff logins.
    a closed bill's dishes are marked printed after 7 am, PRINTED BY 7 AM, 0201), draws one ticket per bill and per printer as a picture (ticket.ts: Arabic words, each dish's
    Arabic name, notes, customer numbers, gifts; as wide as that printer's paper, 80 or 58 mm, PRINTER RULE), as tall as its dishes need
    (drawn a band at a time, so a table's 80 dishes all print; a word wider than the paper, such as a note typed without spaces, goes on on the next line), and sends it as ESC/POS raster blocks of at most 256 rows,
-   which every receipt printer takes (printers.ts: a network printer on port 9100, or a Linux USB device), then marks the
+   which every receipt printer takes (printers.ts: a network printer on port 9100, or a USB printer: /dev/usb/lp0 on Linux, usb-windows.ts on Windows), then marks the
    lines. The time on a ticket is in the business's own time zone (`zone.ts`: this PC's copy of the
    business, else the cloud), never the computer's setting: a mini-PC set to US time printed 09:05 on an order sent at 20:05.
    Each printer has 10 seconds for each piece of a ticket (a USB device is written without blocking: a printer out of paper
@@ -166,7 +166,7 @@ granted to staff logins.
    number by its port, `usb:0416:5011-1-1.3`, always, so a second identical one changes nothing), never by its address: the
    number is checked at the address before every ticket, and a printer that moved is looked for on the whole network again, at
    most every 30 seconds. The Printers page (a staff member still active; Print test needs `manage_printers`) asks this PC which printers it reaches (`GET
-   /printers/v1/found`: its own networks scanned on port 9100, /dev/usb/lp0-9 on Linux, with the brand and model a printer
+   /printers/v1/found`: its own networks scanned on port 9100, /dev/usb/lp0-9 on Linux, Windows' own list of USB printers there, with the brand and model a printer
    tells) and makes one print its name in big letters (`POST /printers/v1/test` with `id`, `name`, `text`, `paper_mm`;
    PRINTER_NOT_REACHED, 502, when it does not take it). The bills printer (sql/RULES.md: BILL PRINT RULE, 0241) is
    worked in the same round: list_bill_prints (list_bill_prints_cloud in cloud mode) gives the bills asked for and the
@@ -544,7 +544,9 @@ database and checks that a new, an emptied and a print-only PC's errors reach th
 
    (Online orders: built 2026-11-30; product photos, push on the tablets, "Ask for the bill" and the cancelled-after-
    approval cards: built 2026-12-01, above.)
-2. (Printing is built, 2026-12-01: print.ts, ticket.ts, printers.ts. USB on Windows and macOS later.)
+2. (Printing is built, 2026-12-01: print.ts, ticket.ts, printers.ts. USB on Windows: 2026-12-22, usb-windows.ts and usb-windows.ps1, a small
+   PowerShell program started once per ticket, tried on a real Windows on every change by .github/workflows/windows-printing.yml,
+   not yet with a real printer. USB on macOS later.)
 3. (Sync is built, 2026-12-01: the stale-queue alert, the error log's own path to the cloud, the move
    back to the cloud, the UNSENT CHANGES screen and TRYING HYBRID AGAIN, above.)
 4. (Cloud mode with a shop PC is built, 2026-12-01: proxy.ts, below.)

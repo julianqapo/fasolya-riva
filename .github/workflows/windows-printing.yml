@@ -1,0 +1,23 @@
+# .github/workflows/windows-printing.yml — tries the shop PC's USB printing on a real Windows (owner, 2026-12-22), whenever its files
+# change, on any branch. Why its own: every other check runs on Linux, where the Windows sender (usb-windows.ps1) cannot run,
+# so a mistake in it would first be seen in a shop whose kitchen prints nothing. It needs no database or secret.
+name: Windows printing
+on:
+  push:
+    paths:
+      - "shop-pc/server/src/printing/**"
+      - ".github/workflows/windows-printing.yml"
+permissions:
+  contents: read
+jobs:
+  usb:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node --test --test-reporter=spec shop-pc/server/src/printing/usb-windows.test.ts
