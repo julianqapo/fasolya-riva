@@ -7,16 +7,26 @@
 # Which database: the one in BACKUP_DB_URL, production's since 2026-12-22 (its Session pooler address, port 5432: GitHub cannot
 # reach the direct one, IPv6 only). Before that it was the development database, so the job was proven before real data
 # depended on it. BACKUP_NAME is its folder in the bucket.
-# Restore: download the file from R2, `gpg --decrypt` it with the passphrase, then `pg_restore` into an empty database.
+# Restore: download the file from R2, `gpg --decrypt` it with the passphrase, build the database from the migrations, then
+# `pg_restore --data-only` the rows. Never the whole copy: it holds no owners and no rights (scripts/restore-test.sh says why).
+# Restore test: by hand, `gh workflow run backup.yml --ref dev -f restore_test=dev`: the newest copy of that folder is opened with
+# RESTORE_PASSPHRASE and its rows loaded into a throwaway database on GitHub's machine. Why a second secret, typed again from
+# where the owner keeps the phrase: testing with BACKUP_PASSPHRASE would pass while the kept one has a typing mistake.
 # Secrets, in the "backup" environment: BACKUP_DB_URL (the database to copy: production's, since 2026-12-22),
 # BACKUP_PASSPHRASE, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY; variables R2_ACCOUNT_ID, R2_BUCKET (fasolya-backups) and
-# BACKUP_NAME ("production": the folder in the bucket; "dev" until 2026-12-22).
+# BACKUP_NAME ("production": the folder in the bucket; "dev" until 2026-12-22). For the restore test only: RESTORE_PASSPHRASE.
 name: Backup
 
 on:
   schedule:
     - cron: "17 0 * * *"   # 00:17 UTC = 03:17 in Iraq, when the restaurants are closed (GitHub may start it a little late)
-  workflow_dispatch: {}   # a copy now, by hand
+  workflow_dispatch:   # by hand: a copy now, or the restore test
+    inputs:
+      restore_test:
+        description: "no: make a copy now. dev or production: try to bring back that folder's newest copy"
+        type: choice
+        options: ["no", dev, production]
+        default: "no"
 
 concurrency:
   group: backup
@@ -27,6 +37,7 @@ permissions:
 
 jobs:
   backup:
+    if: ${{ (inputs.restore_test || 'no') == 'no' }}   # every night there is no input: a copy
     runs-on: ubuntu-24.04
     environment: backup
     steps:
@@ -64,3 +75,40 @@ jobs:
           # the values go in as psql variables read from stdin (psql does not fill variables into -c), quoted by psql itself
           /usr/lib/postgresql/17/bin/psql "$BACKUP_DB_URL" -X -q -v ON_ERROR_STOP=1 -v name="$BACKUP_NAME" -v file="$file" -v size="$size" \
             <<< "SELECT public.admin_record_backup(:'name', :'file', :'size'::bigint);"
+
+  restore-test:
+    if: ${{ (inputs.restore_test || 'no') != 'no' }}
+    runs-on: ubuntu-24.04
+    environment: backup
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "54329"
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: PostgreSQL 17, the same as dev-database.yml's throwaway one
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-17
+          sudo pg_dropcluster --stop 17 main || true
+          sudo pg_createcluster 17 test -p 54329 -- --auth=trust
+          sudo pg_ctlcluster 17 test start
+      - name: An empty Fasolya database, from the migrations
+        run: sql_test/run.sh cloud > "$RUNNER_TEMP/build.log" 2>&1 || { tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
+      - name: The newest copy from R2, opened with the kept phrase and loaded
+        env:
+          RESTORE_PASSPHRASE: ${{ secrets.RESTORE_PASSPHRASE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2: https://${{ vars.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          FOLDER: s3://${{ vars.R2_BUCKET }}/${{ inputs.restore_test }}/
+          PG_RESTORE: /usr/lib/postgresql/17/bin/pg_restore
+        run: |
+          set -euo pipefail
+          file=$(aws s3 ls "$FOLDER" --endpoint-url "$R2" | awk '{print $4}' | sort | tail -1)   # the names sort by date
+          [ -n "$file" ] || { echo "::error::no copy in $FOLDER"; exit 1; }
+          echo "Trying $file"
+          aws s3 cp "$FOLDER$file" "$RUNNER_TEMP/$file" --endpoint-url "$R2" --only-show-errors
+          scripts/restore-test.sh "$RUNNER_TEMP/$file"

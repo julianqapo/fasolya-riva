@@ -96,10 +96,11 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   arrived 2026-12-22, run by hand). Nobody has opened a copy yet.
 - **Example of what goes wrong if forgotten:** the passphrase the owner kept has a typing mistake; it is found out on the day
   Riva's bills must be brought back, and no copy can ever be opened.
-- **Fix:** before 2027-01-20 (R2 deletes the last one then), download the copy `dev/fasolya-dev-2026-12-21T0539Z.dump.gpg`,
-  `gpg --decrypt` it with the passphrase the owner kept outside GitHub, `pg_restore` it into an empty local database and compare a few
-  counts. A development copy, never production's: it has the same passphrase and the same steps, and real businesses' data never
-  goes onto a developer's computer (DEVELOPMENT DATABASE RULE). Then remove this entry.
+- **Fix:** the test is built (backup.yml, `restore_test`; `scripts/restore-test.sh`). The owner types the kept phrase, from where they
+  keep it, into `gh secret set RESTORE_PASSPHRASE --env backup`; then `gh workflow run backup.yml --ref dev -f restore_test=dev`
+  opens the newest development copy on GitHub's machine and loads every row into a throwaway database. The development copies are
+  deleted by 2027-01-20; after that, `production`. Never on a developer's computer with production's copy (DEVELOPMENT DATABASE
+  RULE). When it passed, delete the secret RESTORE_PASSPHRASE and remove this entry.
 
 ## Syriac singular counts
 
