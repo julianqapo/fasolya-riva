@@ -166,7 +166,7 @@ granted to staff logins.
    number by its port, `usb:0416:5011-1-1.3`, always, so a second identical one changes nothing), never by its address: the
    number is checked at the address before every ticket, and a printer that moved is looked for on the whole network again, at
    most every 30 seconds. The Printers page (a staff member still active; Print test needs `manage_printers`) asks this PC which printers it reaches (`GET
-   /printers/v1/found`: its own networks scanned on port 9100, /dev/usb/lp0-9 on Linux, Windows' own list of USB printers there, with the brand and model a printer
+   /printers/v1/found`: its own networks scanned on port 9100, /dev/usb/lp0-9 on Linux, Windows' own answer there, with the brand and model a printer
    tells) and makes one print its name in big letters (`POST /printers/v1/test` with `id`, `name`, `text`, `paper_mm`;
    PRINTER_NOT_REACHED, 502, when it does not take it). The bills printer (sql/RULES.md: BILL PRINT RULE, 0241) is
    worked in the same round: list_bill_prints (list_bill_prints_cloud in cloud mode) gives the bills asked for and the
@@ -544,8 +544,8 @@ database and checks that a new, an emptied and a print-only PC's errors reach th
 
    (Online orders: built 2026-11-30; product photos, push on the tablets, "Ask for the bill" and the cancelled-after-
    approval cards: built 2026-12-01, above.)
-2. (Printing is built, 2026-12-01: print.ts, ticket.ts, printers.ts. USB on Windows: 2026-12-22, usb-windows.ts and usb-windows.ps1, a small
-   PowerShell program started once per ticket, tried on a real Windows on every change by .github/workflows/windows-printing.yml,
+2. (Printing is built, 2026-12-01: print.ts, ticket.ts, printers.ts. USB on Windows: 2026-12-22, usb-windows.ts and usb-windows.cs, a small
+   helper the PC compiles once with Windows' own compiler and starts for each ticket, tried on a real Windows on every change by .github/workflows/windows-printing.yml,
    not yet with a real printer. USB on macOS later.)
 3. (Sync is built, 2026-12-01: the stale-queue alert, the error log's own path to the cloud, the move
    back to the cloud, the UNSENT CHANGES screen and TRYING HYBRID AGAIN, above.)

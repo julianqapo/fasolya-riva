@@ -1,11 +1,17 @@
 // shop-pc/server/src/printing/usb-windows.ts — the USB receipt printers of a Windows shop PC (CLAUDE.md section 2, Which printers;
 // sql/RULES.md PRINTER RULE; owner, 2026-12-22): which ones are plugged in, and sending one of them a ticket. printers.ts uses
 // it on Windows as it uses /dev/usb/lp0 on Linux.
-//   - Found in Windows' own list of USB printers (the registry): every printer Windows runs with its own USB printer driver
-//     (usbprint.sys), which it starts by itself for any standard USB printer; the maker's driver is not needed.
-//   - Sent straight to that driver by usb-windows.ps1 (which says why not through Windows' print queue).
+//   - Found by asking Windows (usb-windows.cs) for the printers it runs with its own USB printer driver (usbprint.sys), which
+//     it starts by itself for any standard USB printer; the maker's driver is not needed.
+//   - Sent straight to that driver by the same helper (which says why not through Windows' print queue).
+//   - The helper is compiled once, the first time it is needed, by the compiler every Windows 10 and 11 has, into the program's
+//     data folder (SYSTEM and administrators only). Why not through PowerShell: it took 2 to 6 seconds for every ticket.
 // shortcut: a printer that shows itself to Windows as a serial (COM) port, or only through its maker's own driver, is not found.
 import { execFile, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rename, rm } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** A USB printer plugged into this Windows PC: its hardware id, its model when Windows knows it, where it is, its device path. */
@@ -29,22 +35,12 @@ export function readRegistry(text: string): Map<string, Map<string, string>> {
   return out;
 }
 
-/** The device paths of one class that are plugged in now. Windows keeps every device it ever saw in this list; the ones here now
- *  have "Linked" 1 under them. */
-export function pluggedIn(classes: string): string[] {
-  const keys = readRegistry(classes);
-  return [...keys].flatMap(([key, values]) => {
-    const path = values.get("symboliclink");
-    return path?.startsWith("\\\\?\\") && Number(keys.get(`${key}\\control`)?.get("linked")) === 1 ? [path] : [];
-  });
-}
-
-/** The USB printers plugged in, from three registry lists: the printer class, the USB devices and the names of what they print
+/** The USB printers plugged in, from their device paths and two registry lists: the USB devices and the names of what they print
  *  with. A printer with no serial number has the USB port in its id, as on Linux (printers.ts: usbPrinters). Windows writes that
  *  port in the serial number's place, always with a "&"; a printer that is one part of a bigger device ("mi_00") too. */
-export function readUsbPrinters(classes: string, devices: string, names: string): WindowsUsbPrinter[] {
+export function readUsbPrinters(paths: string[], devices: string, names: string): WindowsUsbPrinter[] {
   const usb = readRegistry(devices), named = [...readRegistry(names).values()];
-  return pluggedIn(classes).flatMap((device) => {
+  return paths.flatMap((device) => {
     const m = /^\\\\\?\\usb#(vid_([0-9a-f]{4})&pid_([0-9a-f]{4})[^#]*)#([^#]+)#/i.exec(device);
     if (!m) return [];
     const [, kind, maker, product, own] = m;
@@ -60,16 +56,51 @@ export function readUsbPrinters(classes: string, devices: string, names: string)
   });
 }
 
-/** One registry list as text; empty when Windows has none (no USB printer was ever plugged in). */
-export const readList = (key: string) => new Promise<string>((resolve) => {
+/** One registry list as text; empty when Windows has none: the printer is then shown without its model. */
+const readList = (key: string) => new Promise<string>((resolve) => {
   execFile("reg.exe", ["query", `${SYSTEM}\\${key}`, "/s"], { timeout: 10_000, windowsHide: true, maxBuffer: 32 * 1024 * 1024 },
     (e, out) => resolve(e ? "" : out));
 });
 
-export async function windowsUsbPrinters(): Promise<WindowsUsbPrinter[]> {
-  const classes = await readList(`Control\\DeviceClasses\\${USB_PRINTERS}`);
-  if (!pluggedIn(classes).length) return [];
-  return readUsbPrinters(classes, ...await Promise.all([readList("Enum\\USB"), readList("Enum\\USBPRINT")]));
+const run = (cmd: string, args: string[]) => new Promise<string>((resolve, reject) => {
+  execFile(cmd, args, { timeout: 60_000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
+    (e, out, err) => (e ? reject(new Error(`${e.message} ${out} ${err}`.replace(/\s+/g, " ").trim().slice(0, 500))) : resolve(out)));
+});
+
+/** The Windows shop PC's USB printers; `dir` is where the helper is kept. */
+export function createWindowsUsb(dir: string) {
+  let made: Promise<string> | null = null;
+  /** The helper's path. Its name carries its source's fingerprint, so an update that changes it makes a new one; it gets that name
+   *  only once it is whole, so a PC switched off halfway makes it again. */
+  async function make(): Promise<string> {
+    const source = fileURLToPath(new URL("usb-windows.cs", import.meta.url));
+    const exe = join(dir, `usb-${createHash("sha256").update(await readFile(source)).digest("hex").slice(0, 16)}.exe`);
+    if (existsSync(exe)) return exe;
+    await mkdir(dir, { recursive: true });
+    const half = join(dir, `making-${process.pid}.exe`);
+    try {
+      await run(join(process.env.SystemRoot ?? "C:\\Windows", "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe"), ["/nologo", "/target:exe", "/platform:x64", `/out:${half}`, source]);
+      await rename(half, exe);
+    } finally { await rm(half, { force: true }).catch(() => undefined); }
+    return exe;
+  }
+  // one that could not be made, or was deleted since (a virus scanner), is made again the next time
+  const helper = async () => {
+    const exe = await (made ??= make().catch((e) => { made = null; throw e; }));
+    if (existsSync(exe)) return exe;
+    return made = make().catch((e) => { made = null; throw e; });
+  };
+  /** The device paths of a class plugged in now. */
+  const plugged = async (kind: string) => (await run(await helper(), ["list", kind])).split(/\r?\n/).filter(Boolean);
+  return {
+    plugged,
+    async printers(): Promise<WindowsUsbPrinter[]> {
+      const paths = await plugged(USB_PRINTERS);
+      return paths.length ? readUsbPrinters(paths, ...await Promise.all([readList("Enum\\USB"), readList("Enum\\USBPRINT")])) : [];
+    },
+    /** Sends the bytes to the printer at that device path; it has `ms` for each piece. */
+    write: async (device: string, bytes: Buffer, ms: number) => send(await helper(), device, bytes, ms),
+  };
 }
 
 const WHY: Record<number, string> = { 2: "the printer did not take the ticket (paper out, off or its cover open)", 3: "the printer is out of paper",
@@ -77,11 +108,10 @@ const WHY: Record<number, string> = { 2: "the printer did not take the ticket (p
 /** How long the sender may be silent beyond the printer's own time: Windows starting it on a slow, busy PC. */
 const START_MS = 30_000;
 
-/** Sends the bytes to the printer at that device path; it has `ms` for each piece. Resolves only once it took them all. */
-export function writeWindowsUsb(device: string, bytes: Buffer, ms: number): Promise<void> {
+/** One ticket through the helper. Resolves only once the printer took it all. */
+function send(exe: string, device: string, bytes: Buffer, ms: number): Promise<void> {
   return new Promise((resolve, reject) => {
-    const p = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", fileURLToPath(new URL("usb-windows.ps1", import.meta.url))],
-      { windowsHide: true, env: { ...process.env, FASOLYA_USB_DEVICE: device, FASOLYA_USB_MS: String(ms) } });
+    const p = spawn(exe, ["send", device, String(ms)], { windowsHide: true });
     let said = "", late: NodeJS.Timeout;
     const alive = () => { clearTimeout(late); late = setTimeout(() => { p.kill(); reject(new Error(WHY[2])); }, ms + START_MS); };
     alive();

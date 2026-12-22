@@ -1,15 +1,14 @@
-# shop-pc/server/src/printing/usb-windows.ps1 - sends one ticket to a USB printer on a Windows shop PC (usb-windows.ts starts it,
-# once per ticket). The ticket comes on standard input; FASOLYA_USB_DEVICE is the printer's Windows device path and
-# FASOLYA_USB_MS how long the printer has for each piece.
-# It writes to Windows' own USB printer driver (usbprint.sys), never to the print queue. Why: the queue says "accepted" for a
-# printer that is out of paper, and the ticket would be marked printed though it never came out.
-# Why a program of its own and not Node: Node cannot give up a write to a device, and a printer that takes nothing would hold
-# one of its few file workers forever. Here every wait has an end, and ending this program cancels whatever is left.
-# Answers with its exit code: 0 the printer took it all, 2 it stopped taking it, 3 it says it is out of paper, 4 it could not be
-# opened, anything else a failure nobody foresaw. A dot is written for each piece taken, so the caller sees it is alive.
-# Plain ASCII and C# 5 only: the PowerShell that comes with Windows reads and compiles nothing newer.
-$ErrorActionPreference = 'Stop'
-Add-Type -TypeDefinition @'
+// shop-pc/server/src/printing/usb-windows.cs - the small helper that reaches the USB printers of a Windows shop PC. usb-windows.ts
+// compiles it once with the compiler that comes with Windows, then starts it for each look and each ticket:
+//   list <class>         writes the device path of every device of that class plugged in now, one a line
+//   send <device> <ms>   sends the ticket on its standard input to that printer, which has <ms> for each piece
+// It writes to Windows' own USB printer driver (usbprint.sys), never to the print queue. Why: the queue says "accepted" for a
+// printer that is out of paper, and the ticket would be marked printed though it never came out.
+// Why a program of its own and not Node: Node cannot give up a write to a device, and a printer that takes nothing would hold
+// one of its few file workers forever. Here every wait has an end, and ending this program cancels whatever is left.
+// Exit code of send: 0 the printer took it all, 2 it stopped taking it, 3 it says it is out of paper, 4 it could not be opened;
+// anything else is a failure nobody foresaw. A dot is written for each piece taken, so the caller sees it is alive.
+// Plain ASCII and C# 5 only: Windows' own compiler knows nothing newer.
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -24,6 +23,11 @@ public static class FasolyaUsb {
   static extern bool GetOverlappedResult(IntPtr file, IntPtr overlapped, out int done, bool wait);
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
   static extern IntPtr CreateEventW(IntPtr security, bool manual, bool initial, string name);
+  // the devices of a class that are here now (cfgmgr32.h); 0 as the last input asks for those only
+  [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+  static extern int CM_Get_Device_Interface_List_SizeW(out int length, ref Guid kind, string device, int flags);
+  [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+  static extern int CM_Get_Device_Interface_ListW(ref Guid kind, string device, [Out] char[] list, int length, int flags);
   [DllImport("kernel32.dll")] static extern bool ResetEvent(IntPtr e);
   [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr e, uint ms);
 
@@ -45,7 +49,22 @@ public static class FasolyaUsb {
     return GetOverlappedResult(file, over, out done, false) ? done : -1;
   }
 
-  public static int Send(string device, byte[] ticket, uint ms) {
+  // one plugged in between the two questions makes the list too small (26): asked again
+  static int List(Guid kind) {
+    for (int i = 0; i < 5; i++) {
+      int length, no = CM_Get_Device_Interface_List_SizeW(out length, ref kind, null, 0);
+      if (no != 0) { Console.Error.Write("Windows answer " + no); return 5; }
+      char[] list = new char[length];
+      no = CM_Get_Device_Interface_ListW(ref kind, null, list, length, 0);
+      if (no == 26) continue;
+      if (no != 0) { Console.Error.Write("Windows answer " + no); return 5; }
+      foreach (string path in new string(list).Split('\0')) if (path != "") Console.Out.WriteLine(path);
+      return 0;
+    }
+    return 5;
+  }
+
+  static int Send(string device, byte[] ticket, uint ms) {
     file = CreateFileW(device, GENERIC_READ_WRITE, SHARE_ALL, IntPtr.Zero, OPEN_EXISTING, OVERLAPPED, IntPtr.Zero);
     if (file == new IntPtr(-1)) { Console.Error.Write("Windows error " + Marshal.GetLastWin32Error()); return 4; }
     wait = CreateEventW(IntPtr.Zero, true, false, null);
@@ -71,10 +90,16 @@ public static class FasolyaUsb {
     }
     return 0;
   }
+
+  public static void Main(string[] args) {
+    int code;
+    if (args[0] == "list") code = List(new Guid(args[1]));
+    else {
+      MemoryStream ticket = new MemoryStream();
+      Console.OpenStandardInput().CopyTo(ticket);
+      code = Send(args[1], ticket.ToArray(), uint.Parse(args[2]));
+    }
+    Console.Out.Flush();
+    Environment.Exit(code);   // at once: a piece the printer never took must not hold this program open
+  }
 }
-'@
-$ticket = New-Object System.IO.MemoryStream
-[Console]::OpenStandardInput().CopyTo($ticket)
-# ended at once, not "exit": a piece the printer never took must not hold this program open
-$code = [FasolyaUsb]::Send($env:FASOLYA_USB_DEVICE, $ticket.ToArray(), [uint32]$env:FASOLYA_USB_MS)
-[Environment]::Exit($code)

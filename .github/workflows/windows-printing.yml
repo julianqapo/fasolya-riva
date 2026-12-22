@@ -1,5 +1,5 @@
 # .github/workflows/windows-printing.yml — tries the shop PC's USB printing on a real Windows (owner, 2026-12-22), whenever its files
-# change, on any branch. Why its own: every other check runs on Linux, where the Windows sender (usb-windows.ps1) cannot run,
+# change, on any branch. Why its own: every other check runs on Linux, where the Windows sender (usb-windows.cs) cannot run,
 # so a mistake in it would first be seen in a shop whose kitchen prints nothing. It needs no database or secret.
 name: Windows printing
 on:
@@ -21,18 +21,3 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: node --test --test-reporter=spec shop-pc/server/src/printing/usb-windows.test.ts
-      - if: always()
-        shell: powershell
-        run: |
-          $k = 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceClasses\{53f56307-b6bf-11d0-94f2-00a0c91efb8b}'
-          reg.exe query $k /s | Select-Object -First 40
-          "exit $LASTEXITCODE"
-          reg.exe query 'HKLM\SYSTEM\CurrentControlSet\Enum\USB' /s | Select-Object -First 15
-          function T($n, $b) { foreach ($i in 1..3) { "$n $([int](Measure-Command $b).TotalMilliseconds) ms" } }
-          T 'bare' { powershell.exe -NoProfile -NonInteractive -Command "exit" }
-          $src = (Get-Content -Raw shop-pc/server/src/printing/usb-windows.ps1) -replace "(?s)^.*?@'\r?\n(.*?)\r?\n'@.*$", '$1'
-          Add-Type -TypeDefinition $src -OutputAssembly "$env:TEMP\f.dll"
-          Add-Type -TypeDefinition ($src -replace 'public static int Send', 'public static void Main() {} public static int Send') -OutputAssembly "$env:TEMP\f.exe" -OutputType ConsoleApplication
-          T 'dll' { powershell.exe -NoProfile -NonInteractive -Command "Add-Type -Path $env:TEMP\f.dll; exit" }
-          T 'exe' { & "$env:TEMP\f.exe" }
-          Get-ChildItem "$env:windir\Microsoft.NET\Framework64\v4*\csc.exe" | ForEach-Object FullName
