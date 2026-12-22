@@ -42,8 +42,8 @@ jobs:
       PGPORT: "54329"
       PGUSER: postgres
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: "24", cache: npm }
       - run: npm ci
       # the same PostgreSQL and pgTAP as the Release workflow, on the port sql_test/ uses (a throwaway database on this machine)
