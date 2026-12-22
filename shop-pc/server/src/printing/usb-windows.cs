@@ -1,6 +1,7 @@
 // shop-pc/server/src/printing/usb-windows.cs - the small helper that reaches the USB printers of a Windows shop PC. usb-windows.ts
 // compiles it once with the compiler that comes with Windows, then starts it for each look and each ticket:
-//   list <class>         writes the device path of every device of that class plugged in now, one a line
+//   list <class>         writes the device path of every device of that class plugged in now, one a line, and after a tab where
+//                        it is plugged in (Windows' location path, the same after every restart; empty when it has none)
 //   send <device> <ms>   sends the ticket on its standard input to that printer, which has <ms> for each piece
 // It writes to Windows' own USB printer driver (usbprint.sys), never to the print queue. Why: the queue says "accepted" for a
 // printer that is out of paper, and the ticket would be marked printed though it never came out.
@@ -28,6 +29,13 @@ public static class FasolyaUsb {
   static extern int CM_Get_Device_Interface_List_SizeW(out int length, ref Guid kind, string device, int flags);
   [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
   static extern int CM_Get_Device_Interface_ListW(ref Guid kind, string device, [Out] char[] list, int length, int flags);
+  [StructLayout(LayoutKind.Sequential)] struct Key { public Guid kind; public int id; }
+  [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+  static extern int CM_Get_Device_Interface_PropertyW(string path, ref Key key, out uint type, IntPtr value, ref int size, int flags);
+  [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+  static extern int CM_Locate_DevNodeW(out uint device, string id, int flags);
+  [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+  static extern int CM_Get_DevNode_PropertyW(uint device, ref Key key, out uint type, IntPtr value, ref int size, int flags);
   [DllImport("kernel32.dll")] static extern bool ResetEvent(IntPtr e);
   [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr e, uint ms);
 
@@ -49,6 +57,23 @@ public static class FasolyaUsb {
     return GetOverlappedResult(file, over, out done, false) ? done : -1;
   }
 
+  // where the device behind this path is plugged in: "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(3)"; empty when Windows does not say
+  static string Where(string path) {
+    Key instance = new Key { kind = new Guid("78c34fc8-104a-4aca-9ea4-524d52996e57"), id = 256 };   // DEVPKEY_Device_InstanceId
+    Key places = new Key { kind = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), id = 37 };      // DEVPKEY_Device_LocationPaths
+    const int MOST = 8192;
+    IntPtr value = Marshal.AllocHGlobal(MOST);
+    try {
+      uint type, device;
+      int size = MOST;
+      if (CM_Get_Device_Interface_PropertyW(path, ref instance, out type, value, ref size, 0) != 0) return "";
+      if (CM_Locate_DevNodeW(out device, Marshal.PtrToStringUni(value), 0) != 0) return "";
+      size = MOST;
+      if (CM_Get_DevNode_PropertyW(device, ref places, out type, value, ref size, 0) != 0 || size < 2) return "";
+      return Marshal.PtrToStringUni(value);   // the first of the list
+    } finally { Marshal.FreeHGlobal(value); }
+  }
+
   // one plugged in between the two questions makes the list too small (26): asked again
   static int List(Guid kind) {
     for (int i = 0; i < 5; i++) {
@@ -58,7 +83,7 @@ public static class FasolyaUsb {
       no = CM_Get_Device_Interface_ListW(ref kind, null, list, length, 0);
       if (no == 26) continue;
       if (no != 0) { Console.Error.Write("Windows answer " + no); return 5; }
-      foreach (string path in new string(list).Split('\0')) if (path != "") Console.Out.WriteLine(path);
+      foreach (string path in new string(list).Split('\0')) if (path != "") Console.Out.WriteLine(path + "\t" + Where(path));
       return 0;
     }
     return 5;

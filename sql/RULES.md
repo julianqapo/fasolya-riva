@@ -6546,7 +6546,8 @@ A shop's printers are set up once, on the Printers page, with nothing to set on 
     second identical one never touches it (2026-12-03: only a pair had the port in its number; the bar's new printer stopped
     the kitchen's), and moved to another port it is set up again. Two whose maker gave both the same serial number: the first
     is named again when the second arrives. USB on a Linux PC and, since 2026-12-22 (owner), a Windows PC; on macOS later. On
-    Windows, a USB printer that shows itself as a serial (COM) port, or only through its maker's own driver, is not found.
+    Windows, a USB printer that shows itself as a serial (COM) port, or only through its maker's own driver, is not found; and of two with the same serial number Windows gives it to whichever it
+    meets first, so while both are plugged in both go by their USB port, never by that number.
   (Replaced, 0208: menu_printer.printer_name held the printer's IP address, which had to be fixed on the router; printers the
   scan missed and the paper's width were settings on the shop PC, FASOLYA_PRINTERS and FASOLYA_PRINT_WIDTH.)
 #############################################################################

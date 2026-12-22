@@ -10,12 +10,15 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, rm } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { failed } from "../tablets/guard.ts";
+import { renameWhenFree } from "../updates/releases.ts";
 
-/** A USB printer plugged into this Windows PC: its hardware id, its model when Windows knows it, where it is, its device path. */
-export type WindowsUsbPrinter = { id: string; connection: "usb"; model: string | null; place: string; device: string };
+/** A USB printer plugged into this Windows PC: its hardware id, its model when Windows knows it, where it is, its device path;
+ *  `also` is its id by the USB port, for one that is not known by it now. */
+export type WindowsUsbPrinter = { id: string; also: string; connection: "usb"; model: string | null; place: string; device: string };
 
 const SYSTEM = "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet";
 /** Windows' class of USB printers (GUID_DEVINTERFACE_USBPRINT). */
@@ -35,24 +38,37 @@ export function readRegistry(text: string): Map<string, Map<string, string>> {
   return out;
 }
 
-/** The USB printers plugged in, from their device paths and two registry lists: the USB devices and the names of what they print
- *  with. A printer with no serial number has the USB port in its id, as on Linux (printers.ts: usbPrinters). Windows writes that
- *  port in the serial number's place, always with a "&"; a printer that is one part of a bigger device ("mi_00") too. */
-export function readUsbPrinters(paths: string[], devices: string, names: string): WindowsUsbPrinter[] {
+/** A device plugged in now: its device path, and where it is plugged in ("PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(3)"; "" when unknown). */
+export type Plugged = { device: string; where: string };
+
+/** The USB printers plugged in, from what the helper lists and two registry lists: the USB devices and the names of what they print
+ *  with. A printer with no serial number has the USB port in its id, as on Linux (printers.ts: usbPrinters); Windows then writes
+ *  something of its own, always with a "&", in the serial number's place (also for one that is a part of a bigger device, "mi_00").
+ *  Two of one model, one with a serial number and one without, both go by their port. Why: when a maker gave both the same number,
+ *  Windows leaves it to whichever it meets first. Example: after a restart the bar's printer got the number saved as "Kitchen",
+ *  and the grills printed at the bar. `also` finds one of the two again when the other is off and it has the number alone. */
+export function readUsbPrinters(plugged: Plugged[], devices: string, names: string): WindowsUsbPrinter[] {
   const usb = readRegistry(devices), named = [...readRegistry(names).values()];
-  return paths.flatMap((device) => {
+  const found = plugged.flatMap(({ device, where }) => {
     const m = /^\\\\\?\\usb#(vid_([0-9a-f]{4})&pid_([0-9a-f]{4})[^#]*)#([^#]+)#/i.exec(device);
     if (!m) return [];
     const [, kind, maker, product, own] = m;
-    const place = own.replace(/&/g, "-").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 60);
-    if (!place) return [];
+    const text = own.replace(/&/g, "-").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 60);
+    if (!text) return [];
+    // the numbers of the way to the port, "0.1400.0.3"; the end counts most, so a long one loses its start
+    const port = [...where.matchAll(/\(([A-Za-z0-9_]+)\)/g)].map((x) => x[1]).join(".").slice(-60);
     // the printer's name is kept with its printing half; both halves carry the same "container"
     const container = usb.get(`${SYSTEM}\\enum\\usb\\${kind}\\${own}`.toLowerCase())?.get("containerid")?.toLowerCase();
     const half = container && !/^\{0{8}-/.test(container) ? named.find((v) => v.get("containerid")?.toLowerCase() === container) : undefined;
     // "@oem12.inf,%name%;EPSON TM-T20II": the words are after the last ";"
     const words = (half?.get("friendlyname") || half?.get("devicedesc") || "").split(";").pop()!;
-    return [{ id: `usb:${maker}:${product}`.toLowerCase() + (own.includes("&") ? "-" : ":") + place, connection: "usb" as const,
-      model: words.replace(/[^\x20-\x7e]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60).trim() || null, place, device }];
+    return [{ kind: `usb:${maker}:${product}`.toLowerCase(), serial: own.includes("&") ? null : text, port, text, device,
+      model: words.replace(/[^\x20-\x7e]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60).trim() || null }];
+  });
+  return found.map(({ kind, serial, port, text, device, model }) => {
+    const unsure = serial !== null && port !== "" && found.some((o) => o.kind === kind && o.serial === null);
+    const place = port || text, byPort = `${kind}-${place}`;
+    return { id: serial === null || unsure ? byPort : `${kind}:${serial}`, also: byPort, connection: "usb" as const, model, place, device };
   });
 }
 
@@ -67,11 +83,29 @@ const run = (cmd: string, args: string[]) => new Promise<string>((resolve, rejec
     (e, out, err) => (e ? reject(new Error(`${e.message} ${out} ${err}`.replace(/\s+/g, " ").trim().slice(0, 500))) : resolve(out)));
 });
 
-/** The Windows shop PC's USB printers; `dir` is where the helper is kept. */
-export function createWindowsUsb(dir: string) {
-  let made: Promise<string> | null = null;
-  /** The helper's path. Its name carries its source's fingerprint, so an update that changes it makes a new one; it gets that name
-   *  only once it is whole, so a PC switched off halfway makes it again. */
+/** Runs one job after another for the same key; other keys do not wait. Why: Windows lets two programs write to one USB printer at
+ *  once. Example: someone tapped Print test while the kitchen's ticket was printing; pieces of both came out mixed, and the
+ *  order counted as printed. */
+export function inTurn() {
+  const last = new Map<string, Promise<unknown>>();
+  return <T>(key: string, job: () => Promise<T>): Promise<T> => {
+    const mine = (last.get(key) ?? Promise.resolve()).then(job), ended = mine.catch(() => undefined);
+    last.set(key, ended);
+    void ended.then(() => { if (last.get(key) === ended) last.delete(key); });
+    return mine;
+  };
+}
+
+/** Windows' own compiler, on every Windows 10 and 11. */
+const compile = (source: string, exe: string): Promise<unknown> =>
+  run(join(process.env.SystemRoot ?? "C:\\Windows", "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe"), ["/nologo", "/target:exe", "/platform:x64", `/out:${exe}`, source]);
+
+/** The helper, made when it is first needed: answers its path. One is made at a time, whoever asks, and when that failed, or the
+ *  helper was deleted right after, no other for a minute; the developer is told. Why: a virus scanner that deletes it every time
+ *  kept a weak PC compiling every 5 seconds all evening, and nobody heard why no ticket printed. The options are for the tests. */
+export function createHelper(dir: string, opts: { compile?: typeof compile; againMs?: number } = {}) {
+  /** Its name carries its source's fingerprint, so an update that changes it makes a new one; it gets that name only once it is
+   *  whole, so a PC switched off halfway makes it again. */
   async function make(): Promise<string> {
     const source = fileURLToPath(new URL("usb-windows.cs", import.meta.url));
     const exe = join(dir, `usb-${createHash("sha256").update(await readFile(source)).digest("hex").slice(0, 16)}.exe`);
@@ -79,27 +113,48 @@ export function createWindowsUsb(dir: string) {
     await mkdir(dir, { recursive: true });
     const half = join(dir, `making-${process.pid}.exe`);
     try {
-      await run(join(process.env.SystemRoot ?? "C:\\Windows", "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe"), ["/nologo", "/target:exe", "/platform:x64", `/out:${half}`, source]);
-      await rename(half, exe);
+      await (opts.compile ?? compile)(source, half);
+      await renameWhenFree(half, exe);   // an antivirus may hold the new file for a moment
     } finally { await rm(half, { force: true }).catch(() => undefined); }
     return exe;
   }
-  // one that could not be made, or was deleted since (a virus scanner), is made again the next time
-  const helper = async () => {
-    const exe = await (made ??= make().catch((e) => { made = null; throw e; }));
-    if (existsSync(exe)) return exe;
-    return made = make().catch((e) => { made = null; throw e; });
+  type Making = { ended: number; done: Promise<string> };
+  const start = (): Making => {
+    const m: Making = { ended: Infinity, done: make().finally(() => { m.ended = Date.now(); }) };
+    return m;
   };
-  /** The device paths of a class plugged in now. */
-  const plugged = async (kind: string) => (await run(await helper(), ["list", kind])).split(/\r?\n/).filter(Boolean);
+  let making: Making | null = null;
+  return async (): Promise<string> => {
+    for (;;) {
+      const m = making ??= start();
+      let why: Error;
+      try {
+        const exe = await m.done;
+        if (existsSync(exe)) return exe;
+        why = new Error("it was deleted after it was made (an antivirus?)");
+      } catch (e) { why = e as Error; }
+      failed("making the USB printing helper", why);
+      if (making !== m) continue;   // another caller started a new one meanwhile
+      if (Date.now() - m.ended < (opts.againMs ?? 60_000)) throw why;
+      making = null;
+    }
+  };
+}
+
+/** The Windows shop PC's USB printers; `dir` is where the helper is kept. */
+export function createWindowsUsb(dir: string, opts: Parameters<typeof createHelper>[1] = {}) {
+  const helper = createHelper(dir, opts), turn = inTurn();
+  /** The devices of a class plugged in now. */
+  const plugged = async (kind: string): Promise<Plugged[]> => (await run(await helper(), ["list", kind])).split(/\r?\n/).filter(Boolean)
+    .map((line) => { const [device, where = ""] = line.split("\t"); return { device, where }; });
   return {
     plugged,
     async printers(): Promise<WindowsUsbPrinter[]> {
-      const paths = await plugged(USB_PRINTERS);
-      return paths.length ? readUsbPrinters(paths, ...await Promise.all([readList("Enum\\USB"), readList("Enum\\USBPRINT")])) : [];
+      const list = await plugged(USB_PRINTERS);
+      return list.length ? readUsbPrinters(list, ...await Promise.all([readList("Enum\\USB"), readList("Enum\\USBPRINT")])) : [];
     },
-    /** Sends the bytes to the printer at that device path; it has `ms` for each piece. */
-    write: async (device: string, bytes: Buffer, ms: number) => send(await helper(), device, bytes, ms),
+    /** Sends the bytes to the printer at that device path, after whatever it is printing now; it has `ms` for each piece. */
+    write: async (device: string, bytes: Buffer, ms: number) => { const exe = await helper(); return turn(device.toLowerCase(), () => send(exe, device, bytes, ms)); },
   };
 }
 
@@ -107,17 +162,20 @@ const WHY: Record<number, string> = { 2: "the printer did not take the ticket (p
   4: "Windows could not open the printer (unplugged, or another program is using it)" };
 /** How long the sender may be silent beyond the printer's own time: Windows starting it on a slow, busy PC. */
 const START_MS = 30_000;
+/** How long a helper that was ended may take to be gone; the printer's next ticket waits for it. */
+const END_MS = 5_000;
 
 /** One ticket through the helper. Resolves only once the printer took it all. */
 function send(exe: string, device: string, bytes: Buffer, ms: number): Promise<void> {
   return new Promise((resolve, reject) => {
     const p = spawn(exe, ["send", device, String(ms)], { windowsHide: true });
     let said = "", late: NodeJS.Timeout;
-    const alive = () => { clearTimeout(late); late = setTimeout(() => { p.kill(); reject(new Error(WHY[2])); }, ms + START_MS); };
+    // silent too long: ended, and it counts as failed once it is really gone, so it never writes beside the next ticket
+    const alive = () => { clearTimeout(late); late = setTimeout(() => { p.kill(); late = setTimeout(() => reject(new Error(WHY[2])), END_MS); }, ms + START_MS); };
     alive();
     p.stdout.on("data", alive);
     p.stderr.on("data", (d: Buffer) => { said = (said + d.toString("latin1")).slice(0, 500); });
-    p.once("error", (e) => { clearTimeout(late); reject(e); });
+    p.once("error", (e) => { clearTimeout(late); failed("starting the USB printing helper", e); reject(e); });
     p.once("close", (code) => {
       clearTimeout(late);
       if (code === 0) resolve();

@@ -546,7 +546,8 @@ database and checks that a new, an emptied and a print-only PC's errors reach th
    approval cards: built 2026-12-01, above.)
 2. (Printing is built, 2026-12-01: print.ts, ticket.ts, printers.ts. USB on Windows: 2026-12-22, usb-windows.ts and usb-windows.cs, a small
    helper the PC compiles once with Windows' own compiler and starts for each ticket, tried on a real Windows on every change by .github/workflows/windows-printing.yml,
-   not yet with a real printer. USB on macOS later.)
+   not yet with a real printer. One ticket at a time per printer; the helper that cannot be made is tried again after a minute and the
+   developer is told. USB on macOS later.)
 3. (Sync is built, 2026-12-01: the stale-queue alert, the error log's own path to the cloud, the move
    back to the cloud, the UNSENT CHANGES screen and TRYING HYBRID AGAIN, above.)
 4. (Cloud mode with a shop PC is built, 2026-12-01: proxy.ts, below.)
