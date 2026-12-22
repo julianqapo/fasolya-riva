@@ -3,8 +3,12 @@
 // (releases.ts), over the exact bytes uploaded.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
-import { addRelease, signList, withdraw } from "./publish.ts";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { addRelease, samePiece, signList, withdraw } from "./publish.ts";
 import { chooseVersion, readSignedList } from "../../shop-pc/server/src/updates/releases.ts";
 
 const f = { "linux-x64": { name: "a.tar.gz", size: 1, sha256: "a".repeat(64) } };
@@ -47,4 +51,22 @@ test("the installers a shop downloads are listed with their version; the shop PC
   const read = readSignedList(bytes, signature, k.publicKey.export({ type: "spki", format: "pem" }).toString());
   assert.deepEqual(read.releases[0].installers, { "win32-x64": setup });
   assert.equal(chooseVersion(read, "0.9.0", "linux-x64")?.version, "1.0.0");
+});
+
+test("a runtime piece packed again on another day is the same piece; one with other files inside is not", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fasolya-publish-test-"));
+  try {
+    const pack = (name: string, files: Record<string, string>, day: string) => {
+      mkdirSync(join(dir, name));
+      for (const [f, text] of Object.entries(files)) { writeFileSync(join(dir, name, f), text); utimesSync(join(dir, name, f), new Date(day), new Date(day)); }
+      execFileSync("tar", ["-czf", join(dir, `${name}.tar.gz`), "-C", join(dir, name), "."]);
+      return readFileSync(join(dir, `${name}.tar.gz`));
+    };
+    const first = pack("first", { "node.exe": "24.23.0" }, "2026-12-20"), again = pack("again", { "node.exe": "24.23.0" }, "2026-12-21");
+    assert.notDeepEqual(first, again, "the packages' own bytes differ: what stopped release 1.0.1");
+    assert.equal(samePiece(first, again), true);
+    assert.equal(samePiece(first, pack("changed", { "node.exe": "24.23.1" }, "2026-12-20")), false);
+    assert.equal(samePiece(first, pack("more", { "node.exe": "24.23.0", "extra.dll": "x" }, "2026-12-20")), false);
+    assert.throws(() => samePiece(first, Buffer.from("not a package")), "a damaged one is refused, never taken for the same");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

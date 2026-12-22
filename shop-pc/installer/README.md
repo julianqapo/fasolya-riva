@@ -177,8 +177,9 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it wi
 - **Runtime pieces.** `build.ts` also makes, per platform, a package of the pinned Node.js (`fasolya-node-<v>-<platform>`)
   and, for Windows, of PostgreSQL's program files (`fasolya-postgres-<v>-win32-x64`, without pgAdmin, StackBuilder and the
   developer files). Each version folder says in `runtime.json` which ones it runs on, and the signed `releases.json` lists
-  each piece with its SHA-256 (`runtime`). `publish.ts` uploads a piece once and refuses one that is already in the bucket
-  with other bytes. Every file is checked to be under 50 MB (Storage's limit); measured: Node.js 35–45 MB, PostgreSQL
+  each piece with its SHA-256 (`runtime`). `publish.ts` uploads a piece once: one already in the bucket with the same files inside is
+  kept and listed as it is, one with other files inside is refused, before anything is uploaded. Why the files and not the
+  package's bytes: a package records when it was packed. Example: release 1.0.1 stopped at the same Node.js 24.23.0, packed a day later. Every file is checked to be under 50 MB (Storage's limit); measured: Node.js 35–45 MB, PostgreSQL
   about 40 MB. Why apart from the version's package: they change once in many releases, so a PC downloads each only once.
 - **Downloaded with the version.** The updater fetches the pieces a new version names and the PC does not have, checks
   them like the package (UPDATE_BAD_PACKAGE when the list lacks one or the bytes differ), and the version is ready only

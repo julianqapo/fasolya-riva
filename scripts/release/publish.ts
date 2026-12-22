@@ -10,8 +10,10 @@
 // has it would never take the new files). The list is uploaded after the packages, so it never names a file not there yet.
 // Needs: FASOLYA_CLOUD_URL (the Supabase project), SUPABASE_SERVICE_ROLE_KEY (the project's own key, a workflow secret, the
 // only thing that may write the bucket), RELEASE_SIGNING_KEY (the private half, a workflow secret, release-key.ts).
+import { execFileSync, spawnSync } from "node:child_process";
 import { createPrivateKey, sign } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compareVersions, sha256, type ReleaseList } from "../../shop-pc/server/src/updates/releases.ts";
 
@@ -40,6 +42,22 @@ export function signList(list: ReleaseList, privatePem: string): { bytes: Buffer
   return { bytes, signature: sign(null, bytes, createPrivateKey(privatePem)) };
 }
 
+/** True when two .tar.gz hold the same files. Never compared by their own bytes: a package also records when it was packed, so
+ *  the same Node.js packed for the next release has other bytes (release 1.0.1 stopped on that, 2026-12-21). */
+export function samePiece(a: Buffer, b: Buffer): boolean {
+  const dir = mkdtempSync(join(tmpdir(), "fasolya-piece-"));
+  try {
+    for (const [name, bytes] of [["a", a], ["b", b]] as const) {
+      mkdirSync(join(dir, name));
+      writeFileSync(join(dir, `${name}.tar.gz`), bytes);
+      execFileSync("tar", ["-xzf", join(dir, `${name}.tar.gz`), "-C", join(dir, name)], { stdio: ["ignore", "ignore", "pipe"] });
+    }
+    const r = spawnSync("diff", ["-rq", join(dir, "a"), join(dir, "b")]);   // 0 the same, 1 different, anything else failed
+    if (r.status !== 0 && r.status !== 1) throw new Error(`could not compare two pieces: ${r.error?.message ?? r.stderr}`);
+    return r.status === 0;
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
 async function main() {
   const [action, arg] = process.argv.slice(2);
   const base = process.env.FASOLYA_CLOUD_URL?.replace(/\/+$/, ""), key = process.env.SUPABASE_SERVICE_ROLE_KEY, pem = process.env.RELEASE_SIGNING_KEY;
@@ -60,20 +78,20 @@ async function main() {
     // the installers as they are now: Setup.exe was code-signed after the build, which changed its bytes
     const installers = Object.entries(built.installers ?? {}).map(([p, f]) => [p, f!.name, readFileSync(join(arg, f!.name))] as const);
     built.installers = Object.fromEntries(installers.map(([p, name, b]) => [p, { name, size: b.length, sha256: sha256(b) }]));
+    // a runtime piece is shared by every release built on it: uploaded once, and never replaced (shop PCs already trust the old
+    // one through an older signed list). Looked at before anything is uploaded, so a refusal leaves nothing half published.
+    const missing: string[] = [];
+    for (const f of Object.values(built.runtime ?? {}).flatMap((rt) => Object.values(rt ?? {}))) {
+      const there = await fetch(`${base}/storage/v1/object/public/releases/${f!.name}`, { cache: "no-store" });
+      if (!there.ok) { missing.push(f!.name); continue; }
+      const old = Buffer.from(await there.arrayBuffer());
+      if (!samePiece(old, readFileSync(join(arg, f!.name)))) throw new Error(`${f!.name} is in the bucket with other files inside: build that piece under a new name`);
+      Object.assign(f!, { size: old.length, sha256: sha256(old) });   // the list names the published one, which shop PCs download
+    }
     next = addRelease(list, built);
     for (const [, name, b] of installers) await put(name, b, name.endsWith(".deb") ? "application/vnd.debian.binary-package" : "application/octet-stream", false);
     for (const f of Object.values(built.files)) await put(f!.name, readFileSync(join(arg, f!.name)), "application/gzip", false);
-    // a runtime piece is shared by every release built on it: uploaded once, and never replaced by different bytes (shop
-    // PCs already trust the old ones through an older signed list)
-    const pieces = new Map(Object.values(built.runtime ?? {}).flatMap((rt) => Object.values(rt ?? {})).map((f) => [f!.name, f!]));
-    for (const f of pieces.values()) {
-      const there = await fetch(`${base}/storage/v1/object/public/releases/${f.name}`, { cache: "no-store" });
-      if (there.ok) {
-        if (sha256(Buffer.from(await there.arrayBuffer())) !== f.sha256) throw new Error(`${f.name} is in the bucket with other bytes: build that piece under a new name`);
-        continue;
-      }
-      await put(f.name, readFileSync(join(arg, f.name)), "application/gzip", false);
-    }
+    for (const name of missing) await put(name, readFileSync(join(arg, name)), "application/gzip", false);
   } else next = withdraw(list, arg);
   const { bytes, signature } = signList(next, pem);
   await put("releases.json.sig", signature, "application/octet-stream", true);
