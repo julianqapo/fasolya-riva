@@ -21,7 +21,7 @@ import { constants, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { open, readFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { failed, guarded } from "../tablets/guard.ts";
-import { createWindowsUsb } from "./usb-windows.ts";
+import { createWindowsUsb, LOOK_MS, TICKET_MS, within } from "./usb-windows.ts";
 
 /** A printer as the Printers page gets it: its hardware id, how it is connected, and its brand and model when it tells. */
 export type FoundPrinter = { id: string; connection: "network" | "usb"; model: string | null };
@@ -215,12 +215,15 @@ function deliver(s: Socket, ticket: Buffer, ms: number): Promise<void> {
 
 /** The PC's printers. The options are for the tests: pretend printers on this computer have no factory number of their own. */
 export function createPrinters(opts: { addresses?: () => { host: string; port: number }[]; numberAt?: (host: string, port: number) => Promise<string | null>;
-  model?: (host: string) => Promise<string | null>; usb?: () => Seen[] | Promise<Seen[]>; writeUsb?: typeof writeDevice;
+  model?: (host: string) => Promise<string | null>; usb?: (helperMs?: number) => Seen[] | Promise<Seen[]>; writeUsb?: typeof writeDevice;
   /** where a Windows PC keeps its USB helper (usb-windows.ts); without it, no USB printers there */
-  helperDir?: string; lookAgainMs?: number; sendMs?: number } = {}) {
+  helperDir?: string; lookAgainMs?: number; sendMs?: number; usbLookMs?: number } = {}) {
   const number = opts.numberAt ?? numberAt, model = opts.model ?? askModel, windows = process.platform === "win32" && opts.helperDir ? createWindowsUsb(opts.helperDir) : null;
-  const usb = async () => {
-    try { return apart(await (opts.usb ?? windows?.printers ?? usbPrinters)()); } catch (e) { failed("looking for USB printers", e); throw e; }   // the developer is told
+  windows?.prepare();
+  const askUsb: (helperMs?: number) => Seen[] | Promise<Seen[]> = opts.usb ?? windows?.printers ?? (() => usbPrinters());
+  /** The USB printers plugged in now, within `ms`: a slow answer never holds back the page or the other printers. */
+  const usb = async (ms: number, helperMs: number) => {
+    try { return apart(await within((async () => askUsb(helperMs))(), ms, "the USB printers did not answer in time")); } catch (e) { failed("looking for USB printers", e); throw e; }   // the developer is told
   }, writeUsb = opts.writeUsb ?? windows?.write ?? writeDevice;
   let last: { at: number; list: Promise<Seen[]> } | null = null;
   const answers = new Set<string>();   // the printers that ever said whether they are ready: from one of them, silence is "no"
@@ -257,15 +260,15 @@ export function createPrinters(opts: { addresses?: () => { host: string; port: n
 
   return {
     /** The printers this PC reaches now, for the Printers page. */
-    // USB printers that cannot be read never hide the network ones
+    // USB printers that cannot be read, or not in time, never hide the network ones
     async found(): Promise<FoundPrinter[]> {
-      return (await Promise.all([look(10_000), usb().catch(() => [])])).flat().map(({ id, connection, model }) => ({ id, connection, model }));
+      return (await Promise.all([look(10_000), usb(opts.usbLookMs ?? LOOK_MS, LOOK_MS).catch(() => [])])).flat().map(({ id, connection, model }) => ({ id, connection, model }));
     },
     /** Prints the bytes on that printer and no other; resolves once it took them all. Nothing is sent before the right
      *  printer is reached, so looking for it again never prints a ticket twice. */
     async send(id: string, bytes: Buffer): Promise<void> {
       if (id.startsWith("usb:")) {
-        const p = pick(await usb(), id);
+        const p = pick(await usb(opts.sendMs ?? SEND_MS, TICKET_MS), id);
         if (!p?.device) throw new Error("the printer is not plugged into this PC");
         return writeUsb(p.device, bytes, opts.sendMs ?? SEND_MS);
       }

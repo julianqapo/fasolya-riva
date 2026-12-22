@@ -5,12 +5,13 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type Socket } from "node:net";
+import { createServer, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { reportTo } from "../tablets/guard.ts";
+import { startPrinting } from "./print.ts";
 import { createPrinters } from "./printers.ts";
-import { createHelper, createWindowsUsb, inTurn, readUsbPrinters, USB_PRINTERS } from "./usb-windows.ts";
+import { createHelper, createWindowsUsb, inTurn, readUsbPrinters, USB_PRINTERS, within } from "./usb-windows.ts";
 
 const ROOT = "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet";
 /** Where a printer is plugged in, as Windows writes it. */
@@ -123,6 +124,42 @@ test("a helper that cannot be used while a ticket waits reaches the developer, n
   } finally { reportTo(null); }
 });
 
+test("USB printers that take long to answer: the Printers page still gets the network ones, and other printers' new orders do not wait", async () => {
+  const net = createServer((c) => { c.on("error", () => undefined); c.resume(); });
+  await new Promise<void>((r) => net.listen(0, "127.0.0.1", r));
+  const held = () => new Promise<never>(() => undefined);
+  try {
+    const port = (net.address() as AddressInfo).port, id = "net:00:11:62:aa:bb:01";
+    const printers = createPrinters({ addresses: () => [{ host: "127.0.0.1", port }], numberAt: async () => id.slice(4), model: async () => null, usb: held, usbLookMs: 100, sendMs: 200 });
+    assert.deepEqual((await printers.found()).map((p) => p.id), [id]);
+
+    // the worker itself: a USB ticket waits for its printer, and an order for the kitchen comes meanwhile
+    const job = (n: number, hardware: string) => ({ id_reservation: n, place: n, order_type: "dine_in", lines: [{ id: n, name: { en: "Grill" }, quantity: 1, note: null, cancelled: false,
+      printers: [{ hardware_id: hardware, name: hardware, paper_mm: 80 }] }] });
+    const jobs = [job(1, "usb:1:1:A")], marked: number[] = [];
+    let printed: () => void; const kitchen = new Promise<void>((r) => { printed = r; });
+    const worker = startPrinting({ source: { jobs: async () => jobs.filter((j) => !marked.includes(j.id_reservation)), mark: async (ids: number[]) => { marked.push(...ids); }, bills: async () => ({ printer: null, bills: [] }), markBill: async () => undefined },
+      zone: async () => null, type: () => "restaurant", log: () => undefined, sleepMs: 20, send: async (to: string, b: Buffer) => { if (to === "net") printed(); else await printers.send(to, b); } } as unknown as Parameters<typeof startPrinting>[0]);
+    await new Promise((r) => setTimeout(r, 50));
+    jobs.push(job(2, "net")); worker.wake();
+    try { await within(kitchen, 3_000, "the kitchen's order waited for the USB printer"); assert.ok(!marked.includes(1), "the USB ticket is not lost: it waits for the next round"); } finally { await worker.stop(); }
+  } finally { net.close(); }
+});
+
+test("a helper still being made: a look and a ticket give up in their time, and it goes on being made, once", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "fasolya-slow-"));
+  try {
+    let made = 0, finish = () => {};
+    const usb = createWindowsUsb(folder, { compile: (_s, exe) => { made++; return new Promise<void>((r) => { finish = () => { writeFileSync(exe, "x"); r(); }; }); } });
+    usb.prepare();
+    for (let i = 0; i < 100 && !made; i++) await new Promise((r) => setTimeout(r, 10));
+    await assert.rejects(usb.printers(30), /still being made/); await assert.rejects(usb.printers(30), /still being made/);
+    finish();
+    for (let i = 0; i < 100 && !readdirSync(folder).some((f) => f.startsWith("usb-")); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.match(readdirSync(folder).join(), /^usb-[0-9a-f]{16}\.exe$/); assert.equal(made, 1);
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});
+
 const onWindows = { skip: process.platform === "win32" ? false : "needs Windows" };
 const dir = mkdtempSync(join(tmpdir(), "fasolya-usb-")), windows = createWindowsUsb(dir);   // a folder of its own, so the helper is really made here
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -202,4 +239,13 @@ test("Windows: an antivirus that holds the new helper for a moment is waited for
     } });
     assert.match(await helper(), /usb-[0-9a-f]{16}\.exe$/);
   } finally { rmSync(folder, { recursive: true, force: true }); }
+});
+
+test("Windows: the helper is made when the program starts, before anybody asks for a printer", onWindows, async () => {
+  const folder = mkdtempSync(join(tmpdir(), "fasolya-start-"));
+  createPrinters({ addresses: () => [], helperDir: join(folder, "usb-printing") });
+  const there = () => { try { return readdirSync(join(folder, "usb-printing")).join(); } catch { return ""; } };
+  for (let i = 0; i < 300 && !/^usb-[0-9a-f]{16}\.exe$/.test(there()); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.match(there(), /^usb-[0-9a-f]{16}\.exe$/);
+  rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });

@@ -96,6 +96,18 @@ export function inTurn() {
   };
 }
 
+/** The answer, or a failure once `ms` have passed; what was asked goes on by itself. */
+export function within<T>(answer: Promise<T>, ms: number, late: string): Promise<T> {
+  let timer: NodeJS.Timeout;
+  return Promise.race([answer, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(late)), ms); })]).finally(() => clearTimeout(timer));
+}
+
+/** How long a look for the Printers page, and a ticket, wait for a helper that is still being made; it goes on being made. Why: the
+ *  page gives up after 20 seconds, and the print worker starts no new round before every printer is done. Example: an antivirus
+ *  held the new helper for a minute; the page showed no printer at all, and the kitchen's network printer got no new order. */
+export const LOOK_MS = 12_000, TICKET_MS = 5_000;
+const NOT_READY = "the USB printing helper is still being made (an antivirus may be holding it)";
+
 /** Windows' own compiler, on every Windows 10 and 11. */
 const compile = (source: string, exe: string): Promise<unknown> =>
   run(join(process.env.SystemRoot ?? "C:\\Windows", "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe"), ["/nologo", "/target:exe", "/platform:x64", `/out:${exe}`, source]);
@@ -144,17 +156,19 @@ export function createHelper(dir: string, opts: { compile?: typeof compile; agai
 /** The Windows shop PC's USB printers; `dir` is where the helper is kept. */
 export function createWindowsUsb(dir: string, opts: Parameters<typeof createHelper>[1] = {}) {
   const helper = createHelper(dir, opts), turn = inTurn();
-  /** The devices of a class plugged in now. */
-  const plugged = async (kind: string): Promise<Plugged[]> => (await run(await helper(), ["list", kind])).split(/\r?\n/).filter(Boolean)
+  /** The devices of a class plugged in now; `helperMs`: how long it may wait for the helper. */
+  const plugged = async (kind: string, helperMs = LOOK_MS): Promise<Plugged[]> => (await run(await within(helper(), helperMs, NOT_READY), ["list", kind])).split(/\r?\n/).filter(Boolean)
     .map((line) => { const [device, where = ""] = line.split("\t"); return { device, where }; });
   return {
     plugged,
-    async printers(): Promise<WindowsUsbPrinter[]> {
-      const list = await plugged(USB_PRINTERS);
+    /** Makes the helper now, so it is there before the first ticket; one that cannot be made is told by itself. */
+    prepare(): void { helper().catch(() => undefined); },
+    async printers(helperMs?: number): Promise<WindowsUsbPrinter[]> {
+      const list = await plugged(USB_PRINTERS, helperMs);
       return list.length ? readUsbPrinters(list, ...await Promise.all([readList("Enum\\USB"), readList("Enum\\USBPRINT")])) : [];
     },
     /** Sends the bytes to the printer at that device path, after whatever it is printing now; it has `ms` for each piece. */
-    write: async (device: string, bytes: Buffer, ms: number) => { const exe = await helper(); return turn(device.toLowerCase(), () => send(exe, device, bytes, ms)); },
+    write: async (device: string, bytes: Buffer, ms: number) => { const exe = await within(helper(), TICKET_MS, NOT_READY); return turn(device.toLowerCase(), () => send(exe, device, bytes, ms)); },
   };
 }
 
