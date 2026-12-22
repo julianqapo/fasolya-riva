@@ -103,6 +103,12 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-21, the shop computer app on the website's The apps and on the staff login page (owner): `ui-sweep.js` on both, the login's
+Owner and Staff tabs signed out, at all 13 sizes of section 3, in English and Arabic (dark). Found and fixed: the new link squashed
+the login's Owner / Staff switch on short screens (the card's rows now keep their height, the line under the switch steps aside
+from 820px, the mark is smaller under 620px), and the theme switch stuck out of its card on a 360px phone. Not checked: the
+code step and "Create your business" after this change, light theme, Syriac and Kurdish, a real phone.
+
 2026-12-21, Download moved to fasolya.com's top bar, its window's bullets, and Settings' Download the app (owner): `ui-sweep.js`
 on the website's Home, Price and Download window (the published version 1.0.0's three rows) and on Settings, General, signed in
 as Riva's owner on the local development cloud, at all 13 sizes of section 3, in English and Arabic (dark). Found and fixed: the

@@ -28,7 +28,8 @@
 .tabletColumn { max-width: 520px; }
 .phone { padding-top: max(clamp(12px, 2.5dvh, 28px), env(safe-area-inset-top)); padding-bottom: max(clamp(12px, 2dvh, 24px), env(safe-area-inset-bottom)); }
 .phoneColumn { max-width: 420px; }
-.card { container-type: inline-size; display: grid; gap: clamp(8px, 1.6dvh, 20px); padding: clamp(16px, 2.8dvh, 28px) clamp(16px, 2.8dvh, 28px);
+/* rows keep their own height (NOTHING SQUASHED): too long for the screen, the card scrolls */
+.card { container-type: inline-size; display: grid; grid-auto-rows: max-content; gap: clamp(8px, 1.6dvh, 20px); padding: clamp(16px, 2.8dvh, 28px) clamp(16px, 2.8dvh, 28px);
   border-radius: 14px; background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-2); }
 .modeHint { margin: -8px 0 0; text-align: center; font-size: 14px; color: var(--text-secondary); }
 
@@ -138,6 +139,10 @@
 @media (hover: hover) { .link:hover:not(:disabled) { background: var(--accent-primary-tint); } }
 .link:disabled { color: var(--text-muted); cursor: default; }
 .link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+/* the shop computer's app, under the card: a link with its icon, centred */
+.shopPc { display: grid; }
+.shopPc .link { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; text-decoration: none; }
+.shopPc .link:focus-visible { outline-offset: -2px; }   /* Reveal clips: the ring sits inside */
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
 /* a lone button under a centred form is centred (STRICT SCREEN RULES 17, owner 2026-11-28); in a row it keeps the end */
 .submit { justify-self: center; }
@@ -147,8 +152,9 @@
 
 /* short screens: the less important lines step aside first, so the fields and the button always fit */
 @media (max-height: 700px) { .brandLine { display: none; } }
+@media (max-height: 820px) { .modeHint { display: none; } }   /* room for the shop computer's link */
 @media (max-height: 780px) {
-  .subtitle, .modeHint { display: none; }
+  .subtitle { display: none; }
   /* the mark beside the name, the line under the name (never squeezed into a third column) */
   .brand:not(.brandCompact) { grid-template-columns: auto auto; justify-content: center; justify-items: start; align-content: center;
     column-gap: 16px; row-gap: 2px; text-align: start; }
@@ -156,7 +162,10 @@
   .brand:not(.brandCompact) > .brandTitle { align-self: end; }
   .brand:not(.brandCompact) .brandLine { max-width: 30ch; font-size: 14px; }
 }
-/* the title and its line step aside, never the header itself: it holds the help button, which stays in the corner */
-@media (max-height: 620px) { .subtitle { display: none; } }
+/* the lowest screens: a smaller mark and less room around, so the staff form still fits */
+@media (max-height: 620px) {
+  .center { padding-block: 8px; }
+  .brand:not(.brandCompact) > .mark { width: 34px; height: 34px; border-radius: 10px; }
+}
 /* the phone: the currency card a little tighter, so the whole create-business step fits a 390×844 phone */
 .phone .why { padding: 12px 16px; }

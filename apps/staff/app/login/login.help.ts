@@ -18,6 +18,7 @@ const marks: HelpMark[] = [
   { id: "log-in" },
   { id: "resend" },
   { id: "change-email" },
+  { id: "pc-download" },
 ];
 
 const q = (name: string, steps: number, warning = false) => ({ q: `help.q.${name}`,

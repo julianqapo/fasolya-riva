@@ -1,7 +1,7 @@
 // apps/staff/app/login/login.sections.tsx — the login page's parts, the same in every layout; each view arranges them.
 // Props in, callbacks out; no data access.
 import { m } from "motion/react";
-import { Eye, EyeOff, MailCheck, TriangleAlert, Coins, ArrowLeftRight, Lock, RotateCcw, CircleCheck, ChevronDown, Clock } from "lucide-react";
+import { Eye, EyeOff, MailCheck, TriangleAlert, Coins, ArrowLeftRight, Lock, RotateCcw, CircleCheck, ChevronDown, Clock, Download } from "lucide-react";
 import { AppLogo } from "@fasolya/ui/components/AppLogo";
 import { Button } from "@fasolya/ui/components/Button";
 import { Checkbox } from "@fasolya/ui/components/Checkbox";
@@ -11,7 +11,9 @@ import { Input } from "@fasolya/ui/components/Input";
 import { Modal } from "@fasolya/ui/components/Modal";
 import { Reveal, SmoothHeight } from "@fasolya/ui/components/Reveal";
 import { Select } from "@fasolya/ui/components/Select";
+import { useLanguage } from "@fasolya/ui/language";
 import { useStored } from "@fasolya/ui/stored";
+import { downloadPage } from "../unknown-address/unknown-address.logic.ts";
 import { CURRENCIES, TIME_ZONES } from "./login.business.ts";
 import { loginHelp } from "./login.help.ts";
 import type { LoginState } from "./login.logic.ts";
@@ -49,6 +51,18 @@ export function LoginHeader({ t, rtl, s }: { t: T; rtl: boolean; s: LoginState }
       </m.div>
       <HelpButton help={loginHelp} t={t} rtl={rtl} />
     </header>
+  );
+}
+
+/** The app for the shop's computer: opens the website's Download window, which says what it is for (owner, 2026-12-21).
+ *  Not on a shop PC's own address, where it is already installed, nor while a new owner creates their business. */
+export function ShopPcLink({ t, s }: { t: T; s: LoginState }) {
+  const { language } = useLanguage();
+  return (
+    <Reveal show={!s.atPc && !creatingBusiness(s)} className={styles.shopPc}>
+      <a className={styles.link} data-help="pc-download" href={downloadPage(language)} target="_blank" rel="noopener">
+        <Icon icon={Download} size={16} />{t("shop_pc")}</a>
+    </Reveal>
   );
 }
 

@@ -110,7 +110,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     waiting ("Ali asked 30 Nov, 09:10", or "You asked"), and what the business works on (the cloud, the shop PC, or
     switching). With no PC yet, a line says how to get one: install Fasolya on a computer at the business, and it then asks
     for approval here (owner, 2026-12-07: "None yet" alone left the owner stuck). **Download the app** opens fasolya.com's
-    Download window in the app's language (`WEBSITE` + `/#download`; owner, 2026-12-21). Why: the line said "install" but not
+    Download window in the app's language (`downloadPage`; owner, 2026-12-21). Why: the line said "install" but not
     where from. It stays when a PC is already there (a dead one is replaced by installing on another), steps aside while a PC
     waits for approval, and works on a hybrid business's view-only cloud address. The development copy opens `dev.fasolya.com`
     (`NEXT_PUBLIC_WEBSITE_URL`, Vercel's Preview value of `fasolya-staff`). **Reject** answers at once (reject_local_server: it switches nothing off). **Approve** opens its window: whose

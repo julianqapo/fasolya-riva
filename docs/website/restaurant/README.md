@@ -97,6 +97,7 @@ from anywhere.
 | **Open restaurant.fasolya.com** / **Open go.fasolya.com** | Opens that app. The development copy `dev.fasolya.com` opens the apps' development copies instead (`restaurant.dev.fasolya.com`, `go.dev.fasolya.com`: `LINKS` in `restaurant.logic.ts`, from Vercel's Preview values). Why: a link on the dev copy that opened the live app would sign a tester up as a real restaurant. |
 | Globe | Theme (Light, Dark, Automatic) and language, in a window (the shared `PreferencesBar`), kept in this browser. |
 | **Download** | In the top bar, before Start free; on the phone, whose bar has no room, on Home after See the features. Opens the Download window (Download, below). Why there (owner, 2026-12-21): under Free on Price, nobody looking for the app found it. |
+| **Shop computer app** | On The apps, in the restaurant's card, beside Open restaurant.fasolya.com: opens the same Download window (owner, 2026-12-21). Why: whoever reads what the restaurant app does sees there that it also comes for the shop's computer. |
 | **Privacy** | Fine print on Home (under Start free; on the phone under the cards): opens the privacy window (Privacy, below). |
 | `?` | The page's help, at the end of the top bar. |
 
@@ -109,7 +110,7 @@ the installers: an owner had to be sent the Storage address by hand.
   must know what they are about to download. Example: a cafe on the cloud thinks the app is only for offline work, and never
   connects its kitchen printer.
 - **Its own address:** `fasolya.com/#download` (and `/en/#download`, …) opens it, as `#privacy` does; the staff app's
-  Settings, Shop PC, links to it. `fasolya.com/` keeps the `#` part when it sends a visitor to their language's address.
+  login page and its Settings, Shop PC, link to it. `fasolya.com/` keeps the `#` part when it sends a visitor to their language's address.
 - **What it shows then:** the newest version not withdrawn, one row per system with its size and its own Download (Windows 10 or
   11, `Fasolya-Setup-<v>.exe`; Linux on most computers, `_amd64.deb`; a Linux mini-PC, `_arm64.deb`), then what comes next
   (4 GB of memory and a 64 GB SSD; sign in on the page that opens; the owner approves the computer in Settings; to work

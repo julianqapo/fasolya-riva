@@ -32,6 +32,11 @@ same way.
   (`login.next.ts`, tested; the browser's own reading of the link decides, 2026-12-04: a hidden tab passed the old check of the
   first letters and opened another site, e.g. a copy of this login page asking for the password), else
   the type's home page (`business-types/restaurant.ts`). Already signed in: the page goes straight on.
+- **Download the shop computer app** (under the card, both tabs): opens fasolya.com's Download window in the app's language
+  (`downloadPage`, `unknown-address.logic.ts`; docs/website/restaurant/README.md, Download). Not on a shop PC's own address, where
+  it is already installed, nor while a new owner creates their business. Why (owner, 2026-12-21): whoever opens
+  `restaurant.fasolya.com` on the shop's computer must find the version for it there. Example: Riva opens the address on her new
+  mini-PC; without it she would have to know that the file is on another site.
 - An account of another business type is told its own address (`(shared)/layout.tsx`).
 - Log out: at the bottom of the menu on every signed-in page (`staff-shell.tsx`), with its help. It ends the login on this device
   only, also with no internet (2026-12-04). Why: without internet the owner's login stayed on the tablet, and whoever opened it

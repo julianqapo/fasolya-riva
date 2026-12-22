@@ -32,7 +32,7 @@ import { AppearanceCard } from "@fasolya/ui/components/AppearanceCard";
 import { PushSwitch, type PushSwitchProps } from "@fasolya/ui/components/PushSwitch";
 import { useT } from "@fasolya/ui/language";
 import { ViewOnlyProvider } from "@fasolya/ui/view-only";
-import { WEBSITE } from "../../unknown-address/unknown-address.logic.ts";
+import { downloadPage } from "../../unknown-address/unknown-address.logic.ts";
 import { errorKey, PAY_FIELDS, PAY_NAMES, PAY_PROVIDERS, type Part, type SettingsState } from "./settings.logic.ts";
 
 /** Where each provider takes a business's application (the window's Apply link). */
@@ -427,9 +427,9 @@ function ShopPcCard({ t, language, s, touch }: P) {
       extra={<><Reveal show={!pc.hasServer && !pc.pending} gap={8}><p className={styles.hint}>{t("shoppc.how")}</p></Reveal>
         <Reveal show={!!bar} gap={8}>{bar}</Reveal>
         <Reveal show={!!problem} gap={8}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} size={18} />{problem}</p></Reveal></>}>
-      {/* also with a PC already there: a dead one is replaced by installing the app on another. Arabic is the website's / */}
+      {/* also with a PC already there: a dead one is replaced by installing the app on another. */}
       {!pc.pending && <Button touch={touch} viewOnlyOk data-help="pc-download"
-        onClick={() => { window.open(`${WEBSITE}/${language === "ar" ? "" : `${language}/`}#download`, "_blank", "noopener"); }}>
+        onClick={() => { window.open(downloadPage(language), "_blank", "noopener"); }}>
         <Icon icon={Download} />{t("shoppc.download")}</Button>}
       {pc.pending && <Button touch={touch} viewOnlyOk loading={s.busy} data-help="pc-reject" onClick={() => void s.rejectPc()}>{t("shoppc.reject")}</Button>}
       {pc.pending && <Button variant="primary" touch={touch} viewOnlyOk data-help="pc-approve"

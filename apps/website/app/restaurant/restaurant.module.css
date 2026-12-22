@@ -181,7 +181,7 @@
 .appHead { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border-hairline); }
 .appHead h2 { margin: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
 .appHead p { margin: 0; font-size: 14px; color: var(--text-secondary); }
-.cardEnd { margin-top: auto; display: flex; justify-content: flex-end; }
+.cardEnd { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
 
 /* ----- Price: free beside the subscription ----- */
 .plans { flex: 1; min-height: 0; width: 100%; max-width: 980px; margin-inline: auto; display: grid;

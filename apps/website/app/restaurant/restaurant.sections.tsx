@@ -89,10 +89,10 @@ export function StartLink({ t, touch }: { t: T; touch?: boolean }) {
 
 /** Opens the Download window: in the top bar, seen from every part (owner, 2026-12-21; it was hidden under Price); on the
  *  phone, whose bar has no room for it, beside Start free on Home. */
-export function DownloadButton({ t, s, touch }: { t: T; s: PageState; touch?: boolean }) {
+export function DownloadButton({ t, s, touch, label = "download" }: { t: T; s: PageState; touch?: boolean; label?: string }) {
   return (
     <button type="button" data-help="download" className={linkClass(false, touch)} onClick={s.openDownload}>
-      <Icon icon={Download} size={16} />{t("download")}
+      <Icon icon={Download} size={16} />{t(label)}
     </button>
   );
 }
@@ -318,8 +318,9 @@ export function Features({ t, s }: { t: T; s: PageState }) {
   );
 }
 
-/** One of the two apps: its address, who it is for, what it does in short lines, and the link to open it. */
-function AppCard({ t, which, icon, lines, touch }: { t: T; which: "staff" | "customer"; icon: LucideIcon; lines: number; touch: boolean }) {
+/** One of the two apps: its address, who it is for, what it does in short lines, and the link to open it. The restaurant's
+ *  also has its version for the shop computer (owner, 2026-12-21). */
+function AppCard({ t, s, which, icon, lines, touch }: { t: T; s: PageState; which: "staff" | "customer"; icon: LucideIcon; lines: number; touch: boolean }) {
   return (
     <section className={styles.appCard}>
       <header className={styles.appHead}>
@@ -330,6 +331,7 @@ function AppCard({ t, which, icon, lines, touch }: { t: T; which: "staff" | "cus
         {Array.from({ length: lines }, (_, i) => <li key={i}><Icon icon={Check} size={16} />{t(`apps.${which}.${i + 1}`)}</li>)}
       </ul>
       <div className={styles.cardEnd}>
+        {which === "staff" && <DownloadButton t={t} s={s} touch={touch} label="download.title" />}
         {which === "staff"
           ? <a href={LINKS.staff} data-help="staff-app" className={linkClass(true, touch)}><LinkBody>{t("apps.staff.open")}</LinkBody></a>
           : <a href={LINKS.customer} data-help="customer-app" className={linkClass(false, touch)}><LinkBody>{t("apps.customer.open")}</LinkBody></a>}
@@ -339,7 +341,7 @@ function AppCard({ t, which, icon, lines, touch }: { t: T; which: "staff" | "cus
 }
 
 /** The two apps side by side (one above the other on the phone), and how a restaurant starts, in three steps. */
-export function Apps({ t, touch = false }: { t: T; touch?: boolean }) {
+export function Apps({ t, s, touch = false }: { t: T; s: PageState; touch?: boolean }) {
   return (
     <div className={styles.apps}>
       <ol className={styles.steps}>
@@ -348,8 +350,8 @@ export function Apps({ t, touch = false }: { t: T; touch?: boolean }) {
         ))}
       </ol>
       <div className={styles.appCards}>
-        <AppCard t={t} which="staff" icon={ChefHat} lines={4} touch={touch} />
-        <AppCard t={t} which="customer" icon={Smartphone} lines={4} touch={touch} />
+        <AppCard t={t} s={s} which="staff" icon={ChefHat} lines={4} touch={touch} />
+        <AppCard t={t} s={s} which="customer" icon={Smartphone} lines={4} touch={touch} />
       </div>
     </div>
   );

@@ -137,7 +137,7 @@ From the same bucket: `<project>/storage/v1/object/public/releases/Fasolya-Setup
 `fasolya-shop-pc_<version>_amd64.deb` and `_arm64.deb` (Linux). Each version's entry in `releases.json` lists its installers
 (`installers`, with size and SHA-256), so the newest one not withdrawn can be found without guessing; the shop PCs ignore
 them. Setup.exe is code-signed before it is uploaded, and its SHA-256 is taken after signing (`publish.ts`).
-**Owners find them on fasolya.com:** **Download** in the top bar (on a phone, on Home; also from the staff app's Settings, Shop PC) reads this list and links to the newest version's installers
+**Owners find them on fasolya.com:** **Download** in the top bar (on a phone, on Home; also in the restaurant's card on The apps, on `restaurant.fasolya.com`'s login page, and in the staff app's Settings, Shop PC) reads this list and links to the newest version's installers
 (docs/website/restaurant/README.md, Download). Why: before it, no page linked to them, so an owner had to be sent the address.
 Why Supabase and not a GitHub release: the repo was private then, so a shop could not download from GitHub (it is public
 now; the installers stayed in Storage). Example: Riva's
