@@ -90,19 +90,19 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **What it changes:** the billing Edge Function (or a second one), possibly a second database role allowed to call
   record_subscription_payment, its attack tests, and the SUBSCRIPTION RULE. Saudi and Canadian cards are not affected.
 
-## The nightly backup needs its R2 bucket and keys (owner, 2026-12-12)
+## The nightly backup still copies the development database, not production (owner, 2026-12-12; checked 2026-12-22)
 
-- **Where it stands:** `.github/workflows/backup.yml` copies the database every night at 03:17 Iraq time with pg_dump,
-  encrypts it with a passphrase and sends it to Cloudflare R2. Nothing is set up outside the repo yet: R2 is not turned on
-  for the Cloudflare account (it asks for a payment method; the first 10 GB a month are free), so there is no bucket.
-- **Example of what goes wrong if forgotten:** the job fails every night, and after launch a mistake found after Supabase's
-  7 days of copies has no clean copy anywhere.
-- **Fix:** turn on R2 in the Cloudflare dashboard; make the bucket `fasolya-backups` with a lifecycle rule deleting objects
-  after 30 days; make an R2 API token with "Object Read & Write" on that bucket only. In GitHub, make the environment
-  `backup` with the secrets `BACKUP_DB_URL` (production's database, since launch on 2026-12-21), `BACKUP_PASSPHRASE` (a long random phrase,
-  kept by the owner outside GitHub too: without it no copy can be opened), `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and
-  the variables `R2_ACCOUNT_ID`, `R2_BUCKET` (`fasolya-backups`), `BACKUP_NAME` (`production`). Run the workflow by hand once and
-  try a restore. Then remove this entry.
+- **Where it stands:** `.github/workflows/backup.yml` copies a database every night at 03:17 Iraq time with pg_dump, encrypts it
+  with a passphrase and sends it to Cloudflare R2. It works: the bucket `fasolya-backups` (private, deletes after 30 days),
+  its keys and the GitHub environment `backup` were set up 2026-12-12, and the copies of 2026-12-20 and 2026-12-21 arrived. But
+  `BACKUP_DB_URL` is still the development database's address and `BACKUP_NAME` is still `dev`, so production, live since
+  2026-12-21, has no copy outside Supabase. No restore was tried yet.
+- **Example of what goes wrong if forgotten:** a bug closes Riva's bills wrongly for ten days; Supabase's 7 days of copies all
+  hold the wrong rows, and R2 holds only test restaurants. The admin app of production also says "No copy in the last 26 hours".
+- **Fix:** the owner sets the secret `BACKUP_DB_URL` (environment `backup`) to production's Session pooler address, port 5432,
+  with its database password (not the direct address: it is IPv6 only, which GitHub's computers cannot reach). Then set the variable
+  `BACKUP_NAME` to `production` (after the secret, never before: a test copy must not land in production's folder), run the
+  workflow by hand once, try a restore, and remove this entry and the "dev now" words in backup.yml's header.
 
 ## Syriac singular counts
 
