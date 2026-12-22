@@ -6,7 +6,7 @@
 --            Why only after the copy was sent: a run that fails cannot report, so the missing row is the alarm.
 --            Example: from 16 to 19 December 2026 every run failed in 4 seconds; with this report the admin app would have
 --            said "no backup since 15 December" on the 17th.
--- INPUTS:    p_name        the folder in the bucket (BACKUP_NAME: dev now, production at launch)
+-- INPUTS:    p_name        the folder in the bucket (BACKUP_NAME: production; dev until 2026-12-22)
 --            p_file_name   the copy's file name
 --            p_size_bytes  its size
 -- OUTPUT:    {"id"}, or {"id", "already": true} when this copy was reported before (a re-run of the step): nothing saved

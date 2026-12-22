@@ -90,19 +90,14 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **What it changes:** the billing Edge Function (or a second one), possibly a second database role allowed to call
   record_subscription_payment, its attack tests, and the SUBSCRIPTION RULE. Saudi and Canadian cards are not affected.
 
-## The nightly backup still copies the development database, not production (owner, 2026-12-12; checked 2026-12-22)
+## The nightly backup was never restored (owner, 2026-12-12; checked 2026-12-22)
 
-- **Where it stands:** `.github/workflows/backup.yml` copies a database every night at 03:17 Iraq time with pg_dump, encrypts it
-  with a passphrase and sends it to Cloudflare R2. It works: the bucket `fasolya-backups` (private, deletes after 30 days),
-  its keys and the GitHub environment `backup` were set up 2026-12-12, and the copies of 2026-12-20 and 2026-12-21 arrived. But
-  `BACKUP_DB_URL` is still the development database's address and `BACKUP_NAME` is still `dev`, so production, live since
-  2026-12-21, has no copy outside Supabase. No restore was tried yet.
-- **Example of what goes wrong if forgotten:** a bug closes Riva's bills wrongly for ten days; Supabase's 7 days of copies all
-  hold the wrong rows, and R2 holds only test restaurants. The admin app of production also says "No copy in the last 26 hours".
-- **Fix:** the owner sets the secret `BACKUP_DB_URL` (environment `backup`) to production's Session pooler address, port 5432,
-  with its database password (not the direct address: it is IPv6 only, which GitHub's computers cannot reach). Then set the variable
-  `BACKUP_NAME` to `production` (after the secret, never before: a test copy must not land in production's folder), run the
-  workflow by hand once, try a restore, and remove this entry and the "dev now" words in backup.yml's header.
+- **Where it stands:** `.github/workflows/backup.yml` sends production's encrypted copy to Cloudflare R2 every night (the first
+  arrived 2026-12-22, run by hand). Nobody has opened a copy yet.
+- **Example of what goes wrong if forgotten:** the passphrase the owner kept has a typing mistake; it is found out on the day
+  Riva's bills must be brought back, and no copy can ever be opened.
+- **Fix:** download the newest copy from R2, `gpg --decrypt` it with the passphrase the owner kept outside GitHub, `pg_restore` it into
+  an empty database, compare a few counts, then delete the opened copy (it holds real businesses' data). Then remove this entry.
 
 ## Syriac singular counts
 

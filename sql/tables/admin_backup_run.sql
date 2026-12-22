@@ -16,7 +16,7 @@
 -- RELATIONSHIPS: none
 -- FIELDS:
 --   id           (bigint) row number
---   name         (varchar(40)) the folder in the bucket: dev now, production at launch (BACKUP_NAME)
+--   name         (varchar(40)) the folder in the bucket: production; dev until 2026-12-22 (BACKUP_NAME)
 --   file_name    (text) the copy's file name in that folder, e.g. fasolya-dev-2026-12-20T0459Z.dump.gpg
 --   size_bytes   (bigint) its size
 --   finished_at  (timestamptz) when it was sent
