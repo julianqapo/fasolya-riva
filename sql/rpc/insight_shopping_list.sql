@@ -2,7 +2,7 @@
 --
 -- RUNS ON:   both
 -- PURPOSE:   Insights → Shopping list (0356, ADVANCED REPORTS RULE): the order to send, ready made. For each stock product
---            the forecast says to buy for the next p_days (insight_forecast's buy_week or buy_month: the forecast use, less
+--            the forecast says to buy for the next p_days (fn_stock_forecast's buy_week or buy_month: the forecast use, less
 --            what is left that will be used before it expires), at its cheapest supplier still in use (the same price as
 --            insight_suppliers: each supplier's latest price for one unit in the last 365 days, base currency), grouped by
 --            supplier, so the owner sends each supplier one list. A product never bought from a supplier is listed apart.
@@ -14,7 +14,7 @@
 -- OUTPUT:    {"suppliers": [{id_supplier, supplier, total, lines: [{id, name, unit, quantity, price, total}]}] largest
 --             total first, lines by name; "unassigned": [{id, name, unit, quantity}] products to buy with no supplier
 --             price; "total": every supplier's total; "days": p_days}, money in the base currency
--- TABLES:    product, product_finish, invoice, supplier (read), and insight_forecast's
+-- TABLES:    business, product_finish, invoice, supplier (read), and fn_stock_forecast's
 -- LOCKS:     none of its own (a read); fn_staff_login takes the business lock and the caller's staff row FOR SHARE
 -- CHECKS:    a staff login with the owner or advanced_reports (ADVANCED REPORTS RULE: the page shows costs, profit and
 --            sales, NO_PERMISSION); 7 or 30 days (INVALID_VALUE)
@@ -29,27 +29,20 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; v_key text; v_page jsonb; v_need jsonb := '[]'; v_offset integer := 0; v_done boolean := false; v_out jsonb;
+DECLARE l record; v_tz text; v_today date; v_out jsonb;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('advanced_reports');   -- the owner, or staff with Advanced reports
   IF p_days IS NULL OR p_days NOT IN (7, 30) THEN
     PERFORM public.fn_raise('INVALID_VALUE', '7 or 30 days', NULL, NULL);
   END IF;
-  v_key := CASE p_days WHEN 7 THEN 'buy_week' ELSE 'buy_month' END;
+  SELECT b.timezone INTO v_tz FROM public.business b WHERE b.id = l.o_id_business;
+  v_today := (pg_catalog.now() AT TIME ZONE v_tz)::date;
 
-  -- what to buy: the forecast's own numbers (one count, never a second one), largest first, read until nothing is to buy
-  WHILE NOT v_done LOOP
-    v_page := public.insight_forecast(v_key, true, 'en', v_offset);
-    v_need := v_need || COALESCE((SELECT pg_catalog.jsonb_agg(r) FROM pg_catalog.jsonb_array_elements(v_page -> 'rows') r
-                                   WHERE COALESCE((r ->> v_key)::numeric, 0) > 0), '[]'::jsonb);
-    v_done := pg_catalog.jsonb_array_length(v_page -> 'rows') < 50
-              OR COALESCE((v_page -> 'rows' -> 49 ->> v_key)::numeric, 0) <= 0;
-    v_offset := v_offset + 50;
-  END LOOP;
-
-  WITH need AS (
-    SELECT (r ->> 'id')::bigint AS id, r -> 'name' AS name, r ->> 'unit' AS unit, (r ->> v_key)::numeric AS quantity
-      FROM pg_catalog.jsonb_array_elements(v_need) r
+  WITH need AS (   -- what to buy: the forecast's own numbers, counted once for every product (0401), never page by page
+    SELECT x.id, x.name, x.unit, x.quantity
+      FROM (SELECT f.id, f.name, f.unit, CASE p_days WHEN 7 THEN f.buy_week ELSE f.buy_month END AS quantity
+              FROM public.fn_stock_forecast(l.o_id_business, v_tz, v_today) f) x
+     WHERE x.quantity > 0
   ), buys AS (   -- each supplier's latest price for one unit, the last 365 days (as insight_suppliers)
     SELECT f.id_product, i.id_supplier, f.cost_base AS price, f.created_at,
            pg_catalog.row_number() OVER (PARTITION BY f.id_product, i.id_supplier ORDER BY f.created_at DESC, f.id DESC) AS k

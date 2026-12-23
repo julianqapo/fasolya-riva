@@ -21,7 +21,7 @@
 -- TABLES:    none (a calendar)
 -- LOCKS:     none
 -- CHECKS:    none (a calendar; it reads no row and no login)
--- CALLED BY: insight_forecast (sql/rpc/insight_forecast.sql)
+-- CALLED BY: fn_stock_forecast (the forecast's factors), insight_forecast (the occasions it lists)
 -- ACCESS:    not granted to any login (an inner function). IMMUTABLE: the same days always give the same answer.
 -- ERRORS:    none (days out of order give no rows)
 

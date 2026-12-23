@@ -2770,8 +2770,8 @@ Monday). The Islamic dates come from the tabular Hijri calendar (a day from the 
   Why: Ramadan and the Eids move about 11 days earlier every year. Example: a café's December next to its November
   would forecast 40 colas a day for Christmas week, when last Christmas week it sold 70.
 
-INSIGHT FORECAST RULE (owner's decision, 2026-12-15, 0355): how insight_forecast counts a product's next 7 and 30
-days (the full steps are in sql/rpc/insight_forecast.sql):
+INSIGHT FORECAST RULE (owner's decision, 2026-12-15, 0355): how fn_stock_forecast counts a product's next 7 and 30
+days, for insight_forecast and insight_shopping_list (the full steps are in sql/rpc/fn_stock_forecast.sql):
   1. Use is what was sold or used while cooking (movements 'sold' and 'consumed', their reversals taken off), per day of
      the business's own time zone. Damage, write-offs and returns are waste, never use.
   2. The usual day is the average of the last 28 days without their occasion days. Under 7 days of history: no forecast.
@@ -2779,6 +2779,10 @@ days (the full steps are in sql/rpc/insight_forecast.sql):
      where last year has no history. A year and 28 days of history makes the forecast 'good', less 'rough'.
   4. Batches are used soonest expiry first; what a batch still holds on its expiry day after the forecast use is
      expected to be thrown away, and is not counted as stock when it says what to buy.
+  5. It is counted once per page opened, and its work grows in step with the products, never with their square (owner,
+     2026-12-23, 0401; counted in rows by sql_test/65_insights.sql). Why: a staff read holds the business lock, so the
+     whole shop waits while it counts. Example: with 300 products the old count passed the shop PC's 10 seconds; the owner
+     opened Insights at 8 pm, no waiter's order was sent for those 10 seconds, and no forecast came either.
   Why: an owner orders from what will be used, not from what is on the shelf. Example: 150 cans on the shelf, 100 of
   them expiring in 3 days at 10 a day; 70 of those will be thrown away, so the month needs 220 more, not 150.
 

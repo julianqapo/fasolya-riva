@@ -5,9 +5,9 @@ What the Insights page asks of the database (0355, ADVANCED REPORTS RULE). Reads
 | Method | Database | Answer |
 |---|---|---|
 | `baseCurrency()` | `currency` (its read policy) | the base currency's code, every money value is in it |
-| `forecast(q)` | insight_forecast | 50 stock products with left, next 7 / 30 days, what to buy, how long it lasts, what will expire; the coming occasions; how many forecasts are good, rough or none |
+| `forecast(q)` | insight_forecast (counted by fn_stock_forecast, 0401) | 50 stock products with left, next 7 / 30 days, what to buy, how long it lasts, what will expire; the coming occasions; how many forecasts are good, rough or none |
 | `suppliers(filter, q)` | insight_suppliers | 50 bought products with the last price paid, the cheapest supplier in use, the saving, the biggest price rise, every supplier's latest price |
-| `shoppingList(days)` | insight_shopping_list | what to buy for 7 or 30 days, grouped by each product's cheapest supplier, each group's total and the whole order's |
+| `shoppingList(days)` | insight_shopping_list (the same count, fn_stock_forecast) | what to buy for 7 or 30 days, grouped by each product's cheapest supplier, each group's total and the whole order's |
 | `waste(from, q)` | insight_waste | 50 products with what was damaged and expired since `from`, and its cost |
 | `profit(from, q)` | insight_profit | 50 products with what was sold since `from`, sales, cost, profit and margin |
 | `busyHours(from)` | insight_busy_hours | bills and sales by weekday and hour, and how many of each weekday the period held |

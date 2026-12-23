@@ -8,7 +8,10 @@ business type uses it. Reads only: nothing here changes data, so it has no windo
   `view_reports` alone does not open it. Why: it puts each item's profit and each supplier's price on one screen.
 - Data: `shared/services/insights.ts` (`forecast`, `suppliers`, `waste`, `profit`, `busyHours`, `baseCurrency`), each tab one
   database function that counts, sorts and pages (TABLE READ RULE): insight_forecast, insight_suppliers, insight_waste,
-  insight_profit, insight_busy_hours (0355). The base currency's code from `currency`.
+  insight_profit, insight_busy_hours (0355). The base currency's code from `currency`. The forecast and the shopping list
+  read one count, fn_stock_forecast (0401), whose work grows in step with the products. Why: a staff read holds the
+  business lock, so a slow page stops every tablet. Example: with 300 products it once passed the shop PC's 10 seconds, and
+  no order was sent meanwhile.
 
 ## What staff see
 - **Top bar:** the six tabs (Forecast, Shopping list, Suppliers, Waste, Profit, Busy hours, the one chosen remembered on the device);

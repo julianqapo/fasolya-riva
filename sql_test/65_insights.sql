@@ -230,6 +230,70 @@ SELECT test.eq((:'s4b'::jsonb -> 'cheapest' ->> 'id_supplier')::bigint, 1000::bi
 SELECT test.eq((:'s4b'::jsonb ->> 'saving')::numeric, 0::numeric, '... so nothing is saved');
 SELECT test.expect_error($$SELECT public.insight_suppliers('best', 'name', false, 'en', 0)$$, 'INVALID_VALUE');
 
+-- FORECAST SPEED (0401, INSIGHT FORECAST RULE point 5): the forecast's work grows in step with the products, never with their
+-- square. Counted in rows read, never in seconds, so it is the same on any computer: the function's own query is run with
+-- EXPLAIN ANALYZE, and every row each step read or threw away is added up. Counted on the first day of the next Ramadan, the
+-- day with the most occasion days ahead (30), so the test is as strict in July as in December.
+-- 40 products, then 120 more, each with a batch that expires: what one product adds must not grow with how many there are.
+RESET ROLE;
+SELECT min(starts) AS feast FROM public.fn_occasions(:'today'::date, :'today'::date + 400) WHERE name = 'ramadan' AND starts >= :'today'::date \gset
+CREATE FUNCTION pg_temp.forecast_work(p_day date) RETURNS numeric LANGUAGE plpgsql AS $$
+DECLARE v_sql text; v_plan json;
+BEGIN
+  SELECT replace(replace(replace(p.prosrc, 'p_id_business', '1'), 'p_timezone', quote_literal(b.timezone)), 'p_today', format('%L::date', p_day))
+    INTO v_sql FROM pg_proc p, public.business b WHERE p.oid = 'public.fn_stock_forecast(bigint, text, date)'::regprocedure AND b.id = 1;
+  EXECUTE 'EXPLAIN (ANALYZE, TIMING OFF, COSTS OFF, FORMAT JSON) ' || v_sql INTO v_plan;
+  RETURN (SELECT sum(((n ->> 'Actual Rows')::numeric + COALESCE((n ->> 'Rows Removed by Filter')::numeric, 0)
+                      + COALESCE((n ->> 'Rows Removed by Join Filter')::numeric, 0)) * (n ->> 'Actual Loops')::numeric)
+            FROM jsonb_path_query(v_plan::jsonb, 'strict $.** ? (@.type() == "object")') n WHERE n ? 'Actual Loops');
+END $$;
+CREATE FUNCTION pg_temp.more_products(p_from int, p_to int, p_expiry date) RETURNS bigint LANGUAGE sql AS $$
+  SELECT count(public.receive_stock_lines(gen_random_uuid(), 1000, (SELECT jsonb_agg(jsonb_build_object('name',
+           jsonb_build_object('en', 'Speed ' || i, 'ar', 'سرعة ' || i, 'syr', '-', 'ku', '-'), 'id_menu', 1000, 'unit', 'piece',
+           'quantity', 20, 'total', 9000, 'expiry', p_expiry + i % 20)) FROM generate_series(k, least(k + 19, p_to)) i)))
+    FROM generate_series(p_from, p_to, 20) k $$;
+GRANT EXECUTE ON FUNCTION pg_temp.more_products(int, int, date) TO authenticated;
+SELECT pg_temp.forecast_work(:'feast') AS work_before \gset
+SET ROLE authenticated;
+SELECT pg_temp.more_products(1, 40, :'feast'::date + 5);
+RESET ROLE;
+SELECT pg_temp.forecast_work(:'feast') AS work_40 \gset
+SET ROLE authenticated;
+SELECT pg_temp.more_products(41, 160, :'feast'::date + 5);
+RESET ROLE;
+SELECT pg_temp.forecast_work(:'feast') AS work_160 \gset
+SELECT test.eq((:work_160 - :work_40) / 120 <= 1.5 * (:work_40 - :work_before) / 40, true,
+  format('forecast speed: one more product adds %s rows of work at first and %s once there are 160',
+         round((:work_40 - :work_before) / 40), round((:work_160 - :work_40) / 120)));
+SET ROLE authenticated;
+
+-- the shopping list holds every product to buy, past the forecast's first page of 50 (0401: read once, not page by page):
+-- 60 of those products sold 2 a day for the last 8 days with 20 bought, so each needs more within 30 days
+SELECT (public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation')::bigint AS bill2 \gset
+SELECT count(public.set_product_price(p.id, 1000)) FROM (SELECT id FROM public.product WHERE id_business = 1 AND name ->> 'en' LIKE 'Speed %'
+  ORDER BY id LIMIT 60) p;
+SELECT count(public.send_order(gen_random_uuid(), :bill2, (SELECT jsonb_agg(jsonb_build_object('id_product', p.id, 'quantity', 2, 'note', 'd' || i))
+         FROM (SELECT id FROM public.product WHERE id_business = 1 AND name ->> 'en' LIKE 'Speed %' ORDER BY id LIMIT 60) p)))
+  FROM generate_series(1, 8) i;
+RESET ROLE;
+ALTER TABLE public.product_finish_movement DISABLE TRIGGER USER;
+ALTER TABLE public.product_finish DISABLE TRIGGER USER;
+UPDATE public.product_finish_movement m SET created_at = ((:'today'::date - substr(o.note, 2)::int) + time '12:00') AT TIME ZONE :'tz'
+  FROM public.reservation_order o
+ WHERE m.id_business = 1 AND o.id_business = 1 AND o.id = m.id_reservation_order AND o.id_reservation = :bill2;
+UPDATE public.product_finish f SET created_at = now() - interval '9 days'
+  FROM public.product p WHERE f.id_business = 1 AND p.id_business = 1 AND p.id = f.id_product AND p.name ->> 'en' LIKE 'Speed %';
+ALTER TABLE public.product_finish_movement ENABLE TRIGGER USER;
+ALTER TABLE public.product_finish ENABLE TRIGGER USER;
+SET ROLE authenticated;
+SELECT test.eq((SELECT count(*) FROM jsonb_path_query(public.insight_shopping_list(30), '$.suppliers[*].lines[*]') x
+                 WHERE x -> 'name' ->> 'en' LIKE 'Speed %'), 60::bigint, 'shopping list: all 60 products to buy, past the first 50');
+SELECT test.eq((SELECT bool_and((x ->> 'quantity')::numeric = ceil((f ->> 'buy_month')::numeric))
+                  FROM jsonb_path_query(public.insight_shopping_list(30), '$.suppliers[*].lines[*]') x
+                  JOIN (SELECT r FROM generate_series(0, 200, 50) o, jsonb_array_elements(public.insight_forecast('name', false, 'en', o) -> 'rows') r) y(f)
+                    ON (f ->> 'id')::bigint = (x ->> 'id')::bigint WHERE x -> 'name' ->> 'en' LIKE 'Speed %'), true,
+  'shopping list: the forecast''s own quantities, whole pieces');
+
 -- the permission: a waiter without advanced_reports reads none of the five
 SELECT test.login(1, 1000);
 SELECT test.expect_error($$SELECT public.insight_forecast('name', false, 'en', 0)$$, 'NO_PERMISSION');

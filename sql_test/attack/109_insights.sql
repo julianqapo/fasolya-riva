@@ -92,5 +92,30 @@ SELECT is((atk.val(atk.owner(901), $$SELECT public.insight_profit('infinity', 'n
 SELECT atk.refused(atk.staff(901, 5001), 'SELECT public.set_staff_permission(5001, 23, true)', 'NO_PERMISSION',
   'IN04 the waiter gives himself advanced_reports');
 
+-- IN05 the count itself, fn_stock_forecast (0401), takes the business as an input, so no login may call it: another
+-- business's stock and use would be one call away
+SELECT atk.refused(c, $$SELECT * FROM public.fn_stock_forecast(902, 'UTC', current_date)$$, '42501', 'IN05 ' || who || ' calls the forecast''s count for 902')
+  FROM (VALUES (atk.owner(901), 'the owner of 901'), (atk.staff(901, 5003), 'advanced_reports in 901'), (atk.owner(902), 'the owner of 902 himself'),
+               (atk.cust(atk.c(1)), 'a customer'), (atk.anon(), 'a visitor')) x(c, who);
+
+-- IN06 a read must not stop the shop (0401, INSIGHT FORECAST RULE point 5): a staff read holds the business lock, so while
+-- the forecast counts, nobody in 901 sends an order or takes a payment. 300 products, received the normal way: the forecast
+-- and the shopping list both answer within the 10 seconds one request may take (shop-pc/server/src/database/db.ts); the
+-- limit is the database's own, so a slower answer is an error here as it is on the tablet. How the work grows is counted,
+-- without a clock, in sql_test/65_insights.sql.
+SELECT atk.allowed(atk.owner(901), 'SELECT public.create_invoice(gen_random_uuid(), 5000, 5000)', 'IN06 setup: a paper for 300 products');
+SELECT max(id) AS inv300 FROM public.invoice WHERE id_business = 901 \gset
+SELECT is((SELECT count(*) FROM generate_series(1, 300, 50) k, LATERAL (SELECT atk.val(atk.owner(901), format(
+    $$SELECT public.receive_stock_lines(gen_random_uuid(), %s, (SELECT jsonb_agg(jsonb_build_object('name',
+        jsonb_build_object('en', 'Shelf ' || i, 'ar', 'رف ' || i, 'syr', '-', 'ku', '-'), 'id_menu', 5000, 'unit', 'piece', 'quantity', 5,
+        'total', 100, 'expiry', current_date + 5 + i %% 30)) FROM generate_series(%s, %s) i))$$, :inv300, k, k + 49)) AS v) x WHERE x.v IS NOT NULL),
+  6::bigint, 'IN06 setup: 300 products received');
+SET LOCAL statement_timeout = '10s';
+SELECT is((atk.val(atk.owner(901), $$SELECT public.insight_forecast('buy_week', true, 'en', 0)$$) ->> 'total')::bigint >= 300, true,
+  'IN06 the forecast of 300 products answers within 10 seconds');
+SELECT is(atk.val(atk.owner(901), 'SELECT public.insight_shopping_list(30)') ->> 'days', '30',
+  'IN06 their shopping list too');
+SET LOCAL statement_timeout = 0;
+
 SELECT * FROM finish();
 ROLLBACK;
