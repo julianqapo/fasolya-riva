@@ -23,7 +23,8 @@ Deno.serve(async (req) => {
   if (!who.ok) {
     let code = "NO_PERMISSION";
     try { code = (JSON.parse((await who.json() as { details?: string }).details ?? "{}") as { code?: string }).code ?? code; } catch { /* keep */ }
-    return reply(who.status === 401 ? 401 : 403, { code });
+    // DNS_LIMIT: this PC asked 60 times within an hour (DNS CALL LIMIT RULE); it tries again by itself later
+    return reply(code === "DNS_LIMIT" ? 429 : who.status === 401 ? 401 : 403, { code });
   }
   const { slug } = await who.json() as { slug: string };
   try {

@@ -36,6 +36,8 @@
 -- -pending_requested_at
 -- -server_version
 -- -server_version_at
+-- -dns_calls
+-- -dns_calls_since
 -- -created_at
 -- -updated_at
 --
@@ -210,6 +212,13 @@
 --     Why (0376, owner 2026-12-20): the admin app shows which shops run which version, so a shop that never taps "Update
 --     now", or is still on a withdrawn version, is seen. Example: release 1.9 fixes a security hole; the admin sees three
 --     shops still on 1.8 and calls them.
+--   -dns_calls                        (integer, NOT NULL, default 0. Cloud copy: how many times the active shop PC asked
+--   -dns_calls_since                   for its DNS records (server_dns_name) in the hour that began at dns_calls_since
+--                                      (timestamptz, nullable: NULL until the first call). At most 60 (DNS CALL LIMIT RULE,
+--                                      0398, 0399). Not used on the local copy.)
+--     Why: every shop's records are written with one DNS key, which the provider limits (1,200 requests in 5 minutes).
+--     Example: one PC asking in a loop used it up, and Riva's PC, whose address changed after a power cut, could not
+--     point its name to the new address, so no tablet found it.
 --   -created_at                       (timestamp)
 --   -updated_at                       (timestamp)
 -- TRIGGERS:      trg_business_sync_server_guard  BEFORE UPDATE OF id_local_server → triggers/fn_business_sync_server_guard.sql
@@ -218,7 +227,7 @@
 --                functions (write); request_local_server, reject_local_server (the waiting PC);
 --                apply_sync_batch, approve_local_server, switch_step, cleanup_sync_queue
 --                (write the queue ids; apply_sync_batch also last_synced_at); report_local_server (the copy,
---                unsent and photo fields); report_server_version (the version fields, 0377); get_local_server_status (reads them for the owner's card); get_sync_position, requeue_after_cloud_restore (read them); start_sync_comparison
+--                unsent and photo fields); report_server_version (the version fields, 0377); server_dns_name (the dns_calls fields, 0399); get_local_server_status (reads them for the owner's card); get_sync_position, requeue_after_cloud_restore (read them); start_sync_comparison
 --                (reads last_compared_day), finish_sync_comparison (writes it), neither called since 2026-12-19; sync_barrier_lock, sync_barrier_progress,
 --                sync_barrier_end (local: the lockdown fields, SYNC BARRIER); request_owner_pos_password and
 --                confirm_owner_pos_password (cloud: the pos_reset fields), get_sync_position and get_local_server_status
@@ -290,6 +299,8 @@ CREATE TABLE public.business_sync (
   pos_reset_at                  timestamptz NULL,
   server_version                varchar(20) NULL,
   server_version_at             timestamptz NULL,
+  dns_calls                     integer     NOT NULL DEFAULT 0,   -- added by 0398 (DNS CALL LIMIT RULE)
+  dns_calls_since               timestamptz NULL,
   lockdown_repaired_at          timestamptz NULL,
   created_at                    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   updated_at                    timestamptz NOT NULL DEFAULT pg_catalog.now(),
@@ -327,7 +338,9 @@ CREATE TABLE public.business_sync (
     AND (photos_reported_at IS NULL) = (photos_sent IS NULL) AND (photos_reported_at IS NULL) = (photos_to_send IS NULL)
     AND (photos_reported_at IS NULL OR (photos_fetched BETWEEN 0 AND photos_to_fetch AND photos_sent BETWEEN 0 AND photos_to_send))),
   CONSTRAINT business_sync_version_check CHECK ((server_version IS NULL) = (server_version_at IS NULL)
-    AND (server_version IS NULL OR server_version ~ '^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$'))
+    AND (server_version IS NULL OR server_version ~ '^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$')),
+  -- DNS CALL LIMIT RULE (0398): never more than 60 counted, and a count only with the hour it belongs to
+  CONSTRAINT business_sync_dns_calls_check CHECK (dns_calls BETWEEN 0 AND 60 AND (dns_calls = 0 OR dns_calls_since IS NOT NULL))
 );
 -- one shop PC is the active server of at most one business (0212)
 CREATE UNIQUE INDEX business_sync_id_local_server_key ON public.business_sync (id_local_server);

@@ -624,7 +624,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [mark_bill_printed](rpc/mark_bill_printed.sql) — a bill or receipt no longer waits once the bills printer took it, compare-and-set on the time it waited since (print worker)
 - [mark_bill_printed_cloud](rpc/mark_bill_printed_cloud.sql) — (cloud) the same for the printer server in cloud mode
 - [print_bill_again](rpc/print_bill_again.sql) — "Print" on the Bill page: the bill again while open, the receipt once closed, with a Log row (BILL PRINT RULE)
-- [server_dns_name](rpc/server_dns_name.sql) — (cloud) the shop PC learns the one name the DNS cloud function writes records for (its business's link name)
+- [server_dns_name](rpc/server_dns_name.sql) — (cloud) the shop PC learns the one name the DNS cloud function writes records for (its business's link name); counts the call, at most 60 an hour for one shop PC (DNS_LIMIT, DNS CALL LIMIT RULE, 0399)
 - [list_product_images](rpc/list_product_images.sql) — (local) the shop PC's photo worker reads every photo row, and whether its row has reached the cloud yet (IMAGE SYNC RULE)
 - [check_photo_upload](rpc/check_photo_upload.sql) — (local) may this tablet's login put this photo's file on the shop PC (manage_menu, a photo made here and not yet sent)
 - [mark_product_image_sent](rpc/mark_product_image_sent.sql) — (local) the cloud took a photo's file: marked uploaded, which reaches the cloud through sync
@@ -1190,3 +1190,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0395_order_flood](migrations/0395_order_flood.sql) — cloud: at most 3 takeaway and delivery orders of one customer waiting at a business, 10 sent in 30 minutes (TOO_MANY_ORDERS, ORDER FLOOD RULE); restore_cancelled_order takes the business lock
 - [0396_error_flood](migrations/0396_error_flood.sql) — both: log_system_error keeps at most 20 errors of one customer in an hour, then one CUSTOMER_ERRORS_LIMIT row (ERROR FLOOD RULE); an index on a customer's errors by time
 - [0397_login_guessing_on_the_shop_network](migrations/0397_login_guessing_on_the_shop_network.sql) — both: on a shop PC a username guessed 20 times in 15 minutes gets one try a minute except on a tablet that same person logged in on in the last 7 days (LOGIN_SLOWED, LOGIN TRY LIMIT RULE point 7); login_attempt.succeeded
+- [0398_dns_call_count_fields](migrations/0398_dns_call_count_fields.sql) — both: business_sync.dns_calls and dns_calls_since, how many times the active shop PC asked for its DNS records this hour (at most 60: DNS CALL LIMIT RULE)
+- [0399_dns_call_limit](migrations/0399_dns_call_limit.sql) — cloud: server_dns_name counts each call and refuses the 61st of one shop PC within an hour (DNS_LIMIT)

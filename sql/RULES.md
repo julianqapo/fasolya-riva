@@ -2960,6 +2960,19 @@ sends it at most 10 in 30 minutes, whatever became of them; one more is refused 
   Limit, told to the owner: someone with many accounts gets 3 waiting orders with each (30 new Face ID accounts an hour per
   address, PASSKEY SIGN-UP RULE), so it slows a determined person down and does not stop them.
 
+DNS CALL LIMIT RULE (review, 2026-12-22, 0398, 0399): one business's shop PC asks the cloud for its DNS records at most 60 times
+within an hour; one more is refused with DNS_LIMIT and nothing is written. The hour begins with the first call and a new one
+with the first call after it.
+  - server_dns_name counts it (business_sync.dns_calls, dns_calls_since), under the business lock, before the shop-pc-dns cloud
+    function writes anything; the table holds the number too (business_sync_dns_calls_check). The PC's two logins (server,
+    sync) share the count; a new PC approved for the business inherits it.
+  - Why 60: a PC asks at its start, when its address changes (again every 5 minutes while that fails) and twice for each
+    certificate try (at most every 15 minutes): about 20 an hour at worst.
+  Why: every shop's records are written with one DNS key, which the provider limits (Cloudflare: 1,200 requests in 5 minutes),
+  and each call makes two to four requests. Example: one approved PC asks in a loop; the key is refused for everybody, and
+  Riva's PC, whose address changed after a power cut, cannot point its name to the new address, so no tablet finds it.
+  Limit: someone with many businesses, each with an approved PC, gets 60 an hour with each.
+
 CHECKOUT RULE (closed decision): a customer places an order ONLY through the cloud function
 checkout_order(p_id_business, p_lines, p_order_type, p_id_contact, p_id_customer_location),
 called through the cloud API (WHO LOGS A FAILED ACTION). p_lines = each product, quantity and
@@ -3967,7 +3980,8 @@ ERROR LAYERS RULE (closed decision):
   ALREADY_CANCELLED (cancel_transaction, cancel_movement, cancel_invoice_transaction, cancel_expenditure,
   cancel_add_take_money on a row already cancelled; cancel_online_order on an order already cancelled, 0251), USERNAME_TAKEN (a staff username already used in
   the business), EMAIL_TAKEN (a supplier email already used; a customer email another account has, 0288),
-  SIGNUP_LIMIT (the 31st Face ID account from one address in an hour, PASSKEY SIGN-UP RULE), APPEND_ONLY (an UPDATE or DELETE
+  SIGNUP_LIMIT (the 31st Face ID account from one address in an hour, PASSKEY SIGN-UP RULE), DNS_LIMIT (server_dns_name: the
+  61st call of one shop PC for its DNS records within an hour, DNS CALL LIMIT RULE, 0399), APPEND_ONLY (an UPDATE or DELETE
   on an append-only table, fn_raise_immutable),
   HARD_DELETE_BLOCKED (a DELETE on a bill, an order line or a business customer, SOFT-DELETE RULE),
   BATCH_HAS_MOVEMENTS (deleting a batch stock already moved from), CURRENCY_IN_USE (deleting a

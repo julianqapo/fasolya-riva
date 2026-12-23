@@ -97,10 +97,10 @@ SELECT is(array_agg(conrelid::regclass::text || ' -> ' || confrelid::regclass::t
 --   reads only: get_business, get_menu, search_businesses, get_my_bill, list_gift_wishes, list_my_blocks, list_my_debts, list_my_orders, list_people_here,
 --     list_bill_debts, list_bill_debts_server, list_my_debt_requests, read_bill_debts,
 --     list_deleted_customers, read_bill_joins, get_sync_position, read_costs, list_stock, list_stock_outs, list_menu_products, list_products_on_sale, list_customers, list_suppliers, read_owed, list_expenses, list_logs, list_month_ends, report_period_sales, list_currencies, list_printers, list_bookings, list_closed_bills, list_app_orders, get_local_server_status, download_rows, get_sync_checksum,
---     list_print_jobs_cloud, list_print_problems, server_dns_name, list_orphan_product_images, list_bill_requests, list_bill_prints_cloud
+--     list_print_jobs_cloud, list_print_problems, list_orphan_product_images, list_bill_requests, list_bill_prints_cloud
 --   local server steps (the owner's request is recorded, 0048): apply_sync_batch (saves pushed rows as they are),
 --     report_local_server (the shop PC's own progress and queue, not anyone's change), report_server_version (the version
---     it runs, 0377), switch_step,
+--     it runs, 0377), server_dns_name (its own count of DNS calls, 0399), switch_step,
 --     confirm_owner_pos_password and request_owner_pos_password (the shop PC writes the Log row when it applies the password,
 --     OWNER PASSWORD FROM THE CLOUD RULE; the cloud Log of a hybrid business is read only), set_pending_order_status, mark_lines_printed_cloud, push_system_errors,
 --     mark_bill_printed_cloud (a paper came out, no person's change: BILL PRINT RULE, 0241)

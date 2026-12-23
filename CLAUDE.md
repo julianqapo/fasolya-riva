@@ -998,6 +998,8 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
    creates records for that device's own business name, never more than one of each kind: a new value takes the old
    one's place (2026-12-22). Why: the domain holds a limited number of records (200 on Cloudflare's free plan).
    Example: one PC asking for a certificate again and again filled it, and no other shop could get one.
+   One shop PC asks at most 60 times within an hour (sql/RULES.md: DNS CALL LIMIT RULE, 2026-12-22). Why: every shop's
+   records are written with that one key, which Cloudflare limits; a PC asking in a loop stopped every other shop's.
    Why: the same idea as the SYNC CREDENTIAL RULE: the local PC never holds a key that could
    change other businesses' records.
 3. **Renewal:** automatic, about every 60 days (certificates last 90). Internet is needed only
