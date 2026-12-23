@@ -52,6 +52,23 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
+## Insights, Waste: a dish made in the kitchen and thrown away is never counted (owner, 2026-12-23: later)
+
+- **What goes wrong:** `insight_waste` counts only the 'damaged' and 'write_off' movements of stock batches. A dish made to order
+  has no batch (its line carries `id_product_prep`, not `id_product_finish`), so a cancelled line marked wasted leaves no
+  movement and never reaches the Waste tab. The same for a dish a customer returns that cannot be sold again. Bought items
+  (a broken cola) are counted.
+- **Example:** the kitchen makes a grill that costs 6,000, the guest changes his mind, and staff cancel it as wasted. Waste for
+  Today shows nothing; it should show 1 grill, 6,000. The owner thinks the kitchen wastes less than it does.
+- **Proposed fix (not built or tested):** `insight_waste` also reads the order lines with `is_wasted` and `id_product_prep`, on the
+  day they were cancelled (`deleted_at`), at the cost the line kept (`price_buy`), under Damaged. No new field for these.
+- **To settle first:** when only some of a line's dishes come back used (2 of 4 grills), `return_items` marks nothing as wasted
+  (`is_wasted` is set only when the whole line comes back), so those 2 are saved nowhere as waste. Counting them needs the
+  return to save it.
+- **What it changes:** the Waste tab only (its rows, its cards and its order). Stock, bills and profit stay as they are.
+
+---
+
 ## Sync: the stuck-rows alert can miss rows that never fail (owner, 2026-12-14: later, if it is worth it)
 
 - **How it happens (so nobody has to work it out again):** check_stale_sync_queue (the hourly SYNC_STUCK_ROWS alert) measures
