@@ -84,6 +84,34 @@ test("outside a browser there is no push: the switch says so and turning it on i
   assert.equal(await code(p.turnOn("en")), "PUSH_UNSUPPORTED");
 });
 
+test("a browser whose push service the cloud does not take: refused with its reason, and the switch reads off", { skip }, async () => {
+  // the one stand-in is the browser's own push (a device a test cannot reach): it said yes and holds a subscription at an
+  // address that is no push service's; the cloud's refusal is the database's own (fn_push_address_ok, 0394)
+  const g = globalThis as Record<string, unknown>, was = { window: g.window, navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator") };
+  let held: { endpoint: string; toJSON(): object; unsubscribe(): Promise<boolean> } | null = {
+    endpoint: `https://push.example.test/other-${stamp}`, toJSON: () => ({ keys: { p256dh: "BNc1", auth: "k2" } }),
+    unsubscribe: async () => { held = null; return true; } };
+  const notification = Object.assign(class {}, { permission: "granted", requestPermission: async () => "granted" });
+  g.window = { PushManager: class {}, Notification: notification, matchMedia: () => ({ matches: false }) };
+  g.Notification = notification;
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { userAgent: "Mozilla/5.0 (X11; Linux x86_64)", maxTouchPoints: 0,
+    serviceWorker: { ready: Promise.resolve({ pushManager: { getSubscription: async () => held, subscribe: async () => held } }) } } });
+  try {
+    const sub = held!;
+    for (const turn of ["turnOn", "refresh"] as const) {   // the switch, and the save at every later opening of the app
+      held = sub;
+      const p = supabasePush(lanaPhone, "customer", "BKey");
+      assert.equal(await p.state(), "on", "the browser alone says on");
+      assert.equal(await code(p[turn]("ar")), "PUSH_UNSUPPORTED");
+      assert.equal(await p.state(), "off", `${turn}: the browser gave its subscription up`);
+    }
+    assert.equal(Number((await cloud.admin.query("SELECT count(*) AS n FROM public.customer_push_subscription WHERE endpoint = $1", [sub.endpoint])).rows[0].n), 0);
+  } finally {
+    g.window = was.window; delete g.Notification;
+    if (was.navigator) Object.defineProperty(globalThis, "navigator", was.navigator);
+  }
+});
+
 test("an app order reaches the owner's device in their language; ready, it reaches the customer's in hers", { skip }, async () => {
   await save(owner, device("owner"), "ku", "staff");
   await save(lanaPhone, device("lana"), "ar", "customer");

@@ -20,7 +20,13 @@ export function supabasePush(client: SupabaseClient, app: "staff" | "customer" |
     const args = { p_endpoint: s.endpoint, p_p256dh: k.p256dh, p_auth_secret: k.auth, p_language: language };
     const { error } = await withTimeout(Promise.resolve(app === "admin" ? client.rpc("admin_save_push_subscription", args)
       : client.rpc("save_push_subscription", { ...args, p_app: app })));
-    if (error) throw toDbError(error);
+    if (!error) return;
+    const refused = toDbError(error);
+    // the cloud takes only a known push service's address (PUSH RULE point 9): the browser gives its own up too, so the
+    // switch reads off beside the message. Why: the switch reads the browser alone. Example: a browser with another push
+    // service showed "on" after the refusal, and its owner waited for "Your order is ready", which was never sent.
+    if (refused.code === "PUSH_UNSUPPORTED") await s.unsubscribe().catch(() => false);
+    throw refused;
   };
   const remove = async (endpoint: string) => {
     const { error } = await withTimeout(Promise.resolve(app === "admin" ? client.rpc("admin_remove_push_subscription", { p_endpoint: endpoint })

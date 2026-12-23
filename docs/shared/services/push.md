@@ -15,7 +15,9 @@ says whether this device gets them and turns them on or off.
   `admin_push_subscription` (sql/RULES.md: ADMIN TABLE RULE).
 - A browser whose push service the cloud does not know is refused with PUSH_UNSUPPORTED ("This browser cannot get notifications"), and a
   person keeps at most 10 devices, the oldest making room for a new one (PUSH RULE point 9, 0394). Why: the cloud sends to that
-  address itself, so any address would let someone point it at another site.
+  address itself, so any address would let someone point it at another site. The browser then gives its own subscription up
+  too, so the switch reads off beside the message (the same at `refresh`). Why: the switch reads the browser alone. Example:
+  a browser with another push service showed "on" after the refusal, and its owner waited for "Your order is ready".
 - `refresh(language)` — while push is on, each sign-in and each language change saves the device again for that person.
   Why: a shared tablet changes hands at the shift change; the notifications follow whoever is signed in.
 - `forget()` — signing out makes the cloud forget this device (the browser keeps its permission). When the cloud
