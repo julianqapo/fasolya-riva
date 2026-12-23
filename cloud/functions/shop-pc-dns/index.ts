@@ -4,6 +4,7 @@
 // database (server_dns_name, called with that login), which answers its business's link name; the records are written only
 // for that name (dns.ts). The Cloudflare token lives only here (secrets CLOUDFLARE_DNS_TOKEN, CLOUDFLARE_ZONE_ID); no PC,
 // app or browser ever holds it.
+import { readText } from "../customer-api/api.ts";
 import { apply, readAction } from "./dns.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -15,7 +16,12 @@ Deno.serve(async (req) => {
     new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   if (req.method !== "POST") return reply(405, { code: "INVALID_VALUE" });
   if (!CF.token || !CF.zone) return reply(503, { code: "DNS_UNAVAILABLE" });   // the token was not set up: nothing is written
-  const action = readAction(await req.json().catch(() => null));
+  // an address or a 43-letter value: read only up to 4 KB, also when the request names no size (customer-api/api.ts: readText)
+  const text = await readText(req.body, 4096).catch(() => "");
+  if (text === null) return reply(413, { code: "INVALID_VALUE" });
+  let body: unknown = null;
+  try { body = JSON.parse(text); } catch { /* not JSON: refused just below */ }
+  const action = readAction(body);
   if (!action) return reply(400, { code: "INVALID_VALUE" });
   // the caller's own login, checked by the database: only the business's active shop PC gets its name
   const who = await fetch(`${URL_}/rest/v1/rpc/server_dns_name`, { method: "POST",

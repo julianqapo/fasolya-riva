@@ -22,3 +22,11 @@ line above); its test fails until it is.
 
 Each function keeps the parts that need no server in a plain file with its tests (`login.ts` / `api.ts` and their tests, run by
 `npm run check`).
+
+**A request is read only up to a limit (NOTHING STOPS THE PROGRAM, CLAUDE.md section 9; 2026-12-23):** every function that takes
+a request from outside reads it with `readText(req.body, limit)` (`customer-api/api.ts`), never `req.json()` or `req.text()`:
+`customer-api` 64 KB, `customer-signup` 1 KB, `staff-login`, `shop-pc-dns` and `payment-gateway` 4 KB; longer is answered 413
+before the database or another server is asked. Why: the size a request claims (`Content-Length`) is missing when it is sent
+in pieces, and the function then read it whole. Example: a script posts 300 MB in pieces to `customer-signup`, which needs no
+login; the function runs out of memory, and Sara's "Use Face ID or fingerprint" fails while it lasts. `customer-api/api.test.ts`
+checks every file of every function, so a new one cannot read its request whole.

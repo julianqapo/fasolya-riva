@@ -23,7 +23,9 @@ test("each function's login check is the one its README names", () => {
 test("a function is sent with every file it imports, from any function's folder, never its tests", () => {
   assert.deepEqual(filesFor("customer-signup"),
     ["customer-api/api.ts", "customer-signup/index.ts", "customer-signup/signup.ts", "staff-login/login.ts"]);
-  assert.deepEqual(filesFor("staff-login"), ["staff-login/index.ts", "staff-login/login.ts"]);
+  // since 2026-12-23 every function reads its request with customer-api's readText (cloud/functions/README.md)
+  assert.deepEqual(filesFor("staff-login"), ["customer-api/api.ts", "staff-login/index.ts", "staff-login/login.ts"]);
+  assert.deepEqual(filesFor("shop-pc-dns"), ["customer-api/api.ts", "shop-pc-dns/dns.ts", "shop-pc-dns/index.ts"]);
   for (const name of functionFolders()) assert.ok(filesFor(name).every((f) => !f.endsWith(".test.ts")), name);
 });
 

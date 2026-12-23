@@ -7,6 +7,7 @@
 // SIGNING RULE b) with its own secret (SHOP PC SECRET RULE), checked by check_local_server; it asks again every day, and a
 // PC switched off gets nothing.
 import postgres from "npm:postgres@3.4.5";
+import { readText } from "../customer-api/api.ts";
 import { allowedOrigin, claimsFor, clientAddress, readInput, readServerSecret, readSigningKey, serverClaimsFor, signJwt } from "./login.ts";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 1, prepare: false });
@@ -25,7 +26,12 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return reply(405, { code: "INVALID_VALUE" });
   if (!KEY) return reply(503, { code: "LOGIN_UNAVAILABLE" });   // the key was not set up (or is not an ES256 key): no login is signed
 
-  const body = await req.json().catch(() => null);
+  // a link name, a username and a password, or a shop PC's secret: read only up to 4 KB, also when the request names no size
+  // (customer-api/api.ts: readText)
+  const text = await readText(req.body, 4096).catch(() => "");
+  if (text === null) return reply(413, { code: "INVALID_VALUE" });
+  let body: unknown = null;
+  try { body = JSON.parse(text); } catch { /* not JSON: refused just below */ }
   const secret = readServerSecret(body);
   if (secret) {
     try {

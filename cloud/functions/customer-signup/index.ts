@@ -11,7 +11,7 @@
 // (shared/services/supabase/passkey.ts).
 import postgres from "npm:postgres@3.4.5";
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
-import { allowedOrigin } from "../customer-api/api.ts";
+import { allowedOrigin, readText } from "../customer-api/api.ts";
 import { clientAddress } from "../staff-login/login.ts";
 import { askOf, bearer, dbCode, ORPHAN_AFTER_HOURS, STAND_IN_DOMAIN, standInEmail } from "./signup.ts";
 
@@ -33,7 +33,10 @@ Deno.serve(async (req) => {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (req.method !== "POST") return reply(405, { code: "INVALID_VALUE" });
     if (Number(req.headers.get("content-length") ?? 0) > 1024) return reply(413, { code: "INVALID_VALUE" });
-    const ask = askOf(await req.text());
+    // read only up to the limit: a request sent in pieces names no size (customer-api/api.ts: readText)
+    const text = await readText(req.body, 1024).catch(() => null);
+    if (text === null) return reply(413, { code: "INVALID_VALUE" });
+    const ask = askOf(text);
     if (!ask) return reply(400, { code: "INVALID_VALUE" });
     if (ask === "cancel") return reply(...await cancel(bearer(req.headers.get("authorization"))));
     const address = clientAddress(req.headers);

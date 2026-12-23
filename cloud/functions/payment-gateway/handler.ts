@@ -21,7 +21,7 @@
 //         answer (finish_online_payment, as fasolya_payments): paid goes on the bill, or on the debt
 // Test payments (a provider's test server) only where testPaymentsAllowed says (the development project, this computer): on
 // production a test account is never saved, checked or used (TEST_PAYMENTS_OFF; a customer gets PAYMENTS_UNAVAILABLE).
-import { allowedOrigin } from "../customer-api/api.ts";
+import { allowedOrigin, readText } from "../customer-api/api.ts";
 import { readAccount, readTryAccount, sameSettings } from "./account.ts";
 import type { Db, Query } from "./db.ts";
 import { finishTry, logFailure } from "./finish.ts";
@@ -63,7 +63,12 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
     if (Number(req.headers.get("content-length") ?? 0) > 4096) return reply(413, { code: "INVALID_VALUE" });
     const authorization = req.headers.get("authorization");
     if (!authorization) return reply(401, { code: "NO_PERMISSION" });
-    const ask = readAsk(await req.json().catch(() => null));
+    // read only up to the limit: a request sent in pieces names no size (customer-api/api.ts: readText)
+    const text = await readText(req.body, 4096).catch(() => "");
+    if (text === null) return reply(413, { code: "INVALID_VALUE" });
+    let body: unknown = null;
+    try { body = JSON.parse(text); } catch { /* not JSON: refused just below */ }
+    const ask = readAsk(body);
     if (!ask) return reply(400, { code: "INVALID_VALUE" });
 
     // the caller's own login, passed on: the database checks who it is, as on a direct call; its refusal's code is passed back

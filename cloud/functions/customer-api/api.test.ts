@@ -101,6 +101,34 @@ test("a request is read only up to 64 KB, also when it names no size", async () 
   assert.ok(index.includes("readText(req.body)") && !/req\.(json|text|arrayBuffer|blob|formData)\(/.test(index));
 });
 
+// 2026-12-23: customer-signup, staff-login, shop-pc-dns and payment-gateway still read the whole request (two checked only the
+// size it claimed). Example: a script posts 300 MB in pieces to customer-signup, which needs no login; the function runs out
+// of memory, and Sara's "Use Face ID or fingerprint" fails meanwhile. Every function is checked, so a new one cannot skip it.
+test("no cloud function reads a request whole: each reads it with readText, up to its own small limit", () => {
+  const functions = new URL("../", import.meta.url);
+  const read = (file: string) => readFileSync(new URL(file, functions), "utf8");
+  for (const fn of readdirSync(functions, { withFileTypes: true })) {
+    if (!fn.isDirectory()) continue;
+    for (const f of readdirSync(new URL(`${fn.name}/`, functions))) {
+      if (!f.endsWith(".ts") || f.endsWith(".test.ts")) continue;
+      const src = read(`${fn.name}/${f}`);
+      assert.doesNotMatch(src, /\breq(uest)?\.(json|text|arrayBuffer|blob|formData|bytes)\(/, `${fn.name}/${f} reads its request whole`);
+      for (const m of src.matchAll(/\breq(uest)?\.body\b/g))
+        assert.equal(src.slice(m.index - 9, m.index), "readText(", `${fn.name}/${f} reads its request's body without readText`);
+    }
+  }
+  for (const [file, most] of [["customer-signup/index.ts", 1024], ["staff-login/index.ts", 4096], ["shop-pc-dns/index.ts", 4096],
+    ["payment-gateway/handler.ts", 4096]] as const) {
+    const src = read(file), at = src.indexOf(`readText(req.body, ${most})`);
+    assert.ok(at > 0, `${file} reads at most ${most} bytes`);
+    // before anything is asked of the database or of another server
+    for (const later of ["sql`", "sql.begin", "fetch(", "db.begin", "asCaller("]) {
+      const i = src.indexOf(later, src.indexOf("Deno.serve") > 0 ? src.indexOf("Deno.serve") : src.indexOf("return async (req)"));
+      if (i > 0) assert.ok(at < i, `${file} reads the request before ${later}`);
+    }
+  }
+});
+
 test("only Fasolya's own addresses may call it from a browser", () => {
   assert.equal(allowedOrigin("https://go.fasolya.com"), "https://go.fasolya.com");
   assert.equal(allowedOrigin("http://localhost:3200"), "http://localhost:3200");

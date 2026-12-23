@@ -6,6 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEV_PROJECT as APP_DEV_PROJECT, testPaymentsAllowed as appTakesTestPayments } from "../../../shared/services/settings.ts";
+import { paymentGateway } from "./handler.ts";
 import { DEV_PROJECT, PAGE, testPaymentsAllowed, baseOf, dbCode, FASTPAY_LIVE_URL, FASTPAY_TEST_URL, fastpayCheck, fastpayOrder, fastpayStart, fastpayStatus, last4, paidOf, QICARD_TEST_URL, qicardCheck,
   qicardStart, qicardStatus, readAsk, vaultName, ZAINCASH_TEST_URL, zaincashBase, zaincashCheck, zaincashStart, zaincashStatus, zaincashToken } from "./gateway.ts";
 
@@ -330,4 +331,28 @@ test("the real test servers: a payment they do not know is 'still waiting', neve
   const token = await zaincashToken(ZAINCASH_TEST_URL, "758055f4a8044779a35f6ceb69f858b3", "bibLCGTxVAig5To3OLLKPJQMlRR7Pefp");
   assert.ok(typeof token !== "string", "ZainCash's published test logins work");
   assert.equal((await zaincashStatus(ZAINCASH_TEST_URL, token.token, crypto.randomUUID()))?.state, "pending");
+});
+
+// NOTHING STOPS THE PROGRAM (CLAUDE.md section 9), 2026-12-23: the function checked only the size a request claims, then read
+// it whole; a request sent in pieces claims none. The handler itself is called, with a database that must never be asked.
+test("a request is read only up to 4 KB, also when it names no size; nothing is asked of the database", async () => {
+  let asked = 0;
+  const never = () => { asked++; return Promise.reject(new Error("the database was asked")); };
+  const gateway = paymentGateway({ db: { query: never, begin: never }, url: "http://127.0.0.1:9", anon: "x", live: {}, testPayments: false });
+  const post = (body: BodyInit) => gateway(new Request("https://cloud.test/functions/v1/payment-gateway",
+    { method: "POST", headers: { authorization: "Bearer x" }, body, duplex: "half" } as RequestInit));
+  let sent = 0, cancelled = false;
+  const pieces = new ReadableStream<Uint8Array>({ pull(c) { if (sent++ < 100_000) c.enqueue(new Uint8Array(1024).fill(120)); else c.close(); },
+    cancel() { cancelled = true; } });   // 100 MB sent in pieces
+  const long = await post(pieces);
+  assert.equal(long.status, 413);
+  assert.deepEqual(await long.json(), { code: "INVALID_VALUE" });
+  assert.ok(cancelled && sent < 10, "reading stops at the limit; the rest is never taken");
+  for (const garbage of ["", "not json", "[]", "null", '{"action":"delete"}', "x".repeat(4096)]) {
+    const r = await post(garbage);
+    assert.equal(r.status, 400, JSON.stringify(garbage));
+    assert.deepEqual(await r.json(), { code: "INVALID_VALUE" });
+  }
+  assert.equal((await post("x".repeat(4097))).status, 413, "one byte over the limit");
+  assert.equal(asked, 0);
 });
