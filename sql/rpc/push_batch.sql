@@ -7,6 +7,11 @@
 --            taken again after 2 minutes. A row older than a day is not sent any more (the moment has passed).
 --            A row some of whose devices already have it (push_outbox.sent_to, written by push_later, 0402) comes with the
 --            other devices only, so a device is never sent the same notification twice.
+--            A notification never tried is taken before one waiting for another try, each group oldest first (0403).
+--            Why: a row with a device to try later comes again every 2 minutes for a day, and a device that does not
+--            answer costs the sender 10 seconds; taken oldest first, those rows went ahead of every new notification of
+--            every business. Example: Firefox's push service is down for an hour; Riva's 30 waiting orders were tried
+--            again every 2 minutes, and Adam Grill's new order rang minutes late.
 --            Who gets it:
 --              customer  that customer's devices (customer_push_subscription);
 --              owner     the owner's devices;
@@ -17,6 +22,7 @@
 -- OUTPUT:    [{id_business, id, event, audience, data, devices: [{endpoint, p256dh, auth, language}]}]; data holds only what
 --            the text says: the business's name, the bill, the order type, a cancel reason, a debt's amount and currency,
 --            the days left.
+--            In the order the sender works them: never tried first, then the ones tried before, each oldest first (0403).
 -- TABLES:    push_outbox (update claimed_at), business, staff, staff_push_subscription, customer_push_subscription,
 --            reservation_order_pending, order_status, customer_order_tracking, debt_confirmation, reservation_transaction,
 --            debt_request (0235), currency (read)
@@ -37,12 +43,12 @@ BEGIN
   IF p_limit IS NULL OR p_limit < 1 OR p_limit > 100 THEN PERFORM public.fn_raise('INVALID_VALUE', 'a batch holds 1 to 100', NULL, NULL); END IF;
   WITH taken AS (
     UPDATE public.push_outbox o SET claimed_at = pg_catalog.now()
-      FROM (SELECT id_business, id FROM public.push_outbox
+      FROM (SELECT id_business, id, (claimed_at IS NOT NULL) AS again FROM public.push_outbox
              WHERE sent_at IS NULL AND created_at > pg_catalog.now() - interval '1 day'
                AND (claimed_at IS NULL OR claimed_at < pg_catalog.now() - interval '2 minutes')
-             ORDER BY created_at LIMIT p_limit FOR UPDATE SKIP LOCKED) w
+             ORDER BY (claimed_at IS NOT NULL), created_at LIMIT p_limit FOR UPDATE SKIP LOCKED) w
      WHERE o.id_business = w.id_business AND o.id = w.id
-    RETURNING o.*)
+    RETURNING o.*, w.again)
   SELECT COALESCE(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
       'id_business', t.id_business, 'id', t.id, 'event', t.event, 'audience', t.audience,
       'data', pg_catalog.jsonb_strip_nulls(pg_catalog.jsonb_build_object('business', b.name) || CASE t.event
@@ -77,7 +83,7 @@ BEGIN
                     WHEN 'debt_denied' THEN public.fn_has_permission(st.id_business, st.id, 'take_payment')
                       OR public.fn_has_permission(st.id_business, st.id, 'manage_customers') OR public.fn_has_permission(st.id_business, st.id, 'corrections')
                     ELSE public.fn_has_permission(st.id_business, st.id, 'online_orders') END)))
-        END, '[]'::jsonb)) ORDER BY t.created_at), '[]'::jsonb)
+        END, '[]'::jsonb)) ORDER BY t.again, t.created_at), '[]'::jsonb)
     INTO v
     FROM taken t JOIN public.business b ON b.id = t.id_business;
   RETURN v;

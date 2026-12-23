@@ -43,6 +43,10 @@ test("after a saved payment, a bill that cannot be read back empties the typed a
   assert.ok(again.indexOf("try {") > 0 && again.indexOf("try {") < read && read < caught, "the read back is inside its own try");
   assert.match(again.slice(caught), /setPayAuto\(false\); setPay\(\(f\) => \(\{ \.\.\.f, amount: "" \}\)\)/, "no answer: the amount is emptied");
   assert.doesNotMatch(again.slice(caught), /throw/, "it never fails");
+  // the change choice goes with the amount, as it does after a bill read back (2026-12-23): "5,000 back" stayed chosen, and
+  // the next payment of 40,000 for 30,000 saved 5,000 change and a 5,000 tip without asking the cashier (EXTRA_REQUIRED)
+  for (const part of [again.slice(read, caught), again.slice(caught)])
+    assert.match(part, /setExtraWay\(null\); setBack\(""\);/, "the change choice is cleared, read back or not");
   // every caller comes after the payment was saved and its key forgotten
   const calls = [...src.matchAll(/await payFormAgain\(bill\.id\)/g)];
   assert.equal(calls.length, 2, "Save payment in the Close window, and the payment Close bill saves first");

@@ -78,6 +78,12 @@ INSERT INTO public.push_outbox (id_business, event, ref, audience, created_at) V
 SELECT public.fn_admin_find_alerts();
 SELECT is(pg_temp.al('push_not_sent'), NULL, 'S04 waiting 10 minutes: no alert yet');
 UPDATE public.push_outbox SET created_at = now() - interval '20 minutes' WHERE id_business = 903 AND ref = 'atk/3';
+-- 0403: a device already has it and another must be tried later (push_later, 0402): the sender works, so no alert.
+-- Fails on 0402: every admin was told "push not sent" while one phone's push service was busy
+UPDATE public.push_outbox SET claimed_at = now(), sent_to = ARRAY['https://fcm.googleapis.com/fcm/send/has-it'] WHERE id_business = 903 AND ref = 'atk/3';
+SELECT public.fn_admin_find_alerts();
+SELECT is(pg_temp.al('push_not_sent'), NULL, 'S04 waiting 20 minutes, one device has it: no alert');
+UPDATE public.push_outbox SET sent_to = '{}' WHERE id_business = 903 AND ref = 'atk/3';
 SELECT public.fn_admin_find_alerts();
 SELECT is(pg_temp.al('push_not_sent'), '1@903', 'S04 waiting 20 minutes: one alert for 903');
 

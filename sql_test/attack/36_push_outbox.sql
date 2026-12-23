@@ -202,8 +202,25 @@ SELECT is(atk.run((SELECT c FROM sender), q), 'INVALID_VALUE', 'N30 refused: ' |
   $$SELECT public.push_later(NULL, 1, ARRAY['x'], NULL)$$, $$SELECT public.push_later(901, NULL, ARRAY['x'], NULL)$$,
   $$SELECT public.push_later(901, 1, NULL, NULL)$$, $$SELECT public.push_later(901, 1, ARRAY[]::text[], NULL)$$,
   $$SELECT public.push_later(901, 1, ARRAY['x', NULL], NULL)$$,
-  $$SELECT public.push_later(901, 1, (SELECT array_agg('x' || g) FROM generate_series(1, 501) g), NULL)$$,
   $$SELECT public.push_later(901, 1, ARRAY['x'], (SELECT array_agg('x' || g) FROM generate_series(1, 501) g))$$]) q;
+-- N31 (0403): no limit on the devices that have it; a row can go to more than 500 (every staff member's of a large business).
+-- Fails on 0402: 501 was INVALID_VALUE, nothing was noted, and all of them got the notification again every 2 minutes
+SELECT is(atk.val((SELECT c FROM sender), format($$SELECT to_jsonb(public.push_later(901, %s,
+  (SELECT array_agg('https://fcm.googleapis.com/fcm/send/many-' || g) FROM generate_series(1, 1200) g), NULL))$$, :nc)), 'true'::jsonb, 'N31 1200 devices noted on one row');
+SELECT is((SELECT cardinality(sent_to) FROM public.push_outbox WHERE id_business = 901 AND id = :nc), 1201, 'N31 all of them are on the row');
+-- N32 (0403): a notification never tried is taken before one waiting for another try. Fails on 0402: oldest first, so the
+-- waiting row went ahead of every new notification, every 2 minutes for a day
+UPDATE public.push_outbox SET claimed_at = now() - interval '3 minutes' WHERE id_business = 901 AND id = :nc;
+INSERT INTO public.push_outbox (id_business, event, ref, audience) VALUES (901, 'paid_time_ends', 'atk/7', 'owner');
+-- taken together, the sender is handed them in that order too (it works its batch one row after another)
+SELECT is((SELECT string_agg(r ->> 'event', ',' ORDER BY n) FROM jsonb_array_elements(atk.val((SELECT c FROM sender), 'SELECT public.push_batch(100)')) WITH ORDINALITY x(r, n)
+            WHERE (r ->> 'id_business')::bigint = 901 AND (r ->> 'event' = 'paid_time_ends' OR (r ->> 'id')::bigint = :nc)),
+  'paid_time_ends,' || (SELECT event FROM public.push_outbox WHERE id_business = 901 AND id = :nc), 'N32 one batch: the new notification before the one tried before');
+-- and when the batch holds one row only, the new one is the one taken
+UPDATE public.push_outbox SET claimed_at = NULL WHERE id_business = 901 AND ref = 'atk/7';
+UPDATE public.push_outbox SET claimed_at = now() - interval '3 minutes' WHERE id_business = 901 AND id = :nc;
+SELECT is((SELECT string_agg(r ->> 'event', ',') FROM jsonb_array_elements(atk.val((SELECT c FROM sender), 'SELECT public.push_batch(1)')) r), 'paid_time_ends', 'N32 a batch of one: the new notification');
+SELECT is((SELECT string_agg(r ->> 'id', ',') FROM jsonb_array_elements(atk.val((SELECT c FROM sender), 'SELECT public.push_batch(1)')) r), :'nc', 'N32 then the one tried before');
 
 -- the table holds its rules itself (DATABASE IS THE GATE)
 SELECT is(atk.run((SELECT c FROM sender), q), c, 'N30 the table refuses: ' || q) FROM (VALUES
@@ -214,9 +231,7 @@ SELECT is(atk.run((SELECT c FROM sender), q), c, 'N30 the table refuses: ' || q)
   ($$INSERT INTO public.push_outbox (id_business, event, ref, audience) VALUES (901, 'online_order', '', 'staff')$$, '23514'),
   ($$INSERT INTO public.push_outbox (id_business, event, ref, audience, sent_at) VALUES (901, 'online_order', 'y', 'staff', now())$$, '23514'),
   ($$INSERT INTO public.push_outbox (id_business, event, ref, audience) VALUES (999999, 'online_order', 'x', 'staff')$$, '23503'),
-  ($$INSERT INTO public.push_outbox (id_business, event, ref, audience, sent_to) VALUES (901, 'online_order', 'z', 'staff', ARRAY['x', NULL])$$, '23514'),
-  ($$INSERT INTO public.push_outbox (id_business, event, ref, audience, sent_to)
-     SELECT 901, 'online_order', 'z', 'staff', array_agg('x' || g) FROM generate_series(1, 1001) g$$, '23514')) v(q, c);
+  ($$INSERT INTO public.push_outbox (id_business, event, ref, audience, sent_to) VALUES (901, 'online_order', 'z', 'staff', ARRAY['x', NULL])$$, '23514')) v(q, c);
 
 -- without pg_net or the Vault's two secrets (this test database), waking the sender does nothing and fails nothing
 SELECT lives_ok('CALL public.wake_push_sender()', 'N30 waking the sender without its setup changes nothing');

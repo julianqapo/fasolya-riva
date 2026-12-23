@@ -443,7 +443,9 @@ WRITE-FLOW RULE:
        alert per error code at one business, or at no business for a customer's own account); a silent shop PC and a stuck sync (fn_shop_pc_health: OUT_OF_TOUCH; STUCK
        or SWITCH_REFUSED), for open businesses; a missed nightly check (an open cloud business, made over two days ago,
        whose run_daily_jobs has not done yesterday by 03:00 in its time zone; a hybrid business's check runs on its shop
-       PC); notifications waiting over 15 minutes in push_outbox; and no backup in 26 hours (ADMIN LOGIN RULE point 7).
+       PC); notifications waiting over 15 minutes in push_outbox that no device has yet (0403: a row some devices have,
+       waiting only for one busy device, is no alert; before, Sara's slow phone told every admin "push not sent" for
+       Riva); and no backup in 26 hours (ADMIN LOGIN RULE point 7).
     2. One alert per problem, never one per look: the same problem found again while its alert's last_at is under an
        hour old moves that alert on (an error counts up its times; a state moves last_at); seen again after an hour of
        quiet, it is a new alert. Why: without it a shop PC silent all night would be emailed every 5 minutes; with it,
@@ -3397,6 +3399,12 @@ cloud, in both modes, through one queue.
      gets the same notification twice. Why: the row waited only when every device answered "later"; with one device sent
      it was marked sent. Example: Sara has the app on her phone and her tablet; "Your order is ready" reaches the tablet
      at home, the push service is busy for the phone in her pocket, and the phone never rang.
+     A notification never tried is taken before one waiting for another try (0403). Why: the waiting ones come again
+     every 2 minutes and a device that does not answer costs 10 seconds; taken oldest first, they went ahead of every
+     new notification of every business. Example: Firefox's push service is down for an hour; Riva's 30 waiting orders
+     were tried again and again, and Adam Grill's new order rang minutes late. push_later takes as many devices as the
+     row has (0403; 0402 refused more than 500, so nothing was noted and all of them rang again every 2 minutes), and a
+     row the sender cannot settle never stops the others.
      A device the push service refused (400, 401, 403,
      413: a wrong key, a bad request) is not tried again but never counted as sent: the sender writes PUSH_REFUSED to
      system_error_log (the HTTP codes and the event, never the device address), and keeps the device. Why: a refusal

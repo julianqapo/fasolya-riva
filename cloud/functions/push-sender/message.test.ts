@@ -80,6 +80,9 @@ test("a notification with a device to try later is not marked sent: only the dev
   assert.deepEqual(settle([]), { later: false, handled: [], gone: [] }, "no device: marked sent");
   // the sender marks a row sent only when no device waits, and notes the others with push_later
   const index = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
-  assert.match(index, /if \(later\) \{ if \(handled\.length\) await sql`SELECT public\.push_later\(\$\{row\.id_business\}, \$\{row\.id\}, \$\{handled\}, \$\{gone\}\)`; \}\s+else await sql`SELECT public\.push_done\(/);
+  assert.match(index, /if \(later\) \{ if \(handled\.length\) await sql`SELECT public\.push_later\(\$\{row\.id_business\}, \$\{row\.id\}, \$\{handled\}, \$\{forget\}\)`; \}\s+else await sql`SELECT public\.push_done\(/);
+  // 0403: a row that cannot be settled never stops the run (before, one refused push_later ended it and the rest of the
+  // batch waited 2 minutes), and no call names more gone devices than the functions take
+  assert.match(index, /const forget = gone\.slice\(0, 500\);\s+try \{\s+if \(later\)[\s\S]*?\} catch \(e\) \{ console\.error\("push-sender: could not settle"/);
   assert.equal(index.match(/public\.push_done\(/g)?.length, 1, "push_done is called in that one place");
 });

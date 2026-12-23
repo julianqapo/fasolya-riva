@@ -17,7 +17,7 @@
 --                the cloud only, because push is always sent from the cloud, in both modes.
 -- USED BY:       fn_reservation_order_pending_push, fn_order_status_push, fn_debt_confirmation_push (insert),
 --                fn_queue_paid_time_reminders (insert), push_batch (claims), push_done (marks sent), push_later (notes the devices that have it, 0402), wake_push_sender
---                (reads whether rows wait), run_cloud_hourly_jobs (deletes old rows), fn_admin_find_alerts (reads: push_not_sent, 0385). No login reads or
+--                (reads whether rows wait), run_cloud_hourly_jobs (deletes old rows), fn_admin_find_alerts (reads: push_not_sent, 0385; only rows no device has yet, 0403). No login reads or
 --                writes it.
 -- RELATIONSHIPS:
 --   business.id → push_outbox.id_business   (one-to-many)
@@ -52,8 +52,9 @@
 --     a second hourly run never sends twice (PUSH RULE point 3).
 --   CHECK event and audience are known ones; id_customer is given exactly for the customer audience.
 --   CHECK a row is sent only after it was claimed.
---   CHECK sent_to holds at most 1000 addresses and no empty one (0402). Why: it is a note about one row's devices, never a
---     list that grows without end.
+--   CHECK sent_to holds no empty address (0402). No limit on how many (0403; replaced: at most 1000): it holds at most the
+--     row's own devices, and a row can go to more than 1000 of them. Why: over the limit nothing could be noted, and every
+--     device was sent the same notification again every 2 minutes.
 --   No grant to any login and RLS on with no policy: nobody but the cloud's own jobs reads it. Why: it says which
 --     customer and which business had which event.
 --   May be hard-deleted: by the hourly job, rows sent (or never sendable) more than 7 days ago (SOFT-DELETE RULE). Why
@@ -78,7 +79,7 @@ CREATE TABLE public.push_outbox (
   CONSTRAINT push_outbox_customer_check CHECK ((audience = 'customer') = (id_customer IS NOT NULL)),
   CONSTRAINT push_outbox_ref_check CHECK (pg_catalog.char_length(ref) BETWEEN 1 AND 100),
   CONSTRAINT push_outbox_sent_check CHECK (sent_at IS NULL OR claimed_at IS NOT NULL),
-  CONSTRAINT push_outbox_sent_to_check CHECK (pg_catalog.cardinality(sent_to) <= 1000 AND pg_catalog.array_position(sent_to, NULL) IS NULL)
+  CONSTRAINT push_outbox_sent_to_check CHECK (pg_catalog.array_position(sent_to, NULL) IS NULL)
 );
 
 -- the sender looks only at the rows still waiting, oldest first

@@ -449,7 +449,9 @@ export function useBill(t: T, language: string) {
       setPay((f) => ({ ...f, idCurrency: next.base.id, amount: l ? amountText(l) : "" })); setPayAuto(true);
       setExtraWay(null); setBack("");
     } catch {
-      setPayAuto(false); setPay((f) => ({ ...f, amount: "" }));
+      // the change choice goes with the amount, as after a bill read back: the next payment asks for its own (2026-12-23).
+      // Example: "5,000 back" stayed chosen, and the next payment of 40,000 for 30,000 saved 5,000 change and a 5,000 tip
+      setPayAuto(false); setPay((f) => ({ ...f, amount: "" })); setExtraWay(null); setBack("");
       void load(true);   // asked once more, quietly; the live update brings the bill when the connection is back
     }
   };

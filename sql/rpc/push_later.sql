@@ -9,12 +9,14 @@
 --            Why: push_done marked the whole row sent as soon as one device had it. Example: Sara has the app on her
 --            phone and her tablet; "Your order is ready" reaches the tablet at home, the push service is busy for the
 --            phone in her pocket, and the phone never rang.
--- INPUTS:    the row (p_id_business, p_id); p_handled: the endpoints not to try again for this row (1 to 500); p_gone: the
---            endpoints the push service answered "gone" (404 or 410) for, at most 500
+-- INPUTS:    the row (p_id_business, p_id); p_handled: the endpoints not to try again for this row (at least one, as many
+--            as the row has devices: no limit since 0403. Why: a row can go to more than 500 devices, every staff member's
+--            of a large business; the 500 of 0402 refused it, nothing was noted, and all of them got it again every
+--            2 minutes); p_gone: the endpoints the push service answered "gone" (404 or 410) for, at most 500
 -- OUTPUT:    true when the row was noted, false when it is already sent or was never claimed
 -- TABLES:    push_outbox (update sent_to), staff_push_subscription, customer_push_subscription (delete)
 -- LOCKS:     the row (one UPDATE … WHERE sent_at IS NULL)
--- CHECKS:    the row and at least one handled endpoint given, none of them empty; at most 500 of each (INVALID_VALUE)
+-- CHECKS:    the row and at least one handled endpoint given, none of them empty; at most 500 gone (INVALID_VALUE)
 -- CALLED BY: the push sender (cloud/functions/push-sender), through the cloud's own database connection
 -- ACCESS:    never granted to any login. SECURITY DEFINER, owner fasolya_api, SET search_path = ''.
 -- ERRORS:    INVALID_VALUE
@@ -27,9 +29,9 @@ SET search_path = ''
 AS $$
 DECLARE v_noted boolean;
 BEGIN
-  IF p_id_business IS NULL OR p_id IS NULL OR COALESCE(pg_catalog.cardinality(p_handled), 0) NOT BETWEEN 1 AND 500
+  IF p_id_business IS NULL OR p_id IS NULL OR COALESCE(pg_catalog.cardinality(p_handled), 0) < 1
      OR pg_catalog.array_position(p_handled, NULL) IS NOT NULL OR COALESCE(pg_catalog.cardinality(p_gone), 0) > 500 THEN
-    PERFORM public.fn_raise('INVALID_VALUE', 'which notification, 1 to 500 devices that have it, and at most 500 gone devices', NULL, NULL);
+    PERFORM public.fn_raise('INVALID_VALUE', 'which notification, at least one device that has it, and at most 500 gone devices', NULL, NULL);
   END IF;
   -- each address once, however often it is reported
   UPDATE public.push_outbox o

@@ -17,8 +17,11 @@
 --            - nightly_job_missed: an open cloud business whose nightly check (run_daily_jobs, every hour) has not done
 --              yesterday by 03:00 in its own time zone, the business made over two days ago (a hybrid business's check runs
 --              on its shop PC: sync_stuck and shop_pc_silent say when that PC is in trouble);
---            - push_not_sent: notifications of an open business waiting over 15 minutes in push_outbox (the push sender down,
---              or every device's push service refusing);
+--            - push_not_sent: notifications of an open business waiting over 15 minutes in push_outbox that no device has
+--              yet (push_outbox.sent_to empty: the push sender down, or every device's push service refusing). A row some
+--              devices already have, waiting only for a device to try later (0402), is no alert (0403). Why: since 0402 such
+--              a row stays unsent. Example: Sara's tablet has "Your order is ready", her old phone's push service is busy
+--              for 20 minutes; every admin was told "push not sent" for Riva and looked for a sender that was not broken;
 --            - backup_missing: no copy reported by the nightly backup (admin_record_backup) for 26 hours (ADMIN LOGIN RULE
 --              point 7).
 --            The same problem found again within the hour of its alert's last_at only moves that alert on: an error counts
@@ -88,7 +91,7 @@ BEGIN
     UNION ALL
     SELECT DISTINCT 'push_not_sent', o.id_business
       FROM public.push_outbox o JOIN public.business b ON b.id = o.id_business
-     WHERE o.sent_at IS NULL AND b.closed_at IS NULL
+     WHERE o.sent_at IS NULL AND b.closed_at IS NULL AND o.sent_to = '{}'::text[]
        AND o.created_at < pg_catalog.now() - interval '15 minutes' AND o.created_at > pg_catalog.now() - interval '1 day'
     UNION ALL
     SELECT 'backup_missing', NULL::bigint

@@ -50,8 +50,13 @@ Deno.serve(async (req) => {
       }
       // a device failed for a reason that may pass: the row stays claimed and the next run after 2 minutes tries again,
       // only the devices that still wait (those that need no second try are noted on the row; none: nothing to note)
-      if (later) { if (handled.length) await sql`SELECT public.push_later(${row.id_business}, ${row.id}, ${handled}, ${gone})`; }
-      else await sql`SELECT public.push_done(${row.id_business}, ${row.id}, ${gone})`;
+      // A row that cannot be settled never stops the others (NOTHING STOPS THE PROGRAM): it stays claimed and comes again.
+      // At most 500 gone devices are forgotten in one call (the functions' limit); the rest go with their next notification.
+      const forget = gone.slice(0, 500);
+      try {
+        if (later) { if (handled.length) await sql`SELECT public.push_later(${row.id_business}, ${row.id}, ${handled}, ${forget})`; }
+        else await sql`SELECT public.push_done(${row.id_business}, ${row.id}, ${forget})`;
+      } catch (e) { console.error("push-sender: could not settle", row.id_business, row.id, e instanceof Error ? e.message : e); }
       sent += results.filter((x) => x.o === "sent").length;
     }
   }
