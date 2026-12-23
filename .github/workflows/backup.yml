@@ -90,7 +90,7 @@ jobs:
       PGPORT: "54329"
       PGUSER: postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: PostgreSQL 17, the same as dev-database.yml's throwaway one
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q postgresql-common

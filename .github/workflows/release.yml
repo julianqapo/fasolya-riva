@@ -71,9 +71,9 @@ jobs:
       PGPORT: "54329"
       PGUSER: postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }   # the tags: the last release's input list (Going back)
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: "24", cache: npm }
       - run: npm ci
       # Did the database or the cloud functions change since the last release? The first release, with no tag before it, runs all.
@@ -128,9 +128,9 @@ jobs:
     runs-on: ubuntu-24.04
     environment: release   # waits for the owner of Fasolya's approval
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }   # the whole history: main is moved to this commit (step 3)
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: "24", cache: npm }
       - run: npm ci
       - run: sudo apt-get update -q && sudo apt-get install -y -q nsis dpkg unzip
@@ -210,8 +210,8 @@ jobs:
     runs-on: ubuntu-24.04
     environment: release   # the owner of Fasolya decides to go back (Going back)
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: "24", cache: npm }
       - run: npm ci
       - name: Withdraw the version in the signed list
