@@ -4557,7 +4557,10 @@ ERROR LAYERS RULE (closed decision):
       business their calls name, then one CUSTOMER_ERRORS_LIMIT row ('warning'), then none until older ones are an hour old. The
       customer API keeps at most about 2,000 characters of a failed call's inputs and 500 of its message (loggableInputs,
       loggableMessage: cloud/functions/customer-api/api.ts). Staff, jobs, sync and shop PCs are never limited: their id_customer
-      is empty. Which side an error came from is read from its row: id_staff, id_customer, or neither (the system itself).
+      is empty. The customer API itself passes on only a person's own login, one Supabase Auth gave out (personLogin, same
+      file, 2026-12-22): a staff member's POS login or a shop PC's is refused with NO_PERMISSION before the database is asked.
+      Why: such a login gets a new random id at every login, so this limit never counted it. Example: someone signs up a
+      business, logs in at the till again and again, and sends 20 broken calls with each login. Which side an error came from is read from its row: id_staff, id_customer, or neither (the system itself).
       Why: any customer can make their own calls fail, a row is kept for good, and an unexpected one is 'critical' and sends an
       alert email. Example: a script sends 10,000 broken orders at night; in the morning the one real error, a restaurant that
       cannot save payments, is on page 500. Told to the owner: a real problem that one customer meets more than 20 times in an

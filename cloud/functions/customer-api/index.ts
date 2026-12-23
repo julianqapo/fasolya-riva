@@ -7,7 +7,7 @@
 // Called by the customer app (apps/customer) through shared/services/customer/supabase.
 import postgres from "npm:postgres@3.4.5";
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
-import { allowedOrigin, businessOf, codeOf, customerOf, loggableInputs, loggableMessage, readCall, severityOf } from "./api.ts";
+import { MOST_BYTES, allowedOrigin, businessOf, codeOf, customerOf, loggableInputs, loggableMessage, personLogin, readCall, readText, severityOf } from "./api.ts";
 
 const URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -26,11 +26,19 @@ Deno.serve(async (req) => {
 
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return reply(405, { message: "POST only", details: JSON.stringify({ code: "INVALID_VALUE" }) });
-  if (Number(req.headers.get("content-length") ?? 0) > 65_536) return reply(413, { message: "too large", details: JSON.stringify({ code: "INVALID_VALUE" }) });
+  const tooLarge = () => reply(413, { message: "too large", details: JSON.stringify({ code: "INVALID_VALUE" }) });
+  if (Number(req.headers.get("content-length") ?? 0) > MOST_BYTES) return tooLarge();
   const authorization = req.headers.get("authorization");
   if (!authorization) return reply(401, { message: "no login", details: JSON.stringify({ code: "NO_PERMISSION" }) });
+  // a staff member's POS login or a shop PC's is no customer's: refused before the database is asked, nothing logged (api.ts)
+  if (!personLogin(authorization)) return reply(403, { message: "not a customer's login", details: JSON.stringify({ code: "NO_PERMISSION" }) });
 
-  const call = readCall(await req.json().catch(() => null));
+  // read only up to the limit: a request sent in pieces names no size (api.ts: readText)
+  const text = await readText(req.body).catch(() => "");
+  if (text === null) return tooLarge();
+  let body: unknown = null;
+  try { body = JSON.parse(text); } catch { /* not JSON: refused just below */ }
+  const call = readCall(body);
   if (!call) return reply(400, { message: "not a customer write", details: JSON.stringify({ code: "INVALID_VALUE" }) });
 
   // the customer's own login is passed on: the database sees exactly who calls, as on a direct call

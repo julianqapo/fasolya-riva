@@ -19,7 +19,7 @@ import { readCatalog, type Catalog } from "../../../shop-pc/server/src/database/
 import { buildRead, RequestError } from "../../../shop-pc/server/src/tablets/rest.ts";
 import { buildCall, pickFunction } from "../../../shop-pc/server/src/tablets/rpc.ts";
 import { claimsFor, readInput, readServerSecret, serverClaimsFor } from "../../../cloud/functions/staff-login/login.ts";
-import { businessOf, codeOf, customerOf, loggableInputs, loggableMessage, readCall, severityOf } from "../../../cloud/functions/customer-api/api.ts";
+import { businessOf, codeOf, customerOf, loggableInputs, loggableMessage, personLogin, readCall, severityOf } from "../../../cloud/functions/customer-api/api.ts";
 import { paymentGateway } from "../../../cloud/functions/payment-gateway/handler.ts";
 import type { Db } from "../../../cloud/functions/payment-gateway/db.ts";
 
@@ -218,6 +218,7 @@ export async function startDevCloud(): Promise<DevCloud> {
       // the customer API: cloud/functions/customer-api, step for step (the write as the customer, a refusal logged after)
       if (path === "/functions/v1/customer-api") {
         if (!claims) { json(res, 401, { message: "no login", details: JSON.stringify({ code: "NO_PERMISSION" }) }); return; }
+        if (!personLogin(`Bearer ${bearer}`)) { json(res, 403, { message: "not a customer's login", details: JSON.stringify({ code: "NO_PERMISSION" }) }); return; }
         const call = readCall(await readBody(req));
         if (!call) { json(res, 400, { message: "not a customer write", details: JSON.stringify({ code: "INVALID_VALUE" }) }); return; }
         const c = buildCall(pickFunction(catalog.functions.get(call.fn) ?? [], call.args), call.args);

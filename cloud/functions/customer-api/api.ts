@@ -25,7 +25,7 @@ const SECRET_INPUTS = new Set(["p_body", "p_ciphertext", "p_iv", "p_phone_number
 export type Call = { fn: string; args: Record<string, unknown> };
 
 /** The request, checked for shape only (the database checks everything else): a known write and an object of inputs
- *  whose names are p_… . A request over 64 KB is refused before it is read (a chat message is at most 1000 characters). */
+ *  whose names are p_… . A request over 64 KB is refused before this (readText, below). */
 export function readCall(body: unknown): Call | null {
   if (!body || typeof body !== "object") return null;
   const b = body as Record<string, unknown>;
@@ -83,16 +83,50 @@ export function codeOf(e: { code?: string; details?: string | null }): string {
   return e.code ?? "UNKNOWN";
 }
 
-/** The customer's id from the login the database already accepted (its "sub"). Only read after the database ran the
- *  call, so a forged login never reaches the log. */
-export function customerOf(authorization: string | null): string | null {
-  const token = authorization?.replace(/^Bearer\s+/i, "") ?? "";
-  const part = token.split(".")[1];
+/** What the login says about itself, read without checking it: the database checks the login itself. */
+function claimsOf(authorization: string | null): Record<string, unknown> | null {
+  const part = (authorization?.replace(/^Bearer\s+/i, "") ?? "").split(".")[1];
   if (!part) return null;
   try {
     const json = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
-    return typeof json.sub === "string" && /^[0-9a-f-]{36}$/i.test(json.sub) ? json.sub : null;
+    return json && typeof json === "object" && !Array.isArray(json) ? json as Record<string, unknown> : null;
   } catch { return null; }
+}
+
+/** Whether the login is a person's own: one Supabase Auth gave out, which always carries its session (session_id). A
+ *  login the signing function made (a staff member's POS login, a shop PC's) carries none and is refused before the
+ *  database is asked (ERROR FLOOD RULE). Why: such a login gets a new random id every time it is made, so the limit of
+ *  20 logged errors an hour per person never counted it. Example: someone signs up a business, logs in at the till again
+ *  and again, and sends 20 broken calls with each login; the developer's log fills as if there were no limit. An owner
+ *  who uses the customer app has an email login and is let through (ONE LOGIN TWO APPS RULE). */
+export function personLogin(authorization: string | null): boolean {
+  const c = claimsOf(authorization);
+  return !!c && typeof c.session_id === "string" && c.session_id !== "";
+}
+
+/** The customer's id from the login the database already accepted (its "sub"). Only read after the database ran the
+ *  call, so a forged login never reaches the log. */
+export function customerOf(authorization: string | null): string | null {
+  const sub = claimsOf(authorization)?.sub;
+  return typeof sub === "string" && /^[0-9a-f-]{36}$/i.test(sub) ? sub : null;
+}
+
+/** The most one request may be, in bytes (a chat message is at most 1000 characters). */
+export const MOST_BYTES = 65_536;
+
+/** The request's text, read only up to `most` bytes; null when it is longer. Why not the Content-Length line alone: a
+ *  request may come without one (sent in pieces), and was then read whole however long. Example: a script sends 50 MB in
+ *  pieces; reading stops after 64 KB and the rest is never taken. */
+export async function readText(body: ReadableStream<Uint8Array> | null, most = MOST_BYTES): Promise<string | null> {
+  if (!body) return "";
+  const reader = body.getReader(), parts: Uint8Array[] = [];
+  for (let size = 0;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if ((size += value.byteLength) > most) { await reader.cancel().catch(() => undefined); return null; }
+    parts.push(value);
+  }
+  return await new Blob(parts as BlobPart[]).text();
 }
 
 /** Only Fasolya's own addresses may call it from a browser (go.fasolya.com, and localhost while developing). */
