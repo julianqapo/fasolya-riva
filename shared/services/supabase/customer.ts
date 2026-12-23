@@ -294,16 +294,19 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
     async unblock(id) { await api("unblock_customer", { p_id_customer_block: id }); },
     async setChat(on) { await api("set_enable_chat", { p_on: on }); },
     async setPhoto(choice, file) {
+      if (choice === "own" && !file) throw new DbError("INVALID_VALUE");
+      // read before anything is uploaded (2026-12-23): when this read fails, no file is left behind. Why: it came after the
+      // upload, outside the try that removes a refused file. Example: Lana's photo reached the bucket, reading her account
+      // timed out, customer.photo_path still named the old one, and the new file stayed there with nothing to remove it.
+      const old = (await auth.current())?.profile?.photoPath ?? null;
       let path: string | null = null;
-      if (choice === "own") {
-        if (!file) throw new DbError("INVALID_VALUE");
+      if (choice === "own" && file) {
         const me = (await deviceLogin(client))?.user.id;
         if (!me) throw new DbError("LOGIN_AGAIN");
         path = `${me}/${newRequestKey()}.webp`;
         const up = await withTimeout(client.storage.from("customer-photos").upload(path, file, { contentType: "image/webp", upsert: false }), 30_000);
         if (up.error) throw new DbError("UPLOAD_FAILED", up.error.message);
       }
-      const old = (await auth.current())?.profile?.photoPath ?? null;
       try { await api("set_my_photo", { p_choice: choice, p_path: path }); }
       catch (e) { if (path) void client.storage.from("customer-photos").remove([path]); throw e; }   // the file goes again if it was refused
       if (old && old !== path) void client.storage.from("customer-photos").remove([old]);   // the old photo is no longer theirs to keep
