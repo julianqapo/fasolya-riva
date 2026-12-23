@@ -1093,8 +1093,8 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
      opens the device's own settings. Why not Google's push: that needs a Google project, its key in our cloud, and internet. The cost, told
      to the owner: some battery, and one "Allow" so Android does not put it to sleep (docs/staff-android/README.md, Alerts).
    - It is made by its own workflow (`.github/workflows/android.yml`), not by the Release: it holds no screen, so it changes rarely.
-   - Written 2026-12-22, its connection tested against real encrypted servers and the shop PC's own announcing code; not yet built by
-     GitHub nor tried on a real tablet.
+   - Written 2026-12-22, its connection tested against real encrypted servers and the shop PC's own announcing code; built by GitHub
+     since 2026-12-23 (its tests and a build to try, on every push that changes it); not yet published nor tried on a real tablet.
 
 ### Build order
 
