@@ -83,6 +83,17 @@ export function outcome(status: number): "gone" | "sent" | "later" | "refused" {
   return status === 429 || status >= 500 ? "later" : "refused";
 }
 
+/** What the database is told about one notification, from its devices' answers. later: a device must still be tried, so
+ *  the row is not marked sent (push_later notes `handled` and push_batch brings the others again 2 minutes later); handled:
+ *  the devices that need no second try (they have it, or were refused or are gone); gone: those to forget.
+ *  Why (2026-12-23): the row waited only when every device answered "later"; with one device sent it was marked sent.
+ *  Example: "Your order is ready" reaches Sara's tablet at home, the push service is busy for the phone in her pocket,
+ *  and the phone never rang. */
+export function settle(answers: { endpoint: string; o: ReturnType<typeof outcome> }[]): { later: boolean; handled: string[]; gone: string[] } {
+  return { later: answers.some((a) => a.o === "later"), handled: answers.filter((a) => a.o !== "later").map((a) => a.endpoint),
+    gone: answers.filter((a) => a.o === "gone").map((a) => a.endpoint) };
+}
+
 /** How long one device's push service has to answer. */
 export const ANSWER_MS = 10_000;
 /** One send, given up after ANSWER_MS as "try later" (503). Why: without it one address that never answered held up its whole

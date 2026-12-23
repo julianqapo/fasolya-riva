@@ -1,14 +1,15 @@
 // cloud/functions/push-sender/index.ts — the cloud's push sender (PUSH RULE, CLAUDE.md section 8). wake_push_sender calls
 // it (pg_cron every 10 seconds, through pg_net) when a notification waits in push_outbox. It takes batches with
 // push_batch, sends each device its notification in its own language with Web Push (the VAPID key pair), and marks each
-// row sent with push_done, telling it which devices the push service said are gone. A row whose every device failed for
-// a reason that may pass (the push service busy, or no answer in 10 seconds) is left claimed, and is taken again 2 minutes later.
+// row sent with push_done, telling it which devices the push service said are gone. A row with a device that failed for a
+// reason that may pass (the push service busy, or no answer in 10 seconds) is left claimed and is taken again 2 minutes
+// later; the devices that need no second try are noted on it with push_later, so only the others are sent again (0402).
 // Every address is a real push service's: the tables hold only those, at most 10 a person (PUSH RULE point 9).
 // Secrets (Edge Functions > Secrets, never in the repo): PUSH_SENDER_KEY (the same as the Vault's 'push_sender_key'),
 // VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT. Deployed with JWT checking off: its own key guards it.
 import postgres from "npm:postgres@3.4.5";
 import webpush from "npm:web-push@3.6.7";
-import { ANSWER_MS, inTime, messageFor, outcome, sameKey, type Audience, type Data, type Event, type Language } from "./message.ts";
+import { ANSWER_MS, inTime, messageFor, outcome, sameKey, settle, type Audience, type Data, type Event, type Language } from "./message.ts";
 
 type Device = { endpoint: string; p256dh: string; auth: string; language: Language };
 type Row = { id_business: number; id: number; event: Event; audience: Audience; data: Data; devices: Device[] };
@@ -35,10 +36,8 @@ Deno.serve(async (req) => {
           return { d, status, o: outcome(status) };
         }
       }));
-      const gone = results.filter((x) => x.o === "gone").map((x) => x.d.endpoint);
-      // every device failed for a reason that may pass: leave it claimed, the next run after 2 minutes tries again
-      if (results.length > 0 && results.every((x) => x.o === "later")) continue;
-      // refused (a wrong key, a bad request): trying again will not help, so the row is still marked done, but the
+      const { later, handled, gone } = settle(results.map((x) => ({ endpoint: x.d.endpoint, o: x.o })));
+      // refused (a wrong key, a bad request): trying again will not help, so the device is not tried again, but the
       // developer is told (never the device address: it identifies the phone)
       const refused = results.filter((x) => x.o === "refused");
       if (refused.length) {
@@ -49,7 +48,10 @@ Deno.serve(async (req) => {
             'warning'::public.error_severity, 'push_outbox', ${row.id})`;
         } catch (e) { console.error("push-sender: could not log", e instanceof Error ? e.message : e); }
       }
-      await sql`SELECT public.push_done(${row.id_business}, ${row.id}, ${gone})`;
+      // a device failed for a reason that may pass: the row stays claimed and the next run after 2 minutes tries again,
+      // only the devices that still wait (those that need no second try are noted on the row; none: nothing to note)
+      if (later) { if (handled.length) await sql`SELECT public.push_later(${row.id_business}, ${row.id}, ${handled}, ${gone})`; }
+      else await sql`SELECT public.push_done(${row.id_business}, ${row.id}, ${gone})`;
       sent += results.filter((x) => x.o === "sent").length;
     }
   }

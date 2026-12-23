@@ -3390,13 +3390,20 @@ cloud, in both modes, through one queue.
   5. One cloud Edge Function (cloud/functions/push-sender) sends the waiting rows. push_batch takes up to 100 and marks
      them claimed in the same statement (FOR UPDATE SKIP LOCKED), so two runs never take the same one (a run that died is
      taken over after 2 minutes); push_done marks each one sent with a compare-and-set (UPDATE … WHERE sent_at IS NULL)
-     and forgets the devices the push service answered "gone" for. A device the push service refused (400, 401, 403,
+     and forgets the devices the push service answered "gone" for. A device the push service answered "try later" for
+     (busy, or no answer in 10 seconds) is tried again, however the row's other devices answered (0402): the row is not
+     marked sent, push_later notes on it the devices that need no second try (push_outbox.sent_to: they have it, or were
+     refused or are gone), and push_batch brings the row again 2 minutes later with the other devices only, so no device
+     gets the same notification twice. Why: the row waited only when every device answered "later"; with one device sent
+     it was marked sent. Example: Sara has the app on her phone and her tablet; "Your order is ready" reaches the tablet
+     at home, the push service is busy for the phone in her pocket, and the phone never rang.
+     A device the push service refused (400, 401, 403,
      413: a wrong key, a bad request) is not tried again but never counted as sent: the sender writes PUSH_REFUSED to
      system_error_log (the HTTP codes and the event, never the device address), and keeps the device. Why: a refusal
      counted as sent was lost with no trace; example: a phone that turned push on with an old VAPID key got nothing,
      and nobody could tell. A row older than a day is not sent any more. Rows
-     sent more than 7 days ago are hard-deleted by the hourly job (SOFT-DELETE RULE). Neither function is granted to any
-     login; the sender uses the cloud's own database connection.
+     sent more than 7 days ago are hard-deleted by the hourly job (SOFT-DELETE RULE). None of the three functions is granted
+     to any login; the sender uses the cloud's own database connection.
   6. Who gets it: the customer's own devices; or the owner's; or, for staff events, the owner's and the active staff's
      devices of those who handle the event: online_orders for a new online order and an order done; take_payment,
      manage_customers or corrections for a denied debt (DEBT CONFIRMATION RULE point 5). Each device gets the text in

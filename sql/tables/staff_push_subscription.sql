@@ -28,7 +28,7 @@
 -- FUNCTIONS:     rpc/save_push_subscription.sql, rpc/remove_push_subscription.sql, rpc/save_push_subscription_server.sql and
 --                rpc/remove_push_subscription_server.sql (a hybrid tablet's, passed on by its shop PC, 0184),
 --                rpc/push_batch.sql (reads the devices),
---                rpc/push_done.sql (forgets a device the push service says is gone)
+--                rpc/push_done.sql, rpc/push_later.sql (forget a device the push service says is gone)
 -- RULES:
 --   CHECK endpoint is an address of a real push service (fn_push_address_ok; PUSH RULE point 9, 0394, NOT VALID). Why: the
 --     cloud sends to it itself; any other address would make it knock on somebody else's site.

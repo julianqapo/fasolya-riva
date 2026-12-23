@@ -29,7 +29,8 @@ says whether this device gets them and turns them on or off.
 - Implementation: `supabase/push.ts` (the browser and the cloud). Tested on real rows in `supabase/push.int.test.ts`, on
   the development copy of the cloud database (NO DUMMY DATA RULE): the owner and a customer save their devices, an app
   order and the kitchen's "ready" queue their notifications, and the push sender's own steps (`push_batch`, the words of
-  `message.ts`, `push_done`) find each device in its language, once; a device the push service calls gone is forgotten.
+  `message.ts`, `push_done`, `push_later`) find each device in its language, once; a device the push service calls gone is forgotten,
+  and one it is busy for is sent again alone, never the device that already has it (0402).
   Why: a notification is a change in the database, so the database can be asked; only the phone's push service is a
   stand-in (made-up device addresses, nothing sent). The browser's own question and subscription are tried on a real
   device; the two plain helpers are in `push.test.ts`.

@@ -5,6 +5,8 @@
 --            for each, what its text needs and every device to send it to. Taking a row marks it claimed in the same
 --            statement (FOR UPDATE SKIP LOCKED), so two sender runs never take the same row; a row whose run died is
 --            taken again after 2 minutes. A row older than a day is not sent any more (the moment has passed).
+--            A row some of whose devices already have it (push_outbox.sent_to, written by push_later, 0402) comes with the
+--            other devices only, so a device is never sent the same notification twice.
 --            Who gets it:
 --              customer  that customer's devices (customer_push_subscription);
 --              owner     the owner's devices;
@@ -66,11 +68,11 @@ BEGIN
       END),
       'devices', COALESCE(CASE WHEN t.audience = 'customer' THEN
           (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('endpoint', cs.endpoint, 'p256dh', cs.p256dh, 'auth', cs.auth_secret, 'language', cs.language))
-             FROM public.customer_push_subscription cs WHERE cs.id_customer = t.id_customer)
+             FROM public.customer_push_subscription cs WHERE cs.id_customer = t.id_customer AND cs.endpoint <> ALL (t.sent_to))
         ELSE
           (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('endpoint', ss.endpoint, 'p256dh', ss.p256dh, 'auth', ss.auth_secret, 'language', ss.language))
              FROM public.staff_push_subscription ss JOIN public.staff st ON st.id_business = ss.id_business AND st.id = ss.id_staff
-            WHERE ss.id_business = t.id_business AND st.is_active AND NOT st.is_deleted
+            WHERE ss.id_business = t.id_business AND st.is_active AND NOT st.is_deleted AND ss.endpoint <> ALL (t.sent_to)
               AND (st.is_admin OR (t.audience = 'staff' AND CASE t.event
                     WHEN 'debt_denied' THEN public.fn_has_permission(st.id_business, st.id, 'take_payment')
                       OR public.fn_has_permission(st.id_business, st.id, 'manage_customers') OR public.fn_has_permission(st.id_business, st.id, 'corrections')

@@ -8,6 +8,7 @@
 -- -created_at
 -- -claimed_at
 -- -sent_at
+-- -sent_to
 --
 -- EXISTS ON:     cloud only
 -- PURPOSE:       The one queue of push notifications (PUSH RULE, CLAUDE.md section 8): one row per notification waiting to
@@ -15,7 +16,7 @@
 --                paid-time reminders, and the cloud's push sender (cloud/functions/push-sender) sends the rows. It lives on
 --                the cloud only, because push is always sent from the cloud, in both modes.
 -- USED BY:       fn_reservation_order_pending_push, fn_order_status_push, fn_debt_confirmation_push (insert),
---                fn_queue_paid_time_reminders (insert), push_batch (claims), push_done (marks sent), wake_push_sender
+--                fn_queue_paid_time_reminders (insert), push_batch (claims), push_done (marks sent), push_later (notes the devices that have it, 0402), wake_push_sender
 --                (reads whether rows wait), run_cloud_hourly_jobs (deletes old rows), fn_admin_find_alerts (reads: push_not_sent, 0385). No login reads or
 --                writes it.
 -- RELATIONSHIPS:
@@ -39,15 +40,20 @@
 --   created_at   (timestamptz) when the event was queued
 --   claimed_at   (timestamptz, NULL) when a sender run took it; a run that died is taken over after 2 minutes
 --   sent_at      (timestamptz, NULL) when it was sent (or found no device to send to)
+--   sent_to      (text[], default empty; 0402) the devices' addresses (endpoint) that already have this notification, or were
+--                refused or gone, while another device of the same row must still be tried later. Written by push_later;
+--                push_batch leaves them out of the row's devices on the next try. Empty for a row sent in one go.
 -- TRIGGERS:      none of its own
 -- FUNCTIONS:     triggers/fn_reservation_order_pending_push.sql, triggers/fn_order_status_push.sql,
 --                triggers/fn_debt_confirmation_push.sql, rpc/fn_queue_paid_time_reminders.sql, rpc/push_batch.sql,
---                rpc/push_done.sql, rpc/wake_push_sender.sql, rpc/run_cloud_hourly_jobs.sql
+--                rpc/push_done.sql, rpc/push_later.sql, rpc/wake_push_sender.sql, rpc/run_cloud_hourly_jobs.sql
 -- RULES:
 --   UNIQUE (id_business, event, ref, audience): each event makes one row at most per audience, so a retried sync push or
 --     a second hourly run never sends twice (PUSH RULE point 3).
 --   CHECK event and audience are known ones; id_customer is given exactly for the customer audience.
 --   CHECK a row is sent only after it was claimed.
+--   CHECK sent_to holds at most 1000 addresses and no empty one (0402). Why: it is a note about one row's devices, never a
+--     list that grows without end.
 --   No grant to any login and RLS on with no policy: nobody but the cloud's own jobs reads it. Why: it says which
 --     customer and which business had which event.
 --   May be hard-deleted: by the hourly job, rows sent (or never sendable) more than 7 days ago (SOFT-DELETE RULE). Why
@@ -63,6 +69,7 @@ CREATE TABLE public.push_outbox (
   created_at  timestamptz NOT NULL DEFAULT pg_catalog.now(),
   claimed_at  timestamptz NULL,
   sent_at     timestamptz NULL,
+  sent_to     text[]      NOT NULL DEFAULT '{}',
   CONSTRAINT push_outbox_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT push_outbox_business_fkey FOREIGN KEY (id_business) REFERENCES public.business (id) ON DELETE RESTRICT,
   CONSTRAINT push_outbox_event_key UNIQUE (id_business, event, ref, audience),
@@ -70,7 +77,8 @@ CREATE TABLE public.push_outbox (
   CONSTRAINT push_outbox_audience_check CHECK (audience IN ('staff', 'owner', 'customer')),
   CONSTRAINT push_outbox_customer_check CHECK ((audience = 'customer') = (id_customer IS NOT NULL)),
   CONSTRAINT push_outbox_ref_check CHECK (pg_catalog.char_length(ref) BETWEEN 1 AND 100),
-  CONSTRAINT push_outbox_sent_check CHECK (sent_at IS NULL OR claimed_at IS NOT NULL)
+  CONSTRAINT push_outbox_sent_check CHECK (sent_at IS NULL OR claimed_at IS NOT NULL),
+  CONSTRAINT push_outbox_sent_to_check CHECK (pg_catalog.cardinality(sent_to) <= 1000 AND pg_catalog.array_position(sent_to, NULL) IS NULL)
 );
 
 -- the sender looks only at the rows still waiting, oldest first

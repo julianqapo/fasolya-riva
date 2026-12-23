@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { inTime, messageFor, outcome, sameKey, type Event } from "./message.ts";
+import { readFileSync } from "node:fs";
+import { inTime, messageFor, outcome, sameKey, settle, type Event } from "./message.ts";
 
 test("every event has its text in every language, with nothing left unfilled", () => {
   const events: [Event, "staff" | "owner" | "customer"][] = [["online_order", "staff"], ["order_done", "staff"], ["order_done", "customer"],
@@ -64,4 +65,21 @@ test("only the right key wakes the sender", () => {
   assert.equal(sameKey("abd", "abc"), false);
   assert.equal(sameKey(null, "abc"), false);
   assert.equal(sameKey("abc", undefined), false);
+});
+
+// 2026-12-23: a row waited for another try only when every device answered "later"; with one device sent, the whole row was
+// marked sent. Example: Sara's tablet gets "Your order is ready" (201), the push service is busy for her phone (503), and
+// the phone never rang.
+test("a notification with a device to try later is not marked sent: only the devices that have it are noted", () => {
+  const a = (endpoint: string, status: number) => ({ endpoint, o: outcome(status) });
+  assert.deepEqual(settle([a("tablet", 201), a("phone", 503)]), { later: true, handled: ["tablet"], gone: [] });
+  assert.deepEqual(settle([a("tablet", 201), a("old", 410), a("wrong-key", 403), a("phone", 429)]),
+    { later: true, handled: ["tablet", "old", "wrong-key"], gone: ["old"] }, "sent, gone and refused need no second try");
+  assert.deepEqual(settle([a("phone", 503), a("tablet", 503)]), { later: true, handled: [], gone: [] }, "every device later: nothing to note");
+  assert.deepEqual(settle([a("tablet", 201), a("old", 404)]), { later: false, handled: ["tablet", "old"], gone: ["old"] }, "all answered: marked sent");
+  assert.deepEqual(settle([]), { later: false, handled: [], gone: [] }, "no device: marked sent");
+  // the sender marks a row sent only when no device waits, and notes the others with push_later
+  const index = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+  assert.match(index, /if \(later\) \{ if \(handled\.length\) await sql`SELECT public\.push_later\(\$\{row\.id_business\}, \$\{row\.id\}, \$\{handled\}, \$\{gone\}\)`; \}\s+else await sql`SELECT public\.push_done\(/);
+  assert.equal(index.match(/public\.push_done\(/g)?.length, 1, "push_done is called in that one place");
 });

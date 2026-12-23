@@ -1,7 +1,8 @@
 -- sql_test/attack/36_push_outbox.sql — category N30, PUSH RULE (0150): the one queue of push notifications. Each event
 -- of CLAUDE.md section 8 queues once; the sender gets exactly the devices of who handles that event; two sender runs never
 -- take the same row; a row is marked sent once; a device the push service says is gone is forgotten; a late synced step
--- queues nothing; no login reads, writes or runs any of it.
+-- queues nothing; no login reads, writes or runs any of it. 0402: a row with a device to try later is not marked sent; the
+-- devices that have it are noted (push_later) and only the others come again.
 -- Seed: 901's owner, staff 5001 'waiter' (take_payment, not online_orders), 5002 'nobody', 5003 'all'; c1 sits at 901's
 -- bill 5000; c5 sits nowhere.
 BEGIN;
@@ -24,9 +25,10 @@ SELECT is(has_table_privilege('authenticated', 'public.push_outbox', 'SELECT'), 
 SELECT is(atk.run(atk.owner(901), $$INSERT INTO public.push_outbox (id_business, event, ref, audience) VALUES (901, 'online_order', 'x', 'staff')$$),
   '42501', 'N30 a login writes a notification into the queue');
 SELECT ok(NOT has_function_privilege('authenticated', f, 'EXECUTE') AND NOT has_function_privilege('anon', f, 'EXECUTE'), 'N30 no login runs ' || f)
-  FROM unnest(ARRAY['public.push_batch(integer)', 'public.push_done(bigint,bigint,text[])', 'public.fn_queue_paid_time_reminders()',
-                    'public.wake_push_sender()']) f;
+  FROM unnest(ARRAY['public.push_batch(integer)', 'public.push_done(bigint,bigint,text[])', 'public.push_later(bigint,bigint,text[],text[])',
+                    'public.fn_queue_paid_time_reminders()', 'public.wake_push_sender()']) f;
 SELECT is(atk.run(atk.owner(901), 'SELECT public.push_batch(10)'), '42501', 'N30 the owner takes the queue''s notifications');
+SELECT is(atk.run(atk.owner(901), $$SELECT public.push_later(901, 1, ARRAY['x'], NULL)$$), '42501', 'N30 the owner notes a device on a notification');
 
 -- a new online order: one notification per checkout, however many lines, and once on "Try again"
 SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order('eeeeeeee-0000-4000-8000-000000000001', 901,
@@ -159,6 +161,50 @@ SELECT public.fn_queue_paid_time_reminders();
 SELECT is((SELECT count(*) FROM public.push_outbox WHERE id_business = 901 AND event = 'paid_time_ends'
             AND ref LIKE to_char((now() + interval '20 days') AT TIME ZONE 'UTC', 'YYYY-MM-DD') || '/%')::int, 0, 'N30 a paid time ending in 20 days queues nothing');
 
+-- 0402: a device the push service answers "try later" for. The denial above went to the owner, 'all' and the waiter: the
+-- owner's device took it, the waiter's is gone, and the push service was busy for 'all'. Before, push_done marked the whole
+-- row sent and 'all' never got it. Example: "Your order is ready" reaches Sara's tablet at home and never her phone.
+SELECT (SELECT id FROM public.push_outbox WHERE id_business = 901 AND event = 'debt_denied') AS nd \gset
+SELECT is(atk.val((SELECT c FROM sender), format($$SELECT to_jsonb(public.push_later(901, %s, ARRAY['https://fcm.googleapis.com/fcm/send/owner', 'https://fcm.googleapis.com/fcm/send/waiter'],
+  ARRAY['https://fcm.googleapis.com/fcm/send/waiter']))$$, :nd)), 'true'::jsonb, 'N30 later: the devices that need no second try are noted');
+SELECT is((SELECT sent_at FROM public.push_outbox WHERE id_business = 901 AND id = :nd), NULL, 'N30 later: the row is not marked sent');
+SELECT is((SELECT count(*) FROM public.staff_push_subscription WHERE endpoint = 'https://fcm.googleapis.com/fcm/send/waiter')::int, 0, 'N30 later: the gone device is forgotten');
+SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val((SELECT c FROM sender), 'SELECT public.push_batch(100)')) r WHERE (r ->> 'id')::bigint = :nd AND (r ->> 'id_business')::bigint = 901)::int,
+  0, 'N30 later: not taken again at once');
+-- test-only time travel: 3 minutes later (a claim is taken over after 2)
+UPDATE public.push_outbox SET claimed_at = now() - interval '3 minutes' WHERE id_business = 901 AND id = :nd;
+SELECT is((SELECT string_agg(d ->> 'endpoint', ',') FROM jsonb_array_elements(atk.val((SELECT c FROM sender), 'SELECT public.push_batch(100)')) r, jsonb_array_elements(r -> 'devices') d
+            WHERE (r ->> 'id')::bigint = :nd AND (r ->> 'id_business')::bigint = 901), 'https://fcm.googleapis.com/fcm/send/all', 'N30 later: 2 minutes on, only the device that still waits');
+-- reported again (the sender's reply was lost), with the one that took it now: each address is noted once
+SELECT is(atk.val((SELECT c FROM sender), format($$SELECT to_jsonb(public.push_later(901, %s, ARRAY['https://fcm.googleapis.com/fcm/send/owner', 'https://fcm.googleapis.com/fcm/send/all',
+  'https://fcm.googleapis.com/fcm/send/all'], NULL))$$, :nd)), 'true'::jsonb, 'N30 later: noted a second time');
+SELECT is((SELECT sent_to FROM public.push_outbox WHERE id_business = 901 AND id = :nd),
+  ARRAY['https://fcm.googleapis.com/fcm/send/all', 'https://fcm.googleapis.com/fcm/send/owner', 'https://fcm.googleapis.com/fcm/send/waiter'], 'N30 later: each address once');
+-- another business's row of the same id, a row that is not there: nothing noted
+SELECT is(atk.val((SELECT c FROM sender), format($$SELECT to_jsonb(public.push_later(902, %s, ARRAY['x'], NULL))$$, :nd)), 'false'::jsonb, 'N30 later: another business''s number notes nothing');
+SELECT is(atk.val((SELECT c FROM sender), $$SELECT to_jsonb(public.push_later(901, 999999, ARRAY['x'], NULL))$$), 'false'::jsonb, 'N30 later: a row that is not there notes nothing');
+SELECT is((SELECT count(*) FROM public.push_outbox WHERE 'x' = ANY (sent_to))::int, 0, 'N30 (nothing saved)');
+-- every device has it now: the next try finds none and the sender marks it sent; after that nothing is noted any more
+UPDATE public.push_outbox SET claimed_at = now() - interval '3 minutes' WHERE id_business = 901 AND id = :nd;
+SELECT is((SELECT r -> 'devices' FROM jsonb_array_elements(atk.val((SELECT c FROM sender), 'SELECT public.push_batch(100)')) r WHERE (r ->> 'id')::bigint = :nd AND (r ->> 'id_business')::bigint = 901),
+  '[]'::jsonb, 'N30 later: nobody left to send to');
+SELECT is(atk.val((SELECT c FROM sender), format($$SELECT to_jsonb(public.push_done(901, %s, NULL))$$, :nd)), 'true'::jsonb, 'N30 later: then marked sent');
+SELECT is(atk.val((SELECT c FROM sender), format($$SELECT to_jsonb(public.push_later(901, %s, ARRAY['late'], NULL))$$, :nd)), 'false'::jsonb, 'N30 later: a sent row is not noted');
+SELECT is((SELECT count(*) FROM public.push_outbox WHERE 'late' = ANY (sent_to))::int, 0, 'N30 (nothing saved)');
+-- a customer's two devices: the phone took it, the tablet must be tried later
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.save_push_subscription('https://fcm.googleapis.com/fcm/send/c5-tablet', 'key', 'secret', 'ar', 'customer')$$, 'N30 setup: c5''s tablet turns push on');
+SELECT (SELECT id FROM public.push_outbox WHERE id_business = 901 AND audience = 'customer' AND id_customer = atk.c(5) AND sent_at IS NULL AND claimed_at IS NOT NULL ORDER BY id LIMIT 1) AS nc \gset
+SELECT is(atk.val((SELECT c FROM sender), format($$SELECT to_jsonb(public.push_later(901, %s, ARRAY['https://fcm.googleapis.com/fcm/send/c5'], NULL))$$, :nc)), 'true'::jsonb, 'N30 later: c5''s phone has it');
+UPDATE public.push_outbox SET claimed_at = now() - interval '3 minutes' WHERE id_business = 901 AND id = :nc;
+SELECT is((SELECT string_agg(d ->> 'endpoint', ',') FROM jsonb_array_elements(atk.val((SELECT c FROM sender), 'SELECT public.push_batch(100)')) r, jsonb_array_elements(r -> 'devices') d
+            WHERE (r ->> 'id')::bigint = :nc AND (r ->> 'id_business')::bigint = 901), 'https://fcm.googleapis.com/fcm/send/c5-tablet', 'N30 later: only c5''s tablet is sent again');
+SELECT is(atk.run((SELECT c FROM sender), q), 'INVALID_VALUE', 'N30 refused: ' || q) FROM unnest(ARRAY[
+  $$SELECT public.push_later(NULL, 1, ARRAY['x'], NULL)$$, $$SELECT public.push_later(901, NULL, ARRAY['x'], NULL)$$,
+  $$SELECT public.push_later(901, 1, NULL, NULL)$$, $$SELECT public.push_later(901, 1, ARRAY[]::text[], NULL)$$,
+  $$SELECT public.push_later(901, 1, ARRAY['x', NULL], NULL)$$,
+  $$SELECT public.push_later(901, 1, (SELECT array_agg('x' || g) FROM generate_series(1, 501) g), NULL)$$,
+  $$SELECT public.push_later(901, 1, ARRAY['x'], (SELECT array_agg('x' || g) FROM generate_series(1, 501) g))$$]) q;
+
 -- the table holds its rules itself (DATABASE IS THE GATE)
 SELECT is(atk.run((SELECT c FROM sender), q), c, 'N30 the table refuses: ' || q) FROM (VALUES
   ($$INSERT INTO public.push_outbox (id_business, event, ref, audience) VALUES (901, 'party', 'x', 'staff')$$, '23514'),
@@ -167,7 +213,10 @@ SELECT is(atk.run((SELECT c FROM sender), q), c, 'N30 the table refuses: ' || q)
   ($$INSERT INTO public.push_outbox (id_business, event, ref, audience, id_customer) VALUES (901, 'online_order', 'x', 'staff', gen_random_uuid())$$, '23514'),
   ($$INSERT INTO public.push_outbox (id_business, event, ref, audience) VALUES (901, 'online_order', '', 'staff')$$, '23514'),
   ($$INSERT INTO public.push_outbox (id_business, event, ref, audience, sent_at) VALUES (901, 'online_order', 'y', 'staff', now())$$, '23514'),
-  ($$INSERT INTO public.push_outbox (id_business, event, ref, audience) VALUES (999999, 'online_order', 'x', 'staff')$$, '23503')) v(q, c);
+  ($$INSERT INTO public.push_outbox (id_business, event, ref, audience) VALUES (999999, 'online_order', 'x', 'staff')$$, '23503'),
+  ($$INSERT INTO public.push_outbox (id_business, event, ref, audience, sent_to) VALUES (901, 'online_order', 'z', 'staff', ARRAY['x', NULL])$$, '23514'),
+  ($$INSERT INTO public.push_outbox (id_business, event, ref, audience, sent_to)
+     SELECT 901, 'online_order', 'z', 'staff', array_agg('x' || g) FROM generate_series(1, 1001) g$$, '23514')) v(q, c);
 
 -- without pg_net or the Vault's two secrets (this test database), waking the sender does nothing and fails nothing
 SELECT lives_ok('CALL public.wake_push_sender()', 'N30 waking the sender without its setup changes nothing');
