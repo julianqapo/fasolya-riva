@@ -8,6 +8,31 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
+## Supplier discount: it lowers what the shop owes, never the cost, so profit looks too low (owner, 2026-12-23: later, not critical)
+
+- **What goes wrong:** the Discount on a supplier's invoice (`invoice_discount`) changes only the invoice's `final_total`
+  (`fn_invoice_recompute_final_total`). The batches keep the cost before the discount (`product_finish.cost_base`), each sale
+  copies that cost into `reservation_order.price_buy`, and Insights' profit is counted from it. It happens on every invoice
+  with a Discount, not once.
+- **Example:** Riva buys rice for 100,000 with 20% off and pays 80,000, then sells it all for 150,000. Insights shows a
+  profit of 50,000; the real one is 70,000.
+- **Until it is fixed:** type each line's total after the discount and leave Discount empty (the rice at 80,000): the profit
+  is then right. Never both: 80,000 with 20% off again says the shop owes 64,000.
+- **Proposed fix (not built or tested):** no new field. Setting, changing or removing the Discount spreads it over that
+  invoice's batches by their `total_cost` and saves the lower `cost_base`, then puts it on the lines already sold from them
+  (`price_buy`), as `correct_batch` does. `total_cost` stays as printed on the paper. For a fixed amount it is spread again
+  whenever a line of the invoice is added, corrected, deleted or returned, since each line's share changes.
+- **What it changes:** the profit of past sales from those batches, the stock's value, the cost of waste, the supplier prices
+  compared in Insights and in the shopping list, and the invoice's `total_base` (its stock cost, `fn_invoice_apply_stock`).
+  What customers owe or paid, and months already saved (`monthly_business_summary_snapshot`), stay as they are. The nightly
+  recount does not check `cost_base` itself (`fn_reconcile_truth`), so it needs that check too, and the changed rows must be
+  tested through sync.
+- **To settle first:** the note in `sql/tables/product_finish.sql` (RULES) says no discount table is needed, because the
+  price after the discount is typed; the app has the Discount button all the same. Keep the button and make it lower the
+  cost (proposed: one discount often covers many products), or remove it and always type the price after the discount.
+
+---
+
 ## Sync: the stuck-rows alert can miss rows that never fail (owner, 2026-12-14: later, if it is worth it)
 
 - **How it happens (so nobody has to work it out again):** check_stale_sync_queue (the hourly SYNC_STUCK_ROWS alert) measures
