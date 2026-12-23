@@ -53,7 +53,7 @@ screen off ("Allow"). While it is on, Android wants a small permanent notice: "R
 | File | What it does |
 |---|---|
 | `LiveLine` | the live connection, in the words of `shop-pc/server/src/tablets/live.ts`; it hears only that a table changed |
-| `OrderWatch` | decides what rings: asks the shop PC, as that person, what waits and what is ready; connects again by itself |
+| `OrderWatch` | decides what rings: asks the shop PC, as that person, what waits and what is ready; connects again by itself. The ready ones are read to the end of the list, 50 at a time (2026-12-23). Why: by the first 50 alone, on an evening with 60 app orders on their way, a finished one further down never rang |
 | `AlertService` | keeps it going with the screen off, and shows and rings (Android's "connected device" kind of work) |
 | `AlertStarter` | goes on after a restart or an update |
 | `AlertWords`, `Json` | the words in four languages; reading the shop PC's answers |
@@ -81,6 +81,9 @@ person to allow the local network (`ACCESS_LOCAL_NETWORK`), so raising it needs 
 - **To publish:** GitHub → Actions → Android app → Run workflow, with a version higher than the last (`1.0.0`), then approve. The staff
   app offers it from then on; a tablet with an older one gets "New version of the Android app". Nothing installs by itself: outside
   the Play Store, Android always asks the person.
+  Versions are compared as numbers (2026-12-23). Why: typed with a zero, `1.01.6`, the app on `1.1.5` saw "01" and "1" as different
+  words and never offered it. Inside the app the install window shows that newer app with Download: Android's web window names itself
+  like WhatsApp's built-in browser, and was first told "open this page in your phone's browser" (`installCase`, shared/ui/install.ts).
 - **On the tablet:** Install app → Android app → Download, open the file, allow the browser to install apps when Android asks (once).
 
 ### The key (once, before the first publishing)

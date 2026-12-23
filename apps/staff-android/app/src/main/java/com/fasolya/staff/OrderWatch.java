@@ -51,7 +51,7 @@ final class OrderWatch implements Closeable {
     static final class Ended extends Exception { private static final long serialVersionUID = 1L; }
 
     static final String WAITING = "reservation_order_pending", STEPS = "order_status";
-    static final int ROWS = 100, REMEMBER = 500, MAX_ANSWER = 1 << 20;
+    static final int ROWS = 100, PAGES = 20, REMEMBER = 500, MAX_ANSWER = 1 << 20;
     private static final long LATE_MS = 30 * 60_000;     // a step older than this is old news (PUSH RULE point 4)
 
     /** Its times, shorter in the tests. */
@@ -186,19 +186,29 @@ final class OrderWatch implements Closeable {
         return true;
     }
 
-    /** The app's orders the kitchen finished in the last half hour, still waiting to be handed over. */
+    /** The app's orders the kitchen finished in the last half hour, still waiting to be handed over. The shop PC answers 50 at a time
+     *  (list_app_orders), so every page is read. Why: by the first page alone, with more than 50 on their way, a finished one further
+     *  down never rang, and the notice of one that had rung was taken away. Past PAGES pages the list counts as cut off: what is
+     *  seen still rings, and no notice is taken away. */
     private boolean lookSteps() throws Ended {
         if (noSteps) return true;
-        Object said;
-        try { said = ask("POST", "/rest/v1/rpc/list_app_orders", "{\"p_sort\":\"bill\",\"p_descending\":true,\"p_offset\":0}"); }
-        catch (IOException | IllegalArgumentException e) { return false; }
         Map<String, Object> ready = new LinkedHashMap<>();
-        for (Object r : Json.list(Json.at(said, "rows"))) {
-            Object id = Json.at(r, "id"), bill = Json.at(r, "id_reservation");
-            if (!"done".equals(Json.at(r, "status")) || !(id instanceof Double) || !(bill instanceof Double) || old(Json.at(r, "since"))) continue;
-            ready.put("ready:" + ((Double) id).longValue(), r);
-        }
-        settle("ready:", ready.keySet(), true, key -> ear.ready(key, String.valueOf(Json.at(ready.get(key), "order_type")), ((Double) Json.at(ready.get(key), "id_reservation")).longValue()));
+        boolean whole = false;
+        try {
+            for (int offset = 0, page = 0; !whole && page < PAGES; page++) {
+                Object said = ask("POST", "/rest/v1/rpc/list_app_orders", "{\"p_sort\":\"bill\",\"p_descending\":true,\"p_offset\":" + offset + "}");
+                List<?> rows = Json.list(Json.at(said, "rows"));
+                for (Object r : rows) {
+                    Object id = Json.at(r, "id"), bill = Json.at(r, "id_reservation");
+                    if (!"done".equals(Json.at(r, "status")) || !(id instanceof Double) || !(bill instanceof Double) || old(Json.at(r, "since"))) continue;
+                    ready.put("ready:" + ((Double) id).longValue(), r);
+                }
+                offset += rows.size();
+                Object total = Json.at(said, "total");
+                whole = rows.isEmpty() || !(total instanceof Double) || offset >= (Double) total;
+            }
+        } catch (IOException | IllegalArgumentException e) { return false; }
+        settle("ready:", ready.keySet(), whole, key -> ear.ready(key, String.valueOf(Json.at(ready.get(key), "order_type")), ((Double) Json.at(ready.get(key), "id_reservation")).longValue()));
         return true;
     }
 

@@ -19,7 +19,9 @@ export type BrowserFacts = { ua: string; touchPoints: number; hasPrompt: boolean
 /** Which case this browser is. An iPad in Safari says it is a Mac: a Mac with a touch screen is treated as an iPad
  *  (otherwise it would be told about a File menu it does not have). */
 export function installCase({ ua, touchPoints, hasPrompt }: BrowserFacts): InstallCase {
-  if (/FBAN|FBAV|Instagram|WhatsApp|Telegram|Line\/|Snapchat|MicroMessenger|; wv\)/i.test(ua)) return "in-app";
+  // Fasolya's own Android app is a web window too ("; wv)") but no stranger's: there the install window shows the newer Android app,
+  // never "open this page in your phone's browser"
+  if (androidAppVersion(ua) === null && /FBAN|FBAV|Instagram|WhatsApp|Telegram|Line\/|Snapchat|MicroMessenger|; wv\)/i.test(ua)) return "in-app";
   if (hasPrompt) return "prompt";
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1);
   if (ios) return /CriOS|EdgiOS|FxiOS|OPiOS/.test(ua) ? "ios-other" : "ios-safari";

@@ -125,6 +125,22 @@ public class OrderWatchTest {
         assertEquals("gone ready:1", next(rang));
     }
 
+    /** The shop PC answers 50 at a time, newest bill first: an old order far down the list rings too, and its notice stays. */
+    @Test public void aFinishedOrderPastTheFirstFiftyRingsToo() throws Exception {
+        shop.clock = Instant.parse("2026-01-01T10:00:00Z");
+        Instant now = Instant.parse("2026-01-01T09:59:00Z");
+        StringBuilder busy = new StringBuilder("[");
+        for (int id = 160; id >= 101; id--) busy.append(step(id, "preparing", now)).append(',');
+        start();
+        looked();
+        shop.steps = busy + step(1, "done", now) + "]";            // 61 on their way, the finished one last
+        shop.changed("order_status");
+        assertEquals("ready:1 delivery 401", next(rang));
+        shop.changed("order_status");
+        quiet();                                                   // still there: its notice is not taken away
+        asked("steps POST /rest/v1/rpc/list_app_orders HTTP/1.1 {\"p_sort\":\"bill\",\"p_descending\":true,\"p_offset\":50}");
+    }
+
     @Test public void whatCameWhileTheConnectionWasAwayRingsAfterItComesBack() throws Exception {
         start();
         looked();

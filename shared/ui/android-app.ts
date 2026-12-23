@@ -14,7 +14,8 @@ export const androidList = (cloud: string) => `${cloud.replace(/\/+$/, "")}/stor
 
 const newer = (a: string, b: string) => {
   const x = VERSION.exec(a)!, y = VERSION.exec(b)!;
-  for (let i = 1; i <= 3; i++) if (x[i] !== y[i]) return Number(x[i]) > Number(y[i]);
+  // as numbers: "1.01.6" is newer than "1.1.5" (the workflow takes a version typed with a zero, the app names itself without it)
+  for (let i = 1; i <= 3; i++) if (Number(x[i]) !== Number(y[i])) return Number(x[i]) > Number(y[i]);
   return false;
 };
 

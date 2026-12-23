@@ -28,6 +28,14 @@ test("Firefox and the apps' own browsers are told where to go instead", () => {
   assert.equal(of("Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Instagram 300.0", 5, true), "in-app");   // never installable there
 });
 
+test("Fasolya's own Android app is not taken for an app's built-in browser", () => {
+  // Android's web window as it really names itself, with what MainActivity adds: its install window must show the newer Android app
+  const window_ = "Mozilla/5.0 (Linux; Android 14; SM-X200 Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/143.0.0.0 Safari/537.36";
+  assert.equal(of(window_, 5), "in-app");                       // any other app's web window
+  assert.equal(of(`${window_} FasolyaAndroid/1.0.0`, 5), "other");
+  assert.equal(of(`${window_} FasolyaAndroid/evil`, 5), "in-app");   // only a real version says it is ours
+});
+
 test("Not now hides the banner for 30 days", () => {
   const now = 1_000_000_000_000;
   assert.equal(snoozed(null, now), false);

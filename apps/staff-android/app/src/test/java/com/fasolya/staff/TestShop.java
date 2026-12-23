@@ -64,10 +64,19 @@ final class TestShop implements Closeable {
         boolean steps = first.startsWith("POST /rest/v1/rpc/list_app_orders ");
         asked.add((steps ? "steps " : "waiting ") + first + " " + body + (h.contains("Authorization: Bearer " + OrderWatchTest.LOGIN) ? " +login" : " no login"));
         int status = steps ? stepsStatus : waitingStatus;
-        byte[] b = (status == 200 ? steps ? "{\"rows\":" + this.steps + ",\"total\":1}" : waiting : "{\"code\":\"P0001\",\"message\":\"x\",\"details\":\"{\\\"code\\\":\\\"" + (status == 403 ? "NO_PERMISSION" : status == 400 ? "STAFF_INACTIVE" : "OTHER") + "\\\"}\"}").getBytes(StandardCharsets.UTF_8);
+        byte[] b = (status == 200 ? steps ? page(this.steps, body) : waiting : "{\"code\":\"P0001\",\"message\":\"x\",\"details\":\"{\\\"code\\\":\\\"" + (status == 403 ? "NO_PERMISSION" : status == 400 ? "STAFF_INACTIVE" : "OTHER") + "\\\"}\"}").getBytes(StandardCharsets.UTF_8);
         out.write(("HTTP/1.1 " + status + " X\r\nDate: " + DateTimeFormatter.RFC_1123_DATE_TIME.format(clock.atZone(ZoneOffset.UTC)) + "\r\nContent-Type: application/json\r\nContent-Length: " + b.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
         out.write(b);
         out.flush();
+    }
+
+    /** As list_app_orders answers: 50 rows from p_offset on, and how many there are in all. */
+    private static String page(String rows, String body) {
+        List<String> all = new java.util.ArrayList<>();
+        for (Matcher m = Pattern.compile("\\{[^{}]*\\}").matcher(rows); m.find(); ) all.add(m.group());
+        Matcher from = Pattern.compile("\"p_offset\":(\\d+)").matcher(body);
+        int offset = Math.min(from.find() ? Integer.parseInt(from.group(1)) : 0, all.size());
+        return "{\"rows\":[" + String.join(",", all.subList(offset, Math.min(offset + 50, all.size()))) + "],\"total\":" + all.size() + "}";
     }
 
     private void listen(InputStream in, OutputStream out) throws IOException {

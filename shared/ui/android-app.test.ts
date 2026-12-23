@@ -12,6 +12,11 @@ test("a browser is offered the app; the app itself only a newer one", () => {
   assert.deepEqual(androidOffer(LIST, CLOUD, null), { href: HREF, update: false });
   for (const old of ["1.1.9", "0.9.99", "1.1.10"]) assert.deepEqual(androidOffer(LIST, CLOUD, old), { href: HREF, update: true }, old);
   for (const same of ["1.2.0", "1.2.1", "1.10.0", "2.0.0", "x"]) assert.equal(androidOffer(LIST, CLOUD, same), null, same);
+  // a version typed with a zero in front is the same number: its last part still decides
+  const zero = { ...LIST, version: "1.02.1", name: "Fasolya-Android-1.02.1.apk" };
+  assert.equal(androidOffer(zero, CLOUD, "1.2.0")?.update, true);
+  assert.equal(androidOffer(zero, CLOUD, "1.2.1"), null);
+  assert.equal(androidOffer(zero, CLOUD, "1.2.2"), null);
 });
 
 test("a list that is not the workflow's gives no link", () => {

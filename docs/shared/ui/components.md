@@ -38,7 +38,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   bar with Not now and Install. Why a line and not a floating card: the card covered the Floor's Open bill button. The
   app's icon is the shared `AppLogo`. Staff on Android with a shop PC see two cards instead (owner, 2026-12-22: "make it obvious", "just make
   it simple"): Android app, "for tablets in the shop, works with no internet, and rings with the screen off", Download; Web app, "for your own phone, alerts
-  reach you anywhere", Install or this browser's steps (docs/staff-android/README.md). The install files of each business type are in `apps/staff/public/types/<type>/`, chosen by
+  reach you anywhere", Install or this browser's steps (docs/staff-android/README.md). A page shown in Fasolya's own Android app is never the built-in-browser case (2026-12-23): its window shows only the newer Android app. Why: its banner "New version" led to "open this page in your phone's browser", with no Download. The install files of each business type are in `apps/staff/public/types/<type>/`, chosen by
   the address (docs/staff/business-types/restaurant.md).
 - `PushSwitch` — "Notifications on this device" in the user card's window, a grey row with the switch at its end, with one line
   saying what it does now (on; off; blocked in the browser; install first on iPhone and iPad, where tapping opens the
