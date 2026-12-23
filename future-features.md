@@ -154,3 +154,39 @@ much of each per dish) neither the dish's cost from today's prices nor the use a
   whether a sale then takes the ingredients out of stock by itself (replacing the end-of-day estimate) or only compares.
 - For expiry alerts: how many days ahead, who gets the card (the owner, stock_loss, receive_stock?), and once a day or
   once per batch.
+
+---
+
+## Closing summary sent to the owner (owner, 2026-12-23)
+
+**What it does:** when the business closes for the night, the owner gets one short message on their phone with the day in it,
+without opening the app: sales and how many bills, cash and card, discounts, dishes taken off bills, and what is low in stock.
+
+**Why:** the Dashboard shows today only to an owner who opens it. Example: Riva is at home on a busy Friday and never opens the
+app; at 00:30 the message says 1,850,000 IQD in 92 bills, 6 dishes taken off and 3 products low, so she asks about the 6 dishes
+the same night.
+
+**How it knows the business closed (owner, 2026-12-23):**
+1. The owner sets opening hours in Settings: for each day of the week, a start time and an end time.
+2. At the end time, a cloud job looks at the last half hour. No bill opened and nothing sent in it: closed, the message goes.
+   Something was: it looks again later, until half an hour is quiet.
+3. Each message covers everything since the last one was sent, never "today by the clock". Why: nothing is missed and nothing is
+   counted twice, whatever hour a bill was opened. Example: table 4 opens at 23:00 and orders again at 02:00; both are in the
+   same message.
+
+**What is already there:** `business.timezone`; the owner's own push (`push_outbox`, audience 'owner', as the paid time reminder
+uses); LOW STOCK RULE; report_period_sales (bills, total, discounts), which takes only a start, so it needs an end too.
+There are no opening hours, no "closed" and no shifts in the database today.
+
+**Points to settle before building:**
+- The way it is sent: a push notification (free, already built), WhatsApp or an email. WhatsApp goes through Meta's Cloud API and
+  needs a phone number of its own (a separate SIM, not the owner of Fasolya's personal number) and a message text Meta approves;
+  an owner in Iraq costs $0.0079 a message, about $0.24 a month for one a day (checked 2026-12-23, Meta's rates of October 2026).
+- An end time after midnight belongs to the day it started. Example: Friday 12:00 to 02:00 ends on Saturday at 02:00.
+- A "Close the day" button for staff with a permission of its own, besides the hours, or the hours alone. The hours stay either
+  way. Why: people forget to tap.
+- How long it keeps looking when it never gets quiet, a day with no hours set, and a day with no sales (a message or none).
+- Hybrid: the bills are on the shop PC until they sync. Decide whether the message waits for them or says what is missing, so an
+  internet outage never sends "0 sales".
+- A refund or a correction made after the message was sent: it counts in the next one (REFUND DAY RULE).
+- Whether a business with no paid time left gets it, and its four languages.
