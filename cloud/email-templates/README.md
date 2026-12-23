@@ -54,3 +54,11 @@ Email sender (Authentication > Emails > SMTP Settings) and its limit (Authentica
 sending emails, 100 an hour): Supabase's built-in sender is fixed at about 2 emails an hour and cannot be raised, so each
 project uses its own sender: Resend (`smtp.resend.com`, port 465, user `resend`, sender Fasolya `support@fasolya.com`), on
 both projects since launch (2026-12-21).
+
+Who may send as fasolya.com (the domain's DNS at Cloudflare; owner, 2026-12-22): only Resend (the codes and the admin
+alerts) and Microsoft 365 (the support mailbox). Each signs its emails with its own key (`resend._domainkey`,
+`selector1._domainkey` and `selector2._domainkey`), and `_dmarc.fasolya.com` is `v=DMARC1; p=reject;`: an email that
+says it is from fasolya.com and carries neither signature is refused by the receiver's mail service. Why: it was
+`p=none`, which only watches. Example: someone sends Riva "Your Fasolya code" from their own server with a link to a
+fake login page; her mail service was told to let it through, and is now told to refuse it. A new service that sends as fasolya.com (a newsletter tool, a
+help desk) gets its own key in the DNS first, or every email it sends is refused.
