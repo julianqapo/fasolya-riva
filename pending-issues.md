@@ -33,6 +33,25 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
+## Insights, Profit: after a return, the items kept count as sold on the day of the return (owner, 2026-12-23: later)
+
+- **What goes wrong:** `return_items` cancels the whole line and puts the units kept back on the bill as a new line, with a new
+  `created_at`. `insight_profit` counts every line that is not cancelled on its `created_at`, so the units kept move from the
+  day they were sold to the day of the return. Only the Profit tab is wrong: the money, the stock and the Reports page
+  (`report_period_sales`, REFUND DAY RULE) are right.
+- **Example:** four burgers at 5,000 (cost 2,000 each) are sold and paid on 13 December; one comes back on 23 December. On the
+  23rd, Profit for Today shows 3 burgers sold, sales 15,000 and profit 9,000. It should show 1 burger back: −1, −5,000 and
+  −3,000. "This month" is right either way (3 burgers), since both days are in it.
+- **Proposed fix (not built or tested):** `insight_profit` counts as Reports does: a line is added on the day it was put on the
+  bill (`created_at`) and taken off on the day it was cancelled or returned (`deleted_at`). The four stay on the 13th; the
+  23rd gets −4 and +3, which is −1. No new field, and `return_items` stays as it is.
+- **Not this way:** giving the new line the old `created_at`. `report_period_sales` finds what changed after a bill closed by
+  that date, so its discounts would then be wrong.
+- **What it changes:** the Profit tab only. A period can then show an item below 0 (only a return in it), so its view, its
+  margin and its sort must be checked with such a row.
+
+---
+
 ## Sync: the stuck-rows alert can miss rows that never fail (owner, 2026-12-14: later, if it is worth it)
 
 - **How it happens (so nobody has to work it out again):** check_stale_sync_queue (the hourly SYNC_STUCK_ROWS alert) measures
