@@ -37,7 +37,9 @@
 # MAIN_DEPLOY_KEY (the deploy key with write access that main's lock lets through; GitHub lets no workflow's own login
 # through a lock on a personal account's repository) and the variable FASOLYA_PROD_PROJECT_REF. The release job waits
 # for the owner's approval (the environment's required reviewer, 2026-12-21). In the "dev"
-# environment: FASOLYA_DEV_DB_URL. Variables: FASOLYA_CLOUD_URL and FASOLYA_CLOUD_KEY (the public address and publishable
+# environment, which asks no approval and which only the branch dev may use (2026-12-22): FASOLYA_DEV_DB_URL, and a
+# SUPABASE_ACCESS_TOKEN of its own (dev-database.yml). Why the branch limit: that token is for the whole Supabase account,
+# production included, and before it a workflow on any branch could use it with no approval. Variables: FASOLYA_CLOUD_URL and FASOLYA_CLOUD_KEY (the public address and publishable
 # key the shop PCs and the staff app use), NEXT_PUBLIC_VAPID_PUBLIC_KEY.
 name: Release
 

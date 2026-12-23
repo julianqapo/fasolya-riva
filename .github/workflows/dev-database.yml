@@ -10,7 +10,7 @@
 # Safe to run on every push: migrate-cloud.ts runs only the migrations the database has not run yet, refuses anything but the
 # development project (DEVELOPMENT DATABASE RULE), and runs nothing if the tests on the throwaway database failed. Two pushes
 # never migrate at the same time (concurrency), and a later one waits for the earlier one instead of cancelling it halfway.
-# Secrets (the "dev" environment, which asks no approval): FASOLYA_DEV_DB_URL, and SUPABASE_ACCESS_TOKEN for the functions;
+# Secrets (the "dev" environment, which asks no approval and which only the branch dev may use, 2026-12-22): FASOLYA_DEV_DB_URL, and SUPABASE_ACCESS_TOKEN for the functions;
 # without that token in "dev" the functions step says so and is skipped (they then reach the cloud with the next release).
 name: Development database
 
