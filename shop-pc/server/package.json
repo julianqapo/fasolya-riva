@@ -12,11 +12,11 @@
     "@expo-google-fonts/noto-sans-arabic": "^0.4.3",
     "@expo-google-fonts/noto-sans-syriac": "^0.4.2",
     "@napi-rs/canvas": "^1.2.1",
-    "@supabase/supabase-js": "2.119.2",
+    "@supabase/supabase-js": "2.120.1",
     "acme-client": "^5.4.0",
     "multicast-dns": "^7.2.5",
     "pg": "^8.16.0",
-    "ws": "^8.23.1"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@types/multicast-dns": "^7.2.4",

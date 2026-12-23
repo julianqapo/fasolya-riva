@@ -40,8 +40,8 @@
     "./bill-qr": "./bill-qr.ts"
   },
   "peerDependencies": {
-    "react": "^19.3.0",
-    "@supabase/supabase-js": "2.119.2"
+    "@supabase/supabase-js": "^2.120.1",
+    "react": "^19.3.0"
   },
   "devDependencies": {
     "@types/pg": "^8.15.0",
