@@ -188,22 +188,28 @@ final class OrderWatch implements Closeable {
 
     /** The app's orders the kitchen finished in the last half hour, still waiting to be handed over. The shop PC answers 50 at a time
      *  (list_app_orders), so every page is read. Why: by the first page alone, with more than 50 on their way, a finished one further
-     *  down never rang, and the notice of one that had rung was taken away. Past PAGES pages the list counts as cut off: what is
-     *  seen still rings, and no notice is taken away. */
+     *  down never rang, and the notice of one that had rung was taken away. Each next page begins with the last row already read:
+     *  when that is another row now, the list moved between the two reads (an order was handed over) and a row may have been
+     *  skipped, so this look only rings and takes no notice away; the change that moved it brings the next look. The same past
+     *  PAGES pages. */
     private boolean lookSteps() throws Ended {
         if (noSteps) return true;
         Map<String, Object> ready = new LinkedHashMap<>();
         boolean whole = false;
         try {
+            Object last = null;
             for (int offset = 0, page = 0; !whole && page < PAGES; page++) {
-                Object said = ask("POST", "/rest/v1/rpc/list_app_orders", "{\"p_sort\":\"bill\",\"p_descending\":true,\"p_offset\":" + offset + "}");
+                int from = Math.max(offset - 1, 0);
+                Object said = ask("POST", "/rest/v1/rpc/list_app_orders", "{\"p_sort\":\"bill\",\"p_descending\":true,\"p_offset\":" + from + "}");
                 List<?> rows = Json.list(Json.at(said, "rows"));
+                if (offset > 0 && (rows.isEmpty() || !java.util.Objects.equals(Json.at(rows.get(0), "id"), last))) break;
                 for (Object r : rows) {
                     Object id = Json.at(r, "id"), bill = Json.at(r, "id_reservation");
                     if (!"done".equals(Json.at(r, "status")) || !(id instanceof Double) || !(bill instanceof Double) || old(Json.at(r, "since"))) continue;
                     ready.put("ready:" + ((Double) id).longValue(), r);
                 }
-                offset += rows.size();
+                if (!rows.isEmpty()) last = Json.at(rows.get(rows.size() - 1), "id");
+                offset = from + rows.size();
                 Object total = Json.at(said, "total");
                 whole = rows.isEmpty() || !(total instanceof Double) || offset >= (Double) total;
             }

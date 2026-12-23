@@ -138,7 +138,27 @@ public class OrderWatchTest {
         assertEquals("ready:1 delivery 401", next(rang));
         shop.changed("order_status");
         quiet();                                                   // still there: its notice is not taken away
-        asked("steps POST /rest/v1/rpc/list_app_orders HTTP/1.1 {\"p_sort\":\"bill\",\"p_descending\":true,\"p_offset\":50}");
+        asked("steps POST /rest/v1/rpc/list_app_orders HTTP/1.1 {\"p_sort\":\"bill\",\"p_descending\":true,\"p_offset\":49}");
+    }
+
+    /** An order is handed over between the two reads: every row moves up one place, and the 51st would be read by neither page. */
+    @Test public void aListThatMovedBetweenTwoReadsTakesNoNoticeAway() throws Exception {
+        shop.clock = Instant.parse("2026-01-01T10:00:00Z");
+        Instant now = Instant.parse("2026-01-01T09:59:00Z");
+        StringBuilder top = new StringBuilder(), rest = new StringBuilder();
+        for (int id = 159; id >= 111; id--) top.append(step(id, "preparing", now)).append(',');
+        for (int id = 110; id >= 101; id--) rest.append(',').append(step(id, "preparing", now));
+        String after = top + step(1, "done", now) + rest;         // 60 on their way, the finished one 50th
+        start();
+        looked();
+        shop.steps = "[" + step(160, "preparing", now) + "," + after + "]";   // 61, the finished one 51st
+        shop.changed("order_status");
+        assertEquals("ready:1 delivery 401", next(rang));
+        shop.stepsNext = "[" + after + "]";                        // order 160 leaves right after the first page was answered
+        shop.changed("order_status");
+        quiet();                                                   // the finished one still waits: its notice stays
+        shop.changed("order_status");
+        quiet();
     }
 
     @Test public void whatCameWhileTheConnectionWasAwayRingsAfterItComesBack() throws Exception {

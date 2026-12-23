@@ -25,6 +25,7 @@ import javax.net.ssl.SSLServerSocket;
 final class TestShop implements Closeable {
     volatile String waiting = "[]", steps = "[]";                  // the rows it answers
     volatile int waitingStatus = 200, stepsStatus = 200;
+    volatile String stepsNext;                                     // what its app orders become right after the next first page was answered
     volatile String join = "ok";                                   // or a refusal's reason
     volatile boolean mute;                                         // it stops answering "I'm here"
     volatile Instant clock = Instant.now();                        // the time it says it is
@@ -64,7 +65,9 @@ final class TestShop implements Closeable {
         boolean steps = first.startsWith("POST /rest/v1/rpc/list_app_orders ");
         asked.add((steps ? "steps " : "waiting ") + first + " " + body + (h.contains("Authorization: Bearer " + OrderWatchTest.LOGIN) ? " +login" : " no login"));
         int status = steps ? stepsStatus : waitingStatus;
-        byte[] b = (status == 200 ? steps ? page(this.steps, body) : waiting : "{\"code\":\"P0001\",\"message\":\"x\",\"details\":\"{\\\"code\\\":\\\"" + (status == 403 ? "NO_PERMISSION" : status == 400 ? "STAFF_INACTIVE" : "OTHER") + "\\\"}\"}").getBytes(StandardCharsets.UTF_8);
+        String now = this.steps, next = stepsNext;
+        if (steps && status == 200 && next != null && body.contains("\"p_offset\":0}")) { this.steps = next; stepsNext = null; }
+        byte[] b = (status == 200 ? steps ? page(now, body) : waiting : "{\"code\":\"P0001\",\"message\":\"x\",\"details\":\"{\\\"code\\\":\\\"" + (status == 403 ? "NO_PERMISSION" : status == 400 ? "STAFF_INACTIVE" : "OTHER") + "\\\"}\"}").getBytes(StandardCharsets.UTF_8);
         out.write(("HTTP/1.1 " + status + " X\r\nDate: " + DateTimeFormatter.RFC_1123_DATE_TIME.format(clock.atZone(ZoneOffset.UTC)) + "\r\nContent-Type: application/json\r\nContent-Length: " + b.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
         out.write(b);
         out.flush();

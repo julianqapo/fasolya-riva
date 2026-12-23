@@ -53,7 +53,7 @@ screen off ("Allow"). While it is on, Android wants a small permanent notice: "R
 | File | What it does |
 |---|---|
 | `LiveLine` | the live connection, in the words of `shop-pc/server/src/tablets/live.ts`; it hears only that a table changed |
-| `OrderWatch` | decides what rings: asks the shop PC, as that person, what waits and what is ready; connects again by itself. The ready ones are read to the end of the list, 50 at a time (2026-12-23). Why: by the first 50 alone, on an evening with 60 app orders on their way, a finished one further down never rang |
+| `OrderWatch` | decides what rings: asks the shop PC, as that person, what waits and what is ready; connects again by itself. The ready ones are read to the end of the list, 50 at a time (2026-12-23). Why: by the first 50 alone, on an evening with 60 app orders on their way, a finished one further down never rang. Each next 50 begin with the last row already read; when that row is another one now, the list moved between the two reads and that look takes no notice away (2026-12-23). Why: an order handed over in that moment moved every row up one place, the 51st was read by neither page, and its notice went although it still waited |
 | `AlertService` | keeps it going with the screen off, and shows and rings (Android's "connected device" kind of work) |
 | `AlertStarter` | goes on after a restart or an update |
 | `AlertWords`, `Json` | the words in four languages; reading the shop PC's answers |
