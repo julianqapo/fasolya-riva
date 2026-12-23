@@ -30,6 +30,28 @@ test("Setup, its first run and the uninstaller wait until the program has closed
   assert.ok(un.indexOf('FasolyaService.exe" stopwait') < un.indexOf('RMDir /r "$INSTDIR"'), "closed before its files are deleted");
 });
 
+// owner, 2026-12-22: "the shortcut icon was not my logo", nor was Setup.exe's
+test("Fasolya's logo is on Setup.exe, its pages, the desktop shortcut and Windows' list of apps", () => {
+  const art = (name: string) => readFileSync(new URL(`./windows/${name}`, import.meta.url));
+  for (const what of ["MUI_ICON", "MUI_UNICON"]) assert.match(nsi, new RegExp(`^!define ${what} "windows\\\\fasolya\\.ico"`, "m"));
+  // an icon file with every size Windows asks for, from the title bar to the big desktop icons
+  const ico = art("fasolya.ico"), n = ico.readUInt16LE(4);
+  assert.equal(ico.readUInt16LE(2), 1);
+  const sizes = Array.from({ length: n }, (_, i) => { const e = 6 + 16 * i, at = ico.readUInt32LE(e + 12);
+    assert.ok(at + ico.readUInt32LE(e + 8) <= ico.length, "each picture inside the file");
+    return ico.readUInt8(e) || 256; });
+  assert.deepEqual(sizes, [16, 24, 32, 48, 64, 128, 256]);
+  // Setup's pages show only a plain 24-bit .bmp with the old 40-byte head
+  for (const [name, w, h] of [["side.bmp", 164, 314], ["header.bmp", 150, 57], ["header-rtl.bmp", 150, 57]] as const) {
+    assert.ok(nsi.includes(`"windows\\${name}"`), name);
+    const b = art(name);
+    assert.deepEqual([b.toString("latin1", 0, 2), b.readUInt32LE(14), b.readInt32LE(18), b.readInt32LE(22), b.readUInt16LE(28), b.length], ["BM", 40, w, h, 24, 54 + Math.ceil((w * 3) / 4) * 4 * h], name);
+  }
+  // the shortcut and the list of apps use the copy on the PC, there before they are made
+  assert.ok(at('File "windows\\fasolya.ico"') < at('"IconFile" "$INSTDIR\\fasolya.ico"'));
+  assert.ok(install.includes('"InternetShortcut" "IconIndex" "0"') && install.includes('"DisplayIcon" "$INSTDIR\\fasolya.ico"'));
+});
+
 test("every sentence Setup shows is there in Arabic and English", () => {
   const words = (lang: string) => [...nsi.matchAll(new RegExp(`^LangString (\\w+) \\$\\{LANG_${lang}\\} "[^"]+"`, "gm"))].map((m) => m[1]).sort();
   assert.ok(words("ENGLISH").includes("VcFailed"));

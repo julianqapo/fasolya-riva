@@ -32,10 +32,19 @@ export function installCase({ ua, touchPoints, hasPrompt }: BrowserFacts): Insta
   return "other";
 }
 
-/** Opened as the installed app: then nothing about installing is shown. */
+/** The version of Fasolya's own Android app this page is shown in ("1.0.0"); null in any browser. The app says so itself
+ *  (apps/staff-android: MainActivity adds it to the browser's name). */
+export const androidAppVersion = (ua: string): string | null => / FasolyaAndroid\/(\d{1,4}\.\d{1,2}\.\d{1,2})(?: |$)/.exec(ua)?.[1] ?? null;
+export const inAndroidApp = () => typeof navigator !== "undefined" && androidAppVersion(navigator.userAgent) !== null;
+
+/** An Android phone or tablet. Chrome on a big Android tablet asks for the computer's page and calls itself Linux: a Linux with a
+ *  touch screen is taken for one. Why: tablets are who the Android app is for, and they would never see it. */
+export const isAndroid = ({ ua, touchPoints }: Omit<BrowserFacts, "hasPrompt">) => /Android/.test(ua) || (/X11; Linux/.test(ua) && touchPoints > 1);
+
+/** Opened as the installed app (Fasolya's Android app too): then nothing about installing is shown. */
 export function isStandalone(): boolean {
   if (typeof window === "undefined") return false;
-  return window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+  return inAndroidApp() || window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 }
 
 /** "Not now" hides the banner for 30 days on this device; the menu item stays. */

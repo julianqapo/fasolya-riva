@@ -1,0 +1,2 @@
+// apps/staff-android/build.gradle — the version of Android's build plugin; what is built is in app/build.gradle.
+plugins { id "com.android.application" version "8.13.2" apply false }

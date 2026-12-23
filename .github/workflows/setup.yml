@@ -1,0 +1,30 @@
+# .github/workflows/setup.yml — does Setup.exe's script still build? (shop-pc/installer/fasolya.nsi; owner, 2026-12-22.) On every push to dev or pull
+# request that changes it, the same makensis as the Release's packs it with empty files in place of the program: nothing to install, only
+# proof that the script, its words, its icon and its pictures are accepted. Why: the Release builds Setup.exe only after production's
+# database was changed and the apps went live, so a mistake in the script would stop it halfway.
+name: Setup.exe builds
+
+on:
+  push:
+    branches: [dev]
+    paths: ["shop-pc/installer/**", ".github/workflows/setup.yml"]
+  pull_request:
+    paths: ["shop-pc/installer/**", ".github/workflows/setup.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q nsis
+      - name: Setup.exe, with empty files in place of the program
+        run: |
+          stage="$RUNNER_TEMP/stage"
+          mkdir -p "$stage/version" "$stage/node"
+          touch "$stage/vc_redist.x64.exe" "$stage/FasolyaService.exe" "$stage/node/node.exe" "$stage/version/run.txt"
+          # the Release's own arguments (build.ts: makensisArgs)
+          LC_ALL=C.UTF-8 makensis -INPUTCHARSET UTF8 -V2 -DVERSION=0.0.1 "-DSTAGE=$stage" "-DOUT=$RUNNER_TEMP/Setup.exe" shop-pc/installer/fasolya.nsi
+          ls -l "$RUNNER_TEMP/Setup.exe"

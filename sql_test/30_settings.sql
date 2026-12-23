@@ -39,16 +39,25 @@ SELECT public.check_staff_password('riva', 'karim', 'wrong' || n, '10.0.0.6') FR
 SELECT test.eq(public.check_staff_password('riva', 'karim', 'Karim#2026', '10.0.0.6') ->> 'code', 'LOGIN_BLOCKED', '5 wrong tries: this address is blocked, even with the right password');
 SELECT test.eq(public.check_staff_password('riva', 'karim', 'Karim#2026', '10.0.0.7') ->> 'ok', 'true', 'Karim on his own device is not blocked');
 SELECT test.eq(public.check_staff_password('riva', 'waiter', 'x', '10.0.0.6') ->> 'code', 'WRONG_LOGIN', 'the blocked address may still try another username');
+-- 0397, point 7: 20 wrong tries at one username from 4 addresses; a new address is slowed on the shop PC only (attack test 130)
+SELECT public.check_staff_password('riva', 'guessed', 'wrong' || n, ('10.0.1.' || (1 + (n - 1) / 5))::inet) FROM generate_series(1, 20) n;
+SELECT test.eq(public.check_staff_password('riva', 'guessed', 'x', '10.0.1.9') ->> 'code',
+  CASE current_setting('app.origin') WHEN 'local' THEN 'LOGIN_SLOWED' ELSE 'WRONG_LOGIN' END, 'a username guessed from many addresses: slowed on the shop PC only');
 RESET ROLE;
 UPDATE public.login_attempt SET failed_at = failed_at - interval '16 minutes' WHERE ip = '10.0.0.6';   -- time passes
 SET ROLE fasolya_login;
 SELECT test.eq(public.check_staff_password('riva', 'karim', 'Karim#2026', '10.0.0.6') ->> 'ok', 'true', 'after 15 minutes the address may log in again');
 RESET ROLE;
-SELECT test.eq((SELECT count(*) FROM public.login_attempt WHERE ip = '10.0.0.6' AND username = 'karim'), 0::bigint, 'a right login clears that address''s wrong tries for it');
+SELECT test.eq((SELECT count(*) FROM public.login_attempt WHERE ip = '10.0.0.6' AND username = 'karim' AND NOT succeeded), 0::bigint, 'a right login clears that address''s wrong tries for it');
 SELECT test.eq((SELECT count(*) FROM public.login_attempt WHERE ip = '10.0.0.6' AND username = 'waiter'), 1::bigint, '...and keeps the ones for other usernames');
 UPDATE public.login_attempt SET failed_at = now() - interval '25 hours';
 SELECT test.eq(public.cleanup_login_attempts() > 0, true, 'the nightly cleanup deletes rows older than 24 hours');
-SELECT test.eq((SELECT count(*) FROM public.login_attempt), 0::bigint, 'nothing older than 24 hours is kept');
+SELECT test.eq((SELECT count(*) FROM public.login_attempt WHERE NOT succeeded), 0::bigint, 'no wrong try older than 24 hours is kept');
+-- a right login is kept 7 days on a shop PC (it says which tablets the staff use: point 7, 0397), and never on the cloud
+SELECT test.eq((SELECT count(*) > 0 FROM public.login_attempt), current_setting('app.origin') = 'local', 'right logins are kept only on a shop PC');
+UPDATE public.login_attempt SET failed_at = now() - interval '8 days';
+SELECT public.cleanup_login_attempts();
+SELECT test.eq((SELECT count(*) FROM public.login_attempt), 0::bigint, 'and no longer than 7 days');
 SELECT test.login(1, :owner);
 SET ROLE authenticated;
 SELECT test.expect_error($$SELECT public.check_staff_password('riva', 'karim', 'x', '1.2.3.4')$$, '42501');   -- a login can never call it

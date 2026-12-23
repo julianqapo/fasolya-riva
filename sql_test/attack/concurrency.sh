@@ -211,5 +211,13 @@ race "another business saves while a switch moves the shared counters: it waits 
   "SELECT (SELECT sync_type = 'cloud' FROM public.business WHERE id = 901)
       AND (SELECT count(*) = 1 FROM public.reservation WHERE id_business = 903 AND order_type = 'takeaway' AND NOT is_discharged)"
 
+# 22. on a shop PC, two guesses at one username at the same second from two new addresses, 19 wrong tries already saved: one is
+#     answered (the 20th), the other waits for it and is slowed (0397, LOGIN TRY LIMIT RULE point 7)
+"${P[@]}" -c "INSERT INTO public.login_attempt (ip, organization_slug, username) SELECT ('10.30.0.' || g)::inet, 'atk-rest', 'waiter' FROM generate_series(1, 19) g" >/dev/null
+GUESS() { echo "set_config('app.origin', 'local', true) || ' ' || (atk.val('{\"role\":\"fasolya_login\"}', 'SELECT public.check_staff_password(''atk-rest'', ''waiter'', ''Guess#1'', ''$1'')') ->> 'code')"; }
+race "two guesses at one username from two addresses on the shop's network: one answered, one slowed" \
+  "$(GUESS 10.30.1.1)" "$(GUESS 10.30.1.2)" \
+  "SELECT count(*) = 20 FROM public.login_attempt WHERE organization_slug = 'atk-rest' AND username = 'waiter'"
+
 echo "Concurrency: $n races, $fail failed."
 [[ $fail -eq 0 ]]

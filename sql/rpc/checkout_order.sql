@@ -17,12 +17,14 @@
 --            with quantity > 0 (INVALID_VALUE), at most 3 decimals and below 100,000,000,000 (QUANTITY_DECIMALS, NUMBER_TOO_BIG,
 --            NUMBER LIMIT RULE, 0145); each note of at most 500 characters (INVALID_VALUE, 0083); on-site: seated here
 --            (NOT_SEATED); delivery: the caller's own phone and address (NOT_FOUND); active products of this business, in a menu
---            section that is not removed, as get_menu shows them (PRODUCT_UNAVAILABLE, 0085; the table's trigger holds it too)
+--            section that is not removed, as get_menu shows them (PRODUCT_UNAVAILABLE, 0085; the table's trigger holds it too);
+--            a takeaway or delivery only while the customer has fewer than 3 waiting here and sent fewer than 10 in 30 minutes
+--            (TOO_MANY_ORDERS, ORDER FLOOD RULE, 0395: the table's trigger, so sending a cancelled one again counts too)
 -- CALLED BY: the customer app's checkout, through the cloud API
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted; the customer is auth.uid().
 -- ERRORS:    NO_PERMISSION, NOT_FOUND, TOO_MANY_ITEMS, BUSINESS_CLOSED, INVALID_VALUE, QUANTITY_DECIMALS, NUMBER_TOO_BIG (NUMBER
---            LIMIT RULE, 0145), NOT_SEATED, PRODUCT_UNAVAILABLE, PRICE_MISSING, REQUEST_KEY_*
+--            LIMIT RULE, 0145), NOT_SEATED, PRODUCT_UNAVAILABLE, PRICE_MISSING, TOO_MANY_ORDERS, REQUEST_KEY_*
 
 CREATE FUNCTION public.checkout_order(p_request_key uuid, p_id_business bigint, p_lines jsonb, p_order_type public.order_type,
   p_id_contact bigint DEFAULT NULL, p_id_customer_location bigint DEFAULT NULL)

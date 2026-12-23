@@ -1,0 +1,73 @@
+# .github/workflows/android.yml — the Android staff app (apps/staff-android; docs/staff-android/README.md). Its own workflow, not a step of the
+# Release: the app holds no screen of ours, only the way to the shop PC, so it changes rarely, while a release is made for every
+# new screen (which a tablet gets from its shop PC, with no new app).
+#   - A push to dev or a pull request that changes it: its tests and a build to try ("fasolya-android-try" on the run's page). That
+#     one is signed with a key made on the spot, so remove it from the tablet before installing another.
+#   - Run by hand with a version: tests, the build signed with Fasolya's own key, then, once the owner of Fasolya approves (the
+#     "release" environment), it is published where the staff app offers it (scripts/release/publish-android.ts).
+# Secrets, in the "release" environment: ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (docs/staff-android/README.md, The key),
+# SUPABASE_SERVICE_ROLE_KEY; the variable FASOLYA_CLOUD_URL. Android's own tools are on GitHub's Ubuntu machines already.
+name: Android app
+
+on:
+  push:
+    branches: [dev]
+    paths: ["apps/staff-android/**", ".github/workflows/android.yml"]
+  pull_request:
+    paths: ["apps/staff-android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "publish this version: three numbers, e.g. 1.0.0 (higher than the last one)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: apps/staff-android } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17", cache: gradle }
+      # Gradle's own starter is a program inside the repo: only the one Gradle published is run
+      - run: echo "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c
+      - run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: { name: fasolya-android-try, path: apps/staff-android/app/build/outputs/apk/debug/app-debug.apk, if-no-files-found: error, retention-days: 14 }
+
+  publish:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    environment: release   # waits for the owner of Fasolya's approval; only here are the keys
+    defaults: { run: { working-directory: apps/staff-android } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - run: echo "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c
+      - name: The tests, and the app signed with Fasolya's key
+        env:
+          ANDROID_VERSION: ${{ inputs.version }}
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then echo "::error::The signing key is not set yet: docs/staff-android/README.md, The key"; exit 1; fi
+          export ANDROID_KEYSTORE="$RUNNER_TEMP/fasolya.p12"
+          printf '%s' "$KEYSTORE" | base64 -d > "$ANDROID_KEYSTORE"
+          ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+          rm -f "$ANDROID_KEYSTORE"
+          # signed, and Android would take it
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+      - name: Publish it where the staff app offers it
+        working-directory: .
+        env:
+          VERSION: ${{ inputs.version }}
+          FASOLYA_CLOUD_URL: ${{ vars.FASOLYA_CLOUD_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/release/publish-android.ts "$VERSION" apps/staff-android/app/build/outputs/apk/release/app-release.apk

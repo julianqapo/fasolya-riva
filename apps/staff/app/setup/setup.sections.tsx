@@ -322,6 +322,7 @@ function AppAddress({ t, s }: { t: T; s: SetupState }) {
   const a = appAddress(s.status), quiet = !networkOpen(s);
   const one = (down: boolean) => {
     const show = quiet && !!a && a.down === down;
+    const android = !down && s.androidApp && !s.status?.photos;
     return (
       <Reveal show={show}>
         {show && a && <div className={`${styles.again} ${styles.door}`}>
@@ -329,6 +330,9 @@ function AppAddress({ t, s }: { t: T; s: SetupState }) {
             <p className={styles.hint}>{t(down ? "app_address.down" : "app_address.up")}</p>
             {/* a narrow phone breaks the link after its "//", never inside a word ("fasolya.co m") */}
             <p className={styles.address}><b>{a.shown.slice(0, a.shown.indexOf("//") + 2)}<wbr />{a.shown.slice(a.shown.indexOf("//") + 2)}</b>{a.also && <span>{a.also}</span>}</p>
+            {/* the same code leads an Android tablet to its own app: one line, not a second code nobody knows which to scan. While
+                photos still move it waits: their bar needs the room on a short screen */}
+            <Reveal show={android}>{android && <p className={styles.hint}>{t("app_address.android")}</p>}</Reveal>
           </div>
           <div className={styles.qr}><QrCode text={a.link} label={t(down ? "app_address.qr_down" : "app_address.qr_up")} size={160} /></div>
         </div>}

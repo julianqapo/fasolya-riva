@@ -54,6 +54,8 @@ Who uses it: any active staff member (or the owner with their POS login), standi
   (3 failed looks in a row, about 3 minutes into an outage): the PC's number on the Wi-Fi, `http://192.168.1.20`, with the
   announced `http://riva-fasolya.local` under it, "The internet is down: staff work on this PC here now". When the name works
   again it goes back to the https one. The switch slides (two Reveals), and the page reads the PC every 3 seconds.
+  Under the https address, once the Android app is published: "Android tablet? Then tap Get the Android app." (owner, 2026-12-22), the
+  button the tablet finds on the login page the code opens. Why a line and not a second code: beside each other nobody knows which one to scan.
   Why one address that follows the internet: the https name is the only one a tablet installs the app and gets push from,
   and it cannot be found without internet, when only the number reaches the PC; the number, not the `.local` name, since
   some older Android tablets do not understand `.local`. Example: a new waiter scanned the old code, which always opened the

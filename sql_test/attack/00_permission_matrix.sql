@@ -85,13 +85,13 @@ INSERT INTO gate (fn, g) VALUES
   ('fn_rls_staff_business','rls'), ('fn_rls_staff_business_with','rls'), ('fn_rls_server_business','rls'),
   ('fn_rls_customer_since','rls'), ('fn_rls_customer_order_current','rls');
 -- functions that check their inputs before the login: called with valid inputs
-UPDATE gate SET args = $$'https://push.example/1', 'k', 'a', 'en', 'customer'$$ WHERE fn = 'save_push_subscription';   -- the customer app
+UPDATE gate SET args = $$'https://fcm.googleapis.com/fcm/send/1', 'k', 'a', 'en', 'customer'$$ WHERE fn = 'save_push_subscription';   -- the customer app
 -- (the staff app's p_app = 'staff' is tested in 08_bookings_and_deletion.sql, L10)
 UPDATE gate SET args = $$NULL, 5000, 'amount', 1$$ WHERE fn = 'set_discount';
 UPDATE gate SET args = $$NULL, 5000$$ WHERE fn = 'remove_discount';
-UPDATE gate SET args = $$'https://push.example/2', 'customer'$$ WHERE fn = 'remove_push_subscription';
+UPDATE gate SET args = $$'https://fcm.googleapis.com/fcm/send/2', 'customer'$$ WHERE fn = 'remove_push_subscription';
 INSERT INTO public.customer_push_subscription (id_customer, endpoint, p256dh, auth_secret, language)
-VALUES (atk.c(1), 'https://push.example/2', 'k', 'a', 'en');
+VALUES (atk.c(1), 'https://fcm.googleapis.com/fcm/send/2', 'k', 'a', 'en');
 
 -- every granted function has a gate row, and every gate row is a granted function
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace

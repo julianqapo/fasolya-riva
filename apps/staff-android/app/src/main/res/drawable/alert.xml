@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The small icon beside an alert: the logo's shape alone (shared/ui/brand/brand-badge.svg, the same beans in the same places;
+     scripts/android-app.test.ts compares them). Android draws it in one colour, so a full picture would be a white square. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="92" android:viewportHeight="92">
+    <group android:translateX="46" android:translateY="46">
+        <group android:translateX="-31" android:translateY="-21" android:rotation="90" android:scaleX="0.67" android:scaleY="0.78"><path android:fillColor="#FFFFFF" android:pathData="M-30 -2 C-30 -14 -18 -16 -8 -12 C-2 -10 2 -10 8 -12 C18 -16 30 -14 30 -2 C30 12 18 16 0 16 C-18 16 -30 12 -30 -2 Z" /></group>
+        <group android:translateX="-31" android:translateY="22" android:rotation="90" android:scaleX="0.67" android:scaleY="0.78"><path android:fillColor="#FFFFFF" android:pathData="M-30 -2 C-30 -14 -18 -16 -8 -12 C-2 -10 2 -10 8 -12 C18 -16 30 -14 30 -2 C30 12 18 16 0 16 C-18 16 -30 12 -30 -2 Z" /></group>
+        <group android:translateX="14" android:translateY="-31" android:scaleX="0.97" android:scaleY="0.7"><path android:fillColor="#FFFFFF" android:pathData="M-30 -2 C-30 -14 -18 -16 -8 -12 C-2 -10 2 -10 8 -12 C18 -16 30 -14 30 -2 C30 12 18 16 0 16 C-18 16 -30 12 -30 -2 Z" /></group>
+        <group android:translateX="6" android:translateY="-1" android:scaleX="0.7" android:scaleY="0.65"><path android:fillColor="#FFFFFF" android:pathData="M-30 -2 C-30 -14 -18 -16 -8 -12 C-2 -10 2 -10 8 -12 C18 -16 30 -14 30 -2 C30 12 18 16 0 16 C-18 16 -30 12 -30 -2 Z" /></group>
+    </group>
+</vector>

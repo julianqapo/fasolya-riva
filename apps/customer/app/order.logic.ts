@@ -21,7 +21,7 @@ import { typeOf } from "../business-types/index.ts";
 import { profileComplete } from "@fasolya/services/customer";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_FOUND", "BUSINESS_CLOSED", "NOT_SEATED", "PRODUCT_UNAVAILABLE", "COST_MISSING", "PRICE_MISSING", "INVALID_VALUE",
-  "TOO_MANY_ITEMS", "QUANTITY_DECIMALS", "NO_PERMISSION", "CUSTOMER_INACTIVE", "NO_DELIVERY_DETAILS", "PHONE_REQUIRED", "ADDRESS_REQUIRED",
+  "TOO_MANY_ITEMS", "TOO_MANY_ORDERS", "QUANTITY_DECIMALS", "NO_PERMISSION", "CUSTOMER_INACTIVE", "NO_DELIVERY_DETAILS", "PHONE_REQUIRED", "ADDRESS_REQUIRED",
   "NUMBER_TOO_BIG", "SUBSCRIPTION_EXPIRED"];
 export const orderErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 

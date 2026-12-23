@@ -61,7 +61,7 @@ SELECT is(pg_temp.login('atk-shop', 'anyone', 'x', '203.0.113.9') ->> 'code', 'L
 SELECT is(pg_temp.login('atk-rest', 'waiter', 'Waiter#2026', '203.0.113.10') ->> 'ok', 'true', 'S03 the next address is not affected');
 UPDATE public.login_attempt SET failed_at = failed_at - interval '16 minutes' WHERE ip = '203.0.113.9';
 SELECT is(pg_temp.login('atk-rest', 'boss', 'Boss#2026', '203.0.113.9') ->> 'ok', 'true', 'S03 after 15 minutes the address may try again');
-SELECT is((SELECT count(*) FROM public.login_attempt WHERE ip = '203.0.113.9' AND username = 'boss')::int, 0, 'S03 a right login clears that address''s tries for it');
+SELECT is((SELECT count(*) FROM public.login_attempt WHERE ip = '203.0.113.9' AND username = 'boss' AND NOT succeeded)::int, 0, 'S03 a right login clears that address''s tries for it');
 
 -- S04: bad inputs never break it and never get in
 SELECT is(atk.run('{"role":"fasolya_login"}', $$SELECT public.check_staff_password('atk-rest', 'waiter', 'Waiter#2026', NULL)$$), 'INVALID_VALUE', 'S04 no address');

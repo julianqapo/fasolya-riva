@@ -8,7 +8,7 @@ import { AnimatePresence, m } from "motion/react";
 import {
   ArrowUpRight, CalendarCheck, Download, HardDrive, Monitor, TriangleAlert, Cpu, ChartColumn, Check, ChefHat, CloudUpload, Coins, EyeOff, Gift, Globe, HandCoins, Handshake, House,
   KeyRound, Languages, Mail, MessageCircleHeart, MonitorSmartphone, Printer, QrCode, ShieldCheck, ShoppingBag, Smartphone,
-  Sparkles, Store, Tag, TrendingUp, Truck, Users, WifiOff, type LucideIcon,
+  Sparkles, Store, Tablet, Tag, TrendingUp, Truck, Users, WifiOff, type LucideIcon,
 } from "lucide-react";
 import { AppLogo } from "@fasolya/ui/components/AppLogo";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
@@ -16,6 +16,7 @@ import { Icon } from "@fasolya/ui/components/Icon";
 import { Modal } from "@fasolya/ui/components/Modal";
 import { PreferencesBar } from "@fasolya/ui/components/PreferencesBar";
 import { formatMoney, LANGUAGES, type Language } from "@fasolya/ui/i18n";
+import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Loading, Skeleton } from "@fasolya/ui/components/Skeleton";
 import { duration, easing } from "@fasolya/ui/motion";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
@@ -209,7 +210,7 @@ const USE_ICON = [Printer, WifiOff, CloudUpload];
 
 /** What the shop computer app is for, in three short bullets (owner, 2026-12-21: people must know what they are about to
  *  download; a business that stays on the cloud needs the same app to print), its installers: one row per system with its link, then what the computer needs and what comes after
- *  installing. While the list loads, the rows' shapes; when it cannot be read, why, in its own words (CLEAR ERRORS). */
+ *  installing; last, the Android app for the shop's tablets once one is published (owner, 2026-12-22). While the list loads, the rows' shapes; when it cannot be read, why, in its own words (CLEAR ERRORS). */
 function DownloadDetail({ t, lang, s, touch }: { t: T; lang: Language; s: PageState; touch: boolean }) {
   const placeholder = <div className={styles.downloads}>{[0, 1, 2].map((i) => <Skeleton key={i} height={52} radius={12} />)}</div>;
   return (
@@ -243,6 +244,21 @@ function DownloadDetail({ t, lang, s, touch }: { t: T; lang: Language; s: PageSt
           {[1, 2, 3, 4].map((n) => <li key={n}><Icon icon={Check} size={16} />{t(`download.needs.${n}`)}</li>)}
         </ul>
       </section>
+      <Reveal show={!!s.android}>{s.android && (
+        <section>
+          <h3>{t("download.android")}</h3>
+          <ul className={styles.downloads}>
+            <li>
+              <span className={styles.featureIcon}><Icon icon={Tablet} size={18} /></span>
+              <span className={styles.downloadText}><b>{t("download.android.name")}</b><small>{t("download.android.line")}</small></span>
+              <a href={s.android.href} download data-help="obvious" className={linkClass(false, touch)}><Icon icon={Download} size={16} />{t("download.get")}</a>
+            </li>
+          </ul>
+          <ul className={styles.lines}>
+            {[1, 2, 3].map((n) => <li key={n}><Icon icon={Check} size={16} />{t(`download.android.how.${n}`)}</li>)}
+          </ul>
+        </section>)}
+      </Reveal>
     </div>
   );
 }

@@ -11,13 +11,15 @@
 -- INPUTS:    the business; the order's group
 -- OUTPUT:    {"restored": number of lines}
 -- TABLES:    reservation_order_pending (update)
--- LOCKS:     the order's rows FOR UPDATE (LOCK BEFORE READ)
+-- LOCKS:     the business lock, then the order's rows FOR UPDATE (LOCK BEFORE READ). Why the business lock (0395): the table counts
+--            this customer's waiting orders, and a checkout at the same moment must count this one
 -- CHECKS:    a customer login; their own cancelled order (ORDER_NOT_PENDING); a gifted wish stays (the same
---            id_customer_gifter condition as cancel)
+--            id_customer_gifter condition as cancel); not while 3 others wait here or 10 were sent in 30 minutes
+--            (TOO_MANY_ORDERS, ORDER FLOOD RULE, 0395: the table's trigger)
 -- CALLED BY: the customer app
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). The customer is auth.uid().
--- ERRORS:    NO_PERMISSION, CUSTOMER_INACTIVE, ORDER_NOT_PENDING
+-- ERRORS:    NO_PERMISSION, CUSTOMER_INACTIVE, ORDER_NOT_PENDING, TOO_MANY_ORDERS
 
 CREATE FUNCTION public.restore_cancelled_order(p_id_business bigint, p_order_group uuid)
 RETURNS jsonb
@@ -28,6 +30,7 @@ AS $$
 DECLARE v_me uuid; v_n bigint;
 BEGIN
   v_me := public.fn_customer_login();
+  PERFORM pg_catalog.pg_advisory_xact_lock(p_id_business);   -- the business lock, as every new order takes it (ORDER FLOOD RULE, 0395)
 
   PERFORM 1 FROM public.reservation_order_pending
    WHERE id_business = p_id_business AND order_group = p_order_group AND id_customer = v_me

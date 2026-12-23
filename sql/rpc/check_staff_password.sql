@@ -3,7 +3,8 @@
 -- RUNS ON:   both
 -- PURPOSE:   The one staff and owner POS login check (LOCAL LOGIN RULE, LOGIN TRY LIMIT RULE). The login server (the
 --            cloud's signing function, or the local server in hybrid mode: TOKEN SIGNING RULE) calls it with what the person typed and the address the request
---            came from; on success it signs the person's token. It reads the password hash itself, so the login server
+--            came from; on success it signs the person's token. On the shop's network a username that is being guessed from many
+--            addresses is slowed down as well (point 7, 0397). It reads the password hash itself, so the login server
 --            never needs a database role that can read hashes (PASSWORD HASH RULE). Wrong tries are counted per address:
 --            an address that keeps guessing is blocked, the real person on another device is not.
 -- INPUTS:    the link name, username and password as typed (text); the address of the device (server: the login server
@@ -12,16 +13,20 @@
 --            Returned, not raised (ERROR LAYERS RULE exception): a raise would undo the saved wrong try.
 -- TABLES:    login_attempt (read, insert, delete), business (read), staff (read, with password_hash)
 -- LOCKS:     the address's login lock (pg_advisory_xact_lock on the two-key space, so it never meets the business lock),
---            so two tries from one address at the same moment are counted one after the other
+--            so two tries from one address at the same moment are counted one after the other; then, on the shop's network and
+--            from an address this username never logged in on, the username's lock, so tries from many addresses at the same
+--            moment count each other. Always in this order.
 -- CHECKS:    an address (INVALID_VALUE, a login server bug); 5 wrong tries for this address + link name + username, or
---            20 for this address, in the last 15 minutes → LOGIN_BLOCKED; no such business, staff member or password →
---            WRONG_LOGIN (the same answer for all three, and bcrypt runs every time, so the answer and its timing never
+--            20 for this address, in the last 15 minutes → LOGIN_BLOCKED; on the shop's network only (app.origin 'local'), 20 wrong
+--            tries for this link name + username from all addresses in the last 15 minutes, the last one under a minute ago, and
+--            this username did not log in from this address in the last 7 days → LOGIN_SLOWED (point 7); no such business,
+--            staff member or password → WRONG_LOGIN (the same answer for all three, and bcrypt runs every time, so the answer and its timing never
 --            tell whether a username exists); right password but the business is closed → BUSINESS_CLOSED; right
 --            password but suspended → STAFF_INACTIVE
 -- CALLED BY: the cloud's signing function and the local server's login (TOKEN SIGNING RULE), as the role fasolya_login
 -- ACCESS:    granted only to fasolya_login (the login servers' database role), never to a login: a login could
 --            otherwise send any address. SECURITY DEFINER, SET search_path = ''.
--- ERRORS:    INVALID_VALUE (raised); WRONG_LOGIN, LOGIN_BLOCKED, BUSINESS_CLOSED, STAFF_INACTIVE (returned)
+-- ERRORS:    INVALID_VALUE (raised); WRONG_LOGIN, LOGIN_BLOCKED, LOGIN_SLOWED, BUSINESS_CLOSED, STAFF_INACTIVE (returned)
 
 CREATE FUNCTION public.check_staff_password(p_organization_slug text, p_username text, p_password text, p_ip inet)
 RETURNS jsonb
@@ -33,6 +38,7 @@ DECLARE
   v_slug text := pg_catalog.left(pg_catalog.lower(pg_catalog.btrim(COALESCE(p_organization_slug, ''))), 40);
   v_user text := pg_catalog.left(pg_catalog.lower(pg_catalog.btrim(COALESCE(p_username, ''))), 50);
   v_since timestamptz := pg_catalog.now() - interval '15 minutes';
+  v_local boolean := COALESCE(pg_catalog.current_setting('app.origin', true), '') = 'local';   -- the shop's own network
   v_retry timestamptz; v_biz bigint; v_closed timestamptz; s record; v_hash text;
 BEGIN
   IF p_ip IS NULL THEN PERFORM public.fn_raise('INVALID_VALUE', 'the login server must send the address', 'login_attempt', NULL); END IF;
@@ -40,14 +46,30 @@ BEGIN
 
   -- LOGIN TRY LIMIT RULE: at most 5 wrong tries per address + link name + username, and 20 per address, in any 15 minutes
   SELECT failed_at + interval '15 minutes' INTO v_retry FROM public.login_attempt
-   WHERE ip = p_ip AND organization_slug = v_slug AND username = v_user AND failed_at > v_since
+   WHERE ip = p_ip AND organization_slug = v_slug AND username = v_user AND NOT succeeded AND failed_at > v_since
    ORDER BY failed_at DESC OFFSET 4 LIMIT 1;
   IF v_retry IS NULL THEN
     SELECT failed_at + interval '15 minutes' INTO v_retry FROM public.login_attempt
-     WHERE ip = p_ip AND failed_at > v_since ORDER BY failed_at DESC OFFSET 19 LIMIT 1;
+     WHERE ip = p_ip AND NOT succeeded AND failed_at > v_since ORDER BY failed_at DESC OFFSET 19 LIMIT 1;
   END IF;
   IF v_retry IS NOT NULL THEN
     RETURN pg_catalog.jsonb_build_object('ok', false, 'code', 'LOGIN_BLOCKED', 'retry_after', v_retry);
+  END IF;
+
+  -- point 7 (0397), the shop's network only: there anyone can take a new address after every 5 tries, so a username guessed 20
+  -- times in 15 minutes gets one try a minute, except on a tablet that same username logged in on. The same username: else a
+  -- waiter would log in as himself from each new address to earn 5 more guesses at the owner's password there.
+  -- A row from the future (the PC's clock was wrong and is right again) never counts, or it would slow the login for days
+  IF v_local AND NOT EXISTS (SELECT 1 FROM public.login_attempt
+                              WHERE ip = p_ip AND organization_slug = v_slug AND username = v_user AND succeeded
+                                AND failed_at > pg_catalog.now() - interval '7 days') THEN
+    PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('login_attempt_name'), pg_catalog.hashtext(v_slug || '/' || v_user));
+    SELECT CASE WHEN COUNT(*) >= 20 THEN MAX(failed_at) + interval '1 minute' END INTO v_retry FROM public.login_attempt
+     WHERE organization_slug = v_slug AND username = v_user AND NOT succeeded
+       AND failed_at > v_since AND failed_at < pg_catalog.now() + interval '1 minute';
+    IF v_retry > pg_catalog.now() THEN
+      RETURN pg_catalog.jsonb_build_object('ok', false, 'code', 'LOGIN_SLOWED', 'retry_after', v_retry);
+    END IF;
   END IF;
 
   SELECT b.id, b.closed_at INTO v_biz, v_closed FROM public.business b WHERE b.organization_slug = v_slug;
@@ -66,6 +88,10 @@ BEGIN
   DELETE FROM public.login_attempt WHERE ip = p_ip AND organization_slug = v_slug AND username = v_user;
   IF v_closed IS NOT NULL THEN RETURN pg_catalog.jsonb_build_object('ok', false, 'code', 'BUSINESS_CLOSED'); END IF;
   IF NOT s.is_active THEN RETURN pg_catalog.jsonb_build_object('ok', false, 'code', 'STAFF_INACTIVE'); END IF;
+  -- the shop's network only: this person uses this tablet (point 7). The cloud keeps no address of a right login
+  IF v_local THEN
+    INSERT INTO public.login_attempt (ip, organization_slug, username, succeeded) VALUES (p_ip, v_slug, v_user, true);
+  END IF;
   RETURN pg_catalog.jsonb_build_object('ok', true, 'id_business', v_biz, 'id_staff', s.id, 'is_admin', s.is_admin);
 END
 $$;

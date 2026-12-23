@@ -10,6 +10,9 @@
 //   badge.png             Android's status bar, for a notification: the logo's shape, white on see-through, 96px
 //   favicon.ico           the first place a browser or an icon service looks (Google Password Manager's showed a grey globe
 //                         for go.fasolya.com, whose /favicon.ico opened a page, owner 2026-12-12): rounded, 16, 32 and 48px
+// Setup.exe for Windows has the brand too (shop-pc/installer/windows/; owner, 2026-12-22: "the shortcut icon was not my logo"):
+//   fasolya.ico           Setup.exe itself, the desktop shortcut, Windows' list of apps: rounded, 16 to 256px
+//   side.bmp              the panel beside the welcome and last pages; header.bmp, header-rtl.bmp: the top of the page between them
 import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
@@ -32,6 +35,47 @@ function ico(pngs) {
   return Buffer.concat([head, ...pngs.map((p) => p.data)]);
 }
 
+/** One picture as Windows' own programs store it (a DIB): 32-bit, from the bottom row up, then a mask of the see-through dots. */
+function dib({ data, info: { width: w, height: h } }) {
+  const maskRow = Math.ceil(w / 32) * 4, b = Buffer.alloc(40 + w * h * 4 + maskRow * h);
+  b.writeUInt32LE(40, 0); b.writeInt32LE(w, 4); b.writeInt32LE(h * 2, 8); b.writeUInt16LE(1, 12); b.writeUInt16LE(32, 14);   // twice the height: the picture and its mask
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const from = ((h - 1 - y) * w + x) * 4, to = 40 + (y * w + x) * 4;
+    b[to] = data[from + 2]; b[to + 1] = data[from + 1]; b[to + 2] = data[from]; b[to + 3] = data[from + 3];
+    if (data[from + 3] === 0) b[40 + w * h * 4 + y * maskRow + (x >> 3)] |= 0x80 >> (x & 7);
+  }
+  return b;
+}
+
+/** A plain 24-bit .bmp in the old 40-byte format: the only one Setup's pages can show. */
+function bmp({ data, info: { width: w, height: h, channels: c } }) {
+  const row = Math.ceil((w * 3) / 4) * 4, b = Buffer.alloc(54 + row * h);
+  b.write("BM", 0, "latin1"); b.writeUInt32LE(b.length, 2); b.writeUInt32LE(54, 10);
+  b.writeUInt32LE(40, 14); b.writeInt32LE(w, 18); b.writeInt32LE(h, 22); b.writeUInt16LE(1, 26); b.writeUInt16LE(24, 28);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const from = ((h - 1 - y) * w + x) * c, to = 54 + y * row + x * 3;
+    b[to] = data[from + 2]; b[to + 1] = data[from + 1]; b[to + 2] = data[from];
+  }
+  return b;
+}
+
+/** Setup.exe's icon and pictures (shop-pc/installer/fasolya.nsi). No words in them: Setup's own words are in two languages. */
+async function setupFor(logo, dir) {
+  mkdirSync(dir, { recursive: true });
+  const square = join(brand, `${logo}-light.svg`), rounded = join(brand, `${logo}-light-rounded.svg`);
+  const at = (src, size) => sharp(src, { density: 300 }).resize(size, size);
+  // the small ones as DIBs, 256 as a PNG: what every Windows program and Setup's own maker read
+  writeFileSync(join(dir, "fasolya.ico"), ico(await Promise.all([16, 24, 32, 48, 64, 128, 256].map(async (size) =>
+    ({ size, data: size === 256 ? await at(rounded, size).png().toBuffer() : dib(await at(rounded, size).ensureAlpha().raw().toBuffer({ resolveWithObject: true })) })))));
+  const paper = "#F4EDE2";   // the logo's own background (make.py: COFFEE.w), so the beans lie on the panel itself
+  const picture = async (width, height, background, size, src, left, top, name) => writeFileSync(join(dir, name),
+    bmp(await sharp({ create: { width, height, channels: 3, background } }).composite([{ input: await at(src, size).png().toBuffer(), left, top }]).removeAlpha().raw().toBuffer({ resolveWithObject: true })));
+  await picture(164, 314, paper, 148, square, 8, 83, "side.bmp");
+  await picture(150, 57, "#FFFFFF", 41, rounded, 101, 8, "header.bmp");        // English: the logo at the right edge
+  await picture(150, 57, "#FFFFFF", 41, rounded, 8, 8, "header-rtl.bmp");      // Arabic: at the left edge
+  console.log(`${dir}: ${logo}`);
+}
+
 async function iconsFor(logo, dir) {
   const square = join(brand, `${logo}-light.svg`), rounded = join(brand, `${logo}-light-rounded.svg`);
   copyFileSync(rounded, join(dir, "icon.svg"));
@@ -47,6 +91,7 @@ async function iconsFor(logo, dir) {
   console.log(`${dir}: ${logo}`);
 }
 
+await setupFor("brand", join("shop-pc", "installer", "windows"));
 await iconsFor("brand", join("apps", "customer", "public"));
 // the product website (fasolya.com) shows the brand too (apps/website/public/: the browser tab and the shared AppLogo)
 const website = join("apps", "website");

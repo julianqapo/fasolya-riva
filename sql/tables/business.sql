@@ -96,6 +96,9 @@
 --     businesses with one slug would share a login page and a customer link.
 --   UNIQUE (email). Why: the owner logs in with it; one email owns at most one business. It stays
 --     taken after the business closes (owner's decision 2026-11-22).
+--   CHECK the email is never the stand-in of a Face ID account (@passkey.fasolya.com, 0392, PASSKEY SIGN-UP RULE): no inbox
+--     receives it. Why: the owner is reached and recognised by this email. Example: a script signs up with Face ID, takes the
+--     link name "riva" for a business whose owner can never be written to, and Riva cannot have her own name.
 --   Never hard-deleted (SOFT-DELETE RULE, CLOSED BUSINESS RULE): the function owner has no DELETE
 --     on it.
 --   RLS: staff and owner read their own business; the local server's logins read their own;
@@ -149,5 +152,7 @@ CREATE TABLE public.business (
                                      'settings', 'help', 'offline')),
   CONSTRAINT business_id_lock_range_check CHECK (id < 2147483647),
   -- DATABASE IS THE GATE RULE (0068): the owner's login compares emails in lowercase (custom_access_token_hook)
-  CONSTRAINT business_email_lower_check CHECK (email = pg_catalog.lower(email))
+  CONSTRAINT business_email_lower_check CHECK (email = pg_catalog.lower(email)),
+  -- a Face ID account's stand-in address receives no mail (0392)
+  CONSTRAINT business_email_real_check CHECK (pg_catalog.lower(email) NOT LIKE '%@passkey.fasolya.com')
 );

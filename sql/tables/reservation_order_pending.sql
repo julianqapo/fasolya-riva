@@ -145,6 +145,9 @@
 --                otherwise (SHOWN PRICE RULE, 0073)
 --                trg_reservation_order_pending_push  AFTER INSERT (a waiting order, not a gift wish) →
 --                triggers/fn_reservation_order_pending_push.sql: queues "new online order" for staff (PUSH RULE, 0150)
+--                trg_reservation_order_pending_limit  AFTER INSERT and trg_reservation_order_pending_limit_again  AFTER UPDATE (an
+--                order sent again) → triggers/fn_reservation_order_pending_limit.sql: at most 3 takeaway and delivery orders of one
+--                customer waiting, and 10 sent in 30 minutes (TOO_MANY_ORDERS, ORDER FLOOD RULE, 0395)
 --                trg_reservation_order_pending_quantity_whole  BEFORE INSERT OR UPDATE OF quantity →
 --                triggers/fn_quantity_whole_piece.sql: a piece product's quantity is a whole number (QUANTITY_WHOLE,
 --                UNIT RULE, 0367)

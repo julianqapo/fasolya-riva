@@ -14,10 +14,10 @@ GRANT SELECT ON sender TO PUBLIC;
 
 -- devices: the owner, 'all', the waiter and 'nobody' at 901, 'all' at 902, and c5's phone
 SELECT atk.allowed(x.who, format($$SELECT public.save_push_subscription(%L, 'key', 'secret', %L, 'staff')$$, x.ep, x.lang), 'N30 setup: ' || x.ep || ' turns push on')
-  FROM (VALUES (atk.owner(901), 'https://push.test/owner', 'en'), (atk.staff(901, 5003), 'https://push.test/all', 'ar'),
-               (atk.staff(901, 5001), 'https://push.test/waiter', 'ku'), (atk.staff(901, 5002), 'https://push.test/nobody', 'en'),
-               (atk.staff(902, 5003), 'https://push.test/other-business', 'en')) x(who, ep, lang);
-SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.save_push_subscription('https://push.test/c5', 'key', 'secret', 'syr', 'customer')$$, 'N30 setup: c5 turns push on');
+  FROM (VALUES (atk.owner(901), 'https://fcm.googleapis.com/fcm/send/owner', 'en'), (atk.staff(901, 5003), 'https://fcm.googleapis.com/fcm/send/all', 'ar'),
+               (atk.staff(901, 5001), 'https://fcm.googleapis.com/fcm/send/waiter', 'ku'), (atk.staff(901, 5002), 'https://fcm.googleapis.com/fcm/send/nobody', 'en'),
+               (atk.staff(902, 5003), 'https://fcm.googleapis.com/fcm/send/other-business', 'en')) x(who, ep, lang);
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.save_push_subscription('https://fcm.googleapis.com/fcm/send/c5', 'key', 'secret', 'syr', 'customer')$$, 'N30 setup: c5 turns push on');
 
 -- nobody but the cloud's own jobs reads, writes or runs the queue
 SELECT is(has_table_privilege('authenticated', 'public.push_outbox', 'SELECT'), false, 'N30 no login reads the queue');
@@ -38,18 +38,18 @@ SELECT is((SELECT count(*) FROM public.push_outbox WHERE id_business = 901 AND e
 -- the sender takes it with the devices of the owner and those who handle online orders, never the waiter, nobody or another business
 SELECT atk.val((SELECT c FROM sender), 'SELECT public.push_batch(10)') AS batch \gset
 SELECT is((SELECT string_agg(d ->> 'endpoint', ',' ORDER BY d ->> 'endpoint') FROM jsonb_array_elements(:'batch'::jsonb) r, jsonb_array_elements(r -> 'devices') d
-            WHERE r ->> 'event' = 'online_order' AND (r ->> 'id_business')::bigint = 901), 'https://push.test/all,https://push.test/owner', 'N30 the owner and online_orders, no one else');
+            WHERE r ->> 'event' = 'online_order' AND (r ->> 'id_business')::bigint = 901), 'https://fcm.googleapis.com/fcm/send/all,https://fcm.googleapis.com/fcm/send/owner', 'N30 the owner and online_orders, no one else');
 SELECT is((SELECT r -> 'data' ->> 'order_type' FROM jsonb_array_elements(:'batch'::jsonb) r WHERE r ->> 'event' = 'online_order' AND (r ->> 'id_business')::bigint = 901), 'takeaway', 'N30 with its kind');
 SELECT is((SELECT (r -> 'data' ->> 'lines')::int FROM jsonb_array_elements(:'batch'::jsonb) r WHERE r ->> 'event' = 'online_order' AND (r ->> 'id_business')::bigint = 901), 2, 'N30 and its lines');
 SELECT is((SELECT d ->> 'language' FROM jsonb_array_elements(:'batch'::jsonb) r, jsonb_array_elements(r -> 'devices') d
-            WHERE d ->> 'endpoint' = 'https://push.test/all'), 'ar', 'N30 each device in its own language');
+            WHERE d ->> 'endpoint' = 'https://fcm.googleapis.com/fcm/send/all'), 'ar', 'N30 each device in its own language');
 SELECT is(atk.val((SELECT c FROM sender), 'SELECT public.push_batch(10)'), '[]'::jsonb, 'N30 a second sender run at the same moment takes nothing');
 
 -- marked sent once; a device the push service says is gone is forgotten
 SELECT (SELECT id FROM public.push_outbox WHERE id_business = 901 AND event = 'online_order') AS n1 \gset
-SELECT is(atk.val((SELECT c FROM sender), format($$SELECT to_jsonb(public.push_done(901, %s, ARRAY['https://push.test/nobody']))$$, :n1)), 'true'::jsonb, 'N30 marked sent');
+SELECT is(atk.val((SELECT c FROM sender), format($$SELECT to_jsonb(public.push_done(901, %s, ARRAY['https://fcm.googleapis.com/fcm/send/nobody']))$$, :n1)), 'true'::jsonb, 'N30 marked sent');
 SELECT is(atk.val((SELECT c FROM sender), format($$SELECT to_jsonb(public.push_done(901, %s, NULL))$$, :n1)), 'false'::jsonb, 'N30 marked a second time: no');
-SELECT is((SELECT count(*) FROM public.staff_push_subscription WHERE endpoint = 'https://push.test/nobody')::int, 0, 'N30 the gone device is forgotten');
+SELECT is((SELECT count(*) FROM public.staff_push_subscription WHERE endpoint = 'https://fcm.googleapis.com/fcm/send/nobody')::int, 0, 'N30 the gone device is forgotten');
 SELECT is((SELECT count(*) FROM public.push_outbox WHERE sent_at IS NULL AND id = :n1)::int, 0, 'N30 the row stays sent');
 SELECT is(atk.run((SELECT c FROM sender), $$SELECT public.push_done(901, 999999, NULL)$$), 'ok', 'N30 a row never claimed is not marked');
 SELECT is((SELECT count(*) FROM public.push_outbox WHERE id = 999999)::int, 0, 'N30 (and does not exist)');
@@ -69,7 +69,7 @@ SELECT is((SELECT string_agg(audience, ',' ORDER BY audience) FROM public.push_o
   'customer,staff', 'N30 ready: the customer and staff');
 SELECT atk.val((SELECT c FROM sender), 'SELECT public.push_batch(10)') AS batch2 \gset
 SELECT is((SELECT string_agg(d ->> 'endpoint', ',') FROM jsonb_array_elements(:'batch2'::jsonb) r, jsonb_array_elements(r -> 'devices') d
-            WHERE r ->> 'event' = 'order_done' AND r ->> 'audience' = 'customer' AND (r ->> 'id_business')::bigint = 901), 'https://push.test/c5', 'N30 the customer''s own phone only');
+            WHERE r ->> 'event' = 'order_done' AND r ->> 'audience' = 'customer' AND (r ->> 'id_business')::bigint = 901), 'https://fcm.googleapis.com/fcm/send/c5', 'N30 the customer''s own phone only');
 SELECT is((SELECT r -> 'data' ->> 'business' FROM jsonb_array_elements(:'batch2'::jsonb) r WHERE r ->> 'event' = 'order_done' AND (r ->> 'id_business')::bigint = 901 LIMIT 1),
   (SELECT name FROM public.business WHERE id = 901)::text, 'N30 with the business''s name');
 
@@ -130,7 +130,7 @@ SELECT is((SELECT id_customer FROM public.push_outbox WHERE id_business = 901 AN
 SELECT atk.allowed(atk.cust(atk.c(1)), format('SELECT public.answer_debt(901, %s, false)', :q1), 'N30 setup: c1 denies it');
 SELECT atk.val((SELECT c FROM sender), 'SELECT public.push_batch(10)') AS batch3 \gset
 SELECT is((SELECT string_agg(d ->> 'endpoint', ',' ORDER BY d ->> 'endpoint') FROM jsonb_array_elements(:'batch3'::jsonb) r, jsonb_array_elements(r -> 'devices') d
-            WHERE r ->> 'event' = 'debt_denied' AND (r ->> 'id_business')::bigint = 901), 'https://push.test/all,https://push.test/owner,https://push.test/waiter', 'N30 denied: the owner and those who handle debts');
+            WHERE r ->> 'event' = 'debt_denied' AND (r ->> 'id_business')::bigint = 901), 'https://fcm.googleapis.com/fcm/send/all,https://fcm.googleapis.com/fcm/send/owner,https://fcm.googleapis.com/fcm/send/waiter', 'N30 denied: the owner and those who handle debts');
 SELECT atk.allowed(atk.cust(atk.c(1)), format('SELECT public.answer_debt(901, %s, false)', :q1), 'N30 setup: the same answer again');
 SELECT is((SELECT count(*) FROM public.push_outbox WHERE id_business = 901 AND event = 'debt_denied')::int, 1, 'N30 a denial tells them once');
 
@@ -151,7 +151,7 @@ SELECT is(public.fn_queue_paid_time_reminders() >= 1, true, 'N30 "7 days left" i
 SELECT is(public.fn_queue_paid_time_reminders(), 0, 'N30 the next hourly run queues it again: no');
 SELECT atk.val((SELECT c FROM sender), 'SELECT public.push_batch(10)') AS batch4 \gset
 SELECT is((SELECT string_agg(d ->> 'endpoint', ',') FROM jsonb_array_elements(:'batch4'::jsonb) r, jsonb_array_elements(r -> 'devices') d
-            WHERE r ->> 'event' = 'paid_time_ends' AND (r ->> 'id_business')::bigint = 901), 'https://push.test/owner', 'N30 the reminder goes to the owner only');
+            WHERE r ->> 'event' = 'paid_time_ends' AND (r ->> 'id_business')::bigint = 901), 'https://fcm.googleapis.com/fcm/send/owner', 'N30 the reminder goes to the owner only');
 SELECT is((SELECT (r -> 'data' ->> 'days')::int FROM jsonb_array_elements(:'batch4'::jsonb) r WHERE r ->> 'event' = 'paid_time_ends' AND (r ->> 'id_business')::bigint = 901),
   7, 'N30 with the days left');
 SELECT pg_temp.ends_in(901, interval '20 days');

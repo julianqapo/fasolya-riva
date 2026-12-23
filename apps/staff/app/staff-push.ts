@@ -12,7 +12,7 @@ import { useSession } from "./session.tsx";
 /** The codes the switch has its own words for (shared words error.*); anything else is UNKNOWN. On a hybrid shop's tablet
  *  the shop PC passes the switch on to the cloud (shop-pc/server/src/cloud/push.ts), so the cloud's own answers come too: no
  *  internet at the shop, a PC not connected yet, or a PC switched off. */
-const KNOWN = ["PUSH_BLOCKED", "PUSH_UNSUPPORTED", "NEEDS_INSTALL", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED", "NO_PERMISSION", "STAFF_INACTIVE",
+const KNOWN = ["PUSH_STAFF_LOGIN", "PUSH_BLOCKED", "PUSH_UNSUPPORTED", "NEEDS_INSTALL", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED", "NO_PERMISSION", "STAFF_INACTIVE",
   "CLOUD_UNREACHABLE", "CLOUD_NOT_PAIRED", "SERVER_REPLACED"];
 
 export function useStaffPush(): PushSwitchProps {
@@ -39,5 +39,7 @@ export function useStaffPush(): PushSwitchProps {
     catch (e) { const c = errorCode(e); setProblem(KNOWN.includes(c) ? c : "UNKNOWN"); }
     finally { await look(); setBusy(false); }
   }, [push, language, look]);
-  return { state, busy, problem, onToggle: (on) => void onToggle(on) };
+  // the Android app only; back from there the switch looks again by itself (above)
+  const onSettings = push.openSettings ? () => void push.openSettings!(language).catch(() => undefined) : undefined;
+  return { state, busy, problem, onToggle: (on) => void onToggle(on), onSettings };
 }

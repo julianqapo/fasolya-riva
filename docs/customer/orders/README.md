@@ -20,7 +20,7 @@ she could not tell whether the note was lost. The same dish with and without a n
 |---|---|
 | An order | Shows its steps and dishes. |
 | Cancel order | Only while it waits (`cancel_pending_order`). |
-| I still want it | Sends an order the customer cancelled back to waiting (`restore_cancelled_order`). The place has to accept it again, and has a fresh 30 minutes to do so (0245). |
+| I still want it | Sends an order the customer cancelled back to waiting (`restore_cancelled_order`). The place has to accept it again, and has a fresh 30 minutes to do so (0245). Refused while 3 other takeaway or delivery orders wait there, or after 10 in 30 minutes ("You sent too many orders here", ORDER FLOOD RULE, 0395). |
 | Order again | Opens that place's menu. |
 | History | Opens History. |
 

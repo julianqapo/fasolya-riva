@@ -106,11 +106,11 @@ SELECT lives_ok($$INSERT INTO public.admin_alert_email (email, id_admin_user_add
 SELECT throws_ok($$INSERT INTO public.admin_alert_email (email, id_admin_user_added) VALUES ('x@fasolya.test', 99)$$, '23503', NULL, 'AD09 added by an admin who does not exist');
 
 -- AD10 admin_push_subscription
-SELECT lives_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (1000, 'https://push.test/a', 'k', 's', 'en')$$, 'AD10 a device');
-SELECT throws_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (1000, 'https://push.test/a', 'k', 's', 'ar')$$, '23505', NULL, 'AD10 the same device twice');
-SELECT throws_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (1000, 'https://push.test/b', 'k', 's', 'fr')$$, '23514', NULL, 'AD10 a language the app does not have');
+SELECT lives_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (1000, 'https://fcm.googleapis.com/fcm/send/a', 'k', 's', 'en')$$, 'AD10 a device');
+SELECT throws_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (1000, 'https://fcm.googleapis.com/fcm/send/a', 'k', 's', 'ar')$$, '23505', NULL, 'AD10 the same device twice');
+SELECT throws_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (1000, 'https://fcm.googleapis.com/fcm/send/b', 'k', 's', 'fr')$$, '23514', NULL, 'AD10 a language the app does not have');
 SELECT throws_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (1000, repeat('x', 2001), 'k', 's', 'en')$$, '23514', NULL, 'AD10 an address too long');
-SELECT throws_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (99, 'https://push.test/c', 'k', 's', 'en')$$, '23503', NULL, 'AD10 an admin who does not exist');
+SELECT throws_ok($$INSERT INTO public.admin_push_subscription (id_admin_user, endpoint, p256dh, auth_secret, language) VALUES (99, 'https://fcm.googleapis.com/fcm/send/c', 'k', 's', 'en')$$, '23503', NULL, 'AD10 an admin who does not exist');
 
 -- SV01 the active shop PC reports its version in cloud mode (a printer PC), and the cloud keeps it with the time
 SELECT atk.allowed(:'pc', $$SELECT public.report_server_version('1.9.0')$$, 'SV01 a cloud business''s printer PC reports 1.9.0');

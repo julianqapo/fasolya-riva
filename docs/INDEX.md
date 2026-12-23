@@ -62,6 +62,9 @@ no business link can hide them. Built for restaurants (the list above); hotels, 
 built, the menu and the order are on the place's own page, and the bill, gifts and chat are tabs of
 `[slug]/(restaurant)/table/`.)
 
+## The Android staff app (`apps/staff-android/`)
+- [Android staff app](staff-android/README.md) — shows the shop PC's staff app and reaches it with no internet, always encrypted; its alerts with the screen off; its first screen, its key, trying and publishing it; downloaded from the staff app's install window and fasolya.com's Download window (`shared/ui/android-app.ts`)
+
 ## Website pages (`apps/website/`)
 
 The product website fasolya.com: plain files, no login, no database. Add one line per page.

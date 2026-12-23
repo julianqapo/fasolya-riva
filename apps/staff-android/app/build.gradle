@@ -1,0 +1,48 @@
+// apps/staff-android/app/build.gradle — the Android staff app: its name for Android, its version and its two builds.
+//   debug    to try it: signed with a key made on the spot, so a newer one does not install over it
+//   release  what shops install: signed with Fasolya's own key, which the workflow gives (.github/workflows/android.yml). Without the
+//            key it is built unsigned, and Android refuses to install it: never published by mistake.
+plugins { id "com.android.application" }
+
+def key = System.getenv("ANDROID_KEYSTORE")
+
+android {
+    namespace "com.fasolya.staff"
+    // 36, not 37: from 37 on Android asks the person for the local network first (ACCESS_LOCAL_NETWORK); until then this app has it
+    compileSdk 36
+    defaultConfig {
+        applicationId "com.fasolya.staff"   // never changes: a new one would be another app beside the old one
+        minSdk 26
+        targetSdk 36
+        // one number a person reads and Android's own count, both from the version the workflow is given ("1.2.3" -> 10203)
+        def version = (System.getenv("ANDROID_VERSION") ?: "0.0.1").tokenize(".")*.toInteger()
+        versionName version.join(".")
+        versionCode version[0] * 10000 + version[1] * 100 + version[2]
+    }
+    buildFeatures { buildConfig true }      // BuildConfig.VERSION_NAME, told to the staff app
+    signingConfigs {
+        shops {
+            if (key) {
+                storeFile file(key)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "fasolya"
+                keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (key) signingConfig signingConfigs.shops
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "androidx.webkit:webkit:1.14.0"   // ProxyController: leads the shop's name through ShopProxy
+    testImplementation "junit:junit:4.13.2"
+}

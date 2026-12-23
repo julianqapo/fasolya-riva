@@ -14,7 +14,7 @@
 // checking off: its own key guards it.
 import postgres from "npm:postgres@3.4.5";
 import webpush from "npm:web-push@3.6.7";
-import { outcome, sameKey } from "../push-sender/message.ts";
+import { ANSWER_MS, inTime, outcome, sameKey } from "../push-sender/message.ts";
 import { emailFor, emailOutcome, pushFor, type Alert } from "./message.ts";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 1, prepare: false });
@@ -56,8 +56,8 @@ Deno.serve(async (req) => {
       const email = await sendEmail(a, resend);
       const pushes = a.push ? await Promise.all(a.devices.map(async (d) => {
         try {
-          const r = await webpush.sendNotification({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } },
-            JSON.stringify(pushFor(a, d.language)), { TTL: 3600, urgency: "high" });
+          const r = await inTime(webpush.sendNotification({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } },
+            JSON.stringify(pushFor(a, d.language)), { TTL: 3600, urgency: "high", timeout: ANSWER_MS }));
           return { d, o: outcome(r.statusCode) };
         } catch (e) { return { d, o: outcome((e as { statusCode?: number }).statusCode ?? 503) }; }
       })) : [];

@@ -12,7 +12,8 @@
 -- OUTPUT:    {"id_business": id}
 -- TABLES:    auth.users (read), business_type (read), subscription_plan (read), business, currency, business_subscription (insert)
 -- LOCKS:     the UNIQUE slug and email rules
--- CHECKS:    a logged-in, not-yet-owner login (NO_PERMISSION) with a confirmed email (EMAIL_NOT_VERIFIED);
+-- CHECKS:    a logged-in, not-yet-owner login (NO_PERMISSION) with a confirmed email of its own (EMAIL_NOT_VERIFIED; a Face ID
+--            account has none until it adds one: its stand-in address is marked confirmed, but no inbox receives it, 0393);
 --            a known type address (INVALID_VALUE); a valid slug (INVALID_VALUE), free (SLUG_TAKEN); email not used
 --            (EMAIL_TAKEN); a valid time zone and currency (INVALID_VALUE)
 -- CALLED BY: the sign-up page of <type>.fasolya.com
@@ -30,7 +31,10 @@ DECLARE v_uid uuid := auth.uid(); v_email text; v_ok timestamptz; v_origin text;
 BEGIN
   IF v_uid IS NULL OR auth.jwt() ? 'id_staff' THEN PERFORM public.fn_raise('NO_PERMISSION', 'log in first', NULL, NULL); END IF;
   SELECT pg_catalog.lower(u.email), u.email_confirmed_at INTO v_email, v_ok FROM auth.users u WHERE u.id = v_uid;   -- lowercase, as the table requires
-  IF v_email IS NULL OR v_ok IS NULL THEN PERFORM public.fn_raise('EMAIL_NOT_VERIFIED', 'confirm your email first', NULL, NULL); END IF;
+  -- a Face ID account's stand-in address (PASSKEY SIGN-UP RULE) counts as no email: nobody could ever reach the owner (0393)
+  IF v_email IS NULL OR v_ok IS NULL OR v_email LIKE '%@passkey.fasolya.com' THEN
+    PERFORM public.fn_raise('EMAIL_NOT_VERIFIED', 'confirm your email first', NULL, NULL);
+  END IF;
   v_origin := COALESCE(NULLIF(pg_catalog.current_setting('request.headers', true), ''), '{}')::jsonb ->> 'origin';
   SELECT id INTO v_type FROM public.business_type
    WHERE name = COALESCE(pg_catalog.substring(COALESCE(v_origin, ''), '^https://([a-z]+)\.fasolya\.com$'),

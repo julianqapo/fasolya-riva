@@ -1,0 +1,9 @@
+# Made by the build, and this computer's own settings. A signing key never belongs in the repo (docs/staff-android/README.md, The key).
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+*.jks
+*.keystore
+*.p12

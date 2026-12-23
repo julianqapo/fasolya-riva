@@ -2,12 +2,13 @@
 // it (pg_cron every 10 seconds, through pg_net) when a notification waits in push_outbox. It takes batches with
 // push_batch, sends each device its notification in its own language with Web Push (the VAPID key pair), and marks each
 // row sent with push_done, telling it which devices the push service said are gone. A row whose every device failed for
-// a reason that may pass (the push service busy) is left claimed, and is taken again 2 minutes later.
+// a reason that may pass (the push service busy, or no answer in 10 seconds) is left claimed, and is taken again 2 minutes later.
+// Every address is a real push service's: the tables hold only those, at most 10 a person (PUSH RULE point 9).
 // Secrets (Edge Functions > Secrets, never in the repo): PUSH_SENDER_KEY (the same as the Vault's 'push_sender_key'),
 // VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT. Deployed with JWT checking off: its own key guards it.
 import postgres from "npm:postgres@3.4.5";
 import webpush from "npm:web-push@3.6.7";
-import { messageFor, outcome, sameKey, type Audience, type Data, type Event, type Language } from "./message.ts";
+import { ANSWER_MS, inTime, messageFor, outcome, sameKey, type Audience, type Data, type Event, type Language } from "./message.ts";
 
 type Device = { endpoint: string; p256dh: string; auth: string; language: Language };
 type Row = { id_business: number; id: number; event: Event; audience: Audience; data: Data; devices: Device[] };
@@ -26,8 +27,8 @@ Deno.serve(async (req) => {
       const results = await Promise.all(row.devices.map(async (d) => {
         const m = messageFor(row.event, row.audience, row.data, d.language);
         try {
-          const r = await webpush.sendNotification({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, JSON.stringify(m),
-            { TTL: 3600, urgency: "high" });
+          const r = await inTime(webpush.sendNotification({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, JSON.stringify(m),
+            { TTL: 3600, urgency: "high", timeout: ANSWER_MS }));
           return { d, status: r.statusCode, o: outcome(r.statusCode) };
         } catch (e) {
           const status = (e as { statusCode?: number }).statusCode ?? 503;

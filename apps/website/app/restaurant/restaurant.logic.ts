@@ -8,6 +8,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { FEATURE_GROUPS, GROUPS, type Feature, type Group } from "./restaurant.content.ts";
+import { askAndroidApp } from "@fasolya/ui/android-app";
+import type { AndroidApp } from "@fasolya/ui/install-state";
 import { bucketFile, newestInstallers, type DownloadProblem, type Installers } from "./download.ts";
 
 export { FEATURE_GROUPS, FEATURES, GROUPS, MONTHLY_USD, type Feature, type Group } from "./restaurant.content.ts";
@@ -65,10 +67,13 @@ export function useRestaurantPage() {
       .finally(() => clearTimeout(late));
     return () => { closed = true; clearTimeout(late); stop.abort(); };
   }, [downloadOpen]);
+  // the Android app for the shop's tablets, in the same window once one is published (owner, 2026-12-22); without it the window is as before
+  const [android, setAndroid] = useState<AndroidApp | null>(null);
+  useEffect(() => (downloadOpen ? askAndroidApp(process.env.NEXT_PUBLIC_SUPABASE_URL, null, setAndroid) : undefined), [downloadOpen]);
   // the address follows the window, so a copied link opens it and a reload after closing does not
   const clearAddress = () => history.replaceState(null, "", location.pathname + location.search);
   return {
-    section, group, feature, featureOpen, choicesOpen, privacyOpen, downloadOpen, installers, downloadProblem,
+    section, group, feature, featureOpen, choicesOpen, privacyOpen, downloadOpen, installers, downloadProblem, android,
     show: (s: Section) => setSection(s),
     showGroup: (g: Group) => { setGroup(g); setFeature(FEATURE_GROUPS[g][0]); },   // a new group opens its first feature
     pick: (f: Feature) => { setFeature(f); setFeatureOpen(true); },

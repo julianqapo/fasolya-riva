@@ -16,6 +16,13 @@
 .line svg { flex: none; }
 .hl { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .footer { display: flex; justify-content: flex-end; gap: 8px; }
+/* the two apps on Android: a card each, its icon, its words and its button in one row; the button goes under them when they are long */
+.choice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 16px; border-radius: 12px;
+  background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-1); }
+.choiceIcon { inline-size: 44px; block-size: 44px; display: grid; place-items: center; border-radius: 12px; background: var(--accent-primary-tint); color: var(--accent-primary-text); }
+.choiceText { min-inline-size: 0; overflow-wrap: anywhere; }
+.choiceDo { grid-column: 2; justify-self: start; padding-block-start: 8px; }
+.after { margin: 0; font-size: 13px; color: var(--text-secondary); text-align: center; }
 /* the banner: a slim line under the top bar, split from the page by a hairline */
 .banner { display: flex; gap: 12px; align-items: center; padding: 8px 16px; border-block-end: 1px solid var(--border-hairline);
   background: var(--bg-surface); }

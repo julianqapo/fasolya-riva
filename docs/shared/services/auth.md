@@ -22,14 +22,15 @@ What it is for: who is using the staff app on this device.
   code, and the used one after Log out, is refused.
 - `pendingOwner()` — signed in by email but with no business: that email (the page goes straight to creating it).
 - `registerBusiness({ name, slug, timezone, currency })` — `register_business`, then a fresh login that now carries the
-  business. Answers: SLUG_TAKEN, EMAIL_TAKEN, INVALID_VALUE, EMAIL_NOT_VERIFIED, NO_PERMISSION, LOGIN_UNAVAILABLE.
+  business. Answers: SLUG_TAKEN, EMAIL_TAKEN, INVALID_VALUE, EMAIL_NOT_VERIFIED (also a customer's Face ID account with no email
+  of its own yet, 0393), NO_PERMISSION, LOGIN_UNAVAILABLE.
 - `signInStaff(slug, username, password)` — staff and the owner's POS login, through the signing function
   (`cloud/functions/staff-login`). On a shop PC's own address the login page passes an empty `slug`: the PC uses its own
   (owner, 2026-12-05; docs/staff/login/README.md). Its 12-hour login is kept on the device (`supabase/staff-token.ts`, tested) and
   sent with every read and write; when it ends the device is signed out by itself. The 12 hours are counted on the device's own
   clock from the moment it logs in, never on the shop PC's (LOCAL CLOCK RULE). Why: a PC that woke up in 2020 gave logins that had
   "ended" 6 years ago, and no tablet could log in. Answers: WRONG_LOGIN,
-  LOGIN_BLOCKED (with the time it may try again), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE, OFFLINE,
+  LOGIN_BLOCKED (with the time it may try again), LOGIN_SLOWED (a shop PC only, LOGIN TRY LIMIT RULE point 7), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE, OFFLINE,
   TIMEOUT. One login per device: an owner login replaces a staff one and the other way round (on this device only).
 - `saveColorMode(mode)` — saves the person's look, light, dark or system, on their own staff row (`set_my_theme`). The
   staff app calls it on every change of look (`AccountChoices` in `apps/staff/app/session.tsx`), and on signing in the

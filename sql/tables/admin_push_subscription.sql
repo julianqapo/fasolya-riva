@@ -30,6 +30,8 @@
 --   ADMIN TABLE RULE (sql/RULES.md): cloud only, no login has any right on it.
 --   No id_business: an admin belongs to no business (NO ID_BUSINESS list).
 --   UNIQUE (endpoint): one row per device.
+--   CHECK endpoint is an address of a real push service (fn_push_address_ok; PUSH RULE point 9, 0394, NOT VALID). Why: the
+--     cloud sends to it itself; any other address would make it knock on somebody else's site.
 --   CHECK endpoint at most 2000 characters, p256dh and auth_secret at most 200 (as staff_push_subscription).
 --   CHECK language is one of the four app languages.
 --   May be hard-deleted: push turned off, the push service says the address is gone, or its admin is switched off
@@ -48,6 +50,8 @@ CREATE TABLE public.admin_push_subscription (
   CONSTRAINT admin_push_subscription_admin_fkey FOREIGN KEY (id_admin_user) REFERENCES public.admin_user (id) ON DELETE RESTRICT,
   CONSTRAINT admin_push_subscription_language_check CHECK (language IN ('en', 'ar', 'syr', 'ku')),
   CONSTRAINT admin_push_subscription_size_check CHECK (pg_catalog.char_length(endpoint) <= 2000
-    AND pg_catalog.char_length(p256dh) <= 200 AND pg_catalog.char_length(auth_secret) <= 200)
+    AND pg_catalog.char_length(p256dh) <= 200 AND pg_catalog.char_length(auth_secret) <= 200),
+  -- PUSH RULE point 9 (0394, NOT VALID): only a real push service's address; the cloud sends to it itself
+  CONSTRAINT admin_push_subscription_address_check CHECK (public.fn_push_address_ok(endpoint))
 );
 ALTER TABLE public.admin_push_subscription ENABLE ROW LEVEL SECURITY;   -- no policy, no grant: only admin functions (ADMIN TABLE RULE)

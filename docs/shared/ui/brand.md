@@ -23,6 +23,10 @@ a file it writes by hand, or the copies drift apart.
   shop PC shows before it knows its business, or for a type whose folder is not built yet (owner, 2026-12-06). Why: it showed
   the restaurant's icons and name on every new PC, a hotel's or a clinic's too.
 
+- Setup.exe's icon and pictures in `shop-pc/installer/windows/` (owner, 2026-12-22): `fasolya.ico` (16 to 256px: the downloaded file, the
+  desktop shortcut "Fasolya shop PC", Windows' list of apps), `side.bmp` (the panel beside the welcome and last pages), `header.bmp` and
+  `header-rtl.bmp` (the top of the page between them, English and Arabic). The brand's beans, since one Setup is for every business type.
+
 ## Which file each place uses
 
 | Place | File | Why |

@@ -245,6 +245,7 @@ The repo is grouped by **where each part runs** (owner's decision, 2026-11-26):
 |---|---|---|
 | 1. In the browser | `apps/staff/` | the staff + owner app (orders, tables, inventory, printers, reports, …), a Next.js PWA |
 | | `apps/customer/` | the customer app (browse, order, track their order), a Next.js PWA; talks only to the cloud |
+| | `apps/staff-android/` | the Android staff app (owner, 2026-12-22): one window that shows the staff app the shop PC serves, and reaches it also with no internet, always encrypted (section 2, Local address and HTTPS, step 6). Java, its own build (Gradle), outside the npm workspace; no screen of the staff app is in it (docs/staff-android/README.md) |
 | | `apps/website/` | the product website `fasolya.com`: plain pages, no login, no database |
 | | `apps/admin/` | the admin app `admin.fasolya.com`, for Fasolya's own team: every business, shop PC, error, alert and backup, and a month added by hand (owner, 2026-12-20; docs/admin/README.md). Why its own app: no owner or waiter ever downloads screens that read every business |
 | 2. On the shop's computer | `shop-pc/server/` | the local server program (section 2, Local server jobs) |
@@ -349,6 +350,7 @@ apps/                        1. what people open in the browser
   website/                   the product website fasolya.com (plain pages: what Fasolya is, each type, price,
                              links to <type>.fasolya.com and go.fasolya.com, privacy policy and terms, contact);
                              its own themes/ folder
+  staff-android/             the Android staff app: app/src/main/java (finding the shop PC, the window), assets/start (its first screen)
   admin/                     the admin app admin.fasolya.com, for Fasolya's team (login, overview, businesses,
                              shop-pcs, errors, alerts, settings); plain files like the staff app, the cloud only;
                              its own themes/ folder
@@ -992,7 +994,9 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
    device token, to create that record. The DNS provider is Cloudflare (owner's decision, 2026-11-26; the domain
    stays registered at Namecheap, whose DNS cannot be changed by our cloud functions). Only the cloud holds the
    DNS provider's key (a Cloudflare token limited to fasolya.com's records), and it only
-   creates records for that device's own business name.
+   creates records for that device's own business name, never more than one of each kind: a new value takes the old
+   one's place (2026-12-22). Why: the domain holds a limited number of records (200 on Cloudflare's free plan).
+   Example: one PC asking for a certificate again and again filled it, and no other shop could get one.
    Why: the same idea as the SYNC CREDENTIAL RULE: the local PC never holds a key that could
    change other businesses' records.
 3. **Renewal:** automatic, about every 60 days (certificates last 90). Internet is needed only
@@ -1012,12 +1016,14 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 5. **Emergency mode, when the name cannot be found (owner, 2026-11-29; hybrid only).** Tablets turn the name into
    an address through the internet's public record, so during a long outage (exactly when hybrid matters) they cannot
    find the shop PC, although it is on the same Wi-Fi. Then staff keep working on a plain `http` page of the shop PC.
-   Why: the owner wants no router touched, no setting on any tablet, no box and no app store, and outages are rare.
+   Why: the owner wants no router touched, no setting on any tablet and no box, and outages are rare.
+   On Android tablets the Android app (step 6) makes this page unnecessary; it stays for iPads, iPhones and computers.
    Example: Riva's internet drops on Friday at 9 pm for 3 hours; the waiter taps "Internet is down: keep working
    here", logs in, and orders and kitchen tickets keep going on the shop PC.
    (Replaced: the shop PC answered the name itself as a small DNS server, and the router was set once to send every
    device to it, with a fixed address for the PC. Rejected first: the PC's own certificate on every tablet, a fixed
-   address the PC takes without the router, a list of addresses the app searches, a store app, a Wi-Fi box.)
+   address the PC takes without the router, a list of addresses the app searches, a store app, a Wi-Fi box. "A store app" was
+   reopened by the owner on 2026-12-22, as an Android app downloaded from the staff app, not from a store: step 6.)
    - **The announced name:** the shop PC announces itself on the Wi-Fi as `<organization_slug>-fasolya.local`
      (mDNS, the way printers are found), with its current address, so the name follows the PC to any address. Only
      the active server announces (sql/RULES.md: ONE ACTIVE SERVER RULE). If another device already uses the name, the
@@ -1068,6 +1074,24 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
      older Android tablet opening the `.local` name, how the page opens over the installed app and closes back on
      Android and iPad, whether Chrome shows a "not secure" page before a plain address, and a staff phone with
      mobile data on still reaching the shop PC.
+6. **The Android app (owner, 2026-12-22; `apps/staff-android/`, docs/staff-android/README.md; hybrid and cloud with a shop PC).** It shows the
+   staff app at its normal secure address and finds the PC by itself when the public name cannot: it asks the Wi-Fi for the PC's
+   announced name (step 5) and uses only the machine that proves it holds the certificate of step 2. So in an outage staff go on in the same
+   page, encrypted, with no new login, and the emergency page never opens in it (plain http is refused).
+   Why: anyone on the shop's Wi-Fi can make the name fail, open the plain door and read a password there. Example: a customer does it on
+   a Friday; the waiter with this app notices nothing, the one in a browser types his password on the unprotected page.
+   - Staff download it inside the staff app: on an Android device the install window shows two cards, the Android app ("for tablets in the
+     shop, works with no internet, and rings with the screen off") and the web app ("for your own phone, alerts reach you anywhere"), and the login on a
+     shop PC's address has "Get the Android app". Why two: the Android app hears the shop PC only on the shop's Wi-Fi.
+     Not in the Play Store (owner). It is offered only once a version is published (`android.json` in the `releases` bucket).
+   - It rings with the screen off (owner, 2026-12-22: "option one"): it stays connected to the shop PC by itself, as the person signed in on the
+     device, for a new online order and an app order that is ready (the two staff get as a push, PUSH RULE point 6), with a small
+     permanent notice Android asks for. Turned on with the same switch as everywhere ("Notifications on this device"); blocked, a button
+     opens the device's own settings. Why not Google's push: that needs a Google project, its key in our cloud, and internet. The cost, told
+     to the owner: some battery, and one "Allow" so Android does not put it to sleep (docs/staff-android/README.md, Alerts).
+   - It is made by its own workflow (`.github/workflows/android.yml`), not by the Release: it holds no screen, so it changes rarely.
+   - Written 2026-12-22, its connection tested against real encrypted servers and the shop PC's own announcing code; not yet built by
+     GitHub nor tried on a real tablet.
 
 ### Build order
 
@@ -1102,7 +1126,11 @@ shows what the shared pages really need before the other types depend on them.
   owner's approval (Releases and updates); if it ever leaks, a new key needs a new install on every shop PC, since the
   old public key is the one they trust.
 - The local JWT claims must use exactly Supabase's claim names, or RLS behaves differently.
-- During a long internet outage, hybrid staff work on a plain `http` page (emergency mode, Local address and HTTPS,
+- The Android app is installed outside the Play Store: Android updates nothing by itself (the staff app says when there is a new one), its
+  signing key must never be lost, and from 2027 Google wants its maker registered (docs/staff-android/README.md). Some makers' tablets
+  (Xiaomi, Huawei, some Samsung) end apps that work in the background whatever Android allows, so its alerts are tried on the
+  shop's own tablets first.
+- During a long internet outage, hybrid staff without the Android app work on a plain `http` page (emergency mode, Local address and HTTPS,
   step 5): someone on the same Wi-Fi could read a password then. Older Android tablets may not understand the
   announced `.local` name, and a Wi-Fi that keeps devices apart (often a guest Wi-Fi) blocks the shop PC entirely.
   Test on the tablets and routers customers commonly have.
@@ -1533,6 +1561,8 @@ error line pops in (rule 8), a window with two fields spaces them (rule 25), and
     `<organization_slug>.local.fasolya.com` to take orders. The app installed from here can only
     view." Why: a waiter who installs from the cloud address gets an app where every button that
     takes an order is disabled.
+  - Staff on Android choose between the web app and Fasolya's own Android app, one card each with when to use it (owner, 2026-12-22;
+    section 2, Local address and HTTPS, step 6). In that app nothing about installing shows, except a newer version of it.
   - After installing on iPhone / iPad, the guide reminds the user to open the app from the home
     screen icon to turn on notifications (section 8). Why: on iPhone, push works only in the app
     opened from the home screen, never in the Safari tab.
@@ -1865,6 +1895,8 @@ know without watching the screen.
 - iPhone / iPad only receive push when the app is added to the home screen (iOS 16.4+). When push
   is turned on from an iPhone or iPad in the browser, the app opens the shared install guide
   (section 6, Install guide).
+- Inside Fasolya's Android app there is no Web Push: the app itself stays connected to the shop PC and rings for a new online order and a
+  ready one (section 2, Local address and HTTPS, step 6; `shared/services/android-push.ts`).
 - Push is a bonus, not the only signal: the order also appears on screen in realtime.
 - **The bell (owner, 2026-11-27, designed in `parked/apple-design/customer.html`):** in the app, what waits for the person
   (a chat request, a chat accepted, a gift received, a debt to confirm) is counted on a bell in the top bar, just before

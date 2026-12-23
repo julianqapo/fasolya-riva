@@ -122,6 +122,10 @@ the installers: an owner had to be sent the Storage address by hand.
   the `fasolya-website` project**, to the project that releases are published to (`FASOLYA_CLOUD_URL` of the release
   workflow). Until launch that is the development project. Why read when it opens, not when the site is built: a release
   does not rebuild the website, so a link written at build time would point to an old version, or to a withdrawn one.
+- **The Android app for the shop's tablets** (owner, 2026-12-22), last in the window: "Android 8 or newer", what it is for (it works when
+  the internet is down), Download, then three short lines like the computer's: it needs the shop computer app, and how to install it. Read from `android.json` in the same bucket
+  (`shared/ui/android-app.ts`; docs/staff-android/README.md, which also says why not the Play Store); until one is published this part is not there.
+  Why in this window: whoever sets up the shop's computer sets up its tablets next.
 - **Only when opened:** a visitor who never taps Download reaches nobody but the website (the privacy window says so).
 - **Its states, each with its own words (CLEAR ERRORS):** loading (the rows' shapes); `none`, nothing released yet or no
   cloud address in the build ("Not ready to download yet. Write to support@fasolya.com…"); `offline`, the list did not come

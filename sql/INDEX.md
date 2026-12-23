@@ -245,7 +245,7 @@ says which ones it uses.
 - [system_error_log](tables/system_error_log.sql) — the developer's error log (no login can read it)
 - [daily_job_run](tables/daily_job_run.sql) — the last day the nightly check ran for a business on this server
 - [request_key](tables/request_key.sql) — the random key of each saved tap, so "Try again" never saves twice
-- [login_attempt](tables/login_attempt.sql) — one row per wrong POS login (address, link name, username, time), to block a guessing address only
+- [login_attempt](tables/login_attempt.sql) — one row per wrong POS login (address, link name, username, time), to block a guessing address only; on a shop PC also the last right login of each address (succeeded, 0397)
 
 ### Cloud only
 
@@ -311,9 +311,10 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_take_online_debt_payment](rpc/fn_take_online_debt_payment.sql) — internal: puts a paid online payment on a customer's debt as a card debt payment with no staff member, or nothing when it is more than is still owed; finish_online_payment (cloud) and apply_online_debt_payment (shop PC) call it (ONLINE PAYMENT GATEWAY RULE point 12, 0318)
 - [fn_name_filled](rpc/fn_name_filled.sql) — whether a name in the four languages says something in at least one (NAME FILLED RULE)
 - [fn_name_valid](rpc/fn_name_valid.sql) — whether a section's or product's name is exactly en, ar, syr and ku, each a text of at most 120 characters (REQUEST VALIDATION RULE, 0193; the tables' CHECK too since 0239); run also by the sync account (0373)
+- [fn_push_address_ok](rpc/fn_push_address_ok.sql) — (cloud) whether an address for notifications belongs to a real push service (Google, Mozilla, Apple, Windows): the one list (PUSH RULE point 9, 0394)
 - [fn_description_ok](rpc/fn_description_ok.sql) — the table rule behind product.description: empty, or {en, ar, syr, ku} texts of 1 to 120 characters; run also by the sync account (0373)
 - [fn_business_has_records](rpc/fn_business_has_records.sql) — true once a business holds anything beyond sign-up (unused since 0011, kept: additive only)
-- [log_system_error](rpc/log_system_error.sql) — writes one developer error-log row, numbered without gaps
+- [log_system_error](rpc/log_system_error.sql) — writes one developer error-log row, numbered without gaps; at most 20 of one customer in an hour (ERROR FLOOD RULE, 0396)
 - [fn_has_permission](rpc/fn_has_permission.sql) — true when a staff member is the owner or holds a permission
 - [fn_take_payment](rpc/fn_take_payment.sql) — the one payment logic: payment, change in the same or another currency, tip / keep the change, what the money pays for (0232; counted as exactly that part, 0264); keep the change found in one step, not cent by cent (0273) (0277: CHANGE CURRENCY RULE)
 - [fn_place_order_line](rpc/fn_place_order_line.sql) — the one sale logic: price and cost from the database, FEFO / FIFO batches, split lines; an app dish with a line already, cancelled too, gets nothing more (ONE LINE PER APP DISH, 0265)
@@ -530,9 +531,9 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_reconcile_fix](rpc/fn_reconcile_fix.sql) — fixes one cached row under the business lock, with Log and developer alert
 - [make_monthly_snapshots](rpc/make_monthly_snapshots.sql) — makes every missing finished month's snapshot
 - [cleanup_request_keys](rpc/cleanup_request_keys.sql) — deletes request keys older than 2 days
-- [cleanup_login_attempts](rpc/cleanup_login_attempts.sql) — deletes wrong-login rows older than 24 hours (LOGIN TRY LIMIT RULE)
+- [cleanup_login_attempts](rpc/cleanup_login_attempts.sql) — deletes wrong-login rows older than 24 hours, and a shop PC's right logins older than 7 days (LOGIN TRY LIMIT RULE)
 - [note_passkey_signup](rpc/note_passkey_signup.sql) — (cloud) counts one Face ID sign-up by address and refuses the 31st in an hour (SIGNUP_LIMIT); called by the customer-signup cloud function (PASSKEY SIGN-UP RULE)
-- [check_staff_password](rpc/check_staff_password.sql) — the one staff and owner POS login check, called by the login servers as fasolya_login; blocks a guessing address, never the person elsewhere (LOGIN TRY LIMIT RULE)
+- [check_staff_password](rpc/check_staff_password.sql) — the one staff and owner POS login check, called by the login servers as fasolya_login; blocks a guessing address, never the person elsewhere; on a shop PC slows a username guessed from many addresses (LOGIN TRY LIMIT RULE, point 7: 0397)
 - [fn_check_password](rpc/fn_check_password.sql) — refuses a weak new password: 8+ characters, a letter in any language, a number, a special character (STAFF PASSWORD RULE)
 - [fn_login_time](rpc/fn_login_time.sql) — the time a logout is dated with: now(), on the shop PC the time its program gives, corrected by the cloud's (STAFF TOKEN RULE)
 - [fn_staff_token_stale](rpc/fn_staff_token_stale.sql) — a POS token from before the last login change, or without a 12-hour lifetime, is refused (STAFF TOKEN RULE)
@@ -730,6 +731,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_reservation_transaction_change_cash](triggers/fn_reservation_transaction_change_cash.sql) — a new change row only for a cash payment, and worth less than it at the owner's rates (CHANGE GIVEN BACK RULE, 0096, 0230); a debt payment's change is a debt_payment row of its customer and bill (0258)
 - [fn_reservation_transaction_debt_confirmation](triggers/fn_reservation_transaction_debt_confirmation.sql) — (cloud) every debt on an app customer asks them to confirm or deny it, sync pushes included (DEBT CONFIRMATION RULE)
 - [fn_reservation_order_pending_push](triggers/fn_reservation_order_pending_push.sql) — (cloud) a new online order queues "new online order" for staff, once per checkout (PUSH RULE)
+- [fn_push_keep_ten_devices](triggers/fn_push_keep_ten_devices.sql) — (cloud) a customer or staff member keeps at most 10 devices for notifications; one more takes the oldest one's place (PUSH RULE point 9, 0394)
 - [fn_order_status_push](triggers/fn_order_status_push.sql) — (cloud) an order done or cancelled queues its notifications, sync pushes included, none when synced over 30 minutes late (PUSH RULE)
 - [fn_debt_confirmation_push](triggers/fn_debt_confirmation_push.sql) — (cloud) a debt question queues the customer's notification; a denial queues the owner's and debt staff's (PUSH RULE)
 - [fn_debt_request_guard](triggers/fn_debt_request_guard.sql) — (cloud) a debt request starts waiting on a seat at an open bill, only moves forward, and what was asked never changes (DEBT CONFIRMED FIRST RULE)
@@ -747,6 +749,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_reservation_print_wait](triggers/fn_reservation_print_wait.sql) — the bill waits for the bills printer when asked for, the receipt when it closes; not on the cloud copy of a hybrid business (BILL PRINT RULE)
 - [fn_place_guard_open_bill](triggers/fn_place_guard_open_bill.sql) — a place with an open bill is not closed or removed (DATABASE IS THE GATE RULE)
 - [fn_reservation_order_pending_available](triggers/fn_reservation_order_pending_available.sql) — (cloud) a new app order only for an open business and a product the menu shows (0085), never a dish without a kitchen cost (0306)
+- [fn_reservation_order_pending_limit](triggers/fn_reservation_order_pending_limit.sql) — (cloud) one customer has at most 3 takeaway and delivery orders waiting at a business and sends it at most 10 in 30 minutes, an order sent again included (ORDER FLOOD RULE, 0395)
 - [fn_reservation_order_pending_guard](triggers/fn_reservation_order_pending_guard.sql) — (cloud) an app order's final status never changes; an order sent again counts as sent now (0245); a gifter is never replaced (DATABASE IS THE GATE RULE)
 - [fn_reservation_order_pending_price](triggers/fn_reservation_order_pending_price.sql) — (cloud) keeps on each app order line the price its payer was shown: when ordered, or when a wish is gifted (SHOWN PRICE RULE)
 - [fn_answer_final](triggers/fn_answer_final.sql) — (cloud) a chat answer and a debt answer are final (DATABASE IS THE GATE RULE)
@@ -1181,3 +1184,9 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0389_error_log_time_indexes](migrations/0389_error_log_time_indexes.sql) — both: system_error_log's indexes on created_at, (id_business, created_at) and the critical rows' received_at, so the admin pages and the alert job never read the whole log
 - [0390_admin_lists_twenty](migrations/0390_admin_lists_twenty.sql) — cloud: the admin app's five paged lists answer 20 rows a page (owner, 2026-12-20; TABLE READ RULE)
 - [0391_admin_delete_admin](migrations/0391_admin_delete_admin.sql) — cloud: admin_user.deleted_at and admin_delete_admin; support@fasolya.com never switched off or deleted (admin_user_kept_check, ADMIN_KEPT); admin_list_admins says which admin is kept
+- [0392_business_email_is_real](migrations/0392_business_email_is_real.sql) — both: business refuses a Face ID account's stand-in address as its email (business_email_real_check, NOT VALID)
+- [0393_business_needs_a_mailbox](migrations/0393_business_needs_a_mailbox.sql) — cloud: register_business and request_email_change refuse a Face ID account's stand-in address: an owner always has an email of their own
+- [0394_push_addresses](migrations/0394_push_addresses.sql) — cloud: notifications go only to a real push service's address (fn_push_address_ok; the three save functions and the three push tables), at most 10 devices a person (PUSH RULE point 9)
+- [0395_order_flood](migrations/0395_order_flood.sql) — cloud: at most 3 takeaway and delivery orders of one customer waiting at a business, 10 sent in 30 minutes (TOO_MANY_ORDERS, ORDER FLOOD RULE); restore_cancelled_order takes the business lock
+- [0396_error_flood](migrations/0396_error_flood.sql) — both: log_system_error keeps at most 20 errors of one customer in an hour, then one CUSTOMER_ERRORS_LIMIT row (ERROR FLOOD RULE); an index on a customer's errors by time
+- [0397_login_guessing_on_the_shop_network](migrations/0397_login_guessing_on_the_shop_network.sql) — both: on a shop PC a username guessed 20 times in 15 minutes gets one try a minute except on a tablet that same person logged in on in the last 7 days (LOGIN_SLOWED, LOGIN TRY LIMIT RULE point 7); login_attempt.succeeded

@@ -122,6 +122,7 @@
   "older.update": "Update now",
   "error.NO_UPDATE": "That version is not ready any more. It downloads again by itself.",
   "app_address.up": "Staff open the app on their tablets here and install it:",
+  "app_address.android": "Android tablet? Then tap Get the Android app.",
   "app_address.down": "The internet is down: staff work on this PC here now:",
   "app_address.qr_up": "Scan to open the app on this tablet",
   "app_address.qr_down": "Scan to open this PC on the Wi-Fi"

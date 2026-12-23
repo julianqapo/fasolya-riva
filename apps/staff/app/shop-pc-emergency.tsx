@@ -8,6 +8,9 @@
 //     names. Cloud businesses never have the link: without internet there is nothing to reach. On the emergency page itself it
 //     says only that the PC is not answering (staff are already where the link leads). Why there too: a PC switched off during
 //     an outage left the emergency page silent, every tap failing. It leaves by itself when the PC answers again.
+//     In Fasolya's Android app (apps/staff-android) never the link: that app reaches the PC without internet, always encrypted, so when
+//     it cannot, the emergency page could not either. "Another shop" is there instead: the app is for one shop at a time, and this
+//     screen is all a waiter sees who now works elsewhere.
 //   - EmergencyNotice: on the emergency page itself (plain http at the announced name or the address), a line under the top
 //     bar: the business's name and "Emergency mode"; once the internet is back, "Finish what you're doing, then go back to
 //     the app" (on iPhone and iPad: close this page and open Fasolya from the home screen).
@@ -19,6 +22,7 @@ import { Icon } from "@fasolya/ui/components/Icon";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { useT } from "@fasolya/ui/language";
 import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
+import { inAndroidApp } from "@fasolya/ui/install";
 import { duration, easing } from "@fasolya/ui/motion";
 import { onShopPc } from "./local-address.ts";
 import { MISSES_SHOWN } from "./shop-pc-look.ts";
@@ -44,7 +48,8 @@ export function UnreachableScreen() {
   // on a shop PC's address; with no network at all, the offline screen speaks instead
   const show = fails >= MISSES_SHOWN && online && onShopPc();
   const here = plain();   // the emergency page: no link to itself
-  const link = show && !here ? saved() : null;
+  const app = show && inAndroidApp();   // Fasolya's own Android app
+  const link = show && !here && !app ? saved() : null;
   return (
     <AnimatePresence>
       {show && (
@@ -60,6 +65,7 @@ export function UnreachableScreen() {
             </> : <p className={styles.line}><Icon icon={TriangleAlert} size={17} />{t("emergency.check_pc")}</p>}
             {/* it asks again by itself (shop-pc-look.ts): said, so nobody reloads the page or restarts the tablet (2026-12-10) */}
             <p className={styles.small}>{t("emergency.retrying")}</p>
+            {app && <Button touch={touch} data-help="obvious" onClick={() => { window.location.href = "fasolya-app://shop"; }}>{t("emergency.other_shop")}</Button>}
           </div>
         </m.div>
       )}

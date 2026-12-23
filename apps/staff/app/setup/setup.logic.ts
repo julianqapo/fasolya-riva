@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useServices } from "@fasolya/services/services";
 import { DbError, errorCode, withTimeout } from "@fasolya/services/errors";
 import type { SetupStatus } from "@fasolya/services/shop-pc";
+import { askAndroidApp } from "@fasolya/ui/android-app";
 import { useStored } from "@fasolya/ui/stored";
 import { useOnReturn } from "../on-return.ts";
 
@@ -138,6 +139,11 @@ export function useSetup() {
     } finally { sending.current = false; }
   }, [db, load]);
 
+  // the Android app is named under the address only once there is one to download (owner, 2026-12-22)
+  const [androidApp, setAndroidApp] = useState(false);
+  const tablets = stage === "ready" || stage === "approved";
+  useEffect(() => (tablets ? askAndroidApp(process.env.NEXT_PUBLIC_SUPABASE_URL, null, (app) => setAndroidApp(!!app)) : undefined), [tablets]);
+
   const startOver = useCallback(async () => {
     if (sending.current) return;   // one tap = one request
     sending.current = true; setBusy(true); setError(null);
@@ -151,7 +157,7 @@ export function useSetup() {
     username, setUsername: (v: string) => { setUsername(v); setError(null); }, password, setPassword: (v: string) => { setPassword(v); setError(null); },
     showPassword, toggleShow: () => setShowPassword((v) => !v), busy, error, blockedMinutes, ask, startOver, check, notYet, update, updating,
     againOpen, openAgain: () => { setAgainOpen(true); setError(null); }, startAgain,
-    netError, netBusy, chooseNetwork, netOpen, openNetwork: () => { setNetOpen(true); setNetError(null); },
+    androidApp, netError, netBusy, chooseNetwork, netOpen, openNetwork: () => { setNetOpen(true); setNetError(null); },
   };
 }
 export type SetupState = ReturnType<typeof useSetup>;

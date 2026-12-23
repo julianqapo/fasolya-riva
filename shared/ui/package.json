@@ -26,6 +26,7 @@
     "./photo-edit": "./photo-edit.ts",
     "./install": "./install.ts",
     "./install-state": "./install-state.tsx",
+    "./android-app": "./android-app.ts",
     "./log-words": "./log-words.ts",
     "./table-pages": "./table-pages.ts",
     "./qr-image": "./qr-image.ts",

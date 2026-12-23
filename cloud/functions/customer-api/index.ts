@@ -7,7 +7,7 @@
 // Called by the customer app (apps/customer) through shared/services/customer/supabase.
 import postgres from "npm:postgres@3.4.5";
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
-import { allowedOrigin, businessOf, codeOf, customerOf, loggableInputs, readCall, severityOf } from "./api.ts";
+import { allowedOrigin, businessOf, codeOf, customerOf, loggableInputs, loggableMessage, readCall, severityOf } from "./api.ts";
 
 const URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
   // a forged or expired login never reaches the database (PostgREST answers PGRST3xx): nothing to log
   if (!error.code?.startsWith("PGRST")) {
     try {
-      await sql`SELECT public.log_system_error(${businessOf(call.args)}, 'api', ${codeOf(error)}, ${error.message ?? ""},
+      await sql`SELECT public.log_system_error(${businessOf(call.args)}, 'api', ${codeOf(error)}, ${loggableMessage(error.message)},
         ${sql.json({ function: call.fn, inputs: loggableInputs(call.args) })}, ${severityOf(error.code)}::public.error_severity,
         NULL, NULL, NULL, ${customerOf(authorization)}::uuid)`;
     } catch (e) { console.error("customer-api: could not log", e instanceof Error ? e.message : e); }

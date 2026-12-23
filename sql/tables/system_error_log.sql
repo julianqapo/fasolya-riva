@@ -84,6 +84,8 @@
 --                                 shop-pc/server/src/database/database-watch.ts)
 --   -error_code (varchar(50), e.g., SQLSTATE or custom error code)
 --     The DETAIL code (e.g. OVERPAY) of a guard error, else the SQLSTATE.
+--     CUSTOMER_ERRORS_LIMIT ('api', 'warning'): this customer's 21st failed call in an hour; the ones after it are not
+--     kept (ERROR FLOOD RULE, log_system_error, 0396).
 --   -error_message (text, human-readable description)
 --   -error_details (jsonb, containing full stack trace, payload, or mismatch context. For a failed
 --                   call it holds the function name and the exact inputs it was given, e.g.
@@ -182,3 +184,5 @@ CREATE INDEX system_error_log_push_idx
 CREATE INDEX system_error_log_time_idx ON public.system_error_log (created_at);
 CREATE INDEX system_error_log_business_time_idx ON public.system_error_log (id_business, created_at);
 CREATE INDEX system_error_log_critical_received_idx ON public.system_error_log (received_at) WHERE severity = 'critical';
+-- one customer's last hour, counted before each of their rows is saved (ERROR FLOOD RULE, 0396)
+CREATE INDEX system_error_log_customer_time_idx ON public.system_error_log (id_customer, created_at) WHERE id_customer IS NOT NULL;

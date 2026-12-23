@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same on a dark device (values/app.xml). -->
+<resources>
+    <color name="start">#252933</color>
+    <style name="App" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/start</item>
+        <item name="android:colorAccent">#FF7A2E</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

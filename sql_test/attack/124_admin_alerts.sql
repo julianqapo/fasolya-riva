@@ -97,7 +97,7 @@ SELECT is((SELECT count(*)::int FROM public.admin_alert a JOIN public.business b
 
 -- S06 the sender's batch: every waiting alert of the last day, with the addresses and the active admins' devices
 SELECT atk.allowed(:'sup', $$SELECT public.admin_add_alert_email('dev@fasolya.com', 'the developer')$$, 'setup: an alert address');
-SELECT atk.allowed(:'sup', $$SELECT public.admin_save_push_subscription('https://push.example/atk124', 'p256', 'auth', 'ar')$$, 'setup: support''s phone');
+SELECT atk.allowed(:'sup', $$SELECT public.admin_save_push_subscription('https://fcm.googleapis.com/fcm/send/atk124', 'p256', 'auth', 'ar')$$, 'setup: support''s phone');
 SELECT is((SELECT count(*)::int FROM jsonb_array_elements(public.admin_alert_batch(50))),
           (SELECT count(*)::int FROM public.admin_alert WHERE first_at > now() - interval '1 day' AND (email_sent_at IS NULL OR push_sent_at IS NULL)),
           'S06 every waiting alert of the last day');
@@ -111,10 +111,10 @@ SELECT is((SELECT e - 'id' - 'first_at' FROM jsonb_array_elements(public.admin_a
           'S06 one alert: its words, every address, every device');
 SELECT is(jsonb_array_length(public.admin_alert_batch(1)), 1, 'S06 the batch size');
 -- S07 the sender's report: email and push apart, once; a gone device is forgotten
-SELECT is(public.admin_alert_done((SELECT id FROM public.admin_alert WHERE kind = 'push_not_sent'), false, true, ARRAY['https://push.example/atk124']), true,
+SELECT is(public.admin_alert_done((SELECT id FROM public.admin_alert WHERE kind = 'push_not_sent'), false, true, ARRAY['https://fcm.googleapis.com/fcm/send/atk124']), true,
           'S07 the push went, the email failed, the device is gone');
 SELECT is((SELECT (email_sent_at IS NULL) || ':' || (push_sent_at IS NOT NULL) FROM public.admin_alert WHERE kind = 'push_not_sent'), 'true:true', 'S07 the email waits, the push is done');
-SELECT is((SELECT count(*)::int FROM public.admin_push_subscription WHERE endpoint = 'https://push.example/atk124'), 0, 'S07 the gone device forgotten');
+SELECT is((SELECT count(*)::int FROM public.admin_push_subscription WHERE endpoint = 'https://fcm.googleapis.com/fcm/send/atk124'), 0, 'S07 the gone device forgotten');
 SELECT is((SELECT e ->> 'email' || ':' || (e ->> 'push') FROM jsonb_array_elements(public.admin_alert_batch(50)) e WHERE e ->> 'kind' = 'push_not_sent'), 'true:false',
           'S07 the next batch: only its email');
 SELECT public.admin_alert_done((SELECT id FROM public.admin_alert WHERE kind = 'push_not_sent'), true, true, NULL);

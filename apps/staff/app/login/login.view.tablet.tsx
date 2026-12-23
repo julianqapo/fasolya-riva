@@ -1,7 +1,7 @@
 // apps/staff/app/login/login.view.tablet.tsx — the login page on a tablet (held either way): one centred column, Fasolya
 // larger above a wide card (520px) with touch-sized fields and buttons. Props in, callbacks out; no data access.
 import { m } from "motion/react";
-import { Brand, LoginChoice, LoginForm, LoginHeader, ShopPcLink, creatingBusiness } from "./login.sections.tsx";
+import { Brand, LoginChoice, LoginForm, LoginHeader, AndroidAppLink, ShopPcLink, creatingBusiness } from "./login.sections.tsx";
 import { PreferencesBar } from "@fasolya/ui/components/PreferencesBar";
 import type { ViewProps } from "./login.view.shared.ts";
 import styles from "./login.module.css";
@@ -20,6 +20,7 @@ export function LoginTablet({ t, rtl, s }: ViewProps) {
           <LoginForm t={t} s={s} touch rtl={rtl} />
         </m.div>
         <ShopPcLink t={t} s={s} />
+        <AndroidAppLink t={t} s={s} />
         <PreferencesBar t={t} />
       </m.div>
     </main>

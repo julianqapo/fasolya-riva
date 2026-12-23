@@ -14,15 +14,20 @@ import { createPairing } from "../start/pairing.ts";
 
 const KEY = "k".repeat(64), MIN = 60_000, REAL = Date.parse("2026-12-02T12:00:00Z"), Y2020 = Date.parse("2020-01-01T00:00:00Z");
 
-/** A PC whose clock shows `clock`; `pass` lets real time go by on both. */
-function pc(clock: number, o: { file?: string; internet?: boolean; warnOk?: () => boolean } = {}) {
-  const s = { clock, real: REAL, steady: 1000, internet: o.internet ?? true, asked: [] as string[], warned: [] as { here: Date; cloud: Date }[], changed: 0, corrected: 0 };
+/** A PC whose clock shows `clock`; `pass` lets real time go by on both. `faked`: someone on the Wi-Fi answers in the cloud's
+ *  place, with an old certificate, then without one with a time that much off. */
+function pc(clock: number, o: { file?: string; internet?: boolean; warnOk?: () => boolean; faked?: number | null } = {}) {
+  const s = { clock, real: REAL, steady: 1000, faked: o.faked ?? null, internet: o.internet ?? true, asked: [] as string[], warned: [] as { here: Date; cloud: Date }[], changed: 0, corrected: 0 };
   const c = startClock({ file: o.file, cloudUrl: "https://cloud.test", now: () => s.clock, steady: () => s.steady, log: () => undefined,
     warn: async (here, cloud) => { if (!(o.warnOk?.() ?? true)) return false; s.warned.push({ here, cloud }); return true; },
     onChange: () => { s.changed++; }, correct: async () => { s.corrected++; },
     fetch: (async (u: string) => {
       s.asked.push(u);
       if (!s.internet) throw new TypeError("fetch failed", { cause: { code: "ENOTFOUND" } });
+      if (s.faked !== null) {
+        if (u.startsWith("https:")) throw new TypeError("fetch failed", { cause: { code: "CERT_HAS_EXPIRED" } });
+        return new Response(null, { headers: { date: new Date(s.real + s.faked).toUTCString() } });
+      }
       // a clock years off: the cloud's certificate is not valid yet, or no more
       if (u.startsWith("https:") && Math.abs(s.clock - s.real) > 60 * 24 * 60 * MIN) {
         throw new TypeError("fetch failed", { cause: { code: s.clock < s.real ? "CERT_NOT_YET_VALID" : "CERT_HAS_EXPIRED" } });
@@ -122,6 +127,56 @@ test("staff logins: a wrong clock never blocks them; the last right time is know
   // a broken file is no time
   writeFileSync(file, "x");
   assert.equal(pc(REAL, { file, internet: false }).loginNow(), REAL);
+});
+
+// before, the plain answer was taken like the cloud's own (owner, 2026-12-22, the security review)
+test("someone on the Wi-Fi answers in the cloud's place: no login goes by his time, and it is never kept", async () => {
+  const login = (at: number) => ({ sub: "s", role: "authenticated", id_business: 1, id_staff: 3, iat: at, exp: at + 12 * 3600 });
+  for (const faked of [13 * 60 * MIN, -13 * 60 * MIN, 4 * 365 * 24 * 60 * MIN]) {
+    const file = join(mkdtempSync(join(tmpdir(), "clock-")), "last-time");
+    const good = async (token: string, p: ReturnType<typeof pc>) => verifyJwt(token, KEY, Math.floor(p.loginNow() / 1000)) !== null;
+    // the PC runs, the cloud answered it, then he starts: nothing changes, and he is not even asked
+    const p = pc(REAL, { file });
+    await p.settle();
+    const waiter = await signJwt(login(Math.floor(p.loginNow() / 1000)), KEY);
+    p.s.faked = faked;
+    for (let i = 0; i < 30; i++) await p.pass(MIN);
+    assert.equal(p.loginNow(), p.s.real);
+    assert.equal(await good(waiter, p), true, "the waiter stays logged in");
+    assert.equal(p.wrong(), false, "and the owner is told nothing false");
+    assert.ok(!p.s.asked.some((u) => u.startsWith("http:")), "once the cloud answered, the plain address is never asked");
+    // he is there when the PC starts again: the owner may see a false warning, but logins go on by the PC's own time
+    const again = pc(p.s.real, { file, faked });
+    again.s.real = p.s.real;
+    await again.settle();
+    for (let i = 0; i < 30; i++) await again.pass(MIN);
+    assert.equal(again.loginNow(), again.s.real);
+    assert.equal(await good(waiter, again), true, "still logged in");
+    assert.equal(again.wrong(), true);
+    assert.ok(Number(readFileSync(file, "utf8")) <= p.s.real, "his time is never written down for the next start");
+    again.s.faked = null;   // he is gone: the first secure answer ends the warning
+    await again.pass(MIN);
+    assert.equal(again.wrong(), false);
+    assert.equal(again.loginNow(), again.s.real);
+  }
+});
+
+test("woken up in 2020 with internet: logins go by the last right time, not by the plain answer, until the clock is right", async () => {
+  const file = join(mkdtempSync(join(tmpdir(), "clock-")), "last-time");
+  writeFileSync(file, String(REAL - 8 * 60 * MIN));   // the power went out 8 hours ago
+  const p = pc(Y2020, { file });
+  await p.settle();
+  assert.equal(p.wrong(), true, "the plain answer is good enough to warn the owner");
+  assert.equal(p.loginNow(), REAL - 8 * 60 * MIN);
+  const at = Math.floor(p.loginNow() / 1000);
+  const waiter = await signJwt({ sub: "s", role: "authenticated", id_business: 1, id_staff: 3, iat: at, exp: at + 12 * 3600 }, KEY);
+  await p.pass(60 * MIN);
+  assert.equal(p.loginNow(), REAL - 7 * 60 * MIN, "counted on");
+  p.s.clock = p.s.real;   // Windows sets it right: the cloud is reached securely again
+  await p.pass(MIN);
+  assert.equal(p.wrong(), false);
+  assert.equal(p.loginNow(), p.s.real);
+  assert.notEqual(await verifyJwt(waiter, KEY, Math.floor(p.loginNow() / 1000)), null, "and his login goes on");
 });
 
 // before, the end was compared with the PC's own clock: 2 days behind, a 24-hour login was renewed after 60 hours

@@ -78,7 +78,7 @@ after(async () => { if (skip) return; server.close(); await db.close(); await ad
 const rpc = (name: string, body: unknown, token: string) => fetch(`${base}/rest/v1/rpc/${name}`, { method: "POST",
   headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
 const codeOf = async (r: Response) => { const b = await r.json(); return b.details ? JSON.parse(b.details).code : b.code; };
-const sub = { p_endpoint: "https://push.example/tablet-1", p_p256dh: "k", p_auth_secret: "a", p_language: "ar", p_app: "staff" };
+const sub = { p_endpoint: "https://fcm.googleapis.com/fcm/send/tablet-1", p_p256dh: "k", p_auth_secret: "a", p_language: "ar", p_app: "staff" };
 
 test("push: a tablet's sign-up goes to the cloud for the staff member this PC checked, and its own fields only", { skip }, async () => {
   calls.length = 0;

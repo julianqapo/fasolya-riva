@@ -12,7 +12,7 @@ export type { OrderItem } from "./orders.items.ts";
 import { useRouter } from "next/navigation";
 import { useToast } from "@fasolya/ui/components/Toast";
 
-const KNOWN = ["OFFLINE", "TIMEOUT", "ORDER_NOT_PENDING", "WISH_ALREADY_GIFTED", "NO_PERMISSION", "CUSTOMER_INACTIVE"];
+const KNOWN = ["OFFLINE", "TIMEOUT", "ORDER_NOT_PENDING", "TOO_MANY_ORDERS", "WISH_ALREADY_GIFTED", "NO_PERMISSION", "CUSTOMER_INACTIVE"];
 export const ordersErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 export function useOrders(t: (k: string) => string) {

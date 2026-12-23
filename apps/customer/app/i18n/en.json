@@ -97,6 +97,7 @@
   "error.NOT_FOUND": "This place or one of your details is not found. Check them in Account.",
   "error.INVALID_VALUE": "Something in your order is not right. Check the amounts.",
   "error.TOO_MANY_ITEMS": "Your order is too big. Split it in two.",
+  "error.TOO_MANY_ORDERS": "You sent too many orders here. Wait for an answer, or try again in half an hour.",
   "error.QUANTITY_DECIMALS": "An amount has too many decimals.",
   "error.NO_DELIVERY_DETAILS": "Choose a phone and an address for this delivery first.",
   "error.CUSTOMER_INACTIVE": "This account was deleted. Log out, then log in again to start a new one.",

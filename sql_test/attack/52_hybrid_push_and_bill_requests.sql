@@ -10,39 +10,41 @@ SELECT atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901') AS pc, 
 
 -- ---------------------------------------------------------------- push, passed on by the shop PC
 -- P01 a cloud business's tablets use their own cloud login
-SELECT atk.refused(:'pc', $$SELECT public.save_push_subscription_server(5001, 'https://push.example/h1', 'k', 'a', 'en')$$, 'SYNC_NOT_HYBRID',
+SELECT atk.refused(:'pc', $$SELECT public.save_push_subscription_server(5001, 'https://fcm.googleapis.com/fcm/send/h1', 'k', 'a', 'en')$$, 'SYNC_NOT_HYBRID',
   'P01 not for a business that works on the cloud');
 UPDATE public.business SET sync_type = 'hybrid' WHERE id = 901;   -- a test setup step, as Q01 does
 -- P02 the waiter the PC checked: saved for that waiter, in their language
-SELECT atk.allowed(:'pc', $$SELECT public.save_push_subscription_server(5001, 'https://push.example/h1', 'k', 'a', 'ar')$$, 'P02 the PC passes on the waiter''s sign-up');
-SELECT is((SELECT id_staff::text || ':' || language FROM public.staff_push_subscription WHERE id_business = 901 AND endpoint = 'https://push.example/h1'),
+SELECT atk.allowed(:'pc', $$SELECT public.save_push_subscription_server(5001, 'https://fcm.googleapis.com/fcm/send/h1', 'k', 'a', 'ar')$$, 'P02 the PC passes on the waiter''s sign-up');
+SELECT is((SELECT id_staff::text || ':' || language FROM public.staff_push_subscription WHERE id_business = 901 AND endpoint = 'https://fcm.googleapis.com/fcm/send/h1'),
   '5001:ar', 'P02 saved for 901''s waiter, in Arabic');
 -- P03 the same tablet, another staff member logs in: the device moves to them (one row)
-SELECT atk.allowed(:'sync', $$SELECT public.save_push_subscription_server(5003, 'https://push.example/h1', 'k2', 'a2', 'en')$$, 'P03 the sync login may too');
-SELECT is((SELECT string_agg(id_staff::text, ',') FROM public.staff_push_subscription WHERE endpoint = 'https://push.example/h1'), '5003', 'P03 one row, now 5003''s');
+SELECT atk.allowed(:'sync', $$SELECT public.save_push_subscription_server(5003, 'https://fcm.googleapis.com/fcm/send/h1', 'k2', 'a2', 'en')$$, 'P03 the sync login may too');
+SELECT is((SELECT string_agg(id_staff::text, ',') FROM public.staff_push_subscription WHERE endpoint = 'https://fcm.googleapis.com/fcm/send/h1'), '5003', 'P03 one row, now 5003''s');
 -- P04 refused: not this business's staff member, switched off, removed, incomplete or too long
 SELECT atk.refused(:'pc', format('SELECT public.save_push_subscription_server(%s, %L, %L, %L, %L)', s, e, k, a, l), c, 'P04 refused: ' || d)
-  FROM (VALUES (999999, 'https://push.example/h2', 'k', 'a', 'en', 'NOT_FOUND', 'a staff member of no business here'),
-               (5005, 'https://push.example/h2', 'k', 'a', 'en', 'NOT_FOUND', 'a removed staff member'),
-               (5004, 'https://push.example/h2', 'k', 'a', 'en', 'STAFF_INACTIVE', 'a switched-off staff member'),
+  FROM (VALUES (999999, 'https://fcm.googleapis.com/fcm/send/h2', 'k', 'a', 'en', 'NOT_FOUND', 'a staff member of no business here'),
+               (5005, 'https://fcm.googleapis.com/fcm/send/h2', 'k', 'a', 'en', 'NOT_FOUND', 'a removed staff member'),
+               (5004, 'https://fcm.googleapis.com/fcm/send/h2', 'k', 'a', 'en', 'STAFF_INACTIVE', 'a switched-off staff member'),
                (5001, '', 'k', 'a', 'en', 'INVALID_VALUE', 'no endpoint'),
-               (5001, 'https://push.example/h2', '', 'a', 'en', 'INVALID_VALUE', 'no key'),
-               (5001, 'https://push.example/h2', 'k', 'a', 'fr', 'INVALID_VALUE', 'a language the app has not'),
-               (5001, 'https://push.example/' || repeat('x', 2000), 'k', 'a', 'en', 'INVALID_VALUE', 'an endpoint too long')) v(s, e, k, a, l, c, d);
-SELECT atk.refused(:'pc', $$SELECT public.save_push_subscription_server(5001, 'https://push.example/h2', 'k', 'a', NULL)$$, 'INVALID_VALUE', 'P04 refused: no language');
+               (5001, 'https://fcm.googleapis.com/fcm/send/h2', '', 'a', 'en', 'INVALID_VALUE', 'no key'),
+               (5001, 'https://fcm.googleapis.com/fcm/send/h2', 'k', 'a', 'fr', 'INVALID_VALUE', 'a language the app has not'),
+               (5001, 'https://fcm.googleapis.com/fcm/send/' || repeat('x', 2000), 'k', 'a', 'en', 'INVALID_VALUE', 'an endpoint too long')) v(s, e, k, a, l, c, d);
+SELECT atk.refused(:'pc', $$SELECT public.save_push_subscription_server(5001, 'https://fcm.googleapis.com.evil.example/x', 'k', 'a', 'en')$$, 'PUSH_UNSUPPORTED',
+  'P04 refused: an address of no push service (0394)');
+SELECT atk.refused(:'pc', $$SELECT public.save_push_subscription_server(5001, 'https://fcm.googleapis.com/fcm/send/h2', 'k', 'a', NULL)$$, 'INVALID_VALUE', 'P04 refused: no language');
 -- P05 nobody else passes a sign-up on: the owner, staff, a customer, anon, a PC switched off, 901's PC id under 902's name
-SELECT is(atk.run(r, $$SELECT public.save_push_subscription_server(5001, 'https://push.example/h3', 'k', 'a', 'en')$$), c, 'P05 refused: ' || d)
+SELECT is(atk.run(r, $$SELECT public.save_push_subscription_server(5001, 'https://fcm.googleapis.com/fcm/send/h3', 'k', 'a', 'en')$$), c, 'P05 refused: ' || d)
   FROM (VALUES (atk.owner(901), 'NO_PERMISSION', 'the owner'), (atk.owner_email(901), 'NO_PERMISSION', 'the owner''s email login'),
                (atk.staff(901, 5003), 'NO_PERMISSION', 'staff'), (atk.cust(atk.c(1)), 'NO_PERMISSION', 'a customer'), (atk.anon(), '42501', 'anon'),
                (atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-00000000dead'), 'SERVER_REPLACED', 'a PC switched off'),
                (atk.server(902, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), 'SERVER_REPLACED', '901''s PC id under 902''s name')) v(r, c, d);
-SELECT is((SELECT count(*) FROM public.staff_push_subscription WHERE endpoint IN ('https://push.example/h2', 'https://push.example/h3')), 0::bigint,
+SELECT is((SELECT count(*) FROM public.staff_push_subscription WHERE endpoint IN ('https://fcm.googleapis.com/fcm/send/h2', 'https://fcm.googleapis.com/fcm/send/h3')), 0::bigint,
   'P05 nothing saved by any refusal');
 -- P06 off: only that staff member's own row
-SELECT is(atk.val(:'pc', $$SELECT public.remove_push_subscription_server(5001, 'https://push.example/h1')$$) ->> 'removed', 'false',
+SELECT is(atk.val(:'pc', $$SELECT public.remove_push_subscription_server(5001, 'https://fcm.googleapis.com/fcm/send/h1')$$) ->> 'removed', 'false',
   'P06 another staff member cannot take 5003''s device off');
-SELECT is(atk.val(:'pc', $$SELECT public.remove_push_subscription_server(5003, 'https://push.example/h1')$$) ->> 'removed', 'true', 'P06 5003 turns it off');
-SELECT is(atk.run(atk.staff(901, 5003), $$SELECT public.remove_push_subscription_server(5003, 'https://push.example/h1')$$), 'NO_PERMISSION',
+SELECT is(atk.val(:'pc', $$SELECT public.remove_push_subscription_server(5003, 'https://fcm.googleapis.com/fcm/send/h1')$$) ->> 'removed', 'true', 'P06 5003 turns it off');
+SELECT is(atk.run(atk.staff(901, 5003), $$SELECT public.remove_push_subscription_server(5003, 'https://fcm.googleapis.com/fcm/send/h1')$$), 'NO_PERMISSION',
   'P06 a staff login never calls the PC''s function itself');
 
 -- ---------------------------------------------------------------- "Ask for the bill" kept on the seat

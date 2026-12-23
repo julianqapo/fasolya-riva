@@ -16,8 +16,15 @@
 //      a clock 2 days behind renewed a 24-hour login after 60 hours, and for 36 hours no app order came and nothing was synced.
 //      A password change is dated with it too (db.ts gives it to the database, fn_login_time). Example: the clock a day ahead,
 //      Omar's new password was refused until the next day; a day behind, the phone with his old password kept working.
+//      Only the cloud's secure answer counts for them (point 6).
 //      Dated while the clock was fast with no internet, the change counts as now once the right time is known (0227); a login
 //      signed while it was fast is refused once the login changes within the hour before its time (0228).
+//   6. An answer read without the certificate (a clock years off refuses it) is for the warning only, never for a login, never
+//      kept in the file, and not even asked for once the cloud answered securely since the start (owner, 2026-12-22, the
+//      security review). Why: anyone on the shop's Wi-Fi can answer in the cloud's place there. Example: he shows the PC an old
+//      certificate, then says it is 13 hours later; every tablet was logged out, and again after every login.
+//      The cost: a PC started years ahead logs everyone in on that date, and once more when its clock is right (as without
+//      internet); one started in the past goes by the last right time.
 // Example: the power went out at night and Riva's PC woke up on 1 January 2020; she sold all day, and "today" showed 0.
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { runCommand, type RunAsync } from "./awake.ts";
@@ -42,18 +49,19 @@ export async function autoTime(run: RunAsync = runCommand, platform: string = pr
 }
 
 /** The cloud's time from the Date line of any answer; null when it cannot be reached. A clock years off refuses the cloud's
- *  certificate by its dates; only then is the same address asked without it. Why that is safe: the time read is used for a
- *  warning, never to set the clock. */
-async function cloudTime(url: string, doFetch: typeof fetch): Promise<number | null> {
+ *  certificate by its dates; only then, and only when asked for (`plain`), is the same address asked without it. That answer is
+ *  not `secure`: anyone on the Wi-Fi could have written it, so it is used for the warning and nothing else (point 6). */
+async function cloudTime(url: string, doFetch: typeof fetch, plain: boolean): Promise<{ time: number; secure: boolean } | null> {
   const ask = async (u: string) => {
     const r = await doFetch(u, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(8_000) });
     const t = Date.parse(r.headers.get("date") ?? "");
     return Number.isNaN(t) ? null : t;
   };
-  try { return await ask(url); } catch (e) {
+  const said = (time: number | null, secure: boolean) => (time === null ? null : { time, secure });
+  try { return said(await ask(url), true); } catch (e) {
     const code = (e as { cause?: { code?: string } }).cause?.code;
-    if (code !== "CERT_NOT_YET_VALID" && code !== "CERT_HAS_EXPIRED") return null;
-    return ask(url.replace(/^https:/, "http:")).catch(() => null);
+    if (!plain || (code !== "CERT_NOT_YET_VALID" && code !== "CERT_HAS_EXPIRED")) return null;
+    return said(await ask(url.replace(/^https:/, "http:")).catch(() => null), false);
   }
 }
 
@@ -69,19 +77,25 @@ export function startClock(opts: { cloudUrl: string;
   fetch?: typeof fetch; now?: () => number; steady?: () => number; log?: (m: string) => void }) {
   const now = opts.now ?? Date.now, steady = opts.steady ?? (() => performance.now());
   const say = opts.log ?? ((m: string) => console.log(`clock: ${m}`));
-  let known: { cloud: number; at: number } | null = null;   // the cloud's time, and our steady counter then
+  type Said = { cloud: number; at: number } | null;   // the cloud's time, and our steady counter then
+  let known: Said = null;   // its last secure answer
+  let hint: Said = null;    // without a secure one since the start: what the plain address said, for the warning only (point 6)
   let askedAt = -Infinity, warnedAt = -Infinity, offset = now() - steady(), busy = false;
-  /** What the time really is, as far as this PC knows. */
-  const real = () => (known ? known.cloud + (steady() - known.at) : null);
-  const wrong = () => { const r = real(); return r !== null && Math.abs(now() - r) > WRONG_MS; };
+  const counted = (s: Said) => (s ? s.cloud + (steady() - s.at) : null);
+  /** What the time really is, as far as this PC knows for sure: logins go by it. */
+  const real = () => counted(known);
+  /** The same for the warning, where the plain answer will do. */
+  const shown = () => real() ?? counted(hint);
+  const off = (r: number | null) => r !== null && Math.abs(now() - r) > WRONG_MS;
+  const wrong = () => off(shown());
   // the latest time known to have passed: the file's, or the clock's at this start; counted on from there
   let kept = 0;
   try { kept = Number(readFileSync(opts.file ?? "", "utf8")) || 0; } catch { /* none yet */ }
   const floor = { time: Math.max(kept, now()), at: steady() };
-  /** The time for staff logins (point 5 above). A wrong clock without any answer from the cloud yet can only be held back from
+  /** The time for staff logins (point 5 above). A wrong clock without any secure answer from the cloud yet can only be held back from
    *  going backwards; one that jumped ahead is believed until the cloud answers, and then everyone whose login was made more
    *  than an hour ahead logs in once more (jwt.ts: verifyJwt), so a password changed meanwhile logs them out. */
-  const loginNow = () => (real() === null ? Math.max(now(), floor.time + steady() - floor.at) : wrong() ? real()! : now());
+  const loginNow = () => (real() === null ? Math.max(now(), floor.time + steady() - floor.at) : off(real()) ? real()! : now());
   /** Only a time the cloud confirmed is kept: a clock that jumped to 2030 must not be remembered. */
   const keep = () => {
     if (!opts.file || real() === null) return;
@@ -97,14 +111,14 @@ export function startClock(opts: { cloudUrl: string;
       if (jumped) { say("the clock was changed"); opts.onChange?.(); }
       if (!known || wrong() || steady() - askedAt >= 10 * 60_000) {
         askedAt = steady();
-        const t = await cloudTime(opts.cloudUrl, opts.fetch ?? fetch);
-        if (t !== null) known = { cloud: t, at: steady() };
+        const t = await cloudTime(opts.cloudUrl, opts.fetch ?? fetch, !known);
+        if (t?.secure) { known = { cloud: t.time, at: steady() }; hint = null; } else if (t) hint = { cloud: t.time, at: steady() };
       }
       keep();
       if (!wrong()) { warnedAt = -Infinity; return; }
       await opts.correct?.().catch(() => undefined);
       if (steady() - warnedAt >= 24 * 3_600_000) {
-        const here = new Date(now()), cloud = new Date(real()!);
+        const here = new Date(now()), cloud = new Date(shown()!);
         if (await opts.warn(here, cloud).catch((e) => { say(`not logged: ${(e as Error).message}`); return false; })) {
           warnedAt = steady();
           say(`wrong: ${here.toISOString()} here, ${cloud.toISOString()} on the cloud`);

@@ -23,7 +23,7 @@ test("on a shop PC, 'no answer' names the shop PC, never the internet, in every 
 test("the 'cannot be reached' screen also shows on the emergency page, without a link to itself", () => {
   const src = read("shop-pc-emergency.tsx");
   assert.match(src, /const show = fails >= MISSES_SHOWN && online && onShopPc\(\);/, "before: && !plain(), so the emergency page stayed silent");
-  assert.match(src, /const link = show && !here \? saved\(\) : null;/);
+  assert.match(src, /const link = show && !here && !app \? saved\(\) : null;/, "nor in Fasolya's Android app, which never needs it (android-app.test.ts)");
 });
 
 test("a tap that got no answer makes the tablet ask the shop PC at once", () => {

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's icon: Fasolya's own (apps/staff/public/brand/icon-maskable-512.png, copied; scripts/android-app.test.ts keeps them the same).
+     Android cuts its own shape out of it. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/icon_back" />
+    <foreground android:drawable="@drawable/icon_front" />
+</adaptive-icon>

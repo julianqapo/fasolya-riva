@@ -13,6 +13,9 @@ says whether this device gets them and turns them on or off.
 - The admin app (`apps/admin/`) saves and removes its devices with `admin_save_push_subscription` and
   `admin_remove_push_subscription` instead (app `"admin"`). Why: an admin is no business's staff, and its devices live in
   `admin_push_subscription` (sql/RULES.md: ADMIN TABLE RULE).
+- A browser whose push service the cloud does not know is refused with PUSH_UNSUPPORTED ("This browser cannot get notifications"), and a
+  person keeps at most 10 devices, the oldest making room for a new one (PUSH RULE point 9, 0394). Why: the cloud sends to that
+  address itself, so any address would let someone point it at another site.
 - `refresh(language)` — while push is on, each sign-in and each language change saves the device again for that person.
   Why: a shared tablet changes hands at the shift change; the notifications follow whoever is signed in.
 - `forget()` — signing out makes the cloud forget this device (the browser keeps its permission). When the cloud
@@ -28,5 +31,10 @@ says whether this device gets them and turns them on or off.
   Why: a notification is a change in the database, so the database can be asked; only the phone's push service is a
   stand-in (made-up device addresses, nothing sent). The browser's own question and subscription are tried on a real
   device; the two plain helpers are in `push.test.ts`.
+- **Inside Fasolya's Android app** (`shared/services/android-push.ts`; owner, 2026-12-22): the same interface over the app's own connection to the
+  shop PC (docs/staff-android/README.md, Alerts), picked in `apps/staff/services.container.ts` when the page finds `window.fasolyaApp`. It gives the
+  app this device's staff login while it is on. Its own error: PUSH_STAFF_LOGIN (an email login cannot be given to it), and NO_PERMISSION when app orders
+  are not this person's to answer. `openSettings()` is there only here: it opens the device's own notification settings, to undo a "no".
+  Tested in `android-push.test.ts`.
 - Used by `apps/staff/app/staff-push.ts` (the switch's hook) and `session.tsx` (sign-out). The switch itself is
   `shared/ui/components/PushSwitch.tsx`, in the user card's window (AppShell `notifications`).

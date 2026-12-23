@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The window before the page is drawn, on a light device: the staff app's own grey, no title bar, no white flash (night: values-night).
+     The page's Light, Dark and Automatic read it too: Android tells a page "dark" from this style. -->
+<resources>
+    <color name="start">#F2F2F7</color>
+    <color name="icon_back">#F4EDE2</color>
+    <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/start</item>
+        <item name="android:colorAccent">#CC4B0B</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

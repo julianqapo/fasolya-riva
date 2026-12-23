@@ -1,0 +1,42 @@
+/* apps/staff-android/.../start/start.css — the look of the Android app's first screen (index.html): the staff app's own colours, its
+   Light and Dark following the device (apps/staff/themes/restaurant/; scripts/android-app.test.ts compares them), and its card,
+   field and buttons. Logical sides only. */
+:root { color-scheme: light; --bg-canvas: #F2F2F7; --bg-card: #FFFFFF; --border-hairline: #E3E3E8; --border-input: #8A8A8F; --text-primary: #1D1D1F;
+  --text-secondary: #5E5E63; --accent-primary: #CC4B0B; --accent-primary-text: #B8440A; --on-accent-primary: #FFFFFF; --danger-text: #C80A00;
+  --elev-1: 0 1px 2px rgb(29 36 51 / 7%), 0 3px 10px rgb(29 36 51 / 5%); }
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; --bg-canvas: #252933; --bg-card: #171A21; --border-hairline: #2A2E37; --border-input: #7D808A; --text-primary: #F5F5F7;
+    --text-secondary: #C8CAD2; --accent-primary: #FF7A2E; --accent-primary-text: #FF9A5C; --on-accent-primary: #120F0C; --danger-text: #FF675E;
+    --elev-1: 0 1px 2px rgb(0 0 0 / 17%), 0 3px 10px rgb(0 0 0 / 12%); }
+}
+* { box-sizing: border-box; }
+html, body { block-size: 100%; }
+body { margin: 0; display: grid; place-items: center; padding: 16px; overflow: hidden; background: var(--bg-canvas); color: var(--text-primary);
+  font: 400 15px/1.5 system-ui, Roboto, "Noto Sans Arabic", "Noto Sans Syriac", sans-serif; }
+.card { inline-size: min(400px, 100%); max-block-size: 100%; overflow: auto; display: grid; gap: 16px; justify-items: center; padding: clamp(16px, 4vh, 28px) 24px;
+  border-radius: 16px; background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-1); }
+.logo { inline-size: 64px; block-size: 64px; border-radius: 15px; }
+.part { inline-size: 100%; display: grid; gap: 12px; justify-items: center; text-align: center; transition: opacity .18s ease, transform .18s ease; }
+.part.away { opacity: 0; transform: translateY(6px); }
+.title { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.3; }
+.line, .small { margin: 0; color: var(--text-secondary); overflow-wrap: anywhere; }
+.small { font-size: 13px; }
+.form { inline-size: 100%; display: grid; gap: 8px; }
+.label { text-align: start; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.input { inline-size: 100%; block-size: 48px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border-input); background: var(--bg-card);
+  color: var(--text-primary); font: inherit; font-size: 17px; text-align: center; }
+.wrong { margin: 0; text-align: start; font-size: 14px; color: var(--danger-text); }
+.checks { margin: 0; padding: 0; list-style: none; inline-size: 100%; display: grid; gap: 8px; text-align: start; }
+.checks li { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border-hairline); font-size: 14px; }
+/* word-wide, 36px tall, the 48px a finger needs around it unseen (CLAUDE.md section 6, STRICT SCREEN RULES 17) */
+.button { position: relative; justify-self: center; block-size: 36px; margin-block: 4px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--border-hairline); background: transparent;
+  color: var(--text-primary); font: inherit; font-weight: 600; transition: transform .12s ease, opacity .18s ease; }
+.button::after { content: ""; position: absolute; inset: -8px 0; }
+.button:active { transform: scale(.97); }
+.button.main { border-color: transparent; background: var(--accent-primary); color: var(--on-accent-primary); }
+.button:disabled { opacity: .55; }
+:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+[hidden] { display: none !important; }
+/* a phone held sideways: the logo steps aside, so everything else fits (FITS THE SCREEN) */
+@media (max-height: 460px) { .logo { display: none; } .card { gap: 8px; padding-block: 12px; } .part { gap: 8px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -21,7 +21,7 @@ SELECT atk.allowed(:'sup', format('SELECT public.admin_add_admin(%L, %L)', e, 'r
   FROM unnest(ARRAY['lana@fasolya.test', 'omar@fasolya.test']) e;
 SELECT atk.allowed(:'lana', 'SELECT public.admin_sign_in()', 'setup: Lana signs in');
 SELECT atk.allowed(:'omar', 'SELECT public.admin_sign_in()', 'setup: Omar signs in');
-SELECT atk.allowed(:'lana', $$SELECT public.admin_save_push_subscription('https://push.example/lana', 'k', 'a', 'en')$$, 'setup: Lana turns alerts on');
+SELECT atk.allowed(:'lana', $$SELECT public.admin_save_push_subscription('https://fcm.googleapis.com/fcm/send/lana', 'k', 'a', 'en')$$, 'setup: Lana turns alerts on');
 
 -- S01 the list says which admin is kept for good: support@fasolya.com only
 SELECT is((SELECT string_agg((a ->> 'email') || ':' || (a ->> 'kept'), ',' ORDER BY a ->> 'email')

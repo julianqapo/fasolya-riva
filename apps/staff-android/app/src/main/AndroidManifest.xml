@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- apps/staff-android/app/src/main/AndroidManifest.xml — what the Android staff app is and may do (docs/staff-android/README.md).
+     Permissions, each with its why: INTERNET, the shop PC; ACCESS_NETWORK_STATE, to stay on the shop's Wi-Fi when it has no
+     internet; CHANGE_WIFI_MULTICAST_STATE, to hear the shop PC's announced name; CAMERA, asked for only when someone scans.
+     For the alerts (AlertService): POST_NOTIFICATIONS, asked for when someone turns them on; FOREGROUND_SERVICE and its kind, "connected
+     device" (the shop PC), and WAKE_LOCK, to hear it with the screen off; RECEIVE_BOOT_COMPLETED, to go on after a restart;
+     REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, to ask once that Android does not put it to sleep.
+     allowBackup off: a login belongs to the device it was made on. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:label="Fasolya"
+        android:icon="@mipmap/icon"
+        android:theme="@style/App"
+        android:allowBackup="false"
+        android:supportsRtl="true"
+        android:networkSecurityConfig="@xml/network_security_config">
+        <!-- configChanges: turning the tablet, a keyboard or Dark must not reload the page and lose what was typed -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service android:name=".AlertService" android:exported="false" android:foregroundServiceType="connectedDevice" />
+        <receiver android:name=".AlertStarter" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

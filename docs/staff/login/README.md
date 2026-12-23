@@ -77,10 +77,17 @@ How it looks (owner, 2026-11-27: "use the space"; every size measured with no pa
 Answers: NAME_REQUIRED, SLUG_INVALID, CURRENCY_REQUIRED (before sending), SLUG_TAKEN, EMAIL_TAKEN, EMAIL_NOT_VERIFIED,
 LOGIN_UNAVAILABLE (the business was made but the login could not load it: the access token hook is off).
 
+## Get the Android app
+On an Android device at a shop PC's address, under the card, where the cloud's login has "Download the shop computer app" (`AndroidAppLink`;
+owner, 2026-12-22). It opens the shared install window: the Android app or the web app, each with when to use it. Shown only once a version
+is published (`shared/ui/android-app.ts`; docs/staff-android/README.md).
+
 ## Staff answers
 WRONG_LOGIN (the same for a wrong link name, username or password; on a shop PC "The username or password is wrong",
 `error.WRONG_LOGIN_PC`, since it shows no link name), LOGIN_BLOCKED ("try again in N min", from the
-database's time), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE (the function is not set up or failed),
+database's time), LOGIN_SLOWED (on a shop PC only: this username was guessed 20 times in 15 minutes, so a device this
+person has not logged in on in the last 7 days gets one try a minute, and the message says to wait a minute or use a tablet in daily use; LOGIN TRY LIMIT RULE
+point 7, 0397), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE (the function is not set up or failed),
 STAFF_FIELDS_REQUIRED (checked before sending; on a shop PC `error.STAFF_FIELDS_REQUIRED_PC`, without the link name), OFFLINE, TIMEOUT.
 
 ## The owner's two steps

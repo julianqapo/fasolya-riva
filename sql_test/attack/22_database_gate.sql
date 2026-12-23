@@ -173,9 +173,9 @@ SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_order_pending (
 SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_order_pending (id_business, order_group, order_type, id_product, quantity, note, id_customer)
   VALUES (901, gen_random_uuid(), 'takeaway', 5001, 1, %L, %L)$$, repeat('x', 500), atk.c(3))), 'saved', 'T22 allowed: a note of 500 characters');
 SELECT is(pg_temp.direct(format($$INSERT INTO public.customer_push_subscription (id_customer, endpoint, p256dh, auth_secret, language)
-  VALUES (%L, %L, 'k', 'a', 'en')$$, atk.c(3), 'https://push.example/' || repeat('x', 2000))), '23514', 'T22 a push address of over 2000 characters');
+  VALUES (%L, %L, 'k', 'a', 'en')$$, atk.c(3), 'https://fcm.googleapis.com/fcm/send/' || repeat('x', 2000))), '23514', 'T22 a push address of over 2000 characters');
 SELECT is(pg_temp.direct(format($$INSERT INTO public.staff_push_subscription (id_business, id_staff, endpoint, p256dh, auth_secret, language)
-  VALUES (901, 5003, 'https://push.example/t22', %L, 'a', 'en')$$, repeat('k', 201))), '23514', 'T22 a staff push key of 201 characters');
+  VALUES (901, 5003, 'https://fcm.googleapis.com/fcm/send/t22', %L, 'a', 'en')$$, repeat('k', 201))), '23514', 'T22 a staff push key of 201 characters');
 
 -- T23 (0085): an app order only for a product the menu shows. Riva's only menu section (5000) was removed with its
 -- products still in it, as a shop could before 0123 (SECTION EMPTY RULE now refuses it: T30); the guard is off only to

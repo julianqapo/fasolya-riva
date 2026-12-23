@@ -87,17 +87,19 @@ SELECT atk.refused(:'sup_old', format('SELECT public.admin_disable_admin(%s, %L)
   'ADMIN_CODE_NEEDED', 'C06 an old code');
 
 -- S05 Lana turns notifications on; another admin's device is moved to her; she removes only her own
-SELECT atk.allowed(:'sup', $$SELECT public.admin_save_push_subscription('https://push.example/sup', 'k', 'a', 'en')$$, 'S05 support turns push on');
-SELECT atk.allowed(:'lana', $$SELECT public.admin_save_push_subscription('https://push.example/lana', 'k', 'a', 'ar')$$, 'S05 Lana turns push on');
+SELECT atk.allowed(:'sup', $$SELECT public.admin_save_push_subscription('https://fcm.googleapis.com/fcm/send/sup', 'k', 'a', 'en')$$, 'S05 support turns push on');
+SELECT atk.allowed(:'lana', $$SELECT public.admin_save_push_subscription('https://fcm.googleapis.com/fcm/send/lana', 'k', 'a', 'ar')$$, 'S05 Lana turns push on');
 SELECT atk.refused(:'sup', format('SELECT public.admin_save_push_subscription(%L, %L, %L, %L)', e, k, s, l), 'INVALID_VALUE', 'F02 push ' || coalesce(l, 'NULL'))
-  FROM (VALUES ('', 'k', 'a', 'en'), ('https://push.example/x', NULL, 'a', 'en'), ('https://push.example/x', 'k', 'a', 'fr'),
-               ('https://push.example/x', 'k', 'a', NULL), (repeat('e', 2001), 'k', 'a', 'en'), ('https://push.example/x', repeat('k', 201), 'a', 'en')) v(e, k, s, l);
-SELECT is(atk.run(:'lana', $$SELECT public.admin_remove_push_subscription('https://push.example/sup')$$), 'ok', 'S05 Lana tries to remove support''s device');
-SELECT is((SELECT count(*) FROM public.admin_push_subscription WHERE endpoint = 'https://push.example/sup')::int, 1, 'S05 support''s device is still there');
-SELECT atk.allowed(:'sup', $$SELECT public.admin_save_push_subscription('https://push.example/lana', 'k2', 'a2', 'en')$$, 'S05 support signs in on Lana''s laptop');
-SELECT is((SELECT u.email FROM public.admin_push_subscription p JOIN public.admin_user u ON u.id = p.id_admin_user WHERE p.endpoint = 'https://push.example/lana'),
+  FROM (VALUES ('', 'k', 'a', 'en'), ('https://fcm.googleapis.com/fcm/send/x', NULL, 'a', 'en'), ('https://fcm.googleapis.com/fcm/send/x', 'k', 'a', 'fr'),
+               ('https://fcm.googleapis.com/fcm/send/x', 'k', 'a', NULL), (repeat('e', 2001), 'k', 'a', 'en'), ('https://fcm.googleapis.com/fcm/send/x', repeat('k', 201), 'a', 'en')) v(e, k, s, l);
+SELECT atk.refused(:'sup', $$SELECT public.admin_save_push_subscription('https://fcm.googleapis.com.evil.example/x', 'k', 'a', 'en')$$, 'PUSH_UNSUPPORTED',
+  'F02 push to an address of no push service (0394)');
+SELECT is(atk.run(:'lana', $$SELECT public.admin_remove_push_subscription('https://fcm.googleapis.com/fcm/send/sup')$$), 'ok', 'S05 Lana tries to remove support''s device');
+SELECT is((SELECT count(*) FROM public.admin_push_subscription WHERE endpoint = 'https://fcm.googleapis.com/fcm/send/sup')::int, 1, 'S05 support''s device is still there');
+SELECT atk.allowed(:'sup', $$SELECT public.admin_save_push_subscription('https://fcm.googleapis.com/fcm/send/lana', 'k2', 'a2', 'en')$$, 'S05 support signs in on Lana''s laptop');
+SELECT is((SELECT u.email FROM public.admin_push_subscription p JOIN public.admin_user u ON u.id = p.id_admin_user WHERE p.endpoint = 'https://fcm.googleapis.com/fcm/send/lana'),
   'support@fasolya.com', 'S05 that device now alerts support, not Lana');
-SELECT atk.allowed(:'lana', $$SELECT public.admin_save_push_subscription('https://push.example/lana2', 'k', 'a', 'ar')$$, 'S05 Lana on her phone');
+SELECT atk.allowed(:'lana', $$SELECT public.admin_save_push_subscription('https://fcm.googleapis.com/fcm/send/lana2', 'k', 'a', 'ar')$$, 'S05 Lana on her phone');
 
 -- S06 support switches Lana off: her devices are forgotten, she is refused from her next call, and it is kept on admin_action
 SELECT atk.allowed(:'sup', format('SELECT public.admin_disable_admin(%s, %L)', (SELECT id FROM public.admin_user WHERE email = 'lana@fasolya.test'), 'left the company'),

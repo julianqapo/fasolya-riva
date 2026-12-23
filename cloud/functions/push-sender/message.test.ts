@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { messageFor, outcome, sameKey, type Event } from "./message.ts";
+import { inTime, messageFor, outcome, sameKey, type Event } from "./message.ts";
 
 test("every event has its text in every language, with nothing left unfilled", () => {
   const events: [Event, "staff" | "owner" | "customer"][] = [["online_order", "staff"], ["order_done", "staff"], ["order_done", "customer"],
@@ -50,6 +50,13 @@ test("the push service's answers: gone is forgotten, busy is tried again", () =>
   assert.equal(outcome(503), "later");
   // a refusal that will not pass: not tried again, and never counted as sent (it is logged as PUSH_REFUSED)
   for (const s of [400, 401, 403, 413]) assert.equal(outcome(s), "refused");
+});
+
+test("an address that never answers is given up and tried later; an answer in time is kept, and so is a refusal", async () => {
+  const never = await inTime(new Promise<{ statusCode: number }>(() => {}), 20).catch((e: { statusCode?: number }) => e);
+  assert.equal(outcome(never.statusCode ?? 0), "later");
+  assert.deepEqual(await inTime(Promise.resolve({ statusCode: 201 }), 20), { statusCode: 201 });
+  await assert.rejects(inTime(Promise.reject(Object.assign(new Error("gone"), { statusCode: 410 })), 20), { statusCode: 410 });
 });
 
 test("only the right key wakes the sender", () => {

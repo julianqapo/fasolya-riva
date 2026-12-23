@@ -170,6 +170,10 @@ MODE A — HYBRID (local server is source of truth)
       internet; every login had "ended" 6 years ago, and no tablet could log in all evening.
       A clock that jumped ahead while the cloud never answered since the start is believed;
       once the cloud answers, everybody logs in once more.
+      Only the cloud's secure answer counts (owner, 2026-12-22). A clock years off refuses the
+      cloud's certificate, so the time is then asked without it: that answer only shows the
+      owner's line, never decides a login and is never kept. Why: anyone on the shop's Wi-Fi can
+      give it. Example: he said it was 13 hours later, and every tablet was logged out.
       A password change is dated with the same time (2026-12-05; fn_login_time, STAFF TOKEN RULE),
       so it ends exactly the logins made before it. Example: the clock a day ahead, Omar's new
       password was refused until the next day; a day behind, his old phone stayed logged in.
@@ -204,8 +208,8 @@ MODE A — HYBRID (local server is source of truth)
       (link name, username, password, the tablet's address) as the role
       fasolya_login, which finds the Staff row by username in this business
       (is_active = true, is_deleted = false), compares the password with
-      password_hash (bcrypt) and counts wrong tries per address
-      (LOGIN TRY LIMIT RULE); then the server issues a token signed with the
+      password_hash (bcrypt) and counts wrong tries per address and, on
+      this server only, per username (LOGIN TRY LIMIT RULE, point 7); then the server issues a token signed with the
       local server's own key (THE LOCAL KEY, TOKEN SIGNING RULE) that carries
       id_business and id_staff. This is hybrid mode only; in cloud mode the
       local server signs nothing and passes the login on to the cloud.

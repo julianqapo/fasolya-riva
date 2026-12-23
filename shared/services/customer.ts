@@ -153,7 +153,7 @@ export interface PlacePageService {
   photos(paths: string[]): Promise<Record<string, string>>;
   /** Sends the order; the place approves it (checkout_order). The same key on a retry saves it once (REQUEST KEY RULE).
    *  Errors: NOT_SEATED, PRODUCT_UNAVAILABLE, PRICE_MISSING, BUSINESS_CLOSED, NOT_FOUND, INVALID_VALUE, TOO_MANY_ITEMS,
-   *  QUANTITY_DECIMALS, OFFLINE, TIMEOUT. */
+   *  TOO_MANY_ORDERS (3 takeaway or delivery orders of theirs already wait here, or 10 sent in 30 minutes: ORDER FLOOD RULE), QUANTITY_DECIMALS, OFFLINE, TIMEOUT. */
   checkout(key: string, idBusiness: number, lines: CheckoutLine[], type: OrderType, contact?: number | null, location?: number | null): Promise<string>;
 }
 
@@ -180,7 +180,8 @@ export interface OrdersService {
   mine(): Promise<MyOrders>;
   /** Only while the place has not answered (cancel_pending_order). Errors: ORDER_NOT_PENDING, NOT_FOUND. */
   cancel(idBusiness: number, group: string): Promise<void>;
-  /** Send a cancelled order back to waiting (restore_cancelled_order). Only the customer who cancelled. Errors: ORDER_NOT_PENDING. */
+  /** Send a cancelled order back to waiting (restore_cancelled_order). Only the customer who cancelled. Errors: ORDER_NOT_PENDING,
+   *  TOO_MANY_ORDERS (as checkout). */
   restore(idBusiness: number, group: string): Promise<void>;
   /** 20 a page, newest first (list_my_visits); without a filter, every visit. Errors: INVALID_VALUE. */
   visits(offset: number, filter?: VisitFilter): Promise<{ visits: Visit[]; hasMore: boolean }>;

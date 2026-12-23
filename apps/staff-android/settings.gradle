@@ -1,0 +1,9 @@
+// apps/staff-android/settings.gradle — the Android staff app's own build (Gradle, Android's build tool): one part, app/. It shares
+// nothing with the npm workspace: npm install and the other apps never touch it (docs/staff-android/README.md).
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories { google(); mavenCentral() }
+}
+rootProject.name = "fasolya-staff-android"
+include(":app")

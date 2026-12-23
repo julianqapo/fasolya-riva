@@ -37,7 +37,7 @@ filter on the Bills screen works on both at once, with no second adapter to forg
 
 | Path | What it does | File |
 |---|---|---|
-| `POST /functions/v1/staff-login` | The POS login. `check_staff_password` runs as `fasolya_login` with the tablet's own address (LOGIN TRY LIMIT RULE). The answer is a 12-hour login signed with the local key (LOCAL LOGIN RULE, TOKEN SIGNING RULE). Only this PC's own business may log in; a login with no link name is for it (the staff app on this PC's address sends none, owner 2026-12-05), and a cloud business's PC puts its own in before passing the login on to the cloud. | `server.ts`, `proxy.ts`, `key.ts` |
+| `POST /functions/v1/staff-login` | The POS login. `check_staff_password` runs as `fasolya_login` with the tablet's own address (LOGIN TRY LIMIT RULE; a username guessed from many addresses is slowed down too, except on tablets that person uses: point 7, 0397). The answer is a 12-hour login signed with the local key (LOCAL LOGIN RULE, TOKEN SIGNING RULE). Only this PC's own business may log in; a login with no link name is for it (the staff app on this PC's address sends none, owner 2026-12-05), and a cloud business's PC puts its own in before passing the login on to the cloud. | `server.ts`, `proxy.ts`, `key.ts` |
 | `GET /rest/v1/<table>` | A table read: columns, a column as text (`rate::text`, the only cast: an exchange rate keeps every digit, where a JSON number loses them past about 16, and the Close window rounds a payment as the database does), joined rows by foreign key, the filters `eq neq gt gte lt lte like ilike is in not or`, `order`, `limit`, `offset`, a count and a single row. At most 100 rows. A limit above 100 is refused, and a read with no limit is refused when the table holds more, so nothing is shortened in silence. The rows joined to them are held too: at most 100 in a joined list (more are refused), no list inside a list, 2 lists and 50 things asked for in one read. Why: the business is one row, so a login asking for it with all its bills and all their lines filled the PC's memory and stopped every tablet. It runs as the staff member's login, so RLS limits it to their business. | `rest.ts`, `schema.ts` |
 | `POST /rest/v1/rpc/<function>` | A function call, for every function the database grants to staff logins (`authenticated`), run as the staff member's login. Inputs are named and cast to the catalog's types; the answer is shaped like Supabase's. A failed call is written to the developer's error log afterwards, in its own transaction, without passwords, tokens, chat text, phones, emails, addresses or what was typed in a search (WHO LOGS A FAILED ACTION). | `rpc.ts`, `schema.ts`, `errorlog.ts` |
 | `/realtime/v1/websocket` | Live updates: Supabase Realtime's protocol (2.0.0), so the app's `postgres_changes` subscriptions work unchanged. One LISTEN connection hears the database's wake-up, which names the business, table and change of every write (`fn_sync_enqueue`, 0156). Each change goes only to tablets logged in to that business, and carries no row: the screen reads again through RLS. A channel may join before its login arrives; it hears nothing until then and is closed after 10 seconds without one. After the LISTEN connection is lost, every screen reads again; so does a tablet whose own connection was lost and came back (`shared/services/supabase/live.ts`). A person switched off or removed is cut off at once (below). | `live.ts` |
@@ -262,7 +262,7 @@ granted to staff logins.
    copy starts.
 **The secure address** (https.ts; CLAUDE.md section 2, Local address and HTTPS): once paired, the PC gets a real
    certificate for `<slug>.local.fasolya.com` from Let's Encrypt (DNS proof: the cloud's `shop-pc-dns` function writes the
-   one-time record for it, only for its own name), keeps the key in `<data>/tls/` (owner-only), renews it 30 days before it
+   one-time record for it, only for its own name and only one at a time), keeps the key in `<data>/tls/` (owner-only), renews it 30 days before it
    ends (tried every hour, each try at most 10 minutes; with no certificate yet every 15 minutes, since no tablet can open the app until
    it comes, and not sooner, since Let's Encrypt refuses a name for a while after 5 failed tries in an hour; the one it holds is served first and meanwhile, unless it is for another name, as on a PC another
    business had before: that one is never served, and a new one is got at once; still failing with fewer than 20 days left, or with
@@ -497,7 +497,10 @@ A login signed while the clock was fast is refused once the login changes within
 carried a later time than the change, so Omar's tablet, logged in with the clock 40 minutes fast, kept working 25 minutes after
 Riva changed his password.
 A clock years off refuses the cloud's certificate by its dates; only then is the same address asked without it, and only its time is read, for the
-warning. Why: otherwise the PC with the worst clock would say "no internet" and nobody would look at its date.
+warning. Why: otherwise the PC with the worst clock would say "no internet" and nobody would look at its date. That answer is for the warning
+only (owner, 2026-12-22): no login goes by it, it is never kept in `last-time`, and it is not asked for once the cloud answered securely since the
+start. Why: anyone on the shop's Wi-Fi can answer in the cloud's place there. Example: he said it was 13 hours later, and every tablet was logged
+out, again after every login. The cost: a PC started with a clock years ahead logs everyone in on that date, and once more when it is set right.
 
 ## Updates (built 2026-12-01)
 

@@ -19,7 +19,7 @@ import { readCatalog, type Catalog } from "../../../shop-pc/server/src/database/
 import { buildRead, RequestError } from "../../../shop-pc/server/src/tablets/rest.ts";
 import { buildCall, pickFunction } from "../../../shop-pc/server/src/tablets/rpc.ts";
 import { claimsFor, readInput, readServerSecret, serverClaimsFor } from "../../../cloud/functions/staff-login/login.ts";
-import { businessOf, codeOf, customerOf, loggableInputs, readCall, severityOf } from "../../../cloud/functions/customer-api/api.ts";
+import { businessOf, codeOf, customerOf, loggableInputs, loggableMessage, readCall, severityOf } from "../../../cloud/functions/customer-api/api.ts";
 import { paymentGateway } from "../../../cloud/functions/payment-gateway/handler.ts";
 import type { Db } from "../../../cloud/functions/payment-gateway/db.ts";
 
@@ -227,7 +227,7 @@ export async function startDevCloud(): Promise<DevCloud> {
         } catch (e) {
           const err = e as { code?: string; message?: string; detail?: string };
           await admin.query(`SELECT public.log_system_error($1, 'api', $2, $3, $4, $5::public.error_severity, NULL, NULL, NULL, $6::uuid)`,
-            [businessOf(call.args), codeOf({ code: err.code, details: err.detail }), err.message ?? "", { function: call.fn, inputs: loggableInputs(call.args) },
+            [businessOf(call.args), codeOf({ code: err.code, details: err.detail }), loggableMessage(err.message), { function: call.fn, inputs: loggableInputs(call.args) },
               severityOf(err.code), customerOf(`Bearer ${bearer}`)]);
           json(res, 400, { message: err.message, details: err.detail ?? null, code: err.code ?? null });
         }

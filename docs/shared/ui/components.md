@@ -36,7 +36,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   their icons on iPhone, iPad, Mac Safari and Firefox on Android; "open in Chrome, Edge or Safari" with Copy link
   elsewhere, and inside WhatsApp or Instagram "open in your phone's browser") and the banner, a slim line under the top
   bar with Not now and Install. Why a line and not a floating card: the card covered the Floor's Open bill button. The
-  app's icon is the shared `AppLogo`. The install files of each business type are in `apps/staff/public/types/<type>/`, chosen by
+  app's icon is the shared `AppLogo`. Staff on Android with a shop PC see two cards instead (owner, 2026-12-22: "make it obvious", "just make
+  it simple"): Android app, "for tablets in the shop, works with no internet, and rings with the screen off", Download; Web app, "for your own phone, alerts
+  reach you anywhere", Install or this browser's steps (docs/staff-android/README.md). The install files of each business type are in `apps/staff/public/types/<type>/`, chosen by
   the address (docs/staff/business-types/restaurant.md).
 - `PushSwitch` — "Notifications on this device" in the user card's window, a grey row with the switch at its end, with one line
   saying what it does now (on; off; blocked in the browser; install first on iPhone and iPad, where tapping opens the
@@ -44,7 +46,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   customer's own ("Know when your order is ready") under an `audience: "customer"` install state. The customer app draws
   the same states as a row of its Account list (`apps/customer/app/customer-push.ts`). Why: in the customer app it sits
   among Account's rows, as designed, not in a staff user card.
-  Blocked, the line names where this device keeps the setting (`blockedPlace`, shared/ui/install.ts: the phone's Settings
+  Blocked inside Fasolya's Android app, a button **Open settings** opens the device's own notification settings (owner, 2026-12-22; `onSettings`).
+  Blocked elsewhere, the line names where this device keeps the setting (`blockedPlace`, shared/ui/install.ts: the phone's Settings
   on an iPhone or iPad, Safari's Websites settings, the app's info on Android, else the icon at the start of the address
   bar), and the browser's "no" (PUSH_BLOCKED) is not said again under it. The state is read again whenever the app comes
   back to the front. Why: a site can never ask again after a "no"; two lines that both said "allow it in its settings"

@@ -19,7 +19,7 @@ import { onShopPc } from "../local-address.ts";
 import { CURRENCIES, slugOk, suggestSlug } from "./login.business.ts";
 import { timeField } from "@fasolya/services/zone";
 
-const KNOWN = ["CODE_TOO_SOON", "EMAIL_LIMIT", "SIGNUPS_CLOSED", "INVALID_VALUE", "WRONG_CODE", "LOGIN_BLOCKED", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED", "CLOUD_ONLY", "TIMEOUT",
+const KNOWN = ["CODE_TOO_SOON", "EMAIL_LIMIT", "SIGNUPS_CLOSED", "INVALID_VALUE", "WRONG_CODE", "LOGIN_BLOCKED", "LOGIN_SLOWED", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED", "CLOUD_ONLY", "TIMEOUT",
   "FIELDS_REQUIRED", "CODE_REQUIRED", "WRONG_LOGIN", "BUSINESS_CLOSED", "STAFF_INACTIVE", "LOGIN_UNAVAILABLE", "STAFF_FIELDS_REQUIRED",
   "SLUG_TAKEN", "EMAIL_TAKEN", "EMAIL_NOT_VERIFIED", "NAME_REQUIRED", "SLUG_INVALID", "CURRENCY_REQUIRED", "ZONE_NOT_CONFIRMED"];
 /** The message for a code. On a shop PC (`atPc`) the staff login has no link name, so its two messages do not name one. */

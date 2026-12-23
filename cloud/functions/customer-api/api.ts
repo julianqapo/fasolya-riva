@@ -36,10 +36,31 @@ export function readCall(body: unknown): Call | null {
   return { fn: b.fn, args: args as Record<string, unknown> };
 }
 
-/** The inputs as they may be logged: secrets replaced by "(hidden)". */
+/** The most the error log keeps of one failed call, in characters: all its inputs together, one of them, and the message. */
+const KEPT_INPUTS = 2048, KEPT_ONE = 1500, KEPT_MESSAGE = 500;
+/** Text cut to `most` characters, with its real length; never in the middle of an emoji (half of one cannot be saved). */
+const cut = (text: string, most: number) =>
+  text.length <= most ? text : `${text.slice(0, most).replace(/[\uD800-\uDBFF]$/, "")}… (${text.length} characters)`;
+
+/** The inputs as they may be logged: secrets replaced by "(hidden)", a long one cut, and what no longer fits only counted
+ *  (ERROR FLOOD RULE). Why: a request may be 64 KB, the customer chooses what is in it, and a row is kept for good. */
 export function loggableInputs(args: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(args).map(([k, v]) => [k, SECRET_INPUTS.has(k) ? "(hidden)" : v]));
+  const out: Record<string, unknown> = {};
+  let left = KEPT_INPUTS, dropped = 0;
+  for (const [k, v] of Object.entries(args)) {
+    const text = JSON.stringify(v) ?? "null";
+    const kept = SECRET_INPUTS.has(k) ? "(hidden)" : text.length <= KEPT_ONE ? v : cut(text, KEPT_ONE);
+    const size = k.length + (JSON.stringify(kept) ?? "null").length;
+    if (size > left) { dropped++; continue; }
+    left -= size;
+    out[k] = kept;
+  }
+  if (dropped) out["(left out)"] = `${dropped} inputs`;
+  return out;
 }
+
+/** The database's message as it may be logged: cut, since it can repeat what the customer sent. */
+export const loggableMessage = (message: string | null | undefined): string => cut(message ?? "", KEPT_MESSAGE);
 
 /** The business the call was for (0 = an account action with no business), from its own input only for the log. */
 export function businessOf(args: Record<string, unknown>): number {

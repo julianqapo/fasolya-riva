@@ -8,6 +8,7 @@
     "./request-key": "./request-key.ts",
     "./zone": "./zone.ts",
     "./push": "./push.ts",
+    "./android-push": "./android-push.ts",
     "./db": "./db.ts",
     "./online-orders": "./online-orders.ts",
     "./menu": "./menu.ts",

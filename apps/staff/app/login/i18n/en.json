@@ -5,6 +5,7 @@
   "email": "Email",
   "log_in": "Log in",
   "shop_pc": "Download the shop computer app",
+  "android_app": "Get the Android app",
   "error.LOGIN_BLOCKED": "Too many tries. Wait a few minutes, then try again.",
   "error.FIELDS_REQUIRED": "Write your email.",
   "help.title": "Help: Log in",

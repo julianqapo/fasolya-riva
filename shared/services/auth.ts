@@ -48,7 +48,8 @@ export interface AuthService {
   registerBusiness(input: NewBusiness): Promise<StaffSession>;
   /** Staff and the owner's POS login: link name, username, password, checked by the signing function. Errors:
    *  WRONG_LOGIN (the same for a wrong link name, username or password), LOGIN_BLOCKED (too many wrong tries from this
-   *  device; retryAt on the error), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE, OFFLINE, TIMEOUT. */
+   *  device; retryAt on the error), LOGIN_SLOWED (a shop PC only: somebody guesses this username, and this person has not
+   *  logged in on this device in the last 7 days; retryAt too), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE, OFFLINE, TIMEOUT. */
   signInStaff(slug: string, username: string, password: string): Promise<StaffSession>;
   /** Ends the login on this device only, also with no internet. Never fails. */
   signOut(): Promise<void>;

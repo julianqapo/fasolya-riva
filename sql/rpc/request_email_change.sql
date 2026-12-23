@@ -11,7 +11,8 @@
 --            one-open-request UNIQUE index for "only one"
 -- CHECKS:    owner only, from the owner's own Supabase login whose email is still business.email (LOGIN_AGAIN, in
 --            fn_staff_login); the owner's email code login at any time (0186; 0313: no longer the last 10 minutes) (EMAIL_LOGIN_NEEDED: the token's amr, OWNER REAUTH RULE);
---            a valid email, not the current one (INVALID_VALUE), not another business's (EMAIL_TAKEN)
+--            a valid email that can receive mail (never a Face ID account's stand-in address, 0393), not the current one
+--            (INVALID_VALUE), not another business's (EMAIL_TAKEN)
 -- CALLED BY: settings (owner), "Change email"
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff from the login, never from inputs (RPC ONLY RULE).
@@ -33,7 +34,8 @@ BEGIN
   PERFORM public.fn_owner_reauth();
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'request_email_change', pg_catalog.jsonb_build_object('e', pg_catalog.md5(v_email)));
   IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
-  IF pg_catalog.char_length(v_email) > 320 OR v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' THEN
+  -- @passkey.fasolya.com: a Face ID account's stand-in address (PASSKEY SIGN-UP RULE), which no inbox receives (0393)
+  IF pg_catalog.char_length(v_email) > 320 OR v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' OR v_email LIKE '%@passkey.fasolya.com' THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'type a valid email', 'business_email_change', NULL);
   END IF;
   IF EXISTS (SELECT 1 FROM public.business WHERE id = l.o_id_business AND email = v_email) THEN

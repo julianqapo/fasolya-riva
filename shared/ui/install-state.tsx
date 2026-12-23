@@ -2,8 +2,11 @@
 // shared/ui/install-state.tsx — whether this device can still install the app, and the one install window both the menu
 // item and the banner open (CLAUDE.md section 6, Install guide). The browser's own install event can fire before the
 // page is drawn, so it is caught as soon as this file loads, not when a screen mounts.
+import type { AndroidApp } from "./android-app.ts";
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { BANNER_KEY, installCase, isStandalone, snoozed, type InstallCase } from "./install.ts";
+
+export type { AndroidApp } from "./android-app.ts";
 
 type PromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
@@ -20,7 +23,9 @@ const store = { subscribe: (l: () => void) => { listeners.add(l); return () => l
   snapshot: () => `${deferred ? 1 : 0}${installed ? 1 : 0}`, server: () => "00" };
 
 export type InstallValue = {
-  available: boolean;                 // not opened as the installed app, and not just installed
+  available: boolean;                 // there is something to install: the web app, or the Android app
+  webApp: boolean;                    // not opened as the installed app, and not just installed
+  android: AndroidApp | null;         // staff on Android: the install window shows the two side by side, each with when to use it
   kind: InstallCase;
   appName: string;                    // "Fasolya Restaurant"
   note?: string;                      // a line before the steps (staff, hybrid business on its cloud address)
@@ -35,7 +40,7 @@ export type InstallValue = {
 };
 const InstallContext = createContext<InstallValue | null>(null);
 
-export function InstallProvider({ appName, note, audience = "staff", children }: { appName: string; note?: string; audience?: "staff" | "customer"; children: ReactNode }) {
+export function InstallProvider({ appName, note, audience = "staff", android = null, children }: { appName: string; note?: string; audience?: "staff" | "customer"; android?: AndroidApp | null; children: ReactNode }) {
   const flags = useSyncExternalStore(store.subscribe, store.snapshot, store.server);
   const [standalone, setStandalone] = useState(true);   // assumed installed until the browser says otherwise: nothing flashes
   const [snooze, setSnooze] = useState(true);
@@ -47,7 +52,7 @@ export function InstallProvider({ appName, note, audience = "staff", children }:
   }, []);
   const kind = useMemo(() => (typeof navigator === "undefined" ? "other"
     : installCase({ ua: navigator.userAgent, touchPoints: navigator.maxTouchPoints ?? 0, hasPrompt: flags[0] === "1" })), [flags]);
-  const available = !standalone && flags[1] === "0";
+  const webApp = !standalone && flags[1] === "0", available = webApp || !!android;
   const install = useCallback(async () => {
     const e = deferred;
     if (!e) return;
@@ -60,9 +65,9 @@ export function InstallProvider({ appName, note, audience = "staff", children }:
     try { localStorage.setItem(BANNER_KEY, String(Date.now())); } catch { /* private browsing: hidden for this visit only */ }
     setSnooze(true);
   }, []);
-  const value = useMemo<InstallValue>(() => ({ available, kind, appName, note, audience, isOpen, from,
+  const value = useMemo<InstallValue>(() => ({ available, webApp, android, kind, appName, note, audience, isOpen, from,
     open: (f) => { setFrom(f); setOpen(true); }, close: () => setOpen(false), install,
-    bannerShown: available && !snooze && !isOpen, notNow }), [available, kind, appName, note, audience, isOpen, from, install, snooze, notNow]);
+    bannerShown: (webApp || !!android?.update) && !snooze && !isOpen, notNow }), [available, webApp, android, kind, appName, note, audience, isOpen, from, install, snooze, notNow]);
   return createElement(InstallContext.Provider, { value }, children);
 }
 

@@ -83,6 +83,19 @@ export function outcome(status: number): "gone" | "sent" | "later" | "refused" {
   return status === 429 || status >= 500 ? "later" : "refused";
 }
 
+/** How long one device's push service has to answer. */
+export const ANSWER_MS = 10_000;
+/** One send, given up after ANSWER_MS as "try later" (503). Why: without it one address that never answered held up its whole
+ *  batch, other businesses' notifications too, until the cloud stopped the function. */
+export async function inTime<T>(send: Promise<T>, ms = ANSWER_MS): Promise<T> {
+  let late: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([send, new Promise<never>((_, no) => {
+      late = setTimeout(() => no(Object.assign(new Error("the push service did not answer in time"), { statusCode: 503 })), ms);
+    })]);
+  } finally { clearTimeout(late); }
+}
+
 /** The sender's key, compared in constant time (only wake_push_sender knows it). */
 export function sameKey(given: string | null, expected: string | undefined): boolean {
   if (!given || !expected || given.length !== expected.length) return false;

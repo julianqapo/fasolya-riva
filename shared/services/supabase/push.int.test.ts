@@ -27,7 +27,7 @@ type Device = { endpoint: string; language: Language };
 type Row = { id_business: number; id: number; event: Event; audience: Audience; data: Data; devices: Device[] };
 let cloud: DevCloud, owner: SupabaseClient, staff: OnlineOrdersDb, bills: BillsDb, lana: CustomerServices, lanaPhone: SupabaseClient;
 const opened: number[] = [];
-const device = (who: string) => `https://push.example.test/${who}-${stamp}`;
+const device = (who: string) => `https://fcm.googleapis.com/fcm/send/${who}-${stamp}`;
 
 /** What supabase/push.ts saves once the browser said yes: this device's address and keys, the language, the app. */
 const save = async (c: SupabaseClient, endpoint: string, language: Language, app: "staff" | "customer") =>

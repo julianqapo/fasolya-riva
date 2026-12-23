@@ -654,7 +654,8 @@ WRITE-FLOW RULE:
       bill, and it left 20,000 waiting lines on her Online orders screen.
     - a chat message (customer_chat_message.body): 1 to 1000 characters (already held, 0069);
     - a push subscription (customer_push_subscription, staff_push_subscription, save_push_subscription): endpoint at
-      most 2000 characters, p256dh and auth_secret at most 200 each (a real one is a few hundred characters).
+      most 2000 characters, p256dh and auth_secret at most 200 each (a real one is a few hundred characters); only a real
+      push service's address, at most 10 a person (PUSH RULE point 9).
     Names, nicknames, phones and addresses already have their limits in their column types (varchar). A menu section's
     or product's name (jsonb, one text per language) is exactly en, ar, syr and ku, each at most 120 characters
     (fn_name_valid, 0193): the functions refuse more, and since 0239 the tables too (menu_name_valid_check,
@@ -2499,7 +2500,10 @@ http://<type>.localhost counts the same (0122): the Origin is only trusted to pi
 so a forged or local one can do nothing more.
   0. The owner first creates their Supabase Auth account and confirms its email. Business.email
      is then taken from that login (auth.jwt() ->> 'email'), never from a typed value; a login
-     whose email is not confirmed yet is refused with EMAIL_NOT_VERIFIED and nothing is saved.
+     whose email is not confirmed yet is refused with EMAIL_NOT_VERIFIED and nothing is saved. A Face ID account's
+     stand-in address counts as no email (2026-12-22, 0392, 0393; PASSKEY SIGN-UP RULE point 4), and the business table
+     refuses it (business_email_real_check): it is marked confirmed, but no inbox receives it, so nobody could ever reach
+     that owner. With a real email added on Account, the same login may sign up.
      Why: the owner later logs in with Business.email and each email owns at most one business
      (UNIQUE (email)). A typed email lets anyone take someone else's. Example: Omar signs up a
      fake restaurant with riva.owner@gmail.com; a week later Riva's own sign-up is refused with
@@ -2555,7 +2559,8 @@ only proves that the person can read that inbox; nothing points to the Supabase 
 their email, business.email changes, and only after the new inbox is proven:
   1. The owner types the new email, from their email login (a Supabase login with an email code to the current email, at
      any time: OWNER REAUTH RULE, 0313; replaced: one made in the last 10 minutes). request_email_change saves a business_email_change row 'pending', valid 1 hour,
-     and expires any older open request: only the newest can be confirmed.
+     and expires any older open request: only the newest can be confirmed. An address that receives no mail (a Face ID
+     account's stand-in, @passkey.fasolya.com) is refused with INVALID_VALUE (0393).
   2. The app asks Supabase to send a code to the new email (its email-code login, used only as an inbox check). The
      code is made, stored and checked by Supabase, expires and limits wrong tries there; it never reaches the screen
      and is never in our tables.
@@ -2581,15 +2586,16 @@ RULE) calls it as the role fasolya_login with what the person typed and the addr
 on success it signs the person's token. fasolya_login may call nothing else and read no table;
 the login servers' own database logins are made members of it at setup (their passwords are never in a migration).
   1. Every wrong try is saved in login_attempt: the address, the link name and the username typed (lowercased), and the
-     time. Never the password, right or wrong.
+     time. Never the password, right or wrong. (A right login is kept only on a shop PC, without the password: point 7.)
   2. An address with 5 wrong tries for the same link name + username in the last 15 minutes is refused for that login
      (LOGIN_BLOCKED, with the time it may try again), even with the right password. An address with 20 wrong tries
      in the last 15 minutes, for any usernames and businesses, is refused for every login. Tries while blocked are not
      saved. So one address gets at most 5 guesses per login, and 20 in all, in any 15 minutes.
-  3. The person on another address is never affected: the count is per address, never per username. Two waiters on
+  3. The person on another address is not affected: these two counts are per address, never per username (on a shop PC
+     point 7 adds one per username, which never slows a tablet that person uses). Two waiters on
      the same Wi-Fi share an address, so the first limit is per username: one waiter mistyping does not stop the
      other.
-  4. A correct login deletes that address's wrong tries for that login. Rows older than 24 hours are deleted every
+  4. A correct login deletes that address's wrong tries for that login. Wrong tries older than 24 hours are deleted every
      night (cleanup_login_attempts, run_daily_jobs).
   5. The answer is the same WRONG_LOGIN for a wrong password, a username or a business that does not exist, and a
      removed member, and bcrypt runs every time, so neither the answer nor its timing tells whether a username exists.
@@ -2597,6 +2603,22 @@ the login servers' own database logins are made members of it at setup (their pa
   6. The address must be the one the login server saw: on the cloud, read from its hosting proxy's own header, never
      from a header the browser can send; on the local server, the tablet's address on the shop's network. That is why
      only fasolya_login may call the function: a login could send any address.
+  7. On the shop's own network (the local server's database) the username is watched too (owner, 2026-12-22, 0397): once one
+     link name + username has 20 wrong tries in 15 minutes, from all addresses together, it gets one try a minute
+     (LOGIN_SLOWED, with the time to try again), even with the right password, except on a tablet that same username logged
+     in on in the last 7 days: there only points 2 to 4 hold. For that a right login is kept in login_attempt (succeeded)
+     for 7 days on the shop PC; the cloud keeps none.
+     Why: on a local network anyone takes a new address after every 5 tries, so points 1 to 3 alone let through about
+     120,000 guesses a day against one username; now about 2,000. Example: a customer who knows Riva's Wi-Fi password
+     guesses "omar" from a new address every few seconds; after 20 he gets one try a minute, while Omar logs in on the
+     tablet he uses every day as usual, and whoever is logged in stays so.
+     Why the same username, not just any login there: otherwise a waiter logs in as himself from each new address and
+     earns 5 more guesses at the owner's password every time.
+     Why not on the cloud: an internet address is not changed at will, and staff phones there change theirs all day, so
+     anyone on the internet could slow a whole restaurant's logins down.
+     Limits: while somebody guesses, the person may have to wait, longer than a minute if the guesser takes each minute's
+     try, on a tablet they have not used in 7 days or one the router gave a new address; and someone who takes the
+     address of a switched-off tablet gets that tablet's own 5 tries in 15 minutes.
   Why: a short password with no try limit can be guessed from the internet in minutes. Example: Omar sees Riva's link
   name in her customer link, guesses her username "riva", and tries all 10,000 four-digit PINs on
   restaurant.fasolya.com; with the owner's POS login he adds himself as staff with every permission. Now his address
@@ -2924,6 +2946,19 @@ expire_waiting_orders, every minute, sets status 'expired' (0045). The customer'
   Why: nobody else ever ends an order staff do not see. Example: Riva's shop loses its
   internet at lunch; customers keep ordering from the app and see "Waiting" for two hours, or
   an order sent at 1:00 at night is approved and cooked the next morning.
+
+ORDER FLOOD RULE (owner, 2026-12-22, 0395): one customer has at most 3 takeaway and delivery orders waiting at one business, and
+sends it at most 10 in 30 minutes, whatever became of them; one more is refused with TOO_MANY_ORDERS and nothing is saved.
+  - Whole orders count (order_group), never dishes. Orders at a table never count: the customer sits at an open bill, and a
+    family may send round after round before the waiter answers. Gift wishes never count.
+  - The table holds it (fn_reservation_order_pending_limit), so an order the customer sends again (restore_cancelled_order)
+    counts as a new one does. Orders waiting when the rule came stay as they are.
+  - Why two limits: a cancelled order no longer waits, so without the second a loop of sending and cancelling still rang every
+    phone. 30 minutes is how long an unanswered order waits (WAITING ORDER TIMEOUT RULE), so waiting it out always helps.
+  Why: anyone can sign up and order. Example: a script sends takeaway orders in a loop at 8 pm; Riva's Online orders screen fills
+  up, every staff phone rings for each, and Sara's real order is lost among them. No money or stock moves, but the evening does.
+  Limit, told to the owner: someone with many accounts gets 3 waiting orders with each (30 new Face ID accounts an hour per
+  address, PASSKEY SIGN-UP RULE), so it slows a determined person down and does not stop them.
 
 CHECKOUT RULE (closed decision): a customer places an order ONLY through the cloud function
 checkout_order(p_id_business, p_lines, p_order_type, p_id_contact, p_id_customer_location),
@@ -3353,6 +3388,18 @@ cloud, in both modes, through one queue.
      like any staff device. No internet at the shop: the switch says the cloud cannot be reached, and works again later.
      Example: Riva's kitchen tablet turns notifications on; at 21:00 an app order arrives while its screen is off, and
      it rings.
+  9. Where a notification may go (2026-12-22, 0394): only to an address of a real push service, over https: Google, Mozilla,
+     Apple or Windows (fn_push_address_ok, the one list). The three functions that save a device refuse any other
+     (PUSH_UNSUPPORTED: "This browser cannot get notifications"), and so do the three tables (<table>_address_check). A
+     customer or staff member keeps at most 10 devices; one more takes the place of their oldest (fn_push_keep_ten_devices).
+     The sender gives each address 10 seconds to answer, then tries it later. Why: the cloud sends to the address itself, and
+     any address was accepted, in any number. Example: Omar saves 5,000 addresses of a site he wants to harm, then orders a
+     takeaway; the cloud knocks on that site 5,000 times at once and waits, and Riva's "new order" of the same moment waits
+     behind it. A browser with a push service not on the list gets no push, only the live screen; it is added in that one
+     function.
+  10. Fasolya's Android app (owner, 2026-12-22) gets no push: it stays connected to the shop PC and rings by itself for the two staff events of
+     point 6 about app orders, read as the person signed in (reservation_order_pending through RLS, list_app_orders); it saves no
+     device here. A denied debt is not heard there (docs/staff-android/README.md, Alerts).
   Why: in hybrid mode the kitchen's "Done" is saved on the shop PC and reaches the cloud through sync, where the cloud's
   triggers skip (SYNC PUSH SESSION RULE), so a normal trigger would send nothing. Example: Riva's (hybrid) kitchen taps
   "Done" on Sara's takeaway; without this Sara gets no "Your order is ready" and waits at home. And after a 3-hour
@@ -3600,8 +3647,9 @@ first way in, shown above the email; no email is needed to make an account, and 
      they never stop the customer later at the table. Example: Sara taps Face ID, writes "Sara Haddad" and "Sara", and
      orders; when the waiter asks her to confirm a 40,000 debt, she confirms at once.
   4. The stand-in is never the customer's email: fn_customer_email reads it as none, register_customer saves none, the
-     app shows none, and the customer table refuses it (customer_email_real_check, 0288). Why: a business or a debt
-     reminder must never write to an address nobody reads.
+     app shows none, and the customer table refuses it (customer_email_real_check, 0288). It is never a business's email
+     either: register_business and request_email_change refuse it, and so does the business table (0392, 0393). Why: a
+     business or a debt reminder must never write to an address nobody reads.
   5. Each sign-up is counted by the address it came from first (note_passkey_signup, passkey_signup): 30 an hour per
      address, then SIGNUP_LIMIT for the rest of that hour; rows older than 24 hours are deleted on the way. Why 30: a
      restaurant's Wi-Fi or one mobile network puts many real customers behind one address on a busy night, while a
@@ -3868,7 +3916,7 @@ list WHERE EACH TABLE EXISTS is in [INDEX.md](INDEX.md).
 ERROR LAYERS RULE (closed decision):
 - Inside the database: ALWAYS RAISE. Functions and triggers never return an error object.
   The one exception is check_staff_password (LOGIN TRY LIMIT RULE): it RETURNS
-  {"ok": false, "code": WRONG_LOGIN | LOGIN_BLOCKED | BUSINESS_CLOSED | STAFF_INACTIVE}, because a
+  {"ok": false, "code": WRONG_LOGIN | LOGIN_BLOCKED | LOGIN_SLOWED | BUSINESS_CLOSED | STAFF_INACTIVE}, because a
   raise would undo the saved wrong try, and the try limit would never count anything.
   When something is wrong they RAISE EXCEPTION with a clear message, so Postgres undoes the
   whole action (WRITE-FLOW RULE). On success a function may return its result (e.g. the new
@@ -3957,7 +4005,10 @@ ERROR LAYERS RULE (closed decision):
   reject_local_server with no PC waiting, or for a PC a newer request replaced, SERVER APPROVAL RULE), SERVER_ELSEWHERE
   (approve_local_server for a PC that is already another business's server, SHOP PC SECRET RULE), SWITCH_BUSY
   (switch_step('finish_to_cloud') or go_back_to_cloud while another business held a synced table: try again, 0142),
-  TOO_MANY_ITEMS (checkout_order: more than 1,000 different items in one checkout, INPUT SIZE RULE, 0143),
+  TOO_MANY_ITEMS (checkout_order: more than 1,000 different items in one checkout, INPUT SIZE RULE, 0143), TOO_MANY_ORDERS
+  (checkout_order, restore_cancelled_order: 3 takeaway or delivery orders of this customer already wait at this business, or 10
+  were sent in 30 minutes, ORDER FLOOD RULE, 0395), PUSH_UNSUPPORTED (a device's address is not one of a known push service,
+  PUSH RULE point 9, 0394),
   QUANTITY_WHOLE (a fractional quantity of a piece product: UNIT RULE, 0366), QUANTITY_DECIMALS,
   AMOUNT_DECIMALS and NUMBER_TOO_BIG (a quantity with more than 3 decimals or too big, an amount with
   more than 3 decimals (0244) or above 10^15: NUMBER LIMIT RULE, MONEY IS A NUMBER RULE, 0144, 0145), EMAIL_LOGIN_NEEDED (closing the business, pairing a
@@ -4084,7 +4135,8 @@ ERROR LAYERS RULE (closed decision):
                                one blocks the other. Why: the chat must not outlive the evening.
         customer_block         when the blocker unblocks, or when either person deletes their
                                account. Why safe: it is the customer's own setting.
-        login_attempt          rows older than 24 hours (the nightly cleanup), and one
+        login_attempt          wrong tries older than 24 hours and, on a shop PC, right logins
+                               older than 7 days (the nightly cleanup), and one
                                address's rows for one link name + username after a correct
                                login from there (LOGIN TRY LIMIT RULE). Why safe: they are
                                only a counter of wrong tries, and an IP address is personal
@@ -4107,7 +4159,9 @@ ERROR LAYERS RULE (closed decision):
         staff_push_subscription, customer_push_subscription, admin_push_subscription
                                when the person turns push off, or the push service says the
                                address no longer exists; an admin's, also when the admin is
-                               switched off or deleted (admin_disable_admin, admin_delete_admin). Why safe: it only says where to
+                               switched off or deleted (admin_disable_admin, admin_delete_admin); a customer's
+                               or staff member's oldest, when they turn on an eleventh device (PUSH RULE
+                               point 9). Why safe: it only says where to
                                send a notification.
         push_outbox            rows sent (or never sendable) more than 7 days ago, by the hourly
                                job (PUSH RULE). Why safe: a sent notification is history nobody
@@ -4499,6 +4553,15 @@ ERROR LAYERS RULE (closed decision):
                         Why by meaning, not by a list of names: the shop PC hid only p_delivery_phone, so a booking refused because the table was taken sent the guest's phone to the developer's log. A test reads every text input a login may send and refuses one that is neither hidden nor listed as readable (shop-pc/server/src/cloud/errorlog.test.ts).
     - Customer actions that write (checkout, join_reservation, adding a phone or address) go through the cloud API (a Supabase Edge Function), not straight from the phone to the database. Reading (menu, own orders) can stay direct.
       Why: an error from a direct call goes straight back to the phone and nothing is logged, and the phone cannot be allowed to write the log itself, because anyone could flood it with fake errors.
+    - ERROR FLOOD RULE (owner, 2026-12-22, 0396): log_system_error keeps at most 20 errors of one customer in an hour, whatever
+      business their calls name, then one CUSTOMER_ERRORS_LIMIT row ('warning'), then none until older ones are an hour old. The
+      customer API keeps at most about 2,000 characters of a failed call's inputs and 500 of its message (loggableInputs,
+      loggableMessage: cloud/functions/customer-api/api.ts). Staff, jobs, sync and shop PCs are never limited: their id_customer
+      is empty. Which side an error came from is read from its row: id_staff, id_customer, or neither (the system itself).
+      Why: any customer can make their own calls fail, a row is kept for good, and an unexpected one is 'critical' and sends an
+      alert email. Example: a script sends 10,000 broken orders at night; in the morning the one real error, a restaurant that
+      cannot save payments, is on page 500. Told to the owner: a real problem that one customer meets more than 20 times in an
+      hour is kept 20 times.
     - Severity: errors raised by the business guards (ERRCODE check_violation, e.g. overpay, insufficient stock, closed bill) are normal mistakes the cashier can fix → 'info' (counted, no alert). Every other error means something unexpected, probably a bug → 'critical' (alerts the admin).
     - Cron jobs: a failed step is caught and logged the same way (error_source 'cron_job'); run_daily_jobs catches its own, per business (MISSED NIGHT RULE, ONE FAILURE STAYS ONE). Reconciliation corrections are not failures: their log row commits together with the correction, so they keep logging inside the job.
   Why: a transaction is all or nothing. A trigger that writes a log row and then raises loses the log row too, because the whole transaction is undone. Example: one exchange rate is missing, a payment trigger fails, the cashier sees an error and tries again, the log row is undone with the payment, and the admin never learns of it, while it fails every day. Logging from inside the database anyway needs an extension that opens a second connection (dblink / pg_background): more moving parts, and the caller already sees every error.
@@ -5078,6 +5141,8 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
   - (id_business)              one number. THE business lock. Taken by fn_block_on_lockdown and the enqueue trigger, held until the transaction ends (milliseconds). Makes the writes of one business run one at a time.
   - (1, id_business::integer)  two numbers. The sync worker lock. Held by the sync worker for as long as it runs. Makes sure only one sync worker runs per business.
   - (2, id_business::integer)  two numbers. The error log counter lock. Held by log_system_error until its transaction ends, so two errors of one business at the same moment never get the same counter (system_error_log.counter). carry_on_system_errors takes it too, for the business and then for 0 (THE NUMBERS CARRY ON), so no row gets a number while they change.
+  - (hashtext('login_attempt'), hashtext(address)), then (hashtext('login_attempt_name'), hashtext(link name/username))  two numbers. The login check (LOGIN TRY LIMIT RULE), taken by check_staff_password only, always in this order; the second only on a shop PC (0397).
+  - (4, hashtext(id_customer))  two numbers. One customer's errors in the log (ERROR FLOOD RULE, 0396). Taken by log_system_error before lock 2, only for a customer's error, so errors at the same moment count each other. (3 is the admin lock's: ADMIN LOGIN RULE.)
   A new advisory lock gets the next free first number (2, 3, ...) and is added to this list in the same change.
   Why: the sync worker once used (id_business) too, which would have made every staff write wait for the worker and frozen the business.
   Limit: the two-number form takes 32-bit numbers, so business ids must stay below 2,147,483,647.

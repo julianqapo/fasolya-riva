@@ -2,7 +2,7 @@
 // Fasolya's mark and name, then the login in its own card (the header over a line, Owner / Staff, one line on how it
 // works, the form with a tall button), then the theme and language in a card of their own. Props in, callbacks out; no data access.
 import { m } from "motion/react";
-import { Brand, LoginChoice, LoginForm, LoginHeader, ShopPcLink, creatingBusiness } from "./login.sections.tsx";
+import { Brand, LoginChoice, LoginForm, LoginHeader, AndroidAppLink, ShopPcLink, creatingBusiness } from "./login.sections.tsx";
 import { PreferencesBar } from "@fasolya/ui/components/PreferencesBar";
 import type { ViewProps } from "./login.view.shared.ts";
 import styles from "./login.module.css";
@@ -21,6 +21,7 @@ export function LoginPhone({ t, rtl, s }: ViewProps) {
           <LoginForm t={t} s={s} touch rtl={rtl} compact />
         </m.div>
         <ShopPcLink t={t} s={s} />
+        <AndroidAppLink t={t} s={s} />
         <PreferencesBar t={t} />
       </m.div>
     </main>

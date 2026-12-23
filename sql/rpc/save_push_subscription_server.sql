@@ -18,12 +18,13 @@
 -- LOCKS:     the business lock (fn_server_login); the UNIQUE endpoint rule
 -- CHECKS:    the business's active local server (NO_PERMISSION, SERVER_REPLACED); the business is hybrid (SYNC_NOT_HYBRID: a
 --            cloud business's tablets use cloud logins); the staff member is of this business (NOT_FOUND) and active
---            (STAFF_INACTIVE); endpoint and keys given and not too long, a known language (INVALID_VALUE)
+--            (STAFF_INACTIVE); endpoint and keys given and not too long, a known language (INVALID_VALUE); an address of a real push
+--            service (PUSH_UNSUPPORTED, PUSH RULE point 9, 0394)
 -- CALLED BY: the shop PC program (shop-pc/server/src/cloud/push.ts), with its device token, when a tablet turns push on
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business from the login, never from
 --            inputs (RPC ONLY RULE). Refuses every login that is not the business's active local server. No Log row: a
 --            device's address for notifications, not a change to the business (P10 list).
--- ERRORS:    NO_PERMISSION, SERVER_REPLACED, SYNC_NOT_HYBRID, NOT_FOUND, STAFF_INACTIVE, INVALID_VALUE
+-- ERRORS:    NO_PERMISSION, SERVER_REPLACED, SYNC_NOT_HYBRID, NOT_FOUND, STAFF_INACTIVE, INVALID_VALUE, PUSH_UNSUPPORTED
 
 CREATE FUNCTION public.save_push_subscription_server(p_id_staff bigint, p_endpoint text, p_p256dh text, p_auth_secret text, p_language text)
 RETURNS jsonb
@@ -41,6 +42,10 @@ BEGIN
      -- INPUT SIZE RULE (0083): the table refuses it too; a real push address is a few hundred characters
      OR pg_catalog.char_length(p_endpoint) > 2000 OR pg_catalog.char_length(p_p256dh) > 200 OR pg_catalog.char_length(p_auth_secret) > 200 THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'the push subscription is incomplete', NULL, NULL);
+  END IF;
+  -- PUSH RULE point 9 (0394): only a real push service's address (the table refuses it too)
+  IF NOT public.fn_push_address_ok(p_endpoint) THEN
+    PERFORM public.fn_raise('PUSH_UNSUPPORTED', 'this address is not one of a known push service', NULL, NULL);
   END IF;
   SELECT is_active, is_deleted INTO s FROM public.staff WHERE id_business = v_biz AND id = p_id_staff;
   IF NOT FOUND OR s.is_deleted THEN PERFORM public.fn_raise('NOT_FOUND', 'no such staff member', 'staff', p_id_staff); END IF;

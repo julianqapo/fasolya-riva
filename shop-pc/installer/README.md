@@ -221,6 +221,9 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it wi
   tablet still works; the same on the Linux mini-PC.
 - The clock was not tried on a real PC: set its date to 2020, restart it, and see that it corrects itself within minutes.
 - Until the owner has a code-signing certificate, Windows shows "unknown publisher" for Setup.exe.
+- Setup.exe's logo (its icon, its pages, the desktop shortcut; owner, 2026-12-22) is not yet seen on a real Windows PC, in English and Arabic. A PC
+  installed before keeps the browser's icon on its shortcut until the newer Setup.exe is run on it once (its data is kept): an update
+  of the program never touches the desktop. `.github/workflows/setup.yml` builds the script on every push that changes it.
 - Stopping the service (the computer shuts down, Setup run again, uninstall) lets the program finish the tickets being
   printed, at most 30 seconds, and the launcher ends with it (`run.mjs`). On Windows the service manager's stop (WinSW's
   Ctrl+C) must reach the program for that: not tried on a real Windows PC. Stop the service "Fasolya" while a ticket prints,

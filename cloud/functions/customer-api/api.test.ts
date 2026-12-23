@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { WRITES, allowedOrigin, businessOf, codeOf, customerOf, loggableInputs, readCall, severityOf } from "./api.ts";
+import { WRITES, allowedOrigin, businessOf, codeOf, customerOf, loggableInputs, loggableMessage, readCall, severityOf } from "./api.ts";
 
 test("only a named customer write with p_ inputs is run", () => {
   assert.deepEqual(readCall({ fn: "ask_for_bill", args: { p_id_business: 4 } }), { fn: "ask_for_bill", args: { p_id_business: 4 } });
@@ -31,6 +31,24 @@ test("every write on the list is a customer function in sql/rpc, and every custo
 test("chat text, phones, addresses and push keys are never logged", () => {
   assert.deepEqual(loggableInputs({ p_id_business: 3, p_body: "hi", p_phone_number: "0750", p_street: "60 m", p_endpoint: "https://x" }),
     { p_id_business: 3, p_body: "(hidden)", p_phone_number: "(hidden)", p_street: "(hidden)", p_endpoint: "(hidden)" });
+});
+
+test("a failed call takes little room in the log, however much was sent (ERROR FLOOD RULE)", () => {
+  const order = { p_id_business: 3, p_lines: [{ id_product: 5, quantity: 2, note: "no onions" }] };
+  assert.deepEqual(loggableInputs(order), order, "a normal call is kept as it was, so it can be repeated");
+  const long = loggableInputs({ p_id_business: 3, p_lines: Array.from({ length: 1000 }, (_, n) => ({ id_product: n, quantity: 1 })) });
+  assert.equal(long.p_id_business, 3);
+  assert.match(String(long.p_lines), /^\[\{"id_product":0,.*… \(\d+ characters\)$/, "a long input keeps its beginning and its length");
+  const many = loggableInputs(Object.fromEntries(Array.from({ length: 900 }, (_, n) => [`p_x${n}`, "y".repeat(40)])));
+  assert.match(String(many["(left out)"]), /^8\d\d inputs$/);
+  for (const x of [long, many]) assert.ok(JSON.stringify(x).length < 3000, String(JSON.stringify(x).length));
+  assert.equal(loggableInputs({ p_body: "x".repeat(60_000) }).p_body, "(hidden)", "a secret stays hidden, never cut");
+  // half an emoji cannot be saved as JSON in the database: the whole row would be lost
+  const emoji = String(loggableInputs({ p_name: "😀".repeat(2000) }).p_name) + loggableMessage("😀".repeat(600)) + loggableMessage("x" + "😀".repeat(600));
+  assert.equal(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(emoji), false);
+  assert.equal(loggableMessage("not enough"), "not enough");
+  assert.equal(loggableMessage(null), "");
+  assert.ok(loggableMessage("z".repeat(60_000)).length < 540);
 });
 
 test("severity, code, business and customer read for the log", () => {

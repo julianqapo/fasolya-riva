@@ -8,7 +8,9 @@
 ;     database passwords);
 ;   - runs the first-run setup (first-run.ts: PostgreSQL as its own service, the database, the program as the service
 ;     "Fasolya", the firewall rule), then opens the setup page, http://localhost:3400/setup/;
-;   - can be run again to repair: the data and the passwords are kept.
+;   - can be run again to repair: the data and the passwords are kept;
+;   - has Fasolya's logo on Setup.exe, its pages, the desktop shortcut and in Windows' list of apps (owner, 2026-12-22; windows/, made by
+;     shared/ui/brand/make.py). Why: a file and a shortcut with a stranger's icon look like the wrong program.
 ; The uninstaller removes the program and its services; the business's data stays unless the person asks to delete it
 ; (changes that never reached the cloud would be lost).
 Unicode true
@@ -35,12 +37,25 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "Fasolya"
 !define SETUP_PAGE "http://localhost:3400/setup/"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Fasolya"
 
+!define MUI_ICON "windows\fasolya.ico"
+!define MUI_UNICON "windows\fasolya.ico"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "windows\header.bmp"
+!define MUI_HEADERIMAGE_BITMAP_RTL "windows\header-rtl.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "windows\side.bmp"
+!define MUI_WELCOMEPAGE_TITLE "$(WelcomeTitle)"
+!define MUI_WELCOMEPAGE_TEXT "$(WelcomeText)"
+!define MUI_FINISHPAGE_TITLE "$(FinishTitle)"
+!define MUI_FINISHPAGE_TEXT "$(FinishText)"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION OpenSetupPage
 !define MUI_FINISHPAGE_RUN_TEXT "$(OpenSetup)"
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW KeepWelcomeLogo
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW KeepFinishLogo
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -48,6 +63,14 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "Fasolya"
 !insertmacro MUI_LANGUAGE "English"
 
 ; the installer's own words, in Arabic (the app's default) and English
+LangString WelcomeTitle ${LANG_ENGLISH} "Install Fasolya on this PC"
+LangString WelcomeTitle ${LANG_ARABIC} "تثبيت فاصوليا على هذا الحاسوب"
+LangString WelcomeText ${LANG_ENGLISH} "This makes this computer your shop PC. Your tablets work through it, and your tickets print from it.$\r$\n$\r$\nIt takes a few minutes. Keep this PC on until it is done."
+LangString WelcomeText ${LANG_ARABIC} "يصبح هذا الحاسوب حاسوب محلك. تعمل أجهزتك اللوحية من خلاله، وتُطبع تذاكرك منه.$\r$\n$\r$\nيستغرق ذلك بضع دقائق. أبقِ الحاسوب يعمل حتى ينتهي."
+LangString FinishTitle ${LANG_ENGLISH} "Fasolya is installed"
+LangString FinishTitle ${LANG_ARABIC} "تم تثبيت فاصوليا"
+LangString FinishText ${LANG_ENGLISH} "Next, connect this PC to your business. You can open this page any time from the Fasolya icon on the desktop."
+LangString FinishText ${LANG_ARABIC} "الآن اربط هذا الحاسوب بعملك. يمكنك فتح هذه الصفحة في أي وقت من أيقونة فاصوليا على سطح المكتب."
 LangString Need64 ${LANG_ENGLISH} "Fasolya needs 64-bit Windows 10 or 11."
 LangString Need64 ${LANG_ARABIC} "يحتاج فاصوليا إلى ويندوز 10 أو 11 بنظام 64 بت."
 LangString TooWeak ${LANG_ENGLISH} "This PC is too weak:$\r$\n$0$\r$\nA shop PC needs 4 GB of memory and 64 GB on an SSD. Orders may be slow at the busiest hour.$\r$\n$\r$\nInstall anyway?"
@@ -68,6 +91,17 @@ LangString OpenSetup ${LANG_ENGLISH} "Open the setup page to connect this PC to 
 LangString OpenSetup ${LANG_ARABIC} "افتح صفحة الإعداد لربط هذا الحاسوب بعملك"
 LangString DeleteData ${LANG_ENGLISH} "Also delete this PC's data (its copy of the business, its passwords and photos)?$\r$\n$\r$\nChanges that never reached the cloud are lost for good."
 LangString DeleteData ${LANG_ARABIC} "هل تحذف أيضاً بيانات هذا الحاسوب (نسخته من العمل وكلمات المرور والصور)؟$\r$\n$\r$\nالتغييرات التي لم تصل إلى السحابة تضيع نهائياً."
+
+; in Arabic Windows draws a window's contents as in a mirror, pictures too: the logo's F would face the wrong way. Each picture is told
+; to draw as it is (its extended style without "right to left"); in English nothing changes
+Function KeepWelcomeLogo
+  System::Call "user32::SetWindowLong(p $mui.WelcomePage.Image, i -20, i 0)"
+  GetDlgItem $R0 $HWNDPARENT 1046
+  System::Call "user32::SetWindowLong(p R0, i -20, i 0)"
+FunctionEnd
+Function KeepFinishLogo
+  System::Call "user32::SetWindowLong(p $mui.FinishPage.Image, i -20, i 0)"
+FunctionEnd
 
 Function .onInit
   SetShellVarContext all
@@ -130,6 +164,7 @@ Section "Fasolya"
   nsExec::Exec 'net stop FasolyaPostgreSQL'
   SetOutPath "$INSTDIR"
   File /r /x version /x vc_redist.x64.exe "${STAGE}\*.*"
+  File "windows\fasolya.ico"
   ; the data folder: SYSTEM and administrators only (its config.env holds the database passwords)
   CreateDirectory "${DATA}\versions\${VERSION}"
   CreateDirectory "${DATA}\logs"
@@ -145,14 +180,19 @@ Section "Fasolya"
   ${EndIf}
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKLM "${UNINSTALL_KEY}" "DisplayName" "Fasolya shop PC"
+  WriteRegStr HKLM "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\fasolya.ico"
   WriteRegStr HKLM "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKLM "${UNINSTALL_KEY}" "Publisher" "Fasolya"
   WriteRegStr HKLM "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKLM "${UNINSTALL_KEY}" "URLInfoAbout" "https://fasolya.com"
   WriteRegDWORD HKLM "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKLM "${UNINSTALL_KEY}" "NoRepair" 1
-  ; the setup page, one click from the desktop
+  ; the setup page, one click from the desktop, with Fasolya's logo; without an icon of its own Windows shows the browser's
   WriteINIStr "$DESKTOP\Fasolya shop PC.url" "InternetShortcut" "URL" "${SETUP_PAGE}"
+  WriteINIStr "$DESKTOP\Fasolya shop PC.url" "InternetShortcut" "IconFile" "$INSTDIR\fasolya.ico"
+  WriteINIStr "$DESKTOP\Fasolya shop PC.url" "InternetShortcut" "IconIndex" "0"
+  ; a PC that had the old shortcut keeps its picture in memory: Windows is told that icons changed (SHCNE_ASSOCCHANGED)
+  System::Call "shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)"
 SectionEnd
 
 Function OpenSetupPage
