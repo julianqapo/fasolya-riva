@@ -543,7 +543,9 @@ database and checks that a new, an emptied and a print-only PC's errors reach th
 
 1. **The rest of the cloud's parts in hybrid.**
    - The functions in `CLOUD_ONLY_FUNCTIONS` (owner actions done from the cloud: approving a PC, closing the business,
-     switching mode, the business location, sign-up): they answer CLOUD_ONLY here on purpose.
+     switching mode, the business location, sign-up): they answer CLOUD_ONLY here on purpose. So do the admin app's two
+     push functions (`admin_save_push_subscription`, `admin_remove_push_subscription`), listed because they are written in
+     the same file as the staff app's push calls (`shared/services/supabase/push.ts`); no staff screen calls them.
 
    (Online orders: built 2026-11-30; product photos, push on the tablets, "Ask for the bill" and the cancelled-after-
    approval cards: built 2026-12-01, above.)

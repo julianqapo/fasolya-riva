@@ -7,8 +7,11 @@
 /** Functions the staff app calls that exist only on the cloud (sql/INDEX.md: WHERE EACH TABLE EXISTS). Refused here with
  *  CLOUD_ONLY until the server passes them on to the cloud (Build order step 8, the cloud relay).
  *  shortcut: refused, not relayed; the business location, sign-up and closing the business
- *  then fail on the shop PC address until the relay is built. */
+ *  then fail on the shop PC address until the relay is built.
+ *  The two admin_ ones are the admin app's own (ADMIN TABLE RULE): the staff app never calls them, but they are written in
+ *  push.ts, the file its own push calls are in, so they are named here and refused like the rest. */
 export const CLOUD_ONLY_FUNCTIONS: readonly string[] = [
+  "admin_remove_push_subscription", "admin_save_push_subscription",
   "approve_local_server", "cancel_move_to_cloud", "close_business", "get_local_server_status", "get_payment_gateways", "go_back_to_cloud", "reject_local_server",
   "request_mode_switch", "request_owner_pos_password", "register_business", "set_business_location", "set_payment_gateway_enabled", "set_search_listing",
 ];
