@@ -168,7 +168,7 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         if (!i.getBooleanExtra(ORDERS, false)) return;
-        if (shop != null && !onStart()) web.loadUrl("https://" + LinkName.host(shop) + ORDERS_PAGE); else toOrders = true;
+        if (shop != null && !atStart()) web.loadUrl("https://" + LinkName.host(shop) + ORDERS_PAGE); else toOrders = true;
     }
 
     private void closeShop() {
@@ -209,13 +209,13 @@ public final class MainActivity extends Activity {
         }
         web.loadUrl(START + "?state=" + state + (name == null ? "" : "&name=" + name));
     }
-    private boolean onStart() { String at = web.getUrl(); return at != null && at.startsWith(START); }
+    private boolean atStart() { String at = web.getUrl(); return at != null && at.startsWith(START); }
 
     /** fasolya-app://… — the first screen's buttons; from the shop's own page only "shop" (choose another shop) is heard. */
     private void command(Uri u) {
         String what = u.getHost();
         if ("shop".equals(what)) { String name = kept.getString("name", null); look++; closeShop(); start("ask", name); return; }
-        if (!onStart() || what == null) return;
+        if (!atStart() || what == null) return;
         switch (what) {
             case "open": {
                 String name = LinkName.of(u.getQueryParameter("name"));
@@ -440,7 +440,7 @@ public final class MainActivity extends Activity {
     }
 
     /** Back: the page before; on the first one the app steps aside, it does not end. */
-    private void back() { if (web.canGoBack() && !onStart()) web.goBack(); else moveTaskToBack(true); }
+    private void back() { if (web.canGoBack() && !atStart()) web.goBack(); else moveTaskToBack(true); }
     @SuppressWarnings("deprecation")   // Android 12 and older
     @Override public void onBackPressed() { back(); }
 
