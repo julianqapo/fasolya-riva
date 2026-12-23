@@ -13,8 +13,8 @@ SELECT atk.allowed(atk.owner(901), $$SELECT public.update_staff(5004, 'suspended
 SELECT atk.allowed(atk.owner(901), $$SELECT public.set_owner_pos_login('boss', 'Boss#2026')$$, 'S00 setup: the owner''s POS login');
 
 -- S01: only the login servers' role may call the check, and nobody reads or writes the wrong tries
-SELECT ok(has_function_privilege('fasolya_login', 'public.check_staff_password(text, text, text, inet)', 'EXECUTE'), 'S01 fasolya_login may check a login');
-SELECT ok(NOT has_function_privilege(r, 'public.check_staff_password(text, text, text, inet)', 'EXECUTE'), 'S01 ' || r || ' may not check a login (it could send any address)')
+SELECT ok(has_function_privilege('fasolya_login', 'public.check_staff_password(text, text, text, inet, text)', 'EXECUTE'), 'S01 fasolya_login may check a login');
+SELECT ok(NOT has_function_privilege(r, 'public.check_staff_password(text, text, text, inet, text)', 'EXECUTE'), 'S01 ' || r || ' may not check a login (it could send any address)')
   FROM unnest(ARRAY['authenticated', 'anon', 'fasolya_local_server']) r WHERE EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r);
 SELECT is(atk.run(atk.staff(901, 5003), $$SELECT public.check_staff_password('atk-rest', 'waiter', 'x', '1.2.3.4')$$), '42501', 'S01 a staff login calls the check');
 SELECT is(atk.run(atk.anon(), $$SELECT public.check_staff_password('atk-rest', 'waiter', 'x', '1.2.3.4')$$), '42501', 'S01 anon calls the check');

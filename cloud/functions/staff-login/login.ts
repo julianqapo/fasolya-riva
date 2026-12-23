@@ -3,7 +3,9 @@
 // RULE, LOGIN TRY LIMIT RULE in sql/RULES.md and the design notes). Plain TypeScript with Web Crypto only, so the
 // same code runs in the Edge Function and in the tests.
 
-export type LoginInput = { slug: string; username: string; password: string };
+/** device: the random name the tablet's browser keeps for itself (LOGIN TRY LIMIT RULE point 7), or null. Only a shop PC
+ *  uses it; the cloud's signing function does not pass it on, and keeps nothing of it. */
+export type LoginInput = { slug: string; username: string; password: string; device: string | null };
 
 /** What the person typed, checked for shape only (the database checks everything else). Sizes are capped so a
  *  huge request costs nothing: a password over 72 bytes is refused, as bcrypt ignores the rest (STAFF PASSWORD RULE). */
@@ -15,7 +17,9 @@ export function readInput(body: unknown): LoginInput | null {
   const password = typeof b.password === "string" ? b.password : "";
   if (!slug || slug.length > 40 || !username || username.length > 64 || !password) return null;
   if (new TextEncoder().encode(password).length > 72) return null;
-  return { slug, username, password };
+  // what is not such a name counts as none: a login never fails for it
+  const device = typeof b.device === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(b.device) ? b.device : null;
+  return { slug, username, password, device };
 }
 
 /** The device's address as the hosting proxy saw it, never a header the browser chose (LOGIN TRY LIMIT RULE point 6):

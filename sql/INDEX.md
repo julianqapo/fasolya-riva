@@ -245,7 +245,7 @@ says which ones it uses.
 - [system_error_log](tables/system_error_log.sql) — the developer's error log (no login can read it)
 - [daily_job_run](tables/daily_job_run.sql) — the last day the nightly check ran for a business on this server
 - [request_key](tables/request_key.sql) — the random key of each saved tap, so "Try again" never saves twice
-- [login_attempt](tables/login_attempt.sql) — one row per wrong POS login (address, link name, username, time), to block a guessing address only; on a shop PC also the last right login of each address (succeeded, 0397)
+- [login_attempt](tables/login_attempt.sql) — one row per wrong POS login (address, link name, username, time), to block a guessing address only; on a shop PC also the last right login of each tablet (succeeded, 0397; device, the fingerprint of the tablet's own name, 0400)
 
 ### Cloud only
 
@@ -533,7 +533,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [cleanup_request_keys](rpc/cleanup_request_keys.sql) — deletes request keys older than 2 days
 - [cleanup_login_attempts](rpc/cleanup_login_attempts.sql) — deletes wrong-login rows older than 24 hours, and a shop PC's right logins older than 7 days (LOGIN TRY LIMIT RULE)
 - [note_passkey_signup](rpc/note_passkey_signup.sql) — (cloud) counts one Face ID sign-up by address and refuses the 31st in an hour (SIGNUP_LIMIT); called by the customer-signup cloud function (PASSKEY SIGN-UP RULE)
-- [check_staff_password](rpc/check_staff_password.sql) — the one staff and owner POS login check, called by the login servers as fasolya_login; blocks a guessing address, never the person elsewhere; on a shop PC slows a username guessed from many addresses (LOGIN TRY LIMIT RULE, point 7: 0397)
+- [check_staff_password](rpc/check_staff_password.sql) — the one staff and owner POS login check, called by the login servers as fasolya_login; blocks a guessing address, never the person elsewhere; on a shop PC slows a username guessed from many addresses, except on a tablet that person uses, known by its address or its own name (LOGIN TRY LIMIT RULE, point 7: 0397, 0400)
 - [fn_check_password](rpc/fn_check_password.sql) — refuses a weak new password: 8+ characters, a letter in any language, a number, a special character (STAFF PASSWORD RULE)
 - [fn_login_time](rpc/fn_login_time.sql) — the time a logout is dated with: now(), on the shop PC the time its program gives, corrected by the cloud's (STAFF TOKEN RULE)
 - [fn_staff_token_stale](rpc/fn_staff_token_stale.sql) — a POS token from before the last login change, or without a 12-hour lifetime, is refused (STAFF TOKEN RULE)
@@ -1192,3 +1192,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0397_login_guessing_on_the_shop_network](migrations/0397_login_guessing_on_the_shop_network.sql) — both: on a shop PC a username guessed 20 times in 15 minutes gets one try a minute except on a tablet that same person logged in on in the last 7 days (LOGIN_SLOWED, LOGIN TRY LIMIT RULE point 7); login_attempt.succeeded
 - [0398_dns_call_count_fields](migrations/0398_dns_call_count_fields.sql) — both: business_sync.dns_calls and dns_calls_since, how many times the active shop PC asked for its DNS records this hour (at most 60: DNS CALL LIMIT RULE)
 - [0399_dns_call_limit](migrations/0399_dns_call_limit.sql) — cloud: server_dns_name counts each call and refuses the 61st of one shop PC within an hour (DNS_LIMIT)
+- [0400_login_knows_the_tablet](migrations/0400_login_knows_the_tablet.sql) — both: check_staff_password takes the tablet's own name (p_device, optional) and a shop PC keeps its fingerprint with a right login (login_attempt.device), so a tablet the router gave a new address is not slowed while its username is guessed (LOGIN TRY LIMIT RULE point 7)

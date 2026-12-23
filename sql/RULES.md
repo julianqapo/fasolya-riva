@@ -2586,7 +2586,8 @@ RULE) calls it as the role fasolya_login with what the person typed and the addr
 on success it signs the person's token. fasolya_login may call nothing else and read no table;
 the login servers' own database logins are made members of it at setup (their passwords are never in a migration).
   1. Every wrong try is saved in login_attempt: the address, the link name and the username typed (lowercased), and the
-     time. Never the password, right or wrong. (A right login is kept only on a shop PC, without the password: point 7.)
+     time. Never the password, right or wrong. (A right login is kept only on a shop PC, without the password, with the
+     fingerprint of the tablet's own name: point 7.)
   2. An address with 5 wrong tries for the same link name + username in the last 15 minutes is refused for that login
      (LOGIN_BLOCKED, with the time it may try again), even with the right password. An address with 20 wrong tries
      in the last 15 minutes, for any usernames and businesses, is refused for every login. Tries while blocked are not
@@ -2608,6 +2609,13 @@ the login servers' own database logins are made members of it at setup (their pa
      (LOGIN_SLOWED, with the time to try again), even with the right password, except on a tablet that same username logged
      in on in the last 7 days: there only points 2 to 4 hold. For that a right login is kept in login_attempt (succeeded)
      for 7 days on the shop PC; the cloud keeps none.
+     The tablet is known by its address or by its own name (review, 2026-12-22, 0400): the staff app's browser makes a
+     random name for itself once, keeps it on the device and sends it with every staff login (p_device;
+     shared/services/device-name.ts); the shop PC keeps only its fingerprint (login_attempt.device, SHA-256) with the
+     right login. The name opens nothing: the password is checked as always, and points 2 to 4 hold on that tablet.
+     Why: the router changes addresses. Example: somebody guesses "omar" and takes each minute's try; after a power cut
+     the router gives every tablet a new address, none is known by its address any more, and Omar could not log in
+     anywhere for as long as the guessing ran. Now his tablet says its name and logs in at once.
      Why: on a local network anyone takes a new address after every 5 tries, so points 1 to 3 alone let through about
      120,000 guesses a day against one username; now about 2,000. Example: a customer who knows Riva's Wi-Fi password
      guesses "omar" from a new address every few seconds; after 20 he gets one try a minute, while Omar logs in on the
@@ -2617,8 +2625,10 @@ the login servers' own database logins are made members of it at setup (their pa
      Why not on the cloud: an internet address is not changed at will, and staff phones there change theirs all day, so
      anyone on the internet could slow a whole restaurant's logins down.
      Limits: while somebody guesses, the person may have to wait, longer than a minute if the guesser takes each minute's
-     try, on a tablet they have not used in 7 days or one the router gave a new address; and someone who takes the
-     address of a switched-off tablet gets that tablet's own 5 tries in 15 minutes.
+     try, on a tablet they have not used in 7 days, or one that got a new address and whose browser keeps no name (private
+     mode, or its site data was cleared); someone who takes the address of a switched-off tablet gets that tablet's own 5
+     tries in 15 minutes; and someone who reads a tablet's name out of its browser is not slowed for that username (the
+     name never crosses the Wi-Fi readable, except on the plain emergency page, where the password crosses too).
   Why: a short password with no try limit can be guessed from the internet in minutes. Example: Omar sees Riva's link
   name in her customer link, guesses her username "riva", and tries all 10,000 four-digit PINs on
   restaurant.fasolya.com; with the owner's POS login he adds himself as staff with every permission. Now his address

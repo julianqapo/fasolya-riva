@@ -5,7 +5,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import pg from "pg";
 import { DatabaseAway, openDatabase, type Database } from "../database/db.ts";
 import { logProgramError } from "../cloud/errorlog.ts";
@@ -100,6 +100,26 @@ test("login: the right password; a wrong one, another business's link name and a
     [await post("/functions/v1/staff-login", { slug: "riva" }), "INVALID_VALUE"]] as const) {
     assert.equal((await r.json()).code, code);
   }
+});
+
+// the tablet's own name reaches the login check (LOGIN TRY LIMIT RULE point 7, 0400), so the PC knows the tablet at any address.
+// Before: only the address was kept, and a tablet the router gave a new one was slowed while somebody guessed its username
+test("a login with the tablet's name: its fingerprint is kept with the right login; what is no name changes nothing", { skip }, async () => {
+  // the dev database keeps earlier runs' logins, so only this run's own name and the nameless rows' number are checked
+  const name = `tablet-${randomUUID()}`, print = createHash("sha256").update(name).digest("hex");
+  const kept = async () => (await admin.query("SELECT device FROM public.login_attempt WHERE organization_slug = 'riva' AND username = 'waiter' AND succeeded")).rows.map((r) => r.device as string | null);
+  const login = (device: unknown, password = "Waiter#2026") => post("/functions/v1/staff-login", { slug: "riva", username: "waiter", password, device });
+  assert.equal((await login(name)).status, 200);
+  assert.equal((await login(name)).status, 200, "and again");
+  assert.equal((await kept()).filter((d) => d === print).length, 1, "the fingerprint, once per tablet");
+  assert.ok(!(await kept()).includes(name), "never the name");
+  assert.equal((await login(name, "wrong#Pass1")).status, 401, "the name opens nothing");
+  assert.equal((await login("short")).status, 200);
+  const nameless = (await kept()).filter((d) => d === null).length;
+  for (const odd of [5, null, { a: 1 }, "x".repeat(65), undefined])
+    assert.equal((await login(odd)).status, 200, JSON.stringify(odd));
+  assert.equal((await kept()).filter((d) => d === null).length, nameless, "what is no name is kept as no name, one row for this address");
+  assert.equal((await kept()).filter((d) => d === print).length, 1, "and the named tablet stays known");
 });
 
 // the staff app on this PC's own address sends no link name (owner, 2026-12-05): this PC serves one business and uses its own.

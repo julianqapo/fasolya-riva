@@ -87,7 +87,9 @@ WRONG_LOGIN (the same for a wrong link name, username or password; on a shop PC 
 `error.WRONG_LOGIN_PC`, since it shows no link name), LOGIN_BLOCKED ("try again in N min", from the
 database's time), LOGIN_SLOWED (on a shop PC only: this username was guessed 20 times in 15 minutes, so a device this
 person has not logged in on in the last 7 days gets one try a minute, and the message says to wait a minute or use a tablet in daily use; LOGIN TRY LIMIT RULE
-point 7, 0397), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE (the function is not set up or failed),
+point 7, 0397. The shop PC knows a device by its address or by the name its browser keeps for itself and sends with the login,
+`shared/services/device-name.ts`, 0400. Why: the router changes addresses; after a power cut every tablet had a new one
+and none was known), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE (the function is not set up or failed),
 STAFF_FIELDS_REQUIRED (checked before sending; on a shop PC `error.STAFF_FIELDS_REQUIRED_PC`, without the link name), OFFLINE, TIMEOUT.
 
 ## The owner's two steps

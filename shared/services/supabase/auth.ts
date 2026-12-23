@@ -12,6 +12,7 @@ import type { StaffToken } from "./staff-token.ts";
 import { keepEmailLanguage, sendEmailCode, verifyEmailCode } from "./email-code.ts";
 import { deviceLogin, leaveDevice } from "./device-login.ts";
 import { checkSignIn } from "../sign-in.ts";
+import { deviceName } from "../device-name.ts";
 
 /** The claims inside a login (a JWT's middle part). */
 export function claimsOf(jwt: string | null | undefined): Record<string, unknown> | null {
@@ -108,7 +109,8 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
       try {
         res = await withTimeout(fetch(`${functionsUrl}/staff-login`, {
           method: "POST", headers: { "Content-Type": "application/json", apikey: publishableKey },
-          body: JSON.stringify({ slug, username, password }),
+          // device: this tablet's own name, so a shop PC knows it at any address (device-name.ts)
+          body: JSON.stringify({ slug, username, password, device: deviceName() ?? undefined }),
         }));
       } catch (e) {
         throw e instanceof DbError ? e : new DbError("OFFLINE");

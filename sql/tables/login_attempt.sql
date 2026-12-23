@@ -5,6 +5,7 @@
 -- -username
 -- -failed_at
 -- -succeeded
+-- -device
 --
 -- EXISTS ON:     both, not synced
 -- PURPOSE:       One row per WRONG staff or owner POS login on this server: the address it came from, the link
@@ -25,6 +26,12 @@
 --   succeeded          (boolean, default false, 0397) true = a RIGHT login on the shop's network: this person uses this tablet,
 --                      so it is never slowed down when somebody guesses their username (LOGIN TRY LIMIT RULE point 7). One row per address +
 --                      username, the last one. Never written on the cloud, which keeps no address of a right login.
+--   device             (text, nullable, 0400) only on a right login (succeeded): the fingerprint (SHA-256, 64 hex characters)
+--                      of the random name the tablet's browser made for itself and sends with each login (p_device), never
+--                      the name. The tablet is then known at any address. Why: the router changes addresses. Example: after
+--                      a power cut every tablet got a new one, none was known, and a person whose username was being
+--                      guessed could not log in anywhere. One row per tablet + username, the last one. Empty when the
+--                      browser sent no name (it could keep none).
 -- TRIGGERS:      none
 -- FUNCTIONS:     rpc/check_staff_password.sql (reads, inserts a wrong try, deletes the pair's rows after a correct
 --                login), rpc/cleanup_login_attempts.sql (deletes wrong tries older than 24 hours, right logins
@@ -41,6 +48,8 @@
 --   INDEX (ip, failed_at): the two counts of every login read only this address's last 15 minutes.
 --   INDEX (failed_at): the nightly cleanup.
 --   INDEX (organization_slug, username, failed_at): a username's wrong tries from every address (point 7, 0397).
+--   CHECK device only on a right login, and only a fingerprint (login_attempt_device_check, 0400). Why: a tablet's name
+--     itself could be shown again by whoever reads the table; its fingerprint cannot.
 --   RLS on, no policy, no grant: no login reads or writes it.
 
 CREATE TABLE public.login_attempt (
@@ -50,7 +59,9 @@ CREATE TABLE public.login_attempt (
   username          varchar(50) NOT NULL,
   failed_at         timestamptz NOT NULL DEFAULT pg_catalog.now(),
   succeeded         boolean     NOT NULL DEFAULT false,   -- added by 0397 (LOGIN TRY LIMIT RULE point 7)
-  CONSTRAINT login_attempt_pkey PRIMARY KEY (id)
+  device            text        NULL,                     -- added by 0400: the tablet's own name, as its fingerprint
+  CONSTRAINT login_attempt_pkey PRIMARY KEY (id),
+  CONSTRAINT login_attempt_device_check CHECK (device IS NULL OR (succeeded AND device ~ '^[0-9a-f]{64}$'))
 );
 
 CREATE INDEX login_attempt_ip_idx ON public.login_attempt (ip, failed_at);

@@ -261,7 +261,8 @@ export function createHandler(deps: Deps) {
     if (input.slug !== me.slug) { json(res, 401, { code: "WRONG_LOGIN", retry_after: null }); return; }
     const address = tabletAddress(req);
     const answer = await deps.db.asLogin("fasolya_login", {}, async (query) =>
-      (await query("SELECT public.check_staff_password($1, $2, $3, $4::inet) AS r", [input.slug, input.username, input.password, address])).rows[0].r) as
+      // input.device: the tablet's own name, so a tablet the router gave a new address is still known (LOGIN TRY LIMIT RULE point 7)
+      (await query("SELECT public.check_staff_password($1, $2, $3, $4::inet, $5) AS r", [input.slug, input.username, input.password, address, input.device])).rows[0].r) as
       { ok: boolean; id_business?: number; id_staff?: number; is_admin?: boolean; code?: string; retry_after?: string };
     if (!answer.ok) { json(res, 401, { code: answer.code ?? "WRONG_LOGIN", retry_after: answer.retry_after ?? null }); return; }
     const claims = { ...claimsFor(Number(answer.id_business), Number(answer.id_staff), now(), randomUUID()), ...(deps.door ? { door: "emergency" } : {}) };

@@ -26,7 +26,11 @@ What it is for: who is using the staff app on this device.
   of its own yet, 0393), NO_PERMISSION, LOGIN_UNAVAILABLE.
 - `signInStaff(slug, username, password)` — staff and the owner's POS login, through the signing function
   (`cloud/functions/staff-login`). On a shop PC's own address the login page passes an empty `slug`: the PC uses its own
-  (owner, 2026-12-05; docs/staff/login/README.md). Its 12-hour login is kept on the device (`supabase/staff-token.ts`, tested) and
+  (owner, 2026-12-05; docs/staff/login/README.md). It also sends `device`, the random name this browser made for itself once
+  and keeps (`device-name.ts`, tested; made with `crypto.getRandomValues`, so also on the plain emergency page): a shop PC knows
+  the tablet by it at any address and does not slow it while its username is guessed (LOGIN TRY LIMIT RULE point 7, 0400); the
+  cloud takes no notice of it, and a browser that keeps nothing sends none. Why: the router changes addresses. Example: after
+  a power cut every tablet had a new one, and Omar, whose username was being guessed, could log in nowhere. Its 12-hour login is kept on the device (`supabase/staff-token.ts`, tested) and
   sent with every read and write; when it ends the device is signed out by itself. The 12 hours are counted on the device's own
   clock from the moment it logs in, never on the shop PC's (LOCAL CLOCK RULE). Why: a PC that woke up in 2020 gave logins that had
   "ended" 6 years ago, and no tablet could log in. Answers: WRONG_LOGIN,

@@ -7,7 +7,12 @@ import { allowedOrigin, claimsFor, clientAddress, readInput, readServerSecret, r
 const h = (o: Record<string, string>) => ({ get: (n: string) => o[n.toLowerCase()] ?? null });
 
 test("what was typed: trimmed, lower-cased link name and username, the password as typed", () => {
-  assert.deepEqual(readInput({ slug: " Riva ", username: "Sara", password: "Pa ss#1x" }), { slug: "riva", username: "sara", password: "Pa ss#1x" });
+  assert.deepEqual(readInput({ slug: " Riva ", username: "Sara", password: "Pa ss#1x" }), { slug: "riva", username: "sara", password: "Pa ss#1x", device: null });
+  // the tablet's own name (LOGIN TRY LIMIT RULE point 7): passed on as it is, and what is not a name counts as none, never a refusal
+  const login = { slug: "riva", username: "sara", password: "Pa ss#1x" };
+  assert.equal(readInput({ ...login, device: "3f2a9c1e-7b4d-4e8a-9c0b-5d6e7f8a9b0c" })?.device, "3f2a9c1e-7b4d-4e8a-9c0b-5d6e7f8a9b0c");
+  for (const odd of ["short", "x".repeat(65), "has spaces in the name!", "", 5, null, { a: 1 }, ["3f2a9c1e-7b4d-4e8a-9c0b-5d6e7f8a9b0c"]])
+    assert.equal(readInput({ ...login, device: odd })?.device, null, JSON.stringify(odd));
   for (const bad of [null, "x", {}, { slug: "riva", username: "sara" }, { slug: "riva", username: "", password: "x" },
     { slug: "r".repeat(41), username: "s", password: "x" }, { slug: "riva", username: "s", password: "x".repeat(73) }])
     assert.equal(readInput(bad), null, JSON.stringify(bad));
