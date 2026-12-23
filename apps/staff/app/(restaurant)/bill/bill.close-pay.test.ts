@@ -31,3 +31,20 @@ test("only a payment that covers part of what is left is still refused with SAVE
   assert.match(close, /handedBase < still\) return setProblem\("SAVE_PAYMENT_FIRST"\)/);
   assert.doesNotMatch(close, /payAuto\)\) return setProblem\("SAVE_PAYMENT_FIRST"\)/, "the old refusal of every typed payment");
 });
+
+// 2026-12-23: Save payment in the Close window read the bill back inside the try that saved the payment, after its key was
+// forgotten. Example: reservation_transaction.amount 20,000 is saved, the read back times out, the window says "no answer"
+// with 20,000 still typed and nothing frozen; the next tap saves it again with a new key: reservation.paid 40,000 for 20,000
+// handed over. Close bill had its own catch; the read back now never fails, for every caller.
+test("after a saved payment, a bill that cannot be read back empties the typed amount: it is never sent again with a new key", () => {
+  const from = src.indexOf("const payFormAgain = async");
+  const again = src.slice(from, src.indexOf("const savePayment = useCallback", from));
+  const read = again.indexOf("await withTimeout(db.bills.bill(id))"), caught = again.indexOf("} catch {");
+  assert.ok(again.indexOf("try {") > 0 && again.indexOf("try {") < read && read < caught, "the read back is inside its own try");
+  assert.match(again.slice(caught), /setPayAuto\(false\); setPay\(\(f\) => \(\{ \.\.\.f, amount: "" \}\)\)/, "no answer: the amount is emptied");
+  assert.doesNotMatch(again.slice(caught), /throw/, "it never fails");
+  // every caller comes after the payment was saved and its key forgotten
+  const calls = [...src.matchAll(/await payFormAgain\(bill\.id\)/g)];
+  assert.equal(calls.length, 2, "Save payment in the Close window, and the payment Close bill saves first");
+  for (const c of calls) assert.match(src.slice(c.index - 700, c.index), /keys\.current\.delete\("pay"\)/);
+});

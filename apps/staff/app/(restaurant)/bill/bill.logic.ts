@@ -436,13 +436,22 @@ export function useBill(t: T, language: string) {
     return { amount: payAmount, idCurrency: pay.idCurrency, method: pay.method, change, changeIdCurrency: changeCur?.id ?? base.id, keepChange,
       payFor: due > 0 && (keepChange || due < left) ? due : undefined };
   };
-  // closing, after a payment was saved: the window stays for the next part; the form starts again on what is left now
+  // closing, after a payment was saved: the window stays for the next part; the form starts again on what is left now.
+  // It never fails: the payment is saved and its key forgotten, so when the bill cannot be read back now (no answer), the
+  // typed amount is emptied, never left to be sent again with a new key. Why here and not in each caller: Save payment had no
+  // such catch. Example: reservation_transaction.amount 20,000 saved, the read back timed out, the window said "no answer"
+  // with 20,000 still typed, and the next tap saved it again: reservation.paid 40,000 for 20,000 handed over.
   const payFormAgain = async (id: number) => {
-    const next = await withTimeout(db.bills.bill(id));
-    setBill(next);
-    const l = Math.max(0, roundMoney(leftToPay(next) - debtAmount - writeOffAmount));
-    setPay((f) => ({ ...f, idCurrency: next.base.id, amount: l ? amountText(l) : "" })); setPayAuto(true);
-    setExtraWay(null); setBack("");
+    try {
+      const next = await withTimeout(db.bills.bill(id));
+      setBill(next);
+      const l = Math.max(0, roundMoney(leftToPay(next) - debtAmount - writeOffAmount));
+      setPay((f) => ({ ...f, idCurrency: next.base.id, amount: l ? amountText(l) : "" })); setPayAuto(true);
+      setExtraWay(null); setBack("");
+    } catch {
+      setPayAuto(false); setPay((f) => ({ ...f, amount: "" }));
+      void load(true);   // asked once more, quietly; the live update brings the bill when the connection is back
+    }
   };
   const savePayment = useCallback(async () => {
     if (!bill) return;
@@ -581,7 +590,8 @@ export function useBill(t: T, language: string) {
         // counted as the earlier payment: the bill is not closed on it; the window says so and keeps what was typed
         if (again) { setProblem("SAVED_WITH_EARLIER"); await load(true); return; }
         // saved: the typed amount must never be sent again with a new key, even if the bill cannot be read back now
-        await payFormAgain(bill.id).catch(() => { setPayAuto(false); setPay((f) => ({ ...f, amount: "" })); });
+        // (payFormAgain never fails: it empties the amount then)
+        await payFormAgain(bill.id);
       }
       let settle: Settle = payInClose ? { way: "payment", ...typedPayment } : { way: "none", refundMethod, refundIdCurrency: refundCurrency ?? bill.base.id };
       if (debtAmount > 0 || writeOffAmount > 0) {

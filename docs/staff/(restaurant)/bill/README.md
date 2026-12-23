@@ -153,6 +153,11 @@ kitchen, what was paid, what is left, and closing it.
   A discount set again forgets the key of an earlier Remove whose reply was lost (as the Supplier page does). Why: removing the
   new discount answered that first result and left it on the bill. Example: 10% removed (reply lost), set again, then Remove
   said "Discount removed" while its reservation_discount row (value 10) stayed on the bill.
+- In the Close window, after a payment is saved the bill is read back for what is left; when it cannot be read back now (no
+  answer), the window keeps "Payment saved" and empties the amount typed, and the bill is read again when the connection
+  returns (2026-12-23, `bill.close-pay.test.ts`). Why: the payment is saved and its key forgotten, so what is still typed would
+  be saved again with a new key. Example: reservation_transaction.amount 20,000 saved, the read back timed out, the window
+  said "no answer" with 20,000 still typed; the next tap saved it again: reservation.paid 40,000 for 20,000 handed over.
 - After a save fails, its fields freeze (FREEZE RULE, owner, 2026-12-16; sql/RULES.md): "Try again"
   sends the exact same request with the same key, and the fields cannot be changed. A failed Send
   freezes the dishes under "Not sent yet" the same way; Clear cancels and starts fresh with a new
