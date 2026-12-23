@@ -52,7 +52,7 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
   const nicknames = async (ids: string[]) => {
     const names = new Map<string, string>();
     for (let i = 0; i < ids.length; i += PAGE) {
-      const c = await client.from("customer").select("id, nickname").in("id", ids.slice(i, i + PAGE));
+      const c = await withTimeout(Promise.resolve(client.from("customer").select("id, nickname").in("id", ids.slice(i, i + PAGE))));
       if (c.error) throw fail(c.error);
       for (const x of c.data ?? []) names.set(x.id, x.nickname ?? "");
     }
@@ -70,18 +70,20 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
     async listWaiting() {
       const [data, currency] = await Promise.all([
         allPages(async (from) => {
-          const r = await client.from("reservation_order_pending")
+          // every read gives up after 10 seconds (CLAUDE.md section 9: no endless loading); the side menu's counts call this
+          // with no timer of their own, and one read that never answered held back the Kitchen count of the same round
+          const r = await withTimeout(Promise.resolve(client.from("reservation_order_pending")
             .select("id, order_group, order_type, quantity, price_shown, note, delivery_phone, delivery_address, created_at, id_customer," +
               " id_reservation, id_reservation_gifter, is_gift_wish, id_customer_gifter, product:product!reservation_order_pending_product_fkey(name)," +
               " bill:reservation!reservation_order_pending_bill_fkey(place(number))," +
               " gifter_bill:reservation!reservation_order_pending_gifter_bill_fkey(place(number))")
             // a wish waits for staff only once someone gifted it (GIFT WISH RULE, step 4); before that it is not an order
             .eq("status", "pending").or("is_gift_wish.eq.false,id_customer_gifter.not.is.null").order("created_at").order("id")
-            .range(from, from + PAGE - 1);
+            .range(from, from + PAGE - 1)));
           if (r.error) throw fail(r.error);
           return (r.data ?? []) as unknown as Row[];
         }),
-        client.from("currency").select("code").eq("is_base", true).maybeSingle(),
+        withTimeout(Promise.resolve(client.from("currency").select("code").eq("is_base", true).maybeSingle())),
       ]);
       if (currency.error) throw fail(currency.error);
 

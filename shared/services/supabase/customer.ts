@@ -313,7 +313,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       return { photoChoice: choice, photoPath: path };
     },
     async photoUrl(path) {
-      const { data } = await client.storage.from("customer-photos").createSignedUrl(path, 3600);
+      const { data } = await withTimeout(client.storage.from("customer-photos").createSignedUrl(path, 3600));
       return data?.signedUrl ?? null;
     },
     async deleteAccount() {

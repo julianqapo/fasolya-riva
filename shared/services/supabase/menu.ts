@@ -169,14 +169,14 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
       } catch (e) {
         // the row would hold one of the 3 places with no photo behind it: take it away again (best effort; a file that
         // still arrives after a TIMEOUT stays in the bucket unseen, no row points to it)
-        await Promise.resolve(client.rpc("delete_product_image", { p_id_product_img: row.id })).catch(() => undefined);
+        await withTimeout(Promise.resolve(client.rpc("delete_product_image", { p_id_product_img: row.id }))).catch(() => undefined);
         throw e instanceof DbError ? e : new DbError("UPLOAD_FAILED", String(e));
       }
     },
     async removePhoto(id) {
       const gone = await call("delete_product_image", { p_id_product_img: id }) as unknown as { cloud_path: string };
       // shortcut: a file whose delete fails stays in the bucket unseen (no row points to it); add a nightly sweep if it grows
-      await Promise.resolve(client.storage.from("products").remove([gone.cloud_path])).catch(() => undefined);
+      await withTimeout(Promise.resolve(client.storage.from("products").remove([gone.cloud_path]))).catch(() => undefined);
     },
   };
 }

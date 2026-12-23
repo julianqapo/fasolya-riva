@@ -7,7 +7,11 @@ PC (CLAUDE.md section 5).
 - `services.tsx` — `ServicesProvider` and `useServices()`: each app's `services.container.ts` builds the services once;
   logic hooks call `useServices()`; views never do.
 - `errors.ts` — `DbError` (the database's error code, never raw text), `errorCode()`, and `withTimeout()` (10 seconds,
-  then TIMEOUT: no endless loading, CLAUDE.md section 9).
+  then TIMEOUT: no endless loading, CLAUDE.md section 9). Every request a cloud service waits for goes through it (or
+  through `supabase/rpc.ts`'s `call` and `rows`, which use it); `supabase/timeout.test.ts` reads every service and refuses
+  one awaited with no timer (2026-12-23). Why: the Online orders reads, the customer's photo link and the Menu's photo
+  clean-ups had none. Example: the tablet's Wi-Fi stalls while the side menu reads the waiting orders; the read never
+  answers, and the Kitchen count of the same round is never shown.
 - `online-orders.ts` — [Online orders](online-orders.md).
 - `menu.ts` — [Menu](menu.md): sections, products, prices, kitchen costs.
 - `auth.ts` — [Login](auth.md).
