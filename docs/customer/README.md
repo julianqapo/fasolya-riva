@@ -120,6 +120,12 @@ leave the phone, Fasolya never gets them, and the phone makes a secret key for F
 and Google's own pages that say so. Its words are in `app/i18n/`, its own "?" in `passkey-help.ts`. Why: people worry an
 app keeps their face. Example: Lana stops before Face ID; the link shows Apple's page "Face ID data doesn't leave your device".
 
+**Back from a payment page (2026-12-23, `app/shown-again.ts`):** the two pages that send the customer to a provider's page
+(the table's Pay online, Account's Pay debt) mark themselves busy before leaving. When the phone shows the page again exactly
+as it was left (Back, without paying), it is unmarked and reads its numbers again. Why: nothing unmarked it. Example: Sara at
+table 4 taps Pay mine, sees the ZainCash page and taps Back; Ask for the bill, Leave table and Pay itself did nothing until
+she closed the app. `shown-again.test.ts` refuses a page that leaves for another site without it.
+
 **The sign-in could not be read (2026-12-03, `shared/services/sign-in.ts`, shared with the staff app, `gate.tsx`):** when the cloud does not answer (no internet, a
 timeout), the app does not know whether someone is signed in, and says so: "Your sign-in could not be checked", why, and Try
 again; it also reads again by itself when the internet is back (`online.ts`, used by every page that could not load). Only an

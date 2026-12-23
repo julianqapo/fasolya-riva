@@ -34,7 +34,8 @@ heights and looked unplanned; a third card under one column left a hole beside i
   ones the customer chooses for each order, never the first saved), debts to confirm or deny (DEBT CONFIRMATION RULE) and,
   for a confirmed one still owed at a place that takes payments online, Pay (0319, sql/RULES.md: ONLINE PAYMENT GATEWAY RULE
   point 12): its window (Back to Debts) takes all of it or a part, with the way chosen when the place has more than one, and
-  "Pay with …" sends the customer to the provider's page (`payDebt`, the payment-gateway cloud function's `start_debt`). The
+  "Pay with …" sends the customer to the provider's page (`payDebt`, the payment-gateway cloud function's `start_debt`); Back
+  from it without paying finds Account working again (`shown-again.ts`, docs/customer/README.md, Back from a payment page). The
   page sends them back to `/account?window=debts&place=<business>&paid=<try>`; Account asks about the try once
   (`confirmOnline`, never trusting the way back), says paid, failed or still going through, and cleans the address. Why: a
   customer away from the place could not pay a debt. Example: Ahmed owes 25,000 IQD, taps Pay, chooses A part, types

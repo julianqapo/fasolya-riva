@@ -27,6 +27,7 @@ import { useInstall } from "@fasolya/ui/install-state";
 import { useSession } from "../session.tsx";
 import { useCustomerPush } from "../customer-push.ts";
 import { useNewContact } from "../contact.logic.ts";
+import { useShownAgain } from "../shown-again.ts";
 import { canDelete, confirmWord, emailMatches } from "./delete-confirm.ts";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "CUSTOMER_INACTIVE", "PHOTO_NOT_UPLOADED", "UPLOAD_FAILED",
@@ -115,6 +116,10 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
   useEffect(() => { setCanPasskey(auth.passkeySupported()); void loadPasskeys(); }, [auth, loadPasskeys]);
   useEffect(() => { if (win === "name" && me) { setName(me.name); setNickname(me.nickname ?? ""); } }, [win]);   // eslint-disable-line react-hooks/exhaustive-deps
   const fresh = useNewContact(win === "addresses");   // the new phone or address being typed (shared with the order: contact.logic.ts)
+
+  // Back from the provider's page without paying (Pay debt): the phone shows this page as it was left, still busy from the
+  // tap that left it (shown-again.ts). It works again, and the debts are read again
+  useShownAgain(useCallback(() => { sending.current = false; setBusy(false); void loadLists(); }, [loadLists]));
 
   /** One request at a time; a failure shows in the open window and keeps what was typed. */
   const run = useCallback(async (work: () => Promise<void>, done?: string) => {

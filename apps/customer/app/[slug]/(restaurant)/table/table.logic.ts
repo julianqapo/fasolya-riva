@@ -26,6 +26,7 @@ import { billShown } from "./table.bill.ts";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useOrder } from "../../../order.logic.ts";
 import { useWhenOnline } from "../../../online.ts";
+import { useShownAgain } from "../../../shown-again.ts";
 import { useSession } from "../../../session.tsx";
 import { addressOf, putBack, readAddress, type Tab } from "./table.address.ts";
 
@@ -193,6 +194,9 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
       setWinError(tableErrorKey(code)); sending.current = false; setBusy(false);
     }
   }, [id, pay, table, language, load]);
+  // Back from the provider's page without paying: the phone shows this page as it was left, still busy from the tap that
+  // left it (shown-again.ts). It works again, and the bill is read again: the payment just started shows as pending (0339)
+  useShownAgain(useCallback(() => { sending.current = false; setBusy(false); void load(); }, [load]));
   // back from the provider's page (?paid=<try>): asked once, never trusting the way back; the address is cleaned at once
   const paidId = Number(params.get("paid") ?? NaN);
   const confirmed = useRef<number | null>(null);
