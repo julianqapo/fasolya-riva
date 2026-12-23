@@ -48,7 +48,8 @@ shared ones; anything else UNKNOWN.
 
 ## Known limits
 Only the shop computer can find and test printers: network printers on its own networks (port 9100) and USB printers on a
-Linux PC (shop-pc/server/src/printing/printers.ts; USB on Windows and macOS comes later, owner, 2026-12-01). On the cloud address the
+Linux or Windows PC (shop-pc/server/src/printing/printers.ts, usb-windows.ts; USB on macOS comes later). On Windows, a USB printer
+that shows itself as a serial (COM) port, or only through its maker's own driver, is not found. On the cloud address the
 page shows the printers already named, without Not found, Print test or Look again, and says to install Fasolya on a computer at the business and open it there (owner, 2026-12-07: a business with no shop
 computer yet was told only "open it on the shop computer");
 their names, paper and sections can still be changed there. A printer replaced, or moved from cable to Wi-Fi, has another

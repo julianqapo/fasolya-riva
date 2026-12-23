@@ -1,6 +1,7 @@
 // shop-pc/server/src/printing/printers.ts — the receipt printers this PC reaches (CLAUDE.md section 2, Which printers; sql/RULES.md
 // PRINTER RULE): ESC/POS printers on the shop's network (cable or Wi-Fi), found by asking every address of the PC's own
-// networks on the printers' port 9100, and USB printers plugged into a Linux PC.
+// networks on the printers' port 9100, and USB printers plugged into the PC (Linux here, Windows in
+//     usb-windows.ts).
 //   - A printer is known by what never changes about it, its hardware id: a network printer's factory number (its MAC
 //     address, "net:00:11:62:aa:bb:cc"), a USB printer's maker, model and serial number ("usb:04b8:0202:X5ZK001"), or, when it
 //     has no serial number, the USB port it is in ("usb:0416:5011-1-1.3"). Never by its address. Why:
@@ -11,7 +12,7 @@
 //     not at its last address is looked for on the whole network again, at most every 30 seconds.
 //   - What the business calls each printer, its paper and its sections are in the database (printer, menu_printer), so a new
 //     PC prints as soon as it is approved.
-// shortcut: USB on Linux only; Windows and macOS USB printers need the system's printer queue (later, owner 2026-12-01).
+// shortcut: no USB on macOS (later, owner 2026-12-01; there is no macOS installer yet either).
 import { execFile } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { connect, type Socket } from "node:net";
@@ -19,12 +20,14 @@ import { networkInterfaces } from "node:os";
 import { constants, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { open, readFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { guarded } from "../tablets/guard.ts";
+import { failed, guarded } from "../tablets/guard.ts";
+import { createWindowsUsb, LOOK_MS, TICKET_MS, within } from "./usb-windows.ts";
 
 /** A printer as the Printers page gets it: its hardware id, how it is connected, and its brand and model when it tells. */
 export type FoundPrinter = { id: string; connection: "network" | "usb"; model: string | null };
-/** … and where this PC reaches it now: an address, or the USB port and its device file. */
-type Seen = FoundPrinter & { place: string; host?: string; port?: number; device?: string };
+/** … and where this PC reaches it now: an address, or the USB port and its device file (Windows: its device path, and `also`,
+ *  the id it has while an identical one is plugged in: usb-windows.ts). */
+type Seen = FoundPrinter & { place: string; host?: string; port?: number; device?: string; also?: string };
 const PORT = 9100, SEND_MS = 10_000, LOOK_AGAIN_MS = 30_000;
 
 /** Every IPv4 address of the PC's own private networks (a /24 around each of its addresses), on the printers' port. */
@@ -127,7 +130,7 @@ export function usbPrinters(sys = "/sys/class/usbmisc", dev = "/dev/usb"): Seen[
  *  shortcut: the first of two such printers is named again when the second arrives; nothing about it tells it apart before. */
 const apart = (list: Seen[]): Seen[] => list.map((p) => (list.some((o) => o !== p && o.id === p.id) ? { ...p, id: `${p.id}-${p.place}` } : p));
 /** The printer with this id; also the one told apart by its place, when the other one with its number is off now. */
-const pick = (list: Seen[], id: string) => list.find((p) => p.id === id) ?? list.find((p) => `${p.id}-${p.place}` === id) ?? null;
+const pick = (list: Seen[], id: string) => list.find((p) => p.id === id) ?? list.find((p) => p.also === id || `${p.id}-${p.place}` === id) ?? null;
 
 /** Writes the bytes to a USB printer's device file; it has `ms` to take each piece. Why not a plain write: a USB printer out
  *  of paper, off or with its cover open makes a plain write wait forever, holding one of Node's few file workers. Opened
@@ -212,8 +215,16 @@ function deliver(s: Socket, ticket: Buffer, ms: number): Promise<void> {
 
 /** The PC's printers. The options are for the tests: pretend printers on this computer have no factory number of their own. */
 export function createPrinters(opts: { addresses?: () => { host: string; port: number }[]; numberAt?: (host: string, port: number) => Promise<string | null>;
-  model?: (host: string) => Promise<string | null>; usb?: () => Seen[]; lookAgainMs?: number; sendMs?: number } = {}) {
-  const number = opts.numberAt ?? numberAt, model = opts.model ?? askModel, usb = () => apart((opts.usb ?? usbPrinters)());
+  model?: (host: string) => Promise<string | null>; usb?: (helperMs?: number) => Seen[] | Promise<Seen[]>; writeUsb?: typeof writeDevice;
+  /** where a Windows PC keeps its USB helper (usb-windows.ts); without it, no USB printers there */
+  helperDir?: string; lookAgainMs?: number; sendMs?: number; usbLookMs?: number } = {}) {
+  const number = opts.numberAt ?? numberAt, model = opts.model ?? askModel, windows = process.platform === "win32" && opts.helperDir ? createWindowsUsb(opts.helperDir) : null;
+  windows?.prepare();
+  const askUsb: (helperMs?: number) => Seen[] | Promise<Seen[]> = opts.usb ?? windows?.printers ?? (() => usbPrinters());
+  /** The USB printers plugged in now, within `ms`: a slow answer never holds back the page or the other printers. */
+  const usb = async (ms: number, helperMs: number) => {
+    try { return apart(await within((async () => askUsb(helperMs))(), ms, "the USB printers did not answer in time")); } catch (e) { failed("looking for USB printers", e); throw e; }   // the developer is told
+  }, writeUsb = opts.writeUsb ?? windows?.write ?? writeDevice;
   let last: { at: number; list: Promise<Seen[]> } | null = null;
   const answers = new Set<string>();   // the printers that ever said whether they are ready: from one of them, silence is "no"
 
@@ -249,16 +260,17 @@ export function createPrinters(opts: { addresses?: () => { host: string; port: n
 
   return {
     /** The printers this PC reaches now, for the Printers page. */
+    // USB printers that cannot be read, or not in time, never hide the network ones
     async found(): Promise<FoundPrinter[]> {
-      return [...await look(10_000), ...usb()].map(({ id, connection, model }) => ({ id, connection, model }));
+      return (await Promise.all([look(10_000), usb(opts.usbLookMs ?? LOOK_MS, LOOK_MS).catch(() => [])])).flat().map(({ id, connection, model }) => ({ id, connection, model }));
     },
     /** Prints the bytes on that printer and no other; resolves once it took them all. Nothing is sent before the right
      *  printer is reached, so looking for it again never prints a ticket twice. */
     async send(id: string, bytes: Buffer): Promise<void> {
       if (id.startsWith("usb:")) {
-        const p = pick(usb(), id);
+        const p = pick(await usb(opts.sendMs ?? SEND_MS, TICKET_MS), id);
         if (!p?.device) throw new Error("the printer is not plugged into this PC");
-        return writeDevice(p.device, bytes);
+        return writeUsb(p.device, bytes, opts.sendMs ?? SEND_MS);
       }
       const s = await at(pick(await look(Infinity), id)) ?? await at(pick(await look(opts.lookAgainMs ?? LOOK_AGAIN_MS), id));
       if (!s) throw new Error("the printer was not found on the network");

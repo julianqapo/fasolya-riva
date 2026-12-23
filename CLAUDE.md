@@ -638,7 +638,8 @@ owner row, and her sign-up fails.
     zone, never the computer's setting (owner, 2026-12-02, zone.ts). Tickets print as a picture (owner, 2026-12-01),
     so Arabic, Kurdish and Syriac dish names print joined and right to left on any ESC/POS printer; the ticket's words are
     Arabic, the app's default, from the business type's file (`shop-pc/server/src/business-types/<type>.ts`), and each dish shows its Arabic name, else the first it has. Network printers on every
-    system and USB printers on a Linux PC now; USB on Windows and macOS later (owner, 2026-12-01).
+    system and USB printers on a Linux or Windows PC (Windows: owner, 2026-12-22, usb-windows.ts, sent straight to Windows' USB printer
+    driver, never through its print queue, which says "accepted" for a printer out of paper); USB on macOS later.
   - One ticket per bill and per printer: the worker prints all the unprinted lines of a bill
     that go to that printer together, then marks them all printed in one call (sql/RULES.md:
     PRINT TICKET RULE). It works because a waiter's "Send" and an approved app order save all

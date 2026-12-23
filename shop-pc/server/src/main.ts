@@ -165,7 +165,7 @@ const photoStore = createPhotoStore(join(config.dataDir, "photos"));
 const photos = { store: photoStore };
 
 // the receipt printers this PC reaches (printers.ts): for the tickets and for the Printers page
-const printers = createPrinters();
+const printers = createPrinters({ helperDir: join(config.dataDir, "usb-printing") });
 
 // pairing, the first copy and the sync worker, one after the other (lifecycle.ts); a PC set up by hand skips them
 if (pairing && cloud && syncCloud) {
