@@ -11,15 +11,15 @@
   "dependencies": {
     "@fasolya/services": "*",
     "@fasolya/ui": "*",
-    "@supabase/supabase-js": "2.119.2",
-    "lucide-react": "^1.80.0",
+    "@supabase/supabase-js": "2.120.1",
+    "lucide-react": "^1.94.0",
     "motion": "^14.14.0",
-    "next": "^16.4.6",
+    "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0"
   }
 }
