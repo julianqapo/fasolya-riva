@@ -100,8 +100,10 @@ export function useFloor(t: T) {
     if (tile.kind !== "table" || !tile.place.available) return;
     setOpening(tile.place.id);
     try {
-      const id = await withTimeout(db.bills.openBill(keyFor(`open-${tile.place.id}`), tile.place.id, "on_site"));
-      keys.current.delete(`open-${tile.place.id}`);
+      // a new key each tap, never a kept one (2026-12-23): a table can hold only one open bill (reservation_open_place_idx),
+      // so a second tap after a lost answer gets that bill anyway. A kept key answered a later tap with the first try's
+      // bill, also once it was closed (reservation.is_discharged), so the next guests got no new bill on this tablet
+      const id = await withTimeout(db.bills.openBill(newRequestKey(), tile.place.id, "on_site"));
       goToBill(id);
     } catch (e) {
       toast(t(errorKey(errorCode(e))), "danger");

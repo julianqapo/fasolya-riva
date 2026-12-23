@@ -139,7 +139,8 @@ test("a save that sends no key forgets no other action's key", () => {
 // 5,000 to Ali was answered "Expense saved", no row was added, and the drawer held 5,000 less than business_summary.balance.
 // Every page that keeps keys for its windows keeps them in RequestKeys (shared/services/request-key.ts), marks them left when
 // its window closes, and says SAVED_WITH_EARLIER when a save went out with a left key. Not listed: pages whose kept key can
-// only ever meet its own retry (Floor opens a table's bill, Menu adds one product or section, Online orders cancels one order,
+// only ever meet its own retry (Floor opens a takeaway or adds a table; a table's bill is opened with a new key each tap, since the
+// table itself holds one open bill: floor.open.test.ts; Menu adds one product or section, Online orders cancels one order,
 // Suppliers adds one supplier: the same one again is never a new one).
 test("a key kept through a closed window is said: every window page marks it left and says SAVED_WITH_EARLIER", () => {
   const notWindows = ["(restaurant)/floor/floor.logic.ts", "(shared)/menu/menu.logic.ts", "(shared)/online-orders/online-orders.approved.ts",

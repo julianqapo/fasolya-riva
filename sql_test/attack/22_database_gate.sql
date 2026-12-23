@@ -111,6 +111,11 @@ SELECT is(pg_temp.direct($$UPDATE public.place SET is_deleted = true, deleted_at
 INSERT INTO public.place (id, id_business, number, status) VALUES (7000, 902, 70, 'not_available');
 SELECT is(pg_temp.direct($$INSERT INTO public.reservation (id, id_business, order_type, id_place) VALUES (7000, 902, 'on_site', 7000)$$), 'PLACE_UNAVAILABLE',
   'T10 a bill opened on a place that is not available');
+-- one open bill per place (reservation_open_place_idx): place 5000 of 902 holds open bill 5000 (_setup.sql)
+SELECT is(pg_temp.direct($$INSERT INTO public.reservation (id, id_business, order_type, id_place) VALUES (7001, 902, 'on_site', 5000)$$), '23505',
+  'T10 a second open bill on a place that already has one');
+SELECT is((SELECT pg_catalog.count(*) FROM public.reservation WHERE id_business = 902 AND id_place = 5000 AND NOT is_discharged), 1::bigint,
+  'T10 the place still has its one open bill');
 -- T11: names in lowercase
 SELECT is(pg_temp.direct($$INSERT INTO public.staff (id, id_business, username, password_hash) VALUES (7000, 902, 'Ali', 'x')$$), '23514',
   'T11 a username with capitals');

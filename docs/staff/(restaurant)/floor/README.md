@@ -33,6 +33,12 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
 - **Phone:** the tables three to a row; a tap opens the table's bill (a free one gets a new bill). Add table and Takeaway
   sit in the bar under the thumb.
 - Two waiters tapping a free table at once land on one bill (open_bill); a closed table cannot be opened.
+- A tap on a free table sends a new request key each time, never a kept one (2026-12-23, `floor.open.test.ts`): the table
+  itself holds one open bill per table (`reservation_open_place_idx`), so a second tap after a lost answer gets that bill
+  anyway. Why: the Floor kept the key of a tap whose answer was lost for as long as the page stayed open, and the database
+  answers a known key with its first bill. Example: table 5's tap is lost but bill 412 was opened; another waiter closes it
+  (`reservation.is_discharged`); the next guests' tap on this tablet showed closed bill 412 and opened no new bill, until
+  the page was reloaded. Takeaway keeps its key until it is saved, since a takeaway has no table to match (REQUEST KEY RULE).
 
 ## Each device
 Large screen: many columns of cards across the width; tablet: touch-sized, as many as fit either way; phone: two to a
