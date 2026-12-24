@@ -47,6 +47,12 @@ SELECT pg_temp.send() AS l2 \gset
 SELECT atk.allowed(atk.owner(901), format('SELECT public.cancel_order_line(%s, false)', :l2), 'S03 cancelled before printing');
 SELECT is((SELECT is_cancel_printed FROM public.reservation_order WHERE id_business = 901 AND id = :l2), true, 'S03 no cancel ticket');
 SELECT is(pg_temp.job(:l2) ->> 'cancelled', 'true', 'S03 listed only to be marked');
+-- S03b (0405) each printer of a listed line says whether it prints cancellations: the worker's own "Cancelled" ticket (a dish
+-- cancelled after its ticket printed but before it could be marked) goes only to a printer with the switch on
+SELECT is(pg_temp.job(:l2) -> 'printers' -> 0 -> 'print_cancelled', 'true'::jsonb, 'S03b the kitchen printer prints cancellations');
+SELECT atk.allowed(atk.owner(901), 'SELECT public.set_print_cancelled(false)', 'S03b setup: the switch off');
+SELECT is(pg_temp.job(:l2) -> 'printers' -> 0 -> 'print_cancelled', 'false'::jsonb, 'S03b off: the list says so, and the line is still listed to be marked');
+SELECT atk.allowed(atk.owner(901), 'SELECT public.set_print_cancelled(true)', 'S03b setup: on again');
 
 -- C01 only manage_printers switches it; nobody else, and never by a business id
 SELECT is(atk.run(r, 'SELECT public.set_print_cancelled(false)'), c, 'C01 refused: ' || d)

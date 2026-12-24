@@ -7,6 +7,10 @@
 //     ticket; a printer that took it is remembered, so a retry after another printer failed never prints it there twice.
 //   - A failed printer (paper out, off) leaves its lines unmarked: they print on the next round, and every staff screen says
 //     "Printer problem" after a minute (list_print_problems). A line cancelled before it printed is only marked.
+//   - A line cancelled after a printer took its ticket but before it could be marked (the mark failed: the internet dropped)
+//     comes back listed as "cancelled before it printed", since the database never learned it printed. The worker knows
+//     better (tookIt): each printer that took it gets a "Cancelled" ticket first, and only then is the line marked
+//     (2026-12-23). Why: the kitchen held table 5's burger ticket, the waiter cancelled it, nothing printed, and it was cooked.
 //   - Each bill is marked as soon as its own printers took it, while the other printers still work. The only duplicates
 //     possible: a crash between "printer took it" and "marked" prints that ticket once more after the restart, and so may a
 //     printer whose paper ends halfway through a ticket; both are better than a lost ticket. Why not marked at the end of the
@@ -28,7 +32,8 @@ import { dotsOf, drawTicket, escpos, type Ticket, type TicketLine } from "./tick
 import { billWords, ticketWords } from "../business-types/index.ts";
 import { drawBill, type BillPrint } from "./bill.ts";
 
-type JobPrinter = { hardware_id: string; name: string; paper_mm: number };
+/** print_cancelled: the business's "Print cancelled dishes" switch on this printer (fn_print_jobs, 0405); not said: on */
+type JobPrinter = { hardware_id: string; name: string; paper_mm: number; print_cancelled?: boolean };
 type JobLine = TicketLine & { printers: JobPrinter[] };
 type Job = Omit<Ticket, "lines"> & { id_reservation: number; lines: JobLine[] };
 export type BillPrints = { printer: JobPrinter | null; bills: BillPrint[] };
@@ -56,6 +61,7 @@ export function startPrinting(opts: { source: PrintSource; log?: (m: string) => 
   took?: Map<number, Set<string>> }) {
   const say = opts.log ?? ((m: string) => console.log(`print: ${m}`));
   const tookIt = opts.took ?? new Map<number, Set<string>>();   // this run only
+  const toldCancel = new Map<number, Set<string>>();   // line → the printers that got its "Cancelled" ticket for a ticket they took unmarked
   const billTaken = new Set<string>();   // "bill@since" the bills printer took but that is not cleared yet
   let stopped = false, asked = false, wakeUp: (() => void) | null = null;
   const sleep = (ms: number) => new Promise<void>((resolve) => {
@@ -70,37 +76,48 @@ export function startPrinting(opts: { source: PrintSource; log?: (m: string) => 
     const jobs = await opts.source.jobs();
     // printer → its tickets, oldest bill first; a bill's dishes cancelled after they printed go on a ticket of their own, headed
     // "Cancelled" (CANCEL TICKET RULE, 0337), after its new dishes
-    const queue = new Map<string, { printer: JobPrinter; tickets: { job: Job; lines: JobLine[]; cancelled: boolean }[] }>();
+    const queue = new Map<string, { printer: JobPrinter; tickets: { job: Job; lines: JobLine[]; cancelled: boolean; late: boolean }[] }>();
     for (const job of jobs) {
       for (const [id, printer] of new Map(job.lines.filter((l) => !l.cancelled).flatMap((l) => l.printers.map((p) => [p.hardware_id, p])))) {
         for (const cancelled of [false, true]) {
           const lines = job.lines.filter((l) => !l.cancelled && Boolean(l.cancel_ticket) === cancelled && l.printers.some((p) => p.hardware_id === id)
             && !tookIt.get(l.id)?.has(id));
-          if (lines.length) queue.set(id, { printer, tickets: [...(queue.get(id)?.tickets ?? []), { job, lines, cancelled }] });
+          if (lines.length) queue.set(id, { printer, tickets: [...(queue.get(id)?.tickets ?? []), { job, lines, cancelled, late: false }] });
         }
+      }
+      // cancelled while its ticket, already on a printer, was not marked yet: a "Cancelled" ticket for each printer that took it
+      for (const id of new Set(job.lines.filter((l) => l.cancelled).flatMap((l) => [...(tookIt.get(l.id) ?? [])]))) {
+        const lines = job.lines.filter((l) => l.cancelled && tookIt.get(l.id)?.has(id) && !toldCancel.get(l.id)?.has(id));
+        const printer = lines.flatMap((l) => l.printers).find((p) => p.hardware_id === id);
+        // a printer no longer on the section's list cannot be drawn for (no paper width), and one with "Print cancelled
+        // dishes" off prints none (CANCEL TICKET RULE): both count as told
+        if (!printer || printer.print_cancelled === false) { for (const l of lines) toldCancel.set(l.id, (toldCancel.get(l.id) ?? new Set()).add(id)); continue; }
+        if (lines.length) queue.set(id, { printer, tickets: [...(queue.get(id)?.tickets ?? []), { job, lines, cancelled: true, late: true }] });
       }
     }
     const zone = queue.size ? await opts.zone().catch(() => null) ?? undefined : undefined;
-    // A line is marked once every printer of its section took it; a cancelled line only marked; a line with no printer never
+    // A line is marked once every printer of its section took it; a cancelled line only marked, once every printer that had
+    // taken its ticket got the "Cancelled" one; a line with no printer never
     // comes (fn_print_jobs lists only lines a printer prints, 0201), but if it did it would stay. A "cancelled" ticket with no
     // printer left (the switch turned off while it waited, 0337) is only marked: nobody prints it any more.
     const marking = new Set<number>();
     const mark = async (job: Job) => {
       const ids = job.lines.filter((l) => !marking.has(l.id)
-        && (l.cancelled || (l.cancel_ticket && l.printers.length === 0)
-            || (l.printers.length > 0 && l.printers.every((p) => tookIt.get(l.id)?.has(p.hardware_id))))).map((l) => l.id);
+        && ((l.cancelled && [...(tookIt.get(l.id) ?? [])].every((p) => toldCancel.get(l.id)?.has(p))) || (l.cancel_ticket && l.printers.length === 0)
+            || (!l.cancelled && l.printers.length > 0 && l.printers.every((p) => tookIt.get(l.id)?.has(p.hardware_id))))).map((l) => l.id);
       if (!ids.length) return;
       for (const id of ids) marking.add(id);
       try { await opts.source.mark(ids); } catch (e) { for (const id of ids) marking.delete(id); throw e; }
-      for (const id of ids) tookIt.delete(id);
+      for (const id of ids) { tookIt.delete(id); toldCancel.delete(id); }
     };
     const marks: Promise<void>[] = [];   // beside the printing: a slow cloud never holds up the next ticket
     await Promise.all([...queue].map(async ([id, { printer, tickets }]) => {
-      for (const [i, { job, lines, cancelled }] of tickets.slice(0, PER_ROUND).entries()) {
+      for (const [i, { job, lines, cancelled, late }] of tickets.slice(0, PER_ROUND).entries()) {
         if (stopped) return;             // the program ends: what is left prints after the restart
         try {
           await opts.send(id, escpos(drawTicket({ place: job.place, order_type: job.order_type, lines, cancelled }, { width: dotsOf(printer.paper_mm), zone, words: ticketWords(opts.type()) })));
-          for (const l of lines) tookIt.set(l.id, (tookIt.get(l.id) ?? new Set()).add(id));
+          const took = late ? toldCancel : tookIt;
+          for (const l of lines) took.set(l.id, (took.get(l.id) ?? new Set()).add(id));
         } catch (e) {
           say(`${printer.name} did not take the ticket of bill ${job.id_reservation}: ${(e as Error).message}; its other ${tickets.length - i - 1} wait for the next round`);
           return;

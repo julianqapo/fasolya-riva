@@ -6734,8 +6734,12 @@ printer takes the business's choice (set_printer).
   - Synced: both columns travel with their rows; the trigger skips the sync push, so the cloud copies the shop PC's answer.
   Why: a cancel only on the screen never reaches a cook who works from paper. Example: table 5's grill is cancelled a minute after it
   printed; without a ticket the kitchen grills it and it is thrown away.
-  Known limit: a dish cancelled in the second between its ticket printing and being marked printed gets no cancel ticket (it was not
-  printed yet when cancelled); the staff screen still shows it cancelled.
+  - Cancelled after a printer took its ticket but before the line could be marked printed (the mark failed, or the second in
+    between): the database lists it as cancelled before it printed, but the worker remembers which printers took it and prints
+    their "Cancelled" ticket itself, only on a printer whose switch is on (fn_print_jobs says it, 0405), then marks the line
+    (review, 2026-12-23). Example: table 5's burger prints, the internet drops so it is not marked, the waiter cancels it; the
+    kitchen now gets "Cancelled: 1 × Burger". (Replaced: "Known limit: … gets no cancel ticket".)
+    Left: the worker remembers this only while its program runs; restarted in between, no "Cancelled" ticket prints.
 #############################################################################
 
 

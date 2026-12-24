@@ -179,6 +179,55 @@ test("a bill is marked as soon as its own printers took it, not once every print
   assert.deepEqual(marked, [1, 2, 3], "each marked once");
 });
 
+// 2026-12-23: the kitchen printed table 5's burger, marking it failed (the internet dropped), the waiter cancelled it, and
+// the list then called it "cancelled before it printed": nothing printed and the kitchen cooked it
+test("a dish cancelled after its ticket printed but before it was marked: a \"Cancelled\" ticket on the printer that took it, then marked", async () => {
+  let waiting = [{ id_reservation: 412, place: 5, order_type: "on_site", lines: [line(1, ["kitchen", "bar"]), line(2, ["kitchen"])] }];
+  const marked: number[][] = [], sent: { printer: string; bytes: number }[] = [];
+  let markWorks = false, barWorks = false;
+  const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 20, log: () => undefined,
+    source: { ...noBills, jobs: async () => waiting, mark: async (ids) => {
+      if (!markWorks) throw new Error("CLOUD_UNREACHABLE");
+      marked.push(ids); waiting = waiting.map((j) => ({ ...j, lines: j.lines.filter((l) => !ids.includes(l.id)) })); } },
+    send: async (printer, bytes) => { if (printer === "bar" && !barWorks) throw new Error("paper out"); sent.push({ printer, bytes: bytes.length }); } });
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(sent.length, 1, "the kitchen took both dishes on one ticket; the bar is out of paper; nothing could be marked");
+  // the waiter cancels dish 1: never marked printed, so the database lists it as cancelled before it printed
+  waiting = waiting.map((j) => ({ ...j, lines: j.lines.map((l) => (l.id === 1 ? { ...l, cancelled: true } : l)) }));
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(sent.length, 2, "the kitchen, which holds its ticket, is told once; the bar, which never took it, prints nothing");
+  assert.equal(sent[1].printer, "kitchen");
+  assert.notEqual(sent[1].bytes, sent[0].bytes, "another ticket (\"Cancelled\", one dish), not the first one again");
+  markWorks = true; barWorks = true;
+  await new Promise((r) => setTimeout(r, 80));
+  await p.stop();
+  assert.deepEqual(marked.flat().sort(), [1, 2], "both marked once the cloud answers");
+  assert.equal(sent.length, 2, "never told twice, and the bar never prints the cancelled dish");
+});
+
+test("\"Print cancelled dishes\" off: a dish cancelled after its ticket printed unmarked prints nothing more and is marked", async () => {
+  let waiting = [{ id_reservation: 412, place: 5, order_type: "on_site", lines: [line(1, ["kitchen"])] }];
+  const marked: number[] = []; let sent = 0, markWorks = false;
+  const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 20, log: () => undefined, send: async () => { sent++; },
+    source: { ...noBills, jobs: async () => waiting, mark: async (ids) => { if (!markWorks) throw new Error("CLOUD_UNREACHABLE"); marked.push(...ids); waiting = []; } } });
+  await new Promise((r) => setTimeout(r, 50));
+  waiting = [{ ...waiting[0], lines: [line(1, [], { cancelled: true, printers: [{ hardware_id: "kitchen", name: "kitchen", paper_mm: 80, print_cancelled: false }] })] }];
+  markWorks = true;
+  await new Promise((r) => setTimeout(r, 60));
+  await p.stop();
+  assert.deepEqual([marked, sent], [[1], 1], "only the first ticket; the switch is off, so no \"Cancelled\" one");
+});
+
+test("a dish cancelled before any printer took it prints nothing and is only marked, as before", async () => {
+  let waiting = [{ id_reservation: 412, place: 5, order_type: "on_site", lines: [line(1, ["kitchen"], { cancelled: true })] }];
+  const marked: number[] = []; let sent = 0;
+  const p = startPrinting({ zone: async () => null, type: () => "restaurant", sleepMs: 20, log: () => undefined, send: async () => { sent++; },
+    source: { ...noBills, jobs: async () => waiting, mark: async (ids) => { marked.push(...ids); waiting = []; } } });
+  await new Promise((r) => setTimeout(r, 50));
+  await p.stop();
+  assert.deepEqual([marked, sent], [[1], 0]);
+});
+
 test("a mark that failed is tried again and the ticket is never printed again", async () => {
   const job = { id_reservation: 1, place: 1, order_type: "on_site", lines: [line(1, ["kitchen"])] };
   let sent = 0, tries = 0, waiting = [job];

@@ -18,7 +18,7 @@ SELECT array_agg(id) AS lines FROM public.reservation_order WHERE id_business = 
 
 -- P01 the PC reads the bill to print, each line with its printers, note and quantity
 SELECT ok(EXISTS (SELECT 1 FROM jsonb_array_elements(atk.val(:'pc', 'SELECT public.list_print_jobs_cloud()')) b, jsonb_array_elements(b -> 'lines') l
-                   WHERE (b ->> 'id_reservation')::bigint = :bill AND l -> 'printers' = '[{"hardware_id":"net:00:11:62:aa:bb:01","name":"Kitchen printer","paper_mm":58}]'::jsonb AND l ->> 'note' = 'no onion'
+                   WHERE (b ->> 'id_reservation')::bigint = :bill AND l -> 'printers' = '[{"hardware_id":"net:00:11:62:aa:bb:01","name":"Kitchen printer","paper_mm":58,"print_cancelled":true}]'::jsonb AND l ->> 'note' = 'no onion'
                      AND (l ->> 'quantity')::numeric > 0 AND l -> 'product' ? 'en'), 'P01 the ticket''s lines, with their printer, its number and its paper');
 SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(:'pc', 'SELECT public.list_print_jobs_cloud()')) b, jsonb_array_elements(b -> 'lines') l
             WHERE NOT EXISTS (SELECT 1 FROM public.reservation_order o WHERE o.id_business = 901 AND o.id = (l ->> 'id')::bigint)), 0::bigint,

@@ -12,6 +12,10 @@
 --            CANCEL TICKET RULE (0337): also every line cancelled after it printed that waits for its "cancelled" ticket
 --            (is_cancel_printed = false): "cancel_ticket": true, its printers only those that print cancellations. The
 --            worker prints it as its own ticket headed "Cancelled", then marks it like any line.
+--            Each printer also says whether it prints cancellations ("print_cancelled", 0405). Why: a line cancelled after a
+--            printer took its ticket but before it could be marked (the mark failed) is listed "cancelled", since the
+--            database never learned it printed; the worker, which knows, prints its "Cancelled" ticket itself (print.ts) and
+--            must still respect the switch. Example: table 5's burger printed, the internet dropped, the waiter cancelled it.
 --            A line whose section has no printer is never listed (0201). Why: it is never printed, so it stayed "not
 --            printed" for good, and while the list stopped at 20 bills, 20 such bills kept everything new out of it. Example:
 --            Riva's cold drinks have no printer; after 20 tables with a Pepsi, table 21's grill never reached the kitchen.
@@ -25,7 +29,7 @@
 --            the bar brought 3 while the bill charged 9.
 -- INPUTS:    the business (from the caller: the shop PC's own, or the server login's on the cloud)
 -- OUTPUT:    [{"id_reservation", "place", "order_type", "lines": [{"id", "product", "quantity", "note", "customer_number",
---            "gift_place", "waiter", "printers": [{"hardware_id", "name", "paper_mm"}], "cancelled", "cancel_ticket",
+--            "gift_place", "waiter", "printers": [{"hardware_id", "name", "paper_mm", "print_cancelled"}], "cancelled", "cancel_ticket",
 --            "created_at"}]}]
 -- TABLES:    reservation_order, reservation, place, product, staff, menu_printer, printer (read)
 -- LOCKS:     none: a read; marking is compare-and-set (mark_lines_printed: … AND (NOT is_printed OR NOT is_cancel_printed))
@@ -55,7 +59,8 @@ AS $$
                 'gift_place', (SELECT gp.number FROM public.reservation gr JOIN public.place gp ON gp.id_business = gr.id_business AND gp.id = gr.id_place
                                 WHERE gr.id_business = o.id_business AND gr.id = o.id_reservation_gift_receiver),
                 'printers', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('hardware_id', pr.hardware_id, 'name', pr.name,
-                                              'paper_mm', pr.paper_mm) ORDER BY pr.id)
+                                              'paper_mm', pr.paper_mm,
+                                              'print_cancelled', pr.print_cancelled) ORDER BY pr.id)
                                         FROM public.menu_printer mp JOIN public.printer pr ON pr.id_business = mp.id_business AND pr.id = mp.id_printer
                                        WHERE mp.id_business = o.id_business AND mp.id_menu = o.id_menu
                                          AND (o.is_cancel_printed OR pr.print_cancelled)), '[]'::jsonb)) ORDER BY o.id)
