@@ -78,10 +78,17 @@ export function useOnlineOrders(t: T) {
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => db.onlineOrders.watch(() => { void load(true); }), [db, load]);
-  // the minutes waiting and left move on by themselves; an order past its 30 minutes leaves the list
+  // the minutes waiting and left move on by themselves (this device's clock, only for those numbers)
   useEffect(() => { const h = setInterval(() => setNow(Date.now()), 5_000); return () => clearInterval(h); }, []);
 
-  const orders = useMemo(() => (data?.orders ?? []).filter((o) => !o.expiresAt || o.expiresAt.getTime() > now), [data, now]);
+  // Every order the database lists as waiting is shown: only the cloud ends an order (expire_waiting_orders, WAITING ORDER
+  // TIMEOUT RULE), and the list is read again when it does. Never hidden by this device's own clock (2026-12-23). Why: a
+  // tablet 12 minutes fast hid Sara's order of 20:00 (reservation_order_pending.created_at) at 20:18, the side menu still
+  // counted it, and nobody could accept or reject it until it expired at 20:30
+  const orders = useMemo(() => data?.orders ?? [], [data]);
+  // an order this device's clock calls over is asked about again once a minute, in case its live update was missed
+  const anyOver = orders.some((o) => o.expiresAt && o.expiresAt.getTime() <= now);
+  useEffect(() => { if (!anyOver) return; const h = setInterval(() => void load(true), 60_000); return () => clearInterval(h); }, [anyOver, load]);
   const selectedOrder = orders.find((o) => o.orderGroup === selected) ?? null;
   const shown = useMemo(() => orders.filter((o) => filter === "all" || o.orderType === filter), [orders, filter]);
   const counts = useMemo(() => ({ all: orders.length, on_site: orders.filter((o) => o.orderType === "on_site").length,

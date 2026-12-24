@@ -19,7 +19,9 @@ even when the shop is offline; nothing touches money or stock until someone insi
   customer (an icon), the customer's nickname ("App customer" when they have none: staff never read names, CUSTOMER
   NAME READ RULE), where it goes (the table, else the address) and how long ago, the minutes left of its 30
   (orange, raspberry in the last 10, so the one about to expire stands out), and the total. At 30 minutes the cloud
-  expires it and it leaves the list by itself (WAITING ORDER TIMEOUT RULE). A new order slides in, glows, and a message
+  expires it and it leaves the list by itself (WAITING ORDER TIMEOUT RULE). Only the cloud takes it off: the page shows
+  every order the database lists as waiting, and the device's clock only counts the minutes (2026-12-23). Why: a tablet 12
+  minutes fast hid an order of 20:00 at 20:18, and nobody could answer it before it expired. A new order slides in, glows, and a message
   says "A new order arrived" (Realtime). Under the list: "3 waiting · an order not answered in 30 minutes expires".
 - **The chosen order (the detail column, the oldest until one is tapped; with nothing listed the column stays empty, never
   "Pick an order", and while the list loads too, never a bare "Loading…": its placeholder shapes already say so, owner 2026-12-07):** how it comes, how long ago and the minutes
