@@ -120,6 +120,12 @@ SELECT is((SELECT count(*) FROM pg_trigger WHERE tgrelid = 'public.customer_onli
 SELECT is((SELECT string_agg(p.proname, ', ') FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
             AND p.prosrc ~* 'INSERT\s+INTO\s+public\.customer_online_payment' AND p.prosrc !~ 'switch_requested_to'), NULL,
   'MV06 guard: every function that starts an online payment checks for a move (PAYMENTS_PAUSED)');
+-- 0407: finish_online_payment takes the business lock before customer_online_payment, matching close_bill, record_payment,
+-- record_debt_payment and switch_step (no 40P01 deadlock and no race with freeze_for_hybrid)
+SELECT ok((SELECT strpos(p.prosrc, 'pg_advisory_xact_lock(p_id_business)') > 0
+              AND strpos(p.prosrc, 'pg_advisory_xact_lock(p_id_business)') < strpos(p.prosrc, 'FROM public.customer_online_payment')
+             FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname = 'finish_online_payment'),
+  'MV06 guard (0407): finish_online_payment acquires the business lock before locking customer_online_payment');
 
 SELECT * FROM finish();
 ROLLBACK;

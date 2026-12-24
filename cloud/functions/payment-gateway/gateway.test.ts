@@ -298,6 +298,9 @@ test("Qi Card: a page that ran out (EXPIRED) is failed, like a refused card (FAI
   for (const s of ["EXPIRED", "FAILED", "AUTHENTICATION_FAILED"]) assert.deepEqual(await state(s), { state: "failed", status: s }, s);
   for (const s of ["CREATED", "FORM_SHOWED"]) assert.deepEqual(await state(s), { state: "pending", status: s }, `${s}: the customer is on its page`);
   assert.deepEqual(await state("SUCCESS"), { state: "paid", status: "SUCCESS" });
+  const canceledSuccess = answering(() => [200, { paymentId: "p-9", status: "SUCCESS", canceled: true, amount: 1000, currency: "IQD" }]);
+  assert.deepEqual(await qicardStatus(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4", "p-9", canceledSuccess),
+    { state: "failed", status: "CANCELED" }, "canceled takes precedence over SUCCESS");
 });
 
 // 0316: a refusal about one payment leaves only it waiting; only no answer, or logins refused, stops the account for a sweep run.

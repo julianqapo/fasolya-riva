@@ -28,8 +28,8 @@
 -- OUTPUT:    {"status", "id_reservation_transaction"}
 -- TABLES:    customer_online_payment (lock, update), business, business_payment_gateway (read), reservation_transaction (insert,
 --            through fn_take_payment, or fn_take_online_debt_payment for a debt), business_customer (lock, a debt's)
--- LOCKS:     the try (FOR UPDATE), then the bill (fn_take_payment), and for a debt the bill, then its customer
---            (fn_take_online_debt_payment)
+-- LOCKS:     the business lock (pg_advisory_xact_lock, 0407), then the try (FOR UPDATE), then the bill (fn_take_payment), and
+--            for a debt the bill, then its customer (fn_take_online_debt_payment)
 -- CHECKS:    the try exists in that business (NOT_FOUND); an answer (INVALID_VALUE)
 -- RECORD:    the try's status and paid_at; the bill's payment row
 -- CALLED BY: cloud/functions/payment-gateway (action "confirm": only the provider's answer, owner 2026-12-15) and cloud/functions/payment-sweep
@@ -49,6 +49,9 @@ BEGIN
   IF p_paid IS NULL THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'say whether the provider took the money', 'customer_online_payment', p_id);
   END IF;
+  -- business lock first (0407): matches close_bill, record_payment, record_debt_payment and switch_step, preventing 40P01
+  -- deadlocks and a race with freeze_for_hybrid
+  PERFORM pg_catalog.pg_advisory_xact_lock(p_id_business);
   SELECT * INTO p FROM public.customer_online_payment WHERE id_business = p_id_business AND id = p_id FOR UPDATE;
   IF NOT FOUND THEN
     PERFORM public.fn_raise('NOT_FOUND', 'no such online payment', 'customer_online_payment', p_id);

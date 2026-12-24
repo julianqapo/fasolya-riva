@@ -323,7 +323,8 @@ export async function qicardStatus(base: string, terminalId: string, username: s
     }
     const b = await res.json() as { status?: unknown; canceled?: unknown };
     const status = String(b.status ?? "");
-    return { state: status === "SUCCESS" ? "paid" : status === "FAILED" || status === "AUTHENTICATION_FAILED" || status === "EXPIRED" || b.canceled === true ? "failed" : "pending", status };
+    if (b.canceled === true) return { state: "failed", status: status && status !== "SUCCESS" ? status : "CANCELED" };
+    return { state: status === "SUCCESS" ? "paid" : status === "FAILED" || status === "AUTHENTICATION_FAILED" || status === "EXPIRED" ? "failed" : "pending", status };
   } catch { return null; }
 }
 

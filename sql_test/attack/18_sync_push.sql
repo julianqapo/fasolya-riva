@@ -201,5 +201,23 @@ SELECT is((SELECT string_agg(DISTINCT t.relname || ': ' || p.oid::regprocedure::
   'Q14 no rule, default or index of a synced table calls a function the sync account cannot run');
 SELECT ok((SELECT count(*) FROM pg_trigger WHERE tgname LIKE 'trg\_%\_mirror\_guard') > 30, 'Q14 the guard sees the synced tables');
 
+-- Q15 (0408): trg_product_lock_fields skips during a sync push (apply_sync_batch as fasolya_sync_apply with app.sync_push = 'on'),
+-- while still refusing unit / is_prepared edits on products with stock or sales from any other caller. Before 0408, migration
+-- 0366 recreated trg_product_lock_fields without the sync bypass guard, stalling sync with PRODUCT_LOCKED.
+SELECT ok((SELECT pg_get_triggerdef(t.oid) LIKE '%app.sync_push%' AND pg_get_triggerdef(t.oid) LIKE '%fasolya_sync_apply%'
+             FROM pg_trigger t WHERE t.tgrelid = 'public.product'::regclass AND t.tgname = 'trg_product_lock_fields' AND t.tgenabled <> 'D'),
+  'Q15 guard (0408): trg_product_lock_fields carries the app.sync_push / fasolya_sync_apply bypass');
+SELECT is((atk.val(atk.server(901, 'sync', atk.pc('new')), format('SELECT public.apply_sync_batch(%L)',
+  jsonb_build_array(
+    jsonb_build_object('queue_id', 6, 'table_name', 'product', 'op', 'upsert', 'payload',
+      (SELECT to_jsonb(p) || jsonb_build_object('unit', 'kg') FROM public.product p WHERE p.id_business = 901 AND p.id = 5000)),
+    jsonb_build_object('queue_id', 7, 'table_name', 'product', 'op', 'upsert', 'payload',
+      (SELECT to_jsonb(p) || jsonb_build_object('unit', 'piece') FROM public.product p WHERE p.id_business = 901 AND p.id = 5000)))::text))
+           ->> 'applied')::int, 2, 'Q15 (0408) apply_sync_batch pushes a product whose unit differs without raising PRODUCT_LOCKED');
+SELECT set_config('app.sync_push', 'on', true);
+SELECT throws_ok($$UPDATE public.product SET unit = 'kg' WHERE id_business = 901 AND id = 5000$$, NULL, NULL,
+  'Q15 (0408) a non-sync caller with app.sync_push = on is still refused by trg_product_lock_fields (PRODUCT_LOCKED)');
+SELECT set_config('app.sync_push', 'off', true);
+
 SELECT * FROM finish();
 ROLLBACK;
