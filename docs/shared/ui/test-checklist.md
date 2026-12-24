@@ -103,6 +103,13 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-23, the Bill's Close and Payment windows after a saved payment whose bill could not be read again: `ui-sweep.js` on a real
+bill of the local test shop PC, the connection cut right after the save. Close window: 360×600, 375×667, 375×812, 390×844, 768×1024,
+820×1180, 1024×768, 1180×820, 1280×800, 1366×600 and 1920×1080 in Arabic, and 360×600, 390×844, 768×1024, 1024×768, 1366×600 and
+1920×1080 in English; Payment window: 360×600, 390×844, 768×1024, 1280×800 and 1366×600 in English (dark). Found and fixed: the
+message pushed the number pad off a 390×844 phone, so the pad folds away while no money may be taken. Try again, and the connection
+back by itself, both brought the new amount. Not checked: light theme, 430×932 and 1440×900, the Payment window in Arabic, a real phone.
+
 2026-12-21, the shop computer app on the website's The apps and on the staff login page (owner): `ui-sweep.js` on both, the login's
 Owner and Staff tabs signed out, at all 13 sizes of section 3, in English and Arabic (dark). Found and fixed: the new link squashed
 the login's Owner / Staff switch on short screens (the card's rows now keep their height, the line under the switch steps aside

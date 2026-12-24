@@ -76,33 +76,57 @@ export function messageFor(event: Event, audience: Audience, d: Data, l: Languag
  *  413…) will not get better by trying again, so it is not retried; but it is never counted as sent: the sender logs it
  *  for the developer (PUSH_REFUSED). Example: a phone that turned push on with an old VAPID key is refused (403) on
  *  every notification; counted as sent, it was lost with no trace. A 403 never forgets the device: Apple also answers
- *  403 when our own key is wrong, and forgetting then would turn push off on every phone at once. */
-export function outcome(status: number): "gone" | "sent" | "later" | "refused" {
+ *  403 when our own key is wrong, and forgetting then would turn push off on every phone at once.
+ *  No status at all: nobody answered (no_answer). The device may have it already, so it gets one more try only (settle). */
+export function outcome(status: number | undefined): "gone" | "sent" | "later" | "refused" | "no_answer" {
+  if (status === undefined) return "no_answer";
   if (status === 404 || status === 410) return "gone";
   if (status >= 200 && status < 300) return "sent";
   return status === 429 || status >= 500 ? "later" : "refused";
 }
 
+/** The status of a send that failed; none when nobody answered. A push service never reached (no network, no such name) is a
+ *  503: the device surely has nothing, so it is tried again as a busy one is. */
+export function statusOf(e: unknown): number | undefined {
+  const { statusCode, code } = e as { statusCode?: number; code?: string };
+  return statusCode ?? (["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH"].includes(code ?? "") ? 503 : undefined);
+}
+
+/** What one device is sent, as text. tag: the same for every try of one notification, so a second one takes the first one's
+ *  place on the screen (public/sw.js). Why: an answer that comes late counts as none, though the phone has it; sent again
+ *  without a tag, Sara's phone rang twice for one "Your order is ready". */
+export function payloadFor(row: { id_business: number; id: number; event: Event; audience: Audience; data: Data }, l: Language): string {
+  return JSON.stringify({ ...messageFor(row.event, row.audience, row.data, l), tag: `${row.id_business}-${row.id}` });
+}
+
+/** How many notifications one push_batch takes. The sender works them one after another, each up to ANSWER_MS, and must be
+ *  done before their claim ends (2 minutes, push_batch): 5 take 50 seconds at most. Why: 50 were taken at once; with a slow
+ *  push service the last ones' claim ended first, a second run took them too, and those phones rang twice. */
+export const BATCH = 5;
+
 /** What the database is told about one notification, from its devices' answers. later: a device must still be tried, so
  *  the row is not marked sent (push_later notes `handled` and push_batch brings the others again 2 minutes later); handled:
  *  the devices that need no second try (they have it, or were refused or are gone); gone: those to forget.
+ *  again: this was not the row's first try (push_batch). A device that gave no answer waits after the first try only, then
+ *  it counts as handled: it may well have it, and it was sent the same one every 2 minutes for a day (2026-12-23).
  *  Why (2026-12-23): the row waited only when every device answered "later"; with one device sent it was marked sent.
  *  Example: "Your order is ready" reaches Sara's tablet at home, the push service is busy for the phone in her pocket,
  *  and the phone never rang. */
-export function settle(answers: { endpoint: string; o: ReturnType<typeof outcome> }[]): { later: boolean; handled: string[]; gone: string[] } {
-  return { later: answers.some((a) => a.o === "later"), handled: answers.filter((a) => a.o !== "later").map((a) => a.endpoint),
+export function settle(answers: { endpoint: string; o: ReturnType<typeof outcome> }[], again: boolean): { later: boolean; handled: string[]; gone: string[] } {
+  const waits = (a: { o: ReturnType<typeof outcome> }) => a.o === "later" || (a.o === "no_answer" && !again);
+  return { later: answers.some(waits), handled: answers.filter((a) => !waits(a)).map((a) => a.endpoint),
     gone: answers.filter((a) => a.o === "gone").map((a) => a.endpoint) };
 }
 
 /** How long one device's push service has to answer. */
 export const ANSWER_MS = 10_000;
-/** One send, given up after ANSWER_MS as "try later" (503). Why: without it one address that never answered held up its whole
+/** One send, given up after ANSWER_MS with no status: no answer. Why: without it one address that never answered held up its whole
  *  batch, other businesses' notifications too, until the cloud stopped the function. */
 export async function inTime<T>(send: Promise<T>, ms = ANSWER_MS): Promise<T> {
   let late: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([send, new Promise<never>((_, no) => {
-      late = setTimeout(() => no(Object.assign(new Error("the push service did not answer in time"), { statusCode: 503 })), ms);
+      late = setTimeout(() => no(new Error("the push service did not answer in time")), ms);
     })]);
   } finally { clearTimeout(late); }
 }

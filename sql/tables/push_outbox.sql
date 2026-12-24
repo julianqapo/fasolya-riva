@@ -41,7 +41,7 @@
 --   claimed_at   (timestamptz, NULL) when a sender run took it; a run that died is taken over after 2 minutes
 --   sent_at      (timestamptz, NULL) when it was sent (or found no device to send to)
 --   sent_to      (text[], default empty; 0402) the devices' addresses (endpoint) that already have this notification, or were
---                refused or gone, while another device of the same row must still be tried later. Written by push_later;
+--                refused or gone, or gave no answer twice (0404), while another device of the same row must still be tried later. Written by push_later;
 --                push_batch leaves them out of the row's devices on the next try. Empty for a row sent in one go.
 -- TRIGGERS:      none of its own
 -- FUNCTIONS:     triggers/fn_reservation_order_pending_push.sql, triggers/fn_order_status_push.sql,

@@ -154,8 +154,14 @@ kitchen, what was paid, what is left, and closing it.
   new discount answered that first result and left it on the bill. Example: 10% removed (reply lost), set again, then Remove
   said "Discount removed" while its reservation_discount row (value 10) stayed on the bill.
 - In the Close window, after a payment is saved the bill is read back for what is left; when it cannot be read back now (no
-  answer), the window keeps "Payment saved" and empties the amount typed, and the bill is read again when the connection
-  returns (2026-12-23, `bill.close-pay.test.ts`). Why: the payment is saved and its key forgotten, so what is still typed would
+  answer), the window empties the amount typed and says "Payment saved, but the bill could not be refreshed. Take no more
+  money until the new amount shows.", with Try again; Save payment and Close bill wait (and a phone's number pad folds away) until the bill is read, by Try again
+  or by itself when the connection returns (2026-12-23, `bill.close-pay.test.ts`). The Payment window closes on a saved
+  payment, so there the page says it, and the window says it if it is opened before the bill is read. Every payment also says
+  what it is for (`payFor`), so the database refuses one typed on an old amount (BILL_CHANGED). Why: the window kept the old
+  amount and said nothing. Example: 50,000 left, Sara's 20,000 saved, the Wi-Fi drops; Omar paid the 50,000 still shown, and
+  reservation.paid was 70,000 on a 50,000 bill. Why the amount is emptied:
+  the payment is saved and its key forgotten, so what is still typed would
   be saved again with a new key. Example: reservation_transaction.amount 20,000 saved, the read back timed out, the window
   said "no answer" with 20,000 still typed; the next tap saved it again: reservation.paid 40,000 for 20,000 handed over.
   The change choice ("part back", "keep as tip") is cleared with the amount, as after a bill read back. Why: left chosen, the

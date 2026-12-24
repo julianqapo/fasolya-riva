@@ -188,7 +188,8 @@ apart from the bill, from sales and from the business's own cash.
     "Keep the change" may also say what this money pays for (record_payment's p_pay_for, 0232): the part of the bill it
     settles, in the base currency, when the rest goes on a debt, a write-off or another payer. The payment then covers that
     part (plus any change), and the rest is the tip. More than is left now is refused with BILL_CHANGED: another tablet
-    paid meanwhile, so the cashier looks again. Why: the database aimed at all that was left and swallowed the tip.
+    paid meanwhile, so the cashier looks again. The Bill page says it with every payment (2026-12-23). Example: 50,000 left,
+    Sara's 20,000 is saved but the screen could not be refreshed; 50,000 taken from Omar is refused, not saved whole. Why: the database aimed at all that was left and swallowed the tip.
     Example: 31,500 left, 10,000 on Omar's debt, Sara hands 25,000 for the other 21,500 and says keep the change: saved
     were a 25,000 payment and no tip; now a 21,500 payment and a 3,500 tip, and the 10,000 debt closes the bill.
     The rounding cap aims at that part too (0264): one cent less would not cover the part, so the payment is that part
@@ -445,7 +446,7 @@ WRITE-FLOW RULE:
        whose run_daily_jobs has not done yesterday by 03:00 in its time zone; a hybrid business's check runs on its shop
        PC); notifications waiting over 15 minutes in push_outbox that no device has yet (0403: a row some devices have,
        waiting only for one busy device, is no alert; before, Sara's slow phone told every admin "push not sent" for
-       Riva); and no backup in 26 hours (ADMIN LOGIN RULE point 7).
+       Riva; one given up after two tries with no answer is not waiting any more, it is PUSH_NO_ANSWER in system_error_log); and no backup in 26 hours (ADMIN LOGIN RULE point 7).
     2. One alert per problem, never one per look: the same problem found again while its alert's last_at is under an
        hour old moves that alert on (an error counts up its times; a state moves last_at); seen again after an hour of
        quiet, it is a new alert. Why: without it a shop PC silent all night would be emailed every 5 minutes; with it,
@@ -3389,8 +3390,8 @@ cloud, in both modes, through one queue.
      sees it in the app. For a step that came by sync, "after it happened" is measured on the shop PC's own clock: each batch
      carries that clock (sent_at), and the trigger moves the step's time by how far it is from the cloud's (0335,
      app.sync_clock_skew, for that batch only). Why: a PC 40 minutes behind made every "Done" look late, so nobody was told.
-  5. One cloud Edge Function (cloud/functions/push-sender) sends the waiting rows. push_batch takes up to 100 and marks
-     them claimed in the same statement (FOR UPDATE SKIP LOCKED), so two runs never take the same one (a run that died is
+  5. One cloud Edge Function (cloud/functions/push-sender) sends the waiting rows. push_batch takes up to 100 (the
+     sender asks for 5 at a time) and marks them claimed in the same statement (FOR UPDATE SKIP LOCKED), so two runs never take the same one (a run that died is
      taken over after 2 minutes); push_done marks each one sent with a compare-and-set (UPDATE … WHERE sent_at IS NULL)
      and forgets the devices the push service answered "gone" for. A device the push service answered "try later" for
      (busy, or no answer in 10 seconds) is tried again, however the row's other devices answered (0402): the row is not
@@ -3399,6 +3400,15 @@ cloud, in both modes, through one queue.
      gets the same notification twice. Why: the row waited only when every device answered "later"; with one device sent
      it was marked sent. Example: Sara has the app on her phone and her tablet; "Your order is ready" reaches the tablet
      at home, the push service is busy for the phone in her pocket, and the phone never rang.
+     A device that gave no answer in 10 seconds may have the notification already, so it is tried once more only (0404):
+     push_batch says whether the row was taken before (again), and a device with no answer on such a row counts as
+     done, with PUSH_NO_ANSWER in system_error_log (never its address). A push service that says "busy", or that could not be
+     reached at all, surely delivered nothing, so that device is tried again as before. Both tries carry the same tag, so the
+     second takes the first one's place on the screen with no new sound (both apps' public/sw.js). Why: Sara's phone got
+     "Your order is ready", its push service answered after 12 seconds, and it rang for the same order every 2 minutes for a day.
+     The sender takes 5 notifications at a time (2026-12-23): worked one after another, up to 10 seconds each, they are done in
+     50 seconds, well before their claims end. Why: it took 50; with a slow push service the claims of the last ones ended
+     first, a second run took them too, and those phones rang twice.
      A notification never tried is taken before one waiting for another try (0403). Why: the waiting ones come again
      every 2 minutes and a device that does not answer costs 10 seconds; taken oldest first, they went ahead of every
      new notification of every business. Example: Firefox's push service is down for an hour; Riva's 30 waiting orders
@@ -3979,7 +3989,7 @@ ERROR LAYERS RULE (closed decision):
   closed bill, and it must stay balanced: CLOSED BILL BALANCE RULE), BILL_UNPAID (close_bill on
   a bill that is not fully paid), PAID_TOO_MUCH (close_bill on a bill paid more than its total: type the change or keep
   it as a tip, 0256), BILL_ALREADY_PAID (close_bill with money typed when nothing is left to pay: another tablet paid
-  meanwhile; refused, never dropped, 0257), BILL_CHANGED (a payment's share is more than is left now: another tablet paid
+  meanwhile; refused, never dropped, 0257), BILL_CHANGED (a payment's share is more than is left now: a payment was saved
   meanwhile, TIP RULE; money back off a person's tab more than they still owe: SEVERAL ON THE TAB RULE),
   REFUND_MORE_THAN_PAID (money back as money more than came in on the bill, MONEY BACK step 4), CASH_BACK_TOO_BIG (close_bill would give back in cash more than the cash paid on the
   bill, CASH BACK RULE), CHANGE_NEEDS_CASH (change given back for a card or transfer payment, CHANGE GIVEN BACK
@@ -3996,7 +4006,7 @@ ERROR LAYERS RULE (closed decision):
   it, SYNC BARRIER), SYNC_BARRIER_TIMEOUT (system_error_log: the move to the cloud made no progress for 5 minutes and was
   unlocked, SYNC BARRIER step 5), SYNC_RESENT
   (system_error_log: rows sent again after a cloud restore, SYNC POSITION RULE), SYNC_ROW_FAILED
-  (apply_sync_batch: the failing queue row's id, FAILING ROW), CACHE_CORRECTED and CLOSED_BILL_UNBALANCED (system_error_log codes of the nightly recount), MIGRATION_FAILED (system_error_log: an update's migration failed on a local server, which kept its old version, SCHEMA DEPLOYMENT RULE), CERTIFICATE_NOT_RENEWED (system_error_log: a shop PC cannot renew its certificate, or has none, SYSTEM ERROR LOG SYNC RULE), PORT_BUSY (system_error_log: another program on a shop PC holds its setup page's port, shop-pc/server/src/network/port.ts), PROGRAM_ERROR (system_error_log: a failure nobody foresaw on a shop PC; it refused that one caller and the program went on, shop-pc/server/src/tablets/guard.ts), DATABASE_AWAY (the shop PC's answer while its own database does not answer, "wait a few seconds and try again"; also in system_error_log, written once it answers again, shop-pc/server/src/database/db.ts), DATABASE_BUSY (the shop PC's answer while its own database answers but every connection is at work longer than a request waits, 5 seconds, or a quick check ran out of its time: "busy right now, try again in a moment"; also in system_error_log, as DATABASE_AWAY, shop-pc/server/src/database/db.ts), DATABASE_RESTARTED (system_error_log: a Windows shop PC's database had stopped and the program started it again, shop-pc/server/src/database/database-watch.ts), PUSH_REFUSED (system_error_log: the push service refused a notification for good, PUSH RULE point 5),
+  (apply_sync_batch: the failing queue row's id, FAILING ROW), CACHE_CORRECTED and CLOSED_BILL_UNBALANCED (system_error_log codes of the nightly recount), MIGRATION_FAILED (system_error_log: an update's migration failed on a local server, which kept its old version, SCHEMA DEPLOYMENT RULE), CERTIFICATE_NOT_RENEWED (system_error_log: a shop PC cannot renew its certificate, or has none, SYSTEM ERROR LOG SYNC RULE), PORT_BUSY (system_error_log: another program on a shop PC holds its setup page's port, shop-pc/server/src/network/port.ts), PROGRAM_ERROR (system_error_log: a failure nobody foresaw on a shop PC; it refused that one caller and the program went on, shop-pc/server/src/tablets/guard.ts), DATABASE_AWAY (the shop PC's answer while its own database does not answer, "wait a few seconds and try again"; also in system_error_log, written once it answers again, shop-pc/server/src/database/db.ts), DATABASE_BUSY (the shop PC's answer while its own database answers but every connection is at work longer than a request waits, 5 seconds, or a quick check ran out of its time: "busy right now, try again in a moment"; also in system_error_log, as DATABASE_AWAY, shop-pc/server/src/database/db.ts), DATABASE_RESTARTED (system_error_log: a Windows shop PC's database had stopped and the program started it again, shop-pc/server/src/database/database-watch.ts), PUSH_REFUSED (system_error_log: the push service refused a notification for good, PUSH RULE point 5), PUSH_NO_ANSWER (system_error_log: a device's push service gave no answer to two tries of a notification, which is then given up, PUSH RULE point 5),
   SLUG_TAKEN (register_business: the link name is used), NICKNAME_REQUIRED (a gift wish
   and a chat request need a nickname), WISH_EXISTS (one open wish at a time), WISH_MONTH_USED (a gift already received here
   this month), WISH_TAKEN (someone else gifted it first, or it is no longer open), WISH_ALREADY_GIFTED

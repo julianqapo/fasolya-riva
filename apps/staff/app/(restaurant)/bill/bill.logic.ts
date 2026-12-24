@@ -150,12 +150,19 @@ export function useBill(t: T, language: string) {
     const n = Number(new URLSearchParams(window.location.search).get("id"));
     if (Number.isInteger(n) && n > 0) setId(n); else setLoadError(errorKey("BILL_MISSING"));
   }, []);
-  const load = useCallback(async (quiet = false) => {
-    if (id === null) return;
+  // a payment was saved, but the bill could not be read again since: what is left on screen is old, so the payment and Close
+  // windows say so and take no money until it is read. Example: 50,000 left, Sara pays 20,000 and the Wi-Fi drops; the
+  // window still said 50,000, Omar paid it, and reservation.paid was 70,000 on a 50,000 bill (2026-12-23)
+  const [unread, setUnread] = useState(false);
+  /** Reads the bill; false when it could not be read. */
+  const load = useCallback(async (quiet = false): Promise<boolean> => {
+    if (id === null) return false;
     if (!quiet) { setLoadError(null); setBill(null); }
-    try { setBill(await withTimeout(db.bills.bill(id))); setLoadError(null); }
-    catch (e) { if (!quiet) setLoadError(errorKey(errorCode(e))); }
+    try { setBill(await withTimeout(db.bills.bill(id))); setLoadError(null); setUnread(false); return true; }
+    catch (e) { if (!quiet) setLoadError(errorKey(errorCode(e))); return false; }
   }, [db, id]);
+  /** The bill read again after a saved payment; false when it could not be. */
+  const loadPaid = useCallback(async () => { const ok = await load(true); if (!ok) setUnread(true); return ok; }, [load]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => db.bills.watch(() => { void load(true); }), [db, load]);
   // the saved notes ("no onion") a waiter taps under a dish's note (Menu, Notes); none if they cannot be read
@@ -432,9 +439,10 @@ export function useBill(t: T, language: string) {
     const keepChange = extra > 0 && !(canGiveBack && extraWay === "change");
     // a tip, part back, or a share paid while closing with a debt or write-off is split against what is due, never the whole
     // bill (0232, all back too since 0281: change in another currency then counts against the share, so the debt or write-off
-    // typed still fits what is left); the database refuses it with BILL_CHANGED if less is left now (another tablet paid)
+    // typed still fits what is left). Sent with every payment (2026-12-23): the database refuses it with BILL_CHANGED if less is
+    // left now than this screen shows. Why: a plain payment did not say it, so 50,000 taken on an old screen was saved whole
     return { amount: payAmount, idCurrency: pay.idCurrency, method: pay.method, change, changeIdCurrency: changeCur?.id ?? base.id, keepChange,
-      payFor: due > 0 && (keepChange || due < left) ? due : undefined };
+      payFor: due > 0 ? due : undefined };
   };
   // closing, after a payment was saved: the window stays for the next part; the form starts again on what is left now.
   // It never fails: the payment is saved and its key forgotten, so when the bill cannot be read back now (no answer), the
@@ -444,7 +452,7 @@ export function useBill(t: T, language: string) {
   const payFormAgain = async (id: number) => {
     try {
       const next = await withTimeout(db.bills.bill(id));
-      setBill(next);
+      setBill(next); setUnread(false);
       const l = Math.max(0, roundMoney(leftToPay(next) - debtAmount - writeOffAmount));
       setPay((f) => ({ ...f, idCurrency: next.base.id, amount: l ? amountText(l) : "" })); setPayAuto(true);
       setExtraWay(null); setBack("");
@@ -452,11 +460,18 @@ export function useBill(t: T, language: string) {
       // the change choice goes with the amount, as after a bill read back: the next payment asks for its own (2026-12-23).
       // Example: "5,000 back" stayed chosen, and the next payment of 40,000 for 30,000 saved 5,000 change and a 5,000 tip
       setPayAuto(false); setPay((f) => ({ ...f, amount: "" })); setExtraWay(null); setBack("");
+      setUnread(true);   // said in the window, with Try again (readAgain)
       void load(true);   // asked once more, quietly; the live update brings the bill when the connection is back
     }
   };
-  const savePayment = useCallback(async () => {
+  /** Try again beside "Payment saved, but the bill could not be refreshed": the bill as it is now, and its new amount. */
+  const readAgain = async () => {
     if (!bill) return;
+    setBusy(true);
+    try { await payFormAgain(bill.id); } finally { setBusy(false); }
+  };
+  const savePayment = useCallback(async () => {
+    if (!bill || unread) return;
     const p = payment();
     if (typeof p === "string") return setProblem(p);
     setBusy(true); setProblem(null);
@@ -465,16 +480,16 @@ export function useBill(t: T, language: string) {
       await withTimeout(db.bills.pay(keyFor("pay"), bill.id, p));
       keys.current.delete("pay"); refreeze();   // saved: its fields unlock, also in the Close window
       // counted as the earlier payment: the window stays with what was typed, so Pay saves it as a new one if it is
-      if (again) { setProblem("SAVED_WITH_EARLIER"); await load(true); return; }
+      if (again) { setProblem("SAVED_WITH_EARLIER"); await loadPaid(); return; }
       toast(t("toast.paid"));
       if (win?.kind === "close") await payFormAgain(bill.id);
-      else { done(); await load(true); }
+      else { done(); if (!(await loadPaid())) toast(t("pay.unread"), "danger"); }   // the window is closed: said on the page
     } catch (e) {
       fail(e, "pay");
       // another tablet paid meanwhile: show the bill as it is now, so the cashier sees what is left
       if (errorCode(e) === "BILL_CHANGED") await load(true).catch(() => undefined);
     } finally { setBusy(false); }
-  }, [bill, win, pay, change, changeCur, extraWay, back, debtAmount, writeOffAmount, db, toast, t, load]);
+  }, [bill, unread, win, pay, change, changeCur, extraWay, back, debtAmount, writeOffAmount, db, toast, t, load, loadPaid]);
 
   // ── one money row: cancel it (a reversal row; the original stays) ──
   const cancelMoney = useCallback(async () => {
@@ -557,7 +572,7 @@ export function useBill(t: T, language: string) {
   }, [customers, customerSearch]);
   const overpaid = bill ? Math.max(0, bill.paid - bill.finalTotal) : 0;   // goes back at closing, by refundMethod
   const closeBill = useCallback(async () => {
-    if (!bill) return;
+    if (!bill || unread) return;
     setProblem(null);
     // a payment typed and not saved yet that covers what is left is saved by Close itself, then the bill closes: one tap
     // for the usual "the table pays it all" (owner, 2026-12-07). One that covers only part must be saved first, so the
@@ -590,7 +605,7 @@ export function useBill(t: T, language: string) {
         await withTimeout(db.bills.pay(keyFor("pay"), bill.id, typedPayment));
         keys.current.delete("pay"); refreeze();
         // counted as the earlier payment: the bill is not closed on it; the window says so and keeps what was typed
-        if (again) { setProblem("SAVED_WITH_EARLIER"); await load(true); return; }
+        if (again) { setProblem("SAVED_WITH_EARLIER"); await loadPaid(); return; }
         // saved: the typed amount must never be sent again with a new key, even if the bill cannot be read back now
         // (payFormAgain never fails: it empties the amount then)
         await payFormAgain(bill.id);
@@ -634,7 +649,7 @@ export function useBill(t: T, language: string) {
         if (clash) { setSeatState(clash.idJoin); setCustomer(null); }
       }
     } finally { setBusy(false); }
-  }, [bill, still, way, payAmount, payAuto, handedBase, pay, change, extraWay, back, changeCur, load, debtAmount, writeOffAmount, refundMethod, refundCurrency, language, note, customer, customers, newCustomer, seat, seatNames, requestOf,
+  }, [bill, unread, still, way, payAmount, payAuto, handedBase, pay, change, extraWay, back, changeCur, load, debtAmount, writeOffAmount, refundMethod, refundCurrency, language, note, customer, customers, newCustomer, seat, seatNames, requestOf,
     guestRequests, tabList, typedCounts,
     loadDebts, db, toast, t, router]);
 
@@ -654,7 +669,7 @@ export function useBill(t: T, language: string) {
     cancelLine,
     discount, setDiscountForm: (k: "type" | "value", v: string) => { setDiscountForm((d) => ({ ...d, [k]: v })); setProblem(null); },
     discountPreview, saveDiscount, removeDiscount,
-    pay, setPayField, payDue, payCurrency, payAmount, due, change, extra, canGiveBack, savePayment,
+    pay, setPayField, payDue, payCurrency, payAmount, due, change, extra, canGiveBack, savePayment, unread, readAgain,
     extraWay, setExtraWay: (w: ExtraWay) => { setExtraWay(w); setProblem(null); }, giveBack: back, setGiveBack: (v: string) => { setBack(v); setProblem(null); },
     changeCurrencies, changeCur, setChangeCurrency: (id: number) => { setChangeCurrency(id); setBack(""); setProblem(null); },
     debt, setDebt: (v: string) => { setDebt(v); setProblem(null); }, writeOff, setWriteOff: (v: string) => { setWriteOff(v); setProblem(null); },

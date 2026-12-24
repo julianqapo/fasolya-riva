@@ -1,7 +1,7 @@
 -- push_batch(p_limit integer) RETURNS jsonb
 --
 -- RUNS ON:   cloud only
--- PURPOSE:   PUSH RULE point 5: the push sender takes up to p_limit waiting notifications (1–100, oldest first) and gets,
+-- PURPOSE:   PUSH RULE point 5: the push sender takes up to p_limit waiting notifications (1–100, oldest first; it asks for 5 at a time) and gets,
 --            for each, what its text needs and every device to send it to. Taking a row marks it claimed in the same
 --            statement (FOR UPDATE SKIP LOCKED), so two sender runs never take the same row; a row whose run died is
 --            taken again after 2 minutes. A row older than a day is not sent any more (the moment has passed).
@@ -12,6 +12,9 @@
 --            answer costs the sender 10 seconds; taken oldest first, those rows went ahead of every new notification of
 --            every business. Example: Firefox's push service is down for an hour; Riva's 30 waiting orders were tried
 --            again every 2 minutes, and Adam Grill's new order rang minutes late.
+--            again says whether the row was taken before (0404). Why: a device that gave no answer may have the notification
+--            already, so the sender sends it once more only. Example: Sara's phone got "Your order is ready", its push
+--            service answered after 12 seconds, and the same one was sent to her every 2 minutes for a day.
 --            Who gets it:
 --              customer  that customer's devices (customer_push_subscription);
 --              owner     the owner's devices;
@@ -19,7 +22,7 @@
 --                        online order and an order done; take_payment, manage_customers or corrections for a denied debt
 --                        (DEBT CONFIRMATION RULE point 5).
 -- INPUTS:    p_limit
--- OUTPUT:    [{id_business, id, event, audience, data, devices: [{endpoint, p256dh, auth, language}]}]; data holds only what
+-- OUTPUT:    [{id_business, id, event, audience, again, data, devices: [{endpoint, p256dh, auth, language}]}]; data holds only what
 --            the text says: the business's name, the bill, the order type, a cancel reason, a debt's amount and currency,
 --            the days left.
 --            In the order the sender works them: never tried first, then the ones tried before, each oldest first (0403).
@@ -50,7 +53,7 @@ BEGIN
      WHERE o.id_business = w.id_business AND o.id = w.id
     RETURNING o.*, w.again)
   SELECT COALESCE(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
-      'id_business', t.id_business, 'id', t.id, 'event', t.event, 'audience', t.audience,
+      'id_business', t.id_business, 'id', t.id, 'event', t.event, 'audience', t.audience, 'again', t.again,
       'data', pg_catalog.jsonb_strip_nulls(pg_catalog.jsonb_build_object('business', b.name) || CASE t.event
         WHEN 'online_order' THEN (SELECT pg_catalog.jsonb_build_object('order_type', p.order_type, 'lines', COUNT(*) OVER ())
                                     FROM public.reservation_order_pending p WHERE p.id_business = t.id_business AND p.order_group::text = t.ref LIMIT 1)

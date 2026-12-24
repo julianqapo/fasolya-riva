@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const src = readFileSync(join(import.meta.dirname, "bill.logic.ts"), "utf8");
-const close = src.slice(src.indexOf("const closeBill = useCallback"), src.indexOf("}, [bill, still, way"));
+const close = src.slice(src.indexOf("const closeBill = useCallback"), src.indexOf("}, [bill, unread, still, way"));
 
 test("a payment that alone settles the bill goes inside close_bill: one transaction, a refused close saves nothing", () => {
   assert.match(close, /payInClose = !!typedPayment && debtAmount === 0 && writeOffAmount === 0/);
@@ -47,8 +47,31 @@ test("after a saved payment, a bill that cannot be read back empties the typed a
   // the next payment of 40,000 for 30,000 saved 5,000 change and a 5,000 tip without asking the cashier (EXTRA_REQUIRED)
   for (const part of [again.slice(read, caught), again.slice(caught)])
     assert.match(part, /setExtraWay\(null\); setBack\(""\);/, "the change choice is cleared, read back or not");
-  // every caller comes after the payment was saved and its key forgotten
-  const calls = [...src.matchAll(/await payFormAgain\(bill\.id\)/g)];
+  // every caller comes after the payment was saved and its key forgotten (readAgain, above them, is Try again after one of these)
+  const calls = [...src.matchAll(/await payFormAgain\(bill\.id\)/g)].filter((c) => c.index > src.indexOf("const savePayment = useCallback"));
   assert.equal(calls.length, 2, "Save payment in the Close window, and the payment Close bill saves first");
   for (const c of calls) assert.match(src.slice(c.index - 700, c.index), /keys\.current\.delete\("pay"\)/);
+});
+
+// 2026-12-23: the window kept the old amount left and said nothing. Example: 50,000 left on table 5; Sara's 20,000 is saved and
+// the Wi-Fi drops before the bill is read back; the cashier takes 50,000 from Omar and the bill is paid 70,000.
+test("a bill that cannot be read after a saved payment is said, and no money is taken until it is read", () => {
+  const from = src.indexOf("const payFormAgain = async");
+  const again = src.slice(from, src.indexOf("const savePayment = useCallback", from));
+  assert.match(again.slice(again.indexOf("} catch {")), /setUnread\(true\)/, "said");
+  assert.match(again, /setBill\(next\); setUnread\(false\)/, "Try again (readAgain) ends it");
+  assert.match(src, /setBill\(await withTimeout\(db\.bills\.bill\(id\)\)\); setLoadError\(null\); setUnread\(false\)/, "so does any fresh bill, e.g. the live update");
+  const save = src.slice(src.indexOf("const savePayment = useCallback"), src.indexOf("// ── one money row"));
+  assert.match(save, /if \(!bill \|\| unread\) return;/, "Save payment");
+  assert.match(close, /if \(!bill \|\| unread\) return;/, "Close bill");
+  assert.doesNotMatch(save.slice(0, save.indexOf("} catch")), /await load\(true\)/, "every read after the save goes through payFormAgain or loadPaid");
+  const view = readFileSync(join(import.meta.dirname, "bill.windows.tsx"), "utf8");
+  for (const id of ["pay-save", "close-pay", "close-confirm"]) assert.match(view, new RegExp(`data-help="${id}"[^>]*disabled=\\{[^}]*s\\.unread`), id);
+  assert.equal([...view.matchAll(/<Unread /g)].length, 2, "the payment window and the Close window say it");
+});
+
+// 2026-12-23: only a tip, part back or a share said what it was for; a plain payment did not, so the database took 50,000 on a
+// bill with 30,000 left. That it refuses it (BILL_CHANGED) and saves nothing is tested on real rows in bills.int.test.ts.
+test("every payment says what it is for, so one typed on an old screen is refused by the database", () => {
+  assert.match(src, /payFor: due > 0 \? due : undefined \}/);
 });

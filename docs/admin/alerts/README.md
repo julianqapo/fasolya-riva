@@ -6,6 +6,7 @@ missing backup), newest first, with whether its email and notification went out.
 - **Push not sent** means a notification no device has after 15 minutes (the sender is down, or every push service
   refuses). One some devices already have, waiting only for a busy device, is no alert (0403). Why: the sender then
   works. Example: Sara's tablet has "Your order is ready" and her old phone is busy for 20 minutes.
+  One whose devices gave no answer twice is given up (0404), so it is no alert either: Errors shows it as PUSH_NO_ANSWER.
 
 - **All / Not seen** (`alert-show`), with the count not seen.
 - A critical error's **Last** is when it reached the cloud, not when it happened (ADMIN ALERT RULE point 6); the Errors page

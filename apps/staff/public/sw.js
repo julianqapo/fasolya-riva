@@ -44,12 +44,13 @@ self.addEventListener("fetch", (e) => {
   e.respondWith(fetch(req).then((res) => keep(req, res)).catch(() => caches.match(req)));
 });
 
-// a notification from the push sender: { title, body, url } (cloud/functions/push-sender/message.ts)
+// a notification from the push sender: { title, body, url, tag } (cloud/functions/push-sender/message.ts). The same tag twice is
+// one notification sent again: the second takes the first one's place on the screen, with no new sound.
 self.addEventListener("push", (e) => {
   let m = { title: "Fasolya", body: "", url: "/" };
   try { m = { ...m, ...e.data.json() }; } catch { /* an empty push still shows the app's name */ }
   e.waitUntil(self.registration.showNotification(m.title, { body: m.body, icon: "/apple-touch-icon.png", badge: "/badge.png",
-    data: { url: m.url } }));
+    tag: m.tag, data: { url: m.url } }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

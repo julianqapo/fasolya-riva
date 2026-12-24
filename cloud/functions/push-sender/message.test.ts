@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFileSync } from "node:fs";
-import { inTime, messageFor, outcome, sameKey, settle, type Event } from "./message.ts";
+import vm from "node:vm";
+import { ANSWER_MS, BATCH, inTime, messageFor, outcome, payloadFor, sameKey, settle, statusOf, type Event } from "./message.ts";
 
 test("every event has its text in every language, with nothing left unfilled", () => {
   const events: [Event, "staff" | "owner" | "customer"][] = [["online_order", "staff"], ["order_done", "staff"], ["order_done", "customer"],
@@ -53,11 +54,56 @@ test("the push service's answers: gone is forgotten, busy is tried again", () =>
   for (const s of [400, 401, 403, 413]) assert.equal(outcome(s), "refused");
 });
 
-test("an address that never answers is given up and tried later; an answer in time is kept, and so is a refusal", async () => {
-  const never = await inTime(new Promise<{ statusCode: number }>(() => {}), 20).catch((e: { statusCode?: number }) => e);
-  assert.equal(outcome(never.statusCode ?? 0), "later");
+test("an address that never answers is given up as no answer; an answer in time is kept, and so is a refusal", async () => {
+  const never = await inTime(new Promise<{ statusCode: number }>(() => {}), 20).catch((e: unknown) => e);
+  assert.equal(outcome(statusOf(never)), "no_answer");
+  assert.equal(outcome(statusOf(new Error("Socket timeout"))), "no_answer", "the push library's own timer");
+  // never reached: the device surely has nothing, so it is tried again as a busy one is
+  for (const code of ["ENOTFOUND", "ECONNREFUSED"]) assert.equal(outcome(statusOf(Object.assign(new Error("x"), { code }))), "later", code);
+  assert.equal(outcome(statusOf(Object.assign(new Error("x"), { statusCode: 410 }))), "gone");
   assert.deepEqual(await inTime(Promise.resolve({ statusCode: 201 }), 20), { statusCode: 201 });
   await assert.rejects(inTime(Promise.reject(Object.assign(new Error("gone"), { statusCode: 410 })), 20), { statusCode: 410 });
+});
+
+// 2026-12-23: no answer in 10 seconds counted as "busy", so the same phone was sent the same notification every 2 minutes for
+// a day. Example: Sara's phone got "Your order is ready", its push service answered after 12 seconds, and it rang again and again.
+test("a device that gives no answer gets one more try only; a busy one is tried again as before", () => {
+  const phone = { endpoint: "phone", o: outcome(undefined) }, tablet = { endpoint: "tablet", o: outcome(201) }, busy = { endpoint: "busy", o: outcome(503) };
+  assert.deepEqual(settle([tablet, phone], false), { later: true, handled: ["tablet"], gone: [] }, "the first try: once more");
+  assert.deepEqual(settle([phone], true), { later: false, handled: ["phone"], gone: [] }, "the second try: given up, the row is finished");
+  assert.deepEqual(settle([phone, busy], true), { later: true, handled: ["phone"], gone: [] }, "only the busy one is tried again");
+  // the sender passes on whether the row was tried before, and a device given up leaves its trace
+  const index = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+  assert.match(index, /o: x\.o \}\)\), !!row\.again\)/);
+  assert.match(index, /"PUSH_NO_ANSWER", "no_answer"/);
+});
+
+// the second try takes the first one's place on the screen: both apps' real workers are run, with a stand-in for the phone
+test("both tries of one notification carry the same tag, and both apps show it with that tag", async () => {
+  const row = { id_business: 1, id: 42, event: "order_done" as const, audience: "customer" as const, data: { business: "Riva" } };
+  const [first, second, other] = [row, row, { ...row, id: 43 }].map((r) => payloadFor(r, "en"));
+  assert.equal(first, second);
+  assert.equal(JSON.parse(first).title, "Riva");
+  assert.notEqual(JSON.parse(other).tag, JSON.parse(first).tag, "another notification never takes its place");
+  for (const app of ["staff", "customer"]) {
+    const on: Record<string, (e: unknown) => void> = {}, shown: { title: string; tag?: string }[] = [];
+    vm.runInNewContext(readFileSync(new URL(`../../../apps/${app}/public/sw.js`, import.meta.url), "utf8"), { URL, Response, Promise, caches: {}, fetch,
+      self: { location: new URL("https://go.fasolya.com/sw.js"), clients: {}, skipWaiting: () => {},
+        registration: { showNotification: async (title: string, o: { tag?: string }) => { shown.push({ title, tag: o.tag }); } },
+        addEventListener: (name: string, f: (e: unknown) => void) => { on[name] = f; } } });
+    for (const p of [first, second, other]) on.push({ data: { json: () => JSON.parse(p) }, waitUntil: () => {} });
+    assert.deepEqual(shown, [{ title: "Riva", tag: "1-42" }, { title: "Riva", tag: "1-42" }, { title: "Riva", tag: "1-43" }], app);
+  }
+});
+
+// 2026-12-23: 50 notifications were taken at once and worked one after another, up to 10 seconds each, but a claim ends after 2
+// minutes. Example: 20 orders waited on a slow push service; at 2 minutes the first run was at number 13, and a second run
+// took 13 to 20 too, so those phones rang twice.
+test("a batch is finished before its claim ends, however slow the push service is", () => {
+  const minutes = Number(/claimed_at < pg_catalog\.now\(\) - interval '(\d+) minutes'/.exec(
+    readFileSync(new URL("../../../sql/rpc/push_batch.sql", import.meta.url), "utf8"))![1]);
+  assert.ok(BATCH * ANSWER_MS <= minutes * 60_000 / 2, `${BATCH} notifications of ${ANSWER_MS} ms each against a claim of ${minutes} minutes`);
+  assert.match(readFileSync(new URL("./index.ts", import.meta.url), "utf8"), /public\.push_batch\(\$\{BATCH\}\)/);
 });
 
 test("only the right key wakes the sender", () => {
@@ -72,12 +118,12 @@ test("only the right key wakes the sender", () => {
 // the phone never rang.
 test("a notification with a device to try later is not marked sent: only the devices that have it are noted", () => {
   const a = (endpoint: string, status: number) => ({ endpoint, o: outcome(status) });
-  assert.deepEqual(settle([a("tablet", 201), a("phone", 503)]), { later: true, handled: ["tablet"], gone: [] });
-  assert.deepEqual(settle([a("tablet", 201), a("old", 410), a("wrong-key", 403), a("phone", 429)]),
+  assert.deepEqual(settle([a("tablet", 201), a("phone", 503)], false), { later: true, handled: ["tablet"], gone: [] });
+  assert.deepEqual(settle([a("tablet", 201), a("old", 410), a("wrong-key", 403), a("phone", 429)], true),
     { later: true, handled: ["tablet", "old", "wrong-key"], gone: ["old"] }, "sent, gone and refused need no second try");
-  assert.deepEqual(settle([a("phone", 503), a("tablet", 503)]), { later: true, handled: [], gone: [] }, "every device later: nothing to note");
-  assert.deepEqual(settle([a("tablet", 201), a("old", 404)]), { later: false, handled: ["tablet", "old"], gone: ["old"] }, "all answered: marked sent");
-  assert.deepEqual(settle([]), { later: false, handled: [], gone: [] }, "no device: marked sent");
+  assert.deepEqual(settle([a("phone", 503), a("tablet", 503)], true), { later: true, handled: [], gone: [] }, "every device later: nothing to note");
+  assert.deepEqual(settle([a("tablet", 201), a("old", 404)], false), { later: false, handled: ["tablet", "old"], gone: ["old"] }, "all answered: marked sent");
+  assert.deepEqual(settle([], false), { later: false, handled: [], gone: [] }, "no device: marked sent");
   // the sender marks a row sent only when no device waits, and notes the others with push_later
   const index = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
   assert.match(index, /if \(later\) \{ if \(handled\.length\) await sql`SELECT public\.push_later\(\$\{row\.id_business\}, \$\{row\.id\}, \$\{handled\}, \$\{forget\}\)`; \}\s+else await sql`SELECT public\.push_done\(/);

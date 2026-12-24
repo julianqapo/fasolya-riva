@@ -35,6 +35,17 @@ function Problem({ t, s }: Pick<P, "t" | "s">) {
   );
 }
 
+/** After a saved payment whose bill could not be read again: the amounts on screen are old, so no money is taken until Try again
+ *  (or the live update) brings the bill. */
+function Unread({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
+  return (
+    <Reveal show={s.unread} gap={0}>
+      <div className={`${styles.warn} ${styles.unread}`} role="alert"><Icon icon={TriangleAlert} size={18} /><p>{t("pay.unread")}</p>
+        <Button touch={touch} data-help="obvious" loading={s.busy} onClick={() => void s.readAgain()}>{t("retry")}</Button></div>
+    </Reveal>
+  );
+}
+
 // ── a dish's photos, big (owner, 2026-12-13): swiped or Previous / Next, and its price with one more in the footer ──────
 /** Opened by tapping a dish's photo, on a row or a card. Every photo of the dish is read when it opens (until then, the main
  *  one); it keeps the dish while the window shrinks away. The footer adds it to "Not sent yet", or shows − and + once it is. */
@@ -258,7 +269,7 @@ function PayFields({ t, language, s, touch, phone, top }: P & { top?: ReactNode 
       {pad && <AmountPad value={s.pay.amount} onChange={(v) => s.setPayField("amount", v)} label={t("pay.amount")} currency={c.code}
         eraseLabel={t("erase")} touch={touch} currencies={b.currencies} currencyId={s.pay.idCurrency}
         onCurrency={(id) => s.setPayField("idCurrency", id)} currencyLabel={t("pay.currency")}
-        fold={phone && s.extra > 0 && s.canGiveBack}>
+        fold={phone && (s.unread || (s.extra > 0 && s.canGiveBack))}>
         {c.isBase && s.due > 0 && <button type="button" className={styles.exact} data-help="pay-left"
           onClick={s.payDue}>{t("pay.exact", { n: money(s.due, c, language) })}</button>}
       </AmountPad>}
@@ -271,9 +282,9 @@ export function PayWindow(p: P) {
   return (
     <Modal frozen={s.frozen} help={null} open={s.win?.kind === "pay"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={t("pay")} icon={Banknote} context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin} wide
-      footer={<Button variant="primary" touch={touch} data-help="pay-save" loading={s.busy} onClick={() => void s.savePayment()}>
+      footer={<Button variant="primary" touch={touch} data-help="pay-save" loading={s.busy} disabled={s.unread} onClick={() => void s.savePayment()}>
         <Icon icon={Banknote} />{t("pay.save")}</Button>}>
-      {s.bill && <PayFields {...p} />}
+      {s.bill && <PayFields {...p} top={<Unread {...p} />} />}
     </Modal>
   );
 }
@@ -314,7 +325,7 @@ export function CloseWindow(p: P) {
     <Modal frozen={s.frozen} help={null} open={s.win?.kind === "close"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={t("close_bill")} icon={Lock} context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin} wide={open}
       footer={<div className={styles.actions}>
-        {open && s.way === "pay" && <Button touch={touch} data-help="close-pay" loading={s.busy} onClick={() => void s.savePayment()}>
+        {open && s.way === "pay" && <Button touch={touch} data-help="close-pay" loading={s.busy} disabled={s.unread} onClick={() => void s.savePayment()}>
           <Icon icon={Banknote} />{t("pay.save")}</Button>}
         {/* a guest with the app chosen who has no open request: ask them on their phone first (DEBT CONFIRMED FIRST RULE) */}
         {open && s.way === "debt" && s.seat !== null && !open_(s.requestOf(s.seat)) && <Button touch={touch} data-help="close-ask" loading={s.busy}
@@ -322,7 +333,7 @@ export function CloseWindow(p: P) {
         {/* a customer chosen: on the tab with the amount typed, so the next person can be chosen (SEVERAL ON THE TAB RULE) */}
         {open && s.way === "debt" && s.customer !== null && <Button touch={touch} data-help="close-add-tab" loading={s.busy}
           onClick={() => void s.addToTab()}><Icon icon={Plus} />{t("close.add_tab")}</Button>}
-        <Button variant="primary" touch={touch} data-help="close-confirm" disabled={s.busy} onClick={() => s.closeBill()}>
+        <Button variant="primary" touch={touch} data-help="close-confirm" disabled={s.busy || s.unread} onClick={() => s.closeBill()}>
           <Icon icon={Lock} />{t("close_bill")}</Button>
       </div>}>
       {b && (!open
@@ -377,6 +388,7 @@ function CloseTop({ t, language, s, touch }: P) {
         <Fact label={t("paid")} value={money(b.paid, b.base, language)} />
         <Fact label={t("close.still")} value={money(s.still, b.base, language)} />
       </div>
+      <Unread t={t} s={s} touch={touch} />
       {/* the debt and the write-off typed are more than what is left: say by how much, before Close is tapped */}
       <Reveal show={s.still < 0} gap={0}>
         <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("close.too_much", { n: money(-s.still, b.base, language) })}</p>

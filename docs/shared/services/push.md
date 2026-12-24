@@ -31,7 +31,10 @@ says whether this device gets them and turns them on or off.
   order and the kitchen's "ready" queue their notifications, and the push sender's own steps (`push_batch`, the words of
   `message.ts`, `push_done`, `push_later`) find each device in its language, once; a device the push service calls gone is forgotten,
   and one it is busy for is sent again alone, never the device that already has it (0402). New notifications are taken
-  before the ones waiting for another try (0403, `sql_test/attack/36_push_outbox.sql` N32).
+  before the ones waiting for another try (0403, `sql_test/attack/36_push_outbox.sql` N32). A device that gives no answer
+  gets it once more only, and that one takes the first one's place on the screen (the same `tag`, shown by both apps'
+  `public/sw.js`; 0404, `cloud/functions/push-sender/message.test.ts`). Why: it may have it already; Sara's phone rang for
+  one order again and again.
   Why: a notification is a change in the database, so the database can be asked; only the phone's push service is a
   stand-in (made-up device addresses, nothing sent). The browser's own question and subscription are tried on a real
   device; the two plain helpers are in `push.test.ts`.

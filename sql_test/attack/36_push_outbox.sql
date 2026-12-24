@@ -2,7 +2,7 @@
 -- of CLAUDE.md section 8 queues once; the sender gets exactly the devices of who handles that event; two sender runs never
 -- take the same row; a row is marked sent once; a device the push service says is gone is forgotten; a late synced step
 -- queues nothing; no login reads, writes or runs any of it. 0402: a row with a device to try later is not marked sent; the
--- devices that have it are noted (push_later) and only the others come again.
+-- devices that have it are noted (push_later) and only the others come again. 0404: a row says whether it was taken before.
 -- Seed: 901's owner, staff 5001 'waiter' (take_payment, not online_orders), 5002 'nobody', 5003 'all'; c1 sits at 901's
 -- bill 5000; c5 sits nowhere.
 BEGIN;
@@ -221,6 +221,15 @@ UPDATE public.push_outbox SET claimed_at = NULL WHERE id_business = 901 AND ref 
 UPDATE public.push_outbox SET claimed_at = now() - interval '3 minutes' WHERE id_business = 901 AND id = :nc;
 SELECT is((SELECT string_agg(r ->> 'event', ',') FROM jsonb_array_elements(atk.val((SELECT c FROM sender), 'SELECT public.push_batch(1)')) r), 'paid_time_ends', 'N32 a batch of one: the new notification');
 SELECT is((SELECT string_agg(r ->> 'id', ',') FROM jsonb_array_elements(atk.val((SELECT c FROM sender), 'SELECT public.push_batch(1)')) r), :'nc', 'N32 then the one tried before');
+
+-- N33 (0404): each notification says whether it was taken before, so the sender sends it once more only to a device that gave
+-- no answer. Fails on 0403: nothing said it, and that device got it every 2 minutes for a day
+UPDATE public.push_outbox SET claimed_at = NULL WHERE id_business = 901 AND ref = 'atk/7';
+UPDATE public.push_outbox SET claimed_at = now() - interval '3 minutes' WHERE id_business = 901 AND id = :nc;
+SELECT is((SELECT jsonb_object_agg(CASE WHEN (r ->> 'id')::bigint = :nc THEN 'tried' ELSE 'new' END, r -> 'again')
+             FROM jsonb_array_elements(atk.val((SELECT c FROM sender), 'SELECT public.push_batch(100)')) r
+            WHERE (r ->> 'id_business')::bigint = 901 AND ((r ->> 'id')::bigint = :nc OR r ->> 'event' = 'paid_time_ends')),
+  '{"new": false, "tried": true}'::jsonb, 'N33 a new notification is not again, one taken before is');
 
 -- the table holds its rules itself (DATABASE IS THE GATE)
 SELECT is(atk.run((SELECT c FROM sender), q), c, 'N30 the table refuses: ' || q) FROM (VALUES

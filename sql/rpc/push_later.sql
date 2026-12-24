@@ -4,7 +4,7 @@
 -- PURPOSE:   PUSH RULE point 5 (0402): the push sender sent a notification to some of its devices, and the push service
 --            answered "try later" (busy, or no answer in time) for others. The row is not marked sent: it stays claimed
 --            and push_batch takes it again 2 minutes later. This function notes on the row the devices that need no
---            second try (they have it, or were refused or are gone), so the next try goes to the others only, and
+--            second try (they have it, were refused, are gone, or gave no answer twice: 0404), so the next try goes to the others only, and
 --            forgets the devices the push service said no longer exist, as push_done does.
 --            Why: push_done marked the whole row sent as soon as one device had it. Example: Sara has the app on her
 --            phone and her tablet; "Your order is ready" reaches the tablet at home, the push service is busy for the

@@ -66,8 +66,9 @@ export type SendLine = { idProduct: number; quantity: number; note?: string };
  *  (the payment's own currency when not given); `keepChange`: the rest of what was handed over, beyond what is left and the
  *  change, is a tip (TIP RULE, 0229: "give 2,000 back, keep the rest"); `payFor` (`pay` only): the share of the bill this
  *  money pays, in the base currency, when the rest goes on a debt, a write-off or another payer (0232; with all the change
- *  back too, 0281, so change in another currency counts against the share); empty = all that is left. More than is left now
- *  answers BILL_CHANGED (another tablet paid meanwhile). */
+ *  back too, 0281, so change in another currency counts against the share), else all that the screen shows is left; empty =
+ *  all that is left. More than is left now answers BILL_CHANGED (a payment was saved meanwhile). The Bill page always sends it
+ *  with money for the bill. Why: 50,000 taken on a screen that missed a 20,000 payment was saved whole (2026-12-23). */
 export type Payment = { amount: number; idCurrency: number; method: PaymentMethod; change: number; changeIdCurrency?: number; keepChange?: boolean;
   payFor?: number };
 

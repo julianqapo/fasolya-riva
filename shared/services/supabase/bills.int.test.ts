@@ -296,6 +296,22 @@ test("closing with a debt typed: the payment pays the share left, its extra a ti
   assert.equal((await owner.bill(id)).isClosed, true, "the debt closes it exactly");
 });
 
+test("a plain payment typed on an old screen is refused, and nothing is saved; on the bill as it is now it is saved", { skip }, async () => {
+  const id = await open(null);
+  await waiter.send(newRequestKey(), id, [{ idProduct: burger, quantity: 5 }]);
+  const total = price * 5, first = price * 2;
+  await owner.pay(newRequestKey(), id, { amount: first, idCurrency: base, method: "cash", change: 0, payFor: total });   // part of it
+  // the window still shows the whole total (the bill could not be read back): Omar hands all of it over
+  assert.equal(await code(owner.pay(newRequestKey(), id, { amount: total, idCurrency: base, method: "cash", change: 0, payFor: total })), "BILL_CHANGED");
+  let b = await owner.bill(id);
+  assert.equal(b.paid, first, "only the first payment");
+  assert.equal(b.money.length, 1);
+  await owner.pay(newRequestKey(), id, { amount: total - first, idCurrency: base, method: "cash", change: 0, payFor: total - first });
+  b = await owner.bill(id);
+  assert.deepEqual([b.paid, leftToPay(b), b.money.map((m) => m.type)], [total, 0, ["payment", "payment"]], "paid exactly, no tip");
+  await owner.close(newRequestKey(), id, { way: "none", refundIdCurrency: base });
+});
+
 test("the extra on screen is the database's own: toBase gives what fn_to_base gives, digit for digit, and rates come as exact text", { skip }, async () => {
   // awkward rates (16+ digits, halves, a currency worth less than the base) and amounts, against the database itself
   const cases: [number, string][] = [[30, "1309.983333333333333"], [39300, "0.000763358778626"], [0.001, "0.5"], [0.003, "0.5"],

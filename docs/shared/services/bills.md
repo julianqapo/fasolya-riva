@@ -16,7 +16,7 @@ What it is for: what the Floor, Bill and Kitchen pages need from the database, a
 - Writes, only through the database functions: `addPlace`/`updatePlace` (create_place, update_place), `openBill`
   (open_bill), `send` (send_order: product, quantity, note; never a price), `cancelLine` (cancel_order_line),
   `setDiscount`/`removeDiscount`, `toBase` (an amount in the base currency, exactly as the database's fn_to_base: whole-number arithmetic on the rate's exact
-  text, half away from zero; the bill's `rates` are read as `rate::text`), `pay` (record_payment: what was handed over, change in the same currency, cash only; with keep the change, `payFor`: the share it pays when the rest goes on a debt or write-off, 0232, BILL_CHANGED if less is left now),
+  text, half away from zero; the bill's `rates` are read as `rate::text`), `pay` (record_payment: what was handed over, change in the same currency, cash only; `payFor`: what it pays for, the share when the rest goes on a debt or write-off, 0232, else all that the screen shows is left, sent with every payment since 2026-12-23; BILL_CHANGED if less is left now),
   `cancelMoney` (cancel_transaction), `close` (close_bill: nothing left, a payment, a debt on a customer, or a write-off
   with a note; or 'split': `debts`, one `DebtPart` per person on the debt (a customer `idCustomer`, or a guest with the app
   through the request they confirmed, `debtRequest`, with `name` when theirs is taken), sent as p_debts, and a write-off;
