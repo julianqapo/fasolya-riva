@@ -99,19 +99,21 @@ export function startPhotoWorker(opts: { db: Database; cloud: Cloud; idBusiness:
   /** the progress for the owner's card (report_local_server); a failure only waits for the next */
   report?: (p: PhotoProgress) => Promise<unknown> }) {
   const say = opts.log ?? ((m: string) => console.log(`photos: ${m}`));
-  const now = opts.now ?? Date.now;
+  // wallNow compares against filesystem mtimeMs; monoNow runs elapsed intervals so backward NTP clock jumps never freeze retries
+  const wallNow = opts.now ?? Date.now;
+  const monoNow = opts.now ?? (() => performance.now());
   const asPc = <T>(sql: string, params: unknown[]) =>
     opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
   const missingSince = new Map<number, number>();
   const tries = new Map<number, { n: number; next: number }>();
-  let cloudSweptAt = 0, stopped = false, wakeUp: (() => void) | null = null;
+  let cloudSweptAt = -Infinity, stopped = false, wakeUp: (() => void) | null = null;
   // the photos on the move: counted from the first one seen until none is left, so the bar fills once from 0 to 100%
   // (the business already works: the tables were copied first)
   let fetching: { done: number; total: number } | null = null, sending: { done: number; total: number } | null = null;
   // a photo the cloud has no file for (marked uploaded, its file gone) is still tried now and then, but not counted, so
   // the bar can finish
   const notInCloud = new Set<number>();
-  let reportedAt = 0, reported = "", fetchedNow = 0;
+  let reportedAt = -Infinity, reported = "", fetchedNow = 0;
   const progress = (): PhotoProgress | null => (fetching || sending
     ? { fetched: fetching?.done ?? 0, to_fetch: fetching?.total ?? 0, sent: sending?.done ?? 0, to_send: sending?.total ?? 0 } : null);
   /** To the owner's card: every 5 seconds while it changes, and always the last numbers (all done), so the card's bar ends. */
@@ -119,14 +121,14 @@ export function startPhotoWorker(opts: { db: Database; cloud: Cloud; idBusiness:
     const p = progress();
     if (!p || !opts.report) return;
     const key = JSON.stringify(p);
-    if (key === reported || (!last && now() - reportedAt < REPORT_MS)) return;
-    reportedAt = now();
+    if (key === reported || (!last && monoNow() - reportedAt < REPORT_MS)) return;
+    reportedAt = monoNow();
     try { await opts.report(p); reported = key; } catch { /* the next report says it again */ }
   }
-  const due = (id: number) => (tries.get(id)?.next ?? 0) <= now();
+  const due = (id: number) => (tries.get(id)?.next ?? -Infinity) <= monoNow();
   const failed = (id: number) => {
     const n = (tries.get(id)?.n ?? 0) + 1;
-    tries.set(id, { n, next: now() + RETRY_MS[Math.min(n, RETRY_MS.length) - 1] });
+    tries.set(id, { n, next: monoNow() + RETRY_MS[Math.min(n, RETRY_MS.length) - 1] });
   };
   const sleep = (ms: number) => new Promise<void>((resolve) => {
     const t = setTimeout(() => { wakeUp = null; resolve(); }, ms);
@@ -134,7 +136,7 @@ export function startPhotoWorker(opts: { db: Database; cloud: Cloud; idBusiness:
   });
 
   async function round() {
-    const began = now();
+    const began = wallNow();
     const rows = await asPc<Row[]>("SELECT public.list_product_images($1) AS r", [opts.idBusiness]);
     // the bar's totals: what was moved since the first photo was seen, plus what is left now
     const fetchLeft = rows.filter((x) => x.is_uploaded && !notInCloud.has(x.id) && !opts.store.has(x.cloud_path)).length;
@@ -144,9 +146,9 @@ export function startPhotoWorker(opts: { db: Database; cloud: Cloud; idBusiness:
     // new photos: the file goes after its row reached the cloud, so the cloud never holds a file without its row
     for (const r of rows.filter((x) => x.local_path && !x.is_uploaded)) {
       if (!opts.store.has(r.cloud_path)) {
-        const since = missingSince.get(r.id) ?? now();
+        const since = missingSince.get(r.id) ?? monoNow();
         missingSince.set(r.id, since);
-        if (now() - since >= LOST_MS) {
+        if (monoNow() - since >= LOST_MS) {
           await asPc("SELECT public.mark_product_image_lost($1, $2) AS r", [opts.idBusiness, r.id]);
           missingSince.delete(r.id);
           say(`photo ${r.id} is lost: its file never arrived`);
@@ -203,8 +205,8 @@ export function startPhotoWorker(opts: { db: Database; cloud: Cloud; idBusiness:
     for (const f of opts.store.list())
       if (!kept.has(f.local) && began - f.at > LEFT_MS) opts.store.remove(`${opts.idBusiness}/${f.local}`);
     // ... and in the cloud, once an hour (the cloud lists them: a removal cut off by a restart is found again)
-    if (now() - cloudSweptAt >= CLOUD_SWEEP_MS) {
-      cloudSweptAt = now();
+    if (monoNow() - cloudSweptAt >= CLOUD_SWEEP_MS) {
+      cloudSweptAt = monoNow();
       try {
         const left = await opts.cloud.rpc<string[]>("list_orphan_product_images", {});
         if (left.length) { await opts.cloud.removePhotos(left); say(`${left.length} removed photos taken out of the cloud`); }

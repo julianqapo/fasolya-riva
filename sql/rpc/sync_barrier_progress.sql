@@ -31,6 +31,12 @@ BEGIN
   SELECT * INTO s FROM public.business_sync WHERE id_business = p_id_business FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', 'no such business on this server', 'business_sync', p_id_business); END IF;
   IF NOT s.is_lockdown_mode THEN RETURN pg_catalog.jsonb_build_object('state', 'unlocked'); END IF;
+  -- backward clock correction (0406): a progress timestamp left in the future must not stall the 5-minute auto-unlock
+  IF s.lockdown_last_progress_at > pg_catalog.now() THEN
+    UPDATE public.business_sync SET lockdown_last_progress_at = pg_catalog.now(), updated_at = pg_catalog.now()
+     WHERE id_business = p_id_business;
+    s.lockdown_last_progress_at := pg_catalog.now();
+  END IF;
   SELECT pg_catalog.count(*)::integer INTO v_n FROM public.sync_queue WHERE id_business = p_id_business AND status <> 'completed';
   IF COALESCE(p_working, false) OR v_n < COALESCE(s.lockdown_last_progress_count, v_n + 1) THEN
     UPDATE public.business_sync SET lockdown_last_progress_at = pg_catalog.now(), lockdown_last_progress_count = v_n,

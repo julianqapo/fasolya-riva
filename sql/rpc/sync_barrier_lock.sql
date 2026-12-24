@@ -37,6 +37,12 @@ BEGIN
   PERFORM pg_catalog.pg_advisory_xact_lock(p_id_business);
   SELECT * INTO s FROM public.business_sync WHERE id_business = p_id_business FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', 'no such business on this server', 'business_sync', p_id_business); END IF;
+  -- backward clock correction (0406): a cooldown timestamp left in the future must not hold COOLDOWN past 1 hour
+  IF s.last_lockdown_failure_at > pg_catalog.now() THEN
+    UPDATE public.business_sync SET last_lockdown_failure_at = pg_catalog.now(), updated_at = pg_catalog.now()
+     WHERE id_business = p_id_business;
+    s.last_lockdown_failure_at := pg_catalog.now();
+  END IF;
   SELECT pg_catalog.count(*)::integer INTO v_n FROM public.sync_queue WHERE id_business = p_id_business AND status <> 'completed';
   IF (SELECT sync_type FROM public.business WHERE id = p_id_business) = 'cloud' THEN
     RETURN pg_catalog.jsonb_build_object('state', 'moved', 'pending', v_n);

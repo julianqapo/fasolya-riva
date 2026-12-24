@@ -97,11 +97,12 @@ SELECT atk.allowed(:'pc', $$SELECT public.switch_step('finish_to_cloud')$$, 'M06
 SELECT atk.refused(atk.owner(901), 'SELECT public.cancel_move_to_cloud()', 'INVALID_VALUE', 'M06 the move is over: nothing to cancel');
 SELECT is((SELECT sync_type::text FROM public.business WHERE id = 901), 'cloud', 'M06 and the cloud stays the writer');
 
--- M05 the shop PC's own steps are not on the cloud: they take the business as an input
+-- M05 the shop PC's own steps are not on the cloud: they take the business as an input (0406 kept them local only)
 SELECT is(to_regprocedure(f), NULL, 'M05 not on the cloud: ' || f)
   FROM unnest(ARRAY['public.sync_barrier_lock(bigint,timestamptz)', 'public.sync_barrier_progress(bigint,boolean)',
                     'public.sync_barrier_compare(bigint,jsonb)', 'public.sync_barrier_requeue(bigint,text,boolean)',   -- p_last since 0334
-                    'public.sync_barrier_end(bigint,boolean,text[],timestamptz)']) f;
+                    'public.sync_barrier_end(bigint,boolean,text[],timestamptz)',
+                    'public.next_sync_batch(bigint,integer)', 'public.check_stale_sync_queue(bigint)']) f;
 
 -- M07 the repair on the move sends tables parents first (0325, sync_barrier_compare); that holds only while no loop of
 -- foreign keys joins the synced tables. A new foreign key that closes one (supplier pointing to invoice) fails here first

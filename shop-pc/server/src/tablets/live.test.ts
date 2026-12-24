@@ -7,7 +7,7 @@ import { createServer, type Server } from "node:http";
 import WebSocket from "ws";
 import { createLive, readChange } from "./live.ts";
 import { claimsFor } from "../../../../cloud/functions/staff-login/login.ts";
-import { signJwt } from "./jwt.ts";
+import { signJwt, verifyJwt } from "./jwt.ts";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseBills } from "../../../../shared/services/supabase/bills.ts";
 
@@ -237,4 +237,28 @@ test("the staff app's own client: cut off, it comes back by itself and the scree
   assert.equal(reads, before + 1, "back: the screen reads what it missed, with no new change needed");
   stop(); client.realtime.disconnect();
   pc.end();
+});
+
+test("hybrid mode accepts only this PC's own logins on WebSockets; cloud logins work in cloud mode only", async (t) => {
+  const CLOUD_KEY = "cloud-key-only-".padEnd(48, "c");
+  let mode: "local" | "cloud" = "local";
+  const here = createLive({ key: KEY, mode: () => mode, verify: (tok, n) => verifyJwt(tok, CLOUD_KEY, n) });
+  const s = createServer((_, res) => res.writeHead(404).end());
+  s.on("upgrade", (req, socket, head) => here.upgrade(req, socket, head));
+  await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
+  t.after(() => { here.close(); s.closeAllConnections(); s.close(); });
+  const wsUrl = `ws://127.0.0.1:${(s.address() as { port: number }).port}/realtime/v1/websocket?vsn=2.0.0`;
+  const cloudTok = await signJwt(claimsFor(1, 1000, NOW(), "c"), CLOUD_KEY);
+  const localTok = await token(1);
+  const join = async (tok: string) => {
+    const c = await tablet(wsUrl);
+    c.send(["1", "1", "realtime:m", "phx_join", { config: { postgres_changes: bills }, access_token: tok }]);
+    const reply = await c.next() as [unknown, unknown, unknown, unknown, { status: string; response?: { reason?: string } }];
+    c.ws.close();
+    return reply[4];
+  };
+  assert.deepEqual(await join(cloudTok), { status: "error", response: { reason: "LOGIN_AGAIN" } }, "cloud token refused in hybrid mode");
+  assert.equal((await join(localTok)).status, "ok", "local token accepted in hybrid mode");
+  mode = "cloud";
+  assert.equal((await join(cloudTok)).status, "ok", "cloud token accepted in cloud mode");
 });

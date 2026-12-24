@@ -196,10 +196,13 @@ export function createHandler(deps: Deps) {
   const login = (req: IncomingMessage): Claims | null => {
     const auth = req.headers.authorization ?? "";
     if (!auth.startsWith("Bearer ")) return null;
-    const claims = verifyJwt(auth.slice(7), deps.key, now()) ?? deps.cloud?.verify(auth.slice(7), now()) ?? null;
+    const me = deps.identity();
+    // TOKEN SIGNING RULE: only cloud mode accepts cloud-signed tokens; in hybrid mode this PC accepts only its own local key
+    const claims = verifyJwt(auth.slice(7), deps.key, now())
+      ?? (me.mode === "cloud" ? deps.cloud?.verify(auth.slice(7), now()) : null) ?? null;
     // the cloud's keys were never read (the PC started before the internet): nobody's login can be checked, and "log in again"
     // would sign every tablet out
-    if (!claims && deps.identity().mode === "cloud" && deps.cloud?.ready?.() === false) throw new CloudError("CLOUD_UNREACHABLE", 502, "the cloud cannot be reached from the shop PC");
+    if (!claims && me.mode === "cloud" && deps.cloud?.ready?.() === false) throw new CloudError("CLOUD_UNREACHABLE", 502, "the cloud cannot be reached from the shop PC");
     if (!claims) return null;
     // a login of the emergency door only there, and only while it is open; the door takes no other login
     return fitsDoor(claims, deps.door) ? claims : null;
@@ -641,6 +644,7 @@ export function createHandler(deps: Deps) {
       // the Online orders page's cards: app dishes the cloud approved that this PC's database then refused to put on a bill
       // (APPROVAL CHECK, orders.ts); a staff login only
       if (path === "/orders/v1/conflicts") {
+        if (!me0.ready) { json(res, 409, appError("SHOP_PC_NOT_READY", "this shop PC is not ready yet")); return; }
         const claims = await staff(req);
         if (!deps.orders || deps.identity().mode === "cloud") { json(res, 200, []); return; }   // on the cloud no order waits for this PC
         if (req.method === "GET") { json(res, 200, await deps.orders.conflicts(claims)); return; }
@@ -648,6 +652,8 @@ export function createHandler(deps: Deps) {
         return;
       }
       if (path.startsWith("/rest/v1/")) {
+        // LOCAL START RULE: refuse reads and calls while the PC is still unpaired or copying the database
+        if (!me0.ready) { json(res, 409, appError("SHOP_PC_NOT_READY", "this shop PC is not ready yet")); return; }
         const claims = login(req);
         // a missing, changed or expired login: the app signs this device out and shows the login (STAFF TOKEN RULE)
         if (!claims) { json(res, 401, appError("LOGIN_AGAIN", "log in again")); return; }
@@ -662,7 +668,11 @@ export function createHandler(deps: Deps) {
         await read(req, res, decodeURIComponent(rest), url.searchParams, claims);
         return;
       }
-      if (path.startsWith("/storage/v1/") && deps.photos) { await storageCall(req, res, path); return; }
+      if (path.startsWith("/storage/v1/") && deps.photos) {
+        if (!me0.ready) { json(res, 409, appError("SHOP_PC_NOT_READY", "this shop PC is not ready yet")); return; }
+        await storageCall(req, res, path);
+        return;
+      }
       // the parts of a Supabase project this PC does not have: the owner's email login, live updates (photos: above)
       // error_code: where the email login's library reads the code
       if (/^\/(auth|storage|realtime|functions)\/v1\//.test(path)) { json(res, 404, { ...appError("CLOUD_ONLY", "not on the shop PC"), error_code: "CLOUD_ONLY" }); return; }

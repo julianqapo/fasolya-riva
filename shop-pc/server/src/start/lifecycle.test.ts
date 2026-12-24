@@ -14,7 +14,7 @@ import { createPairing, PairingError, pcId, pcSecret, type OwnCopy, type Pairing
 import { DatabaseAway, openDatabase, type Database } from "../database/db.ts";
 import { reportTo } from "../tablets/guard.ts";
 import { CloudError, type Cloud } from "../cloud/cloud.ts";
-import { signJwt } from "../tablets/jwt.ts";
+import { signJwt, verifyJwt } from "../tablets/jwt.ts";
 
 /** A pretend database and cloud: nothing is emptied, printed or sent. */
 function pretend(unsent: number) {
@@ -619,4 +619,51 @@ test("an upload that never ends: answered too large, then its connection is clos
   assert.match(answer, /^HTTP\/1.1 413 [\s\S]*PGRST100/, "told so");
   assert.ok(closed, "the connection is closed, not read for minutes");
   assert.equal((await fetch(`http://127.0.0.1:${port}/setup/v1/ask`, { method: "POST", body: "{}" })).status, 400, "the next one is answered");
+});
+
+test("hybrid PC refuses cloud-signed tokens, and refuses /rest, /storage and /orders before it is ready", async () => {
+  const localKey = "local-key-".padEnd(48, "l"), cloudKey = "cloud-key-".padEnd(48, "c");
+  const now = Math.floor(Date.now() / 1000);
+  const localTok = await signJwt({ sub: "s", role: "authenticated", id_business: 1, id_staff: 7, iat: now, exp: now + 3600 }, localKey);
+  const cloudTok = await signJwt({ sub: "s", role: "authenticated", id_business: 1, id_staff: 7, iat: now, exp: now + 3600 }, cloudKey);
+  let state: { ready: boolean; mode?: "local" | "cloud" } = { ready: false, mode: "local" };
+  let dbTouched = 0;
+  const handler = createHandler({
+    db: { asLogin: async () => { dbTouched++; return { rows: [{ body: "[]" }] }; } } as never,
+    catalog: {} as never, key: localKey, appDir: "/nonexistent",
+    photos: { store: { read: () => null, businessOf: () => 1, has: () => false } } as never,
+    orders: { conflicts: async () => [] } as never,
+    setup: { status: () => ({ stage: state.ready ? "ready" : "preparing", slug: "riva", asked_by: null, problem: null }) } as never,
+    cloud: { url: "https://cloud.example", key: "pk", verify: (tok, n) => verifyJwt(tok, cloudKey, n) },
+    identity: () => ({ slug: "riva", type: "restaurant", ...state }),
+  });
+  const call = (method: string, url: string, tok?: string) => new Promise<{ status: number; body: Record<string, unknown> }>((resolve) => {
+    const req = Object.assign(Readable.from(method === "POST" ? [Buffer.from("{}")] : []), {
+      method, url,
+      headers: { host: "riva.local.fasolya.com", ...(tok ? { authorization: `Bearer ${tok}` } : {}), "content-type": "application/json" },
+      socket: { remoteAddress: "192.168.1.50" },
+    });
+    let status = 0;
+    const res = { writeHead: (s: number) => { status = s; return res; }, setHeader: () => res, end: (b: string) => resolve({ status, body: JSON.parse(b) }) };
+    void handler(req as never, res as never);
+  });
+
+  // while not ready (preparing): /rest, /storage and /orders are refused with 409 SHOP_PC_NOT_READY, even with a local or cloud token
+  for (const [method, path] of [["GET", "/rest/v1/place?select=id"], ["POST", "/rest/v1/rpc/open_bill"],
+    ["GET", "/storage/v1/object/public/products/1/products/1/1.webp"], ["GET", "/orders/v1/conflicts"]] as const) {
+    for (const tok of [localTok, cloudTok]) {
+      const r = await call(method, path, tok);
+      assert.deepEqual([r.status, r.body.code], [409, "SHOP_PC_NOT_READY"], `${method} ${path} while not ready`);
+    }
+  }
+  assert.equal(dbTouched, 0, "database never touched while preparing");
+
+  // once ready in hybrid mode: cloud token is refused everywhere (401 LOGIN_AGAIN)
+  state = { ready: true, mode: "local" };
+  for (const [method, path] of [["GET", "/rest/v1/place?select=id"], ["POST", "/rest/v1/rpc/open_bill"],
+    ["GET", "/orders/v1/conflicts"], ["GET", "/setup/v1/status"]] as const) {
+    const r = await call(method, path, cloudTok);
+    assert.deepEqual([r.status, r.body.code], [401, "LOGIN_AGAIN"], `${method} ${path} rejects cloud token in hybrid mode`);
+  }
+  assert.equal(dbTouched, 0, "cloud token never reached the local database in hybrid mode");
 });

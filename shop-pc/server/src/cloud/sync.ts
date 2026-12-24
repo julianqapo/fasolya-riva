@@ -64,16 +64,19 @@ export type MoveState = { stage: "moving" | "locked" | "moved" | "refused"; sent
 export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idBusiness: number; onReplaced: () => void;
   onMoved?: () => void;
   /** true while an app order the cloud approved is not on a bill here yet (orders.ts): the move waits before it locks */
-  appOrdersWaiting?: () => Promise<boolean>; log?: (message: string) => void; sleepMs?: number; reportMs?: number; barrierMs?: number; relockMs?: number; lockHeldMs?: number }) {
+  appOrdersWaiting?: () => Promise<boolean>; log?: (message: string) => void; sleepMs?: number; reportMs?: number; barrierMs?: number; relockMs?: number; lockHeldMs?: number;
+  /** monotonic clock for elapsed intervals (wall clock jumps backward via NTP must never freeze timers) */
+  now?: () => number }) {
   const say = opts.log ?? ((m: string) => console.log(`sync: ${m}`));
+  const tick = opts.now ?? (() => performance.now());
   const asPc = <T>(sql: string, params: unknown[]) =>
     opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
   const quit = new AbortController();   // stopping drops a batch under way, so a slow line never holds up a restart
   // asked: a change was queued during the round under way (wake() with no sleep to end), so no sleep after it. Why: that
   // wake-up was lost and the change waited the full 30 seconds. Example: a bill closed while the round reported to the cloud
   // reached the owner's screen at home 30 seconds late
-  let stopped = false, asked = false, wakeUp: (() => void) | null = null, lockClient: pg.Client | null = null, reportedAt = 0;
-  let position: Position | null = null, move: MoveState = null, moveTotal = 0, movedReportAt = 0;
+  let stopped = false, asked = false, wakeUp: (() => void) | null = null, lockClient: pg.Client | null = null, reportedAt = -Infinity;
+  let position: Position | null = null, move: MoveState = null, moveTotal = 0, movedReportAt = -Infinity;
   // mayHaveMoved: the cloud may have taken over without this PC having heard it: not known after a start, and while the last
   // step's answer is out
   let mayHaveMoved = true, mayBeLocked = true;
@@ -141,8 +144,8 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
   /** The changes still waiting here, to the cloud, at most every 30 seconds. A failure (no internet) waits for the next
    *  time; SERVER_REPLACED reaches the worker through its own next call. */
   async function report() {
-    if (Date.now() - reportedAt < (opts.reportMs ?? REPORT_MS)) return;
-    reportedAt = Date.now();
+    if (tick() - reportedAt < (opts.reportMs ?? REPORT_MS)) return;
+    reportedAt = tick();
     await asPc("SELECT public.check_stale_sync_queue($1) AS r", [opts.idBusiness]);
     const unsent = await asPc<number>("SELECT public.count_unsent_sync_rows($1) AS r", [opts.idBusiness]);
     await opts.cloud.rpc("report_local_server", { p_copied: null, p_to_copy: null, p_unsent: unsent });
@@ -160,8 +163,8 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
   async function reportMove(left: number) {
     moveTotal = Math.max(moveTotal, left);
     move = { stage: move?.stage === "locked" ? "locked" : "moving", sent: moveTotal - left, total: moveTotal };
-    if (Date.now() - movedReportAt < 2_000) return;
-    movedReportAt = Date.now();
+    if (tick() - movedReportAt < 2_000) return;
+    movedReportAt = tick();
     await opts.cloud.rpc("report_local_server", { p_copied: moveTotal - left, p_to_copy: moveTotal, p_unsent: left }).catch(() => undefined);
   }
 
@@ -270,8 +273,8 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
       if (lockLost) {
         try {
           if (!(await takeLock())) {
-            if (heldSince === null) { heldSince = Date.now(); say("the sync lock is still held by another connection; waiting for it"); }
-            else if (Date.now() - heldSince >= (opts.lockHeldMs ?? LOCK_HELD_MS))
+            if (heldSince === null) { heldSince = tick(); say("the sync lock is still held by another connection; waiting for it"); }
+            else if (tick() - heldSince >= (opts.lockHeldMs ?? LOCK_HELD_MS))
               failed("the sync lock", new Error("another connection has held it for too long, so nothing is sent to the cloud"));
             await sleep(opts.relockMs ?? RELOCK_MS);
             continue;

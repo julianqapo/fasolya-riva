@@ -25,6 +25,18 @@ DECLARE v_rows jsonb;
 BEGIN
   IF p_limit IS NULL OR p_limit < 1 OR p_limit > 200 THEN PERFORM public.fn_raise('INVALID_VALUE', 'a batch is 1 to 200 rows', NULL, NULL); END IF;
   UPDATE public.sync_queue SET status = 'pending', updated_at = pg_catalog.now() WHERE id_business = p_id_business AND status = 'in_progress';
+  -- backward clock correction (0406): a new row (attempts = 0) never waits in the future, a retried row waits at most 5 minutes
+  -- (fail_sync_row's cap), and created_at is never in the future; clamp impossible future times back to now()
+  UPDATE public.sync_queue
+     SET next_attempt_at = CASE WHEN (attempts = 0 AND next_attempt_at > pg_catalog.now())
+                                  OR next_attempt_at > pg_catalog.now() + interval '5 minutes'
+                                THEN pg_catalog.now() ELSE next_attempt_at END,
+         created_at = LEAST(created_at, pg_catalog.now()),
+         updated_at = pg_catalog.now()
+   WHERE id_business = p_id_business AND status = 'pending'
+     AND ((attempts = 0 AND next_attempt_at > pg_catalog.now())
+          OR next_attempt_at > pg_catalog.now() + interval '5 minutes'
+          OR created_at > pg_catalog.now());
   WITH due AS (
     SELECT q.id FROM public.sync_queue q
      WHERE q.id_business = p_id_business AND q.status = 'pending'

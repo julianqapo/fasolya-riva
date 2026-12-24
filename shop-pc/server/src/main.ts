@@ -139,7 +139,9 @@ if (cloudVerifier) {
 }
 // whether the person behind a login may still use the app (staff-now.ts): every door and every live connection asks it
 const staffNow = createStaffNow({ db, key, identity: () => identity(), now: loginNow, cloud: config.cloudUrl ? { url: config.cloudUrl, key: config.cloudKey } : undefined });
-const live = createLive({ key, now: loginNow, verify: cloudVerifier ? (t, n) => cloudVerifier.verify(t, n) : undefined, active: async (t, c) => (await staffNow(t, c)).active });
+const live = createLive({ key, now: loginNow, mode: () => identity().mode ?? "local",
+  verify: cloudVerifier ? (t, n) => (identity().mode === "cloud" ? cloudVerifier.verify(t, n) : null) : undefined,
+  active: async (t, c) => (await staffNow(t, c)).active });
 const listener = listen(config.dbUrl, live, () => lifecycle?.wake());
 
 // the cloud: app orders with this PC's device token (orders.ts), its changes with its sync token (sync.ts)
@@ -224,7 +226,7 @@ const handlerDeps: Readonly<Parameters<typeof createHandler>[0]> = { updates: up
   debts,
   latePayments,
   history,
-  cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t: string, n: number) => cloudVerifier.verify(t, n), ready: cloudVerifier.ready } : undefined,
+  cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t: string, n: number) => (identity().mode === "cloud" ? cloudVerifier.verify(t, n) : null), ready: cloudVerifier.ready } : undefined,
   emergency: () => emergency?.status() ?? null,
   // a new choice points the name at once, and looks at the emergency door again (the address just became known)
   network: { status: () => network.status(), choose: (card: string) => { const ok = network.choose(card); if (ok) followRoute(); return ok; } } };

@@ -152,10 +152,10 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
 
   /** LOCAL START RULE: how far the copy is, to the cloud too (report_local_server), so the owner's Shop PC card shows the
    *  same percentage: every 2 seconds at most, and always the last one (a failure only waits for the next). */
-  let reportedAt = 0;
+  let reportedAt = -Infinity;
   async function reportCopy(x: Progress, last = false) {
-    if (x.total === null || (!last && Date.now() - reportedAt < 2_000)) return;
-    reportedAt = Date.now();
+    if (x.total === null || (!last && performance.now() - reportedAt < 2_000)) return;
+    reportedAt = performance.now();
     await opts.cloud.rpc("report_local_server", { p_copied: x.rows, p_to_copy: x.total, p_unsent: null }).catch(() => undefined);
   }
 

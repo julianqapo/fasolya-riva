@@ -13,7 +13,7 @@
 -- INPUTS:    the business (the shop PC's own)
 -- OUTPUT:    null when nothing has waited 30 minutes; else {"queue_id", "severity", "minutes", "logged": true when this call
 --            wrote the row}
--- TABLES:    sync_queue (read), system_error_log (read; written through log_system_error)
+-- TABLES:    sync_queue (read, update), system_error_log (read; written through log_system_error)
 -- LOCKS:     none: only the one sync worker calls it, holding the business's sync lock (ONE WORKER), so two calls never meet
 -- CHECKS:    none: it reads, and writes only the developer's log
 -- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), its own role, about every 30 seconds
@@ -30,6 +30,15 @@ DECLARE q public.sync_queue%ROWTYPE; v_minutes integer; v_severity public.error_
 BEGIN
   SELECT * INTO q FROM public.sync_queue WHERE id_business = p_id_business AND status <> 'completed' ORDER BY id LIMIT 1;
   IF NOT FOUND THEN RETURN NULL; END IF;
+  -- backward clock correction (0406): a row saved while the clock was ahead must not hide from SYNC_STUCK_ROWS while offline
+  IF q.created_at > pg_catalog.now() OR (q.attempts = 0 AND q.updated_at > pg_catalog.now()) THEN
+    UPDATE public.sync_queue
+       SET created_at = LEAST(created_at, pg_catalog.now()),
+           updated_at = LEAST(updated_at, pg_catalog.now())
+     WHERE id = q.id;
+    q.created_at := LEAST(q.created_at, pg_catalog.now());
+    q.updated_at := LEAST(q.updated_at, pg_catalog.now());
+  END IF;
   v_minutes := (pg_catalog.date_part('epoch', pg_catalog.now() - CASE WHEN q.attempts = 0 THEN GREATEST(q.created_at, q.updated_at)
                                                                      ELSE q.created_at END) / 60)::integer;
   IF v_minutes < 30 THEN RETURN NULL; END IF;

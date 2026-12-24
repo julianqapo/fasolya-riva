@@ -52,13 +52,15 @@ export function readChange(payload: string): Change | null {
  *  active: whether the person may still use the app (staff-now.ts), asked when a channel logs in, whenever the business's staff
  *  change, and every 5 minutes (in cloud mode staff change on the cloud). Not active: the channel closes. Why: a waiter switched
  *  off in the middle of a shift kept hearing every change until their login ran out. No answer (the internet is down): it stays. */
-export function createLive(opts: { key: string; now?: () => number; verify?: (token: string, now: number) => Claims | null;
+export function createLive(opts: { key: string; now?: () => number; mode?: () => "local" | "cloud" | undefined;
+  verify?: (token: string, now: number) => Claims | null;
   active?: (token: string, claims: Claims) => Promise<boolean> }) {
   const now = opts.now ?? (() => Math.floor(Date.now() / 1000));
-  /** A login this PC signed, or (cloud mode) one the cloud signed, that may be used at the address the tablet came in on
+  /** A login this PC signed, or (cloud mode only) one the cloud signed, that may be used at the address the tablet came in on
    *  (fitsDoor: an emergency login only at the open door, the door no other login). */
   const check = (c: Client, token: string) => {
-    const claims = verifyJwt(token, opts.key, now()) ?? opts.verify?.(token, now()) ?? null;
+    const cloud = (opts.mode?.() ?? "cloud") === "cloud";
+    const claims = verifyJwt(token, opts.key, now()) ?? (cloud ? opts.verify?.(token, now()) : null) ?? null;
     if (!claims || !fitsDoor(claims, c.door)) return null;
     c.loggedIn = true;
     return claims;

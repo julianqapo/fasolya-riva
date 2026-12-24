@@ -257,6 +257,24 @@ UPDATE public.sync_queue SET next_attempt_at = now() - interval '1 second' WHERE
 UPDATE public.sync_queue SET status = 'in_progress' WHERE id = 9200003;
 SELECT test.eq((SELECT jsonb_agg(x -> 'queue_id') FROM jsonb_array_elements(public.next_sync_batch(1, 200)) x), '[9200002, 9200003]'::jsonb,
   'a stopped worker''s rows are sent again, in order');
+-- backward clock correction (0406): rows saved while the PC's clock was ahead are clamped back to now() instead of freezing sync
+UPDATE public.sync_queue SET status = 'pending', attempts = 0, created_at = now() + interval '1 day', updated_at = now() + interval '1 day',
+       next_attempt_at = now() + interval '1 day' WHERE id = 9200002;
+SELECT test.eq(public.check_stale_sync_queue(1), NULL::jsonb, 'a future row does not raise an immediate alert');
+SELECT test.eq((SELECT created_at <= now() AND updated_at <= now() FROM public.sync_queue WHERE id = 9200002), true,
+  'check_stale_sync_queue pulls future timestamps back to now() so offline alerts still count');
+UPDATE public.sync_queue SET attempts = 0, created_at = now() + interval '1 day', next_attempt_at = now() + interval '1 day' WHERE id = 9200002;
+SELECT test.eq((SELECT jsonb_agg(x -> 'queue_id') FROM jsonb_array_elements(public.next_sync_batch(1, 200)) x), '[9200002, 9200003]'::jsonb,
+  'a new row stamped in the future is sent at once after the clock moves back');
+SELECT test.eq((SELECT created_at <= now() AND next_attempt_at <= now() FROM public.sync_queue WHERE id = 9200002), true,
+  'and its future timestamps are clamped back to now()');
+-- a retried row past the 5-minute max backoff is clamped too, while a normal 2-minute retry wait is untouched
+UPDATE public.sync_queue SET status = 'pending', attempts = 2, next_attempt_at = now() + interval '1 day' WHERE id = 9200002;
+SELECT test.eq((SELECT jsonb_agg(x -> 'queue_id') FROM jsonb_array_elements(public.next_sync_batch(1, 200)) x), '[9200002, 9200003]'::jsonb,
+  'a retried row waiting more than 5 minutes in the future is clamped and sent');
+UPDATE public.sync_queue SET status = 'pending', attempts = 1, next_attempt_at = now() + interval '2 minutes' WHERE id = 9200002;
+SELECT test.eq(public.next_sync_batch(1, 200), '[]'::jsonb, 'a normal 2-minute retry backoff still waits');
+UPDATE public.sync_queue SET status = 'in_progress', next_attempt_at = now() WHERE id IN (9200002, 9200003);
 -- switched off: no write is taken any more (ONE ACTIVE SERVER RULE point 3)
 SELECT public.mark_server_replaced(1);
 SELECT test.eq((SELECT is_replaced FROM public.business_sync WHERE id_business = 1), true, 'the PC switched itself off');
@@ -468,6 +486,10 @@ UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE id
 SELECT test.eq(public.sync_barrier_progress(1, false) - 'tables', '{"state": "draining", "pending": 60, "total": 100}'::jsonb, '40 sent, 60 left of 100');
 SELECT test.eq((SELECT lockdown_last_progress_count FROM public.business_sync WHERE id_business = 1), 60, 'progress noted');
 -- step 5: no progress for 5 minutes: unlocked, counted, logged; the request stays
+UPDATE public.business_sync SET lockdown_last_progress_at = now() + interval '1 day' WHERE id_business = 1;
+SELECT test.eq(public.sync_barrier_progress(1, false) ->> 'state', 'draining', 'a future progress time is pulled back, not timed out at once');
+SELECT test.eq((SELECT lockdown_last_progress_at <= now() FROM public.business_sync WHERE id_business = 1), true,
+  'backward clock correction (0406): lockdown_last_progress_at is clamped to now() so the 5-minute unlock still runs');
 UPDATE public.business_sync SET lockdown_last_progress_at = now() - interval '6 minutes' WHERE id_business = 1;
 SELECT test.eq(public.sync_barrier_progress(1, true) ->> 'state', 'draining', 'busy comparing is progress too, never a stall');
 UPDATE public.business_sync SET lockdown_last_progress_at = now() - interval '6 minutes' WHERE id_business = 1;
@@ -482,7 +504,10 @@ SELECT test.eq((SELECT severity::text FROM public.system_error_log WHERE error_c
 SELECT test.eq(public.sync_barrier_progress(1, false), '{"state": "unlocked"}'::jsonb, 'unlocked: nothing to follow');
 -- locked again, everything sent: drained, with the tables to compare (the Log included)
 UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE id BETWEEN 9500001 AND 9500100;
+UPDATE public.business_sync SET last_lockdown_failure_at = now() + interval '1 day' WHERE id_business = 1;
 SELECT test.eq(public.sync_barrier_lock(1, now()) ->> 'reason', 'COOLDOWN', 'a third timeout: the hour''s pause again');
+SELECT test.eq((SELECT last_lockdown_failure_at <= now() FROM public.business_sync WHERE id_business = 1), true,
+  'backward clock correction (0406): last_lockdown_failure_at is clamped to now() so COOLDOWN never lasts a day');
 UPDATE public.business_sync SET consecutive_failed_lockdowns = 0 WHERE id_business = 1;
 SELECT test.eq(public.sync_barrier_lock(1, now()) ->> 'state', 'locked', 'locked again');
 SELECT test.eq((SELECT v ->> 'state' || ' ' || (v -> 'tables' ? 'log') FROM (SELECT public.sync_barrier_progress(1, false) v) x), 'drained true',
