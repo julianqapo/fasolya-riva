@@ -15,6 +15,7 @@ import type { Address, Contact, Dish, OrderType, PlaceInfo, Seat } from "@fasoly
 import { useSession } from "./session.tsx";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { notesFor, NOTE_MAX, type Basket, type Notes } from "./order.notes.ts";
+import { menuChanges } from "./order.fresh.ts";
 import { useNewContact } from "./contact.logic.ts";
 import { useWhenOnline } from "./online.ts";
 import { typeOf } from "../business-types/index.ts";
@@ -27,6 +28,8 @@ export const orderErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${
 
 /** What a send answered: sent; already sent before (its reply was lost, then the order changed: REQUEST_KEY_REUSED); or not sent. */
 export type Sent = "sent" | "already" | false;
+// a dish the place no longer sells as the menu showed it (checkout_order): the menu is read again and the dish is named
+const GONE_CODES = ["PRODUCT_UNAVAILABLE", "COST_MISSING", "PRICE_MISSING"];
 /** The window open to choose this delivery's phone or address. */
 export type DeliverWindow = null | "phone" | "address";
 
@@ -74,6 +77,9 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   const chose = useRef(false);   // the customer picked how they order: a later read never changes it
   const [error, setError] = useState<string | null>(null);   // why the order was not sent
   const [loadError, setLoadError] = useState<string | null>(null);   // why the place or its menu could not be read
+  // what the menu read again changed in the order, said in place of an error until the customer changes the order or sends
+  // it: the dishes taken out (no longer served) and the ones with another price (order.fresh.ts)
+  const [changed, setChanged] = useState<{ gone: Dish[]; repriced: Dish[] } | null>(null);
   const [sending, setSending] = useState(false);
   const key = useRef<string>(newRequestKey());
   const busy = useRef(false);
@@ -100,6 +106,24 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   }, [svc, account, slug, signedIn, opts.atTable]);
   useEffect(() => { void load(); }, [load]);
   useWhenOnline(!!loadError, load);
+  // The menu read again, quietly: what is on screen stays if it cannot be read. Why (review, 2026-12-23): it was read once
+  // when the page opened, so a customer at a table all evening ordered from the menu of 19:30 at 21:00
+  const idPlace = place && !place.isClosed ? place.id : null;
+  const menuAgain = useCallback(async (): Promise<Dish[] | null> => {
+    if (idPlace === null) return null;
+    try {
+      const ds = await svc.menu(idPlace);
+      setDishes(ds); setMenuRead(true);
+      void svc.photos(ds.flatMap((d) => d.photos)).then(setPhotos, () => {});
+      return ds;
+    } catch { return null; }
+  }, [svc, idPlace]);
+  // the page looked at again (the phone unlocked, back from another app): the menu as it is now
+  useEffect(() => {
+    const seen = () => { if (document.visibilityState === "visible" && !busy.current) void menuAgain(); };
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [menuAgain]);
 
   // the basket is kept on this device for this place, so a refresh or a look at another page keeps it
   useEffect(() => {
@@ -133,12 +157,27 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   const canOrder = !!place && place.takesOrders && count > 0 && (kind !== "delivery" || !signedIn || (!!contact && !!address))
     && (kind !== "on_site" || atTable);
 
+  /** The menu read again and the order compared with it (order.fresh.ts): true when a dish of the order is gone or has
+   *  another price. Then the gone ones are taken out of the order, the screen shows the new prices and total, the customer
+   *  is told which dishes, and nothing is sent: they look, and tap again. A menu that cannot be read changes nothing (the
+   *  order goes, and the place's own checks answer). */
+  const menuMoved = async (): Promise<boolean> => {
+    const fresh = await menuAgain();
+    const c = fresh && menuChanges(lines.map((l) => ({ id: l.dish.id, price: l.dish.price })), fresh);
+    if (!fresh || !c) return false;
+    if (c.gone.length) save(Object.fromEntries(Object.entries(basket).filter(([id]) => !c.gone.includes(Number(id)))));
+    setChanged({ gone: lines.filter((l) => c.gone.includes(l.dish.id)).map((l) => l.dish), repriced: fresh.filter((d) => c.repriced.includes(d.id)) });
+    return true;
+  };
   const send = useCallback(async (): Promise<Sent> => {
     if (!place || busy.current) return false;
     if (kind === "delivery" && (!contact || !address)) { setError(orderErrorKey("NO_DELIVERY_DETAILS")); return false; }
     if (kind === "on_site" && !atTable) { setError(orderErrorKey("NOT_SEATED")); return false; }
-    busy.current = true; setSending(true); setError(null);
+    busy.current = true; setSending(true); setError(null); setChanged(null);
     try {
+      // the menu as it is now, before anything is sent: the customer orders only at the prices their screen shows
+      // (SHOWN PRICE RULE takes the price at the moment of ordering) and never a dish switched off meanwhile
+      if (await menuMoved()) return false;
       await svc.checkout(key.current, place.id, lines.map((l) => ({ idProduct: l.dish.id, quantity: l.quantity, note: notes[l.dish.id] })), kind,
         kind === "delivery" ? contact!.id : null, kind === "delivery" ? address!.id : null);
       save({}, {});
@@ -149,10 +188,12 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
       // the first try reached the place but its reply was lost, and the order changed before "Try again": that order is
       // already on its way, so this basket is not sent a second time; the customer sees it in Orders
       if (code === "REQUEST_KEY_REUSED") { save({}, {}); key.current = newRequestKey(); return "already"; }
+      // a dish switched off in the second between the look above and the order: the same look again names it
+      if (GONE_CODES.includes(code) && await menuMoved()) return false;
       setError(orderErrorKey(code)); return false;   // the basket stays
     }
     finally { busy.current = false; setSending(false); }
-  }, [place, kind, contact, address, lines, notes, svc]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [place, kind, contact, address, lines, notes, svc, basket, menuAgain]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
     place, dishes, menuRead, photos, sections, section, setSection,
@@ -167,7 +208,7 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
     keepKind: () => { if (chose.current) try { sessionStorage.setItem(kindKey(slug), kind); } catch { /* private */ } },
     contacts, addresses, contact, address, canOrder, sending, send, loadError, retry: load,
     /** Over Place order: why it was not sent, or why a later read failed while the menu shows. */
-    error: error ?? (dishes.length ? loadError : null),
+    error: error ?? (dishes.length ? loadError : null), changed,
     /** The windows that choose this delivery's phone and address: tap a saved one, or add a new one, which this order then
      *  uses (the customer typed it here for it). A failed add shows in the window and keeps what was typed. */
     deliverWin, deliverError, adding, fresh,
@@ -193,8 +234,8 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
       } catch (e) { setDeliverError(orderErrorKey(e instanceof DbError ? e.code : errorCode(e))); }
       finally { setAdding(false); }
     },
-    add: (id: number) => save({ ...basket, [id]: (basket[id] ?? 0) + 1 }),
-    remove: (id: number) => save({ ...basket, [id]: Math.max(0, (basket[id] ?? 0) - 1) }),
+    add: (id: number) => { setChanged(null); save({ ...basket, [id]: (basket[id] ?? 0) + 1 }); },
+    remove: (id: number) => { setChanged(null); save({ ...basket, [id]: Math.max(0, (basket[id] ?? 0) - 1) }); },
     /** The note window of one dish: open with its note, type, Save (an empty note removes it), or close unsaved. Opened
      *  from the dish on the menu once it is in the order, or from the order itself (owner, 2026-12-07: the order is then
      *  only a last look). */

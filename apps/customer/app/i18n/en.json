@@ -90,6 +90,8 @@
   "order_already_sent": "Your order was already sent. See it in your orders.",
   "error.NOT_SEATED": "You are not at a table here. Scan the QR code on your table first.",
   "error.PRODUCT_UNAVAILABLE": "A dish in your order is no longer served. Remove it, then order again.",
+  "menu.gone": "No longer served, taken out of your order: {names}. Check your order, then send it again.",
+  "menu.repriced": "The price changed: {names}. Check the new total, then send your order again.",
   "error.COST_MISSING": "A dish in your order isn't available right now. Remove it, then order again.",
   "error.PRICE_MISSING": "A dish has no price yet. Ask the staff.",
   "error.BUSINESS_CLOSED": "This place is closed.",

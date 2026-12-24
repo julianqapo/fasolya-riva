@@ -46,6 +46,14 @@ export function whereLine({ t, lang, o }: P): string {
     : t("where.choose_details");
 }
 
+/** What the menu read again changed in the order (order.fresh.ts): the dishes taken out, then the ones with another price. */
+function changedLine({ t, lang, o }: P): string {
+  const names = (ds: { name: Parameters<typeof word>[0] }[]) => ds.map((d) => word(d.name, lang)).join(", ");
+  const c = o.changed;
+  if (!c) return "";
+  return [c.gone.length ? t("menu.gone", { names: names(c.gone) }) : "", c.repriced.length ? t("menu.repriced", { names: names(c.repriced) }) : ""].filter(Boolean).join(" ");
+}
+
 export function KindSwitch({ t, o }: { t: T; o: OrderState }) {
   if (o.kinds.length < 2) return null;
   return <Choice label={t("how")} hideLabel fill segmented value={o.kind} onPick={(k) => o.setKind(k as OrderType)} data-help="kind"
@@ -275,7 +283,7 @@ export function OrderCard({ t, lang, o, onPlace, withKind }: P & { onPlace: () =
       <div className={`${ui.tot} ${withKind && o.kinds.length > 1 && !(o.kind === "delivery" && o.signedIn) ? styles.noTop : ""}`}>
         <div className={ui.big}><span>{t("total")}</span><span className={ui.amt}>{money(o.total, p.currency, lang)}</span></div>
         <div>{whereLine({ t, lang, o })}. {t(`pay.${o.kind}`)}</div>
-        <Reveal show={!!o.error}><p className={ui.err} role="alert">{o.error ? t(o.error) : ""}</p></Reveal>
+        <Reveal show={!!o.error || !!o.changed}><p className={ui.err} role="alert">{o.changed ? changedLine({ t, lang, o }) : o.error ? t(o.error) : ""}</p></Reveal>
       </div>
       <div className={ui.acts}>
         <Button touch variant="primary" data-help="place-order" disabled={!o.canOrder} loading={o.sending} onClick={onPlace}>{t("place_order")}</Button>
