@@ -69,6 +69,9 @@ type uses it.
   (receive_stock_lines), for what was left off. The due day (Save; Clear takes it off); pay (payment, refund or write-off); cancel a money row; the discount. They open from
   the page, so none has Back (CLEAR HEADERS: Back is for a window opened from a window); a line's Correct, Return and Delete
   open from its window, so they have Back to it.
+  Every window of the invoice keeps that invoice picked when it opens, as a tap on it does (`pinsInvoice`, 2026-12-23).
+  Why: shown only as "the first one", it changed under the open window when the list was read again. Example: filter Open,
+  invoice 12 paid in full, the answer lost; the re-read list dropped it and "Try again" recorded the payment on invoice 15.
 - A due day outside 2000 to 2199 is said before it is sent (DUE_DATE_INVALID); the table refuses it too
   (invoice_due_date_range).
 - Every add, payment, cancel and discount removal carries a request key; "Try again" saves it once (REQUEST KEY RULE).

@@ -1,0 +1,26 @@
+// apps/staff/app/(shared)/corrections/corrections.pin.test.ts — Corrections: a window saves on the bill it was opened for
+// (2026-12-23). Before, Money back and Items back saved on whichever bill the page showed at Save: the list read again
+// under an open window (network back) put a newer closed bill first, and "Try again" refunded that one too.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { billShown } from "./corrections.pin.ts";
+
+test("an open window's bill is the one read and saved on, whatever the page shows by then", () => {
+  assert.equal(billShown({ bill: 412 }, 413), 412, "bill 413 became the first row under the window opened for 412");
+  assert.equal(billShown({ bill: 412 }, null), 412, "the list is empty or still loading");
+});
+
+test("with no bill window open, the page's own bill is read", () => {
+  assert.equal(billShown(null, 413), 413);
+  assert.equal(billShown({}, 413), 413, "the give-back window belongs to a payment, not to a bill");
+  assert.equal(billShown(null, null), null);
+});
+
+test("the page stamps every bill window with its bill, and reads and re-reads through it", () => {
+  const code = readFileSync(join(import.meta.dirname, "corrections.logic.ts"), "utf8");
+  assert.match(code, /setWin\(w\.kind === "give_back" \? w : \{ \.\.\.w, bill: shownId! \}\)/, "open() keeps the bill in the window");
+  assert.match(code, /useRecord\(shownId,/, "the bill's dishes and money are read for the window's bill");
+  assert.doesNotMatch(code, /number: current\.id/, "the row read again after a save is the window's bill, not the first row");
+});

@@ -129,3 +129,12 @@ test("every code an invoice line's stock functions and the batch tables answer h
     ...rules.flatMap((r) => raised(r))]);
   assert.deepEqual([...codes].filter((c) => !notHere.has(c) && !known.has(c) && !(`error.${c}` in shared)), []);
 });
+
+// 2026-12-23: Pay, Receive, Due day, Discount and a line's windows saved on "the first invoice" when none was tapped, and
+// the first one changed when the list was read again (after a failed save, or the network back) under the open window
+test("a window of the invoice keeps that invoice picked, so a list read again never moves it to another one", () => {
+  assert.match(src, /export const pinsInvoice = \(kind: string\) => kind !== "supplier" && kind !== "invoice";/,
+    "every window but the supplier's own and a new invoice belongs to the invoice on screen");
+  assert.match(src, /if \(pinsInvoice\(w\.kind\) && shownInvoice !== null\) setPickedInvoice\(shownInvoice\);/, "open() pins it");
+  assert.match(src, /const shownInvoice = pickedInvoice \?\? shown\[0\]\?\.id \?\? null;/, "a picked invoice never depends on the list's rows");
+});

@@ -48,6 +48,10 @@ export const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b
 // a day the database takes (invoice_due_date_range: 2000 to 2199), so a slip of the keyboard is said before it is sent
 const goodDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= "2000-01-01" && d <= "2199-12-31";
 
+/** The windows that belong to the invoice on screen (all but the supplier's own and a new invoice): opening one keeps that
+ *  invoice picked, so it reads and saves on it whatever the list shows by then (ONE RECORD, ITS OWN ANSWER). */
+export const pinsInvoice = (kind: string) => kind !== "supplier" && kind !== "invoice";
+
 type Win =
   | { kind: "supplier" } | { kind: "invoice" } | { kind: "due" } | { kind: "receive" } | { kind: "pay" }
   | { kind: "money"; money: InvoiceMoney } | { kind: "discount" }
@@ -182,6 +186,10 @@ export function useSupplier(t: T, language: Language) {
   }, [db]);
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w);
+    // a window of the invoice keeps that invoice picked, as a tap on it does (pinsInvoice). Why (2026-12-23): shown only as
+    // "the first one", it changed under the open window when the list was read again. Example: filter Open, invoice 12 paid in
+    // full, the answer lost; the re-read list dropped it and "Try again" recorded the same payment on invoice 15
+    if (pinsInvoice(w.kind) && shownInvoice !== null) setPickedInvoice(shownInvoice);
     if (w.kind === "supplier") setSupplierForm({ name: current?.name ?? "", email: current?.email ?? "", isActive: current?.isActive ?? true });
     if (w.kind === "invoice") { setIdCurrency(data?.base.id ?? 0); setNewDue(""); }
     // the paper: a fresh one each time (what was typed into a window closed without saving is not kept)
@@ -194,7 +202,7 @@ export function useSupplier(t: T, language: Language) {
     if (w.kind === "discount") setDiscountForm(detail?.discount
       ? { type: detail.discount.type, value: detail.discount.type === "percent" ? String(detail.discount.value) : amountText(detail.discount.value) }
       : { type: "percent", value: "" });
-  }, [current, data, products, loadProducts, inv, left, detail, paper]);
+  }, [current, data, products, loadProducts, inv, left, detail, paper, shownInvoice]);
   const close = useCallback(() => { keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
   // Back from Correct, Return or Delete to the line's window: leaving the try cancels it as Close does (FREEZE RULE)
   const backToLine = useCallback(() => {

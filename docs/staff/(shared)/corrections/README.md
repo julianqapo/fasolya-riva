@@ -27,6 +27,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 - **The bill picked** (the detail column; the first until one is tapped; only ever that bill's own answer, `useRecord`,
   shared/ui/record.ts, owner 2026-12-09. Why: a slow answer for bill 412, tapped just before 415, showed 412's money under
   "415", and Money back saved on 412): its items and total (and its discount), then
+  (a window opened for a bill keeps that bill, `corrections.pin.ts`, 2026-12-23: it reads and saves on it whatever the list
+  shows by then. Why: the list is read again when the network comes back; a bill closed meanwhile became the first row
+  under an open Money back window, and "Try again" after a lost answer gave bill 412's 5,000 back on bill 413 too)
   its money rows. A payment not cancelled shows a chevron: a tap opens its fix. A change row goes with its payment and is
   never fixed alone (the database refuses it), so it has no chevron; nor do debts, refunds and tips. A debt row shows whose
   debt it is under its name, and a debt row below 0 says "Off the debt": what money back took off that person (SEVERAL ON

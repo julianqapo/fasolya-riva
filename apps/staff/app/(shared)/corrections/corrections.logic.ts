@@ -19,6 +19,7 @@ import { RequestKeys, newRequestKey } from "@fasolya/services/request-key";
 import { joinPage, readKeeping } from "@fasolya/ui/table-pages";
 import { useRecord } from "@fasolya/ui/record";
 import { correctionsHelp } from "./corrections.help.ts";
+import { billShown } from "./corrections.pin.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 import { useOnReturn } from "../../on-return.ts";
 import { countsChanged } from "../../nav-counts.logic.ts";
@@ -48,7 +49,10 @@ export function tabOf(money: BillMoney[]) {
     .map((p) => ({ id: p.id, name: p.name, owes: roundMoney(p.owes) }));
 }
 
-type Win = { kind: "money_back" } | { kind: "items_back" } | { kind: "fix"; money: BillMoney } | { kind: "give_back"; pay: LatePayment };
+// a bill's window keeps the bill it was opened for (`bill`, stamped by open()): it reads and saves on that bill, never on
+// whichever one the page shows at Save (ONE RECORD, ITS OWN ANSWER; corrections.pin.ts)
+type Asked = { kind: "money_back" } | { kind: "items_back" } | { kind: "fix"; money: BillMoney } | { kind: "give_back"; pay: LatePayment };
+type Win = (Exclude<Asked, { kind: "give_back" }> & { bill: number }) | { kind: "give_back"; pay: LatePayment };
 
 export function useCorrections(t: T, language: Language) {
   // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
@@ -136,16 +140,21 @@ export function useCorrections(t: T, language: Language) {
   // the picked bill's dishes and money, shown only under that bill, else its placeholders (useRecord, the one way every page
   // reads one record's part). Why: each answer was drawn under whichever bill was picked when it came, so a slow answer for
   // bill 412, tapped just before 415, showed 412's money under "415", and Money back saved on 412 (its id came from it).
-  const detailRecord = useRecord(current?.id ?? null, (id) => withTimeout(db.bills.bill(id)));
+  // An open window's bill comes first (2026-12-23). Why: the list is read again when the network comes back, and a bill closed
+  // meanwhile became the first row under an open Money back window; "Try again" after a lost answer then gave bill 412's
+  // 5,000 back on bill 413 too (reservation_transaction.type 'refund')
+  const shownId = billShown(win, current?.id ?? null);
+  const detailRecord = useRecord(shownId, (id) => withTimeout(db.bills.bill(id)));
   const detail: BillDetail | null = detailRecord.data;
   const detailError = detailRecord.error ? errorKey(errorCode(detailRecord.error)) : null;
   const reloadDetail = detailRecord.reload;
 
-  const open = useCallback((w: Win, from: DOMRect | null) => {
-    setProblem(null); setOrigin(from); setWin(w);
+  const open = useCallback((w: Asked, from: DOMRect | null) => {
+    if (w.kind !== "give_back" && shownId === null) return;   // no bill on screen: nothing to correct
+    setProblem(null); setOrigin(from); setWin(w.kind === "give_back" ? w : { ...w, bill: shownId! });
     setForm({ amount: w.kind === "fix" ? amountText(w.money.amount) : "", method: w.kind === "fix" ? w.money.method ?? "cash" : "cash",
       note: "", back: {}, toStock: true, tab: {}, todaysRate: false, idCurrency: null, fromDrawer: true });
-  }, []);
+  }, [shownId]);
   const close = useCallback(() => { keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
   useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // the message after saving also says exactly what to hand over, in the currency chosen (REFUND CURRENCY RULE): the database
@@ -170,12 +179,12 @@ export function useCorrections(t: T, language: Language) {
     }
     finally { setBusy(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toast, current, reloadDetail, detail, language]);
+  }, [toast, shownId, reloadDetail, detail, language]);
   // the bill's new total after a correction, without losing the list's place
   const reloadRow = async () => {
-    if (!current) return;
+    if (shownId === null) return;
     try {
-      const one = await withTimeout(db.corrections.page({ period, number: current.id, sort: "closed", descending: true, offset: 0 }));
+      const one = await withTimeout(db.corrections.page({ period, number: shownId, sort: "closed", descending: true, offset: 0 }));
       const fresh = one.rows[0];
       if (fresh) setPage((p) => p && { ...p, rows: p.rows.map((r) => (r.id === fresh.id ? fresh : r)) });
     } catch { /* the list keeps the old total; the detail shows the new one */ }
