@@ -16,6 +16,7 @@ import { useSession } from "./session.tsx";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { notesFor, NOTE_MAX, type Basket, type Notes } from "./order.notes.ts";
 import { menuChanges } from "./order.fresh.ts";
+import { orderKey, nextOrderKey } from "./order.key.ts";
 import { useNewContact } from "./contact.logic.ts";
 import { useWhenOnline } from "./online.ts";
 import { typeOf } from "../business-types/index.ts";
@@ -81,7 +82,7 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   // it: the dishes taken out (no longer served) and the ones with another price (order.fresh.ts)
   const [changed, setChanged] = useState<{ gone: Dish[]; repriced: Dish[] } | null>(null);
   const [sending, setSending] = useState(false);
-  const key = useRef<string>(newRequestKey());
+  const key = useRef<string>("");   // this order's request key, kept on the device with the basket (order.key.ts), read below
   const busy = useRef(false);
   const signedIn = profileComplete(session?.profile);   // the name step done (0291): before it, ordering goes to the login page
 
@@ -129,12 +130,16 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   useEffect(() => {
     try { setBasket(JSON.parse(sessionStorage.getItem(basketKey(slug)) ?? "{}")); } catch { /* none */ }
     try { setNotes(JSON.parse(sessionStorage.getItem(notesKey(slug)) ?? "{}")); } catch { /* none */ }
+    // the basket's own key comes back with it, so an order whose answer was lost is never sent twice after a reload
+    key.current = orderKey(() => sessionStorage, slug, newRequestKey);
     try {   // back from the login: Delivery chosen before it is still Delivery
       const k = sessionStorage.getItem(kindKey(slug));
       sessionStorage.removeItem(kindKey(slug));
       if (!opts.atTable && (k === "on_site" || k === "takeaway" || k === "delivery")) { chose.current = true; setKindValue(k); }
     } catch { /* none */ }
   }, [slug, opts.atTable]);
+  /** A new key for the next order, once this one was sent; a device whose storage is blocked keeps it in memory. */
+  const renewKey = () => { key.current = nextOrderKey(() => sessionStorage, slug, newRequestKey); };
   const keep = (k: string, v: unknown) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch { /* full or private */ } };
   /** The basket and its notes change together, so a dish taken out of the order takes its note with it. */
   const save = (b: Basket, n: Notes = notes) => { const kept = notesFor(b, n); setBasket(b); setNotes(kept); keep(basketKey(slug), b); keep(notesKey(slug), kept); };
@@ -170,7 +175,7 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
     return true;
   };
   const send = useCallback(async (): Promise<Sent> => {
-    if (!place || busy.current) return false;
+    if (!place || busy.current || !key.current) return false;   // no key yet: the basket is not read yet either
     if (kind === "delivery" && (!contact || !address)) { setError(orderErrorKey("NO_DELIVERY_DETAILS")); return false; }
     if (kind === "on_site" && !atTable) { setError(orderErrorKey("NOT_SEATED")); return false; }
     busy.current = true; setSending(true); setError(null); setChanged(null);
@@ -180,14 +185,13 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
       if (await menuMoved()) return false;
       await svc.checkout(key.current, place.id, lines.map((l) => ({ idProduct: l.dish.id, quantity: l.quantity, note: notes[l.dish.id] })), kind,
         kind === "delivery" ? contact!.id : null, kind === "delivery" ? address!.id : null);
-      save({}, {});
-      key.current = newRequestKey();   // the next order is a new one
+      save({}, {}); renewKey();   // the next order is a new one
       return "sent";
     } catch (e) {
       const code = e instanceof DbError ? e.code : errorCode(e);
       // the first try reached the place but its reply was lost, and the order changed before "Try again": that order is
       // already on its way, so this basket is not sent a second time; the customer sees it in Orders
-      if (code === "REQUEST_KEY_REUSED") { save({}, {}); key.current = newRequestKey(); return "already"; }
+      if (code === "REQUEST_KEY_REUSED") { save({}, {}); renewKey(); return "already"; }
       // a dish switched off in the second between the look above and the order: the same look again names it
       if (GONE_CODES.includes(code) && await menuMoved()) return false;
       setError(orderErrorKey(code)); return false;   // the basket stays
