@@ -186,12 +186,13 @@ if (pairing && cloud && syncCloud) {
     // after a brief pause so the sign-out response reaches the setup page cleanly
     onSignOut: () => {
       const tlsDir = join(config.dataDir, "tls");
-      const em = emergency; emergency = null; void em?.stop();
+      const removeTls = () => { try { rmSync(tlsDir, { recursive: true, force: true }); } catch (e) { failed("removing the old certificate", e); } };
+      const em = emergency; emergency = null; void em?.stop().catch((e) => failed("stopping emergency mode", e));
       setTimeout(() => {
-        const h = https; https = null;
+        const h = https;
         live.close();
-        if (h) void h.stop().finally(() => rmSync(tlsDir, { recursive: true, force: true }));
-        else rmSync(tlsDir, { recursive: true, force: true });
+        if (h) void h.stop().catch((e) => failed("stopping the secure address", e)).finally(() => { removeTls(); if (https === h) https = null; });
+        else removeTls();
       }, 500).unref();
     } });
   console.log(`this PC's setup page: http://localhost:${config.port}/setup/`);
