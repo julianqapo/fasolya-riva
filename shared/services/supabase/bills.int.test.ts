@@ -312,6 +312,21 @@ test("a plain payment typed on an old screen is refused, and nothing is saved; o
   await owner.close(newRequestKey(), id, { way: "none", refundIdCurrency: base });
 });
 
+test("closing with a payment typed on an old screen is refused (BILL_CHANGED), saving no tip; on the current balance it closes", { skip }, async () => {
+  const id = await open(null);
+  await waiter.send(newRequestKey(), id, [{ idProduct: burger, quantity: 5 }]);
+  const total = price * 5, first = price * 2;
+  await owner.pay(newRequestKey(), id, { amount: first, idCurrency: base, method: "cash", change: 0, payFor: total });
+  // another tablet still shows the whole total and closes with keepChange: refused, no tip saved, bill stays open
+  assert.equal(await code(owner.close(newRequestKey(), id, { way: "payment", amount: total, idCurrency: base, method: "cash", change: 0,
+    keepChange: true, payFor: total })), "BILL_CHANGED");
+  let b = await owner.bill(id);
+  assert.deepEqual([b.isClosed, b.paid, b.money.map((m) => m.type)], [false, first, ["payment"]], "nothing saved on refusal");
+  await owner.close(newRequestKey(), id, { way: "payment", amount: total - first, idCurrency: base, method: "cash", change: 0, payFor: total - first });
+  b = await owner.bill(id);
+  assert.deepEqual([b.isClosed, b.paid, leftToPay(b)], [true, total, 0], "closed cleanly for the current balance");
+});
+
 test("the extra on screen is the database's own: toBase gives what fn_to_base gives, digit for digit, and rates come as exact text", { skip }, async () => {
   // awkward rates (16+ digits, halves, a currency worth less than the base) and amounts, against the database itself
   const cases: [number, string][] = [[30, "1309.983333333333333"], [39300, "0.000763358778626"], [0.001, "0.5"], [0.003, "0.5"],

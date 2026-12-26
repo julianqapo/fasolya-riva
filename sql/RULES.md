@@ -185,11 +185,13 @@ apart from the bill, from sales and from the business's own cash.
     what is left plus the change, the change row is saved, and only what remains is the tip. Example: $30 (39,300 IQD)
     for a 31,500 bill, 5,000 IQD back: payment 36,500, change 5,000, tip 2,800 in USD. When nothing is left to pay (the bill is already paid,
     or paid above its total), no payment row is saved and the whole amount is the tip.
-    "Keep the change" may also say what this money pays for (record_payment's p_pay_for, 0232): the part of the bill it
+    "Keep the change" may also say what this money pays for (record_payment's p_pay_for, 0232; close_bill's too, 0412): the part of the bill it
     settles, in the base currency, when the rest goes on a debt, a write-off or another payer. The payment then covers that
     part (plus any change), and the rest is the tip. More than is left now is refused with BILL_CHANGED: another tablet
-    paid meanwhile, so the cashier looks again. The Bill page says it with every payment (2026-12-23). Example: 50,000 left,
-    Sara's 20,000 is saved but the screen could not be refreshed; 50,000 taken from Omar is refused, not saved whole. Why: the database aimed at all that was left and swallowed the tip.
+    paid meanwhile, so the cashier looks again. The Bill page says it with every payment, both record_payment (2026-12-23)
+    and close_bill (0412). Example: 50,000 left,
+    Sara's 20,000 is saved on another tablet (30,000 left); 50,000 taken from Omar on the old screen is refused with
+    BILL_CHANGED, not saved whole or turned into a 20,000 tip. Why: the database aimed at all that was left and swallowed the tip.
     Example: 31,500 left, 10,000 on Omar's debt, Sara hands 25,000 for the other 21,500 and says keep the change: saved
     were a 25,000 payment and no tip; now a 21,500 payment and a 3,500 tip, and the 10,000 debt closes the bill.
     The rounding cap aims at that part too (0264): one cent less would not cover the part, so the payment is that part
@@ -5733,11 +5735,13 @@ fn_reservation_set_is_paid).
     the backstop. Money typed when nothing is left (another tablet paid meanwhile) is refused with BILL_ALREADY_PAID and
     nothing is saved (0257). Why: skipped without a word, the money handed over was never recorded. Example: Lana closes with
     Ali's 45,000 cash a second after Omar saved Sara's 45,000; Ali's cash sat in the drawer with no row for it.
-    MONEY ONLY WITH A PAYMENT (owner, 2026-12-09; 0279): close_bill saves money only with the way 'payment'; money sent with
-    'debt', 'write_off' or 'split' (an amount, a currency, a method, change, a tip or keep the change) is refused with
-    INVALID_VALUE and nothing is saved. Why: it was ignored without a word. Example: a 15,000 bill, 5,000 cash now and
+    MONEY ONLY WITH A PAYMENT (owner, 2026-12-09; 0279, 0412): close_bill saves money only with the way 'payment'; money sent with
+    'debt', 'write_off' or 'split' (an amount, a currency, a method, change, a tip, keep the change or p_pay_for) is refused with
+    INVALID_VALUE and nothing is saved (p_pay_for goes only with 'payment'). Why: it was ignored without a word. Example: a 15,000 bill, 5,000 cash now and
     10,000 on the tab, sent as one 'debt' close: all 15,000 went on the tab and the 5,000 cash was never recorded. The app
-    saves the payment first (record_payment), then closes the rest.
+    saves the payment first (record_payment), then closes the rest. With 'payment', p_pay_for checks what the screen thought
+    was left (0412): if another tablet paid part meanwhile, close_bill refuses with BILL_CHANGED and saves nothing instead of
+    turning the extra into a tip.
   Why at the end of the transaction: every correction passes through an unbalanced moment
   (after the refund and before the line is cancelled, or the other way round). A check after
   every row would refuse every correction.

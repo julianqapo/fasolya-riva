@@ -72,6 +72,11 @@ test("a bill that cannot be read after a saved payment is said, and no money is 
 
 // 2026-12-23: only a tip, part back or a share said what it was for; a plain payment did not, so the database took 50,000 on a
 // bill with 30,000 left. That it refuses it (BILL_CHANGED) and saves nothing is tested on real rows in bills.int.test.ts.
+// 0412: close_bill takes p_pay_for too, and supabase/bills.ts forwards s.payFor on a closing payment.
 test("every payment says what it is for, so one typed on an old screen is refused by the database", () => {
   assert.match(src, /payFor: due > 0 \? due : undefined \}/);
+  const svc = readFileSync(join(import.meta.dirname, "../../../../../shared/services/supabase/bills.ts"), "utf8");
+  const closeFn = svc.slice(svc.indexOf("async close("), svc.indexOf("async debts("));
+  assert.match(closeFn, /p_pay_for:\s*s\.payFor \? s\.payFor : null/, "close() maps s.payFor to p_pay_for");
+  assert.match(closeFn, /p_pay_for:\s*args\.p_pay_for \?\? null/, "close() sends p_pay_for to close_bill");
 });

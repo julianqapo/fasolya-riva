@@ -138,7 +138,7 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
       if (s.way === "none") Object.assign(args, { p_refund_id_currency: s.refundIdCurrency, ...(s.refundMethod ? { p_refund_method: s.refundMethod } : {}) });
       if (s.way === "payment") Object.assign(args, { p_settle_way: "payment", p_amount: s.amount, p_id_currency: s.idCurrency,
         p_payment_method: s.method, p_change_amount: s.change, p_change_id_currency: s.change > 0 ? s.changeIdCurrency ?? s.idCurrency : null,
-        p_keep_change: s.keepChange ?? false });
+        p_keep_change: s.keepChange ?? false, p_pay_for: s.payFor ? s.payFor : null });
       if (s.way === "debt") Object.assign(args, { p_settle_way: "debt", p_id_business_customer: s.idCustomer });
       if (s.way === "write_off") Object.assign(args, { p_settle_way: "write_off", p_note: s.note });
       // SEVERAL ON THE TAB RULE (0253): every person's part in p_debts, in the order staff added them; nobody on a tab: 0
@@ -153,7 +153,7 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
         p_refund_method: args.p_refund_method ?? "cash", p_note: args.p_note ?? null,
         p_debt_amount: args.p_debt_amount ?? null, p_write_off_amount: args.p_write_off_amount ?? null,
         p_id_debt_request: args.p_id_debt_request ?? null, p_name: args.p_name ?? null, p_debts: args.p_debts ?? null,
-        p_refund_id_currency: args.p_refund_id_currency ?? null });
+        p_refund_id_currency: args.p_refund_id_currency ?? null, p_pay_for: args.p_pay_for ?? null });
       return handedOf(r?.settled?.refund_money);
     },
     async debts(idBill) {

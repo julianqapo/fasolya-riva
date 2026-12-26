@@ -231,6 +231,21 @@ SELECT is((SELECT jsonb_object_agg(CASE WHEN (r ->> 'id')::bigint = :nc THEN 'tr
             WHERE (r ->> 'id_business')::bigint = 901 AND ((r ->> 'id')::bigint = :nc OR r ->> 'event' = 'paid_time_ends')),
   '{"new": false, "tried": true}'::jsonb, 'N33 a new notification is not again, one taken before is');
 
+-- N34 (0413): push_batch materializes its LIMIT selection before updating push_outbox.claimed_at, so a Nested Loop plan
+-- never re-runs LIMIT p_limit for additional rows and never claims more than p_limit notifications at once.
+UPDATE public.push_outbox SET claimed_at = NULL WHERE id_business = 901 AND ref = 'atk/7';
+UPDATE public.push_outbox SET claimed_at = now() - interval '3 minutes' WHERE id_business = 901 AND id = :nc;
+SET LOCAL enable_hashjoin = off;
+SET LOCAL enable_mergejoin = off;
+SET LOCAL enable_material = off;
+SELECT is((SELECT string_agg(r ->> 'event', ',') FROM jsonb_array_elements(atk.val((SELECT c FROM sender), 'SELECT public.push_batch(1)')) r), 'paid_time_ends', 'N34 nested-loop plan: push_batch(1) claims only 1 row');
+SELECT is((SELECT string_agg(r ->> 'id', ',') FROM jsonb_array_elements(atk.val((SELECT c FROM sender), 'SELECT public.push_batch(1)')) r), :'nc', 'N34 nested-loop plan: second push_batch(1) claims the waiting row');
+SET LOCAL enable_hashjoin = DEFAULT;
+SET LOCAL enable_mergejoin = DEFAULT;
+SET LOCAL enable_material = DEFAULT;
+SELECT ok(prosrc LIKE '%AS MATERIALIZED%', 'N34 push_batch materializes its LIMIT selection before updating')
+  FROM pg_proc WHERE proname = 'push_batch';
+
 -- the table holds its rules itself (DATABASE IS THE GATE)
 SELECT is(atk.run((SELECT c FROM sender), q), c, 'N30 the table refuses: ' || q) FROM (VALUES
   ($$INSERT INTO public.push_outbox (id_business, event, ref, audience) VALUES (901, 'party', 'x', 'staff')$$, '23514'),

@@ -74,7 +74,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('restore_cancelled_order', 'p_id_business:row p_order_group:row', NULL),
   ('cancel_transaction', 'p_id_transaction:row p_note:text p_request_key:key', NULL),
   ('checkout_order', 'p_request_key:key p_id_business:row p_lines:json p_order_type:choice p_id_contact:row p_id_customer_location:row', '{id_product,quantity,note}'),
-  ('close_bill', 'p_request_key:key p_id_reservation:row p_settle_way:choice p_amount:money p_id_currency:currency p_payment_method:method p_change_amount:money p_change_id_currency:currency p_tip_amount:money p_keep_change:choice p_id_business_customer:row p_refund_method:method p_note:text p_debt_amount:money p_write_off_amount:money p_id_debt_request:row p_name:text p_debts:json p_refund_id_currency:currency', '{amount,id_business_customer,id_debt_request,name}'),   -- p_debts: SEVERAL ON THE TAB RULE (0253)
+  ('close_bill', 'p_request_key:key p_id_reservation:row p_settle_way:choice p_amount:money p_id_currency:currency p_payment_method:method p_change_amount:money p_change_id_currency:currency p_tip_amount:money p_keep_change:choice p_id_business_customer:row p_refund_method:method p_note:text p_debt_amount:money p_write_off_amount:money p_id_debt_request:row p_name:text p_debts:json p_refund_id_currency:currency p_pay_for:money', '{amount,id_business_customer,id_debt_request,name}'),   -- p_debts: SEVERAL ON THE TAB RULE (0253)
   ('close_business', '', NULL),
   ('confirm_email_change', 'p_id_request:row', NULL),
   ('correct_batch', 'p_id_product_finish:row p_quantity:count p_total_cost:supplier_cost p_note:text', NULL),

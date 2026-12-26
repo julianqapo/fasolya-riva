@@ -90,7 +90,8 @@ kitchen, what was paid, what is left, and closing it.
   the whole bill, $3.82 back counted 5,004.2 and Close refused the 15,000 typed on Ahmed's tab (BILL_UNPAID). Example: 30,000
   left, 15,000 on Ahmed, Sara hands 20,000 IQD and gets $3.82 back: 15,000 is left for Ahmed and the bill closes. A payment typed and not saved yet that
   covers what is left is saved by Close itself: one tap when the table pays it all. Alone, it goes inside close_bill (its
-  'payment' way), one transaction, so a refused close saves nothing; beside a debt or write-off it is saved first, with Save
+  'payment' way, with `p_pay_for` too since 0412 so another tablet paying part meanwhile answers BILL_CHANGED and saves
+  nothing instead of turning the extra into a tip), one transaction, so a refused close saves nothing; beside a debt or write-off it is saved first, with Save
   payment's own request key, so Try again never pays twice (owner, 2026-12-07; before, "Exactly 30,000" was filled in and Close still answered "save the payment
   first"). Close says what still stops it,
   each in its own words: a payment typed that covers only part (SAVE_PAYMENT_FIRST: save it, then settle the rest), money still to settle (BILL_UNPAID), or a

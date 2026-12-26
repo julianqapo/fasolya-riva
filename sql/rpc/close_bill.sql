@@ -3,7 +3,7 @@
 --   p_change_id_currency bigint DEFAULT NULL, p_tip_amount numeric DEFAULT 0, p_keep_change boolean DEFAULT false,
 --   p_id_business_customer bigint DEFAULT NULL, p_refund_method public.payment_method DEFAULT 'cash', p_note text DEFAULT NULL,
 --   p_debt_amount numeric DEFAULT NULL, p_write_off_amount numeric DEFAULT NULL, p_id_debt_request bigint DEFAULT NULL,
---   p_name text DEFAULT NULL, p_debts jsonb DEFAULT NULL, p_refund_id_currency bigint DEFAULT NULL) RETURNS jsonb   [K]
+--   p_name text DEFAULT NULL, p_debts jsonb DEFAULT NULL, p_refund_id_currency bigint DEFAULT NULL, p_pay_for numeric DEFAULT NULL) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
 -- PURPOSE:   THE final step of a bill, in one transaction: settles what is still open at this moment (a payment
@@ -24,6 +24,9 @@
 --            in the order staff added them, instead of p_debt_amount, p_id_business_customer, p_id_debt_request and p_name
 -- INPUTS (0276): p_refund_id_currency, the currency a refund when paid above the total is handed over in, any active one
 --            (REFUND CURRENCY RULE); NULL = the base currency, sent only by an app one version back (Going back)
+-- INPUTS (0412): p_pay_for, what the closing payment pays for, in the base currency (handed to fn_take_payment; NULL =
+--            all that is left, for an app one version back); more than is left now is refused with BILL_CHANGED so extra
+--            money from a stale screen is never turned into a tip or saved against a bill another tablet partly paid
 -- OUTPUT:    {"id_reservation": the bill, "settled": what was saved}
 -- TABLES:    reservation, business_customer, customer_order_tracking (lock), reservation_transaction, order_status
 --            (insert), reservation_order (update), business_customer (insert, update: the app customer's row and the phone
@@ -37,8 +40,10 @@
 --            way (INVALID_VALUE); amounts only with 'split', each 0 or more (INVALID_VALUE, NEGATIVE_VALUE), together
 --            exactly what is left (BILL_UNPAID); a debt only on an active customer (CUSTOMER_INACTIVE); settled exactly
 --            (BILL_UNPAID; paid more than the total, PAID_TOO_MUCH); no money typed when nothing is left to pay
---            (BILL_ALREADY_PAID: another tablet paid meanwhile, 0257); no money (an amount, currency, method, change, tip or
---            keep the change) with 'debt', 'write_off' or 'split' (INVALID_VALUE, 0279); a takeaway / delivery no longer 'preparing' (ORDER_NOT_READY); cash given back at most
+--            (BILL_ALREADY_PAID: another tablet paid meanwhile, 0257); no money (an amount, currency, method, change, tip,
+--            keep the change or what it pays for) with 'debt', 'write_off' or 'split', and p_pay_for only with 'payment'
+--            (INVALID_VALUE, 0279, 0412); p_pay_for above 0 and at most what is left now (NEGATIVE_VALUE, BILL_CHANGED, 0412);
+--            a takeaway / delivery no longer 'preparing' (ORDER_NOT_READY); cash given back at most
 --            the cash paid on the bill (CASH_BACK_TOO_BIG, CASH BACK RULE); a debt on a customer with the app only from
 --            a request of this bill (NOT_FOUND) the customer confirmed (DEBT_NOT_CONFIRMED, DEBT_DENIED) for exactly this
 --            amount (DEBT_AMOUNT_CHANGED), never with a business customer as well, nor a name without a request
@@ -49,7 +54,7 @@
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, BILL_CLOSED, INVALID_VALUE, NOTE_REQUIRED,
---            CUSTOMER_INACTIVE, BILL_UNPAID, PAID_TOO_MUCH, BILL_ALREADY_PAID, ORDER_NOT_READY, CASH_BACK_TOO_BIG, DEBT_NEEDS_CONFIRMATION, DEBT_NOT_CONFIRMED,
+--            CUSTOMER_INACTIVE, BILL_UNPAID, PAID_TOO_MUCH, BILL_ALREADY_PAID, BILL_CHANGED, ORDER_NOT_READY, CASH_BACK_TOO_BIG, DEBT_NEEDS_CONFIRMATION, DEBT_NOT_CONFIRMED,
 --            DEBT_DENIED, DEBT_AMOUNT_CHANGED, CUSTOMER_NAME_TAKEN, DEBT_NEEDS_INTERNET (the shop PC), and those of fn_take_payment
 
 CREATE FUNCTION public.close_bill(p_request_key uuid, p_id_reservation bigint, p_settle_way text DEFAULT NULL, p_amount numeric DEFAULT NULL,
@@ -57,7 +62,7 @@ CREATE FUNCTION public.close_bill(p_request_key uuid, p_id_reservation bigint, p
   p_change_id_currency bigint DEFAULT NULL, p_tip_amount numeric DEFAULT 0, p_keep_change boolean DEFAULT false,
   p_id_business_customer bigint DEFAULT NULL, p_refund_method public.payment_method DEFAULT 'cash', p_note text DEFAULT NULL,
   p_debt_amount numeric DEFAULT NULL, p_write_off_amount numeric DEFAULT NULL, p_id_debt_request bigint DEFAULT NULL,
-  p_name text DEFAULT NULL, p_debts jsonb DEFAULT NULL, p_refund_id_currency bigint DEFAULT NULL)
+  p_name text DEFAULT NULL, p_debts jsonb DEFAULT NULL, p_refund_id_currency bigint DEFAULT NULL, p_pay_for numeric DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -71,7 +76,8 @@ BEGIN
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'close_bill', pg_catalog.jsonb_build_object(
     'r', p_id_reservation, 'w', p_settle_way, 'a', p_amount, 'c', p_id_currency, 'm', p_payment_method, 'ca', p_change_amount,
     'cc', p_change_id_currency, 't', p_tip_amount, 'k', p_keep_change, 'bc', p_id_business_customer, 'rm', p_refund_method,
-    'da', p_debt_amount, 'wa', p_write_off_amount, 'dr', p_id_debt_request, 'n', p_name, 'ds', p_debts, 'rc', p_refund_id_currency));
+    'da', p_debt_amount, 'wa', p_write_off_amount, 'dr', p_id_debt_request, 'n', p_name, 'ds', p_debts, 'rc', p_refund_id_currency,
+    'pf', p_pay_for));
   IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
 
   SELECT * INTO r FROM public.reservation WHERE id_business = l.o_id_business AND id = p_id_reservation FOR UPDATE;
@@ -89,14 +95,26 @@ BEGIN
   IF (p_debt_amount IS NOT NULL OR p_write_off_amount IS NOT NULL OR p_debts IS NOT NULL) AND p_settle_way IS DISTINCT FROM 'split' THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a debt or write-off amount goes only with the settle way split', 'reservation', p_id_reservation);
   END IF;
-  -- MONEY ONLY WITH A PAYMENT (0279): money is saved only with 'payment', so with a debt, a write-off or a split it is
+  -- MONEY ONLY WITH A PAYMENT (0279, 0412): money is saved only with 'payment', so with a debt, a write-off or a split it is
   -- refused, never dropped. Why: the cash was ignored without a word. Example: a 15,000 bill, 5,000 cash and the rest on
   -- the tab sent as one 'debt' close: all 15,000 went on the tab and the 5,000 was never recorded.
   IF p_settle_way IN ('debt', 'write_off', 'split')
      AND (p_amount IS NOT NULL OR p_id_currency IS NOT NULL OR p_payment_method IS NOT NULL OR COALESCE(p_change_amount, 0) <> 0
-          OR p_change_id_currency IS NOT NULL OR COALESCE(p_tip_amount, 0) <> 0 OR COALESCE(p_keep_change, false)) THEN
+          OR p_change_id_currency IS NOT NULL OR COALESCE(p_tip_amount, 0) <> 0 OR COALESCE(p_keep_change, false)
+          OR p_pay_for IS NOT NULL) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'money goes only with the settle way payment: save the payment first, then close',
       'reservation', p_id_reservation);
+  END IF;
+  -- what the closing payment pays for (0412): only with 'payment', above 0, checked before any arithmetic or closing
+  IF p_pay_for IS NOT NULL THEN
+    IF p_settle_way IS DISTINCT FROM 'payment' THEN
+      PERFORM public.fn_raise('INVALID_VALUE', 'money goes only with the settle way payment: save the payment first, then close',
+        'reservation', p_id_reservation);
+    END IF;
+    IF p_pay_for <= 0 THEN
+      PERFORM public.fn_raise('NEGATIVE_VALUE', 'what this money pays for must be more than 0', 'reservation', p_id_reservation);
+    END IF;
+    PERFORM public.fn_check_amount(p_pay_for, 'reservation', p_id_reservation);
   END IF;
   -- SEVERAL ON THE TAB RULE (0253): the people who each take a part on their tab, instead of the one-person inputs; each a
   -- customer or a confirmed request, with an amount (REQUEST VALIDATION RULE: its shape is checked before anything is read)
@@ -143,10 +161,13 @@ BEGIN
   IF p_amount > 0 AND v_left <= 0 THEN
     PERFORM public.fn_raise('BILL_ALREADY_PAID', pg_catalog.format('bill %s is already paid (left %s): the money typed was not taken',
       p_id_reservation, v_left), 'reservation', p_id_reservation);
+  ELSIF p_pay_for IS NOT NULL AND v_left <= 0 THEN
+    PERFORM public.fn_raise('BILL_CHANGED', pg_catalog.format('only %s is left to pay now, not %s: look at the bill again',
+      v_left, p_pay_for), 'reservation', p_id_reservation);
   END IF;
   IF v_left > 0 AND p_settle_way = 'payment' THEN
     v_settled := public.fn_take_payment(l.o_id_business, l.o_id_staff, p_id_reservation, p_amount, p_id_currency,
-      p_payment_method, p_change_amount, p_change_id_currency, p_tip_amount, p_keep_change, p_note);
+      p_payment_method, p_change_amount, p_change_id_currency, p_tip_amount, p_keep_change, p_note, p_pay_for);
   ELSIF v_left > 0 AND p_settle_way IS DISTINCT FROM 'debt' AND p_settle_way IS DISTINCT FROM 'write_off'
         AND p_settle_way IS DISTINCT FROM 'split' THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'choose how the rest is settled: payment, debt, write_off or split', 'reservation', p_id_reservation);
@@ -226,6 +247,6 @@ BEGIN
     pg_catalog.jsonb_build_object('id_reservation', p_id_reservation, 'settled', v_settled));
 END
 $$;
-ALTER FUNCTION public.close_bill(uuid, bigint, text, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, bigint, public.payment_method, text, numeric, numeric, bigint, text, jsonb, bigint) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.close_bill(uuid, bigint, text, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, bigint, public.payment_method, text, numeric, numeric, bigint, text, jsonb, bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.close_bill(uuid, bigint, text, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, bigint, public.payment_method, text, numeric, numeric, bigint, text, jsonb, bigint) TO authenticated;
+ALTER FUNCTION public.close_bill(uuid, bigint, text, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, bigint, public.payment_method, text, numeric, numeric, bigint, text, jsonb, bigint, numeric) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.close_bill(uuid, bigint, text, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, bigint, public.payment_method, text, numeric, numeric, bigint, text, jsonb, bigint, numeric) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.close_bill(uuid, bigint, text, numeric, bigint, public.payment_method, numeric, bigint, numeric, boolean, bigint, public.payment_method, text, numeric, numeric, bigint, text, jsonb, bigint, numeric) TO authenticated;

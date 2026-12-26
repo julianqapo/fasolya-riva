@@ -15,6 +15,9 @@
 --            again says whether the row was taken before (0404). Why: a device that gave no answer may have the notification
 --            already, so the sender sends it once more only. Example: Sara's phone got "Your order is ready", its push
 --            service answered after 12 seconds, and the same one was sent to her every 2 minutes for a day.
+--            The LIMIT p_limit FOR UPDATE SKIP LOCKED selection runs inside WITH w AS MATERIALIZED (0413). Why: without
+--            MATERIALIZED, PostgreSQL can plan UPDATE ... FROM (subquery) as a Nested Loop and re-run the inner LIMIT
+--            subquery for each scanned row of push_outbox, claiming more than p_limit notifications in one call.
 --            Who gets it:
 --              customer  that customer's devices (customer_push_subscription);
 --              owner     the owner's devices;
@@ -44,12 +47,14 @@ AS $$
 DECLARE v jsonb;
 BEGIN
   IF p_limit IS NULL OR p_limit < 1 OR p_limit > 100 THEN PERFORM public.fn_raise('INVALID_VALUE', 'a batch holds 1 to 100', NULL, NULL); END IF;
-  WITH taken AS (
+  WITH w AS MATERIALIZED (
+    SELECT id_business, id, (claimed_at IS NOT NULL) AS again FROM public.push_outbox
+     WHERE sent_at IS NULL AND created_at > pg_catalog.now() - interval '1 day'
+       AND (claimed_at IS NULL OR claimed_at < pg_catalog.now() - interval '2 minutes')
+     ORDER BY (claimed_at IS NOT NULL), created_at LIMIT p_limit FOR UPDATE SKIP LOCKED
+  ), taken AS (
     UPDATE public.push_outbox o SET claimed_at = pg_catalog.now()
-      FROM (SELECT id_business, id, (claimed_at IS NOT NULL) AS again FROM public.push_outbox
-             WHERE sent_at IS NULL AND created_at > pg_catalog.now() - interval '1 day'
-               AND (claimed_at IS NULL OR claimed_at < pg_catalog.now() - interval '2 minutes')
-             ORDER BY (claimed_at IS NOT NULL), created_at LIMIT p_limit FOR UPDATE SKIP LOCKED) w
+      FROM w
      WHERE o.id_business = w.id_business AND o.id = w.id
     RETURNING o.*, w.again)
   SELECT COALESCE(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(

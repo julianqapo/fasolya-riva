@@ -64,11 +64,12 @@ export type SendLine = { idProduct: number; quantity: number; note?: string };
 
 /** Money handed over: the amount and its currency and method; change given back (cash only), in `changeIdCurrency`
  *  (the payment's own currency when not given); `keepChange`: the rest of what was handed over, beyond what is left and the
- *  change, is a tip (TIP RULE, 0229: "give 2,000 back, keep the rest"); `payFor` (`pay` only): the share of the bill this
+ *  change, is a tip (TIP RULE, 0229: "give 2,000 back, keep the rest"); `payFor`: the share of the bill this
  *  money pays, in the base currency, when the rest goes on a debt, a write-off or another payer (0232; with all the change
  *  back too, 0281, so change in another currency counts against the share), else all that the screen shows is left; empty =
  *  all that is left. More than is left now answers BILL_CHANGED (a payment was saved meanwhile). The Bill page always sends it
- *  with money for the bill. Why: 50,000 taken on a screen that missed a 20,000 payment was saved whole (2026-12-23). */
+ *  with money for the bill, both `pay` (2026-12-23) and `close` (0412). Why: 50,000 taken on a screen that missed a 20,000
+ *  payment was saved whole or turned the extra into a tip. */
 export type Payment = { amount: number; idCurrency: number; method: PaymentMethod; change: number; changeIdCurrency?: number; keepChange?: boolean;
   payFor?: number };
 
@@ -131,7 +132,8 @@ export interface BillsDb {
   cancelMoney(requestKey: string, id: number, note: string): Promise<void>;
   /** Errors: BILL_UNPAID (also a split that is not exactly what is left), PAID_TOO_MUCH (more paid than the bill, no
    *  change typed and none kept), BILL_ALREADY_PAID (money typed but nothing left to pay: another tablet paid meanwhile;
-   *  nothing saved, 0257), ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE,
+   *  nothing saved, 0257), BILL_CHANGED (payFor more than is left now: another tablet paid part meanwhile; nothing saved,
+   *  0412), ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE,
    *  INVALID_VALUE (one person twice on the tab), NEGATIVE_VALUE,
    *  CASH_BACK_TOO_BIG, NO_PERMISSION (a write-off without corrections), BILL_CLOSED; for a debt on a
    *  customer with the app: DEBT_NEEDS_CONFIRMATION (picked from the list, not asked), DEBT_NOT_CONFIRMED, DEBT_DENIED,
