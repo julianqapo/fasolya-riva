@@ -863,6 +863,11 @@ owner row, and her sign-up fails.
      only waits for approval: it is not the server yet, and the current one keeps working
      (sql/RULES.md: SERVER APPROVAL RULE). The PC sends its secret, made from its own key; the cloud keeps only its
      fingerprint, and only the owner can change which one counts (sql/RULES.md: SHOP PC SECRET RULE; owner, 2026-12-03).
+     **Zero-permission pairing note (owner, 2026-12-25):** the Download window (`fasolya.com/#download`), the shop PC's
+     setup page (`/setup`), and Settings → General → Shop PC all advise the business owner to create a dedicated active
+     staff account with **no permissions** to pair the shop PC and keep it with no permissions. Why: if someone setting
+     up the PC sees or steals those credentials (or they are written down beside the PC), they cannot change any orders,
+     money, stock, or settings.
      Why: no other computer can pretend to be the shop's PC. Example: Omar reads the PC's id in the Log and tries it from
      his laptop at home; it opens nothing, and with his own login the laptop only waits for the owner.
   2. Only the owner approves it, from their own account, from anywhere, or rejects it.

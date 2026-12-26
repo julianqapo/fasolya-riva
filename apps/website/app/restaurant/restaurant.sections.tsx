@@ -240,6 +240,8 @@ function DownloadDetail({ t, lang, s, touch }: { t: T; lang: Language; s: PageSt
       </section>
       <section>
         <h3>{t("download.needs")}</h3>
+        {/* owner, 2026-12-25: safety rule so owners never put a privileged account on the shop PC setup */}
+        <p className={styles.note}><Icon icon={ShieldCheck} size={16} />{t("download.needs.safety")}</p>
         <ul className={styles.lines}>
           {[1, 2, 3, 4].map((n) => <li key={n}><Icon icon={Check} size={16} />{t(`download.needs.${n}`)}</li>)}
         </ul>

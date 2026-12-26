@@ -108,8 +108,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     morning. The username is changed on the shop PC itself.
   - **Shop PC** (SERVER APPROVAL RULE; `db.shopPc`, `get_local_server_status`): the business's PC and since when, the PC
     waiting ("Ali asked 30 Nov, 09:10", or "You asked"), and what the business works on (the cloud, the shop PC, or
-    switching). With no PC yet, a line says how to get one: install Fasolya on a computer at the business, and it then asks
-    for approval here (owner, 2026-12-07: "None yet" alone left the owner stuck). **Download the app** opens fasolya.com's
+    switching). With no PC yet, a line says how to get one: install Fasolya on a shop PC, and for safety create an active
+    staff account with no permissions (kept with no permissions, owner 2026-12-25) to pair it, then approve it here (owner, 2026-12-07: "None yet" alone left the owner stuck). **Download the app** opens fasolya.com's
     Download window in the app's language (`downloadPage`; owner, 2026-12-21). Why: the line said "install" but not
     where from. It stays when a PC is already there (a dead one is replaced by installing on another), steps aside while a PC
     waits for approval, and works on a hybrid business's view-only cloud address. The development copy opens `dev.fasolya.com`

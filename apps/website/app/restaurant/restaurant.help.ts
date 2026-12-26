@@ -26,5 +26,5 @@ export const restaurantHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("start", 3), q("features", 3), q("apps", 2), q("install", 3), q("choices", 2)],
+  questions: [q("start", 3), q("features", 3), q("apps", 2), q("install", 3, true), q("choices", 2)],
 };

@@ -112,9 +112,11 @@ the installers: an owner had to be sent the Storage address by hand.
 - **Its own address:** `fasolya.com/#download` (and `/en/#download`, …) opens it, as `#privacy` does; the staff app's
   login page and its Settings, Shop PC, link to it. `fasolya.com/` keeps the `#` part when it sends a visitor to their language's address.
 - **What it shows then:** the newest version not withdrawn, one row per system with its size and its own Download (Windows 10 or
-  11, `Fasolya-Setup-<v>.exe`; Linux on most computers, `_amd64.deb`; a Linux mini-PC, `_arm64.deb`), then what comes next
-  (4 GB of memory and a 64 GB SSD; sign in on the page that opens; the owner approves the computer in Settings; to work
-  offline, Switch to the shop PC). macOS is not listed:
+  11, `Fasolya-Setup-<v>.exe`; Linux on most computers, `_amd64.deb`; a Linux mini-PC, `_arm64.deb`), then what comes next:
+  first a highlighted safety note (`download.needs.safety`, owner 2026-12-25) advising the owner to create an active staff
+  account with no permissions to set up the PC and keep it with no permissions so stolen credentials cannot be misused (also
+  in the install help warning), then the four steps (4 GB of memory and a 64 GB SSD; sign in on the page that opens; the
+  owner approves the computer in Settings; to work offline, Switch to the shop PC). macOS is not listed:
   its `.pkg` is not built yet.
 - **Where it reads it:** `releases.json` in the public `releases` bucket of the cloud's Storage (`download.ts`), the list
   the release workflow writes (shop-pc/installer/README.md, Where a shop downloads the installer). The cloud is

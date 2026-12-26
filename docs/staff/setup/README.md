@@ -10,7 +10,9 @@ languages and help, and the PC serves no second set of screens.
 Who uses it: any active staff member (or the owner with their POS login), standing at the new PC.
 
 ## What it shows (one card, its stage cross-fading into the next)
-- **Ask to use this PC:** the business's link name (kept on the device, as the login does), username and password. The PC
+- **Ask to use this PC:** the business's link name (kept on the device, as the login does), username and password. The hint
+  above the form (and the setup help) advises using an active staff account with no permissions and keeping it with no
+  permissions so stolen details cannot be misused (owner, 2026-12-25). The PC
   checks the login with the cloud's signing function and asks, as that person, to become the server (request_local_server),
   with the PC's own secret (sql/RULES.md: SHOP PC SECRET RULE).
   The password is never kept. Why one's own login: the owner sees who asked, and an outsider's laptop gets nothing.
