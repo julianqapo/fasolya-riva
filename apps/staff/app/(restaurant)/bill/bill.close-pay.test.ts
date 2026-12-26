@@ -81,8 +81,10 @@ test("every payment says what it is for, so one typed on an old screen is refuse
   assert.match(closeFn, /p_pay_for:\s*args\.p_pay_for \?\? null/, "close() sends p_pay_for to close_bill");
 });
 
-test("BILL_CHANGED clears the extra/change choice so a second tap cannot silently tip the larger extra", () => {
+test("BILL_CHANGED clears the typed amount and change choice so a retry cannot charge the old amount or auto-tip", () => {
   const save = src.slice(src.indexOf("const savePayment = useCallback"), src.indexOf("// ── one money row"));
-  assert.match(save, /errorCode\(e\) === "BILL_CHANGED"[\s\S]*setExtraWay\(null\); setBack\(""\);/, "savePayment clears extraWay and back");
-  assert.match(close, /errorCode\(e\) === "BILL_CHANGED"[\s\S]*setExtraWay\(null\); setBack\(""\);/, "closeBill clears extraWay and back");
+  for (const [name, fn] of [["savePayment", save], ["closeBill", close]] as const) {
+    assert.match(fn, /errorCode\(e\) === "BILL_CHANGED"[\s\S]*setPayAuto\(false\); setPay\(\(f\) => \(\{ \.\.\.f, amount: "" \}\)\); setExtraWay\(null\); setBack\(""\);/,
+      `${name} empties pay.amount and clears extraWay and back`);
+  }
 });

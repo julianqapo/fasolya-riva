@@ -165,8 +165,9 @@ kitchen, what was paid, what is left, and closing it.
   the payment is saved and its key forgotten, so what is still typed would
   be saved again with a new key. Example: reservation_transaction.amount 20,000 saved, the read back timed out, the window
   said "no answer" with 20,000 still typed; the next tap saved it again: reservation.paid 40,000 for 20,000 handed over.
-  The change choice ("part back", "keep as tip") is cleared with the amount, as after a bill read back or on
-  `BILL_CHANGED` / `BILL_ALREADY_PAID`. Why: left chosen, the next payment (or a second tap after another tablet paid part)
+  The change choice ("part back", "keep as tip") is cleared with the amount, as after a bill read back; on `BILL_CHANGED`
+  / `BILL_ALREADY_PAID` both the typed amount and the change choice are cleared so a second tap (cash, card, transfer or
+  another currency) never charges the old amount or tips the larger extra without asking. Why: left chosen, the next payment
   was saved with it and nobody was asked. Example: "5,000 back" stayed; the next customer handed 40,000 for 30,000, and
   5,000 change and a 5,000 tip were saved while 10,000 was handed back.
 - After a save fails, its fields freeze (FREEZE RULE, owner, 2026-12-16; sql/RULES.md): "Try again"
