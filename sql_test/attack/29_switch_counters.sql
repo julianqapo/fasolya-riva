@@ -78,7 +78,7 @@ SELECT atk.allowed(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901
     jsonb_build_object('queue_id', 1, 'table_name', 'reservation', 'op', 'upsert', 'payload', jsonb_build_object('id', :r_unused, 'id_business', 901,
       'order_type', 'takeaway', 'total', 0, 'final_total', 0, 'paid', 0, 'profit', 0, 'final_profit', 0, 'is_paid', true, 'is_discharged', false)))::text),
   'Q13 0411 setup: shop PC pushes id equal to unused sequence last_value (is_called = false)');
-SELECT like(pg_temp.ahead(901), '%reservation %', 'Q13 0411 setup: unused last_value equal to max(id) is detected as colliding');
+SELECT ok(pg_temp.ahead(901) LIKE '%reservation %', 'Q13 0411 setup: unused last_value equal to max(id) is detected as colliding');
 SELECT atk.allowed(atk.owner_email(901, '0', 'otp'), $$SELECT public.request_mode_switch('cloud')$$, 'Q13 0411 setup: ask to move back');
 SELECT atk.allowed(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), $$SELECT public.switch_step('finish_to_cloud')$$,
   'Q13 0411 allowed: finish_to_cloud advances unused counter');
