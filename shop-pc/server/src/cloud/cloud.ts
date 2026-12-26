@@ -71,8 +71,9 @@ function failure(cloudStatus: number, text: string): CloudError {
       return err;
     }
   } catch { /* a detail that is not ours */ }
-  // the device token ran out, e.g. after a day off: lifecycle.ts asks for a new one every minute, nobody approves anything
-  // (a PC that was replaced hears SERVER_REPLACED instead, ONE ACTIVE SERVER RULE)
+  // the device/sync token ran out or was rotated: withReauth asks pairing for fresh tokens right away (createCloudReauth,
+  // at most once per 30 s) and retries once; nobody approves anything (a PC that was replaced hears SERVER_REPLACED instead,
+  // ONE ACTIVE SERVER RULE)
   if (cloudStatus === 401 || body.code === "PGRST301" || body.code === "PGRST303") return new CloudError("CLOUD_LOGIN_REFUSED", 502, body.message);
   // the cloud's time limit cut the call off (Postgres 57014): no function can catch it (PL/pgSQL's WHEN OTHERS skips it), so
   // it never carries our own code. Why marked: a sync batch too heavy for that time failed the same way forever
@@ -96,9 +97,46 @@ function unreachable(e: unknown): CloudError {
   return err;
 }
 
-/** `token`: this PC's login, asked each time, since pairing renews it; `business`: the business it serves (pairing.ts). */
+/** Shared auth recovery for `cloud` and `syncCloud`: when the cloud refuses a token (`CLOUD_LOGIN_REFUSED`), forces
+ *  `pairing.renew(true)` at most once per cooldown (default 30 s), sharing one in-flight call across concurrent 401s.
+ *  If renewal learns this PC was replaced or the business closed, notifies `onStateChange` (lifecycle) right away. */
+export function createCloudReauth(opts: {
+  renew: (force: boolean) => Promise<boolean>;
+  hasToken: () => boolean;
+  isStopped: () => boolean;
+  onStateChange?: () => void;
+  cooldownMs?: number;
+  now?: () => number;
+}): () => Promise<boolean> {
+  const cooldownMs = opts.cooldownMs ?? 30_000;
+  const now = opts.now ?? (() => performance.now());
+  let inFlight: Promise<boolean> | null = null;
+  let lastAttemptAt = -Infinity;
+  return () => {
+    if (inFlight) return inFlight;
+    if (now() - lastAttemptAt < cooldownMs) return Promise.resolve(false);
+    lastAttemptAt = now();
+    inFlight = (async () => {
+      try {
+        await opts.renew(true);
+        if (opts.isStopped()) { opts.onStateChange?.(); return false; }
+        return opts.hasToken();
+      } catch {
+        return false;
+      } finally {
+        inFlight = null;
+      }
+    })();
+    return inFlight;
+  };
+}
+
+/** `token`: this PC's login, asked each time, since pairing renews it; `business`: the business it serves (pairing.ts);
+ *  `onAuthRefused`: asks pairing for fresh logins right away when the cloud answers 401 (returns true when a fresh token
+ *  is ready so the refused call is tried once more). */
 export function createCloud(opts: { url: string; key: string; token: () => string | null; business: () => number | null; fetch?: typeof fetch;
-  /** tests: the wait before joining again a live channel the cloud closed */ rejoinMs?: number }): Cloud {
+  /** tests: the wait before joining again a live channel the cloud closed */ rejoinMs?: number;
+  onAuthRefused?: () => Promise<boolean> }): Cloud {
   const doFetch = opts.fetch ?? fetch, rejoinMs = opts.rejoinMs ?? 5_000;
   const base = opts.url.replace(/\/+$/, "");
   const need = () => {
@@ -106,6 +144,17 @@ export function createCloud(opts: { url: string; key: string; token: () => strin
     if (!t) throw new CloudError(opts.business() === null ? "CLOUD_NOT_PAIRED" : "CLOUD_UNREACHABLE", 502);
     return t;
   };
+
+  async function withReauth<T>(run: () => Promise<T>, quit?: AbortSignal): Promise<T> {
+    try {
+      return await run();
+    } catch (e) {
+      if (e instanceof CloudError && e.code === "CLOUD_LOGIN_REFUSED" && !quit?.aborted && opts.onAuthRefused) {
+        if (await opts.onAuthRefused().catch(() => false)) return await run();
+      }
+      throw e;
+    }
+  }
 
   async function send(path: string, init: RequestInit, timeoutMs = TIMEOUT_MS, quit?: AbortSignal): Promise<Response> {
     const t = need();
@@ -126,52 +175,65 @@ export function createCloud(opts: { url: string; key: string; token: () => strin
   return {
     businessId: opts.business,
 
-    async read(table, search, headers = {}) {
-      const r = await send(`/rest/v1/${encodeURIComponent(table)}?${search}`, {
-        headers: { accept: headers.accept ?? "application/json", ...(headers.prefer ? { prefer: headers.prefer } : {}) } });
-      const body = await textOf(r);
-      if (!r.ok && r.status !== 406) throw failure(r.status, body);   // 406: .single() found no row, the tablet reads it
-      return { status: r.status, contentRange: r.headers.get("content-range"), body };
+    read(table, search, headers = {}) {
+      return withReauth(async () => {
+        const r = await send(`/rest/v1/${encodeURIComponent(table)}?${search}`, {
+          headers: { accept: headers.accept ?? "application/json", ...(headers.prefer ? { prefer: headers.prefer } : {}) } });
+        const body = await textOf(r);
+        if (!r.ok && r.status !== 406) throw failure(r.status, body);   // 406: .single() found no row, the tablet reads it
+        return { status: r.status, contentRange: r.headers.get("content-range"), body };
+      });
     },
 
-    async fn<T>(name: string, body: Record<string, unknown>) {
-      const r = await send(`/functions/v1/${encodeURIComponent(name)}`, { method: "POST",
-        headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      const text = await textOf(r);
-      if (!r.ok) {
-        let code = "UNKNOWN";
-        try { code = (JSON.parse(text) as { code?: string }).code ?? code; } catch { /* a proxy's page */ }
-        throw new CloudError(r.status >= 500 && code === "UNKNOWN" ? "CLOUD_UNREACHABLE" : code, r.status >= 500 ? 502 : r.status);
-      }
-      return (text ? JSON.parse(text) : null) as T;
+    fn<T>(name: string, body: Record<string, unknown>) {
+      return withReauth(async () => {
+        const r = await send(`/functions/v1/${encodeURIComponent(name)}`, { method: "POST",
+          headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+        const text = await textOf(r);
+        if (!r.ok) {
+          let code = "UNKNOWN";
+          try { code = (JSON.parse(text) as { code?: string }).code ?? code; } catch { /* a proxy's page */ }
+          if (r.status === 401 || code === "PGRST301" || code === "PGRST303") throw new CloudError("CLOUD_LOGIN_REFUSED", 502);
+          throw new CloudError(r.status >= 500 && code === "UNKNOWN" ? "CLOUD_UNREACHABLE" : code, r.status >= 500 ? 502 : r.status);
+        }
+        return (text ? JSON.parse(text) : null) as T;
+      });
     },
 
-    async rpc<T>(name: string, body: Record<string, unknown>, bulk?: { quit?: AbortSignal }) {
-      const r = await send(`/rest/v1/rpc/${encodeURIComponent(name)}`, { method: "POST",
-        headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, bulk ? BULK_MS : TIMEOUT_MS, bulk?.quit);
-      const text = await textOf(r);
-      if (!r.ok) throw failure(r.status, text);
-      return (text ? JSON.parse(text) : null) as T;
+    rpc<T>(name: string, body: Record<string, unknown>, bulk?: { quit?: AbortSignal }) {
+      return withReauth(async () => {
+        const r = await send(`/rest/v1/rpc/${encodeURIComponent(name)}`, { method: "POST",
+          headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, bulk ? BULK_MS : TIMEOUT_MS, bulk?.quit);
+        const text = await textOf(r);
+        if (!r.ok) throw failure(r.status, text);
+        return (text ? JSON.parse(text) : null) as T;
+      }, bulk?.quit);
     },
 
-    async putPhoto(path, bytes) {
-      const r = await send(`/storage/v1/object/products/${path}`, { method: "POST",
-        headers: { "content-type": "image/webp", "x-upsert": "true", "cache-control": "max-age=3600" }, body: new Uint8Array(bytes) }, BULK_MS);
-      if (!r.ok) throw failure(r.status, await textOf(r));
+    putPhoto(path, bytes) {
+      return withReauth(async () => {
+        const r = await send(`/storage/v1/object/products/${path}`, { method: "POST",
+          headers: { "content-type": "image/webp", "x-upsert": "true", "cache-control": "max-age=3600" }, body: new Uint8Array(bytes) }, BULK_MS);
+        if (!r.ok) throw failure(r.status, await textOf(r));
+      });
     },
 
-    async getPhoto(path) {
-      const r = await send(`/storage/v1/object/authenticated/products/${path}`, { method: "GET" }, BULK_MS);
-      // the bucket answers a missing file with 400 or 404 (its "not found" error)
-      if (r.status === 404 || r.status === 400) { await r.body?.cancel().catch(() => undefined); return null; }
-      if (!r.ok) throw failure(r.status, await textOf(r));
-      return Buffer.from(await whole(r.arrayBuffer()));
+    getPhoto(path) {
+      return withReauth(async () => {
+        const r = await send(`/storage/v1/object/authenticated/products/${path}`, { method: "GET" }, BULK_MS);
+        // the bucket answers a missing file with 400 or 404 (its "not found" error)
+        if (r.status === 404 || r.status === 400) { await r.body?.cancel().catch(() => undefined); return null; }
+        if (!r.ok) throw failure(r.status, await textOf(r));
+        return Buffer.from(await whole(r.arrayBuffer()));
+      });
     },
 
-    async removePhotos(paths) {
-      const r = await send("/storage/v1/object/products", { method: "DELETE",
-        headers: { "content-type": "application/json" }, body: JSON.stringify({ prefixes: paths }) });
-      if (!r.ok) throw failure(r.status, await textOf(r));
+    removePhotos(paths) {
+      return withReauth(async () => {
+        const r = await send("/storage/v1/object/products", { method: "DELETE",
+          headers: { "content-type": "application/json" }, body: JSON.stringify({ prefixes: paths }) });
+        if (!r.ok) throw failure(r.status, await textOf(r));
+      });
     },
 
     watch(table, onChange, onConnected) {
@@ -190,9 +252,13 @@ export function createCloud(opts: { url: string; key: string; token: () => strin
           .on("postgres_changes", { event: "*", schema: "public", table }, guarded("a change from the cloud", (p: { eventType: "INSERT" | "UPDATE" | "DELETE" }) => onChange(p.eventType)))
           .subscribe(guarded("a live connection to the cloud", (status) => {
             if (status === "SUBSCRIBED") onConnected();
-            // the cloud closed it itself (a login it no longer takes): the library joins again after a lost connection, never after
-            // this. Example: the PC's login was renewed a moment late; no app order and no ticket came by itself until a restart
-            else if (status === "CLOSED" && !stopped) { waiting = setTimeout(join, rejoinMs); waiting.unref(); }
+            // the cloud closed it itself (a login it no longer takes): ask for a fresh login right away and join again
+            // (the library joins again after a lost connection, never after this). Example: the PC's login was renewed a
+            // moment late; no app order and no ticket came by itself until a restart
+            else if (status === "CLOSED" && !stopped) {
+              void opts.onAuthRefused?.().catch(() => false);
+              waiting = setTimeout(join, rejoinMs); waiting.unref();
+            }
           }));
       })().catch((e) => {   // without it the PC would hear nothing more from the cloud: tried again in a minute
         failed("a live connection to the cloud", e);

@@ -67,7 +67,10 @@ granted to staff logins.
 3. **The owner approves** it from anywhere: Settings → Business → Shop PC. From then on the cloud's signing function gives the
    PC its device token (reads and answers on the cloud) and its sync token (sends its changes), each for 24 hours, kept in
    memory only; the PC asks at every start and when fewer than 12 are left (`pairing.ts`, `check_local_server`). A try that fails is made again within a
-   minute (`lifecycle.ts`); until then the cloud answers CLOUD_LOGIN_REFUSED ("reconnecting"). Why: after Monday off, Riva's
+   minute (`lifecycle.ts`); until then the cloud answers CLOUD_LOGIN_REFUSED ("reconnecting"). If the cloud refuses a
+   token early (HTTP 401 / `PGRST301` / `PGRST303`, e.g. key rotation or expiry after sleep), `cloud.ts` (`createCloudReauth`)
+   forces `pairing.renew(true)` right away (at most once per 30 seconds, shared across concurrent calls) and retries the
+   refused call once so sync never stalls up to 12 hours. Why: after Monday off, Riva's
    PC was ready before her router; it waited 30 minutes, and Sara's 11:05 takeaway reached no tablet until 11:30. A PC
    switched off gets nothing more.
 4. **The owner switches to the shop PC** (Settings → Shop PC), or the business is already hybrid (a replaced PC). The PC

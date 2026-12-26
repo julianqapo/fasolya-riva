@@ -20,7 +20,7 @@ import { createHandler, type Identity } from "./tablets/server.ts";
 import { createStaffNow } from "./tablets/staff-now.ts";
 import { createLive, listen } from "./tablets/live.ts";
 import { createCloudVerifier } from "./tablets/jwt.ts";
-import { createCloud } from "./cloud/cloud.ts";
+import { createCloud, createCloudReauth } from "./cloud/cloud.ts";
 import { createOrders, keepOrdersLive } from "./cloud/orders.ts";
 import { createPushRelay } from "./cloud/push.ts";
 import { createDebtRelay } from "./cloud/debts.ts";
@@ -144,9 +144,17 @@ const live = createLive({ key, now: loginNow, mode: () => identity().mode ?? "lo
   active: async (t, c) => (await staffNow(t, c)).active });
 const listener = listen(config.dbUrl, live, () => lifecycle?.wake());
 
-// the cloud: app orders with this PC's device token (orders.ts), its changes with its sync token (sync.ts)
+// the cloud: app orders with this PC's device token (orders.ts), its changes with its sync token (sync.ts).
+// One shared reauth handler: if the cloud refuses either token (401 / PGRST301 / PGRST303), pairing.renew(true)
+// fetches fresh tokens right away (at most once per 30 s) instead of waiting up to 12 hours.
+const onAuthRefused = pairing ? createCloudReauth({
+  renew: (force) => pairing.renew(force),
+  hasToken: () => Boolean(pairing.login("server") && pairing.login("sync")),
+  isStopped: () => pairing.stage() === "replaced" || pairing.stage() === "closed",
+  onStateChange: () => { void lifecycle?.check(); },
+}) : undefined;
 const cloudAs = (kind: "server" | "sync") => (pairing ? createCloud({ url: config.cloudUrl, key: config.cloudKey,
-  token: () => pairing.login(kind), business: () => pairing.identity()?.id_business ?? null }) : null);
+  token: () => pairing.login(kind), business: () => pairing.identity()?.id_business ?? null, onAuthRefused }) : null);
 const cloud = cloudAs("server"), syncCloud = cloudAs("sync");
 const zone = createBusinessZone({ adminUrl: config.adminDbUrl, cloud });   // for the tickets
 // the cloud's time also while this PC's clock is wrong (clock.ts): the approval time it gives the cloud, and the 12 hours it

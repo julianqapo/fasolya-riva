@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { createServer, type Server, type IncomingMessage } from "node:http";
 import { readFileSync, readdirSync } from "node:fs";
 import { WebSocketServer } from "ws";
-import { createCloud, CloudError } from "./cloud.ts";
+import { createCloud, createCloudReauth, CloudError } from "./cloud.ts";
 
 let server: Server, url = "", seen: IncomingMessage[] = [];
 let answer: (req: IncomingMessage) => [number, string] = () => [200, "[]"];
@@ -224,4 +224,95 @@ test("live: a PC without a login yet joins once it has one, and not before", asy
   for (const c of wss.clients) c.terminate();
   wss.close();
   assert.deepEqual(joins.map((j) => j.access_token), [TOKEN], "before: a PC with no login at the start heard nothing until its next restart");
+});
+
+test("CLOUD_LOGIN_REFUSED triggers forced token renewal and retries once across rpc, read, and fn without looping", async () => {
+  let token = "old.token", reauths = 0, fetches = 0;
+  const fakeFetch = (async (_u: string, init?: RequestInit) => {
+    fetches++;
+    const auth = (init?.headers as Record<string, string> | undefined)?.authorization;
+    if (auth === "Bearer old.token") {
+      return new Response(JSON.stringify({ code: "PGRST301", message: "JWT expired" }), { status: 401 });
+    }
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  }) as typeof fetch;
+  const cloud = createCloud({
+    url: "http://cloud.test", key: "k", token: () => token, business: () => 7, fetch: fakeFetch,
+    onAuthRefused: async () => { reauths++; token = "new.token"; return true; },
+  });
+  assert.deepEqual(await cloud.rpc("apply_sync_batch", { p_rows: [] }, {}), { ok: true });
+  assert.deepEqual([reauths, fetches], [1, 2], "rpc renewed once and retried with fresh token");
+
+  token = "old.token"; reauths = 0; fetches = 0;
+  const r = await cloud.read("customer", new URLSearchParams());
+  assert.equal(r.status, 200);
+  assert.deepEqual([reauths, fetches], [1, 2], "read renewed once and retried with fresh token");
+
+  token = "old.token"; reauths = 0; fetches = 0;
+  const f = await cloud.fn("shop-pc-dns", {});
+  assert.deepEqual(f, { ok: true });
+  assert.deepEqual([reauths, fetches], [1, 2], "fn 401 treated as CLOUD_LOGIN_REFUSED, renewed once and retried");
+
+  // shop-pc-dns forwards PostgREST 401 as 401 { code: "NO_PERMISSION" }
+  token = "old.token"; reauths = 0; fetches = 0;
+  const dnsCloud = createCloud({
+    url: "http://cloud.test", key: "k", token: () => token, business: () => 7,
+    fetch: (async (_u: string, init?: RequestInit) => {
+      fetches++;
+      const auth = (init?.headers as Record<string, string> | undefined)?.authorization;
+      return auth === "Bearer old.token"
+        ? new Response(JSON.stringify({ code: "NO_PERMISSION" }), { status: 401 })
+        : new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }) as typeof fetch,
+    onAuthRefused: async () => { reauths++; token = "new.token"; return true; },
+  });
+  assert.deepEqual(await dnsCloud.fn("shop-pc-dns", {}), { ok: true });
+  assert.deepEqual([reauths, fetches], [1, 2], "fn 401 NO_PERMISSION renewed once and retried");
+
+  // a second 401 on the retry does not loop forever
+  let alwaysFetches = 0, alwaysReauths = 0;
+  const broken = createCloud({
+    url: "http://cloud.test", key: "k", token: () => "still.bad", business: () => 7,
+    fetch: (async () => { alwaysFetches++; return new Response(JSON.stringify({ message: "Invalid JWT" }), { status: 401 }); }) as typeof fetch,
+    onAuthRefused: async () => { alwaysReauths++; return true; },
+  });
+  assert.equal(await code(broken.rpc("apply_sync_batch", {}, {})), "CLOUD_LOGIN_REFUSED");
+  assert.deepEqual([alwaysReauths, alwaysFetches], [1, 2], "retries at most once");
+});
+
+test("createCloudReauth deduplicates concurrent 401s, enforces cooldown, and notifies lifecycle when replaced/closed", async () => {
+  let clock = 100_000, renewCalls = 0, forced: boolean[] = [], stopped = false, stateChanges = 0;
+  let release = () => {};
+  const reauth = createCloudReauth({
+    renew: async (force) => {
+      renewCalls++;
+      forced.push(force);
+      await new Promise<void>((r) => { release = r; });
+      return true;
+    },
+    hasToken: () => !stopped,
+    isStopped: () => stopped,
+    onStateChange: () => { stateChanges++; },
+    cooldownMs: 30_000,
+    now: () => clock,
+  });
+
+  // three concurrent 401s share one forced renew(true)
+  const p1 = reauth(), p2 = reauth(), p3 = reauth();
+  release();
+  assert.deepEqual(await Promise.all([p1, p2, p3]), [true, true, true]);
+  assert.deepEqual([renewCalls, forced], [1, [true]]);
+
+  // inside the 30s cooldown: skipped without hitting the cloud again
+  clock += 10_000;
+  assert.equal(await reauth(), false);
+  assert.equal(renewCalls, 1);
+
+  // after the 30s cooldown: allowed again; if renewal discovers PC was replaced/closed, notifies lifecycle right away
+  clock += 25_000;
+  stopped = true;
+  const p4 = reauth();
+  release();
+  assert.equal(await p4, false);
+  assert.deepEqual([renewCalls, stateChanges], [2, 1]);
 });
