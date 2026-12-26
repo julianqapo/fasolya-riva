@@ -227,8 +227,8 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
   }
   assert.equal(Number((await shop.query("SELECT count(*) AS n FROM public.business WHERE id <> 1")).rows[0].n), 0, "nothing of Adam");
   assert.equal(Number((await shop.query("SELECT count(*) AS n FROM public.sync_queue")).rows[0].n), 0, "nothing queued back to the cloud");
-  const s = (await shop.query("SELECT id_local_server::text AS id, is_log_download_done AS log FROM public.business_sync WHERE id_business = 1")).rows[0];
-  assert.deepEqual(s, { id: PC, log: false }, "this PC is the server; the Log comes next");
+  const s = (await shop.query("SELECT id_local_server::text AS id, is_log_download_done AS log, log_download_until::bigint AS until FROM public.business_sync WHERE id_business = 1")).rows[0];
+  assert.deepEqual({ id: s.id, log: s.log, until: Number(s.until) }, { id: PC, log: false, until: done.logMaxId }, "this PC is the server; the Log cutoff is saved for step 5");
   const bill = Number((await shop.query("SELECT max(id) AS m FROM public.reservation")).rows[0].m);
   assert.ok(Number((await shop.query("SELECT last_value FROM public.reservation_id_seq")).rows[0].last_value) > bill, "a new bill gets a new id");
   assert.ok(Number((await shop.query("SELECT last_value FROM public.log_id_seq")).rows[0].last_value) >= await logMaxId(), "a new Log row never takes an old one's id");
@@ -294,11 +294,31 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
   assert.equal(logPages[0], 0, "the first page after id 0");
   assert.ok(logPages[1] > 0 && logPages[2] === logPages[1], "then after the last id of the first page, and again from there: not from the start again");
   assert.equal(await count(shop, "log"), await count(source, "log"), "every row, once");
+  // 0410 regression: a new local Log row syncs up to the cloud before downloadLog finishes; using the saved
+  // log_download_until cutoff, downloadLog still copies every old row <= realMax instead of skipping them
+  await shop.query("BEGIN");
+  await shop.query("SET LOCAL session_replication_role = replica");
+  await shop.query("DELETE FROM public.log WHERE id_business = 1");
+  await shop.query("UPDATE public.business_sync SET is_log_download_done = false, log_download_until = $1 WHERE id_business = 1", [realMax]);
+  const sampleLog = (await source.query("SELECT * FROM public.log WHERE id_business = 1 AND id <= $1 ORDER BY id LIMIT 1", [realMax])).rows[0];
+  const newerId = realMax + 5000;
+  await source.query(`INSERT INTO public.log SELECT (jsonb_populate_record(NULL::public.log, $1::jsonb || jsonb_build_object('id', $2::bigint))).*`,
+    [JSON.stringify(sampleLog), newerId]);
+  await shop.query(`INSERT INTO public.log SELECT (jsonb_populate_record(NULL::public.log, $1::jsonb || jsonb_build_object('id', $2::bigint))).*`,
+    [JSON.stringify(sampleLog), newerId]);
+  await shop.query("COMMIT");
+  const copiedOld = await downloadLog({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1 });
+  assert.ok(copiedOld !== null && copiedOld > 0, "old Log rows copied despite newer synced local row");
+  const oldOnSource = Number((await source.query("SELECT count(*) AS n FROM public.log WHERE id_business = 1 AND id <= $1", [realMax])).rows[0].n);
+  const oldOnShop = Number((await shop.query("SELECT count(*) AS n FROM public.log WHERE id_business = 1 AND id <= $1", [realMax])).rows[0].n);
+  assert.equal(oldOnShop, oldOnSource, "every old row up to log_download_until is here");
+  const doneSync = (await shop.query("SELECT is_log_download_done AS d, log_download_until AS u FROM public.business_sync WHERE id_business = 1")).rows[0];
+  assert.deepEqual(doneSync, { d: true, u: null }, "marked done and cutoff cleared");
   await source.query("ROLLBACK TO SAVEPOINT long_history");
   await shop.query("BEGIN");
   await shop.query("SET LOCAL session_replication_role = replica");
   await shop.query("DELETE FROM public.log WHERE id_business = 1");
-  await shop.query("UPDATE public.business_sync SET is_log_download_done = false WHERE id_business = 1");
+  await shop.query("UPDATE public.business_sync SET is_log_download_done = false, log_download_until = $1 WHERE id_business = 1", [await logMaxId()]);
   await shop.query("COMMIT");
   assert.equal(await downloadLog({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, logMaxId: await logMaxId() }) !== null, true, "then the old Log rows");
   assert.equal(await count(shop, "log"), await count(source, "log"));

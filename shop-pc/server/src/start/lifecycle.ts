@@ -15,7 +15,7 @@
 import type { Database } from "../database/db.ts";
 import type { Cloud } from "../cloud/cloud.ts";
 import { PairingError, type Pairing } from "./pairing.ts";
-import { downloadBusiness, downloadLog, DownloadError, logCopied, type Progress } from "./download.ts";
+import { downloadBusiness, downloadLog, DownloadError, logCopied, logDownloadUntil, type Progress } from "./download.ts";
 import { startSync, type MoveState, type Sync } from "../cloud/sync.ts";
 import { startLogPush, type LogPush } from "../cloud/logs.ts";
 import { startPrinting, type Printing } from "../printing/print.ts";
@@ -76,7 +76,9 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   /** the old Log rows after it (download.ts); a test passes its own, for the same reason */
   downloadLog?: typeof downloadLog;
   /** whether the old Log rows are here already (download.ts); a test passes its own, for the same reason */
-  logCopied?: typeof logCopied }) {
+  logCopied?: typeof logCopied;
+  /** the saved pre-hybrid cloud Log cutoff (download.ts, 0410); a test passes its own, for the same reason */
+  logDownloadUntil?: typeof logDownloadUntil }) {
   const say = opts.log ?? ((m: string) => console.log(`shop PC: ${m}`));
   const p = opts.pairing;
   let progress: Progress | null = null, problem: string | null = null, preparing = false, sync: Sync | null = null, stopped = false;
@@ -133,17 +135,23 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
 
   /** LOCAL START RULE step 5, in the background, until it is done (business_sync.is_log_download_done): a try that fails is made
    *  again in 5 minutes, from the page it stopped at (`from`), as long as this PC works on its own copy (`work`); a restart
-   *  goes on too, skipping the rows already here. Why: until it is done the business cannot move back to the cloud (SYNC
-   *  BARRIER). Example: the internet dropped for a minute on the first evening, and three weeks later Riva's move was
-   *  refused, until someone happened to restart the PC. */
+   *  goes on too, skipping the rows already here up to the saved pre-hybrid cutoff (`business_sync.log_download_until`, 0410).
+   *  Why: until it is done the business cannot move back to the cloud (SYNC BARRIER). Example: the internet dropped for a minute
+   *  on the first evening, and three weeks later Riva's move was refused, until someone happened to restart the PC. */
   async function copyLog(idBusiness: number, work: Sync, from = 0) {
     if (stopped || sync !== work) return;
     try {
       // done long ago (every start after the first days): nothing is asked of the cloud (0329). Before, every start asked it to
       // count every table of the business, for nothing, and a count longer than the cloud allows failed every 5 minutes for good
       if (await (opts.logCopied ?? logCopied)(opts.adminUrl, idBusiness)) return;
-      const list = await opts.cloud.rpc<{ log_max_id: number }>("download_rows", { p_table: null, p_offset: 0, p_count: false }, {});
-      const n = await (opts.downloadLog ?? downloadLog)({ adminUrl: opts.adminUrl, cloud: opts.cloud, idBusiness, logMaxId: list.log_max_id,
+      // use the pre-hybrid cutoff saved during the first copy (0410) so new local Log rows synced up to the cloud never raise
+      // the target and trick downloadLog into skipping old history; fall back to the cloud only if a PC upgraded from before 0410
+      let logMaxId = await (opts.logDownloadUntil ?? logDownloadUntil)(opts.adminUrl, idBusiness);
+      if (logMaxId === null) {
+        const list = await opts.cloud.rpc<{ log_max_id: number }>("download_rows", { p_table: null, p_offset: 0, p_count: false }, {});
+        logMaxId = list.log_max_id;
+      }
+      const n = await (opts.downloadLog ?? downloadLog)({ adminUrl: opts.adminUrl, cloud: opts.cloud, idBusiness, logMaxId,
         from, onPage: (next) => { from = next; } });
       if (n !== null) say(`old change history copied (${n} rows)`);
     } catch (e) {

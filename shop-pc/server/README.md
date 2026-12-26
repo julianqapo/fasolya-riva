@@ -78,7 +78,7 @@ granted to staff logins.
    freezes the cloud, copies the whole business into its database with the triggers off, each page of 1000 rows saved on its
    own, moves every id counter past the copied rows, records itself as the server, tells the cloud, and only then takes logins
    (`download.ts`, `download_rows`, LOCAL START RULE). The old change history follows in the background, tried again every 5 minutes, from where
-   it stopped, until it is done: the business cannot move back to the cloud before. The copy runs as the
+   it stopped, up to the pre-hybrid cutoff saved in `business_sync.log_download_until` (0410) so new local Log rows synced up meanwhile never make it skip old history, until it is done (then cleared to NULL): the business cannot move back to the cloud before. The copy runs as the
    database's owner, the installer's login, the only one that may turn the triggers off; a copy cut off (internet, restart)
    goes on where it stopped, asking each table only from the rows it already holds: after the last id it holds for a table keyed by
    its id (0329), so the last page of a big table is as fast as the first. The rows to bring are counted one table a call, each call

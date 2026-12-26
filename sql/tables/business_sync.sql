@@ -11,6 +11,7 @@
 -- -last_lockdown_failure_at
 -- -last_lockdown_failure_pending
 -- -is_log_download_done
+-- -log_download_until
 -- -id_local_server
 -- -is_replaced
 -- -server_approved_at
@@ -48,7 +49,7 @@
 --                the active one (ONE ACTIVE SERVER RULE).
 -- USED BY:       fn_block_on_lockdown (every write reads it on the local server), the sync worker
 --                and the SYNC BARRIER, pairing, SWITCH FROM CLOUD TO HYBRID, GO BACK TO CLOUD, the
---                LOCAL START RULE (is_log_download_done), the daily checksum, apply_sync_batch and
+--                LOCAL START RULE (is_log_download_done, log_download_until), the daily checksum, apply_sync_batch and
 --                get_sync_position (last_applied_queue_id), cleanup_sync_queue and requeue_after_cloud_restore
 --                (last_cleaned_queue_id): SYNC POSITION RULE.
 -- RELATIONSHIPS: business.id → business_sync.id_business   (one-to-one)
@@ -120,6 +121,16 @@
 --     Why: while old Log rows are still arriving, Log differs between the cloud and
 --     the local server on purpose. The daily comparison and the check before a switch
 --     to cloud read this flag so they do not report or refuse because of it.
+--   -log_download_until              (bigint, nullable. Local only, 0410. The highest
+--                                      cloud log.id at the moment this PC started its
+--                                      first copy; cleared to NULL once
+--                                      is_log_download_done becomes true. Always NULL
+--                                      on the cloud copy.)
+--     Why: after the PC starts, it writes new local log rows with ids above this cutoff
+--     and syncs them up to the cloud while old log history is still downloading in the
+--     background. Saving this cutoff tells the background download where old history ends,
+--     so it never mistakes a newly synced local log row for old history and skips copying
+--     the missing older rows.
 --   -id_local_server                  (uuid, nullable. The id of the business's ONE active local
 --                                      server (ONE ACTIVE SERVER RULE): the fingerprint of that PC's
 --                                      secret, never the secret (SHOP PC SECRET RULE). Written on the cloud copy
@@ -249,6 +260,8 @@
 --     CONSTRAINT RULE; every older row has them NULL). Why: "Photos: 310 of 300" would tell the owner nothing true.
 --   CHECK the version fields both set or both NULL, the version x.y.z (0376, NOT VALID: SAFE CONSTRAINT RULE; every older
 --     row has them NULL). Why: "version banana" would tell the admin nothing about which fixes the shop has.
+--   CHECK log_download_until is NULL or >= 0 (0410, NOT VALID: SAFE CONSTRAINT RULE; every older row has it NULL).
+--     Why: a negative log id can never exist, and 0 means the cloud had no old log rows when the copy began.
 --   CHECK a waiting shop PC password is a bcrypt hash with the time it was asked (0173, NOT VALID: SAFE CONSTRAINT RULE).
 --     Why: anything else saved there would become the owner's password on the shop PC and lock them out.
 --   Not synced: each server's copy means something different (SYNC BARRIER).
@@ -275,6 +288,7 @@ CREATE TABLE public.business_sync (
   last_lockdown_failure_at      timestamptz NULL,
   last_lockdown_failure_pending integer     NULL,
   is_log_download_done          boolean     NOT NULL DEFAULT true,
+  log_download_until            bigint      NULL,   -- added by 0410: highest cloud log.id when the first copy started; stops background log download from skipping old rows when new local logs sync up
   id_local_server               uuid        NULL,
   is_replaced                   boolean     NOT NULL DEFAULT false,
   server_approved_at            timestamptz NULL,
@@ -341,7 +355,11 @@ CREATE TABLE public.business_sync (
   CONSTRAINT business_sync_version_check CHECK ((server_version IS NULL) = (server_version_at IS NULL)
     AND (server_version IS NULL OR server_version ~ '^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$')),
   -- DNS CALL LIMIT RULE (0398): never more than 60 counted, and a count only with the hour it belongs to
-  CONSTRAINT business_sync_dns_calls_check CHECK (dns_calls BETWEEN 0 AND 60 AND (dns_calls = 0 OR dns_calls_since IS NOT NULL))
+  CONSTRAINT business_sync_dns_calls_check CHECK (dns_calls BETWEEN 0 AND 60 AND (dns_calls = 0 OR dns_calls_since IS NOT NULL)),
+  -- LOCAL START RULE (0410): a saved log download cutoff is never negative
+  CONSTRAINT business_sync_log_download_until_check CHECK (log_download_until IS NULL OR log_download_until >= 0)
 );
 -- one shop PC is the active server of at most one business (0212)
 CREATE UNIQUE INDEX business_sync_id_local_server_key ON public.business_sync (id_local_server);
+COMMENT ON COLUMN public.business_sync.log_download_until IS
+  'Local only: the highest cloud log.id when this shop PC started its first copy. Background log download copies old cloud logs up to this id so newly synced local logs never make it skip missing history; cleared to NULL when is_log_download_done becomes true.';

@@ -47,6 +47,12 @@ export function fieldThisPcLacks(table: string, rows: readonly unknown[], column
   return null;
 }
 
+/** Only the old Log rows up to the saved cutoff (`business_sync.log_download_until`): rows past it are this PC's own rows
+ *  that already synced up to the cloud while the background download was running. */
+export function logRowsUpTo<T extends { id: number }>(rows: readonly T[], until: number): T[] {
+  return rows.filter((r) => Number(r.id) <= until);
+}
+
 async function columnsOf(client: { query: (sql: string, params: unknown[]) => Promise<{ rows: { n: string }[] }> }, table: string): Promise<Set<string>> {
   const r = await client.query(`SELECT a.attname AS n FROM pg_catalog.pg_attribute a
      WHERE a.attrelid = $1::regclass AND a.attnum > 0 AND NOT a.attisdropped`, [`public.${table}`]);
@@ -73,6 +79,19 @@ export async function logCopied(adminUrl: string, idBusiness: number): Promise<b
   }
 }
 
+/** The highest cloud Log id saved when this PC started its first copy (business_sync.log_download_until), or null if not
+ *  saved (already finished, or a copy started before 0410). */
+export async function logDownloadUntil(adminUrl: string, idBusiness: number): Promise<number | null> {
+  const client = openClient(adminUrl);
+  await client.connect();
+  try {
+    const v = (await client.query("SELECT log_download_until AS u FROM public.business_sync WHERE id_business = $1", [idBusiness])).rows[0]?.u;
+    return v === null || v === undefined ? null : Number(v);
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+}
+
 /** The copy refused before it began, with the setup page's code. */
 export class DownloadError extends Error {
   code: string;
@@ -83,8 +102,9 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
   freeze: boolean; onProgress?: (p: Progress) => void }): Promise<{ rows: number; logMaxId: number }> {
   if (opts.freeze) await opts.cloud.rpc("switch_step", { p_step: "freeze_for_hybrid" });
   const list = await opts.cloud.rpc<{ tables: string[]; log_max_id: number }>("download_rows", { p_table: null, p_offset: 0, p_count: false }, {});
-  // the names come from the cloud's own catalog; still checked, since they are written into SQL below
+  // the names and cutoff come from the cloud; checked before use in SQL or saved to business_sync
   if (!list.tables.every((t) => NAME.test(t))) throw new DownloadError("UNKNOWN", "the cloud sent a table name that is not one");
+  if (!Number.isSafeInteger(list.log_max_id) || list.log_max_id < 0) throw new DownloadError("UNKNOWN", "the cloud sent an invalid log_max_id");
   const tables = list.tables.filter((t) => t !== "log");
   const client = openClient(opts.adminUrl);
   await client.connect();
@@ -178,11 +198,14 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
         await client.query(`SELECT pg_catalog.setval($1, GREATEST(COALESCE((SELECT max(id) FROM public.${table}), 0), $2::bigint) + 1, false)`,
           [seq, table === "log" ? list.log_max_id : 0]);
       }
-      // 3. this PC is the server; nothing of the old server's queue position or lockdown comes with the copy
+      // 3. this PC is the server; nothing of the old server's queue position or lockdown comes with the copy.
+      // Save the cloud's pre-hybrid log_max_id in log_download_until (0410) so background Log download never skips
+      // old rows after new local Log rows sync up to the cloud; COALESCE keeps the first cutoff on a retry.
       await client.query(`UPDATE public.business_sync SET id_local_server = $2, is_replaced = false, switch_requested_to = NULL,
           is_lockdown_mode = false, lockdown_started_at = NULL, pending_local_server = NULL, pending_requested_by = NULL, pending_requested_at = NULL,
-          last_applied_queue_id = NULL, last_cleaned_queue_id = NULL, is_log_download_done = false, updated_at = now()
-        WHERE id_business = $1`, [opts.idBusiness, opts.idLocalServer]);
+          last_applied_queue_id = NULL, last_cleaned_queue_id = NULL, is_log_download_done = false,
+          log_download_until = COALESCE(log_download_until, $3), updated_at = now()
+        WHERE id_business = $1`, [opts.idBusiness, opts.idLocalServer, list.log_max_id]);
     });
   } finally {
     await client.end().catch(() => undefined);
@@ -192,38 +215,51 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
 
 /** LOCAL START RULE step 5: the old Log rows, oldest first, after the PC has started. A restart goes on after the last old
  *  row here (0329: by its id, never by how many to skip). `from`: the id to go on after, after a try that failed, as `onPage`
- *  told it. Why: on slow internet a long history that began again at each try would never end. Rows past the cloud's highest
- *  Log id at the start are this PC's own, sent up meanwhile.
+ *  told it. Why: on slow internet a long history that began again at each try would never end. Rows past the saved cutoff
+ *  (`business_sync.log_download_until`, 0410) are this PC's own rows sent up meanwhile and are ignored.
  *  Returns how many rows came, or null when it was done already. */
-export async function downloadLog(opts: { adminUrl: string; cloud: Cloud; idBusiness: number; logMaxId: number;
+export async function downloadLog(opts: { adminUrl: string; cloud: Cloud; idBusiness: number; logMaxId?: number;
   from?: number; onPage?: (next: number) => void }): Promise<number | null> {
   const client = openClient(opts.adminUrl);
   await client.connect();
   let total = 0;
   try {
     // done once already (null): nothing to do
-    if ((await client.query("SELECT is_log_download_done AS d FROM public.business_sync WHERE id_business = $1", [opts.idBusiness])).rows[0]?.d !== false) return null;
-    const logColumns = await columnsOf(client, "log");
-    // the old rows already here (a restart): go on after the last of them; this PC's own rows are past the cloud's highest id
-    const here = Number((await client.query("SELECT COALESCE(max(id), 0) AS m FROM public.log WHERE id_business = $1 AND id <= $2",
-      [opts.idBusiness, opts.logMaxId])).rows[0].m);
-    for (let after = Math.max(opts.from ?? 0, here); ;) {
-      opts.onPage?.(after);
-      const page = await opts.cloud.rpc<{ rows: { id: number }[] }>("download_rows", { p_table: "log", p_offset: 0, p_after: after }, {});
-      if (page.rows.length) {
-        const extra = fieldThisPcLacks("log", page.rows, logColumns);
-        if (extra) throw new DownloadError("PC_OLDER", `the cloud has ${extra}, which this PC's program does not: update this PC`);
-        await client.query("BEGIN");
-        await client.query("SET LOCAL session_replication_role = replica");
-        await client.query(`INSERT INTO public.log SELECT * FROM pg_catalog.jsonb_populate_recordset(NULL::public.log, $1) ON CONFLICT DO NOTHING`,
-          [JSON.stringify(page.rows)]);
-        await client.query("COMMIT");
-        total += page.rows.length;
-      }
-      if (page.rows.length < PAGE || page.rows[page.rows.length - 1].id >= opts.logMaxId) break;
-      after = Number(page.rows[page.rows.length - 1].id);
+    const state = (await client.query("SELECT is_log_download_done AS d, log_download_until AS u FROM public.business_sync WHERE id_business = $1", [opts.idBusiness])).rows[0];
+    if (state?.d !== false) return null;
+    const until = opts.logMaxId ?? (state.u === null || state.u === undefined ? null : Number(state.u));
+    if (until === null || !Number.isSafeInteger(until) || until < 0) {
+      throw new DownloadError("UNKNOWN", "missing or invalid log_download_until");
     }
-    await client.query("UPDATE public.business_sync SET is_log_download_done = true, updated_at = now() WHERE id_business = $1", [opts.idBusiness]);
+    if (until > 0) {
+      const logColumns = await columnsOf(client, "log");
+      // the old rows already here (a restart): go on after the last of them; this PC's own rows are past the saved cutoff
+      const here = Number((await client.query("SELECT COALESCE(max(id), 0) AS m FROM public.log WHERE id_business = $1 AND id <= $2",
+        [opts.idBusiness, until])).rows[0].m);
+      for (let after = Math.max(opts.from ?? 0, here); after < until;) {
+        opts.onPage?.(after);
+        const page = await opts.cloud.rpc<{ rows: { id: number }[] }>("download_rows", { p_table: "log", p_offset: 0, p_after: after }, {});
+        const old = logRowsUpTo(page.rows, until);
+        if (old.length) {
+          const extra = fieldThisPcLacks("log", old, logColumns);
+          if (extra) throw new DownloadError("PC_OLDER", `the cloud has ${extra}, which this PC's program does not: update this PC`);
+          await client.query("BEGIN");
+          try {
+            await client.query("SET LOCAL session_replication_role = replica");
+            await client.query(`INSERT INTO public.log SELECT * FROM pg_catalog.jsonb_populate_recordset(NULL::public.log, $1) ON CONFLICT DO NOTHING`,
+              [JSON.stringify(old)]);
+            await client.query("COMMIT");
+          } catch (e) {
+            await client.query("ROLLBACK").catch(() => undefined);
+            throw e;
+          }
+          total += old.length;
+        }
+        if (page.rows.length < PAGE || Number(page.rows[page.rows.length - 1].id) >= until) break;
+        after = Number(page.rows[page.rows.length - 1].id);
+      }
+    }
+    await client.query("UPDATE public.business_sync SET is_log_download_done = true, log_download_until = NULL, updated_at = now() WHERE id_business = $1", [opts.idBusiness]);
   } finally {
     await client.end().catch(() => undefined);
   }

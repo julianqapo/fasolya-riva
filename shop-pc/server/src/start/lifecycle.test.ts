@@ -32,7 +32,7 @@ function pretend(unsent: number) {
   return { db, cloud, watched, rpcs };
 }
 
-function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }>; onOlder?: () => void; downloadLog?: (o: { from?: number; onPage?: (next: number) => void }) => Promise<number | null>; logCopied?: () => Promise<boolean>; onStopWork?: () => void; onSignOut?: () => void } = {}) {
+function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }>; onOlder?: () => void; downloadLog?: (o: { logMaxId?: number; from?: number; onPage?: (next: number) => void }) => Promise<number | null>; logCopied?: () => Promise<boolean>; logDownloadUntil?: () => Promise<number | null>; onStopWork?: () => void; onSignOut?: () => void } = {}) {
   const calls: string[] = [];
   const pairing = {
     stage: () => stage, state: () => ({ switch_requested_to: more.switchTo ?? null, sync_type: syncType, id_local_server: "pc",
@@ -45,7 +45,7 @@ function setup(stage: string, unsent: number, syncType = "hybrid", more: { switc
   const { db, cloud, watched, rpcs } = pretend(unsent);
   const life = startLifecycle({ send: async () => undefined, db, dbUrl: "", adminUrl: "postgres://nobody@127.0.0.1:1/none", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined,
     zone: async () => "Asia/Baghdad",
-    onOlder: more.onOlder, download: more.download as never, downloadLog: more.downloadLog as never, logCopied: more.logCopied ?? (async () => false), onStopWork: more.onStopWork, onSignOut: more.onSignOut });
+    onOlder: more.onOlder, download: more.download as never, downloadLog: more.downloadLog as never, logCopied: more.logCopied ?? (async () => false), logDownloadUntil: more.logDownloadUntil ?? (async () => null), onStopWork: more.onStopWork, onSignOut: more.onSignOut });
   return { life, calls, watched, rpcs };
 }
 /** This PC's own database: it holds Riva's copy at that stage, or nothing. */
@@ -216,6 +216,29 @@ test("the old change history: copied long ago, the cloud is asked nothing at a s
   await (async () => { t.mock.timers.tick(10 * 60_000); await settled(); })();
   assert.equal(tries, 0, "never copied again");
   assert.equal(rpcs.filter((r) => r === "download_rows").length, 0, "nothing counted on the cloud");
+  t.mock.timers.reset();
+  await life.stop();
+});
+
+// 0410: while old Log rows are still being copied, copyLog uses the saved pre-hybrid cutoff (business_sync.log_download_until)
+// and never re-reads the live cloud MAX(log.id), which rises as new local Log rows sync up to the cloud
+test("the old change history: uses the saved log_download_until cutoff across retries without asking the cloud for live max", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settled = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
+  const seen: { logMaxId?: number; from?: number }[] = [];
+  const { life, rpcs } = setup("ready", 0, "hybrid", {
+    logDownloadUntil: async () => 50000,
+    downloadLog: async (o) => {
+      seen.push({ logMaxId: o.logMaxId, from: o.from });
+      if (seen.length === 1) { o.onPage?.(1000); throw new CloudError("CLOUD_UNREACHABLE", 0, "dropped"); }
+      return 200;
+    },
+  });
+  await settled();
+  t.mock.timers.tick(5 * 60_000);
+  await settled();
+  assert.deepEqual(seen, [{ logMaxId: 50000, from: 0 }, { logMaxId: 50000, from: 1000 }], "same saved cutoff on every try");
+  assert.equal(rpcs.filter((r) => r === "download_rows").length, 0, "never re-reads live cloud log_max_id");
   t.mock.timers.reset();
   await life.stop();
 });

@@ -85,7 +85,8 @@ MODE A — HYBRID (local server is source of truth)
        Download every row of this business from the cloud (triggers off, same
        as a sync push, so nothing is recalculated or re-created): every table
        in group 1, BOTH, SYNCED (WHERE EACH TABLE EXISTS) EXCEPT Log, PLUS Business and business_sync. Set
-       business_sync.is_log_download_done = false. Log comes in step 5.
+       business_sync.is_log_download_done = false and save the cloud's highest Log id at start in
+       business_sync.log_download_until (0410). Log comes in step 5.
        Each page of 1000 rows is saved on its own (owner, 2026-12-02), so a copy cut off halfway (the internet
        drops, the PC restarts) goes on where it stopped: for each table it asks only from the rows this PC already
        holds, and a page that arrives twice adds nothing (ON CONFLICT DO NOTHING). It works because the cloud stays
@@ -142,9 +143,9 @@ MODE A — HYBRID (local server is source of truth)
        page it stopped at, until it is done. Why: until then the business cannot
        move back to the cloud (SYNC BARRIER, reason LOG). Example: one minute
        without internet on the first evening blocked Riva's move three weeks
-       later, until someone happened to restart the PC. When
-       every Log row up to the cloud's highest id at start is present, set
-       business_sync.is_log_download_done = true.
+       later, until someone happened to restart the PC. When every Log row up to
+       business_sync.log_download_until (the cloud's highest id at start, 0410) is present, set
+       business_sync.is_log_download_done = true and log_download_until = NULL.
        Why Log last: after a year Log is usually by far the biggest table, and
        nothing on the local server calculates money, stock or bills from it.
        Downloading it before opening would keep the restaurant closed (the
