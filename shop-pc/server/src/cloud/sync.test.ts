@@ -7,7 +7,7 @@ import { EventEmitter } from "node:events";
 import type pg from "pg";
 import { startSync } from "./sync.ts";
 import type { Database } from "../database/db.ts";
-import type { Cloud } from "./cloud.ts";
+import { CloudError, type Cloud } from "./cloud.ts";
 
 function fakeDb(): Database {
   return {
@@ -84,4 +84,51 @@ test("sync lock: clean 'end' on lockClient marks the lock lost and re-acquires i
     2,
     "did not double-log when error was followed by end",
   );
+});
+
+test("finish_to_cloud: definite refusal resets mayHaveMoved so offline auto-unlock still works; lost reply keeps it locked", async (t) => {
+  const runCase = async (finishErr: CloudError) => {
+    let progressCalls = 0, finishCalls = 0, offline = false;
+    const db: Database = {
+      asLogin: async (_r, _c, run) => run(async (sql) => {
+        if (sql.includes("next_sync_batch")) return { rows: [{ r: [] }] } as unknown as pg.QueryResult;
+        if (sql.includes("count_unsent_sync_rows")) return { rows: [{ r: 0 }] } as unknown as pg.QueryResult;
+        if (sql.includes("sync_barrier_lock")) return { rows: [{ r: { state: "locked", pending: 0 } }] } as unknown as pg.QueryResult;
+        if (sql.includes("sync_barrier_progress")) {
+          if (offline) { progressCalls++; return { rows: [{ r: { state: "timeout" } }] } as unknown as pg.QueryResult; }
+          return { rows: [{ r: { state: "drained", pending: 0, total: 0 } }] } as unknown as pg.QueryResult;
+        }
+        return { rows: [{ r: null }] } as unknown as pg.QueryResult;
+      }),
+      catalog: async () => ({ rows: [] }) as unknown as pg.QueryResult,
+      close: async () => undefined,
+    };
+    const cloud = {
+      businessId: () => 1,
+      rpc: async (name: string) => {
+        if (offline) throw new CloudError("CLOUD_UNREACHABLE", 502, "offline");
+        if (name === "get_sync_position") return { last_applied_queue_id: 0, sync_type: "hybrid", switch_requested_to: "cloud", switch_requested_at: "2026-12-26T00:00:00Z" };
+        if (name === "switch_step") { finishCalls++; offline = true; throw finishErr; }
+        return {};
+      },
+    } as unknown as Cloud;
+    const sync = startSync({
+      db, dbUrl: "postgres://unused", cloud, idBusiness: 1,
+      onReplaced: () => undefined, log: () => undefined, sleepMs: 10, relockMs: 10, reportMs: 60_000,
+      openLockClient: (_url, onLost) => {
+        const c = new FakeLockClient();
+        if (onLost) c.on("error", onLost);
+        return c as unknown as pg.Client;
+      },
+    });
+    t.after(() => sync.stop());
+    await waitFor(() => finishCalls >= 1);
+    await new Promise((r) => setTimeout(r, 60));
+    await sync.stop();
+    return progressCalls;
+  };
+
+  assert.ok(await runCase(new CloudError("PAYMENTS_IN_PROGRESS", 400)) >= 1, "definite refusal allows offline 5-minute auto-unlock");
+  assert.ok(await runCase(new CloudError("SWITCH_BUSY", 400)) >= 1, "SWITCH_BUSY refusal allows offline 5-minute auto-unlock");
+  assert.equal(await runCase(new CloudError("CLOUD_UNREACHABLE", 502)), 0, "lost reply keeps mayHaveMoved=true and never unlocks offline");
 });

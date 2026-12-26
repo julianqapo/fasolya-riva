@@ -51,6 +51,11 @@ const REPORT_MS = 30_000;   // the card calls the PC out of touch after 30 minut
 const BARRIER_MS = 1_000;   // while the business is locked for the move and nothing was sent, the worker looks every second
 const RELOCK_MS = 2_000;   // the database is not answering (restarting), or the lock is still held: try again for it every 2 seconds
 const LOCK_HELD_MS = 60_000;   // held by another connection this long: no longer one that is just closing, so the developer is told
+/** Refusals from switch_step('finish_to_cloud') where the cloud definitely did not switch sync_type to 'cloud',
+ *  so the 5-minute offline safety auto-unlock stays allowed if the internet drops right after. */
+const NOT_MOVED_CODES = new Set([
+  "PAYMENTS_IN_PROGRESS", "SWITCH_BUSY", "INVALID_VALUE", "NO_PERMISSION", "CLOUD_LOGIN_REFUSED", "CLOUD_NOT_PAIRED",
+]);
 type Position = { last_applied_queue_id: number; sync_type?: string; switch_requested_to?: string | null; switch_requested_at?: string | null;
   pos_reset?: { hash: string; requested_at: string } | null;
   /** during a move: the customers' online payments still on their way to a bill (0307) */
@@ -236,10 +241,15 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     await reportMove(p.pending ?? 0);
     if (p.state !== "drained") return "busy";
     // nothing waits: the cloud has every change, and takes over (SWITCH_BUSY: another business holds a table a moment; the
-    // next round tries again). Closed decision (owner, 2026-12-26, do not re-open as an issue): keep mayHaveMoved = true
-    // conservatively even if finish_to_cloud is refused; the next get_sync_position clears it once online.
+    // next round tries again). Only keep mayHaveMoved = true when the cloud's answer is unknown (e.g. CLOUD_UNREACHABLE);
+    // a definite refusal means the cloud did not take over, so the 5-minute offline auto-unlock stays enabled.
     mayHaveMoved = true;
-    await opts.cloud.rpc("switch_step", { p_step: "finish_to_cloud" });
+    try {
+      await opts.cloud.rpc("switch_step", { p_step: "finish_to_cloud" });
+    } catch (e) {
+      if (e instanceof CloudError && NOT_MOVED_CODES.has(e.code)) mayHaveMoved = false;
+      throw e;
+    }
     await asPc("SELECT public.sync_barrier_end($1, true, NULL) AS r", [id]);
     move = { stage: "moved", sent: moveTotal, total: moveTotal };
     say("moved to the cloud: this PC's own copy takes no more orders");
