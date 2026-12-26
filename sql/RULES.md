@@ -5228,8 +5228,9 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
    makes the cloud the writer, before it commits. For each synced table (the ones with a mirror guard), in name order:
        LOCK TABLE <table> IN EXCLUSIVE MODE;   -- other businesses' saves on this table wait a few milliseconds
        v_max := (SELECT MAX(id) FROM <table> WHERE id_business = <this business>);
-       IF v_max > (SELECT last_value FROM <that sequence>) THEN
-         PERFORM setval(pg_get_serial_sequence('<table>', 'id'), v_max);
+       SELECT last_value, is_called INTO v_last, v_called FROM <that sequence>;
+       IF v_max > v_last OR (v_max = v_last AND NOT v_called) THEN
+         PERFORM setval(pg_get_serial_sequence('<table>', 'id'), v_max, true);
        END IF;
    A table held for more than 2 seconds (lock_timeout 2 s, above deadlock_timeout, 0297) fails the step with SWITCH_BUSY and
    nothing changes; the local server simply calls the step again. Why above deadlock_timeout: Postgres stops its own cleanup

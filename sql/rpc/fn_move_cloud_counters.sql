@@ -3,7 +3,9 @@
 -- RUNS ON:   cloud only
 -- PURPOSE:   SYNC BARRIER step 4a and GO BACK TO CLOUD (0142): before the cloud becomes a business's writer again, every
 --            id counter of a synced table is moved past that business's highest id, so the cloud never hands it a number
---            its local server already used. A counter only ever moves forward.
+--            its local server already used. A counter only ever moves forward. Also advances when the counter's
+--            last_value equals the business's highest id while is_called is false (e.g. a fresh sequence at 1, unused,
+--            after a shop PC pushed id 1: 0411), so the next cloud insert never collides with that id (23505).
 --            Why: on the cloud each table has ONE counter that every business shares; the local server numbered this
 --            business's rows with its own counter, which is usually further on. Example: Riva's shop PC reached order line
 --            50,000 while the shared cloud counter was at 20,000; after the switch back her waiter's next line got 20,001,
@@ -33,7 +35,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE t record; v_seq text; v_max bigint; v_last bigint; v_moved integer := 0;
+DECLARE t record; v_seq text; v_max bigint; v_last bigint; v_called boolean; v_moved integer := 0;
 BEGIN
   -- above deadlock_timeout (1 s): Postgres then stops its own cleanup (autovacuum) for this lock instead of this step
   -- giving up; a save of another business is never cancelled, since a deadlock cancels the waiter, this step (0297)
@@ -50,9 +52,10 @@ BEGIN
       PERFORM public.fn_raise('SWITCH_BUSY', pg_catalog.format('table %s is busy; try the step again', t.relname), 'business', p_id_business);
     END;
     EXECUTE pg_catalog.format('SELECT pg_catalog.max(id) FROM public.%I WHERE id_business = $1', t.relname) INTO v_max USING p_id_business;
-    EXECUTE pg_catalog.format('SELECT last_value FROM %s', v_seq) INTO v_last;
-    IF v_max > v_last THEN
-      PERFORM pg_catalog.setval(v_seq, v_max);
+    EXECUTE pg_catalog.format('SELECT last_value, is_called FROM %s', v_seq) INTO v_last, v_called;
+    -- 0411: an unused sequence (is_called = false) hands out last_value on the next insert; mark it used when v_max = v_last
+    IF v_max > v_last OR (v_max = v_last AND NOT v_called) THEN
+      PERFORM pg_catalog.setval(v_seq, v_max, true);
       v_moved := v_moved + 1;
     END IF;
   END LOOP;

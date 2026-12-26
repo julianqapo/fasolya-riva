@@ -10,7 +10,7 @@ SELECT * FROM no_plan();
 
 -- every synced table where this business has an id the cloud's own counter has not reached ('' when none)
 CREATE FUNCTION pg_temp.ahead(p_b bigint) RETURNS text LANGUAGE plpgsql AS $f$
-DECLARE t record; v_seq text; v_max bigint; v_last bigint; v_out text := '';
+DECLARE t record; v_seq text; v_max bigint; v_last bigint; v_called boolean; v_out text := '';
 BEGIN
   FOR t IN SELECT c.relname FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
              AND EXISTS (SELECT 1 FROM pg_trigger tg WHERE tg.tgrelid = c.oid AND tg.tgname = 'trg_' || c.relname || '_mirror_guard')
@@ -18,8 +18,8 @@ BEGIN
     v_seq := pg_get_serial_sequence('public.' || quote_ident(t.relname), 'id');
     CONTINUE WHEN v_seq IS NULL;
     EXECUTE format('SELECT max(id) FROM public.%I WHERE id_business = $1', t.relname) INTO v_max USING p_b;
-    EXECUTE format('SELECT last_value FROM %s', v_seq) INTO v_last;
-    IF v_max > v_last THEN v_out := v_out || t.relname || ' '; END IF;
+    EXECUTE format('SELECT last_value, is_called FROM %s', v_seq) INTO v_last, v_called;
+    IF v_max > v_last OR (v_max = v_last AND NOT v_called) THEN v_out := v_out || t.relname || ' '; END IF;
   END LOOP;
   RETURN v_out;
 END $f$;
@@ -65,6 +65,26 @@ SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uu
 SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login', 'fasolya_billing', 'fasolya_payments']) r
             WHERE has_function_privilege(r, 'public.fn_move_cloud_counters(bigint)', 'EXECUTE')), 0::bigint,
   'Q13 no login can move the counters itself');
+
+-- 0411: an unused sequence (last_value = v_max, is_called = false, like a brand-new table at 1 after the shop PC synced
+-- id 1) must still advance so the next cloud insert does not collide (23505). Move forward only so dev sequences never regress.
+UPDATE public.business_sync SET pending_local_server = 'bbbbbbbb-0000-4000-8000-000000000901', pending_requested_by = 5001,
+       pending_requested_at = now() WHERE id_business = 901;
+UPDATE public.business_sync SET id_local_server = pending_local_server, pending_local_server = NULL, pending_requested_by = NULL,
+       pending_requested_at = NULL, last_applied_queue_id = NULL WHERE id_business = 901;
+UPDATE public.business SET sync_type = 'hybrid' WHERE id = 901;
+SELECT setval('public.reservation_id_seq', GREATEST(last_value + 1, 1), false) AS r_unused FROM public.reservation_id_seq \gset
+SELECT atk.allowed(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'), format('SELECT public.apply_sync_batch(%L)', jsonb_build_array(
+    jsonb_build_object('queue_id', 1, 'table_name', 'reservation', 'op', 'upsert', 'payload', jsonb_build_object('id', :r_unused, 'id_business', 901,
+      'order_type', 'takeaway', 'total', 0, 'final_total', 0, 'paid', 0, 'profit', 0, 'final_profit', 0, 'is_paid', true, 'is_discharged', false)))::text),
+  'Q13 0411 setup: shop PC pushes id equal to unused sequence last_value (is_called = false)');
+SELECT like(pg_temp.ahead(901), '%reservation %', 'Q13 0411 setup: unused last_value equal to max(id) is detected as colliding');
+SELECT atk.allowed(atk.owner_email(901, '0', 'otp'), $$SELECT public.request_mode_switch('cloud')$$, 'Q13 0411 setup: ask to move back');
+SELECT atk.allowed(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), $$SELECT public.switch_step('finish_to_cloud')$$,
+  'Q13 0411 allowed: finish_to_cloud advances unused counter');
+SELECT is(pg_temp.ahead(901), '', 'Q13 0411 guard: counter moved past v_max even when v_max = last_value and is_called was false');
+SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$,
+  'Q13 0411: next cloud bill saves without 23505 duplicate key');
 
 -- 0297: the step waits longer than deadlock_timeout for a table, so Postgres stops its cleanup (autovacuum) instead of the
 -- step failing with SWITCH_BUSY (before 0297: half a second, below the 1 s deadlock_timeout). A business with no rows: no
