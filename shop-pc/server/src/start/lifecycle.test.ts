@@ -32,21 +32,21 @@ function pretend(unsent: number) {
   return { db, cloud, watched, rpcs };
 }
 
-function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }>; onOlder?: () => void; downloadLog?: (o: { logMaxId?: number; from?: number; onPage?: (next: number) => void }) => Promise<number | null>; logCopied?: () => Promise<boolean>; logDownloadUntil?: () => Promise<number | null>; onStopWork?: () => void; onSignOut?: () => void } = {}) {
+function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }>; onOlder?: () => void; downloadLog?: (o: { logMaxId?: number; from?: number; onPage?: (next: number) => void }) => Promise<number | null>; logCopied?: () => Promise<boolean>; logDownloadUntil?: () => Promise<number | null>; startSync?: (o: { onReplaced: () => void }) => { wake(): void; move(): null; stop(): Promise<void> }; onStopWork?: () => void; onSignOut?: () => void } = {}) {
   const calls: string[] = [];
   const pairing = {
     stage: () => stage, state: () => ({ switch_requested_to: more.switchTo ?? null, sync_type: syncType, id_local_server: "pc",
       local_ready: stage === "ready" || (stage === "replaced" && syncType === "hybrid") }),
     identity: () => ({ slug: "riva", type: "restaurant", id_business: 1 }),
-    renew: async () => false, markReady: () => { calls.push("ready"); stage = "ready"; }, markReplaced: () => undefined,
+    renew: async () => false, markReady: () => { calls.push("ready"); stage = "ready"; }, markReplaced: () => { stage = "replaced"; },
     startAgain: async (u: string) => { calls.push(u); },
     signOut: async (o: { username?: string; allowWithoutLogin?: boolean }) => { calls.push(`signout:${o.username ?? (o.allowWithoutLogin ? "here" : "none")}`); stage = "unpaired"; },
   } as unknown as Pairing;
   const { db, cloud, watched, rpcs } = pretend(unsent);
   const life = startLifecycle({ send: async () => undefined, db, dbUrl: "", adminUrl: "postgres://nobody@127.0.0.1:1/none", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined,
     zone: async () => "Asia/Baghdad",
-    onOlder: more.onOlder, download: more.download as never, downloadLog: more.downloadLog as never, logCopied: more.logCopied ?? (async () => false), logDownloadUntil: more.logDownloadUntil ?? (async () => null), onStopWork: more.onStopWork, onSignOut: more.onSignOut });
-  return { life, calls, watched, rpcs };
+    onOlder: more.onOlder, download: more.download as never, downloadLog: more.downloadLog as never, logCopied: more.logCopied ?? (async () => false), logDownloadUntil: more.logDownloadUntil ?? (async () => null), startSync: more.startSync as never, onStopWork: more.onStopWork, onSignOut: more.onSignOut });
+  return { life, calls, watched, rpcs, setStage: (next: string) => { stage = next; } };
 }
 /** This PC's own database: it holds Riva's copy at that stage, or nothing. */
 const own = (stage: OwnCopy["stage"] | null) => ({ read: async () => ({ built: "1", copy: stage && { id_business: 1, slug: "riva", type: "restaurant",
@@ -84,6 +84,41 @@ test("switched off: the app orders, bill requests and online payments stop too",
   const { life } = setup("replaced", 0, "hybrid", { onStopWork: () => { stopped++; } });
   for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r));
   assert.ok(stopped >= 1, "told to stop");
+  await life.stop();
+});
+
+test("sync onReplaced calls onStopWork immediately without waiting for the next 30-minute tick", async () => {
+  let stopped = 0, syncStopped = 0, triggerReplaced: (() => void) | null = null;
+  const { life } = setup("ready", 0, "hybrid", {
+    logCopied: async () => true,
+    onStopWork: () => { stopped++; },
+    startSync: (o) => {
+      triggerReplaced = o.onReplaced;
+      return { wake: () => undefined, move: () => null, stop: async () => { syncStopped++; } };
+    },
+  });
+  for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r));
+  assert.ok(triggerReplaced, "sync started");
+  assert.equal(stopped, 0);
+  (triggerReplaced as () => void)();
+  assert.equal(stopped, 1, "onStopWork called right away");
+  assert.equal(syncStopped, 1, "sync stopped right away");
+  await life.stop();
+});
+
+test("closed business: lookOnce stops all background workers and calls onStopWork", async () => {
+  let stopped = 0, syncStopped = 0;
+  const { life, setStage } = setup("ready", 0, "hybrid", {
+    logCopied: async () => true,
+    onStopWork: () => { stopped++; },
+    startSync: () => ({ wake: () => undefined, move: () => null, stop: async () => { syncStopped++; } }),
+  });
+  for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r));
+  assert.deepEqual([stopped, syncStopped], [0, 0]);
+  setStage("closed");
+  await life.check();
+  assert.equal(stopped, 1, "onStopWork called when business closes");
+  assert.equal(syncStopped, 1, "sync worker stopped when business closes");
   await life.stop();
 });
 
