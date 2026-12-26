@@ -8,7 +8,7 @@ import { caller } from "./rpc.ts";
 
 type SetupAnswer = { stage: SetupStatus["stage"]; slug: string | null; asked_by: string | null; asked_at: string | null;
   progress: { tablesDone: number; tables: number; rows: number; total?: number | null } | null; problem: string | null;
-  move?: SetupStatus["move"]; start_again?: { unsent: number | null } | null; sign_out?: { unsent: number | null; hybrid: boolean; needs_login: boolean } | null;
+  move?: SetupStatus["move"]; start_again?: { unsent: number | null } | null; sign_out?: { unsent: number | null; hybrid: boolean; needs_login: boolean; local_copy?: boolean } | null;
   emergency?: SetupStatus["emergency"]; photos?: PhotoAnswer | null;
   network?: SetupStatus["network"]; clock_wrong?: boolean; update?: SetupStatus["update"]; update_here?: boolean; update_problem?: string | null };
 type PhotoAnswer = { fetched: number; to_fetch: number; sent: number; to_send: number };
@@ -17,7 +17,7 @@ const photoMoves = (p: PhotoAnswer | null | undefined): PhotoMoves | null => (p
 const setup = (a: SetupAnswer): SetupStatus => ({ stage: a.stage, slug: a.slug, askedBy: a.asked_by, askedAt: a.asked_at ? new Date(a.asked_at) : null,
   progress: a.progress ? { tablesDone: a.progress.tablesDone, tables: a.progress.tables, rows: a.progress.rows, total: a.progress.total ?? null } : null, problem: a.problem,
   move: a.move ?? null, startAgain: a.start_again ?? null,
-  signOut: a.sign_out ? { unsent: a.sign_out.unsent, hybrid: a.sign_out.hybrid, needsLogin: a.sign_out.needs_login } : null,
+  signOut: a.sign_out ? { unsent: a.sign_out.unsent, hybrid: a.sign_out.hybrid, needsLogin: a.sign_out.needs_login, localCopy: a.sign_out.local_copy ?? true } : null,
   emergency: a.emergency ?? null, photos: photoMoves(a.photos),
   network: a.network ?? null, clockWrong: a.clock_wrong ?? false, update: a.update ?? null, updateHere: a.update_here ?? false, updateProblem: a.update_problem ?? null });
 

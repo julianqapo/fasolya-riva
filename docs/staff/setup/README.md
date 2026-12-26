@@ -96,7 +96,7 @@ Who uses it: any active staff member (or the owner with their POS login), standi
 - **Sign out this PC** (owner, 2026-12-25; on Approved, Ready, Switched off, Closed at localhost, or `LOCAL_NOT_EMPTY`):
   one tap opens it inline; the owner enters their username and password (verified locally in hybrid mode so it works offline;
   no password needed at localhost when the business is closed). In hybrid mode it warns to move back to the cloud in Settings
-  first; if unsent changes exist, it shows how many with **Show list** and requires **Sign out anyway** (`UNSENT_CHANGES`
+  first; if unsent changes exist, it shows how many (with **Show list** on a switched-off PC) and requires **Sign out anyway** (`UNSENT_CHANGES`
   until confirmed). Confirming stops every worker, wipes the local database, photos and TLS certificate, closes the HTTPS and
   emergency listeners, and returns the PC cleanly to **unpaired** (unlike Start again, it does not re-request pairing).
 - What went wrong while the PC works on its own (no internet, a copy tried again) shows under the stage.

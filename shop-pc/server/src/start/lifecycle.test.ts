@@ -35,7 +35,8 @@ function pretend(unsent: number) {
 function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }>; onOlder?: () => void; downloadLog?: (o: { from?: number; onPage?: (next: number) => void }) => Promise<number | null>; logCopied?: () => Promise<boolean>; onStopWork?: () => void; onSignOut?: () => void } = {}) {
   const calls: string[] = [];
   const pairing = {
-    stage: () => stage, state: () => ({ switch_requested_to: more.switchTo ?? null, sync_type: syncType, id_local_server: "pc" }),
+    stage: () => stage, state: () => ({ switch_requested_to: more.switchTo ?? null, sync_type: syncType, id_local_server: "pc",
+      local_ready: stage === "ready" || (stage === "replaced" && syncType === "hybrid") }),
     identity: () => ({ slug: "riva", type: "restaurant", id_business: 1 }),
     renew: async () => false, markReady: () => { calls.push("ready"); stage = "ready"; }, markReplaced: () => undefined,
     startAgain: async (u: string) => { calls.push(u); },
@@ -672,7 +673,7 @@ test("hybrid PC refuses cloud-signed tokens, and refuses /rest, /storage and /or
 test("sign out on lifecycle: checks unsent changes in hybrid, works in cloud and closed, and calls onSignOut", async () => {
   let signedOut = 0;
   const hybrid = setup("ready", 4, "hybrid", { onSignOut: () => { signedOut++; } });
-  assert.deepEqual(hybrid.life.status().sign_out, { unsent: null, hybrid: true, needs_login: true });
+  assert.deepEqual(hybrid.life.status().sign_out, { unsent: null, hybrid: true, needs_login: true, local_copy: true });
   assert.equal(await code(hybrid.life.signOut({ username: "owner", password: "Right#2026", confirm: false, here: true })), "UNSENT_CHANGES");
   assert.deepEqual(hybrid.calls, []);
   assert.equal(await code(hybrid.life.signOut({ username: "owner", password: "Right#2026", confirm: true, here: true })), "ok");
@@ -680,10 +681,14 @@ test("sign out on lifecycle: checks unsent changes in hybrid, works in cloud and
   await hybrid.life.stop();
 
   const cloudPc = setup("approved", 0, "cloud", { onSignOut: () => { signedOut++; } });
-  assert.deepEqual(cloudPc.life.status().sign_out, { unsent: 0, hybrid: false, needs_login: true });
+  assert.deepEqual(cloudPc.life.status().sign_out, { unsent: 0, hybrid: false, needs_login: true, local_copy: false });
   assert.equal(await code(cloudPc.life.signOut({ username: "owner", password: "Right#2026", confirm: false, here: true })), "ok");
   assert.deepEqual([cloudPc.calls, signedOut], [["signout:owner"], 2]);
   await cloudPc.life.stop();
+
+  const disconnectedCloud = setup("replaced", 0, "cloud");
+  assert.deepEqual(disconnectedCloud.life.status().sign_out, { unsent: 0, hybrid: false, needs_login: true, local_copy: false });
+  await disconnectedCloud.life.stop();
 
   const unpaired = setup("unpaired", 0, "cloud");
   assert.equal(unpaired.life.status().sign_out, null);

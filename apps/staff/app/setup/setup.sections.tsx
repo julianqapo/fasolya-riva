@@ -160,13 +160,15 @@ function Copying({ t, language, s, touch }: P) {
   return (
     <>
       <Reveal show={!s.signOutOpen}>
-        <Lines icon={Download} tone="wait" title={t("copying.title")} lines={[t("copying.line")]} />
-        <Reveal show={!stopped}>
-          {p ? <ProgressBar label={t("copying.title")} done={p.total !== null ? p.rows : p.tablesDone} total={p.total ?? p.tables}
-              detail={p.total !== null ? t("copying.of", { done: formatNumber(p.rows, language), total: formatNumber(p.total, language) })
-                : t("copying.count", { n: formatNumber(p.rows, language) })} />
-            : <p className={styles.count}>{t("copying.start")}</p>}
-        </Reveal>
+        <div className={styles.stage}>
+          <Lines icon={Download} tone="wait" title={t("copying.title")} lines={[t("copying.line")]} />
+          <Reveal show={!stopped}>
+            {p ? <ProgressBar label={t("copying.title")} done={p.total !== null ? p.rows : p.tablesDone} total={p.total ?? p.tables}
+                detail={p.total !== null ? t("copying.of", { done: formatNumber(p.rows, language), total: formatNumber(p.total, language) })
+                  : t("copying.count", { n: formatNumber(p.rows, language) })} />
+              : <p className={styles.count}>{t("copying.start")}</p>}
+          </Reveal>
+        </div>
       </Reveal>
       {s.status?.signOut && <SignOut t={t} language={language} s={s} touch={touch} />}
     </>
@@ -186,13 +188,17 @@ function Closed({ t, language, s, touch }: P) {
 /** Switched off: no more orders; staff still log in to read what never reached the cloud (UNSENT CHANGES screen); the
  *  owner may start this PC again (TRYING HYBRID AGAIN) or sign it out for good. */
 function Replaced({ t, language, s, touch }: P) {
+  const hasLocal = s.status?.signOut?.localCopy ?? true;
   return (
     <>
       <Reveal show={!s.signOutOpen}>
-        <Lines icon={ServerOff} tone="danger" title={t("replaced.title")} lines={[t("replaced.line"), t("replaced.next"), t("replaced.unsent")]} />
-        <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
-          {t("open_app")}</Button>
-        <StartAgain t={t} language={language} s={s} touch={touch} />
+        <div className={styles.stage}>
+          <Lines icon={ServerOff} tone="danger" title={t("replaced.title")}
+            lines={hasLocal ? [t("replaced.line"), t("replaced.next"), t("replaced.unsent")] : [t("replaced.line"), t("replaced.next")]} />
+          {hasLocal && <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
+            {t("open_app")}</Button>}
+          <StartAgain t={t} language={language} s={s} touch={touch} />
+        </div>
       </Reveal>
       {!s.againOpen && s.status?.signOut && <SignOut t={t} language={language} s={s} touch={touch} />}
     </>
@@ -258,7 +264,7 @@ function SignOut({ t, language, s, touch }: P) {
             <div className={styles.warn} role="alert">
               <p className={styles.line}>{t("again_pc.unsent", { n: formatNumber(unsent, language) })}</p>
               <p className={styles.line}><b>{t("signout_pc.erases")}</b></p>
-              <Button touch={touch} data-help="setup-unsent-list" onClick={() => { window.location.href = "/login/"; }}>{t("again_pc.list")}</Button>
+              {!so.hybrid && <Button touch={touch} data-help="setup-unsent-list" onClick={() => { window.location.href = "/login/"; }}>{t("again_pc.list")}</Button>}
             </div>
           </Reveal>
           <Problem t={t} error={s.error} minutes={s.blockedMinutes} />
@@ -360,17 +366,19 @@ function Ready({ t, language, s, touch }: { t: T; language: Language; s: SetupSt
   return (
     <>
       <Reveal show={!s.signOutOpen}>
-        <Lines icon={CircleCheck} tone="ok" title={t("ready.title")} lines={[t("ready.line")]} aside={(s.status?.network?.cards.length ?? 0) > 1} />
-        <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
-          {t("open_app")}</Button>
-        <Network t={t} s={s} touch={touch} />
-        <Reveal show={!!ph}>
-          {ph && <div className={styles.again}>
-            <ProgressBar label={t("photos.title")} done={ph.done} total={ph.total}
-              detail={t(`photos.${ph.kind}`, { done: formatNumber(ph.done, language), total: formatNumber(ph.total, language) })} />
-          </div>}
-        </Reveal>
-        <AppAddress t={t} s={s} />
+        <div className={styles.stage}>
+          <Lines icon={CircleCheck} tone="ok" title={t("ready.title")} lines={[t("ready.line")]} aside={(s.status?.network?.cards.length ?? 0) > 1} />
+          <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
+            {t("open_app")}</Button>
+          <Network t={t} s={s} touch={touch} />
+          <Reveal show={!!ph}>
+            {ph && <div className={styles.again}>
+              <ProgressBar label={t("photos.title")} done={ph.done} total={ph.total}
+                detail={t(`photos.${ph.kind}`, { done: formatNumber(ph.done, language), total: formatNumber(ph.total, language) })} />
+            </div>}
+          </Reveal>
+          <AppAddress t={t} s={s} />
+        </div>
       </Reveal>
       {s.status?.signOut && <SignOut t={t} language={language} s={s} touch={touch} />}
     </>

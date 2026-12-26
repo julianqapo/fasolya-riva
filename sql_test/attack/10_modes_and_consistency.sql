@@ -175,6 +175,10 @@ SELECT ok(pg_temp.owner_logs(903, 'business_sync', 'id_local_server') >= 1, 'Q11
 SELECT atk.refused(atk.staff(903, 5003), 'SELECT public.disconnect_local_server()', 'NO_PERMISSION', 'Q12 staff with every permission disconnect the PC');
 SELECT atk.refused(atk.owner(903), 'SELECT public.disconnect_local_server()', 'EMAIL_LOGIN_NEEDED', 'Q12 the owner''s POS login disconnects the PC');
 SELECT atk.refused(atk.owner_email(901), 'SELECT public.disconnect_local_server()', 'INVALID_VALUE', 'Q12 hybrid business must move to cloud first');
+-- cloud mode while a switch to hybrid is in progress: must use go_back_to_cloud, not disconnect_local_server
+UPDATE public.business_sync SET switch_requested_to = 'hybrid' WHERE id_business = 903;
+SELECT atk.refused(atk.owner_email(903), 'SELECT public.disconnect_local_server()', 'INVALID_VALUE', 'Q12 switch to hybrid in progress refuses disconnect');
+UPDATE public.business_sync SET switch_requested_to = NULL WHERE id_business = 903;
 SELECT atk.allowed(atk.owner_email(903), 'SELECT public.disconnect_local_server()', 'Q12 allowed: the owner disconnects PC B in cloud mode');
 SELECT is((SELECT id_local_server FROM public.business_sync WHERE id_business = 903), NULL, 'Q12 id_local_server is cleared');
 SELECT is((SELECT server_approved_at FROM public.business_sync WHERE id_business = 903), NULL, 'Q12 server_approved_at is cleared');

@@ -42,7 +42,7 @@ export type SetupStatus = { stage: string; slug: string | null; asked_by: string
    *  and how many of its changes never reached the cloud (null: not counted yet) */
   start_again: { unsent: number | null } | null;
   /** Signing this PC out of its business: available once paired (cloud or hybrid), switched off, closed, or holding an old copy */
-  sign_out: { unsent: number | null; hybrid: boolean; needs_login: boolean } | null };
+  sign_out: { unsent: number | null; hybrid: boolean; needs_login: boolean; local_copy: boolean } | null };
 
 export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: string; migrationsDir: string; pairing: Pairing; cloud: Cloud; syncCloud: Cloud;
   /** ready: the work on this PC's own copy began; moved: it ended, the business works on the cloud again */
@@ -229,7 +229,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   /** A PC that may be signed out of its business: paired (cloud or hybrid), switched off, closed, or holding an old copy. */
   const maySignOut = () => p.stage() === "approved" || p.stage() === "ready" || p.stage() === "replaced" || p.stage() === "closed"
     || (p.stage() === "preparing" && problem === "LOCAL_NOT_EMPTY");
-  const hasLocalCopy = () => p.stage() !== "closed" && (p.stage() === "ready" || p.stage() === "replaced"
+  const hasLocalCopy = () => p.stage() !== "closed" && (p.stage() === "ready" || (p.stage() === "replaced" && p.state().local_ready)
     || (p.stage() === "approved" && p.state().moved) || (p.stage() === "preparing" && problem === "LOCAL_NOT_EMPTY"));
   let unsent: number | null = null, counting = false;
   /** Its changes that never reached the cloud, counted in the background for the setup page (asked every second). */
@@ -318,7 +318,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
         // "moved" stays, so a tablet that was open during the move can say why it logs in again
         problem, move: stage === "approved" && p.state().moved ? { stage: "moved", sent: 0, total: 0 } : sync?.move() ?? null, photos: photoWork?.progress() ?? null,
         start_again: canAgain ? { unsent } : null,
-        sign_out: canSignOut ? { unsent: hasLocalCopy() ? unsent : 0, hybrid: stage === "ready", needs_login: stage !== "closed" } : null };
+        sign_out: canSignOut ? { unsent: hasLocalCopy() ? unsent : 0, hybrid: stage === "ready", needs_login: stage !== "closed", local_copy: s.local_ready } : null };
     },
     /** A staff member asks from the setup page; the answer is fetched at once. Refused or no reply: where the PC stands is looked at
      *  now, then every minute (pairing.ts `unsure`), and the page shows it by itself. */

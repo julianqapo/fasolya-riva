@@ -185,9 +185,14 @@ if (pairing && cloud && syncCloud) {
     // signed out of its business: drop the old business's certificate and stop serving its HTTPS and emergency addresses
     // after a brief pause so the sign-out response reaches the setup page cleanly
     onSignOut: () => {
-      rmSync(join(config.dataDir, "tls"), { recursive: true, force: true });
+      const tlsDir = join(config.dataDir, "tls");
       const em = emergency; emergency = null; void em?.stop();
-      setTimeout(() => { const h = https; https = null; void h?.stop(); live.close(); }, 500).unref();
+      setTimeout(() => {
+        const h = https; https = null;
+        live.close();
+        if (h) void h.stop().finally(() => rmSync(tlsDir, { recursive: true, force: true }));
+        else rmSync(tlsDir, { recursive: true, force: true });
+      }, 500).unref();
     } });
   console.log(`this PC's setup page: http://localhost:${config.port}/setup/`);
 }
