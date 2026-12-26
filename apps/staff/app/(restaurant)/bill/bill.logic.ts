@@ -486,8 +486,9 @@ export function useBill(t: T, language: string) {
       else { done(); if (!(await loadPaid())) toast(t("pay.unread"), "danger"); }   // the window is closed: said on the page
     } catch (e) {
       fail(e, "pay");
-      // another tablet paid meanwhile: show the bill as it is now, so the cashier sees what is left
-      if (errorCode(e) === "BILL_CHANGED") await load(true).catch(() => undefined);
+      // another tablet paid meanwhile: show the bill as it is now and clear the change choice so a second tap never saves
+      // the larger extra as a tip without asking (EXTRA_REQUIRED)
+      if (errorCode(e) === "BILL_CHANGED") { setExtraWay(null); setBack(""); await load(true).catch(() => undefined); }
     } finally { setBusy(false); }
   }, [bill, unread, win, pay, change, changeCur, extraWay, back, debtAmount, writeOffAmount, db, toast, t, load, loadPaid]);
 
@@ -637,9 +638,9 @@ export function useBill(t: T, language: string) {
       close(); router.push("/floor/");
     } catch (e) {
       fail(e, keys.current.has("pay") ? "pay" : "close");
-      // another tablet paid meanwhile: show the bill as it is now, so the cashier sees what is left (or that it is paid,
-      // BILL_ALREADY_PAID, 0257: the money typed was not taken, so it goes back to the customer)
-      if (errorCode(e) === "BILL_CHANGED" || errorCode(e) === "BILL_ALREADY_PAID") await load(true).catch(() => undefined);
+      // another tablet paid meanwhile: show the bill as it is now and clear the change choice so a second tap never saves
+      // the larger extra as a tip without asking (EXTRA_REQUIRED; BILL_ALREADY_PAID, 0257: the money goes back)
+      if (errorCode(e) === "BILL_CHANGED" || errorCode(e) === "BILL_ALREADY_PAID") { setExtraWay(null); setBack(""); await load(true).catch(() => undefined); }
       // a guest's answer changed meanwhile (taken back, denied, another amount): show the list as it is now
       if (guestRequests.length > 0 || seat !== null) await loadDebts();
       // a guest's account name is already another customer's: choose that guest, so their full name can be typed

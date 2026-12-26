@@ -80,3 +80,9 @@ test("every payment says what it is for, so one typed on an old screen is refuse
   assert.match(closeFn, /p_pay_for:\s*s\.payFor \? s\.payFor : null/, "close() maps s.payFor to p_pay_for");
   assert.match(closeFn, /p_pay_for:\s*args\.p_pay_for \?\? null/, "close() sends p_pay_for to close_bill");
 });
+
+test("BILL_CHANGED clears the extra/change choice so a second tap cannot silently tip the larger extra", () => {
+  const save = src.slice(src.indexOf("const savePayment = useCallback"), src.indexOf("// ── one money row"));
+  assert.match(save, /errorCode\(e\) === "BILL_CHANGED"[\s\S]*setExtraWay\(null\); setBack\(""\);/, "savePayment clears extraWay and back");
+  assert.match(close, /errorCode\(e\) === "BILL_CHANGED"[\s\S]*setExtraWay\(null\); setBack\(""\);/, "closeBill clears extraWay and back");
+});
