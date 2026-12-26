@@ -37,7 +37,7 @@ export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.in
 
 type Win = { kind: "currency"; currency: SettingsCurrency | null } | { kind: "remove"; currency: SettingsCurrency }
   | { kind: "rate"; currency: SettingsCurrency } | { kind: "close" } | { kind: "location" } | { kind: "pos" }
-  | { kind: "approve_pc" } | { kind: "switch_pc" } | { kind: "move_pc" } | { kind: "back_pc" } | { kind: "pos_reset" } | { kind: "update_pc" }
+  | { kind: "approve_pc" } | { kind: "switch_pc" } | { kind: "move_pc" } | { kind: "back_pc" } | { kind: "disconnect_pc" } | { kind: "pos_reset" } | { kind: "update_pc" }
   | { kind: "payment" };
 /** The three parts of Settings, a switch in the top bar (as designed in parked/apple-design/studio.html). */
 /** The four tabs (owner, 2026-12-13): General (where the business is, the POS login, the link, the shop PC, closing it),
@@ -160,7 +160,7 @@ export function useSettings(t: T) {
     const id = setTimeout(() => { void withTimeout(db.settings.cities(loc.search)).then(setCities, () => setCities([])); }, 250);
     return () => clearTimeout(id);
   }, [db, win?.kind, loc.search, loc.city]);
-  const openBiz = useCallback((kind: "location" | "pos" | "pos_reset" | "approve_pc" | "switch_pc" | "move_pc" | "back_pc" | "update_pc" | "payment", from: DOMRect | null) => {
+  const openBiz = useCallback((kind: "location" | "pos" | "pos_reset" | "approve_pc" | "switch_pc" | "move_pc" | "back_pc" | "disconnect_pc" | "update_pc" | "payment", from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin({ kind });
     const l = biz?.location;
     if (kind === "location") { setLoc({ search: "", city: l?.city ?? null, street: l?.street ?? "", unit: l?.unit ?? "", directions: l?.directions ?? "",
@@ -263,6 +263,11 @@ export function useSettings(t: T) {
     await runBiz(() => db.shopPc.switchToShopPc(), t("toast.pc_switch"));
     void loadPc();
   }, [runBiz, db, t, loadPc]);
+  // disconnecting the shop PC in cloud mode: removes it from the business and cuts off its cloud logins immediately
+  const disconnectPc = useCallback(async () => {
+    await runBiz(() => db.shopPc.disconnect(), t("toast.pc_disconnected"));
+    void loadPc();
+  }, [runBiz, db, t, loadPc]);
   // back to the cloud (SYNC BARRIER): the shop PC sends what waits, then the cloud takes over
   const movePc = useCallback(async () => {
     await runBiz(() => db.shopPc.moveToCloud(), t("toast.pc_move"));
@@ -358,7 +363,7 @@ export function useSettings(t: T) {
     part, setPart, biz, bizError, retryBiz: () => void loadBiz(), openBiz, listing, setInSearch,
     loc, setLoc: <K extends keyof typeof loc>(k: K, v: (typeof loc)[K]) => { setLoc((l) => ({ ...l, [k]: v })); setProblem(null); }, cities, locate, saveLocation,
     pos, posChecks: passwordChecks(pos.password), setPos: <K extends keyof typeof pos>(k: K, v: (typeof pos)[K]) => { setPos((p) => ({ ...p, [k]: v })); setProblem(null); }, savePos, savePosReset,
-    pc, pcError, approvePc, rejectPc, switchPc, movePc, cancelMove, backPc, pcVer, updatePc,
+    pc, pcError, approvePc, rejectPc, switchPc, disconnectPc, movePc, cancelMove, backPc, pcVer, updatePc,
     savedPay, pay, setPay: <K extends keyof typeof pay>(k: K, v: (typeof pay)[K]) => { setPay((p) => ({ ...p, [k]: v })); setProblem(null); },
     setPayField: (k: string, v: string) => { setPay((p) => ({ ...p, fields: { ...p.fields, [k]: latinDigits(v) } })); setProblem(null); },
     openPay: (provider: PaymentProvider, from: DOMRect | null) => { openBiz("payment", from); pickPay(provider); },

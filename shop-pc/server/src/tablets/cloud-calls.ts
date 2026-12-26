@@ -12,7 +12,7 @@
  *  push.ts, the file its own push calls are in, so they are named here and refused like the rest. */
 export const CLOUD_ONLY_FUNCTIONS: readonly string[] = [
   "admin_remove_push_subscription", "admin_save_push_subscription",
-  "approve_local_server", "cancel_move_to_cloud", "close_business", "get_local_server_status", "get_payment_gateways", "go_back_to_cloud", "reject_local_server",
+  "approve_local_server", "cancel_move_to_cloud", "close_business", "disconnect_local_server", "get_local_server_status", "get_payment_gateways", "go_back_to_cloud", "reject_local_server",
   "request_mode_switch", "request_owner_pos_password", "register_business", "set_business_location", "set_payment_gateway_enabled", "set_search_listing",
 ];
 

@@ -181,7 +181,14 @@ if (pairing && cloud && syncCloud) {
     // moved back to the cloud: the cloud approves the app orders itself now
     onMoved: () => { stopOrders?.(); stopOrders = null; },
     // switched off, or emptied to start again: nothing here may take an order or a payment any more
-    onStopWork: () => { stopOrders?.(); stopOrders = null; } });
+    onStopWork: () => { stopOrders?.(); stopOrders = null; },
+    // signed out of its business: drop the old business's certificate and stop serving its HTTPS and emergency addresses
+    // after a brief pause so the sign-out response reaches the setup page cleanly
+    onSignOut: () => {
+      rmSync(join(config.dataDir, "tls"), { recursive: true, force: true });
+      const em = emergency; emergency = null; void em?.stop();
+      setTimeout(() => { const h = https; https = null; void h?.stop(); live.close(); }, 500).unref();
+    } });
   console.log(`this PC's setup page: http://localhost:${config.port}/setup/`);
 }
 /** What a hybrid PC at work keeps in step with the cloud: the waiting app orders (orders.ts), the customers' "Ask for

@@ -51,7 +51,7 @@ export type Identity = { slug: string | null; type: string | null; ready: boolea
   /** cloud: the business works on the cloud and this PC only prints and passes every request on (proxy.ts) */
   mode?: "local" | "cloud" };
 export type Deps = { db: Database; catalog: Catalog; key: string; identity: () => Identity; appDir: string; orders?: Orders;
-  setup?: Pick<Lifecycle, "status" | "ask" | "check" | "startOver" | "startAgain">; now?: () => number;
+  setup?: Pick<Lifecycle, "status" | "ask" | "check" | "startOver" | "startAgain" | "signOut">; now?: () => number;
   /** the printers this PC reaches (printers.ts), for the Printers page */
   printers?: Printers;
   /** cloud mode: where requests are passed on, and the cloud's check of its own logins (jwt.ts) */
@@ -479,7 +479,8 @@ export function createHandler(deps: Deps) {
    *  the router. */
   function setupStatus(here: boolean) {
     const s = deps.setup!.status(), updates = deps.updates?.status(), next = updates?.available, clockWrong = deps.clockWrong?.() ?? false;
-    return { ...s, problem: clockWrong && (!s.problem || s.problem === "CLOUD_UNREACHABLE") ? "CLOCK_WRONG" : s.problem,
+    const signOut = s.sign_out && (s.stage !== "closed" || here) ? s.sign_out : null;
+    return { ...s, sign_out: signOut, problem: clockWrong && (!s.problem || s.problem === "CLOUD_UNREACHABLE") ? "CLOCK_WRONG" : s.problem,
       emergency: deps.emergency?.() ?? null, network: deps.network?.status() ?? null, clock_wrong: clockWrong,
       update: next?.ready ? { version: next.version, back: next.back } : null, update_here: here && !deps.identity().ready,
       update_problem: updates?.problem ?? null };
@@ -582,6 +583,28 @@ export function createHandler(deps: Deps) {
         json(res, 400, appError("INVALID_VALUE", "username and password")); return;
       }
       await deps.setup.startAgain(b.username, b.password, b.confirm === true);
+      json(res, 200, setupStatus(here));
+      return;
+    }
+    // signing this PC out of its business: empties the PC and leaves it unpaired; when the business is already closed,
+    // every login is refused by the database, so on this PC itself (`here`) no password is needed
+    if (path === "/setup/v1/sign-out" && req.method === "POST") {
+      const raw = await readBody(req);
+      if (raw !== null && (typeof raw !== "object" || Array.isArray(raw))) {
+        json(res, 400, appError("INVALID_VALUE", "invalid request")); return;
+      }
+      const b = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+      const closed = deps.setup.status().stage === "closed";
+      if (closed) {
+        if (!here) { json(res, 403, appError("OWNER_ONLY", "sign out on this PC itself")); return; }
+        await deps.setup.signOut({ confirm: b.confirm === true, here, address: tabletAddress(req) });
+      } else {
+        if (typeof b.username !== "string" || typeof b.password !== "string" || !b.username.trim() || !b.password
+            || b.username.length > 100 || b.password.length > 200) {
+          json(res, 400, appError("INVALID_VALUE", "username and password")); return;
+        }
+        await deps.setup.signOut({ username: b.username, password: b.password, confirm: b.confirm === true, here, address: tabletAddress(req) });
+      }
       json(res, 200, setupStatus(here));
       return;
     }

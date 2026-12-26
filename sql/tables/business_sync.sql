@@ -225,6 +225,7 @@
 --                (cloud copy: the active server changes only to the PC that was waiting, or to none, SERVER APPROVAL RULE)
 -- FUNCTIONS:     fn_block_on_lockdown (reads), the pairing, sync worker, SYNC BARRIER and switch
 --                functions (write); request_local_server, reject_local_server (the waiting PC);
+--                disconnect_local_server (clears id_local_server and its status in cloud mode, 0409);
 --                apply_sync_batch, approve_local_server, switch_step, cleanup_sync_queue
 --                (write the queue ids; apply_sync_batch also last_synced_at); report_local_server (the copy,
 --                unsent and photo fields); report_server_version (the version fields, 0377); server_dns_name (the dns_calls fields, 0399); get_local_server_status (reads them for the owner's card); get_sync_position, requeue_after_cloud_restore (read them); start_sync_comparison

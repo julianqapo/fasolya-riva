@@ -40,7 +40,9 @@ export type SetupStatus = { stage: string; slug: string | null; asked_by: string
   photos: PhotoProgress | null;
   /** TRYING HYBRID AGAIN: this PC may be emptied and paired again (switched off, or the business moved back to the cloud),
    *  and how many of its changes never reached the cloud (null: not counted yet) */
-  start_again: { unsent: number | null } | null };
+  start_again: { unsent: number | null } | null;
+  /** Signing this PC out of its business: available once paired (cloud or hybrid), switched off, closed, or holding an old copy */
+  sign_out: { unsent: number | null; hybrid: boolean; needs_login: boolean } | null };
 
 export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: string; migrationsDir: string; pairing: Pairing; cloud: Cloud; syncCloud: Cloud;
   /** ready: the work on this PC's own copy began; moved: it ended, the business works on the cloud again */
@@ -67,6 +69,8 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   /** this PC serves another business than when the program started (started again, then approved for it): the program starts
    *  once more (main.ts), and nothing else is done here before that */
   onOtherBusiness?: () => void;
+  /** this PC was signed out of its business: its TLS certificate, HTTPS listener and emergency door stop (main.ts) */
+  onSignOut?: () => void;
   /** the first copy (download.ts); a test passes its own so the steps around it can be tried without a database */
   download?: typeof downloadBusiness;
   /** the old Log rows after it (download.ts); a test passes its own, for the same reason */
@@ -222,6 +226,11 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
    *  database holds another business or an older copy, which the copy refuses (LOCAL_NOT_EMPTY): only emptying it helps. */
   const mayStartAgain = () => p.stage() === "replaced" || (p.stage() === "approved" && p.state().moved)
     || (p.stage() === "preparing" && problem === "LOCAL_NOT_EMPTY");
+  /** A PC that may be signed out of its business: paired (cloud or hybrid), switched off, closed, or holding an old copy. */
+  const maySignOut = () => p.stage() === "approved" || p.stage() === "ready" || p.stage() === "replaced" || p.stage() === "closed"
+    || (p.stage() === "preparing" && problem === "LOCAL_NOT_EMPTY");
+  const hasLocalCopy = () => p.stage() !== "closed" && (p.stage() === "ready" || p.stage() === "replaced"
+    || (p.stage() === "approved" && p.state().moved) || (p.stage() === "preparing" && problem === "LOCAL_NOT_EMPTY"));
   let unsent: number | null = null, counting = false;
   /** Its changes that never reached the cloud, counted in the background for the setup page (asked every second). */
   function countUnsent() {
@@ -301,10 +310,15 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   return {
     status: (): SetupStatus => {
       const s = p.state();
-      return { stage: p.stage(), slug: s.slug, asked_by: s.asked_by, asked_at: s.asked_at, progress: p.stage() === "preparing" ? progress : null,
+      const stage = p.stage();
+      const canAgain = mayStartAgain();
+      const canSignOut = maySignOut();
+      if (canAgain || (canSignOut && hasLocalCopy())) countUnsent();
+      return { stage, slug: s.slug, asked_by: s.asked_by, asked_at: s.asked_at, progress: stage === "preparing" ? progress : null,
         // "moved" stays, so a tablet that was open during the move can say why it logs in again
-        problem, move: p.stage() === "approved" && p.state().moved ? { stage: "moved", sent: 0, total: 0 } : sync?.move() ?? null, photos: photoWork?.progress() ?? null,
-        start_again: mayStartAgain() ? (countUnsent(), { unsent }) : null };
+        problem, move: stage === "approved" && p.state().moved ? { stage: "moved", sent: 0, total: 0 } : sync?.move() ?? null, photos: photoWork?.progress() ?? null,
+        start_again: canAgain ? { unsent } : null,
+        sign_out: canSignOut ? { unsent: hasLocalCopy() ? unsent : 0, hybrid: stage === "ready", needs_login: stage !== "closed" } : null };
     },
     /** A staff member asks from the setup page; the answer is fetched at once. Refused or no reply: where the PC stands is looked at
      *  now, then every minute (pairing.ts `unsure`), and the page shows it by itself. */
@@ -335,6 +349,38 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       progress = null; problem = null; unsent = null;
       if (timer) clearTimeout(timer);
       await tick();
+    },
+    /** Signing this PC out of its business: stops every worker, wipes the local database and photos, and leaves the PC
+     *  unpaired (no new pairing request). Changes that never reached the cloud are erased only once confirmed (`confirm`;
+     *  UNSENT_CHANGES until then). */
+    async signOut(req: { username?: string; password?: string; confirm: boolean; here: boolean; address?: string }) {
+      if (!maySignOut()) throw new PairingError(409, "INVALID_VALUE");
+      const id = p.identity();
+      if (hasLocalCopy() && id) {
+        const n = Number(await opts.db.asLogin("fasolya_local_server", {}, async (q) =>
+          (await q("SELECT public.count_unsent_sync_rows($1) AS n", [id.id_business])).rows[0].n));
+        if (n > 0 && !req.confirm) throw new PairingError(409, "UNSENT_CHANGES");
+      }
+      const ip = req.address || "127.0.0.1";
+      await p.signOut({
+        username: req.username,
+        password: req.password,
+        allowWithoutLogin: p.stage() === "closed" && req.here,
+        verifyLocal: async (slug, u, pw) => (await opts.db.asLogin("fasolya_login", {}, async (q) =>
+          (await q("SELECT public.check_staff_password($1, $2, $3, $4::inet) AS r", [slug, u, pw, ip])).rows[0].r)) as
+          { ok: boolean; is_admin?: boolean; code?: string; retry_after?: string | null },
+      }, async () => {
+        opts.onStopWork?.();
+        await sync?.stop(); sync = null; await logs?.stop(); logs = null; await printing?.stop(); printing = null;
+        await photoWork?.stop(); photoWork = null; await hourly?.stop(); hourly = null; await cloudWork?.stop(); cloudWork = null;
+        await emptyDatabase(opts.adminUrl);
+        opts.photos?.clear();
+        await migrate(opts.adminUrl, opts.migrationsDir);
+        say("signed out and emptied; waiting for a new pairing");
+      });
+      progress = null; problem = null; unsent = null;
+      if (timer) clearTimeout(timer);
+      opts.onSignOut?.();
     },
     /** The PC's clock jumped (clock.ts): its cloud logins' end is looked at again now, not in half an hour. */
     clockChanged() { void look(); },

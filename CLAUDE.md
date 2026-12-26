@@ -882,6 +882,15 @@ owner row, and her sign-up fails.
      business on the cloud.
   4. The server lists the printers it finds (Printers page); staff name each one and choose its sections (PRINTER RULE). A
      new PC for the same business finds them already named.
+- **Disconnecting and signing out a shop PC (owner, 2026-12-25):**
+  - **From the cloud (Settings → General → Shop PC):** when the business works on the cloud (and no switch is under way), the
+    owner's email login can tap **Disconnect** (`disconnect_local_server`, `0409`): it clears `business_sync.id_local_server`
+    and cuts off that PC's cloud logins at once (in hybrid mode the owner moves back to the cloud first).
+  - **On the shop PC itself (`/setup`):** the owner taps **Sign out this PC** (`POST /setup/v1/sign-out`), enters their
+    username and password (checked locally in hybrid mode so it works offline; skipped at `localhost` when the business is
+    already closed because closed businesses refuse all logins), confirms any unsent changes, and the PC stops every worker,
+    wipes its local database, photos and `<data>/tls` certificate, closes its HTTPS and emergency listeners, and returns cleanly
+    to **unpaired** without re-requesting pairing.
 - Tablets and phones open `https://<organization_slug>.local.fasolya.com` and install the staff
   PWA. A small Linux mini-PC is recommended for low-RAM sites.
 

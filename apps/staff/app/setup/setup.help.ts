@@ -12,6 +12,8 @@ const marks: HelpMark[] = [
   { id: "setup-check" },
   { id: "setup-start-again" },
   { id: "setup-again-go" },
+  { id: "setup-sign-out" },
+  { id: "setup-sign-out-go" },
   { id: "setup-unsent-list" },
   { id: "setup-network" },
   { id: "setup-network-change" },
@@ -30,5 +32,5 @@ export const setupHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("ask", 3, true), q("stuck", 3), q("network", 3), q("again", 3, true)],
+  questions: [q("ask", 3, true), q("stuck", 3), q("network", 3), q("again", 3, true), q("signout", 3, true)],
 };

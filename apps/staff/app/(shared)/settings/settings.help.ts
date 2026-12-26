@@ -27,6 +27,7 @@ const marks: HelpMark[] = [
   { id: "pc-approve", needs: ["owner"] },
   { id: "pc-reject", needs: ["owner"] },
   { id: "pc-switch", needs: ["owner"] },
+  { id: "pc-disconnect", needs: ["owner"] },
   { id: "pc-update", needs: ["owner"] },
   { id: "pc-move", needs: ["owner"] },
   { id: "pc-cancel-move", needs: ["owner"] },
@@ -51,6 +52,7 @@ const marks: HelpMark[] = [
   { id: "pc-move-confirm", needs: ["owner"] },
   { id: "pc-back-confirm", needs: ["owner"] },
   { id: "pc-switch-confirm", needs: ["owner"] },
+  { id: "pc-disconnect-confirm", needs: ["owner"] },
 ];
 
 const q = (name: string, steps: number, warning = false) => ({ q: `help.q.${name}`,
@@ -63,5 +65,5 @@ export const settingsHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("rate", 3), q("currency", 3, true), q("location", 3), q("pos", 3), q("pay", 4), q("pc", 4, true), q("cloud", 3), q("close", 2, true)],
+  questions: [q("rate", 3), q("currency", 3, true), q("location", 3), q("pos", 3), q("pay", 4), q("pc", 4, true), q("cloud", 4), q("close", 2, true)],
 };

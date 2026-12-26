@@ -91,7 +91,14 @@ Who uses it: any active staff member (or the owner with their POS login), standi
   seconds and goes on (shop-pc/server/README.md, step 7).
   Why the owner's login: it erases what this PC holds. Why at the PC: a switched-off PC hears nothing from the cloud.
   The "Changes not sent to the cloud" screen never covers this page, and its **Start this PC again** leads here.
-- **Business closed**: the PC takes no more orders.
+- **Business closed**: the PC takes no more orders; on this PC itself (`localhost`), **Sign out this PC** lets the owner
+  wipe it without a password (since closed businesses refuse all logins).
+- **Sign out this PC** (owner, 2026-12-25; on Approved, Ready, Switched off, Closed at localhost, or `LOCAL_NOT_EMPTY`):
+  one tap opens it inline; the owner enters their username and password (verified locally in hybrid mode so it works offline;
+  no password needed at localhost when the business is closed). In hybrid mode it warns to move back to the cloud in Settings
+  first; if unsent changes exist, it shows how many with **Show list** and requires **Sign out anyway** (`UNSENT_CHANGES`
+  until confirmed). Confirming stops every worker, wipes the local database, photos and TLS certificate, closes the HTTPS and
+  emergency listeners, and returns the PC cleanly to **unpaired** (unlike Start again, it does not re-request pairing).
 - What went wrong while the PC works on its own (no internet, a copy tried again) shows under the stage.
 
 ## Update now on a PC too old to copy the business (PC_OLDER; owner, 2026-12-03)
@@ -145,5 +152,6 @@ asking form's first line steps aside. Why: on a 1366×600 laptop "no internet" w
 ## Files and services
 `page.tsx`, `setup.logic.ts` (`useSetup`), `setup.sections.tsx`, the three views, `setup.module.css`, `setup.help.ts`, `i18n/`.
 `useServices().db.shopPc` (`shared/services/shop-pc.ts`): `setupStatus` (with `network`: the cards, the chosen and
-recommended one, the address in use, and whether to ask), `ask`, `startOver`, `chooseNetwork`, answered by the PC itself at
+recommended one, the address in use, and whether to ask; and `signOut`), `ask`, `startOver`, `startAgain`, `signOutPc`,
+`chooseNetwork`, answered by the PC itself at
 `/setup/v1/` (shop-pc/server/src/start/lifecycle.ts). No database table is read by the page.

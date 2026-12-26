@@ -3,7 +3,7 @@
 -- RUNS ON:  both (it acts on the cloud copy only)
 -- PURPOSE:  SERVER APPROVAL RULE in the table (DATABASE IS THE GATE RULE): on the cloud, the business's active local
 --           server (business_sync.id_local_server) changes only to the PC that was waiting for approval
---           (OLD.pending_local_server), or to none (go_back_to_cloud), whichever function tries.
+--           (OLD.pending_local_server), or to none (go_back_to_cloud, disconnect_local_server), whichever function tries.
 --           Why: approving a PC switches the current one off for good. Without it, a future function that forgot the
 --           waiting step could make any PC the server. The local copy is filled by the LOCAL START download and has no
 --           waiting PC, so it is not checked there (the cloud is recognised by its cloud-only table

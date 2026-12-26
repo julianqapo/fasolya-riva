@@ -57,15 +57,15 @@ export function Stage({ t, language, s, touch }: P) {
         : st.stage === "waiting" ? <Waiting t={t} language={language} s={s} />
         : st.stage === "request_gone" ? <Gone t={t} s={s} touch={touch} />
         : st.stage === "approved" ? <Approved t={t} language={language} s={s} touch={touch} />
-        : st.stage === "preparing" ? <Copying t={t} language={language} s={s} />
+        : st.stage === "preparing" ? <Copying t={t} language={language} s={s} touch={touch} />
         : st.stage === "ready" ? <Ready t={t} language={language} s={s} touch={touch} />
         : st.stage === "replaced" ? <Replaced t={t} language={language} s={s} touch={touch} />
-        : <Lines icon={ServerOff} tone="danger" title={t("closed.title")} lines={[t("closed.line")]} />}
+        : <Closed t={t} language={language} s={s} touch={touch} />}
       {/* what went wrong while it works on its own (no internet, a copy that must be tried again) */}
-      {/* the open Start again form is the answer to LOCAL_NOT_EMPTY, so that message makes room for it */}
+      {/* the open Start again or Sign out form is the answer to LOCAL_NOT_EMPTY, so that message makes room for it */}
       {/* not asked yet: only what keeps this PC from knowing its business. Example: the router is slower than the PC after a power
           cut, and without the line the login looks as if the PC had forgotten the shop */}
-      <Problem t={t} error={st.problem && (st.stage !== "unpaired" || st.problem === "CLOCK_WRONG" || (st.problem === "CLOUD_UNREACHABLE" && !s.error)) && !(s.againOpen && st.problem === "LOCAL_NOT_EMPTY") ? setupErrorKey(st.problem) : null} />
+      <Problem t={t} error={st.problem && (st.stage !== "unpaired" || st.problem === "CLOCK_WRONG" || (st.problem === "CLOUD_UNREACHABLE" && !s.error)) && !((s.againOpen || s.signOutOpen) && st.problem === "LOCAL_NOT_EMPTY") ? setupErrorKey(st.problem) : null} />
       <Reveal show={st.problem === "PC_OLDER"}><Older t={t} s={s} touch={touch} /></Reveal>
       {/* the PC stopped answering while this page shows its last answer: said at once, gone with the next answer. Why: with the
           program stopped (an update restarting it, a crash) the page kept saying Ready, with its QR code (owner, 2026-12-10).
@@ -153,32 +153,48 @@ function Gone({ t, s, touch }: Omit<P, "language">) {
 
 /** Copying the business: the shared bar with its percentage, "1,240 of 3,000 records" and the time left, rising every
  *  second as the page asks again (ProgressBar). A cloud that does not say the total counts the tables done of all instead. */
-function Copying({ t, language, s }: Omit<P, "touch">) {
+function Copying({ t, language, s, touch }: P) {
   const p = s.status!.progress;
   // stopped until this PC is updated (Older): a bar with "time left" would say it goes on
   const stopped = s.status!.problem === "PC_OLDER";
   return (
     <>
-      <Lines icon={Download} tone="wait" title={t("copying.title")} lines={[t("copying.line")]} />
-      <Reveal show={!stopped}>
-        {p ? <ProgressBar label={t("copying.title")} done={p.total !== null ? p.rows : p.tablesDone} total={p.total ?? p.tables}
-            detail={p.total !== null ? t("copying.of", { done: formatNumber(p.rows, language), total: formatNumber(p.total, language) })
-              : t("copying.count", { n: formatNumber(p.rows, language) })} />
-          : <p className={styles.count}>{t("copying.start")}</p>}
+      <Reveal show={!s.signOutOpen}>
+        <Lines icon={Download} tone="wait" title={t("copying.title")} lines={[t("copying.line")]} />
+        <Reveal show={!stopped}>
+          {p ? <ProgressBar label={t("copying.title")} done={p.total !== null ? p.rows : p.tablesDone} total={p.total ?? p.tables}
+              detail={p.total !== null ? t("copying.of", { done: formatNumber(p.rows, language), total: formatNumber(p.total, language) })
+                : t("copying.count", { n: formatNumber(p.rows, language) })} />
+            : <p className={styles.count}>{t("copying.start")}</p>}
+        </Reveal>
       </Reveal>
+      {s.status?.signOut && <SignOut t={t} language={language} s={s} touch={touch} />}
+    </>
+  );
+}
+
+/** Business closed: no logins are accepted, so on this PC itself the owner can sign out and wipe it without a password. */
+function Closed({ t, language, s, touch }: P) {
+  return (
+    <>
+      <Lines icon={ServerOff} tone="danger" title={t("closed.title")} lines={[t("closed.line")]} />
+      {s.status?.signOut && <SignOut t={t} language={language} s={s} touch={touch} />}
     </>
   );
 }
 
 /** Switched off: no more orders; staff still log in to read what never reached the cloud (UNSENT CHANGES screen); the
- *  owner may start this PC again (TRYING HYBRID AGAIN). */
+ *  owner may start this PC again (TRYING HYBRID AGAIN) or sign it out for good. */
 function Replaced({ t, language, s, touch }: P) {
   return (
     <>
-      <Lines icon={ServerOff} tone="danger" title={t("replaced.title")} lines={[t("replaced.line"), t("replaced.next"), t("replaced.unsent")]} />
-      <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
-        {t("open_app")}</Button>
-      <StartAgain t={t} language={language} s={s} touch={touch} />
+      <Reveal show={!s.signOutOpen}>
+        <Lines icon={ServerOff} tone="danger" title={t("replaced.title")} lines={[t("replaced.line"), t("replaced.next"), t("replaced.unsent")]} />
+        <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
+          {t("open_app")}</Button>
+        <StartAgain t={t} language={language} s={s} touch={touch} />
+      </Reveal>
+      {!s.againOpen && s.status?.signOut && <SignOut t={t} language={language} s={s} touch={touch} />}
     </>
   );
 }
@@ -215,6 +231,48 @@ function StartAgain({ t, language, s, touch }: P) {
   );
 }
 
+/** Signing this PC out of its business: wipes this PC (database, photos, certificate) and leaves it unpaired.
+ *  Owner username/password required unless the business is already closed (on the PC itself). */
+function SignOut({ t, language, s, touch }: P) {
+  const so = s.status?.signOut;
+  if (!so) return null;
+  const unsent = so.unsent ?? 0;
+  return (
+    <div className={styles.again}>
+      <Reveal show={!s.signOutOpen}>
+        <Button touch={touch} className={styles.submit} data-help="setup-sign-out" onClick={s.openSignOut}>{t("signout_pc.button")}</Button>
+      </Reveal>
+      <Reveal show={s.signOutOpen}>
+        <form className={styles.form} noValidate onSubmit={(e) => { e.preventDefault(); void s.signOutPc(unsent > 0); }}>
+          <p className={styles.hint}>{t(so.needsLogin ? "signout_pc.line" : "signout_pc.line_closed")}</p>
+          {so.hybrid && <div className={styles.warn} role="alert"><p className={styles.line}>{t("signout_pc.hybrid")}</p></div>}
+          {so.needsLogin && (
+            <>
+              <Input label={t("username")} autoComplete="username" autoCapitalize="none" spellCheck={false} dir="ltr" touch={touch}
+                value={s.username} onChange={(e) => s.setUsername(e.target.value)} />
+              <Input label={t("password")} type="password" autoComplete="current-password" dir="ltr" touch={touch}
+                value={s.password} onChange={(e) => s.setPassword(e.target.value)} />
+            </>
+          )}
+          <Reveal show={unsent > 0}>
+            <div className={styles.warn} role="alert">
+              <p className={styles.line}>{t("again_pc.unsent", { n: formatNumber(unsent, language) })}</p>
+              <p className={styles.line}><b>{t("signout_pc.erases")}</b></p>
+              <Button touch={touch} data-help="setup-unsent-list" onClick={() => { window.location.href = "/login/"; }}>{t("again_pc.list")}</Button>
+            </div>
+          </Reveal>
+          <Problem t={t} error={s.error} minutes={s.blockedMinutes} />
+          <div className={styles.actions}>
+            <Button touch={touch} data-help="obvious" onClick={s.closeSignOut}>{t("signout_pc.cancel")}</Button>
+            <Button type="submit" variant="danger" touch={touch} loading={s.busy} data-help="setup-sign-out-go">
+              {t(unsent > 0 ? "signout_pc.anyway" : "signout_pc.go")}</Button>
+          </div>
+        </form>
+      </Reveal>
+    </div>
+  );
+}
+
 /** Approved, while the business works on the cloud: this PC prints and passes the tablets' requests on to the cloud (cloud
  *  mode with a shop PC), so staff open the app here; switching to the shop PC makes it work without internet too. A PC whose
  *  business moved back to the cloud is the same, but holds an old copy: it is started again before it can switch. */
@@ -222,24 +280,27 @@ function Approved({ t, language, s, touch }: P) {
   const again = !!s.status?.startAgain;
   return (
     <>
-      {/* the Start again form, or what went wrong with it, needs the room: these lines slide away meanwhile */}
-      <Reveal show={!again || (!s.againOpen && !s.status?.problem)}>
+      {/* the Start again or Sign out form, or what went wrong with it, needs the room: these lines slide away meanwhile */}
+      <Reveal show={!s.signOutOpen && (!again || (!s.againOpen && !s.status?.problem))}>
         <div className={again ? styles.asideShorter : undefined}>
           <Lines icon={ShieldCheck} tone="ok" title={t("approved.title")} lines={[t("approved.line")]} more={[t("approved.cloud"), t(again ? "approved.again" : "approved.next")]}
             aside={(s.status?.network?.cards.length ?? 0) > 1} showMore={!networkOpen(s)} moreShort={!again} />
         </div>
       </Reveal>
-      <div className={styles.actions}>
-        {/* the PC hears of the switch by itself; this asks at once when it did not (owner, 2026-12-02). Not on a PC that must
-            start again first: it cannot switch yet */}
-        {!again && <Button touch={touch} data-help="setup-check" loading={s.busy} onClick={() => void s.check()}>{t("check")}</Button>}
-        <Button variant="primary" touch={touch} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>{t("open_app")}</Button>
-      </div>
-      {!again && <Reveal show={s.notYet && !s.status?.problem}><p className={styles.hint} role="status">{t("check.not_yet")}</p></Reveal>}
-      {!again && <Problem t={t} error={s.error} />}
-      <Reveal show={!again || !s.againOpen}><Network t={t} s={s} touch={touch} /></Reveal>
-      {!again && <AppAddress t={t} s={s} />}
-      {again && <StartAgain t={t} language={language} s={s} touch={touch} />}
+      <Reveal show={!s.signOutOpen}>
+        <div className={styles.actions}>
+          {/* the PC hears of the switch by itself; this asks at once when it did not (owner, 2026-12-02). Not on a PC that must
+              start again first: it cannot switch yet */}
+          {!again && <Button touch={touch} data-help="setup-check" loading={s.busy} onClick={() => void s.check()}>{t("check")}</Button>}
+          <Button variant="primary" touch={touch} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>{t("open_app")}</Button>
+        </div>
+      </Reveal>
+      {!again && !s.signOutOpen && <Reveal show={s.notYet && !s.status?.problem}><p className={styles.hint} role="status">{t("check.not_yet")}</p></Reveal>}
+      {!again && !s.signOutOpen && <Problem t={t} error={s.error} />}
+      <Reveal show={!s.signOutOpen && (!again || !s.againOpen)}><Network t={t} s={s} touch={touch} /></Reveal>
+      {!again && !s.signOutOpen && <AppAddress t={t} s={s} />}
+      {again && !s.signOutOpen && <StartAgain t={t} language={language} s={s} touch={touch} />}
+      {!s.againOpen && s.status?.signOut && <SignOut t={t} language={language} s={s} touch={touch} />}
     </>
   );
 }
@@ -298,17 +359,20 @@ function Ready({ t, language, s, touch }: { t: T; language: Language; s: SetupSt
   const ph = s.status?.photos ? photoBar(s.status.photos) : null;
   return (
     <>
-      <Lines icon={CircleCheck} tone="ok" title={t("ready.title")} lines={[t("ready.line")]} aside={(s.status?.network?.cards.length ?? 0) > 1} />
-      <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
-        {t("open_app")}</Button>
-      <Network t={t} s={s} touch={touch} />
-      <Reveal show={!!ph}>
-        {ph && <div className={styles.again}>
-          <ProgressBar label={t("photos.title")} done={ph.done} total={ph.total}
-            detail={t(`photos.${ph.kind}`, { done: formatNumber(ph.done, language), total: formatNumber(ph.total, language) })} />
-        </div>}
+      <Reveal show={!s.signOutOpen}>
+        <Lines icon={CircleCheck} tone="ok" title={t("ready.title")} lines={[t("ready.line")]} aside={(s.status?.network?.cards.length ?? 0) > 1} />
+        <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
+          {t("open_app")}</Button>
+        <Network t={t} s={s} touch={touch} />
+        <Reveal show={!!ph}>
+          {ph && <div className={styles.again}>
+            <ProgressBar label={t("photos.title")} done={ph.done} total={ph.total}
+              detail={t(`photos.${ph.kind}`, { done: formatNumber(ph.done, language), total: formatNumber(ph.total, language) })} />
+          </div>}
+        </Reveal>
+        <AppAddress t={t} s={s} />
       </Reveal>
-      <AppAddress t={t} s={s} />
+      {s.status?.signOut && <SignOut t={t} language={language} s={s} touch={touch} />}
     </>
   );
 }

@@ -119,7 +119,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     owner's email login approves it, never the POS login (approve_local_server, exactly the PC shown: SERVER_NOT_PENDING when another asked since, SERVER_ELSEWHERE
     when that PC is already another business's server).
     Both stay open on a hybrid business's cloud address, which is otherwise view only: a dead PC is replaced from there.
-    Once a PC is approved and the business is in cloud mode, **Switch to the shop PC** opens its window: the cloud stops taking
+    Once a PC is approved and the business is in cloud mode, **Disconnect** (owner, 2026-12-25) opens a red confirmation window
+    (`disconnect_local_server`, owner's email login, 0409): it removes the PC from the business and cuts off its printing and
+    tablet relay immediately, while reminding the owner to tap **Sign out this PC** on the PC's setup page to erase its local
+    files too. Beside it, **Switch to the shop PC** opens its window: the cloud stops taking
     orders while the PC copies the business, then staff work on the PC's address (request_mode_switch); off until the owner's
     POS login is set. Example: Ali sets up the new mini-PC at 09:10; Riva, at home, sees "Ali asked 09:10", approves, then
     switches; ten minutes later the restaurant works on the PC even with the internet down. On the shop PC's own address the

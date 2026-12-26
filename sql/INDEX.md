@@ -608,6 +608,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [admin_mark_alerts_seen](rpc/admin_mark_alerts_seen.sql) — (cloud) an admin opened these alerts: off the bell for every admin (0384)
 - [admin_list_shop_pcs](rpc/admin_list_shop_pcs.sql) — (cloud) the admin app's shop PC health table: version, last contact, changes waiting, problem, errors in 24 hours, PCs waiting for approval (TABLE READ RULE, 0382)
 - [reject_local_server](rpc/reject_local_server.sql) — (cloud) the owner says no to the waiting PC; nothing else changes (SERVER APPROVAL RULE)
+- [disconnect_local_server](rpc/disconnect_local_server.sql) — (cloud) the owner disconnects the business's active shop PC in cloud mode, cutting it off immediately (0409, SERVER APPROVAL RULE)
 - [request_mode_switch](rpc/request_mode_switch.sql) — (cloud) the owner asks to switch to hybrid or to cloud
 - [go_back_to_cloud](rpc/go_back_to_cloud.sql) — (cloud) the owner cancels a switch to hybrid in progress; the cloud id counters move past its ids first (0142)
 - [cancel_move_to_cloud](rpc/cancel_move_to_cloud.sql) — (cloud) the owner takes back a move back to the cloud the shop PC has not finished; the business stays on its shop PC (0285)
@@ -1203,3 +1204,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0406_sync_clock_back](migrations/0406_sync_clock_back.sql) — local: next_sync_batch, check_stale_sync_queue, sync_barrier_progress and sync_barrier_lock pull impossible future timestamps back to now() after a backward clock jump (w32tm /resync), so sync, stale alerts and SYNC BARRIER auto-unlock/cooldown never freeze
 - [0407_finish_online_payment_lock](migrations/0407_finish_online_payment_lock.sql) — cloud: finish_online_payment acquires pg_advisory_xact_lock(p_id_business) before locking customer_online_payment, matching bill/debt writers and switch_step so concurrent payments cannot deadlock (40P01) or race with freeze_for_hybrid
 - [0408_product_lock_sync_bypass](migrations/0408_product_lock_sync_bypass.sql) — both: restores the app.sync_push / fasolya_sync_apply bypass on trg_product_lock_fields (dropped in 0366) so synced product rows are never blocked by PRODUCT_LOCKED
+- [0409_disconnect_local_server](migrations/0409_disconnect_local_server.sql) — cloud: disconnect_local_server, the owner disconnects the active shop PC in cloud mode (email login, Log row)

@@ -32,18 +32,19 @@ function pretend(unsent: number) {
   return { db, cloud, watched, rpcs };
 }
 
-function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }>; onOlder?: () => void; downloadLog?: (o: { from?: number; onPage?: (next: number) => void }) => Promise<number | null>; logCopied?: () => Promise<boolean>; onStopWork?: () => void } = {}) {
+function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }>; onOlder?: () => void; downloadLog?: (o: { from?: number; onPage?: (next: number) => void }) => Promise<number | null>; logCopied?: () => Promise<boolean>; onStopWork?: () => void; onSignOut?: () => void } = {}) {
   const calls: string[] = [];
   const pairing = {
     stage: () => stage, state: () => ({ switch_requested_to: more.switchTo ?? null, sync_type: syncType, id_local_server: "pc" }),
     identity: () => ({ slug: "riva", type: "restaurant", id_business: 1 }),
     renew: async () => false, markReady: () => { calls.push("ready"); stage = "ready"; }, markReplaced: () => undefined,
     startAgain: async (u: string) => { calls.push(u); },
+    signOut: async (o: { username?: string; allowWithoutLogin?: boolean }) => { calls.push(`signout:${o.username ?? (o.allowWithoutLogin ? "here" : "none")}`); stage = "unpaired"; },
   } as unknown as Pairing;
   const { db, cloud, watched, rpcs } = pretend(unsent);
   const life = startLifecycle({ send: async () => undefined, db, dbUrl: "", adminUrl: "postgres://nobody@127.0.0.1:1/none", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined,
     zone: async () => "Asia/Baghdad",
-    onOlder: more.onOlder, download: more.download as never, downloadLog: more.downloadLog as never, logCopied: more.logCopied ?? (async () => false), onStopWork: more.onStopWork });
+    onOlder: more.onOlder, download: more.download as never, downloadLog: more.downloadLog as never, logCopied: more.logCopied ?? (async () => false), onStopWork: more.onStopWork, onSignOut: more.onSignOut });
   return { life, calls, watched, rpcs };
 }
 /** This PC's own database: it holds Riva's copy at that stage, or nothing. */
@@ -521,7 +522,7 @@ test("the setup buttons: only the setup page itself, never another web page open
     const res = { writeHead: (s: number) => { status = s; return res; }, setHeader: () => res, end: () => resolve(status) };
     void handler(req as never, res as never);
   });
-  const doors = ["/setup/v1/check", "/setup/v1/start-over", "/setup/v1/network", "/setup/v1/update-now", "/setup/v1/ask", "/setup/v1/start-again"];
+  const doors = ["/setup/v1/check", "/setup/v1/start-over", "/setup/v1/network", "/setup/v1/update-now", "/setup/v1/ask", "/setup/v1/start-again", "/setup/v1/sign-out"];
   for (const path of doors) {
     for (const origin of ["https://news.example", "null", "http://localhost:9999", "garbage"]) {
       assert.equal(await call(path, origin), 403, `${path} from ${origin}`);
@@ -559,7 +560,7 @@ test("the setup calls answer only at the PC's own names: a page that points its 
     });
   const doors: [string, string][] = [["GET", "/setup/v1/status"], ["GET", "/setup/v1/updates"], ["POST", "/setup/v1/check"],
     ["POST", "/setup/v1/start-over"], ["POST", "/setup/v1/network"], ["POST", "/setup/v1/update-now"], ["POST", "/setup/v1/ask"],
-    ["POST", "/setup/v1/start-again"]];
+    ["POST", "/setup/v1/start-again"], ["POST", "/setup/v1/sign-out"]];
   for (const host of ["news.example:3400", "news.example", "127.0.0.2:3400", "riva.local.fasolya.com.news.example", "", undefined]) {
     for (const [method, path] of doors) for (const h of [handler, doorHandler]) {
       const r = await call(h, method, path, host);
@@ -666,4 +667,59 @@ test("hybrid PC refuses cloud-signed tokens, and refuses /rest, /storage and /or
     assert.deepEqual([r.status, r.body.code], [401, "LOGIN_AGAIN"], `${method} ${path} rejects cloud token in hybrid mode`);
   }
   assert.equal(dbTouched, 0, "cloud token never reached the local database in hybrid mode");
+});
+
+test("sign out on lifecycle: checks unsent changes in hybrid, works in cloud and closed, and calls onSignOut", async () => {
+  let signedOut = 0;
+  const hybrid = setup("ready", 4, "hybrid", { onSignOut: () => { signedOut++; } });
+  assert.deepEqual(hybrid.life.status().sign_out, { unsent: null, hybrid: true, needs_login: true });
+  assert.equal(await code(hybrid.life.signOut({ username: "owner", password: "Right#2026", confirm: false, here: true })), "UNSENT_CHANGES");
+  assert.deepEqual(hybrid.calls, []);
+  assert.equal(await code(hybrid.life.signOut({ username: "owner", password: "Right#2026", confirm: true, here: true })), "ok");
+  assert.deepEqual([hybrid.calls, signedOut], [["signout:owner"], 1]);
+  await hybrid.life.stop();
+
+  const cloudPc = setup("approved", 0, "cloud", { onSignOut: () => { signedOut++; } });
+  assert.deepEqual(cloudPc.life.status().sign_out, { unsent: 0, hybrid: false, needs_login: true });
+  assert.equal(await code(cloudPc.life.signOut({ username: "owner", password: "Right#2026", confirm: false, here: true })), "ok");
+  assert.deepEqual([cloudPc.calls, signedOut], [["signout:owner"], 2]);
+  await cloudPc.life.stop();
+
+  const unpaired = setup("unpaired", 0, "cloud");
+  assert.equal(unpaired.life.status().sign_out, null);
+  assert.equal(await code(unpaired.life.signOut({ username: "owner", password: "Right#2026", confirm: false, here: true })), "INVALID_VALUE");
+  await unpaired.life.stop();
+});
+
+test("POST /setup/v1/sign-out: validates input; closed business signs out only on this PC itself", async () => {
+  let stage = "approved", signedOut = 0;
+  const handler = createHandler({ db: {} as never, catalog: {} as never, key: "k", appDir: "/nonexistent",
+    setup: {
+      status: () => ({ stage, slug: "riva", asked_by: null, asked_at: null, progress: null, problem: null, move: null, photos: null, start_again: null,
+        sign_out: stage === "unpaired" ? null : { unsent: 0, hybrid: false, needs_login: stage !== "closed" } }),
+      signOut: async () => { signedOut++; stage = "unpaired"; },
+    } as never,
+    identity: () => ({ slug: "riva", type: "restaurant", ready: false }) });
+  const call = (method: string, path: string, body: unknown, host: string, from: string) =>
+    new Promise<{ status: number; body: Record<string, unknown> }>((resolve) => {
+      const req = Object.assign(Readable.from(body === undefined ? [] : [Buffer.from(typeof body === "string" ? body : JSON.stringify(body))]), {
+        method, url: path, headers: { host, "content-type": "application/json" }, socket: { remoteAddress: from } });
+      let status = 0;
+      const res = { writeHead: (s: number) => { status = s; return res; }, setHeader: () => res, end: (b: string) => resolve({ status, body: JSON.parse(b) }) };
+      void handler(req as never, res as never);
+    });
+
+  // malformed input refused
+  for (const bad of ["[]", {}, { username: " ", password: "x" }, { username: "a", password: "" }, { username: 1, password: "x" }]) {
+    const r = await call("POST", "/setup/v1/sign-out", bad, "localhost:3400", "127.0.0.1");
+    assert.deepEqual([r.status, r.body.code], [400, "INVALID_VALUE"]);
+  }
+  assert.equal(signedOut, 0);
+
+  // closed business: remote tablet refused OWNER_ONLY; at PC itself succeeds with no password
+  stage = "closed";
+  const remote = await call("POST", "/setup/v1/sign-out", {}, "riva.local.fasolya.com", "192.168.1.50");
+  assert.deepEqual([remote.status, remote.body.code], [403, "OWNER_ONLY"]);
+  const local = await call("POST", "/setup/v1/sign-out", {}, "localhost:3400", "127.0.0.1");
+  assert.deepEqual([local.status, local.body.stage, signedOut], [200, "unpaired", 1]);
 });

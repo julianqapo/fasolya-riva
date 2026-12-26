@@ -38,6 +38,8 @@ export function useSetup() {
   const sending = useRef(false);   // one tap = one request
   // TRYING HYBRID AGAIN: the form opens on a tap (it erases this PC), with the owner's own username and password
   const [againOpen, setAgainOpen] = useState(false);
+  // signing this PC out of its business: opens inline on a tap, wiping this PC and leaving it unpaired
+  const [signOutOpen, setSignOutOpen] = useState(false);
   // the network card: its own error and the card being saved, apart from the forms above
   const [netError, setNetError] = useState<string | null>(null);
   const [netBusy, setNetBusy] = useState(false);
@@ -54,7 +56,11 @@ export function useSetup() {
   const stage = status?.stage;
   const offerAgain = !!status?.startAgain;
   // the asking form's error and password go with the form, also when the page goes on by itself
-  useEffect(() => { if (stage && stage !== "unpaired") { setError(null); setPassword(""); } }, [stage]);
+  useEffect(() => {
+    if (!stage) return;
+    setAgainOpen(false); setSignOutOpen(false);
+    if (stage !== "unpaired") { setError(null); setPassword(""); }
+  }, [stage]);
   useEffect(() => {
     // a PC that may start again is read every 3 seconds too: its count of changes never sent comes in the background; a
     // ready PC too: its photos follow the tables, with their own bar (IMAGE SYNC RULE), and the emergency door's state
@@ -97,6 +103,24 @@ export function useSetup() {
       sending.current = false; setBusy(false);
     }
   }, [db, username, password]);
+
+  /** Signs this PC out of its business, wiping its database and photos and leaving it unpaired. */
+  const signOutPc = useCallback(async (confirm: boolean) => {
+    if (sending.current) return;
+    const needsLogin = status?.signOut?.needsLogin ?? true;
+    if (needsLogin && (!username.trim() || !password)) { setError("error.FIELDS_REQUIRED"); return; }
+    sending.current = true; setBusy(true); setError(null);
+    try {
+      setStatus(await withTimeout(db.shopPc.signOutPc(needsLogin ? { username, password, confirm } : { confirm }), 125_000));
+      setPassword(""); setSignOutOpen(false);
+    } catch (x) {
+      const code = errorCode(x);
+      setError(setupErrorKey(code));
+      setBlockedMinutes(code === "LOGIN_BLOCKED" && x instanceof DbError && x.retryAt ? Math.max(1, Math.ceil((x.retryAt.getTime() - Date.now()) / 60_000)) : 0);
+    } finally {
+      sending.current = false; setBusy(false);
+    }
+  }, [db, status?.signOut?.needsLogin, username, password]);
 
   /** The network card tablets reach this PC on. At the PC itself no login is needed; from a tablet, the owner
    *  (OWNER_ONLY: the page says so; LOGIN_AGAIN: the page offers Log in). */
@@ -156,7 +180,8 @@ export function useSetup() {
     status, loadError, retry: () => void load(), slug, setSlug: (v: string) => { setSlug(v); setError(null); },
     username, setUsername: (v: string) => { setUsername(v); setError(null); }, password, setPassword: (v: string) => { setPassword(v); setError(null); },
     showPassword, toggleShow: () => setShowPassword((v) => !v), busy, error, blockedMinutes, ask, startOver, check, notYet, update, updating,
-    againOpen, openAgain: () => { setAgainOpen(true); setError(null); }, startAgain,
+    againOpen, openAgain: () => { setAgainOpen(true); setSignOutOpen(false); setError(null); }, startAgain,
+    signOutOpen, openSignOut: () => { setSignOutOpen(true); setAgainOpen(false); setError(null); }, closeSignOut: () => { setSignOutOpen(false); setError(null); }, signOutPc,
     androidApp, netError, netBusy, chooseNetwork, netOpen, openNetwork: () => { setNetOpen(true); setNetError(null); },
   };
 }

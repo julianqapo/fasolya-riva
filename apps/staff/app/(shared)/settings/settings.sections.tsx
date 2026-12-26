@@ -434,6 +434,8 @@ function ShopPcCard({ t, language, s, touch }: P) {
       {pc.pending && <Button touch={touch} viewOnlyOk loading={s.busy} data-help="pc-reject" onClick={() => void s.rejectPc()}>{t("shoppc.reject")}</Button>}
       {pc.pending && <Button variant="primary" touch={touch} viewOnlyOk data-help="pc-approve"
         onClick={(e) => s.openBiz("approve_pc", e.currentTarget.getBoundingClientRect())}>{t("shoppc.approve")}</Button>}
+      {canSwitch && <Button touch={touch} data-help="pc-disconnect"
+        onClick={(e) => s.openBiz("disconnect_pc", e.currentTarget.getBoundingClientRect())}>{t("shoppc.disconnect")}</Button>}
       {canSwitch && <Button variant="primary" touch={touch} data-help="pc-switch"
         onClick={(e) => s.openBiz("switch_pc", e.currentTarget.getBoundingClientRect())}>{t("shoppc.switch")}</Button>}
       {canCancelMove && <Button touch={touch} viewOnlyOk loading={s.busy} data-help="pc-cancel-move" onClick={() => void s.cancelMove()}>
@@ -632,6 +634,17 @@ export function BusinessWindows({ t, language, s, touch }: P) {
           <p className={styles.hint}>{t("shoppc.switch_what")}</p>
           <p className={styles.hint}>{t("shoppc.switch_after")}</p>
           {!s.pc?.ownerPosLogin && <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.need_pos")}</p>}
+          <Problem t={t} code={s.problem} />
+        </div>
+      </Modal>
+
+      <Modal help={null} open={w?.kind === "disconnect_pc"} onClose={s.close} title={t("shoppc.disconnect_title")} icon={Server} tone="danger"
+        context={t("shoppc.title")} closeLabel={t("close")} origin={s.origin}
+        footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="pc-disconnect-confirm"
+          onClick={() => void s.disconnectPc()}>{t("shoppc.disconnect")}</Button>}>
+        <div className={styles.form}>
+          <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.disconnect_what")}</p>
+          <p className={styles.hint}>{t("shoppc.disconnect_after")}</p>
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>

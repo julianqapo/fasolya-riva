@@ -239,6 +239,42 @@ export async function createPairing(opts: { own: OwnDatabase; key: string; cloud
       await request(login.body.token, slug, username);
     },
 
+    /** Signing this PC out of its business: empties this PC (`empty`: its database built again, empty), which makes it a new
+     *  unpaired PC (a new secret, no cloud logins) that asks for nothing until someone pairs it again. Only the owner's own
+     *  login: a wrong password or a staff member's login erases nothing (OWNER_ONLY). For a hybrid PC at work (`local_ready`),
+     *  `verifyLocal` checks the password against this PC's own database so signing out works offline too. When the business is
+     *  already closed (`stage() === "closed"`), every login is refused by the database (BUSINESS_CLOSED), so at this PC itself
+     *  (`allowWithoutLogin`) signing out is allowed without a password. */
+    async signOut(opts: { username?: string; password?: string;
+      verifyLocal?: (slug: string, username: string, password: string) => Promise<{ ok: boolean; is_admin?: boolean; code?: string; retry_after?: string | null }>;
+      allowWithoutLogin?: boolean }, empty: () => Promise<void>) {
+      const cur = stage();
+      if (cur === "unpaired" || cur === "waiting" || cur === "request_gone") throw new PairingError(409, "INVALID_VALUE");
+      if (cur === "closed") {
+        if (!opts.allowWithoutLogin) throw new PairingError(403, "OWNER_ONLY");
+      } else {
+        const slug = state.slug;
+        if (!slug) throw new PairingError(409, "INVALID_VALUE");
+        if (!opts.username?.trim() || !opts.password) throw new PairingError(400, "INVALID_VALUE");
+        if (state.local_ready && opts.verifyLocal) {
+          const r = await opts.verifyLocal(slug, opts.username, opts.password);
+          if (!r.ok) throw new PairingError(401, String(r.code ?? "WRONG_LOGIN"), typeof r.retry_after === "string" ? r.retry_after : null);
+          if (r.is_admin !== true) throw new PairingError(403, "OWNER_ONLY");
+        } else {
+          const login = await post("/functions/v1/staff-login", { slug, username: opts.username, password: opts.password });
+          if (login.status !== 200 || typeof login.body.token !== "string") {
+            throw new PairingError(login.status === 401 ? 401 : 400, String(login.body.code ?? "WRONG_LOGIN"),
+              typeof login.body.retry_after === "string" ? login.body.retry_after : null);
+          }
+          if (login.body.is_admin !== true) throw new PairingError(403, "OWNER_ONLY");
+        }
+      }
+      await empty();
+      await look();
+      unsure = false;
+      answered = true;
+    },
+
     /** The business was copied here (download.ts) and the cloud knows: the PC now takes logins and orders. Its mode is 'hybrid' from
      *  this moment. Why not at the next look at the cloud: until then, up to half an hour, emergency mode stayed off. Example: Riva
      *  switches at 17:00 and the internet drops at 17:10; no tablet could have found her PC. */

@@ -268,3 +268,56 @@ test("starting again: only the owner's own login empties the PC; then it is a ne
   await p.renew();
   assert.equal(p.stage(), "waiting", "emptied, and the answer to its request lost: the cloud tells it");
 });
+
+test("signing out: only the owner empties the PC and leaves it unpaired; hybrid verifies locally offline; closed works at the PC itself", async () => {
+  forget();
+  const pc = machine(), p = await pc.start();
+  let emptied = 0;
+  const empty = async () => { emptied++; pc.set({ built: `2026120319000000000${emptied}`, copy: null }); };
+  assert.equal(await code(p.signOut({ username: "owner", password: "Right#2026" }, empty)), "INVALID_VALUE", "unpaired has nothing to sign out");
+  await p.ask("riva", "ali", "Right#2026");
+  assert.equal(await code(p.signOut({ username: "owner", password: "Right#2026" }, empty)), "INVALID_VALUE", "waiting uses startOver, not signOut");
+  cloud.active = p.state().id_local_server; cloud.pending = null;
+  await p.renew(true);
+  const oldId = p.state().id_local_server;
+  assert.equal(await code(p.signOut({ username: "owner", password: "wrong" }, empty)), "WRONG_LOGIN");
+  assert.equal(await code(p.signOut({ username: "ali", password: "Right#2026" }, empty)), "OWNER_ONLY");
+  assert.equal(emptied, 0, "neither erased anything");
+  await p.signOut({ username: "owner", password: "Right#2026" }, empty);
+  assert.equal(emptied, 1);
+  assert.notEqual(p.state().id_local_server, oldId, "a new unpaired PC");
+  assert.equal(p.stage(), "unpaired");
+  assert.equal(cloud.pending, null, "does not re-request pairing");
+  assert.deepEqual([p.login("server"), p.login("sync")], [null, null]);
+  const callsAfter = cloud.calls.length;
+  assert.equal(await p.renew(), false, "stays quiet until paired again");
+  assert.equal(cloud.calls.length, callsAfter);
+
+  // hybrid PC offline: checks password locally via verifyLocal
+  const hpc = machine(), hid = (await hpc.start()).state().id_local_server;
+  hpc.set({ copy: copyOf(hid) });
+  const hp = await hpc.start("http://127.0.0.1:9");
+  assert.equal(hp.stage(), "ready");
+  const verifyLocal = async (_s: string, u: string, pw: string) =>
+    pw === "Right#2026" ? { ok: true, is_admin: u === "owner" } : { ok: false, code: "WRONG_LOGIN" };
+  let hEmptied = 0;
+  const hEmpty = async () => { hEmptied++; hpc.set({ built: "20261203199900000001", copy: null }); };
+  assert.equal(await code(hp.signOut({ username: "owner", password: "bad", verifyLocal }, hEmpty)), "WRONG_LOGIN");
+  assert.equal(await code(hp.signOut({ username: "ali", password: "Right#2026", verifyLocal }, hEmpty)), "OWNER_ONLY");
+  assert.equal(hEmptied, 0);
+  await hp.signOut({ username: "owner", password: "Right#2026", verifyLocal }, hEmpty);
+  assert.deepEqual([hEmptied, hp.stage()], [1, "unpaired"]);
+
+  // closed business: logins are refused by DB, so only at the PC itself (allowWithoutLogin)
+  forget();
+  const cpc = machine(), cp = await cpc.start();
+  cloud.active = cp.state().id_local_server; cloud.closed = true;
+  await cp.renew(true);
+  assert.equal(cp.stage(), "closed");
+  let cEmptied = 0;
+  const cEmpty = async () => { cEmptied++; cpc.set({ built: "20261203199900000002", copy: null }); };
+  assert.equal(await code(cp.signOut({ allowWithoutLogin: false }, cEmpty)), "OWNER_ONLY", "refused from another device");
+  assert.equal(cEmptied, 0);
+  await cp.signOut({ allowWithoutLogin: true }, cEmpty);
+  assert.deepEqual([cEmptied, cp.stage()], [1, "unpaired"]);
+});

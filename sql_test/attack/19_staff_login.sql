@@ -92,13 +92,14 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p 
             AND p.prosrc !~ 'fn_check_password\('), NULL,
   'S06 GUARD every function that saves a password hash checks the password first');
 
--- S07: OWNER REAUTH RULE: the six dangerous owner actions refuse every login without an email code: the owner's POS login,
+-- S07: OWNER REAUTH RULE: the seven dangerous owner actions refuse every login without an email code: the owner's POS login,
 -- a password login (0186) and a token whose only entry is a refresh (EMAIL_LOGIN_NEEDED, 0313)
 SELECT atk.refused(c, f, 'EMAIL_LOGIN_NEEDED', 'S07 ' || l || ': ' || f)
   FROM unnest(ARRAY[atk.owner(902), atk.owner_email(902, '0', 'password'), atk.owner_email(902, '0', 'token_refresh')])
          WITH ORDINALITY x(c, i)
        CROSS JOIN LATERAL (SELECT (ARRAY['the POS login', 'a password just typed', 'only a token refresh'])[x.i] AS l) y,
        unnest(ARRAY['SELECT public.close_business()', 'SELECT public.approve_local_server(gen_random_uuid())',
+                    'SELECT public.disconnect_local_server()',
                     $$SELECT public.request_mode_switch('hybrid')$$, 'SELECT public.go_back_to_cloud()',
                     $$SELECT public.request_email_change(gen_random_uuid(), 'new@atk.test')$$,
                     $$SELECT public.request_owner_pos_password('New#Pass2026')$$]) f;
@@ -132,9 +133,9 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p 
                                         'update_staff', 'set_owner_pos_login', 'reject_local_server', 'cancel_move_to_cloud', 'set_business_location', 'set_search_listing',
                                         'get_local_server_status', 'get_payment_gateways', 'set_payment_gateway_enabled', 'payment_gateway_owner'])), NULL,
   'S08 GUARD every owner-only function asks for the email login or is listed with its reason');
-SELECT is((SELECT string_agg(f, ', ') FROM unnest(ARRAY['approve_local_server', 'close_business', 'request_mode_switch', 'go_back_to_cloud',
+SELECT is((SELECT string_agg(f, ', ') FROM unnest(ARRAY['approve_local_server', 'disconnect_local_server', 'close_business', 'request_mode_switch', 'go_back_to_cloud',
             'request_email_change', 'request_owner_pos_password']) f WHERE NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = f AND prosrc ~ 'fn_owner_reauth\(')), NULL,
-  'S08 GUARD the six still ask for it');
+  'S08 GUARD the seven still ask for it');
 SELECT ok((SELECT prosrc ~ 'EMAIL_LOGIN_NEEDED' AND prosrc ~ '''otp''' FROM pg_proc WHERE proname = 'payment_gateway_owner'),
   'S08 GUARD payment_gateway_owner still refuses a login without an email code (the POS login)');
 

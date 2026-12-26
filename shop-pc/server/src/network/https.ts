@@ -178,7 +178,7 @@ export function startHttps(opts: { dataDir: string; slug: string; port: number; 
     ready: () => server !== null,
     /** Points the name again now (a staff member chose another network card): not at the next 5 minutes. */
     point: tryPoint,
-    async stop() { stopped = true; clearInterval(pointing); clearTimeout(again); await new Promise<void>((r) => (server ? server.close(() => r()) : r())); },
+    async stop() { stopped = true; clearInterval(pointing); clearTimeout(again); await new Promise<void>((r) => { if (!server) { r(); return; } server.close(() => r()); server.closeAllConnections(); }); },
   };
 }
 export type Https = ReturnType<typeof startHttps>;

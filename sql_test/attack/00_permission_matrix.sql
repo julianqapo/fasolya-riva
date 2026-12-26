@@ -41,7 +41,7 @@ INSERT INTO gate (fn, g) VALUES
   ('update_staff','owner'), ('set_owner_pos_login','owner'), ('set_business_location','owner'), ('set_search_listing','owner'),
   ('get_payment_gateways','owner'), ('set_payment_gateway_enabled','owner'),   -- ONLINE PAYMENT GATEWAY RULE (0295)
   -- OWNER REAUTH RULE (0062, 0313): the owner's email login at any time; the owner's POS login is refused (EMAIL_LOGIN_NEEDED)
-  ('approve_local_server','owner_email'), ('request_mode_switch','owner_email'), ('request_owner_pos_password','owner_email'), ('go_back_to_cloud','owner_email'),
+  ('approve_local_server','owner_email'), ('disconnect_local_server','owner_email'), ('request_mode_switch','owner_email'), ('request_owner_pos_password','owner_email'), ('go_back_to_cloud','owner_email'),
   ('close_business','owner_email'), ('request_email_change','owner_email'),
   ('payment_gateway_owner','owner_email'),   -- the same, checked by the function itself (0310)
   ('confirm_email_change','email_proof'),   -- any login; only one proven for the request's new email gets past NOT_FOUND

@@ -171,6 +171,21 @@ SELECT atk.refused(atk.owner_email(902), format('SELECT public.approve_local_ser
   'Q11 the owner of 902 approves the PC that is 903''s server');
 SELECT ok(pg_temp.owner_logs(903, 'business_sync', 'id_local_server') >= 1, 'Q11 the approval leaves a Log row (cloud mode)');
 
+-- Q12 disconnect_local_server (0409): owner email login disconnects the active shop PC in cloud mode (no switch in progress)
+SELECT atk.refused(atk.staff(903, 5003), 'SELECT public.disconnect_local_server()', 'NO_PERMISSION', 'Q12 staff with every permission disconnect the PC');
+SELECT atk.refused(atk.owner(903), 'SELECT public.disconnect_local_server()', 'EMAIL_LOGIN_NEEDED', 'Q12 the owner''s POS login disconnects the PC');
+SELECT atk.refused(atk.owner_email(901), 'SELECT public.disconnect_local_server()', 'INVALID_VALUE', 'Q12 hybrid business must move to cloud first');
+SELECT atk.allowed(atk.owner_email(903), 'SELECT public.disconnect_local_server()', 'Q12 allowed: the owner disconnects PC B in cloud mode');
+SELECT is((SELECT id_local_server FROM public.business_sync WHERE id_business = 903), NULL, 'Q12 id_local_server is cleared');
+SELECT is((SELECT server_approved_at FROM public.business_sync WHERE id_business = 903), NULL, 'Q12 server_approved_at is cleared');
+SELECT is(atk.run(atk.server(903, 'sync', atk.pc('B')), 'SELECT public.get_sync_position()'), 'SERVER_REPLACED',
+  'Q12 the disconnected PC is immediately refused by the cloud');
+SELECT is(pg_temp.owner_logs(903, 'business_sync', 'disconnected_local_server'), 1::bigint, 'Q12 disconnecting writes a Log row');
+SELECT atk.refused(atk.owner_email(903), 'SELECT public.disconnect_local_server()', 'NOT_FOUND', 'Q12 disconnect twice (two tablets)');
+SELECT atk.refused(atk.owner_email(902), 'SELECT public.disconnect_local_server()', 'NOT_FOUND', 'Q12 business with no PC connected');
+-- another business (901) keeps its PC untouched
+SELECT ok((SELECT id_local_server IS NOT NULL FROM public.business_sync WHERE id_business = 901), 'Q12 another business''s PC is untouched');
+
 -- M02 (0127): the nightly job is run only by the database owner (cloud) or the shop PC's job runner: no login may start
 -- it (a login running it every second would recount every business at once and flood the error log)
 SELECT atk.refused(atk.anon(), 'CALL public.run_daily_jobs()', '42501', 'M02 anonymous runs the nightly job');

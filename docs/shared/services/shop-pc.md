@@ -8,7 +8,7 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
   (the owner's new shop PC password still waiting for the PC), `unsent`,
   `lastSyncedAt`, `pcSeenAt` and `syncProblem` OUT_OF_TOUCH / STUCK / SWITCH_REFUSED), `approve(id)`
   (`approve_local_server`, exactly the PC shown; EMAIL_LOGIN_NEEDED from the owner's POS login (the email login at any time, 0313), SERVER_NOT_PENDING when another PC
-  asked since, SERVER_ELSEWHERE for a PC that is another business's server), `reject()` (`reject_local_server`), `switchToShopPc()` (`request_mode_switch('hybrid')`), `goBackToCloud()` (`go_back_to_cloud`, only while that
+  asked since, SERVER_ELSEWHERE for a PC that is another business's server), `reject()` (`reject_local_server`), `disconnect()` (`disconnect_local_server`, 0409: disconnects the approved PC in cloud mode with no switch in progress; EMAIL_LOGIN_NEEDED, INVALID_VALUE, NOT_FOUND), `switchToShopPc()` (`request_mode_switch('hybrid')`), `goBackToCloud()` (`go_back_to_cloud`, only while that
   switch is still going on, GO BACK TO CLOUD; SWITCH_FINISHED when it is over, SWITCH_BUSY: try again), `moveToCloud()` (`request_mode_switch('cloud')`, SYNC BARRIER;
   INVALID_VALUE when the business is not on its shop PC), `cancelMove()` (`cancel_move_to_cloud`, 0285: takes the move back before
   the cloud took over, any owner login; SWITCH_FINISHED when it is over). On the shop PC's
@@ -22,7 +22,10 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
   `updateThisPc()` (Update now on the setup page, at a PC that does not work yet, e.g. PC_OLDER: no login, only on the PC
   itself, where the status says `updateHere`; OWNER_ONLY from anywhere else, NO_UPDATE when none is ready. Why: nobody can log in there),
   `startAgain(username, password, confirm)` (TRYING HYBRID AGAIN: the owner empties a switched-off or moved-back PC; its
-  status's `startAgain` says it may, with how many changes never reached the cloud), answered by the PC program
+  status's `startAgain` says it may, with how many changes never reached the cloud),
+  `signOutPc({ username, password, confirm })` (`POST /setup/v1/sign-out`: the owner signs out and wipes this PC — database,
+  photos and certificate — leaving it unpaired; its status's `signOut` says whether it is available, how many unsent changes
+  exist, whether it is in hybrid mode and whether a password is needed — skipped on localhost when the business is closed), answered by the PC program
   at `/setup/v1/` (never a database). `setupStatus().move` is the move back to the cloud on this PC (moving, locked, moved,
   refused, with changes sent of the total), which the staff app shows on every screen (apps/staff/app/shop-pc-move.tsx);
   moved: a tablet that saw the move is asked to log in again, one opened later is told nothing (the PC serves as before).

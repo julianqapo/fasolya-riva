@@ -2653,8 +2653,8 @@ the same whatever its language setting. No business uses the app yet, so there a
 OWNER REAUTH RULE (closed decision, 2026-11-23; at any time since 2026-12-13, 0313): on the cloud, the owner's actions that
 cannot be undone or that hand the business to someone else need the owner's own email login (Supabase Auth), made with a
 code sent to the email (EMAIL CODE LOGIN RULE; amr method 'otp' only, 0186; a password login counts for nothing), however
-long ago: close_business, approve_local_server, request_mode_switch, go_back_to_cloud, request_owner_pos_password (OWNER
-PASSWORD FROM THE CLOUD RULE) and request_email_change (OWNER EMAIL CHANGE RULE). All six call fn_owner_reauth right after
+long ago: close_business, approve_local_server, disconnect_local_server, request_mode_switch, go_back_to_cloud, request_owner_pos_password (OWNER
+PASSWORD FROM THE CLOUD RULE) and request_email_change (OWNER EMAIL CHANGE RULE). All seven call fn_owner_reauth right after
 the owner check; it looks for the email code in the token's amr, which a POS token never has (the login servers never add
 one), so the owner's POS login is refused with EMAIL_LOGIN_NEEDED.
 The other owner-only functions (staff, currencies, exchange rates, the owner's POS login) run on both servers and
@@ -4727,7 +4727,9 @@ business and refuses every other one.
   request waits at a time; a new one replaces it. ONLY the owner answers: approve_local_server approves exactly the
   waiting PC the owner was shown (SERVER_NOT_PENDING otherwise: none waits, or a newer request replaced it), with the
   owner's email login (OWNER REAUTH RULE), and clears the request; reject_local_server says no, with any owner
-  login, because it switches nothing off. The table holds it too (DATABASE IS THE GATE RULE): on the cloud,
+  login, because it switches nothing off; disconnect_local_server (0409, owner 2026-12-25) disconnects the active
+  shop PC in cloud mode (with no switch in progress), with the owner's email login, so the old PC loses access
+  immediately. The table holds it too (DATABASE IS THE GATE RULE): on the cloud,
   trg_business_sync_server_guard lets id_local_server change only to the waiting PC or to none, and a CHECK keeps the
   three fields together and the waiting PC never the active one.
     Why: approving a PC switches the current one off for good, so only the owner may do it, but the owner should not

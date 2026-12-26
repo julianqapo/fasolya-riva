@@ -56,6 +56,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('remove_debt_request', 'p_id_debt_request:row', NULL),
   ('remove_debt_request_server', 'p_id_debt_request:row', NULL),
   ('approve_local_server', 'p_id_local_server:row', NULL),
+  ('disconnect_local_server', '', NULL),
   ('get_local_server_status', '', NULL),
   ('reject_local_server', '', NULL),
   ('cancel_move_to_cloud', '', NULL),   -- 0285: the owner's own request, from the login

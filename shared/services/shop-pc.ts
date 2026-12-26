@@ -73,6 +73,8 @@ export type SetupStatus = {
   /** TRYING HYBRID AGAIN: this PC may be emptied and paired again (switched off, or its business moved back to the cloud),
    *  with how many of its changes never reached the cloud (null: not counted yet); null when it may not */
   startAgain: { unsent: number | null } | null;
+  /** Signing this PC out of its business: empties this PC and leaves it unpaired; null when unpaired or waiting */
+  signOut: { unsent: number | null; hybrid: boolean; needsLogin: boolean } | null;
   /** emergency mode (hybrid, CLAUDE.md section 2, Local address and HTTPS step 5): the name this PC announces on the Wi-Fi,
    *  its address there, and its plain door: closed (a normal day), open (the internet's name cannot be found), back (it
    *  works again; the door shuts in 5 minutes); null when this PC has no door (not a hybrid PC at work) */
@@ -109,6 +111,9 @@ export interface ShopPcDb {
   approve(id: string): Promise<void>;
   /** Says no to the waiting PC. Errors: SERVER_NOT_PENDING, NO_PERMISSION. */
   reject(): Promise<void>;
+  /** Disconnects the approved shop PC while the business works on the cloud (no switch in progress). Errors: EMAIL_LOGIN_NEEDED,
+   *  INVALID_VALUE (in hybrid mode or switching), NOT_FOUND (no PC connected), NO_PERMISSION. */
+  disconnect(): Promise<void>;
   /** Switches the business to the shop PC: the PC freezes the cloud and copies the business. Errors: EMAIL_LOGIN_NEEDED,
    *  INVALID_VALUE (the owner's POS login is not set, or no PC is approved), NO_PERMISSION. */
   switchToShopPc(): Promise<void>;
@@ -137,6 +142,10 @@ export interface ShopPcDb {
    *  saw that changes never reached the cloud. Errors: OWNER_ONLY, UNSENT_CHANGES (not confirmed), WRONG_LOGIN,
    *  LOGIN_BLOCKED, INVALID_VALUE (this PC still works), CLOUD_UNREACHABLE. */
   startAgain(username: string, password: string, confirm: boolean): Promise<SetupStatus>;
+  /** Signs this PC out of its business: stops all work, wipes its database and photos, and leaves it unpaired.
+   *  When the business is already closed, no login is needed at the PC itself. Errors: OWNER_ONLY, UNSENT_CHANGES,
+   *  WRONG_LOGIN, LOGIN_BLOCKED, INVALID_VALUE, CLOUD_UNREACHABLE. */
+  signOutPc(opts: { username?: string; password?: string; confirm: boolean }): Promise<SetupStatus>;
   /** On the shop PC's own address: its version and the next one; null on the cloud (and on a PC set up by hand). */
   pcVersion(): Promise<PcVersion | null>;
   /** Update now (the owner, on the shop PC's address): the PC finishes its printing and starts the new version; tablets

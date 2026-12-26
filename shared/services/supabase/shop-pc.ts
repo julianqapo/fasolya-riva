@@ -8,14 +8,17 @@ import { caller } from "./rpc.ts";
 
 type SetupAnswer = { stage: SetupStatus["stage"]; slug: string | null; asked_by: string | null; asked_at: string | null;
   progress: { tablesDone: number; tables: number; rows: number; total?: number | null } | null; problem: string | null;
-  move?: SetupStatus["move"]; start_again?: { unsent: number | null } | null; emergency?: SetupStatus["emergency"]; photos?: PhotoAnswer | null;
+  move?: SetupStatus["move"]; start_again?: { unsent: number | null } | null; sign_out?: { unsent: number | null; hybrid: boolean; needs_login: boolean } | null;
+  emergency?: SetupStatus["emergency"]; photos?: PhotoAnswer | null;
   network?: SetupStatus["network"]; clock_wrong?: boolean; update?: SetupStatus["update"]; update_here?: boolean; update_problem?: string | null };
 type PhotoAnswer = { fetched: number; to_fetch: number; sent: number; to_send: number };
 const photoMoves = (p: PhotoAnswer | null | undefined): PhotoMoves | null => (p
   ? { fetched: Number(p.fetched), toFetch: Number(p.to_fetch), sent: Number(p.sent), toSend: Number(p.to_send) } : null);
 const setup = (a: SetupAnswer): SetupStatus => ({ stage: a.stage, slug: a.slug, askedBy: a.asked_by, askedAt: a.asked_at ? new Date(a.asked_at) : null,
   progress: a.progress ? { tablesDone: a.progress.tablesDone, tables: a.progress.tables, rows: a.progress.rows, total: a.progress.total ?? null } : null, problem: a.problem,
-  move: a.move ?? null, startAgain: a.start_again ?? null, emergency: a.emergency ?? null, photos: photoMoves(a.photos),
+  move: a.move ?? null, startAgain: a.start_again ?? null,
+  signOut: a.sign_out ? { unsent: a.sign_out.unsent, hybrid: a.sign_out.hybrid, needsLogin: a.sign_out.needs_login } : null,
+  emergency: a.emergency ?? null, photos: photoMoves(a.photos),
   network: a.network ?? null, clockWrong: a.clock_wrong ?? false, update: a.update ?? null, updateHere: a.update_here ?? false, updateProblem: a.update_problem ?? null });
 
 /** `shopPc`: the shop PC's address and the login's token when the app runs on the PC; none on the cloud. */
@@ -89,6 +92,7 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
     },
     async approve(id) { await call("approve_local_server", { p_id_local_server: id }); },
     async reject() { await call("reject_local_server", {}); },
+    async disconnect() { await call("disconnect_local_server", {}); },
     async switchToShopPc() { await call("request_mode_switch", { p_to: "hybrid" }); },
     async moveToCloud() { await call("request_mode_switch", { p_to: "cloud" }); },
     async cancelMove() {
@@ -121,5 +125,6 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
     chooseNetwork: (card) => pc("network", { card }, 15_000, shopPc?.token),
     // the PC empties and rebuilds its database meanwhile: up to two minutes
     startAgain: (username, password, confirm) => pc("start-again", { username, password, confirm }, 120_000),
+    signOutPc: (opts) => pc("sign-out", opts, 120_000),
   };
 }
