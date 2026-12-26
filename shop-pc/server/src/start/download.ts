@@ -149,11 +149,13 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
       throw new DownloadError("LOCAL_NOT_EMPTY", "this PC's database already holds another business, or an older copy");
     }
     if (!held.length) {
-      // first, together: the business and its business_sync, marked as this PC's copy
+      // first, together: the business and its business_sync, marked as this PC's copy (never keep a cloud pos_reset_hash
+      // or pos_reset_at locally: locally pos_reset_at means "already applied", so keeping it would silently drop a pending reset)
       await step(async () => {
         await page("business", 0);
         await page("business_sync", 0);
-        await client.query("UPDATE public.business_sync SET id_local_server = $2, is_replaced = false, is_lockdown_mode = false WHERE id_business = $1", [opts.idBusiness, opts.idLocalServer]);
+        await client.query(`UPDATE public.business_sync SET id_local_server = $2, is_replaced = false, is_lockdown_mode = false,
+            pos_reset_hash = NULL, pos_reset_at = NULL WHERE id_business = $1`, [opts.idBusiness, opts.idLocalServer]);
         await client.query("UPDATE public.business SET sync_type = 'cloud' WHERE id = $1", [opts.idBusiness]);   // not finished: pairing.ts reads it at a restart
       });
     }
@@ -198,12 +200,12 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
         await client.query(`SELECT pg_catalog.setval($1, GREATEST(COALESCE((SELECT max(id) FROM public.${table}), 0), $2::bigint) + 1, false)`,
           [seq, table === "log" ? list.log_max_id : 0]);
       }
-      // 3. this PC is the server; nothing of the old server's queue position or lockdown comes with the copy.
+      // 3. this PC is the server; nothing of the old server's queue position, lockdown or cloud pos_reset comes with the copy.
       // Save the cloud's pre-hybrid log_max_id in log_download_until (0410) so background Log download never skips
       // old rows after new local Log rows sync up to the cloud; COALESCE keeps the first cutoff on a retry.
       await client.query(`UPDATE public.business_sync SET id_local_server = $2, is_replaced = false, switch_requested_to = NULL,
           is_lockdown_mode = false, lockdown_started_at = NULL, pending_local_server = NULL, pending_requested_by = NULL, pending_requested_at = NULL,
-          last_applied_queue_id = NULL, last_cleaned_queue_id = NULL, is_log_download_done = false,
+          last_applied_queue_id = NULL, last_cleaned_queue_id = NULL, pos_reset_hash = NULL, pos_reset_at = NULL, is_log_download_done = false,
           log_download_until = COALESCE(log_download_until, $3), updated_at = now()
         WHERE id_business = $1`, [opts.idBusiness, opts.idLocalServer, list.log_max_id]);
     });

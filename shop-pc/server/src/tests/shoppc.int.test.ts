@@ -198,8 +198,18 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
   cloudState.steps.length = 0;
   // the internet drops at the 6th page: what was copied stays, and the next try goes on after it (owner, 2026-12-02).
   // Before, the whole copy was undone and every try after a finished copy was refused (LOCAL_NOT_EMPTY)
+  // simulate a pending owner POS password reset on the cloud's business_sync row during the copy: local must clear both
+  // pos_reset_hash and pos_reset_at so sync will actually apply it instead of treating it as "already" applied
+  const cloudWithReset: Cloud = { ...fakeCloud, async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
+    const res = await fakeCloud.rpc<T>(name, body);
+    if (name === "download_rows" && body.p_table === "business_sync") {
+      const r = res as { rows: Record<string, unknown>[] };
+      return { rows: r.rows.map((row) => ({ ...row, pos_reset_hash: "$2b$10$012345678901234567890u0123456789012345678901234567890", pos_reset_at: "2026-12-20T21:00:00Z" })) } as T;
+    }
+    return res;
+  } };
   cloudState.loseAtPage = 6;
-  await assert.rejects(downloadBusiness({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, idLocalServer: PC, freeze: true }),
+  await assert.rejects(downloadBusiness({ adminUrl: shopAdmin, cloud: cloudWithReset, idBusiness: 1, idLocalServer: PC, freeze: true }),
     /internet dropped/, "the copy stops when the internet drops");
   cloudState.loseAtPage = null;
   const before = cloudState.pages.slice(0, 5);
@@ -227,8 +237,8 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
   }
   assert.equal(Number((await shop.query("SELECT count(*) AS n FROM public.business WHERE id <> 1")).rows[0].n), 0, "nothing of Adam");
   assert.equal(Number((await shop.query("SELECT count(*) AS n FROM public.sync_queue")).rows[0].n), 0, "nothing queued back to the cloud");
-  const s = (await shop.query("SELECT id_local_server::text AS id, is_log_download_done AS log, log_download_until::bigint AS until FROM public.business_sync WHERE id_business = 1")).rows[0];
-  assert.deepEqual({ id: s.id, log: s.log, until: Number(s.until) }, { id: PC, log: false, until: done.logMaxId }, "this PC is the server; the Log cutoff is saved for step 5");
+  const s = (await shop.query("SELECT id_local_server::text AS id, is_log_download_done AS log, log_download_until::bigint AS until, pos_reset_hash AS rh, pos_reset_at AS ra FROM public.business_sync WHERE id_business = 1")).rows[0];
+  assert.deepEqual({ id: s.id, log: s.log, until: Number(s.until), rh: s.rh, ra: s.ra }, { id: PC, log: false, until: done.logMaxId, rh: null, ra: null }, "this PC is the server; the Log cutoff is saved and any cloud pos_reset is cleared");
   const bill = Number((await shop.query("SELECT max(id) AS m FROM public.reservation")).rows[0].m);
   assert.ok(Number((await shop.query("SELECT last_value FROM public.reservation_id_seq")).rows[0].last_value) > bill, "a new bill gets a new id");
   assert.ok(Number((await shop.query("SELECT last_value FROM public.log_id_seq")).rows[0].last_value) >= await logMaxId(), "a new Log row never takes an old one's id");

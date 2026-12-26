@@ -136,7 +136,9 @@ granted to staff logins.
    Why: before, the PC stopped printing after the move; the next day's dishes were on the bills and never cooked.
    **The owner's new password from the cloud** (OWNER PASSWORD FROM THE CLOUD RULE): get_sync_position also answers a new
    shop PC password the owner set on the cloud; the worker puts it on the owner's row (apply_owner_pos_password: that row
-   only, once, every owner device logged out) and tells the cloud (confirm_owner_pos_password).
+   only, once, every owner device logged out) and tells the cloud (confirm_owner_pos_password). During the first copy
+   (`download.ts`), local `business_sync.pos_reset_hash` and `pos_reset_at` are cleared so a reset waiting on the cloud
+   before the copy is never mistaken for already applied.
 6. **Switched off** (SERVER_REPLACED from any cloud call, or SERVER_NOT_ACTIVE when its login is renewed): the PC marks itself
    replaced in its database (mark_server_replaced, again at every look, so a database not up yet is closed a
    minute later), takes no more writes (ONE ACTIVE SERVER RULE), and stops asking the cloud for app orders, bill requests and
