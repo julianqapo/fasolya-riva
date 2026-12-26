@@ -236,7 +236,8 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     await reportMove(p.pending ?? 0);
     if (p.state !== "drained") return "busy";
     // nothing waits: the cloud has every change, and takes over (SWITCH_BUSY: another business holds a table a moment; the
-    // next round tries again)
+    // next round tries again). Closed decision (owner, 2026-12-26, do not re-open as an issue): keep mayHaveMoved = true
+    // conservatively even if finish_to_cloud is refused; the next get_sync_position clears it once online.
     mayHaveMoved = true;
     await opts.cloud.rpc("switch_step", { p_step: "finish_to_cloud" });
     await asPc("SELECT public.sync_barrier_end($1, true, NULL) AS r", [id]);
