@@ -66,7 +66,9 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
   /** true while an app order the cloud approved is not on a bill here yet (orders.ts): the move waits before it locks */
   appOrdersWaiting?: () => Promise<boolean>; log?: (message: string) => void; sleepMs?: number; reportMs?: number; barrierMs?: number; relockMs?: number; lockHeldMs?: number;
   /** monotonic clock for elapsed intervals (wall clock jumps backward via NTP must never freeze timers) */
-  now?: () => number }) {
+  now?: () => number;
+  /** tests: stand-in for openClient so lock connection close/error events can be tested without a live database */
+  openLockClient?: typeof openClient }) {
   const say = opts.log ?? ((m: string) => console.log(`sync: ${m}`));
   const tick = opts.now ?? (() => performance.now());
   const asPc = <T>(sql: string, params: unknown[]) =>
@@ -248,13 +250,18 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
    *  connection's loss stopped the whole program, and a worker without its lock could meet a second one. */
   let lockLost = true, heldSince: number | null = null;
   async function takeLock(): Promise<boolean> {
-    await lockClient?.end().catch(() => undefined);
-    const c = openClient(opts.dbUrl, (e) => {
-      if (lockClient !== c || stopped) return;
+    const prev = lockClient;
+    lockClient = null;
+    await prev?.end().catch(() => undefined);
+    const onLost = (reason: string) => {
+      if (lockClient !== c || stopped || lockLost) return;
+      lockClient = null;
       lockLost = true;
-      say(`lost the database connection that holds the sync lock (${e.message}); taking it again`);
+      say(`lost the database connection that holds the sync lock (${reason}); taking it again`);
       wakeUp?.();
-    });
+    };
+    const c = (opts.openLockClient ?? openClient)(opts.dbUrl, (e) => onLost(e.message));
+    c.on("end", () => onLost("connection closed"));
     lockClient = c;
     await c.connect();
     if (!(await c.query("SELECT pg_try_advisory_lock(1, $1::integer) AS ok", [opts.idBusiness])).rows[0].ok) {
