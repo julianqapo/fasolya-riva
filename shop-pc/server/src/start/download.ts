@@ -233,6 +233,11 @@ export async function downloadLog(opts: { adminUrl: string; cloud: Cloud; idBusi
     if (until === null || !Number.isSafeInteger(until) || until < 0) {
       throw new DownloadError("UNKNOWN", "missing or invalid log_download_until");
     }
+    // if a PC upgraded mid-copy from before 0410 (log_download_until NULL), lock in the fallback cutoff before paging
+    if (state.u === null || state.u === undefined) {
+      await client.query("UPDATE public.business_sync SET log_download_until = COALESCE(log_download_until, $2), updated_at = now() WHERE id_business = $1",
+        [opts.idBusiness, until]);
+    }
     if (until > 0) {
       const logColumns = await columnsOf(client, "log");
       // the old rows already here (a restart): go on after the last of them; this PC's own rows are past the saved cutoff

@@ -150,7 +150,7 @@ export function createCloud(opts: { url: string; key: string; token: () => strin
       return await run();
     } catch (e) {
       if (e instanceof CloudError && e.code === "CLOUD_LOGIN_REFUSED" && !quit?.aborted && opts.onAuthRefused) {
-        if (await opts.onAuthRefused().catch(() => false)) return await run();
+        if (await opts.onAuthRefused().catch(() => false) && !quit?.aborted) return await run();
       }
       throw e;
     }

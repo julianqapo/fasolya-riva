@@ -278,6 +278,17 @@ test("CLOUD_LOGIN_REFUSED triggers forced token renewal and retries once across 
   });
   assert.equal(await code(broken.rpc("apply_sync_batch", {}, {})), "CLOUD_LOGIN_REFUSED");
   assert.deepEqual([alwaysReauths, alwaysFetches], [1, 2], "retries at most once");
+
+  // if the PC stops while onAuthRefused is in flight, do not issue a retry fetch
+  const quit = new AbortController();
+  let quitFetches = 0;
+  const quitting = createCloud({
+    url: "http://cloud.test", key: "k", token: () => "old.token", business: () => 7,
+    fetch: (async () => { quitFetches++; return new Response(JSON.stringify({ code: "PGRST301" }), { status: 401 }); }) as typeof fetch,
+    onAuthRefused: async () => { quit.abort(); return true; },
+  });
+  assert.equal(await code(quitting.rpc("apply_sync_batch", {}, { quit: quit.signal })), "CLOUD_LOGIN_REFUSED");
+  assert.equal(quitFetches, 1, "skipped retry when aborted during renewal");
 });
 
 test("createCloudReauth deduplicates concurrent 401s, enforces cooldown, and notifies lifecycle when replaced/closed", async () => {
