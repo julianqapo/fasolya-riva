@@ -372,6 +372,8 @@ test("provider status checks extract amount and currency and fail closed when mi
   assert.equal(paidMatches({ state: "paid", status: "SUCCESS", amount: 18000 }, 18000), false, "omitted currency refused");
   assert.equal(paidMatches({ state: "paid", status: "SUCCESS", currency: "IQD" }, 18000), false, "omitted amount refused");
   assert.equal(paidMatches({ state: "paid", status: "SUCCESS", amount: Number.NaN, currency: "IQD" }, 18000), false, "non-finite amount refused");
+  assert.equal(paidMatches({ state: "paid", status: "SUCCESS", amount: 18000, currency: "IQD" }, Number.NaN), false, "non-finite expectedAmount refused");
+  assert.equal(paidMatches({ state: "paid", status: "SUCCESS", amount: 0, currency: "IQD" }, 0), false, "non-positive expectedAmount refused");
 
   const fp = await fastpayStatus(FASTPAY_TEST_URL, "s", "p", "fasolya1x7", (async () =>
     new Response(JSON.stringify({ code: 200, data: { status: "Success", received_amount: "15000", currency: "IQD" } }))) as unknown as typeof fetch);

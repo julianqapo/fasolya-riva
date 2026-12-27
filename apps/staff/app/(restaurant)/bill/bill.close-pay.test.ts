@@ -88,3 +88,9 @@ test("BILL_CHANGED clears the typed amount and change choice so a retry cannot c
       `${name} empties pay.amount and clears extraWay and back`);
   }
 });
+
+test("BILL_ALREADY_PAID clears stale debt and write-off inputs and zero-left bills ignore hidden settle amounts", () => {
+  assert.match(src, /const debtAmount = left > 0 \?/);
+  assert.match(src, /const writeOffAmount = left > 0 \?/);
+  assert.match(close, /errorCode\(e\) === "BILL_ALREADY_PAID"[\s\S]*setDebt\(""\); setWriteOff\(""\); setTabList\(\[\]\);/);
+});

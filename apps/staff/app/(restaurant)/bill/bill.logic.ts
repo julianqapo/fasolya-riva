@@ -374,9 +374,9 @@ export function useBill(t: T, language: string) {
   const guestRequests = useMemo(() => [...new Set((debts?.requests ?? []).map((r) => r.idJoin))]
     .map((j) => { const all = (debts?.requests ?? []).filter((r) => r.idJoin === j); return all.find((r) => r.status !== "denied") ?? null; })
     .filter((r): r is DebtRequest => r !== null), [debts]);
-  const typedCounts = seat !== null && guestRequests.some((r) => r.idJoin === seat) ? 0 : typedDebt;
-  const debtAmount = roundMoney(guestRequests.reduce((n, r) => n + r.amount, 0) + tabList.reduce((n, c) => n + c.amount, 0) + typedCounts);
-  const writeOffAmount = parseAmount(writeOff) ?? 0;
+  const typedCounts = left > 0 && !(seat !== null && guestRequests.some((r) => r.idJoin === seat)) ? typedDebt : 0;
+  const debtAmount = left > 0 ? roundMoney(guestRequests.reduce((n, r) => n + r.amount, 0) + tabList.reduce((n, c) => n + c.amount, 0) + typedCounts) : 0;
+  const writeOffAmount = left > 0 ? (parseAmount(writeOff) ?? 0) : 0;
   const still = roundMoney(left - debtAmount - writeOffAmount);
   // what a payment is for: what is left, and while closing, what is left after the debt and the write-off typed (0232).
   // Example: 31,500 left, 10,000 on Omar's debt: Sara's payment is for 21,500, and her 25,000 is 3,500 over it.
@@ -592,7 +592,7 @@ export function useBill(t: T, language: string) {
     // a guest with the app: only a debt they confirmed, for what they confirmed (the database checks it again); an amount
     // typed for the guest chosen must be asked first
     if (typedCounts > 0 && seat !== null) return setProblem(requestOf(seat)?.status === "denied" ? "DEBT_DENIED" : "DEBT_NOT_ASKED");
-    if (guestRequests.some((r) => r.status === "pending")) return setProblem("DEBT_NOT_CONFIRMED");
+    if (left > 0 && guestRequests.some((r) => r.status === "pending")) return setProblem("DEBT_NOT_CONFIRMED");
     if (typedCounts > 0 && customer === "new" && !newCustomer.name.trim()) return setProblem("NAME_REQUIRED");
     // CUSTOMER NAME RULE: a name already in the list (capitals ignored) is that customer; the database refuses it too
     const typed = newCustomer.name.trim().toLowerCase();
@@ -646,6 +646,7 @@ export function useBill(t: T, language: string) {
       // (BILL_ALREADY_PAID, 0257: the money goes back)
       if (errorCode(e) === "BILL_CHANGED" || errorCode(e) === "BILL_ALREADY_PAID") {
         setPayAuto(false); setPay((f) => ({ ...f, amount: "" })); setExtraWay(null); setBack("");
+        if (errorCode(e) === "BILL_ALREADY_PAID") { setDebt(""); setWriteOff(""); setTabList([]); setCustomer(null); setSeatState(null); setNote(""); }
         await load(true).catch(() => undefined);
       }
       // a guest's answer changed meanwhile (taken back, denied, another amount): show the list as it is now
@@ -658,7 +659,7 @@ export function useBill(t: T, language: string) {
       }
     } finally { setBusy(false); }
   }, [bill, unread, still, way, payAmount, payAuto, handedBase, pay, change, extraWay, back, changeCur, load, debtAmount, writeOffAmount, refundMethod, refundCurrency, language, note, customer, customers, newCustomer, seat, seatNames, requestOf,
-    guestRequests, tabList, typedCounts,
+    guestRequests, tabList, typedCounts, left,
     loadDebts, db, toast, t, router]);
 
   // the table's join link, for its QR: only an open bill at a table; a takeaway has nobody seated to join

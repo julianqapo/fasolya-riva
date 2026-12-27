@@ -210,7 +210,8 @@ const withMoney = (base: PaymentStatus, amount: number | undefined, currency: st
 /** Verifies that a provider's "paid" status explicitly reports both the expected amount and expected currency (fails
  *  closed when either is missing, blank, non-finite or mismatched so an unverified reply never credits a bill or debt). */
 export function paidMatches(s: PaymentStatus, expectedAmount: number, expectedCurrency = "IQD"): boolean {
-  if (s.amount === undefined || !Number.isFinite(s.amount) || Math.abs(s.amount - expectedAmount) > 1e-6) return false;
+  if (s.amount === undefined || !Number.isFinite(s.amount) || !Number.isFinite(expectedAmount) || expectedAmount <= 0
+      || !(Math.abs(s.amount - expectedAmount) <= 1e-6)) return false;
   if (s.currency === undefined || s.currency.trim().toUpperCase() !== expectedCurrency.toUpperCase()) return false;
   return true;
 }
